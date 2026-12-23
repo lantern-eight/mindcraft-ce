@@ -1,26 +1,22 @@
 # Changelog
 
-All notable changes to the framework line of this fork are recorded in this file.
+All notable changes to this fork are recorded in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-The framework line is released on its own, beside the fork's main line on `main` (AGENTS.md, "The Framework
-Line"). Its version numbers are its own, from 1.0.0, and its tags are `framework-vX`. It starts from
-the main line's 1.50.1-bedrock.1.52.1; what changed before that is in the changelog on `main`. Each release names
-the Mindcraft-CE commit it is built on.
+Version numbers are this fork's own. Each release names the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
-## [2.1.0] - 2026-12-23
+## [2.4.0] - 2026-12-23
 
-A release of fixes on both editions: the main line's 2.4.0, made again on this line, and what the rounds here found.
-Conversations end when they should: one between two bots ends for both, a bot told to stop doesn't start again by itself,
-and a model's own stop no longer drops what a player asked for. A bot gets itself out of flooded hollows, snowy woods and
-caves where it used to stay stuck, and holds on at edges and ladders. On Bedrock Edition it sees every mob of its version,
-no longer freezes while it looks for a block, and no longer goes down when a crafting table is slow to open. The gate that
-2.0.0 could leave open behind the bot stays shut. In the full live round all 152 trips arrived and nobody died. It is built
-on Mindcraft-CE's commit `8aa43f5b`.
+A release of fixes, on both editions, for what three code reviews and long rounds of testing turned up. Conversations
+end when they should: one between two bots ends for both, a bot told to stop doesn't start again by itself, and a
+model's own stop no longer drops what a player asked for. A bot gets itself out of flooded hollows, snowy woods and
+caves where it used to stay stuck, holds on at edges and ladders, and on Bedrock Edition sees every mob of its version and
+no longer freezes while it looks for a block. Several of the bugs showed only on a busy computer, so the live tests
+can now be run slowly on purpose to find such ones.
 
 ### Changed
 
@@ -121,8 +117,8 @@ on Mindcraft-CE's commit `8aa43f5b`.
   first agent's, only on the agents of its edition.
 - **An agent that is connected takes a port of `-1` or a version of `"auto"` set on the page.** It restarted before the
   server was looked for.
-- **The notes of an old release can be made again with the Bedrock library pins it came with.** They are in
-  `CHANGELOG-bedrock.md`, which is read again for a version in two parts (`1.5.0-bedrock.1.5.0`).
+- **The notes of an old release can be made again when it was one of Bedrock Edition's library pins alone**
+  (`v1.9.0-bedrock.1.10.2`). They are in `CHANGELOG-bedrock.md`, which is read again for a version in two parts.
 - **A walk's limits end with the walk.** A skill that walks its own way (stepping back from the spot a block goes
   in, following someone, taking cover, swimming to air, any walk along a way that breaks nothing) left those limits
   on the pathfinder, and what walked next was held to them: after setting a block down where it stood, a bot sent
@@ -204,32 +200,72 @@ on Mindcraft-CE's commit `8aa43f5b`.
 - **A part of a long walk that was stopped stays stopped.** Stopped while the bot swam, because it had stopped
   getting on or had run underground, the walk went for the shore and then set out for the same spot again, with
   nothing left to stop it: up to two minutes of a trip down in a cave.
+- **A long walk no longer goes back and forth between its corridor and a trail it walked before.** Where a trail
+  the bot laid ends short of something the corridor goes round, the travel guide walked the bot back to that end
+  between legs, since it is nearer the goal as the crow flies, and the next leg set out round again from there: a
+  trip over high ground spent six minutes so and ran out of time. Once the guide has walked the bot back to where a
+  leg of the trip set out a second time, the rest of the trip keeps to the corridor.
 - **A bot with no pickaxe digs its way up out of a hole, not only along.** Digging rock by hand, the last resort
   of a walk with no way out, cost a route so much a block that a step up through solid rock, which digs three,
   came to more than the pathfinder allows a step. So a bot at the bottom of a hole in rock dug level tunnels, or
   found no way at all. A block dug by hand now costs a route no more than 31, and three of them make a stair. That
   holds as well for a walk that puts ten times the price on digging, as one does that saw a way round when it set
   out: such a walk could dig no rock by hand at all.
-- **On Bedrock Edition a crafting table that is slow to open no longer ends the bot.** When a table, a furnace or a chest
-  hadn't opened in time, as on a busy computer, the failure reached nobody and took the whole agent down with it, in the
-  middle of its work. The craft or the smelt now fails with the reason, and the bot goes on. The fix is in the mineflayer
-  fork (`v4.39.0-int.9`).
-- **A gate the bot shut behind it stays shut.** Once through, the bot turns round to shut the gate, about a second for
-  a head that turns as a player's does. A helper that opens doors for a bot standing stuck took a slow turn for that,
-  and opened the gate again right after. A bot that stands to click, dig or place on its way is not stuck now. It was
-  the one bug 2.0.0 was released with, and came up about once in forty tries.
-- **A gate is also shut when the bot plans its way again right in front of it.** The click that shuts a gate is part of
-  the route, and a route planned with the gate already open and the bot not yet through it had none.
 
-## [2.0.0] - 2026-12-23
+## [2.3.0] - 2026-12-22
 
-One branch now plays both editions, on Minecraft Java Edition 26.4 and Bedrock Edition 1.26.70. `framework` plays Java
-by default, one setting, `"minecraft_edition": "bedrock"`, makes it play Bedrock, and the `framework-bedrock` branch
-goes away. Version numbers become plain. It is the main line's releases from 1.54.2-bedrock.1.57.2 to 2.3.0, made again
-on this line: the library forks both editions share, the falls that are gone, what 26.4's ice caves can do to a bot,
-DeepInfra's hosted models and a wider gym. In the full live round all 144 trips arrived and nobody died; 123 of 126
-scenes passed. The three that failed did not come back in 36 reruns, but one of them, a gate the bot opened on Java and
-left open behind it, did in a later round, and its cause is not known yet. It is built on Mindcraft-CE's commit `8aa43f5b`.
+Hosted open models through DeepInfra, a gym that tells models apart, and answers that no longer get lost. A profile
+can name any open-weight chat model DeepInfra serves. The gym has 29 scenarios where it had 12, and scores a run by
+what the model did and not by what its host or the gym got wrong; a page of notes says how each model has played.
+In Brain mode, what the bot had to say at the end of a job reaches the player. This release had no full live round:
+nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
+
+### Added
+
+- **DeepInfra as a model provider.** A profile names one of its hosted open models as
+  `deepinfra/<owner>/<model>`, with `DEEPINFRA_API_KEY` in `keys.json`. It works for chat, tool calling (so Brain
+  mode), pictures and embeddings, and a training trace names its host. See [docs/models.md](docs/models.md).
+- **The gym keeps no trace of a model that may never be trained on.** A run whose model a training rule
+  forbids (the built-in rules name OpenAI's, Anthropic's and Google's) leaves its numbers in the round's results
+  and its trace is deleted; a model no rule names keeps its traces as before. A run's numbers now include its
+  cached and cache-write tokens and the time nine answers in ten came within. See [docs/gym.md](docs/gym.md).
+- **The gym takes training rules for a round**, `--rules=<file.json>`, so a round played by a model whose terms
+  you have read leaves traces marked usable without `settings.js` saying so for every agent. See
+  [docs/gym.md](docs/gym.md).
+- **Ten more gym scenarios,** 22 in all: smelting, taking from a chest and finding a thing among two, three
+  where what the player says does not match what the bot has (one item short, no tool for the job, a thing
+  that cannot be made), two things asked at once, and two longer chains, the longest from bare hands to an iron
+  pickaxe. See [docs/gym.md](docs/gym.md).
+- **Gym scenarios can check the world and have the player speak twice.** A check may ask where the bot stands,
+  what a block is and what a chest holds, and a scenario may have the player say something more once the work
+  is under way. Seven scenarios use them, 29 in all: putting things in a chest, placing a block and building
+  a small wall where asked, going to a spot and coming back, a change of mind mid-task and an added request.
+  The ones that ask the world about a block or a chest are played on Java only so far.
+
+### Fixed
+
+- **A gym run the model's host never answered is no longer a failed run.** When the host was busy or the request
+  hung, the agent said so and waited to be asked again, the scenario's time ran out, and the run was scored as
+  the model's failure. It is now an `error`, which counts for nothing. See [docs/gym.md](docs/gym.md).
+- **Traces of gpt-oss and Gemma are no longer marked as OpenAI's and Google's closed models are.** Played on
+  someone else's host, as `openai/gpt-oss…` or `google/gemma…`, they are `unknown` until a training rule of yours
+  names them, like any open-weight model. See [docs/training-traces.md](docs/training-traces.md).
+- **A bot that says it will do something and then only waits no longer stands there for good.** In Brain mode, a
+  Brain that answered a request with "I'll look around first" and a `wait` had started nothing, its words reached
+  nobody, and nothing would wake it until the player spoke again. It is now told so once, and gives the job.
+- **The answer to a finished job is no longer lost.** In Brain mode, a Brain that wrote its answer beside a `wait`,
+  where it should have used `say`, had sent it to nobody: asked what a chest holds, the bot looked and said
+  nothing. It is now told once that its words were not sent, also when the same reply stops the job or an
+  earlier step of the turn did something else.
+
+## [2.2.0] - 2026-12-22
+
+Minecraft Java Edition 26.4, now what the bot plays by default. It knows what the ice caves can do to it:
+brittle ice that gives way, icicles its own torches bring down, the frostbite and its ice balls, and Freezing.
+26.3 is still played when the settings name it. A world moved from 26.3 to 26.4 is a new one to the bot's memory
+unless `world_id` names the old one. In the full live round all 144 trips arrived and nobody died; 124 of 126
+scenes passed. The two that failed: on Bedrock, a cut sugar cane that flew where there was no way to it, and on
+Java, one crafting table the server refused, which did not come back in some 370 more placements.
 
 ### Added
 
@@ -284,47 +320,13 @@ left open behind it, did in a later round, and its cause is not known yet. It is
 - **A walk goes round the ground under a lit icicle.** A step under a hanging icicle the bot has seen, lit to 5
   or more by a torch, a lantern or lava it has seen, costs about ten blocks of walking on top, as a step onto
   magma does: the bot passes under one only where there is no other way.
-- **DeepInfra as a model provider.** A profile names one of its hosted open models as
-  `deepinfra/<owner>/<model>`, with `DEEPINFRA_API_KEY` in `keys.json`. It works for chat, tool calling (so Brain
-  mode), pictures and embeddings, and a training trace names its host. See [docs/models.md](docs/models.md).
-- **The gym keeps no trace of a model that may never be trained on.** A run whose model a training rule
-  forbids (the built-in rules name OpenAI's, Anthropic's and Google's) leaves its numbers in the round's results
-  and its trace is deleted; a model no rule names keeps its traces as before. A run's numbers now include its
-  cached and cache-write tokens and the time nine answers in ten came within. See [docs/gym.md](docs/gym.md).
-- **The gym takes training rules for a round**, `--rules=<file.json>`, so a round played by a model whose terms
-  you have read leaves traces marked usable without `settings.js` saying so for every agent. See
-  [docs/gym.md](docs/gym.md).
-- **Ten more gym scenarios,** 22 in all: smelting, taking from a chest and finding a thing among two, three
-  where what the player says does not match what the bot has (one item short, no tool for the job, a thing
-  that cannot be made), two things asked at once, and two longer chains, the longest from bare hands to an iron
-  pickaxe. See [docs/gym.md](docs/gym.md).
-- **Gym scenarios can check the world and have the player speak twice.** A check may ask where the bot stands,
-  what a block is and what a chest holds, and a scenario may have the player say something more once the work
-  is under way. Seven scenarios use them, 29 in all: putting things in a chest, placing a block and building
-  a small wall where asked, going to a spot and coming back, a change of mind mid-task and an added request.
-  The ones that ask the world about a block or a chest are played on Java only so far.
 
 ### Changed
 
-- **One branch plays both editions.** `framework` plays Java Edition as before, and one setting,
-  `"minecraft_edition": "bedrock"`, makes it play Bedrock Edition. `minecraft_version` and `port` in
-  `settings.js` now come as `null`, which follows the edition: `"26.4"` and port 55916 on Java Edition, and the
-  server's own version (`"auto"`) and port 19132 on Bedrock Edition. A version or a port you set is used as it is,
-  so a `settings.js` from an earlier release works unchanged. MindServer follows the edition too: its new-agent
-  form leaves the port empty, where it showed 55916, and an agent made without a port gets its edition's.
-- **Version numbers are plain,** one number for both editions (`2.0.0`), where a release was named with a part
-  for each (`1.5.0-bedrock.1.5.0`). Earlier releases keep their names and tags.
-- **A release's notes come from `CHANGELOG.md` alone,** with no "Bedrock library pins" section after them.
-  `CHANGELOG-bedrock.md`, the `framework-bedrock` branch's record of those pins, is kept here as a closed record.
-- **Asking for Bedrock Edition without its libraries installed** says to run `SKIP_BUILD=1 npm install`, where
-  it said to check out the Bedrock branch.
-- **Install with `SKIP_BUILD=1 npm install`:** the Bedrock transport is installed too, and its native part needs
-  CMake to build otherwise.
-- **Both editions install the same libraries, and they speak Java Edition 26.4.** Each Minecraft library this fork
-  changes is installed from a release tag of its own fork (`v<version>-int.<n>`), which carries the Java and the
-  Bedrock work together ([how](docs/library-forks.md), [list](docs/core-hooks.md#dependencies-pinned-to-a-branch)).
-  This fork's own library fixes moved out of `patches/` into the forks: the climbable trapdoor, Bedrock's dig, and
-  the Bedrock placement clicked again after a pickup. The new versions change a few things on 26.3 servers too:
+- **The libraries under the bot are the ones that speak Java Edition 26.4,** still from this fork's library
+  forks, pinned by tag: mineflayer, the protocol, the game data, chunks and physics move up, and
+  `prismarine-item` and `prismarine-windows` join them, since 26.4 changed how items and windows are sent
+  ([list](docs/core-hooks.md#dependencies-pinned-to-a-branch)). They change a few things on 26.3 servers too:
   - A hit knocks the bot back, as it does a player. Since Java Edition 1.21.9 the libraries read every speed
     the server sent as next to nothing, so a bot stood where it was when hit, and saw every mob and arrow as
     standing still.
@@ -333,10 +335,6 @@ left open behind it, did in a later round, and its cause is not known yet. It is
     bot's next hit.
   - The light the bot reads off a block is the block's own. Sky light and block light were read in the wrong
     byte order on every Java version.
-- **The pathfinder fork is built on PrismarineJS's `master`** (`v2.4.5-int.3`), where it was built on the
-  2.4.5 release. The bot walks the same: Mindcraft-CE's patch had already carried `master`'s changes, so the
-  patch here drops the parts `master` has. A fix cut from `master` can now be merged into the fork like in
-  every other library fork.
 - **The live tests start the server jar of the game version they play.** `MC_TEST_SERVER_JAR` is set once on a
   machine, so it went on naming one version's jar when the tests moved to the next, or when a run asked for
   another with `MC_TEST_VERSION`, and the bot was turned away at login. A jar whose file name gives another
@@ -355,16 +353,6 @@ left open behind it, did in a later round, and its cause is not known yet. It is
   world whose spawn is 0, 0, as every flat one's is, goes by its port as well. A world moved from 26.3 to 26.4
   starts with an empty memory unless `world_id` names the old one
   ([how](docs/world-memory.md)).
-- **A start no longer prints a leak warning for the bot's own modules.** Node warns at the eleventh listener of an
-  event, and the bot's physics tick has more than that, every one of them taken off again by the kernel. Those no
-  longer count toward it, so a warning that does come means something.
-
-### Removed
-
-- **The `framework-bedrock` branch.** It was `framework` with Bedrock's libraries and defaults. If you were on it:
-  switch the checkout to `framework` (`git switch framework`, then `git pull`), run `SKIP_BUILD=1 npm install`, and
-  set `"minecraft_edition": "bedrock"` in `settings.js`. Its last commit stays reachable under the tag
-  `framework-bedrock-last`.
 
 ### Fixed
 
@@ -379,6 +367,23 @@ left open behind it, did in a later round, and its cause is not known yet. It is
 - **A fight no longer ends because its mob stepped back.** The bot turned to a mob in reach and swung, and when
   the mob had moved out of reach during the turn, the refused swing ended the whole fight. It now goes after the
   mob. Both editions, any game version.
+
+## [2.1.0] - 2026-12-22
+
+Falls, mostly on Bedrock Edition. Sneaking at an edge now holds the bot there, a landing on the lip of a cliff
+no longer slides off it, a jump nobody asked for is gone, and digging down no longer steps through a sulfur
+cave's roof. A block placed right after a pickup goes in. And the pathfinder comes from its upstream's `master`,
+which changes no walk. In the full live round every scene passed on both editions and nobody died; two trips of
+142 ran out of time, one climbing out of a cave on Bedrock and one in a flooded pit on Java, both spots older
+releases get stuck in too.
+
+### Fixed
+
+- **On Bedrock, a block placed right after picking one up is no longer refused.** A Bedrock server takes a
+  placement only when the stack the bot says it holds matches its own, and a click made while a pickup was
+  still adding to that stack was refused: the first block of a pillar built just after digging one down failed
+  with "Server refused to place". The click now goes again once the stack stands still. The fix is in the
+  mineflayer fork (since its `v4.39.0-int.2`).
 - **On Bedrock, sneaking holds the bot at an edge.** A Bedrock server gives a player's position from the feet
   up to 1.62, sneaking or not, and the bot read it by its eyes, which are lower while it sneaks. So each time
   the server put the bot's position right, about every 16 ticks of sneaking, the bot rose a third of a block
@@ -404,6 +409,47 @@ left open behind it, did in a later round, and its cause is not known yet. It is
   missing from the list of what a world makes by itself, so under good-neighbor rules the bot would not dig
   them without asking. World memory also takes a sulfur spike that grew or fell for what it is, as it does
   pointed dripstone, not for something a player put there.
+
+### Changed
+
+- **The pathfinder fork is built on PrismarineJS's `master`** (`v2.4.5-int.2`), where it was built on the
+  2.4.5 release. The bot walks the same: Mindcraft-CE's patch had already carried `master`'s changes, so the
+  patch here drops the parts `master` has. A fix cut from `master` can now be merged into the fork like in
+  every other library fork.
+
+## [2.0.0] - 2026-12-21
+
+One branch now plays both editions. `main` plays Java Edition as before, and one setting,
+`"minecraft_edition": "bedrock"`, makes it play Bedrock Edition; the `bedrock` branch goes away. Version numbers
+become plain: one number for both editions. Five fixes come with it, four of them to Brain mode and to placing
+and collecting, found while playing models in the gym. The full live round passed on both editions but for one
+Bedrock scene, the first block of a pillar built right after digging one down, whose fix is a library change
+in the next release.
+
+### Changed
+
+- **`minecraft_edition` alone switches a setup between editions.** `minecraft_version` and `port` in
+  `settings.js` now come as `null`, which follows the edition: `"26.3"` and port 55916 on Java Edition, as
+  before, and the server's own version (`"auto"`) and port 19132 on Bedrock Edition. A version or a port you
+  set is used as it is, so a `settings.js` from an earlier release works unchanged. MindServer follows the
+  edition too: its new-agent form leaves the port empty, where it showed 55916, and an agent made without a
+  port gets its edition's.
+- **Version numbers are plain,** one number for both editions (`2.0.0`), where a release was named with a part
+  for each (`1.54.2-bedrock.1.57.2`). Earlier releases keep their names and tags.
+- **A release's notes come from `CHANGELOG.md` alone,** with no "Bedrock library pins" section after them.
+  `CHANGELOG-bedrock.md`, the `bedrock` branch's record of those pins, is kept here as a closed record.
+- **Asking for Bedrock Edition without its libraries installed** says to run `SKIP_BUILD=1 npm install`, where
+  it said to check out the `bedrock` branch.
+
+### Removed
+
+- **The `bedrock` branch.** It was `main` with Bedrock's defaults in `settings.js`, on the same libraries since
+  1.54.2. If you were on it: switch the checkout to `main` (`git switch main`, then `git pull`) and set
+  `"minecraft_edition": "bedrock"` in `settings.js`. Nothing needs installing again. Its last commit stays
+  reachable under the tag `bedrock-last`.
+
+### Fixed
+
 - **Placing a block where the bot stands no longer costs it a cobblestone or a dirt.** The bot steps back from
   the spot first, and the pathfinder was free to build that step with a block from the bag, set down beside the
   spot. A bot told to place its crafting table with three cobblestone in the bag was left with two about half
@@ -420,187 +466,145 @@ left open behind it, did in a later round, and its cause is not known yet. It is
   crafting_table found nearby", of a table it had just set down. A model told that went looking for another,
   and one ended up setting down the chest it was asked to keep. It now names the block and the reason, in the
   words a refused dig uses.
-- **A gym run the model's host never answered is no longer a failed run.** When the host was busy or the request
-  hung, the agent said so and waited to be asked again, the scenario's time ran out, and the run was scored as
-  the model's failure. It is now an `error`, which counts for nothing. See [docs/gym.md](docs/gym.md).
-- **Traces of gpt-oss and Gemma are no longer marked as OpenAI's and Google's closed models are.** Played on
-  someone else's host, as `openai/gpt-oss…` or `google/gemma…`, they are `unknown` until a training rule of yours
-  names them, like any open-weight model. See [docs/training-traces.md](docs/training-traces.md).
-- **A bot that says it will do something and then only waits no longer stands there for good.** In Brain mode, a
-  Brain that answered a request with "I'll look around first" and a `wait` had started nothing, its words reached
-  nobody, and nothing would wake it until the player spoke again. It is now told so once, and gives the job.
-- **The answer to a finished job is no longer lost.** In Brain mode, a Brain that wrote its answer beside a `wait`,
-  where it should have used `say`, had sent it to nobody: asked what a chest holds, the bot looked and said
-  nothing. It is now told once that its words were not sent, also when the same reply stops the job or an
-  earlier step of the turn did something else.
+- **The bot no longer slides down a ladder while it turns to click something.** With fair play's turning speed,
+  the walk's click on a shut trapdoor over a ladder turns the head up to the hatch first, about a second, and
+  the walk holds no key while a click waits: the bot slid two blocks down the ladder, out of the climb it had
+  planned, and now and then ended with "No path to the goal" (on Bedrock Edition, 2 runs in 26). Hanging on a
+  ladder or a vine with no key held, it now holds sneak through a turn, as a player holds on, and lets go when
+  the turn ends or it starts to climb.
 
-## [1.5.0-bedrock.1.5.0] - 2026-12-21
+## [1.54.2-bedrock.1.57.2] - 2026-12-21
 
-The main line's releases from 1.52.2-bedrock.1.55.0 to 1.54.1-bedrock.1.57.1, made again on this line: Bedrock
-1.26.70, training traces and the gym, and Mindcraft-CE through its commit `8aa43f5b`, which took in the original
-Mindcraft's newer skills (#236) with their review fixes (#242): the bow, the combat decision in the modes,
-reflexes on the physics tick, a new MindServer page with sessions, a firehose and each bot's history, and a code
-sandbox. Each came in as a module or through the kernel's points; nothing was kept in main's shape for its own
-sake. Also fixed while porting: a ladder up through a shut trapdoor, a long walk that went back and forth between
-its corridor and an old trail, and on Bedrock, a block placed while the bot picks up more of it. It is built on
-Mindcraft-CE's commit `8aa43f5b`.
+The Minecraft libraries move to one set for both editions: each is installed from a release tag of this fork's
+own copy of it, which carries the Java and the Bedrock work together, so `main` and `bedrock` pin the same
+libraries and differ only in their defaults. The bot plays the same: the full live round on the new libraries
+passed on both editions, with two known Bedrock misses (a pillar step, and a `highland` trip stuck in a hollow).
+
+### Changed
+
+- **Both editions install the same libraries.** Each Minecraft library this fork changes is installed from a
+  release tag of its `lantern-eight` fork's `integration` branch (`v<version>-int.<n>`), where before `main`
+  pinned one commit for Java Edition and `bedrock` another for Bedrock, kept equal by hand. The bot plays the
+  same; `main` and `bedrock` now differ only in their defaults. Each fork's `FORK.md` lists what it carries and
+  its pull requests upstream, and [docs/library-forks.md](docs/library-forks.md) says how the forks are kept.
+- **This fork's own library fixes moved out of `patches/`** into the forks: the climbable trapdoor fix in
+  prismarine-physics. Mindcraft-CE's patches stay, made again for the new pins.
+- **Install with `SKIP_BUILD=1 npm install`** on both branches, since `main` now installs the Bedrock transport
+  too, whose native part needs CMake to build otherwise.
+
+## [1.54.1-bedrock.1.57.1] - 2026-12-19
+
+Updating a checkout to 1.54.0 removed its `server_data` folder, to put a link tracked by mistake in its place.
+This release takes the link out and keeps `server_data` and the training traces out of git's way. It changes no
+code the bot runs, so it has no perception bench or route round of its own: 1.54.0's are the last.
+
+### Fixed
+
+- **Updating to 1.54.0 removed a checkout's `server_data` folder.** 1.54.0 tracked a link named `server_data` by
+  mistake, and git removed the folder, which it ignores and so counts as expendable, to put the link in its place:
+  the live tests' rounds, route maps and caches went with it. The link is gone, and git ignores `server_data` and
+  `training` by name, whether each is a folder or a link, so nothing can be tracked over the training traces either.
+  A test fails if anything is tracked there, or if any tracked file is a link.
+
+## [1.54.0-bedrock.1.57.0] - 2026-12-19
+
+Mindcraft-CE's changes through its commit `8aa43f5b`: its integration of the original Mindcraft's improvements
+(#236) with the review fixes offered back for it (#242), Minecraft 26.1 support (#234), fixes to tool loops and
+goal retries (#241), and its refreshed guides. They come in as one design with this fork's own: one runner for
+generated code, one owner for the shield, Mindcraft-CE's `goToSurface` and staircase with this fork's looking, and
+Mindcraft-CE's pathfinder fixes on this fork's pathfinder. Doors, gates and trapdoors of every kind are opened on
+the way, and on Bedrock a dig keeps the pace of the moment.
 
 ### Added
 
-- **Mindcraft-CE's skills from its integration of the original Mindcraft (#236, with its review fixes #242 and
-  #241).** The bow (archers, flyers and a duel at range), towering up out of a fight, getting away from enemies,
-  escaping lava, swimming up for air or to the shore, eating to heal, filling a box (`!fillBlocks`), breaking one
-  block (`!breakBlockAt`), reading a block's state (`!blockAt`) and a box of blocks (`!scanBlocks`), a follow for
-  a number of seconds, `!stay` that still defends itself unless told `strict`, `!attack` for several in a row,
-  and `!entities` with each entity's id and place. All of them read the world through the bot's world queries,
-  so fair play holds them to what the bot sees.
+- **Good-neighbor rules cover the bow.** As a bow is let go, the arrow's flight is worked out from the bot's aim
+  and draw; with a player or a mob left alone first in its way, the draw is put down and no arrow flies. The
+  bow skills pick only mobs the bot may attack. See [docs/good-neighbor.md](docs/good-neighbor.md).
+- **The fight shoots back with a bow.** With a bow and arrows, the threat reflexes' fight takes Mindcraft-CE's
+  shots: an archer up out of reach or more than the bot's gear takes on, and a ghast, a blaze or a phantom, shot
+  from where the bot stands instead of hidden from. It also swipes at a slime or a magma cube in reach, and puts
+  a sword in hand with phantoms about and no bow. See [docs/threat-reflexes.md](docs/threat-reflexes.md#the-fight).
 - **A ladder up through a shut trapdoor is climbed.** The walk clicks the hatch open from the rung under it and
   climbs on through, where it used to dig the trapdoor out of its way. On a server of 1.21 or newer the bot used
   to fall back from the top rung under an open hatch, every time: the physics' rule that an open trapdoor over a
   ladder is climbed like the ladder stopped at 1.20, and its list of trapdoors at cherry. It works on Bedrock too,
   whose oak trapdoor is plain `trapdoor` and keeps its state as `open_bit` and `direction`. See
   [patches/README.md](patches/README.md#prismarine-physics-1111).
-- **Mindcraft-CE's combat decision in the modes.** What to do about the enemies around the bot is worked out once
-  a round of the modes and handed to the mode it falls to: `self_preservation` gets the bot away when it is too
-  hurt or has nothing to fight with, `self_defense` fights what has come near and shoots what is in sight, and the
-  new `aggression` mode (off unless a profile turns it on) goes out to an archer it can walk to, or builds up out
-  of a pack's reach. A busy bot hits what is in reach in passing, with its weapon only while nothing else has its
-  hand. With the threat reflexes on, their fight, mob reflex and creeper reflex keep those parts, and the plans
-  are made for `aggression` alone. Each bot keeps its own plans: bots that share a process no longer reset each
-  other's.
-- **Mindcraft-CE's reflexes on the physics tick, on both editions.** Whatever else is moving it, the bot bats a
-  ghast's fireball back at the ghast, hits a phantom that swoops into reach, is not carried into lava, keeps the
-  sneak held at a bridge's edge until there is ground under it, and climbs out of a composter, cauldron or hopper
-  it fell into. With a shield in the off hand and the threat reflexes off, it raises the shield and turns to
-  what is shot at it; the threat reflexes' own shield has the job when they are on, and the two never fight over
-  it. A meal, a drawn bow and a raised shield are one use of the hand at a time, so a meal doesn't drop the
-  shield mid-block, a hit in passing doesn't swap the item out of a meal, and a bow drawn with the shield up
-  lowers it first.
-- **Good-neighbor rules cover the bow.** As a bow is let go, the arrow's flight is worked out from the bot's aim
-  and draw; with a player or a mob left alone first in its way, the draw is put down and no arrow flies, on both
-  editions. The bow skills and Mindcraft-CE's combat decision pick only mobs the bot may attack. The guard stands
-  in the band of the let-go's pipeline, so it holds for every shot, a skill's, a mode's or model-written code's.
-  See [docs/good-neighbor.md](docs/good-neighbor.md).
-- **The fight shoots back with a bow.** With a bow and arrows, the threat reflexes' fight takes Mindcraft-CE's
-  shots: an archer up out of reach or more than the bot's gear takes on, and a ghast, a blaze or a phantom, shot
-  from where the bot stands instead of hidden from. It also swipes at a slime or a magma cube in reach, and puts
-  a sword in hand with phantoms about and no bow, swapping only while nothing else has the bot's hand. See
-  [docs/threat-reflexes.md](docs/threat-reflexes.md#the-fight).
-- **Doors and trapdoors a skill opened are shut behind the bot too.** Good neighbor's gate closer, which shut
-  only the gates and doors a walk opened, now also shuts trapdoors, and doors a skill or model-written code
-  opened: once the bot is through and out of the doorway, from within reach and never on someone in it, or after a
-  while when it never went through. It takes Mindcraft-CE's `door_closing` mode for this, under that name, so a
-  profile's `door_closing` turns the bot's shutting on and off; CE's going round shutting what others left open
-  is left out, as a gate may stand open on purpose. What the bot opened is learned by watching its clicks, not by
-  replacing `bot.activateBlock`. See [docs/good-neighbor.md](docs/good-neighbor.md#gates-and-doors).
-- **A `restrict_to_inventory` setting.** In cheat or creative mode the bot places only blocks it carries, as in
-  survival; a profile can set it for one bot.
-- **A `claude-code` model api** (Mindcraft-CE #236): requests go through the signed-in Claude Code CLI, billed
-  to its plan instead of an API key, with the CLI's tools, settings and MCP servers off and no credentials
-  passed to it. `profiles/claude_code.json` uses it, and `settings.js` lists it.
-- **Mindcraft-CE's new MindServer page** (#236, #242). Sessions: the running agents and everything they keep on
-  disk, saved under a name (`sessions/`, ignored by git) and loaded again later, with autosave; a folder a load
-  replaces is moved aside, never deleted. A firehose of all the agents said, searchable (`firehose.html`), and
-  each bot's whole history across its runs, with the time of each turn (`history.html`). On each agent's card,
-  a form for every command the agent has, built from its own list, so a module's commands are there too, and
-  its result; its modes, switched without a word in chat; what the model is shown now, with the last system
-  prompt; and whether the browser view started, with why it didn't. Agents can be made stopped and connected
-  later. A refused action is said on the card, and the settings form checks each field's type before it sends.
-- **Training traces**, on by default (`training` in `settings.js`). Each run of a bot records every model request
-  as the model was given it, every reply as it came back, and what happened in the game around them (tool
-  results, the Brain's directives and how they ended, goals, deaths, chat) under `training/<name>/`, in files
-  made for a program to read. A run notes whether its model endpoints' replies may be used to train another
-  model, by rules you set; nothing is allowed until a rule says so. API keys are never written, nothing is sent
-  anywhere, and a recording that fails never stops the bot. The recorder is the module `training`, and a run
-  names the release line that made it (`fork.line`, trace schema 2). See
-  [docs/training-traces.md](docs/training-traces.md).
-- **The gym** (`node tests/live/gym.js`, [docs/gym.md](docs/gym.md)): a model plays a set of small scenarios as the
-  whole agent on a throwaway server, a program checks each one, and the round is a table of how many passed, how
-  long they took and what they cost. Each run is recorded as a training trace with its verdict beside it.
-  Without a profile it plays recorded replies and costs nothing.
-- **For module authors: points for what the agent asks of its models, what it says, and its hand.** A module
-  can stand round each request a model is sent (`MODEL_CALL`) and each typed decision (`DECISION`), see what the
-  usage meter counts of each answer (`MODEL_USAGE`), and see or keep back what the bot says, to whom and where it
-  went (`REPLY`). Letting go of the item in use (`DEACTIVATE_ITEM`, band `protect`) and eating the food in hand
-  (`CONSUME`) are pipelines, and the record of what the hand is busy with stands in a `hand` band of
-  `ACTIVATE_ITEM`, `CONSUME` and `EAT`. Mindcraft-CE's combat decision asks `COMBAT_TAKEN` which of its answers
-  a module gives instead, and its arrow watch asks `SHIELD_BEARER` whether a module raises the shield. A
-  module's `end` handler is told why the agent is ending (`{ reason, code }`): the words it was stopped with, or
-  the exit code. See [docs/framework.md](docs/framework.md#every-point).
 
 ### Changed
 
 - **Setup and configuration are Mindcraft-CE's new guides.** `docs/setup.md`, the fork's copy of Mindcraft-CE's
   old setup guide, is gone: [docs/README.md](docs/README.md) lists the guides that replace it (getting started,
   models, profiles, running, configuration), with this fork's game versions and a pointer to Bedrock.
-- **An agent's output is kept in `bots/<name>/output.log`** as well as shown in the console, with a line at each
-  start and end, and the last lines a crashing process printed come before the line that says it exited
-  (Mindcraft-CE #236, #242). A start can carry a note (`-q`) that goes into the bot's behavior log without
-  prompting it; a restart says what was set for it once, or that it was restarted. A start-up message is no
-  longer lost when the bot last talked to another bot that is not in the game yet. The program works from the
-  project's folder wherever it was started from, and an agent process that exits with a code above 1 no longer
-  ends the whole MindServer (that was the task runner's).
-- **What players say comes in one way, in order, and chat said in a row is answered once** (Mindcraft-CE #242).
-  In-game chat, whispers and chat from the MindServer page each pass the agent's intake once, in the order they
-  were said, and go into history at once; the model answers `listen_cooldown` milliseconds (1000 by default; 0
-  answers each at once) after the first message, once, for all of them. A typed `!command` runs at once, and it
-  or a `!stop` from anywhere drops an answer still waiting, so an older message is never answered after a newer
-  stop. A command someone else runs on the bot is in the behavior log the model reads next. Another player's
-  command feedback (`[Steve: Set the time to 1000]`) is no longer taken for chat.
-- **For module authors: `MESSAGE` is offered what comes in, and the agent's turn is `TURN`.** `MESSAGE` now runs
-  once where a message comes in, as a run pipeline with the one band `answer`: in `receiveMessage` for a
-  player's chat, translated, before history and the cooldown, and in `handleMessage` for the rest. A module that
-  takes a message (good neighbor's grants and leaves to hunt, world memory's shared waypoints) keeps it out of
-  history as well as from the model, and a grant typed without its `!` is taken too. Its `turn` band is the new
-  pipeline `TURN`, round `answerMessage` and `runUserCommand`, where who asked is kept: an answer that waited on
-  the cooldown, and a command run from the MindServer page, know whose they are. Neither wraps an agent method
-  any more.
-- **The bot's memory is summarized in the background, and kept longer** (Mindcraft-CE #236, #242). The oldest
-  three quarters of the conversation are summarized once `max_messages` is reached, one summary at a time, and
-  stay in what the model reads until their summary is stored, so a failed or empty summary loses nothing. The
-  summary may be `max_memory_chars` long (4000 by default, where it was 500), and the prompt says so. Each turn
-  keeps the time it was said in the saved history, and full-history files have ISO names. Places saved with
-  `!rememberHere` are saved with the history and come back with it, and a place can't be named `__proto__` or
-  the like.
-- **A mode the bot turns on or off itself is told to the MindServer** (`!setMode`, Mindcraft-CE #236), so the
-  page can keep it for the next start; a place saved with `!rememberHere` is written at once; and a Brain agent
-  told `!goal` is told that goals are not used in Brain mode, where nothing would have read it (#241).
-- **A meal waits for a fight to be over** (Mindcraft-CE #236). While the bot is fighting or attacking, or a
-  hostile is within six blocks, the tick reflexes hold auto-eat back unless the bot is starving (food 6 or less).
-  It is a new band of `EAT`, `moment`, outside `share` and `hand`, so a module can hold meals back for reasons of
-  its own the same way.
-- **What the bot says in the game is cut at `max_ingame_chat_chars`** (1000 by default; 0 keeps it whole), and the
-  MindServer page still shows all of it, with `only_chat_with` too (Mindcraft-CE #236). `getStatus()` says whether
-  the agent is acting, thinking (waiting on the model) or working on its goal.
-- **A command waits for the bot to save itself, or for a fight, before it takes over** (Mindcraft-CE #236, #242).
-  Given while `self_preservation` gets the bot to air, out of lava or away, it starts when that is done (twelve
-  seconds at most); given during a fight, when the fight ends (eight seconds at most). An attack command takes a
-  fight over at once, unless the shield is up to a creeper (two and a half seconds at most then). The modes
-  ranked above the one waited for still look after the bot meanwhile and may cut in ahead of the command; the
-  others wait with it. The bot is not idle while a command waits to start, so no idle mode or resumed action
-  slips into the gap, and the model is not told its last action was interrupted when its next command is already
-  on the way. The modes an action paused come back however it ended, and a long action's output folds repeated
-  lines before its middle is cut.
+- **Each release's route round and perception bench result is a file of its own.** They were kept in one file
+  each that grew with every release: the routes' was 745 KB. Now `tests/live/route_results/` and
+  `tests/live/perception_bench_results/` hold a file named after each release, so a release adds two files, and
+  the records are read in release order.
 - **`!goToSurface` is Mindcraft-CE's, with this fork's looking and pit check.** It finds the ground level in the
   columns around the bot, so the top of water and the Nether's floor under its roof count, and it still looks up
   the column before it judges, waits to land, and climbs out of a pit its climb dug instead of calling it the
-  surface. This line's own column climb is gone. In a sealed cave under fair play, where all it knows of the rock
+  surface. This fork's own column climb is gone. In a sealed cave under fair play, where all it knows of the rock
   is the roof, it climbs instead of taking the roofs' level for the ground, nor the floor of a cave two high whose
   roof it hasn't seen yet; and from the top step of its stairs, a block down in the hilltop, it steps up onto the
   top.
 - **Under fair play, `!digDown` digs Mindcraft-CE's staircase.** It is the one `goToPosition` digs toward a goal
   far below, aimed the way the bot faces: water or lava it uncovers it steps aside from, closing lava off with a
-  block when it has one, where this line's own staircase stopped. This line's staircase is gone, and fair play
-  answers a yes or no slot (`DIG_DOWN_STAIRS`) where it handed over a way of digging (`DIG_DOWN_WAY`).
-- **Each release's route-round and perception-bench records are a file of their own**
-  (`tests/live/route_results/`, `tests/live/perception_bench_results/`), where they were one file each that every
-  release rewrote. This line's files are named by its tag (`framework-v1.4.1-bedrock.1.4.1.json`) and are read
-  after the main line's records this line grew from, so a release is compared with this line's last one, and a
-  route's counts are still judged against every release before.
+  block when it has one, where this fork's own staircase stopped. This fork's staircase is gone.
+- **Generated code runs through one runner.** Mindcraft-CE's code now compiles through `compile(src)`, which
+  hands back the function to run; under fair play that is fair play's runner, which gives the code the fair bot
+  and plain values only, and otherwise Mindcraft-CE's sandbox. Augments compile the same way.
+- **With the threat reflexes on, Mindcraft-CE's combat plans are made for `aggression` alone.** Its getting
+  away from mobs ran in `self_preservation`, ahead of the mob reflex, and took its turn: a skeleton was run
+  from instead of hidden from. Its shots went to `self_defense`, which is the reflexes' fight and never took
+  them. See [docs/threat-reflexes.md](docs/threat-reflexes.md).
+
+### Fixed
+
+- **On Bedrock, a dig keeps the pace of the moment.** A dig took its speed from the instant it began, so a bot at
+  the bottom of a pool that bobbed off it for a tick just then broke a lid of ice five times slower, and drowned
+  under it. Now the break builds up tick by tick, each at the bot's speed then, as a player's client counts it.
+- **Filling a bucket picks a place it can fill from wherever it stops.** Mindcraft-CE's bucket judged a place to
+  stand from its middle, but the walk there stops up to 0.3 off it, and from there the aim ran past the bucket's
+  reach: about one fill in three by a pool failed under fair play. A place now counts by what holds from anywhere
+  the walk may stop, and after a place that gives no aim the bot plans again from what it saw on its way (see
+  [docs/core-hooks.md](docs/core-hooks.md), 77).
 - **Doors, gates and trapdoors of every kind are opened on the way.** The pathfinder knew only the ones on an
   old list, so it dug through a cherry, crimson, copper or bamboo door, gate or hatch, and every oak one on
   Bedrock, where it would have clicked it open. On Bedrock it also read an open door as shut, since Bedrock keeps
   that as `open_bit`. See [patches/README.md](patches/README.md#pathfinder-245).
+- **A Bedrock bot starts again.** Mindcraft-CE's reflexes on the physics tick need the tick loop, which the
+  Bedrock start-up didn't run, so the agent stopped as it logged in.
+- **On Bedrock, Mindcraft-CE's new skills read what a mob shows.** A lit creeper, a drawn bow, a shorn sheep, a
+  lamb, an angered mob and the bot's own air were read from Java's numbered entries, which Bedrock doesn't have:
+  shearing failed, and the bot never ran out of air. They are asked of the edition seam now, and a drowned
+  drawing back its trident counts as about to throw on Java.
+- **A bot sunk in powder snow climbs out by digging.** A walk that may not dig planned a step up out of the
+  snow, which a body in it can't take, and stopped there with no path. It now plans no such step, so the walk
+  that may dig is the one taken.
+- **A walk digs where it must again.** Mindcraft-CE's walks first look for a way that breaks no blocks, and
+  keep to that once found: a bot buried in gravel climbed out on top of the rock and could not get down, and one
+  walked round a whole field of deep snow. With this fork's legs, the walk plans as before, with farmland priced
+  and the good-neighbor rule keeping builds standing. The same goes for a goal far below: the legs' walk goes
+  first, and Mindcraft-CE's staircase is dug only when that walk fails.
+- **On Bedrock, the shield stops arrows again.** Mindcraft-CE's own watch for arrows raised and turned the
+  shield as well as the threat reflexes, and each undid what the other had done. With the threat reflexes on,
+  theirs is the one that raises it.
+- **A box filled by hand under fair play is filled whole.** Mindcraft-CE's `fillBlocks` set blocks down the
+  same order whichever side the bot stood on, and one placed near the bot hid the face the next behind it went
+  against: half a box was filled. Each layer now starts with the cells farthest from the bot.
+- **On Bedrock, a hurt bot eats to heal.** Mindcraft-CE's eating when hurt and not full looked for food in the
+  game data's food table, which Bedrock's game data doesn't have: the bot sat at half health with bread in its
+  pack. The food table is asked of the edition seam.
+- **On Bedrock, putting away and sorting know every food.** What to keep on the bot and which chest group food
+  goes in were read from the game data's food table, which Bedrock's doesn't have, so only a short built-in
+  list counted as food there. They ask the edition seam now, as everything else that needs the table does.
+- **Under fair play, a dig down toward a goal far below looks where it digs.** Mindcraft-CE's staircase read
+  the block under its next step without turning to it, which only a bot that sees all round can do: through a
+  player's view it stopped at once, saying lava, water or a drop was on every side. It looks down at each cell
+  before it digs it or steps onto it now.
+- **With fair play off, the bot fights hand to hand again.** The fight's sprint at a mob read the cells on the
+  way as plain spots, which only fair play's reads took: with it off, each fight failed and began again without
+  a swing, and a bot with a sword died to one skeleton. The bot's own reads take a plain spot now too.
 - **Mindcraft-CE's pathfinder fixes are on this fork's pathfinder too.** This fork pins a pathfinder of its own,
   so Mindcraft-CE's fixes to its copy are ported onto it:
   - A stop that can't reach the next node is forced after a second, and ends the dig or placement under way. A
@@ -612,141 +616,50 @@ Mindcraft-CE's commit `8aa43f5b`.
   - Hoppers, composters and cauldrons are a floor the bot sinks into, priced so a path goes round one. They
     were planned as empty space, so a bot crossing one dug it out of the floor.
   - Pillars and bridges are built with dirt and cobblestone, never with blocks the bot is collecting.
-  - A landing on farmland is priced in the pathfinder itself. With this fork's legs on, the price of a landing
-    is the pathfinder's (about sixty blocks of walking, from thirty), and a jump up onto farmland, which can't
-    trample it, is no longer priced.
+  - A landing on farmland is priced in the pathfinder itself, so Mindcraft-CE's way round a field works with
+    this fork's legs off too. With them on, the price of a landing is the pathfinder's (about sixty blocks of
+    walking, from thirty), and a jump up onto farmland, which can't trample it, is no longer priced.
   - No dig or placement starts while a dropped path's placement is still unanswered, so two requests to the
     server don't overlap.
   - A dig that leaves water (ice over water, a waterlogged block) is finished, not aborted after five seconds,
     and a block on the path that is water by the time the bot gets there is passed by. The bot used to stop a
     block short of the goal there.
-- The camera's viewer meshes the world with one worker: each keeps its own copy of the world and block data,
-  about 350 MB.
-- Git ignores `training`, where training traces are written, by name, whether it is a folder or a link, as it
-  already did `server_data`: a tracked file or link of that name would have git remove the traces on the next
-  checkout. A test fails if anything is tracked at either path, if any tracked file is a link, or if either name
-  stops being ignored.
-- `installFairPlay`, for a test, a live scene or a host of its own, sets fair play up alone, as each module's
-  installer does; `runTogether` sets it up with world memory and routing, as a start does
-  (`tests/helpers/fair_play_at_start.js` for the tests and scenes). Fair play set up on a bot whose world memory
-  was opened before it, under no rules of sight, now says so and doesn't start, where before it ran unwired and
-  the bot's searches read the whole world.
-- Bedrock Edition 1.26.70, the version of Mojang's current Bedrock servers, and its 1.26.71 hotfix. The bot
-  speaks 1.26.70 on the `framework-bedrock` branch, whose pins say what that takes; `minecraft-data` moves to
-  3.120.0 for its game data, still with the 26.3 work and this fork's data fixes merged in. A 1.26.70 server
-  refuses a client that speaks 1.26.60, so the bot could not join one before. The Bedrock unit tests read
-  1.26.70's data, and the Bedrock live tests run on a 1.26.71 server.
-- Under ice, Bedrock's daylight dims by 1, not 3: 1.26.70 changed how much light ice and frosted ice take, and
-  the daylight the bot works out from the blocks follows the game data.
-- **Generated code runs through one runner, in Mindcraft-CE's new sandbox when fair play is off** (Mindcraft-CE
-  #236, #242). `!newAction`, the `executeCode` tool and generated augments all compile through `compile(src)`,
-  which hands back the function to run: under fair play fair play's runner, which gives the code the fair bot
-  and plain values only, and otherwise Mindcraft-CE's sandbox, where everything the code is handed goes through
-  a membrane and it may `require` a short list of packages. Augments are no longer written into `src/` as
-  modules. A code request the bot was stopped during is waited out, a code block cut off mid-answer is said to
-  be, and what the code threw reaches the model without the host calling into it. Under fair play the code
-  still stops at the next statement once its action is stopped, as in the sandbox. The coding prompts name what
-  the runner in force gives (`$CODE_ENV`): the sandbox's `mcData`, `goals` and `require` with fair play off, and
-  not under fair play, whose runner has none of them.
-- **For module authors: `CODE_RUNNER` answers a runner with Mindcraft-CE's `compile()` contract,** and its
-  `gives`, the list of what the code has in scope. With no answer the code runs in Mindcraft-CE's sandbox, one
-  per agent. See [docs/framework.md](docs/framework.md#slots).
-- **A goal is kept through a turn that got nowhere** (Mindcraft-CE #241). Self-prompting no longer stops after
-  three replies without a command: a reply that took no action, a turn whose tools made no progress, a turn the
-  tool loop stopped for going round in circles, and a turn that failed each tell the next prompt what went wrong
-  and wait longer before it (2, 10, 30, then 60 seconds), until a turn makes progress again. The prompt asks for
-  what the bot can use: a `!command`, a native tool and `endGoal`, or with the Brain, its supervision tools.
-- **The native tool loop stops going round in circles** (Mindcraft-CE #241). The same call with the same result,
-  a short cycle of calls, or many calls with nothing gained (no change in the pack, no new place stood on, no
-  block broken) is warned about once, then ends the turn with a word to the player asking for a smaller step.
-  A repeat is known by the tool's own words, so a note a module added under one result does not make it look
-  new. A building inspection is handed to the model as it is, with nothing added under it: its grid is parsed
-  again at each later request, and what the modules have to tell waits for the next result. `breakBlockAt` has
-  its own words in the narration, and `useOn` with a pickaxe says to mine with `collectBlocks` or `breakBlockAt`.
-
-### Fixed
-
-- **On Bedrock, a block placed while the bot picks up more of the same is placed.** The server takes a click
-  only when the held item sent with it matches its own count, and the pickup reaches the server first: digging a
-  dirt pillar down and building it up again, the first block came back refused (on the `framework-bedrock` branch;
-  [patches/README.md](patches/README.md#mineflayer-4390)). The click now goes again once the held stack has
-  settled, as a player clicks again.
-- **A long walk no longer goes back and forth between its corridor and a trail it walked before.** Where a trail
-  the bot laid ends short of something the corridor goes round, the travel guide walked the bot back to that end
-  between legs, as the crow flies nearer the goal, and the next leg set out round again from there: a highland trip
-  spent six minutes so and ran out of time. Once the guide has walked the bot back to where a leg of the trip set
-  out a second time, the rest of the trip keeps to the corridor.
-- **What the MindServer page's user asks for is no player's.** The page sends chat and commands as `ADMIN` when
-  its user gives no name, and a module asking who is behind what the bot does took `ADMIN` for a player: a chest
-  the bot placed, or a build world memory kept, on such a request was put down as `ADMIN`'s, a player no one in the
-  game is. The page's user under that name is now no one: neither a player nor the bot's own idea, so what is
-  made for them has no owner. A player of that name in the game is still a player.
-- **Speech never hands on the MindServer's credentials or API keys** (Mindcraft-CE #236): the text-to-speech
-  and audio players are started without them.
-- **The camera no longer runs the bot out of memory** (Mindcraft-CE #236). The viewer starts a tween for every
-  move of every entity and frees them only when it draws, which it never did with nobody looking: a bot with
-  vision on grew by about 30 MB a minute standing in the open. On a game version the viewer has no block models
-  for, the older look commands draw with the closest set it has, the blocks still read as the server's version.
-- **A camera that cannot start no longer stops the agent,** and one taken off is freed. The older look commands'
-  camera was made without a guard, so an error in it ended the vision module's start, and with it the agent; it
-  is now kept as the reason the look commands give. When the vision module is taken off the agent, its cameras'
-  viewer workers and graphics context are freed with it.
-- **A memory summary that failed is not kept as the summary** (Mindcraft-CE #236). A provider answers a failed
-  request with a reply such as "My brain disconnected, try again.", which the summary took for what to remember;
-  it now counts as a failed request, and the turns stay for the next try.
-- **A picture is sent to the vision model with its prompt once**, as the system prompt, where most providers sent
-  it twice, and a vision request that calls the provider's own text request is counted once against the usage
-  limits (Mindcraft-CE #236).
-- **The code docs find the `!newAction` they are for** when its prompt has parentheses or escaped quotes, or comes
-  as a command block (Mindcraft-CE #236): the docs picked for the code request were picked for a cut-off prompt.
-- **The self-prompting module's clock survives an error, and stops at the agent's end.** One error in the
-  self-prompter's update was thrown out of the clock and reached the process as an uncaught one; it is logged
-  and the clock goes on. As the agent exits the clock stops, so the loop is not started again while the modules
-  save.
-- One error in a mode or a module's tick no longer ends the agent's update loop, and every mode with it; it is
-  logged and the next round runs (Mindcraft-CE #236). A death saves the history at once, so the place of death
-  is kept even if the process ends before the next save, and the reply to a conversation is saved after it is
-  added to the history, where it waited for the next message.
-- **A mode that throws no longer stops the modes after it** for that round, and a mode is found by its own name
-  only: a name like `constructor` is no mode, and a profile's modes can't reach past them.
-- **Filling a bucket picks a place it can fill from wherever it stops.** Mindcraft-CE's bucket judged a place to
-  stand from its middle, but the walk there stops up to 0.3 off it, and from there the aim ran past the bucket's
-  reach: about one fill in three by a pool failed under fair play. A place now counts by what holds from anywhere
-  the walk may stop, and after a place that gives no aim the bot plans again from what it saw on its way.
-- **A box filled by hand under fair play is filled whole.** Mindcraft-CE's `fillBlocks` set blocks down the
-  same order whichever side the bot stood on, and one placed near the bot hid the face the next behind it went
-  against: half a box was filled. Each layer now starts with the cells farthest from the bot.
-- **A walk digs where it must again.** Mindcraft-CE's walks first look for a way that breaks no blocks, and
-  keep to that once found: a bot buried in gravel climbed out on top of the rock and could not get down, and one
-  walked round a whole field of deep snow. With this line's legs, the walk plans as before, with farmland priced
-  and the good-neighbor rule keeping builds standing. The same goes for a goal far below: the legs' walk goes
-  first, and Mindcraft-CE's staircase is dug only when that walk fails.
-- **A bot sunk in powder snow climbs out by digging.** A walk that may not dig planned a step up out of the
-  snow, which a body in it can't take, and stopped there with no path. The legs now plan no such step, so the
-  walk that may dig is the one taken.
-- **Under fair play, a dig down toward a goal far below looks where it digs.** Mindcraft-CE's staircase read
-  the block under its next step without turning to it, which only a bot that sees all round can do. It looks
-  down at each cell before it digs it or steps onto it now.
+  - Mindcraft-CE's reflexes can hold the walk still while an arrow or a fireball comes, and its fight can ask
+    whether the walk is about to dig or build. On this fork's pathfinder both asked for nothing: the walk
+    went on under the reflex, and the fight never stood its ground before a slow way on.
 - **A bot under a lid of ice waits to stand on the bottom before it breaks through.** The drowning reflex
   sinks to the bottom and digs the ice over its head, and dug anyway once it had waited 2.5 s to land. A dig's
   time is fixed as it starts, five times as long off the ground: on Bedrock, where a bot resting on the bottom
   can be counted on the ground a second late, a dig of the ice took 19 s and the bot ran out of air. It now
   waits a little longer when the dig would be that slow, and digs only one that is quick as it will be timed.
-- **Stuck recovery gets its tries again.** Mindcraft-CE's own count of stuck walks would end the walk right after
-  stuck recovery's first try, before it backed out or tried another way. With stuck recovery on (it answers the
-  walk's last resorts), the count is left to it.
-- **World memory is saved when the bot's process dies of an error nothing caught.** The modules are told of
-  the end as the process goes, so a save done at once, as world memory's last one is, is written.
-- An exit that a module's own end reaches again (through `cleanKill`, say) waits for the first one, whose exit
-  code stands; before, the second call's code could get in first.
-- A module whose setup failed is forgotten, so it can be set up again, and modules set up together are all set
-  up or none is: before, the ones set up ahead of the failure stayed on, never told of the world.
-- A kernel is one agent's. A module set up on an agent whose bot already had a kernel made for another object
-  (a test helper handed the bare bot) was handed that object as its agent, and read no profile; it is now
-  refused, with the reason.
-- The world queries a bot reads with nothing answering for it take a plain `{x, y, z}` as well as a `Vec3`, and
-  answer nothing for a bot not in the world yet; an answer with only one of the two block readers (`blockAt`,
-  `believedAt`) answers the other with it too, so neither reads the bot past it.
+- **Stuck recovery gets its tries again.** Mindcraft-CE's own count of stuck walks ended the walk right after
+  stuck recovery's first try, before it backed out or tried another way. With stuck recovery on, the count is
+  left to it.
+- **On Bedrock, a fight knows when its mob dies.** Mindcraft-CE counts a kill only when the bot saw the death,
+  and the watch for deaths wasn't started on Bedrock: every kill was "Lost sight of pig; it may still be alive".
+
+## [1.53.0-bedrock.1.56.0] - 2026-12-18
+
+The first step toward training a model of your own on how this agent plays. Every run of a bot is recorded in a
+form a program can train from, and a gym plays small scenarios with a model as the whole agent and checks each
+one. Two fixes came out of building them: the `vllm` provider starts again, and on Bedrock the bot crafts stone
+tools and a furnace.
+
+### Added
+
+- **Training traces**, on by default (`training` in `settings.js`). Each run of a bot records every model request as the
+  model was given it, every reply as it came back, and what happened in the game around them (tool results,
+  the Brain's directives and how they ended, goals, deaths, chat) under `training/<name>/`, in files
+  made for a program to read. A run notes whether its model endpoints' replies may be used to train another
+  model, by rules you set; nothing is allowed until a rule says so. API keys are never written, nothing is sent
+  anywhere, and a recording that fails never stops the bot. See [docs/training-traces.md](docs/training-traces.md).
+- **The gym** (`node tests/live/gym.js`, [docs/gym.md](docs/gym.md)): a model plays a set of small scenarios as the
+  whole agent on a throwaway server, a program checks each one, and the round is a table of how many passed, how
+  long they took and what they cost. Each run is recorded as a training trace with its verdict beside it.
+  Without a profile it plays recorded replies and costs nothing.
+
+### Fixed
+
 - The `vllm` provider starts again. It gave its client an empty API key, which the client takes for none and
   refuses, so a profile naming a `vllm` model stopped the agent as it loaded.
 - On Bedrock, the bot crafts what takes any stone of a kind: stone tools, a furnace and a brewing stand, from
@@ -755,33 +668,34 @@ Mindcraft-CE's commit `8aa43f5b`.
   lacked the resources while holding them. The same held for what takes any wooden slab (a composter, a barrel,
   a lectern), soul sand or soul soil (a soul torch, a soul campfire), either mushroom (a stew) and a metal nugget
   (a name tag). And a bot holding leggings and no egg is no longer taken to have an egg.
-- **On Bedrock, putting away and sorting know every food.** What to keep on the bot and which chest group food
-  goes in were read from the game data's food table, which Bedrock's doesn't have, so only a short built-in
-  list counted as food there. They ask the edition seam now, as everything else that needs the table does.
-- **On Java, a baby piglin is known for one.** Its age was read from the entry an animal keeps it in, one
-  before a piglin's; it is found by name in the game data now. The good-neighbor rule that leaves the young
-  alone, the idle look at a mob's eyes and the hunting mode all ask the same way.
 
-### Removed
+## [1.52.2-bedrock.1.55.0] - 2026-12-17
 
-- **MineCollab tasks and NPC goals, as Mindcraft-CE removed them (#236).** `--task_path` and `--task_id` now
-  stop the start with a message, where they would have been ignored and the run never ended; a profile's `npc`
-  block is said to do nothing, once, and is passed over. The `npc_goals` module goes with them, and its slot
-  `NPC`; so do the blueprint commands, which were blocked by default, and the `EXPLORE_WAY` slot that gave the
-  NPC's item goals a way of exploring (exploring's commands are as they were).
-
-## [1.4.1-bedrock.1.4.1] - 2026-12-17
-
-The main line's 1.52.2-bedrock.1.54.2, made again on this line: Mindcraft-CE's changes through its commit `0192aebd`,
-which took world memory and every fix the fork offered. World memory's review fixes come with it, as does crafting
-that finds the best mix of recipes sharing an ingredient, with Mindcraft-CE's own fixes for Gemini, Claude and fair
-play's searches. It is built on Mindcraft-CE's commit `0192aebd`.
+Bedrock Edition 1.26.70, the version of Mojang's current Bedrock servers, and its 1.26.71 hotfix, which a bot
+speaking 1.26.60 could not join. Built on the same Mindcraft-CE commit as 1.52.2-bedrock.1.54.2.
 
 ### Changed
 
-- A profile's own `world_memory` now turns memory on or off for that bot, as its `fair_play` already did. Fair
-  play's sentence on an empty-handed search follows the line that searched, so whatever comes after it stays on
-  lines of its own.
+- Bedrock Edition 1.26.70, the version of Mojang's current Bedrock servers, and its 1.26.71 hotfix. The bot
+  speaks 1.26.70 on the `bedrock` branch, whose pins say what that takes; `minecraft-data` moves to 3.120.0
+  for its game data, still with the 26.3 work and this fork's data fixes merged in. A 1.26.70 server refuses a
+  client that speaks 1.26.60, so the bot could not join one before. The Bedrock unit tests read 1.26.70's data,
+  and the Bedrock live tests run on a 1.26.71 server.
+- Under ice, Bedrock's daylight dims by 1, not 3: 1.26.70 changed how much light ice and frosted ice take, and
+  the daylight the bot works out from the blocks follows the game data.
+
+## [1.52.2-bedrock.1.54.2] - 2026-12-17
+
+Mindcraft-CE's changes through its commit `0192aebd`, which merged world memory and every fix this fork offered.
+World memory's review fixes and its reviewed wiring with fair play come back here, as does crafting that finds the
+best mix of recipes sharing an ingredient, with Mindcraft-CE's own fixes for Gemini, Claude and fair play's searches.
+
+### Changed
+
+- World memory is installed before fair play, and fair play sees with memory's perception, as Mindcraft-CE took
+  world memory (its #225). A profile's own `world_memory` now turns memory on or off for that bot, as its
+  `fair_play` already did. Fair play's sentence on an empty-handed search follows the line that searched, so the
+  changes the bot noticed on the way keep lines of their own after it.
 - When an item's recipes share ingredients in different ratios, such as magenta dye's, the bot crafts the
   combination that makes the most, where taking the recipe that could make the most first could fall short. From
   Mindcraft-CE's review of the shared-recipe crafting this fork offered (its #230).
@@ -821,78 +735,37 @@ play's searches. It is built on Mindcraft-CE's commit `0192aebd`.
   a position, the trail's crumbs and links whole) is set aside as damaged, as a file that isn't JSON is, instead of
   stopping the bot from starting.
 
-## [1.4.0-bedrock.1.4.0] - 2026-12-17
+## [1.52.1-bedrock.1.54.1] - 2026-12-15
 
-The fixes from a review of 1.3.1. A swing refused for reach no longer uses up a player's leave to hunt, and a click
-refused no longer loses the click that shuts a gate. A module that fails at a spawn no longer ends the agent unsaved,
-and the bot stops acting once it exits. The prompt keeps to the commands the agent has. Modules now leave nothing
-behind on the agent when they are taken off. It is built on Mindcraft-CE's commit `4b19b552`, as 1.3.1 was.
-
-### Added
-
-- For a module of one's own (docs/framework.md): the `PROTECTOR` slot, good-neighbor rules' say over whose blocks
-  the bot may break, and two innermost bands, `tally` on `ATTACK` (what a hit that goes out uses up) and `route` on
-  `ACTIVATE_BLOCK` (the clicks a walk makes on gates), each past every band that can refuse.
+Fixes from the review of 1.52.0. Good neighbor's gate closing keeps to the walk's own click, the bot's real reach and
+living things in the way; the loop check in model-written code can no longer stop the agent from a listener left
+behind; one-time notes are not spent on resumed actions; and a camera that fails to load says why.
 
 ### Fixed
 
-- An NPC goal that gathers a block no longer fails before it starts. It asked for the bot's builds in a way the
-  framework had removed.
-- With good neighbor's `protect_animals` on, a swing that fair play refuses for reach, or that the combat plugin
-  just doesn't make, no longer uses up a player's `!allowHunt` leave. Only a hit that goes out does.
-- With good neighbor's `close_gates` on, a click that fair play or the rule for lava, fire and TNT refuses no
-  longer uses up the click a walk planned to shut a gate, which left the gate open.
-- A module that fails at a spawn or a change of world ends the agent through its exit, so the history and world
-  memory are saved first. Before, the process died without saving them.
-- While an agent exits and its modules save, the bot does nothing more: its modes stop and the action it was on
-  is stopped, so nothing it does lands after the history was saved.
-- A player's message that a good-neighbor word (`!allowBreak`, `!allowHunt`, a protected area) fails to read now
-  reaches the model. Before, it was dropped, and the bot never answered it.
-- A profile that blocks `!entities` or `!nearbyBlocks` no longer fails every prompt that has `$STATS`. A command
-  the agent hasn't got is left out of `$STATS` and `$INVENTORY`.
-- The prompt's examples leave out any that use a command the agent hasn't got: one it blocks, one a module
-  withholds, or `!lookAtPlayer` and `!lookAtPosition` with vision off. The default profile's example taught the
-  model to call `!lookAtPlayer` when the bot had no camera.
-- `!lookAtPlayer` and `!lookAtPosition` called before the bot is in the world say the camera isn't ready, instead
-  of failing. Native vision reads `allow_vision` as the vision module does, so the two agree on whether there is
-  a camera.
-- Two modules that both withhold a command no longer stop the agent from starting, and while one withholds a
-  command, a command another module adds over it doesn't bring it back.
-
-## [1.3.1-bedrock.1.3.1] - 2026-12-15
-
-The main line's 1.52.1-bedrock.1.54.1, made again on this line: the fixes from the review of 1.52.0, to the loop
-check in generated code, the camera's load error and the gates good neighbor shuts. With one fix of this line's
-own: a plug in a hole dug up under a frozen pond is no longer dug out again for the air over the ice. It is built
-on Mindcraft-CE's commit `4b19b552`, as 1.3.0 was.
-
-### Fixed
-
-- A bot that digs up into the edge of a frozen pond and plugs the hole no longer digs its plug out again. The
-  air it had seen over the pond's ice was taken for open ground over the plug, so the next route dug it, the pond
-  ran in again, and a trip out of a cave could spend its whole time plugging and digging the same hole.
-- A camera or browser view that fails to load is said to be missing its optional packages only when one of them
-  is what's missing. A native build made for another Node, or an error in the camera's code, is reported as the
-  load failure it is, with its cause, instead of advice to reinstall.
-- The stop check at the top of every loop in model-written code returns from the function the loop is in, as the
-  check after each statement does, instead of throwing. A loop in a listener or a timer that the code left behind
-  runs after the action, while the stop flag still reads true, and the error it threw there reached no one and
-  stopped the agent. Stopped code that returns is reported as stopped, not as finished.
 - Good neighbor's gate closing (`close_gates`): a walk stopped between opening a gate and shutting it no longer
   leaves its shutting click waiting, which passed over a later click on that gate, such as a skill asked to open
   it, and still reported it done. An item, an orb or an arrow lying in a gate no longer holds it open, and a mob
   standing in one no longer stops the walk at every route the pathfinder hands over. A gate opened earlier is
   shut only from within reach of the bot's eyes, measured up and down too: from a cellar below it the click went
   out of reach, and the gate was let go as if shut.
+- The stop check at the top of every loop in model-written code returns from the function the loop is in, as the
+  check after each statement does, instead of throwing. A loop in a listener or a timer that the code left behind
+  runs after the action, while the stop flag still reads true, and the error it threw there reached no one and
+  stopped the agent. Stopped code that returns is reported as stopped, not as finished.
+- A camera or browser view that fails to load is said to be missing its optional packages only when one of them
+  is what's missing. A native build made for another Node, or an error in the camera's code, is reported as the
+  load failure it is, with its cause, instead of advice to reinstall.
+- A note said once (a furnace that should be done, a change world memory noticed, what "not found" means under
+  fair play) is no longer used up on an action run again from idle, such as a resumed `!followPlayer`, whose
+  result the model never reads.
 
-## [1.3.0-bedrock.1.3.0] - 2026-12-15
+## [1.52.0-bedrock.1.54.0] - 2026-12-15
 
-The main line's 1.52.0-bedrock.1.54.0, made again on this line. A smaller footprint and steadier actions: a bot
-loads only the model providers and the camera it uses, model-written code has a time limit it can't run past, and
-an agent stopped by a signal saves its history. Good neighbor shuts the gates it opens, `craftRecipe` makes up a
-count from an item's other recipes, and walks keep digging while their route is searched and no longer bridge from
-a ladder or a vine. Here the gate closer stands in the good-neighbor module's band of the `ACTIVATE_BLOCK`
-pipeline, and the stop signals have one handler. It is built on Mindcraft-CE's commit `4b19b552`, as 1.2.0 was.
+A smaller footprint and steadier actions. A bot loads only the model providers and the camera it uses, model-written
+code has a time limit it can't run past, and notes, history and world memory survive a stop. Good neighbor shuts
+the gates it opens, `craftRecipe` makes up a count from an item's other recipes, and walks keep digging while
+their route is searched and no longer bridge from a ladder or a vine.
 
 ### Added
 
@@ -917,8 +790,15 @@ pipeline, and the stop signals have one handler. It is built on Mindcraft-CE's c
 
 ### Fixed
 
+- A note for the model (a furnace that should be done, a change world memory noticed, what "not found" means
+  under fair play) is no longer lost on the result of a mode's action, which the model never reads. It waits for
+  the next result of an action the model asked for.
+- Threat reflexes keep the bot from looking an enderman in the eye from a real start on. The guard went on only
+  when the reflexes were installed after the bot had its look, which a real start never did.
 - An agent stopped from the MindServer, or by SIGTERM, saves its conversation history before it exits, as it
   does when its connection ends, and is not taken for crashed.
+- World memory saves what the bot remembers when the agent exits. Only the timed saves, a minute apart, ran
+  before, so up to a minute of memory was lost at each stop.
 - An action's time limit holds for code that holds the thread without waiting. Its timer can't fire while the
   code runs, so the action now also keeps its deadline: past it, the stop check that skills and generated code
   read (`bot.interrupt_code`) is true, and the action is reported as timed out.
@@ -934,16 +814,13 @@ pipeline, and the stop signals have one handler. It is built on Mindcraft-CE's c
 - A walk no longer bridges a gap from a cell with a ladder or a vine in it. Backing up to the edge to place the
   block, the bot climbed instead, out of reach of the face to click, and fell into the gap.
 
-## [1.2.0-bedrock.1.2.0] - 2026-12-15
+## [1.51.0-bedrock.1.53.0] - 2026-12-15
 
-The main line's 1.51.0-bedrock.1.53.0, made again on this line. Good-neighbor rules grow from other players'
-builds to players themselves, animals, chests and hazards. The bot never attacks another player, leaves alone a mob
-that is plainly someone's, keeps lava, fire and TNT away from what is someone's, and on its own idea uses only the
-chests that are its to use. A player can mark a protected area and a loot chest from the chat. Routes dug up under a
-pond, a lake or ground full of flooded caves get past the water that breaks in. Here the rules are the
-good-neighbor module's: the hits, placements, clicks and chest windows they guard are pipelines of the bot's body,
-the rules the skills ask are slots, and a player's own words are read in the message pipeline before any model sees
-them. It is built on Mindcraft-CE's commit `4b19b552`, as 1.1.1 was.
+Good-neighbor rules grow from other players' builds to players themselves, animals, chests and hazards. The bot
+never attacks another player, leaves alone a mob that is plainly someone's, keeps lava, fire and TNT away from
+what is someone's, and on its own idea uses only the chests that are its to use. A player can mark a protected
+area and a loot chest from the chat. Routes dug up under a pond, a lake or ground full of flooded caves get past
+the water that breaks in.
 
 ### Added
 
@@ -1028,19 +905,21 @@ them. It is built on Mindcraft-CE's commit `4b19b552`, as 1.1.1 was.
   are. The block's own update reaches the pathfinder before the placement settles, and it has stopped placing by
   then, so only a block under the bot's feet was known for the pathfinder's: one placed beside it was taken for
   one to keep, which the bot would then not break ([docs/good-neighbor.md](docs/good-neighbor.md#the-bots-own-blocks)).
+- Good-neighbor rules refuse a dig of someone's block on a bot started the usual way. The refusal was put on the
+  bot before it had its `dig`, so it never took: routes left builds alone, but a command or model-written code
+  that dug one was not refused ([docs/good-neighbor.md](docs/good-neighbor.md)).
 - A way the bot walked before is no longer joined inside a place its routes pay to enter, when that place is
   priced the same all through, as a protected area is. A remembered way that started inside one and led out
   went up in price nowhere along itself, so the bot walked in to get onto it. The walk onto the way now counts
   ([docs/world-memory.md](docs/world-memory.md)).
 
-## [1.1.1-bedrock.1.1.1] - 2026-12-15
+## [1.50.2-bedrock.1.52.2] - 2026-12-14
 
-The main line's fixes from 1.50.2-bedrock.1.52.2, made again on this line. The building tools speak Java's block
-states on Bedrock, beds and stairs included, and say when a block they report is one the bot only remembers. A
-route digging a staircase down to a deep goal goes on down it, a block clicked to place goes out only with that
-block in hand, and a remembered way is not given up at its last step. On `framework-bedrock` this release also
-brings the Bedrock bot's walking and sprinting into step with the server's (`CHANGELOG-bedrock.md`). It is built on
-Mindcraft-CE's commit `4b19b552`, as 1.1.0 was.
+Fixes to building and to routes on both editions. The building tools speak Java's block states on Bedrock, beds and
+stairs included, and say when a block they report is one the bot only remembers. A route digging a staircase down
+to a deep goal goes on down it, a block clicked to place goes out only with that block in hand, and a remembered
+way is not given up at its last step. On `bedrock` this release also brings the Bedrock bot's walking and
+sprinting into step with the server's (`CHANGELOG-bedrock.md`).
 
 ### Fixed
 
@@ -1072,81 +951,3287 @@ Mindcraft-CE's commit `4b19b552`, as 1.1.0 was.
   item has come into view where the block was. Through a player's screen it already looked there
   ([docs/fair-play.md](docs/fair-play.md)).
 
-## [1.1.0-bedrock.1.1.0] - 2026-12-14
+## [1.50.1-bedrock.1.52.1] - 2026-12-13
 
-Mindcraft-CE's own parts stand where the fork's do. Self-prompting, the camera and NPC goals are modules now,
-each on when its setting or profile asks for it, and a module's commands and modes belong to the agent it was
-set up on rather than to every agent of the process. The bot plays as it did. It is built on Mindcraft-CE's
-commit `4b19b552`, as 1.0.0 was.
+A test 1.50.0 brought from Mindcraft-CE, of placing with a bucket, failed on `bedrock`: it asked for a Java version
+with that branch's Bedrock settings. It now loads Java's game data on either branch, as the other tests do. The
+bot does nothing differently.
 
-### Changed
+## [1.50.0-bedrock.1.52.0] - 2026-12-13
 
-- **Self-prompting is a module.** Mindcraft-CE's `!goal` is set up with the other modules (`self_prompting`, always
-  on) rather than by the agent itself, and everything that asks about the agent's goal asks it at a slot. A module
-  of your own can answer that slot with another way of working toward a goal.
-- **NPC goals are a module.** Mindcraft-CE's NPC goals and blueprints (a profile's `npc`) are set up by the
-  `npc_goals` module, which is on only for a profile that has them; an agent without them no longer reads the
-  blueprints or listens for the bot going idle.
-- **A module's commands are its agent's own.** What a module adds to the commands is there for the agent it was set
-  up on, not for every agent of the process, and `blocked_actions` is read from that agent when its commands are.
-  Code of your own reads them with `getCommand(name, agent)` and `getCommands(agent)`.
-- **So are its modes.** Each agent has its own copy of the stock modes, so switching or pausing one agent's leaves
-  another's in the same process as they were, and a module's mode goes into its agent's list alone.
-- **Vision is a module.** Mindcraft-CE's camera is set up with the other modules (`vision`, on with `allow_vision`),
-  and `!lookAtPlayer` and `!lookAtPosition` are its own: with vision off, or under fair play, the model no longer
-  has the two commands in its list, where they used to stand only to answer that vision was off.
-
-## [1.0.0-bedrock.1.0.0] - 2026-12-14
-
-The framework line's first release: the fork rebuilt around a kernel that every feature plugs into as a module.
-A module says in its manifest what it is and when it is on, and stands in the agent's loops (a message, a
-result, every action, the modes, the bot's own methods) at points made for it, instead of wrapping the agent's
-code; a module of your own can stand there too ([docs/framework.md](docs/framework.md)). The bot plays as it did,
-with the fixes below that the rework brought to light. It is built on the main line's 1.50.1-bedrock.1.52.1 and
-Mindcraft-CE's commit `4b19b552`.
-
-### Added
-
-- **Modules of your own.** The new `extra_modules` setting names modules in an `extra_modules/` folder, which are
-  set up with the built-in ones when an agent starts. `docs/framework.md` says how to write one.
+Mindcraft-CE's changes through its commit `4b19b552`, made to fit this fork: its review of this fork's fair play
+and prompt layout, which this fork takes back, its fixes to the building tools and native vision, skill docs
+picked without embeddings, and a self-prompt loop that stops cleanly.
 
 ### Changed
 
-- **An agent's modules are set up through one list** (`src/agent/modules.js`), in the order they always were. A
-  module whose setting is on and that fails to set up now stops the agent with its name in the error.
-- **A stopped agent gives its modules a moment to save.** Every exit, a stop asked by the MindServer or Ctrl-C
-  included, first waits up to 3 seconds for the modules to finish.
-- **`corridors` in a profile counts with fair play on too.** It did with fair play off; with it on, only the
-  setting in `settings.js` was read.
+- The message after the conversation that holds what changes from turn to turn is in sections, each under its own
+  heading: the examples, the code docs, the memory summary, then the live state last. Only the live state says it
+  takes precedence: the summary is older than the conversation before it, and the examples are made up, so the
+  model no longer reads either as the newest news, and the message never ends on an example's answer. As
+  Mindcraft-CE took this fork's layout (its #221) ([docs/prompt-caching.md](docs/prompt-caching.md)).
+- `mobs_through_walls` in a custom fair play makes only living mobs known through walls, not dropped items,
+  arrows, boats or armor stands ([docs/fair-play.md](docs/fair-play.md)). As Mindcraft-CE merged fair play (its
+  #190).
+- A bot whose model can't make embeddings picks the skill docs it is shown by the words they share with the
+  request. It was shown none: the word match ran over the list of embedded docs, which stayed empty. Gemini's
+  embeddings work too. From Mindcraft-CE (its #220).
+- A self-prompt loop that is stopped or paused finishes its turn before another starts, and an interrupt meant
+  for a loop that has already ended no longer cuts short the action after it. From Mindcraft-CE (its #219).
 
 ### Fixed
 
-- **A dig of a protected block is refused, as the good-neighbor rules say.** Routes and block collecting already
-  left other players' builds alone, but the refusal of the dig itself was put on before the bot had its `dig`,
-  and so never was: code the model wrote, or a walk digging on a plan made before the bot saw whose block it was,
-  could break one.
-- **`blocked_actions` blocks a module's commands too.** The block was applied once, before the modules added
-  their commands, so `!recall`, `!explore` and the like stayed in reach when listed. A blocked command is now left
-  out whenever the commands are read.
-- **The bot no longer looks an enderman in the eye.** The guard on its looks was put on before the bot had its
-  `look`, and so never was.
-- **A note for the model is no longer lost to a mode.** A furnace that is done and a change world memory noticed
-  are told once, with the next result. They went on the next action's result, whoever's: when a mode or a reflex
-  acted first, or the action was cut short, the note was used up on a result the model never read. They now go
-  on the next result the model reads.
-- **A reflex that ran out of time still tells the model.** When a threat reflex cut an action short and its own
-  action then timed out (no way out of the lava, no air found), the model was not told its action had stopped,
-  and the bot stood still. It is told now, as it already was for the stock modes.
+From Mindcraft-CE's fixes to the building tools and native vision (its #216):
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v2.1.0...framework
-[2.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v2.0.0...framework-v2.1.0
-[2.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.5.0-bedrock.1.5.0...framework-v2.0.0
-[1.5.0-bedrock.1.5.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.4.1-bedrock.1.4.1...framework-v1.5.0-bedrock.1.5.0
-[1.4.1-bedrock.1.4.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.4.0-bedrock.1.4.0...framework-v1.4.1-bedrock.1.4.1
-[1.4.0-bedrock.1.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.1-bedrock.1.3.1...framework-v1.4.0-bedrock.1.4.0
-[1.3.1-bedrock.1.3.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.0-bedrock.1.3.0...framework-v1.3.1-bedrock.1.3.1
-[1.3.0-bedrock.1.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.2.0-bedrock.1.2.0...framework-v1.3.0-bedrock.1.3.0
-[1.2.0-bedrock.1.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.1-bedrock.1.1.1...framework-v1.2.0-bedrock.1.2.0
-[1.1.1-bedrock.1.1.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.0-bedrock.1.1.0...framework-v1.1.1-bedrock.1.1.1
-[1.1.0-bedrock.1.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.0.0-bedrock.1.0.0...framework-v1.1.0-bedrock.1.1.0
-[1.0.0-bedrock.1.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.1-bedrock.1.52.1...framework-v1.0.0-bedrock.1.0.0
+- `walkToCoordinates` counts a walk onto a block a little lower than full (a dirt path, farmland, soul sand, mud,
+  a chest) as reaching the floor above it, instead of reporting the way as blocked.
+- `placeBlockAt` takes a wall sign, torch, banner, head or coral fan as the block asked for, takes items that
+  place a block of another name (redstone), sets and checks both halves of a door or bed, and reports a bucket of
+  water or lava it emptied as placed. Under fair play, a door or bed half in place whose other half's spot the bot
+  hasn't seen is answered as unseen, and cheat mode sets that half as it sets the target.
+- Turning on `native_vision` on a server version the camera can't draw no longer leaves the bot with no vision:
+  the older look commands work as before. A screenshot a model can't take as an image is described in text by the
+  same vision model the look commands use, the main model unless the profile names one.
+- `inspectBlocks` takes a `minecraft:` name, `inspectBuilding` the 128 block states it documents, and the vision
+  limits are checked once, out-of-range numbers clamped.
+
+## [1.49.0-bedrock.1.51.0] - 2026-12-13
+
+World memory tells in the log when a world has grown big enough that saving or opening it can be felt, and
+modules round it ask it questions instead of reaching into its parts.
+
+### Added
+
+- World memory says in the log when saving a part of it written whole (the trail, things, places, change notes)
+  takes over 20 ms, or opening one takes over 100 ms: a sign that a world has outgrown saving that part in one
+  file. Each is said once per world and dimension while the bot runs ([docs/world-memory.md](docs/world-memory.md),
+  Known Limits).
+
+## [1.48.0-bedrock.1.50.0] - 2026-12-13
+
+The bot leaves what it built to stay standing, as it does other players' builds, and a build it made for a
+player is theirs: only they can let the bot take it down, a whole build at once with one `!allowBreak` box.
+
+### Changed
+
+- With good-neighbor rules on, the bot leaves what it built to stay alone, as it does other players' builds: a
+  house, a wall, a chest it placed. It no longer chops logs out of its own cabin or digs through its own wall
+  on a walk. The blocks the pathfinder places only to get somewhere (pillars, bridges and steps) stay free for
+  it to take down again, so it can still climb back down a pillar. The action that placed a block may still
+  rework it while it runs, so a build can fix a misplaced block, crafting takes back its table, and a walk it
+  sends the bot on may dig out of a hut it built round itself. With world memory on, a block built by an action
+  a player asked for is theirs: a refusal says whose it is, and only that player can let the bot break it with `!allowBreak`. To take
+  down a whole build the bot made for them, a player can give `!allowBreak` a box of up to 32 blocks a side; a
+  box over 64 blocks lets go only of what the bot built for that player
+  ([docs/good-neighbor.md](docs/good-neighbor.md#what-is-protected)).
+
+## [1.47.2-bedrock.1.49.2] - 2026-12-12
+
+Mindcraft-CE's changes through its commit `6cfb4c40`, made to fit this fork: one prompt layout for every model,
+with what changes each turn after the conversation, and the building tools and native vision under fair play.
+Also fixes for the route trips its test rounds missed: a bot that stayed shut in for the rest of a trip, one
+smothered by sand that fell into its head, a climb toward a goal far above taken for a dead end, and climbs out
+of a hollow that stopped partway or went back the wrong way.
+
+### Changed
+
+- Every model gets the parts of its prompt that change from turn to turn after the conversation, as one last
+  message headed `CURRENT STATE`, instead of in the system prompt: the stats, the inventory, the map's terrain
+  block, the memory summary, the examples and the code docs, as far as the prompt names them. The system prompt
+  and the conversation then stay the same from one request to the next, and providers that cache a repeated
+  start (OpenAI, DeepSeek, Gemini, local servers) can reuse them, even when the memory summary is rewritten.
+  Claude, with prompt caching on, was already sent them this way. Where they were, the system prompt has one
+  note saying where they went, instead of empty tags. Mindcraft-CE moves the state this way (its #186); this
+  fork does it for every part that changes, with one layout for every model
+  ([docs/prompt-caching.md](docs/prompt-caching.md)).
+- An Ollama thinking model whose answer is still empty after one retry gets the plain "I thought too hard" reply,
+  as the other model clients give, instead of having its reasoning taken as the answer: the reasoning can name
+  commands the model only weighed, and the bot would run them. Reasoning a model starts with an unfinished or
+  prefilled `<think>` block is stripped too. As Mindcraft-CE merged the fix.
+- A Gemini model named without its version (`google/`, or a profile that names none) is `gemini-3.5-flash`.
+  `gemini-2.5-flash`, the default before, answers new API users with an error that it is no longer available.
+
+### Fixed
+
+- A stair placed with a facing (the `placeBlockAt` tool's `properties`) is clicked looking the way it is to face,
+  from where the bot can see the side it clicks, walking round to such a spot first, as a player places one.
+  It was clicked looking nowhere near the side, the bot's head turned to the facing, and the click skipped fair
+  play's reach and in-view check, so a stair could go against a side behind a wall or out of reach.
+- `goToSurface` climbs on out of a pit its climb dug more than a cell across, where it took the pit for the
+  surface: open sky overhead, and at head height open on two sides, though only onto more of the pit. It judged
+  each side alone, so the bot stood two blocks down in a hilltop and said it was out. It now takes the open
+  ground at its height as far as it runs, and a pit is that ground walled in all round.
+- Cutting a tall plant (sugar cane, bamboo, cactus) that gave fewer pieces than fell picks up again once a piece
+  is in view, in the all-around view too, and when none is yet, walks round the plant's foot looking from each
+  side. Seeing all around, it never looked again: a piece still rolling into the water beside the cane when the
+  first pickup ran was left lying, in view, once it came to rest.
+- A climb back out of a hollow that ends with the bot still at the bottom (stopped by something else, or out
+  of time) leaves the way it came down open to its routes. That way, the one way up the bot knew, was shunned
+  anyway, and its routes dug through the rock instead. And the unstuck reflex no longer stops the climb, as it
+  doesn't stop the stuck ladder's rungs: the bot has stood at the bottom a while by then, and the reflex took
+  it for stuck.
+- A long walk whose leg went down into a hollow and onto a floor under the ground there climbs back to where the
+  leg began, as from any hollow, and counts the leg as failed. It went back out to the daylight along the open
+  ground it had come down, which was the hollow's own side, and every leg after began in the hollow
+  ([docs/corridors.md](docs/corridors.md)).
+- Sand or gravel that falls into the bot's head is dug out before the self-preservation reflex steps away from
+  under it. It only stepped away, and a bot in a shaft it had dug, with no way to step, smothered.
+- A walk watching for a dead end counts getting nearer on the flat, or nearer the goal's height when it has
+  one, each on its own. A shaft dug straight down to the goal went nowhere on the flat, and a climb toward a
+  goal far off and high up gained a block in 3D for every ten climbed: after a minute either was taken for a
+  dead end and the bot left it for a longer way round.
+- A bot with no pickaxe digs its way out of the sulfur caves' rock (sulfur, potent sulfur, cinnabar) by hand,
+  as out of stone. Left off the rock it digs, it had no way out of a pocket of them at all.
+- A walk that ends shut in or stuck names a pickaxe or blocks to build with as the way out only when the bot
+  holds none. It named both to bots with pickaxes and dirt in their packs.
+- A place where digging by hand found no way out is tried afresh a minute after it was given up on, from the
+  bottom of the stuck ladder, as a player would try again once a block has fallen or water has flowed. Every walk
+  that ended there at once restarted its five minutes, so a bot shut in there stayed shut in for the rest of
+  its trip, walks ending as fast as they began.
+- Native vision's `observeFrom` walks to its viewpoint as `walkToCoordinates` does, through the fork's own
+  walking on a careful trip on foot, instead of a pathfinder walk of its own.
+- A bot kicked or disconnected while a summary of its oldest turns is being written keeps those turns: the
+  saved history has them, where they were lost. A history cleared meanwhile doesn't get the summary written
+  back into it.
+- The MindServer's watchdog also restarts an agent that hangs before it ever connects. An agent asked to stop
+  that doesn't exit within five seconds is killed, restarts asked for close together start it once, and a stop
+  asked for after a restart wins.
+- A sleep stopped before the server says the bot is in bed gets the bot up when the answer comes, unless a newer
+  sleep has lain down since, and only once.
+- Claude's tool requests send the bot's stats once. A role prompt that names them (the RP agent's) had them
+  twice in the fresh state.
+- A vision request merged with the turn before it keeps its image, where the image became
+  `[object Object]`, and an OpenAI-compatible server reached through `url` gets the message format it
+  takes. From Kizuno18, as Mindcraft-CE merged it.
+- A stopped request to Andy stops at once instead of retrying through its backoff, and Andy's reasoning is
+  stripped from its answer when the reply only closes it or never does. From Kizuno18, as Mindcraft-CE
+  merged it.
+
+## [1.47.1-bedrock.1.49.1] - 2026-12-12
+
+World memory stands by itself, so it can be offered upstream and plugged into other code: it is handed what it
+uses of this fork's other features instead of importing them, and other code reaches it through one public file.
+The bot remembers and walks as before. Built on Mindcraft-CE commit `2810136d`.
+
+### Changed
+
+- World memory stands by itself: it imports none of this fork's other features, and is handed what it uses of
+  them (danger costs, whose a block or field is, who asked, how a trip may go, the travel hook) as links when it
+  is installed, each optional ([docs/world-memory.md](docs/world-memory.md), "For Developers"). Other code
+  uses it through `src/agent/memory/index.js`. Which world and dimension the bot is in, and the folder each
+  module keeps its files in, moved to `src/agent/scope/`, as chest sorting, farming, smelting and explore use
+  them too. The bot remembers and walks as before, and memory saved before loads as it was.
+
+## [1.47.0-bedrock.1.49.0] - 2026-12-11
+
+Mindcraft-CE's develop merged in: native vision; building tools that, under fair play, read only what the bot
+knows; an opt-in to share Andy requests; and Cartography's map routing, which takes every far walk when the map is
+on and hands the walk to corridors where the map ends. Under fair play the camera is off, native vision and the
+older look commands alike, as it shows dark places lit. Also a route that ran the bot off a canyon rim after two
+drops, and every release is now a GitHub release with these notes. Built on Mindcraft-CE commit `2810136d`.
+
+### Added
+
+- Native vision, off by default (`native_vision`, with `allow_vision`): tools that take a first-person picture
+  from where the bot stands (`observePosition`), from a spot it walks to first (`observeFrom`), or looking at a
+  player or the way they face (`observePlayer`), for a model that declares it reads images in tool results
+  (Mindcraft-CE). Off under fair play: the camera draws dark caves and night as if in daylight.
+- Building tools, off by default (`building_tools`): `inspectBlock`, `inspectBlocks` and `inspectBuilding` read
+  block names and states, `placeBlockAt` takes a stair's `facing` and `half` and checks the result, and
+  `walkToCoordinates` walks without digging, building or teleporting (Mindcraft-CE). Under fair play the
+  inspection tools read only what the bot knows, and report a spot it hasn't seen as unseen. `walkToCoordinates`
+  walks as every walk does here (fair legs, the trail, corridors, stuck recovery), held to a careful trip on foot.
+- An opt-in to share requests to the Andy API for training (`andy_data_sharing`, off by default) (Mindcraft-CE).
+- With Cartography's map on (`cartography_enabled`), every far walk is routed over the map first, waypoint by
+  waypoint (`topography_routing`, `topography_handback`) (Mindcraft-CE's router). Where the map ends, or has no
+  route from where the bot stands, the corridor walk carries on instead of handing the trip back. With the map
+  off, far walks are planned by corridors as before.
+- A walk routed over the map hands the trip back on coming to a named place the bot hasn't walked in lately, and
+  keeps a bridge it crossed as a place, from world memory (Mindcraft-CE's router asked a memory nothing gave it).
+- Each release is published as a GitHub release, with its section of this changelog as the notes.
+
+### Changed
+
+- `topography_handback` sets when a corridor walk hands the trip back too: one list of limits for a long walk,
+  along a corridor or routed over the map. Its defaults are the corridor walk's, unchanged.
+- While stuck recovery looks round or backs out, the `unstuck` mode (and a routed trip's own stuck watch) stands
+  aside instead of taking the bot for stuck and moving it three blocks off partway through.
+- Under fair play the older camera commands, `!lookAtPlayer` and `!lookAtPosition` (`allow_vision`), are off as
+  native vision is: hidden from the model and refused. Their pictures show dark caves and night in daylight.
+
+### Fixed
+
+- A routed trip ends a leg once it has stopped getting on for 45 s, instead of 45 s after the leg began, so a long
+  leg that is getting on, or a walk working its way out of a tight spot, isn't cut off.
+- A routed trip hands back only for what changes on the way: low health or food, night or a player in range that
+  were already so when it set out don't stop it, so the same trip sent on again goes on.
+- A routed trip doesn't hand back for coming to the place it was sent to, or for one it set out beside.
+- A route that drops the bot down a step or two next to it lands the step after only on ground it has looked at,
+  as a step next to it does: in the air from the first drop, the bot can't stop or look again, and running down a
+  slope to a canyon one ran on off the rim onto ground it had only taken to be there.
+
+## [1.46.1-bedrock.1.48.1] - 2026-12-11
+
+Fixes from a review of perception and fair play: mob sightings that were never forgotten, a block search that
+another could upset, sounds named after the wrong thing, `open_face` sight that looked behind the bot, and a fight
+that claimed a kill it never saw. Also a cave passage given up at a bend on a busy machine. Built on Mindcraft-CE
+commit `dcb40660`.
+
+### Fixed
+
+- Perception forgets a mob it saw once the sighting is a minute old, or the moment the server stops tracking the
+  mob, instead of keeping every mob it ever saw for as long as the bot stays in one dimension.
+- A block search started while another was running (from a search's own test of a block) no longer leaves the first
+  one reading the wrong cells for the rest of its row.
+- The sounds a bot hears name the mob that made them: a pufferfish, a baby animal or a wolf's mood is heard as that
+  mob, and is marked seen when the mob is in view. Sounds from no mob (the cry every hostile mob shares, a painting,
+  an item frame, an armor stand, a thrown snowball) are no longer reported as if a mob had made them.
+- With fair play's `sight` set to `"open_face"` and a narrowed view, a block behind the bot is no longer seen: like
+  every other sight rule, it now takes only what is on screen.
+- A fight to the kill (`!attack`, `attackEntity`) that loses its mob, out of range or out of view, says the bot lost
+  sight of it, and stops chasing it, instead of saying it killed the mob and leaving the chase running. It
+  claims a kill only for a death the bot saw.
+- Exploring underground no longer gives up a passage that turns at a bend when the machine is busy: before it
+  shuts a way where it has seen no room, the bot turns to face that way and waits for world memory to take in
+  what it sees. It had stopped at the bend, saying every way was blocked, with the passage open beside it.
+
+## [1.46.0-bedrock.1.48.0] - 2026-12-10
+
+Mindcraft-CE's `develop` again, now with its Perception service (the fork's perception, offered to it), and the
+map's chunks fed from a source an agent can name. Fixes for a chest that gives no answer to the first click, drops
+left on a field, an enderman's gaze, sowing before the ground is farmland, a follow that lost its player, and a
+block search cut short on a busy machine. Built on Mindcraft-CE commit `dcb40660`.
+
+### Added
+
+- Code that starts an agent can give the map its chunks from a source of its own: set `feedSource` on the agent
+  before it starts (Mindcraft-CE). With fair play off on Java Edition, the map's feed takes it.
+
+### Changed
+
+- A chat reply the bot sends that starts with `/` goes as chat, with the slash swapped for one that looks the
+  same, instead of running as a command (Mindcraft-CE).
+- What the modes say in chat: a line said in the last 30 s isn't said again, even with other lines between
+  (Mindcraft-CE).
+- `placeBlock` builds off one of the sides it was asked for, even one that acts when clicked (with a sneak),
+  before it turns to any other side (Mindcraft-CE).
+
+### Fixed
+
+- A block search on a busy machine always looks over the few blocks round the bot in full before its time limit can
+  cut it short. On Bedrock Edition one came back empty with the block it was after in plain view, three blocks off.
+- `tillAndSow` sows only once the ground has turned to farmland, and says it planted only once the crop shows. On a
+  busy server the seed went onto the grass before the hoe's work showed, nothing grew, and it still said it planted.
+- With threat reflexes on, the bot no longer looks an enderman in the eye just after it appears or teleports: its
+  looks are kept off where each enderman stands at that moment.
+- Tending a field no longer stops part way, saying the crops gave nothing, when the drops were only slow to be picked
+  up: the bot fetches what lies on the cells it just cut first.
+- Chest sorting clicks a chest once more when a busy server doesn't answer the first click, instead of leaving the
+  chest out of the sort.
+- Under fair play, the note that a search finds only what the bot has seen, and to explore, is no longer added where
+  nothing was searched for: an item missing from a chest the bot opened, no free space for a table or furnace.
+- Under fair play, `followPlayer` begun while the player was out of view follows the player once they are back in view,
+  not the spot where they were last seen.
+- A mob's sound named for what it does, like a zombie breaking a door or a villager at work, is heard as that mob's,
+  and counted as seen when the mob is in view. It was heard as a made-up mob (`zombie_break`, `villager_work`).
+- Using a bucket or another tool on a block seen through a doorway or a gap: on Bedrock Edition the bot could stop
+  off the middle of the spot it chose, where the edge of the gap hid the block, and say a block was in the way. It now
+  stands where the block is in view from anywhere it may stop.
+- A block search whose condition asks where the block is (`b => b.position.y > 60`) finds the blocks in view and
+  in memory that pass it. Every block of a kind the condition turned down without a place was skipped.
+- `giveToPlayer` throws only once the bot stands where the stack reaches the player, and says so when it can't
+  get there or the player moves off while it aims (Mindcraft-CE).
+- `goToBed` says when it couldn't reach the bed, and leaves a bed that someone got into while it walked over.
+  The feet of taken beds no longer crowd a free bed out of the search (Mindcraft-CE).
+- Asking whether the bot can walk to a mob never plans a way that bridges or towers with the blocks it carries
+  (Mindcraft-CE).
+- A `minecraft_version` set in the settings is kept when the server, behind a proxy, reports another version
+  (Mindcraft-CE).
+- Commands and tool calls take block and item names written with the `minecraft:` namespace (Mindcraft-CE).
+
+## [1.45.0-bedrock.1.47.0] - 2026-12-10
+
+Mindcraft-CE's `develop` again, which has taken in most of the fixes this fork offered it. The map's recall
+command is now `!mapRecall`, and the map gets a block change made just after its chunk was sent. Built on
+Mindcraft-CE commit `8d038c2a`.
+
+### Changed
+
+- The map's command that tells what the ground was like at a spot is `!mapRecall`, as Mindcraft-CE names it now,
+  so it no longer shares a name with world memory's `!recall`. A spot asked of `!recall` as `"x z"` still goes
+  on to it while the map is on.
+
+### Fixed
+
+- A block changed less than 5 s after its chunk was sent to the map reaches the map. It was dropped before
+  (Mindcraft-CE).
+
+## [1.44.1-bedrock.1.46.1] - 2026-12-10
+
+Housekeeping, released on its own. Nothing changes for a player. The unit tests of each module are in a folder
+of their own, the working rules are in `AGENTS.md`, and a fleet round starts from a new checkout. Built on
+Mindcraft-CE commit `d2b84294`, which brings this fork's own fix for an Andy key set in the environment.
+
+### Changed
+
+- The unit tests of each of this fork's modules sit in a folder named for it (`tests/fairplay/` for
+  `src/agent/fairplay/`), and `npm test` runs every `tests/**/*.test.js`. Tests that Mindcraft-CE also has, and
+  the fork's tests of code it inherited, stay in `tests/` itself.
+
+- The working rules for agents are in `AGENTS.md`. `CLAUDE.md` imports it, for Claude Code.
+
+### Fixed
+
+- A fleet round (`tests/live/fleet.js`) starts from a new checkout or worktree that has no `server_data/` folder
+  yet. It stopped at once there, before handing out any run.
+
+## [1.44.0-bedrock.1.46.0] - 2026-12-10
+
+Fixes gathered from other forks of Mindcraft and from a pass over every live scene and route on both editions.
+Two new reflexes get the bot out of lava and out from under water. A Bedrock bot finishes a creeper that keeps
+following it. Long walks climb back out of a hollow with no way on, stand still while a route is being worked
+out instead of walking off an edge, and wait to face the way of a jump. The live scenes are one set for both
+editions. Built on the same Mindcraft-CE commit as 1.43.0-bedrock.1.45.0.
+
+### Added
+
+- Two threat reflexes get the bot out of lava and water on its own, as a player would. `lava_safety` climbs out
+  of a lava pool on the walking keys, toward the nearest cell beside it the bot can stand in, when there is no
+  water bucket to put the lava out. `drowning_safety` swims for the nearest air the bot knows of when its air
+  runs low while it is idle (at the first bubble under a roof), or while an action has stood still: straight to
+  the surface through open water, round anything in the way, or through a lid of ice it breaks from the bottom.
+  Without them a bot dropped in a deep lava pool burned where it stood, and one under a ceiling or a lid of ice
+  drowned waiting for the model. Both come with `threat_reflexes`.
+
+- On Bedrock Edition an armed bot finishes a creeper that keeps following it, as it does on Java: a sprint-hit
+  and a step back until the creeper is dead, with a weapon that kills it in 4 hits. A standing order to fight
+  creepers meets one that way at the first meeting. A Bedrock bot only ever left a creeper behind, sword or
+  not, and the order changed nothing there.
+
+- Live scenes for a stone pickaxe that breaks part way through collecting iron ore, where the bot stops with what
+  it got and says why, and for a wall of snow blocks across a dead-end corridor, which the bot digs through by
+  hand.
+
+### Changed
+
+- The live scenes are one set for both editions. Every script in the suite runs on a Java server by default and
+  on a Bedrock one with `--edition=bedrock`, and both suites list the same 28 scripts
+  (`tests/live/live_suites.js`). The scripts Bedrock had to itself are gone
+  (`bedrock_smoke.js`, `bedrock_skills.js`, `bedrock_perception.js`, `bedrock_memory.js`,
+  `bedrock_memory_scenarios.js`, `bedrock_fair_play.js`, `bedrock_storage.js`, `bedrock_stow.js`,
+  `bedrock_smelting.js`, `bedrock_farming.js`, `bedrock_neighbor.js`, `bedrock_hazards.js`,
+  `bedrock_threats.js`): each one's scenes moved into the script of the same subject, and the scenes only one
+  edition ran now run on both. Mining, villagers, the stock skills and the three whole-agent scripts run on
+  Bedrock for the first time. The two that measure rather than check (`bedrock_fight_arena.js`,
+  `bedrock_routing_head_to_head.js`) stay as they are.
+
+### Fixed
+
+- A long walk that goes down into a hollow beside its way, and finds no way on there, climbs back out the way it
+  came and goes round. A leg that has been 5 blocks or more under both where it began and the ground it is
+  steered at for 15 seconds, without getting on, is stopped, the bot walks back to where the leg began, and its
+  routes go round the spots it went through down there for three minutes. Down in a hollow every wall hides
+  ground the bot has not seen, and it walked to one hoped-for way up after another: on a forest route a wide
+  hollow held one Bedrock trip in three for two to four minutes, and those missed their time. It now holds a
+  trip a minute and a half at most. Low ground the way leads down to, a valley floor, is no hollow. With
+  `corridors`.
+
+- A bot that digs up into the bed of a frozen pond, and has the pond run down into its shaft, breaks the ice over
+  its head and climbs out. After water breaks in by a block the bot dug, it digs nothing near that block at that
+  height for a minute, so as not to let more of the lake in, and that rule covered the ice too: afloat in its
+  flooded shaft under a pond one block deep, the bot found no way on, and drowned there with the air one block
+  of ice away.
+- Two Java live scripts started on one machine in the same millisecond each get a world folder of their own.
+  Both named it by the clock and ran their servers in one folder: one failed on the world's lock, and the
+  other found no server on its port. It happened now and then with several fleet rounds running at once.
+- A bot told to fight skeletons, or armored well enough to rush one, no longer hides from it instead now
+  and then. A skeleton that aims leaves a danger zone where it stands, and the check whether the bot can
+  walk to it paid that zone's price: the search took 40 times as many steps for a skeleton 10 blocks off,
+  could run out of its time on a busy machine, and the skeleton then counted as out of reach. That check
+  pays for no zone now, with any mob.
+- On Bedrock Edition the bot no longer takes lightning for an explosion. A Bedrock server plays a bolt's
+  strike with the sound of a blast, so in a thunderstorm the bot heard explosions, told the model of them,
+  backed off from one that struck close and remembered a danger where it fell.
+- A bot that knows of a lava cauldron uses it for fuel when the cauldron is not in front of its eyes, on
+  Bedrock as on Java. A search that asks about a block's state (a furnace lit, a cauldron full of lava) now
+  finds the furnaces, cauldrons and other things the bot remembers in that state when they are out of view.
+  It passed over them whenever the block as it comes when placed failed the test, and on Bedrock a lava
+  cauldron is the one `cauldron` block with lava in it, so a bot there with a lava farm at its shoulder
+  burned its coal.
+- A cow, pig, chicken, cat or wolf with a voice of its own, and a young animal, is heard as the mob it is. Minecraft
+  26 files those voices as sounds of their own (`entity.cow_moody.ambient`), and fair play's hearing told the
+  model of a "cow_moody" or a "baby_pig", and listed it as heard but not seen with the animal in plain view.
+- On Bedrock, the bot hears a door, a trapdoor, a fence gate, a chest, a barrel, an ender chest and a shulker box
+  open and shut. A Bedrock server names those sounds `door.open`, `chest.closed`, `shulkerbox.open` and the like,
+  and fair play's hearing listened for other spellings, so none of them was ever heard there.
+- A bot walking up to a block to dig it looks at the ground in front of it first, as it does before any other
+  walk. It set off without that look, and one that had not yet seen the ground round its feet (through a player's
+  screen, with world memory off) set a block down to step up on rather than take a step on that ground.
+- A bot backing away from a mob that finds no way on, because the ground beside it is ground it could see and
+  hasn't looked at, looks at that ground and goes on, as it does on any other walk. A walk a reflex sends had no
+  such look: through a player's screen with world memory off, a bot that had stepped up onto a block it set down
+  stood on its edge in front of the zombie it was fleeing.
+- A bot climbing a dark notch or hollow on a mountainside no longer goes in and out of it for the rest of a
+  trip. Whether the bot is underground, where ground it hasn't seen is rock, was judged from a few cells
+  sampled round its head at each step, so daylight a few blocks back and below was near at one step and gone
+  at the next: three blocks up the notch the bot had no route, and three blocks back it planned into the notch
+  again. Daylight the bot has seen now stays near until it is more than sixteen blocks away, up a climb too,
+  and a bot that has gone in past that stays underground until the light is back within twelve.
+- A bot making a field turns to look at water it only remembers before it tills beside it, and plans again
+  from what is there. With the water behind it gone since it last looked, it tilled and sowed by where the
+  water had been, and said that water kept the field wet.
+- A bot collecting a block it stands square in front of digs it, instead of giving it up as out of reach.
+  mineflayer's dig could answer "Block not in view" for a block right before the bot's eyes, by a rounding
+  error, and after two tries the bot left that block: it came back with fewer than it was asked for, or went
+  off for one farther away. Collecting now checks that answer with a ray of its own at the block.
+- `!givePlayer` tosses a stack from 2.6 to 3.6 blocks away, where it lands within reach of a player who
+  stays still. It tossed from as near as 1.5 blocks, and a walk up to the player ended about 1.7 blocks off:
+  from there a throw on a Java server, which lands 2.6 to 4 blocks off, went past the player two times in
+  five, and the bot said the stack was still on the ground. The bot now stops farther off, and steps back
+  when it is too near.
+- `!entities` lists a grown villager with no job as `Unemployed L1` on Java too, where it said only `Adult`.
+  A Java server sends a villager's job and level only when they differ from a new villager's, and one with
+  nothing sent was taken for a villager whose job isn't known. A villager shaking its head is also no
+  longer taken for one with a job for a moment: from 26.1 the count of that shake sits where a job's number
+  was once looked for. Java Edition.
+- A bot taking a field's harvest to its chests walks off the field round its water, and crosses the
+  farmland only for a chest it can reach no other way. Its walk to a chest went across the field's water
+  cell and jumped out onto the farmland, trampling a cell back to dirt.
+- A farming round whose dig of a ripe crop fails (the server cuts it short) tries that crop again on its
+  next pass, as it does a planting that didn't take, instead of leaving it standing ripe; one still standing
+  at the end is in the round's report.
+- A bot no longer walks on unsteered while its route is still being worked out. A search that takes more than
+  a tick has no route to give on some ticks, and on those the walk kept whatever keys it last held: a bot going
+  down a canyon's wall ran off a ledge at a sprint and fell 23 blocks to its death, and one that had backed to an
+  edge to place a block walked off the edge behind it. With a goal and no route to walk, it now lets go of the
+  keys and stands until it has one (the pathfinder pin has a fix of this fork's,
+  PrismarineJS/mineflayer-pathfinder#445). Over 166 route trips on both editions with it there was no death,
+  where there had been about one in a hundred.
+- With fair play's turning speed, a bot no longer jumps the wrong way while its head is still coming round. A
+  sprinting jump throws a player the way they face, whatever keys they hold, so a jump asked for just after a
+  corner carried the bot off to one side: at the rim of a ravine, into it. A jump on a walk now waits, the bot
+  standing, the few ticks it takes to face the way it jumps. On a forest route with a ravine across it, two
+  Bedrock trips in twelve had fallen in that way; none in the next twelve.
+- A bot building a pillar up out of a shaft no longer ends its walk a block up with no path when the block it
+  placed under itself didn't take. The route was planned again at the top of the jump, over air, where
+  there is no move; it now waits a moment for the bot to land (the pathfinder pin has a fix of this fork's,
+  PrismarineJS/mineflayer-pathfinder#444).
+- On Bedrock, crafting reads ingredients such as bamboo, whose item numbers are below 0, instead of taking
+  them for empty cells: a bot asked for sticks twice over with bamboo and planks used the bamboo recipe and
+  ran out. Recipes that make such an item are found too. Bedrock Edition.
+- A bot that dies with an effect on it, such as haste or speed, no longer digs and walks as if it still had
+  it after it respawns. Java Edition.
+- A decision answered by OpenAI with no list of answers counts as a failed decision, as it should, instead of
+  an empty one that looked like it had worked. From Kizuno18's fork.
+- A bot shutting down after it lost its connection saves its conversation and exits, instead of stopping
+  on the goodbye it could no longer send in chat. From lianghua1's fork.
+- A bot that is kicked or loses its connection while playing saves its conversation before it exits, so a
+  restarted bot with memory loading on picks up where it left off. It used to exit without saving.
+- With `narrate_behavior` on, what the bot's modes say reaches chat at most once every 2 seconds, and the same
+  line at most once every 30 seconds, so a reflex that keeps failing ("I'm on fire!" every 300 ms) no longer
+  gets the bot kicked for spam. The behavior log still has every line. From hashtagakiaki's fork.
+- A dead bot's modes wait until it has respawned. It no longer says "I'm dying!" while dead and runs off as
+  soon as it is back, and the hit that killed it no longer counts as a danger in its next life. From
+  hashtagakiaki's fork.
+- An OpenAI-compatible endpoint (`url` set on an `openai` model) gets the stop sequence for every model but
+  OpenAI's o-series and GPT-5, which refuse one. A model with a "5", "o1" or "o3" anywhere in its name
+  (`qwen2.5`, `gemini-2.5-flash`) went without it and could run on past the end of its turn, and o4 models
+  were sent one. From Kizuno18's and marlucool's forks.
+- An Ollama thinking model that leaves its whole answer inside its reasoning no longer makes the bot reply
+  with nothing. The answer is asked for once more, and if it is still empty the reasoning stands in for it
+  (from the reply's `<think>` block, or from the reasoning newer Ollama versions send apart). From Kizuno18's
+  fork.
+- Why the bot was disconnected is logged in the server's own words, in their own case. A kick reason a newer
+  server sends as NBT printed as `[object Object]`, its pieces were lost, and a connection that failed
+  printed as `{}`. A login turned away with "Connection throttled" says to wait before reconnecting. From
+  Raven-July's and soupscode's forks.
+- An action that was stopped can no longer turn the bot's head or place a block after the next one has
+  started, as it already couldn't dig or click. From Raven-July's fork.
+- An NPC bot working toward its goals takes one step at a time. Two idle moments close together could start
+  two steps at once, which fought over the bot. From Kizuno18's fork.
+- self_defense and cowardice no longer take endermen and zombified piglins for enemies, so the bot doesn't
+  start a fight with a neutral mob, or a whole group of them. Copper golems, the allay, fish and tadpoles,
+  which the game data on some versions files with the hostile mobs, are left alone too. From Kizuno18's fork.
+- On Bedrock too, self_defense and cowardice leave zombified piglins alone: Bedrock calls them `zombie_pigman`.
+- On the plain-text path (`use_function_calling` off), a reply to a player is no longer thrown away when
+  another message comes in while it is being written. Replies to other bots and to the bot's own prompts
+  still give way to the newer message. From Kizuno18's fork.
+- An agent that hangs (its connection to the MindServer drops but its process lives on) is restarted. If it
+  hasn't reconnected within 60 seconds (`MINDCRAFT_AGENT_WATCHDOG_MS` changes this), the MindServer kills
+  its process and it restarts as after a crash. An agent being stopped is never restarted, whatever its
+  process's exit code. From Kizuno18's fork.
+- The threat reflexes (`threat_reflexes`) still answer an enderman or a zombified piglin that has turned on
+  someone: one in view with its arms raised counts among the hostile mobs around.
+- What the threat reflexes say in chat keeps the same pace as the modes' narration: at most one line every 2
+  seconds, and the same line at most once in 30, so a long fight that keeps deciding again can't get the bot
+  kicked for spam. The behavior log still has every line.
+- `smeltItem` says so when it has no free spot for the furnace it carries, the furnace can't be placed, or the
+  furnace it placed can't be found, and smelts nothing. It crashed on the missing spot, and after a failed
+  placement said it had no furnace at all.
+- A block named with the game's `minecraft:` namespace, such as `minecraft:oak_log`, is found like the bare
+  name, and so is an item. A block search where no name is one the game knows fails and names them. Both
+  used to find nothing, which read as no such block nearby. A search for several blocks still skips a name
+  the game doesn't know and finds the rest.
+- `craftRecipe` waits for crafted armor to go on before it reports, so the next action doesn't start while the
+  bot is still dressing. Armor that fails to go on is reported, and the craft still counts as done.
+- `craftRecipe` picks, among an item's recipes, the one it can make as many times as asked, or else the one
+  it can make the most times. With two bamboo and four planks, crafting sticks twice used the bamboo recipe,
+  which runs once, and made one stick instead of eight.
+- A bot that stands stuck while walking no longer shuts an open door, gate or trapdoor beside it, on either
+  edition. The helper that opens doors in its way clicked whichever it found first, open or not, and could shut
+  one on the bot.
+- A stop gets a sleeping bot out of bed at once. `goToBed` waited for morning whatever happened, which on a
+  server where not enough players sleep could be the whole night, and the next action started with the bot
+  still lying down.
+- A crafting table or a furnace the bot puts down to use goes beside it, not into the spot where it stands.
+  The search for a free spot took the bot's own cell, the nearest air with ground under it, so the bot had to
+  step out of the way first, and could fail there.
+- `placeBlock` says so and places nothing when the bot stands on the spot and finds no way to step back from
+  it. The failed walk escaped the skill as a bare "No path to the goal!" error.
+- `goToBed` passes over a bed someone is already in and goes to the nearest free one, on either edition. It
+  took the nearest bed of all, and the foot of a taken bed looks free, since the game marks only the head.
+- `goToPlayer`, `goToNearestBlock` and `goToNearestEntity` report a walk that didn't get there as a failure.
+  `goToPlayer` said "You have reached" whatever the walk did, and the other two counted any walk as a success.
+  `craftRecipe` and `smeltItem` stop when they can't get to their crafting table or furnace, instead of trying
+  to use it from where they stand.
+- `!followPlayer` says why it can't follow: the player isn't online, or is too far away to see after the bot
+  waits up to 15 seconds for them to come into view. It failed without a word, and the bot started it again
+  about every second while idle. A resumable action that fails is no longer resumed.
+- A player named in another case than the game's, such as "steve" for "Steve", is found. Names are unique on a
+  server whatever their case; the name as written still comes first.
+- A block put down against a chest, a crafting table, a furnace, a door, a bed or another block that does
+  something when clicked is placed, not used: the bot sneaks for that click, as a player would, and then
+  goes back to how it stood. The click opened the chest or the door and placed nothing. With a side of a
+  plain block in view too, the bot builds off that instead. Both editions' names are read. A torch is never
+  hung under a ceiling, where it can't go.
+- A bot in a narrow corridor walks up to a bend it hasn't looked round, and looks round it, instead of stopping
+  short of it with no path. A step beside the bot onto ground it can't see from where it stands, behind the
+  corner of a wall, is taken on trust until the ground comes into sight; ground it could see and hasn't looked at
+  it looks at when there is no other way, and it never steps onto such ground without looking first.
+- Filling a bucket, or using any tool on a block, walks to a spot the block can be reached and seen from, with
+  the bot's feet and head out of any liquid. The bot walked to within two blocks of the block instead, straight
+  into the pool it was filling from, or against a wall between them, and gave up or fell in.
+- A bot stopped while it backs off from a creeper, or while it turns to hit one, no longer crashes. The turn it
+  was in the middle of failed when the action stopped, and nothing was waiting on it, which ended the bot's
+  process.
+- A bot on top of a pillar it built no longer builds on up into the sky. Near the bot, a cell it has never seen
+  over open air it has seen below is taken for more air, not for ground to stand on: each look beside the
+  pillar's top found air, and the route moved to the unseen cells a level higher, so the bot built higher and
+  higher until its blocks ran out and it fell.
+
+## [1.43.5-bedrock.1.45.5] - 2026-12-08
+
+A fix to a live test, released on its own. Nothing changes for a player. Built on the same Mindcraft-CE commit
+as 1.43.0-bedrock.1.45.0.
+
+### Fixed
+
+- The look-first live scene's tilling step puts water beside the strip it tills. Dry farmland with nothing
+  planted turns back to dirt, and on a Bedrock server that can come within a few ticks of the hoe, before the
+  seeds land, so the step failed about one run in four on some machines.
+
+## [1.43.4-bedrock.1.45.4] - 2026-12-08
+
+A bot climbing down a column of vines no longer falls past it. On Bedrock, released with this version's pins,
+a bot no longer wedges partway up a ladder either (see `CHANGELOG-bedrock.md` on the `bedrock` branch). Built
+on the same Mindcraft-CE commit as 1.43.0-bedrock.1.45.0.
+
+### Fixed
+
+- A bot climbing down a column of vines from the top of a trunk or a cliff walks to the edge and creeps off it,
+  steering to come to rest near the wall the vines hang on. Sprinting to the edge, or still heading for the
+  middle while it drifted past it, it carried on past the column, one block wide, and fell the whole way down.
+  The pinned pathfinder (`lantern-eight/mineflayer-pathfinder`, now at `71aa528`) has the fix, added to
+  PrismarineJS/mineflayer-pathfinder#442.
+
+## [1.43.3-bedrock.1.45.3] - 2026-12-08
+
+What the bot says in chat can no longer run a slash command partway through a message, with fair play or
+without. Built on the same Mindcraft-CE commit as 1.43.0-bedrock.1.45.0.
+
+### Fixed
+
+- A reply longer than one chat message no longer runs a slash command partway through. mineflayer sends long
+  chat in pieces, and a piece that happened to start with `/` (or, on Java before 1.19, with spaces and then
+  `/`) went to the server as a command. That slash is now swapped for one that looks the same (`∕`).
+- Fair play's chat guard checks every piece a message is sent in. A slash command on a later line of a message
+  no longer gets through: the whole message is dropped. A `/` where a long message is cut is sent as chat, made
+  plain the same way. A command with spaces in front of it is a command too. The guard also takes formatting
+  codes (`§`) and control characters out of what the bot says, so the server doesn't kick it for them.
+
+## [1.43.2-bedrock.1.45.2] - 2026-12-07
+
+What the bot has seen and heard, and the planning of routes over it, are modules of their own, so world memory,
+corridors and the rest build on them without fair play. The bot sees, hears and walks as before. Built on the
+same Mindcraft-CE commit as 1.43.0-bedrock.1.45.0.
+
+### Changed
+
+- What the bot has seen and heard is a module of its own, perception (`src/agent/perception/`,
+  [docs/perception.md](docs/perception.md)), which fair play, world memory and corridors build on. The bot
+  sees and hears as before. World memory and corridors no longer read fair play's settings to run with fair
+  play off, and a search cut short by its time budget is logged under `[perception]`.
+- Route planning over what the bot has seen is a module of its own too (`src/agent/legs/`,
+  [docs/route-planning.md](docs/route-planning.md)), where its part of the fair-play guide has moved. Routes
+  are planned as before.
+
+## [1.43.1-bedrock.1.45.1] - 2026-12-07
+
+A module's command that loses its name to another command is now named in a warning. Built on the same
+Mindcraft-CE commit as 1.43.0-bedrock.1.45.0.
+
+### Fixed
+
+- A module's command whose name is already taken by another command now logs a warning naming it, instead of
+  going missing without a sign. Adding the same command twice stays quiet.
+
+## [1.43.0-bedrock.1.45.0] - 2026-12-07
+
+Mindcraft-CE's `develop` comes in, with Cartography's map service (`cartography_enabled`, off by default): a terrain
+block in the prompt and map commands. Under fair play the map is told only what world memory holds, never the
+chunks the server sent. World memory and corridors no longer need fair play: each runs from its own setting, and
+memory still records only what was in view. Built on Mindcraft-CE commit `9da32467`.
+
+### Added
+
+- From Mindcraft-CE's `develop`: **Cartography**, an optional map service (`cartography_enabled`, off by
+  default). The bot sends it the land it loads, and gets a terrain block in its prompt (`$TOPOGRAPHY`) and map
+  commands (`!topography`, `!overview`, `!flatAreas`, `!shoreline`, `!landforms`, `!area_composition`,
+  `!bridgeSpan`, `!recall`). It needs the service running beside the bot; see its README. With world memory on,
+  memory keeps the name `!recall`, and a spot asked of it as `"x z"` is passed on to the map's.
+- **Under fair play the map is fed from world memory:** what the bot has seen, sent when memory changes, never the
+  chunks the server sent, which hold what is underground and behind walls. With world memory off nothing is sent.
+  With fair play off the map gets Mindcraft-CE's feed on Java Edition. On Bedrock Edition, whose chunks that feed
+  can't read, the map is fed from world memory either way. See `docs/world-memory.md`, "The Map".
+- From Mindcraft-CE's `develop`: the Andy API's anonymous limits, a warning at startup for an Andy profile with
+  no key, and one chat line when the limit is reached; a Claude model's default output limit that fits older
+  models (8,192 tokens on Claude 3.5, 4,096 on Claude 3); and a hand-over in `!givePlayer` that stands where a
+  thrown stack lands at the player's feet, and counts what the player picked up.
+- `tests/live/routing_model.js` walks the routes with a model at the wheel: the bot is told in chat where to go,
+  as a player would, and the trip records whether it got there and what the model's tokens cost. `fleet.js`
+  runs it with `--driver=model --model=<model>`, and with `--code-java=<ref>` runs another checkout's code, such
+  as plain Mindcraft-CE, on the same routes.
+
+### Changed
+
+- **World memory works with fair play off.** `world_memory` turns it on by itself: the bot remembers what it has
+  seen, recalls it, and follows the ways it walked, whatever `fair_play` says. It still records only what was in
+  view, never through a wall: with fair play off it looks all round the bot, and nothing else of fair play comes
+  with it (searches, reach and slash commands stay the stock bot's). With fair play on, nothing changes.
+- **Corridors work with fair play off.** With `corridors` on (the default), a far walk is planned on the tile map
+  and walked a leg at a time, as under fair play, on legs that plan over every block the server sent. Before,
+  a bot with fair play off travelled as stock Mindcraft-CE does; `corridors: false` still gives that. See
+  `docs/corridors.md`, "With Fair Play Off".
+- With prompt caching on, the map's terrain block goes after the conversation with the stats and inventory,
+  since it is read round the bot each turn. In the system prompt it kept the whole conversation out of the
+  cache whenever the map was on.
+
+### Fixed
+
+- An Andy API key set in the environment is used when `keys.json` still holds the `"optional"` placeholder
+  from `keys.example.json`, instead of the bot going on anonymously.
+
+## [1.42.0-bedrock.1.44.0] - 2026-12-07
+
+Corridors: a walk to somewhere far off picks its way on a map of 16-block tiles first, then walks it a short leg
+at a time, learning from the legs that fail (`corridors`). Trips say how they may get there and `!goToXZ` goes
+by x and z alone (`trips`); a walk that digs spares good and nearly broken tools (`tool_care`). Routes slide down
+vines, keep clear of farmland, and look at the floor of a step down; the pathfinder and physics pins take
+fixes for water plants, vines, touching faces and a search started on a block just placed. Built on the same
+Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
+### Added
+
+- **Corridors** (`corridors`, on by default, with fair play): a walk to somewhere far off is planned twice, as a
+  person crosses country. A map of the land in 16-block tiles picks the corridor, and the bot walks along it a
+  short leg at a time, each leg an ordinary walk that ends anywhere as near the goal as the tile it was steered
+  at. The map knows where the bot has walked (cheap from then on, so a trip back keeps to the way out), the
+  ground it has seen (from world memory: a face costs more than a slope, water more than land), the skyline it
+  sees from far off (which side of a mountain is lower), and what it tried that failed. A leg that gets nowhere
+  marks the crossing with a cost, so the next plan goes round it, and comes back to it only when no way is
+  cheaper. Everything on the map is a price, never a wall. Before, a long walk went a stretch at a time
+  straight toward the goal and learned nothing from a stretch that failed; `corridors: false` keeps that.
+  `corridors_custom` turns the ground (`heights`) or the skyline (`far_view`) off. See `docs/corridors.md`.
+- The routing head-to-head and `fleet.js` take `--planner=stretches`, `tiles`, `heights` or `far`, to walk the
+  same routes with each way of making a long walk, and each trip records its legs that failed.
+- `tests/live/round_check.js` reads a round of route trips and counts, for each route, the trips that stood
+  trapped, died in a loop, dug, built, swam or failed a leg, and with `--against=` flags where the round did
+  worse than another.
+- Each release keeps a record of its full route round in `tests/live/route_results.json`: for each edition,
+  route and leg, the trips, arrivals, times and what went wrong on the way, with the libraries and settings it
+  ran on. `round_check.js --record` writes it, and `--against=release` compares a round with the last release.
+- **Tool care** (`tool_care`, on by default): a walk that digs its way uses a plain tool before an enchanted one,
+  while the plain one is no more than twice as slow, and never a tool's last few uses, so a Silk Touch pickaxe
+  isn't spent on the stone in the way and a nearly broken one doesn't break halfway through a tunnel. See
+  `docs/tool-care.md`.
+- **Trips** (`trips`, on by default): `!goToXZ` goes to a place on the map by x and z alone and ends on the ground
+  there, whatever its height; it and `!goToXYZ` say how the trip may get there: on foot only, digging but placing
+  nothing, building but digging nothing, or any. Every walk of the trip plans that way, and with stuck recovery a
+  trip told not to dig doesn't dig its way out by hand. See `docs/trips.md`.
+
+### Changed
+
+- A long walk along a corridor stops and hands the trip back to the model, saying why, when something changes
+  on the way: the bot gets hurt or hungry, night falls with 150 blocks or more to go, the way turns out much
+  longer than it looked, or another player comes near. The model decides whether to go on. Only a change since
+  the trip set out counts, once a trip. `corridors_custom.hand_back: false` walks on regardless.
+- A long walk's corridor follows a path, a road or a bridge someone laid where it goes the right way: the bot
+  remembers seeing it, and its map counts it as cheap to cross as ground it has walked before.
+- A route goes round a field rather than across it, and never drops or jumps onto farmland: a landing tramples
+  farmland back to dirt and uproots its crops. Where a field is the only way, the bot still crosses it on foot.
+
+### Fixed
+
+- A route no longer climbs the vines on a tree trunk as a way on: a climb up vines costs about six blocks of
+  walking a block. On Bedrock a bot crossing a dark oak forest climbed the vines into the leaves, found no way
+  on and slid back down, again and again, for up to a minute and a half.
+- A bot on top of a trunk or a cliff hung with vines it knows of climbs down them, where it found no way down
+  at all (the pathfinder pin has a fix of this fork's, PrismarineJS/mineflayer-pathfinder#442).
+- Gathering a tree under fair play, the drop of a log broken above the bot's head is looked for on the ground
+  under it, a few blocks round, where it falls. It was looked for where the log had been, and one that fell
+  and rolled two blocks aside was left behind.
+- World memory keeps the blocks the bot's body passed through, by touch, as it passes. Of a quick climb up vines
+  or a ladder it kept only what a look-around caught, and on the way back down the bot took the middle of the
+  climb for unknown ground and dug down beside it.
+- A bot building a pillar up out of a shaft no longer ends its walk partway up with no path. When the block
+  placed under it showed up late, while it was still rising, a new route search began inside that block,
+  where the only way on is to dig (the pathfinder pin has a fix of this fork's,
+  PrismarineJS/mineflayer-pathfinder#443).
+- Under fair play's narrow view, the bot looks well down on a step down, at the floor it is stepping onto.
+  Its walking look never showed that floor, and underground a cell never seen counts as rock: on Bedrock a
+  bot digging a stair down stepped into a hole over a deep cave and fell to its death.
+- The mob reflex no longer backs away from hits it has already accounted for. A zombie that hit the bot from
+  behind, then came into view and was killed, left its hits counted as something unseen, and a bot fit to
+  fight backed away from nothing.
+- Java: seagrass, kelp, bubble columns and waterlogged blocks count as water when a route is planned, so a walk
+  through a lake bed no longer takes a plant for open air (the pathfinder pin now has
+  PrismarineJS/mineflayer-pathfinder#384).
+- Java: the bot no longer stalls on tight stairs. When two block faces touch, floating-point rounding could
+  leave them a hair apart, and the bot slid into the face and got set back by the server (prismarine-physics
+  pinned to a fork with PrismarineJS/prismarine-physics#135). A bot that holds sneak in water now sinks, as a
+  player does (PrismarineJS/prismarine-physics#173).
+
+## [1.41.0-bedrock.1.43.1] - 2026-12-06
+
+A correction to the Bedrock docs. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
+### Fixed
+
+- `docs/bedrock.md` no longer lists "the bot sometimes stays dead" as a gap on Bedrock. The pinned adapter has
+  answered the server's search for a place to respawn since 1.37.0-bedrock.1.39.0, and a check on a 1.26.60
+  server with the death screen on now bears it out: the bot came back from all 80 deaths, by the console, by a
+  fall, twice in a row and in a fight.
+
+## [1.41.0-bedrock.1.43.0] - 2026-12-06
+
+Stuck recovery, and caves on both editions. A walk that isn't getting anywhere tries the next thing instead of
+the same thing (`stuck_recovery`): it looks round, backs out and goes round, digs, and when nothing is left says
+where it is stuck. The routing head-to-head has two cave routes and six routes in a second, hillier land, on
+Java and on Bedrock alike, and eight live scripts run the same scenes on both editions. Most of the rest is what
+those routes and scenes turned up: water that breaks into a dig, ponds and ice, ladders and vines, snow, and
+what a bot takes for rock underground. Every route is now run once at a release: on this one all 48 Java trips
+arrived and came back, and 45 of 48 Bedrock trips arrived, all 45 coming back. Built on the same Mindcraft-CE
+commit as 1.25.0-bedrock.1.27.0.
+
+### Added
+
+- Stuck recovery (`stuck_recovery`, on by default): a walk that isn't getting anywhere tries the next thing
+  instead of the same thing. Stuck at a step it can't take, the bot looks round, then backs out ten blocks the
+  way it came and goes round, then digs. Shut in, with no route at all, it digs its way out through plain rock
+  by hand, as a player with no pickaxe does: only the rock the land is made of, never ore or anything built,
+  and only on that walk. When nothing is left it ends the walk and says where it is stuck, what it tried and
+  what would help, instead of failing the same way for as long as it is asked. A bot with empty hands that
+  dropped into a hollow in the rock stood there for the rest of its trip. See `docs/stuck-recovery.md`.
+- The routing head-to-head's two cave routes run on Bedrock too, with the same ends as on Java. The two editions
+  make a seed's big caves alike and its smaller ones each their own way, so the routes' ends are floors both
+  have, in one cave system both have: the climb from a deep cave to the surface keeps its ends, and the trip
+  through a cave moved to ends that Bedrock's land has as well.
+- `tests/live/cave_scout.js` finds cave routes in either edition's land: it saves what a box of the seeded land
+  holds, lists its cave systems with the two floors of each farthest apart, says how alike two editions' boxes
+  are, and lists route ends both have, joined by open cave in both.
+- `tests/live/fleet.js --routes=java,bedrock` runs every route of the routing head-to-head on the editions
+  named, two trips of each (`--route-runs=` for another count). A release runs them all once, to read how many
+  trips arrive: the routes are a yardstick over natural land, not a check, and a trip that misses doesn't
+  change how the round exits.
+
+### Changed
+
+- Eight live scripts run the same scenes on both editions: `narrow_view_scenarios.js`,
+  `look_first_scenarios.js`, `navigator_scenarios.js`, `legs_scenarios.js`, `travel_scenarios.js`,
+  `explore_scenarios.js`, `turning_scenarios.js` and `danger_scenarios.js` take `--edition=bedrock`, and the
+  Bedrock suite runs them. Each scene is written once, over `tests/live/stage.js`, which holds what differs
+  between the two consoles. Bedrock had three of them as scripts of its own with fewer scenes
+  (`bedrock_legs.js`, `bedrock_explore.js`, `bedrock_turning.js`, now gone) and the other five not at all, so
+- The routing head-to-head has six routes in a second land, from another seed and hillier than the first: high
+  ground, a lake with woods, a bay, a mountain, a forest and a canyon. Nothing in the pathing was made watching
+  them, so they tell whether a change helps in general or only where it was made. A run plays one land: with
+  no routes named, the first land's; the second land's are asked for by name. Each land is made the first
+  time its seed is played, and kept.
+  most of their scenes are new there: the route planning scenes, travel back along a trail, ordinary travel
+  and picking up, the player's view, looking first, danger zones, exploring round lakes, and the ladder.
+- Route searches underground are quicker: whether water lies beside a block a step would dig is worked out
+  once for each block, not again for every step that digs it. On the climb out of a deep cave a search
+  weighs about two fifths more steps in the same time.
+- With fair play on, a cave seen from outside ends where the bot's sight of it ends. A cell the bot has never
+  seen, beside open space it has seen that has no daylight and a roof of natural ground, is taken for rock,
+  as it is once the bot is inside. From outside it was open ground, so the unseen inside of a cave under a
+  mountain was the short way through; two steps in, the same cells were rock and no way on was left. From
+  that start on the peaks, where the pocket is such a cave on Java, about four in five now get across.
+- With fair play on, a bot works out the way before the first step of it. The pathfinder walks the best part
+  of a route it has so far while its search goes on, and that part leads wherever the search has got nearest
+  the goal, whatever it costs. On a mountainside that was straight downhill, into a pocket in the rock: by
+  the time the search ended with a route over the top, the bot was down a slope it couldn't climb, and no
+  longer on that route. It now stands while a search has thought for less than two and a half seconds, which
+  is longer than a search over open country takes; a search that runs on past that is walked as before, and
+  so are searches that are started over before they can end, as deep in a cave, once they have thought that
+  long between them. It stands only on the ground: on a ladder or a vine, or in water, it walks while the
+  search goes on. And it doesn't stand when it is backing away from a mob, where any way away will do.
+  From one start on the frozen peaks, bots that got across went from one in eight to about three in five on
+  Java, and from none in twenty-four to about half on Bedrock.
+- With fair play on, a bot looks up a climb. The walk looks level, so the cells over the top of a ladder or a
+  vine were never seen, and a cell never seen is open ground: in a dark forest on Bedrock Edition, routes
+  climbed the vines on a trunk into the leaves they hang from, the bot hit its head, slid down and climbed
+  again, at one tree after another, for the rest of the trip. It now looks up at the cells a climb comes out
+  through, and at the first steps off its top, when the climb is a few steps ahead and from each cell of it
+  on the way up, and takes in what the look shows at once. A bot hanging on a ladder or a vine is planned
+  for where it hangs, and the cell over the top of a climb counts as a landing.
+- With fair play on, a drop into a hole costs a bot with nothing to get back out with much more: a drop of
+  two blocks or more that ends under a roof the bot has seen, at the bottom of a pit or anywhere underground
+  costs its route about forty blocks of walking on top, since the bot can't jump back up it, cut steps or
+  build. Nothing to get out with is no tool that digs rock, and fewer blocks to build with than four or than
+  the drop is deep. With a pickaxe or blocks in the bag a drop costs what it always did.
+- With fair play on, a bot crossing country that walks into a cave turns round. A stretch of a long walk can
+  lead into the mouth of a cave that lies toward the goal, since the inside it hasn't seen is open ground for
+  all it knows. Once underground the walk was planned to the far goal itself and ended at the cave wall
+  nearest it, where the bot stood for the rest of the trip: on high ground in the second land, both editions
+  did. It now walks back to a spot it stood on in the open, sixteen blocks out, goes round the way in for a
+  while, and carries on a stretch at a time. World memory follows no remembered way into a place the bot is
+  going round like this, nor one that ends in it: the trail it laid going in led it straight back, from the
+  mouth of the cave as from outside it. A walk that began in a cave is planned as before.
+- With fair play on, a block set down on a route costs the time it takes: about five blocks of walking on top
+  of the pathfinder's one. A bot with blocks in its bag built a step or a bridge wherever one saved a few
+  steps, and came to the hard part of a trip with none left.
+
+### Fixed
+
+- With fair play on, a bot climbing a ladder steps off onto the top it leads to. Just under the lip that top is
+  hidden by its own edge, so the step onto it was refused as ground the bot had not looked at, and the route
+  dug its way on instead, through the block the ladder hung on: about one climb in seven. A step now counts as
+  next to the bot only once its eyes are over the ground it lands on.
+- A bot that digs up into a pond from below goes round it after the first hole or two, whichever way the walk
+  prices its digs. A walk that would rather not dig counts every dig ten times over, and what digging near
+  known water costs on top was a fixed sum, a tenth as heavy there: the bot plugged the hole, dug up again a
+  block over, and opened the pond fourteen to twenty times without getting up. Such walks were the usual ones
+  under a pond on Bedrock.
+- For a minute after water breaks in by a block the bot dug, it digs nothing within three blocks of that hole
+  at its height. That ground was priced, not closed, and a price does not hold a bot climbing out of a cave:
+  its search for the far goal seldom ends, and it walks the part of a route found so far, which leads to
+  wherever the search has got nearest the goal, whatever that costs. A bot plugged the hole, dug the block
+  beside it within a second, and let the pond in again, three times in eight seconds; the water ran down its
+  staircase and washed it back toward the cave floor. On Bedrock about one climb in four out of the deep
+  cave ended that way. The ground lower down stays open to digging, so there is a way round under it.
+- Rock the bot takes for rock only because it is underground is open ground again once it is not. Such rock
+  was written down as the lasting rock behind a face it had seen, so it stayed, in patches, after the bot came
+  up, or after daylight came in through a hole it had dug: routes threaded the open cells between the patches,
+  straight up into a pond the bot had just plugged a hole into.
+- A bot standing a little off the middle of its block steps back before it sets a block in the cell beside it.
+  A stream running down a tunnel pushes the bot against the next cell, and a block for a step up there was
+  refused by the server, the bot's side being in the way: the route asked for it again ten times and more
+  before anything else was tried. The placing now walks the bot back toward the middle of its own cell first.
+- The bot finds its way back to a place it walked to, by the way it walked, however that walk ended. The trail
+  drops a crumb every four blocks, so a walk can end most of that past its last crumb, and a place counted as
+  on the trail only within three blocks of a crumb: now and then the bot knew no way back to where it had just
+  been, two blocks off through a wall, and dug through the wall. A place now counts within 5.5 blocks of a
+  crumb, unless the bot turned back from that place before.
+- Rock the bot took to lie behind a face no longer turns into open ground when it walks away. A tunnel seen to
+  run on to the edge of sight is taken to go on past it, and that run was also started by open space the bot
+  only remembered, however far past the edge: a cell was rock from near and open from far, and a route planned
+  through it from far was gone when the bot came near. On the floor of a highland ravine routes came and went
+  this way some twenty times in two minutes. The run now starts only from open space within sight.
+- A bot at the foot of a waterfall no longer plans its way up the falls each time they are out of its sight.
+  It never swims up falling water it can see, but world memory keeps water by its name alone, so falls it
+  had turned away from came back as a still pool to swim up through: the route went back to them, saw them
+  falling, and was planned again, over and over. On a highland trip a Bedrock bot spent two minutes at the
+  bottom of one pit that way. Water seen falling is now remembered as falling until the cell is seen to hold
+  something else.
+- With fair play on, a step the bot keeps failing is left out of its routes wherever the bot is by then. The
+  step was known by where the bot stood when it gave up, and a bot that slid back down the vines it was
+  climbing stood at their foot, two blocks under the step that failed: the same route was planned again, and
+  the bot went up and slid down for as long as it led that way. The step is now the route's own, from the
+  cell the route took it from.
+- A drop lying on top of something two blocks high is picked up from its foot. The game hands a player an item
+  that lies up to half a block over their head, and the pick-up walk only ended level with a drop or one block
+  under it: a cobblestone that hopped onto the boulder it was mined from had no place to be fetched from, and
+  was left there. Such a drop now counts as within reach from the ground beside it.
+- With fair play on, a bot no longer walks into deep snow and stands pushing against it. Snow lies in layers,
+  and a body stands on top of them: eight layers are a block high, too high to step onto from bare ground or
+  thin snow, and too high to jump onto up a step. The pathfinder takes every layer of snow for level ground,
+  so on a snowy slope a route led straight at snow the bot couldn't get onto, and the walk gave it up as stuck
+  again and again. A step that ends on snow the bot sees lying too deep for it now digs the snow off first, as
+  a player clears deep snow from their way, at a small price, so a way beside it on snow it can walk onto is
+  taken when there is one. A step across a corner goes between the cells on both sides of it, so none is
+  taken where the snow lies that deep in both. Snow seen only at the last moment, at the top of a step above
+  the bot's eye, has the route planned again before the bot walks into it.
+- On Bedrock, a bot on the floor of a tall cave knows it is underground. A Bedrock server sends no light, and
+  the bot went by the roofs it had seen within 24 blocks: in a cavern higher than that it took itself for
+  standing in daylight and the rock it hadn't seen for open ground, and tunnelled sideways for minutes instead
+  of digging its way up. The daylight in a cell is now worked out from the blocks, as the game does on the
+  player's own device: straight down from the sky, then spread sideways a block dimmer each step, so the ground
+  under a ledge or in a cave's mouth is lit as it is on Java. Lamps are still judged from the ones the bot has
+  seen.
+- A bot in a dungeon, or anything else built underground, knows it is underground. The rock it takes unseen
+  cells for was the ground it touched, and on a dungeon's cobblestone floor it touched none: it took itself
+  for being on the surface, walked on across country a stretch at a time, and dug a level tunnel through the
+  rock for minutes instead of its way up. Touching none, it now goes by the nearest natural ground it has
+  seen.
+- Water a route digs into is plugged on a long climb too. The plug went only to a dig made with a route in
+  hand, and on a long climb, where the route search is still running, the pathfinder drops the route at every
+  block dug. A bot climbing out of a deep cave dug up into a flooded pocket near the surface, let it run down
+  its staircase, and spent the rest of its time in the water; it now plugs the hole and digs round.
+- Water running on from one hole is no longer taken for more holes. Under a lake's bed the water from one
+  hole ran down the bot's staircase, and every cell it ran into counted as a hole of its own: the route was
+  planned again for each, blocks went into running water, and the bot stood in its flooding staircase,
+  plugging, until it ran out of air. A hole is now only a cell dug with no running water known beside it,
+  and not just under a hole opened a moment before.
+- A bot that made bone meal at a composter no longer ends up standing inside it. The bone meal pops out over
+  the composter, and fetching it could take the bot up onto the composter, which is hollow: it dropped in, and
+  no walk led out, so whatever it was asked next (`!boneMealField`, say) failed with every walk stopped
+  by the composter's wall. It now jumps back out, as a player does, hops again when a hop comes to nothing,
+  and ends the composting on the ground beside the composter, not on its rim, where the next walk could
+  drop it back in.
+- A bot climbs vines. The physics library keeps a list of game versions for each thing that changed between
+  them, and climbing by pressing jump stopped at 26.2: on 26.3 a bot rose on a ladder or a vine only while it
+  walked into a block. A ladder's own plate is one, so ladders worked. Vines have none: a route up the vines
+  on a tree trunk had the bot rise against the trunk, slide down as it steered for the middle of the cell,
+  and give the step up as stuck, for as long as the route led that way. The library's own branch has 26.3 in
+  every list now and this fork pins it, which also brings 26.3's rules for when a fluid counts, shallow lava
+  and sprinting on past a glancing collision. On Bedrock the fix is in the pinned physics branch, where the
+  climb by jumping holds for the edition. A live scene climbs vines up a trunk on both editions.
+- A walk down a long tunnel the bot has seen only part of no longer turns back to dig through a wall when
+  its route takes more than a moment to work out. Two things closed the unseen part of the tunnel to a search
+  that ran on while the bot was already walking. The pathfinder moves the last step of the route so far to
+  the middle of its block, and the search goes on from that step: half a block off, the next step west or
+  north looked like a jump across a gap, which is never made onto ground the bot hasn't seen. The step is now
+  weighed as the cell the search chose.
+- And the edge of the bot's sight, past which a tunnel is taken to go on, was measured from where the bot
+  was at that moment, while what it knew dated from a few steps back: a cell just past the edge then was
+  inside it now, still not seen, and so taken for hidden rock. The edge is now measured from where the bot
+  stood when it last took stock.
+- A walk no longer stops a few blocks short with "No path to the goal!" at a spot it could walk straight to.
+  A route that takes more than a moment to work out is handed to the walk in parts while the search goes on,
+  and the pathfinder moved the steps it handed over to the spots to stand on, the search's own steps among
+  them. When the last of them was the goal's own cell, the goal no longer took it for the end, and the search
+  ran out with no path. The walk now gets copies (a fix to the pathfinder library, offered to it).
+- A route search looks at its cheapest step first. The pathfinder's list of steps to look at next skipped
+  its last entry when putting itself back in order, so a search often went on from a step that was not the
+  cheapest, and a route could come out dearer than the best one. This takes the fix the library has merged
+  but not released.
+- A bot that slips into a field's water climbs back out. Walking a field it never jumps, so that it never
+  lands on the farmland, and in water the same key is the one that swims up: at the bottom of the water it
+  stood for the rest of the round, every walk ending short, and the round stopped with "the crops you broke
+  gave you nothing" and the crops it had cut lying where they fell. It now climbs out, and with care:
+  swimming up against the rim throws the bot high enough to trample the farmland it lands on, so it creeps
+  up to the first upward kick the game gives, lets go, and steps on. On Bedrock the game's own lift is higher,
+  and now and then the climb costs the one cell of farmland it lands on.
+- With fair play on and a view like a player's screen, a bot at a corner looks down a short way across before
+  it plans a walk along it. A way two or three steps long that turned off beside the bot (the gap at the end
+  of a wall between two passages) had its second step on ground the bot had walked past without looking at,
+  and a step that near needs ground it has looked at, so the only route was one that dug through the wall.
+- On Bedrock, a walk no longer stops at a thin layer of snow. A walk digs snow whatever is in hand, and its
+  list of snow is in Java's names; Bedrock calls the thin layer `snow_layer`. Read by its own name it was no
+  snow: a walk with no shovel in hand stopped at the first layer its route dug, and routes went round snow as
+  they go round stone the bot has no pickaxe for.
+- Picking up a drop no longer takes the bot into water beside it. A drop lying on farmland, a slab or a path
+  is, in whole blocks, one below the feet of a bot standing next to it, and the pick-up walk only ended level
+  with the drop or lower: beside a field's water, that was the water, and the walk out of it trampled the
+  farmland. Such a drop now counts as within reach from beside it, a pick-up walk ends standing in water only
+  for a drop that is in water itself, and swimming costs it more than walking round.
+- With fair play on, every walk begins with the look at the ground ahead, not only a walk to a place. A walk
+  to pick up a drop is sent straight to the pathfinder, and through a player's screen it began with the ground
+  at the bot's feet never looked at, so its route search found no plain first step.
+- With fair play on, a bot under a pond's ice breaks the ice over its head at once. Looking round under
+  water it sees the ice on every side but not the piece right over it, and took that piece for a hole: it swam
+  up into the ice, and only planned again, to break it, seconds of air later. A cell it hasn't seen, level with
+  ice it sees beside it and over water, now counts as ice.
+- A bot swimming up to a hole one block wide, such as the one it has just broken in a pond's ice, no longer
+  floats under the hole's edge until its air runs out. It now keeps swimming toward the middle of the hole
+  until it fits through (a fix to the pathfinder library, offered to it; Bedrock Edition had it already).
+- With fair play on, a bot on the floor of a frozen pond no longer tunnels out through the pond's wall. A dig
+  made from water is priced at the time it takes there, but only the first block of such a tunnel counted as
+  dug from water: the rest were rock when the route was planned, though the pond runs in behind the bot as it
+  digs. Priced as dry, the tunnel cost a little less than breaking the ice overhead, and a bot that took it
+  ran out of air in it. The blocks a tunnel digs level with the water or below it, as far as water runs, are
+  now priced as dug under water too.
+- With fair play on, a bot under water no longer tries to climb out on a block it sets down beside itself. The
+  pathfinder offered that step at the same price as swimming up, and when it won the tie the bot stayed on the
+  bottom trying to place a block into the water until its air ran out. A swimmer's route now only swims up.
+- With fair play on, a bot digging under a lake plugs a second hole it opens beside one it has just plugged.
+  Water coming in within a few blocks of a hole a moment old was taken for that hole's water running on, even
+  with the hole already shut: the new hole stayed open, the lake ran down the bot's staircase, and it dug on
+  with its head under water until its air ran out.
+- A bot following a way it walked before no longer goes a long way round, or digs under a wall, to get back
+  onto it. Where a remembered way is blocked, the bot tries an ordinary path to the next spots on it, and from
+  off the way, to a spot that leads on, and any path there counted, however long: with a wall put up along a
+  remembered way, it trekked round the wall's far end or tunnelled under it to reach a spot a few blocks off,
+  past a goal that lay straight ahead. Such a path may now be only a little longer than the stretch of the
+  way it stands in for, and the path over to a spot that leads on only as long as the trip is worth;
+  otherwise the trip is left to ordinary travel.
+- With fair play on, a minute of work in one place is no longer taken for a dead end. The watch for a bot
+  going round and round, no nearer its goal, didn't begin again when a walk reached its goal, so short walks
+  about a field added up to a minute "no nearer". For the next three minutes every step there cost a route
+  twenty steps more: searches ran long, and walks timed out or wandered off the way.
+- A bot at the top of a ladder with a block to dig before it can step off digs it from the ladder, holding
+  on. It let go to stand on the ground first, slid back down to the ladder's foot, and where its route was
+  planned again there, went up and down the ladder for the rest of the walk: a bot that looks only where it
+  faces takes the top of a tower it hasn't seen for one more block of it, so with fair play on this came up at
+  the top of every ladder up a wall (a fix to the pathfinder library, offered to it).
+- A bot buried by falling gravel or sand frees its head first: it digs the block its head is in before
+  anything else, without turning, and again as more falls in. It dug the blocks beside it first, turning to
+  each, while its head stayed in the gravel and it lost health; turning at a player's speed, it could run
+  out of health before it was out (a fix to the pathfinder library, offered to it).
+- A bot swimming under water no longer floats over a step of its route that it has risen past. It swims up
+  the whole time it is in water, and a step counts as reached only within a block of it: over a step by more
+  than that, it stayed there until the step was given up as stuck, three and a half seconds later. Under ice
+  those were seconds of air it didn't have. Where the route goes on up, the bot now goes on from the first
+  step it has yet to rise to, and where the route runs along the bottom, it sinks to it (two fixes to the
+  pathfinder library, offered to it).
+- With fair play on, a bot digging a staircase down no longer steps onto a spike its last dig uncovered. The
+  planning rule kept routes off a spike the bot had seen, but under rock never seen there is nothing to see:
+  the step's floor was taken for more rock, the dig showed a spike hanging from the very block dug, and the
+  look after the dig took it for a floor. It fell away, and the bot fell 39 blocks into the cave below. The
+  look after a dig now takes a spike under the step for no floor, and the route is planned again.
+- A bot digging its way down no longer digs the block out from under its own feet. To get lower it steps
+  aside and digs the block it stood on from there. When the route search ran on past its first moment, the
+  pathfinder took the step aside off the route, the bot being right over the step after it, and the bot dug
+  where it stood: on the way down to a deep cave it came through the cave's roof and fell to its death (a
+  fix to the pathfinder library, offered to it).
+- With fair play on and a narrowed view, a bot cutting sugar cane, bamboo or cactus picks up every piece.
+  Cutting a stalk brings down what is above the cut, and those pieces fall from higher and land to any side,
+  or in the water the cane grows by: out of view, one was left lying now and then. When fewer pieces reach
+  the bag than fell, the bot now looks all round and picks up again.
+- The mob reflex gets away from hits it can't see the cause of once, not over and over. Two such hits within
+  four seconds send the bot twelve blocks off, and for as long as they were that fresh each round of the
+  reflex sent it off again: a bot hit twice by arrows with nothing in view to put them down to ran three
+  times in a row, over twenty blocks. The hits a retreat has answered are now spent when it ends, and only
+  new ones send the bot away again.
+
+## [1.40.0-bedrock.1.42.0] - 2026-12-04
+
+Whole live suites spread over the fleet: `fleet.js --suite=java,bedrock` runs every live script of both editions,
+both views, each in the next free slot of any machine, with the code and libraries of the round taken to each,
+and its results and logs brought back. A release check that took hours one script after another takes about as
+long as its longest script, and it runs on a single computer too. `java_all.js` and `bedrock_all.js` go. Test
+tools only; the bot itself is unchanged. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
+### Added
+
+- `tests/live/fleet.js --suite=java,bedrock` runs whole live suites across the fleet's machines: every script,
+  once with each view (`--views=`), is a job of its own for the next free slot, so a suite takes about as long as
+  its longest script instead of hours one after another. The longest go out first, by their times in earlier
+  rounds. A round with a failed scene exits 1. With no `fleet.json`, it runs on the machine it is started on,
+  as many at once as its cores and memory allow (Bedrock one at a time on a server `BEDROCK_TEST_HOST` names), so
+  a single computer runs the suites too. It is the release check now.
+- A machine in `fleet.json` can cap its runs at once over both editions and every round (`maxRuns`), so it can
+  have slots for both and run whatever is waiting without being overloaded; `--scene-cap=` caps the scenes on
+  each machine, for timed scenes a crowded machine can fail.
+- A live script that fails when other runs crowd the CPU can be given half or all of a machine
+  (`tests/live/live_suites.js`, `SIZES`): the fleet keeps that share of the machine free while it runs, over both
+  editions, and holds a machine for it until it fits. `danger_scenarios.js`, `navigator_scenarios.js`,
+  `legs_scenarios.js`, `bedrock_legs.js` and `bedrock_neighbor.js` take half, and `narration_scenarios.js` all of it.
+- A fleet round takes its libraries to the machines as it does the code: each edition's package files and
+  patches (this checkout's for its own edition, the other edition's branch for the other, or `--libs-java=` and
+  `--libs-bedrock=`), installed on a machine the first time a round asks for that set and kept for a week after
+  its last use. Every machine runs the same libraries, a pin is tried by changing the package files and starting
+  a round, and rounds on different pins can overlap. The round's file records each set and its pins.
+- A fleet round's results and every run's whole log are kept on the machine that started it, in
+  `server_data/fleet-rounds/<name>/`, and the logs are removed from the machines that ran them. Rounds and route
+  maps older than 30 days are cleared away when a round starts, or with `--prune`; `--keep` keeps a round longer.
+  Logs whose connection dropped, and worlds left by killed trips, are cleared from the machines after a while.
+
+### Removed
+
+- `tests/live/java_all.js` and `tests/live/bedrock_all.js`, which ran each suite one script after another:
+  `fleet.js --suite=java,bedrock` runs the same scripts, side by side, on one machine or several.
+
+### Fixed
+
+- `fleet.js` reported scenes that end without a count of steps (mining, smelting, villager, agent, narration,
+  storage with an agent) as failed when they passed: a scene now passes on its exit code.
+  Java scenes get a port of their own for a MindServer, so two agent scenes on one machine no longer collide,
+  and a scene runs with the view it was given.
+- `fleet.js` never runs a script twice at once on one machine. Both views of an agent scene could run side by
+  side there, sharing the bot's folder, and the first to end cleared it away under the other.
+- `fleet.js` runs each job from the round's own copy of the code. The scenes that start the whole bot
+  (`node main.js`: agent, narration, storage with an agent) ran each machine's own checkout of the bot instead,
+  often older than the code being tested, while the scene itself was the round's.
+
+## [1.39.0-bedrock.1.41.0] - 2026-12-04
+
+Throwaway servers for the Bedrock live scripts: each starts a fresh flat world of its own in Docker and removes it
+when it ends, as the Java scripts do, so the suites run on any machine with Docker, side by side, with no server
+kept for them. Java's test servers now go with their script however it ends. Test tools only; the bot itself is
+unchanged. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
+### Changed
+
+- The Bedrock live scripts start a throwaway Bedrock server of their own, as the Java scripts do: a fresh flat
+  world in Docker for each script, on ports no other run uses, removed when the script ends. They need Docker
+  and nothing else set, and can run side by side on any machine with Docker. The server program is downloaded
+  once and kept in a Docker volume. `BEDROCK_TEST_HOST` still points them at a server that is already running.
+- The Bedrock routing head-to-head and `routing_replay.js --edition=bedrock` start their own server on the
+  seeded land too, and give each trip a new one, so they no longer need a server kept for them or a reset
+  command. A Bedrock slot in `fleet.js` needs only a count of slots.
+- A Java live script's server goes with it, however the script ends: it is killed when the script exits (also on
+  Ctrl-C), and one left by a script killed outright is killed by the next start. Before, it kept running with its
+  1 GB heap and held its port, and the next script there waited 90 s and failed with an unrelated line from the
+  server's log. A port already in use now says so at once.
+- `mining_scenarios.js` uses the shared jar cache like the other Java scripts, instead of unpacking the server jar
+  every run.
+
+## [1.38.0-bedrock.1.40.0] - 2026-12-04
+
+Pictures of the routing head-to-head's trips, for both editions: each route's trips drawn over the land they
+crossed, with where they stalled, fell or ended short, the height along the way, where the time went, one round
+against another, close-ups of the worst moments, and a page to look round a route in, in 3D too. A replay of a
+stuck spot can keep the blocks round the bot and draw them. Test tools only, and nothing is drawn unless asked
+for; the bot itself is unchanged. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
+### Added
+
+- Pictures of the routing head-to-head's trips, drawn over the land they crossed: `tests/live/route_map.js`
+  reads a round's file and draws each route's trips on a shaded map with contours, with where they stalled,
+  fell, died or ended short marked; the height along the way; where the time went; one round against another;
+  each trip's timeline; close-ups of the worst moments with the route that was planned there; and a page to
+  look round a route in, with the trips played back over time and the land in 3D. The land is read from the
+  kept world, and land a route runs past is made once and kept beside it. Nothing is drawn unless asked for.
+  Machines are shown by their number in the fleet file, the same in every round, never by name unless asked,
+  so the pictures and pages can be passed on as they are.
+- `tests/live/fleet.js --maps` draws a round's pictures when it ends, or later for a round already run.
+- A replay of a stuck spot (`tests/live/routing_replay.js`) can save its trip and draw it like a round's, with
+  where the bot was every second and every route it planned. With `--snapshots` it also keeps the blocks round
+  the bot wherever it got stuck or gave up, drawn beside its close-ups and turnable in 3D in its page: pictures
+  of the game itself can't be taken on this game version.
+
+## [1.37.0-bedrock.1.39.0] - 2026-12-04
+
+Fair play's walking, for both editions: routes weigh what a player weighs (a drop, the dark, powder snow, magma,
+water and ice over it), plan a good deal faster, and take a long trip a stretch at a time, measured against
+Mindcraft-CE's own travel. Many ways a bot got stuck, fell, drowned or paced underground are fixed. Built on the
+same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
+### Changed
+
+- With fair play on, route searches run about four times as fast on open ground. What the bot believes of each
+  cell is kept between searches until something within its sight changes, it walks a few blocks on, or a new
+  plan is asked for, instead of being worked out again after every change anywhere in the loaded world and every
+  look ahead. Searches that ran out of time and handed the bot half a route now finish.
+- With fair play on, a step of the route that turns out wrong far ahead waits a few seconds after the last new
+  plan before the route is planned again; one near the bot is planned round at once. Across a mountain's slopes
+  a step far ahead went wrong about once a second, and the bot stopped for a new plan as often.
+- With fair play on, a route climbs onto ground the bot has never seen only when that is much the shorter way.
+  Taken for a stair, the unseen cells up a mountain's face turned out to be air one by one as the bot came near,
+  and it paced the foot of the face for minutes; a player climbs where they can see the slope.
+- With fair play on, a route digs up through the ground by a staircase, never straight up: what is over the
+  block above the bot's head is out of sight until it is dug, and sand, gravel, lava or water there comes
+  down on the bot. Building a pillar up an open shaft, and breaking the ice over water, are left as they were.
+- With fair play on, the bot turns only as far as the nearest part of a block it is about to dig, as a player
+  moves the crosshair just onto it, not to the block's middle. Digging a staircase up through rock, the turns
+  took most of a second for each block.
+- With fair play on, a route prices two things a player weighs: a drop of two blocks or more, which the bot
+  can't climb back up, costs about eight blocks of walking, so a one-block step down near by is taken instead;
+  and each step onto ground dark enough for hostile mobs to spawn costs more, so a lit way up to about twice
+  as long is taken instead. With no other way, the bot still drops, and still walks in the dark (at night, or
+  underground). On Java the light is the server's; on Bedrock, which sends none, the bot judges it from what
+  it saw: a roof over the ground, and lamps near it.
+- With fair play on, a route goes round powder snow, which holds nobody up, where it can, and digs through it
+  where it can't, as a player does: the pathfinder took it for air and walked into it. A bot that has sunk
+  into it digs its own way out.
+- With fair play on, route planning is quicker where the bot has seen little, as underground: what lies under the
+  ground it saw is worked out once for each column of cells instead of once for each cell.
+- With fair play on, a pocket the bot goes round in for a minute without getting any nearer its goal, like a
+  hollow under a mountain's face, is taken for a dead end for three minutes: steps in it cost more, and the route
+  is planned again and goes round. Each search for a far goal ended in the same pocket, and bots went in and out
+  of one for whole trips.
+- With fair play on, a route planned again for something the bot has just seen keeps to the way it was going:
+  steps on the route given up cost a quarter less, so it goes round what changed and carries on. At a mountain's
+  foot, bots turned from one guessed way to another and back for minutes, and ran out of time.
+- With fair play on, a walk to a goal more than 96 blocks away goes a stretch at a time: each stretch ends
+  anywhere 64 blocks nearer the goal, then the next, and then the walk goes to the goal itself once it is near. A
+  search for a goal hundreds of blocks off, over a mountain the bot had only seen the foot of, didn't finish in
+  time, and bots spent whole trips in a hollow at its foot. A stretch ends at any spot that much nearer, not at
+  one on the straight line, as a player heads that way: bots sent to a spot on a mountain's face went round
+  under it and up the slope beside it for whole trips. Not underground, where a straight line is a tunnel and a
+  player follows the cave.
+
+### Fixed
+
+- A bot with a monster in sight runs from it, or fights it, whenever it can walk to it, not only when the way
+  is found within the first 40 ms of the search. Asking whether a mob can be reached read only the first slice
+  of the pathfinder's search, and took a way that needed longer to find for none, though the search had 100 ms.
+  The reflex that runs passed over the monster, and the bot fought one it should have fled.
+- With fair play on, a bot fleeing a mob at night walks away from it again. Dark ground it had seen cost more,
+  but the cells near it it hadn't seen cost nothing extra, so in the narrow view the air over its head was the
+  cheap way: it built a pillar there, walked along on the unseen air at its top, and stopped a few blocks off.
+  At night, unseen cells near the bot are now judged dark or lit as the ones it has seen are.
+- With fair play on, a bot that breaks the ice over its head under a pond no longer plugs the hole. On Bedrock
+  Edition the broken ice turns to air and then water, which was taken for water breaking in through the bot's own
+  dig: it put a block back into its way out and ran out of air.
+- With fair play on, a bot going round a magma floor no longer cuts its corner and gets burnt. A slantwise step
+  past the corner of one costs more, as one past a berry bush already did: the bot passes over the corner of the
+  ground beside its way as well as brushing the blocks there.
+- Exploring underground, a side passage seen only a few blocks in round a corner is a way on. Where a stretch
+  ends was looked for two blocks at a time, and when the stretch's length came out even, the mouth of the
+  passage was skipped and the bot took the way for blocked.
+- With fair play on, a bot that had looked over a rim and couldn't see the foot of the drop no longer paces the
+  rim. Routes went off it just past the stretch it had seen it couldn't go down, and walked on along under the
+  rim over the same unseen ground, to be refused again as the bot came near; on the ice of a frozen pond a bot
+  went from one end of its rim to the other for the rest of a trip. Under that stretch of rim, no step lands on
+  ground it hasn't seen.
+- With fair play on, a bot building out over a drop looks down where its route goes down before it gets there.
+  Each block it placed planned the route again, each went down a few blocks past the end of what it had built,
+  never near enough to be refused, and nothing had it look: from the rim of a frozen pond's basin a bot built on
+  into the open air. When the foot of that drop stays out of sight, that way down is held like a rim looked over.
+- With fair play on, a bot under water with no open surface in view looks round before it swims anywhere. Under
+  the ice of a pond, eyes on the goal, it took the water behind it for open air, swam back there and planned again
+  as each patch of ice came into view, and was out of breath before it broke the ice over its head.
+- A walk to a block buried in stone, such as ore being mined, no longer stalls once it has dug its way in. The
+  pinned pathfinder kept a route search that was still running going after the path's own dig, from what it had
+  worked out before the block went, until it ran out of time; it is now planned again in that case.
+- With fair play on, a bot about to set off looks level along its way when the cells there are only taken for
+  ground, as a player at a corner looks down the next passage before walking it. Round the corner of a U-shaped
+  corridor the second arm was taken for the earth behind the wall the bot had walked beside, and the route went
+  back along the first arm and dug through the wall. And in a corridor it no longer looks down at the floor under
+  the walls beside it before every walk.
+- With fair play and the good-neighbor rules on, ground fair legs only guess at (behind a face the bot saw) no
+  longer counts as a block the bot knows is there. A guess of bedrock behind a room's wall outlived the room, and a
+  tree that grew there was taken for a player's build and left standing.
+- With fair play on, a bot climbing up out of a sealed cave steps out at the top of the staircase it dug. A climb
+  digs a staircase now, never straight up, so the pit at the top is open on the stair's side, and the bot took it
+  for no pit at all: it stood a block down in the ground, taking it for the surface.
+- With fair play on, exploring looks down at the ground ahead before each leg, as travel does. With its eyes on
+  the horizon after turning, every first step on open ground was refused, and the bot turned aside from a way that
+  was open.
+- On Java, open air the server sent no sky light for (high over the land, or round anything built up there) is lit
+  by the sky, as the game's client reads it. It read as pitch dark, and fair play took a bot standing in it for
+  deep underground, with everything it hadn't seen for rock: walks across an open arena found no way.
+- With fair play on, a tunnel or cave the bot sees run on to the edge of its sight underground is taken to go on
+  past it, about as far again, as a player takes a tunnel fading into the dark to go on. It was taken for rock
+  where the bot's sight gave out: a route to the end of a long tunnel went back the way the bot came and dug
+  through the wall beside it, and a walk to the far end of one found no way at all.
+- With fair play on, a bot looks down at the ground of its first steps before it sets off whenever it hasn't seen
+  that ground, not only when it knows nothing of it. Ground only taken to be there, behind a face seen from
+  somewhere it stood before, stays so until seen; standing on such ground, the bot never glanced down, every
+  plain step was refused, and walks ended at once with no route, or dug through walls instead of walking the floor.
+- With fair play and world memory on, a long walk looks again for a way the bot remembers between its stretches,
+  not only when it sets off. A trip back whose trail broke sets off across country, and passes within reach of
+  the part of its trail that leads home only later.
+- With world memory on, a bot that has lost the way it remembers heads back to it. Off the trail and short of a
+  place it has stood at, it walks over to the nearest part of its trail that still leads there, from up to 96
+  blocks away, counting the walk over and the way on from it, and follows it from there. Trips back whose way
+  broke where the bot fell down a cliff on the way out, or stopped at a stretch it couldn't walk, set off
+  straight for the goal across country instead, and spent whole trips in the hollow under a mountain forty
+  blocks from the way they had come by.
+- With world memory on, a stretch of a remembered way that the bot's quick check can't plan is checked once more
+  with time to think, and when nothing the bot remembers stands in the way, it is avoided for ten minutes rather
+  than a day. A single 200 ms check that ran out of time cut bots off from their own way back for the rest of
+  the trip.
+- With world memory on, a way back whose next few spots can't be reached is joined again a little further along,
+  by a short path that may dig. A staircase dug up out of a cave that broke into a pond at the top was plugged
+  behind the bot to keep the water out, and the plug, with the pond on it, became the only remembered way down:
+  bots left that way and dug a new shaft a hundred blocks straight down. Now they dig a few steps beside the plug
+  and carry on down the old stair, and say so.
+- With fair play on, a route never swims up a waterfall. Down a mountain's stepped face the water runs across a
+  ledge every few blocks, so a route always had ground close under its next step up: bots swam up the falls to
+  a ledge twenty blocks up with no way on and stood there for minutes, or lost the stream forty blocks up and
+  fell to their death.
+- With fair play on Java, open ground the server sent no daylight for is taken as lit by the sky, unless the bot
+  has seen a roof over it. On a mountain's open slopes at noon the server's light can read dark, and the price
+  for dark ground turned steps up the slope dear one by one as they came into view, so the bot turned back.
+- A bot buried in gravel or sand digs its way out instead of planning its route again at every block that falls
+  back into the cell it is digging. Each new plan stopped the dig under way and could set off another way, and
+  a buried bot dug at two columns by turns for twenty seconds. The pathfinder is pinned to a fix that digs again
+  what falls in, as a player does until it stops falling.
+- With fair play on Bedrock, a bot in the water of a frozen pond took itself for deep underground, and everything
+  it hadn't seen past the pond, the open bank above the ice included, for rock: every way out dug, and it dug out
+  through the pond's wall. Ice now lets the daylight through, as glass and leaves do.
+- With fair play on, a route could dig down through a cave's roof onto a spike hanging under it, seen from the
+  cave below. The spike hung from the dug block, so it fell, and the bot with it: fifteen blocks, and the spike
+  killed it. A spike (pointed dripstone or sulfur spike) is no longer ground a step lands on.
+- With fair play on, when water runs into a block the bot has just dug on its way, it puts a block back into
+  the hole, leaves that block be for a minute, plans its way again, and keeps from digging near there at that
+  height while it can go another way. A bot that dug up into a frozen lake it had never seen dug on along its
+  own flooding tunnel, under the water, and drowned.
+- With fair play on, a route no longer digs into water it can see when there is no air over the water, as
+  into a pocket of water under ice: the water would run down onto the bot, and the way out is up through the
+  ice, dug while swimming. Water it only remembers, such as a frozen lake it walked over, does not tell it which
+  block is the last before the water, as it would not tell a player: digging a few blocks under such water
+  costs more instead, so routes keep under dry ground where they can.
+- The bot stopped hearing about its own digs once a route had stopped one partway, as when its path was planned
+  again in the middle of a dig. World memory then took the cells it went on to dig for changes someone else
+  made, good neighbor no longer used up a player's leave to break a block, and chest sorting kept a chest the
+  bot had broken. The pathfinder removed every listener for the end of a dig, not only its own; it is pinned to
+  a fix for that.
+- A bot digging its way down could dig out the block it stood on and fall into a cave under it. When a step's
+  floor turned out to be air, the pathfinder lowered the step a block further each time the route came in
+  again while the search ran, until the bot was taken to be past it and went on to the next step, which began
+  under its feet. The pathfinder is pinned to a fix that lowers such a step once.
+- A bot that came up into water while digging its way, such as into the bottom of a frozen lake, could float
+  against the ice holding jump until it drowned: its next step had a block to dig, and the dig waited for it to
+  land. The pathfinder is pinned to a fix that lets go of the keys while it waits, so the bot sinks and digs.
+- A bot in water under a roof, as in a pond under ice or a lake it had dug up into from below, had no way up and
+  drowned: the pathfinder's ways out of water never broke a block over the head, and a dig waited for the bot to
+  stand on the bottom. The pathfinder is pinned to a fix that breaks the roof as part of swimming up, dug while
+  swimming from the top of the water, and climbs out over the roof's edge onto the bank beside it.
+- Digging ice over water, a bot waited for the block to turn into air, which ice over water never does: it turns
+  into water. Each block was taken for a failed dig five seconds after it was gone, and a bot under the ice of a
+  frozen lake spent that time from its air. Mineflayer is pinned to a fix that takes a dig as done when its block
+  turns into water too.
+- A route searched before a block of ice broke still said to dig that cell once it had turned into water, and the
+  bot tried, failed and dropped its path. The pinned pathfinder now passes by a block to dig that has turned into
+  water, as it does one already gone
+  ([PrismarineJS/mineflayer-pathfinder#427](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/427)).
+- With fair play on, a bot under a frozen lake dug a channel along under the ice rather than breaking one block
+  and coming up for air: the pathfinder prices every dig as if done on dry ground, but one made with the eye in
+  water takes five times as long, and twenty-five times while floating. A dig made from water is now priced at
+  what it takes there.
+- With fair play on, a bot that had plugged a hole water broke in by could stop its whole process: the step that
+  places the plug wasn't the kind of step the pathfinder measures a route with, and a block changing near the
+  route threw. The step is now one.
+- With fair play on, a bot under a frozen pond swam about its floor toward walls it hadn't seen, planning again as
+  each came into view, until it ran out of air: only the water just under the ice was priced as under a roof. The
+  whole depth under a roof now is.
+- With fair play on, a bot that had climbed out of a frozen pond dug back down the pond's wall and let the pond out
+  onto itself. A dig made from out of the water, within a couple of blocks of water the bot knows of, now costs
+  more, and a route goes down somewhere dry where it can.
+- With fair play on, a bot buried in a gravel deposit suffocated there, or stood in the shaft it had dug with no
+  way on: the pathfinder digs no block with sand or gravel over it, and in a deposit that is every block. Such a
+  block is now dug at a price, so a route goes round where it can, and never one over the bot's head: it digs a
+  staircase up through gravel, as a player does, opening the way beside it first so what falls lands on the step
+  ahead.
+- With fair play on, a bot on top of a mass of rock paced its rim for a minute: each route went down the face onto
+  ground it took to lie below, was refused at the rim because the bot hadn't looked, and the next tried the
+  column beside it. The bot now looks over the edge, and when it can't see the foot of the drop it keeps off
+  blind drops into that stretch of rim for a minute and goes down another way.
+- With fair play on, route searches underground ran about four times faster. They were often too slow to
+  finish before the next replan, so a bot digging a staircase down walked partial routes and stood while it
+  searched again. Fair legs keep what perception said of each cell while their believed list stands, and the
+  pathfinder is pinned to a fix that keeps the best tool for each kind of block.
+- With fair play on, a bot deep in a sulfur cave planned its way through rock it had never seen as if through
+  air: cinnabar and sulfur, new in this game version, weren't on the list of natural ground, and the rock
+  round them was taken for open space. They are now, with other natural blocks that were missing (suspicious
+  sand and gravel, infested stone, magma, obsidian, amethyst, soul sand and soil, the nyliums, pale moss).
+- A bot climbing out of a cave tried to place its pickaxe: while a pillar block waited for the jump to clear
+  the cell, a new route took the pickaxe in hand to dig, and the waiting click went out with it. A placing
+  whose hand has changed while it waited is now given up.
+- With world memory on, route planning took the rock over a tunnel for open air: memory counted every cell
+  above floor the bot had seen as looked through, however low its eye was, and routes dug up into gravel that
+  fell back in, eighty times on one trip. Memory now keeps the height of the eye that saw a cell empty, and
+  counts the air open only up to that eye over a floor seen from above, and down to it under a roof seen from
+  below. A cell seen from the side, as along a tunnel, opens nothing above or below it.
+- A bot sneaking at the rim of a ledge could be moved out over the drop and fall when its path was reset:
+  twenty blocks in a cave. And a placement or dig that failed after its path had been reset reset the next
+  path too, stopping the dig that path had begun, for minutes on a staircase out of a cave. The pinned
+  pathfinder now moves a stopped bot to the middle of its block only when there is ground under it, and leaves
+  alone what an old dig or placement does after its path is reset.
+- A bot building a pillar up out of a cave had about one block in six refused. After a step up onto the edge of
+  the next block it jumped from there, its head under the ceiling of the cell it came from, and couldn't rise
+  clear of the block under it. The pathfinder is pinned to a fix that walks to the middle of the cell first.
+- With fair play on, a Java bot building a pillar had blocks refused when its click went out late: the placing
+  turned to the very middle of the face below at a player's turning speed, which straight down can take most of
+  a second, and by then the bot had come down into the cell again. It now looks straight down while it waits
+  and clicks the block under its crosshair, as a player does, once its feet are clear of the cell, including
+  when it is dropping onto the cell from a step above.
+- A walk could plan straight through stone the bot had no pickaxe for, be stopped at the first block ("cannot
+  break stone with current tools"), and plan the same way again on every try: at the foot of a mountain, a hundred
+  tries a trip. Route planning now leaves out what the walk would stop digging, and goes round it.
+- A bot could walk into a wall for the rest of a trip, or drown at the bottom of a pond, after placing a block:
+  the pathfinder walks back to the middle of its cell after placing from the edge, and a bot that had slipped
+  off could never get there. No new goal was planned meanwhile, and nothing gave up. The pinned pathfinder now
+  drops that walk back when its path is reset, and gives it up as stuck like any other step.
+- After placing a block from the edge of its cell, a bot could walk backwards off the edge behind it, falling 13
+  and 27 blocks on a hillside: the pathfinder backs up to the edge to place, sneaking, and once the block was
+  there it let go of sneak but kept backing up, and a path planned again while it backed up kept it backing up
+  under the next walk. The pinned pathfinder now stops backing up in both cases.
+- On Bedrock, a bot dug under a layer of snow again and again for minutes: there snow falls into a hole dug under
+  it, as sand does. With fair play on, routes no longer dig under a block that would fall in: snow on Bedrock,
+  and on both editions red sand, concrete powder, anvils and the dragon egg, which the pathfinder didn't know
+  fall.
+- With fair play on, the bot walked straight through ripe sweet berry bushes and across magma and lit campfires
+  with open ground beside them, losing health on each: the pathfinder takes them for harmless. A route now goes
+  round blocks that hurt, without cutting the corner by a bush, and breaks a berry bush or wither rose in its way
+  when there is no way round.
+- With fair play on, routes built pillars against a thin layer of snow, and, when planned while the bot was in
+  mid-jump, against the air under it. The game puts such a block somewhere else or nowhere, and on Bedrock the
+  same step was planned again for minutes. A step that places a block now needs something solid to place it
+  against.
+- On Bedrock, a bot building a pillar to climb out of a hole had most of its blocks refused: the pathfinder
+  places the block under the bot as soon as it starts to rise, while its body still fills that cell, and a
+  Bedrock server won't put a block inside a player. The placing now waits until the bot's feet are clear of the
+  cell, through a landing and the next jump if need be. Climbing four blocks up now gets there every time, with
+  about three refusals on the way instead of about eight. The pathfinder takes the block in hand before it
+  places, which on Bedrock takes a few ticks, so it often asks once the bot has landed again: such a block now
+  waits for the next jump too, instead of being refused over a hundred times a trip.
+- With fair play on, a bot stood at a step it couldn't make for the rest of a trip: a running jump the walk
+  worked out it would miss, so it let go of the keys and waited, or a block Bedrock wouldn't let it place, nine
+  hundred times. Each time the pathfinder gave up and planned again, the same step came first. A step the walk
+  gave up on three times from the same spot (one miss can be bad luck) is now left out of routes for two
+  minutes. On Bedrock, the head-to-head's lake is now crossed.
+- With fair play on, routes up snowy slopes were full of running jumps, which the pathfinder prices at one
+  block's walk however long they are, and the bot missed the ones up a block across a gap, sometimes for minutes
+  on end. Those jumps are no longer planned, and every running jump costs a little more, so a route jumps only
+  where it saves a real way round. On the head-to-head's mountain, every trip there and back now arrives on Java.
+- With fair play on, a bot standing with its eyes on the horizon couldn't set off on a walk: it hadn't seen
+  the ground at its feet, every first step needs seen ground, and the only way left was to dig straight down.
+  Before a walk plans, the bot now looks down at the ground of its first steps when it hasn't seen it.
+- With fair play on, a route swam into a waterfall falling down a shaft, and the water carried the bot over
+  the edge. A step into falling water is now planned only with ground (or water that isn't falling) seen
+  close under it.
+- With fair play on, the ground the bot hadn't seen under the ground it had was open ground to its routes, so a
+  tunnel cost no more than a walk: routes went down into the ground and on through it, and on Bedrock the bot
+  dug itself into sandstone it couldn't dig by hand and stood there for the rest of the trip. Ground never
+  seen, under natural ground the bot has seen (stone, dirt, sand and the like, not leaves, wood, ice or
+  anything built), is now taken for more of that ground. On Bedrock the bot now crosses the bay and the lake
+  on the routes the head-to-head measures, where before it never did.
+- With fair play on, a bot walked off a ledge under an overhang and fell thirty blocks: the rock it had seen on
+  top was taken to go on down under it, where there was nothing. That guess now plans only the way ahead: a
+  step near the bot, a jump and a drop land only on ground it has looked at.
+- With world memory on, the way back from a long trip was seldom found on the trail the bot had walked: a
+  hop down of two or three blocks was kept as one way only, and almost every way there over hills had one, so
+  the trail had no way back at all. Such a hop is now a ledge the way back can climb, at a price and with more
+  time to find a step up (set aside quietly where there is none), and where the trail still stops joining it
+  is followed as far as it goes, to the foot of the cliff, before ordinary travel takes over.
+- With fair play on, the bot walked and jumped onto ground it had never seen and fell to its death: off the rim
+  of a deep shaft beside it, out of its view; across a gap for ground on the far side; and down fifty blocks
+  for a trickle of water on a shaft's floor, or a stream falling down its wall, which the pathfinder takes for
+  water to land in. A step within three blocks of the bot, and any jump across a gap, now lands only on ground
+  it has seen, and a drop of more than four blocks only into still water seen to be deep.
+- With fair play on, the bot jumped across the corners of a deep shaft, and a jump that fell short fell fifty
+  blocks. A jump across a gap is now planned only with a floor seen not far under the gap, as a player jumps
+  only a gap they could survive missing. On a route past such a shaft, the falls stopped (none in six trips,
+  against three to five before), and five trips in six crossed and came back.
+- With fair play on, a route across a lake or a bay planned to walk on its floor where the bot hadn't seen it,
+  taking the water it couldn't see the bottom of for ground just under the surface; the bot sank and drowned.
+  Water it has never seen under water it has seen is now taken for deep water, so a way across swims at the
+  surface, or goes round when that is quicker.
+- A walk over snowy ground stopped at the first snow layer in its way, saying it "cannot break snow with current
+  tools": without a shovel snow drops nothing, but it breaks by hand in half a second. Snow is now dug whatever
+  is in hand; any other block the tool can't harvest still stops the walk, so diamond ore isn't dug away with a
+  gold pickaxe. This is a fix to Mindcraft-CE's `goToPosition`, on both editions.
+- With fair play on, a bot could step toward ground that had turned out to be air, and fall past where its route
+  meant it to land, or walk into rock it had planned through as open ground until the pathfinder gave up on it as
+  stuck. The step the bot is taking is now checked against what it sees, like the steps after it, and the route
+  planned again when it can't be walked.
+- With fair play on, a bot digging a staircase up out of a cave pushed against the same rock again and again: rock
+  with no open face can't be seen, and route planning took it for open ground. A cell never seen, walled in by
+  ground the bot saw and by no air it saw, is now taken for more of that ground.
+- With fair play on, a walk underground toward a far goal was ended every few blocks with "Took to long to decide
+  path": the pathfinder gives a search 5 seconds, and over what the bot has seen a search there seldom finishes.
+  Under fair play a search now has 30 seconds, while the bot walks on along the best of the route found so far.
+- With fair play on, a bot climbing a stair it was digging looked down at the ground ahead, as it does on any walk,
+  and never saw the rock over the next step: it jumped into it again and again. On a step up it now looks level,
+  as a player looks up a stair.
+- A bot digging its way could be sent, once a dig was done, to a spot up inside the rock, and stand there until the
+  walk gave up: while the dig went on, the pathfinder moved the step being dug a block higher each time it updated
+  a route it was still searching. And it stopped and planned its route again after every block it dug. The pinned
+  pathfinder now leaves the step where it is until its block is gone, and doesn't plan again for its own digs.
+- With fair play on, a bot at the edge of a ledge, with only drops for a way on, stood planning no route for
+  twelve minutes: it had seen the air beside its feet but not the ground two or three blocks under it, which a
+  drop needs seen, and it didn't look, as it looked only at the ground level with its feet. Before a walk it now
+  looks down the drops beside it, at the ground it hasn't seen.
+- With fair play on, a bot swam in under the ice of a frozen lake and drowned against it, and bots wandered for
+  minutes in the pockets of water inside icebergs. Each step swimming under a roof now costs about eight blocks
+  of walking, so a route keeps where there is air, and the inside of an iceberg the bot hasn't seen is taken for
+  more ice, as rock is.
+- A bot building a pillar up a cliff had blocks refused again and again: on Java three hundred times in one spot,
+  on Bedrock one block in three or four, over a hundred times a trip at the foot of the head-to-head's mountain.
+  The pathfinder places as soon as the feet rise past the bottom of the cell, while the body still fills it, and
+  a server won't put a block inside a player; refused, it asked again in the same jump. On Bedrock the placing
+  already waited until the feet were clear, but the click goes out a few ticks later (the placing looks at the
+  point it clicks and pauses first), as the bot was coming down again. On both editions the placing now goes
+  ahead when the jump will have carried the feet clear by the time the click goes out, and the bot looks at that
+  point while it waits.
+- With fair play on, a bot in a cave planned through rock it had never seen as if through open ground: it dug in,
+  found rock, and planned the same way again, for minutes. Underground, where it is dark over the bot's head and
+  it sees no daylight within twelve blocks, a cell it has never seen is now taken for rock it would have to dig.
+  On the surface, and in a dark hollow a few blocks from open air, it is still open ground.
+- With fair play on, a bot could walk down a column of cells it had never seen beside the rim of a drop, each
+  taken for ground to stand on and then stepped through, and fall: 28 blocks on one trip. Next to the bot, a step
+  straight down with nothing to dig now lands only on ground it has seen, as a step down to the side already did.
+- With fair play on, bots at the foot of a mountain dug into its face again and again, for whole trips: a block
+  or two behind the face, the inside of the mountain, never seen, was open ground, and routes went through it as
+  through a cave. A cell never seen with natural ground between it and the bot's eye is now more of that ground,
+  up to eight blocks behind the face.
+- With fair play on, bots walked in under the ice of a frozen lake and drowned: the water under the ice, never
+  seen, was taken for ground to walk on (or, by the bank, for the bank's rock). A cell never seen under lake ice
+  is now taken for water, as one under open water is.
+- With fair play on, a bot in a hollow at the foot of a mountain could stand for whole trips: when it had walked
+  to the end of the part of a route found so far while the search went on, the search was started over, and from
+  the hollow it never finished. The search now carries on while the bot waits at the end of the part it has.
+- With fair play on, the ground a bot took to be behind a mountain's face changed as it moved: from one spot a
+  cell was rock, from the next, with the face no longer between, open ground again, and routes swung between the
+  two. A cell taken for ground behind a face now stays so until the bot sees it.
+- With fair play on, routes on Bedrock were searched about six times slower than on Java, so searches ran out of
+  time where Java's finished: telling whether ground is dark, which Bedrock judges from roofs the bot saw, looked
+  up the same columns again for every step. Each column's roof is now looked up once, and searches on Bedrock are
+  about three times faster.
+- A bot building a pillar up out of a shaft lost nearly every block it placed, about seven seconds a block
+  instead of one: while the search for its route was still running, the next part of the route could begin with a
+  dig, which put the pickaxe in the hand the placing was about to click with, and the path was reset. The pinned
+  pathfinder now finishes a placing before it starts a dig.
+- A bot under water planned only level or downward swims, so one that came up under ice or a ledge stayed down
+  and could drown, and one at a steep bank had no way out onto it. The pinned pathfinder now carries the upstream
+  change that plans swimming up and climbing out onto a shore.
+- With fair play on, a route went right along the edge of lava, and a bot carried on a little (sliding on ice, or
+  letting go of its keys when the route was planned again) went in: on Bedrock, bots crossing the ice by a lava
+  flow burned. A step beside lava the bot has seen now costs about ten blocks of walking, so a route keeps a
+  block away where it can.
+- A bot building a pillar up out of a cave stopped to plan its route again at nearly every block: a route
+  searched from lower down said to dig the cell its head was now in, and digging air failed. The pinned
+  pathfinder now passes by a block to dig that is already gone
+  ([PrismarineJS/mineflayer-pathfinder#427](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/427)).
+- With fair play on, a bot building its way up out of a cave dug into a pocket of water in the rock and stood
+  there for the rest of the trip with no route: the pathfinder won't dig a block beside water, and every block
+  round it was. While a route is planned, a block beside water may now be dug, as a swimming player digs on; a
+  block beside lava the bot knows of still may not.
+- A bot digging straight down toward a goal far below stood still between digs for most of each route search, a
+  block every ten seconds or so, while the unstuck reflex pulled it back up. The pinned pathfinder now passes by
+  every node of a route already reached at the bot's own spot, and the bot digs on down at about a block a second
+  ([PrismarineJS/mineflayer-pathfinder#428](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/428)).
+- With fair play on, a bot going back down to a deep cave it had climbed out of was led by its long-walk
+  stretches across the surface to the ground right over the cave, away from the shaft it knew, and dug straight
+  down into the cave's roof: it fell forty blocks to its death. A goal deep in the ground, well under sea level
+  and well below the bot, is no longer walked to in stretches, so the walk plans to it from where the bot is, by
+  the way it knows.
+- With fair play on, a bot dug straight down onto ground it couldn't see: coming back down to a deep cave, bots
+  dug down from the ground over it into its roof and fell forty blocks to their death. Digging out the block
+  under its own feet is now planned only onto ground the bot has seen, such as back down a pillar it built.
+- With fair play on, a bot with no seen way down to a goal below it could not get there: digging straight down
+  onto rock it hadn't seen is refused, since a bot did that into a cave's roof and fell. It now digs its way down
+  by steps to the side, as a player does, underground or toward a goal deep in the ground, never lower than the
+  goal, and looks at the floor of each step it opens before stepping down onto it.
+
+## [1.36.0-bedrock.1.38.0] - 2026-11-28
+
+Tending its own fields on its own idea, for both editions: when idle, the bot goes back to a field it remembers
+as mostly ripe, or sooner when its food is low. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
+### Added
+
+- A `field_tending` mode, with world memory on: when the bot is idle and remembers that a field of its own (or a
+  shared one, or one it may always tend) within 48 blocks was mostly ripe, it goes and tends it on its own idea;
+  when its food is low, any such field with ripe crops will do. A field it went to is left for five minutes,
+  twenty after a round there failed. It stays out of the way of a goal the bot is pursuing, and `!setMode`
+  turns it off.
+
+### Fixed
+
+- Walking to a field it remembered, the bot went for the field's middle, crossing the farmland and stepping
+  into the field's water when that was the middle; climbing out lands on the crops. It now stops at the
+  field's edge, from whichever side it comes, and the round walks the field on its own rules.
+
+## [1.35.0-bedrock.1.37.0] - 2026-11-28
+
+Bone meal and the composter, for both editions, used only when a player asks. Built on the same Mindcraft-CE
+commit as 1.25.0-bedrock.1.27.0.
+
+### Added
+
+- Bone meal and the composter, only when a player asks. `!compost(item, count)` puts what the player named in
+  the composter nearest the bot and takes out the bone meal once it is full; `!boneMealField(count)` uses bone
+  meal on the young crops of the field nearest the bot, a plant at a time until it is ripe, and cuts nothing.
+  On the bot's own idea it does neither: a crop ripens by itself, and a stack of seeds makes about two bone meal.
+
+## [1.34.0-bedrock.1.36.0] - 2026-11-28
+
+Melons and pumpkins in a round of tending, for both editions, and collecting sugar cane, bamboo or cactus leaves
+each plant's bottom block. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
+### Added
+
+- Melons and pumpkins in a round of `!tendField`: the fruit standing beside each of the field's stems is
+  picked and the stem is left to bear another. Empty farmland among melon or pumpkin stems is sown with their
+  seed, and `!tendField("melon_seeds")` sows it on the field's empty farmland. Stem seed is never sown just
+  because the bag holds the most of it, and `!sowField` won't sow a whole new field of stems: each needs a
+  free block beside it for its fruit. Melon slices count as food the bot keeps from a harvest.
+
+### Fixed
+
+- Collecting sugar cane, bamboo or cactus leaves the bottom block of each plant, as a player cuts them, so the
+  plant grows back. It used to break the bottom block too, and a patch collected once never came back. With
+  only bottom blocks near, the bot is told they are left to grow.
+
+## [1.33.0-bedrock.1.35.0] - 2026-11-28
+
+The harvest, for both editions: a round takes it to the field's chest and keeps seed and food, and a walk on a
+field never jumps. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
+### Added
+
+- A round of `!tendField` ends by taking the harvest to the field's chest: a chest within 16 blocks that a
+  player said is for it (`!chestFor` or a sign: plants takes wheat and seeds, food takes carrots, potatoes and
+  beetroot, or the crop by name). The bot keeps seed to sow the field again and food to eat (16 pieces in all,
+  counting what else it carries). Its own and shared fields fill its own and shared chests; a player's field
+  fills that player's, when a player asked. Needs putting away and fetching on; with no chest for it near,
+  the harvest stays in the bag. See `docs/farming.md`.
+
+### Fixed
+
+- A round of `!tendField` (1.31.0) or `!sowField` (1.32.0) now and then trampled a farmland cell beside the
+  field's water, on both editions. The pathfinder jumps on its own between the steps it planned, when it
+  reckons walking straight on won't get there (the bot at the water's edge, or on the line between two
+  cells) and whenever the bot is in water, and the jump came down on farmland. While walking a field the bot
+  now never jumps: a cell it can't reach without one is reported out of reach. A drop floating in the field's
+  water is picked up from beside it.
+
+## [1.32.0-bedrock.1.34.0] - 2026-11-28
+
+Making fields, for both editions: tilling wet, free ground and sowing it, and saying whose a remembered field
+is. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
+### Added
+
+- Making a field, on both editions: `!sowField(seed, size)` tills ground near the bot with its best hoe and
+  sows it. Only soil that water keeps wet (within 4 blocks, at its level or one above), never a path, a
+  build or what good-neighbor rules protect; wild grass on top is cut first, coarse dirt takes two strokes.
+  It makes the field it may tend nearest it bigger from its edge, or starts a new one, kept clear of fields
+  it may not tend. It tills only as much as it has seed for, and tramples nothing. The new farmland is the
+  field's owner's, the asking player's, or the bot's own. See `docs/farming.md`.
+- `!recall` of a crop says whose each remembered field is, when the field book knows ("Alice's field").
+
+### Fixed
+
+- `!tendField` (1.31.0) told the model only what it logged, not its report of the round: what was cut,
+  replanted and sown, and why a field was left alone. The model now gets the report.
+
+## [1.31.0-bedrock.1.33.0] - 2026-11-27
+
+Farming, for both editions: tending a field the way a careful player does. Built on the same Mindcraft-CE
+commit as 1.25.0-bedrock.1.27.0.
+
+### Added
+
+- Farming: `!tendField` tends the field nearest the bot. It cuts only the crops it sees are ripe (wheat,
+  carrots, potatoes, beetroot), picks up the drops, replants each cell, sows empty farmland with the seed asked
+  for or with what grows beside it, and says what reached its inventory and what is left. Among the crops it
+  never jumps, steps down onto the farmland or into its water, so nothing is trampled. With world memory and no
+  field in sight, it walks to the field it remembers. `!markField` says whose a field is and whether the bot
+  may tend it unasked; on its own idea it tends only its own, shared, and "always" fields, and a player asking
+  is never refused. `farming: false` leaves the commands out. See `docs/farming.md`.
+- Farming and good-neighbor rules agree on crops. With both on, the bot cuts the crops of a field it is
+  tending, or of one it may always tend (its own, a shared one, or a player's who said so), and those its
+  owner asks for; a stranger's crops stay protected, and the refusal points the model to `!tendField`.
+
+### Fixed
+
+- `!collectBlocks` of a crop (`wheat`, `carrots`, `potatoes`, `beetroots`, `nether_wart`) takes only fully grown
+  plants. It broke young ones too, flattening a field that was still growing for a seed apiece, and now says the
+  crop is not grown yet when that is all there is.
+- `!collectBlocks` of a plant (a crop, a flower, grass) walks up to it. The walk aimed for a line of sight to
+  the block's collision box, and a plant has none, so every walk timed out and nothing was collected. The
+  walk to a plant, and to its drops, neither digs nor places blocks, and the walk to it doesn't leap, so it no
+  longer breaks young crops or digs up farmland on its way across a field.
+- Under fair play a crop the bot remembers but can't see no longer reads as freshly planted. Memory keeps its
+  name, not its growth, and searches took the missing growth for a seedling, so a field out of view looked all
+  young.
+
+## [1.30.0-bedrock.1.32.0] - 2026-11-27
+
+A player can let the bot break a protected block, for both editions. Built on the same Mindcraft-CE commit
+as 1.25.0-bedrock.1.27.0.
+
+### Added
+
+- A player can let the bot break blocks that good-neighbor rules protect, on both editions, by typing
+  `!allowBreak x y z` in chat, or two corners for a box of up to 64 blocks. Each block may be broken once,
+  in the next ten minutes, whatever protects it. The grant is read from the player's own message before
+  any model sees it, and the model has no command for it, so it can't grant itself; nor can another bot. A
+  refusal now tells the model how a player can allow it. See `docs/good-neighbor.md`.
+
+## [1.29.0-bedrock.1.31.0] - 2026-11-27
+
+A blocked way is handled by whose blocker it is, for both editions. Built on the same Mindcraft-CE commit as
+1.25.0-bedrock.1.27.0.
+
+### Changed
+
+- A way the bot walked before and finds blocked is handled by whose blocker it is, on both editions (world
+  memory on). Before setting off, the route is checked against memory, and a stretch someone has walled up
+  since is gone round without walking up to the wall. What blocks a way is named from what the bot saw
+  ("oak_planks someone built", "gravel that fell in", "a shut iron_door"). Gravel or a cave-in is dug past
+  as before. Someone's build (with good-neighbor rules on) is neither dug past nor round: the bot takes
+  another way it knows, the rest of the trip digs nothing, ordinary travel included, and if no walk is left
+  it stops and says so. Before, getting past any blockage could tunnel round a wall into someone's base.
+
+### Fixed
+
+- A bot set down beside its trail, on a spot it never stood on, could join the trail at a spot through a
+  wall it remembered, in the next tunnel over, and then go the wrong way or find no known way at all. It
+  joins on its own side of the wall now.
+- Exploring underground now and then stopped at a bend, saying every way was blocked: the passage on had
+  come into view but wasn't in memory yet. Underground, a stretch now waits for the look round from where
+  the bot stands to be taken in before choosing where to go.
+
+## [1.28.0-bedrock.1.30.0] - 2026-11-27
+
+Exploring's second part, for both editions. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
+### Added
+
+- Exploring steers by what the bot remembers, on both editions: before each stretch it checks what world
+  memory holds at the stretch's end, and doesn't set out for water, lava or a drop of more than 8 blocks it
+  saw from afar. It tries half the stretch, then the next way round, and says what it turned from ("a drop
+  to the west"). When memory says every way is bad, it walks the first anyway.
+- Exploring underground: under a roof, a stretch ends at the farthest spot towards the heading where the bot
+  has seen room to stand, so it follows the cave it can see instead of walking into rock. Needs world memory.
+- An exploring answer says what the walk came across: the kinds of ground worth naming (water, sand, ores,
+  each kind of log and the like) in view or remembered on the way that weren't around where it began.
+- Exploring keeps its heading after a restart: with world memory on, the last walk is saved with the memory
+  of the world and dimension it was made in, and `"on"` carries it on.
+- The NPC's item goals explore for what they need (`explore` on): when the block or mob a goal needs isn't
+  in sight a second time, the bot explores 64 blocks for it on a kept heading, stopping when it is in view,
+  instead of stepping 8 blocks any way at all.
+
+## [1.27.0-bedrock.1.29.0] - 2026-11-27
+
+Exploring that keeps its heading, for both editions. Built on the same Mindcraft-CE commit as
+1.25.0-bedrock.1.27.0.
+
+### Added
+
+- Exploring, on both editions (`explore`, on by default): `!explore(direction, distance)` walks into new ground
+  the way it is told, or with `"on"` carries on the way it was going, so short calls add up to one walk instead
+  of wandering back and forth as `!moveAway` does. It goes round water and steep ground rather than digging
+  through or swimming out, and looks round after each stretch. `!exploreFor(what, direction, distance)` stops
+  as soon as what it looks for (a block or a mob) is in view, and says where one is when the bot already sees
+  or remembers it. Under fair play it sees and plans only what the bot does; with world memory it heads for
+  land it hasn't looked over. See `docs/explore.md`.
+
+## [1.26.0-bedrock.1.28.0] - 2026-11-27
+
+Shared waypoints from map mods become told places, for both editions. Built on the same Mindcraft-CE commit
+as 1.25.0-bedrock.1.27.0.
+
+### Added
+
+- Shared waypoints: a chat line from Xaero's Minimap (`xaero-waypoint:...`) or JourneyMap (`[name:"...", x:..,
+  y:.., z:.., dim:...]`) is saved as a told place at once, with no model call, and the bot answers in chat. A
+  waypoint for another dimension is kept with that dimension's places, for when the bot gets there.
+- `!forgetPlace(name)` forgets a told place the bot hasn't seen, when a player takes it back.
+
+## [1.25.0-bedrock.1.27.0] - 2026-11-27
+
+Places a player told the bot of, for both editions, and a fix to `!bringItem`. Built on the same Mindcraft-CE
+commit as 1.24.0-bedrock.1.26.0.
+
+### Added
+
+- World memory keeps places a player told the bot of. `!rememberToldPlace(name, where)` takes the position
+  as the player gave it, with or without a height, and only a player can prompt it. Until the bot sees the
+  spot the place is listed as told, with who said it, and nothing it sees is joined to it; once seen, it
+  becomes a place like any other (the name of the site found there, if that has none), and the model hears
+  of it once. `!goToPlace(name)` walks to any place by name, told ones included.
+
+### Fixed
+
+- `!bringItem` throws toward the player. When the bot already knew where they were (seeing all around), it
+  turned to them and threw at once, and the server, which had not yet heard of the turn, threw the item the
+  way the bot faced before: from the chest it had just emptied, away from the player. About one hand-over in
+  four was left on the ground. The bot now lets the turn reach the server first.
+
+## [1.24.0-bedrock.1.26.0] - 2026-11-27
+
+Claude's prompt cache keeps hitting through a long task, for both editions: the memory summary, rewritten every
+few steps, no longer sits in the cached start of the request. Built on the same Mindcraft-CE commit as 1.23.0-bedrock.1.25.0.
+
+### Changed
+
+- Claude's prompt cache keeps hitting while the memory summary is rewritten. The summary is rewritten every two
+  or three steps of a task, and it sat in the system prompt, so each rewrite lost the cached conversation after
+  it. For Claude it now goes after the conversation with the fresh state, on both the native tool path and the
+  legacy `!command` path, as do the live stats in the RP agent's prompt. In a measured session, every call
+  after the first read all it could from the cache, where 4 of 11 had read only the tools.
+
+## [1.23.0-bedrock.1.25.0] - 2026-11-27
+
+Prompt caching for the legacy `!command` mode, for both editions: Claude reads each step of a task from its
+cache there too, and other providers can reuse the start of the prompt. Built on the same Mindcraft-CE commit
+as 1.22.0-bedrock.1.24.0.
+
+### Added
+
+- Prompt caching for Claude in the legacy `!command` mode too (`use_function_calling: false`): the system prompt
+  and the conversation so far are marked for the cache, and the stats, inventory and examples of each turn go
+  once after the conversation instead of inside the system prompt. Each step of a task then reads about 95% of
+  its prompt from the cache, where it read none. Coding requests work the same way. `prompt_caching` `"off"`
+  sends the request as before.
+
+### Changed
+
+- With native tools off (`use_function_calling: false`), the conversing prompt puts its fixed instructions and the
+  command list first, and the goal, memory summary, stats, inventory and examples after them. Providers that
+  cache a repeated start of a request by themselves (OpenAI, DeepSeek, Gemini, local servers) can then reuse
+  the command list, the largest part, on every call instead of only the first few lines.
+
+## [1.22.0-bedrock.1.24.0] - 2026-11-26
+
+Prompt caching for Claude, and fixes to how the bot's requests are laid out, for both editions. With native
+tools on (the default) every model call is about 7,000 tokens shorter, and on Claude each step of a task reads
+almost all of its request from the prompt cache. Built on the same Mindcraft-CE commit as 1.21.1-bedrock.1.23.0.
+
+### Added
+
+- Prompt caching for Claude (`prompt_caching`, on by default): native tool requests mark the tools, the
+  system prompt and the conversation so far for Claude's prompt cache, so each step of a task reads all but
+  its newest turn at a tenth of the input price or less. `"1h"` keeps the cache an hour, `"off"` sends no
+  markers. See docs/prompt-caching.md.
+- Model usage counts the input tokens written to a prompt cache per role (`written`, beside `cached`), and
+  `model_pricing` takes a `cache_write_per_million` rate for them.
+
+### Fixed
+
+- With native tools on (the default), the system prompt no longer holds a second copy of the whole tool list,
+  which already reaches the model as its tools: about 7,000 tokens less on every model call.
+- With native tools on, Claude and Gemini read the conversation's system notes (tool results, deaths, mode
+  changes) where they happened, as the other providers do, instead of all of them at the end of the system
+  prompt, out of order.
+- Claude 4.6 and later (Claude 5.x included) on the text path: a request no longer ends on the bot's own turn,
+  which these models reject; long turns are no longer cut off by a 4,096-token limit that their thinking
+  counts toward (the default is now 16,000, and it no longer leaks into the native tool path); a declined
+  request says so instead of "No response from Claude."; and an empty reply is tried once more. From
+  r77tchan's fork.
+- The same on the native tool path (the default): a request no longer ends on the bot's own turn, long turns
+  are no longer reported as "truncated" at 4,096 tokens (the default is now 16,000), and a declined request
+  is logged as declined instead of as an empty reply.
+
+## [1.21.1-bedrock.1.23.0] - 2026-11-26
+
+Blast furnaces and smokers for Bedrock Edition, and a fix to gathering for both editions. Built on the same
+Mindcraft-CE commit as 1.21.0-bedrock.1.22.0.
+
+### Added
+
+- Blast furnaces and smokers on Bedrock Edition too. As on Java, ores and raw metal go to a free blast furnace
+  and food to a smoker before a furnace, and smelt in half the time: the library the bot runs on now fills
+  their windows, which it couldn't before.
+
+### Fixed
+
+- Gathering picks up a drop that fell out of sight, under fair play's view through a screen. When a block the
+  bot broke gave nothing, it looks at the floor where the block was, and steps over to the hole if no item is
+  to be seen. A drop lying in the hole the bot had just dug, a block from its feet but out of view, was left
+  on the ground: four stone dug out of the floor came back as three.
+
+## [1.21.0-bedrock.1.22.0] - 2026-11-26
+
+### Added
+
+- Blast furnaces and smokers, on Java Edition. Ores and raw metal go to a free blast furnace and food to a
+  smoker before a furnace, and the bot places one it carries before its furnace: they smelt in half the time.
+  Its waits, the time it says a load takes, and its results go by the block it used. On Bedrock Edition the
+  bot keeps to furnaces, since the library it runs on can't fill the other two yet.
+- Several furnaces at once. A big smelt or load is shared between the free furnaces near the first, up to
+  four, and those the bot carries when it has a pickaxe to pick them back up: 60 glass in about three and a
+  half minutes in three furnaces instead of ten in one. Shares follow each block's speed, and a furnace is
+  added only when the fuel covers every share. A stopped smelt is gone on with in all of them.
+
+## [1.20.1-bedrock.1.21.1] - 2026-11-26
+
+Fixes for both editions, found by running the live scenes over and over until each passed every time. No
+fixes to inherited code. Built on the same Mindcraft-CE commit as 1.19.0-bedrock.1.20.0.
+
+### Fixed
+
+- A skeleton (or any mob) seen aiming at the bot is remembered as a danger zone whenever the bot takes cover
+  from it. The zones were noted once a second, and the walk to cover could take the archer out of view first,
+  so the bot then hid from it but later walked back through the spot it shot from.
+- `!bringItem` looks round for the player before handing over. Through a player's screen, the bot came back
+  from the chest facing it, with its back to the player, and said it didn't know where they were.
+- A teleport that turns the bot (a `/tp` with a facing) now sticks. A turn the bot was still making carried on
+  from the new facing toward its old target and swung it back round, so it could end up facing away from
+  what it was turned to see.
+
+## [1.20.0-bedrock.1.21.0] - 2026-11-25
+
+### Added
+
+- Load and leave: `!loadFurnace` loads a furnace with up to a stack and the fuel for it and leaves it
+  working, `!collectFurnace` goes back for what is done and puts in the rest, and `!furnaces` says what is
+  smelting where. The next result after a furnace should be done says so, once.
+- Lava from a lava farm is smelting's first fuel: with a full lava cauldron near, the bot fills a bucket
+  (its own, an empty one it remembers in a furnace's fuel slot, or one it fetches from the chests and shelves
+  it may take from, as `!fetchItem` does) and smelts on the lava, keeping its coal. It counts the lava still
+  burning, and takes the empty bucket back out.
+- Smelting remembers what it leaves in a furnace, per world. A smelt that was stopped (or a bot that
+  restarted) is gone on with by the next `!smeltItem` of that item, and a furnace holding only the bot's own
+  smelt is no longer taken for someone else's.
+
+### Fixed
+
+- Fuel topped up while a furnace has something in it to smelt catches at once, and smelting counted it as
+  not gone in: it then said it burned less than it did, and could put in more than was needed.
+- Fetching from a shelf the bot had walked up to with its back to it said what was on the shelf had "not come
+  through yet". Through a player's screen the bot knew the shelf only from memory then, which doesn't keep
+  what stands on it. It now turns to look at the shelf first, as a player does before clicking it.
+
+## [1.19.0-bedrock.1.20.0] - 2026-11-25
+
+A release for both editions that brings this fork level with Mindcraft-CE's `develop` branch, which has
+taken in the `agent-system` branch this fork was built on and is now Mindcraft-CE's one working branch. It
+has every fix this fork offered except two still open, and the maintainer combined two of them into a new
+creeper retreat. Also vanilla's shears speeds on Java Edition 26.3's new shears tags. Built on Mindcraft-CE's
+`develop` branch at commit `0fb1bd1`.
+
+### Changed
+
+- With the threat reflexes off, Mindcraft's `self_defense` reflex backs away from a nearby creeper instead
+  of leaving it alone, cowardice on or off. From Mindcraft-CE's maintainer, who combined this fork's two
+  creeper and retreat fixes into one.
+- While the bot runs from mobs (`avoidEnemies`), fire and lava still make it get out, as before, but low
+  health alone no longer cuts the retreat short to run somewhere else. From the same change.
+
+### Fixed
+
+- A resumable action that fails is no longer started again when the bot goes idle, and one that was
+  cancelled while waiting its turn to resume doesn't start, or stop the action running then. From
+  Mindcraft-CE.
+- On Java Edition 1.21.2 and later, a position update held back in the first moments after login is no
+  longer sent late, in a later tick beside that tick's own update, which a newer server can kick for.
+- On Java Edition 26.3, shears cut wool stairs and slabs as fast as a wool block. The game data the bot
+  runs on had them no faster than a hand, so the bot took longer than it should and judged its tools by
+  wrong numbers.
+
+## [1.18.0-bedrock.1.19.0] - 2026-11-25
+
+### Added
+
+- Shelves. The bot remembers what stands on a shelf when it sees the shelf's front, and `!chests` lists shelves
+  with what was on them. `!markChest` and `!chestFor` say whose a shelf is and what it is for. Fetching
+  (`!fetchItem`, `!bringItem`, `!getTool`) takes from shelves by the same rules as from chests: the bot stands
+  in front, takes the stack with an empty hand, and puts back what it didn't need. `!putAway` puts things onto
+  a shelf only when a player has said what it is for, into an empty slot. A shelf is never sorted, and a
+  powered one is never clicked.
+
+## [1.17.0-bedrock.1.18.0] - 2026-11-25
+
+### Added
+
+- Bringing a player something. `!bringItem("Alice", "iron_ingot", 10)` hands over what the bot carries and
+  fetches the rest from the chests, then walks up to the player and throws it to them, and says whether they
+  took it. It throws from close by and chest high, so the item lands at their feet; Mindcraft's own hand-over
+  threw at the feet from three blocks, which on Bedrock fell short enough for the bot to pick it back up.
+- Gathering with a full bag. Collecting used to go on breaking blocks with a full bag, leaving the drops on the
+  ground. Now it checks for room before each block: with the bot's own or shared chests within 32 blocks it
+  puts things away and goes on, saying so in its result; otherwise it stops with "Inventory full".
+- Getting a tool. `!getTool("pickaxe", "iron")` uses the one the bot carries, else takes one from the chests,
+  else crafts one: it fetches what the recipe is short of (the head, logs or planks for sticks and a table),
+  then makes the planks, sticks, table and tool. `"any"` tries the best material first.
+
+### Fixed
+
+- Mindcraft's chest commands (`!viewChest`, `!takeFromChest`, `!putInChest`) use the nearest chest, trapped
+  chest or barrel. They looked for chests alone, so a bot standing by a barrel said there was no chest nearby.
+- Crafting just after using a chest lost the crafted item on Java. The pinned mineflayer kept one state number
+  for every window, so the first crafting clicks after a chest closed went out with the chest's, and the
+  server resent the whole inventory in the middle of the craft. It now keeps one for each window, as the
+  game's client does (PrismarineJS/mineflayer#4103, pinned until a release has it).
+- Crafting on Bedrock took a recipe the bot had nothing for. The server lists a stick from bamboo first, and
+  the library let it through for a bot with planks and no bamboo, so crafting sticks failed. Only recipes the
+  bot holds every ingredient of are handed out now, as on Java.
+- Crafting on Bedrock at a table, right after crafting in the bot's own grid, failed. The library left the
+  inventory screen open after a craft, and the craft at the table took it for the table's. A screen a craft
+  opens is closed after it now, as on Java.
+
+## [1.16.0-bedrock.1.17.0] - 2026-11-24
+
+### Added
+
+- What a chest is for. `!chestFor(x, y, z, "tools")` says a chest is for a group of items, an item, several
+  of those, or the inbox, where players drop things for the bot to file; a sign over a chest saying "Ores"
+  or "Iron ingots" counts too, until a player says otherwise. Putting away puts each thing in the chest for
+  it and never in a chest for something else; a sort places things in the chest for them first; the inbox
+  is left out of both. `!chests` says what each chest is for, and whether that comes from a sign.
+- Filing the inbox. `!fileInbox("any", 16)` takes what players left in the inbox and puts it where it belongs,
+  by the rules of putting away, a bagful at a time; what fits nowhere goes back into the inbox. Only the
+  inbox's things are filed: the bot keeps its own, even of the same kind.
+
+## [1.15.0-bedrock.1.16.0] - 2026-11-24
+
+### Added
+
+- Putting away and fetching (`store_and_fetch`, on by default with chest sorting). `!putAway("all", "any", 16)`
+  puts what the bot carries into the chests where those things belong: each kind with its own kind, else with
+  related things, else into an empty chest, keeping what it needs out in the world (its best tools and a spare
+  pickaxe, armour, food, torches, a few blocks). `!fetchItem("iron_ingot", 10)` takes an item out of the chests
+  it remembers holding it, from several if one is not enough. Both use the bot's own and shared chests, and
+  players' chests when a player asks; a chest nobody has said is anyone's is left alone and named, so the bot
+  asks. Each chest is checked on opening, so a chest someone changed since the bot looked is no surprise.
+
+### Fixed
+
+- Backing away from a skeleton behind a shield, with nowhere to go, the bot no longer lowers the shield just
+  as an arrow comes: when the move runs out of time, it ends just after a shot lands, not in the middle of one
+  or just before the next.
+- Backing away from zombies through a player's screen, the bot no longer stops while they are still close behind:
+  it takes a mob that chases to keep coming while out of view, as a player running from zombies does, instead of
+  going by where it last saw them.
+- Fighting one mob through a player's screen, the bot now turns to look when it is hit from another side, and
+  backs away from the second mob it finds there. Before, it kept fighting while the other hit it from behind.
+
+## [1.14.0-bedrock.1.15.0] - 2026-11-24
+
+### Added
+
+- Good-neighbor rules, first part: the bot doesn't break what other players built. Planks, glass,
+  cobblestone and everything else that isn't natural ground are left alone, and so is any block it saw
+  someone put up, even dirt. Logs are felled only from trees, never from a cabin. Routes go round, block
+  collecting skips them, and a dig of one is refused with the reason. Places listed in
+  `good_neighbor.protected_areas` are left alone entirely. On by default; `good_neighbor.protect_builds: false`
+  turns it off. See docs/good-neighbor.md.
+- World memory tags each cell someone else built, beside the bot's own placed and dug cells.
+
+### Fixed
+
+- A block the bot placed no longer stays its own after someone takes it away or puts another block in its
+  place: world memory notes the change, and the new block is theirs.
+
+## [1.13.0-bedrock.1.14.0] - 2026-11-24
+
+### Added
+
+- Smelting (`smelting`, on by default): `!smeltItem` uses a furnace that isn't in use, or places the bot's
+  own beside it, loads it with the fuel it needs, shuts it and comes back for what is done, a stack at a
+  time, as a player does. Fuel is planned: coal and charcoal first, then planks, and logs are made into
+  planks before burning (a log goes four times as far that way), two kinds one after the other when one
+  doesn't cover it, never what is being smelted or made. The result counts what reached the inventory. See
+  [docs/smelting.md](docs/smelting.md).
+
+### Fixed
+
+- Smelting no longer hangs on a furnace that never opens, and never leaves a furnace window open.
+- Smelting no longer takes someone else's items out of a furnace's output, uses a furnace with another
+  item in it, or digs up the nearest furnace afterwards in place of the one it placed. A furnace it placed
+  is picked up only with a pickaxe; without one it is left, instead of being broken for nothing.
+- Smelting more than a stack works: it goes in a stack at a time. Fuel is topped up as the smelt goes, so one
+  plank left in the slot no longer stops a smelt after one item.
+- On Bedrock, a furnace that is burning (`lit_furnace`) is found too.
+- World memory finds a block by name again when it was gone at the moment memory was saved and came back
+  later: a chest broken and set down again, or on Bedrock a furnace that was burning (another block there)
+  when memory was saved.
+- On Bedrock, a furnace or a crafting table that did not open could stop the whole bot. It is now an error
+  for the skill that asked, as on Java.
+
+## [1.12.0-bedrock.1.13.0] - 2026-11-21
+
+### Changed
+
+- Strict fair play turns the bot's head as a player on a controller does, a half turn in a second
+  (`turn_speed` 180), instead of at once. Looking round, turning to a block or a mob, and the reflexes all
+  take that time; work that turns a lot is a little slower (gathering from two trees and a boulder, about a
+  tenth). `turn_speed: "instant"` turns at once as before.
+
+### Fixed
+
+- With `turn_speed` set, a walk goes the way its route heads while the head is still turning, on the keys a
+  player would hold (left, back, a diagonal), instead of the way the bot happens to face. Round a corner it
+  swung wide: off a narrow bridge, into a trench beside the path, or stuck in a tight spot.
+- With `turn_speed` set, building a pillar under itself the bot looks down before it jumps, as a player does;
+  it had jumped first and landed again before its head came round to place the block. And `goToSurface`
+  climbs out more surely at any turning speed: it waits to land before judging where it got to, looks up
+  again when a newer look cut the first short, climbs again when the pillar's last block didn't go down,
+  and steps up out of a hole a block deep at the top instead of calling the hole the surface.
+- With `turn_speed` set, the threat reflexes no longer stand still through a turn. Turning to run from a creeper,
+  the bot backs away on the keys while its head comes round, and sprints once it faces the way out; a creeper lit
+  2 blocks off had gone off while it was still turning. Walled in with no way out, it keeps facing the creeper
+  and has its shield up at once, instead of turning its back to look for a way. To hit a creeper it turns to it
+  from outside the range that lights it and goes in once it faces it; and after backing off from one it means to
+  hit, it turns to face it again.
+- Under fair play, `attackEntity` told to land one hit turns the bot to face the mob first, as a player does;
+  turning at a player's speed, the walk up could end facing away, and a hit at a mob out of view is refused.
+- A creeper's hiss from near where the bot sees one, or saw one lately, is taken for that creeper lighting, not
+  a second creeper. Seeing through a player's screen, a creeper the bot had stepped back from was soon behind it,
+  and its hiss had the bot back off again from a creeper that wasn't there.
+- With world memory on, gathering goes on to blocks it remembers out of sight, such as a tree behind it, after
+  breaking the ones in view. A block it had just broken under its own feet turned away every remembered block
+  of that kind, so it stopped with "No reachable oak_log found nearby".
+- Under fair play, a fresh drop the server reports a little sunk into the block under it is seen, as the item
+  drawn bobbing on top of that block is. It had counted as hidden inside the block, and gathering could leave
+  such a drop behind.
+- Under fair play, a route drops off an edge only onto ground the bot has seen. The cells just under an edge,
+  hidden by the ground the bot stands on, counted as ground, so a route could step off a ledge or a cliff:
+  leaving a creeper behind, the bot ran off a floor 40 blocks up.
+
+## [1.11.0-bedrock.1.12.0] - 2026-11-21
+
+A release for both editions. Under strict fair play the bot sees through a player's screen instead of all
+around: 70° tall on a 16:9 screen, Java's default field of view, and what is behind it it doesn't know until it
+turns. Hearing and touch still reach all around, and `fov_degrees: 360` brings the view all around back. The
+bot turns to look as a player does: before acting on a block, round about when a search finds nothing in
+front, toward a hit or a sound it can't place, and about the whole circle while idle. `turn_speed` makes
+every turn take time (off by default for now), and `!lookAround` lets the model have it look. World memory
+records only what was on screen. The reflexes were fitted to a bot that can't see behind it: it runs looking
+at the ground ahead, backs out of an archer's range facing it behind a shield, goes by distance when it can't
+see what it leaves, and settles what it knows of a lit creeper it can no longer see. No fixes to inherited
+code. Built on the same Mindcraft-CE commit as 1.7.1-bedrock.1.8.1.
+
+### Added
+
+- `turn_speed`, a fair-play switch for how fast the bot turns its head, in degrees a second. Every turn, the
+  fight's and the reflexes' included, is then made a step each game tick, as a player turns, instead of at once.
+  `180` is a player on a controller; the default stays `"instant"` for now.
+- `!lookAround`, under a narrowed field of view: the bot turns round and looks every way, so the model can
+  have it see what is behind it. `!entities` says that only what is in front is listed.
+- A skill that searches (collecting blocks, going to the nearest block or mob, attacking the nearest) looks
+  round first through a player's screen when it found nothing, or only something far off, unless it has just
+  looked every way from there.
+
+### Fixed
+
+- A lit creeper that blew up out of the bot's view stayed in what the creeper reflex knew, still lit, and the
+  bot could go on getting away from it, missing a real creeper meanwhile. A blast heard where a lit creeper
+  was now settles it, and so does looking at where a creeper stood lit and seeing nothing there, or a hit
+  from its side once its fuse has run out: a silent creeper's blast makes no sound.
+
+- A walk whose route ended short of its goal, on ground the bot had not seen and that turned out not to be
+  there, left the bot standing at the end of it until its action timed out. The route is now planned again
+  from there.
+
+### Changed
+
+- Under strict fair play the bot sees through a player's screen instead of all around: 70° tall on a 16:9
+  screen, about 102° across, Java's default field of view, on both editions. What is behind it, it doesn't
+  see until it turns. Hearing and touch still reach all around. `fair_play_custom` `fov_degrees: 360` brings
+  back the view all around, and `fair_play: "off"` keeps it.
+- `fov_degrees` is now the game's own field-of-view number: the height of the screen in degrees, `30` to
+  `110` as on the game's slider, on a 16:9 screen, and what the bot sees is shaped like that screen, not a
+  cone. `360` means all around; any other number is refused at startup. It used to be the width of a cone.
+- A player's name tag shows through walls only when it is on screen, as in the game. A player standing
+  behind the bot is no longer known from their name tag.
+- World memory records only what is on screen, the way the bot faces at the moment it looks, and looks again
+  when the bot turns, even in the middle of a look, so a turn of a second to look at something records it.
+- The bot turns to face a block within reach before digging, opening, using or placing against it, then
+  checks that it can see it, as a player turns to click something behind them.
+- Through a player's screen, what the bot heard says which side of it the sound came from as well as which way:
+  `heard: zombie (behind you, south, close)`.
+- Through a player's screen, with the threat reflexes on, the bot glances toward a hit from something it can't
+  see, a hostile mob heard close by, a shot heard, and back the way it came when it has backed off from a
+  threat, holding the look about a second. A glance at a sound that showed nothing is remembered, so a zombie
+  groaning behind a wall turns the bot once, not every few seconds.
+- Under fair play the idle bot looks about the whole circle in turn, a look every second or two through a
+  player's screen, and looks at a mob or player the way a person does: it holds the look, looks away, looks
+  back, and after a few looks leaves them alone a while. With several in view it looks between them, so none
+  is turned off the screen. It looks only at mobs and players, never an item lying on the ground. While a
+  hostile mob is in view it holds still, so it doesn't turn another off the screen that the reflexes need to
+  see. Mindcraft's idle look stared at the nearest entity, items included, or looked a random way.
+- While it walks through a player's screen, the bot looks a little down at the ground ahead, as a player does,
+  instead of level over it, so it sees where it is about to step.
+- Getting away from a creeper or a mob, the bot turns to the way out and runs looking at the ground ahead, as a
+  player does. Running with its head level, through a player's screen it couldn't see the next steps and left
+  the sprint for the slower pathfinder. Cornered by a lit creeper with a shield, it turns to the blast behind the shield
+  first, wherever it knows the creeper to be, seen or heard.
+- Through a player's screen, the reflexes' moves (a dash, cover, a step back in a fight) count open ground
+  the bot has seen and remembers as open. They took everything out of view for unknown, so a bot facing a
+  skeleton found no cover behind it, beside a wall it had just looked at. Cover the bot can't find a way to
+  ends the move at once, so it backs out of range instead of waiting there while the skeleton shoots.
+- Through a player's screen, a lit creeper the bot has just run past, now behind it, still counts for the
+  shield: it stands where it was, and the bot turns the shield to it. The shield went up only at one in view,
+  and a creeper touched but out of sight was taken to have gone off.
+- A creeper the bot sees die is gone from what it knows at once, and a hiss the game still plays where it fell
+  is taken for that creeper. The kill went on being a lit creeper out of view, or a new one heard, and the
+  bot backed off from it a moment after the hit that killed it.
+- A dash away from a threat checks every cell the body sweeps, along both its sides, not only the middle of
+  its line each whole block. At 45 degrees from the middle of a block it could aim between two walls that
+  meet at a corner, and stall there with a lit creeper behind it instead of raising its shield.
+- Through a player's screen, leaving a creeper that follows, the bot takes it to be coming on at a walk while
+  it runs facing away. Measured from where it last saw the creeper, it stopped inside the creeper's reach,
+  looked back, and left again, for as long as the creeper kept up.
+- With a shield and no cover near, the bot backs out of an archer's range walking backwards, facing it, as a
+  player does. Running, it faced away from the archer, and a shield covers only the side the bot faces: through
+  a player's screen it couldn't see the archer draw or tell its next shot was due, and never raised the shield;
+  seeing all around, it turned to raise it too late as often as not. In a walled pen on Bedrock it took every
+  arrow.
+- Through a player's screen, backing away from mobs, or out of an archer's range with no cover near, goes on
+  to its distance. It stopped once the mobs had been out of view for 2 s, as if they had lost the bot, but the
+  bot runs facing away from them, so it stopped short.
+- Digging down as a staircase, the bot looks at each block before it digs it and at the floor before it steps
+  down, as a player does. Through a player's screen it stopped at the first step, which was below its view.
+- Going up to the surface, the bot looks up the column above it before deciding where to climb to.
+- The enderman gaze guard also counts an enderman behind the bot in a clear line from its eye, so turning
+  round can't stare at one.
+
+## [1.10.0-bedrock.1.11.0] - 2026-11-20
+
+A release for both editions. The bot uses a shield the way a player does: it keeps one in its off-hand, holds
+it up while an archer it sees draws its bow and until the arrow lands, and faces a creeper's blast behind it
+when it can't get clear in time. It stands while the shield is up, and lowers it to move or to swing. In the
+fight arena on Java a sword and a shield took half or less of a sword's damage from skeletons, and a bot with
+both now takes on two skeletons by its own judgment, on both editions. A Bedrock skeleton shows no bow drawn,
+so there the bot goes by the beat of its shots, heard, as it backs out of range; a creeper's blast is stopped
+there as on Java. A meal and a raised shield no longer cut each other short, and the fight no longer gives up
+on a skeleton it is hitting or that backs away from it. No fixes to inherited code. Built on the same
+Mindcraft-CE commit as 1.7.1-bedrock.1.8.1.
+
+### Added
+
+- The fight uses a shield. A shield the bot carries goes in its off-hand when a fight starts, and while an
+  archer it sees is drawing its bow, with the mob it fights out of reach, the bot stops, faces the archer and
+  holds the shield up until the arrow lands, then lowers it and goes on. It does so only when every archer
+  aiming at it is on the side it faces: a shield covers one side. The shield is down to move and to swing, as a
+  player's must be. In the fight arena on Java, a stone sword and a shield beat a lone skeleton with no damage
+  taken (4 without the shield), two skeletons with 4 (8), and two zombies, a skeleton and a spider with 6 (16);
+  fights with archers take longer, since the bot stands while it blocks. On Java Edition only: a Bedrock
+  skeleton shows no bow drawn.
+- Backing out of an archer's range with no cover near, the bot stops behind its shield the same way while the
+  bow is drawn. In a walled pen it couldn't get out of, an unarmed bot took no damage from a skeleton with a
+  shield, and 8 without. On Bedrock, where no bow is seen drawn, it goes by the beat of the skeleton's shots
+  instead: a shot every 3 s, each heard, so the shield is up as the next is due. There the same pen cost 4
+  damage with a shield (the first arrow comes unwarned), and 11 without.
+- A bot backing off from a lit creeper it can't get clear of in time (it is cornered, or the fuse is nearly out)
+  stops and holds its shield up toward it, which stops the blast. Cornered in a dead end, it took no damage, on
+  both editions; on Bedrock it holds the shield up by sneaking, as a Bedrock player does.
+
+### Changed
+
+- Fair play's hearing tells a skeleton's shot from its other noises: "skeleton (shooting)", as it already told a
+  creeper's hiss. On Bedrock a shot is heard by Java's name for it.
+- With a sword or an axe and a shield, the bot takes on two skeletons by its own judgment, as it did only in a
+  full iron set. In the fight arena it won every such round, with 8 damage taken on Java and 5 to 8 on
+  Bedrock; backing away from them, as before, lost two rounds of three on Java and every round on Bedrock.
+- In a fight the bot neither swings nor puts its weapon back in hand in the middle of a meal, which used to cut
+  the meal short.
+- Eating when hungry waits while the bot holds its shield up, and the shield waits for a meal to end: a meal
+  no longer drops the shield in the middle of a block, nor a raised shield cut a meal short.
+
+### Fixed
+
+- The fight gave up on a mob it kept hitting, as "not getting closer": a mob hit is knocked back, and catching up
+  to hit it again brought the bot no nearer than the first time. Having the mob in reach now counts as getting
+  somewhere.
+- The fight stopped following a skeleton 12 blocks from where the fight began, and stood there being shot until
+  it gave up: a skeleton backs away as it shoots. It now follows an archer up to 24 blocks.
+
+## [1.9.0-bedrock.1.10.1] - 2026-11-19
+
+A release for Bedrock Edition's records only: the fix that keeps a stopped action from letting go of the keys of
+the one after it, made on the bot in 1.9.0-bedrock.1.10.0, is offered to the Bedrock adapter, and
+`docs/upstream.md` lists it. Nothing changes for a player. Built on the same Mindcraft-CE commit as
+1.7.1-bedrock.1.8.1.
+
+## [1.9.0-bedrock.1.10.0] - 2026-11-19
+
+A release for both editions. The fight fights the way a player does: it swings when the weapon has recharged
+(a copper sword used to swing at a third of its damage), measures reach from the eye, steps back between swings
+when mobs crowd it, and goes straight on to the next mob. In a new fight arena, measured on both editions, every
+armed kit now wins nearly every round, with half the swings and a fraction of the damage. A well-armed bot also
+takes on more by its own judgment: three melee mobs and a skeleton with a sword, two skeletons in full iron. No
+fixes to inherited code. Built on the same Mindcraft-CE commit as 1.7.1-bedrock.1.8.1.
+
+### Fixed
+
+- A mob the bot was told to fight, and gave up fighting (it couldn't reach it, or after 30 s), was neither
+  fought nor avoided for the minute after: an archer could shoot the bot where it stood. The bot's own judgment
+  now takes over for that minute, so it takes cover from the archer or backs away from the crowd.
+- On Bedrock Edition, an action that was stopped could let go of the keys of the action that took over from
+  it as it ended: a retreat that began as a fight ended stood still among the mobs it was backing away from.
+
+### Changed
+
+- The bot takes on more by its own judgment when well armed, as measured in the fight arena: with a sword or
+  an axe, up to three melee mobs at once instead of backing away from two, and a skeleton rushed instead of
+  hidden from; with a full iron set or better as well, two skeletons. Bare-handed, or under half health, or hungry,
+  it is still one mob. See [docs/threat-reflexes.md](docs/threat-reflexes.md#the-fight).
+- The fight (`self_defense` with the threat reflexes on) fights the way a player does instead of through
+  Mindcraft's combat plugin: it swings when the weapon has recharged (the plugin's table didn't know copper,
+  so a copper sword swung at a third of its damage), measures reach from the eye, turns to whichever mob is
+  in reach, steps back between swings when two crowd it, sprints straight at a mob on open ground, and goes
+  straight on to the next mob that comes for it. It lets go of a mob it can't get closer to, or whose hits
+  don't land. In the new arena (`tests/live/fight_arena.js`) a stone sword landed every swing and beat two
+  zombies without a scratch.
+- The threat reflexes pick the weapon that kills a mob soonest, not the one that hits hardest: on Java Edition a
+  sword over an axe of the same material (it swings almost twice as often), except in gold and wood; on Bedrock
+  Edition always a sword, which hits harder there. What each weapon does is an answer of the edition seam.
+
+## [1.8.0-bedrock.1.9.0] - 2026-11-19
+
+A release for both editions. A player can give the bot standing orders about kinds of mobs (fight, flee or
+ignore), which its reflexes follow at once from then on, and a bot armed with a sword or an axe stands and
+fights zombies and spiders instead of backing away from two at once. No fixes to inherited code. Built on the
+same Mindcraft-CE commit as 1.7.1-bedrock.1.8.1.
+
+### Added
+
+- Standing orders: a player can tell the bot how to deal with a kind of mob, and its reflexes do so at once
+  from then on, without asking the model each time. `!setThreatRule("zombies", "fight", 0, 0)` fights
+  zombies however many come; `flee` backs away from them as soon as they come; `ignore` neither fights nor
+  moves away. A mob, a group (`zombies`, `skeletons`, `spiders`, `creepers` and more) or `all` can be named.
+  Each order lapses under its own minimum health (half health unless told), and under 6 health the bot
+  runs from every mob whatever the orders say. Creepers take `fight` (hit it and step back at the first
+  meeting, on Java Edition, armed well enough) and `flee` (leave it for good at once), never `ignore`.
+  `!threatRules` lists them. Orders given by command are kept in the bot's folder, so they outlast a
+  restart; a profile can give its own under `threat_rules`. See
+  [docs/threat-reflexes.md](docs/threat-reflexes.md#standing-orders).
+- A bot armed with a sword or an axe stands and fights zombies and spiders (not cave spiders) as they come, two at once
+  included, instead of backing away from two of them: the built-in orders when the profile has no
+  `threat_rules`. Unarmed, it keeps to one mob at a time.
+
+### Fixed
+
+- Hits dealt by a mob in view no longer count as hits from something the bot can't see once that mob has
+  died or slipped out of view. In a fight against two zombies, the first one's last hits sent the bot away
+  from the second.
+
+## [1.7.1-bedrock.1.8.2] - 2026-11-19
+
+A release of the tests alone: `npm test` passes on the `bedrock` branch again. The bot's code is the same as
+in 1.7.1-bedrock.1.8.1. Built on the same Mindcraft-CE commit as 1.7.1-bedrock.1.8.1.
+
+### Fixed
+
+- `npm test` passes on the `bedrock` branch again. The test for a stop during the route search, which came
+  with Mindcraft-CE's change in 1.7.1-bedrock.1.8.1, took the edition from `settings.js`, which is Bedrock
+  there, and then asked for a Java Edition version.
+
+## [1.7.1-bedrock.1.8.1] - 2026-11-19
+
+A release for both editions that brings this fork level with Mindcraft-CE, which has now merged most of the
+fixes this fork offered it. Mindcraft-CE's maintainer improved several of them while merging: the bot picks up
+an item from another side when the first try doesn't reach it, uses its bare hand with `useToolOn` again, and
+stops a walk when told to while still searching for the route; cheat mode's `tillAndSow` and `placeBlock` are
+tightened. Built on Mindcraft-CE's `agent-system` branch at commit `ae4b06c`.
+
+### Changed
+
+- `pickupNearbyItems` tries an item from another side when the first spot it walked to didn't reach it,
+  instead of walking back to the same spot. Mindcraft-CE's maintainer added this to the fix for picking up
+  items from beside them, and this fork takes it from Mindcraft-CE's `agent-system` branch.
+
+### Fixed
+
+- `useToolOn` with `hand` uses the bare hand again outside creative mode. The check for a missing tool
+  from 0.1.0 looked for an item called "hand" in the inventory and refused. From Mindcraft-CE's
+  maintainer, who added it to that fix when merging it.
+- A stop that comes while `goToGoal` is searching for a route ends the search and the walk. The search
+  stopped looking, but the walk then started anyway along whatever it had found. From Mindcraft-CE's
+  maintainer, who added it to this fork's fix for the path search's time limit when merging it.
+- With fair play off and cheat mode on, `tillAndSow` says it failed when the farmland or the crop couldn't
+  be placed, and plants nothing on farmland that wasn't placed. It said it was done either way. From
+  Mindcraft-CE's maintainer, who added it to this fork's fix for tilling without a seed when merging it.
+- With fair play off and cheat mode on, `placeBlock` no longer sends a second `/setblock` for a trapdoor or
+  bedrock. Telling a door or a bed by a name that contains "door" or "bed" also caught them. From
+  Mindcraft-CE's maintainer, who added it to this fork's fix for those second blocks when merging it.
+
+## [1.7.0-bedrock.1.8.0] - 2026-11-19
+
+A release for both editions. The bot remembers for a while where it met danger (illagers, a mob aiming at
+it, an explosion, hits from something it couldn't see), and its walks go round those places, never
+stopping it from walking out of one. On Java Edition 1.21.2 and later the bot hears explosions again, and on
+Bedrock Edition it knows an evoker by Bedrock's name for it. No fixes to inherited code. Built on the same
+Mindcraft-CE commit as 0.1.0.
+
+### Added
+
+- Danger zones, on with `threat_reflexes`: the bot remembers for a while where it met danger, and its walks
+  go round those places. Illagers seen (a pillager, vindicator, evoker or ravager) mark a wide place for 20
+  minutes; a mob seen aiming at the bot, an explosion heard, and hits from something it couldn't see mark a
+  smaller one for 5. Every route the bot plans pays to go deeper into one, more toward its middle, so a
+  walk bends round it when that is cheap enough; going back out is free, so a bot inside one always walks
+  straight out, and a goal inside one is still reached. A way the bot walked before that leads into one is
+  left for a route that goes round. Only what the bot saw or heard makes a zone. The
+  behavior log says once when illagers were seen; the model gets no message.
+
+### Fixed
+
+- On Java Edition 1.21.2 and later, fair play's hearing never heard an explosion: those servers send an
+  explosion's sound inside the explosion itself, not as a sound of its own. So the creeper reflex never
+  backed off from an explosion heard very close, and `!entities` never listed one. It hears them now.
+- On Bedrock Edition an evoker was neither a mob that always attacks nor one that fights from afar: Bedrock
+  calls it `evocation_illager`, and the lists had only Java's name. So the bot waited for one to show a
+  target it never shows, and could pick a fight with it. Both lists know it by either name now.
+
+## [1.6.0-bedrock.1.7.0] - 2026-11-19
+
+A release for both editions. The threat reflexes grow past creepers: a second reflex keeps the bot alive
+among every other hostile mob, whatever it is doing, and the fight takes on only a lone mob, when the bot is
+fit for it. The bot never looks an enderman in the eye, keeps its errands away from a creeper, and its
+reflexes stop repeating the same path search every round. No fixes to inherited code. Built on the same
+Mindcraft-CE commit as 0.1.0.
+
+### Added
+
+- A second threat reflex, `mob_safety`, for every hostile mob other than creepers, on with
+  `threat_reflexes`. Whatever the bot is doing, even told to `!stay`, it runs from the mobs around when its
+  health is under 6; gets behind a wall it has seen when a skeleton, a pillager or another ranged mob aims
+  at it (a bow raised or drawn, a crossbow held up), and backs out of range where there is none; backs away
+  from two or more mobs coming at it at once, away from all of them together; backs away from a single mob
+  when it is too hurt (under half health) or too hungry to fight, or the mob is too strong for a fight
+  nobody asked for (a cave spider, a warden, an enderman that was provoked); and gets away when hit twice in
+  a few seconds by something it can't see, from the side the hits came from. Other reflexes and the model's
+  commands wait for it, and the model hears about the same threat once a minute at most. It has its own
+  switch in `!setMode`; `cowardice` keeps its own meaning and stays off by default. On Bedrock, whose server
+  shows no mob's target or aim, a mob that always attacks players counts as coming for the bot once in view,
+  an archer counts as aiming when it faces the bot, and a hit's side is read from the push it gives.
+- With `threat_reflexes` on, the bot never looks an enderman in the eye. Any look that would come close
+  to an enderman's head (the idle look-around, a dash away from a creeper, a walk) is lowered to its feet.
+
+### Changed
+
+- While a creeper that isn't lit is within 8 blocks, the reflexes that run errands for an idle bot (picking
+  up items, hunting, placing torches, making room for a player) start nothing, and one already walking
+  stops. One walked the bot up to a creeper to pick up an item beside it.
+- With `threat_reflexes` on, the `self_defense` reflex fights only a lone mob coming at the bot (one that
+  has picked a target), and only with the bot at half health or more and fed enough to sprint. It used to
+  fight anything hostile within 8 blocks whatever the bot's state: two zombies at once, a passing enderman,
+  a skeleton it then chased. A crowd, or a mob too strong to fight, is `mob_safety`'s to back away from.
+  A mob the bot fought for 30 s without finishing is left alone for a minute. Its switch and the actions
+  that pause it are as before.
+- With `threat_reflexes` on, whether the bot can walk to a mob or an item is worked out once and kept for 3 s
+  (less if either moves 4 blocks), instead of a new path search each reflex round. The reflexes that hunt,
+  pick up items, fight and run away each asked every round, which with mobs about took most of the round.
+
+## [1.5.0-bedrock.1.6.0] - 2026-11-18
+
+A release for both editions. A creeper reflex: the bot backs off from a creeper about to explode, whatever it
+is doing, and under fair play it does so the moment it hears the hiss; a creeper that keeps following is hit
+and stepped back from, or left behind. Three fixes to inherited code, all offered to Mindcraft-CE. Built on
+the same Mindcraft-CE commit as 0.1.0.
+
+### Added
+
+- A creeper reflex, `creeper_safety`, behind a new setting, `threat_reflexes` (on by default). When a creeper
+  is about to explode within 7 blocks, or comes within 3, the bot sprints straight away from it, past the
+  range its fuse burns within, whatever it was doing: walking to a player, fighting, or told to `!stay`. A
+  creeper that keeps following is finished: hit once and stepped back from, when the bot has a weapon that
+  kills it in 4 hits or fewer and half its health or more, or else left behind for good. The first step never
+  goes into lava or fire or off a drop of more than 2 blocks. While it backs off, other reflexes and the
+  model's commands wait for it instead of stopping it, and the model is told once per creeper, in one line.
+  It has its own switch in `!setMode`; `cowardice` has no say over it. On Bedrock it works the same, except
+  that a creeper that keeps following is always left behind: a Bedrock creeper's own rules aren't measured
+  yet.
+- Under fair play the creeper reflex also hears: a creeper's hiss close by, or an explosion very close,
+  starts a back-off the moment the sound arrives, even with the creeper out of sight around a corner. The
+  hiss is remembered as a creeper that may still be lit until the bot has been away long enough for its fuse
+  to run down, or sees it with its fuse out.
+
+### Changed
+
+- The descriptions of `!digDown` and `!goToSurface` the model reads say what they do now: under fair play
+  `!digDown` digs a staircase, so the bot moves the way it faces as it digs, and `!goToSurface` climbs by
+  what the bot has seen above it.
+
+### Fixed
+
+- On Bedrock, the idle look-around looks a baby animal in the eye. It read a baby from Java's metadata, so
+  it took every calf for a cow and looked over its head.
+
+- The bot no longer fights a creeper hand to hand. `defendSelf` (and so the `self_defense` reflex) handed a
+  creeper to the combat plugin, which followed it to melee range and stood there while it exploded. Both
+  now leave creepers out.
+- Running from mobs (`cowardice`, `avoidEnemies`) no longer stops to hit a creeper that comes within 3
+  blocks; it keeps walking away from it.
+- Running from mobs no longer switches off `self_preservation` until it is done, so a bot that flees into
+  lava, fire or deep water still gets itself out.
+
+## [1.4.0-bedrock.1.5.0] - 2026-11-18
+
+A release for both editions. Under fair play, skills handed a spot by its coordinates look at the block
+before deciding anything from it, instead of naming blocks buried in the ground; `placeBlock` places against
+a side the bot can see; `!digDown` digs a staircase that sees each step before it stands on it; and
+`!goToSurface` climbs by what the bot knows of the column above it. Three fixes to inherited code, all
+offered to Mindcraft-CE. Built on the same Mindcraft-CE commit as 0.1.0.
+
+### Changed
+
+- Under fair play, `!digDown` digs a staircase, one block forward for each block down, the way the bot
+  faces, and sees each block it will stand on before it steps onto it. It stops at lava or water it
+  uncovers, a drop of more than two blocks, or a block it can't dig, and says which and where. It used to
+  dig straight down, checking the blocks under the floor for lava, water or a drop, which a player
+  standing there can't see.
+- `!goToSurface` climbs to the highest ground the bot knows of above it, looks again from there, and stops
+  under open sky with a way to step out sideways. Under fair play it used to read the surface's height from
+  the world data and name it before the bot could have seen it. With fair play off the first trip still
+  goes all the way up; on either, it no longer stops at the bottom of a pit open to the sky.
+
+### Fixed
+
+- Under fair play, skills given a spot by its coordinates (`!placeHere`, the `placeBlockAt` tool, and
+  `breakBlockAt`, `placeBlock`, `tillAndSow` and `useDoor` in generated code) look at the block there
+  before deciding anything from it. When the bot doesn't know it, it walks within three blocks and looks;
+  a block still hidden is reported as one it can't see. They used to read it from the world data and say
+  what it was ("Skipping ... because it is lava", "diamond_ore in the way"), even buried in the ground, so
+  they could be used to look inside it.
+- Under fair play, `placeBlock` places against a side the bot can see. It took the first solid neighbor,
+  often by its side facing away from the bot, and the placement was then refused.
+- `breakBlockAt` at a spot whose chunk isn't loaded walks there and looks, instead of failing with an error.
+- `placeBlock` says why a placement failed ("Failed to place torch at (1, 64, 2): ..."). It said only that it
+  failed, so the model couldn't tell a block in the way from a side out of reach, and tried the same again.
+- With fair play off and cheat mode on, `placeBlock` sends a second `/setblock` only for a door's top half or
+  a bed's head. It sent both of them for every block it placed, each failing with an error on the server.
+- With fair play off and cheat mode on, `tillAndSow` with no seed tills the block instead of crashing, and
+  waits for its blocks to be placed before it says it is done.
+
+## [1.3.0-bedrock.1.4.0] - 2026-11-18
+
+A release for both editions. Fair play closes gaps in what the bot knows and does: the combat plugin no
+longer hits through walls, a mob that slips out of view is known only where it was last seen, sight sees a
+mob by the side of its body and gets shulker boxes, pistons and block edges right, and fair play checks its
+own wiring at each spawn. The bot hears doors, chests, footsteps and explosions. Fixes to inherited code,
+three of them offered to Mindcraft-CE. Built on the same Mindcraft-CE commit as 0.1.0.
+
+### Added
+
+- The bot hears doors, trapdoors and fence gates, chests, barrels and shulker boxes opening and closing, a
+  mob's footsteps, and explosions, on both editions, as it already heard mobs: `heard: door (opened) (east,
+  near)`. One whose spot is in view is left out, as a mob in view is; an explosion is always listed.
+- Fair play checks its own wiring each time the bot spawns: a block buried under the bot must be unknown to
+  the searches every command and skill makes. If it isn't, the bot refuses every action and says why. A
+  mistake in how fair play is hooked in used to leave the bot seeing through walls without a word.
+
+### Changed
+
+- A block search that runs out of its 200 ms and answers from part of the world now says so in the log, at
+  most once a minute, and `tests/live/fairplay_scenarios.js` reports how many searches were cut short.
+
+### Fixed
+
+- Under fair play the combat plugin no longer hits a mob through a wall. It swings from its own timer for as
+  long as its target is within its range, and those swings weren't checked: on a test server it hit a
+  zombie sealed in stone five times in four seconds. Its swings now land only on a mob within reach that
+  the bot saw within the last second.
+- Under fair play, `attackEntity` told to land one hit walks within a survival player's reach of the mob
+  first. It swung from up to five blocks away, and fair play refused a swing from beyond three.
+- `useDoor` with no position goes to the nearest door of any kind, found with one search. It searched once
+  for each of the twenty-odd kinds of door and took the first kind it found, not the nearest door.
+- `!stop`, or the bot dying, while a new action is taking over from the one running now stops the new one
+  too, and any action still waiting to start. The new one used to start anyway, a moment after the stop.
+- The bot's surroundings say "unknown" for a spot it has no block for, instead of "air". Under fair play
+  that is any spot it hasn't seen; without it, a spot in a chunk that isn't loaded. Either way "air" told
+  the model there was open space there.
+- A mob half out from behind a corner is seen. Sight looked only along the middle of its body, so a mob
+  whose side was in plain view stayed hidden until its middle came out too.
+- A mob that slips out of view is known for its 3 seconds where it was last seen, not where it has gone. A
+  skill handed it during that time could follow it behind the wall. Reach and sight for hitting it are
+  still judged on the mob itself.
+- A line of sight that passes exactly along one block's edge is no longer hidden by that block when the
+  other side of the edge is open. Which way the line ran used to decide it.
+- Fair play's sight takes a shulker box for the solid box it looks like, so the bot no longer sees through
+  one, and sees past a piston that has pushed its head out, as past a stair or a slab. The game data rates
+  shulker boxes as letting light through, and a piston as a full block whatever its state.
+- `fair_play_custom` refuses a number out of range at startup: a field of view of 0 or over 360 degrees, or a
+  negative or infinite `entity_distance` or `hearing_radius`. Such a number used to be taken as it was.
+- Model-written code no longer stalls the agent when a skill hands back data that refers to itself. The copy
+  that keeps live objects away from that code followed every route through such data, up to six levels deep.
+
+## [1.2.2-bedrock.1.3.1] - 2026-11-18
+
+A release for the people making releases: nothing a player sees changes. The perception timing bench now
+measures every release on the same land and fails one that made fair play's perception clearly slower. Built
+on the same Mindcraft-CE commit as 0.1.0.
+
+### Added
+
+- A timing record for each release: the perception bench, `tests/live/fairplay_perception_bench.js`, now
+  starts its own server on a world of normal terrain from a fixed seed, and compares its timings with the
+  last release's, kept with the seed and game version in `tests/live/perception_bench_results.json`. It
+  fails when fair play's perception got more than half again slower, and `--record` saves a release's
+  result. Making a release now runs it.
+
+## [1.2.1-bedrock.1.3.1] - 2026-11-18
+
+A fix release for both editions: the pathfinder patch Mindcraft-CE pins takes the pathfinder's own fix for
+slantwise steps past solid corners. Fixes found in mineflayer are offered there. Built on the same
+Mindcraft-CE commit as 0.1.0.
+
+### Fixed
+
+- The pathfinder no longer plans a slantwise step past a solid corner, or a slantwise jump onto a raised
+  block, for any skill. Its walker can't take such a step, so a bot walking with its own movement settings
+  (fighting, collecting blocks) stood still at each turn of a tunnel one block wide. `goToGoal` and
+  world-memory travel already went round those corners.
+
+## [1.2.0-bedrock.1.3.0] - 2026-11-18
+
+A release for both editions. World memory no longer takes a change that happened in plain view for news, and
+the seen-world map that stood in when world memory is off is gone. Fixes to inherited skills, NPC goals, the
+Novita provider and the MindServer, most of them also offered to Mindcraft-CE. Built on the same Mindcraft-CE
+commit as 0.1.0.
+
+### Removed
+
+- The seen-world map, the smaller memory that stood in when `world_memory` is off. With world memory off,
+  the bot now remembers nothing out of view and has no `!recall`, and an empty-handed search no longer
+  points it at memory it doesn't have. The `bots/<name>/seen/` folders it saved are no longer read and can
+  be deleted. World memory, on in the shipped settings, is unchanged.
+
+### Fixed
+
+- Item goals for things that can't be crafted, such as raw meat, wool or an ore's drop, no longer crash, and
+  hunting for one runs. The goal treated "no recipe" as a list of recipes, and the hunting loop stored each
+  attack's result in a variable it never declared.
+- `craftRecipe` says so when it has no free spot for its crafting table, or the table can't be placed, and
+  crafts nothing. It crashed on the missing spot, and after a failed placement tried the recipe with no table.
+- `craftRecipe` asked for something with no crafting recipe, such as raw meat or a misspelled name, says so
+  instead of crashing.
+- Worn armor is no longer counted as carried. `!inventory` listed a worn helmet twice, once among the items
+  and once under WEARING, and recipes counted it as material in the bag. An NPC goal for a piece of armor is
+  still met by one the bot wears.
+- With a Novita model, a conversation too long for the model is retried without its oldest turn, as meant.
+  The retry crashed instead.
+- A Bedrock agent set to a version that can't work no longer stays listed on the MindServer with no process
+  behind it, its name refused when tried again from the page.
+- `!attack` with no mob type says so, instead of pausing the bot's cowardice and looking for a mob with no
+  name.
+- After `!attackPlayer`, the bot says which player it killed, instead of "Successfully killed player."
+- World memory no longer reports a change that happened in plain view as news, on either edition. A bot that
+  stood a quiet minute looking at a wall took the wall coming down for something that happened while it was
+  away, and a block it had not seen for minutes could count as watched because others near it were in view.
+
+## [1.1.1-bedrock.1.2.1] - 2026-11-17
+
+A documentation release for both editions; the code is unchanged. Built on the same Mindcraft-CE commit as 0.1.0.
+
+### Added
+
+- `docs/upstream.md`: every fix this fork has offered back to Mindcraft-CE and to the libraries it uses, each
+  linked to its pull request, and how to work on a fix in one of the library forks.
+- The README lists what each Java live test script checks. `docs/bedrock.md` notes quirks of the Bedrock server
+  that need no fix, and a few things that can make a Bedrock test run fail for reasons outside the bot.
+
+## [1.1.0-bedrock.1.2.0] - 2026-11-17
+
+A release for both editions. On Bedrock Edition, fair play holds the bot to a Bedrock player's reach, `digDown`
+after a walk takes the bot down its hole, Mindcraft's lists of Java block names hold for Bedrock's names, a loom
+keeps the dyes it doesn't use, the bot eats as the game's client does, and a hungry bot that isn't eating says
+why. The loom and eating fixes are in the Bedrock adapter, which the `bedrock` branch now pins. On Java Edition,
+the reach switches now start at `"survival"`, the game's own reach, which is the same 4.5 and 3 as before. The
+Bedrock live tests gain a ready-made server to run against. Built on the same Mindcraft-CE commit as 0.1.0.
+
+### Added
+
+- A throwaway Bedrock server for the Bedrock live tests, ready to start: `tests/live/bedrock-server/` holds its
+  Docker Compose file and a console script that also works on an Apple silicon Mac, where the server image's
+  own console command can't find the server. `tests/live/bedrock_all.js` runs all seven Bedrock live scripts in
+  turn, each into its own log, with a line for each. `tests/live/bedrock_spawn_check.js` shows what stands at
+  the test world's spawn and, with `--clear`, takes it away: leftovers there lift the spawn, and the scenes with
+  it, until several scripts fail at once while building them. `docs/bedrock.md` says how to use all three.
+
+### Fixed
+
+- On Bedrock, a loom keeps the dyes a pattern doesn't use. Given a stack of dye, the Bedrock adapter put the
+  whole stack into the loom and used one, and the server kept the rest. The fix is in the Bedrock adapter,
+  which the `bedrock` branch now pins. The enchanting table, the grindstone and the smithing table were
+  checked on a server too, and work.
+- On Bedrock, `digDown` straight after a walk takes the bot down the hole it digs. A walk can leave a Bedrock
+  bot up to a third of a block off the middle of its block, standing partly on the next one, so it dug the
+  hole and stayed on top. Before it digs the block under its feet, the bot now steps to the middle of its
+  block, as a player would.
+- On Bedrock, Mindcraft's lists of blocks, written in Java's names, now hold: `placeBlock` builds over a thin
+  layer of snow and treats a block of snow as in the way (Bedrock calls them `snow_layer` and `snow`; before,
+  it dug out the layer and built over the block), and the checks for water and lava in `digDown`,
+  `breakBlockAt` and the reflex that keeps the bot alive take Bedrock's `flowing_water` and `flowing_lava` for
+  water and lava too. Each check asks for the Java name of the block in front of the bot.
+
+### Changed
+
+- On Bedrock, fair play's reach guard holds the bot to a Bedrock player's reach: 5 blocks to a block and 3 to a
+  mob. It used Java's numbers, 4.5 and 3, so a block a Bedrock player could dig was out of the bot's reach.
+  The `reach_blocks` and `reach_entities` switches now start at `"survival"`, the reach of the game being
+  played; a number set by hand still wins.
+- On Bedrock, the bot eats the way the game's own client does: it marks the moment it starts eating, and lets
+  go of the food when a meal doesn't finish, so the server doesn't still have it eating when the next meal
+  starts. The change is in the Bedrock adapter, which the `bedrock` branch now pins.
+- On Bedrock, a hungry bot that isn't eating now says why in its log: a window is open, it is asleep, a meal
+  is still under way, it holds nothing it may eat, its hunger can't be read, or the game's ticks have stopped
+  so it never looks. Each reason is repeated at most every 30 seconds.
+
+## [1.0.0-bedrock.1.1.0] - 2026-11-17
+
+A Bedrock Edition release: the bot can trade with villagers and knows which biome it is in, takes and puts
+amounts spread over several stacks, and says why a meal failed. The fixes are in the libraries: the Bedrock
+adapter and the pathfinder, which the `bedrock` branch now pins, and the game data, which both branches pin.
+Java Edition is unchanged. Built on the same Mindcraft-CE commit as 0.1.0.
+
+### Added
+
+- On Bedrock, the bot can make a trade with a villager (`tradeWithVillager`). The Bedrock adapter marked one
+  part of its request to the server with the number that part had before 1.26.60, so the server dropped
+  every trade; the `bedrock` branch now pins an adapter that reads the number from the game version, and this
+  fork no longer refuses trades.
+
+### Changed
+
+- On Bedrock, taking from and putting into a chest, a barrel or a shulker box moves the amount asked for from
+  as many stacks as it takes, and tops up a stack of the same item before it uses an empty slot, as on Java.
+  Before, taking an amount spread over two stacks stopped part way and said the inventory had no room. The
+  fix is in the Bedrock adapter, which the `bedrock` branch now pins.
+- On Bedrock, the pathfinder no longer moves the bot to the middle of its block when it stops: the server
+  refuses that move and corrects the bot. The bot now stays where it stopped. The fix is in the pathfinder,
+  which the `bedrock` branch now pins.
+- On Bedrock, a meal that fails or gets stuck is now said in the bot's log: which step (taking the food in
+  hand, or eating it) and why. Before, a bot that stayed hungry with food in its pockets gave no reason. The
+  same message is repeated at most every 30 seconds.
+
+### Fixed
+
+- On Bedrock, the bot knows which biome it is in. It was always "unknown": the Bedrock adapter never read
+  biomes from the chunks a current server sends, and the game data numbered Bedrock's biomes alphabetically
+  where a chunk carries Bedrock's own numbers. Both are fixed in the libraries, which `main` (the game data)
+  and the `bedrock` branch (the adapter) now pin.
+
+## [1.0.0-bedrock.1.0.2] - 2026-11-17
+
+A Bedrock Edition patch: four mistakes in the Bedrock adapter that this fork had worked around are now fixed
+in the adapter itself, which the `bedrock` branch now pins, and the workarounds are gone. Java Edition is
+unchanged. Built on the same Mindcraft-CE
+commit as 0.1.0.
+
+### Changed
+
+- On Bedrock, taking from and putting into a barrel or a shulker box is done by the Bedrock adapter's own
+  calls, as for a chest. The adapter now names those containers' slots as Bedrock does; this fork had made
+  the moves itself until it did.
+- On Bedrock, a barrel opened again straight after it was closed (as chest sorting does) opens as soon as
+  the server has shut it, instead of on a second click a second later. The Bedrock adapter now waits for
+  that itself.
+- On Bedrock, the bot's `move` event, from which world memory lays its trail, comes from the Bedrock adapter
+  on every tick the bot moves or turns, as on Java. This fork had fired it itself until the adapter did.
+- On Bedrock, closing a villager's trade screen, and not handing back another villager's trades when one
+  opens nothing, are done by the Bedrock adapter. This fork had put both right itself until it did.
+
+## [1.0.0-bedrock.1.0.1] - 2026-11-17
+
+A Bedrock Edition patch: a steadier live test, and how to run the Bedrock test server on an Apple silicon
+Mac. Java Edition is unchanged. Built on the same Mindcraft-CE commit as 0.1.0.
+
+### Fixed
+
+- The Bedrock skills live test no longer fails now and then on shearing a sheep. A plain summon on Bedrock
+  makes a lamb one time in twenty, which can't be sheared, and wool of another color went uncounted once the
+  bot had picked it up. The scene now summons an adult sheep and counts wool of any color.
+
+### Changed
+
+- [docs/bedrock.md](docs/bedrock.md#a-throwaway-server) says how to run the throwaway Bedrock server on an
+  Apple silicon Mac: under Docker Desktop's emulation the image's console command can't find the server, and
+  the page gives one that can.
+
+## [1.0.0-bedrock.1.0.0] - 2026-11-16
+
+Version 1, of both editions. Bedrock Edition joins the project: its code is on `main` with Java Edition's,
+behind the `minecraft_edition` setting, and runs on the libraries the `bedrock` branch pins, which are not
+released with Bedrock support yet. A version now has a part for each edition: Java Edition's 1.0.0, Bedrock
+Edition's 1.0.0. For Java Edition this release brings fixes only. Built on the same Mindcraft-CE commit as
+0.1.0.
+
+### Added
+
+- A setting, `minecraft_edition`: `"java"` (the default on `main`) or `"bedrock"` (the default on the
+  `bedrock` branch, with `minecraft_version` `"auto"` and `port` 19132). Set to `"bedrock"`, the bot is
+  started for a Bedrock Edition server: `minecraft_version` is then a Bedrock version such as `"1.26.60"`
+  (or `"auto"`), a port of `-1` means Bedrock's usual 19132, and `auth: "microsoft"` signs in with an Xbox
+  account. A Java version left in `minecraft_version` is refused with a message that says what to set. This
+  is the connection; the lines below say what else works on Bedrock.
+- On `main`, which doesn't install the Bedrock libraries, a bot set to Bedrock stops at once with a message
+  that says to use the `bedrock` branch, or to set `minecraft_edition` to `"java"`. Before the libraries
+  were checked, it failed deep inside mineflayer.
+- The bot can join a current Bedrock Dedicated Server. Servers from 1.26.60 take a direct connection through
+  a short HTTP exchange on their game port, which no released `bedrock-protocol` speaks; the open upstream
+  work for it is now part of the pinned set. Checked against a dedicated server on 1.26.60: the bot joins,
+  spawns in survival, reads the blocks around it and chats. The server shows a key during that exchange. The
+  bot accepts it and prints it; a stock server makes a new key at every start, so there is nothing to
+  compare it with.
+- [docs/bedrock.md](docs/bedrock.md): what works on Bedrock Edition, what doesn't, how to try it, and how to
+  test it. A live test, `tests/live/bedrock_smoke.js`, runs against a throwaway Bedrock server: joining,
+  seeing blocks, chat, walking, digging, placing, a chest and crafting. It passes on 1.26.60 and on 1.26.63,
+  which speaks the same protocol. The whole agent was also started there and answered a player through a
+  model.
+- A second live test, `tests/live/bedrock_skills.js`, runs Mindcraft's stock skills on a throwaway Bedrock
+  server, each in a scene of its own, and checks the world afterwards. All 39 scenes pass on 1.26.63 with
+  fair play off: gathering and mining, building, crafting, smelting, chests, farming, fighting, sleeping,
+  doors, buckets, villagers, and walking to, following and handing things to another player.
+  [docs/bedrock.md](docs/bedrock.md#skills) lists the skills, and the one that doesn't work yet.
+- A Bedrock bot eats when it is hungry, as the Java bot does. The plugin that does it on Java can't be
+  loaded on Bedrock, so the Bedrock module has its own, with the same switches and the same numbers: it eats
+  the most filling food it holds that isn't on the banned list, then holds again what it held before.
+- A chest opened on Bedrock is the same kind of object as on Java, with `deposit`, `withdraw` and `close` on
+  it, so code written for Java chests has something to work with.
+- On Bedrock the bot can use an item it just crafted, and an item it just took out of a chest. Both were
+  refused by the server: the Bedrock adapter lost the number the server gives each stack. Fixed in the
+  mineflayer branch the `bedrock` branch pins.
+- On Bedrock a click on a block is no longer ignored when the block changed after the bot looked it up. A
+  Bedrock click names the block it lands on, and the adapter named the one it was handed, not the one that
+  is there. Fixed in the mineflayer branch the `bedrock` branch pins.
+- On Bedrock a block put back where the bot dug stays there. The server was never told that the bot had let
+  go of a block it broke, and kept breaking whatever turned up in that spot next, leaving an item on the
+  ground each time. Fixed in the mineflayer branch the `bedrock` branch pins.
+- On Bedrock the bot no longer hangs in the air beside a hole. When the bot stops walking, the pathfinder
+  shifts it to the middle of its block; a Bedrock server refuses that, and the adapter took only the height
+  from the server's answer. The two then disagreed about where the bot stood, and at the rim of a hole it
+  fell and was put back up without end. A bot that is standing still now goes where the server says it is,
+  so after a walk it may stand a little off the middle of its block. Fixed in the mineflayer branch the
+  `bedrock` branch pins.
+- On Bedrock the bot can fill a bucket and empty one. Bedrock wants a bucket used on the water or the block
+  in view, and the adapter used it in the air. Fixed in the mineflayer branch the `bedrock` branch pins.
+- On Bedrock the bot no longer stops short of where it walks after a pause. When the bot had been busy for a
+  moment (looking around for a door, say), the adapter made up every tick it had missed in one step, and the
+  bot jumped ahead of where the server had it. The walk counted itself done there, and a second later the
+  server pulled the bot back to where it started. So `useDoor` stopped short of the door, and shearing a
+  sheep sometimes did nothing. Fixed in the mineflayer branch the `bedrock` branch pins.
+- On Bedrock the stock crafting skill works, in the bot's own grid and at a crafting table. A Bedrock server
+  sends its recipes when the bot joins, and the adapter keeps them in a layout of its own; the skills now
+  get them in the layout they have on Java, a recipe that takes "any planks" included.
+- On Bedrock the bot can till soil and plant on it. A click on a block now waits, for a moment at most,
+  until the bot has seen what the click did. Code written for Java sends the next click straight away, and a
+  Bedrock server ignores a click that still names the block from before.
+- On Bedrock the bot finds a bed to sleep in. Bedrock has one bed block for every color, named `bed`; the
+  skill looked only for Java's names, which end in `_bed`.
+- The bot's status says "Biome: unknown" on Bedrock. Biomes are not read there yet, and the bot stopped with
+  an error when it built its status for the model.
+- Fair play's sight works on Bedrock. With fair play on, the bot knew blocks it could not have seen, such as
+  the ground under its feet and ore inside rock: Bedrock numbers block states by hash, and fair play's list
+  of what hides what came out empty. It now knows only what is in view, as on Java. A new live test,
+  `tests/live/bedrock_perception.js`, checks it on a server.
+- With fair play on, a Bedrock bot hears a mob cry out when it is hurt or dies, as a direction and a rough
+  distance, and notices when the server makes it an operator. Both listened for Java's packets only. A mob's
+  everyday noises are still not heard: a Bedrock client makes those up itself, and the server never sends
+  them.
+- World memory keeps a Bedrock world's files apart from other worlds', by a hash of the seed the server
+  sends. Before, every Bedrock world was told apart only by the server's address.
+- World memory works on Bedrock in part. It remembered a door's state as nonsense, and didn't know a Bedrock
+  bed, spawner or beetroot for what they are: it read block states the way Java numbers them, and knew only
+  Java's names. It now reads Bedrock's states, and judges Bedrock's names by the Java blocks they stand for,
+  while keeping Bedrock's names. A double chest is one thing, paired by what its two blocks say of each
+  other, which on Bedrock is not in their states. A new live test, `tests/live/bedrock_memory.js`, checks it
+  on a server.
+- A live test, `tests/live/bedrock_fair_play.js`, runs fair play as a whole on a Bedrock server, installed
+  the way the agent installs it: skills that find and walk to only what the bot has seen, the reach guard,
+  the reflex to flee a monster once it is in view, model-written code, refusing to act as an operator or in
+  creative mode, and never sending a command. It passes on 1.26.60.
+- Chest sorting works on Bedrock. A move in a chest is one item stack request there, not clicks on a cursor,
+  and a barrel's slots go by another name than a chest's, which the server holds a request to. A new live
+  test, `tests/live/bedrock_storage.js`, sorts a chest of part stacks, a full chest, and a chest, a double
+  chest, a barrel and a trapped chest together on a server, and takes from and puts into a chest by name. It
+  passes on 1.26.60.
+- World memory works on Bedrock as the agent runs it. A new live test,
+  `tests/live/bedrock_memory_scenarios.js`, installs it with fair play on a Bedrock server and checks what
+  the bot is told: a double chest opened and walked away from, recalled with what was in it and the way
+  back; the trail; a saved place; what a sign says; and the hut that went up and the chest that went away
+  while the bot could not see, told once. It passes on 1.26.60.
+
+### Changed
+
+- On the `bedrock` branch, the libraries that speak Minecraft Bedrock Edition 1.26.60 are installed:
+  mineflayer with the Bedrock edition adapter, the libraries under it with their Bedrock changes, and the
+  `bedrock-protocol` transport. None of it is released, so each is pinned by commit to a branch that holds
+  the Bedrock work on top of the 26.3 work (listed under [For Bedrock
+  Edition](docs/core-hooks.md#for-bedrock-edition)). The bot uses them only when `minecraft_edition` is
+  `"bedrock"`; set to `"java"`, it plays Java Edition exactly as before.
+- Installing the `bedrock` branch has two wrinkles. npm warns that three packages want Node 24; they run on
+  Node 22. And one of the new packages builds a binary with CMake on most machines (Apple silicon and
+  current Linux among them), which fails `npm install` where CMake is missing. Run `SKIP_BUILD=1 npm
+  install` to skip that build; the bot does not need the binary.
+
+### Fixed
+
+- `useDoor` walks straight through a door that is already open. It turned to the corner of the door's
+  block instead of the doorway, and walked into the edge of the open door. A shut door hid this: opening
+  it turns the bot to face it.
+- Baby villagers are no longer taken for adults. `!entities` listed them among the adults, with a
+  profession, and the trading skills walked up to one and tried to trade. The check compared the game's
+  "is a baby" flag with 1, which it never equals. Now a baby is listed as one, and trading with it is
+  refused with the reason.
+- Villagers' jobs are known again on Minecraft 26.x. Their job and level moved to another metadata entry
+  in 26.1, so `!entities` listed every grown villager as "Adult", with no job or level.
+- World memory keeps what a sign says. A sign was remembered without its text: memory asked for the
+  block in a way the real bot can't answer, and the error was quietly passed over.
+- The bot no longer stops answering when it stands in a biome the installed game data has no entry
+  for, such as on a server newer than the data. Its status then says "Biome: unknown". Before, building
+  the status failed, and every message got the "having trouble" reply.
+- On Bedrock `useDoor` finds an oak door by itself, and walks through a door that is already open. It looked
+  for the oak door by Java's name, `oak_door` (Bedrock's is `wooden_door`), and read whether a door was open
+  from Java's `open`, so it took every Bedrock door for shut and closed an open one in its own way.
+- On Bedrock `!entities` names each villager's job and level and lists children apart, and
+  `!showVillagerTrades` shows a villager's trades. Bedrock names villagers `villager_v2` and keeps the job
+  and level in fields of its own, which Mindcraft read the Java way, and showing a jobless villager's trades
+  showed those of the villager opened before it. Making a trade is refused for now, so the bot keeps what it
+  would have paid with: on a current server the trade took the goods and never happened.
+- On Bedrock the hunting reflex leaves young animals alone, as on Java. It read a mob's age where Java keeps
+  it, which a Bedrock mob never fills in, so every calf passed for a cow. Bedrock keeps it among the mob's
+  named flags, and the Bedrock module now answers from there.
+- On Bedrock world memory lays its trail all along a walk. The Bedrock adapter fired the bot's `move` event
+  only when the server corrected the bot or moved it, not on every tick the bot moved as mineflayer does on
+  Java, so a walk left a few crumbs far apart, and a quick one read as a teleport. The Bedrock module now
+  fires it after every tick in which the bot moved or turned.
+- On Bedrock world memory keeps what a sign says. A current Bedrock sign keeps each side's text in a field
+  of its own, and the library's reading of a Bedrock sign looks for the single field older signs had, so
+  every sign was remembered blank. The Bedrock module now reads both sides.
+- On Bedrock the bot can take from a barrel and put into one by name (`!takeFromChestAt`, `!putInChestAt`).
+  The server refused both: the adapter's calls name a chest's slots whatever is open. A barrel (and a
+  shulker box) now gets the same moves chest sorting makes, under its own name. A chest keeps the adapter's
+  calls.
+- On Bedrock a barrel opened again just after it was closed opens. The click named the barrel as still open,
+  which it no longer was, and the server ignored it; now a click that brings no window is made once more, a
+  second later. And an open that was given up on no longer takes the window of the open after it and closes
+  it.
+- Code the model writes runs on a Bedrock bot. Once the bot had joined a current Bedrock server, the sandbox
+  that code runs in could not be set up, so `!newAction` failed every time, with fair play on or off: a
+  library the connection loads leaves a property on JavaScript's `Reflect` that the sandbox can't remove.
+  The bot now loads that library itself before it connects, with that property left removable.
+
+## [0.7.0] - 2026-11-15
+
+The bot plays Minecraft 26.3, on mineflayer and the libraries under it pinned to their open 26.3 work.
+Built on the same Mindcraft-CE commit as 0.1.0.
+
+### Added
+
+- Minecraft Java Edition 26.3, the current release. `minecraft_version` in `settings.js` is now `26.3`;
+  set it to match your server, or to `"auto"`. The live tests run a 26.3 server and need Java 25. No
+  mineflayer release supports 26.3 yet, so mineflayer and four of the libraries under it come from
+  GitHub, pinned by commit to the open 26.3 work (listed in
+  [Dependencies Pinned to a Branch](docs/core-hooks.md#dependencies-pinned-to-a-branch)). They go back to
+  npm releases once those support 26.3.
+
+### Fixed
+
+These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so it can be offered upstream.
+
+- On 26.3 the bot is no longer kicked with "Invalid move player packet received" soon after it starts
+  walking. Mindcraft-CE holds back a position packet sent too soon after the last and sends it later; with a
+  client that ends each game tick itself, as the 26.3 libraries do, that moved the packet into the next tick
+  beside that tick's own, which 26.3 servers refuse. Such a client is no longer throttled.
+
+## [0.6.0] - 2026-11-15
+
+The bot plays Minecraft 26.1, and builders and `useDoor` know the newer woods and doors. Built on the same
+Mindcraft-CE commit as 0.1.0.
+
+### Added
+
+- Minecraft Java Edition 26.1 (26.1, 26.1.1 and 26.1.2). `minecraft_version` in `settings.js` is now
+  `26.1.2`; set it to match your server, or to `"auto"`. The live tests run a 26.1.2 server and need Java 25.
+  `minecraft-data` moves to 3.119.0, which fixes 26.1's list of entity attributes (the bot misread its own
+  movement speed with 3.117.0).
+
+### Fixed
+
+- With `world_memory` off, a game update no longer brings remembered blocks back in the wrong state. The
+  seen-world map saved each block's state as the game's number for it, and an update renumbers them, so a
+  door could come back open, or a crop grown, though the bot had seen otherwise. The map now saves the game
+  version, and under another version it keeps the blocks but not their states.
+
+These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so it can be offered upstream.
+
+- Builders use the wood they carry when a blueprint names none. Dark oak counted as oak, and a dark oak tree
+  as a wood called "dark", so the bot went looking for oak. Pale oak and poplar are known woods too.
+- `useDoor` finds copper, pale oak and poplar doors. Its list of doors predated them.
+
+## [0.5.0] - 2026-11-15
+
+Under fair play the bot plans its routes over what it has seen, not over every loaded block. Built on the
+same Mindcraft-CE commit as 0.1.0.
+
+### Added
+
+- Fair legs: under fair play the bot plans its routes over what it has seen, not over every loaded block.
+  The pathfinder used to know of caves the bot had never entered, how thick a hill was before digging into
+  it, and where lava lay behind rock. Now a cell the bot has never seen counts as open ground, to walk
+  through or stand on. The bot sets out straight for the goal, and plans again when the way ahead comes
+  into view and is not as it believed. A wall it has seen before is walked round from the first step. Every
+  command, skill and plugin that walks is covered. `"route_planning": "all"` in `fair_play_custom` gives
+  the old planning back. See [How the Bot Plans a Route](docs/fair-play.md#how-the-bot-plans-a-route).
+
+### Changed
+
+- A trip to beyond the chunks the server has sent is planned at once. It used to end in "Path not found,
+  but attempting to navigate anyway using destructive movements", because the pathfinder could not plan
+  into chunks it had not been sent.
+- Only mobs the bot knows of make a route cost more. A mob behind a wall used to count.
+
+## [0.4.0] - 2026-11-15
+
+A world keeps its memory and chest owners across LAN sessions, and travel and item pickup stop digging and
+stalling where they had no need to. Built on the same Mindcraft-CE commit as 0.1.0.
+
+### Changed
+
+- World memory and the chest book follow the world, not the server's address. A world opened to LAN gets a new
+  port every session, and the bot used to start over each time, forgetting even whose chests were whose. A world
+  is now known by its seed, or by the `world_id` setting. Memory saved under the old address is carried over the
+  first time the bot is back in that world, and the old folder is left as it was.
+
+### Fixed
+
+- After the bot's first death, world memory stopped marking the blocks it dug as its own, so a hole it dug
+  itself could later be reported as a place that had changed. It now keeps track however often the bot dies.
+
+These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so it can be offered upstream.
+
+- Travel no longer gives up looking for a walkable route after 40 ms. `goToGoal` meant to search for a
+  second, but read only the pathfinder's first slice, so a route that took longer to find counted as none and
+  the bot dug and towered its way in a straight line instead.
+- Travel no longer stalls at the turns of a tunnel one block wide. The pathfinder planned a diagonal step past
+  the corner that the bot is too wide to take, stood still and planned it again; `goToGoal` now goes round
+  such corners in two straight steps.
+- Fetching dropped items no longer digs or places blocks to stand in the item's own cell. The bot walks to
+  where it can reach the item, as a player would, and digs or places only when walking can't get close and
+  the caller allows it (as mining does).
+
+## [0.3.0] - 2026-11-14
+
+The bot sorts chests, keeps whose each chest is, and can be told which chest to use. Built on the same
+Mindcraft-CE commit as 0.1.0.
+
+### Added
+
+- **Chest sorting.** One instruction and the bot tidies a player's chests, trapped chests and barrels:
+  part stacks are merged, each kind of item is put together from the first slot, and related kinds (tools,
+  food, minerals, wood and so on) share a chest. It is on by default, works with fair play on or off, and
+  `chest_sorting: false` leaves the commands out. See `docs/chest-sorting.md`.
+  - **Nothing is sorted by default.** The bot keeps whose each chest is (a player, `shared`, its own, or
+    unknown) and how it may be sorted: `asked` (only when a player asks), `always`, or `never`. Players
+    tell it, and the latest word wins.
+  - `!sortChests(whose, distance)` sorts one owner's chests together, or with `approved` every chest
+    marked `always`. `!sortChest(x, y, z)` sorts one chest by itself. `!chests(distance)` lists the chests
+    the bot knows of. `!markChest` and `!markChests` record what a player says about one chest or about
+    all the ones in view.
+  - A sort never moves items between the chests of different owners, and covers only chests the bot can
+    see from where it stands: "sort my chests" means the ones in this room.
+  - Every sort ends by saying which chests it left alone and why, so the bot can ask whose an unclaimed
+    chest is.
+  - On its own idea the bot sorts only its own chests and those marked `always`. A player is never
+    refused.
+  - A chest the bot places is its own when that was its own idea, and the player's when it was doing what
+    a player asked. One it digs up is forgotten.
+  - A double chest is one chest. A full chest is sorted by swapping, so no free slot is needed.
+  - A group of items stays in the chest that already holds most of it. Otherwise it goes to the chest
+    that is least full for its size.
+  - The bot's own inventory is left as it was: it carries chest items only in slots that were empty.
+  - A chest within reach is opened from where the bot stands. It walks only to one it cannot reach, and
+    that walk never digs or places a block.
+  - If a chest changes while the bot works, it notices, puts down what it is carrying and plans again.
+    A chest that will not open is left out and named. Nothing is lost either way.
+- **Chest commands that say which chest.** `!viewChestAt(x, y, z)`, `!takeFromChestAt(x, y, z, item_name,
+  num)` and `!putInChestAt(x, y, z, item_name, num)` look in, take from and put into the chest, trapped
+  chest or barrel at a position, where `!viewChest`, `!takeFromChest` and `!putInChest` use whichever
+  chest is nearest. They say whose the chest is, walk to it without digging or placing, and report
+  what really moved when not all of it fitted. They come with chest sorting (`chest_sorting`).
+- Live scenarios for chest sorting (`tests/live/storage_scenarios.js`), on a real server with no model
+  calls: the server console fills the chests and reads them back itself. In a room several players
+  share, every chest a sort was not approved for is checked to be slot for slot as it was.
+- A scenario that tells the whole agent about chests in plain words (`tests/live/storage_agent_scenarios.js`):
+  "that chest is mine", "sort my chests", "keep them tidy". It runs on recorded replies with no model.
+  With `--live-model` it uses the model in `andy.json`, which costs money, and reports how often each
+  step came out right over several runs.
+
+## [0.2.0] - 2026-11-14
+
+The bot remembers the world it has seen, and walks back the way it came. Built on the same Mindcraft-CE
+commit as 0.1.0.
+
+### Added
+
+- **World memory.** The bot remembers the world the way a player who has been there does. It is on by
+  default, needs fair play on, and `world_memory: false` turns it off. See `docs/world-memory.md`.
+  - **Every block it has seen,** not only notable ones, per server, world and dimension.
+  - **Things:** containers, workstations, doors, beds, signs, portals and ores, with their state and when
+    they were last seen. A double chest, a bed and a door are each one thing.
+  - **Container contents,** taken when the bot opens a container and again when it closes it.
+  - **Fields and herds:** crops per area with how many were ripe, and the animals it saw.
+  - **A trail** of where it has walked, which `!recall` uses to say how long a known way takes.
+  - **Travel follows the trail.** A trip to somewhere the bot has been walks the way it came, in hops
+    that neither dig nor place, instead of digging in a straight line. Every command and skill that
+    walks does this by itself. A way found blocked is said once, and the bot looks for a way past.
+  - **Places:** chests, workstations, beds, doors and signs close together become a site with no one
+    having to save it, and it can be named later.
+  - **Change notes:** when a place is not as the bot remembers it, one sentence is added to the result of
+    the action it was doing, such as "Noticed at the base: Gone: chest 2. New: oak_planks 42."
+- `!places` lists the places the bot knows and what is at each. `!namePlace` names the place it stands in.
+- Live scenarios for world memory (`tests/live/memory_scenarios.js`, `tests/live/navigator_scenarios.js`),
+  on a real server with no model calls.
+
+### Changed
+
+World memory is on by default, so each of these applies unless `world_memory` is set to `false`:
+
+- `!recall` takes any text: a block type, a kind of thing ("chest", "door"), an item in the containers
+  the bot opened ("iron"), an animal, a crop, a place name, or "changes". With world memory off it is
+  unchanged.
+- `!rememberHere` and `!goToRememberedPlace` keep their names as places in world memory. Places saved
+  earlier are carried over, and nothing is lost if world memory is turned off again.
+- Searches such as `!searchForBlock` remember every kind of block the bot has seen, not only notable
+  ones.
+- Every command and skill that walks follows the trail when the bot knows a way, as described above.
+- The notable blocks remembered by earlier versions (under `bots/<name>/seen/`) are not carried into
+  world memory, which starts from what the bot sees from now on. That file is left as it is, and is
+  used again if world memory is turned off.
+
+## [0.1.1] - 2026-11-13
+
+Documentation only. Built on the same Mindcraft-CE commit as 0.1.0.
+
+### Changed
+
+- The README and `docs/core-hooks.md` say what to expect when merging an upstream update, including
+  upstream changes to code this fork has replaced, which merge cleanly and then do nothing.
+
+## [0.1.0] - 2026-11-13
+
+The first version of this fork. Built on Mindcraft-CE's `agent-system` branch at commit `6a1ce8b`.
+
+### Added
+
+- **Fair play:** the bot may only know and do what a human survival player could. It is on by default
+  (`fair_play: "strict"`), and `fair_play: "off"` gives stock behavior. See `docs/fair-play.md`.
+  - **Perception.** Searches for blocks and mobs answer only with what the bot touches, sees in a straight
+    line, remembers seeing, or hears. Players' name tags follow the vanilla rule: 64 blocks, unless
+    sneaking.
+  - **Memory of the world.** Notable blocks the bot has seen (ores, logs, sand, containers, workstations,
+    beds, doors, crops) are remembered per server, world and dimension, exactly as last seen.
+  - **`!recall` command.** The model can ask where it last saw a kind of block: where, how far, which way
+    and how long ago.
+  - **Hearing.** Sounds from sources the bot can't see are added to the `!entities` report with a direction
+    and a rough distance, never coordinates.
+  - **Reach guard.** Digging, placing, opening and hitting need the target within a survival player's reach
+    (4.5 blocks, 3 for mobs) and in view.
+  - **Locks.** Cheat mode stays off, slash commands are dropped before they reach the server, and the bot
+    stops acting if it is made an operator or put outside survival mode.
+  - **Switches.** `fair_play: "custom"` with `fair_play_custom` turns single rules off, to measure what
+    each one is worth.
+- A runner for model-written code that hands the code a stand-in for the bot. `!newAction`, the
+  `executeCode` tool and generated augments all go through it when fair play is on.
+- A lint test that fails when new code searches the bot directly instead of going through `world.js`.
+- Live scenarios (`tests/live/fairplay_*.js`) that check fair play on a real server with no model calls.
+- `docs/fair-play.md`, `docs/core-hooks.md`, `docs/setup.md` and this changelog.
+- `ATTRIBUTION.md`, crediting the projects this fork builds on, and a CC0 1.0 dedication
+  (`LICENSE-CC0`) for everything this fork adds. Inherited code stays under the MIT License.
+
+### Changed
+
+- Every block and entity search in `world.js` goes through one swappable provider. With fair play off the
+  provider is the bot itself and nothing changes.
+- Skills, reflexes and commands that searched the bot directly now go through `world.js`: finding a player
+  by name, picking up items, finding a bed or a villager, and what the idle bot looks at.
+- A search that finds nothing tells the model that this means "not seen", not "none nearby", when fair play
+  is on.
+- `!setMode` reports a refusal when a mode can't be changed, instead of claiming success.
+- Agents created through the MindServer page or its API keep the fair-play settings, which are now listed
+  in `settings_spec.json`.
+- The README is rewritten for this fork. Mindcraft-CE's setup and configuration guide moved to
+  `docs/setup.md`.
+
+### Fixed
+
+These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so it can be offered upstream.
+
+- `giveToPlayer`, `goToPlayer` and `followPlayer` no longer crash when the named player is not online.
+- `goToBed` no longer mistakes bedrock for a bed.
+- No `/skin` command is sent at login unless the profile sets a skin.
+- `world.getNearestFreeSpace` rejects a spot with a block in it.
+- `world.getNearestBlocksWhere` no longer returns an empty entry for a position it couldn't read.
+- `useDoor` says so when there is no door nearby, instead of crashing.
+- `useToolOn` tells the bot when it doesn't have the tool.
+- `!stats` puts the current action on its own line.
+- `giveToPlayer` no longer writes a stray number into its result.
+- A blacklisted command is removed from the command list as well as from lookup.
+
+### Security
+
+- With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
+  narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
+
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.3.0...v2.4.0
+[2.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.2.0...v2.3.0
+[2.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.1.0...v2.2.0
+[2.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.0.0...v2.1.0
+[2.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.2-bedrock.1.57.2...v2.0.0
+[1.54.2-bedrock.1.57.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.1-bedrock.1.57.1...v1.54.2-bedrock.1.57.2
+[1.54.1-bedrock.1.57.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.0-bedrock.1.57.0...v1.54.1-bedrock.1.57.1
+[1.54.0-bedrock.1.57.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.53.0-bedrock.1.56.0...v1.54.0-bedrock.1.57.0
+[1.53.0-bedrock.1.56.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.2-bedrock.1.55.0...v1.53.0-bedrock.1.56.0
+[1.52.2-bedrock.1.55.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.2-bedrock.1.54.2...v1.52.2-bedrock.1.55.0
+[1.52.2-bedrock.1.54.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.1-bedrock.1.54.1...v1.52.2-bedrock.1.54.2
+[1.52.1-bedrock.1.54.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.0-bedrock.1.54.0...v1.52.1-bedrock.1.54.1
+[1.52.0-bedrock.1.54.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.51.0-bedrock.1.53.0...v1.52.0-bedrock.1.54.0
+[1.51.0-bedrock.1.53.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.2-bedrock.1.52.2...v1.51.0-bedrock.1.53.0
+[1.50.2-bedrock.1.52.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.1-bedrock.1.52.1...v1.50.2-bedrock.1.52.2
+[1.50.1-bedrock.1.52.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.0-bedrock.1.52.0...v1.50.1-bedrock.1.52.1
+[1.50.0-bedrock.1.52.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.49.0-bedrock.1.51.0...v1.50.0-bedrock.1.52.0
+[1.49.0-bedrock.1.51.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.48.0-bedrock.1.50.0...v1.49.0-bedrock.1.51.0
+[1.48.0-bedrock.1.50.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.2-bedrock.1.49.2...v1.48.0-bedrock.1.50.0
+[1.47.2-bedrock.1.49.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.1-bedrock.1.49.1...v1.47.2-bedrock.1.49.2
+[1.47.1-bedrock.1.49.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.0-bedrock.1.49.0...v1.47.1-bedrock.1.49.1
+[1.47.0-bedrock.1.49.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.1-bedrock.1.48.1...v1.47.0-bedrock.1.49.0
+[1.46.1-bedrock.1.48.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.0-bedrock.1.48.0...v1.46.1-bedrock.1.48.1
+[1.46.0-bedrock.1.48.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.45.0-bedrock.1.47.0...v1.46.0-bedrock.1.48.0
+[1.45.0-bedrock.1.47.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.44.1-bedrock.1.46.1...v1.45.0-bedrock.1.47.0
+[1.44.1-bedrock.1.46.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.44.0-bedrock.1.46.0...v1.44.1-bedrock.1.46.1
+[1.44.0-bedrock.1.46.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.5-bedrock.1.45.5...v1.44.0-bedrock.1.46.0
+[1.43.5-bedrock.1.45.5]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.4-bedrock.1.45.4...v1.43.5-bedrock.1.45.5
+[1.43.4-bedrock.1.45.4]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.3-bedrock.1.45.3...v1.43.4-bedrock.1.45.4
+[1.43.3-bedrock.1.45.3]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.2-bedrock.1.45.2...v1.43.3-bedrock.1.45.3
+[1.43.2-bedrock.1.45.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.1-bedrock.1.45.1...v1.43.2-bedrock.1.45.2
+[1.43.1-bedrock.1.45.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.0-bedrock.1.45.0...v1.43.1-bedrock.1.45.1
+[1.43.0-bedrock.1.45.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.42.0-bedrock.1.44.0...v1.43.0-bedrock.1.45.0
+[1.42.0-bedrock.1.44.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.1...v1.42.0-bedrock.1.44.0
+[1.41.0-bedrock.1.43.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.0...v1.41.0-bedrock.1.43.1
+[1.41.0-bedrock.1.43.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.40.0-bedrock.1.42.0...v1.41.0-bedrock.1.43.0
+[1.40.0-bedrock.1.42.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.39.0-bedrock.1.41.0...v1.40.0-bedrock.1.42.0
+[1.39.0-bedrock.1.41.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.38.0-bedrock.1.40.0...v1.39.0-bedrock.1.41.0
+[1.38.0-bedrock.1.40.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.37.0-bedrock.1.39.0...v1.38.0-bedrock.1.40.0
+[1.37.0-bedrock.1.39.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.36.0-bedrock.1.38.0...v1.37.0-bedrock.1.39.0
+[1.36.0-bedrock.1.38.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.35.0-bedrock.1.37.0...v1.36.0-bedrock.1.38.0
+[1.35.0-bedrock.1.37.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.34.0-bedrock.1.36.0...v1.35.0-bedrock.1.37.0
+[1.34.0-bedrock.1.36.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.33.0-bedrock.1.35.0...v1.34.0-bedrock.1.36.0
+[1.33.0-bedrock.1.35.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.32.0-bedrock.1.34.0...v1.33.0-bedrock.1.35.0
+[1.32.0-bedrock.1.34.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.31.0-bedrock.1.33.0...v1.32.0-bedrock.1.34.0
+[1.31.0-bedrock.1.33.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.30.0-bedrock.1.32.0...v1.31.0-bedrock.1.33.0
+[1.30.0-bedrock.1.32.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.29.0-bedrock.1.31.0...v1.30.0-bedrock.1.32.0
+[1.29.0-bedrock.1.31.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.28.0-bedrock.1.30.0...v1.29.0-bedrock.1.31.0
+[1.28.0-bedrock.1.30.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.27.0-bedrock.1.29.0...v1.28.0-bedrock.1.30.0
+[1.27.0-bedrock.1.29.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.26.0-bedrock.1.28.0...v1.27.0-bedrock.1.29.0
+[1.26.0-bedrock.1.28.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.25.0-bedrock.1.27.0...v1.26.0-bedrock.1.28.0
+[1.25.0-bedrock.1.27.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.24.0-bedrock.1.26.0...v1.25.0-bedrock.1.27.0
+[1.24.0-bedrock.1.26.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.23.0-bedrock.1.25.0...v1.24.0-bedrock.1.26.0
+[1.23.0-bedrock.1.25.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.22.0-bedrock.1.24.0...v1.23.0-bedrock.1.25.0
+[1.22.0-bedrock.1.24.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.21.1-bedrock.1.23.0...v1.22.0-bedrock.1.24.0
+[1.21.1-bedrock.1.23.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.21.0-bedrock.1.22.0...v1.21.1-bedrock.1.23.0
+[1.21.0-bedrock.1.22.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.20.1-bedrock.1.21.1...v1.21.0-bedrock.1.22.0
+[1.20.1-bedrock.1.21.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.20.0-bedrock.1.21.0...v1.20.1-bedrock.1.21.1
+[1.20.0-bedrock.1.21.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.19.0-bedrock.1.20.0...v1.20.0-bedrock.1.21.0
+[1.19.0-bedrock.1.20.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.18.0-bedrock.1.19.0...v1.19.0-bedrock.1.20.0
+[1.18.0-bedrock.1.19.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.17.0-bedrock.1.18.0...v1.18.0-bedrock.1.19.0
+[1.17.0-bedrock.1.18.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.16.0-bedrock.1.17.0...v1.17.0-bedrock.1.18.0
+[1.16.0-bedrock.1.17.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.15.0-bedrock.1.16.0...v1.16.0-bedrock.1.17.0
+[1.15.0-bedrock.1.16.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.14.0-bedrock.1.15.0...v1.15.0-bedrock.1.16.0
+[1.14.0-bedrock.1.15.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.13.0-bedrock.1.14.0...v1.14.0-bedrock.1.15.0
+[1.13.0-bedrock.1.14.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.12.0-bedrock.1.13.0...v1.13.0-bedrock.1.14.0
+[1.12.0-bedrock.1.13.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.11.0-bedrock.1.12.0...v1.12.0-bedrock.1.13.0
+[1.11.0-bedrock.1.12.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.10.0-bedrock.1.11.0...v1.11.0-bedrock.1.12.0
+[1.10.0-bedrock.1.11.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.9.0-bedrock.1.10.1...v1.10.0-bedrock.1.11.0
+[1.9.0-bedrock.1.10.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.9.0-bedrock.1.10.0...v1.9.0-bedrock.1.10.1
+[1.9.0-bedrock.1.10.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.8.0-bedrock.1.9.0...v1.9.0-bedrock.1.10.0
+[1.8.0-bedrock.1.9.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.7.1-bedrock.1.8.2...v1.8.0-bedrock.1.9.0
+[1.7.1-bedrock.1.8.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.7.1-bedrock.1.8.1...v1.7.1-bedrock.1.8.2
+[1.7.1-bedrock.1.8.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.7.0-bedrock.1.8.0...v1.7.1-bedrock.1.8.1
+[1.7.0-bedrock.1.8.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.6.0-bedrock.1.7.0...v1.7.0-bedrock.1.8.0
+[1.6.0-bedrock.1.7.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.5.0-bedrock.1.6.0...v1.6.0-bedrock.1.7.0
+[1.5.0-bedrock.1.6.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.4.0-bedrock.1.5.0...v1.5.0-bedrock.1.6.0
+[1.4.0-bedrock.1.5.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.3.0-bedrock.1.4.0...v1.4.0-bedrock.1.5.0
+[1.3.0-bedrock.1.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.2.2-bedrock.1.3.1...v1.3.0-bedrock.1.4.0
+[1.2.2-bedrock.1.3.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.2.1-bedrock.1.3.1...v1.2.2-bedrock.1.3.1
+[1.2.1-bedrock.1.3.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.2.0-bedrock.1.3.0...v1.2.1-bedrock.1.3.1
+[1.2.0-bedrock.1.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.1.1-bedrock.1.2.1...v1.2.0-bedrock.1.3.0
+[1.1.1-bedrock.1.2.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.1.0-bedrock.1.2.0...v1.1.1-bedrock.1.2.1
+[1.1.0-bedrock.1.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.0.0-bedrock.1.1.0...v1.1.0-bedrock.1.2.0
+[1.0.0-bedrock.1.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.0.0-bedrock.1.0.2...v1.0.0-bedrock.1.1.0
+[1.0.0-bedrock.1.0.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.0.0-bedrock.1.0.1...v1.0.0-bedrock.1.0.2
+[1.0.0-bedrock.1.0.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.0.0-bedrock.1.0.0...v1.0.0-bedrock.1.0.1
+[1.0.0-bedrock.1.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v0.7.0...v1.0.0-bedrock.1.0.0
+[0.7.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v0.1.1...v0.2.0
+[0.1.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/lantern-eight/mindcraft-ce/releases/tag/v0.1.0
