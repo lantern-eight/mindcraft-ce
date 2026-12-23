@@ -362,3 +362,26 @@ export function landPlan(prints, { here = null } = {}) {
     }
     return plans;
 }
+
+/**
+ * Machines in the order a job that takes all the CPU it can get does best on them, the best first: by how much each runs at
+ * once, shared with what it is doing now. An idle small machine so comes after a big one that is full, which still
+ * gives the job half of a great deal.
+ * @param {{name: string, capacity: number, used: number, load: number, cores: number}[]} machines - `used` is how
+ *   many runs' worth it has going, of `capacity`; `load` its load average, over `cores`
+ */
+export function byRoom(machines) {
+    const room = ({ capacity, used, load, cores }) => capacity / (1 + Math.max(used / capacity, load / cores));
+    return [...machines].sort((a, b) => room(b) - room(a));
+}
+
+/**
+ * What a run of the unit tests came to, from its exit code and its output (node --test's, in either of its forms).
+ * @returns {{passed: boolean, counts: string, failed: string[]}} the counts as one line, and each test that failed
+ */
+export function readUnit(code, out) {
+    const count = name => new RegExp(`^(?:#|ℹ) ${name} (\\d+)$`, 'm').exec(out)?.[1];
+    const [pass, fail] = [count('pass'), count('fail')];
+    const failed = [...out.matchAll(/^\s*(?:not ok \d+ - |✖ )(.+)$/gm)].map(([, test]) => test.replace(/ \([\d.]+ms\)$/, '')).filter(test => test !== 'failing tests:');
+    return { passed: code === 0 && fail === '0', counts: pass === undefined ? '' : `${pass} passed, ${fail} failed`, failed: [...new Set(failed)] };
+}

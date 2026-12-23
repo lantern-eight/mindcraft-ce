@@ -4,7 +4,7 @@
 // many runs a machine takes at once. All plain data; nothing is run or reached over the network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { suiteJobs, olderJavaJobs, riskyJobs, riskyLines, triesLines, iceText, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer, landPlan } from './helpers/fleet_plan.js';
+import { suiteJobs, olderJavaJobs, riskyJobs, riskyLines, triesLines, iceText, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer, landPlan, byRoom, readUnit } from './helpers/fleet_plan.js';
 import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES, RISKY, RISKY_RUNS, OLDER_JAVA } from './live/live_suites.js';
 import { ROUTES, routeIsOn, routesFor } from './live/routing_meter.js';
 
@@ -305,4 +305,20 @@ test('the kept lands are evened out from the copy most machines hold, or made on
     assert.deepEqual(landPlan([print('a', 'l', 'y'), print('b', 'l', 'x'), print('c', 'l', 'x')], { here: 'a' }),
         [{ land: 'l', from: 'b', make: false, missing: [], differing: ['a'] }], 'never from this machine when its copy is the odd one');
     assert.deepEqual(landPlan([print('a', 'l', null), print('b', 'l', null)]), [{ land: 'l', from: 'a', make: true, missing: ['b'], differing: [] }]);
+});
+
+test('the unit tests go to the machine that has the most to give them', () => {
+    const machine = (name, capacity, used, load, cores) => ({ name, capacity, used, load, cores });
+    const names = machines => byRoom(machines).map(({ name }) => name);
+    assert.deepEqual(names([machine('small', 1, 0, 0.2, 4), machine('big', 12, 12, 20, 20)]), ['big', 'small'], 'a big machine that is full before an idle small one');
+    assert.deepEqual(names([machine('a', 10, 8, 2, 16), machine('b', 10, 1, 2, 16)]), ['b', 'a'], 'the one with fewer runs going');
+    assert.deepEqual(names([machine('a', 10, 0, 30, 16), machine('b', 10, 0, 1, 16)]), ['b', 'a'], 'or, with none, the one less loaded by other work');
+});
+
+test('a run of the unit tests passed when it exited 0 and says none failed; else it names those that did', () => {
+    assert.deepEqual(readUnit(0, 'ok 1 - a\n# pass 12\n# fail 0\n'), { passed: true, counts: '12 passed, 0 failed', failed: [] });
+    assert.deepEqual(readUnit(1, 'not ok 3 - it digs\n# pass 11\n# fail 1\n'), { passed: false, counts: '11 passed, 1 failed', failed: ['it digs'] });
+    assert.deepEqual(readUnit(1, '✖ it digs (12.5ms)\nℹ pass 11\nℹ fail 1\n✖ failing tests:\n✖ it digs (12.5ms)\n').failed, ['it digs']);
+    assert.equal(readUnit(null, 'ok 1 - a\n').passed, false, 'given up, or its connection lost');
+    assert.equal(readUnit(0, '').passed, false, 'an answer with no count in it is no pass');
 });
