@@ -1106,7 +1106,8 @@ try {
             assert.ok(trip.lowest >= G - 0.1, `it did not fall through (lowest y ${trip.lowest}); the ice: ${JSON.stringify(ice)}`);
             assert.ok(trip.movesOnIce > 0, 'it went over the ice');
             assert.ok(ages.every(age => typeof age === 'number' && age < 3), `no block broke or cracked through: ${JSON.stringify(ice)}`);
-            assert.ok(ages.filter(age => age >= 1).length >= 4, `the blocks it crossed show it: ${JSON.stringify(ice)}`);
+            // Four when it walks across; it may jump the first two, and then only the ones it lands on and walks off by crack.
+            assert.ok(ages.filter(age => age >= 1).length >= 2, `the blocks it crossed show it: ${JSON.stringify(ice)}`);
             delete trip.spots;
             return { ...trip, cracked: ages.filter(age => age >= 1).length, deepest: Math.max(...ages) };
         });
