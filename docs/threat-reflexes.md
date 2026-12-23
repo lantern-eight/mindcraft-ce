@@ -662,8 +662,11 @@ instead of 100, and spent half a second on their rounds instead of four and a ha
   pillagers at the outpost alone" can't be said as an order.
 - **A fight under orders is still paused by the actions that pause `self_defense`** (`goToPlayer`,
   `defendSelf`, `stay`), as the bot's own fight is.
-- **The fight has no bow.** It doesn't jump for critical hits either: whether they pay off in a fight against
-  mobs is still to be measured.
+- **The bow is for archers that have come for the bot, ghasts, blazes and phantoms only,** and only from where
+  the bot stands: a mob that comes on foot is met with the sword or backed away from, however many arrows the bot
+  carries, and the bot doesn't move to get a clear shot.
+- **The fight doesn't jump for critical hits:** whether they pay off in a fight against mobs is still to be
+  measured.
 - **A shield blocks only what the bot sees or hears coming.** On Bedrock no skeleton shows a bow drawn, so
   its first arrow is never blocked, and the rest only by the beat of its shots heard, which needs fair play's
   hearing: with fair play off, Bedrock arrows are not blocked. Nothing is blocked from a mob out of view, or between swings at a mob in reach (in the
