@@ -22,7 +22,7 @@ import { standInViewOf } from './use_on_spot.js';
 import { editionOf } from '../edition/index.js';
 import { collectBlocks, blockTypes, timedDig } from './mining.js';
 import { opening } from './windows.js';
-import { assertActionOwner, actionContext, onActionCleanup, cancellable, withoutAction } from '../action_context.js';
+import { assertActionOwner, actionContext, onActionCleanup, keepMovements, cancellable, withoutAction } from '../action_context.js';
 import { holdHand } from '../hand.js';
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
@@ -918,10 +918,12 @@ async function shootUntilDead(bot, entity, melee_range = 0, look_for_shot = true
             const p = bot.entity.position;
             const movements = new pf.Movements(bot);
             movements.canDig = false; movements.allow1by1towers = false; movements.scafoldingBlocks = [];
+            const putBack = keepMovements(bot);
             bot.pathfinder.setMovements(movements);
             const goal = new pf.goals.GoalNear(p.x + Math.round(Math.random() * 6 - 3), p.y, p.z + Math.round(Math.random() * 6 - 3), 0);
             try { await Promise.race([bot.pathfinder.goto(goal), new Promise(resolve => setTimeout(resolve, 3000))]); } catch (err) {/* no way there */}
             bot.pathfinder.stop();
+            putBack();
             continue;
         }
         blocked = 0;
@@ -1399,6 +1401,7 @@ async function duelRounds(bot, wanted = null, stay = false) {
         tried.add(`${spot.x},${spot.y},${spot.z}`);
         const movements = new pf.Movements(bot);
         movements.canDig = false; movements.allow1by1towers = false; movements.scafoldingBlocks = [];
+        const putBack = keepMovements(bot);
         bot.pathfinder.setMovements(movements);
         // the walk is called off when the archer is gone or the bot is no longer where it set out from (moved by
         // the server, or dead and back at its spawn point): the spot was worked out for that place
@@ -1410,6 +1413,7 @@ async function duelRounds(bot, wanted = null, stay = false) {
             await new Promise(resolve => setTimeout(resolve, 100));
         }
         if (walking) { bot.pathfinder.stop(); await Promise.race([walk, new Promise(resolve => setTimeout(resolve, 500))]); }
+        putBack();
         if (bot.entity.position.distanceTo(me) >= 16 || Math.abs(bot.entity.position.y - me.y) >= 3) return 'interrupted';
         if (!archersInSight(bot).length) await new Promise(resolve => setTimeout(resolve, 400));
     }
@@ -1595,6 +1599,7 @@ export async function towerFight(bot) {
         movements.canDig = false;
         movements.allowParkour = false;
         movements.allowSprinting = false;
+        const putBack = keepMovements(bot);
         bot.pathfinder.setMovements(movements);
         try {
             await Promise.race([
@@ -1604,6 +1609,7 @@ export async function towerFight(bot) {
         } catch (err) {
             bot.pathfinder.setGoal(null);
         }
+        putBack();
         if (bot.entity.position.y < base.y + 2.9) {
             log(bot, 'Could not build up out of reach.');
             return 'failed';
@@ -1754,6 +1760,7 @@ async function takeCover(bot) {
     const movements = new pf.Movements(bot);
     movements.canDig = false; movements.allow1by1towers = false; movements.scafoldingBlocks = [];
     movements.maxDropDown = 7;
+    const putBack = keepMovements(bot);
     bot.pathfinder.setMovements(movements);
     let timer = null;
     try {
@@ -1764,6 +1771,7 @@ async function takeCover(bot) {
     } catch (err) {/* no way there */}
     clearTimeout(timer);
     bot.pathfinder.setGoal(null);
+    putBack();
     const hidden = archersInSight(bot, 22).length === 0;
     if (hidden) bot._cover = bot.entity.position.clone();
     return hidden;
@@ -2178,7 +2186,6 @@ export async function pickupNearbyItems(bot, allowDig=false) {
      * @example
      * await skills.pickupNearbyItems(bot);
      **/
-    const previous = bot.pathfinder.movements;
     // The first try for each item only walks: no digging, no placing. Most drops lie within a step or two,
     // and changing the world to fetch one (a block placed to climb onto a ledge, a hole dug under it) is
     // work nobody asked for. The second try may dig and place, and only when the caller allows it.
@@ -2195,8 +2202,7 @@ export async function pickupNearbyItems(bot, allowDig=false) {
     digging.liquidCost = WADING_COST;
     const inLiquid = cell => Boolean(bot.pathfinder.movements?.getBlock?.(cell, 0, 0, 0)?.liquid);
     let pickedUp = 0;
-    const restore = () => { if (previous) bot.pathfinder.setMovements(previous); };
-    const unregister = onActionCleanup(bot, restore);
+    const putBack = keepMovements(bot);
     try {
         // The block update can arrive before the drop entity; do not leave immediately.
         await new Promise(resolve => setTimeout(resolve, 350));
@@ -2230,8 +2236,7 @@ export async function pickupNearbyItems(bot, allowDig=false) {
         // the time ran out for, or whose try was cut short by an interrupt, may yet be reachable.
         if (!bot.interrupt_code) rememberUnreached(bot, [...attempts].filter(([id, tries]) => tries >= TRIES && bot.entities[id]).map(([id]) => id));
     } finally {
-        unregister();
-        if (!actionContext(bot)?.signal.aborted) restore();
+        putBack();
     }
     log(bot, `Picked up ${pickedUp} item entities.`);
     return true;
@@ -2272,10 +2277,6 @@ export async function breakBlockAt(bot, x, y, z) {
 
         if (bot.entity.position.distanceTo(block.position) > 4.5) {
             let pos = block.position;
-            let movements = new pf.Movements(bot);
-            movements.canPlaceOn = false;
-            movements.allow1by1towers = false;
-            bot.pathfinder.setMovements(movements);
             await goToGoal(bot, new pf.goals.GoalNear(pos.x, pos.y, pos.z, 4));
         }
         if (bot.game.gameMode !== 'creative') {
@@ -2494,6 +2495,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
         const stepBack = new pf.Movements(bot);
         stepBack.scafoldingBlocks = [];
         stepBack.allow1by1towers = false;
+        const putBack = keepMovements(bot);
         bot.pathfinder.setMovements(stepBack);
         // With no way to step back, the block can't go in: say so like any other placement that can't be
         // made. A stop during the walk still stops the skill.
@@ -2503,13 +2505,13 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
             assertActionOwner(bot);
             log(bot, `Cannot place ${blockType} at ${targetBlock.position}: could not step back from the spot (${err.message}).`);
             return false;
+        } finally {
+            putBack();
         }
     }
     if (bot.entity.position.distanceTo(targetBlock.position) > 4.5) {
         // too far
         let pos = targetBlock.position;
-        let movements = new pf.Movements(bot);
-        bot.pathfinder.setMovements(movements);
         await goToGoal(bot, new pf.goals.GoalNear(pos.x, pos.y, pos.z, 4));
     }
     // From where the bot now stands another side may be the one in view.
@@ -2521,7 +2523,6 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
     for (const range of [3, 2]) {
         if (!buildOffBlock || withinReach(bot, buildOffBlock, handReach)) break;
         const pos = targetBlock.position;
-        bot.pathfinder.setMovements(new pf.Movements(bot));
         try {
             await goToGoal(bot, new pf.goals.GoalNear(pos.x, pos.y, pos.z, range));
         } catch (err) {
@@ -3197,6 +3198,7 @@ async function surface(bot, max_seconds, headInWater) {
         const movements = new pf.Movements(bot);
         movements.canDig = false;
         movements.allow1by1towers = false;
+        const putBack = keepMovements(bot);
         const goal = new pf.goals.GoalBlock(air.x, air.y, air.z);
         // not goto: it waits on a goal that others take away. the action this swim cut in on was told to stop its
         // pathfinder, and that request is carried out on the next goal set, which is this one: the bot then hung
@@ -3250,6 +3252,7 @@ async function surface(bot, max_seconds, headInWater) {
         } finally {
             bot.removeListener?.('path_update', onPath);
             bot.pathfinder.setGoal(null);
+            putBack();
         }
     }
     // whatever got it closest, try to surface from there. the key is pressed again every time round: an action
@@ -3611,6 +3614,8 @@ export async function goToGoal(bot, goal) {
     }, 1000);
 
     const prof_t1 = Date.now();
+    // The way this walk moves ends with it: a walk that breaks nothing leaves the next one free to dig.
+    const putBack = keepMovements(bot);
     bot.pathfinder.setMovements(movementsFor(walk_way));
     const remaining = () => (typeof goal.heuristic === 'function' ? goal.heuristic(bot.entity.position.floored()) : 0);
     let closest = remaining();
@@ -3654,6 +3659,7 @@ export async function goToGoal(bot, goal) {
         bot.removeListener?.('diggingCompleted', onDigCompleted);
         bot.removeListener?.('path_reset', onPathReset);
         unregister();
+        putBack();
         pfProfile(bot, 'goToGoal', prof_t0, prof_t1, prof_from, prof_before);
     }
 }
@@ -3735,7 +3741,7 @@ async function drainFallingColumn(bot) {
         digs++;
     }
     if (bot.interrupt_code) return false;
-    const movements = bot.pathfinder.movements;
+    const putBack = keepMovements(bot);
     try {
         const careful = new pf.Movements(bot);
         careful.canDig = false;
@@ -3746,7 +3752,7 @@ async function drainFallingColumn(bot) {
     } catch (err) {
         /* what lies in reach is picked up from here */
     } finally {
-        if (movements) bot.pathfinder.setMovements(movements);
+        putBack();
     }
     if (bot.interrupt_code) return false;
     await new Promise(resolve => setTimeout(resolve, 400));
@@ -4704,6 +4710,7 @@ export async function followEntity(bot, target, distance=4, seconds=-1, label=nu
 
     const move = new pf.Movements(bot);
     move.digCost = 10;
+    const putBack = keepMovements(bot);
     bot.pathfinder.setMovements(move);
     let doorCheckInterval = startDoorInterval(bot);
 
@@ -4794,6 +4801,7 @@ export async function followEntity(bot, target, distance=4, seconds=-1, label=nu
         clearInterval(doorCheckInterval);
         // the goal follows for as long as it is set: taken away here, whatever ended the following
         bot.pathfinder.setGoal(null);
+        putBack();
         // A follow that ran its course gives back the modes it paused. A stopped one leaves them: the action
         // manager unpauses them when it stops the action, and by the time this runs the next action may have
         // paused them for itself.
