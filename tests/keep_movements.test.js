@@ -7,6 +7,7 @@ import { Vec3 } from 'vec3';
 import registryFactory from 'prismarine-registry';
 import { fixtureWorld } from './helpers/fixture_world.js';
 import { diggingBot, loadGameData } from './helpers/digging_bot.js';
+import { collectBlocks } from '../src/agent/library/mining.js';
 import { placeBlock, breakBlockAt, goToGoal, towerFight, pickupNearbyItems, followEntity } from '../src/agent/library/skills.js';
 import { guardBotActions, keepMovements, releaseAction, withAction } from '../src/agent/action_context.js';
 
@@ -98,6 +99,23 @@ test('breaking a block a walk away, building up out of reach and picking up put 
     const picks = walkingBot();
     await pickupNearbyItems(picks.bot);
     assert.ok(picks.bot.pathfinder.movements === picks.before, 'put back');
+});
+
+test('collecting a plant, stopped on the way to it, puts them back', async () => {
+    const wheat = { name: 'wheat', type: 1, boundingBox: 'empty', position: new Vec3(3, 64, 0), getProperties: () => ({ age: 7 }) };
+    const controller = new AbortController();
+    const owner = { id: 1, controller, signal: controller.signal, cleanups: new Set() };
+    const { bot, before, walked } = botOnTheSpot(new Vec3(1, 64, 2), () => {
+        controller.abort(Object.assign(new Error('Action cancelled'), { code: 'interrupted' }));
+        throw noPath();
+    });
+    Object.assign(bot, { on() {}, off() {}, emit() {}, inventory: { items: () => [] } });
+    bot.pathfinder.setGoal = () => {};
+    owner.bot = bot;
+    guardBotActions(bot);
+    await withAction(owner, () => collectBlocks(bot, 'wheat', 1, { find: () => [wheat], pickup: async () => {} })).catch(() => {});
+    assert.equal(walked.length, 1);
+    assert.ok(bot.pathfinder.movements === before, 'put back');
 });
 
 test('following ends with the movements as they were', async () => {
