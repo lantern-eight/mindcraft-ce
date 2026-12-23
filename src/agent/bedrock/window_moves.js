@@ -135,18 +135,3 @@ export async function moveStack(bot, window, from, to, limit = Infinity) {
         }
     }
 }
-
-/**
- * Throws `count` of a stack of the bot's own on the ground: the edition seam's `throwStack`. Bedrock drops from the
- * bag alone, so a thing worn or held in the off-hand (`destination`) is taken off into the bag first, which needs an
- * empty slot there.
- */
-export async function throwStack(bot, item, count, destination = null) {
-    if (destination) {
-        const held = new Set(bot.inventory.items().map(each => each.slot));
-        await bot.unequip(destination);
-        item = bot.inventory.items().find(each => each.name === item.name && !held.has(each.slot));
-        if (!item) throw new Error(`could not take off what is worn on the ${destination}`);
-    }
-    await bot.tossStack(item, count);
-}

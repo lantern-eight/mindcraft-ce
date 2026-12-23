@@ -25,6 +25,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   `agent.routing` and `agent.threatReflexes` are gone: `routingOf(agent)` (`src/agent/corridor/install.js`) and the
   module's handle hold what they did. ([`docs/framework.md`](docs/framework.md))
 
+### Fixed
+
+- **On Bedrock Edition a worn thing is thrown away straight from where it is worn,** with `!discard` or handed to a player:
+  it no longer needs a free slot in the bag to be taken off into first. The fix is in the mineflayer fork
+  (`v4.39.0-int.10`), where moving an item out of the window now throws it as it does on Java, so `throwStack` is gone from
+  the edition seam.
+- **On Bedrock Edition a throw the server refuses is known to have failed.** It was taken for done, though the item was
+  still in the bag.
+
 ## [3.1.0] - 2026-12-23
 
 Mindcraft-CE's changes through its commit `d47d7429`, which this release is built on. It has taken this fork's framework (#263), so the kernel, world
