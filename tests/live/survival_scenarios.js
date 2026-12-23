@@ -610,7 +610,7 @@ try {
         const off = () => Math.hypot(bot.entity.position.x - 15.5, bot.entity.position.z - (Z + 4.5));
         await delay(600);
         // what the bot knows of the cells over its head, for a failure: the icicle is out of its view there
-        const overhead = () => [1, 2, 3, 4, 5].map(dy => { const b = worldQueries().believedAt(bot, new Vec3(15, G + dy, Z + 4)); return b ? `${b.name}${b.rememberedAt === undefined ? '' : '(remembered)'}` : 'unknown'; }).join(' ');
+        const overhead = () => [1, 2, 3, 4, 5].map(dy => { const b = worldQueries(bot).believedAt(bot, new Vec3(15, G + dy, Z + 4)); return b ? `${b.name}${b.rememberedAt === undefined ? '' : '(remembered)'}` : 'unknown'; }).join(' ');
         await waitFor(() => off() >= 1.5 && !agent.actions.executing, 15000, () => `still ${round1(off())} from under it, over its head ${overhead()}, lit ${JSON.stringify(litIcicleOver(bot))}, idle ${agent.isIdle()}, the torch ${rawName(13, G, Z + 4)}, said ${JSON.stringify(said)}: ${bot.modes.behavior_log.trim().split('\n').slice(-3).join(' | ')}`);
         const outcome = { held, lit, told: { placed, at: rawName(13, G, Z + 4), said }, steppedOut: { off: round1(off()), log: bot.modes.behavior_log.trim().split('\n').slice(-2) } };
         await after();

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live farming scenarios against a real server (no model calls, free to run).
-//   node tests/live/farming_scenarios.js [--edition=java|bedrock] [--port=55942] [--only=<regex>] [--view=all]
+//   node tests/live/farming_scenarios.js [--edition=java|bedrock] [--port=55942] [--only=<regex>] [--repeat=10] [--view=all]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker (stage.js).
 //
@@ -12,6 +12,8 @@ import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y, EDITION } from './stage.js';
+import { traceOf } from './trace.js';
+import { failedStep, repeated } from '../helpers/step_repeat.js';
 import { worldQueries } from '../../src/agent/library/world_queries.js';
 import { LIVE_VIEW, faceExactly, fairPlaySettings } from '../helpers/live_view.js';
 import { storeOf } from '../../src/agent/memory/handle.js';
@@ -38,14 +40,18 @@ const ONLY = process.argv.find(a => a.startsWith('--only='))?.split('=')[1];
 const step = async (name, fn) => {
     if (ONLY && !new RegExp(ONLY).test(name)) return;
     const started = Date.now();
-    const details = await fn();
+    trace?.start();
+    const details = await repeated(fn).catch(error => {
+        if (trace && error instanceof Error) error.message += trace.text();
+        return failedStep(name, error);
+    });
     const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     results.push(result);
     console.log(JSON.stringify(result));
 };
 
 const stage = await openStage({ port });
-let bot;
+let bot, trace;
 try {
     setSettings({ ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true, farming: true });
     const { initBot } = await import('../../src/utils/mcdata.js');
@@ -61,6 +67,7 @@ try {
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
     await stage.join(bot);
+    trace = traceOf(bot);
     const cmd = stage.cmd;
     const block = stage.block;
     // The blocks the editions name differently, as this one names them: for the console, for the bot when it
@@ -418,7 +425,7 @@ try {
         // Every drop still on the ground, however far, with the block it is in and the one the bot takes it to be, and
         // where the bot ended.
         const left = () => {
-            const still = items().map(e => { const p = e.position.floored(); return `${e.getDroppedItem?.()?.name ?? '?'} at ${spot(e.position)} in ${raw(p.x, p.y, p.z)?.name}, taken for ${worldQueries().believedAt(bot, p)?.name}`; });
+            const still = items().map(e => { const p = e.position.floored(); return `${e.getDroppedItem?.()?.name ?? '?'} at ${spot(e.position)} in ${raw(p.x, p.y, p.z)?.name}, taken for ${worldQueries(bot).believedAt(bot, p)?.name}`; });
             const b = bot.entity.position;
             return ` drops: ${drops.join('; ')}; collecting took ${took} ms; walks: ${walks.join(' / ') || 'none'}; still lying: ${still.join('; ') || 'nothing'}; the bot at ${b.x.toFixed(1)},${b.y.toFixed(1)},${b.z.toFixed(1)}; ${String(bot.output ?? '').replace(/\n/g, ' | ')}`;
         };
@@ -446,9 +453,9 @@ try {
         // has seen, and the water at its feet is below the screen of one looking straight ahead.
         await bot.lookAt(lay.position, true);
         await delay(500);
-        await act('test:pickup', () => skills.pickupNearbyItems(bot));
+        const fetched = await act('test:pickup', () => skills.pickupNearbyItems(bot));
         const now = items().map(e => `${e.position.x.toFixed(1)},${e.position.y.toFixed(1)},${e.position.z.toFixed(1)}`);
-        assert.equal(have('sugar_cane') - before, 1, `the cane that lay at ${from} reached the bag; still lying: ${now.join('; ') || 'nothing'}; the bot at ${bot.entity.position}: ${bot.output}`);
+        assert.equal(have('sugar_cane') - before, 1, `the cane that lay at ${from} reached the bag; still lying: ${now.join('; ') || 'nothing'}; the bot at ${bot.entity.position}: ${String(fetched.text ?? '').trim()}`);
         return { from };
     });
 
