@@ -8,11 +8,10 @@ its `develop` branch. Mindcraft-CE stays the core. This fork adds its own module
 its edits to the core small, so upstream updates stay easy to merge and pieces of this work stay easy to
 offer back.
 
-> [!NOTE]
-> **This is the framework line,** on the `framework` branch: the fork rebuilt around a kernel that every
-> feature plugs into as a module, with points where a module of your own can stand in the agent's loops
-> ([docs/framework.md](docs/framework.md)). It is released on its own, with versions of its own (tags
-> `framework-vX`), beside the fork's main line on `main`. The two don't merge into each other.
+**Every feature is a module.** Fair play, world memory, the reflexes, the chores: each plugs into a small kernel, at
+points made for it in the agent's loops, and is turned on by its own setting. A module of your own can stand at the
+same points, without editing the agent ([docs/framework.md](docs/framework.md)). Mindcraft-CE has taken this kernel
+too, so a module written for one is close to one for the other.
 
 **It plays Minecraft Java Edition, currently 26.4, and Bedrock Edition, currently 1.26.70.** Both
 run from the same code and the same libraries: forks of them that carry the Java and Bedrock work not released
@@ -44,6 +43,7 @@ says what works, what doesn't and how to try it.
 | **Corridors** | On by default, with fair play on or off. A walk to somewhere far off is planned twice, as a person crosses country: a rough map of what the bot has seen, walked and tried picks the way, and the bot walks it a short leg at a time, going round what failed. `corridors: false` walks it a stretch at a time toward the goal |
 | **Cartography's map** | Off by default, as in Mindcraft-CE (`cartography_enabled`): an optional map service beside the bot, with a terrain block in the prompt and map commands ([settings and routing](docs/cartography.md)). Under fair play it is fed from world memory, what the bot has seen, never the chunks the server sent ([how](docs/world-memory.md#the-map)), and on Bedrock Edition always. With the map on, it also routes every far walk, and corridors walk on where its map ends ([with the map](docs/corridors.md#with-the-map)); with it off, far walks are planned by corridors alone |
 | **Exploring** | On by default. `!explore` walks into new ground on a heading it keeps from one call to the next, round water and steep ground and never through them; `!exploreFor` stops as soon as what it looks for is in view. `explore: false` turns it off |
+| **Modules of your own** | Put one in an `extra_modules/` folder and name it in the `extra_modules` setting; it is set up with the built-in ones ([how](docs/framework.md)) |
 | **Minecraft** | **Java Edition 26.4**, through libraries pinned to unreleased branches until their releases support it ([list](docs/core-hooks.md#dependencies-pinned-to-a-branch)). 26.3 is played too, when `minecraft_version` names it; 26.4.1 is not yet (it speaks another protocol than 26.4). Older versions may work with `minecraft_version: "auto"`, untested |
 | **Bedrock Edition** | **Bedrock Edition 1.26.70**, with `minecraft_edition` set to `"bedrock"`, and 1.26.71 works the same. Experimental: the bot joins, chats, runs the stock skills, and plays fairly with world memory and chest sorting; [what doesn't work yet](docs/bedrock.md#known-gaps). None of the Bedrock code runs for a Java bot |
 | **Runs on** | Node 22 |
@@ -90,7 +90,7 @@ Compared with Mindcraft-CE's `develop` branch, which it is built on:
 | Hearing | Not used | Sounds from sources the bot can't see are reported with a direction, never coordinates. A creeper's hiss sets off the creeper reflex at once |
 | Creepers | A creeper is one more hostile: nothing knows when it is lit, other actions pause the reflexes that would flee or fight it, and fighting follows it into melee range | A creeper reflex that no action pauses backs off from one about to explode, and finishes one that keeps following, by a hit and a step back or by leaving it behind. Where the bot met illagers, an archer or an explosion, its walks go round for a while. See [docs/threat-reflexes.md](docs/threat-reflexes.md) |
 | "Not found" | Means there is none nearby | Means the bot hasn't seen any, and the model is told so |
-| Tests | 109 offline tests | 810 offline tests, plus live scenarios on a real server that make no model calls |
+| Tests | About 1,400 offline tests | About 3,700 offline tests, plus live scenarios on a real server that make no model calls |
 | Game editions | Java Edition only, its data and packets read where they are needed | One copy of fair play, world memory and chest sorting for Java and Bedrock: what differs by edition is asked of an edition seam. See [Built for Two Editions](#built-for-two-editions) |
 | Fixes | | Fixes to inherited code, each listed in the [changelog](CHANGELOG.md) |
 
@@ -118,8 +118,8 @@ answer, and says when new code must go through it.
 1. Install [Node.js 22](https://nodejs.org/) (`nvm use` picks the right version) and have
    [Minecraft Java Edition](https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc)
    26.4.
-2. Clone this repository, check out the `framework` branch and run `SKIP_BUILD=1 npm install` in it: the
-   variable skips a build that needs CMake and that the bot does not need. For Bedrock Edition, set `minecraft_edition` to `"bedrock"` in
+2. Clone this repository and run `SKIP_BUILD=1 npm install` in it: the variable skips a build that needs
+   CMake and that the bot does not need. For Bedrock Edition, set `minecraft_edition` to `"bedrock"` in
    `settings.js`; [docs/bedrock.md](docs/bedrock.md#trying-it) has the rest of the Bedrock setup. The camera
    and the browser view (`allow_vision`, `render_bot_view`) draw with packages that are an optional install:
    `npm install --omit=optional` leaves them out, about 450 MB and two native builds less, and a native build
@@ -231,7 +231,7 @@ fair play, such as a hit from something unseen, is skipped there and says why.
 `MC_TEST_VERSION=26.3` plays a script, or a fleet round's Java runs, on Java 26.3, with that version's server jar
 beside the other. The Java suite plays five of its scripts on 26.3 as well, about six minutes for one machine.
 `--repeat=10` with `--only=` makes one step of a script ten times on its one server, for a failure that comes and
-goes (`legs_scenarios.js`, `neighbor_scenarios.js` and `turning_scenarios.js` take it).
+goes (`legs_scenarios.js`, `neighbor_scenarios.js`, `turning_scenarios.js`, `farming_scenarios.js` and `combat_scenarios.js` take it).
 `fleet.js --slow` is for a failure that shows only on a busy computer: each run, bot and server, is held to one
 core with two busy programs beside it (`--slow=4` for four), while the rest of the machine stays free. It finds
 bugs and is no part of a release, since everything in it takes longer. It needs Linux or WSL; other machines sit
@@ -295,7 +295,8 @@ server that doesn't start is stopped at once and its folder removed, and the err
 | [docs/library-forks.md](docs/library-forks.md) | The forks of the Minecraft libraries this fork runs on, and how they are kept |
 | [docs/FAQ.md](docs/FAQ.md) | Common problems (inherited) |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version, for both editions |
-| [CHANGELOG-bedrock.md](CHANGELOG-bedrock.md) | A closed record from before 2.0.0, when a `framework-bedrock` branch pinned Bedrock Edition's libraries apart from `framework`: what changed in those pins |
+| [CHANGELOG-bedrock.md](CHANGELOG-bedrock.md) | A closed record from before 2.0.0, when a `bedrock` branch pinned Bedrock Edition's libraries apart from `main`: what changed in those pins |
+| [CHANGELOG-framework.md](CHANGELOG-framework.md) | A closed record from before 3.0.0, when a `framework` branch had this fork on its modules, with releases of its own: what changed in those |
 | [ATTRIBUTION.md](ATTRIBUTION.md) | Credits, and which license covers which files |
 
 ## Where It Came From
@@ -334,8 +335,7 @@ If you use Mindcraft in research, please cite the original paper:
 ## Staying in Step With Upstream
 
 `main` is Mindcraft-CE's `develop` branch plus this fork's work, so an upstream update comes in by
-merge. The framework line takes nothing by merge: a change from upstream or from the main line is brought
-to `framework` by hand, on a branch of its own. On `main`:
+merge:
 
 ```bash
 git fetch upstream

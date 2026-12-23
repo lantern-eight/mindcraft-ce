@@ -44,8 +44,9 @@ play**: the bot may only know and do what a human survival player could.
   and tick reflexes leave to a module), `src/agent/commands/points.js` (the commands), `src/agent/library/points.js`
   (what the inherited skills ask) and `src/models/points.js` (what the agent asks of models).
 - `README.md` says what the fork is and how it differs from its sources. `CHANGELOG.md` records what
-  changed in each version, for both editions. `CHANGELOG-bedrock.md` is a closed record from before 2.0.0,
-  when a `framework-bedrock` branch pinned Bedrock Edition's libraries apart: nothing is added to it.
+  changed in each version, for both editions. Two others are closed records, and nothing is added to them:
+  `CHANGELOG-bedrock.md`, from before 2.0.0, when a `bedrock` branch pinned Bedrock Edition's libraries apart, and
+  `CHANGELOG-framework.md`, from before 3.0.0, when a `framework` branch had releases of its own.
 - Setup and configuration are Mindcraft-CE's guides in `docs/`, indexed in `docs/README.md`, with a
   `docs/site-meta.json` entry each for CE's docs site. A page in `docs/` keeps their format: one leading `#`
   title, relative `.md` links, GitHub callouts only, no front matter. A new page about the bot gets an
@@ -122,28 +123,6 @@ upstream authors and fork owners is fine and needed where their licenses ask for
   was made. With `gh`, name this repository (--repo ...), the checkout also has Mindcraft-CE as a remote, and `gh` may
   pick it.
 
-## The Framework Line
-
-This checkout is on the framework line: a line of releases of its own, beside the fork's main line on `main`.
-The two never merge into each other. A change from the main line, or from upstream, is made again here by hand,
-on a working branch cut from `framework`.
-
-- **Its one branch is `framework`.** Everywhere this file names `main`, the framework line reads `framework`, and
-  the rules are the same: `framework` changes only by a pull request from a working branch cut from it (`gh pr
-  create --base framework`), and every pull request into it is a release.
-- **A change from the main line is remade in this line's shape.** What is brought is its behaviour: a hook,
-  a setter or a wrap of the main line's becomes a point, a module, or a plain edit of inherited code, and nothing
-  is kept as the main line has it for that reason alone. `docs/core-hooks.md` numbers this line's hooks on its
-  own and maps the main line's to them.
-- **Both lines install the same library forks.** A fix to a library made for one line is made in the fork
-  (`docs/library-forks.md`) and reaches the other when its pin moves to the new tag.
-- **Its versions are its own,** and so are its tags: `framework-vX`, since the main line has a `vX` of its own.
-  `package.json` names the line under `releaseLine`, and the tools that tag or compare with a release read it
-  there (`tests/helpers/release_line.js`). Where "Making a release" says `vX`, this line's tag is `framework-vX`.
-- **Its GitHub releases are never marked the repository's latest;** that stays the main line's. The release
-  workflow publishes them that way. To run it by hand, run it from this line's branch: `gh workflow run
-  release.yml --ref framework -f tag=framework-vX`.
-
 ## Two Editions, One Branch
 
 Minecraft's two editions speak different protocols. Both run on the same libraries: this fork's own forks of
@@ -167,9 +146,10 @@ with one copy of the code and one set of libraries, and a setting picks the edit
   working branch (`git worktree add --detach <a folder outside the repo> HEAD`, then `SKIP_BUILD=1 npm ci`
   there) while the Java ones run in the main checkout. They share the CPU, so compare timings only with runs
   made the same way. Remove the worktree when done (`git worktree remove`).
-- **Until 2.0.0 there was a second branch,** `framework-bedrock` beside `framework` (`bedrock` beside `main` on the
-  main line), for the libraries Bedrock Edition needed and its defaults. Old releases, tags and changelog entries
-  name it; nothing is done with it now.
+- **Until 2.0.0 there was a `bedrock` branch beside `main`,** for the libraries Bedrock Edition needed and its
+  defaults. Old releases, tags and changelog entries name it; nothing is done with it now.
+- **Until 3.0.0 there was a second line of releases,** on a `framework` branch (tags `framework-vX`): the same bot,
+  rebuilt around the kernel that `main` is on now. Its history is part of `main`'s, and nothing is done with it now.
 
 ## Fixes to Inherited Code
 
@@ -290,12 +270,10 @@ all kept the same way. [docs/library-forks.md](docs/library-forks.md) says how; 
    notes, step 3), with its compare link at the bottom of `CHANGELOG.md`; the version goes in `package.json` and in both
    places at the top of `package-lock.json`. With the version set, run `node
    tests/live/fairplay_perception_bench.js --record`: it must pass against the last release's timings, and
-   its result, a file in `tests/live/perception_bench_results/`, goes in this commit. So does the full route round's
+   its result, the file `tests/live/perception_bench_results/X.json`, goes in this commit. So does the full route round's
    record, from that round on the final commit alone (never reruns or extra trips added to it): `node
-   tests/live/round_check.js <round> --record` keeps it in `tests/live/route_results/`.
-   Each release's records are a file of their own, named after its tag on another line than the main one
-   (`framework-vX.json`, `tests/helpers/release_records.js`), so this commit adds two files. Only for a release,
-   not for each commit on a working branch.
+   tests/live/round_check.js <round> --record` keeps it in `tests/live/route_results/X.json`.
+   Each release's records are a file of their own, named after it, so this commit adds two files. Only for a release, not for each commit on a working branch.
 3. When approved, push the branch and open its pull request into `main`. Once it is merged,
    put a signed, annotated tag `vX` on the merge commit and push the tag. **Every release is a GitHub
    release, not only a tag:** pushing the tag runs `.github/workflows/release.yml`, which publishes the
