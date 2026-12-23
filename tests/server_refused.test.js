@@ -64,4 +64,22 @@ test('an agent is not made or started for a server on a version the bot can\'t s
     assert.equal(started.success, false);
     assert.match(started.error, reason);
     assert.ok(starts.mock.callCount() - before < 20, 'the refused start started no process');
+
+    // one started from the settings file: nobody is at a form to be told, so it is on the page, stopped, and
+    // Connect there tries again
+    const kept = 'RefusedAtStart';
+    t.after(() => destroyAgent(kept));
+    const listed = async () => (await ask('get-settings', kept)).settings;
+    const first = await reached(async () => {
+        destroyAgent(kept);
+        return await createAgent({ host: '127.0.0.1', port, minecraft_version: 'auto', profile: { name: kept } }, { keep: true });
+    });
+    assert.equal(first.success, false);
+    assert.match(first.error, reason);
+    assert.equal((await listed()).minecraft_version, 'auto', 'it is listed as it was set');
+    const tried = starts.mock.callCount();
+    const again = await reached(() => ask('start-agent', kept));
+    assert.equal(again.success, false);
+    assert.match(again.error, reason);
+    assert.ok(starts.mock.callCount() - tried < 20, 'nor did Connect on it');
 });

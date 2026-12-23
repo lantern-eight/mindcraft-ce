@@ -95,7 +95,8 @@ await Mindcraft.init(false, settings.mindserver_port, settings.auto_open_ui);
 for (let profile of settings.profiles) {
     const profile_json = JSON.parse(readFileSync(profile, 'utf8'));
     settings.profile = profile_json;
-    const result = await Mindcraft.createAgent(settings);
+    // one that can't be started is on the page all the same, stopped: Connect there tries again, and says why it fails
+    const result = await Mindcraft.createAgent(settings, { keep: true });
     if (!result.success) {
         console.error(`Failed to create agent ${profile_json.name}: ${result.error}`);
     }

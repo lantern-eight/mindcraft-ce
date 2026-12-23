@@ -23,6 +23,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **On Bedrock Edition the bot crafts from mixed kinds where a recipe takes any of a kind.** With a brown and a red
   mushroom it said it hadn't enough for a stew, and with three oak planks and three birch ones it made one wooden
   pickaxe of the two asked for: such a recipe was counted against one kind alone.
+- **An agent whose server turns it away is on the MindServer page.** One started from `profiles` for a server on a
+  version the bot can't speak was named in the console alone, and the page stayed empty. It is there now, stopped, and
+  **Connect** on its card tries again or says why it can't.
 - **DeepSeek's own API works with native tools again, and has a default model that exists.** Its models think before
   they answer by default now, and with tools in the request it refuses a conversation whose earlier turns come back
   without what the model thought there. The bot keeps that and sends it back. The default model and the `deepseek`

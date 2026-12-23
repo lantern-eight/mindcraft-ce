@@ -33,6 +33,8 @@ when there is none, and an empty version or port follows the edition; the field 
 agent's edition in its settings is enough to switch it: a version or port of the old edition is emptied.
 
 A Java server on a version the bot can't speak is refused, with the version in the message: the agent isn't started.
+One from your `profiles` is on the MindServer page all the same, stopped: **Connect** on its card tries again, once the
+server or the agent's settings have changed, and says there why it doesn't come.
 
 ## Choose profiles
 
