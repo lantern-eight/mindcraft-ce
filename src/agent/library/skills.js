@@ -1873,7 +1873,8 @@ export async function attackEntity(bot, entity, kill=true) {
     if (!kill) {
         if (!withinAttackReach(bot, entity)) {
             console.log('moving to mob...');
-            await goToPosition(bot, pos.x, pos.y, pos.z);
+            // If the bot cannot reach the entity, attacking from here does nothing.
+            if (!await goToPosition(bot, pos.x, pos.y, pos.z)) return false;
         }
         console.log('attacking mob...');
         await faceBeforeHit(bot, entity);
