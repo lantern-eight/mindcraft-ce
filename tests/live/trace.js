@@ -28,6 +28,9 @@ export function traceOf(bot) {
     bot.on('goal_updated', goal => note(goal ? `goal ${goal.constructor.name}` : 'goal cleared'));
     bot.on('diggingCompleted', block => note(`dug ${block?.name} at ${spot(block?.position)}`));
     bot.on('diggingAborted', block => note(`dig of ${block?.name} at ${spot(block?.position)} cut short`));
+    bot.on('startedAttacking', () => note('attack begins'));
+    bot.on('stoppedAttacking', () => note('attack ends'));
+    bot.on('attackedTarget', () => note('hit'));
     bot.on('forcedMove', () => note(`put at ${spot(bot.entity?.position)} by the server`));
     let health = bot.health;
     bot.on('health', () => {

@@ -18,6 +18,7 @@ import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
+import { traceOf } from './trace.js';
 import { fairPlaySettings, faceToward } from '../helpers/live_view.js';
 import { storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
@@ -31,14 +32,18 @@ const ONLY = process.argv.find(a => a.startsWith('--only='))?.split('=')[1];
 const step = async (name, fn) => {
     if (ONLY && !new RegExp(ONLY).test(name)) return;
     const started = Date.now();
-    const details = await repeated(fn).catch(error => failedStep(name, error));
+    trace?.start();
+    const details = await repeated(fn).catch(error => {
+        if (trace && error instanceof Error) error.message += trace.text();
+        return failedStep(name, error);
+    });
     const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     results.push(result);
     console.log(JSON.stringify(result));
 };
 
 const stage = await openStage({ port });
-let bot, friend;
+let trace, bot, friend;
 try {
     const config = { ...rootSettings, ...stage.settings,
         ...fairPlaySettings(), world_memory: true, good_neighbor: { protect_builds: true, protect_chests: true, protect_animals: true, protected_areas: [] } };
@@ -62,6 +67,7 @@ try {
         bot = initBot(NAME);
         bot.on('error', error => console.error('Bot error:', error.message));
         await stage.join(bot);
+        trace = traceOf(bot);
         agent = {
             name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
             prompter: { profile: {}, getInitModes: () => ({}) },

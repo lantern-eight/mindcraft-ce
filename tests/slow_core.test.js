@@ -42,6 +42,8 @@ test('a slow run is alone on its core with its busy programs, and leaves neither
     assert.notEqual(core, '0', 'the first core is left to the machine');
     await run.end();
     assert.deepEqual(readdirSync(path.dirname(locks)), [], 'the core is let go');
+    // They were told to end; on a busy machine that takes them a moment.
+    for (let i = 0; i < 100 && hogs.some(pid => running(Number(pid))); i++) await new Promise(resolve => setTimeout(resolve, 50));
     assert.ok(!hogs.some(pid => running(Number(pid))), 'and the busy programs have ended');
 });
 
