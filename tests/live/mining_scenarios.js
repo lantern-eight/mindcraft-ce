@@ -21,6 +21,7 @@ import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION, GROUND_Y } from './stage.js';
+import { traceOf } from './trace.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55918);
@@ -38,6 +39,7 @@ let failed = false;
 const scenario = async (name, fn) => {
     if (only && !name.includes(only)) return;
     const started = Date.now();
+    trace.start();
     try {
         await fn();
         const result = { name, status: 'passed', durationMs: Date.now() - started };
@@ -45,14 +47,14 @@ const scenario = async (name, fn) => {
         console.log(JSON.stringify(result));
     } catch (error) {
         failed = true;
-        const result = { name, status: 'failed', durationMs: Date.now() - started, error: error.message };
+        const result = { name, status: 'failed', durationMs: Date.now() - started, error: error.message + trace.text() };
         results.push(result);
         console.log(JSON.stringify(result));
     }
 };
 
 const stage = await openStage({ port });
-let bot;
+let bot, trace;
 try {
     setSettings({ ...rootSettings, ...stage.settings });
     const { initBot } = await import('../../src/utils/mcdata.js');
@@ -64,6 +66,7 @@ try {
     let connected = true;
     bot.once('end', () => { connected = false; });
     await stage.join(bot);
+    trace = traceOf(bot);
     const cmd = stage.cmd;
 
     // The parts of a CE agent that an action needs, without a model behind them.
