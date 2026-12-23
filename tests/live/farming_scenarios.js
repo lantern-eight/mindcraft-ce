@@ -202,22 +202,34 @@ try {
     // A Bedrock wheat or beetroot plant drops 0 to 3 seeds (a Java one always at least 1), so a row cut gives
     // fewer seeds than it had plants now and then. A player can't replant without a seed either: the cells
     // left over (`bare`, of the `cut` plants) must be empty, said to be, and with none of that seed in the bag
-    // or left lying about.
-    function shortOfSeed(bare, crop, seed, cut, text) {
+    // or left lying about. `held`: the seed the bot came with.
+    function shortOfSeed(bare, crop, seed, cut, text, held = 0) {
         if (!bare.length) return;
         const where = `${crop} left unplanted at ${bare.join(', ')}`;
-        assert.ok((dropped[seed] ?? 0) < cut, `${where}, though ${dropped[seed]} seeds dropped (${text})`);
+        assert.ok((dropped[seed] ?? 0) + held < cut, `${where}, though ${dropped[seed]} seeds dropped and it came with ${held} (${text})`);
         assert.equal(have(seed), 0, `${where}, with ${seed} in the bag (${text})`);
         assert.ok(!lying().some(item => item.startsWith(seed)), `${where}, with ${seed} left lying (${text})`);
         assert.match(text, /farmland left empty: no seed for it/, `${where}, and the round didn't say why`);
     }
-    /** A whole round on the field as built: the ripe rows cut and replanted, the young wheat left, the harvest in the bag. */
+    /** The row of ripe wheat, cut and replanted, as far as the seed went. */
+    function checkWheatRow(text, held) {
+        const bare = [];
+        for (let x = X0; x <= X1; x++) {
+            if (raw(x, Y + 1, -2)?.name === 'wheat' && ageAt(x, Y + 1, -2) < 7) continue;
+            assert.equal(raw(x, Y + 1, -2)?.name, 'air', `the ripe wheat at ${x} was cut (there: ${raw(x, Y + 1, -2)?.name} of age ${ageAt(x, Y + 1, -2)}): ${text}`);
+            bare.push(x);
+        }
+        shortOfSeed(bare, 'wheat', 'wheat_seeds', X1 - X0 + 1, text, held);
+    }
+    /**
+     * A whole round on the field as built, by a bot that came with two wheat seeds: the ripe rows cut and replanted, the
+     * young wheat left, the harvest in the bag.
+     */
     function checkRound(text) {
+        checkWheatRow(text, 2);
         for (let x = X0; x <= X1; x++) {
             assert.equal(raw(x, Y + 1, -1)?.name, 'wheat', `the young wheat at ${x} is still there`);
             assert.equal(ageAt(x, Y + 1, -1), 2, 'and still at age 2');
-            assert.ok(raw(x, Y + 1, -2)?.name === 'wheat' && ageAt(x, Y + 1, -2) < 7,
-                `the cut wheat at ${x} was replanted (there: ${raw(x, Y + 1, -2)?.name} of age ${ageAt(x, Y + 1, -2)})`);
             if (!isWater(x, 0)) assert.ok(raw(x, Y + 1, 0)?.name === 'carrots' && ageAt(x, Y + 1, 0) < 7, `carrots replanted at ${x}`);
         }
         const bare = [];
@@ -301,13 +313,7 @@ try {
         assert.doesNotMatch(result.text, /gave you nothing/, where);
         assert.ok(farmlandLeft() >= FARMLAND - CLIMB.cells, `more farmland trampled than the climb may cost, ${CLIMB.cells} (${trampled()}): ${where}`);
         // The bot came with no seed, so the row is replanted from what its own plants dropped.
-        const bare = [];
-        for (let x = X0; x <= X1; x++) {
-            if (raw(x, Y + 1, -2)?.name === 'wheat' && ageAt(x, Y + 1, -2) < 7) continue;
-            assert.equal(raw(x, Y + 1, -2)?.name, 'air', `the wheat at ${x} was cut (${where})`);
-            bare.push(x);
-        }
-        shortOfSeed(bare, 'wheat', 'wheat_seeds', X1 - X0 + 1, result.text);
+        checkWheatRow(where, 0);
         assert.ok(have('wheat') >= 7, `the wheat reached the bag (${where})`);
         return { text: result.text, peak: Number(peak.toFixed(2)), dropped, ...(motion.length ? { motion } : {}) };
     });
@@ -806,10 +812,7 @@ try {
             const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: true, by: 'Alex' }, name: NAME, memory: agent.worldMemory }));
             assert.equal(failed, 1, 'the dig of that wheat failed once');
             assert.ok(['ok', 'partial'].includes(result.status), result.text);
-            for (let x = X0; x <= X1; x++) {
-                assert.ok(raw(x, Y + 1, -2)?.name === 'wheat' && ageAt(x, Y + 1, -2) < 7,
-                    `the cut wheat at ${x} was replanted (there: ${raw(x, Y + 1, -2)?.name} of age ${ageAt(x, Y + 1, -2)}): ${result.text}`);
-            }
+            checkWheatRow(result.text, 2);
             return { text: result.text };
         } finally {
             bot.dig = dig;
