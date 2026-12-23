@@ -16,7 +16,7 @@ branch this fork is built on. Each fix comes from a `fix/...` branch of this rep
 it holds the fix and nothing else. #263 is not a fix: it offers this fork's way of attaching a feature.
 
 #262 to #288 are merged, the last on 2026-12-23 (UTC), and are listed until this fork has merged Mindcraft-CE's code that far. #290 to
-#292 are open.
+#293 are open.
 
 | Pull request | Fix |
 |---|---|
@@ -35,6 +35,7 @@ it holds the fix and nothing else. #263 is not a fix: it offers this fork's way 
 | [#290](https://github.com/mindcraft-ce/mindcraft-ce/pull/290) | A player's plain "stop" ends a `!goal` too: the bot said "Stopped." and went back to it seconds later |
 | [#291](https://github.com/mindcraft-ce/mindcraft-ce/pull/291) | A parched is an archer: the bot raised no shield as one took aim, and fought it as it would a zombie |
 | [#292](https://github.com/mindcraft-ce/mindcraft-ce/pull/292) | A fight for a mob that was behind the bot goes for the mob itself once it is in view, not for the spot where it was last seen |
+| [#293](https://github.com/mindcraft-ce/mindcraft-ce/pull/293) | A new building that comes into view a piece at a time is noticed whole: the rows seen in the look before its lowest one were left out |
 
 ## Libraries
 
