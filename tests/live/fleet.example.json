@@ -7,7 +7,7 @@
             "java": {
                 "slots": 2,
                 "dir": "/path/to/this/checkout",
-                "env": { "MC_TEST_JAVA": "/path/to/java25/bin/java", "MC_TEST_SERVER_JAR": "server_data/jar-cache/launcher-26.3.jar" }
+                "env": { "MC_TEST_JAVA": "/path/to/java25/bin/java", "MC_TEST_SERVER_JAR": "server_data/jar-cache/launcher-26.4.jar" }
             }
         },
         {
@@ -21,7 +21,7 @@
             "java": {
                 "slots": 3,
                 "dir": "/home/tester/mindcraft-tests/java-repo",
-                "env": { "MC_TEST_JAVA": "/usr/bin/java", "MC_TEST_SERVER_JAR": "server_data/jar-cache/launcher-26.3.jar" }
+                "env": { "MC_TEST_JAVA": "/usr/bin/java", "MC_TEST_SERVER_JAR": "server_data/jar-cache/launcher-26.4.jar" }
             },
             "bedrock": {
                 "slots": 4,

@@ -756,6 +756,11 @@ export const bedrockEdition = Object.freeze({
         return Boolean(flags.charged || flags.charge_attack);
     },
 
+    /** How near a mob that throws what it holds turns to its hands: no mob of Bedrock's does (no frostbite, 1.26.70). */
+    throwBand() {
+        return null;
+    },
+
     /**
      * Has this mob picked a target and come for it? A Bedrock server doesn't say: a zombie biting the bot
      * showed no flag and no target (1.26.63). What a Bedrock player goes by is the kind of mob: one that
@@ -804,6 +809,23 @@ export const bedrockEdition = Object.freeze({
      */
     airOf() {
         return null;
+    },
+
+    /**
+     * How frozen the bot is, 0 to 1. Bedrock's protocol has an entry for it among an entity's metadata
+     * (`freezing_effect_strength`, 0 to 1), read here if a server sends it for the bot's own player. Not
+     * watched on a live server: where none is sent, the bot is never known to be freezing.
+     *
+     * @param {object} bot - the mineflayer bot
+     * @returns {{read: () => number}}
+     */
+    frostOf(bot) {
+        return {
+            read() {
+                const strength = Number(bot.entity?.metadata?.freezing_effect_strength);
+                return Number.isFinite(strength) ? Math.max(0, Math.min(1, strength)) : 0;
+            },
+        };
     },
 
     /**
@@ -963,6 +985,15 @@ export const bedrockEdition = Object.freeze({
         if (block.name === 'magma') return 'stand';
         if (block.name === 'campfire' || block.name === 'soul_campfire') return props.extinguished === true || props.extinguished === 'true' || props.extinguished === 1 ? false : 'stand';
         return false;
+    },
+
+    /** Whether a spike hangs from a ceiling (see Java's). Bedrock says it in the block's `hanging`, 1 or true. */
+    hangs(block) {
+        if (!block?.name) return false;
+        try {
+            const hanging = block.getProperties?.()?.hanging;
+            return hanging === 1 || hanging === true || hanging === 'true';
+        } catch { return false; }
     },
 
     /**

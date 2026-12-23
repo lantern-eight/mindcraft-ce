@@ -7,7 +7,7 @@
 // move to a newer game version changes one line here rather than every scenario.
 //
 // MC_TEST_VERSION picks another, to run the live scenarios against an older or newer server jar.
-export const GAME_VERSION = process.env.MC_TEST_VERSION || '26.3';
+export const GAME_VERSION = process.env.MC_TEST_VERSION || '26.4';
 
 // The Bedrock version whose game data the Bedrock unit tests read, the version the bot speaks to a current
 // Bedrock server. README.md names the same version, and a test in tests/bedrock/bedrock_stack.test.js holds

@@ -608,8 +608,8 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
  *   a blockage, as the trip in flight may go (on foot only, say)
  */
 export function pathfinderLegs(bot, { hopTimeoutMs = 120000, shapeMovements = () => {} } = {}) {
-    // A hop never plans a slantwise step past a solid corner, which the bot is too wide to cut: Mindcraft-CE's
-    // pathfinder patch refuses those steps for every Movements object.
+    // A hop never plans a slantwise step past a solid corner, which the bot is too wide to cut: the pinned
+    // pathfinder refuses those steps for every Movements object.
     // For following the trail: no digging and no placing. The trail is ground the bot walked, so a
     // hop that needs either means the way has changed, and that should be noticed, not dug through.
     // Doors and gates are still opened; the pathfinder does that by itself.

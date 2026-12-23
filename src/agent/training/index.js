@@ -4,6 +4,6 @@
 export { training as default, installTrainingTraces } from './install.js';
 export { TraceRecorder, SCHEMA, runId, scrubber, withoutSecretFields } from './recorder.js';
 export { Traces } from './traces.js';
-export { BUILT_IN_RULES, hostOf, labelAddress, trainingUseOf } from './provider_rules.js';
+export { BUILT_IN_RULES, hostOf, labelAddress, trainingUseOf, ruleProblem } from './provider_rules.js';
 export { readRun, readLines, listRuns } from './read.js';
 export { appendLabel, writeScenario } from './annotate.js';

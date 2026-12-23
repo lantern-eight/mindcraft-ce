@@ -6,6 +6,8 @@ import { worldQueries } from './world_queries.js';
 // Path verdicts found a moment ago, when a module keeps them (fork hook, docs/core-hooks.md 26).
 import { keptVerdict, keepVerdict } from './path_verdicts.js';
 import { searchUnpriced } from './place_costs.js';
+// Fork hook: the hanging icicles a torch's light would bring down (see the module).
+import { iciclesBroughtDownBy } from './icicles.js';
 
 
 export function getNearestFreeSpace(bot, size=1, distance=8) {
@@ -606,9 +608,25 @@ export function shouldPlaceTorch(bot) {
         const block = worldQueries(bot).blockAt(bot, pos);
         let has_torch = bot.inventory.findInventoryItem('torch');
         // in a cave the bot stands in cave_air
-        return has_torch && mc.isAir(block?.name);
+        if (!has_torch || !mc.isAir(block?.name)) return false;
+        // Fork hook: no torch where its light would bring icicles down (docs/core-hooks.md, hook 88).
+        return !torchMeltsIcicles(bot, pos);
     }
     return false;
+}
+
+/**
+ * Whether a torch where the bot stands would light a hanging icicle it has seen to the 5 at which one breaks
+ * off and falls (icicles.js). The answer is kept for the cell for a few seconds: this is asked every time
+ * the torch mode looks, for as long as the bot stands there.
+ */
+function torchMeltsIcicles(bot, pos) {
+    const cell = `${Math.floor(pos.x)},${Math.floor(pos.y)},${Math.floor(pos.z)}`, now = Date.now();
+    const kept = bot.torch_melts;
+    if (kept && kept.cell === cell && now - kept.at < 3000) return kept.melts;
+    const melts = iciclesBroughtDownBy(bot, pos, 'torch').length > 0;
+    bot.torch_melts = { cell, at: now, melts };
+    return melts;
 }
 
 export function getBiomeName(bot) {

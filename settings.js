@@ -1,12 +1,14 @@
 const settings = {
-    "minecraft_version": "26.3", // "auto" for whatever the server runs, a Java version such as "26.3", or a Bedrock one such as "1.26.70"
-    // Which Minecraft the server runs: "java" or "bedrock". Bedrock Edition needs the libraries the
-    // `bedrock` branch pins, and that branch defaults to it. For "bedrock", minecraft_version is a Bedrock
-    // version or "auto", and port is the Bedrock server's: 19132 unless it was changed. For "java", set
-    // the Java server's version and port (-1 scans for open ports).
+    // Which Minecraft the server runs: "java" or "bedrock". This one setting switches editions: the server's
+    // version and port below follow it while they are null.
     "minecraft_edition": "java",
+    // null follows the edition: "26.4" on Java, "auto" on Bedrock. Or set it: "auto" for whatever the server
+    // runs, a Java version such as "26.4", or a Bedrock one such as "1.26.70".
+    "minecraft_version": null,
     "host": "localhost", // or "localhost", "your.ip.address.here"
-    "port": 55916, // a Java server's port, -1 to scan for open ports; a Bedrock server's is usually 19132
+    // null follows the edition: 55916 on Java, 19132 on Bedrock (its port unless it was changed). Or set it:
+    // a Java server's port, or -1 to scan for open ports; a Bedrock server's port.
+    "port": null,
     "auth": "offline", // or "microsoft"
 
     // the mindserver manages all agents and hosts the UI

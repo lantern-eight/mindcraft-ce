@@ -70,7 +70,7 @@ license. The ones this fork's additions lean on most:
 | [Mineflayer](https://github.com/PrismarineJS/mineflayer) and the PrismarineJS libraries | The bot itself, its game data and physics | MIT |
 | [minecraft-protocol](https://github.com/PrismarineJS/node-minecraft-protocol) (PrismarineJS) | Speaking the Minecraft protocol | BSD-3-Clause |
 | [mineflayer-pathfinder](https://github.com/PrismarineJS/mineflayer-pathfinder) | Walking | MIT |
-| [bedrock-protocol](https://github.com/PrismarineJS/bedrock-protocol) (PrismarineJS) | Speaking the Bedrock Edition protocol. Installed on the `bedrock` branch, through mineflayer, from a branch that adds the HTTP hand-off of current dedicated servers | MIT |
+| [bedrock-protocol](https://github.com/PrismarineJS/bedrock-protocol) (PrismarineJS) | Speaking the Bedrock Edition protocol. Installed through mineflayer, from a fork that adds the HTTP hand-off of current dedicated servers | MIT |
 | [nethernet](https://github.com/PrismarineJS/node-nethernet) (PrismarineJS) | The transport under bedrock-protocol that current Bedrock servers speak | MIT |
 | [SES](https://github.com/endojs/endo) (Hardened JavaScript) | The compartment that model-written code runs in | Apache-2.0 |
 | [espree](https://github.com/eslint/js) (ESLint) | Parsing model-written code to put a stop check in its loops (`src/agent/loop_guard.js`). Installed with ESLint, which lints that code | BSD-2-Clause |
@@ -82,11 +82,11 @@ from forks under [`lantern-eight`](https://github.com/lantern-eight), listed in
 [Dependencies Pinned to a Branch](docs/core-hooks.md#dependencies-pinned-to-a-branch). The forks keep the
 libraries' own licenses.
 
-The Bedrock Edition work is unmerged, so on the `bedrock` branch those forks also carry it: the Bedrock edition
+The Bedrock Edition work is unmerged, so those forks also carry it: the Bedrock edition
 adapter for mineflayer and the Bedrock changes to prismarine-chunk, prismarine-block, prismarine-physics and
 mineflayer-pathfinder by [Pix3lPirat3](https://github.com/Pix3lPirat3), and the Bedrock block-state support
 in prismarine-registry by [mc-zuri](https://github.com/mc-zuri). Each is offered to its library as a pull
-request or a design proposal, under that library's MIT license. The `bedrock` branch's copy of
+request or a design proposal, under that library's MIT license.
 [Dependencies Pinned to a Branch](docs/core-hooks.md#dependencies-pinned-to-a-branch) names every one.
 
 The `.patch` files in `patches/` are inherited from Mindcraft-CE. They are small changes to some of these libraries,
@@ -98,7 +98,7 @@ Two packages deep in the dependency tree are under GPL-3.0: `@nxg-org/mineflayer
 the bot eat. npm installs them; none of their code is in this repository, so its files stay MIT and CC0. A
 bundle that ships them, such as a packaged app with its `node_modules`, falls under their terms.
 
-On the `bedrock` branch, `bedrock-protocol` brings in about two hundred more packages. All are under permissive licenses except two.
+`bedrock-protocol` brings in about two hundred more packages. All are under permissive licenses except two.
 `mediabunny` is under MPL-2.0, a file-level copyleft: it comes in through `werift`, the WebRTC library the
 Bedrock transport uses. `buffers`, an old package that states no license, comes in through the build tool
 of `raknet-native`. As above, npm installs them and none of their code is in this repository.
@@ -361,16 +361,16 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/farming/` (all files but `visit_order.js`, which is MIT: see "Code Ported From Other Forks")
 - `src/agent/library/points.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
   `src/agent/library/look_first.js`, `src/agent/library/path_verdicts.js`,
-  `src/agent/library/place_costs.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/mob_rule.js`, `src/agent/library/chest_rule.js`,
+  `src/agent/library/place_costs.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/left_alone.js`, `src/agent/library/mob_rule.js`, `src/agent/library/chest_rule.js`,
   `src/agent/library/drop_look.js`,
   `src/agent/library/place_clear.js`, `src/agent/library/place_in_hand.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`, `src/agent/library/use_on_spot.js`, `src/agent/library/fill_order.js`,
-  `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`
+  `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`, `src/models/deepinfra.js`
 - `.github/release_notes.js`, `.github/workflows/release.yml`, `tests/release_notes.test.js`, `tests/tracked_paths.test.js`, `tests/vllm_key.test.js`, `tests/gym_report.test.js`
 - `patches/apply.js`
 - `tests/fairplay/*.test.js`, `tests/perception/*.test.js`, `tests/legs/*.test.js`, `tests/memory/*.test.js`, `tests/scope/*.test.js`, `tests/framework/*.test.js`, `tests/body/*.test.js`, `tests/action/*.test.js`, `tests/turn/*.test.js`, `tests/training/*.test.js`, `tests/storage/*.test.js` (but `tests/storage/storage_keep_plan.test.js`, which is MIT), `tests/reflexes/*.test.js`, `tests/neighbor/*.test.js`, `tests/explore/*.test.js`, `tests/farming/*.test.js`, `tests/recovery/*.test.js`, `tests/toolcare/*.test.js`, `tests/trips/*.test.js`, `tests/corridor/*.test.js`, `tests/self_prompting/*.test.js`, `tests/smelting/*.test.js`, `tests/edition/edition.test.js`, `tests/edition/edition_metadata_lint.test.js`, `tests/edition/edition_food_lint.test.js`,
   `tests/world_queries.test.js`, `tests/world_free_space.test.js`, `tests/world_unknown_block.test.js`, `tests/model_points.test.js`, `tests/agent_facts.test.js`,
   `tests/skills_missing_player.test.js`, `tests/skills_chest_kinds.test.js`, `tests/skin_command.test.js`, `tests/command_blacklist.test.js`,
-  `tests/command_register.test.js`, `tests/live_jar_cache.test.js`, `tests/live_test_worlds.test.js`, `tests/live_seeded_land_lock.test.js`, `tests/bag_room.test.js`, `tests/goto_path_search.test.js`, `tests/clear_path_search.test.js`,
+  `tests/command_register.test.js`, `tests/live_jar_cache.test.js`, `tests/live_test_worlds.test.js`, `tests/live_seeded_land_lock.test.js`, `tests/bag_room.test.js`, `tests/collect_left_alone.test.js`, `tests/goto_path_search.test.js`, `tests/clear_path_search.test.js`,
   `tests/pathfinder_diagonal_corners.test.js`, `tests/pathfinder_reserved_blocks.test.js`, `tests/pathfinder_hatch_climb.test.js`, `tests/pathfinder_reflex_hold.test.js`, `tests/game_data_shears.test.js`,
   `tests/pickup_items_from_beside.test.js`, `tests/action_error_privacy.test.js`,
   `tests/action_error_message.test.js`, `tests/action_stop_race.test.js`, `tests/action_deadline.test.js`, `tests/loop_guard.test.js`, `tests/position_throttle.test.js`, `tests/wood_types.test.js`,
@@ -379,7 +379,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/craft_table_placement.test.js`, `tests/craft_no_recipe.test.js`, `tests/place_block_failure.test.js`,
   `tests/place_block_cheat.test.js`, `tests/till_and_sow_cheat.test.js`, `tests/till_and_sow_survival.test.js`, `tests/collect_ripe_crops.test.js`, `tests/collect_without_collision.test.js`,
   `tests/collect_plant_base.test.js`, `tests/collect_dig_in_view.test.js`, `tests/chat_pieces.test.js`,
-  `tests/inventory_counts_armor.test.js`, `tests/novita_retry.test.js`,
+  `tests/inventory_counts_armor.test.js`, `tests/novita_retry.test.js`, `tests/deepinfra_provider.test.js`,
   `tests/create_agent_failure.test.js`, `tests/attack_input.test.js`,
   `tests/attack_lost_sight.test.js`, `tests/attack_player_name.test.js`, `tests/attack_reach.test.js`, `tests/bedrock/*.test.js`,
   `tests/defend_self_creeper.test.js`, `tests/avoid_enemies_creeper.test.js`, `tests/avoid_enemies_self_preservation.test.js`,
@@ -398,7 +398,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,
   `tests/helpers/seeded_land.js`, `tests/helpers/cartography_service.js`, `tests/helpers/cartography_client.js`,
   `tests/helpers/loaded_feed.js`, `tests/helpers/bedrock_server.js`, `tests/helpers/test_servers.js`, `tests/helpers/fleet_plan.js`, `tests/helpers/cave_routes.js`, `tests/helpers/route_map/` (all files),
-  `tests/helpers/round_check.js`, `tests/helpers/route_results.js`, `tests/helpers/release_baseline.js`, `tests/helpers/release_records.js`, `tests/release_records.test.js`, `tests/helpers/release_line.js`, `tests/helpers/command_watch.js`, `tests/helpers/gym_report.js`, `tests/helpers/whole_agent.js`, `tests/helpers/slots.js`, `tests/helpers/modes.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js`, `tests/helpers/wiring_trace_preload.mjs`,
+  `tests/helpers/round_check.js`, `tests/helpers/route_results.js`, `tests/helpers/release_baseline.js`, `tests/helpers/release_records.js`, `tests/release_records.test.js`, `tests/helpers/release_line.js`, `tests/helpers/command_watch.js`, `tests/helpers/console_questions.js`, `tests/console_questions.test.js`, `tests/helpers/gym_report.js`, `tests/helpers/whole_agent.js`, `tests/helpers/slots.js`, `tests/helpers/modes.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js`, `tests/helpers/wiring_trace_preload.mjs`,
   `tests/helpers/viewer_packages.js`, `tests/helpers/tick_reflexes.js`, `tests/helpers/turn.js`
 - `tests/run.js`
 - `tests/live/fairplay_*.js`, `tests/live/prompt_cache_check.js`, `tests/live/memory_scenarios.js`, `tests/live/navigator_scenarios.js`,
@@ -408,8 +408,8 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/live/bedrock-server/` (all files), `tests/live/perception_bench_results/` (all files), `tests/live/round_check.js`,
   `tests/live/route_results/` (all files), `tests/live/gym.js`, `tests/live/gym/` (all files)
 - `docs/fair-play.md`, `docs/perception.md`, `docs/route-planning.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/farming.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,
-  `docs/upstream.md`, `docs/prompt-caching.md`, `docs/framework.md`, `docs/training-traces.md`, `docs/gym.md`
-- `README.md`, `CHANGELOG.md`, `AGENTS.md`, `CLAUDE.md`, and this file, and on the `bedrock` branch `CHANGELOG-bedrock.md`
+  `docs/upstream.md`, `docs/library-forks.md`, `docs/prompt-caching.md`, `docs/framework.md`, `docs/training-traces.md`, `docs/gym.md`
+- `README.md`, `CHANGELOG.md`, `CHANGELOG-bedrock.md`, `AGENTS.md`, `CLAUDE.md`, and this file
 
 Mindcraft-CE's guides in `docs/` (listed in `docs/README.md`) stay under MIT; `docs/getting-started.md`,
 `docs/configuration.md` and `docs/FAQ.md` name this fork's game versions.

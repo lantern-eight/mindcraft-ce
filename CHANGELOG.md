@@ -5,12 +5,225 @@ All notable changes to the framework line of this fork are recorded in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-The framework line is released on its own, beside the fork's main line on `main` and `bedrock` (AGENTS.md, "The
-Framework Line"). Its version numbers are its own, from 1.0.0, and its tags are `framework-vX`. It starts from
+The framework line is released on its own, beside the fork's main line on `main` (AGENTS.md, "The Framework
+Line"). Its version numbers are its own, from 1.0.0, and its tags are `framework-vX`. It starts from
 the main line's 1.50.1-bedrock.1.52.1; what changed before that is in the changelog on `main`. Each release names
 the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
+
+## [2.0.0] - 2026-12-23
+
+One branch now plays both editions, on Minecraft Java Edition 26.4 and Bedrock Edition 1.26.70. `framework` plays Java
+by default, one setting, `"minecraft_edition": "bedrock"`, makes it play Bedrock, and the `framework-bedrock` branch
+goes away. Version numbers become plain. It is the main line's releases from 1.54.2-bedrock.1.57.2 to 2.3.0, made again
+on this line: the library forks both editions share, the falls that are gone, what 26.4's ice caves can do to a bot,
+DeepInfra's hosted models and a wider gym. In the full live round all 144 trips arrived and nobody died; 123 of 126
+scenes passed. The three that failed did not come back in 36 reruns, but one of them, a gate the bot opened on Java and
+left open behind it, did in a later round, and its cause is not known yet. It is built on Mindcraft-CE's commit `8aa43f5b`.
+
+### Added
+
+- **Minecraft Java Edition 26.4.** A `minecraft_version` left to the edition (`null`, as `settings.js` comes)
+  now means 26.4 on Java Edition, and the live tests run a 26.4 server, still on Java 25. A 26.3 server is
+  still played when the settings name it: `"minecraft_version": "26.3"`, or `"auto"`. 26.4.1 is not played
+  yet: it speaks another protocol than 26.4.
+- **The bot knows 26.4's new blocks, items and mobs by name.** A frostbite is one of the `zombies` in standing
+  orders, and hostile like the rest. An icicle is a spike, like pointed dripstone: never ground a step lands
+  on, nor one to dig down onto. Brittle ice lets the daylight through, as pond ice does, so a bot under it
+  doesn't take itself for underground. Icicles and brittle ice change by themselves, so a difference there is
+  no sign that someone was by; they, and ice crystals, are natural ground under the good-neighbor rules, and
+  are named when exploring comes across them. In chests, icicles, ice crystals and brittle ice sort with the
+  earth, and ice balls with what mobs drop. The sound of a thrown ice ball is not taken for a mob.
+- **Brittle ice is walked round, crossed in one go where there is no other way, and never stood on.** It is
+  the roof of an ice cave's crevasse: it cracks a stage each time a player comes to stand on a block of it,
+  a stage more for every 1.2 seconds they stay, and gives way after three, into a few blocks of air and then
+  water. The bot took it for a floor like any other. Now a step onto brittle ice it has seen costs about
+  eight blocks of walking, and as much again for each stage the ice has cracked, so a route goes round a
+  crevasse, its corners too; walled in with one, the bot crosses without stopping, which costs each block a
+  single stage. No step is planned onto ice cracked through, which breaks at the touch. What the bot has not
+  seen under brittle ice it takes for water, as under a frozen lake, not for a floor. No place to stand is
+  chosen on it: not where a retreat ends, nor where a bucket is filled from, nor the foot of a staircase dug
+  down. And a bot left with nothing to do on brittle ice steps off to the nearest floor that holds. Bedrock
+  Edition 1.26.70 has the block too, and the same rules read it there
+  ([`docs/route-planning.md`](docs/route-planning.md)).
+- **The bot fights a frostbite.** One with empty hands is fought as a zombie is. One holding ice balls throws
+  them from up to 16 blocks with nothing to see before a throw: while it throws the bot counts it as an archer
+  (one beside a sword's three melee mobs, two with a shield or full iron), rushes it instead of hiding, and a
+  lone one is taken on bare-handed too, since it walks up to the bot anyway. It runs right up to one that
+  throws before its first swing: within 3 blocks a frostbite fights by hand, and from farther off it goes on
+  throwing. A bot in no shape to fight takes cover from it. Measured in the fight arena, which has two
+  frostbite rounds of its own ([how](docs/threat-reflexes.md#the-fight)).
+- **A shield goes up against ice balls,** which it stops whole: all the while a frostbite that throws comes
+  nearer, and down for a few seconds when one can't come, so the bot isn't left standing behind it
+  ([how](docs/threat-reflexes.md#the-shield)). Mindcraft-CE's own projectile watch, used with the threat
+  reflexes off, counts an ice ball and a frostbite too.
+- **A freezing reflex, `freezing_safety`.** Freezing in powder snow or under 26.4's Freezing effect, the bot
+  puts on a piece of leather armor it carries, which stops it, and puts back what the leather replaced once it
+  has thawed. With no leather, the model is told once, before any health is lost: what is freezing it, what it
+  will cost, and what stops it ([how](docs/threat-reflexes.md#freezing)). On by default with the threat
+  reflexes; `!setMode("freezing_safety", false)` turns it off.
+- **The bot's torches no longer bring an ice cave's icicles down on it.** A hanging icicle breaks off once the
+  light of a torch, a lantern or lava reaches 5 in its own cell: every piece but the one against the roof, some
+  time in the next few minutes, and from five blocks up a falling one kills a player with no armor. The torch
+  mode lit every dark spot the bot stood idle in. It now places no torch whose light would reach a hanging
+  icicle the bot has seen with 5 or more: light is reckoned from where the torch would stand, one less a
+  block, round walls and not through them. Icicles one block long never fall, and don't count. A torch or
+  another light the bot is told to place is still placed, and the answer says which icicles it lit and what
+  they will do. And a bot with nothing to do that finds itself standing under a lit one says so and moves
+  three blocks off.
+- **A walk goes round the ground under a lit icicle.** A step under a hanging icicle the bot has seen, lit to 5
+  or more by a torch, a lantern or lava it has seen, costs about ten blocks of walking on top, as a step onto
+  magma does: the bot passes under one only where there is no other way.
+- **DeepInfra as a model provider.** A profile names one of its hosted open models as
+  `deepinfra/<owner>/<model>`, with `DEEPINFRA_API_KEY` in `keys.json`. It works for chat, tool calling (so Brain
+  mode), pictures and embeddings, and a training trace names its host. See [docs/models.md](docs/models.md).
+- **The gym keeps no trace of a model that may never be trained on.** A run whose model a training rule
+  forbids (the built-in rules name OpenAI's, Anthropic's and Google's) leaves its numbers in the round's results
+  and its trace is deleted; a model no rule names keeps its traces as before. A run's numbers now include its
+  cached and cache-write tokens and the time nine answers in ten came within. See [docs/gym.md](docs/gym.md).
+- **The gym takes training rules for a round**, `--rules=<file.json>`, so a round played by a model whose terms
+  you have read leaves traces marked usable without `settings.js` saying so for every agent. See
+  [docs/gym.md](docs/gym.md).
+- **Ten more gym scenarios,** 22 in all: smelting, taking from a chest and finding a thing among two, three
+  where what the player says does not match what the bot has (one item short, no tool for the job, a thing
+  that cannot be made), two things asked at once, and two longer chains, the longest from bare hands to an iron
+  pickaxe. See [docs/gym.md](docs/gym.md).
+- **Gym scenarios can check the world and have the player speak twice.** A check may ask where the bot stands,
+  what a block is and what a chest holds, and a scenario may have the player say something more once the work
+  is under way. Seven scenarios use them, 29 in all: putting things in a chest, placing a block and building
+  a small wall where asked, going to a spot and coming back, a change of mind mid-task and an added request.
+  The ones that ask the world about a block or a chest are played on Java only so far.
+
+### Changed
+
+- **One branch plays both editions.** `framework` plays Java Edition as before, and one setting,
+  `"minecraft_edition": "bedrock"`, makes it play Bedrock Edition. `minecraft_version` and `port` in
+  `settings.js` now come as `null`, which follows the edition: `"26.4"` and port 55916 on Java Edition, and the
+  server's own version (`"auto"`) and port 19132 on Bedrock Edition. A version or a port you set is used as it is,
+  so a `settings.js` from an earlier release works unchanged. MindServer follows the edition too: its new-agent
+  form leaves the port empty, where it showed 55916, and an agent made without a port gets its edition's.
+- **Version numbers are plain,** one number for both editions (`2.0.0`), where a release was named with a part
+  for each (`1.5.0-bedrock.1.5.0`). Earlier releases keep their names and tags.
+- **A release's notes come from `CHANGELOG.md` alone,** with no "Bedrock library pins" section after them.
+  `CHANGELOG-bedrock.md`, the `framework-bedrock` branch's record of those pins, is kept here as a closed record.
+- **Asking for Bedrock Edition without its libraries installed** says to run `SKIP_BUILD=1 npm install`, where
+  it said to check out the Bedrock branch.
+- **Install with `SKIP_BUILD=1 npm install`:** the Bedrock transport is installed too, and its native part needs
+  CMake to build otherwise.
+- **Both editions install the same libraries, and they speak Java Edition 26.4.** Each Minecraft library this fork
+  changes is installed from a release tag of its own fork (`v<version>-int.<n>`), which carries the Java and the
+  Bedrock work together ([how](docs/library-forks.md), [list](docs/core-hooks.md#dependencies-pinned-to-a-branch)).
+  This fork's own library fixes moved out of `patches/` into the forks: the climbable trapdoor, Bedrock's dig, and
+  the Bedrock placement clicked again after a pickup. The new versions change a few things on 26.3 servers too:
+  - A hit knocks the bot back, as it does a player. Since Java Edition 1.21.9 the libraries read every speed
+    the server sent as next to nothing, so a bot stood where it was when hit, and saw every mob and arrow as
+    standing still.
+  - The bot moves again at once after a respawn or a teleport, where it waited a second and a half.
+  - Placing a block or using one no longer swings the arm a second time, which reset the strength of the
+    bot's next hit.
+  - The light the bot reads off a block is the block's own. Sky light and block light were read in the wrong
+    byte order on every Java version.
+- **The pathfinder fork is built on PrismarineJS's `master`** (`v2.4.5-int.3`), where it was built on the
+  2.4.5 release. The bot walks the same: Mindcraft-CE's patch had already carried `master`'s changes, so the
+  patch here drops the parts `master` has. A fix cut from `master` can now be merged into the fork like in
+  every other library fork.
+- **The live tests start the server jar of the game version they play.** `MC_TEST_SERVER_JAR` is set once on a
+  machine, so it went on naming one version's jar when the tests moved to the next, or when a run asked for
+  another with `MC_TEST_VERSION`, and the bot was turned away at login. A jar whose file name gives another
+  version now gives way to the jar for the version played, when one lies beside it under the same name
+  (`launcher-26.3.jar`, `launcher-26.4.jar`) or in the jar cache as `launcher-<version>.jar`. And a server that
+  turns out to be another version is stopped with that as the reason.
+- **The routing head-to-head walks its routes on 26.4's land as on 26.3's.** 26.4 makes the same ground from a
+  seed: read on both, every route end stands at the same height, and so does the ground along every route.
+  What grows and lies on it is in other places (trees, leaf litter, ore, patches of sand and gravel, a sulfur
+  cave's spikes, and one village is gone), so a trip is compared with trips on the same version.
+- An ice ball in flight no longer holds up a dig or a placement in the cell it flies through: the pathfinder
+  passes it like a snowball.
+- **On 26.4 a world is known by its spawn point, not its seed.** What the bot remembers is kept per world, and
+  up to 26.3 the server's hash of the seed named the world. 26.4 sends no seed. The name is now made of the
+  world's spawn point and the server's host, so a world opened to LAN still keeps its memory on a new port; a
+  world whose spawn is 0, 0, as every flat one's is, goes by its port as well. A world moved from 26.3 to 26.4
+  starts with an empty memory unless `world_id` names the old one
+  ([how](docs/world-memory.md)).
+- **A start no longer prints a leak warning for the bot's own modules.** Node warns at the eleventh listener of an
+  event, and the bot's physics tick has more than that, every one of them taken off again by the kernel. Those no
+  longer count toward it, so a warning that does come means something.
+
+### Removed
+
+- **The `framework-bedrock` branch.** It was `framework` with Bedrock's libraries and defaults. If you were on it:
+  switch the checkout to `framework` (`git switch framework`, then `git pull`), run `SKIP_BUILD=1 npm install`, and
+  set `"minecraft_edition": "bedrock"` in `settings.js`. Its last commit stays reachable under the tag
+  `framework-bedrock-last`.
+
+### Fixed
+
+- **A server on a patch release the bot doesn't know is refused with the reason,** where it was taken for the
+  version it follows. With `minecraft_version` on `"auto"`, a 26.4.1 server passed for 26.4, whose protocol it
+  doesn't speak, and the bot failed further on. The message now names the version and the one that works: "a
+  26.4 server works". Patch releases the game data lists (26.1.2 and the like) are joined as before.
+- **A block asked for from just inside 4.5 blocks is placed.** `placeBlock` walked nearer only when the bot's
+  feet were more than 4.5 from the spot, while a hand reaches 4.5 from the eye to the block it clicks: from
+  about 4.3 to 4.5 off, the floor under the spot was 4.6 away and the placement was refused with "Move closer
+  first". It now walks nearer until the block to click is within reach. Both editions, any game version.
+- **A fight no longer ends because its mob stepped back.** The bot turned to a mob in reach and swung, and when
+  the mob had moved out of reach during the turn, the refused swing ended the whole fight. It now goes after the
+  mob. Both editions, any game version.
+- **On Bedrock, sneaking holds the bot at an edge.** A Bedrock server gives a player's position from the feet
+  up to 1.62, sneaking or not, and the bot read it by its eyes, which are lower while it sneaks. So each time
+  the server put the bot's position right, about every 16 ticks of sneaking, the bot rose a third of a block
+  into the air, where sneaking holds nobody, and drifted over the edge: walked against an edge 51 times, it
+  fell 51 times, and now none. Reaching out over a drop to place a block is the usual case. The fix is in the
+  mineflayer fork (`v4.39.0-int.4`).
+- **The bot no longer jumps with no key held when a walk is dropped while its jump waits.** A jump on a walk
+  waits until the bot faces the way it jumps. When the pathfinder dropped its path in those few ticks, letting
+  go of the keys pressed the waiting jump for an instant, and a press queues a jump. Stopped at the lip of a
+  block with a little speed left, the bot jumped, kept that speed in the air, and went over a 45-block cliff. A
+  waiting jump is now put back only while the walk still holds forward. Both editions.
+- **The bot no longer slides off a block when its keys are let go.** A bot that has just landed from a sprint
+  slides a third of a block more with no key held, and its keys are let go while it waits to face a jump and
+  whenever the walk plans its route again. Landing on the lip of the last block before a cliff, it slid off
+  and fell 45, three times in a day's rounds. Sliding with no key held toward a fall that hurts, it now holds
+  sneak, which keeps a body on its block, as a player stopping at an edge does, and lets go once it stands or
+  a key is pressed. On open ground, and by a step down that does no harm, nothing changes. Both editions.
+- **Digging a staircase down no longer steps onto a sulfur spike.** `!digDown` steps into a cell only with
+  ground under it, and its list of what is no ground named pointed dripstone but not the sulfur caves' spike. A
+  spike hanging under a cave's roof hangs from the very block the step digs last, and falls when it is gone: the
+  bot dug through the roof of a sulfur cave, stepped in, and fell 39 blocks. Both editions.
+- **The sulfur caves' own blocks are natural ground.** Sulfur, potent sulfur, cinnabar and the sulfur spike were
+  missing from the list of what a world makes by itself, so under good-neighbor rules the bot would not dig
+  them without asking. World memory also takes a sulfur spike that grew or fell for what it is, as it does
+  pointed dripstone, not for something a player put there.
+- **Placing a block where the bot stands no longer costs it a cobblestone or a dirt.** The bot steps back from
+  the spot first, and the pathfinder was free to build that step with a block from the bag, set down beside the
+  spot. A bot told to place its crafting table with three cobblestone in the bag was left with two about half
+  the time, one short of a stone pickaxe. The step back is now on foot only.
+- **A bot told to drop one job for another no longer stands there after dropping it.** In Brain mode, a Brain
+  that answered a change of mind by stopping the task, meaning to give the new one once the stop was
+  confirmed, was never asked again, and the new job was not given. It is now asked what comes next.
+- **A Task that uses the stop command keeps its job.** In Brain mode, a Task given a job such as "cancel the
+  mining, then craft a chest" would call `stop` first, and that cancelled the job it had just been given
+  without telling the Brain: the bot stood there. `stop` from a Task at work now halts what the bot is doing
+  and the job goes on. A player's stop, and the Brain's, cancel the job as before.
+- **Collecting says when the block is there and may not be broken.** `!collectBlocks` of a block the bot is not
+  to break (one it built for a player, someone's build, a chest, a block beside water) answered "No reachable
+  crafting_table found nearby", of a table it had just set down. A model told that went looking for another,
+  and one ended up setting down the chest it was asked to keep. It now names the block and the reason, in the
+  words a refused dig uses.
+- **A gym run the model's host never answered is no longer a failed run.** When the host was busy or the request
+  hung, the agent said so and waited to be asked again, the scenario's time ran out, and the run was scored as
+  the model's failure. It is now an `error`, which counts for nothing. See [docs/gym.md](docs/gym.md).
+- **Traces of gpt-oss and Gemma are no longer marked as OpenAI's and Google's closed models are.** Played on
+  someone else's host, as `openai/gpt-oss…` or `google/gemma…`, they are `unknown` until a training rule of yours
+  names them, like any open-weight model. See [docs/training-traces.md](docs/training-traces.md).
+- **A bot that says it will do something and then only waits no longer stands there for good.** In Brain mode, a
+  Brain that answered a request with "I'll look around first" and a `wait` had started nothing, its words reached
+  nobody, and nothing would wake it until the player spoke again. It is now told so once, and gives the job.
+- **The answer to a finished job is no longer lost.** In Brain mode, a Brain that wrote its answer beside a `wait`,
+  where it should have used `say`, had sent it to nobody: asked what a chest holds, the bot looked and said
+  nothing. It is now told once that its words were not sent, also when the same reply stops the job or an
+  earlier step of the turn did something else.
 
 ## [1.5.0-bedrock.1.5.0] - 2026-12-21
 
@@ -716,7 +929,8 @@ Mindcraft-CE's commit `4b19b552`.
   action then timed out (no way out of the lava, no air found), the model was not told its action had stopped,
   and the bot stood still. It is told now, as it already was for the stock modes.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.5.0-bedrock.1.5.0...framework
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v2.0.0...framework
+[2.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.5.0-bedrock.1.5.0...framework-v2.0.0
 [1.5.0-bedrock.1.5.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.4.1-bedrock.1.4.1...framework-v1.5.0-bedrock.1.5.0
 [1.4.1-bedrock.1.4.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.4.0-bedrock.1.4.0...framework-v1.4.1-bedrock.1.4.1
 [1.4.0-bedrock.1.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.1-bedrock.1.3.1...framework-v1.4.0-bedrock.1.4.0

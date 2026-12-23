@@ -2,7 +2,7 @@
 // The shield: in the off-hand when carried, up when a shot is coming, and one use of the bot's hand (hand.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createShield, shotComing, shotWindow, offHandOf, SHIELD, AFTER_SHOT_MS } from '../../src/agent/reflexes/shield.js';
+import { createShield, shotComing, shotWindow, offHandOf, SHIELD, AFTER_SHOT_MS, STANDS_MS, MOVES_MS } from '../../src/agent/reflexes/shield.js';
 import { takeHand, itemInUse } from '../../src/agent/hand.js';
 
 // Mobs east of the bot, which stands at the origin, unless placed elsewhere.
@@ -104,4 +104,32 @@ test('the shield stays up a moment after the draw ends: the arrow is on its way'
     assert.equal(window(null), 4, 'loosed: the arrow is on its way');
     clock += 2;
     assert.equal(window(null), null, 'landed');
+});
+
+test('against a frostbite, which throws with no tell: the shield is up while it comes nearer, and down for a while when it doesn\'t', () => {
+    let clock = 0;
+    const window = shotWindow(() => clock);
+    const thrower = distance => ({ id: 7, name: 'frostbite', distance });
+    assert.equal(window(thrower(12)), 7, 'throwing: up');
+    // It walks up to the bot: up all the way.
+    for (let distance = 11; distance >= 4; distance--) {
+        clock += STANDS_MS - 100;
+        assert.equal(window(thrower(distance)), 7, `up at ${distance}`);
+    }
+    // It stops coming (a fence, a gap): after a while the shield comes down, once the last ball has landed.
+    clock += STANDS_MS - 100;
+    assert.equal(window(thrower(4)), 7, 'no nearer, but not for long yet');
+    clock += 100;
+    assert.equal(window(thrower(4)), 7, 'given up on: the ball on its way is still blocked');
+    clock += AFTER_SHOT_MS;
+    assert.equal(window(thrower(4)), null, 'down: the bot moves');
+    clock += MOVES_MS - AFTER_SHOT_MS - 1;
+    assert.equal(window(thrower(9)), null, 'still moving');
+    clock += 1;
+    assert.equal(window(thrower(9)), 7, 'then up again, counted from where it is now');
+    clock += STANDS_MS - 1;
+    assert.equal(window(thrower(9)), 7);
+    // A skeleton's draw is a tell of its own: no such limit.
+    const other = shotWindow(() => clock);
+    for (let i = 0; i < 5; i++) { clock += STANDS_MS; assert.equal(other({ id: 4, name: 'skeleton', distance: 10 }), 4); }
 });

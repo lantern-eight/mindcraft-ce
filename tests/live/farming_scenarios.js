@@ -2,7 +2,7 @@
 // Live farming scenarios against a real server (no model calls, free to run).
 //   node tests/live/farming_scenarios.js [--edition=java|bedrock] [--port=55942] [--only=<regex>] [--view=all]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // A field is built from the console with crops at known ages and random ticks off, so nothing grows while a
 // scene runs. The bot tends it through fair play and world memory as an agent does. The test peeks at the

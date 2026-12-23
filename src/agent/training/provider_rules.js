@@ -13,8 +13,9 @@
 /**
  * A rule names endpoints by any of `provider` (the profile's api name, such as `ollama`), `host` (the address
  * the request goes to, as hostOf labels it) and `model` (the model's name; `*` stands for any run of
- * characters). Every field a rule gives must match. `rule` is the name a manifest records.
- * @typedef {{rule: string, provider?: string, host?: string, model?: string,
+ * characters). Every field a rule gives must match. `except` names models it does not cover all the same.
+ * `rule` is the name a manifest records.
+ * @typedef {{rule: string, provider?: string, host?: string, model?: string, except?: string,
  *     trainingUse: 'allowed'|'not_allowed', note?: string}} ProviderRule
  */
 
@@ -28,10 +29,12 @@ export const BUILT_IN_RULES = [
         note: "The provider's terms restrict using its output to develop other models. Read the current terms before changing this." },
     { rule: 'google-terms', provider: 'google', trainingUse: 'not_allowed',
         note: "The provider's terms restrict using its output to develop other models. Read the current terms before changing this." },
-    // The same three companies' models reached through a router, which names them `<company>/<model>`.
-    { rule: 'openai-terms', model: 'openai/*', trainingUse: 'not_allowed' },
+    // The same three companies' models reached through a router, which names them `<company>/<model>`. The models
+    // whose weights they publish come under a license of their own and are anyone's to serve, so these rules say
+    // nothing of them: they are unknown, like any other open model, until a rule of the user's names them.
+    { rule: 'openai-terms', model: 'openai/*', except: 'openai/gpt-oss*', trainingUse: 'not_allowed' },
     { rule: 'anthropic-terms', model: 'anthropic/*', trainingUse: 'not_allowed' },
-    { rule: 'google-terms', model: 'google/*', trainingUse: 'not_allowed' },
+    { rule: 'google-terms', model: 'google/*', except: 'google/*gemma*', trainingUse: 'not_allowed' },
 ];
 
 // Where each provider's requests go when the profile gives no address.
@@ -41,6 +44,7 @@ const DEFAULT_ADDRESS = {
     groq: 'https://api.groq.com', cerebras: 'https://api.cerebras.ai', mistral: 'https://api.mistral.ai',
     deepseek: 'https://api.deepseek.com', xai: 'https://api.x.ai', qwen: 'https://dashscope.aliyuncs.com',
     novita: 'https://api.novita.ai', hyperbolic: 'https://api.hyperbolic.xyz', replicate: 'https://api.replicate.com',
+    deepinfra: 'https://api.deepinfra.com',
     huggingface: 'https://router.huggingface.co', mercury: 'https://api.inceptionlabs.ai',
     ollama_cloud: 'https://ollama.com', andy: 'https://andy.mindcraft-ce.com',
     ollama: 'http://127.0.0.1:11434', lmstudio: 'http://localhost:1234', vllm: 'http://0.0.0.0:8000',
@@ -109,6 +113,24 @@ function matches(pattern, text) {
     return new RegExp(`^${expression}$`, 'i').test(text);
 }
 
+const PATTERNS = ['provider', 'host', 'model', 'except'];
+
+/**
+ * What is wrong with a rule, or null when it can be used. A rule that can't be is passed over by trainingUseOf,
+ * so whoever takes rules from a person should say so instead of leaving them to find out from the traces.
+ * @param {unknown} rule
+ * @returns {string|null}
+ */
+export function ruleProblem(rule) {
+    if (!rule || typeof rule !== 'object' || Array.isArray(rule)) return 'it is not an object';
+    if (!['allowed', 'not_allowed'].includes(rule.trainingUse))
+        return `trainingUse is ${JSON.stringify(rule.trainingUse)}, and must be "allowed" or "not_allowed"`;
+    const wrong = PATTERNS.find(field => rule[field] !== undefined && typeof rule[field] !== 'string');
+    if (wrong) return `${wrong} is not text`;
+    if (!['provider', 'host', 'model'].some(field => rule[field])) return 'it names no provider, host or model';
+    return null;
+}
+
 /**
  * The rule that decides an endpoint's training use: the first that matches, the user's rules before the
  * built-in ones.
@@ -117,11 +139,10 @@ function matches(pattern, text) {
  * @returns {{trainingUse: 'allowed'|'not_allowed'|'unknown', rule: string|null}}
  */
 export function trainingUseOf(endpoint, userRules = []) {
-    const valid = rule => rule && typeof rule === 'object' && ['allowed', 'not_allowed'].includes(rule.trainingUse) &&
-        ['provider', 'host', 'model'].some(field => typeof rule[field] === 'string');
     for (const rule of [...(Array.isArray(userRules) ? userRules : []), ...BUILT_IN_RULES]) {
-        if (!valid(rule)) continue;
-        if (matches(rule.provider, endpoint.provider) && matches(rule.host, endpoint.host) && matches(rule.model, endpoint.model))
+        if (ruleProblem(rule)) continue;
+        if (matches(rule.provider, endpoint.provider) && matches(rule.host, endpoint.host) && matches(rule.model, endpoint.model) &&
+            !(rule.except && matches(rule.except, endpoint.model)))
             return { trainingUse: rule.trainingUse, rule: typeof rule.rule === 'string' ? rule.rule : 'unnamed' };
     }
     return { trainingUse: 'unknown', rule: null };

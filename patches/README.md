@@ -6,13 +6,13 @@ patched package, compare its upstream source before rebasing or removing the pat
 
 ## Pathfinder 2.4.5
 
-`package.json` pins this fork's own pathfinder, `lantern-eight/mineflayer-pathfinder` at `8c8f6bf`: the 2.4.5
-release with PrismarineJS master's fixes and this fork's walking fixes on top (digging out what falls back
-into a dug cell, swimming up through holes, climbing down vines, digging from a ladder, letting go of the keys
-while there is no route, waiting to land before planning again, among others; the pin's own history has each).
-Two are offered upstream as PrismarineJS/mineflayer-pathfinder#444 and #445.
+`package.json` pins this fork's own pathfinder, `lantern-eight/mineflayer-pathfinder` at tag `v2.4.5-int.3`:
+PrismarineJS's `master`, which is past the 2.4.5 release and still carries its number, with this fork's walking
+fixes on top. Its `FORK.md` lists each fix and its pull request upstream.
 
-Mindcraft-CE patches its own copy of the pathfinder. The patch here ports its fixes onto the pin:
+Mindcraft-CE patches the 2.4.5 release. `master` already has some of what its patch does (a `goto` that
+rejects when there is no path, gate and door nodes kept on the floor, no slantwise step past a solid corner,
+the `isEnd` fix), so those parts are not in the patch here. The patch here ports the rest onto the pin:
 
 - A stop that can't reach the next node is forced after a second, and ends the dig or placement under way. A
   stop asked for while nothing is moving leaves the keys alone.
@@ -92,23 +92,6 @@ with no collision box in place of the one dug: broken ice over water, and a
 broken waterlogged block, leave water. A missing confirmation rejects after five
 seconds; interruption removes the block listener and settles the pending dig.
 
-On `framework-bedrock` the patch also fixes Bedrock's own dig (`lib/bedrock_plugins/digging.js`, a file only the
-Bedrock pin has). The server breaks the block from the time it is dug, and the dig said when it was done from
-the bot's speed at the moment it began: a bot at the bottom of a pool that bobbed off it for that moment took
-the off-the-ground speed, five times slower, for the whole dig, and drowned under a lid of ice. The break now
-builds up a tick at a time at the bot's speed in that tick, as a player's client counts it.
-
-Also on `framework-bedrock`, a placement the server refuses while the held stack is changing is clicked again
-(`lib/plugins/place_block.js`). A Bedrock server takes a click only when the held item sent with it matches its own
-record of the stack. A bot that digs a pillar of dirt down and pillars up again picks the dirt up as it clicks: the
-server's stack has grown before the bot hears of it, and the click, sent with the old count, places nothing. It
-happened in 17 of 24 runs of the neighbor scene that does just that, every time with the bot's count behind the
-server's. So when the stack changed between the click and the answer, or changes within half a second after
-it, the click goes again, twice at most: once the stack has stood still for 300 ms, and once the bot's body is
-clear of the cell, allowing for four ticks of fall (2 s at most for each). The second condition came from the first
-try, which only waited for the stack: 5 of 24 runs still failed, four of them clicking again as the bot fell back
-into the cell it was jumping to fill. A refusal with the stack as it was throws, as before.
-
 ## Prismarine-block 1.23.0
 
 Modern block materials can describe tool-tier restrictions such as
@@ -125,16 +108,11 @@ Vanilla lets a player climb cave vines, twisting vines and weeping vines as well
 ordinary vines. Prismarine-physics only listed `vine`; the patch adds the cave and nether vine block
 ids to `isOnLadder` so the bot can climb them (the pathfinder still plans climbs on ladders and vines
 only). `package.json` overrides the package with this fork's own, `lantern-eight/prismarine-physics` at
-`860b030`, and `patches/apply.js` applies the patch with the others.
+tag `v1.11.1-int.2`, and `patches/apply.js` applies the patch with the others.
 
-An open trapdoor right above a ladder that faces the same way is climbed like the ladder, in the game
-since 1.9. Prismarine-physics knew that for 1.9 to 1.20 only, and its list of trapdoors stopped at
-cherry, so a bot on a newer server climbed to the top rung under the trapdoor the pathfinder had just
-opened and fell back down, every time. The patch keeps the rule on from 1.21 and counts every trapdoor
-by name. It reads the hatch and the ladder in either edition's names: Java's `open` and `facing`, Bedrock's
-`open_bit` and `direction` on the trapdoor and `facing_direction` on the ladder. A Bedrock 1.26.70 server lets
-a player climb the open hatch too: the climb through it passed there with the rule, and stopped under the hatch
-without it.
+The climb up an open trapdoor over a ladder, on newer versions and on Bedrock, used to be patched here too. It
+is a fix to the library, so it now lives in the fork (its `FORK.md`, the two trapdoor rows), and the patch holds
+only Mindcraft-CE's vines.
 
 ## PVP 1.3.2
 
@@ -151,6 +129,9 @@ Modern enchantment components contain registry IDs and levels inside an
 by Mineflayer and prismarine-block, including stored book enchantments. This
 prevents enchanted mining tools from throwing during dig-time calculation and
 allows callers to distinguish Silk Touch from Fortune.
+
+`package.json` takes the package from this fork's own, `lantern-eight/prismarine-item` at tag `v1.18.0-int.1`
+(Java 26.4's items), and `patches/apply.js` applies the patch with the others.
 
 ## Prismarine-viewer 1.33.0
 

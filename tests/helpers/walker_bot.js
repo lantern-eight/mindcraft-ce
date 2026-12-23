@@ -41,8 +41,11 @@ export function walkerBot(world, options = {}) {
  * Runs the pathfinder's search to its end and returns the last result, with the route as a list of
  * "x,y,z" cells. The cells come from each step's `hash`, which keeps the cell the search chose; the
  * step's own x, y and z are rewritten afterwards into where the bot should stand.
+ *
+ * The search is given a minute, though it takes well under a second: its clock is the wall's, and with the five
+ * seconds a bot in the game gets, a busy machine ended searches that a test only asks for the route of.
  */
-export function planRoute(bot, movements, goal, { timeoutMs = 5000 } = {}) {
+export function planRoute(bot, movements, goal, { timeoutMs = 60_000 } = {}) {
     let last = null;
     for (const { result } of bot.pathfinder.getPathFromTo(movements, bot.entity.position, goal, { timeout: timeoutMs, tickTimeout: timeoutMs })) last = result;
     return { status: last.status, cost: last.cost, cells: last.path.map(step => step.hash), path: last.path, visited: last.visitedNodes };

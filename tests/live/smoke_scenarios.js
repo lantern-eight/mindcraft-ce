@@ -2,7 +2,7 @@
 // Live smoke test against a real server, on either edition (no model calls, free to run).
 //   node tests/live/smoke_scenarios.js [--edition=java|bedrock] [--port=55963]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The unit tests check that the bot is started the right way. This checks what only a server can: that the
 // bot gets in at all, and that the first things any skill leans on work there. It goes through the repo's

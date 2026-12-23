@@ -116,10 +116,11 @@ export function partnerOffset(name, state) {
 
 // Blocks that change with nobody touching them. Seeing one of these differ from memory is not news.
 const SELF_CHANGING = new Set(['grass_block', 'dirt', 'farmland', 'snow', 'snow_block', 'ice', 'frosted_ice', 'fire', 'soul_fire',
-    'water', 'lava', 'bubble_column', 'sand', 'red_sand', 'gravel', 'pointed_dripstone', 'sugar_cane', 'cactus', 'bamboo',
-    'kelp', 'kelp_plant', 'vine', 'cave_vines', 'cave_vines_plant', 'twisting_vines', 'weeping_vines', 'moss_carpet',
-    'pumpkin', 'melon', 'short_grass', 'tall_grass', 'fern', 'large_fern', 'sculk', 'sculk_vein', 'mycelium', 'podzol',
-    'budding_amethyst', 'powder_snow', 'sweet_berry_bush', 'chorus_plant', 'chorus_flower', 'dripstone_block']);
+    'water', 'lava', 'bubble_column', 'sand', 'red_sand', 'gravel', 'pointed_dripstone', 'icicle', 'brittle_ice',
+    'sugar_cane', 'cactus', 'bamboo', 'kelp', 'kelp_plant', 'vine', 'cave_vines', 'cave_vines_plant', 'twisting_vines',
+    'weeping_vines', 'moss_carpet', 'pumpkin', 'melon', 'short_grass', 'tall_grass', 'fern', 'large_fern', 'sculk',
+    'sculk_vein', 'mycelium', 'podzol', 'budding_amethyst', 'powder_snow', 'sweet_berry_bush', 'chorus_plant',
+    'chorus_flower', 'dripstone_block', 'sulfur_spike']);
 
 /**
  * Does this block grow, spread, flow, fall or burn by itself? Crops, saplings, leaves, grass, snow, fire,
@@ -137,12 +138,14 @@ export function changesByItself(name) {
 // Blocks that turn up in an empty cell with nobody placing them: they grow there, fall there, flow there,
 // form there or are laid there. A tree's logs are among them, since a sapling grows into a tree.
 const APPEARS_BY_ITSELF = new Set(['sand', 'red_sand', 'gravel', 'suspicious_sand', 'suspicious_gravel', 'pointed_dripstone',
+    'icicle', 'brittle_ice',
     'snow', 'ice', 'frosted_ice', 'fire', 'soul_fire', 'water', 'lava', 'bubble_column', 'sugar_cane', 'cactus', 'bamboo',
     'bamboo_sapling', 'kelp', 'kelp_plant', 'seagrass', 'tall_seagrass', 'vine', 'cave_vines', 'cave_vines_plant',
     'twisting_vines', 'twisting_vines_plant', 'weeping_vines', 'weeping_vines_plant', 'glow_lichen', 'moss_carpet',
     'pumpkin', 'melon', 'short_grass', 'tall_grass', 'fern', 'large_fern', 'sweet_berry_bush', 'chorus_plant',
     'chorus_flower', 'brown_mushroom_block', 'red_mushroom_block', 'bee_nest', 'turtle_egg', 'frogspawn', 'sculk_vein',
-    'big_dripleaf', 'big_dripleaf_stem', 'small_dripleaf', 'hanging_roots', 'spore_blossom', 'pale_hanging_moss']);
+    'big_dripleaf', 'big_dripleaf_stem', 'small_dripleaf', 'hanging_roots', 'spore_blossom', 'pale_hanging_moss',
+    'sulfur_spike']);
 // What lava leaves where it meets water, so a cell that held either may hold one of these with nobody by.
 const LAVA_MADE = new Set(['stone', 'cobblestone', 'obsidian', 'basalt']);
 const FLUIDS = new Set(['water', 'lava', 'bubble_column']);

@@ -16,6 +16,10 @@
 //
 // `turn_speed` (in the fair-play policy) is degrees a second, or "instant" for mineflayer's own way. The
 // pacer is put on either way; at "instant" it passes every look straight on.
+//
+// It also keeps the keys that keep a standing bot where it is: sneak on a ladder through a turn, and sneak at
+// an edge while the bot slides to a stop with no key held.
+import { Vec3 } from 'vec3';
 import { CONTROL, LOOK } from '../body/points.js';
 
 export const CONTROLLER_DEGREES_PER_SECOND = 180;
@@ -35,6 +39,13 @@ const HEADING_FRESH_MS = 120;
 // degrees): eight ways, as a keyboard gives, each within 22.5 degrees of the way it means to go.
 const KEY_SHARE = Math.cos(67.5 * Math.PI / 180);
 const MOVES = ['forward', 'back', 'left', 'right', 'sprint'];
+// A body with no key held slides on with the speed it has: each tick on the ground leaves a little over half of
+// it, so the whole slide is about 2.2 times the next tick's move. Three times is past where it ends.
+const SLIDE = 3;
+const HALF_WIDTH = 0.3;
+// A fall of this many blocks does no harm.
+const SAFE_FALL = 3;
+const MOVE_KEYS = ['forward', 'back', 'left', 'right', 'jump'];
 // What a player stays put on by holding sneak: a ladder and the vines. Scaffolding is left out, as sneaking on it
 // goes down. The names are the same on both editions.
 const HELD_BY_SNEAKING = new Set(['ladder', 'vine', 'twisting_vines', 'twisting_vines_plant', 'weeping_vines',
@@ -96,7 +107,7 @@ export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => s
     const held = control => Boolean(bot.getControlState?.(control) ?? bot.controlState?.[control]);
     const hangs = entity => !entity.onGround && !entity.isInWater && typeof bot.blockAt === 'function'
         && HELD_BY_SNEAKING.has(bot.blockAt(entity.position.floored())?.name)
-        && !['forward', 'back', 'left', 'right', 'jump', 'sneak'].some(held);
+        && ![...MOVE_KEYS, 'sneak'].some(held);
     const holdOn = entity => {
         if (holdingOn || !canPress() || !hangs(entity)) return;
         holdingOn = true;
@@ -105,7 +116,42 @@ export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => s
     const letGo = ({ now = false } = {}) => {
         if (!holdingOn || (turning > 0 && !now)) return;
         holdingOn = false;
-        if (canPress()) press('sneak', Boolean(asked.sneak));
+        if (canPress()) press('sneak', Boolean(asked.sneak) || onLip);
+    };
+
+    // A bot whose keys are let go is not standing yet: from a sprint it slides a third of a block more. The keys
+    // are let go while a jump waits for the turn (below), and whenever the pathfinder drops its path to plan
+    // another, which it does many times a minute. Landing from a run on the last block before a cliff, with the
+    // keys let go for one or the other, bots slid off the block and fell 45. A player who stops at an edge holds
+    // sneak, which keeps a body on its block. So, sliding on the ground with no key held, the bot holds sneak
+    // wherever its whole footprint, at the end of the slide, is not over floor: a floor within a fall that does
+    // no harm counts, so a step down a hillside is not an edge. It lets go when it stands or a key is pressed.
+    // On open ground, which is most stops, no key is touched.
+    let onLip = false;                // sneak pressed by the pacer to stay on the block it slides on
+    const floorUnder = (x, y, z) => {
+        const below = Math.floor(y - 0.001);
+        for (const cx of new Set([Math.floor(x - HALF_WIDTH), Math.floor(x + HALF_WIDTH)])) {
+            for (const cz of new Set([Math.floor(z - HALF_WIDTH), Math.floor(z + HALF_WIDTH)])) {
+                let floor = false;
+                for (let down = 0; down <= SAFE_FALL && !floor; down++) floor = bot.blockAt(new Vec3(cx, below - down, cz))?.boundingBox === 'block';
+                if (!floor) return false;
+            }
+        }
+        return true;
+    };
+    const holdLip = on => {
+        if (on === onLip) return;
+        onLip = on;
+        press('sneak', on || holdingOn || Boolean(asked.sneak));
+    };
+    const guardEdge = () => {
+        const entity = bot.entity;
+        if (!canPress()) return;
+        if (stopped || typeof bot.blockAt !== 'function' || !entity?.onGround || entity.isInWater || MOVE_KEYS.some(held)) return holdLip(false);
+        const vx = entity.velocity?.x || 0, vz = entity.velocity?.z || 0;
+        if (vx === 0 && vz === 0) return holdLip(false);
+        const { x, y, z } = entity.position;
+        holdLip(!floorUnder(x + vx * SLIDE, y, z + vz * SLIDE));
     };
 
     // `step` is one step of a turn: the rest of the look, guards and all.
@@ -188,13 +234,17 @@ export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => s
         // While it steers, a movement key asked for between ticks (a reflex's walk sets its keys on its
         // own clock) is steered at once too, or it would hold forward and back together until the tick.
         if (steering && MOVES.includes(control)) return steer();
-        return next(control, state);
+        return next(control, state || (control === 'sneak' && onLip));
     });
     const putBack = () => {
         if (!steering) return;
         steering = false;
         for (const control of MOVES) press(control, Boolean(asked[control]));
-        if (jumpWaits) press('jump', Boolean(asked.jump));
+        // A jump that waited is the walk's, and is put back only while the walk still holds forward. The
+        // pathfinder dropping its path lets go of the keys one at a time, forward first: put back then, with
+        // the jump still asked for, the key was pressed for an instant, and a press queues a jump that letting
+        // go does not take back. The bot, stopped at the lip of a block, jumped with no key held and drifted off.
+        if (jumpWaits) press('jump', Boolean(asked.jump) && Boolean(asked.forward));
         jumpWaits = false;
     };
     const steer = () => {
@@ -217,6 +267,8 @@ export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => s
         jumpWaits = wait;
     };
     if (ticks) ctx.listen(bot, 'physicsTick', steer);
+    // After the keys are steered: the keys it reads are the ones the next move is made with.
+    if (ticks) ctx.listen(bot, 'physicsTick', guardEdge);
 
     return {
         /**
@@ -229,7 +281,7 @@ export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => s
         stop() {
             stopped = true;
             letGo({ now: true });
-            if (canPress()) putBack();
+            if (canPress()) { holdLip(false); putBack(); }
         },
     };
 }

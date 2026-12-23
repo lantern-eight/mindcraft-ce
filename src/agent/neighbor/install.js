@@ -32,7 +32,7 @@ import { compileArea, createProtector } from './protect.js';
 import { createGrants, takeGrants } from './grants.js';
 import { installAreas } from './areas.js';
 import { scopeOf } from '../scope/scope.js';
-import { guardAttacks, guardBot, guardChests, guardGates, guardHazards, guardShots, shutBehind } from './enforce.js';
+import { guardAttacks, guardBot, guardChests, guardGates, guardHazards, guardShots, refusalError, shutBehind } from './enforce.js';
 import { createGateCloser } from './gates.js';
 import { createHazardRule } from './hazards.js';
 import { createMobRule } from './mobs.js';
@@ -326,7 +326,11 @@ function setupBuildRule(ctx, rules, { blockAt, javaName, edition }) {
     });
     guardBot(ctx, protector);
     // What another module asks of the rule: whether a block is someone's, and a say in it (farming's fields).
-    ctx.provide(PROTECTOR, { refusal: block => protector.refusal(block), permit: fn => protector.permit(fn) });
+    ctx.provide(PROTECTOR, {
+        refusal: block => protector.refusal(block),
+        words: block => { const reason = protector.refusal(block); return reason ? refusalError(block, reason).message : null; },
+        permit: fn => protector.permit(fn),
+    });
     // What world memory asks of the rules: whether a remembered block in the way is someone's, and whether a
     // block the bot just placed is to stay or to take down again.
     ctx.provide(BLOCK_OWNER, cell => protector.refusal({ name: cell.name, position: cell, rememberedAt: 0 }) ?? null);

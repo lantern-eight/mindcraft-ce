@@ -11,6 +11,9 @@ import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 import { lookBeforeSearch } from './search_look.js';
 import { sparedBy } from './mob_rule.js';
 import { chestRefusal } from './chest_rule.js';
+import { leftAloneNote } from './left_alone.js';
+// Fork hook: what a light set down in an ice cave does to the icicles over it (see the module).
+import { litIciclesNote } from './icicles.js';
 import { lookFirst, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, pitWayOut } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { ask } from '../framework/index.js';
@@ -1428,11 +1431,14 @@ function swingCooldown(bot) {
     return 270; // a fist
 }
 
-/** True when the bot could stand at a spot: floor under it, nothing solid or harmful in it. */
+/**
+ * True when the bot could stand at a spot: floor under it, nothing solid or harmful in it. Brittle ice is no
+ * floor to stand on: it cracks under whoever stays on it and gives way in under four seconds.
+ */
 function safeToStand(bot, pos) {
     const below = queryBlock(bot, pos.offset(0, -1, 0)), feet = queryBlock(bot, pos), head = queryBlock(bot, pos.offset(0, 1, 0));
     if (!below || !feet || !head) return false;
-    if (below.boundingBox !== 'block' || /magma|campfire|cactus/.test(below.name)) return false;
+    if (below.boundingBox !== 'block' || /magma|campfire|cactus|brittle_ice/.test(below.name)) return false;
     for (const b of [feet, head]) {
         if (b.boundingBox === 'block') return false;
         if (/lava|water|fire|cactus|berry|wither_rose|powder_snow|cobweb/.test(b.name)) return false;
@@ -2052,6 +2058,10 @@ export async function collectBlockResult(bot, blockType, num=1, exclude=null) {
             pickup: target => pickupNearbyItems(bot, target?.boundingBox !== 'empty'),
             afterBreak: () => autoLight(bot),
             liquid: block => useToolOnBlock(bot, 'bucket', block), exclude,
+            // Fork hook (docs/core-hooks.md, 86): with nothing to take, say so of a block that is there and was
+            // left alone, and why (left_alone.js).
+            whyNone: () => leftAloneNote(bot, world.getNearestBlocksWhere(bot, block => names.has(block.name), 64, 16)
+                .find(block => block.position && !movements.safeToBreak(block) && block.name !== 'obsidian'), movements),
         });
     } finally {
         reserveBlocks(bot, names, 1);
@@ -2369,7 +2379,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
             if (useDelay) { await new Promise(resolve => setTimeout(resolve, blockPlaceDelay)); }
             bot.chat('/setblock ' + Math.floor(x) + ' ' + Math.floor(y) + ' ' + Math.floor(z-1) + ' ' + blockType + '[part=head]');
         }
-        log(bot, `Used /setblock to place ${blockType} at ${target_dest}.`);
+        log(bot, `Used /setblock to place ${blockType} at ${target_dest}.${litIciclesNote(bot, blockType, target_dest)}`);
         return true;
     }
 
@@ -2479,7 +2489,12 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
         // too close
         let goal = new pf.goals.GoalNear(targetBlock.position.x, targetBlock.position.y, targetBlock.position.z, 2);
         let inverted_goal = new pf.goals.GoalInvert(goal);
-        bot.pathfinder.setMovements(new pf.Movements(bot));
+        // A step back is on foot. Left to itself the pathfinder also builds its way with the dirt and cobblestone
+        // in the bag, and a block of them set down beside the spot is one the bot was not asked to place.
+        const stepBack = new pf.Movements(bot);
+        stepBack.scafoldingBlocks = [];
+        stepBack.allow1by1towers = false;
+        bot.pathfinder.setMovements(stepBack);
         // With no way to step back, the block can't go in: say so like any other placement that can't be
         // made. A stop during the walk still stops the skill.
         try {
@@ -2499,6 +2514,23 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
     }
     // From where the bot now stands another side may be the one in view.
     ({ buildOffBlock, faceVec } = sideToPlaceAgainst(bot, target_dest, dirs, noSupport, actsWhenClicked, preferredDirs) ?? { buildOffBlock, faceVec });
+    // Fork hook: a hand reaches from the eye to the block it clicks, and the feet's distance to the spot above
+    // doesn't promise that: from 4.3 to 4.5 off on level ground the floor under the spot is 4.6 from the eye,
+    // and the click was refused for want of a step the bot never took. So it walks nearer until it reaches.
+    const handReach = editionOf(bot.registry).survivalReach().blocks;
+    for (const range of [3, 2]) {
+        if (!buildOffBlock || withinReach(bot, buildOffBlock, handReach)) break;
+        const pos = targetBlock.position;
+        bot.pathfinder.setMovements(new pf.Movements(bot));
+        try {
+            await goToGoal(bot, new pf.goals.GoalNear(pos.x, pos.y, pos.z, range));
+        } catch (err) {
+            // No way nearer: the click goes from here, and what refuses it says why. A stop still stops the skill.
+            assertActionOwner(bot);
+            break;
+        }
+        ({ buildOffBlock, faceVec } = sideToPlaceAgainst(bot, target_dest, dirs, noSupport, actsWhenClicked, preferredDirs) ?? { buildOffBlock, faceVec });
+    }
     // A stair faces the way the bot looks as it clicks (stair_facing.js). With a facing asked for, the bot clicks
     // a side from where that look faces that way, walking round to such a spot when it isn't at one.
     const facing = item_name.endsWith('_stairs') ? desiredProperties.facing : undefined;
@@ -2525,7 +2557,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
     try {
         if (item_name.includes('bucket')) {
             if (!await useToolOnBlock(bot, item_name, buildOffBlock)) return false;
-            log(bot, `Placed ${blockType} at ${target_dest}.`);
+            log(bot, `Placed ${blockType} at ${target_dest}.${litIciclesNote(bot, item_name, target_dest)}`);
             return true;
         }
         else {
@@ -2557,14 +2589,15 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
             } finally {
                 if (sneak) bot.setControlState('sneak', false);
             }
-            log(bot, `Placed ${blockType} at ${target_dest}.`);
+            // Fork hook: a light among icicles brings them down; the one who asked is told (hook 88).
+            log(bot, `Placed ${blockType} at ${target_dest}.${litIciclesNote(bot, blockType, target_dest)}`);
             await new Promise(resolve => setTimeout(resolve, 200));
             return true;
         }
     } catch (err) {
         assertActionOwner(bot);
         if (desiredMatches(knownBlockAt(bot, target_dest))) {
-            log(bot, `Confirmed ${blockType} at ${target_dest} after placement feedback: ${err.message}.`);
+            log(bot, `Confirmed ${blockType} at ${target_dest} after placement feedback: ${err.message}.${litIciclesNote(bot, blockType, target_dest)}`);
             return true;
         }
         // a refusal can mean the item in hand is not really there, so check with the server before the next try
@@ -4171,7 +4204,8 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
     // known liquid. a cell the bot can't see, behind rock, is not taken for liquid: it shows once the cell beside it is open
     const isLiquid = (block) => !!block && (block.name === 'lava' || isWaterBlock(block));
     const isEmpty = (block) => block && block.boundingBox !== 'block' && !isLiquid(block);
-    const isGround = (block) => block && block.boundingBox === 'block' && !['magma_block', 'cactus', 'campfire', 'soul_campfire', 'pointed_dripstone'].includes(block.name);
+    // a spike is no ground: one hanging from a cave's roof hangs from the very cell a step digs last, and drops with it
+    const isGround = (block) => block && block.boundingBox === 'block' && !['magma_block', 'cactus', 'campfire', 'soul_campfire', 'pointed_dripstone', 'sulfur_spike', 'icicle', 'brittle_ice'].includes(block.name);
     const isGravity = (block) => !!block && /sand$|gravel|concrete_powder/.test(block.name);
     const sides = [new Vec3(0, 1, 0), new Vec3(0, -1, 0), new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 0, 1), new Vec3(0, 0, -1)];
     const horizSides = [new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 0, 1), new Vec3(0, 0, -1)];
@@ -5879,7 +5913,7 @@ function aimFrom(bot, eye, source_pos) {
 
 function bucketVantages(bot, source_pos) {
     const HURTS = ['fire', 'soul_fire', 'lava', 'water', 'bubble_column', 'sweet_berry_bush', 'wither_rose', 'powder_snow', 'cobweb', 'cactus'];
-    const BAD_FLOOR = ['magma_block', 'cactus', 'campfire', 'soul_campfire'];
+    const BAD_FLOOR = ['magma_block', 'cactus', 'campfire', 'soul_campfire', 'brittle_ice']; // brittle ice gives way under whoever stands on it
     const open = (block) => block && block.boundingBox === 'empty' && !HURTS.includes(block.name) && block._properties?.waterlogged !== true;
     const shallow = (block) => { const level = editionOf(bot.registry).liquidLevel(block); return mc.javaNameOf(block?.name ?? '') === 'water' && level > 0 && level < 8; }; // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
     const found = [];

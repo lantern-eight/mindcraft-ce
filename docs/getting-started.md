@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- [Minecraft Java Edition](https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc) 26.3, or Bedrock Edition 1.26.70 from the `framework-bedrock` branch ([Bedrock Edition](bedrock.md)). Native vision screenshots need a viewer-supported 1.21.x server, up to 1.21.4.
+- [Minecraft Java Edition](https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc) 26.4, or Bedrock Edition 1.26.70, with `minecraft_edition` set to `"bedrock"` ([Bedrock Edition](bedrock.md)). Native vision screenshots need a viewer-supported 1.21.x server, up to 1.21.4.
 - [Node.js](https://nodejs.org/) 22 (v22.13 or newer).
 - A model from a [supported provider](models.md). The default profile uses the Andy API; local Ollama and LM Studio are also supported. You only need credentials when your provider requires them.
 
@@ -27,7 +27,7 @@ npm install
 Vision and the browser viewer need packages that are an optional install; `npm install --omit=optional` leaves them out if you do not use either.
 
 ### Open a world
-Start a Java server, or open a world to LAN. Set `host`, `port` and `auth` in `settings.js` to match. `minecraft_version` defaults to `26.3`; set it to your server's version or `"auto"` if needed. A LAN world's port can change every time you open it.
+Start a Java server, or open a world to LAN. Set `host`, `port` and `auth` in `settings.js` to match. `minecraft_version` defaults to `26.4`; set it to your server's version or `"auto"` if needed. A LAN world's port can change every time you open it.
 
 ### Start the bot
 ```bash

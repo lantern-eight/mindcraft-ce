@@ -2,7 +2,7 @@
 // Mindcraft's stock skills, one at a time, on a real server of either edition (no model calls, free to run).
 //   node tests/live/skills_scenarios.js [--edition=java|bedrock] [--port=55964] [--only=useDoor,goToBed]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js). `--only=` runs the scenes whose names start
+// needs Docker (stage.js). `--only=` runs the scenes whose names start
 // with one of the words given.
 //
 // The skills were written for Java Edition and there is one copy of them. This calls each the way the

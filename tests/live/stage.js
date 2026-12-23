@@ -4,8 +4,7 @@
 // console. A script written on it is one set of scenes, run on Java Edition or on Bedrock Edition:
 //   node tests/live/<script>.js [--edition=java|bedrock]
 // MC_TEST_EDITION names the edition when the flag is left out (tests/live/fleet.js sets it), Java if neither
-// does. On Bedrock a script runs on the `bedrock` branch's libraries, and tests/live/bedrock_fixture.js says how
-// its server is found.
+// does. tests/live/bedrock_fixture.js says how a Bedrock script's server is found.
 //
 // Both editions make the same flat world: grass on two blocks of dirt on bedrock, the grass's top at one height
 // everywhere. A scene is written in the world's own coordinates on that ground, and built with console lines
@@ -17,6 +16,7 @@ import { once } from 'node:events';
 import Vec3 from 'vec3';
 import { delay, waitFor } from './vanilla_fixture.js';
 import { watchCommands } from '../helpers/command_watch.js';
+import { consoleQuestions } from '../helpers/console_questions.js';
 
 export { delay, waitFor };
 
@@ -35,10 +35,11 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  *   `dropIn(bot, x, y, z)`;
  *   `block(name, states)`;
  *   `keepLoaded`, `letGo`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`, `noRandomTicks`,
- *   `summonStill`, `summonArcher`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
+ *   `summonStill`, `summonArcher`, `summonFrostbite`, `wear`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
  *   `summonVillager`, `summonGrown`, `summonOwned`, `door`, `bed`, `sign`, `doubleChest`, `summon`, `summonTogether`, `litCreeper`,
  *   `hitBy`, `hurt`, `healing`, `onBlast`, `onShieldBlock`;
- *   `putInSlot`, `contents` and `writeSign`, for what a container holds and what a sign says
+ *   `putInSlot`, `contents` and `writeSign`, for what a container holds and what a sign says;
+ *   `blockIs`, whether a block is of a kind as the server says (Java only so far)
  */
 /** The height a player's feet are at on the flat world's grass, on either edition. */
 export const GROUND_Y = -60;
@@ -81,6 +82,8 @@ const BEDROCK_BLOCKS = {
     sweet_berry_bush: ({ age }) => `sweet_berry_bush ["growth"=${age}]`,
     campfire: ({ lit }) => `campfire ["extinguished"=${!lit}]`,
     snow: ({ layers }) => `snow_layer ["height"=${layers - 1}]`,
+    // A spike hangs or stands by a bit there, and its thickness goes by the dripstone's name.
+    icicle: ({ vertical_direction, thickness = 'tip' }) => `icicle ["hanging"=${vertical_direction === 'down'},"dripstone_thickness"="${thickness}"]`,
     farmland: ({ moisture }) => `farmland ["moisturized_amount"=${moisture}]`,
     // A crop's age is its growth there, counted 0 to 7 for every crop: beetroot's four ages are spread over it.
     wheat: ({ age }) => `wheat ["growth"=${age}]`,
@@ -152,6 +155,7 @@ async function javaStage(port) {
     const { GAME_VERSION } = await import('../helpers/game_version.js');
     const server = await vanillaFixture(port);
     const cmd = server.command;
+    const ask = consoleQuestions({ log: () => server.log, send: cmd, waitFor });
     const commands = new Map(); // each bot that joined: the commands it has sent (command_watch.js)
     const chats = new Map(); // and the chat lines it has sent
     return {
@@ -259,20 +263,25 @@ async function javaStage(port) {
          * `{ name, count, key }` or null for each of its slots. Two stacks with one `key` are the same thing; a
          * worn tool has another than a new one. A Java console reads any block the server has loaded and tells
          * no number of slots, so `slots` says how many the block has; each half of a double chest is a block
-         * of its own.
+         * of its own. Throws with the code NO_CONTAINER when the block there holds nothing by its kind, or the
+         * server has not loaded it.
          */
         async contents(bot, x, y, z, { slots = 27 } = {}) {
-            const mark = server.log.length;
-            await cmd(`data get block ${x} ${y} ${z} Items`);
-            const answer = /has the following block data: (.*)/;
-            await waitFor(() => answer.test(server.log.slice(mark)), 5000, () => `no answer about the block at ${x}, ${y}, ${z}: ${server.log.slice(mark)}`);
+            const [answer, items] = await ask(`data get block ${x} ${y} ${z} Items`,
+                /has the following block data: (.*)|is not a block entity|Found no elements matching|is not loaded/);
+            if (items === undefined) throw Object.assign(new Error(`no container at ${x}, ${y}, ${z}: the server says "${answer}"`), { code: 'NO_CONTAINER' });
             const held = new Array(slots).fill(null);
-            for (const entry of printedItems(server.log.slice(mark).match(answer)[1])) {
+            for (const entry of printedItems(items)) {
                 const name = entry.match(/id: "minecraft:([a-z0-9_]+)"/)[1];
                 const extra = printedComponents(entry);
                 held[Number(entry.match(/Slot: (\d+)b/)[1])] = { name, count: Number(entry.match(/count: (\d+)/)?.[1] ?? 1), key: extra ? `${name}#${extra}` : name };
             }
             return held;
+        },
+        /** Whether the block in a cell is of a kind, as the server says. A cell the server has not loaded is not. */
+        async blockIs(x, y, z, name) {
+            const [, result] = await ask(`execute if block ${x} ${y} ${z} ${name}`, /Test (passed|failed)|is not loaded/);
+            return result === 'passed';
         },
         /** Stands a sign in a cell, facing south, with one line written on its front. */
         async writeSign(bot, x, y, z, text) {
@@ -282,6 +291,18 @@ async function javaStage(port) {
         async summonArcher(x, y, z) {
             await cmd(`summon skeleton ${x} ${y} ${z} {PersistenceRequired:1b,equipment:{head:{id:"minecraft:leather_helmet",count:1},mainhand:{id:"minecraft:bow",count:1}}}`);
         },
+        /**
+         * Summons a frostbite (Java Edition 26.4), in a leather helmet as the archer is: it burns in daylight as
+         * a zombie does. With `iceBalls` it holds a stack of them and throws; without, it fights by hand, as a
+         * plain summon does. Answers false where the game has no frostbite.
+         */
+        async summonFrostbite(x, y, z, { iceBalls = false } = {}) {
+            const hand = iceBalls ? ',mainhand:{id:"minecraft:ice_ball",count:16}' : '';
+            await cmd(`summon frostbite ${x} ${y} ${z} {PersistenceRequired:1b,equipment:{head:{id:"minecraft:leather_helmet",count:1}${hand}}}`);
+            return true;
+        },
+        /** Puts a piece of armor on a player (`slot`: head, chest, legs or feet), in place of what was there. */
+        async wear(name, slot, item) { await cmd(`item replace entity ${name} armor.${slot} with ${item}`); },
         /** Sets off a creeper's blast at a spot, a second on. It breaks no blocks. */
         async blast(x, y, z) { await cmd(`summon creeper ${x} ${y} ${z} {Fuse:1s,ignited:1b,ExplosionRadius:0b,NoAI:1b}`); },
         /**
@@ -471,11 +492,17 @@ async function bedrockStage() {
             await cmd(`setblock ${x + 1} ${y} ${z} chest`);
         },
         async giveEffect(name, effect, seconds, level = 0) { await cmd(`effect ${name} ${effect} ${seconds} ${level} true`); },
+        // Bedrock has no frostbite (1.26.70).
+        async summonFrostbite() { return false; },
+        async wear(name, slot, item) { await cmd(`replaceitem entity ${name} slot.armor.${slot} 0 ${item}`); },
         // A tool's data value is how worn it is.
         async giveWorn(name, item, damage) { await cmd(`give ${name} ${item} 1 ${damage}`); },
         async putInSlot(x, y, z, slot, item, count = 1, { damage = 0 } = {}) {
             await cmd(`replaceitem block ${x} ${y} ${z} slot.container ${slot} ${item} ${count} ${damage}`, 150);
         },
+        // A Bedrock console takes a line and gives nothing back, so there is no asking it what a block is: a
+        // scene that needs to know has a bot of its own look.
+        async blockIs() { throw new Error('stage.js cannot ask a Bedrock console what a block is yet'); },
         // A Bedrock console can't read a container. It is opened by hand instead, with the hands the bot joined
         // with: what a container shows as it opens is what the server says is in it. The opening goes round
         // whatever a script has wrapped the bot's own with, so the bot learns nothing from it. A double chest

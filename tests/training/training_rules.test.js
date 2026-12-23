@@ -2,7 +2,7 @@
 // Training traces: which endpoints' replies may be used to train a model, and how an address is labelled.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hostOf, labelAddress, trainingUseOf } from '../../src/agent/training/index.js';
+import { hostOf, labelAddress, ruleProblem, trainingUseOf } from '../../src/agent/training/index.js';
 
 const model = (prefix, fields = {}) => Object.assign(new (class { static prefix = prefix; })(), fields);
 
@@ -52,6 +52,16 @@ test('the built-in rules name the providers whose terms restrict training on the
     assert.equal(trainingUseOf({ provider: 'openai', model: 'open-model', host: 'local' }).trainingUse, 'unknown');
 });
 
+test('the built-in rules leave the makers\' open-weight models unknown, on whoever\'s host', () => {
+    const use = (provider, model, host) => trainingUseOf({ provider, model, host }).trainingUse;
+    for (const model of ['openai/gpt-oss-120b', 'openai/gpt-oss-20b-Turbo', 'google/gemma-4-31B-it', 'google/medgemma-27b-it'])
+        assert.equal(use('deepinfra', model, 'api.deepinfra.com'), 'unknown', model);
+    for (const model of ['openai/gpt-x', 'google/gemini-x', 'anthropic/claude-x'])
+        assert.equal(use('deepinfra', model, 'api.deepinfra.com'), 'not_allowed', model);
+    // Google's own API has its terms whichever model it serves.
+    assert.equal(use('google', 'gemma-4-31b-it', 'generativelanguage.googleapis.com'), 'not_allowed');
+});
+
 test('the user\'s rules are asked first, and every field a rule gives must match', () => {
     const rules = [
         { rule: 'my-local-models', provider: 'ollama', host: 'local', model: 'open-*', trainingUse: 'allowed' },
@@ -67,4 +77,14 @@ test('the user\'s rules are asked first, and every field a rule gives must match
     // A rule that names nothing, or gives no real answer, is passed over.
     assert.equal(trainingUseOf({ provider: 'vllm', model: 'm', host: 'local' }, rules).trainingUse, 'unknown');
     assert.equal(trainingUseOf({ provider: 'vllm', model: 'm', host: 'local' }, 'not a list').trainingUse, 'unknown');
+});
+
+test('a rule that can\'t be used says what is wrong with it', () => {
+    assert.equal(ruleProblem({ rule: 'mine', model: 'open-*', trainingUse: 'allowed' }), null);
+    assert.equal(ruleProblem({ host: 'local', trainingUse: 'not_allowed' }), null, 'a rule needs no name');
+    assert.match(ruleProblem({ model: 'open-*', trainingUse: 'allow' }), /trainingUse is "allow"/);
+    assert.match(ruleProblem({ model: 'open-*' }), /trainingUse is undefined/);
+    assert.match(ruleProblem({ rule: 'mine', trainingUse: 'allowed' }), /names no provider, host or model/);
+    assert.match(ruleProblem({ provider: 7, model: 'open-*', trainingUse: 'allowed' }), /provider is not text/);
+    for (const none of [null, 'allowed', []]) assert.match(ruleProblem(none), /not an object/);
 });

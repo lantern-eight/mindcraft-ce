@@ -219,3 +219,48 @@ test('a fight takes the next mob it may hit, past one it leaves alone', async t 
   await fightMelee(bot, { first: 3, see: id => (id === 3 ? named : wild), foes: () => [named, wild], stop: () => ++beats > 2 });
   assert.deepEqual(did, ['swing 4']);
 });
+
+test('a frostbite holding ice balls is run up to before the first swing, and fought like any mob once it has come to blows', async () => {
+    // It throws until the bot is within 3 blocks, and again from 5: a swing from the end of the bot's reach, 3 to
+    // the near side of its body, would leave it throwing.
+    const { bot, did, keys } = fighter();
+    let x = 3.7, beats = 0; // 3.2 off, feet to feet: 2.9 to its near side
+    const thrower = () => ({ id: 5, name: 'frostbite', heldItem: { name: 'ice_ball' }, position: new Vec3(x, 64, 0.5), width: 0.6, height: 1.95 });
+    const seen = [];
+    await fightMelee(bot, { first: 5, see: thrower, stop: () => {
+        beats++;
+        seen.push({ x, forward: keys.forward, sprint: keys.sprint, swings: did.length });
+        if (beats === 4) x = 3.3;         // 2.8 off: it has come to blows
+        if (beats === 8) x = 5.0;         // knocked back to 4.5: still by hand, and walked after, not sprinted
+        if (beats === 12) x = 6.0;        // 5.5 off: throwing again
+        return beats > 14;
+    } });
+    assert.equal(seen[3].swings, 0, 'no swing from 3.2 off');
+    assert.equal(seen[3].forward && seen[3].sprint, true, 'but a sprint at it');
+    assert.ok(seen[7].swings >= 1, 'swung at once within 3');
+    assert.deepEqual([seen[11].forward, seen[11].sprint], [true, false], 'walked after while it fights by hand');
+    assert.deepEqual([seen[14].forward, seen[14].sprint], [true, true], 'sprinted at once it throws again');
+    // With empty hands it is a zombie: swung at from the end of the reach.
+    const other = fighter();
+    beats = 0;
+    await fightMelee(other.bot, { first: 5, see: () => ({ ...thrower(), heldItem: null, position: new Vec3(3.7, 64, 0.5) }), stop: () => ++beats > 2 });
+    assert.deepEqual(other.did, ['swing 5']);
+});
+
+test('a mob that steps out of reach while the head turns to it is gone after, not swung at, and the fight goes on', async () => {
+    const { bot, did } = fighter();
+    let x = 3.6, beats = 0; // in reach when the turn begins
+    const zombie = () => ({ id: 3, name: 'zombie', position: new Vec3(x, 64, 0.5), width: 0.6, height: 1.95 });
+    bot.lookAt = async () => { if (beats === 1) x = 4.4; };
+    bot.attack = target => {
+        if (target.position.x > 3.8 || x > 3.8) throw new Error("You can't reach the zombie: it is 3.6 blocks away and you can reach 3.");
+        did.push(`swing ${target.id}`);
+    };
+    const outcome = await fightMelee(bot, { first: 3, see: zombie, stop: () => {
+        beats++;
+        if (beats === 3) x = 3.0;
+        return beats > 4;
+    } });
+    assert.equal(outcome.ended, 'stopped');
+    assert.deepEqual(did, ['swing 3'], 'swung at once it is back in reach');
+});

@@ -8,7 +8,7 @@ import settings from '../src/agent/settings.js';
 import { loadGameData as loadJavaData } from './helpers/game_data.js';
 import { GAME_VERSION as VERSION } from './helpers/game_version.js';
 
-// skills.js reads block names from Java's game data, on either branch; the tool is offered with building_tools.
+// skills.js reads block names from Java's game data, whatever settings.js says; the tool is offered with building_tools.
 async function loadGameData() {
     await loadJavaData();
     settings.building_tools = true;

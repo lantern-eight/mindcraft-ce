@@ -3,7 +3,7 @@
 // animals, or bring lava, fire or TNT near either (no model calls, free to run).
 //   node tests/live/neighbor_scenarios.js [--edition=java|bedrock] [--port=55939] [--only=<regex>]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The scenes put a player's build in the bot's way (a plank wall, a dirt wall it watched go up, a log cabin
 // beside a tree, planks put across a corridor it walked, walls the bot built itself, for a player or across its
@@ -121,9 +121,12 @@ try {
     const buildFor = async (player, name, cells) => {
         agent.taskAgent = { is_running: true, source: player };
         try {
-            return await act('test:build', async () => {
-                for (const [x, y, z] of cells) await skills.placeBlock(bot, name, x, y, z);
+            // Where each block was placed from goes with the answer: a wall came out short once, and nothing said why.
+            const from = [];
+            const built = await act('test:build', async () => {
+                for (const [x, y, z] of cells) { await skills.placeBlock(bot, name, x, y, z); from.push(`${bot.entity.position} yaw ${bot.entity.yaw.toFixed(2)}`); }
             }, 3);
+            return { ...built, from };
         } finally { delete agent.taskAgent; }
     };
 
@@ -233,7 +236,7 @@ try {
         const wall = [];
         for (const y of [70, 71]) for (const z of [-1, 0, 1]) wall.push([-3, y, z]);
         const built = await buildFor('Steve', 'oak_log', wall);
-        assert.deepEqual(missing('oak_log', [-3, 70, -1], [-3, 71, 1]), [], `the wall was built: ${built.text}`);
+        assert.deepEqual(missing('oak_log', [-3, 70, -1], [-3, 71, 1]), [], `the wall was built: ${built.text}\nplaced from: ${built.from.join(' | ')}`);
         await waitFor(() => wall.every(([x, y, z]) => agent.worldMemory?.tagOf(x, y, z) === 'kept'), 5000,
             () => `memory has the wall tagged ${wall.map(([x, y, z]) => agent.worldMemory?.tagOf(x, y, z)).join(',')}`);
         assert.equal(agent.worldMemory.ownerOf(-3, 71, 0), 'Steve', 'kept for the player who asked');
@@ -537,8 +540,9 @@ try {
         try { await agent.handleMessage('Steve', '!allowHunt cow'); } finally { agent.openChat = openChat; }
         assert.match(said[0] ?? '', /^Okay, Steve: I may hunt 1 fenced-in cow in the next 10 minutes/);
         const hunt = await act('test:attack', () => skills.attackNearest(bot, 'cow'), 2);
-        assert.match(hunt.text, /Successfully killed cow/, hunt.text);
         const left = [alive('cow', 0, 5), alive('cow', 0, 7)].filter(Boolean).length;
+        // "Lost sight of cow" came once with nothing to say whether the cow had died: so what is left, and what is known.
+        assert.match(hunt.text, /Successfully killed cow/, `${hunt.text} Left in the pen: ${left}; the cows it knows of: ${JSON.stringify(cowsKnown())}; the bot at ${bot.entity.position}, yaw ${bot.entity.yaw.toFixed(2)}`);
         assert.equal(left, 1, 'one cow was let, and one is left');
         // The hunt leaves the bot facing wherever the kill and the pickup took it; seeing narrowly, it knows of the
         // cow left only once it looks into the pen again, as it did before the first try.

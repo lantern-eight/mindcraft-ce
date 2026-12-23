@@ -21,6 +21,9 @@
 //     draw, so there a skeleton's shots come with no tell, and the bot meets archers as before.
 //   - **Up until the arrow lands.** The draw ends as the arrow is loosed, and the arrow is still on its way:
 //     half a second at most across an archer's range. The shield stays up that long after the draw ends.
+//   - **Against a thrower with no tell, while it comes.** A frostbite throws its ice balls with nothing to
+//     see first, too often to move between throws. The shield is up while one comes nearer, and comes down
+//     for a few seconds when it doesn't: the bot goes to it or gets out of its range (STEADY below).
 //   - **Only when it covers every archer.** A shield covers the side it faces. With archers aiming from two
 //     sides, facing one turns the bot's back to the other, and it never closes on either: in the arena two
 //     skeletons on either side of the bot cost it 16 damage round its shield. Then it fights on unshielded,
@@ -45,6 +48,14 @@ const COVER_DEGREES = 60;           // archers within this of the one faced are 
 const OFF_HAND_SLOT = 45;           // mineflayer's slot for the off-hand, on both editions
 // Mobs whose attacks a shield doesn't stop.
 const UNBLOCKED = new Set(['witch']);
+// Mobs that throw with no tell: about to loose a shot all the while they have a target (isDrawing). A frostbite
+// throws an ice ball every second or two and walks up to its target meanwhile. A bot that only stands with its
+// shield up would stand for as long as one that can't reach it goes on throwing, so the shield is held against
+// such a mob while it comes nearer, and when it has come no nearer for STANDS_MS the shield stays down for
+// MOVES_MS: time for the fight to close with it, or for a move away to get out of its range.
+const STEADY = new Set(['frostbite']);
+export const STANDS_MS = 4000;
+export const MOVES_MS = 3000;
 
 /**
  * Settings the fight arena may change to measure them (tests/live/fight_arena.js). Not a player's setting:
@@ -89,14 +100,25 @@ export function shotComing(mobs, at) {
 
 /**
  * What to hold the shield up against, step by step: the mob about to shoot, and for a moment after its
- * draw ends, the same mob, whose arrow is on its way.
+ * draw ends, the same mob, whose arrow is on its way. A thrower with no tell (STEADY) only while it comes nearer.
  * @param {() => number} [now]
  * @returns {(coming: object|null) => number|null} given the mob shotComing found now (or null), the id of the
  *     mob to block now, or null
  */
 export function shotWindow(now = Date.now) {
     let last = null, until = -Infinity;
+    let steady = null; // the thrower with no tell stood against: {id, nearest, nearerAt, movesUntil}
     return coming => {
+        if (coming && STEADY.has(coming.name)) {
+            if (steady?.id !== coming.id) steady = { id: coming.id, nearest: coming.distance, nearerAt: now(), movesUntil: -Infinity };
+            if (now() < steady.movesUntil) coming = null;
+            else if (coming.distance <= steady.nearest - 1) { steady.nearest = coming.distance; steady.nearerAt = now(); }
+            else if (now() - steady.nearerAt >= STANDS_MS) {
+                // It isn't coming: the bot moves for a while, and what it stands against after is counted afresh.
+                steady = { id: coming.id, nearest: Infinity, nearerAt: now() + MOVES_MS, movesUntil: now() + MOVES_MS };
+                coming = null;
+            }
+        }
         if (coming) { last = coming.id; until = now() + AFTER_SHOT_MS; return last; }
         return now() < until ? last : null;
     };

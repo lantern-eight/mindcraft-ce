@@ -10,7 +10,7 @@ Mindcraft CE reads two files from the install directory:
 ## Connect to a world
 
 ```javascript title="settings.js"
-"minecraft_version": "26.3", // or a server version like "1.21.11", a Bedrock one like "1.26.70", or "auto"
+"minecraft_version": "26.4", // or a server version like "1.21.11", a Bedrock one like "1.26.70", or "auto"
 "host": "localhost",   // or a server address
 "port": 55916,         // a LAN world shows its port in chat when you open it
 "auth": "offline",     // "microsoft" for online servers, see Running

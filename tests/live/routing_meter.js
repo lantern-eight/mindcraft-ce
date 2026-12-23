@@ -53,7 +53,7 @@ function ring(x, z, radius, count) {
 }
 
 /**
- * The routes. Most are in the land seed 8091 makes (a route in another land names its `seed`): on Java 26.3, and nearly the same on Bedrock 1.26.60 (its heights at
+ * The routes. Most are in the land seed 8091 makes (a route in another land names its `seed`): on Java 26.3 and 26.4 (JAVA_LAND below), and nearly the same on Bedrock 1.26.60 (its heights at
  * every route end are within a block of Java's, snow and leaves aside). The first six are the kinds Cartography for
  * Mindcraft's own results use; they were found with tests/live/routing_scout.js, by the height and water along
  * every line through the land. The rest were found from the saved land's biomes and blocks. y is the ground's top at each end; the bot stands one above it, or in the lowest open place over that where an edition's ground stands higher. A tour is a set
@@ -62,6 +62,17 @@ function ring(x, z, radius, count) {
  * are the only ones whose land the route fits.
  */
 export const SEED = '8091';
+/**
+ * The Java versions whose land the routes are in. A seed's land can change with the game version, so a version
+ * is added here once every route has been read on its land: both ends, and the ground along the line. 26.4
+ * makes the ground 26.3 does: the same height at every end and at every eighth block of every line, with the
+ * same block to stand on at each end but one (the ravine's start is stone, where it was copper ore), and the
+ * same caves round the two cave routes. What stands on that ground is in other places: trees, leaf litter, ore,
+ * the patches of sand, gravel and clay, the spikes of a sulfur cave. And the village over the cave routes'
+ * land is not there on 26.4. So a trip on one version is not the same trip on the other, tree for tree, and
+ * results are compared within a version.
+ */
+export const JAVA_LAND = ['26.3', '26.4'];
 /** The seed whose land a route is in: its own (`seed`), or the first one's. */
 export const seedOf = route => route.seed ?? SEED;
 /** The routes a run makes on an edition: the ones named, or with none named, every route of the first land. */

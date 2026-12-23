@@ -94,7 +94,7 @@ export function soundSource(subject) {
 // enough are matched by it ("item" covers item frames, "experience" the orb and the bottle).
 const NOT_MOBS_BY_FIRST_WORD = ['player', 'generic', 'item', 'experience', 'arrow', 'fishing', 'firework', 'lightning',
     'boat', 'minecart'];
-const NOT_MOBS = new Set(['hostile', 'fish', 'painting', 'glow_item_frame', 'armor_stand', 'cushion', 'egg', 'snowball',
+const NOT_MOBS = new Set(['hostile', 'fish', 'painting', 'glow_item_frame', 'armor_stand', 'cushion', 'egg', 'snowball', 'ice_ball',
     'ender_pearl', 'ender_eye', 'splash_potion', 'lingering_potion', 'wind_charge', 'dragon_fireball', 'shulker_bullet',
     'evoker_fangs']);
 // Sounds named differently from the mob that makes them: a spelling of their own, a baby, or one variety of the mob.

@@ -22,6 +22,7 @@ Set a model in a [profile](profiles.md) with a provider and model name, such as 
 | `groq` | `GROQCLOUD_API_KEY` | `groq/<model>` |
 | `huggingface` | `HUGGINGFACE_API_KEY` | `huggingface/<model>` |
 | `novita` | `NOVITA_API_KEY` | `novita/<model>` |
+| `deepinfra` | `DEEPINFRA_API_KEY` | `deepinfra/<owner>/<model>` |
 | `openrouter` | `OPENROUTER_API_KEY` | `openrouter/<vendor>/<model>` |
 | `hyperbolic` | `HYPERBOLIC_API_KEY` | `hyperbolic/<model>` |
 | `vllm` | none | `vllm/<model>` |
@@ -42,6 +43,15 @@ The default profile can use the [Andy API](https://docs.mindcraft-ce.com/andy/) 
 - Cloud models reached through a signed-in local Ollama server still use `ollama/`.
 
 For the open Andy models to run locally, see [Andy models](andy.md).
+
+## DeepInfra
+
+[DeepInfra](https://deepinfra.com) hosts open-weight models from many makers. Name one as its catalog writes it,
+owner and all: `deepinfra/<owner>/<model>`. There is no default model, for chat or for embeddings.
+
+A model that reasons before it answers does so unless told otherwise, which costs output tokens and time on every
+request. `params` sets how much: `"params": { "reasoning_effort": "none" }` turns it off, and `low`, `medium` and
+`high` are the steps.
 
 ## Model objects
 
@@ -65,7 +75,7 @@ A `model` can be an object with an `api`, and optionally `model`, `url` and `par
 | `model` | Chat, and the default for every other role |
 | `code_model` | Writing code for `newAction` |
 | `vision_model` | Interpreting images |
-| `embedding` | Picking relevant examples (`andy`, `openai`, `azure`, `google`, `replicate`, `ollama`, `lmstudio`, `qwen`, `mistral`); `false` turns it off |
+| `embedding` | Picking relevant examples (`andy`, `openai`, `azure`, `google`, `replicate`, `ollama`, `lmstudio`, `qwen`, `mistral`, `deepinfra`); `false` turns it off |
 | `speak_model` | Voice, written `"{api}/{model}/{voice}"` or an object with `api`, `model`, `voice` and optional `url` (`openai` and `google`, or `"system"`) |
 
-Every API has a default model and URL, so those fields are optional. Unsupported embedding models fall back to simple word overlap, which works less well.
+Every API but `deepinfra` has a default model, and every API a default URL, so those fields are optional. Unsupported embedding models fall back to simple word overlap, which works less well.

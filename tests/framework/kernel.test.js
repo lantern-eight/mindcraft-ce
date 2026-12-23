@@ -209,6 +209,28 @@ test('what is attached inside a lifetime lives as long as that stretch: handlers
     assert.equal(emitter.listenerCount('hit'), 0);
 });
 
+test('listeners the kernel holds are not taken for a leak, and everyone else\'s still are', () => {
+    const bot = new EventEmitter();
+    const limit = bot.getMaxListeners();
+    const kernel = createKernel({});
+    kernel.load([
+        { name: 'busy', setup: ctx => { for (let i = 0; i < 8; i++) ctx.listen(bot, 'physicsTick', () => {}); ctx.listen(bot, 'time', () => {}); } },
+        { name: 'more', setup: ctx => { for (let i = 0; i < 6; i++) ctx.listen(bot, 'physicsTick', () => {}); } },
+    ]);
+    // Node warns once a count is over the limit: here the ten it allows are all left to others.
+    assert.equal(bot.listenerCount('physicsTick'), 14);
+    assert.equal(bot.getMaxListeners(), limit + 14, 'as many as the busiest event has, not one for every event');
+    kernel.remove('more');
+    assert.equal(bot.getMaxListeners(), limit + 8);
+    kernel.dispose();
+    assert.equal(bot.getMaxListeners(), limit, 'the limit is as it was');
+    const without = new EventEmitter().setMaxListeners(0);
+    const other = createKernel({});
+    other.load([{ name: 'one', setup: ctx => ctx.listen(without, 'x', () => {}) }]);
+    assert.equal(without.getMaxListeners(), 0, 'no limit stays none');
+    other.dispose();
+});
+
 test('a lifetime handler that throws stops the round with the module named; one that rejects is reported', async () => {
     const failures = [];
     const kernel = createKernel({ onFailure: error => failures.push(error.message) });

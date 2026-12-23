@@ -36,8 +36,12 @@ the bot knows only what it touches and sees now, has no `!recall`, and every wal
 Memory is kept per world and dimension, under `bots/<name>/memory/`. The Nether never mixes with the
 overworld, and one world's base is never looked for in another. A world is known by its seed, as the server
 shares it, not by the server's address, so a world opened to LAN keeps its memory though it gets a new port
-every session. The `world_id` setting names a world instead; only a server that hides its seed is told apart
-by its address. Memory saved by an older version, which went by the address, is carried over the first time
+every session. Java Edition 26.4 stopped sharing the seed: there a world is known by its spawn point and the
+server's host name or IP address, and where the spawn point is 0, 0, as in every flat world, by its port as well. So on
+26.4 a world is a new one to the bot after `/setworldspawn`, or when it is reached at another host. The
+`world_id` setting names a world instead, whatever the version; a server that hides its seed is told apart by
+its address. To keep what a bot remembers of a world that moves from 26.3 to 26.4, set `world_id` to the
+number in the name of its old memory folder: `-2016097814478765183` for `world_-2016097814478765183_overworld-...`. Memory saved by an older version, which went by the address, is carried over the first time
 the bot is in that world again, and the old folder is left as it was. Deleting the folder makes the bot
 forget.
 

@@ -3,7 +3,7 @@
 // reach, mobs in the air, a pack too big to fight on the ground, a slime underfoot (no model calls, free to run).
 //   node tests/live/combat_scenarios.js [--edition=java|bedrock] [--port=55936] [--only=<part of a scene's name>] [--stock]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The bot runs as an agent's modes run it, with no model behind it: under fair play (MC_TEST_FAIR=off for
 // none, live_view.js), with world memory and good-neighbor rules on, and with the threat reflexes unless
@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor } from './stage.js';
-import { fairPlaySettings, lookRound, LIVE_VIEW, LIVE_FAIR, faceExactly } from '../helpers/live_view.js';
+import { fairPlaySettings, lookRound, LIVE_VIEW, LIVE_FAIR, faceExactly, faceToward } from '../helpers/live_view.js';
 import { recorderOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
@@ -273,6 +273,9 @@ try {
         await stage.summonStill('phantom', 14.5, 76, 0.5);
         await waitFor(() => raw('phantom').length === 1, 5000);
         await stage.giveEffect('@e[type=phantom]', 'fire_resistance', 600, 0);
+        // An idle bot looks about, and may have turned from the phantom before it came: through a player's screen
+        // it had it in view for under a second, or not at all. The scene is about what it does on seeing one.
+        await faceToward(bot, raw('phantom')[0].position);
         await waitFor(() => held() === 'iron_sword', 10000, () => `holding ${held()}`);
         return {};
     });

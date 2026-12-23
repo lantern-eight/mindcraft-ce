@@ -72,6 +72,21 @@ test('every step down lands on ground, never a drop', async t => {
     }
 });
 
+test('a spike hanging under the roof of a cave is no ground to step down onto', async t => {
+    // A cave under the rock, its roof one block thick, a sulfur spike hanging from every block of the roof. The
+    // spike under a step's last cell hangs from that very cell: dug, the spike drops, and the bot after it.
+    const world = rock();
+    world.fill('air', [2, 2, -4], [12, 15, 4]);
+    for (let x = 2; x <= 12; x++) for (let z = -4; z <= 4; z++) world.set('sulfur_spike', x, 15, z);
+    const bot = minerAt(world);
+    underFairPlay(t, bot, world);
+    await goToPosition(bot, 6, 0, 0, 1);
+    for (const feet of bot.visited) {
+        assert.notEqual(world.nameAt(feet.x, feet.y - 1, feet.z), 'sulfur_spike', `stood on a spike at ${feet}`);
+        assert.ok(feet.y >= 16 || feet.x < 2 || feet.x > 12, `went down into the cave at ${feet}`);
+    }
+});
+
 test('a cell opened onto water is not stepped into', async t => {
     // Water hidden in the rock, beside the way the stairs would go.
     const world = rock();

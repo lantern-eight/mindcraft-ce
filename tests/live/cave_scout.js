@@ -22,7 +22,7 @@
 // --min-floors joined by walking and with no drop deeper than --max-drop beside it, since open space alone
 // joins a ledge on the rim of a chasm to its far side.
 //
-// On Java it needs MC_TEST_JAVA and MC_TEST_SERVER_JAR; on Bedrock, Docker and the bedrock branch's libraries.
+// On Java it needs MC_TEST_JAVA and MC_TEST_SERVER_JAR; on Bedrock, Docker.
 import { once } from 'node:events';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

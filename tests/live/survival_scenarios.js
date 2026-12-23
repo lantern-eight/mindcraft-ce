@@ -2,7 +2,7 @@
 // Live scenarios for staying alive: in lava and water, hurt, and in the dark (no model calls, free to run).
 //   node tests/live/survival_scenarios.js [--edition=java|bedrock] [--port=55945] [--only=<regex>]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The bot runs under strict fair play with world memory and the threat reflexes, its reflexes ticking as an
 // agent's do, and no model behind it. Each scene puts it somewhere a player can die without doing anything
@@ -18,6 +18,8 @@
 //   - collecting iron ore with a pickaxe that breaks part way: it must stop with what it got and say why;
 //   - hurt and not full, with bread: it must eat until its health comes back (Mindcraft-CE's self_preservation);
 //   - idle with torches, and no torch near: it must set one down where it stands (the torch_placing mode).
+//   - idle with torches under an icicle its torch would bring down: it must set none down, set one down once the
+//     icicle can't fall, and say what the light does when it is told to place a torch by another.
 // The test peeks at raw world data to check; the bot never may.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -29,6 +31,7 @@ import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings, faceToward, LIVE_FAIR } from '../helpers/live_view.js';
 import { worldQueries } from '../../src/agent/library/world_queries.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { litIcicleOver } from '../../src/agent/library/icicles.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55945);
@@ -551,6 +554,70 @@ try {
         const outcome = { placed: torchesNear(), held: carried('torch') };
         await after();
         assert.equal(outcome.placed, 1, `one torch, not one every few seconds: ${JSON.stringify(outcome)}`);
+        return outcome;
+    });
+
+    // ---- No torch under icicles it would bring down ----
+    // A hanging icicle breaks off and falls once a light reaches 5 in its own cell, every piece but the one against
+    // the roof, and a falling icicle hurts by 6 a block (src/agent/legs/icicle_falls.js). An icicle two long hangs
+    // from a roof of packed ice five blocks ahead of the bot, where it can see it: a torch at its feet would light
+    // the tip to 6. So the torch mode sets none down. Once the tip is gone the icicle is one long and holds under
+    // any light, and the torch comes. A torch the bot is told to place by another icicle is placed, and the answer
+    // says what its light does; set down under that icicle with nothing to do, the bot moves out from under it.
+    await step('torches: none where its light would bring an icicle down, one where the icicles hold, a torch it is told to place comes with a warning, and it steps out from under the lit icicle', async () => {
+        const Z = 420;
+        const hang = (x, z) => [`setblock ${x} ${G + 4} ${z} ${stage.block('icicle', { vertical_direction: 'down', thickness: 'frustum' })}`,
+            `setblock ${x} ${G + 3} ${z} ${stage.block('icicle', { vertical_direction: 'down', thickness: 'tip' })}`];
+        await build(4, Z - 6, 20, Z + 6, [`fill 4 ${G - 1} ${Z - 6} 20 ${G - 1} ${Z + 6} stone`, `fill 4 ${G + 5} ${Z - 6} 20 ${G + 5} ${Z + 6} packed_ice`, ...hang(15, Z)]);
+        await ready(10, Z);
+        await faceToward(bot, { x: 15.5, y: G + 3.5, z: Z + 0.5 });
+        const torchesNear = () => {
+            let n = 0;
+            for (let x = 4; x <= 20; x++) for (let z = Z - 6; z <= Z + 6; z++) for (let y = G; y <= G + 2; y++)
+                if (/torch/.test(rawName(x, y, z) ?? '')) n++;
+            return n;
+        };
+        assert.equal(rawName(15, G + 3, Z), 'icicle', 'the scene: an icicle hangs there');
+        await cmd(`give ${NAME} torch 4`);
+        await waitFor(() => carried('torch') === 4, 5000, () => `${carried('torch')} torches`);
+        // the torch of the scene before came within a few seconds; three times the mode's wait between torches
+        await delay(15000);
+        const held = { placed: torchesNear(), torches: carried('torch'), tip: rawName(15, G + 3, Z) };
+        assert.deepEqual(held, { placed: 0, torches: 4, tip: 'icicle' }, `no torch while the icicle would fall: ${JSON.stringify(held)}`);
+
+        // the tip gone, what is left can't fall: now the torch comes
+        await cmd(`setblock 15 ${G + 3} ${Z} air`);
+        await waitFor(() => torchesNear() >= 1, 25000, () => `no torch set down under an icicle that holds, ${carried('torch')} held`);
+        const lit = { placed: torchesNear(), root: rawName(15, G + 4, Z) };
+
+        // told to place one by another icicle, it does, and says what the light does
+        // (from two blocks off: from further the skill's own walk sometimes stops short of where its click reaches)
+        for (const line of hang(15, Z + 4)) await cmd(line);
+        await waitFor(() => !agent.actions.executing, 10000, () => `still running ${agent.actions.currentActionLabel}`);
+        await cmd(`tp ${NAME} 11.5 ${G} ${Z + 4.5} -90 0`);
+        await waitFor(() => Math.hypot(bot.entity.position.x - 11.5, bot.entity.position.z - (Z + 4.5)) < 0.3, 5000, () => `at ${bot.entity.position}`);
+        await faceToward(bot, { x: 15.5, y: G + 3.5, z: Z + 4.5 });
+        await delay(1000);
+        bot.output = '';
+        let placed = false;
+        const ran = await agent.actions.runAction('test:placeTorch', async () => { placed = await skills.placeBlock(bot, 'torch', 13, G, Z + 4); }, { timeout: 1 });
+        const said = String(ran?.message ?? bot.output ?? '').trim();
+
+        // and set down under that lit icicle with nothing to do, it steps out from under it
+        await waitFor(() => !agent.actions.executing, 10000, () => `still running ${agent.actions.currentActionLabel}`);
+        bot.modes.behavior_log = '';
+        await cmd(`tp ${NAME} 15.5 ${G} ${Z + 4.5} -90 0`);
+        const off = () => Math.hypot(bot.entity.position.x - 15.5, bot.entity.position.z - (Z + 4.5));
+        await delay(600);
+        // what the bot knows of the cells over its head, for a failure: the icicle is out of its view there
+        const overhead = () => [1, 2, 3, 4, 5].map(dy => { const b = worldQueries().believedAt(bot, new Vec3(15, G + dy, Z + 4)); return b ? `${b.name}${b.rememberedAt === undefined ? '' : '(remembered)'}` : 'unknown'; }).join(' ');
+        await waitFor(() => off() >= 1.5 && !agent.actions.executing, 15000, () => `still ${round1(off())} from under it, over its head ${overhead()}, lit ${JSON.stringify(litIcicleOver(bot))}, idle ${agent.isIdle()}, the torch ${rawName(13, G, Z + 4)}, said ${JSON.stringify(said)}: ${bot.modes.behavior_log.trim().split('\n').slice(-3).join(' | ')}`);
+        const outcome = { held, lit, told: { placed, at: rawName(13, G, Z + 4), said }, steppedOut: { off: round1(off()), log: bot.modes.behavior_log.trim().split('\n').slice(-2) } };
+        await after();
+        assert.match(outcome.steppedOut.log.join(' '), /A lit icicle is hanging over me/, JSON.stringify(outcome));
+        assert.equal(lit.root, 'icicle', `the piece against the roof stays: ${JSON.stringify(outcome)}`);
+        assert.equal(placed, true, `the torch asked for is placed: ${JSON.stringify(outcome)}`);
+        assert.match(said, new RegExp(`Placed torch at \\(13, ${G}, ${Z + 4}\\)\\. Its light reaches a hanging icicle \\(at 15, ${G + 3}, ${Z + 4}\\): a lit icicle breaks off and falls`), said);
         return outcome;
     });
 

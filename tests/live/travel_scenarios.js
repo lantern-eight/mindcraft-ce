@@ -3,7 +3,7 @@
 // calls, free to run).
 //   node tests/live/travel_scenarios.js [--edition=java|bedrock] [--port=55930]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The travel scene is a tunnel one block wide cut into solid stone, shaped like a U: east along z = 0, north along
 // x = ARM, then back west along z = ARM. Its two ends are ARM blocks apart through the stone and three times

@@ -1,6 +1,7 @@
 import net from 'net';
 import { resolveSrv } from 'dns/promises';
 import mc from 'minecraft-protocol';
+import minecraftData from 'minecraft-data';
 
 /**
  * Pings a Minecraft server and returns its advertised metadata.
@@ -195,11 +196,18 @@ export async function getServer(host, port, version) {
         throw new Error(`MC server was found ${serverString}, but its Minecraft version could not be determined.`);
     }
 
+    // A patch release counts as supported only when the game data knows it. One it doesn't know may speak a
+    // protocol of its own: 26.4.1 does, and a 26.4 client can't join a 26.4.1 server.
+    const known = value => minecraftData.versionsByMinecraftVersion.pc[value] !== undefined;
     const isSupported = value => typeof value === 'string' &&
-        mc.supportedVersions.some(v => value === v || value.startsWith(v + '.'));
+        mc.supportedVersions.some(v => value === v || (value.startsWith(v + '.') && known(value)));
 
-    if (!isSupported(serverVersion))
+    if (!isSupported(serverVersion)) {
+        const near = typeof serverVersion === 'string' && mc.supportedVersions.find(v => serverVersion.startsWith(v + '.'));
+        if (near)
+            throw new Error(`MC server was found ${serverString}, but version ${serverVersion} is unsupported: it is a patch release of ${near} that this client does not know, and a patch release can change the protocol. A ${near} server works.`);
         throw new Error(`MC server was found ${serverString}, but version is unsupported. Supported versions are: ${mc.supportedVersions.join(', ')}.`);
+    }
     else if (version !== 'auto' && server.version !== version) {
         if (isSupported(server.version)) {
             throw new Error(`MC server was found ${serverString}, but version is incorrect. Expected ${version}, but found ${server.version}. Check the server version in settings.js.`);

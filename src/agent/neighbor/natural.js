@@ -21,13 +21,14 @@ const NATURAL = new Set([
     'smooth_basalt', 'amethyst_block', 'budding_amethyst', 'amethyst_cluster', 'large_amethyst_bud',
     'medium_amethyst_bud', 'small_amethyst_bud', 'magma_block', 'infested_stone', 'infested_deepslate',
     'ancient_debris', 'sculk', 'sculk_vein',
+    'sulfur', 'potent_sulfur', 'cinnabar', 'sulfur_spike',
     // Soil and sand
     'dirt', 'grass_block', 'coarse_dirt', 'podzol', 'mycelium', 'rooted_dirt', 'mud', 'clay', 'moss_block',
     'pale_moss_block', 'sand', 'red_sand', 'gravel', 'suspicious_sand', 'suspicious_gravel', 'sandstone', 'red_sandstone',
     'terracotta', 'white_terracotta', 'orange_terracotta', 'yellow_terracotta', 'brown_terracotta', 'red_terracotta',
     'light_gray_terracotta',
     // Snow and ice
-    'snow', 'snow_block', 'powder_snow', 'ice', 'packed_ice', 'blue_ice',
+    'snow', 'snow_block', 'powder_snow', 'ice', 'packed_ice', 'blue_ice', 'brittle_ice', 'icicle', 'ice_crystal',
     // Plants that grow wild
     'short_grass', 'tall_grass', 'fern', 'large_fern', 'dead_bush', 'bush', 'short_dry_grass', 'tall_dry_grass',
     'firefly_bush', 'seagrass', 'tall_seagrass', 'lily_pad', 'vine', 'glow_lichen', 'hanging_roots', 'cave_vines',

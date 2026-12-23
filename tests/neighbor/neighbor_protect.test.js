@@ -13,6 +13,7 @@ import { planRoute, walkerBot } from '../helpers/walker_bot.js';
 import { compileArea, createProtector } from '../../src/agent/neighbor/protect.js';
 import { guardBot, protectorOf } from '../../src/agent/neighbor/enforce.js';
 import { isNaturalTerrain, isTrunk } from '../../src/agent/neighbor/natural.js';
+import { leftAloneNote } from '../../src/agent/library/left_alone.js';
 import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
 import { withAction } from '../../src/agent/action_context.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
@@ -61,10 +62,15 @@ function oak(world, x, z, { y0 = 1, height = 5, leaves = { persistent: 'false' }
 }
 
 test('natural ground is free and made things are not, by name', () => {
-    for (const name of ['stone', 'dirt', 'grass_block', 'deepslate', 'sand', 'diamond_ore', 'deepslate_iron_ore', 'netherrack', 'end_stone', 'poppy'])
+    for (const name of ['stone', 'dirt', 'grass_block', 'deepslate', 'sand', 'diamond_ore', 'deepslate_iron_ore', 'netherrack', 'end_stone', 'poppy',
+        'brittle_ice', 'icicle', 'ice_crystal'])
         assert.equal(isNaturalTerrain(name), true, name);
     for (const name of ['oak_planks', 'cobblestone', 'glass', 'white_wool', 'rail', 'torch', 'stone_bricks', 'wheat', 'obsidian', 'chest'])
         assert.equal(isNaturalTerrain(name), false, name);
+    // The sulfur caves are nobody's: their rock and the spikes on it are ground like any other cave's.
+    for (const name of ['sulfur', 'potent_sulfur', 'cinnabar', 'sulfur_spike', 'pointed_dripstone', 'dripstone_block'])
+        assert.equal(isNaturalTerrain(name), true, name);
+    for (const name of ['sulfur_bricks', 'polished_cinnabar', 'chiseled_sulfur']) assert.equal(isNaturalTerrain(name), false, name);
     assert.equal(isTrunk('oak_log'), true);
     assert.equal(isTrunk('stripped_oak_log'), false, 'a stripped log is worked wood');
     assert.equal(isTrunk('oak_wood'), false, 'bark on all sides is a building block');
@@ -75,6 +81,8 @@ test('a block that turns up where the bot saw empty space was built, unless it g
     assert.equal(wasBuilt('air', 'dirt'), true, 'dirt does not grow into empty space: someone stacked it');
     assert.equal(wasBuilt('stone', 'cobblestone'), true, 'a remembered block replaced');
     assert.equal(wasBuilt(null, 'oak_planks'), false, 'never seen before proves nothing');
+    // A spike grows from a cave's roof and falls from it, the sulfur caves' as much as pointed dripstone.
+    for (const spike of ['pointed_dripstone', 'sulfur_spike']) assert.equal(wasBuilt('air', spike), false, `${spike} grew or fell there`);
     assert.equal(wasBuilt('air', 'gravel'), false, 'gravel falls');
     assert.equal(wasBuilt('air', 'oak_log'), false, 'saplings grow into trees');
     assert.equal(wasBuilt('air', 'oak_leaves'), false);
@@ -357,6 +365,9 @@ test('the install reads the settings, and judges what the bot placed this sessio
         });
         await assert.rejects(bot.dig(bot.blockAt(new Vec3(8, 1, 0))),
             /refused: I built it to keep\. Leave what you built standing: a player can let you break it by typing !allowBreak 8, 1, 0/);
+        // Collecting, which passes over the block, says it in the same words (library/left_alone.js).
+        assert.match(leftAloneNote(bot, bot.blockAt(new Vec3(8, 1, 0))),
+            /^The oak_planks found may not be broken\. Breaking oak_planks at 8, 1, 0 refused: I built it to keep\./);
     } finally { on.stop(); }
 });
 

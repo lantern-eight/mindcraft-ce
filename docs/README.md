@@ -9,7 +9,7 @@ These docs are published at [docs.mindcraft-ce.com/mindcraft-ce/](https://docs.m
 1. [Getting started](getting-started.md): Node.js, a Minecraft world and five commands.
 2. [Models and providers](models.md): the default profile uses the free [Andy API](https://docs.mindcraft-ce.com/andy/); local Ollama and LM Studio work without any key.
 3. [Bot profiles](profiles.md): profiles set the bot's name, models, prompts and examples.
-4. [Bedrock Edition](bedrock.md): the `framework-bedrock` branch plays Bedrock Edition; what works and what doesn't yet.
+4. [Bedrock Edition](bedrock.md): playing Bedrock Edition, by one setting; what works and what doesn't yet.
 
 ## Going further
 
@@ -24,7 +24,7 @@ These docs are published at [docs.mindcraft-ce.com/mindcraft-ce/](https://docs.m
 - [Online servers, MindServer and Docker](running.md).
 - [Andy models](andy.md): open models built for Minecraft, to run locally.
 - [The framework](framework.md): for contributors, how a module (fair play, world memory, the reflexes, the chores, one of your own) attaches to an agent.
-- [The edition seam](edition-seam.md), [training traces](training-traces.md) and [the gym](gym.md): for developers.
+- [The edition seam](edition-seam.md), [training traces](training-traces.md), [the gym](gym.md) and [how models have played in it](model-notes.md): for developers.
 
 > [!TIP]
 > Looking for AI players inside the real game client, with mods? That is [Mindcraft Unleashed](https://docs.mindcraft-ce.com/unleashed/).

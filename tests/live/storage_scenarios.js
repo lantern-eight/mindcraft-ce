@@ -2,7 +2,7 @@
 // Live chest-sorting scenarios against a real server (no model calls, free to run).
 //   node tests/live/storage_scenarios.js [--edition=java|bedrock] [--port=55928]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The unit tests check the sort plan exactly, and the carrying out of it against a fake room. These
 // check what only a real server can: that real moves in a real chest window do what the plan says (clicks
