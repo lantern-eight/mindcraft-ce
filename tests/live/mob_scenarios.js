@@ -644,8 +644,15 @@ try {
         await cmd('fill -5 70 -3 -5 75 3 stone');
         await lookAbout();
         const thrower = await onPillar(3, 76);
-        await waitFor(() => decided('mob_safety').some(e => e.reason === 'aiming'), 30000,
-            () => `never taken for a thrower: ${JSON.stringify(events.slice(-8))}`);
+        // Through a player's screen, one overhead is out of view as soon as the bot looks about: kept in view until
+        // the bot has made up its mind.
+        const watch = setInterval(() => { if (!agent.actions.executing) bot.lookAt(thrower.position.offset(0, 1.6, 0), true).catch(() => {}); }, 200);
+        try {
+            await waitFor(() => decided('mob_safety').some(e => e.reason === 'aiming'), 30000,
+                () => `never taken for a thrower: ${JSON.stringify(events.slice(-8))}`);
+        } finally {
+            clearInterval(watch);
+        }
         await waitFor(() => !agent.actions.executing && events.some(e => e.event === 'done'), 20000, () => JSON.stringify(events.slice(-8)));
         const hurt = damage, seen = bot.world.raycast(thrower.position.offset(0, 1.74, 0),
             bot.entity.position.offset(0, 1.62, 0).minus(thrower.position.offset(0, 1.74, 0)).normalize(), 40);
