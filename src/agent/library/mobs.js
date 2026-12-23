@@ -128,10 +128,12 @@ export function hasDied(entity) {
  */
 const HARMLESS_TYPES = new Set(['animal', 'passive', 'water_creature', 'ambient']);
 const HARMFUL_ANIMALS = new Set(['hoglin', 'pufferfish']);
+// Animals Bedrock's game data types as hostile, since the game counts them among a world's monsters.
+const HARMLESS_MONSTERS = new Set(['sulfur_cube', 'camel_husk', 'zombie_horse']);
 export function isHarmless(mob) {
     if (!mob || !mob.name || mob.type === 'player') return false;
     if (NEUTRAL.has(mob.name) || HARMFUL_ANIMALS.has(mob.name)) return false;
-    return HARMLESS_TYPES.has(mob.type);
+    return HARMLESS_TYPES.has(mob.type) || HARMLESS_MONSTERS.has(mob.name);
 }
 
 /** A baby piglin: it plays, takes gold and never fights. */
