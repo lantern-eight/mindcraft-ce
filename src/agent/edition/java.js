@@ -925,8 +925,22 @@ export const javaEdition = Object.freeze({
         if (block.name === 'sweet_berry_bush') return Number(props.age ?? 0) > 0 ? 'touch' : false;
         if (block.name === 'wither_rose') return 'touch';
         if (block.name === 'magma_block') return 'stand';
-        if (block.name === 'campfire' || block.name === 'soul_campfire') return props.lit === false || props.lit === 'false' ? false : 'stand';
+        if (block.name === 'campfire' || block.name === 'soul_campfire') return javaEdition.isOut(block) ? false : 'stand';
         return false;
+    },
+
+    /**
+     * Whether a block that can burn or shine is out: a campfire or a candle put out, a redstone lamp with no
+     * power. False for one that burns, and for a block that is never out.
+     *
+     * @param {object} block - a prismarine block
+     * @returns {boolean|null} null when there is no block
+     */
+    isOut(block) {
+        if (!block?.name) return null;
+        let props = {};
+        try { props = block.getProperties?.() ?? {}; } catch { /* a shape without properties: none known */ }
+        return props.lit === false || props.lit === 'false';
     },
 
     /**

@@ -1371,7 +1371,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         try {
             lamps = (getPerception()?.findBlocks({ matching: [...lampLight.keys()], maxDistance: 48, count: 256 }) ?? [])
                 .map(pos => ({ pos, block: believed(pos.x, pos.y, pos.z) }))
-                .filter(({ block }) => block.getProperties?.().lit !== false)
+                .filter(({ block }) => !edition?.isOut?.(block))
                 .map(({ pos, block }) => {
                     const light = lampLight.get(block.type) ?? 15;
                     return { pos, light, sent: edition?.lightAt(bot, pos)?.block >= light };

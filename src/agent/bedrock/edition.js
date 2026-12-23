@@ -1010,8 +1010,20 @@ export const bedrockEdition = Object.freeze({
         if (block.name === 'sweet_berry_bush') return Number(props.growth ?? 0) > 0 ? 'touch' : false;
         if (block.name === 'wither_rose') return 'touch';
         if (block.name === 'magma') return 'stand';
-        if (block.name === 'campfire' || block.name === 'soul_campfire') return props.extinguished === true || props.extinguished === 'true' || props.extinguished === 1 ? false : 'stand';
+        if (block.name === 'campfire' || block.name === 'soul_campfire') return bedrockEdition.isOut(block) ? false : 'stand';
         return false;
+    },
+
+    /**
+     * Whether a block that can burn or shine is out (see Java's). A campfire says `extinguished`, a candle `lit`; a
+     * lamp or a furnace that is out is a block of its own, which gives no light.
+     */
+    isOut(block) {
+        if (!block?.name) return null;
+        let props = {};
+        try { props = block.getProperties?.() ?? {}; } catch { /* a shape without properties: none known */ }
+        const yes = value => value === true || value === 'true' || value === 1;
+        return yes(props.extinguished) || (props.lit !== undefined && !yes(props.lit));
     },
 
     /**

@@ -563,6 +563,15 @@ test('a block that hurts on Java: ripe berry bushes and wither roses to walk int
     assert.equal(javaEdition.hurtsAt(null), null);
 });
 
+test('a campfire or a lamp that is out is told from one that burns, by Java\'s states', () => {
+    const block = (name, props = {}) => ({ name, getProperties: () => props });
+    assert.equal(javaEdition.isOut(block('campfire', { lit: false })), true);
+    assert.equal(javaEdition.isOut(block('redstone_lamp', { lit: 'false' })), true);
+    assert.equal(javaEdition.isOut(block('soul_campfire', { lit: true })), false);
+    assert.equal(javaEdition.isOut(block('torch')), false, 'a torch never goes out');
+    assert.equal(javaEdition.isOut(null), null);
+});
+
 test('a melee hit on Java: each weapon\'s damage, and a recharge of a second over its attack speed', () => {
     assert.deepEqual(javaEdition.meleeOf('iron_sword'), { damage: 6, rechargeMs: 625 });
     assert.deepEqual(javaEdition.meleeOf('copper_sword'), { damage: 5, rechargeMs: 625 }, 'copper, which mineflayer-pvp\'s table lacks');
