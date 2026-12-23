@@ -110,7 +110,7 @@ export function summarize(trips) {
     };
     for (const trip of trips) {
         const check = checkTrip(trip);
-        add(`${trip.edition} ${trip.route} ${trip.leg}`, check);
+        add(groupOf(trip), check);
         add(`${trip.edition} all`, check);
     }
     for (const group of groups.values()) {
@@ -120,6 +120,23 @@ export function summarize(trips) {
         delete group.times;
     }
     return groups;
+}
+
+/** The group a trip is counted in. A run that gave no result never got there: it is a miss of the way there. */
+export const groupOf = trip => `${trip.edition} ${trip.route} ${trip.leg ?? 'there'}`;
+
+/**
+ * A round's trips parted by whether the round or release it is compared with has their group too. Only those of
+ * groups both have are compared, and only they go into an edition's total: a route made since would weigh on one
+ * side alone. The rest are new, with nothing yet to compare with.
+ * @param {object[]} trips
+ * @param {(key: string) => boolean} has - whether the other side has a group
+ * @returns {{shared: object[], fresh: object[]}}
+ */
+export function partShared(trips, has) {
+    const parts = { shared: [], fresh: [] };
+    for (const trip of trips) parts[has(groupOf(trip)) ? 'shared' : 'fresh'].push(trip);
+    return parts;
 }
 
 /**
