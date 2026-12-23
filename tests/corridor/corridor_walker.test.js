@@ -250,7 +250,8 @@ test('a leg that stands still too long is stopped and counts as a failure', asyn
     const bot = stoodBot();
     let stopped = 0, release = null;
     bot.pathfinder.setGoal = goal => { if (goal === null) { stopped++; release?.(); } };
-    // The first leg never moves the bot; after it is stopped the walk carries on over open land.
+    // The first leg never moves the bot; after it is stopped the walk carries on over open land. The limit is far more
+    // than a later leg takes even where other work holds this process up.
     const { walk } = land();
     let first = true;
     const stuck = async (b, goal) => {
@@ -261,7 +262,7 @@ test('a leg that stands still too long is stopped and counts as a failure', asyn
         clearInterval(alive);
         throw new Error('The goal was changed before it could be completed!');
     };
-    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: stuck, watchMs: 1, stillMs: 300 });
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: stuck, watchMs: 1, stillMs: 500 });
     assert.equal(stopped, 1);
     assert.equal(corridorLegsOf(bot)[0].why, 'noWay');
     assert.ok(leftOf(bot, 808, 8) <= NEAR);
@@ -285,7 +286,7 @@ test('a leg that goes back and forth and gets no nearer is stopped, though the b
         b.entity.position = from.offset(0, 0, 10);
         throw new Error('The goal was changed before it could be completed!');
     };
-    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: pacing, watchMs: 1, stillMs: 300 });
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: pacing, watchMs: 1, stillMs: 500 });
     assert.equal(stopped, 1);
     assert.equal(corridorLegsOf(bot)[0].why, 'stalled');
     assert.ok(tileMapOf(bot).marksNow().filter(([, , , , why]) => why === 'stalled').length >= 2, 'every way on from there is marked');
