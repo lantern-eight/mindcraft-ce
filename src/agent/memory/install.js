@@ -17,6 +17,7 @@
 // field is, whether a block it placed is to stay) it asks at slots of its own (points.js), where each fallback is
 // what memory does when nobody answers.
 import { routeMemory } from './route_memory.js';
+import { MemoryColumns } from './map_feed.js';
 import { ask, defineModule, runAlone } from '../framework/index.js';
 import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { BLOCK_OWNER, GIVEN_UP, PLACEMENT_KIND, WAY_PRICE, WORLD_MEMORY } from './points.js';
@@ -26,6 +27,7 @@ import { OPEN_BLOCK } from '../body/points.js';
 import { RESULT } from '../turn/points.js';
 import { ROUTE_MEMORY, TRAVEL_GUIDE } from '../library/points.js';
 import { SAVED_PLACES } from '../points.js';
+import { MAP_SOURCE } from '../topography/points.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
 import { COMMANDS } from '../commands/points.js';
@@ -263,6 +265,8 @@ function setup(ctx) {
     if (agent.memory_bank) ctx.provide(SAVED_PLACES, placeBank(() => handle[STORE], agent.memory_bank));
     // What a trip routed over Cartography's map asks of memory: places on the way, bridges, how it ended.
     ctx.provide(ROUTE_MEMORY, routeMemory(() => handle[STORE]));
+    // What Cartography's map is fed where the server's own chunks may not be sent: what the bot has seen.
+    ctx.provide(MAP_SOURCE, new MemoryColumns({ getMemory: () => handle[STORE] }));
 
     agent.worldMemory = handle;
     ctx.own(() => { if (agent.worldMemory === handle) delete agent.worldMemory; });

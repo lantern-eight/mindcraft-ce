@@ -21,7 +21,7 @@ import { listModules, startModules, endModules, endModulesNow } from './modules.
 import { readByModel } from './turn/result.js';
 import { pushPositionIfMoved } from './topography/service.js';
 import { Feed } from './topography/feed.js';
-import { mapSourceFor } from './memory/index.js';
+import { chunkSourceFor } from './topography/chunk_source.js';
 import { selfPrompterOf } from './self_prompting/points.js';
 import { savedPlacesOf } from './points.js';
 import { offerMessage, sayReply, takeTurn } from './turn/message.js';
@@ -38,7 +38,8 @@ export class Agent {
     legacyTurns = 0;
     legacyStoppedBefore = 0;
     // Where Cartography's map feed takes its chunks from (the `source` option in topography/feed.js).
-    // Set before start(); null keeps the default, the columns the server has sent the bot.
+    // Set before start(); null keeps the default, the columns the server has sent the bot. Used only where the
+    // map may be sent more than the bot has seen (topography/chunk_source.js).
     feedSource = null;
     // How many model calls are running for this agent's conversation; getStatus says 'thinking' while any is.
     prompting = 0;
@@ -95,13 +96,7 @@ export class Agent {
         console.log(this.name, 'logging into minecraft...');
         this.bot = initBot(this.name);
         this.bot.on('mining_progress', ({message}) => this.actions.reportProgress(message));
-        // The feed owns the chunk events and the seen ledger (see topography/feed.js).
-        // Fork hook (docs/core-hooks.md, 46): under fair play the feed's chunks come from world memory (memory/map_feed.js).
-        this.feedSource = mapSourceFor(this);
-        this.feed = new Feed(this, { source: this.feedSource });
-        this.seen = this.feed.seen;
-        try { this.feed.attach(this.bot); } catch (e) { console.warn('[topography] chunk feed:', e?.message || e); }
-        
+
         // Bind events
         this.bot.once('kicked', (reason) => this.onDisconnect('Kicked', reason));
         this.bot.once('end', (reason) => this.onDisconnect('Disconnected', reason));
@@ -118,6 +113,13 @@ export class Agent {
         // set up throws, and the agent does not start without it.
         startModules(this, modules);
         this.endModulesOnExit();
+
+        // The feed owns the chunk events and the seen ledger (see topography/feed.js). It is made once the modules
+        // are set up, since they say which chunks the map may be sent, and in the same tick, so it misses none.
+        // Fork hook (docs/core-hooks.md, 46).
+        this.feed = new Feed(this, { source: chunkSourceFor(this) });
+        this.seen = this.feed.seen;
+        try { this.feed.attach(this.bot); } catch (e) { console.warn('[topography] chunk feed:', e?.message || e); }
 
         this.bot.on('login', () => {
             console.log(this.name, 'logged in!');
