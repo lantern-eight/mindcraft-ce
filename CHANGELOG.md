@@ -80,6 +80,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   its keys for as long as it was left to. Both editions.
 - **Sneaking holds a bot that has just come off an edge,** over ground less than a step lower, as it does in the game:
   a bot that ran down onto a low block no longer drifts off the far side of it. Java Edition.
+- **A mob the bot killed is no longer reported as lost.** The bot looked once a second at the mob it fought, so one
+  that was off its screen at the last of those looks was told as "Lost sight of cow; it may still be alive", though the
+  bot had seen it fall in between. It now counts as killed when the bot saw it lying there at any moment.
 
 ## [3.2.0] - 2026-12-24
 
