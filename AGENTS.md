@@ -72,7 +72,12 @@ Everything committed here is public. None of it may contain:
 - API keys, tokens, passwords, or the contents of `keys.json` / `.env`
 - anything else about who runs this project or how their machines are set up
 
-That covers code, comments, docs, test fixtures, commit messages, branch names and committed logs. Credit to
+That covers code, comments, docs, test fixtures, commit messages, branch names and committed logs. It covers
+everything written on GitHub just as much, here and in other people's repositories: pull requests, issues, comments,
+reviews and release notes. An edit there keeps the old text in its history for anyone to open, so read it through
+before posting. When a result depends on the computer, say what matters to the reader ("a slow computer", "a CPU core
+shared with two busy programs", "Linux without a compiler"), never which computer it was, how many there are, or
+what is in them. Credit to
 upstream authors and fork owners is fine and needed where their licenses ask for it.
 
 ## Git
@@ -208,6 +213,11 @@ all kept the same way. [docs/library-forks.md](docs/library-forks.md) says how; 
 
 - **Pin only a tag of a fork's `integration` branch** (`v<version>-int.<n>`), with `overrides` so every
   package in the tree uses the same copy. The one set of pins serves both editions.
+- **A change to a library runs that library's whole test suite before it is tagged or offered upstream.** The work
+  starts here, in Mindcraft, but others build on these libraries, and a scene passing here says nothing of the rest
+  of them. Write the test first and see it fail, then run all of the library's tests and its lint before and after
+  the change; the same few may fail, no new one. `docs/library-forks.md` ("Testing a Fork") says how, and each fork's
+  `FORK.md` what its own suite takes and what already fails in it.
 - **A fix to a library is made in its fork, never in `patches/`:** a `fix/<name>` branch from upstream's
   `master`, merged into `integration` with its row in that fork's `FORK.md`, then a new tag, then the pin moved
   here on a working branch. It is offered upstream once this fork's release has it, and its pull request goes
@@ -253,15 +263,26 @@ all kept the same way. [docs/library-forks.md](docs/library-forks.md) says how; 
    and Bedrock when the change reaches Bedrock), with the narrow view and seeing
    all around: `node tests/live/fleet.js --suite=java,bedrock` runs both editions' scripts both ways, spread
    over the machines in `fleet.json` (or the machine running it, without one), with this checkout's libraries taken to
-   them for both editions. Fair play's view can be either, and people use both.
+   them for both editions. Fair play's view can be either, and people use both. Java's suite also plays a few
+   scripts on the game version before the current one, which people may still name (`OLDER_JAVA` in
+   `tests/live/live_suites.js`; the table shows them apart): what fails there is fixed too, or `README.md` stops
+   saying that version is played.
+   The scripts and routes that have hidden a bug that comes and goes are run twelve times each: `node
+   tests/live/fleet.js --risky`, alone or with the suites. A scene of them that fails once in twelve is a bug to
+   find before the release, and each death and long fall on their routes is looked into. They are listed in
+   `RISKY`, beside the suites, with why each is there: add the script or the route when a release's rounds miss
+   such a bug, and take one out when it has long been clean. To find such a bug, repeat its one step
+   (`--scene=bedrock:<script>:12:--only=<step> --repeat=10`), and with `--slow` when it shows only on a busy
+   machine: that is a way to find it, not a round a release has to pass.
    The routes are run once in full on that tip too, on both editions: `node tests/live/fleet.js
    --routes=java,bedrock`, with its default of two trips of each route on each edition and nothing else in the
-   round, so every release's record counts the same trips and compares with the last. They don't gate the
+   round, so every release's record counts the same trips and compares with the last (the trips `--risky` makes are
+   kept apart from them, in any round). They don't gate the
    release: a trip over natural land can miss. Read how many trips arrive on each route, and look into a route
    that does worse than it has been doing:
    `node tests/live/round_check.js <round> --against=release` compares it with the last release's routes, kept
    in `tests/live/route_results/`, and also counts the trips that stood trapped, died in a loop, dug or swam
-   more than before.
+   more than before. A route that release didn't have is shown by itself, in no total.
    The `fix/` branches it broke off are offered upstream, when the maintainer says so: Mindcraft-CE's with their
    lines in `docs/upstream.md`, a library's with its row in that fork's `FORK.md`.
 2. A last commit, "Release X": the Unreleased lines move under a heading with the version and the date,

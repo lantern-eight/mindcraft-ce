@@ -12,6 +12,201 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+### Changed
+
+- **The MindServer page shows a version or port nobody set as empty,** with what the edition gives it in grey, and
+  keeps it so. Each was filled in when the agent was made and then looked like a choice of yours. An agent's
+  `"auto"` version and its port of `-1` stay as set too, so each start looks for the server afresh.
+- **`fleet.js --slow` finds the bugs that show only on a busy computer.** It holds each run, bot and server, to one core
+  with busy programs beside it. A bug that came up once in a full round, and never in twelve tries, comes up every time.
+  It is a tool for finding them, not a part of a release. Many runs of one scene also go side by side on a machine now,
+  where they waited for each other.
+
+### Fixed
+
+- **Sneaking and climbing are as in the game in more places.** A sneaking bot is held at an edge over an open
+  trapdoor or a carpet, where it walked off. On Bedrock it climbs cave vines, with glow berries or without, and the
+  nether's vines. An open trapdoor over a ladder is climbed on every version that has it, 26.4's poplar one too, and
+  a closed one no more on 1.9 to 1.12. The fixes are in the physics fork (`v1.11.1-int.3`).
+- **On Bedrock Edition the bot no longer stands still for seconds each time it looks for a block.** With fair play off, a
+  search for something to collect made a million blocks one by one: 7 seconds on a fast computer, 24 on a busy one, with
+  the bot frozen meanwhile and its next dig ignored by the server. It takes hundredths of a second now. Making a
+  block to read there, with fair play on or off, costs a seventh of what it did. The fixes are in the mineflayer fork (`v4.39.0-int.7`) and
+  the prismarine-block fork (`v1.23.0-int.2`).
+- **A bot no longer misses what a server sends in the moment it connects.** Its plugins were set up a millisecond or
+  more after the connection began, and a packet read before that, the login among them, was lost. The fix is u9g's, in
+  the mineflayer fork (`v4.39.0-int.8`).
+- **The bot wades into water a step down to fetch what fell in.** Where the bank hides the bottom, as beside a strip
+  of water one block wide, no way led in, and a piece of the sugar cane it had cut was left lying there.
+- **The bot finishes off what it was sent to kill.** Asked for a cow it had its back to, it could fight its memory of
+  where the cow stood, swinging at the spot while the cow was a few blocks off. And a bot that had come up to a mob it
+  followed could stand up to four blocks from it, out of reach, when the mob was knocked back a little and stayed
+  there. Either way it went on until its time was up. The second fix is in the pathfinder fork (`v2.4.5-int.4`).
+- **On a busy computer the bot no longer takes a mob in front of it to be out of reach.** Its search for a way there
+  ended after a tenth of a second by the clock, before it had looked anywhere, so it hid from a fight it had the gear
+  to win. The search now also goes by how far it has looked.
+- **A bot shot at by an archer it can't get to no longer stands there for five seconds with its shield down.** With
+  gear good enough to take the archer on, it backed out of its aim behind the shield, and then left the archer to the
+  fight, while the fight left it to the reflex that had just had it. Now the fight looks at once whether there is a
+  way to it, and if there is none the shield goes back up.
+- **The bot knows a parched for the archer it is.** The desert's skeleton shoots a bow, and was in none of the lists
+  that say so: the bot walked up to it bare-handed, raised no shield at its shots, and "fight skeletons" left it
+  out. It is now treated as a bogged is, which shoots at the same pace. Both editions.
+- **A model that uses the stop command goes on with what it was asked, with Brain mode off too.** Told "cancel
+  the mining, then craft a chest", a bot without a Brain would call `stop` first, and that ended its own turn
+  without a word: no chest, no answer, and another player's message waiting behind it was dropped as well. Its
+  `stop` now halts what the bot is doing and the turn goes on, as a Task's has since 2.0.0. A model on text
+  commands that writes `!stop` goes on in the same way. A player's stop, and one from the MindServer page, end
+  everything as before.
+- **A message sent just before a model stops the bot is answered.** A player's "make it a barrel instead" within a
+  second (`listen_cooldown`) of the bot's model calling `stop`, or writing `!stop`, was thrown away, and the bot
+  crafted the chest. Only a player's own stop, or the MindServer page's, drops an answer that is still waiting.
+- **A bot told to stop doesn't start again by itself.** Told a plain "stop" while following someone, the bot said
+  "Stopped." and followed on the next time it had been idle, after picking up an item for one; a bot working on
+  a `!goal` went back to it seconds later. A plain stop now ends both, and a follow the Brain stops or replaces
+  is not taken up again either. `!stop` leaves a `!goal` on, as it says when it does.
+- **A Brain hears everything a player says in a row.** Of the messages sent within a second of each other
+  (`listen_cooldown`), which are answered together, a Brain was given only the last: "craft a chest", "and put it by
+  the well" was answered as if only the well had been mentioned. A plain "stop" followed by the next request was
+  lost in the same way. It now acts at once, without waiting out that second.
+- **A bot that ends a conversation with another bot tells it so.** With native tools, the default,
+  `endConversation` closed the conversation on the bot's own side only. The other one waited for an answer, and was
+  told after 30 seconds, then 60, 120 and so on, that none had come: a model call each time, for as long as
+  it ran. The same happened with text commands when `show_command_syntax` was `"shortened"` or `"none"`, and
+  after `!stfu`. Now the other bot is told in every case, and takes the end at once, busy or not. It finds it in
+  its history and answers nothing: until now a goodbye was a model call of its own
+  ([how](docs/agent-system.md#bots-talking-to-each-other)).
+- **A bot turned away by one that is busy talking hears so every time.** The first time it was told "I'm talking to
+  someone else, try again later"; from then on it got no answer, and its model was asked again and again about one
+  that hadn't come. Turning it away also muddled whether the busy bot was itself waiting for an answer.
+- **A bot that restarts in the middle of a conversation takes part in it fully.** It answered, but did not count the
+  conversation as the one it was in: its own goal stayed paused after the end, and a partner that left the game was
+  waited for without end, with every other bot turned away meanwhile.
+- **A bot that restarts can take its conversation up again.** The other bot gives a partner up ten seconds after it
+  left the game, and then heard nothing it said once it was back: the restarted bot talked to no one and was asked
+  again and again about an answer that never came.
+- **A bot asked to speak up again speaks to the bot it waits for.** When that one had not said anything yet, the
+  words went to open chat, where no bot listens, so the wait went on and the model was asked again.
+- **Two bots whose models fail no longer tell each other so without end.** With a provider down or a quota used up,
+  each bot told the other that it was having trouble, and each such message was a request that failed again,
+  several times a second. The trouble is now said in open chat, for people to see.
+- **A bot cut short while it waits for another bot's first answer is told so.** When something interrupted what it
+  was doing (getting unstuck, a fight, a creeper, lava), the word to its model was lost, and the bot stood there.
+- **A note given after the Brain stopped a task no longer starts an older task again.** The agent system still
+  took the task finished before that one for the latest, and gave the note to it as new work.
+- **A Java server on a version the bot can't speak is refused with the reason, however the version was chosen.** A
+  26.4.1 server was refused only with `minecraft_version` on `"auto"`. With the version left to the edition, or
+  set to `"26.4"`, it was taken for a proxy, and the bot went on to a server that turned it away. The agent is
+  now not made or started for it, and the MindServer page says why: in the new-agent form, or on the agent's card
+  when Connect is pressed. A proxy or plugin that translates for the bot's version is joined as before.
+- **Changing an agent's edition on the MindServer page switches it.** The old edition's version and port stayed in
+  its settings, so an agent changed to Bedrock Edition was refused over its Java version, after the page had said
+  the change was made. They are now left to the new edition, for agents of earlier sessions too, and settings no
+  bot could start with are turned down in the dialog, with the reason.
+- **Emptying the port in an agent's settings gives it the edition's port again.** It was left with none.
+- **A new agent on the MindServer page plays the edition of your setup:** the first agent's, or the one in
+  `settings.js` when there is none. The form always began on Java Edition, so a Bedrock setup got a bot that
+  spoke Java's protocol to a Bedrock server.
+- **Loading a session with agents of both editions** puts the version and port of the Load dialog, which are the
+  first agent's, only on the agents of its edition.
+- **An agent that is connected takes a port of `-1` or a version of `"auto"` set on the page.** It restarted before the
+  server was looked for.
+- **The notes of an old release can be made again with the Bedrock library pins it came with.** They are in
+  `CHANGELOG-bedrock.md`, which is read again for a version in two parts (`1.5.0-bedrock.1.5.0`).
+- **A walk's limits end with the walk.** A skill that walks its own way (stepping back from the spot a block goes
+  in, following someone, taking cover, swimming to air, any walk along a way that breaks nothing) left those limits
+  on the pathfinder, and what walked next was held to them: after setting a block down where it stood, a bot sent
+  for logs could no longer build up to them. Fleeing, fighting and exploring left theirs too: after `!explore`,
+  collecting could dig through nothing but leaves. The movements are now put back as they were, also after a stop.
+- **Stepping back from the spot a block goes in breaks nothing.** Told to put a chest where it stood in a small
+  shelter, the bot could dig its way through a wall to make room. The step back is on foot only, and where there is
+  no room to go two blocks off the bot steps just beside the spot. With no way to do even that, it says so.
+- **Collecting water or lava fills a bucket at a pond.** Collecting passes over a block with water beside it, and
+  took the water of a pond for one too, so it found nothing to take. Now it goes to the source with its bucket, or
+  says that it needs one.
+- **Collecting that leaves a protected log or stone alone still says to look further.** With only the logs of
+  someone's cabin in view, the bot was told whose word it needed and no longer that there may be trees out of view.
+  Of a kind found in the wild both are said now. Of a crafting table or a chest it is still only the reason.
+- **A bot stopping at an edge stays on its block, whatever is under it and whoever stopped it.** It held sneak only
+  over a deep fall, and only from the next game tick on: it slid into shallow lava, onto a magma block, a spike or
+  a campfire a few blocks down, through an open trapdoor, and off the block when a stopped action let go of the
+  keys. On Bedrock Edition it could slide off after the walk's own stops too. All of it is held now, by one part
+  of the code that lets go by itself ([`docs/fair-play.md`](docs/fair-play.md)).
+- **A bot hanging on a ladder holds on through a whole turn,** even when its walk is dropped in the middle of it,
+  and on Bedrock Edition's cave vines with berries too.
+- **A chest clicked, or built against, right after a stop at an edge does what was asked.** The bot was still holding
+  sneak there: with a block in hand the click placed the block instead of opening the chest, or the other way round.
+- **After a stop at an edge the next jump goes its whole way.** A second guard took the sneak the bot had just let go
+  of for one dropped by mistake and pressed it again, so the jump went out sneaking and fell into the gap. On
+  Bedrock Edition a jump right after the stop fell short too: the server starts no sprint on the tick a player
+  stops sneaking, so the bot now makes one move standing first.
+- **The bot no longer digs its own plug out of a hole that lets water in.** Digging out of a cave under a lake, it shut
+  the hole, and where its own tunnel or a frozen pond's surface was over the block, it dug the block out again, up to
+  two hundred times on one trip.
+- **The bot no longer gets stuck in snowy woods, in the snow under low branches.** On three layers of snow or more
+  its head needs a third free block, and the route asked for two: it walked up to the leaves and pushed against them,
+  for minutes on some trips. It now clears the snow where there is too little room over it, as a player does.
+- **On Bedrock Edition a jump that waited for the bot to turn is a real one on the server too.** The bot took it a
+  moment before the walk asked for it again, with the jump key up by the time the server heard of the keys: about
+  two jumps in five on a climb out of a cave rose on the bot's side only, and were put back. The bot stood stuck at
+  the step for seconds, above all on a slow or busy machine.
+- **On a slow machine a walk no longer jumps before the bot faces the way it jumps.** The bot steers by the way its
+  walk is headed, and forgot it when the pathfinder thought for more than an eighth of a second within a tick. A
+  sprinting jump then went the way it still faced, past the ledge it was for.
+- **On Bedrock a bot drifting toward lava is kept out of it.** The guard that turns a bot from lava beside it changes
+  the bot's own speed, and a Bedrock server doesn't go by that: it walks the player by the keys held, so the bot
+  went in all the same. There the guard now turns the bot by its keys.
+- **On Bedrock a magma block is no longer taken for ground.** A staircase dug down stepped onto one in a cave, a
+  bot climbing out of lava could make for one, and a bucket could be filled from a stand on one: Mindcraft-CE's
+  lists of what is no ground name it as Java does, and Bedrock calls it something else. The skills now ask one
+  shared list, which holds on both editions, and a spike or brittle ice counts wherever magma does.
+- The bot no longer stands for minutes on a low block it can't jump from. On an ice crystal in shallow water, or a
+  slab, it planned a running jump over a gap to higher ground, worked out that it would fall short, waited, and
+  planned the same jump again. Such a jump is not planned any more, and any step it can't make from a low block is
+  given up after three tries, as from any other ground.
+- **A frostbite throwing ice balls from a ledge is seen throwing.** How near one has to be before it fights by hand
+  was measured across the ground alone, so one overhead or below, within three blocks across, was taken for a
+  zombie about to bite: no cover and no shield. It is measured up and down as well, as the game does.
+- **The shield goes up again when a frostbite goes back to throwing.** After a spell of blows the nearest it had
+  come still counted, so as it walked up throwing again it seemed to come no nearer, and the shield stayed down
+  for three seconds. Two frostbites that throw are now counted together, so the bot neither stands behind its
+  shield for as long as both throw nor drops it before one that comes.
+- **Armor a piece of leather took the place of goes back on even when the first try fails.** A swap back that failed
+  or was cut short was forgotten, and the bot went on in leather. It is tried again until the piece is on.
+- **A bare-handed bot doesn't go for a frostbite that throws with another mob right beside the bot.** Cover and the
+  fight now agree on when one is alone.
+- **Bedrock: frostbites, bogged, breezes, creakings, parched and wardens are seen as the hostile mobs they are.** The
+  installed game data didn't list them, so to the bot they were things of no kind and no size: no reflex backed
+  away from one, and no fight took one on. It has every mob of its version now, the frog, the allay, the camel and the
+  rest since 1.19 among them, and the effects by Bedrock's own numbers, Freezing too.
+- **Bedrock: a piece of armor goes on over the one worn.** The server refused it and the bot took it for done, so a
+  freezing bot in iron boots never got its leather ones on, and `!equip` said it had. The inventory screen the
+  bot opens to put something on or in hand is closed again after; left open, it kept the bot from eating.
+- **Bedrock: icicles are read by what holds them to the roof,** as the game reads them, not only by what hangs over a
+  piece.
+- **A bot that ends up down in a hollow on a long walk climbs out of it.** Down in a flooded hole twenty blocks
+  deep, on the way over high ground, it walked its rounds for the rest of the trip: it tried to climb back for 30
+  seconds, then set out for the goal again from the bottom, and from there took the bottom for where it began. Now
+  nothing else is tried until it is out. It goes up to where it came down from or to any open ground about as high,
+  swims up a waterfall that pours in (which no other walk does), looks up for a way from several spots, and only with
+  none digs a stair, for as long as it gets higher or digs. Once out, it keeps clear of the places it went through down there. From the
+  bottom of that hole, with empty hands, it is out in about a minute; before, it was still there after seven.
+- **A part of a long walk that was stopped stays stopped.** Stopped while the bot swam, because it had stopped
+  getting on or had run underground, the walk went for the shore and then set out for the same spot again, with
+  nothing left to stop it: up to two minutes of a trip down in a cave.
+- **A bot with no pickaxe digs its way up out of a hole, not only along.** Digging rock by hand, the last resort
+  of a walk with no way out, cost a route so much a block that a step up through solid rock, which digs three,
+  came to more than the pathfinder allows a step. So a bot at the bottom of a hole in rock dug level tunnels, or
+  found no way at all. A block dug by hand now costs a route no more than 31, and three of them make a stair. That
+  holds as well for a walk that puts ten times the price on digging, as one does that saw a way round when it set
+  out: such a walk could dig no rock by hand at all.
+- **A gate the bot shut behind it stays shut.** Once through, the bot turns round to shut the gate, about a second for
+  a head that turns as a player's does. A helper that opens doors for a bot standing stuck took a slow turn for that,
+  and opened the gate again right after. A bot that stands to click, dig or place on its way is not stuck now. It was
+  the one bug 2.0.0 was released with, and came up about once in forty tries.
+- **A gate is also shut when the bot plans its way again right in front of it.** The click that shuts a gate is part of
+  the route, and a route planned with the gate already open and the bot not yet through it had none.
+
 ## [2.0.0] - 2026-12-23
 
 One branch now plays both editions, on Minecraft Java Edition 26.4 and Bedrock Edition 1.26.70. `framework` plays Java
