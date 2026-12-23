@@ -377,9 +377,9 @@ test('a walk out of a hollow swims up a waterfall, and no other walk does', () =
         { x: 20, y: 9, z: 0 }, [over]).length, 1, 'and across from one stream of them into the next, high up');
 });
 
-test('a cell never seen right over falling water is taken for water, not for open ground or rock', () => {
+test('on a walk out of a hollow, a cell never seen right over falling water is taken for water', () => {
     // Falls down a shaft, whose top is hidden from the bot by the lip of the opening it sees them through.
-    const { bot, legs, lookAround } = setup(w => {
+    const { bot, legs, lookAround, standAt } = setup(w => {
         w.fill('stone', [5, 1, -6], [12, 14, 6]).fill('air', [5, 1, 0], [6, 4, 0]);
         for (let y = 1; y <= 9; y++) w.set('water', 6, y, 0, { level: 8 });
         w.set('water', 6, 10, 0);
@@ -388,8 +388,10 @@ test('a cell never seen right over falling water is taken for water, not for ope
     let top = 1;
     while (legs.cellNote(6, top + 1, 0) === 'water') top++;
     assert.ok(top < 9, `the top of the falls is out of sight (seen to y ${top})`);
+    assert.notEqual(legs.cellNote(6, top + 1, 0), 'water~ overFalls', 'not on any other walk');
+    bot.pathfinder.setGoal(Object.assign(new pf.goals.GoalNear(40, 20, 0, 1), { climbsOut: true }));
+    standAt(0.5, 1, 0.5);
     assert.equal(legs.cellNote(6, top + 1, 0), 'water~ overFalls');
-    assert.ok(bot);
 });
 
 test('a waterfall the bot has seen is still one when it is out of sight, though memory keeps water by its name alone', () => {

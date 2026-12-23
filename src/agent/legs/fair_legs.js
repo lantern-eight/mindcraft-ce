@@ -18,7 +18,7 @@
 //     looking at one takes it for deep water, not for a floor just under the surface. Taken for open
 //     ground, it had routes walk across a bay on a floor that wasn't there, and the bot sank and drowned.
 //     Taken for water, a route across swims at the surface, or goes round when that is quicker;
-//   - never seen, but right over falling water the bot has seen: WATER, which is what falls there;
+//   - never seen, but right over falling water the bot has seen, on a walk out of a hollow: WATER, which is what falls there;
 //   - never seen, but under natural ground the bot has seen: THAT GROUND. A person knows there is more earth
 //     under the earth they walk on. Taken for open ground, it made a tunnel as cheap as a walk: routes went
 //     down into the ground and on through it, and the bot dug itself into sandstone it couldn't dig by hand.
@@ -950,8 +950,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return block;
     }
 
-    // Is a cell right over falling water the bot has seen? Then it is water too: water falls from water.
+    // Is a cell right over falling water the bot has seen? Then it is water too: water falls from water. Only a walk
+    // that may swim up falls asks (upFalls). To a bot digging up through wet rock, the water running down its own
+    // stair behind it would be a lake overhead.
+    const climbsOut = () => bot.pathfinder?.goal?.climbsOut === true;
     function overFalls(x, y, z) {
+        if (!climbsOut()) return false;
         const under = seen(x, y - 1, z);
         return Boolean(under) && isWater(under) && edition?.fallingWater?.(fallSeen(x, y - 1, z, under)) === true;
     }
@@ -1140,7 +1144,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // `climbsOut`): water pouring in is a way up for a player who is down there with no other. And only one no
     // taller than FALLS_MOST, as far as the bot has seen it, with room at its top to come up into.
     function upFalls(movements, x, y, z) {
-        if (bot.pathfinder?.goal?.climbsOut !== true) return false;
+        if (!climbsOut()) return false;
         const falls = at => edition?.fallingWater?.(movements.getBlock({ x, y: at, z }, 0, 0, 0)) === true;
         let top = y, foot = y;
         while (top - foot < FALLS_MOST && falls(top + 1)) top++;
