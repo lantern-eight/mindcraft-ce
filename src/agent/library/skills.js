@@ -2262,8 +2262,8 @@ export async function pickupNearbyItems(bot, allowDig=false) {
         // the time ran out for, or whose try was cut short by an interrupt, may yet be reachable.
         if (!bot.interrupt_code) rememberUnreached(bot, [...attempts].filter(([id, tries]) => tries >= TRIES && bot.entities[id]).map(([id]) => id));
     } finally {
-        putBack();
         bot.off?.('playerCollect', onCollect);
+        putBack();
     }
     if (collected.size > 0) {
         log(bot, `Picked up ${collected.size} item entities${bot.interrupt_code ? ' before being interrupted' : ''}.`);
