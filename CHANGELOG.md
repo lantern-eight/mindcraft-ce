@@ -200,6 +200,10 @@ the Mindcraft-CE commit it is built on.
   found no way at all. A block dug by hand now costs a route no more than 31, and three of them make a stair. That
   holds as well for a walk that puts ten times the price on digging, as one does that saw a way round when it set
   out: such a walk could dig no rock by hand at all.
+- **On Bedrock Edition a crafting table that is slow to open no longer ends the bot.** When a table, a furnace or a chest
+  hadn't opened in time, as on a busy computer, the failure reached nobody and took the whole agent down with it, in the
+  middle of its work. The craft or the smelt now fails with the reason, and the bot goes on. The fix is in the mineflayer
+  fork (`v4.39.0-int.9`).
 - **A gate the bot shut behind it stays shut.** Once through, the bot turns round to shut the gate, about a second for
   a head that turns as a player's does. A helper that opens doors for a bot standing stuck took a slow turn for that,
   and opened the gate again right after. A bot that stands to click, dig or place on its way is not stuck now. It was
