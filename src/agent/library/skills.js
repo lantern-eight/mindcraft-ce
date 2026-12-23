@@ -3029,6 +3029,9 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
     // stand on a block or a pillar.
     const eyeHeight = player.eyeHeight ?? Math.min(player.height ?? 1.62, 1.62);
     await bot.lookAt(player.position.offset(0, eyeHeight, 0));
+    // Fork hook (docs/core-hooks.md, 50): the server throws an item the way it last heard the bot face, and hears of a
+    // paced turn's last step with the next movement packet.
+    await bot.waitForTicks?.(2);
     assertActionOwner(bot);
     if (world.getPlayerEntity(bot, username) !== player || planFor(player).action !== 'toss') {
         log(bot, `${username} moved out of tossing range.`);

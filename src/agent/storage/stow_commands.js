@@ -350,8 +350,8 @@ export async function bringHere(bot, playerText, itemText, num, deps = {}) {
     if (handed && given.taken) {
         lines.push(`Gave ${handed} ${name} to ${player}${handed < num ? ` (of the ${num} asked for)` : ''}.`);
     } else if (handed) {
-        // Thrown to them, and not picked up: it lies on the ground at their feet.
-        lines.push(`Threw ${handed} ${name} to ${player}, but they didn't pick it up: it is on the ground at their feet.`);
+        lines.push(`Threw ${handed} ${name} to ${player}, but ${given.problem ? `could not throw the rest: ${given.problem}. You carry ${carriedOf(bot, name)} ${name}`
+            : 'they didn\'t pick it all up: the rest is on the ground near them'}.`);
     } else {
         lines.push(`Could not hand it to ${player}: ${given.problem ?? 'they never took it'}. You carry ${carriedOf(bot, name)} ${name}.`);
     }

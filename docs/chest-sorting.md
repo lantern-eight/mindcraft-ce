@@ -206,8 +206,8 @@ chest ([farming.md](farming.md#storing-the-harvest)), through the `STORER` slot 
 
 **Bringing** ("bring me 10 iron") hands over what the bot already carries first, as a player gives what is
 in their bag, and fetches only what it is short of. Which chests it may take from follows who asked, never
-who gets it. It walks to about two blocks from the player and throws the item at them chest high, so it
-lands at their feet, and the result says whether they took it. A player it can't see or doesn't know is
+who gets it. It throws the item from about three blocks off, as `!givePlayer` does, where every throw lands within the
+player's reach, and the result says whether they took it. A player it can't see or doesn't know is
 near gets nothing, and the result says so.
 
 **Getting a tool** ("get yourself an iron pickaxe") goes the way a player goes about it. A tool the bot
@@ -591,7 +591,7 @@ The code is in `src/agent/storage/`.
 | `stow_plan.js` | Which chest each thing goes in, and which chests to fetch from, from what the bot believes is in them. A pure function |
 | `stow.js` | Puts away and fetches: one chest at a time, checking it, planning the rest again. Touches no game: it is handed "hands" |
 | `inbox.js` | Files the inbox: takes a bagful out, puts it away, returns what fits nowhere, goes back for more. Touches no game |
-| `hand_over.js` | Hands an item to a player: walks up close, throws it chest high, sees it taken. Used by `!bringItem`; `!givePlayer` keeps Mindcraft's own |
+| `hand_over.js` | Hands an item to a player for `!bringItem`: looks round for them when they are out of view, then gives it as `!givePlayer` does, and says whether it was taken |
 | `tool_kit.js` | What a tool takes to craft, what the bag and the chests are short of, and which material "any" tries first. A pure function |
 | `stow_commands.js` | `!putAway`, `!fetchItem`, `!bringItem`, `!getTool` and `!fileInbox`, and the text of their results |
 | `install.js` | Turns it on for an agent, from the `chest_sorting` setting. Opens and saves the chest book, answers good-neighbor rules with the rule for one chest (the `CHEST_RULE` slot, `library/points.js`), and `!recall` with whose a chest is (the `CHEST_OWNERS` slot, `memory/points.js`) |
