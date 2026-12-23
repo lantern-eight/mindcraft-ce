@@ -128,6 +128,26 @@ test('once the agent is exiting, the action running is stopped and none is resum
     assert.deepEqual(events, ['no resume', 'stopped', 'saved', ['exit', 0]]);
 });
 
+test('on Bedrock the agent leaves the server before its process ends, once its modules have ended', async t => {
+    // A Bedrock server that isn't told keeps the player in the world for seconds, and a bot started again under the
+    // same name is turned away.
+    const events = [];
+    const agent = new Agent();
+    const bot = Object.assign(new EventEmitter(), {
+        registry: { version: { type: 'bedrock' } },
+        chat: words => { setTimeout(() => events.push(words), 20); }, // it goes out with the next batch
+        quit: () => { events.push('left'); bot.emit('end', 'closed'); },
+    });
+    Object.assign(agent, { name: 'Andy', bot, spawned: true, history: { add: (_role, msg) => { events.push(['add', msg]); }, save: () => {} } });
+    bot.once('end', reason => agent.onDisconnect('Disconnected', reason));
+    createKernel({ agent, log: quiet }).add({ name: 'saver', setup: ctx => ctx.at('end', () => { events.push('saved'); }) });
+    t.mock.method(console, 'error', () => {});
+    t.mock.method(process, 'exit', code => { events.push(['exit', code]); });
+    await agent.cleanKill('Stopped (SIGINT).', 0);
+    assert.deepEqual(events, [['add', 'Stopped (SIGINT).'], 'saved', 'Exiting.', 'left', ['exit', 0]],
+        'its last words go out, and the connection it closed itself is not taken for a disconnect');
+});
+
 test('an agent with no modules has nothing to wait for at the end', async () => {
     await endModules({ name: 'andy' });
     await endModules(new Agent());

@@ -992,6 +992,15 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * Takes the bot out of the world before its process ends, and answers once the server has had time to hear of
+     * it. A Java server needs no telling: the connection closes with the process, and the server sees it at once.
+     *
+     * @param {object} bot
+     * @returns {Promise<void>}
+     */
+    async leave(bot) {},
+
+    /**
      * Marks the item in use as no longer in use, once a draw was put down without a shot (the hotbar turned to
      * another slot and back, which the game takes as a stop). mineflayer's `usingHeldItem` is a plain flag here.
      *

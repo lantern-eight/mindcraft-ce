@@ -441,6 +441,11 @@ const AIM_DEGREES = 20;
 const heldUpAtTarget = entity => Boolean(entity?.metadata?.flags_extended?.facing_target_to_range_attack);
 const FROST_TICKS = 140;    // how long a freeze takes to cover the screen: the steps the frost comes in
 const PUSH_WITHIN_MS = 100;
+// How long what is waiting to be sent takes to go out (it goes in batches, one every 20 ms), and how long the
+// connection takes to close.
+const LAST_WORDS_MS = 50;
+const GOODBYE_MS = 150;
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 // Whether a mob's head faces a point, within `degrees`: the way it looks, as mineflayer turns its yaw (0
 // faces north, -z), against the way to the point.
 function faces(entity, at, degrees) {
@@ -1063,6 +1068,21 @@ export const bedrockEdition = Object.freeze({
      */
     raiseShield(bot, up) {
         bot.setControlState('sneak', up);
+    },
+
+    /**
+     * Takes the bot out of the world before its process ends, and answers once the server has had time to hear of
+     * it. A Bedrock connection is no more than packets: one whose process is gone just falls silent, and the server
+     * keeps the player in the world some 15 s more, and turns away a bot of the same name meanwhile. Told, it lets
+     * the player go within a tick. Leaving drops what is still waiting to be sent, so the last words go out first.
+     *
+     * @param {object} bot
+     * @returns {Promise<void>}
+     */
+    async leave(bot) {
+        await delay(LAST_WORDS_MS);
+        bot.quit();
+        await delay(GOODBYE_MS);
     },
 
     /**

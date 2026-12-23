@@ -17,6 +17,8 @@
 //   2. A minute of nothing to do: the finished work asks the model nothing more.
 //   3. "Mine the ancient debris", then "stop" a second into the dig: the dig is cancelled and the agent says
 //      so, still in the world as the same player.
+//   4. The MindServer stops the agent: a second player sees it leave the world at once. A Bedrock server that isn't
+//      told keeps the player for some 15 s, and turns away an agent started again meanwhile.
 //
 // The agent plays as it is set up to, good-neighbor rules included, so what it is asked to break is what those
 // rules let a bot break without asking anyone: a tree with its leaves, and a block of the natural ground.
@@ -26,7 +28,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
-import { startAgent } from '../helpers/whole_agent.js';
+import { startAgent, joinWitness } from '../helpers/whole_agent.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const live = process.argv.includes('--live-model');
@@ -158,6 +160,19 @@ try {
             // One player the whole run: an agent that lost its connection is started again, and says so.
             assert.equal(agent.log.split(`${NAME} spawned.`).length - 1, 1, 'the agent joined the world once');
             assert.equal(agent.log.includes('Agent process exited'), false, 'the agent\'s process never ended');
+        });
+
+        await scenario('a stopped agent is out of the world as its process ends', async () => {
+            const witness = await joinWitness(stage);
+            assert.ok(witness.bot.players[NAME], 'the witness knows the agent is in the world');
+            agent.leave();
+            await waitFor(() => agent.log.includes('Agent process exited'), 10000, () => agent.log.slice(-1800));
+            const ended = Date.now();
+            await waitFor(() => !witness.bot.players[NAME], 30000, 'the agent never left the world');
+            const goneAfterMs = Date.now() - ended;
+            witness.quit();
+            assert.ok(goneAfterMs < 2000, `the server kept the player for ${goneAfterMs} ms`);
+            return { goneAfterMs };
         });
     }
 } catch (error) {
