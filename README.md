@@ -231,7 +231,7 @@ fair play, such as a hit from something unseen, is skipped there and says why.
 `MC_TEST_VERSION=26.3` plays a script, or a fleet round's Java runs, on Java 26.3, with that version's server jar
 beside the other. The Java suite plays five of its scripts on 26.3 as well, about six minutes for one machine.
 `--repeat=10` with `--only=` makes one step of a script ten times on its one server, for a failure that comes and
-goes (`legs_scenarios.js`, `neighbor_scenarios.js`, `turning_scenarios.js`, `farming_scenarios.js` and `combat_scenarios.js` take it).
+goes (`legs_scenarios.js`, `neighbor_scenarios.js`, `turning_scenarios.js`, `farming_scenarios.js`, `combat_scenarios.js` and `look_first_scenarios.js` take it).
 `fleet.js --slow` is for a failure that shows only on a busy computer: each run, bot and server, is held to one
 core with two busy programs beside it (`--slow=4` for four), while the rest of the machine stays free. It finds
 bugs and is no part of a release, since everything in it takes longer. It needs Linux or WSL; other machines sit

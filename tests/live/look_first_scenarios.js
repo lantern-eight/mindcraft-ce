@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live scenarios for skills that are given a block by its coordinates (no model calls, free to run).
-//   node tests/live/look_first_scenarios.js [--edition=java|bedrock] [--port=55923] [--only=<regex>]
+//   node tests/live/look_first_scenarios.js [--edition=java|bedrock] [--port=55923] [--only=<regex>] [--repeat=<times>]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker (stage.js).
 //
@@ -14,7 +14,9 @@ import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
+import { traceOf } from './trace.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
+import { failedStep, repeated } from '../helpers/step_repeat.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55923);
@@ -24,14 +26,18 @@ const ONLY = process.argv.find(a => a.startsWith('--only='))?.split('=')[1];
 const step = async (name, fn) => {
     if (ONLY && !new RegExp(ONLY).test(name)) return;
     const started = Date.now();
-    const details = await fn();
+    trace?.start();
+    const details = await repeated(fn).catch(error => {
+        if (trace && error instanceof Error) error.message += trace.text();
+        return failedStep(name, error);
+    });
     const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     results.push(result);
     console.log(JSON.stringify(result));
 };
 
 const stage = await openStage({ port });
-let bot;
+let bot, trace;
 try {
     setSettings({ ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true });
     const { initBot } = await import('../../src/utils/mcdata.js');
@@ -43,6 +49,7 @@ try {
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
     await stage.join(bot);
+    trace = traceOf(bot);
     const cmd = stage.cmd;
 
     // The parts of a CE agent that skills, reflexes and fair play use, without a model behind them.
@@ -266,34 +273,33 @@ try {
     });
 
     // A hanging spike falls with the block it hangs from, so it is no ground for the step that digs that block. A
-    // hollow with a roof two blocks thick, a spike under every block of it, and a drop of nine to its floor: the
-    // staircase's first step goes into the roof, and the second one's last dig opens it.
+    // hollow with a roof two blocks thick, a spike under every block of it, and a drop of nine to its floor, all round
+    // the one column the bot stands on: whichever way the staircase goes, its first step goes into the roof, and the
+    // second one's last dig opens it.
     for (const spike of ['pointed_dripstone', 'sulfur_spike', 'icicle'].filter(name => bot.registry.blocksByName[name])) {
         await step(`digDown into the roof of a hollow hung with ${spike} takes no fall`, async () => {
-            // Now and then the staircase takes another way down, beside the hollow, and shows nothing: then it is set up again.
-            for (let tries = 1; ; tries++) {
-                await reset({ facing: -90 }); // east
-                await cmd('fill 1 59 -3 7 67 3 air');
-                await cmd(`fill 1 67 -3 7 67 3 ${stage.block(spike, { vertical_direction: 'down', thickness: 'tip' })}`);
-                await delay(800);
-                assert.equal(rawName(2, 67, 0), spike, 'the scene: a spike hangs under the second step');
-                // How far it drops at a time, from where it last stood.
-                let stood = bot.entity.position.y, furthest = 0;
-                const watch = () => {
-                    furthest = Math.max(furthest, stood - bot.entity.position.y);
-                    if (bot.entity.onGround) stood = bot.entity.position.y;
-                };
-                bot.on('physicsTick', watch);
-                let result;
-                try { result = await act('test:dig', () => skills.digDown(bot, 2)); await delay(1500); } finally { bot.off('physicsTick', watch); }
-                const seen = `${result.text.trim()}\nfell ${furthest.toFixed(1)}, health ${bot.health}, at ${bot.entity.position}`;
-                assert.ok(furthest <= 3, `it fell: ${seen}`);
-                assert.equal(bot.health, 20, seen);
-                const opened = [];
-                for (let x = 1; x <= 7; x++) for (let z = -3; z <= 3; z++) if (rawName(x, 68, z) === 'air') opened.push(`${x},${z}`);
-                if (opened.length) return { opened, fell: furthest, tries, text: result.text.trim() };
-                assert.ok(tries < 3, `the scene: the staircase opened the roof of the hollow. ${seen}`);
-            }
+            await reset({ facing: -90 }); // east
+            await cmd('fill -7 59 -7 7 67 7 air');
+            await cmd(`fill -7 67 -7 7 67 7 ${stage.block(spike, { vertical_direction: 'down', thickness: 'tip' })}`);
+            await cmd('fill 0 59 0 0 67 0 stone');
+            await delay(800);
+            assert.equal(rawName(2, 67, 0), spike, 'the scene: a spike hangs under the second step');
+            // How far it drops at a time, from where it last stood.
+            let stood = bot.entity.position.y, furthest = 0;
+            const watch = () => {
+                furthest = Math.max(furthest, stood - bot.entity.position.y);
+                if (bot.entity.onGround) stood = bot.entity.position.y;
+            };
+            bot.on('physicsTick', watch);
+            let result;
+            try { result = await act('test:dig', () => skills.digDown(bot, 2)); await delay(1500); } finally { bot.off('physicsTick', watch); }
+            const seen = `${result.text.trim()}\nfell ${furthest.toFixed(1)}, health ${bot.health}, at ${bot.entity.position}`;
+            assert.ok(furthest <= 3, `it fell: ${seen}`);
+            assert.equal(bot.health, 20, seen);
+            const opened = [];
+            for (let x = -7; x <= 7; x++) for (let z = -7; z <= 7; z++) if ((x || z) && rawName(x, 68, z) === 'air') opened.push(`${x},${z}`);
+            assert.ok(opened.length, `the scene: the staircase opened the roof of the hollow. ${seen}`);
+            return { opened, fell: furthest, text: result.text.trim() };
         });
     }
 
