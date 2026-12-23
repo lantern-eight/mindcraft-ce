@@ -9,7 +9,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
-Mindcraft-CE's changes through its commit `d47d7429`. It has taken this fork's framework (#263), so the kernel, world
+## [3.1.0] - 2026-12-23
+
+Mindcraft-CE's changes through its commit `d47d7429`, which this release is built on. It has taken this fork's framework (#263), so the kernel, world
 memory, fair play and the goal are now the same modules in both, listed in the same order, and this fork is that list
 with more modules on it. The rest is fixes: this fork's own that Mindcraft-CE merged, and others' work new here.
 
@@ -4265,7 +4267,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.4.0...v3.0.0
 [2.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.2.0...v2.3.0
