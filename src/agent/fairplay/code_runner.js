@@ -23,6 +23,7 @@
 // thread or process. Keep allow_insecure_coding off unless you need it.
 import { lockdown, makeCompartment } from '../library/lockdown.js';
 import { addInterruptChecks } from '../coder.js';
+import { CHECKED_BOT } from '../loop_guard.js';
 import { createFairBot } from './fair_bot.js';
 
 // What the code has, in the words the coding prompts use ($CODE_ENV).
@@ -82,6 +83,8 @@ export function createCodeRunner({ realBot, skills, world, log, Vec3, perception
     const write = message => log(realBot, String(message));
     const endowments = harden({
         bot: fairBot,
+        // The stop checks read the bot by a name of their own, so a `bot` the code declares doesn't stand in for it.
+        [CHECKED_BOT]: fairBot,
         skills: rebind(skills, { blockInCheatMode: true }),
         world: rebind(world, { blockInCheatMode: false }),
         Vec3,

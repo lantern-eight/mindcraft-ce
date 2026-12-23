@@ -30,7 +30,8 @@ export function tellOfInterruption(agent, { action, by, why = '', result = null 
     // In a conversation whose other bot hasn't said a word yet, there is no last sender.
     const role = (convoManager.inConversation() ? agent.last_sender : null) ?? 'system';
     const logs = agent.bot.modes.flushBehaviorLog();
-    agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${action}' was interrupted by ${by}${why ? `: ${why}` : '.'}`
-        + `\nYour behavior log: ${logs}\nRespond accordingly.`);
+    // Not waited for, so the modes go on meanwhile.
+    Promise.resolve(agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${action}' was interrupted by ${by}${why ? `: ${why}` : '.'}`
+        + `\nYour behavior log: ${logs}\nRespond accordingly.`)).catch(error => console.error(`Failed to prompt after ${by}:`, error));
     return true;
 }

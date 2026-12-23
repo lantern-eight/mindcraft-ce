@@ -31,7 +31,7 @@ import { COMMANDS } from '../commands/points.js';
 import * as skills from '../library/skills.js';
 import pf from 'mineflayer-pathfinder';
 import { takeWaypoints } from './waypoints.js';
-import { forgetPlaceCommand, goToPlace, namePlaceCommand, placesCommand, recallCommand, rememberToldPlaceCommand, tellWaypoint, withNotes } from './commands.js';
+import { goToPlace, memoryList, tellWaypoint, withNotes } from './commands.js';
 import { adoptFormerScope } from '../scope/files.js';
 import { moveKindOf } from './kinds.js';
 import { createNavigator, pathfinderLegs, targetOf } from './navigator.js';
@@ -245,15 +245,10 @@ function setup(ctx) {
     // Any change the bot noticed along the way is added to the next result the model reads, once.
     ctx.intercept(RESULT, 'notes', (next, text) => handle.withNotes(next(text)));
 
-    // The model's ways to ask what the bot remembers. Memory's !recall passes the questions put as a spot on to
-    // the map's !mapRecall.
-    ctx.register(COMMANDS, recallCommand);
-    ctx.register(COMMANDS, placesCommand);
-    ctx.register(COMMANDS, namePlaceCommand);
-    // Places a player told the bot of. Only a player can tell (the model acting on its own idea can't make one
-    // up), and the place records who said so (turn/asker.js).
-    ctx.register(COMMANDS, rememberToldPlaceCommand);
-    ctx.register(COMMANDS, forgetPlaceCommand);
+    // The model's ways to ask what the bot remembers (memory's !recall passes the questions put as a spot on to the
+    // map's !mapRecall), and its places. A told place is one a player told the bot of: only a player can tell (the
+    // model acting on its own idea can't make one up), and the place records who said so (turn/asker.js).
+    for (const command of memoryList) ctx.register(COMMANDS, command);
     ctx.register(COMMANDS, goToPlaceCommandSpec, { action: true });
     // A waypoint a player shares from a map mod is them telling where a place is: saved at once, answered in a
     // line of chat, and noted for the model, with no model call to read it.
