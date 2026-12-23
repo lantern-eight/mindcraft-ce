@@ -53,6 +53,7 @@ import pf from 'mineflayer-pathfinder';
 import Move from 'mineflayer-pathfinder/lib/move.js';
 import Vec3 from 'vec3';
 import { patchRoutePricing, placeCostAt } from '../library/place_costs.js';
+import { SPIKES } from '../library/no_ground.js';
 import { editionOf } from '../edition/index.js';
 import { GOTO } from '../body/points.js';
 import { broughtDown, cellsUnder } from './icicle_falls.js';
@@ -1172,9 +1173,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // point, not a floor. One hanging from a roof can only be stood on once the block it hangs from is dug, and
     // then it falls, with the bot on it: digging down through a cave's roof onto a spike seen from the cave
     // below, bots fell fifteen blocks, and the spike that fell with them killed them. A remembered spike comes
-    // back in its default state, which says nothing of which way it pointed, so this goes by its name alone.
-    // Both editions use the same names.
-    const SPIKE = /^(pointed_dripstone|sulfur_spike|icicle)$/;
+    // back in its default state, which says nothing of which way it pointed, so this goes by its name alone
+    // (SPIKES, the shared list of what is no ground). Both editions use the same names.
 
     // Where the fall of a step down ends up counting from. A vine slows a fall and the fall starts again below it,
     // so down a column of vines the bot knows of, it is the lowest vine over the landing; otherwise the step's
@@ -1200,7 +1200,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // stair. The pathfinder prices that jump like a step on dry ground, the same as a stroke upward.
             if (move.y > node.y && move.toPlace?.length && isWater(movements.getBlock(node, 0, 0, 0))
                 && isWater(movements.getBlock(node, 0, 1, 0))) return false;
-            if (SPIKE.test(movements.getBlock(move, 0, -1, 0).name)) return false;
+            if (SPIKES.has(movements.getBlock(move, 0, -1, 0).name)) return false;
             if (node.y - move.y > movements.maxDropDown && slideFrom(movements, node, move) - move.y > movements.maxDropDown
                 && !pool(movements.getBlock(move, 0, 0, 0), movements.getBlock(move, 0, -1, 0))) return false;
             // Nothing over the bot's head is dug with sand or gravel over it: what is over it falls on the bot, and
@@ -2859,7 +2859,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // Lava run into the cell, or under it: a dug step opened onto a pocket of it.
         if (isLava(at) || isLava(under)) return true;
         // A spike under it is no floor: one a dug step uncovered hangs from the block just dug, and falls.
-        if (SPIKE.test(under.name)) return true;
+        if (SPIKES.has(under.name)) return true;
         // Nothing to stand on, in or under the cell: but the cell over the top of a ladder or a vine is where
         // a climb comes out, held up by what it climbed.
         return !at.liquid && !under.physical && !under.liquid && !at.climbable && !under.climbable;
