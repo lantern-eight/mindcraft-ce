@@ -61,10 +61,11 @@ with more modules on it. The rest is fixes: this fork's own that Mindcraft-CE me
 
 ### For Developers
 
-- **Fewer edits to Mindcraft-CE's files:** seven of the hooks in [docs/core-hooks.md](docs/core-hooks.md) are
+- **Fewer edits to Mindcraft-CE's files:** six of the hooks in [docs/core-hooks.md](docs/core-hooks.md) are
   Mindcraft-CE's own code now and are marked as retired.
 - **World memory offers its commands as one list,** `memoryList` in `src/agent/memory/index.js`, as Mindcraft-CE's does,
   and is set up before fair play. Neither depends on the order.
+- **A release no longer runs the `--risky` round.** `fleet.js --risky` stays, for looking into a bug that comes and goes.
 - **How a stack is thrown on the ground is asked of the edition seam,** `throwStack` ([docs/edition-seam.md](docs/edition-seam.md)).
 
 ## [3.0.0] - 2026-12-23
