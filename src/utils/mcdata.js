@@ -247,7 +247,7 @@ export function villagerOf(mob) {
 
 /**
  * A block's name as Java Edition calls it. Mindcraft's lists of blocks are written in Java's names, and
- * another edition names some blocks its own way (Bedrock's spreading water is "flowing_water"), so a check
+ * another edition names some blocks its own way (Bedrock's magma block is "magma"), so a check
  * against such a list asks the edition seam first. On Java a name is its own.
  * @param {string} name - a block's name, or the name of the item that places it
  * @returns {string}

@@ -813,7 +813,8 @@ export const bedrockEdition = Object.freeze({
 
     /**
      * How far a block of water or lava has run, as Java's `level`: Bedrock's `liquid_depth`, under either name
-     * a liquid has there (`water` and `flowing_water`, `lava` and `flowing_lava`).
+     * the game data has for a liquid (`water` and `flowing_water`, `lava` and `flowing_lava`). A server calls it by
+     * the first of the two wherever it is and however far it has run.
      */
     liquidLevel(block) {
         if (!['water', 'flowing_water', 'lava', 'flowing_lava'].includes(block?.name)) return null;
@@ -896,12 +897,11 @@ export const bedrockEdition = Object.freeze({
     },
 
     /**
-     * A block's name as Java Edition calls it, for Mindcraft's lists of Java's names. Bedrock names some
-     * blocks its own way: water and lava that are still spreading are `flowing_water` and `flowing_lava`,
-     * Java's thin layer of snow is `snow_layer` while Bedrock's `snow` is a whole block, a powered rail is a
-     * `golden_rail`. The game data has a table from every Bedrock block to the Java block it stands for,
-     * which world memory also goes by (names.js). A name the table doesn't have, such as an item that
-     * places no block, is kept as it is.
+     * A block's name as Java Edition calls it, for Mindcraft's lists of Java's names. Bedrock names some blocks its own
+     * way: `flowing_water` and `flowing_lava` are second names for water and lava, Java's thin layer of snow is
+     * `snow_layer` while Bedrock's `snow` is a whole block, a powered rail is a `golden_rail`. The game data has a table
+     * from every Bedrock block to the Java block it stands for, which world memory also goes by (names.js). A name the
+     * table doesn't have, such as an item that places no block, is kept as it is.
      */
     javaNameOf(registry, name) {
         return javaNamesFor(registry)?.(name)?.name ?? name;
@@ -961,10 +961,9 @@ export const bedrockEdition = Object.freeze({
     },
 
     /**
-     * Whether a block is still water: a source, and not water running or falling. Bedrock names running
-     * water `flowing_water` and a settled source `water`, and counts `liquid_depth` as Java counts `level`:
-     * 0 for a source (a source being updated is `flowing_water` at 0 for a moment), 1 to 7 running, 8 or
-     * more falling.
+     * Whether a block is still water: a source, and not water running or falling. Bedrock
+     * counts `liquid_depth` as Java counts `level`: 0 for a source, 1 to 7 running, 8 or more falling. The name
+     * doesn't tell: a server calls running water `water` too, and `flowing_water` is only in the game data.
      * @param {object|null} block - a block, as the bot knows it
      * @returns {boolean|null} null for anything but water, or water whose state can't be read
      */
