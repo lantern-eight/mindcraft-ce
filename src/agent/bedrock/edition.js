@@ -32,7 +32,7 @@
 // so it is in place before any bot starts.
 import { registerEdition } from '../edition/index.js';
 import { javaEdition as java, composterLevel, isShelfBlock, shelfClickAt, shelfSlots } from '../edition/java.js';
-import { moveStack } from './window_moves.js';
+import { moveStack, throwStack } from './window_moves.js';
 import { bedrockNamesFor } from './names.js';
 import { javaProp, javaProps } from './builder_props.js';
 import { foodValues } from './eating.js';
@@ -1134,6 +1134,8 @@ export const bedrockEdition = Object.freeze({
     },
 
     moveStack,
+
+    throwStack,
 });
 
 registerEdition('bedrock', bedrockEdition);
