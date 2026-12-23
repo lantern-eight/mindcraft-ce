@@ -91,6 +91,7 @@ Who asks decides how much a stop ends. A model halts the bot; it never throws aw
 | `stop` run from the MindServer page | Halted | Ended, the same way |
 | `stop` called by the Task | Halted | Goes on: the Task is told the bot has stopped, and takes its next step |
 | `stop` called by the single agent (no Brain) | Halted | Goes on, the same way. The next player's message still gets its answer |
+| `!stop` written by a model on text commands | Halted | Goes on, the same way. Answers it began earlier and has not finished end |
 | `stopTask` called by the Brain | Halted | That task ends. The Brain is asked what comes next, unless it said so in the same reply |
 
 A player's plain "stop" also ends what the bot would start again by itself: an endless follow it would pick up when

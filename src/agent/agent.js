@@ -31,6 +31,10 @@ export function skinCommand(profile) {
 
 export class Agent {
     legacyStopGeneration = 0;
+    // Answers on text commands run side by side, numbered as they begin. A model's !stop ends those that began
+    // before its own.
+    legacyTurns = 0;
+    legacyStoppedBefore = 0;
     // Where Cartography's map feed takes its chunks from (the `source` option in topography/feed.js).
     // Set before start(); null keeps the default, the columns the server has sent the bot.
     feedSource = null;
@@ -346,7 +350,8 @@ export class Agent {
         const self_prompt = source === 'system' || source === this.name;
         const from_other_bot = convoManager.isOtherAgent(source);
 
-        const checkInterrupt = () => legacyStopGeneration !== this.legacyStopGeneration ||
+        const turn = ++this.legacyTurns;
+        const checkInterrupt = () => legacyStopGeneration !== this.legacyStopGeneration || turn < this.legacyStoppedBefore ||
             selfPrompterOf(this).shouldInterrupt(self_prompt) || this.shut_up || convoManager.responseScheduledFor(source);
 
         if (!self_prompt && selfPrompterOf(this).isActive()) // message is from user during self-prompting
@@ -359,6 +364,7 @@ export class Agent {
                 this.prompting = Math.max(0, this.prompting - 1);
             }
         }
+        let just_stopped = false;
         for (let i=0; i<max_responses; i++) {
             if (checkInterrupt()) break;
             let history = this.history.getHistory();
@@ -411,8 +417,14 @@ export class Agent {
                         this.routeResponse(source, pre_message);
                 }
 
-                // Stop this command chain as well as any legacy turn awaiting a reply.
-                if (command_name === '!stop') this.legacyStopGeneration++;
+                // A model's stop halts the bot and ends the answers begun before this one, which would go on with
+                // what was stopped. This one goes on: the stop may be the first half of what was asked. A model
+                // that only says stop once more has nothing to add.
+                if (command_name === '!stop') {
+                    if (just_stopped) break;
+                    this.legacyStoppedBefore = Math.max(this.legacyStoppedBefore, turn);
+                }
+                just_stopped = command_name === '!stop';
                 let execute_res = await executeCommand(this, res);
 
                 console.log('Agent executed:', command_name, 'and got:', execute_res);
