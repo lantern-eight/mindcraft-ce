@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: CC0-1.0
 // Collecting water fills a bucket at a pond. A block with water beside it is not dug, as the water would run in;
 // the water itself is taken up, not dug, and in a pond each source has more beside it.
 import test from 'node:test';
@@ -22,6 +21,7 @@ function botAtPond(items) {
         activateItem() { if (carried[0] === 'bucket') carried[0] = 'water_bucket'; },
     });
     bot.inventory.slots = bot.inventory.items();
+    bot.world.getBlockType = pos => bot.blockAt(pos)?.type; // the pathfinder looks at what lies under water
     return { bot, world, goals };
 }
 
