@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// The whole agent, for a live script: the MindServer and an agent's own process, started the way a person
+// The whole agent, or several, for a live script: the MindServer and each agent's own process, started the way a person
 // starts them (`node main.js --profiles <file>`), on the server of a stage (tests/live/stage.js), so the same
 // script runs on either edition of the game. And a witness: a second player of the script's own, to read the
 // world back with.
@@ -32,13 +32,27 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
  *   agent's last state from the MindServer (null before the first); `onState(fn)`, called with each state as
  *   it arrives; `tell(from, message)`, which says something to the agent as that player; `stop()`
  */
-export async function startAgent({ profile, settings, dir, spawnMs = 60000 }) {
-    const name = profile.name;
-    const profilePath = path.join(dir, `profile-${name}.json`);
-    writeFileSync(profilePath, JSON.stringify(profile));
+export async function startAgent({ profile, ...options }) {
+    const [agent] = await startAgents({ profiles: [profile], ...options });
+    return agent;
+}
+
+/**
+ * Starts the MindServer and several agents, each a player and a process of its own, as startAgent starts one.
+ * @param {object} options - startAgent's, with `profiles` in place of `profile`
+ * @returns {Promise<object[]>} each agent as startAgent gives it, in the order of the profiles, with `leave()`, which
+ *   has the MindServer end that agent's process. They share the MindServer, so `log` is the same for all, and
+ *   `stop()` on one ends them all.
+ */
+export async function startAgents({ profiles, settings, dir, spawnMs = 60000 }) {
+    const profilePaths = profiles.map(profile => {
+        const file = path.join(dir, `profile-${profile.name}.json`);
+        writeFileSync(file, JSON.stringify(profile));
+        return file;
+    });
 
     let log = '', socket = null, exited = false;
-    const child = spawn(process.execPath, ['main.js', '--profiles', profilePath], {
+    const child = spawn(process.execPath, ['main.js', '--profiles', ...profilePaths], {
         env: { ...process.env, SETTINGS_JSON: JSON.stringify(settings) }, stdio: ['pipe', 'pipe', 'pipe'],
     });
     // Kept whole for the script to search, and passed on to the script's own output a line at a time, marked,
@@ -57,14 +71,15 @@ export async function startAgent({ profile, settings, dir, spawnMs = 60000 }) {
     const kill = () => { if (!exited) child.kill('SIGTERM'); };
     process.on('exit', kill);
 
-    const watchers = [];
-    const agent = {
+    const watchers = new Map(profiles.map(({ name }) => [name, []]));
+    const agents = profiles.map(({ name }) => ({
         name,
         get log() { return log; },
         heard: [],
         state: null,
-        onState(fn) { watchers.push(fn); },
+        onState(fn) { watchers.get(name).push(fn); },
         tell(from, message) { socket.emit('send-message', name, { from, message }); },
+        leave() { socket.emit('stop-agent', name); },
         /** Asks the MindServer to shut down, which takes the agent out of the world, and ends the processes. */
         async stop() {
             if (socket) {
@@ -79,28 +94,31 @@ export async function startAgent({ profile, settings, dir, spawnMs = 60000 }) {
             }
             process.off('exit', kill);
         },
-    };
+    }));
 
     try {
-        for (const started = Date.now(); !log.includes(`${name} spawned.`);) {
+        const started = Date.now();
+        for (const { name } of agents) while (!log.includes(`${name} spawned.`)) {
             if (exited) throw new Error(`The agent's process ended before ${name} was in the world: ${log.slice(-2500)}`);
             if (Date.now() - started > spawnMs) throw new Error(`${name} was not in the world within ${spawnMs / 1000} s: ${log.slice(-2500)}`);
             await delay(50);
         }
         socket = io(`http://127.0.0.1:${settings.mindserver_port}`, { reconnection: false, auth: { controlToken: process.env.MINDCRAFT_CONTROL_TOKEN } });
-        socket.on('bot-output', (from, message) => { if (from === name) agent.heard.push(String(message).trim()); });
+        socket.on('bot-output', (from, message) => { agents.find(agent => agent.name === from)?.heard.push(String(message).trim()); });
         socket.on('state-update', states => {
-            if (!states?.[name]) return;
-            agent.state = states[name];
-            for (const fn of watchers) fn(agent.state);
+            for (const agent of agents) {
+                if (!states?.[agent.name]) continue;
+                agent.state = states[agent.name];
+                for (const fn of watchers.get(agent.name)) fn(agent.state);
+            }
         });
         await new Promise((resolve, reject) => { socket.once('connect', resolve); socket.once('connect_error', reject); });
         socket.emit('listen-to-agents');
     } catch (error) {
-        await agent.stop();
+        await agents[0].stop();
         throw error;
     }
-    return agent;
+    return agents;
 }
 
 /**
