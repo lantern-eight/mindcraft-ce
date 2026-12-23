@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: CC0-1.0
 // The agent's own goal, as the turn, the conversations and the history ask for it (docs/framework.md).
 import { ask, defineSlot } from '../framework/index.js';
 import { STOPPED } from '../self_prompter.js';
@@ -15,11 +14,11 @@ export const NO_SELF_PROMPTING = Object.freeze({
     isStopped: () => true,
     start: () => 'This agent has no self-prompting.',
     setPromptPaused() {},
-    handleLoad: async () => {},
+    handleLoad: () => Promise.resolve(),
     update() {},
-    stop: async () => {},
-    pause: async () => {},
-    stopLoop: async () => {},
+    stop: () => Promise.resolve(),
+    pause: () => Promise.resolve(),
+    stopLoop: () => Promise.resolve(),
     shouldInterrupt: () => false,
     handleUserPromptedCmd() {},
 });

@@ -124,8 +124,8 @@ export class Agent {
         });
 
         initModes(this);
-        // This fork's modules (src/agent/modules.js), each off unless its setting turns it on. One that fails to
-        // set up throws, and the agent does not start without it.
+        // The agent's modules (src/agent/modules.js), those its settings turn on and those that are always on. One
+        // that fails to set up throws, and the agent does not start without it.
         startModules(this, modules);
         this.endModulesOnExit();
 
@@ -253,11 +253,15 @@ export class Agent {
             };
             convoManager.receiveFromBot(last_sender, msg_package);
         }
-        else if (init_message) {
-            await this.handleMessage('system', init_message, 2);
-        }
-        else if (!note) {
-            this.openChat("Hello world! I am "+this.name);
+        else {
+            // A goal saved while it waited for a conversation: with none to end, nothing else starts it again.
+            if (selfPrompterOf(this).isPaused() && !convoManager.inConversation()) selfPrompterOf(this).start();
+            if (init_message) {
+                await this.handleMessage('system', init_message, 2);
+            }
+            else if (!note) {
+                this.openChat("Hello world! I am "+this.name);
+            }
         }
     }
 
@@ -280,7 +284,8 @@ export class Agent {
     shutUp() {
         this.agentSystem?.cancelTask();
         this.shut_up = true;
-        if (selfPrompterOf(this).isActive()) {
+        // A paused goal too, and before the conversations end: their end is what starts a paused goal again.
+        if (!selfPrompterOf(this).isStopped()) {
             selfPrompterOf(this).stop(false);
         }
         convoManager.endAllConversations();
@@ -297,16 +302,18 @@ export class Agent {
      */
     async handleMessage(source, message, max_responses=null, onResult=null) {
         const legacyStopGeneration = this.legacyStopGeneration;
+        const selfPrompter = selfPrompterOf(this);
         if (!source || !message) {
             console.warn('Received empty message from', source);
             return false;
         }
         if (await offerMessage(this, source, message)) return true;
-        return await this._handleMessage(source, message, max_responses, onResult, legacyStopGeneration);
+        return await this._handleMessage(source, message, max_responses, onResult, legacyStopGeneration, selfPrompter);
     }
 
     /** handleMessage once no module has taken the message, which was offered where it came in. */
-    async _handleMessage(source, message, max_responses=null, onResult=null, legacyStopGeneration=this.legacyStopGeneration) {
+    async _handleMessage(source, message, max_responses=null, onResult=null, legacyStopGeneration=this.legacyStopGeneration,
+        selfPrompter=selfPrompterOf(this)) {
         const self_prompt = source === 'system' || source === this.name;
         const from_other_bot = convoManager.isOtherAgent(source);
 
@@ -329,7 +336,7 @@ export class Agent {
         message = await handleEnglishTranslation(message);
         console.log('received message from', source, ':', message);
         this.storeMessage(source, message);
-        return await this.answerMessage(source, message, max_responses, legacyStopGeneration, onResult);
+        return await this.answerMessage(source, message, max_responses, legacyStopGeneration, onResult, selfPrompter);
     }
 
     /** Puts a message into history, after what the bot did since the last one (the behavior log). */
@@ -354,14 +361,17 @@ export class Agent {
      * @param {number} legacyStopGeneration - legacyStopGeneration when the message came in; a stop since then
      *   ends the answer.
      * @param {Function|null} onResult - told how the answer went (see handleMessage).
+     * @param {object} selfPrompter - the self-prompter when the message came in. A goal's turn is interrupted
+     *   through the one that began it, which the slot no longer answers with once the module is off the agent.
      * @returns {Promise<boolean>} whether the model used a command.
      */
-    answerMessage(source, message, max_responses=null, legacyStopGeneration=this.legacyStopGeneration, onResult=null) {
+    answerMessage(source, message, max_responses=null, legacyStopGeneration=this.legacyStopGeneration, onResult=null,
+        selfPrompter=selfPrompterOf(this)) {
         this._answerTurn ??= (...args) => this._answerMessage(...args);
-        return takeTurn(this, this._answerTurn, source, message, max_responses, legacyStopGeneration, onResult);
+        return takeTurn(this, this._answerTurn, source, message, max_responses, legacyStopGeneration, onResult, selfPrompter);
     }
 
-    async _answerMessage(source, message, max_responses, legacyStopGeneration, onResult) {
+    async _answerMessage(source, message, max_responses, legacyStopGeneration, onResult, selfPrompter) {
         let used_command = false;
         if (max_responses === null) {
             max_responses = settings.max_commands === -1 ? Infinity : settings.max_commands;
@@ -375,9 +385,9 @@ export class Agent {
 
         const turn = ++this.legacyTurns;
         const checkInterrupt = () => legacyStopGeneration !== this.legacyStopGeneration || turn < this.legacyStoppedBefore ||
-            selfPrompterOf(this).shouldInterrupt(self_prompt) || this.shut_up || convoManager.responseScheduledFor(source);
+            selfPrompter.shouldInterrupt(self_prompt) || this.shut_up || convoManager.responseScheduledFor(source);
 
-        if (!self_prompt && selfPrompterOf(this).isActive()) // message is from user during self-prompting
+        if (!self_prompt && selfPrompter.isActive()) // message is from user during self-prompting
             max_responses = 1; // force only respond to this message, then let self-prompting take over
         if (this.agentSystem) {
             this.prompting++;
@@ -420,7 +430,7 @@ export class Agent {
                 }
 
                 if (checkInterrupt()) break;
-                selfPrompterOf(this).handleUserPromptedCmd(self_prompt, isAction(command_name, this));
+                selfPrompter.handleUserPromptedCmd(self_prompt, isAction(command_name, this));
 
                 if (settings.show_command_syntax === "full") {
                     fireAndForget(() => this.routeResponse(source, res), 'Error routing response');

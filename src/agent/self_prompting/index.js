@@ -1,9 +1,8 @@
-// SPDX-License-Identifier: CC0-1.0
-// Self-prompting as a module: Mindcraft-CE's `!goal`, which has the agent prompt itself toward a goal it set.
+// Self-prompting as a module: `!goal`, which has the agent prompt itself toward a goal it set.
 //
-// The self-prompter is Mindcraft-CE's own (src/agent/self_prompter.js). What the module adds is where it stands:
-// it is made here rather than by the agent, its commands are its own, and its clock is its own. Everything else
-// asks for it through the SELF_PROMPTER slot (points.js).
+// The self-prompter itself is src/agent/self_prompter.js. What the module adds is where it stands: it is made
+// here rather than by the agent, its commands are its own, and its clock is its own. Everything else asks for it
+// through the SELF_PROMPTER slot (points.js).
 import { defineModule } from '../framework/index.js';
 import { COMMANDS } from '../commands/points.js';
 import { SelfPrompter } from '../self_prompter.js';
@@ -15,8 +14,8 @@ const TICK_MS = 300;
 
 export const selfPrompting = defineModule({
     name: 'self_prompting',
-    about: 'Mindcraft-CE\'s goal: !goal sets one, and the agent prompts itself toward it while idle',
-    enabled: () => true,
+    about: 'The agent\'s goal: !goal sets one, and the agent prompts itself toward it while idle',
+    // No `enabled`: every agent has it.
     setup,
 });
 

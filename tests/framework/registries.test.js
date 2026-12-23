@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createKernel, defineRegistry } from '../../src/agent/framework/index.js';
 import { COMMANDS } from '../../src/agent/commands/points.js';
 import { MODES } from '../../src/agent/tick/points.js';
-import { getCommand, getCommands, isAction } from '../../src/agent/commands/index.js';
+import { commandExists, getCommand, getCommandDocs, getCommands, isAction, parseCommandMessage } from '../../src/agent/commands/index.js';
 import { initModes, modeNamed } from '../../src/agent/modes.js';
 
 /** A registry over a plain list, which refuses a name twice. */
@@ -254,4 +254,27 @@ test('two agents of the process each have their own stock modes: switching one\'
     assert.ok(!modeNamed(one.bot.modes, 'self_defense').paused, 'and only the second one\'s is paused');
     assert.equal(modeNamed(two.bot.modes, 'self_defense').paused, true);
     assert.throws(() => modeNamed({}, 'hunting'), /not an agent's modes/);
+});
+
+test('a command the agent has blocked is left out wherever its commands are read, a module\'s too', () => {
+    const agent = { blocked_actions: ['!testTidy', '!collectBlocks', '!stats'] };
+    const kernel = createKernel({ agent });
+    // The module comes after the agent's list was made: the list still holds for its command.
+    kernel.add({ name: 'storage', setup: ctx => ctx.register(COMMANDS, command('!testTidy', 'tidied'), { action: true }) });
+    for (const name of ['!testTidy', '!collectBlocks']) {
+        assert.equal(getCommand(name, agent), undefined, name);
+        assert.equal(commandExists(name, agent), false, name);
+        assert.equal(parseCommandMessage(name === '!testTidy' ? name : '!collectBlocks("oak_log", 1)', agent), `${name} is not a command.`);
+        assert.ok(!getCommands(agent).some(each => each.name === name), name);
+    }
+    assert.ok(getCommand('!stats', agent), 'a command that cannot be blocked stays');
+    const docs = getCommandDocs(agent);
+    assert.match(docs, /^!stats: /m, 'and the model is told of it');
+    assert.doesNotMatch(docs, /^!(testTidy|collectBlocks): /m);
+    // Another agent in the same process has its own list.
+    assert.ok(getCommand('!collectBlocks', { blocked_actions: [] }));
+    assert.ok(getCommand('!collectBlocks'), 'and asked with no agent, the commands are Mindcraft-CE\'s, all of them');
+    agent.blocked_actions = [];
+    assert.equal(getCommand('!testTidy', agent).perform(), 'tidied', 'the command was left out, not taken away');
+    kernel.dispose();
 });

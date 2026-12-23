@@ -131,7 +131,13 @@ export const worldMemory = defineModule({
 
 /**
  * Sets world memory up on an agent by hand: a test, a live scene, a host of its own. An agent that has it
- * already is handed the handle it has.
+ * already is handed the handle it has. With fair play as well, on a bot already in the world, set the two up
+ * together (`runTogether`, naming both): memory asks for the rules of sight as it opens a
+ * world, and on such a bot it opens at once.
+ *
+ * The last save is made at the end of the agent's kernel, and when the bot's connection ends. An Agent comes to
+ * that end on every way out of its process; a host of its own calls `kernelOf(agent).end()` before it lets its
+ * process go.
  * @param {object} agent - the CE Agent, after initModes
  * @param {object} [options] - the module's options (see `setup`), and `config`, the settings to go by
  * @returns {object|null} the memory handle (also on agent.worldMemory), or null when `world_memory` is off
