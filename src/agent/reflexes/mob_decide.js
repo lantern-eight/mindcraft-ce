@@ -71,7 +71,7 @@ export const ARMORED = 15;
 // Mobs that are no reason to run along the ground: they fly over it.
 const FLYING = new Set(['phantom', 'vex', 'bat', 'ghast']);
 
-// A frostbite (Java Edition 26.4) is a zombie that may hold ice balls. One that does throws them at its
+// A frostbite (Java Edition 26.4, Bedrock 1.26.70) is a zombie that may hold ice balls. One that does throws them at its
 // target from up to 16 blocks, one every second or two, each worth 2 or 3 health and two blocks of knock-back,
 // and fights by hand once it is close; the edition seam counts it as aiming while it throws. So it is ranged,
 // and an archer the bot rushes (armed, or bare-handed when it is the only mob about), for as long as it throws,

@@ -434,7 +434,7 @@ const BEDROCK_HURT_PAUSE_MS = 500;
 // isAggressive and isAiming). By Bedrock's names: an evoker is `evocation_illager` there.
 const ALWAYS_HOSTILE = new Set(['zombie', 'husk', 'drowned', 'zombie_villager', 'zombie_villager_v2', 'skeleton', 'stray', 'bogged',
     'wither_skeleton', 'creeper', 'witch', 'pillager', 'vindicator', 'evocation_illager', 'ravager', 'slime', 'magma_cube', 'silverfish',
-    'endermite', 'blaze', 'ghast', 'phantom', 'guardian', 'elder_guardian', 'hoglin', 'piglin_brute', 'vex', 'zoglin', 'breeze', 'shulker']);
+    'endermite', 'blaze', 'ghast', 'phantom', 'guardian', 'elder_guardian', 'hoglin', 'piglin_brute', 'vex', 'zoglin', 'breeze', 'shulker', 'frostbite']);
 const SHOOTERS = new Set(['skeleton', 'stray', 'bogged', 'pillager', 'blaze', 'ghast']);
 const AIM_DEGREES = 20;
 const PUSH_WITHIN_MS = 100;
@@ -733,7 +733,9 @@ export const bedrockEdition = Object.freeze({
      * the bot showed none (1.26.63), though the entity flags have names for a crossbow charged (`charged`)
      * and a blaze or ghast winding up (`charge_attack`), read here in case a server sends them. What a player
      * does see is the archer turning to face it: a shooter that always attacks players, within 20 degrees of
-     * facing `at` (the eye of whoever asks), is taken to be aiming at it.
+     * facing `at` (the eye of whoever asks), is taken to be aiming at it. A frostbite is the exception: one that
+     * throws its ice balls holds them up at its target all the while (`facing_target_to_range_attack`), and lowers
+     * them once it goes over to its hands (watched on 1.26.71).
      * @param {{x:number, y:number, z:number}} [at]
      */
     isAiming(registry, entity, at) {
@@ -749,16 +751,23 @@ export const bedrockEdition = Object.freeze({
      * `action` flag (the one Geyser shows a Java skeleton's draw to Bedrock players with), not `charged` or
      * `charge_amount`, no event. So a skeleton's shots come with no tell to raise a shield for; what a Bedrock
      * player goes by is the beat, a shot every 3 s with its `bow` sound. A crossbow `charged`, or a blaze or
-     * ghast winding up (`charge_attack`), is read if a server sends it.
+     * ghast winding up (`charge_attack`), is read if a server sends it. A frostbite shows nothing before a throw
+     * (its arm swings as the ice ball leaves it) and throws every second or two, so one that is throwing is about to
+     * throw all the while, as on Java.
      */
     isDrawing(registry, entity, at) {
         const flags = entity?.metadata?.flags ?? {};
+        if (entity?.name === 'frostbite') return Boolean(entity.metadata?.flags_extended?.facing_target_to_range_attack);
         return Boolean(flags.charged || flags.charge_attack);
     },
 
-    /** How near a mob that throws what it holds turns to its hands: no mob of Bedrock's does (no frostbite, 1.26.70). */
-    throwBand() {
-        return null;
+    /**
+     * How near a mob that throws what it holds turns to its hands, and how far off it throws again (see Java's
+     * answer). A frostbite's are the same as on Java: 3 and 5 blocks, in Bedrock's own behavior files.
+     */
+    throwBand(entity) {
+        const held = [entity?.heldItem, entity?.equipment?.[0]];
+        return entity?.name === 'frostbite' && held.some(item => item?.name === 'ice_ball') ? { within: 3, until: 5 } : null;
     },
 
     /**
@@ -812,9 +821,10 @@ export const bedrockEdition = Object.freeze({
     },
 
     /**
-     * How frozen the bot is, 0 to 1. Bedrock's protocol has an entry for it among an entity's metadata
-     * (`freezing_effect_strength`, 0 to 1), read here if a server sends it for the bot's own player. Not
-     * watched on a live server: where none is sent, the bot is never known to be freezing.
+     * How frozen the bot is, 0 to 1. A Bedrock server sends it every tick it changes, among the bot's own metadata
+     * (`freezing_effect_strength`), in powder snow and under the Freezing effect alike. It climbs and thaws at
+     * Java's pace: seven seconds to 1, half that back to 0, and none of it with a piece of leather on (watched on
+     * 1.26.71).
      *
      * @param {object} bot - the mineflayer bot
      * @returns {{read: () => number}}
