@@ -93,6 +93,9 @@ Who asks decides how much a stop ends. A model halts the bot; it never throws aw
 | `stop` called by the single agent (no Brain) | Halted | Goes on, the same way. The next player's message still gets its answer |
 | `stopTask` called by the Brain | Halted | That task ends. The Brain is asked what comes next, unless it said so in the same reply |
 
+A message a player sent within `listen_cooldown` of a model's stop is still answered: the model had not read it
+when it stopped the bot. A player's own stop drops the answer to what was said before it.
+
 Inventory goals are checked against actual held items. A failed check prevents
 the rest of its completion announcement batch. RP can rewrite Brain replies but
 is optional (`use_rp_agent: false`); narration bypasses it. This is supervisory

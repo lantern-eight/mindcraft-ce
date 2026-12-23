@@ -38,8 +38,8 @@ export class Agent {
     prompting = 0;
     // Player messages come in through receiveMessage, one at a time and in order (intake is the chain that
     // keeps that order). Chat said within settings.listen_cooldown of the first message is answered once,
-    // for the last message (waiting_answer); a stop or a typed command bumps player_message_generation and
-    // cancels that answer.
+    // for the last message (waiting_answer); a command run by a player or the MindServer page bumps
+    // player_message_generation and cancels that answer.
     intake = Promise.resolve();
     waiting_answer = null;
     player_message_timer = null;
@@ -554,8 +554,9 @@ export class Agent {
      * (MESSAGE, turn/points.js), where one may take it, and it goes no further. A typed !command runs at once.
      * Other chat goes into history at once, and the listen_cooldown only decides when the model answers:
      * settings.listen_cooldown milliseconds after the first message, once, for everything said in that time.
-     * A command or a stop from any route cancels an answer still waiting (cancelWaitingAnswer), so an older
-     * message is never answered after a newer command such as !stop; what was said stays in history.
+     * A command from a player or the MindServer page cancels an answer still waiting (cancelWaitingAnswer), so an
+     * older message is never answered after a newer command such as !stop; what was said stays in history. A stop
+     * the model runs cancels nothing: the message waiting came after the one the model is at work on.
      * @returns {Promise<any>} settles once the message is handled; for a command, once it has run.
      */
     async receiveMessage(source, message) {
