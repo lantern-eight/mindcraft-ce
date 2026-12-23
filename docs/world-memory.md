@@ -398,9 +398,9 @@ and the real ones wrap the pathfinder.
 **Staying apart from the game.** The store keeps names, positions and times, never the game's numbers for
 blocks, states or items, which change with every game version. A world saved under one version loads
 under the next; a block name the new version dropped simply never matches. When a game update does need
-a tweak, `kinds.js` is where it goes. Its names are Java Edition's; another edition of the game hands it
-a translation of its own names (`translateNamesWith`), while memory keeps the names the game in play
-uses. Which two blocks make one double chest is read from the state where the game keeps it there, and
+a tweak, `kinds.js` is where it goes. Its names are Java Edition's; it asks the
+[edition seam](edition-seam.md) for a block's Java name (`java_names.js`), while memory keeps the names the game in
+play uses. Which two blocks make one double chest is read from the state where the game keeps it there, and
 otherwise asked of the [edition seam](edition-seam.md) (`otherHalfOf`), so a double chest is one thing
 either way. What a sign says is asked of the seam too (`signSidesOf`): each edition keeps it in a block
 entity of its own shape.

@@ -17,7 +17,8 @@ import { leftAloneNote } from '../../src/agent/library/left_alone.js';
 import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
 import { withAction } from '../../src/agent/action_context.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
-import { translateNamesWith, wasBuilt } from '../../src/agent/memory/kinds.js';
+import { wasBuilt } from '../../src/agent/memory/kinds.js';
+import { translateNamesWith } from '../../src/agent/edition/java_names.js';
 import { attach } from '../helpers/attach.js';
 import { handling } from '../helpers/turn.js';
 

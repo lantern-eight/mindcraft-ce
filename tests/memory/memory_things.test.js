@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createThings, loadThings } from '../../src/agent/memory/things.js';
-import { changesByItself, isCrop, isHerdAnimal, isRipe, kindOf, moveKindOf, partnerOffset, startsPlace, translateNamesWith } from '../../src/agent/memory/kinds.js';
+import { changesByItself, isCrop, isHerdAnimal, isRipe, kindOf, moveKindOf, partnerOffset, startsPlace } from '../../src/agent/memory/kinds.js';
+import { translateNamesWith } from '../../src/agent/edition/java_names.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
 const SCOPE = 'local:55916/w1/overworld';

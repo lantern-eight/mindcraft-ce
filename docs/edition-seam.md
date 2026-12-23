@@ -127,8 +127,8 @@ is written.
   `java_shapes.js` evens out the `bot` that everything uses.
 - **Block names, as the bot sees them.** `bot.blockAt` and world memory keep the names the game in play
   uses. Where world memory needs to know what a block is (a chest, a door, a crop), `kinds.js` judges by
-  Java's names, and a Bedrock bot hands it a table from Bedrock's names to Java's
-  (`src/agent/bedrock/names.js`). Mindcraft's own lists of blocks, also in Java's names, ask
+  Java's names, which it asks of `src/agent/edition/java_names.js`: a Bedrock bot hands that file a table from
+  Bedrock's names to Java's (`src/agent/bedrock/names.js`). Mindcraft's own lists of blocks, also in Java's names, ask
   `javaNameOf` above, which reads the same table.
 
 ## Adding a Question
