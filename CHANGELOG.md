@@ -23,6 +23,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **On Bedrock Edition the bot crafts from mixed kinds where a recipe takes any of a kind.** With a brown and a red
   mushroom it said it hadn't enough for a stew, and with three oak planks and three birch ones it made one wooden
   pickaxe of the two asked for: such a recipe was counted against one kind alone.
+- **What a model thinks no longer passes for its answer.** Some models write their thinking into the reply, between
+  `<think>` and `</think>`. It was taken out in some places and not in others: generated code, the description of a
+  picture and the choice whether to answer another bot were read with the thinking still in them, and a reply cut off
+  in the middle of its thinking could be said in chat, or run as a command. It is now taken out of every reply in one
+  place, whichever provider wrote it. Training traces keep the reply as the model wrote it, for every provider.
 
 ## [3.0.0] - 2026-12-23
 

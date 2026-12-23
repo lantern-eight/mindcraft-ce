@@ -51,18 +51,6 @@ export class Novita {
               res = BRAIN_DISCONNECTED;
           }
       }
-      if (res.includes('<think>')) {
-        let start = res.indexOf('<think>');
-        let end = res.indexOf('</think>') + 8;
-        if (start != -1) {
-          if (end != -1) {
-            res = res.substring(0, start) + res.substring(end);
-          } else {
-            res = res.substring(0, start+7);
-          }
-        }
-        res = res.trim();
-      }
       return res;
   }
 
