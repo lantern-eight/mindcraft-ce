@@ -27,7 +27,8 @@ import { selfPrompterOf } from '../self_prompting/points.js';
 export function tellOfInterruption(agent, { action, by, why = '', result = null }) {
     const cutShort = Boolean(result?.interrupted) && !result.timedout;
     if (!action || agent.actions.resume_func || selfPrompterOf(agent).isActive() || agent.actions.waitingToStart || cutShort) return false;
-    const role = convoManager.inConversation() ? agent.last_sender : 'system';
+    // In a conversation whose other bot hasn't said a word yet, there is no last sender.
+    const role = (convoManager.inConversation() ? agent.last_sender : null) ?? 'system';
     const logs = agent.bot.modes.flushBehaviorLog();
     agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${action}' was interrupted by ${by}${why ? `: ${why}` : '.'}`
         + `\nYour behavior log: ${logs}\nRespond accordingly.`);
