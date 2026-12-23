@@ -2531,9 +2531,9 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
     }
     // From where the bot now stands another side may be the one in view.
     ({ buildOffBlock, faceVec } = sideToPlaceAgainst(bot, target_dest, dirs, noSupport, actsWhenClicked, preferredDirs) ?? { buildOffBlock, faceVec });
-    // Fork hook: a hand reaches from the eye to the block it clicks, and the feet's distance to the spot above
-    // doesn't promise that: from 4.3 to 4.5 off on level ground the floor under the spot is 4.6 from the eye,
-    // and the click was refused for want of a step the bot never took. So it walks nearer until it reaches.
+    // Fork hook: a hand reaches from the eye to the block it clicks, and the feet's distance to the spot doesn't
+    // promise that: from 4.3 to 4.5 off on level ground the floor under the spot is 4.6 from the eye, too far
+    // for the click to count. So the bot walks nearer until its hand reaches.
     const handReach = editionOf(bot.registry).survivalReach().blocks;
     for (const range of [3, 2]) {
         if (!buildOffBlock || withinReach(bot, buildOffBlock, handReach)) break;
