@@ -2,23 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
-import rootSettings from '../settings.js';
-import { setSettings } from '../src/agent/settings.js';
 import {
-    initBot,
     getDetailedCraftingPlan,
     matchItemNames,
     matchBlockNames,
     matchingNameHint,
 } from '../src/utils/mcdata.js';
-
-async function loadGameData() {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port: 1, auth: 'offline' });
-    const bot = initBot('GameData');
-    bot.on('error', () => {});
-    bot.emit('login');
-    bot.end();
-}
+import { loadGameData } from './helpers/game_data.js';
 
 test('item and block name matches are ranked before the result limit is applied', async () => {
     await loadGameData();

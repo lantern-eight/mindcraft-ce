@@ -1,16 +1,13 @@
 // SPDX-License-Identifier: CC0-1.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { Prompter } from '../src/models/prompter.js';
 import { setSettings } from '../src/agent/settings.js';
+import { tempDir } from './helpers/temp_dir.js';
 
 const root = process.cwd();
-let temporary;
-test.before(() => { temporary = mkdtempSync(path.join(tmpdir(), 'prompt-log-')); process.chdir(temporary); });
-test.after(() => { process.chdir(root); rmSync(temporary, { recursive: true, force: true }); });
+test.before(() => { process.chdir(tempDir('prompt-log-')); });
+test.after(() => { process.chdir(root); });
 
 // requestTools logs the conversation only when log_all_prompts is on, and building the
 // logged form (a structuredClone + compactBuildingInspections of the whole history) is
