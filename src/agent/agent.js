@@ -3,6 +3,7 @@ import { Coder } from './coder.js';
 import { Prompter } from '../models/prompter.js';
 import { initModes } from './modes.js';
 import { initBot } from '../utils/mcdata.js';
+import { escapeSpawnWater } from '../utils/spawn_safety.js';
 import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction } from './commands/index.js';
 import { ActionManager } from './action_manager.js';
 import { MemoryBank } from './memory_bank.js';
@@ -135,9 +136,19 @@ export class Agent {
             log(this.name, msg);
             this.exit(1, msg);
         }, spawnTimeoutDuration * 1000);
+        // A bot can spawn underwater and be stuck or drowning before it does anything.
+        // Recover during spawn only, so intentional underwater movement later is not interrupted.
+        let spawnRecovery = Promise.resolve();
+        this.bot.on('spawn', () => {
+            spawnRecovery = escapeSpawnWater(this.bot).catch(error => {
+                console.warn('Spawn water recovery failed:', error?.message || error);
+                return { recovered: false, error };
+            });
+        });
         this.bot.once('spawn', async () => {
             try {
                 clearTimeout(spawnTimeout);
+                await spawnRecovery;
                 // From here on the session's history is worth saving if the connection drops.
                 this.spawned = true;
                 addBrowserViewer(this.bot, count_id);
