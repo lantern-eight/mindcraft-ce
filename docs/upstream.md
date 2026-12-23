@@ -15,9 +15,12 @@ Pull requests to [mindcraft-ce/mindcraft-ce](https://github.com/mindcraft-ce/min
 branch this fork is built on. Each comes from a `fix/...` branch of this repository, cut from `develop`, so it
 holds the fix and nothing else.
 
+All of these are merged, the last on 2026-12-23 (UTC), and none is still open. They are listed until this fork has
+merged Mindcraft-CE's code that far.
+
 | Pull request | Fix |
 |---|---|
-| [#264](https://github.com/mindcraft-ce/mindcraft-ce/pull/264) | The pathfinder patch opens every door, trapdoor and fence gate a hand opens, found by name, not only those in the pathfinder's `interactable.json`, which leaves out the newer woods and copper: a bot dug through a cherry or bamboo door instead of clicking it open. **Merged 2026-12-19**, after the last commit this fork has merged |
+| [#264](https://github.com/mindcraft-ce/mindcraft-ce/pull/264) | The pathfinder patch opens every door, trapdoor and fence gate a hand opens, found by name, not only those in the pathfinder's `interactable.json`, which leaves out the newer woods and copper: a bot dug through a cherry or bamboo door instead of clicking it open |
 | [#280](https://github.com/mindcraft-ce/mindcraft-ce/pull/280) | `!goal` as a module on Mindcraft-CE's framework, with four fixes: `!stfu` stops a goal that waits on a chat with another bot, a waiting goal survives a restart, an empty `!goal("")` is refused, and a command that can't be blocked stays in the command docs. **Not on `main`:** it is built on code this fork hasn't merged yet |
 | [#281](https://github.com/mindcraft-ce/mindcraft-ce/pull/281) | `!attack zombie 3` means three zombies, and a command named inside a sentence isn't run; generated code can declare a `bot` of its own; `moveAway` and fleeing say truly whether the bot got away; a failed save after a Brain's task doesn't end the process. **Not on `main`:** most of it mends changes this fork hasn't merged yet |
 | [#282](https://github.com/mindcraft-ce/mindcraft-ce/pull/282) | The watchdog, settings and pickup tests wait for what they check: some failed every time on a machine that drops a connection to a closed port, and one now and then on a busy one |
