@@ -23,7 +23,7 @@ import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
 import { fairLegsOf, givenUpAt, installFairLegs, lookOnWalks, wayPriceAt } from '../legs/fair_legs.js';
 import { farView } from '../perception/skyline.js';
-import { lookAround } from '../perception/look_around.js';
+import { lookAround, lookUpAround } from '../perception/look_around.js';
 import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { WALK_GLANCE } from '../body/points.js';
 import { GIVEN_UP, WAY_PRICE, WORLD_MEMORY } from '../memory/points.js';
@@ -54,13 +54,14 @@ function selfAndOthers(limits) {
  * @param {((bot: object, map: object) => void)|null} [options.farView] - writes the skyline the bot sees into the map
  * @param {((bot: object, each: () => void) => Promise<unknown>)|null} [options.lookRound] - turns the bot to the
  *   ways it hasn't looked lately, calling `each` at every look; used with the far view, which sees the way faced
+ * @param {((bot: object) => Promise<unknown>)|null} [options.lookUp] - turns the bot round looking up, for a climb out of a hollow
  * @param {(bot: object) => () => void} [options.holdStuck] - holds the agent's stuck handling while the walk
  *   climbs out of a hollow (recovery/install.js's stuckHolder)
  * @returns {{walk: Function, parts: {heights: boolean, farView: boolean, handBack: boolean}}|null} the long walk
  *   along a corridor (the answer to travel's `LONG_WALK`, library/points.js) and which parts of the map it goes
  *   by, or null when the setting is off
  */
-export function corridorWalk(bot, { config = settings, profile = null, getMemory = () => null, farView = null, lookRound = null, holdStuck = null } = {}) {
+export function corridorWalk(bot, { config = settings, profile = null, getMemory = () => null, farView = null, lookRound = null, lookUp = null, holdStuck = null } = {}) {
     // Only an outright `true` turns it on, so a config that leaves the key out walks in stretches.
     if (config.corridors !== true) return null;
     const custom = config.corridors_custom ?? {};
@@ -70,7 +71,7 @@ export function corridorWalk(bot, { config = settings, profile = null, getMemory
     const survey = heights || far ? (b, map) => { heights?.(b, map); far?.(b, map); } : null;
     const handBack = custom.hand_back !== false ? selfAndOthers(handBackLimits(settings.topography_handback, config.topography_handback, profile?.topography_handback)) : null;
     const walk = async (b, goal, log, options) => {
-        await walkCorridor(b, goal, log, { ...options, survey, glance: far, lookRound: far ? lookRound : null, handBack, holdStuck });
+        await walkCorridor(b, goal, log, { ...options, survey, glance: far, lookRound: far ? lookRound : null, lookUp, handBack, holdStuck });
         const handedBack = takeHandBack(b);
         return handedBack ? { handBack: handedBack } : null;
     };
@@ -179,6 +180,7 @@ function walkOn(ctx, { agent, bot, merged, profile }) {
         // A bot that sees only the way it faces turns to look before it plans, every way afresh: a way it
         // faced a moment ago was not looked at for the land far off. One that sees all round never turns.
         lookRound: rules ? (b, each) => lookAround(b, { since: Date.now(), each }) : null,
+        lookUp: rules ? lookUpAround : null,
         holdStuck: stuckHolder(agent),
     });
     if (corridors) ctx.provide(LONG_WALK, corridors.walk);

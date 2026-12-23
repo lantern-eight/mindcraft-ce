@@ -189,17 +189,19 @@ after another. Instead it climbs out, before anything else:
 
 - **To where it came down from, or to any open ground about as high.** A bot that slid down a face, or was carried
   over a ledge by water, often can't get back up there. A player looks for any place where the open ground can be
-  reached again, on the far side as well.
-- **By every way a player has.** A climb out swims up a waterfall, which no other walk does: the water that pours
-  into a hole is often the way out of it for a player with empty hands. With no way out on foot or by water, it
-  builds or digs, rock by hand if there is no pickaxe ([stuck-recovery.md](stuck-recovery.md)), steered up and not
-  toward the goal.
+  reached again, on the far side as well, and so does the bot: it turns round looking up first.
+- **By every way a player has, the quick ones first.** A climb out swims up a waterfall, which no other walk does: the
+  water that pours into a hole is often the way out of it for a player with empty hands. What leads out may be round a
+  corner, so with no way up in sight the bot walks to other spots down there, up to five of them ten blocks apart,
+  and looks up from each. Only then does it dig rock by hand, minutes of work ([stuck-recovery.md](stuck-recovery.md)),
+  steered up and not toward the goal.
 - **For as long as it gets on:** higher than it has been, or another block dug, every 30 seconds, for five minutes
   at most. The unstuck reflex stands aside while it climbs, as it does for the stuck ladder's rungs: the bot has
   stood at the bottom a while by then, and the reflex would take it for stuck.
 - **Until it is out.** The hollow is the trip's to remember, not the leg's. No leg sets out from the bottom: one
   that did would take the bottom for where it began, and the bot would walk its rounds down there. Only after
-  three climbs that fell short does the walk go on from where the bot is.
+  three climbs that fell short does the walk go on from where the bot is. A leg that ends in a cave under a tile whose
+  ground the map can only guess at counts as down in a hollow as well, not as arrived.
 
 Once it is out, the spots it went through down there are places its routes go round for three minutes, and the
 ways on that led into the hollow count as failed, so the next leg keeps to the high ground. Nor does a leg end on
