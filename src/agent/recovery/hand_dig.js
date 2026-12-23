@@ -21,11 +21,14 @@ export const HAND_DIG_PRICE = 5;
 /** The most such a block costs a route, its digging time included: three of them make a step up. */
 export const HAND_DIG_MOST = 31;
 
-/** What the pathfinder itself makes a route pay for the time a block takes to dig, as it reckons it (safeOrBreak). */
+/**
+ * What the pathfinder itself makes a route pay for the time a block takes to dig, as it reckons it (safeOrBreak): with
+ * the price the walk puts on digging (`digCost`), which is ten times the usual on a walk that would rather go round.
+ */
 function diggingTimePrice(bot, block) {
     if (typeof block.digTime !== 'function') return 0;
     const tool = bot.pathfinder?.bestHarvestTool?.(block)?.type ?? null;
-    return 1 + 3 * block.digTime(tool, false, false, false, [], bot.entity?.effects ?? {}) / 1000;
+    return (1 + 3 * block.digTime(tool, false, false, false, [], bot.entity?.effects ?? {}) / 1000) * (bot.pathfinder?.movements?.digCost ?? 1);
 }
 
 /**
