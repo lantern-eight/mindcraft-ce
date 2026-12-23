@@ -125,6 +125,44 @@ try {
         return { text: result.text.trim() };
     });
 
+    // A bot in its own shelter, told to put a block down where it stands: it steps aside on foot, or says it can't.
+    await step('told to put a chest where it stands in a shelter with no room to spare, the bot steps aside and leaves the walls whole', async () => {
+        const walls = [];
+        // A room `size` wide and two high round the bot, in cobblestone.
+        const shelter = async size => {
+            await reset();
+            await cmd(`give ${NAME} chest`);
+            await cmd(`fill -1 70 -1 ${size} 72 ${size} cobblestone`);
+            await cmd(`fill 0 70 0 ${size - 1} 71 ${size - 1} air`);
+            const middle = Math.floor((size - 1) / 2) + 0.5;
+            await cmd(`tp ${NAME} ${middle} 70 ${middle} -90 0`);
+            await delay(1200);
+            walls.length = 0;
+            for (let x = -1; x <= size; x++) for (let y = 70; y <= 72; y++) for (let z = -1; z <= size; z++)
+                if (rawName(x, y, z) === 'cobblestone') walls.push([x, y, z]);
+            return Math.floor(middle);
+        };
+        const broken = () => walls.filter(([x, y, z]) => rawName(x, y, z) !== 'cobblestone');
+        const dirt = () => bot.inventory.items().filter(item => item.name === 'dirt').reduce((sum, item) => sum + item.count, 0);
+        const said = [];
+        for (const size of [3, 2]) {
+            const at = await shelter(size);
+            const result = await act('test:place', () => skills.placeBlock(bot, 'chest', at, 70, at));
+            assert.deepEqual(broken(), [], `a wall was broken in a room ${size} wide: ${result.text}`);
+            assert.equal(result.status, 'ok', `a room ${size} wide: ${result.text}\nat ${bot.entity.position}\n${around(new Vec3(at, 70, at))}`);
+            assert.equal(rawName(at, 70, at), 'chest');
+            assert.equal(dirt(), 16, 'nothing else was placed');
+            said.push(result.text.trim());
+        }
+        const at = await shelter(1);
+        const result = await act('test:place', () => skills.placeBlock(bot, 'chest', at, 70, at));
+        assert.notEqual(result.status, 'ok', result.text);
+        assert.match(result.text, /could not step back from the spot without digging or building/);
+        assert.deepEqual(broken(), [], `a wall was broken in the nook: ${result.text}`);
+        assert.equal(dirt(), 16, 'nothing was placed');
+        return { said: [...said, result.text.trim()] };
+    });
+
     // Mindcraft-CE's !fillBlocks. Fair play keeps cheat mode off, so the box is filled by hand, every block
     // looked at and placed within reach like any other; and a cheat /fill could never leave the chat guard.
     await step('fillBlocks under fair play: asked for cheat mode it is refused, and the box is filled by hand from the dirt held', async () => {
@@ -226,6 +264,35 @@ try {
         assert.equal(bot.health, 20, 'and it did not get burned');
         return { text: result.text.trim() };
     });
+
+    // A hanging spike falls with the block it hangs from, so it is no ground for the step that digs that block. A
+    // hollow with a roof two blocks thick, a spike under every block of it, and a drop of nine to its floor: the
+    // staircase's first step goes into the roof, and the second one's last dig opens it.
+    for (const spike of ['pointed_dripstone', 'sulfur_spike', 'icicle'].filter(name => bot.registry.blocksByName[name])) {
+        await step(`digDown into the roof of a hollow hung with ${spike} takes no fall`, async () => {
+            await reset({ facing: -90 }); // east
+            await cmd('fill 1 59 -3 7 67 3 air');
+            await cmd(`fill 1 67 -3 7 67 3 ${stage.block(spike, { vertical_direction: 'down', thickness: 'tip' })}`);
+            await delay(800);
+            assert.equal(rawName(2, 67, 0), spike, 'the scene: a spike hangs under the second step');
+            // How far it drops at a time, from where it last stood.
+            let stood = bot.entity.position.y, furthest = 0;
+            const watch = () => {
+                furthest = Math.max(furthest, stood - bot.entity.position.y);
+                if (bot.entity.onGround) stood = bot.entity.position.y;
+            };
+            bot.on('physicsTick', watch);
+            let result;
+            try { result = await act('test:dig', () => skills.digDown(bot, 2)); await delay(1500); } finally { bot.off('physicsTick', watch); }
+            const seen = `${result.text.trim()}\nfell ${furthest.toFixed(1)}, health ${bot.health}, at ${bot.entity.position}`;
+            assert.ok(furthest <= 3, `it fell: ${seen}`);
+            assert.equal(bot.health, 20, seen);
+            const opened = [];
+            for (let x = 1; x <= 7; x++) for (let z = -3; z <= 3; z++) if (rawName(x, 68, z) === 'air') opened.push(`${x},${z}`);
+            assert.ok(opened.length > 0, `the scene: the staircase opened the roof of the hollow. ${seen}`);
+            return { opened, fell: furthest, text: result.text.trim() };
+        });
+    }
 
     await step('from a sealed cave goToSurface climbs by what it sees, without naming the surface first, and gets out', async () => {
         await reset();
