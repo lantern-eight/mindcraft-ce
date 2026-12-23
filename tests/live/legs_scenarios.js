@@ -37,6 +37,7 @@
 //      walks round it; walled in with it, it crosses in one go; and left standing on it, it steps off.
 //  16. An ice crystal in shallow water, less than half a block high, with the bot standing on it. It walks off
 //      through the water to the firm ground.
+//  17. A stone tunnel shut off from the daylight. It is dark to the bot, and no longer once it has set a torch down.
 //
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
@@ -1158,6 +1159,28 @@ try {
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short, at ${bot.entity.position}: ${JSON.stringify(trip)}`);
             assert.ok(!trip.resets.stuck, `it never stood at a step it can't make: ${JSON.stringify(trip)}`);
             return trip;
+        });
+    }
+
+    // ---- 17. A torch the bot sets down in the dark ----
+    {
+        const Z = 2200;
+        await build(-6, Z - 16, 40, Z + 16, [
+            `fill 0 ${G} ${Z - 2} 24 ${G + 4} ${Z + 2} stone`,
+            `fill 2 ${G} ${Z} 22 ${G + 1} ${Z} air`,
+        ]);
+        await step('17: a dark tunnel is dark to the bot, and lit once it has set a torch down in it', async () => {
+            await cmd(`setblock 6 ${G} ${Z} air`);
+            await cmd(`clear ${NAME}`);
+            await placeAt(4, Z);
+            await settled();
+            const dark = () => handle.legs.isDark(9, G, Z);
+            await waitFor(() => dark() === true, 10000, () => `the tunnel reads ${dark()} with no lamp in it`);
+            await cmd(`give ${NAME} torch 1`);
+            await waitFor(() => bot.inventory.items().some(item => item.name === 'torch'), 10000, () => 'the torch never came');
+            await act('test:torch', () => skills.placeBlock(bot, 'torch', 6, G, Z, 'bottom'));
+            assert.equal(rawName(6, G, Z), 'torch', 'the torch stands');
+            await waitFor(() => dark() === false, 10000, () => 'the tunnel is still dark by the torch');
         });
     }
 

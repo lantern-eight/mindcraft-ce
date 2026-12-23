@@ -2375,6 +2375,26 @@ test('dark ground costs more: a lit way round is taken, and with no lit way the 
     assert.ok(through.cells.includes('9,1,0'));
 });
 
+test('a lamp set down since the light was sent lights the ground round it; one the light sent shows adds nothing to it', () => {
+    // A roofed tunnel, with the light as a Java server sends it with the chunk, and not again for a torch set there.
+    const tunnel = lamp => w => {
+        w.fill('stone', [3, 1, -2], [26, 4, 2]);
+        w.fill('air', [3, 1, 0], [26, 2, 0]);
+        if (lamp) w.set(lamp.name, 5, 1, 0, lamp.props);
+    };
+    const sent = lampLight => ({ ...javaEdition, lightAt: (bot, p) => ({ block: p.x === 5 && p.y === 1 && p.z === 0 ? lampLight : 0, sky: p.x >= 3 && p.y <= 2 && p.z === 0 ? 0 : 15 }) });
+    const dark = (lamp, lampLight, x) => {
+        const { legs, lookAround } = setup(tunnel(lamp), { edition: sent(lampLight) });
+        lookAround();
+        return legs.isDark(x, 1, 0);
+    };
+    assert.equal(dark(null, 0, 8), true, 'no lamp');
+    assert.equal(dark({ name: 'torch' }, 0, 8), false, 'a torch set down since, three blocks off');
+    assert.equal(dark({ name: 'torch' }, 0, 20), true, 'and out of its light');
+    assert.equal(dark({ name: 'torch' }, 14, 8), true, 'the light sent has the torch in it: what it says of the cell stands');
+    assert.equal(dark({ name: 'campfire', props: { lit: false } }, 0, 8), true, 'a campfire that is out lights nothing');
+});
+
 test('at night, ground near the bot that it has not seen is dark too, so a way out of sight is no cheaper', () => {
     // On flat ground at midnight, through a player's screen, facing north at a zombie: the ground round its feet
     // seen, the air over its head not. The ground it has seen is dark; the cells overhead it hasn't were priced

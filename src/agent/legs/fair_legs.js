@@ -813,8 +813,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // ice aren't a roof (LETS_DAYLIGHT). The bot's own cell
     // is one of them, so with nothing else seen it comes to what is over its head. A wide overhang has a roof over
     // every open cell a few blocks round, so the look reaches twelve blocks: a player under one sees the daylight
-    // at its rim. Java's light can read no daylight for some cells of open ground (isDark says more), but among
-    // all the cells looked at here some read it; in a cave, where none does, a roof out of sight is no daylight.
+    // at its rim. Java's light reads no daylight for ground dug open since it was sent, but among all the cells
+    // looked at here some read it; in a cave, where none does, a roof out of sight is no daylight.
     // Only what was seen counts, asked of perception
     // itself: the believed list would keep, for each cell asked about here, what it made of it before this
     // answer was known, and unseen rock round a cave would stay open ground in it.
@@ -1363,13 +1363,19 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     const lampLight = new Map();
     for (const block of Object.values(bot.registry.blocks ?? {})) if ((block.emitLight ?? 0) >= 8) lampLight.set(block.id, block.emitLight);
     let lamps = [], lampsAt = -Infinity;
+    // The lamps the bot has seen near it, burning. `sent`: whether the light the server sent has this one in it.
     function lampsNear() {
         const t = clock();
         if (t - lampsAt < 2000) return lamps;
         lampsAt = t;
         try {
             lamps = (getPerception()?.findBlocks({ matching: [...lampLight.keys()], maxDistance: 48, count: 256 }) ?? [])
-                .map(pos => ({ pos, light: lampLight.get(believed(pos.x, pos.y, pos.z).type) ?? 15 }));
+                .map(pos => ({ pos, block: believed(pos.x, pos.y, pos.z) }))
+                .filter(({ block }) => block.getProperties?.().lit !== false)
+                .map(({ pos, block }) => {
+                    const light = lampLight.get(block.type) ?? 15;
+                    return { pos, light, sent: edition?.lightAt(bot, pos)?.block >= light };
+                });
         } catch { lamps = []; }
         return lamps;
     }
@@ -1403,11 +1409,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (!p || Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z) > UNSEEN_DARK_NEAR || Math.abs(y - p.y) > UNSEEN_DARK_NEAR) return null;
         }
         let light = unseen ? null : edition?.lightAt(bot, new Vec3(x, y, z)) ?? null;
-        // The sky's light as the server sent it can read none for cells of open ground: on a mountain's open
-        // slopes at noon, cell after cell read no daylight, with full daylight a few blocks over them. A step there turned dear as each came into view, the route
-        // was planned again for it, and the bot turned back from the way up a mountain over and over. A player
-        // sees the open sky over a cell, so the sky lights a cell unless the bot has seen a roof over it, or is
-        // deep in the rock; what the server sends still says how a cell under a roof is lit.
+        // The sky's light is as the server sent it with the chunk (the edition's lightAt), so ground dug open to the
+        // sky since reads none. A player sees the open sky over a cell, so the sky lights a cell unless the bot has
+        // seen a roof over it, or is deep in the rock; what the server sends still says how a cell under a roof
+        // is lit.
         if (light && light.sky < 15 && !roofOver(x, y + 1, z) && deepRock() === null) light = { block: light.block, sky: 15 };
         // With no light to read, the sky's is judged from what was seen: a roof the bot saw over the cell keeps
         // the sky out, as the rock round it does underground. The roof is looked for in what the bot saw, not in
@@ -1415,10 +1420,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // work out.
         if (!light) light = { block: null, sky: roofOver(x, y + 1, z) || deepRock() !== null ? 0 : 15 };
         // And with no lamp light to read (Bedrock's server sends none), a lamp the bot has seen near enough
-        // lights the cell: a lamp's light falls by one a block.
-        if (light.block === null) {
+        // lights the cell: a lamp's light falls by one a block. A lamp set down since Java's server sent the
+        // light is reckoned the same way.
+        if (!light.block) {
             let lit = 0;
             for (const lamp of lampsNear()) {
+                if (light.block === 0 && lamp.sent) continue;
                 lit = Math.max(lit, lamp.light - (Math.abs(lamp.pos.x - x) + Math.abs(lamp.pos.y - y) + Math.abs(lamp.pos.z - z)));
             }
             light = { block: Math.max(0, lit), sky: light.sky };

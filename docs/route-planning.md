@@ -337,10 +337,11 @@ assume I can walk there, and look when I get to it."
 - **Dark ground costs more,** on every step: where no lamp lights the ground and the sky's light is too dim,
   hostile mobs spawn, and a player can see where it is dark. A lit way up to about twice as long is taken
   instead. It is a price, not a wall: with no lit way, or at night when it is dark everywhere, the bot still
-  goes, and one already in the dark can always walk on. On Java the light is the one the server sends, except
-  that the sky's light counts as full over ground with no roof the bot has seen over it: what the server sends
-  can come through with no daylight at all for a mountain's open slopes at noon, and steps up the slope turned
-  dear one by one as they came into view, and the bot turned back. A Bedrock server sends none: the sky's
+  goes, and one already in the dark can always walk on. On Java the light is the one the server sends with
+  the chunk. What changes near the bot after that it leaves to the player's game to work out, so two things are
+  judged by eye: the sky's light counts as full over ground with no roof the bot has seen over it, as in a pit dug
+  since, and a lamp set down since, a torch of the bot's own among them, lights the ground round it. Ground roofed
+  over since still counts as lit by the sky. A Bedrock server sends none: the sky's
   light is worked out from the blocks, as the game does on the player's device (straight down, then spread
   sideways), and a lamp's from the lamps the bot has seen near it. Ground never seen near the bot (within eight blocks) is judged from
   what the bot did see, a roof over it and lamps near it, as a player knows it is night over the ground out of

@@ -23,6 +23,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **On Bedrock Edition the bot crafts from mixed kinds where a recipe takes any of a kind.** With a brown and a red
   mushroom it said it hadn't enough for a stew, and with three oak planks and three birch ones it made one wooden
   pickaxe of the two asked for: such a recipe was counted against one kind alone.
+- **On Java Edition the bot sees by a torch it has just set down.** The server sends a chunk's light once and leaves
+  what changes near a player to the player's own game, so a cave the bot had lit was as dark as before to the routes
+  it planned, and they kept going round it. A lamp the bot has seen that the light sent doesn't show now counts. A
+  campfire that is out no longer passes for a lamp there.
 - **An agent whose server turns it away is on the MindServer page.** One started from `profiles` for a server on a
   version the bot can't speak was named in the console alone, and the page stayed empty. It is there now, stopped, and
   **Connect** on its card tries again or says why it can't.

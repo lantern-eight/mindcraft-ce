@@ -858,8 +858,10 @@ export const javaEdition = Object.freeze({
     /**
      * The light at a cell, as the server sent it: `block` from lamps, torches, lava and the like, and
      * `sky` from the sky, both 0 to 15. The sky's is the daylight value; how much night takes off it is
-     * the caller's to work out from the time. Java's server sends both with every chunk and keeps them
-     * up to date. Null for a cell in no loaded chunk.
+     * the caller's to work out from the time. Java's server sends both with every chunk, and what changes after
+     * that only for the chunks at the edge of the player's view: nearer by, the game's client works it out
+     * itself. So near the bot this is the light as it was when the chunk came, whatever was lit, roofed over or
+     * dug open since. Null for a cell in no loaded chunk.
      * @returns {{block: number, sky: number}|null}
      */
     lightAt(bot, pos) {
