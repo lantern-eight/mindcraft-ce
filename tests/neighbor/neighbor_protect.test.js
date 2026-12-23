@@ -12,7 +12,7 @@ import { fixtureWorld } from '../helpers/fixture_world.js';
 import { planRoute, walkerBot } from '../helpers/walker_bot.js';
 import { compileArea, createProtector } from '../../src/agent/neighbor/protect.js';
 import { guardBot, protectorOf } from '../../src/agent/neighbor/enforce.js';
-import { isNaturalTerrain, isTrunk } from '../../src/agent/neighbor/natural.js';
+import { isNaturalTerrain, isTrunk } from '../../src/agent/library/natural_blocks.js';
 import { leftAloneNote } from '../../src/agent/library/left_alone.js';
 import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
 import { withAction } from '../../src/agent/action_context.js';

@@ -9,7 +9,7 @@
 //
 // So a light set down in an ice cave is a trap laid for whoever walks there for the next few minutes, the bot
 // first. This file works out what a light would bring down and where it lands. Fair legs price the ground
-// under a lit icicle with it, so a walk goes round; src/agent/library/icicles.js asks it for the bot's own
+// under a lit icicle with it, so a walk goes round; icicles.js asks it for the bot's own
 // lights.
 //
 // Light is worked out from where the light stands, not read from the world: the client's light doesn't follow

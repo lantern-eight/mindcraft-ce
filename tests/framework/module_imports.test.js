@@ -47,6 +47,25 @@ test('code outside a module imports only its index.js, its points.js, and the fi
         + `and sets nothing up it may name in its manifest's shares:\n${strays.join('\n')}`);
 });
 
+// Mindcraft-CE's camera is a module whose settings and browser view the agent, its roles and the prompter still read
+// by import, as Mindcraft-CE does. Everything else of a module the agent's own code asks for at a point.
+const STILL_IMPORTED = ['src/agent/vision/vision_settings.js', 'src/agent/vision/browser_viewer.js'];
+
+test('code that is no module\'s imports nothing of a module but its points', async () => {
+    const modules = await modulesOnTheList();
+    const ownerOf = file => modules.find(({ folder }) => file.startsWith(folder));
+    const strays = [];
+    for (const file of sourcesUnder('src')) {
+        // The list of modules is where they are named.
+        if (ownerOf(file) || file === 'src/agent/modules.js') continue;
+        for (const target of localImportsOf(file)) {
+            const owner = ownerOf(target);
+            if (owner && target !== `${owner.folder}points.js` && !STILL_IMPORTED.includes(target)) strays.push(`${file} imports ${target}`);
+        }
+    }
+    assert.deepEqual(strays, [], `a module may be off: ask it at a slot, or move what is no module's own out of its folder:\n${strays.join('\n')}`);
+});
+
 test('a file a module shares is there, and imports nothing of the module that is not shared too', async () => {
     for (const { folder, manifest } of await modulesOnTheList()) {
         const all = sourcesUnder(folder);

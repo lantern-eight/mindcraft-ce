@@ -424,7 +424,7 @@ The code is in `src/agent/neighbor/`:
 
 | File | What it does |
 |---|---|
-| `natural.js` | Natural ground by name, what a trunk and a canopy are, what grows beside a trunk |
+| `src/agent/library/natural_blocks.js` | Natural ground by name, what a trunk and a canopy are, what grows beside a trunk |
 | `placing.js` | Whether a block the bot just placed is to stay (kept) or only got it somewhere (temporary) |
 | `trees.js` | The natural-tree test, over a reader of what the bot knows |
 | `protect.js` | The rule: why a block may not be broken, or nothing. Other modules may add a permit for blocks they know more about (farming, for crops): it can free a block (the bot's own kept blocks too) or add advice to its refusal, never protect one, and protected areas come first |

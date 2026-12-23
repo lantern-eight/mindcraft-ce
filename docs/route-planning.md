@@ -402,7 +402,7 @@ assume I can walk there, and look when I get to it."
   dead, from five blocks up, with no armor. So the cells under a hanging icicle the bot has seen, lit to 5 by a
   lamp it has seen (a torch, a lantern, lava: any light of 8 or more), cost a step about ten blocks of walking
   on top, like the others that hurt. The light is reckoned from the lamp, one less a block, round walls and not
-  through them (`src/agent/legs/icicle_falls.js`). An icicle one block long never falls, and nothing is priced
+  through them (`src/agent/library/icicle_falls.js`). An icicle one block long never falls, and nothing is priced
   under it. The torch mode leaves no torch where it would light one (`world.shouldPlaceTorch`), and an idle bot
   steps out from under one (the `self_preservation` mode).
 - **A block is placed only against something solid.** The game puts a placed block on the face clicked,

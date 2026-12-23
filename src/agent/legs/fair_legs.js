@@ -57,7 +57,7 @@ import { patchRoutePricing, placeCostAt } from '../library/place_costs.js';
 import { SPIKES } from '../library/no_ground.js';
 import { editionOf } from '../edition/index.js';
 import { GOTO } from '../body/points.js';
-import { broughtDown, cellsUnder } from './icicle_falls.js';
+import { broughtDown, cellsUnder } from '../library/icicle_falls.js';
 
 const legsOf = new WeakMap();      // bot -> its fair legs
 const VIEW = Symbol('believedView'); // on a Movements object: a copy of it that reads the believed world
@@ -119,7 +119,7 @@ const HURT_PRICE = 10;
 const CLEAR_PRICE = 3;
 // A step under a hanging icicle that a lamp the bot has seen lights to 5 or more costs the same on top: such an
 // icicle breaks off within a few minutes and falls, and what it lands on is hurt by 6 a block it fell past the
-// first (icicle_falls.js). The moment is chance, so a walk under one is seldom hit, and a player who
+// first (library/icicle_falls.js). The moment is chance, so a walk under one is seldom hit, and a player who
 // knows goes round all the same, and passes under only where there is no other way.
 // A step beside lava the bot has seen, level with the feet or with the ground under them, costs this much on top.
 // The pathfinder keeps out of lava but walks right along its edge, and a bot is carried on: it slides on ice, it

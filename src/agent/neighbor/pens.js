@@ -17,7 +17,7 @@
 // animal behind a fence the bot sees most of is penned; one on open ground whose far side is out of sight is
 // not, nor one beside a wall with the rest of what is round it unseen. A pen seen from too far to tell reads as
 // open country until the bot comes nearer, and the guard on the hit itself asks again.
-import { isCanopy, isEmpty, isNaturalTerrain, isTrunk } from './natural.js';
+import { isCanopy, isEmpty, isNaturalTerrain, isTrunk } from '../library/natural_blocks.js';
 
 const MAX_CELLS = 256;  // the cells an animal can stand on in a pen: 16 by 16
 const MAX_REACH = 16;   // how far from the animal the walk goes, in blocks
