@@ -1683,6 +1683,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // block with a falling block over it costs more to dig instead (FALLING_PRICE, in priceSteps): a route goes
     // round where it can. The library's other half of that rule stays: a block with a mob standing on it.
     function safeToBreak(movements, library, block) {
+        if (isPlug(block.position)) return false;
         if (nearBreach(block.position) && !LAKE_ICE.test(javaName(block)) && !underOpenGround(movements, block)) return false;
         if (movements.getNumEntitiesAt(block.position, 0, 1, 0) > 0) return false;
         const lifted = ['dontCreateFlow', 'dontMineUnderFallingBlock'].filter(rule => movements[rule]);
@@ -2543,6 +2544,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (!(at.y <= hole.openTo) && inBreachGround(hole, at, 0, reachOf(hole))) return true;
         }
         return false;
+    }
+    // Is a cell a hole the bot has shut, with its plug in it? That one block stays, whatever is open round it: the
+    // ground over it may be the bot's own tunnel (underOpenGround), and the ground round it open again to a bot shut
+    // in (openTo), and the water is right behind the plug all the same.
+    function isPlug(at) {
+        const hole = breaches.size ? breaches.get(cellKey(at)) : null;
+        return hole?.shut === true && clock() - hole.at < BREACH_HOLD_MS;
     }
     // Is a step down still on its way under the ground kept round a hole: within the hole's reach, with its head
     // not yet clear of that ground?
