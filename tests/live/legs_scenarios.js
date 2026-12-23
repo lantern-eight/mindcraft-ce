@@ -34,6 +34,8 @@
 //      the bot gets back down to where it started, its own way under water and shut at the top.
 //  15. A crevasse roofed with brittle ice, which cracks under whoever stands on it and then gives way. The bot
 //      walks round it; walled in with it, it crosses in one go; and left standing on it, it steps off.
+//  16. An ice crystal in shallow water, less than half a block high, with the bot standing on it. It walks off
+//      through the water to the firm ground.
 //
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
@@ -1096,6 +1098,31 @@ try {
             assert.ok(lowest === Infinity || lowest >= G - 0.1, `it did not fall through (lowest y ${lowest}); the ice: ${JSON.stringify(ice)}`);
             assert.ok(Object.values(ice).every(age => typeof age === 'number'), `no block of the ice broke: ${JSON.stringify(ice)}`);
             return { seconds: Number(((Date.now() - started) / 1000).toFixed(1)), at: `${bot.entity.position.floored()}`, deepest: Math.max(...Object.values(ice)) };
+        });
+    }
+
+    // ---- 16. Standing on an ice crystal in shallow water ----
+    // A crystal is 0.44 high. The firm ground is four blocks from it, straight on across the water: a jump the bot
+    // makes off a full block and not off this. An ice cave has them in its pools.
+    if (bot.registry.blocksByName.ice_crystal) {
+        const Z = 2100, POOL = G - 1;
+        await build(-6, Z - 16, 40, Z + 16, [
+            `fill 17 ${POOL} ${Z - 3} 23 ${POOL} ${Z + 3} water`,
+            `setblock 20 ${POOL} ${Z} ${stage.block('ice_crystal', { facing: 'up' })}`,
+        ]);
+        await step('16: standing on an ice crystal in shallow water, it walks off it to the firm ground', async () => {
+            await placeAt(20, Z);
+            await settled();
+            await sent(-6, Z - 16, 40, Z + 16);
+            // It has looked at the pool and at the ground across it, as a bot that came this way has.
+            for (const pitch of [-1.1, -0.7, -0.35]) { await bot.look(-Math.PI / 2, pitch, true); await settled(); }
+            const from = bot.entity.position.clone();
+            assert.equal(rawName(20, POOL, Z), 'ice_crystal', 'the scene is as built');
+            assert.ok(Math.abs(from.y - (POOL + 0.4375)) < 0.02, `it stands on the crystal (at ${from})`);
+            const trip = await walk({ x: 32, y: G, z: Z }, { deadlineMs: 30000 });
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short, at ${bot.entity.position}: ${JSON.stringify(trip)}`);
+            assert.ok(!trip.resets.stuck, `it never stood at a step it can't make: ${JSON.stringify(trip)}`);
+            return trip;
         });
     }
 

@@ -101,6 +101,10 @@ const POWDER_PRICE = 3;
 // (onBrittleIce). A block dug or set down from where the bot stands on brittle ice costs this much on top
 // too: the work is done standing still.
 const BRITTLE_PRICE = 8;
+// How much higher than the block it jumps from the ground across a gap may be, in blocks. Off farmland or a path, a
+// sixteenth lower than a full block, the bot makes the jumps it makes off a full one; off a block three quarters
+// high or less it can miss the ones of three and four blocks.
+const LEAP_RISE = 0.2;
 const CRACKED_THROUGH = 3;
 // Snow lying too deep to step up onto is dug off the step (digDeepSnow), and costs this much on top: about the
 // time the dig takes by hand, so a way beside it on snow the bot can walk onto is taken when there is one.
@@ -1272,6 +1276,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // slopes zigzagged by such jumps and the bot stood jumping at one for minutes), and a player climbs
             // there by the slope instead.
             if (leap && move.y > node.y) return false;
+            // Nor from a block lower than a full one up to a higher top: an ice crystal, a slab, the snow on the ground.
+            // The search has both a cell apart from their neighbors and calls the jump level, but the bot rises
+            // over the difference as well, and falls short.
+            if (leap && movements.getBlock(move, 0, -1, 0).height - movements.getBlock(node, 0, -1, 0).height > LEAP_RISE) return false;
             // Nor into a waterfall with no ground seen close under it: falling water carries a swimmer down
             // with it, off whatever ledge it falls from. Routes swam down the falls in a shaft and went over.
             if (edition?.fallingWater?.(movements.getBlock(move, 0, 0, 0)) === true && !floorBelow(movements, move.x, move.y, move.z)) return false;
@@ -1979,9 +1987,15 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     //
     // The step is the route's own: from the cell the route took it from, wherever the bot is by then. A bot that
     // slid back down the vines it was climbing is at their foot, two cells under the step that failed. The first
-    // step of a route has no cell before it, and is taken from where the bot stands.
+    // step of a route has no cell before it, and is taken from where the search began (startCell).
     const GAVE_UP = new Set(['stuck', 'place_error', 'dig_error']);
     const stuckSteps = new Map(); // key -> { tries, at }
+    // The cell a route search from here begins in, as the pathfinder picks it: the one the bot's feet are in, or the
+    // one over it where the bot stands partway up the block in that cell, on a slab or an ice crystal.
+    const startCell = p => {
+        const cell = p.floored(), partway = bot.entity.onGround && p.y - cell.y > 0.001 && bot.blockAt(cell)?.shapes?.length > 0;
+        return `${cell.x},${cell.y + (partway ? 1 : 0)},${cell.z}`;
+    };
     const onReset = reason => {
         // A new search starts from what the bot sees now. After a look at the way ahead found a step gone (with its
         // own fresh list), a search from what it believed a moment before would plan the same way again.
@@ -1989,7 +2003,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const p = bot.entity?.position, next = route?.[0];
         if (GAVE_UP.has(reason) && p && next?.hash) {
             const { x, y, z } = cellOf(next);
-            const key = `${cameFrom.get(next.hash) ?? `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}`}>${x},${y},${z}`;
+            const key = `${cameFrom.get(next.hash) ?? startCell(p)}>${x},${y},${z}`;
             const seen = stuckSteps.get(key);
             const fresh = !seen || clock() - seen.at >= STUCK_STEP_MS;
             if (fresh && stuckSteps.size >= 64) stuckSteps.delete(stuckSteps.keys().next().value);

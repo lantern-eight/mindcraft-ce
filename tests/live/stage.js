@@ -85,6 +85,8 @@ const BEDROCK_BLOCKS = {
     // A spike hangs or stands by a bit there, and its thickness goes by the dripstone's name.
     ...Object.fromEntries(['pointed_dripstone', 'sulfur_spike', 'icicle'].map(name => [name,
         ({ vertical_direction, thickness = 'tip' }) => `${name} ["hanging"=${vertical_direction === 'down'},"dripstone_thickness"="${thickness}"]`])),
+    // An ice crystal grows out from the face it is on.
+    ice_crystal: ({ facing }) => `ice_crystal ["minecraft:block_face"="${facing}"]`,
     farmland: ({ moisture }) => `farmland ["moisturized_amount"=${moisture}]`,
     // A crop's age is its growth there, counted 0 to 7 for every crop: beetroot's four ages are spread over it.
     wheat: ({ age }) => `wheat ["growth"=${age}]`,
