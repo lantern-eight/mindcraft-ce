@@ -31,7 +31,7 @@ import { COMMANDS } from '../commands/points.js';
 import * as skills from '../library/skills.js';
 import pf from 'mineflayer-pathfinder';
 import { takeWaypoints } from './waypoints.js';
-import { forgetPlaceCommand, goToPlace, namePlaceCommand, placesCommand, recallCommand, rememberToldPlaceCommand, tellWaypoint, withNotes } from './commands.js';
+import { goToPlace, memoryList, tellWaypoint, withNotes } from './commands.js';
 import { adoptFormerScope } from '../scope/files.js';
 import { moveKindOf } from './kinds.js';
 import { createNavigator, pathfinderLegs, targetOf } from './navigator.js';
@@ -131,7 +131,13 @@ export const worldMemory = defineModule({
 
 /**
  * Sets world memory up on an agent by hand: a test, a live scene, a host of its own. An agent that has it
- * already is handed the handle it has.
+ * already is handed the handle it has. With fair play as well, on a bot already in the world, set the two up
+ * together (`runTogether`, naming both): memory asks for the rules of sight as it opens a
+ * world, and on such a bot it opens at once.
+ *
+ * The last save is made at the end of the agent's kernel, and when the bot's connection ends. An Agent comes to
+ * that end on every way out of its process; a host of its own calls `kernelOf(agent).end()` before it lets its
+ * process go.
  * @param {object} agent - the CE Agent, after initModes
  * @param {object} [options] - the module's options (see `setup`), and `config`, the settings to go by
  * @returns {object|null} the memory handle (also on agent.worldMemory), or null when `world_memory` is off
@@ -239,15 +245,10 @@ function setup(ctx) {
     // Any change the bot noticed along the way is added to the next result the model reads, once.
     ctx.intercept(RESULT, 'notes', (next, text) => handle.withNotes(next(text)));
 
-    // The model's ways to ask what the bot remembers. Memory's !recall passes the questions put as a spot on to
-    // the map's !mapRecall.
-    ctx.register(COMMANDS, recallCommand);
-    ctx.register(COMMANDS, placesCommand);
-    ctx.register(COMMANDS, namePlaceCommand);
-    // Places a player told the bot of. Only a player can tell (the model acting on its own idea can't make one
-    // up), and the place records who said so (turn/asker.js).
-    ctx.register(COMMANDS, rememberToldPlaceCommand);
-    ctx.register(COMMANDS, forgetPlaceCommand);
+    // The model's ways to ask what the bot remembers (memory's !recall passes the questions put as a spot on to the
+    // map's !mapRecall), and its places. A told place is one a player told the bot of: only a player can tell (the
+    // model acting on its own idea can't make one up), and the place records who said so (turn/asker.js).
+    for (const command of memoryList) ctx.register(COMMANDS, command);
     ctx.register(COMMANDS, goToPlaceCommandSpec, { action: true });
     // A waypoint a player shares from a map mod is them telling where a place is: saved at once, answered in a
     // line of chat, and noted for the model, with no model call to read it.

@@ -17,7 +17,8 @@ export class VLLM {
         else
             vllm_config.baseURL = 'http://0.0.0.0:8000/v1';
 
-        // A vLLM server asks for no key, but the client will not start without one: an empty key counts as none.
+        // A self-hosted vllm/SGLang server needs no real key, but the OpenAI client
+        // rejects an empty one at construction, so give it a placeholder like lm-studio does.
         vllm_config.apiKey = 'vllm';
 
         this.vllm = new OpenAIApi(vllm_config);

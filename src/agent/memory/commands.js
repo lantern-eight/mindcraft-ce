@@ -377,3 +377,6 @@ export const namePlaceCommand = {
     params: { 'name': { type: 'string', description: 'The name for this place.' } },
     perform: (agent, name) => fromHere(agent, (memory, here) => namePlace(memory, here, name)),
 };
+
+/** The commands the module adds, in the order the model is told of them. `!goToPlace`, an action, is added beside them (install.js). */
+export const memoryList = [recallCommand, placesCommand, namePlaceCommand, rememberToldPlaceCommand, forgetPlaceCommand];

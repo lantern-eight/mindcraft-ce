@@ -22,6 +22,7 @@ function botAtPond(items) {
         activateItem() { if (carried[0] === 'bucket') carried[0] = 'water_bucket'; },
     });
     bot.inventory.slots = bot.inventory.items();
+    bot.world.getBlockType = pos => bot.blockAt(pos)?.type; // the pathfinder looks at what lies under water
     return { bot, world, goals };
 }
 

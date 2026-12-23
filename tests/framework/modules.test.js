@@ -19,7 +19,7 @@ const ALL_OFF = { fair_play: 'off', world_memory: false, corridors: false, chest
     good_neighbor: { protect_builds: false, protect_players: false, protect_animals: false, protect_chests: false, close_gates: false }, explore: false, farming: false, stuck_recovery: false, tool_care: false, trips: false };
 
 test('the modules are listed in the order they are set up in', () => {
-    assert.deepEqual(MODULES.map(module => module.name), ['self_prompting', 'vision', 'tick_reflexes', 'fair_play', 'world_memory', 'routing',
+    assert.deepEqual(MODULES.map(module => module.name), ['self_prompting', 'vision', 'tick_reflexes', 'world_memory', 'fair_play', 'routing',
         'chest_sorting', 'threat_reflexes', 'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'training']);
     for (const module of MODULES) assert.ok(Object.isFrozen(module) && module.about, `${module.name} is a checked manifest that says what it does`);
 });

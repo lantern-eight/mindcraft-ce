@@ -1,4 +1,4 @@
-import { getBlockId, getItemId, normalizeMinecraftName } from "../../utils/mcdata.js";
+import { getBlockId, getItemId, normalizeMinecraftName, matchingNameHint } from "../../utils/mcdata.js";
 import { actionsList } from './actions.js';
 import { queryList } from './queries.js';
 import { topographyList } from './topography.js';
@@ -31,6 +31,8 @@ const held = entry => {
 // Fork hook (docs/core-hooks.md, 64): a command the agent's `blocked_actions` names is left out wherever its
 // commands are read, whoever adds it and whenever.
 const UNBLOCKABLE = new Set(['!stop', '!stats', '!inventory', '!goal']);
+/** The names among these that `blocked_actions` cannot block: the agent says so at its start. */
+export const unblockableAmong = names => names.filter(name => UNBLOCKABLE.has(name));
 const blocked = (agent, name) => !UNBLOCKABLE.has(name) && (agent?.blocked_actions ?? []).includes(name);
 
 /**
@@ -126,6 +128,10 @@ function takenOver(own, name) {
 
 const commandRegex = /!(\w+)(?:\(((?:-?\d+(?:\.\d+)?|true|false|"[^"]*")(?:\s*,\s*(?:-?\d+(?:\.\d+)?|true|false|"[^"]*"))*)\))?/
 const argRegex = /-?\d+(?:\.\d+)?|true|false|"[^"]*"/g;
+// What stands before a bare call: nothing on its line, or the end of a sentence.
+const beforeBareRegex = /(?:^|[\n:\p{Sentence_Terminal}])\s*$/u;
+// The numbers and booleans a bare call ends in, after its text.
+const trailingValuesRegex = /(?:[\s,]+(?:-?\d+(?:\.\d+)?|true|false))+$/;
 
 export function containsCommand(message) {
     const commandMatch = message.match(commandRegex);
@@ -185,6 +191,33 @@ function checkInInterval(number, lowerBound, upperBound, endpointType) {
 
 
 
+/**
+ * The bare form of a call, `!recall home`, for a command whose first parameter is a string and whose others are
+ * optional: the rest of the line is that string, but for the values a command with more parameters ends in, which
+ * go to those (`!attack zombie 3`). `!recall('home')`, with the quotes the documented form doesn't take, reads the
+ * same. Only a command that starts a line or a sentence is read this way: one named inside a sentence ("what does
+ * !goal do?") is being talked about, and the rest of that sentence is not its argument.
+ * truncCommandMessage and parseCommandMessage both read it here, so a model's reply and a player's message end the
+ * command in the same place.
+ * @returns {{args: string[], length: number} | null} the arguments, and how many characters after the command's
+ *     name they took; null when the call has brackets the regex read, is inside a sentence, or the
+ *     command takes no bare argument
+ */
+function bareArgument(message, commandMatch, command) {
+    if (commandMatch[2] || !command) return null;
+    const params = commandParams(command);
+    if (params[0]?.type !== 'string' || !params.slice(1).every(param => param.optional)) return null;
+    if (!beforeBareRegex.test(message.slice(0, commandMatch.index))) return null;
+    const rest = message.slice(commandMatch.index + commandMatch[0].length).match(/^(?:[ \t]+|(?=\())([^\n]*)/);
+    // the punctuation that ends the line is the sentence's, not the argument's
+    let value = rest?.[1].trim().replace(/\p{Sentence_Terminal}+$/u, '');
+    if (value?.startsWith('(') && value.endsWith(')')) value = value.slice(1, -1).trim();
+    if (!value) return null;
+    const trailing = params.length > 1 ? value.match(trailingValuesRegex) : null;
+    const args = trailing ? [value.slice(0, trailing.index), ...trailing[0].match(argRegex)] : [value];
+    return { args, length: rest[0].length };
+}
+
 // todo: handle arrays?
 /**
  * Returns an object containing the command, the command name, and the comand parameters.
@@ -198,20 +231,23 @@ export function parseCommandMessage(message, agent = null) {
 
     const commandName = "!"+commandMatch[1];
 
-    let args;
-    if (commandMatch[2]) args = commandMatch[2].match(argRegex);
-    else args = [];
-
     const command = getCommand(commandName, agent);
     if(!command) return `${commandName} is not a command.`
 
     const params = commandParams(command);
     const paramNames = commandParamNames(command);
     const required = params.filter(param => !param.optional).length;
-    
+
+    let args;
+    if (commandMatch[2]) args = commandMatch[2].match(argRegex);
+    else args = [];
+    const bare = bareArgument(message, commandMatch, command);
+    if (args.length === 0 && bare) args = bare.args;
+
     if (args.length < required || args.length > params.length) {
-        const wanted = required === params.length ? `${params.length}` : `${required} to ${params.length}`;
-        return `Command ${command.name} was given ${args.length} args, but requires ${wanted} args.`;
+        const plural = n => `${n} ${n === 1 ? 'arg' : 'args'}`;
+        const wanted = required === params.length ? plural(params.length) : `${required} to ${plural(params.length)}`;
+        return `Command ${command.name} was given ${plural(args.length)}, but requires ${wanted}.`;
     }
 
     for (let i = 0; i < params.length; i++) {
@@ -240,6 +276,7 @@ export function parseCommandMessage(message, agent = null) {
                 arg = normalizeMinecraftName(arg);
                 if (arg.endsWith('plank') || arg.endsWith('seed'))
                     arg += 's'; // add 's' to for common mistakes like "oak_plank" or "wheat_seed"
+                break;
             case 'string':
                 break;
             default:
@@ -266,11 +303,12 @@ export function parseCommandMessage(message, agent = null) {
                 suppressNoDomainWarning = true; //Don't spam console. Only give the warning once.
             }
         } else if(param.type === 'BlockName') { //Check that there is a block with this name
-            if(getBlockId(arg) == null) return  `Invalid block type: ${arg}.`
+            if(getBlockId(arg) == null) return `Invalid block type: ${arg}.${matchingNameHint(arg, 'blocks')}`;
         } else if(param.type === 'ItemName') { //Check that there is an item with this name
-            if(getItemId(arg) == null) return `Invalid item type: ${arg}.`
+            if(getItemId(arg) == null) return `Invalid item type: ${arg}.${matchingNameHint(arg, 'items')}`;
         } else if(param.type === 'BlockOrItemName') {
-            if(getBlockId(arg) == null && getItemId(arg) == null) return  `Invalid block or item type: ${arg}.`
+            if(getBlockId(arg) == null && getItemId(arg) == null)
+                return `Invalid block or item type: ${arg}.${matchingNameHint(arg, 'both')}`;
         }
         args[i] = arg;
     }
@@ -278,12 +316,11 @@ export function parseCommandMessage(message, agent = null) {
     return { commandName, args };
 }
 
-export function truncCommandMessage(message) {
+export function truncCommandMessage(message, agent = null) {
     const commandMatch = message.match(commandRegex);
-    if (commandMatch) {
-        return message.substring(0, commandMatch.index + commandMatch[0].length);
-    }
-    return message;
+    if (!commandMatch) return message;
+    const bare = bareArgument(message, commandMatch, getCommand('!' + commandMatch[1], agent));
+    return message.substring(0, commandMatch.index + commandMatch[0].length + (bare?.length ?? 0));
 }
 
 export function isAction(name, agent = null) {
@@ -354,11 +391,9 @@ export function getCommandDocs(agent) {
     let docs = `\n*COMMAND DOCS\n You can use the following commands to perform actions and get information about the world. 
     Use the commands with the syntax: !commandName or !commandName("arg1", 1.2, ...) if the command takes arguments.\n
     Do not use codeblocks. Use double quotes for strings. Only use one command in each response, trailing commands and comments will be ignored.\n`;
+    // The commands the agent has blocked are left out of the list already.
     for (let command of getCommands(agent)) {
         if (isCommandHidden(agent, command.name)) {
-            continue;
-        }
-        if (agent.blocked_actions.includes(command.name)) {
             continue;
         }
         docs += command.name + ': ' + command.description + '\n';

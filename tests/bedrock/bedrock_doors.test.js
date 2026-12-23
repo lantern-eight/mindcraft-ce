@@ -1,22 +1,34 @@
 // SPDX-License-Identifier: CC0-1.0
-// Mindcraft's useDoor finds a door by the names in its list of doors a hand can open, and reads whether
-// the door is open from the block's properties. Bedrock Edition calls the oak door `wooden_door` and keeps
-// a door's open state as `open_bit`, so both are asked for too (core hook B5), here and in the helper that
+// Mindcraft's useDoor finds a door by the names getHandOpenedDoors() reads from the game data, and reads
+// whether the door is open from the block's properties. Bedrock Edition calls the oak door `wooden_door` and
+// keeps a door's open state as `open_bit`, which is asked for too (core hook B5), here and in the helper that
 // opens a door beside a bot standing stuck.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import registryFactory from 'prismarine-registry';
 import blockFactory from 'prismarine-block';
 import { Vec3 } from 'vec3';
-import { HAND_OPENED_DOORS } from '../../src/utils/mcdata.js';
+import { getHandOpenedDoors, initBot } from '../../src/utils/mcdata.js';
+import { setSettings } from '../../src/agent/settings.js';
+import rootSettings from '../../settings.js';
 import { useDoor, startDoorInterval } from '../../src/agent/library/skills.js';
 import { BEDROCK_VERSION } from '../helpers/game_version.js';
 
-test('every Bedrock door a hand opens is on the list useDoor looks for', () => {
+// A bot pointed at a closed port never connects; telling it that it logged in loads the edition's game data.
+function loadBedrockData() {
+    setSettings({ ...rootSettings, host: '127.0.0.1', port: 1, auth: 'offline', minecraft_edition: 'bedrock', minecraft_version: BEDROCK_VERSION });
+    const bot = initBot('GameData');
+    bot.on('error', () => {});
+    bot.emit('login');
+    bot.end();
+}
+
+test('every Bedrock door a hand opens is one useDoor looks for', () => {
+    loadBedrockData();
     const registry = registryFactory(`bedrock_${BEDROCK_VERSION}`);
     const doors = Object.keys(registry.blocksByName).filter(name => name.endsWith('_door') && name !== 'iron_door');
     assert.ok(doors.includes('wooden_door'), 'the oak door, under its Bedrock name');
-    assert.deepEqual(doors.filter(name => !HAND_OPENED_DOORS.includes(name)), []);
+    assert.deepEqual(getHandOpenedDoors().sort(), doors.sort());
 });
 
 // A bot standing at a door: it records each click, and is already where the walk would take it.

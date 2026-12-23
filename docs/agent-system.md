@@ -83,7 +83,7 @@ directive. `brain_check_in_seconds: 0` disables timed checks.
 
 ### What a stop ends
 
-Who asks decides how much a stop ends. A model halts the bot; it never throws away what a player asked for.
+Who asks decides how much a stop ends. A model halts the bot; it doesn't throw away what a player asked for.
 
 | The stop | What the bot is doing | The work it was asked for |
 |---|---|---|
