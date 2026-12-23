@@ -198,18 +198,22 @@ const AGGRESSIVE = 0x04;    // mob_flags: the mob has a target, and raises its a
 const BLAZE_CHARGED = 0x01; // a blaze's own flags: it glows and smokes before it fires
 const SHORN = 0x10;          // a sheep's `wool` entry: its colour in the low bits, this bit once it is shorn
 // Mobs that shoot with a bow, and mobs that shoot with a crossbow (a piglin only when it holds one).
-const BOW_SHOOTERS = new Set(['skeleton', 'stray', 'bogged', 'illusioner']);
+const BOW_SHOOTERS = new Set(['skeleton', 'stray', 'bogged', 'parched', 'illusioner']);
 const CROSSBOW_SHOOTERS = new Set(['pillager', 'piglin']);
 const holds = (entity, item) => [entity?.heldItem, entity?.equipment?.[0]].some(held => held?.name === item);
 // A frostbite (Java Edition 26.4) throws the ice balls it holds at a target up to 16 blocks off. It drops its arms
-// and fights by hand once the target is within 3 blocks, and goes back to throwing when the target is 5 off.
+// and fights by hand once the target is within 3 blocks, and goes back to throwing when the target is 5 off. The
+// server measures both from its feet to its target's, up and down as well as across: one on a ledge overhead throws
+// at whoever stands under it. (One that finds no way to a target within 3 blocks goes on throwing. A player can't
+// tell that from its fighting by hand, so it isn't read here.)
 const THROWS_BEYOND = 3;
 const THROWS_AGAIN = 5;
+const EYE_HEIGHT = 1.62;    // a standing player's eye over their feet
 const FROZEN_TICKS = 140;   // `ticks_frozen` when a player is frozen through: the frost covers the screen
 function throwsIceBalls(registry, entity, at) {
     if (!holds(entity, 'ice_ball') || !flagOf(registry, entity, 'mob_flags', AGGRESSIVE)) return false;
     if (!at || !entity.position) return true;
-    return Math.hypot(entity.position.x - at.x, entity.position.z - at.z) > THROWS_BEYOND;
+    return Math.hypot(entity.position.x - at.x, entity.position.y - (at.y - EYE_HEIGHT), entity.position.z - at.z) > THROWS_BEYOND;
 }
 
 
@@ -588,7 +592,7 @@ export const javaEdition = Object.freeze({
      * `living_entity_flags` (the bow being drawn), `is_charging_crossbow`, the ghast's `is_charging`, and
      * the first bit of a blaze's `flags`. A mob that only shoots up close (a witch's potions) isn't counted.
      * A frostbite counts while it holds ice balls with its arms up at a target (the aggressive bit) more than
-     * three blocks from `at`: nearer than that it fights by hand, as any zombie does.
+     * three blocks from `at`, up and down as well as across: nearer than that it fights by hand, as any zombie does.
      *
      * @param {object} registry - the bot's game data
      * @param {object} entity - a mob the bot can see
@@ -831,6 +835,15 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * Whether the server moves the player itself, from the keys the client says are held. Java's takes the client's
+     * word for where the player is, so a bot that sets its own speed to nothing has stopped.
+     * @returns {boolean}
+     */
+    serverMovesPlayer() {
+        return false;
+    },
+
+    /**
      * How far a survival player reaches, from the eye: to the nearest part of a block it clicks or digs, and
      * to the nearest part of a mob's hitbox it hits or uses. Java keeps these as two attributes of the
      * player (`block_interaction_range` and `entity_interaction_range`, from 1.20.5), 4.5 and 3 unless a
@@ -924,6 +937,18 @@ export const javaEdition = Object.freeze({
     hangs(block) {
         if (!block?.name) return false;
         try { return block.getProperties?.()?.vertical_direction === 'down'; } catch { return false; }
+    },
+
+    /**
+     * Whether a hanging icicle's piece holds to the roof whatever the light, or null where the game goes by what is
+     * over the piece: on Java the one with no icicle over it holds, and every other breaks off when it is lit. (Its
+     * `attached` state says how it was placed, and the server doesn't read it for this.)
+     *
+     * @param {object} block - a hanging icicle's block
+     * @returns {boolean|null}
+     */
+    holdsToRoof() {
+        return null;
     },
 
     /**

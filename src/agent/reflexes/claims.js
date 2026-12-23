@@ -14,6 +14,8 @@ export function createClaims({ now = Date.now } = {}) {
     return {
         /** Takes a threat for `owner`, for `ms` from now. */
         claim(key, owner, ms = CLAIM_MS) { claims.set(key, { owner, until: now() + ms }); },
+        /** Lets go of a threat `owner` had taken: whichever reflex would take it next may. */
+        release(key, owner) { if (claims.get(key)?.owner === owner) claims.delete(key); },
         /** Which mode has the threat now, or null. */
         ownerOf(key) {
             const claim = claims.get(key);

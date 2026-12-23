@@ -10,18 +10,18 @@
 // A walk over brittle ice is the route's business: fair legs prices each step onto it by how far it has cracked,
 // and plans none onto ice cracked through (src/agent/legs/fair_legs.js, BRITTLE_PRICE). This is the rest: a bot
 // with nothing to do that finds itself standing on it steps off, called from `self_preservation`. The same name
-// and the same cracks on both editions (Java 26.4, Bedrock 1.26.70).
+// and the same clock on both editions (watched on Java 26.4 and Bedrock 1.26.71).
 //
 // Blocks are read through world.js's provider: under fair play, what the bot sees, touches and remembers.
 import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import { worldQueries } from './world_queries.js';
+import { isNoGround } from './no_ground.js';
 import { goToGoal } from './skills.js';
 
 const REACH = 6;   // how far off a floor that holds is looked for
 const TRIES = 3;   // how many of the nearest are walked to before the ice is left to give way
 const HARMS = /lava|water|fire|cactus|berry|wither_rose|powder_snow|cobweb/;
-const BAD_FLOOR = /magma|campfire|cactus|brittle_ice/;
 
 const blockAt = (bot, position) => {
     const queries = worldQueries();
@@ -39,7 +39,7 @@ export function onBrittleIce(bot) {
 function holds(bot, cell) {
     const below = blockAt(bot, cell.offset(0, -1, 0)), feet = blockAt(bot, cell), head = blockAt(bot, cell.offset(0, 1, 0));
     if (!below || !feet || !head) return false;
-    if (below.boundingBox !== 'block' || BAD_FLOOR.test(below.name)) return false;
+    if (below.boundingBox !== 'block' || isNoGround(bot, below)) return false;
     return [feet, head].every(block => block.boundingBox !== 'block' && !HARMS.test(block.name));
 }
 

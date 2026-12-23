@@ -425,18 +425,21 @@ const BEDROCK_DAMAGE = new Map([
 ]);
 // How often an archer shoots on Bedrock, in ms, on easy and normal and on hard (see shotBeatMs): each one's
 // ranged attack interval in Mojang's published behavior files.
-const SHOT_BEATS = { skeleton: [3000, 2000], stray: [3000, 2000], bogged: [3500, 2500] };
+const SHOT_BEATS = { skeleton: [3000, 2000], stray: [3000, 2000], bogged: [3500, 2500], parched: [3500, 2500] };
 
 // A mob hurt can't be hurt again for 10 ticks. With no attack meter, that is how often a swing counts.
 const BEDROCK_HURT_PAUSE_MS = 500;
 
 // Mobs that attack any player they see, whatever happens, and the ones among them that shoot (see
 // isAggressive and isAiming). By Bedrock's names: an evoker is `evocation_illager` there.
-const ALWAYS_HOSTILE = new Set(['zombie', 'husk', 'drowned', 'zombie_villager', 'zombie_villager_v2', 'skeleton', 'stray', 'bogged',
+const ALWAYS_HOSTILE = new Set(['zombie', 'husk', 'drowned', 'zombie_villager', 'zombie_villager_v2', 'skeleton', 'stray', 'bogged', 'parched',
     'wither_skeleton', 'creeper', 'witch', 'pillager', 'vindicator', 'evocation_illager', 'ravager', 'slime', 'magma_cube', 'silverfish',
-    'endermite', 'blaze', 'ghast', 'phantom', 'guardian', 'elder_guardian', 'hoglin', 'piglin_brute', 'vex', 'zoglin', 'breeze', 'shulker']);
-const SHOOTERS = new Set(['skeleton', 'stray', 'bogged', 'pillager', 'blaze', 'ghast']);
+    'endermite', 'blaze', 'ghast', 'phantom', 'guardian', 'elder_guardian', 'hoglin', 'piglin_brute', 'vex', 'zoglin', 'breeze', 'shulker', 'frostbite']);
+const SHOOTERS = new Set(['skeleton', 'stray', 'bogged', 'parched', 'pillager', 'blaze', 'ghast']);
 const AIM_DEGREES = 20;
+// Whether a mob holds a weapon up at a target it attacks from afar, which it does all the while it may shoot or throw.
+const heldUpAtTarget = entity => Boolean(entity?.metadata?.flags_extended?.facing_target_to_range_attack);
+const FROST_TICKS = 140;    // how long a freeze takes to cover the screen: the steps the frost comes in
 const PUSH_WITHIN_MS = 100;
 // Whether a mob's head faces a point, within `degrees`: the way it looks, as mineflayer turns its yaw (0
 // faces north, -z), against the way to the point.
@@ -733,12 +736,14 @@ export const bedrockEdition = Object.freeze({
      * the bot showed none (1.26.63), though the entity flags have names for a crossbow charged (`charged`)
      * and a blaze or ghast winding up (`charge_attack`), read here in case a server sends them. What a player
      * does see is the archer turning to face it: a shooter that always attacks players, within 20 degrees of
-     * facing `at` (the eye of whoever asks), is taken to be aiming at it.
+     * facing `at` (the eye of whoever asks), is taken to be aiming at it. A frostbite is the exception: one that
+     * throws its ice balls holds them up at its target all the while (heldUpAtTarget), and lowers
+     * them once it goes over to its hands (watched on 1.26.71).
      * @param {{x:number, y:number, z:number}} [at]
      */
     isAiming(registry, entity, at) {
-        const flags = entity?.metadata?.flags ?? {}, more = entity?.metadata?.flags_extended ?? {};
-        if (flags.charged || flags.charge_attack || more.facing_target_to_range_attack) return true;
+        const flags = entity?.metadata?.flags ?? {};
+        if (flags.charged || flags.charge_attack || heldUpAtTarget(entity)) return true;
         if (!SHOOTERS.has(entity?.name) || !at || !entity.position) return false;
         return faces(entity, at, AIM_DEGREES);
     },
@@ -749,16 +754,23 @@ export const bedrockEdition = Object.freeze({
      * `action` flag (the one Geyser shows a Java skeleton's draw to Bedrock players with), not `charged` or
      * `charge_amount`, no event. So a skeleton's shots come with no tell to raise a shield for; what a Bedrock
      * player goes by is the beat, a shot every 3 s with its `bow` sound. A crossbow `charged`, or a blaze or
-     * ghast winding up (`charge_attack`), is read if a server sends it.
+     * ghast winding up (`charge_attack`), is read if a server sends it. A frostbite shows nothing before a throw
+     * (its arm swings as the ice ball leaves it) and throws every second or two, so one that is throwing is about to
+     * throw all the while, as on Java.
      */
     isDrawing(registry, entity, at) {
         const flags = entity?.metadata?.flags ?? {};
+        if (entity?.name === 'frostbite') return heldUpAtTarget(entity);
         return Boolean(flags.charged || flags.charge_attack);
     },
 
-    /** How near a mob that throws what it holds turns to its hands: no mob of Bedrock's does (no frostbite, 1.26.70). */
-    throwBand() {
-        return null;
+    /**
+     * How near a mob that throws what it holds turns to its hands, and how far off it throws again (see Java's
+     * answer). A frostbite's are the same as on Java: 3 and 5 blocks, in Bedrock's own behavior files.
+     */
+    throwBand(entity) {
+        const held = [entity?.heldItem, entity?.equipment?.[0]];
+        return entity?.name === 'frostbite' && held.some(item => item?.name === 'ice_ball') ? { within: 3, until: 5 } : null;
     },
 
     /**
@@ -794,7 +806,8 @@ export const bedrockEdition = Object.freeze({
 
     /**
      * How far a block of water or lava has run, as Java's `level`: Bedrock's `liquid_depth`, under either name
-     * a liquid has there (`water` and `flowing_water`, `lava` and `flowing_lava`).
+     * the game data has for a liquid (`water` and `flowing_water`, `lava` and `flowing_lava`). A server calls it by
+     * the first of the two wherever it is and however far it has run.
      */
     liquidLevel(block) {
         if (!['water', 'flowing_water', 'lava', 'flowing_lava'].includes(block?.name)) return null;
@@ -812,9 +825,10 @@ export const bedrockEdition = Object.freeze({
     },
 
     /**
-     * How frozen the bot is, 0 to 1. Bedrock's protocol has an entry for it among an entity's metadata
-     * (`freezing_effect_strength`, 0 to 1), read here if a server sends it for the bot's own player. Not
-     * watched on a live server: where none is sent, the bot is never known to be freezing.
+     * How frozen the bot is, 0 to 1. A Bedrock server sends it every tick it changes, among the bot's own metadata
+     * (`freezing_effect_strength`), in powder snow and under the Freezing effect alike. It climbs and thaws at
+     * Java's pace: seven seconds to 1, half that back to 0, and none of it with a piece of leather on (watched on
+     * 1.26.71). It comes in steps of a tick; what is left under half a step after a thaw is rounding, and no frost.
      *
      * @param {object} bot - the mineflayer bot
      * @returns {{read: () => number}}
@@ -823,7 +837,7 @@ export const bedrockEdition = Object.freeze({
         return {
             read() {
                 const strength = Number(bot.entity?.metadata?.freezing_effect_strength);
-                return Number.isFinite(strength) ? Math.max(0, Math.min(1, strength)) : 0;
+                return Number.isFinite(strength) && strength > 0.5 / FROST_TICKS ? Math.min(1, strength) : 0;
             },
         };
     },
@@ -876,15 +890,24 @@ export const bedrockEdition = Object.freeze({
     },
 
     /**
-     * A block's name as Java Edition calls it, for Mindcraft's lists of Java's names. Bedrock names some
-     * blocks its own way: water and lava that are still spreading are `flowing_water` and `flowing_lava`,
-     * Java's thin layer of snow is `snow_layer` while Bedrock's `snow` is a whole block, a powered rail is a
-     * `golden_rail`. The game data has a table from every Bedrock block to the Java block it stands for,
-     * which world memory also goes by (names.js). A name the table doesn't have, such as an item that
-     * places no block, is kept as it is.
+     * A block's name as Java Edition calls it, for Mindcraft's lists of Java's names. Bedrock names some blocks its own
+     * way: `flowing_water` and `flowing_lava` are second names for water and lava, Java's thin layer of snow is
+     * `snow_layer` while Bedrock's `snow` is a whole block, a powered rail is a `golden_rail`. The game data has a table
+     * from every Bedrock block to the Java block it stands for, which world memory also goes by (names.js). A name the
+     * table doesn't have, such as an item that places no block, is kept as it is.
      */
     javaNameOf(registry, name) {
         return javaNamesFor(registry)?.(name)?.name ?? name;
+    },
+
+    /**
+     * Whether the server moves the player itself (see Java's). A Bedrock server steps the player from the keys of
+     * each tick, with the speed the player has there: a bot that sets its own speed to nothing slides on there, and
+     * the server's correction takes the bot along.
+     * @returns {boolean}
+     */
+    serverMovesPlayer() {
+        return true;
     },
 
     /**
@@ -931,10 +954,9 @@ export const bedrockEdition = Object.freeze({
     },
 
     /**
-     * Whether a block is still water: a source, and not water running or falling. Bedrock names running
-     * water `flowing_water` and a settled source `water`, and counts `liquid_depth` as Java counts `level`:
-     * 0 for a source (a source being updated is `flowing_water` at 0 for a moment), 1 to 7 running, 8 or
-     * more falling.
+     * Whether a block is still water: a source, and not water running or falling. Bedrock
+     * counts `liquid_depth` as Java counts `level`: 0 for a source, 1 to 7 running, 8 or more falling. The name
+     * doesn't tell: a server calls running water `water` too, and `flowing_water` is only in the game data.
      * @param {object|null} block - a block, as the bot knows it
      * @returns {boolean|null} null for anything but water, or water whose state can't be read
      */
@@ -987,6 +1009,18 @@ export const bedrockEdition = Object.freeze({
         return false;
     },
 
+    /**
+     * Whether a hanging icicle's piece holds to the roof whatever the light (see Java's answer). Bedrock keeps it
+     * in the block, as `attached_bit`, and goes by that and not by what is over the piece (watched on 1.26.71). A
+     * piece set against the roof by hand, or by the world as it is made, has it.
+     */
+    holdsToRoof(block) {
+        try {
+            const attached = block?.getProperties?.()?.attached_bit;
+            return attached === undefined ? null : attached === 1 || attached === true || attached === 'true';
+        } catch { return null; }
+    },
+
     /** Whether a spike hangs from a ceiling (see Java's). Bedrock says it in the block's `hanging`, 1 or true. */
     hangs(block) {
         if (!block?.name) return false;
@@ -1011,7 +1045,7 @@ export const bedrockEdition = Object.freeze({
 
     /**
      * How often a kind of archer shoots, when it shoots on a fixed beat. A Bedrock skeleton shows no bow drawn
-     * (isDrawing), but its shots keep time: one every 3 s (2 s on hard), a bogged's every 3.5 s (2.5 s), each
+     * (isDrawing), but its shots keep time: one every 3 s (2 s on hard), a bogged's and a parched's every 3.5 s (2.5 s), each
      * with its `bow` sound, which a player hears and learns. Watched on a real server, a skeleton's first shot
      * came 3.1 s after it took the bot as its target and the rest 3.05 s apart.
      * @param {string} kind - the mob's name

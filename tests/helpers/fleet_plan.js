@@ -3,7 +3,8 @@
 // tested: which scene jobs a suite makes, the order jobs go out in, whether a scene passed, and whether a
 // machine may start another run.
 import { createHash } from 'node:crypto';
-import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES, FAIR_OFF } from '../live/live_suites.js';
+import { readFileSync } from 'node:fs';
+import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES, FAIR_OFF, RISKY, RISKY_RUNS, OLDER_JAVA } from '../live/live_suites.js';
 
 /**
  * One scene job for each script of each suite, with each view: the whole suite, spread over the fleet. And one
@@ -24,6 +25,85 @@ export function suiteJobs(suites, views, fairOff = FAIR_OFF) {
             jobs.push({ edition, scene, args: ['--fair=off'], label: `${scene} (fair off)`, view: 'all', size: sizeOf(scene), run: 1 });
     }
     return jobs;
+}
+
+/**
+ * The short check of the Java version before the current one (live_suites.js, OLDER_JAVA): one job for each of
+ * its scripts, with the version to play in `version`.
+ * @param {{version: string, scenes: {scene: string, args?: string[]}[]}} [older]
+ */
+export function olderJavaJobs({ version, scenes } = OLDER_JAVA) {
+    return scenes.map(({ scene, args = [] }) => ({ edition: 'java', scene, args, label: `${[scene, ...args].join(' ')} (${version})`, view: 'narrow', size: sizeOf(scene), run: 1, version }));
+}
+
+/**
+ * The jobs that run each risky script and route many times (live_suites.js, RISKY). They are marked `risky`, and
+ * a round keeps their results apart from its own scenes and trips: a release's route record counts the same
+ * number of trips of every route.
+ * @param {string[]} editions - 'java', 'bedrock'
+ * @param {object} [options]
+ * @param {string} [options.view] - the view the scenes run with
+ * @param {object[]} [options.risky]
+ * @param {number} [options.runs]
+ */
+export function riskyJobs(editions, { view = 'narrow', risky = RISKY, runs = RISKY_RUNS } = {}) {
+    for (const edition of editions) if (!SUITES[edition]) throw new Error(`--risky= takes java or bedrock, not "${edition}"`);
+    if (!Number.isInteger(runs) || runs < 1) throw new Error(`--risky-runs= takes a whole number of runs, 1 or more, not "${runs}"`);
+    return risky.filter(({ edition }) => editions.includes(edition)).flatMap(({ edition, scene, route }) => Array.from({ length: runs }, (_, i) => (scene
+        ? { edition, scene, args: [], label: scene, view, size: sizeOf(scene), run: i + 1, risky: true }
+        : { edition, route, run: i + 1, risky: true })));
+}
+
+/**
+ * What a round of the risky ones came to, one line for each: of so many runs, how many passed or arrived, then
+ * each step that failed and how often, and the deaths and long falls of a route's trips. A run that gave no result
+ * counts among the runs, so that "11 of 12" always says one of the twelve did not make it.
+ * @param {object[]} results - the results marked `risky`, scenes and trips
+ * @returns {string[]}
+ */
+export function riskyLines(results) {
+    const lines = [];
+    for (const group of Map.groupBy(results.filter(r => r.kind === 'scene'), r => `${r.edition} ${r.label} (${r.view})`)) {
+        const [name, runs] = group;
+        lines.push(`${name}: passed ${runs.filter(r => r.passed).length} of ${runs.length}`, ...triesLines(runs).map(line => `  ${line}`));
+        const failures = new Map();
+        for (const run of runs.filter(r => !r.passed)) {
+            const steps = run.steps.filter(step => step.status === 'failed').map(step => step.name);
+            for (const what of steps.length ? steps : [String(run.why ?? '').slice(0, 160)]) failures.set(what, [...(failures.get(what) ?? []), run]);
+        }
+        for (const [what, failed] of failures) lines.push(`  failed ${failed.length} of ${runs.length}: ${what}`, ...failed.map(run => `    ${run.log}`));
+    }
+    for (const [name, trips] of Map.groupBy(results.filter(r => r.kind !== 'scene'), r => `${r.edition} ${r.route}`)) {
+        const runs = new Set(trips.map(trip => trip.run)).size;
+        const total = count => trips.reduce((sum, trip) => sum + count(trip), 0);
+        const legs = ['there', 'back'].map(leg => [leg, trips.filter(trip => trip.leg === leg)]);
+        // The way back is only walked by a trip that got there, so it is counted of those.
+        const [there, back] = legs.map(([leg, walked]) => `${leg} ${walked.filter(trip => trip.arrived).length} of ${leg === 'there' ? runs : walked.length}`);
+        lines.push(`${name}: arrived ${there}, ${back}; deaths ${total(trip => trip.deaths ?? 0)}, long falls ${total(trip => trip.falls?.length ?? 0)}${iceText(trips)}`);
+        for (const trip of trips.filter(trip => !trip.arrived || trip.falls?.length)) {
+            const what = [trip.error ?? (trip.arrived ? '' : trip.deaths ? 'died' : `missed by ${trip.left}`), trip.falls?.length ? `long falls ${trip.falls.length}` : ''].filter(Boolean).join(', ');
+            lines.push(`  run ${trip.run} ${trip.leg ?? ''}: ${what}`, `    ${trip.log}`);
+        }
+    }
+    return lines;
+}
+
+/** How often each step made many times in a run (--repeat=, step_repeat.js) passed, over all the runs of a scene. */
+export function triesLines(runs) {
+    const steps = new Map();
+    for (const { name, tries } of runs.flatMap(run => run.steps ?? [])) {
+        if (!tries) continue;
+        const sum = steps.get(name) ?? { made: 0, passed: 0 };
+        steps.set(name, { made: sum.made + tries.made, passed: sum.passed + tries.passed });
+    }
+    return [...steps].map(([name, { made, passed }]) => `passed ${passed} of ${made} tries: ${name}`);
+}
+
+/** What the ice did on a group of trips, for the end of its line: nothing where no trip met any (ice_watch.js). */
+export function iceText(trips) {
+    const sum = key => trips.reduce((total, trip) => total + (trip.ice?.[key] ?? 0), 0);
+    const [cracked, broke, icicles] = [sum('cracked'), sum('broke'), sum('icicles')];
+    return cracked || broke || icicles ? `  ice cracked ${cracked}, gave way ${broke}, icicles down ${icicles}` : '';
 }
 
 const EDITION_NAMES = { java: 'Java Edition', bedrock: 'Bedrock Edition' };
@@ -59,17 +139,17 @@ export function sceneModel(args) {
 /**
  * One route job for each run of each route on each edition: every route there is, spread over the fleet.
  * @param {string[]} editions - 'java', 'bedrock'
- * @param {{name: string, editions?: string[]}[]} routes - the routes there are; one that names its editions
- *   is run only on those
+ * @param {{name: string, editions?: string[]}[]} routes - the routes there are
  * @param {number} runs - how many trips of each route on each edition
+ * @param {(route: object, edition: string) => boolean} [isOn] - whether an edition's land has a route
  */
-export function allRouteJobs(editions, routes, runs) {
+export function allRouteJobs(editions, routes, runs, isOn = (route, edition) => !route.editions || route.editions.includes(edition)) {
     for (const edition of editions) if (!SUITES[edition]) throw new Error(`--routes= takes java or bedrock, not "${edition}"`);
     if (!Number.isInteger(runs) || runs < 1) throw new Error(`--route-runs= takes a whole number of trips, 1 or more, not "${runs}"`);
     const jobs = [];
     for (const edition of editions) {
         for (const route of routes) {
-            if (route.editions && !route.editions.includes(edition)) continue;
+            if (!isOn(route, edition)) continue;
             for (let run = 1; run <= runs; run++) jobs.push({ edition, route: route.name, run });
         }
     }
@@ -98,6 +178,7 @@ export function weightOf(size, capacity) {
 export function sceneHistory(rounds) {
     const history = new Map();
     for (const round of rounds) {
+        if (round.slow) continue; // slowed on purpose (fleet.js, --slow): no measure of how long a scene takes
         for (const run of round.sceneRuns ?? []) {
             if (!Number.isFinite(run.minutes)) continue;
             const key = `${run.edition}:${run.label}:${run.view ?? 'narrow'}`;
@@ -113,14 +194,14 @@ const middle = values => [...values].sort((a, b) => a - b)[Math.floor(values.len
 /**
  * How many minutes a scene job is expected to take, to order the jobs by: the middle of its past runs with
  * the same view, else with the other view (the view changes a scene's length little), else the script's
- * typical length when it runs whole. Infinity when nothing is known, so an unknown scene goes out early rather
+ * typical length when it runs whole or on another game version (where a part of one is taken as the whole). Infinity when nothing is known, so an unknown scene goes out early rather
  * than last.
  */
 export function expectedMinutes(job, history) {
     const runs = history.get(`${job.edition}:${job.label}:${job.view ?? 'narrow'}`)
         ?? VIEWS.map(view => history.get(`${job.edition}:${job.label}:${view}`)).find(Boolean);
     if (runs?.length) return middle(runs);
-    if (job.label === job.scene && TYPICAL_MINUTES[job.scene]) return TYPICAL_MINUTES[job.scene];
+    if ((job.label === job.scene || job.version) && TYPICAL_MINUTES[job.scene]) return TYPICAL_MINUTES[job.scene];
     return Infinity;
 }
 
@@ -151,11 +232,18 @@ export function readScene(code, lines, tail = []) {
     const steps = lines.filter(line => line.name && line.status);
     const summary = [...lines].reverse().find(line => !('name' in line) && ('status' in line || 'summary' in line)) ?? null;
     const passed = code === 0 && summary?.status !== 'failed';
-    const failedSteps = steps.filter(step => step.status === 'failed').map(step => `${step.name}: ${String(step.error ?? '').slice(0, 120)}`);
+    const failedSteps = steps.filter(step => step.status === 'failed').map(step => `${step.name}: ${String(step.error ?? '').slice(0, 300)}`);
     const why = passed ? '' : failedSteps.join('; ') || summary?.error
         || tail.map(line => line.trim()).filter(Boolean).join(' | ') || `exit ${code ?? 'none, given up'}`;
     return { passed, summary, steps, why };
 }
+
+/** Whether a live script starts the whole bot (tests/helpers/whole_agent.js), by what it imports. */
+export function startsWholeBot(script) {
+    if (!wholeBot.has(script)) wholeBot.set(script, /whole_agent\.js/.test(readFileSync(new URL(`../live/${script}.js`, import.meta.url), 'utf8')));
+    return wholeBot.get(script);
+}
+const wholeBot = new Map();
 
 /**
  * Which job of the queue a free slot of this edition takes. A machine runs at most `capacity` runs' worth at
@@ -167,9 +255,10 @@ export function readScene(code, lines, tail = []) {
  * else until that job fits there, while the other machines go on. A machine holds for one job at a time, and a
  * job is held for by one machine.
  *
- * A script never runs twice at once on one machine (its other view, say): the scripts that start the whole bot
- * keep it in a folder named for the bot, the same for every run, and one run clearing it away at its end broke
- * the other. Routes are one script run many times side by side, each in its own world, and are not held back.
+ * A script that starts the whole bot (startsWholeBot) never runs twice at once on one machine, its other view, say:
+ * it keeps the bot in a folder named for it, the same for every run, and one run clearing it away at its end broke
+ * the other. The other scripts keep nothing the next run of them uses, so one asked for many times runs side by
+ * side, as routes do, each in its own world.
  * @param {object[]} queue - jobs with `id`, `edition`, `size` and, for a scene, `scene`
  * @param {object} state
  * @param {string} state.edition - the slot's
@@ -187,7 +276,7 @@ export function chooseJob(queue, { edition, machine, capacity, inUse, sceneCap =
     const used = runs.reduce((sum, run) => sum + run.weight, 0);
     const scenes = runs.filter(run => run.kind === 'scene').length;
     const running = new Set(runs.map(run => run.script).filter(Boolean));
-    const clash = job => Boolean(job.scene) && running.has(job.scene);
+    const clash = job => Boolean(job.scene) && running.has(job.scene) && startsWholeBot(job.scene);
     const fits = job => used + weightOf(job.size, capacity) <= capacity && (!job.scene || scenes < sceneCap);
     const held = [...reservations].find(([, name]) => name === machine)?.[0];
     if (held !== undefined) {
@@ -257,4 +346,52 @@ export function landsThatDiffer(prints) {
     }
     return [...lands].filter(([, copies]) => copies.size > 1)
         .map(([land, copies]) => ({ land, copies: [...copies.values()].sort((a, b) => b.length - a.length) }));
+}
+
+/**
+ * Which copies make every machine hold the same kept land: for each land, the machine to copy it from and the ones
+ * to copy it to. The copy most machines hold is the one kept, taken from this machine when it holds that one, which
+ * saves bringing it here first. A land nobody holds is made on the first machine given, and copied from there.
+ * @param {{machine: string, land: string, print: string|null}[]} prints - each machine's fingerprint of each
+ *   land's files, null where it holds no copy yet
+ * @param {{here?: string}} [options] - the name of the machine fleet.js runs on
+ * @returns {{land: string, from: string, make: boolean, missing: string[], differing: string[]}[]} the lands that
+ *   need anything done: `missing` are the machines without a copy, `differing` those whose copy is another one
+ */
+export function landPlan(prints, { here = null } = {}) {
+    const plans = [];
+    for (const [land, held] of Map.groupBy(prints, ({ land }) => land)) {
+        const without = held.filter(({ print }) => !print).map(({ machine }) => machine);
+        const copies = [...Map.groupBy(held.filter(({ print }) => print), ({ print }) => print).values()].map(copy => copy.map(({ machine }) => machine))
+            .sort((a, b) => b.length - a.length);
+        if (!copies.length) {
+            plans.push({ land, from: without[0], make: true, missing: without.slice(1), differing: [] });
+        } else if (without.length || copies.length > 1) {
+            plans.push({ land, from: copies[0].includes(here) ? here : copies[0][0], make: false, missing: without, differing: copies.slice(1).flat() });
+        }
+    }
+    return plans;
+}
+
+/**
+ * Machines in the order a job that takes all the CPU it can get does best on them, the best first: by how much each runs at
+ * once, shared with what it is doing now. An idle small machine so comes after a big one that is full, which still
+ * gives the job half of a great deal.
+ * @param {{name: string, capacity: number, used: number, load: number, cores: number}[]} machines - `used` is how
+ *   many runs' worth it has going, of `capacity`; `load` its load average, over `cores`
+ */
+export function byRoom(machines) {
+    const room = ({ capacity, used, load, cores }) => capacity / (1 + Math.max(used / capacity, load / cores));
+    return [...machines].sort((a, b) => room(b) - room(a));
+}
+
+/**
+ * What a run of the unit tests came to, from its exit code and its output (node --test's, in either of its forms).
+ * @returns {{passed: boolean, counts: string, failed: string[]}} the counts as one line, and each test that failed
+ */
+export function readUnit(code, out) {
+    const count = name => new RegExp(`^(?:#|ℹ) ${name} (\\d+)$`, 'm').exec(out)?.[1];
+    const [pass, fail] = [count('pass'), count('fail')];
+    const failed = [...out.matchAll(/^\s*(?:not ok \d+ - |✖ )(.+)$/gm)].map(([, test]) => test.replace(/ \([\d.]+ms\)$/, '')).filter(test => test !== 'failing tests:');
+    return { passed: code === 0 && fail === '0', counts: pass === undefined ? '' : `${pass} passed, ${fail} failed`, failed: [...new Set(failed)] };
 }

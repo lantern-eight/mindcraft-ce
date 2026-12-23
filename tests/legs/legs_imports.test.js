@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
-// Keeps route planning apart from fair play: the legs may import their own files, the edition seam and the
-// step prices beside Mindcraft-CE's skills. The perception they plan from is handed to them. And outside fair
+// Keeps route planning apart from fair play: the legs may import their own files, the edition seam, and
+// the step prices and the list of what is no ground beside Mindcraft-CE's skills. The perception they plan from is handed to them. And outside fair
 // play's own folder, only the files listed here may import from it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import path from 'node:path';
 import { localImportsOf } from '../helpers/local_imports.js';
 
 const LEGS = 'src/agent/legs';
-const LEGS_MAY_IMPORT = ['src/agent/legs/', 'src/agent/edition/', 'src/agent/library/place_costs.js'];
+const LEGS_MAY_IMPORT = ['src/agent/legs/', 'src/agent/edition/', 'src/agent/library/place_costs.js', 'src/agent/library/no_ground.js'];
 
 // The files outside fair play that import from it, each with its reason.
 const IMPORTS_FAIR_PLAY = {
@@ -29,7 +29,7 @@ function* sourceFiles(dir) {
     }
 }
 
-test('the legs import only their own files, the edition seam and the step prices', () => {
+test('the legs import only their own files, the edition seam, the step prices and the list of what is no ground', () => {
     const strays = [];
     for (const file of sourceFiles(LEGS))
         for (const target of localImportsOf(file))

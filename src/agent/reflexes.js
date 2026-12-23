@@ -5,8 +5,10 @@
 import { Vec3 } from 'vec3';
 import { onTick } from '../utils/tick.js';
 import { worldQueries } from './library/world_queries.js';
+import { javaNameOfBlock } from './library/no_ground.js';
 import { editionOf } from './edition/index.js';
 import { hasShieldReflex } from './reflexes/shield.js';
+import { createKeysAway } from './reflexes/keys_away.js';
 import { onActionCleanup } from './action_context.js';
 import { holdHand, itemInUse, noteItemUse, noteItemRelease } from './hand.js';
 
@@ -256,7 +258,7 @@ function watchSwoopers(bot) {
 // health and pushed the bot nowhere. The frostbite that throws them shows no draw, so it counts as taking aim
 // all the while it holds them at a target (the edition seam's isDrawing).
 const THROWN = new Set(['arrow', 'spectral_arrow', 'trident', 'small_fireball', 'shulker_bullet', 'wither_skull', 'llama_spit', 'ice_ball']);
-const AIMERS = new Set(['skeleton', 'stray', 'bogged', 'pillager', 'piglin', 'drowned', 'illusioner', 'frostbite']);
+const AIMERS = new Set(['skeleton', 'stray', 'bogged', 'parched', 'pillager', 'piglin', 'drowned', 'illusioner', 'frostbite']);
 function watchProjectiles(bot) {
     const flying = new Map(); // entity id -> entity
     let mine = false;       // the shield is up and it was this that raised it
@@ -455,6 +457,8 @@ function watchHazards(bot) {
     // get out, any way); on dry ground while pathfinding, lava pits below (fy-1/fy-2) are trusted to the
     // pathfinder (which may jump or bridge over them), while feet/head-level lava (fy/fy+1) is still guarded.
     const HAZARD_NAMES = new Set(['lava', 'fire', 'soul_fire', 'cactus', 'magma_block', 'campfire', 'soul_campfire', 'sweet_berry_bush', 'wither_rose', 'powder_snow']);
+    // Fork hook (docs/core-hooks.md, 85): where the server moves the player itself, the guard turns the bot by its keys.
+    const keys = createKeysAway(bot);
     const lavaGuard = () => {
         const entity = bot.entity;
         if (!entity || entity.isInLava || bot.game?.gameMode === 'creative') return;
@@ -475,7 +479,7 @@ function watchHazards(bot) {
         const safePushTo = (tx, tz) => {
             for (const dy of [-1, 0, 1]) {
                 const b = localBlock(bot, new Vec3(tx, fy + dy, tz));
-                if (b && HAZARD_NAMES.has(b.name)) return false;
+                if (b && HAZARD_NAMES.has(javaNameOfBlock(bot, b))) return false;
             }
             if (!entity.isInWater) {
                 // never shove a bot off a narrow bridge or cliff
@@ -489,13 +493,16 @@ function watchHazards(bot) {
         const off_x = pos.x - fx, off_z = pos.z - fz;
         const push = 0.08;
         let guarded = false;
+        const sides = editionOf(bot.registry).serverMovesPlayer() ? [] : null;
         for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
             const near_x = dx === 0 || (dx > 0 ? 1 - off_x : off_x) < reach;
             const near_z = dz === 0 || (dz > 0 ? 1 - off_z : off_z) < reach;
             if (!near_x || !near_z) continue;
             if (dx !== 0 && dz !== 0 && !open(fx + dx, fy, fz) && !open(fx, fy, fz + dz)) continue;
             if (!deadly(fx + dx, fz + dz)) continue;
-            if (!safePushTo(fx - dx, fz - dz)) {
+            const away = safePushTo(fx - dx, fz - dz);
+            if (sides) { sides.push({ x: dx, z: dz, away }); guarded = true; continue; }
+            if (!away) {
                 // still damp velocity toward the lava without pushing off the opposite edge
                 if (dx !== 0 && entity.velocity.x * dx > 0) entity.velocity.x = 0;
                 if (dz !== 0 && entity.velocity.z * dz > 0) entity.velocity.z = 0;
@@ -507,6 +514,7 @@ function watchHazards(bot) {
             guarded = true;
         }
         if (guarded) bot.lava_guarded = Date.now();
+        if (sides?.length) keys.turnFrom(sides);
     };
     // Edge-sneak guard: when bridging, pathfinder sneaks 0.3 blocks past the block edge over empty air.
     // If a path reset, place_error, or partial-search switch clears sneak before a block is placed beneath
@@ -515,7 +523,9 @@ function watchHazards(bot) {
     let wasSneaking = false;
     const edgeSneakGuard = () => {
         const entity = bot.entity;
-        if (!entity || bot.game?.gameMode === 'creative') { wasSneaking = false; return; }
+        // Fork hook (docs/core-hooks.md, 84): a bot whose head is paced holds sneak at an edge itself
+        // (fairplay/holds.js), and lets go again. That one alone, or each would take the other's sneak for one asked for.
+        if (!entity || bot.game?.gameMode === 'creative' || bot.lookPacer?.holdsEdge) { wasSneaking = false; return; }
         const sneakingNow = bot.getControlState?.('sneak');
         if (wasSneaking && !sneakingNow && entity.onGround && !entity.isInWater && !entity.isInLava && !bot.getControlState?.('jump')) {
             const pos = entity.position;
@@ -540,6 +550,7 @@ function watchHazards(bot) {
     };
     // one handler for the two, so that the second does not run in a tick where the first threw, as it always was
     onTick(bot, 'hazard guards', () => {
+        keys.letGo();
         if (!reflexOn(bot, 'self_preservation')) return;
         lavaGuard();
         edgeSneakGuard();

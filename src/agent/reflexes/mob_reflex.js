@@ -172,7 +172,14 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
             clearInterval(seeing);
             mode.active = false;
             for (const hit of answered) { const i = hits.indexOf(hit); if (i >= 0) hits.splice(i, 1); }
-            for (const id of ids) claims.claim(`id:${id}`, MODE_NAME, CLAIM_MS);
+            // A mob it backed away from stays its own for a while, so the fight doesn't walk the bot straight back.
+            // One that aims is let go of: where the bot's gear takes it on, this reflex leaves it to the fight, and
+            // the fight leaves alone what another reflex has. Kept, neither did a thing for as long as it was, and
+            // the bot stood in the open being shot at, its shield down.
+            for (const id of ids) {
+                if (decision.stance === 'take_cover') claims.release(`id:${id}`, MODE_NAME);
+                else claims.claim(`id:${id}`, MODE_NAME, CLAIM_MS);
+            }
             hold.release(HOLD_AFTER_MS);
         }
         report({ event: 'done', at: performance.now(), ended, interrupted: Boolean(result?.interrupted) });
@@ -210,7 +217,7 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
             return;
         }
         told.set(decision.key, now());
-        const role = convoManager.inConversation() ? agent.last_sender : 'system';
+        const role = (convoManager.inConversation() ? agent.last_sender : null) ?? 'system';
         const logs = agent.bot.modes.flushBehaviorLog();
         agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${interrupted}' was interrupted by ${MODE_NAME}: ${line}`
             + `\nYour behavior log: ${logs}\nRespond accordingly.`);

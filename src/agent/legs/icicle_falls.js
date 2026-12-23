@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: CC0-1.0
 // Icicles and light: which hanging icicles a light brings down, and where they land.
 //
-// An icicle hangs under an ice cave's roof, up to four blocks long. The piece against the roof stays whatever
+// An icicle hangs under an ice cave's roof, up to four blocks long. The piece that holds to the roof stays whatever
 // the light. Every piece under it breaks off once the block light in its own cell is 5 or more: a torch's, a
-// lantern's, lava's (the sky's light doesn't count). It goes at a random moment, about a minute after it was
+// lantern's, lava's (the sky's light doesn't count). It goes at a random moment, a minute or two after it was
 // lit on average, and takes every piece under it along. The tip that lands hurts whoever is under it by 6 for
 // each block it fell past the first, so from five blocks up it kills a player with no armor.
 //
@@ -70,13 +70,18 @@ export function lightFrom(source, level, opacityAt, least = MELT_LIGHT) {
  * @property {(x: number, y: number, z: number) => boolean} hangsAt - a hanging icicle's piece is in this cell,
  *   as far as the bot has seen
  * @property {(x: number, y: number, z: number) => number} opacityAt - see lightFrom
+ * @property {(x: number, y: number, z: number) => boolean|null} [holdsAt] - whether the piece in this cell holds to
+ *   the roof whatever the light, where the block itself says so (the edition seam's holdsToRoof); null where it
+ *   doesn't, or isn't known
  * @property {(x: number, y: number, z: number) => boolean} [openAt] - a cell a falling icicle passes through
  *   (air, or not seen)
  */
 
-/** Whether a hanging piece is one that can break off: every piece but the one against the roof. */
+/** Whether a hanging piece is one that can break off: every piece but the one that holds to the roof. */
 export function canFall(world, x, y, z) {
-    return world.hangsAt(x, y, z) && world.hangsAt(x, y + 1, z);
+    if (!world.hangsAt(x, y, z)) return false;
+    const holds = world.holdsAt?.(x, y, z) ?? null;
+    return holds === null ? world.hangsAt(x, y + 1, z) : !holds;
 }
 
 /**

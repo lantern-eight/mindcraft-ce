@@ -14,6 +14,7 @@ import { longWalkEndsOf } from '../../src/agent/legs/long_walk.js';
 import { walkCorridor, corridorLegsOf, corridorPlanOf, tileMapOf, takeHandBack, FROM, NEAR } from '../../src/agent/corridor/walker.js';
 import { tileOf, tileKey, TILE } from '../../src/agent/corridor/tiles.js';
 import { GoalRegion } from '../../src/agent/corridor/leg_goal.js';
+import { GoalOut, GoalLookout } from '../../src/agent/corridor/out_goal.js';
 
 function stoodBot({ legs = true, at = [8.5, 1, 8.5] } = {}) {
     const world = fixtureWorld({ min: [-16, -4, -16], max: [16, 8, 16] });
@@ -214,6 +215,24 @@ test('between legs the travel guide is asked again, and a way it follows to near
     assert.equal(longWalkEndsOf(bot).at(-1).why, 'near');
 });
 
+test('a travel guide that keeps walking the bot back to where a leg set out is asked no more on that trip', async () => {
+    // A wall across the way, gone round by its south end; a trail that ends just short of the wall. Near that
+    // end, the guide walks the bot back to it, nearer the goal as the crow flies than the way round: a leg round,
+    // the guide back, the same leg again.
+    const bot = stoodBot(), { walk } = land({ shut: (tx, tz) => tx === 20 && tz >= -12 && tz <= 6, reach: 4 });
+    const end = { x: 19 * TILE + 8, z: 8 };
+    let pulled = 0;
+    const between = async () => {
+        const here = tileOf(bot.entity.position.x, bot.entity.position.z);
+        if (Math.max(Math.abs(here.tx - 19), Math.abs(here.tz)) > 3 || (here.tx === 19 && here.tz === 0)) return;
+        pulled++;
+        bot.entity.position = bot.entity.position.offset(end.x - bot.entity.position.x, 0, end.z - bot.entity.position.z);
+    };
+    const legs = await walkCorridor(bot, goalAt(808, 8), () => {}, { walk, between, ...FAST });
+    assert.ok(leftOf(bot, 808, 8) <= NEAR, `arrived, ${leftOf(bot, 808, 8)} left after ${legs} legs, pulled back ${pulled} times`);
+    assert.ok(pulled <= 3, `pulled back ${pulled} times`);
+});
+
 test('a walk that leads underground goes back out, marks the way in, and goes round', async () => {
     const bot = stoodBot(), fair = fairLegsOf(bot), { walk } = land();
     // A cave on the line: within tiles x 6 and 7, z 0, the bot is underground.
@@ -232,7 +251,8 @@ test('a leg that stands still too long is stopped and counts as a failure', asyn
     const bot = stoodBot();
     let stopped = 0, release = null;
     bot.pathfinder.setGoal = goal => { if (goal === null) { stopped++; release?.(); } };
-    // The first leg never moves the bot; after it is stopped the walk carries on over open land.
+    // The first leg never moves the bot; after it is stopped the walk carries on over open land. The limit is far more
+    // than a later leg takes even where other work holds this process up.
     const { walk } = land();
     let first = true;
     const stuck = async (b, goal) => {
@@ -243,9 +263,34 @@ test('a leg that stands still too long is stopped and counts as a failure', asyn
         clearInterval(alive);
         throw new Error('The goal was changed before it could be completed!');
     };
-    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: stuck, watchMs: 1, stillMs: 20 });
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: stuck, watchMs: 1, stillMs: 500 });
     assert.equal(stopped, 1);
     assert.equal(corridorLegsOf(bot)[0].why, 'noWay');
+    assert.ok(leftOf(bot, 808, 8) <= NEAR);
+});
+
+test('a leg that sets out for the same goal again after it was stopped is stopped again', async () => {
+    // A walk stopped while the bot swims goes for the shore, and then for its goal again.
+    const bot = stoodBot(), { walk } = land();
+    let goalNow = null, release = null, first = true, rounds = 0;
+    bot.pathfinder = Object.create(bot.pathfinder, {
+        goal: { get: () => goalNow },
+        setGoal: { value: goal => { goalNow = goal; if (goal === null) release?.(); } },
+    });
+    const swimsOn = async (b, goal) => {
+        if (!first) return walk(b, goal);
+        first = false;
+        for (rounds = 1; rounds <= 2; rounds++) {
+            const ended = new Promise(resolve => { release = resolve; });
+            b.pathfinder.setGoal(goal);
+            const stopped = await Promise.race([ended.then(() => true), new Promise(resolve => setTimeout(() => resolve(false), 3000))]);
+            assert.ok(stopped, `stopped, time ${rounds}`);
+            await pause();
+        }
+        throw new Error('The goal was changed before it could be completed!');
+    };
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: swimsOn, watchMs: 1, stillMs: 40 });
+    assert.equal(rounds, 3, 'both times');
     assert.ok(leftOf(bot, 808, 8) <= NEAR);
 });
 
@@ -267,7 +312,7 @@ test('a leg that goes back and forth and gets no nearer is stopped, though the b
         b.entity.position = from.offset(0, 0, 10);
         throw new Error('The goal was changed before it could be completed!');
     };
-    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: pacing, watchMs: 1, stillMs: 30 });
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: pacing, watchMs: 1, stillMs: 500 });
     assert.equal(stopped, 1);
     assert.equal(corridorLegsOf(bot)[0].why, 'stalled');
     assert.ok(tileMapOf(bot).marksNow().filter(([, , , , why]) => why === 'stalled').length >= 2, 'every way on from there is marked');
@@ -302,8 +347,10 @@ test('a leg that stops getting on down in a hollow is stopped soon and climbs ba
     const said = [], held = [];
     // The climb back holds the bot's stuck handling while it lasts, and no leg does.
     const holdStuck = () => { held.push(walks.length); return () => held.push(`let go after ${walks.length}`); };
-    await walkCorridor(bot, goalAt(808, 8), (b, text) => said.push(text), { walk: intoHollow, survey: landAt(1), watchMs: 1, hollowMs: 20, stillMs: 5000, holdStuck });
-    assert.deepEqual(held, [1, 'let go after 2'], 'held from before the climb back to after it');
+    const lookUp = async () => { held.push('looked up'); };
+    // The first way up it sees takes it out, so it looks from one spot alone.
+    await walkCorridor(bot, goalAt(808, 8), (b, text) => said.push(text), { walk: intoHollow, survey: landAt(1), watchMs: 1, hollowMs: 20, stillMs: 5000, holdStuck, lookUp });
+    assert.deepEqual(held, [1, 'looked up', 'let go after 2'], 'held from before the climb back to after it, which begins with a look up');
     assert.equal(stopped, 1, 'stopped long before a leg that only stands still would be');
     assert.ok(walks[1] instanceof pf.goals.GoalNear && walks[1].x === Math.floor(from.x) && walks[1].z === Math.floor(from.z), 'the second walk is back to where the leg began');
     assert.ok(said.some(text => /hollow/.test(text)));
@@ -335,6 +382,246 @@ test('a climb back out of a hollow that is stopped at the bottom shuns nothing: 
     await assert.rejects(walkCorridor(bot, goalAt(808, 8), () => {}, { walk: intoHollow, survey: landAt(1), watchMs: 1, hollowMs: 20, stillMs: 5000 }), /interrupted/);
     assert.equal(walks.length, 2, 'it began the climb back');
     assert.deepEqual(shunned, [], 'and shunned none of the way down');
+});
+
+test('a climb out of a hollow has arrived at any open ground about as high as the bot came down from, or at that spot', () => {
+    const roofed = x => x === 40;
+    const goal = new GoalOut({ x: 8.5, y: 70, z: 8.5 }, 4, roofed);
+    assert.ok(goal.isEnd({ x: 9, y: 70, z: 8 }), 'where it came down from');
+    assert.ok(goal.isEnd({ x: 30, y: 66, z: -20 }), 'open ground across the hollow, a little lower');
+    assert.ok(!goal.isEnd({ x: 30, y: 65, z: -20 }), 'not ground lower than that');
+    assert.ok(!goal.isEnd({ x: 40, y: 68, z: 8 }), 'nor a cave as high up: it has a roof');
+    assert.ok(goal.heuristic({ x: 9, y: 50, z: 8 }) > goal.heuristic({ x: 60, y: 56, z: 60 }), 'higher up is nearer, wherever it is');
+    // A step up dug through rock by hand costs a route 95: going down six blocks to the foot of a waterfall is less.
+    assert.ok(goal.heuristic({ x: 9, y: 50, z: 8 }) - goal.heuristic({ x: 9, y: 56, z: 8 }) < 95, 'and a way round by lower ground is weighed before a stair dug where the bot stands');
+});
+
+test('the trip keeps in mind the hollow it is down in: no leg sets out from the bottom, and a climb that fell short is made again', async () => {
+    const bot = stoodBot(), legs = fairLegsOf(bot);
+    let release = null;
+    bot.pathfinder.setGoal = goal => { if (goal === null) release?.(); };
+    const shunned = [];
+    legs.shun = (x, y, z) => shunned.push(y);
+    const { walk } = land();
+    const from = bot.entity.position.clone(), walks = [];
+    const intoHollow = async (b, goal) => {
+        walks.push({ goal, y: b.entity.position.y });
+        if (walks.length === 1) {
+            let step = 0;
+            const pace = setInterval(() => { step++; b.entity.position = from.offset(0, -10, step % 2 ? 12 : 22); }, 2);
+            await new Promise(resolve => { release = resolve; });
+            clearInterval(pace);
+            throw new Error('The goal was changed before it could be completed!');
+        }
+        // The first climb gets partway up, and the second out onto the far side, a little under where it began.
+        if (walks.length === 2) { b.entity.position = from.offset(0, -6, 12); throw new Error('stuck'); }
+        if (walks.length === 3) { b.entity.position = from.offset(20, -3, 12); return; }
+        return walk(b, goal);
+    };
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: intoHollow, survey: landAt(1), watchMs: 1, hollowMs: 20, stillMs: 5000 });
+    assert.ok(walks[1].goal instanceof GoalOut && walks[2].goal instanceof GoalOut, 'climbed, and climbed again');
+    assert.equal(walks[2].goal.y, Math.floor(from.y), 'up to where the bot first came down from, not to where the first climb ended');
+    assert.ok(walks.slice(3).every(({ goal }) => goal instanceof GoalRegion || !(goal instanceof GoalOut)), 'then legs again');
+    assert.deepEqual(longWalkEndsOf(bot).filter(end => /Down|climbed/.test(end.why)).map(end => end.why), ['stillDown', 'climbedBack']);
+    assert.ok(shunned.length >= 1, 'the bottom is shunned once the bot is out');
+    assert.ok(leftOf(bot, 808, 8) <= NEAR, 'and the trip goes on');
+});
+
+test('out of a hollow, the places its climb went through are shunned too, and no leg ends on low ground beside it', async () => {
+    // The map knows the ground where the bot is, and nothing two tiles on, where it can only guess the same.
+    const bot = stoodBot(), legs = fairLegsOf(bot);
+    let release = null;
+    bot.pathfinder.setGoal = goal => { if (goal === null) release?.(); };
+    const shunned = [];
+    legs.shun = (x, y, z) => shunned.push([Math.floor(x), Math.floor(y), Math.floor(z)]);
+    const { walk } = land();
+    const from = bot.entity.position.clone(), regions = [];
+    const survey = (b, map) => { for (let tx = -1; tx <= 1; tx++) for (let tz = -1; tz <= 1; tz++) map.survey(tx, tz, { far: true, y: 14 }); };
+    const low = { x: 40, y: -20, z: 8 };    // in the third tile on, which the map has not seen
+    let first = true;
+    const intoHollow = async (b, goal) => {
+        if (goal instanceof GoalOut) {
+            for (const spot of [from.offset(4, -20, 30), from.offset(-30, -12, 30)]) { b.entity.position = spot; await new Promise(resolve => setTimeout(resolve, 30)); }
+            b.entity.position = from.clone();
+            return;
+        }
+        regions.push({ low: goal.isEnd(low), level: goal.isEnd({ ...low, y: 1 }) });
+        if (!first) return walk(b, goal);
+        first = false;
+        let step = 0;
+        const pace = setInterval(() => { step++; b.entity.position = from.offset(0, -10, step % 2 ? 12 : 22); }, 2);
+        await new Promise(resolve => { release = resolve; });
+        clearInterval(pace);
+        throw new Error('The goal was changed before it could be completed!');
+    };
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: intoHollow, survey, watchMs: 1, hollowMs: 20, stillMs: 5000 });
+    assert.ok(shunned.some(([, y]) => y === from.y - 20) && shunned.some(([, y]) => y === from.y - 12), `where the climb went: ${JSON.stringify(shunned)}`);
+    assert.ok(regions[0].low, 'before it went down, a leg could end there at any height: the guess may be wrong');
+    assert.deepEqual(regions[1], { low: false, level: true }, 'after, only near the height the map guesses at');
+});
+
+test('a bot that has walked out of a hollow along low ground is not sent back up to where it came down', async () => {
+    const bot = stoodBot();
+    let release = null, climbs = 0, first = true;
+    bot.pathfinder.setGoal = goal => { if (goal === null) release?.(); };
+    fairLegsOf(bot).underground = () => null;
+    const { walk } = land();
+    const from = bot.entity.position.clone();
+    const walkedOut = async (b, goal) => {
+        if (goal instanceof GoalOut) { climbs++; b.entity.position = from.offset(100, -10, 0); throw new Error('stuck'); }
+        if (!first) return walk(b, goal);
+        first = false;
+        let step = 0;
+        const pace = setInterval(() => { step++; b.entity.position = from.offset(0, -10, step % 2 ? 12 : 22); }, 2);
+        await new Promise(resolve => { release = resolve; });
+        clearInterval(pace);
+        throw new Error('The goal was changed before it could be completed!');
+    };
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: walkedOut, survey: landAt(1), watchMs: 1, hollowMs: 20, stillMs: 5000 });
+    assert.equal(climbs, 1);
+    assert.ok(leftOf(bot, 808, 8) <= NEAR);
+});
+
+test('a climb out looks up from one spot after another, on foot, and digs only when none shows a way', async () => {
+    for (const shows of [2, Infinity]) {
+        const bot = stoodBot();
+        let release = null, looks = 0, first = true;
+        bot.pathfinder.setGoal = goal => { if (goal === null) release?.(); };
+        const { walk } = land();
+        const from = bot.entity.position.clone(), climbs = [], spots = [];
+        const intoHollow = async (b, goal) => {
+            if (goal instanceof GoalLookout) {
+                // The next spot, as far from the others as asked: seven steps across the bottom, and then no more.
+                const next = b.entity.position.offset(4, 0, 0), k = spots.length;
+                assert.ok(!goal.isEnd(b.entity.position) && !goal.isEnd(next), 'not here, nor a few steps on');
+                if (k >= 3) throw new Error('No path to the goal!');
+                spots.push(k);
+                b.entity.position = b.entity.position.offset(12, 0, 0);
+                assert.ok(goal.isEnd(b.entity.position));
+                return;
+            }
+            if (goal instanceof GoalOut) {
+                climbs.push(goal.onFoot ? 'on foot' : 'digging');
+                if (goal.onFoot && looks < shows) throw new Error('shut in');
+                b.entity.position = from.clone();
+                return;
+            }
+            if (!first) return walk(b, goal);
+            first = false;
+            let step = 0;
+            const pace = setInterval(() => { step++; b.entity.position = from.offset(0, -10, step % 2 ? 12 : 22); }, 2);
+            await new Promise(resolve => { release = resolve; });
+            clearInterval(pace);
+            throw new Error('The goal was changed before it could be completed!');
+        };
+        await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: intoHollow, survey: landAt(1), lookUp: async () => { looks++; }, watchMs: 1, hollowMs: 20, stillMs: 5000 });
+        assert.deepEqual(climbs, shows === 2 ? ['on foot', 'on foot'] : ['on foot', 'on foot', 'on foot', 'on foot', 'digging']);
+        assert.ok(leftOf(bot, 808, 8) <= NEAR);
+    }
+});
+
+test('a leg that ends in a cave under a tile the map only guesses at has gone down into a hollow, and climbs out', async () => {
+    const bot = stoodBot(), legs = fairLegsOf(bot);
+    const { walk } = land();
+    const from = bot.entity.position.clone();
+    legs.underground = () => null;
+    legs.roofOver = (x, y) => y < from.y - 5;
+    const survey = (b, map) => { for (let tx = -1; tx <= 1; tx++) for (let tz = -1; tz <= 1; tz++) map.survey(tx, tz, { far: true, y: 14 }); };
+    let first = true, climbed = 0;
+    const intoCave = async (b, goal) => {
+        if (goal instanceof GoalOut) { climbed++; b.entity.position = from.clone(); return; }
+        if (!first) return walk(b, goal);
+        first = false;
+        b.entity.position = from.offset(32, -20, 0);
+        await new Promise(resolve => setTimeout(resolve, 30));
+        assert.ok(goal.isEnd({ x: 40, y: Math.floor(b.entity.position.y), z: 8 }), 'the tile takes it');
+    };
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: intoCave, survey, watchMs: 1, hollowMs: 5000, stillMs: 5000 });
+    assert.equal(climbed, 1);
+    assert.equal(corridorLegsOf(bot)[0].ok, false);
+    assert.ok(leftOf(bot, 808, 8) <= NEAR);
+});
+
+test('a leg interrupted down in a hollow leaves the trip knowing where the bot came down from', async () => {
+    const bot = stoodBot();
+    let release = null;
+    bot.pathfinder.setGoal = goal => { if (goal === null) release?.(); };
+    const { walk } = land();
+    const from = bot.entity.position.clone(), climbs = [];
+    let legs = 0;
+    const intoHollow = async (b, goal) => {
+        if (goal instanceof GoalOut) { climbs.push([goal.x, goal.y]); b.entity.position = from.clone(); return; }
+        if (++legs > 2) return walk(b, goal);
+        if (legs === 1) {
+            // Down it goes, and a reflex takes it.
+            b.entity.position = from.offset(12, -10, 0);
+            await new Promise(resolve => setTimeout(resolve, 30));
+            b.interrupt_code = true;
+            throw new Error('interrupted');
+        }
+        let step = 0;
+        const pace = setInterval(() => { step++; b.entity.position = from.offset(0, -10, step % 2 ? 12 : 22); }, 2);
+        await new Promise(resolve => { release = resolve; });
+        clearInterval(pace);
+        throw new Error('The goal was changed before it could be completed!');
+    };
+    const options = { walk: intoHollow, survey: landAt(1), watchMs: 1, hollowMs: 20, stillMs: 5000 };
+    await assert.rejects(walkCorridor(bot, goalAt(808, 8), () => {}, options), /interrupted/);
+    bot.interrupt_code = false;
+    await walkCorridor(bot, goalAt(808, 8), () => {}, options);
+    assert.deepEqual(climbs, [[Math.floor(from.x), Math.floor(from.y)]], 'the leg after it, which sets out from the bottom, is taken for one in a hollow all the same');
+    assert.ok(leftOf(bot, 808, 8) <= NEAR);
+});
+
+test('a hollow the bot can\'t get out of is given up after a few climbs, and the trip goes on from the bottom', async () => {
+    const bot = stoodBot();
+    let release = null;
+    bot.pathfinder.setGoal = goal => { if (goal === null) release?.(); };
+    const { walk } = land();
+    const from = bot.entity.position.clone();
+    let climbs = 0, first = true;
+    const intoHollow = async (b, goal) => {
+        if (goal instanceof GoalOut) { climbs++; throw new Error('shut in'); }
+        if (!first) return walk(b, goal);
+        first = false;
+        let step = 0;
+        const pace = setInterval(() => { step++; b.entity.position = from.offset(0, -10, step % 2 ? 12 : 22); }, 2);
+        await new Promise(resolve => { release = resolve; });
+        clearInterval(pace);
+        throw new Error('The goal was changed before it could be completed!');
+    };
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: intoHollow, survey: landAt(1), watchMs: 1, hollowMs: 20, stillMs: 5000 });
+    assert.equal(climbs, 3);
+    assert.ok(leftOf(bot, 808, 8) <= NEAR);
+});
+
+test('a climb out of a hollow goes on for as long as it digs', async () => {
+    const bot = stoodBot();
+    let release = null;
+    bot.pathfinder.setGoal = goal => { if (goal === null) release?.(); };
+    const { walk } = land();
+    const from = bot.entity.position.clone();
+    let first = true, cut = false;
+    const digsOut = async (b, goal) => {
+        if (goal instanceof GoalOut) {
+            // Six blocks of rock dug one after another, each in less than the climb may go on without getting on, and
+            // all of them in more.
+            release = () => { cut = true; };
+            for (let i = 0; i < 6; i++) { await new Promise(resolve => setTimeout(resolve, 60)); b.emit('diggingCompleted', {}); }
+            b.entity.position = from.clone();
+            return;
+        }
+        if (!first) return walk(b, goal);
+        first = false;
+        let step = 0;
+        const pace = setInterval(() => { step++; b.entity.position = from.offset(0, -10, step % 2 ? 12 : 22); }, 2);
+        await new Promise(resolve => { release = resolve; });
+        clearInterval(pace);
+        throw new Error('The goal was changed before it could be completed!');
+    };
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: digsOut, survey: landAt(1), watchMs: 1, hollowMs: 20, backMs: 200, stillMs: 5000 });
+    assert.equal(cut, false, 'never stopped');
+    assert.ok(longWalkEndsOf(bot).some(end => end.why === 'climbedBack'));
 });
 
 test('a leg down a hollow\'s sunlit side to a dark floor climbs back to where it began, not up the side', async () => {
@@ -411,6 +698,7 @@ test('a leg that goes down and keeps getting on, or down to low ground it is ste
 
     // A climb back that never gets there is stopped, and the trip goes on from where the bot is.
     const other = stoodBot();
+    fairLegsOf(other).underground = () => null;    // a hollow open to the sky
     let release = null, stops = 0;
     other.pathfinder.setGoal = goal => { if (goal === null) { stops++; release?.(); } };
     const start = other.entity.position.clone(), goals = [];
@@ -423,7 +711,7 @@ test('a leg that goes down and keeps getting on, or down to low ground it is ste
         clearInterval(pace);
         throw new Error('The goal was changed before it could be completed!');
     };
-    await walkCorridor(other, goalAt(808, 8), () => {}, { walk: noWayBack, survey: landAt(1), watchMs: 1, hollowMs: 20, backMs: 30, stillMs: 5000 });
+    await walkCorridor(other, goalAt(808, 8), () => {}, { walk: noWayBack, survey: landAt(1), watchMs: 1, hollowMs: 20, backMs: 200, stillMs: 5000 });
     assert.equal(stops, 2, 'the leg, and then the climb back');
     assert.ok(leftOf(other, 808, 8) <= NEAR);
 });

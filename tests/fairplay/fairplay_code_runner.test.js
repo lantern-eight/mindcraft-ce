@@ -240,6 +240,17 @@ test('inputs are passed by position after the bot, and only plain values', async
     assert.equal(runner.runner.compile(source('return 1;')).unwrap('thrown'), 'thrown', 'nothing to unwrap');
 });
 
+test('an entity the game data gives no size is still handed over as a snapshot, without its metadata', () => {
+    const { bot } = setup(); // locks the realm down, which the facade's freezing needs
+    const { toSafe, isSnapshot } = createFairBot(bot, { Vec3, perception: { blockAt: () => null, findBlocks: () => [], entities: () => [] } });
+    // A dropped item on Bedrock: its height and width are null in the game data.
+    const drop = { id: 9, name: 'item', type: 'other', position: new Vec3(1, 64, 1), velocity: new Vec3(0, 0, 0), height: null, width: null, metadata: { flags: {} } };
+    const snapshot = toSafe(drop);
+    assert.ok(isSnapshot(snapshot));
+    assert.equal(snapshot.name, 'item');
+    assert.equal(snapshot.metadata, undefined);
+});
+
 test('results that refer back to themselves come back as finite copies, each shared object copied once', () => {
     const { bot } = setup(); // also locks the realm down, which the facade's freezing needs
     const { toSafe } = createFairBot(bot, { Vec3, perception: { blockAt: () => null, findBlocks: () => [], entities: () => [] } });

@@ -62,9 +62,14 @@ Details that matter:
   the bot standing, until it faces the way it jumps: a sprinting jump throws a player the way they face,
   whatever keys they hold. Hanging on a ladder or a vine with no key held, it holds sneak through a turn, as a
   player holds on, so it doesn't slide down while its head comes round to a trapdoor it is about to click.
-  And sliding to a stop with no key held (waiting for that jump, or while the walk plans its route again),
-  it holds sneak where the slide would take it off its block over a fall that hurts, as a player stopping at
-  an edge does, and lets go once it stands.
+  And sliding to a stop with no key held (waiting for that jump, while the walk plans its route again, or stopped
+  by whatever runs next), it holds sneak where the slide would take it off its block onto something that hurts, as
+  a player stopping at an edge does, and lets go once it stands or a key is pressed. What hurts is a fall of more
+  than three blocks, lava, fire or powder snow at any depth, and a solid block that is no ground: magma, a cactus,
+  a campfire, a spike, brittle ice (`src/agent/library/no_ground.js`, the list the staircase of `!digDown` goes by
+  too). A step down a hillside is no edge. A click on a chest or a door waits for the slide to end, as sneaking
+  would place what is in hand instead, and a block placed meanwhile is placed sneaking. On Bedrock Edition, where
+  the server moves the player, the slide goes on when the bot sets its own speed to nothing, and so does the hold.
   A turn ends where the
   server sets its facing, as a teleport does, rather than swinging it back toward what it was turning to. To
   dig a block it turns only as far as the nearest part of the block it can see, a little in from the edge,
@@ -273,6 +278,8 @@ corridors use it with fair play off too. Fair play is the rules on top of it, in
 | `fair_queries.js` | The provider plugged into `world.js`, where the through-walls switches are applied |
 | `reach_guard.js` | Reach and line of sight for clicking, digging, placing and hitting |
 | `dig_aim.js` | Where the crosshair goes to dig a block: the nearest part of it in view, as a player aims |
+| `turn_speed.js` | Every turn of the head at a player's speed, and the walk on the keys while it comes round |
+| `holds.js` | The sneak that keeps a bot with no key held on a ladder or at an edge: the one place that holds and lets go of it |
 | `chat_guard.js` | What the bot may send in chat: no slash commands in any piece of a message, and nothing a player can't type |
 | `fair_bot.js`, `code_runner.js` | The stand-in bot and the compartment for model-written code |
 | `commands.js` | The "not found means not seen" sentence added to an empty-handed search. `!recall` comes with world memory |

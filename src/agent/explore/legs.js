@@ -9,6 +9,7 @@ import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import * as world from '../library/world.js';
 import { lookBeforeSearch } from '../library/search_look.js';
+import { keepMovements } from '../action_context.js';
 import { newGroundAlong } from './heading.js';
 import { LEG } from './explorer.js';
 import { fairLegsOf } from '../legs/fair_legs.js';
@@ -124,6 +125,7 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
         // from a way that was open.
         await fairLegsOf(bot)?.lookAhead(goal);
         if (bot.interrupt_code) return 'interrupted';
+        const putBack = keepMovements(bot); // what is collected after the leg may be dug for
         bot.pathfinder.setMovements(movements(bot));
         let outcome = null;
         let mark = position().clone(), markAt = Date.now();
@@ -152,6 +154,7 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
             return 'stalled';
         } finally {
             clearInterval(watch);
+            putBack();
         }
     }
 

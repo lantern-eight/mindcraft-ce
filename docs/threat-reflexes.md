@@ -150,17 +150,18 @@ blocks, as much as its gear takes on, with the bot at half health or more and fe
 | Gear | It takes on | Why |
 |---|---|---|
 | Bare hands | One melee mob | Measured melee trials (unarmed, unarmored) won one mob of most kinds and lost two zombies at once |
-| A sword or an axe | Up to three melee mobs and one skeleton (or stray, or bogged), which it rushes instead of hiding from | In the arenas a stone or a copper sword beat three zombies with at most 3 damage taken. By its own judgment it now beat a lone skeleton every time, with 3 to 5 damage on Java and none on Bedrock; backing away from it, as it did before, cost 8 to 16 on Java, and on Bedrock brought the bot near death every time. Two zombies, a skeleton and a spider at once it now won 6 times in 6 on Java (1 before) and 4 in 6 on Bedrock (none before) |
+| A sword or an axe | Up to three melee mobs and one skeleton (or stray, bogged or parched), which it rushes instead of hiding from | In the arenas a stone or a copper sword beat three zombies with at most 3 damage taken. By its own judgment it now beat a lone skeleton every time, with 3 to 5 damage on Java and none on Bedrock; backing away from it, as it did before, cost 8 to 16 on Java, and on Bedrock brought the bot near death every time. Two zombies, a skeleton and a spider at once it now won 6 times in 6 on Java (1 before) and 4 in 6 on Bedrock (none before) |
 | A sword or an axe, and a shield | Up to three melee mobs and two skeletons | In the arenas, by its own judgment, a stone sword and a shield beat two skeletons every time, with 8 damage on Java and 5 to 8 on Bedrock. Backing away from them instead, as it did before, lost two rounds of three on Java (13 damage) and every round on Bedrock |
 | A sword or an axe, and 15 armor points or more (a full iron set) | Up to three melee mobs and two skeletons | In the arenas an iron sword in iron armor won every round on both editions, two skeletons with 4 damage taken at most. Two skeletons are still backed away from with a sword alone, as a cautious player would; in the walled pen that cost 10 to 25 damage, but the pen is the worst place to back away in |
 
-**A frostbite** (Java Edition 26.4) is a zombie of the cold that may hold ice balls. With empty hands it is fought
+**A frostbite** (Java Edition 26.4, Bedrock 1.26.70) is a zombie of the cold that may hold ice balls. With empty hands it is fought
 as a zombie is. In the arena it never landed a hit in nine fights (bare hands, a stone sword, a sword and
 shield; a zombie took 0 to 6 health), and the three seconds of Freezing its hit gives thaw long before the
 seven it takes to hurt, so it is not among the too strong, as a cave spider is for its poison. One holding ice
 balls throws them at its target from up to 16 blocks, one every second and a half on normal, with nothing to
 see before a throw. It goes over to its hands once its target is within 3 blocks, and back to throwing once that is
-5 off. A ball takes 2 or 3 health and knocks a
+5 off, measured from its feet to its target's, up and down as well as across: one on a ledge over the bot throws
+down at it. A ball takes 2 or 3 health and knocks a
 player back two blocks. While it throws it counts as an archer does: one beside up to three melee mobs with a
 sword, two with a shield or full iron. **Bare-handed, a lone one is fought too:** unlike a skeleton it walks up
 to the bot as it throws, so hiding from it only puts the fight off. By its own judgment, four runs each: fought,
@@ -266,11 +267,12 @@ longer holds, and the mob reflex deals with it as with any mob (cover from an ar
 
 **One owner per threat.** The mob reflex and the fight share claims: the one that takes a mob keeps it for
 5 s, so they don't take turns over it, each stopping the other. A fight doesn't hold back a crowd retreat or
-an urgent move (low health, a mob aiming); a retreat does hold back the fight from the mobs it ran from.
+an urgent move (low health, a mob aiming); a retreat does hold back the fight from the mobs it ran from. Cover doesn't, once it is over: an archer the gear
+takes on is the fight's to have again, and only when the fight finds no way to it is it hidden from anew.
 
 **With a bow and arrows**, the fight shoots what a sword doesn't answer, from where the bot stands: an archer
-(a skeleton, a stray or a bogged) that has come for the bot and that the fight won't rush (one up on a ledge,
-or more than its gear takes on), and a ghast, a blaze or a phantom in view within 48 blocks. It shoots only
+(a skeleton, a stray, a bogged or a parched) that has come for the bot and that the fight won't rush (one up
+on a ledge, or more than its gear takes on), and a ghast, a blaze or a phantom in view within 48 blocks. It shoots only
 with a clear line to the mob, not at low health, not with a melee mob within 5 (that is a fight in reach, or
 a retreat), not with a creeper within 7 (the creeper reflex's), and not at a mob a standing order says to
 flee from or leave alone. An archer the fight shoots at is not hidden from. How it shoots is Mindcraft-CE's
@@ -317,7 +319,9 @@ How it is held, as a player must:
   often to move between throws, so the shield is up all the while one holding ice balls has the bot as its
   target, more than 3 blocks off, and comes nearer. One that has come no nearer for 4 s (behind a fence, up
   on a ledge) isn't waited for: the shield stays down for 3 s, and the fight closes with it or the move away
-  gets out of its range. Otherwise the bot would stand behind its shield for as long as it threw.
+  gets out of its range. Otherwise the bot would stand behind its shield for as long as it threw. Two that throw
+  share one count: it stands while either comes nearer. One that throws again after it came to blows is measured
+  from where it is then.
 - **Never against a witch:** its splash potions land round a shield.
 - **One use at a time.** A shield, a meal and a bow hold the same button. The shield doesn't go up in the
   middle of a meal, and the eating reflex waits for it to come down.
@@ -379,7 +383,7 @@ death in the deep pool on Java, and drowned under both lids on both editions.
 
 ## Freezing
 
-A player freezes in powder snow, and from Java Edition 26.4 under the Freezing effect too: a frostbite's hand
+A player freezes in powder snow, and from Java Edition 26.4 and Bedrock 1.26.70 under the Freezing effect too: a frostbite's hand
 gives it for three seconds a hit, a potion or an arrow for longer. Measured on a 26.4 server: frost creeps over
 the screen for seven seconds, and once it covers it the player loses health every two seconds (1 in powder
 snow, 1.5 under the effect) until they thaw, which takes three and a half seconds more. One piece of leather
@@ -388,7 +392,7 @@ armor stops all of it: no frost gathers, though the effect stays listed. `freezi
 
 | When | What the bot does |
 |---|---|
-| Freezing (frost on it, or the effect), no leather on, a leather piece in its bag | **Puts the piece on:** over an empty slot if it has one, else in place of its boots or its helmet, which carry the least armor. What it was doing is interrupted, and the model is told why. What the leather replaced goes back on once the bot has been thawed for 5 s and is idle |
+| Freezing (frost on it, or the effect), no leather on, a leather piece in its bag | **Puts the piece on:** over an empty slot if it has one, else in place of its boots or its helmet, which carry the least armor. What it was doing is interrupted, and the model is told why. What the leather replaced goes back on once the bot has been thawed for 5 s and is idle, tried again every 3 s until it is on |
 | Half frozen (three and a half seconds in), no leather on and none carried | **Tells the model, once a freeze,** in the behavior log: what is freezing it (powder snow, the effect), that it will lose health every 2 seconds once frozen through, and that any piece of leather armor stops it. Nothing is interrupted: a brush with a frostbite thaws by itself, and walking out of powder snow is the walk's own |
 
 How frozen the bot is comes from the edition seam (`frostOf`): the frost a player sees on the screen. A
@@ -398,9 +402,8 @@ never counts it (seen live: nine losses, none felt as a hit, nothing backed away
 Not handled: the slower walk. The server slows a freezing player down to half speed, and mineflayer's physics
 never applies it, so a frozen bot walks at a thawed player's speed.
 
-On Bedrock there is no frostbite, no ice ball and no Freezing effect (1.26.70), so only powder snow can set
-this off there, through the frost a Bedrock server tells the player of; that reading has not been watched on
-a live Bedrock server.
+On Bedrock it is the same: the frost climbs and thaws at the same pace, in powder snow and under the effect, and a
+piece of leather stops it (watched on a 1.26.71 server), and a freeze costs what it costs on Java.
 
 ## Standing Orders
 
@@ -422,7 +425,7 @@ wins: a mob's own name, then its group, then `all`. The groups, with both editio
 | Group | Mobs |
 |---|---|
 | `zombies` | zombie, husk, drowned, frostbite, zombie villager |
-| `skeletons` | skeleton, stray, bogged |
+| `skeletons` | skeleton, stray, bogged, parched |
 | `spiders` | spider, cave spider |
 | `creepers` | creeper |
 | `endermen` | enderman |
@@ -663,8 +666,10 @@ instead of 100, and spent half a second on their rounds instead of four and a ha
   hearing: with fair play off, Bedrock arrows are not blocked. Nothing is blocked from a mob out of view, or between swings at a mob in reach (in the
   arena that saved nothing and cost a little: see "Measured"). Arrows from archers on two sides at once are not
   blocked at all.
-- **A frostbite was measured one at a time,** with empty hands and with ice balls, against bare hands, a stone
-  sword, and a sword and shield. Two that throw, or one among zombies, go by the archers' numbers. A bot too
+- **A frostbite among other mobs was not measured:** one that throws beside zombies goes by the archers' numbers.
+  Two that throw were, in the arena, told to fight and by the bot's own judgment, 20 rounds a kit and all of them
+  won with a sword: 7 to 8 damage on average with a stone sword alone, 7 with a shield as well, 17 at most.
+  Bare-handed they are too much (10 rounds of 20 won), as two skeletons are, and hidden from. A bot too
   hurt to fight that meets one throwing takes cover from it, and it follows: with a shield the bot stands
   behind it while the frostbite walks up, and backs away only once it is close.
 - **A bot shut in with a frostbite that can't reach it** (one behind a fence, in a walled pen) is hit by the

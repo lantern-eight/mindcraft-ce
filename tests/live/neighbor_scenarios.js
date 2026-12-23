@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live scenarios for good-neighbor rules: the bot doesn't break what other players built, attack them or their
 // animals, or bring lava, fire or TNT near either (no model calls, free to run).
-//   node tests/live/neighbor_scenarios.js [--edition=java|bedrock] [--port=55939] [--only=<regex>]
+//   node tests/live/neighbor_scenarios.js [--edition=java|bedrock] [--port=55939] [--only=<regex>] [--repeat=10]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker (stage.js).
 //
@@ -18,9 +18,11 @@ import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
+import { traceOf } from './trace.js';
 import { fairPlaySettings, faceToward } from '../helpers/live_view.js';
 import { storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { failedStep, repeated } from '../helpers/step_repeat.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55939);
 const NAME = 'Neighbor';
@@ -29,14 +31,18 @@ const ONLY = process.argv.find(a => a.startsWith('--only='))?.split('=')[1];
 const step = async (name, fn) => {
     if (ONLY && !new RegExp(ONLY).test(name)) return;
     const started = Date.now();
-    const details = await fn();
+    trace?.start();
+    const details = await repeated(fn).catch(error => {
+        if (trace && error instanceof Error) error.message += trace.text();
+        return failedStep(name, error);
+    });
     const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     results.push(result);
     console.log(JSON.stringify(result));
 };
 
 const stage = await openStage({ port });
-let bot, friend;
+let trace, bot, friend;
 try {
     const config = { ...rootSettings, ...stage.settings,
         ...fairPlaySettings(), world_memory: true, good_neighbor: { protect_builds: true, protect_chests: true, protect_animals: true, protected_areas: [] } };
@@ -62,6 +68,7 @@ try {
         bot = initBot(NAME);
         bot.on('error', error => console.error('Bot error:', error.message));
         await stage.join(bot);
+        trace = traceOf(bot);
         agent = {
             name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
             prompter: { profile: {}, getInitModes: () => ({}) },
@@ -487,15 +494,21 @@ try {
 
     await step('a named cow, a calf, a tamed wolf and a cow on a lead are left alone, and the wild cow is taken', async () => {
         await reset();
-        await stage.clearEntities();
-        // Someone's animals in front of the bot, and a cow like any other behind it.
-        await stage.summonOwned('cow', 3, 70, 4, { name: 'Bessie' });
-        await stage.summonOwned('cow', 0, 70, 5, { young: true });
-        await stage.summonOwned('wolf', -3, 70, 4, { tamed: true });
-        await cmd('setblock -5 70 6 oak_fence');
-        const tied = await stage.summonOwned('cow', -4, 70, 6, { leashedTo: [-5, 70, 6] });
-        await stage.summonOwned('cow', 1, 70, -6);
-        await waitFor(() => alive('cow', 3, 4) && alive('cow', 0, 5) && alive('wolf', -3, 4) && (!tied || alive('cow', -4, 6)) && alive('cow', 1, -6), 8000, () => 'the mobs never came');
+        // Someone's animals in front of the bot, and a cow like any other behind it. An animal can take a few steps
+        // before the console has it stand still, so they are put out again when one isn't where the scene has it.
+        let tied = false;
+        const allThere = () => alive('cow', 3, 4) && alive('cow', 0, 5) && alive('wolf', -3, 4) && (!tied || alive('cow', -4, 6)) && alive('cow', 1, -6);
+        for (let tries = 1; ; tries++) {
+            await stage.clearEntities();
+            await stage.summonOwned('cow', 3, 70, 4, { name: 'Bessie' });
+            await stage.summonOwned('cow', 0, 70, 5, { young: true });
+            await stage.summonOwned('wolf', -3, 70, 4, { tamed: true });
+            await cmd('setblock -5 70 6 oak_fence');
+            tied = await stage.summonOwned('cow', -4, 70, 6, { leashedTo: [-5, 70, 6] });
+            await stage.summonOwned('cow', 1, 70, -6);
+            const there = await waitFor(allThere, 8000, () => 'the mobs never came').then(() => true, error => { if (tries >= 3) throw error; return false; });
+            if (there) break;
+        }
         await delay(1500);
         const why = {
             named: await refusedFor(mobAt('cow', 3, 4)),

@@ -183,7 +183,7 @@ One line per thing that happened: `{seq, ts, type, …}`. `seq` counts from 1.
 | `death` | `message`, `pos` | |
 | `mode` | `name`, `what` | A reflex acted without the model (fled, ate, defended). `what` is what it said |
 | `memory_saved` | `hash` | The memory summary was rewritten; `hash` is a blob of the new one |
-| `interrupt` | `by`, `what` | Work was stopped from outside the Brain: by a player's message (their name), by a model's own `stop` tool (`model`), or by the game (`system`) |
+| `interrupt` | `by`, `what` | Work was stopped from outside the Brain: by a player's message (their name), by a tool the model called that ends its work (`model`: `stfu`, `restart`; its `stop` only halts the bot, so it interrupts nothing), or by the game (`system`) |
 
 A tool call in a reply with no `tool_end` never ran, or was running when the work was cancelled.
 

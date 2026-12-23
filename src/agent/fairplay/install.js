@@ -37,7 +37,7 @@ import { createReachGuard, installReachGuard } from './reach_guard.js';
 import { installWalkingGaze } from './walking_gaze.js';
 import { installTurnSpeed } from './turn_speed.js';
 import { installDigAim } from './dig_aim.js';
-import { lookAround, lookAroundCommand, lookBeforeSearching, watchLooks } from '../perception/look_around.js';
+import { lookAround, lookAroundCommand, lookBeforeSearching, lookUpAround, watchLooks } from '../perception/look_around.js';
 import { setSearchLook } from '../library/search_look.js';
 import { setDropLook } from '../library/drop_look.js';
 import { lookForMissingDrop } from './missing_drop.js';
@@ -284,6 +284,7 @@ export function installFairPlay(agent, { config = settings, perceptionOptions = 
                 config, profile: agent.prompter?.profile, getMemory: () => agent.worldMemory ?? null, farView: farView(bot, { getPerception: () => handle.perception }),
                 // Every way afresh: a way the bot faced a moment ago was not looked at for the land far off.
                 lookRound: (b, each) => lookAround(b, { since: Date.now(), each }),
+                lookUp: lookUpAround,
                 holdStuck: stuckHolder(agent),
             });
         }

@@ -141,6 +141,31 @@ test('on a trip told not to dig, a stuck walk looks round and backs out, and the
     assert.equal(handDig.allowed(bot), false);
 });
 
+test('a walk that is to leave rock alone digs none by hand, and leaves the place as it was for the one after it', async () => {
+    const { bot, ladder, handDig, log } = standIn();
+    const look = script(bot, shutIn(bot));
+    look.goal.onFoot = true;
+    await assert.rejects(ladder.walk(bot, look.goal, log, look.go), /this walk digs no rock/);
+    assert.equal(look.calls, 1);
+    let dug = false;
+    const walk = script(bot, shutIn(bot), async goal => { bot.pathfinder.goal = goal; dug = handDig.allowed(bot); bot.pathfinder.goal = null; });
+    await ladder.walk(bot, walk.goal, log, walk.go);
+    assert.equal(dug, true);
+});
+
+test('a place given up on by walks to a goal is new to a climb out of it', async () => {
+    const { bot, ladder, handDig, log } = standIn();
+    const walk = script(bot, shutIn(bot));
+    await assert.rejects(ladder.walk(bot, walk.goal, log, walk.go), /shut in/);
+    await assert.rejects(ladder.walk(bot, walk.goal, log, walk.go), /shut in/);
+    assert.equal(walk.calls, 3, 'the second walk ends at once');
+    let dug = false;
+    const climb = script(bot, shutIn(bot), async goal => { bot.pathfinder.goal = goal; dug = handDig.allowed(bot); bot.pathfinder.goal = null; });
+    climb.goal.climbsOut = true;
+    await ladder.walk(bot, climb.goal, log, climb.go);
+    assert.equal(dug, true, 'the climb digs');
+});
+
 test('a later walk shut in where the one before was digging digs again, and only then says so', async () => {
     const { bot, ladder, handDig, log } = standIn();
     const slow = async () => { throw named('Timeout', 'Took to long to decide path to goal!'); };

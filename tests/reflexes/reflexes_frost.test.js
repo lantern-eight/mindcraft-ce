@@ -3,6 +3,7 @@
 // the mode's round on a stand-in bot (the piece put on as an action, and what it replaced put back).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import convoManager from '../../src/agent/conversation.js';
 import minecraftData from 'minecraft-data';
 import { leatherToWear, freezeWarning, createFrost, TELL_AT, MODE_NAME } from '../../src/agent/reflexes/frost.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
@@ -51,16 +52,29 @@ function frozenBot({ carried = [], worn = {} } = {}) {
         },
         freeze(ticks, effect = true) { this.entity.metadata[frozenKey] = ticks; if (effect) this.entity.effects[freezing] = { id: freezing }; else delete this.entity.effects[freezing]; },
     };
-    const told = [], ran = [];
+    const told = [], toldBy = [], ran = [];
     let idle = true;
     const agent = {
         bot, shut_up: true, isIdle: () => idle, self_prompter: { isActive: () => false }, last_sender: null,
-        handleMessage: (_role, text) => told.push(text),
+        handleMessage: (role, text) => { told.push(text); toldBy.push(role); },
         actions: { currentActionLabel: '', async runAction(label, fn) { ran.push(label); await fn(); return {}; } },
     };
-    return { bot, agent, told, ran, slots, bag, busy: label => { idle = !label; agent.actions.currentActionLabel = label ?? ''; } };
+    return { bot, agent, told, toldBy, ran, slots, bag, busy: label => { idle = !label; agent.actions.currentActionLabel = label ?? ''; } };
 }
 const settle = () => new Promise(resolve => setTimeout(resolve, 5));
+
+test('in a conversation where the other bot has yet to speak, the model is told by the system', async t => {
+    t.mock.method(convoManager, 'inConversation', () => true);
+    const frost = createFrost({ now: () => 0 });
+    const { bot, agent, told, toldBy, busy } = frozenBot({ carried: ['leather_boots'], worn: { feet: 'iron_boots' } });
+    frost.round(agent);
+    busy('action:collectBlocks');
+    bot.freeze(3);
+    frost.round(agent);
+    await settle();
+    assert.equal(told.length, 1);
+    assert.deepEqual(toldBy, ['system']);
+});
 
 test('the mode puts a carried leather piece on as the freeze starts, tells the model why, and puts back what it replaced once thawed', async () => {
     let t = 0;
@@ -90,6 +104,56 @@ test('the mode puts a carried leather piece on as the freeze starts, tells the m
     assert.equal(slots[8].name, 'iron_boots');
     assert.ok(bag.some(item => item.name === 'leather_boots'));
     assert.equal(told.length, 1, 'putting them back interrupts nothing, so there is nothing to tell');
+});
+
+test('a swap back that fails or is cut short is tried again, until what the leather replaced is on', async () => {
+    let t = 0;
+    const frost = createFrost({ now: () => t });
+    const { bot, agent, ran, slots } = frozenBot({ carried: ['leather_boots'], worn: { feet: 'iron_boots' } });
+    bot.freeze(3);
+    frost.round(agent); await settle();
+    assert.equal(slots[8].name, 'leather_boots');
+    bot.freeze(0, false);
+    const { equip } = bot, { runAction } = agent.actions;
+    // The click is refused.
+    bot.equip = async () => { throw new Error('no answer to the click'); };
+    t += 6000; frost.round(agent); await settle();
+    assert.equal(ran.length, 2);
+    assert.equal(slots[8].name, 'leather_boots');
+    t += 1000; frost.round(agent); await settle();
+    assert.equal(ran.length, 2, 'not again at once');
+    // The call comes back, and the piece is not on.
+    bot.equip = async () => {};
+    t += 3000; frost.round(agent); await settle();
+    assert.equal(ran.length, 3);
+    t += 1000; frost.round(agent); await settle();
+    assert.equal(ran.length, 3, 'not taken for on, and not again at once');
+    // The action is stopped before it gets to it.
+    bot.equip = equip;
+    agent.actions.runAction = async label => { ran.push(label); return { interrupted: true }; };
+    t += 3000; frost.round(agent); await settle();
+    assert.equal(ran.length, 4);
+    assert.equal(slots[8].name, 'leather_boots');
+    agent.actions.runAction = runAction;
+    t += 3000; frost.round(agent); await settle();
+    assert.equal(slots[8].name, 'iron_boots');
+    for (let i = 0; i < 5; i++) { t += 4000; frost.round(agent); await settle(); }
+    assert.equal(ran.length, 5, 'once it is on, that is all');
+});
+
+test('what the leather replaced is forgotten once the leather is off, or the piece is gone from the bag', async () => {
+    let t = 0;
+    const frost = createFrost({ now: () => t });
+    const { bot, agent, ran, slots, bag } = frozenBot({ carried: ['leather_boots'], worn: { feet: 'iron_boots' } });
+    bot.freeze(3);
+    frost.round(agent); await settle();
+    bot.freeze(0, false);
+    const iron = bag.splice(0, bag.length);
+    t += 6000; frost.round(agent); await settle();
+    bag.push(...iron);
+    t += 6000; frost.round(agent); await settle();
+    assert.equal(ran.length, 1);
+    assert.equal(slots[8].name, 'leather_boots');
 });
 
 test('the mode tells the model once a freeze when there is no leather, and again at the next freeze', async () => {

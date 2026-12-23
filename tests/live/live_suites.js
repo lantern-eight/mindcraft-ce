@@ -9,9 +9,9 @@
 // The gym measures a model too, but run as it is here, on its recorded replies, it checks itself and the
 // training traces of a whole agent from end to end.
 const BOTH_EDITIONS = ['smoke_scenarios', 'fairplay_perception_smoke', 'fairplay_scenarios', 'narrow_view_scenarios', 'look_first_scenarios',
-    'memory_scenarios', 'navigator_scenarios', 'legs_scenarios', 'hazard_scenarios', 'travel_scenarios', 'explore_scenarios', 'turning_scenarios', 'mining_scenarios',
+    'memory_scenarios', 'navigator_scenarios', 'legs_scenarios', 'hazard_scenarios', 'travel_scenarios', 'explore_scenarios', 'turning_scenarios', 'edge_scenarios', 'mining_scenarios',
     'neighbor_scenarios', 'storage_scenarios', 'stow_scenarios', 'storage_agent_scenarios', 'smelting_scenarios', 'farming_scenarios', 'danger_scenarios', 'mob_scenarios', 'threat_scenarios',
-    'combat_scenarios', 'survival_scenarios', 'villager_scenarios', 'skills_scenarios', 'agent_scenarios', 'narration_scenarios', 'crafting_scenarios', 'gym'];
+    'combat_scenarios', 'survival_scenarios', 'villager_scenarios', 'skills_scenarios', 'agent_scenarios', 'narration_scenarios', 'conversation_scenarios', 'crafting_scenarios', 'pit_scenarios', 'gym'];
 
 // Each edition's suite. A script about something only one edition has goes in that edition's list alone.
 export const JAVA_SCRIPTS = [...BOTH_EDITIONS];
@@ -33,11 +33,11 @@ export const VIEWS = ['narrow', 'all'];
 // its own times (kept in the round's file) take the place of these. Only an order, never a time limit.
 export const TYPICAL_MINUTES = {
     smoke_scenarios: 0.6, fairplay_perception_smoke: 0.5, fairplay_scenarios: 1.4, narrow_view_scenarios: 1.2, look_first_scenarios: 2,
-    memory_scenarios: 2.4, navigator_scenarios: 3.2, legs_scenarios: 11, hazard_scenarios: 2, travel_scenarios: 1,
-    explore_scenarios: 4, turning_scenarios: 1.8, mining_scenarios: 1.8, neighbor_scenarios: 3.5, storage_scenarios: 2.8,
+    memory_scenarios: 2.4, navigator_scenarios: 3.2, legs_scenarios: 11, hazard_scenarios: 2, travel_scenarios: 5,
+    explore_scenarios: 4, turning_scenarios: 1.8, edge_scenarios: 4, mining_scenarios: 1.8, neighbor_scenarios: 3.5, storage_scenarios: 2.8,
     stow_scenarios: 2.4, storage_agent_scenarios: 0.8, smelting_scenarios: 14, farming_scenarios: 10, danger_scenarios: 1.5,
     mob_scenarios: 6.3, threat_scenarios: 6, combat_scenarios: 4.5, survival_scenarios: 5, villager_scenarios: 0.4, skills_scenarios: 5, agent_scenarios: 1.9,
-    narration_scenarios: 0.8, crafting_scenarios: 2.5, gym: 7,
+    narration_scenarios: 0.8, conversation_scenarios: 2.2, crafting_scenarios: 2.5, pit_scenarios: 6, gym: 7,
 };
 
 // How much of a machine a script needs to itself, for the scripts that fail when other runs crowd the CPU:
@@ -51,4 +51,28 @@ export const TYPICAL_MINUTES = {
 export const SIZES = {
     danger_scenarios: 'half', navigator_scenarios: 'half', legs_scenarios: 'half', neighbor_scenarios: 'half',
     mob_scenarios: 'half',
+};
+
+// What a bug that comes and goes shows itself in: each of these is run RISKY_RUNS times by fleet.js --risky, since
+// a scene that fails a few times in twelve passes most single rounds. On evidence, like SIZES: a script or a route
+// comes in when a failure there was missed by a round that ran it once, and says which.
+export const RISKY_RUNS = 12;
+export const RISKY = [
+    { edition: 'bedrock', scene: 'neighbor_scenarios', why: 'the first block of a pillar set down right after digging one out under the bot' },
+    { edition: 'bedrock', scene: 'legs_scenarios', why: 'jumps, drops and water at the edge of what a step allows, where a tick decides' },
+    { edition: 'bedrock', scene: 'turning_scenarios', why: 'sharp turns at a run beside drops, and each turn takes its own line' },
+    { edition: 'bedrock', scene: 'edge_scenarios', why: 'a landing on a lip slides a little farther on some ticks than on others, and a few of those go over' },
+    { edition: 'bedrock', route: 'highland', why: 'a thousand blocks up and down high ground: a fall shows in one trip of several' },
+];
+
+// The game version before the current one is still played when a person names it, so --suite=java also plays a few
+// scripts on it, once, with the narrow view: about six minutes of one slot over the layers a game version
+// changes. Joining, seeing and placing; walking, round corners and over ledges; mining; a fight; and chests, through
+// the whole agent. The current version's suites are where the rules themselves are checked.
+export const OLDER_JAVA = {
+    version: '26.3',
+    scenes: [
+        { scene: 'smoke_scenarios' }, { scene: 'turning_scenarios' }, { scene: 'mining_scenarios' },
+        { scene: 'combat_scenarios', args: ['--only=on.a.ledge|small.slime'] }, { scene: 'storage_agent_scenarios' },
+    ],
 };

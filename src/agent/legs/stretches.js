@@ -96,12 +96,13 @@ export async function walkInStretches(bot, goal, log = () => {}, { walk = null, 
             }
             const before = left();
             walked++;
-            watch.walking(true);
+            // Within this much of the goal, across: STRETCH blocks nearer than now. The pathfinder's guess for
+            // the way left is the distance to the goal itself, more than the way to the circle by the same
+            // amount from every cell, so the search goes just as it would toward a spot on the circle.
+            const stretch = new pf.goals.GoalNearXZ(to.x, to.z, before - STRETCH);
+            watch.walking(true, stretch);
             try {
-                // Within this much of the goal, across: STRETCH blocks nearer than now. The pathfinder's guess for
-                // the way left is the distance to the goal itself, more than the way to the circle by the same
-                // amount from every cell, so the search goes just as it would toward a spot on the circle.
-                await walk(bot, new pf.goals.GoalNearXZ(to.x, to.z, before - STRETCH));
+                await walk(bot, stretch);
             } catch (error) {
                 if (bot.interrupt_code) { noteEnd(bot, 'interrupted', left(), walked); throw error; }
                 // A stretch that couldn't be walked all the way is judged, as any, by how far it got.

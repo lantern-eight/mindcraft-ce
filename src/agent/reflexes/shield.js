@@ -22,7 +22,7 @@
 //     half a second at most across an archer's range. The shield stays up that long after the draw ends.
 //   - **Against a thrower with no tell, while it comes.** A frostbite throws its ice balls with nothing to
 //     see first, too often to move between throws. The shield is up while one comes nearer, and comes down
-//     for a few seconds when it doesn't: the bot goes to it or gets out of its range (STEADY below).
+//     for a few seconds when it doesn't: the bot goes to it or gets out of its range (STEADY).
 //   - **Only when it covers every archer.** A shield covers the side it faces. With archers aiming from two
 //     sides, facing one turns the bot's back to the other, and it never closes on either: in the arena two
 //     skeletons on either side of the bot cost it 16 damage round its shield. Then it fights on unshielded,
@@ -46,10 +46,14 @@ const UNBLOCKED = new Set(['witch']);
 // throws an ice ball every second or two and walks up to its target meanwhile. A bot that only stands with its
 // shield up would stand for as long as one that can't reach it goes on throwing, so the shield is held against
 // such a mob while it comes nearer, and when it has come no nearer for STANDS_MS the shield stays down for
-// MOVES_MS: time for the fight to close with it, or for a move away to get out of its range.
+// MOVES_MS: time for the fight to close with it, or for a move away to get out of its range. It is one count for
+// all of them: with two about, whichever is nearer changes from step to step, and one that comes nearer is reason
+// enough to stand. A mob that hasn't been the one to block for AFRESH_MS (it came to blows, or went out of sight)
+// is measured from where it is when it throws again, and when none has been, the whole count starts again.
 const STEADY = new Set(['frostbite']);
 export const STANDS_MS = 4000;
 export const MOVES_MS = 3000;
+export const AFRESH_MS = 1000;
 
 /**
  * Settings the fight arena may change to measure them (tests/live/fight_arena.js). Not a player's setting:
@@ -101,18 +105,28 @@ export function shotComing(mobs, at) {
  */
 export function shotWindow(now = Date.now) {
     let last = null, until = -Infinity;
-    let steady = null; // the thrower with no tell stood against: {id, nearest, nearerAt, movesUntil}
+    // The throwers with no tell: how near each has come (id -> {distance, at}), when one last came nearer, when one
+    // was last there to block, and until when the bot moves instead.
+    const nearest = new Map();
+    let nearerAt = -Infinity, throwingAt = -Infinity, movesUntil = -Infinity;
+    const standsAgainst = mob => {
+        const t = now();
+        if (t < movesUntil) return false;
+        if (t - throwingAt > AFRESH_MS) { nearest.clear(); nearerAt = t; }
+        throwingAt = t;
+        const before = nearest.get(mob.id);
+        const fresh = !before || t - before.at > AFRESH_MS;
+        const nearer = !fresh && mob.distance <= before.distance - 1;
+        if (nearer) nearerAt = t;
+        nearest.set(mob.id, { distance: fresh || nearer ? mob.distance : before.distance, at: t });
+        if (t - nearerAt < STANDS_MS) return true;
+        // None is coming: the bot moves for a while, and what it stands against after is counted afresh.
+        movesUntil = t + MOVES_MS;
+        throwingAt = -Infinity;
+        return false;
+    };
     return coming => {
-        if (coming && STEADY.has(coming.name)) {
-            if (steady?.id !== coming.id) steady = { id: coming.id, nearest: coming.distance, nearerAt: now(), movesUntil: -Infinity };
-            if (now() < steady.movesUntil) coming = null;
-            else if (coming.distance <= steady.nearest - 1) { steady.nearest = coming.distance; steady.nearerAt = now(); }
-            else if (now() - steady.nearerAt >= STANDS_MS) {
-                // It isn't coming: the bot moves for a while, and what it stands against after is counted afresh.
-                steady = { id: coming.id, nearest: Infinity, nearerAt: now() + MOVES_MS, movesUntil: now() + MOVES_MS };
-                coming = null;
-            }
-        }
+        if (coming && STEADY.has(coming.name) && !standsAgainst(coming)) coming = null;
         if (coming) { last = coming.id; until = now() + AFTER_SHOT_MS; return last; }
         return now() < until ? last : null;
     };

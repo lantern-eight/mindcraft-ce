@@ -24,6 +24,7 @@
 // with the shield up, and goes on once it is past. Never moving with the shield up: shield.js says why.
 import pf from 'mineflayer-pathfinder';
 import { worldQueries } from '../library/world_queries.js';
+import { keepMovements } from '../action_context.js';
 import { editionOf } from '../edition/index.js';
 import { bestWeapon } from './decide.js';
 import { sparedBy } from '../library/mob_rule.js';
@@ -270,6 +271,7 @@ export async function retreatFrom(bot, { from, to = 16, maxMs = 6000, done = () 
         if (up && !wasUp) { blocks++; report({ event: 'shield', at: performance.now() }); }
         return up;
     };
+    const putBack = keepMovements(bot);
     try {
         // The dash: straight away at once, if that way is safe, and on for as long as it stays safe. A
         // sprint in a straight line is the fastest way out; the pathfinder walks more than it sprints.
@@ -332,6 +334,7 @@ export async function retreatFrom(bot, { from, to = 16, maxMs = 6000, done = () 
     } finally {
         guard?.shield?.lower();
         bot.pathfinder.setGoal(null);
+        putBack();
         bot.clearControlStates();
     }
     return { distance: distance(), ended, blocks };
@@ -579,7 +582,8 @@ export async function takeCover(bot, { eye, maxMs = 6000, done = () => false, re
     let noPath = false;
     const onPath = update => { if (update?.status === 'noPath') noPath = true; };
     bot.on?.('path_update', onPath);
-    if (!goTo()) { bot.off?.('path_update', onPath); return { ended: 'no cover' }; }
+    const putBack = keepMovements(bot);
+    if (!goTo()) { bot.off?.('path_update', onPath); putBack(); return { ended: 'no cover' }; }
     try {
         report({ event: 'step', at: performance.now(), how: 'cover' });
         let tries = 1;
@@ -593,6 +597,7 @@ export async function takeCover(bot, { eye, maxMs = 6000, done = () => false, re
     } finally {
         bot.off?.('path_update', onPath);
         bot.pathfinder.setGoal(null);
+        putBack();
         bot.clearControlStates();
     }
     return { ended };

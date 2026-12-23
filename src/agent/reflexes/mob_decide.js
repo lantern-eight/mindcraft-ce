@@ -60,18 +60,18 @@ const CLOSE = 5;                    // a melee mob this close counts as coming, 
 
 // Mobs that fight from afar. A witch throws potions with no tell to see, so it counts as ranged but is
 // never seen aiming. An evoker is `evocation_illager` on Bedrock.
-const RANGED = new Set(['skeleton', 'stray', 'bogged', 'pillager', 'illusioner', 'evoker', 'evocation_illager', 'witch', 'blaze', 'ghast', 'breeze', 'shulker']);
+const RANGED = new Set(['skeleton', 'stray', 'bogged', 'parched', 'pillager', 'illusioner', 'evoker', 'evocation_illager', 'witch', 'blaze', 'ghast', 'breeze', 'shulker']);
 // Melee mobs the bot doesn't pick a fight with on its own: poison, or far stronger than an unarmed
 // player. The fight's scope (rule 6) leaves them out, and rule 5b retreats from them.
 const TOO_STRONG = new Set(['cave_spider', 'warden', 'ravager', 'vindicator', 'piglin_brute', 'hoglin', 'zoglin', 'enderman', 'wither_skeleton', 'wither']);
 // Archers the bot may rush when armed: the bow-carrying kin of the skeleton, the ones the arena measured.
-const ARCHERS = new Set(['skeleton', 'stray', 'bogged']);
+export const ARCHERS = new Set(['skeleton', 'stray', 'bogged', 'parched']);
 // Armor points of a full iron set: the armored kit the arena measured.
 export const ARMORED = 15;
 // Mobs that are no reason to run along the ground: they fly over it.
 const FLYING = new Set(['phantom', 'vex', 'bat', 'ghast']);
 
-// A frostbite (Java Edition 26.4) is a zombie that may hold ice balls. One that does throws them at its
+// A frostbite (Java Edition 26.4, Bedrock 1.26.70) is a zombie that may hold ice balls. One that does throws them at its
 // target from up to 16 blocks, one every second or two, each worth 2 or 3 health and two blocks of knock-back,
 // and fights by hand once it is close; the edition seam counts it as aiming while it throws. So it is ranged,
 // and an archer the bot rushes (armed, or bare-handed when it is the only mob about), for as long as it throws,
@@ -280,11 +280,14 @@ export function chooseFight(mobs, self, { reachable = () => true, ownerOf = () =
     const scope = fightScope(self);
     const there = mobs.filter(mob => mob.seenNow && stanceOf(mob) !== 'ignore');
     const melee = there.filter(mob => isMelee(mob) && mob.aggressive && mob.distance <= CROWD_WITHIN);
+    // Beside an archer, one right by the bot counts though it hasn't picked a target yet, as it does in
+    // decideMobThreat: cover and the fight must agree on whether a frostbite throwing is alone.
+    const about = there.filter(mob => isMelee(mob) && comesFor(mob)).length;
     // Archers count where the gear takes any on; where it takes none, a lone frostbite throwing still does.
     const aimed = there.filter(mob => isArcher(mob) && comesFor(mob));
-    const archers = scope.archers > 0 || (aimed.length > 0 && archersInScope(aimed, melee.length, scope)) ? aimed : [];
+    const archers = scope.archers > 0 || (aimed.length > 0 && archersInScope(aimed, about, scope)) ? aimed : [];
     if (melee.length + archers.length === 0) return null;
-    if (!archersInScope(archers, melee.length, scope)) return null;
+    if (!archersInScope(archers, about, scope)) return null;
     // Others close by that haven't picked a target yet soon will: they count too.
     if (there.filter(mob => isMelee(mob) && mob.distance <= CROWD_WITHIN).length > scope.melee) return null;
     if ([...melee, ...archers].some(mob => TOO_STRONG.has(mob.name))) return null;

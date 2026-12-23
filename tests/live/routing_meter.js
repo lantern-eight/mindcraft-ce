@@ -16,6 +16,8 @@ import { Vec3 } from 'vec3';
 import { faceExactly } from '../helpers/live_view.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { noteFirstText } from '../helpers/first_texts.js';
+import { GAME_VERSION } from '../helpers/game_version.js';
+import { watchIce } from '../helpers/ice_watch.js';
 
 // The harness also measures a plain Mindcraft-CE checkout (fleet.js --code-java=), which has none of this fork's
 // modules. Each of them is loaded only where the checkout has it; what it measures is left out of a trip where not.
@@ -53,13 +55,13 @@ function ring(x, z, radius, count) {
 }
 
 /**
- * The routes. Most are in the land seed 8091 makes (a route in another land names its `seed`): on Java 26.3 and 26.4 (JAVA_LAND below), and nearly the same on Bedrock 1.26.60 (its heights at
+ * The routes. Most are in the land seed 8091 makes (a route in another land names its `seed`): on Java 26.3 and 26.4 (JAVA_LAND), and nearly the same on Bedrock 1.26.60 (its heights at
  * every route end are within a block of Java's, snow and leaves aside). The first six are the kinds Cartography for
  * Mindcraft's own results use; they were found with tests/live/routing_scout.js, by the height and water along
  * every line through the land. The rest were found from the saved land's biomes and blocks. y is the ground's top at each end; the bot stands one above it, or in the lowest open place over that where an edition's ground stands higher. A tour is a set
  * of places the bot is taken to first, to see the land round the route. `give` is what the bot is handed for
  * the route, on top of the run's kit; `minutes` is how long a trip each way may take; `editions`, where given,
- * are the only ones whose land the route fits.
+ * are the only ones whose land the route fits, and `notOn` the Java versions whose land hasn't got the place.
  */
 export const SEED = '8091';
 /**
@@ -75,9 +77,12 @@ export const SEED = '8091';
 export const JAVA_LAND = ['26.3', '26.4'];
 /** The seed whose land a route is in: its own (`seed`), or the first one's. */
 export const seedOf = route => route.seed ?? SEED;
+/** Whether an edition's land has a route: on Java, the land of the game version the tests play. */
+export const routeIsOn = (route, edition, version = GAME_VERSION) => (!route.editions || route.editions.includes(edition))
+    && !(edition === 'java' && route.notOn?.includes(version));
 /** The routes a run makes on an edition: the ones named, or with none named, every route of the first land. */
 export const routesFor = (wanted, edition) => ROUTES.filter(route => (wanted ? wanted.includes(route.name) : seedOf(route) === SEED)
-    && (!route.editions || route.editions.includes(edition)));
+    && routeIsOn(route, edition));
 /** The one seed a set of routes is in. A server plays one land, so routes of several seeds are run apart. */
 export function seedFor(routes) {
     const seeds = [...new Set(routes.map(seedOf))];
@@ -124,6 +129,13 @@ export const ROUTES = [
     // further along its cave before it digs and takes longer over each block, so the climb is given 15 minutes.
     { name: 'cave', label: 'Through a cave system, 198 blocks', from: [-576, -26, -866], to: [-464, -25, -703], give: [['iron_pickaxe', 2], ['dirt', 32]], minutes: 10 },
     { name: 'cave-up', label: 'From a deep cave up to the surface, 180 blocks and 117 up', from: [-604, -55, -852], to: [-477, 62, -725], give: [['iron_pickaxe', 3], ['dirt', 32]], minutes: 15 },
+    // Through an ice cave: its crevasses are roofed with brittle ice, level with the floor, which cracks under
+    // whoever stands on it and gives way over water a few blocks down, and icicles hang over the way, which come down
+    // where a torch lights them. So the bot carries torches as well, as a player going in would. The cave is the same
+    // on both editions, floor for floor nearly everywhere, but each lays its crevasses in places of its own: these
+    // ends stand clear of any on both, and the shortest walk between them crosses some on both. A trip each way takes
+    // about a minute. Ice caves came with Java 26.4: on 26.3 this is rock.
+    { name: 'ice-cave', label: 'Through an ice cave, 149 blocks', from: [408, -17, 55], to: [484, -9, 183], give: [['iron_pickaxe', 2], ['dirt', 32], ['torch', 16]], notOn: ['26.3'] },
     // A second land, seed 4172, held out like the peaks: nothing in the pathing was made watching it, so its
     // routes tell whether a change helps in general or only where it was made. It is hillier than the first:
     // mountains to y 135, lakes, a wide bay, canyons, and no flat dry line a thousand blocks long. A server
@@ -436,7 +448,8 @@ function dark(bot, p) {
  * Walks one trip and measures it: started again each time it comes back short of the target, until it is within
  * ARRIVED blocks of it or the time is up, as a player would tell a bot to keep going.
  */
-// How long the bot stands within a block and a half of one spot before the trip records a stall.
+// How long the bot stands within a block and a half of one spot before the trip records a stall. Its height counts:
+// a bot digging a shaft straight down is on its way, and caught as the block under it goes it looks to stand on air.
 const STALL_MS = 30000;
 // How long the bot can go on moving without getting nearer the target before the trip records it as dithering.
 const DITHER_MS = 120000;
@@ -567,7 +580,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     // why the pathfinder started over meanwhile, and how many routes it was handed (by status).
     // A trip stuck in one place for minutes shows why here. The first few stalls are kept.
     const stalls = [];
-    const recent = [];  // [time, x, z] a second apart, for the last half minute
+    const recent = [];  // [time, x, y, z] a second apart, for the last half minute
     let stall = null;
     // Where the bot went on moving for minutes and got no nearer: back and forth between two spots, or round
     // and round. It isn't standing still, so it is no stall, and only the goals it was sent toward show why.
@@ -618,9 +631,9 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
                 box: went.length ? { x: box(1), y: box(2), z: box(3) } : null, goals: goals.slice(), resets: {}, seconds: null };
             dithers.push(dither);
         }
-        recent.push([now, p.x, p.z]);
+        recent.push([now, p.x, p.y, p.z]);
         while (recent.length && now - recent[0][0] > STALL_MS) recent.shift();
-        const still = now - started > STALL_MS && recent.every(([, x, z]) => Math.hypot(x - p.x, z - p.z) < 1.5);
+        const still = now - started > STALL_MS && recent.every(([, x, y, z]) => Math.hypot(x - p.x, y - p.y, z - p.z) < 1.5);
         if (still && !stall && stalls.length < 5) {
             drivers.clear();
             const e = bot.entity, feet = p.floored();
@@ -1039,6 +1052,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     };
     bot.on('blockUpdate', onBlockNear); bot.on('diggingStarted', onDigStart); bot.on('physicsTick', onWetTick);
     bot.on('diggingCompleted', onDig); bot.on('diggingAborted', onDigAborted); bot.on('path_reset', onReset); bot.on('death', onDeath); bot.on('goal_updated', onGoal);
+    const ice = watchIce(bot);
     const texts = [];
     // What the first walk to end at each new place said, with when and where: a trip of hundreds of walks keeps only
     // its last six texts, and what the bot tried when it first got somewhere (looked round, backed out, dug by hand)
@@ -1074,6 +1088,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         bot.setControlState = setControlState;
         if (typeof queue === 'function') bot._client.queue = queue;
         bot.off('goal_updated', onGoal);
+        ice.stop();
         bot.off('blockUpdate', onBlockNear); bot.off('diggingStarted', onDigStart); bot.off('physicsTick', onWetTick);
         bot.off('diggingCompleted', onDig); bot.off('diggingAborted', onDigAborted); bot.off('path_reset', onReset); bot.off('death', onDeath); bot.off('health', onHealth); bot.off('path_update', onPath); bot.off('physicsTick', onTick);
         bot.inventory?.off?.('updateSlot', onSlot);
@@ -1107,6 +1122,8 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         avoided, replanWhy: fairLegsOf(bot)?.replanWhy ?? null,
         // The holes water came in by on the way (each kept clear of for ten minutes), and whether each was shut.
         breaches: fairLegsOf(bot)?.breaches ?? [],
+        // The brittle ice that cracked or gave way under the bot, and the icicles that came down near it.
+        ice: ice.counts(),
     };
 }
 

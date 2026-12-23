@@ -87,3 +87,24 @@ test('a mob in plain view that the server takes away without its dying is not cl
     assert.doesNotMatch(bot.output, /Successfully killed/);
     assert.match(bot.output, /Lost sight of zombie; it may still be alive\./);
 });
+
+test('a fight begun on where a mob was last seen turns to the mob itself once it is in view', async t => {
+    // As when the bot is asked for the cow behind it: it knows where the cow was, and the fight took that record of it
+    // for its target. The real cow was knocked back by the first hit, and the bot stood swinging at where it had been.
+    const target = zombie();
+    const standIn = Object.freeze(Object.create(target, { position: { value: new Vec3(3, 64, 0) } }));
+    let inView = false;
+    setWorldQueries({ entities: bot => [bot.entity, ...(bot.entities[target.id] ? [inView ? target : standIn] : [])] });
+    t.after(() => setWorldQueries(null));
+    const attacked = [];
+    const bot = fightingBot(target, entity => {
+        attacked.push(entity === target ? 'the mob' : 'where it was');
+        bot.pvp.target = entity;
+        inView = true; // it comes into view as the bot goes for it
+        if (entity === target) { dies(entity); delete bot.entities[entity.id]; }
+    });
+    const late = setTimeout(() => { bot.interrupt_code = true; }, 5000);
+    t.after(() => clearTimeout(late));
+    assert.equal(await attackEntity(bot, standIn, true), true, bot.output);
+    assert.deepEqual(attacked, ['where it was', 'the mob']);
+});
