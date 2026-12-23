@@ -39,7 +39,7 @@
 // It runs from travel_guide.js in place of stretches when it is installed (install.js), so it needs no hook
 // of its own in skills.js. A leg is itself a goToGoal: a mark on the bot stops it from starting another.
 import { fairLegsOf } from '../legs/fair_legs.js';
-import { onLongWalk, setOnLongWalk, placeOf, deepGoal, wayBack, lastOpen, backToDaylight, daylightWatch, noteEnd } from '../legs/long_walk.js';
+import { onLongWalk, setOnLongWalk, placeOf, deepGoal, wayBack, lastOpen, backToDaylight, daylightWatch, stopWalk, noteEnd } from '../legs/long_walk.js';
 import { createTileMap, tileOf, tileKey, neighborsOf, TILE } from './tiles.js';
 import { planField } from './field.js';
 import { GoalRegion } from './leg_goal.js';
@@ -60,7 +60,7 @@ const LEG_MOST_MS = 120_000; // and no leg goes on longer than this
 const LEG_HOLLOW_MS = 15_000; // a leg down in a hollow that hasn't got on in this long is stopped
 const BACK_MOST_MS = 30_000; // how long the climb out of a hollow may go on without getting higher or digging a block
 const OUT_MOST_MS = 300_000; // and how long it may take in all
-const LOOKOUTS = 5;          // spots a climb out looks up from before it digs rock by hand
+const LOOKOUTS = 6;          // spots a climb out looks up from before it digs rock by hand
 const LOOKOUTS_APART = 10;   // and how far apart they are, across
 const OUT_TRIES = 3;         // climbs out of one hollow before the walk goes on from the bottom of it
 const GLANCE_MS = 1000;      // how often the bot takes in the land far off as it walks
@@ -138,7 +138,8 @@ function keepLow(low, here, rim) {
  *   the bot sees far off into the map, as it turns and walks
  * @param {(bot: object, each: () => void) => Promise<unknown>} [options.lookRound] - turns the bot to the ways
  *   it hasn't looked lately, calling `each` at every look; run before the first plan and after a leg that failed
- * @param {(bot: object) => Promise<unknown>} [options.lookUp] - turns the bot round looking up, before a climb out of a hollow
+ * @param {(bot: object) => Promise<unknown>} [options.lookUp] - turns the bot round, looking level and
+ *   then up, for a climb out of a hollow
  * @param {(bot: object) => {health?: number, food?: number, timeOfDay?: number, players?: string[]}} [options.handBack] -
  *   what the bot knows of itself and who is near, as it perceives them; with it, the walk hands the trip back
  *   when that changes for the worse (hand_back.js), and takeHandBack says why
@@ -182,8 +183,9 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             // A climb out of a hollow gets on while it goes higher than it has been, or digs its way (dugOn).
             if (climb && here.y >= climb.highest + 1) Object.assign(climb, { highest: here.y, until: now + backMs });
             if (climb && now >= Math.min(climb.until, climb.end)) {
+                const { goal } = climb;
                 climb = null;
-                bot.pathfinder?.setGoal(null);
+                stopWalk(bot, goal);
             }
             // Where the climb takes the bot down there is the hollow as well: a way it walked to a wall and no further
             // is no way to come back by.
@@ -209,9 +211,10 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             // A hollow is given as long from when the bot went down into it as from when it last got on.
             const hollow = down && now - Math.max(legOn.markAt, legOn.downSince) >= hollowMs;
             if (hollow || now - legOn.markAt >= stillMs || now - legOn.began >= mostMs) {
+                const { goal } = legOn;
                 inHollow = hollow;
                 legOn = null;
-                bot.pathfinder?.setGoal(null);
+                stopWalk(bot, goal);
             }
         },
     });
@@ -228,19 +231,28 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
         trip.hollow ??= { rim: rim.clone(), low: [], tries: 0 };
         trip.hollow.low.push(...low);
     };
+    /** One walk of a climb out, unless the climb has been stopped. Whether the bot got where it was sent. */
+    const climbTo = async goal => {
+        if (!climb) return false;
+        climb.goal = goal;
+        try {
+            await walk(bot, goal);
+            return true;
+        } catch (error) {
+            if (bot.interrupt_code) throw error;
+            return false;
+        }
+    };
     /**
      * Climbs out of the hollow the bot is down in, back to where it came down from or up to other open ground as
      * high. The spots it went through down there are shunned once it is out, so the climb itself pays nothing for
      * them. Not when it isn't out: those spots are the way it came down, and may be the one way up it knows.
      */
-    const tried = async goal => {
-        try { await walk(bot, goal); return true; } catch (error) { if (bot.interrupt_code) throw error; return false; }
-    };
     const climbOut = async hollow => {
         look = true;
         log(bot, 'This way leads down into a hollow with no way on. Going back up to find another.');
         const now = Date.now();
-        climb = { highest: bot.entity.position.y, until: now + backMs, end: now + OUT_MOST_MS };
+        climb = { highest: bot.entity.position.y, until: now + backMs, end: now + OUT_MOST_MS, goal: null };
         bot.on?.('diggingCompleted', dugOn);
         // The climb is the walk's own way out of being stuck, and the bot has stood at the bottom a while by then:
         // the unstuck reflex, which steps a bot off after 20 s still, would stop it.
@@ -255,13 +267,15 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
                 climb.until = Date.now() + backMs;
                 looked.push(bot.entity.position.clone());
                 await lookUp(bot);
-                await tried(out({ onFoot: true }));
-                if (!climb || !downIn() || !(await tried(new GoalLookout(looked, LOOKOUTS_APART)))) break;
+                await climbTo(out({ onFoot: true }));
+                if (!downIn()) break;
+                // The next spot well away from the others, or half as far where it knows of none so far off.
+                if (!(await climbTo(new GoalLookout(looked, LOOKOUTS_APART))) && !(await climbTo(new GoalLookout(looked, LOOKOUTS_APART / 2)))) break;
             }
-            if (climb && downIn()) await walk(bot, out());
+            if (downIn()) await climbTo(out());
         } catch (error) {
-            if (bot.interrupt_code) { noteEnd(bot, 'interrupted', left(), walked); throw error; }
-            // A climb that fell short is judged by where it left the bot.
+            if (bot.interrupt_code) noteEnd(bot, 'interrupted', left(), walked);
+            throw error;
         } finally {
             release();
             climb = null;
@@ -386,7 +400,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
                 aimGround: map.groundOf(aim.tx, aim.tz, { guessed: true }), downSince: null, inTheOpen: !legs.underground?.() };
             inHollow = false;
             let noWayOn = false;    // the leg ended by itself, with no way on that it could find or walk
-            watch.walking(true);
+            watch.walking(true, region);
             try {
                 await walk(bot, region);
             } catch (error) {
