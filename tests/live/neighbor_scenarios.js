@@ -491,15 +491,21 @@ try {
 
     await step('a named cow, a calf, a tamed wolf and a cow on a lead are left alone, and the wild cow is taken', async () => {
         await reset();
-        await stage.clearEntities();
-        // Someone's animals in front of the bot, and a cow like any other behind it.
-        await stage.summonOwned('cow', 3, 70, 4, { name: 'Bessie' });
-        await stage.summonOwned('cow', 0, 70, 5, { young: true });
-        await stage.summonOwned('wolf', -3, 70, 4, { tamed: true });
-        await cmd('setblock -5 70 6 oak_fence');
-        const tied = await stage.summonOwned('cow', -4, 70, 6, { leashedTo: [-5, 70, 6] });
-        await stage.summonOwned('cow', 1, 70, -6);
-        await waitFor(() => alive('cow', 3, 4) && alive('cow', 0, 5) && alive('wolf', -3, 4) && (!tied || alive('cow', -4, 6)) && alive('cow', 1, -6), 8000, () => 'the mobs never came');
+        // Someone's animals in front of the bot, and a cow like any other behind it. An animal can take a few steps
+        // before the console has it stand still, so they are put out again when one isn't where the scene has it.
+        let tied = false;
+        const allThere = () => alive('cow', 3, 4) && alive('cow', 0, 5) && alive('wolf', -3, 4) && (!tied || alive('cow', -4, 6)) && alive('cow', 1, -6);
+        for (let tries = 1; ; tries++) {
+            await stage.clearEntities();
+            await stage.summonOwned('cow', 3, 70, 4, { name: 'Bessie' });
+            await stage.summonOwned('cow', 0, 70, 5, { young: true });
+            await stage.summonOwned('wolf', -3, 70, 4, { tamed: true });
+            await cmd('setblock -5 70 6 oak_fence');
+            tied = await stage.summonOwned('cow', -4, 70, 6, { leashedTo: [-5, 70, 6] });
+            await stage.summonOwned('cow', 1, 70, -6);
+            const there = await waitFor(allThere, 8000, () => 'the mobs never came').then(() => true, error => { if (tries >= 3) throw error; return false; });
+            if (there) break;
+        }
         await delay(1500);
         const why = {
             named: await refusedFor(mobAt('cow', 3, 4)),
