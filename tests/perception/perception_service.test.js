@@ -652,3 +652,9 @@ test('a search that runs out of its time budget is counted and noted in the log,
     assert.equal(warnings.length, 2);
     assert.match(warnings[1], /3 searches cut short since the last note/);
 });
+
+test('before the bot is in the world, it has heard nothing', () => {
+    const { bot, perception } = setup(() => {});
+    bot.entity = null;
+    assert.deepEqual(perception.heard(), []);
+});

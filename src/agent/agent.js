@@ -4,9 +4,10 @@ import { Prompter } from '../models/prompter.js';
 import { initModes } from './modes.js';
 import { initBot } from '../utils/mcdata.js';
 import { escapeSpawnWater } from '../utils/spawn_safety.js';
-import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction } from './commands/index.js';
+import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction, unblockableAmong } from './commands/index.js';
 import { ActionManager } from './action_manager.js';
 import { MemoryBank } from './memory_bank.js';
+import { selfPrompterOf } from './self_prompting/points.js';
 import convoManager from './conversation.js';
 import { handleTranslation, handleEnglishTranslation } from '../utils/translator.js';
 import { keepChatPiecesPlain } from '../utils/text.js';
@@ -23,7 +24,6 @@ import { readByModel } from './turn/result.js';
 import { pushPositionIfMoved } from './topography/service.js';
 import { Feed } from './topography/feed.js';
 import { mapSourceFor } from './memory/index.js';
-import { selfPrompterOf } from './self_prompting/points.js';
 import { offerMessage, sayReply, takeTurn } from './turn/message.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
@@ -97,6 +97,9 @@ export class Agent {
             save_data = this.history.load();
         }
         this.blocked_actions = settings.blocked_actions || [];
+        // The commands are read through this list from here on (commands/index.js), so it holds for a command a
+        // module adds later as well.
+        for (const name of unblockableAmong(this.blocked_actions)) console.warn(`Command ${name} is unblockable`);
 
         // The modules are read before the bot is made: they are set up in the same tick as it, before its plugins load.
         const modules = await listModules();

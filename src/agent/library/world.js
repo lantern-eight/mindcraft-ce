@@ -330,6 +330,16 @@ export function getNearestEntityWhere(bot, predicate, maxDistance=16) {
 }
 
 
+/** Look up a player's server-list entry, preferring an exact name match. */
+export function getPlayerEntry(bot, username, { visibleOnly = false } = {}) {
+    const players = Object.entries(bot.players ?? {}).filter(([, player]) => !visibleOnly || player.entity);
+    const lower = String(username).toLowerCase();
+    const nameOf = ([key, player]) => player.username ?? key;
+    const match = players.find(entry => nameOf(entry) === username)
+        ?? players.find(entry => nameOf(entry).toLowerCase() === lower);
+    return match?.[1] ?? null;
+}
+
 export function getPlayerEntity(bot, username) {
     /**
      * Get a player's entity by name, if that player is near enough for the bot to know where they are.
@@ -339,23 +349,12 @@ export function getPlayerEntity(bot, username) {
      * @example
      * let player = world.getPlayerEntity(bot, 'Steve');
      **/
-    // Names are unique on a server whatever their case, and a model often writes one in another case than the
-    // game's. The name as written is looked for first, and then the same name in any case.
+    // Asked of the entities the bot knows about, so a provider that answers from sight decides who is near.
+    // The name as written is looked for first, and then the same name in any case.
     const players = worldQueries(bot).entities(bot).filter(entity => entity.type === 'player');
     const lower = String(username).toLowerCase();
     return players.find(entity => entity.username === username)
         ?? players.find(entity => entity.username?.toLowerCase() === lower) ?? null;
-}
-
-
-/** Look up a player's server-list entry, preferring an exact name match. */
-export function getPlayerEntry(bot, username, { visibleOnly = false } = {}) {
-    const players = Object.entries(bot.players ?? {}).filter(([, player]) => !visibleOnly || player.entity);
-    const lower = String(username).toLowerCase();
-    const nameOf = ([key, player]) => player.username ?? key;
-    const match = players.find(entry => nameOf(entry) === username)
-        ?? players.find(entry => nameOf(entry).toLowerCase() === lower);
-    return match?.[1] ?? null;
 }
 
 

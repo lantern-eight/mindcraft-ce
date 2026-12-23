@@ -31,6 +31,8 @@ const held = entry => {
 // Fork hook (docs/core-hooks.md, 64): a command the agent's `blocked_actions` names is left out wherever its
 // commands are read, whoever adds it and whenever.
 const UNBLOCKABLE = new Set(['!stop', '!stats', '!inventory', '!goal']);
+/** The names among these that `blocked_actions` cannot block: the agent says so at its start. */
+export const unblockableAmong = names => names.filter(name => UNBLOCKABLE.has(name));
 const blocked = (agent, name) => !UNBLOCKABLE.has(name) && (agent?.blocked_actions ?? []).includes(name);
 
 /**
