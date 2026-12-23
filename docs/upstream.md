@@ -1,7 +1,7 @@
 # Offered Upstream
 
-Fixes this fork has made to Mindcraft-CE's code and offered back. Each one is already on `main`, so this fork
-doesn't wait on them. When one is merged upstream, the next merge of Mindcraft-CE's code brings a change this
+Fixes this fork has made to Mindcraft-CE's code and offered back. Each one is already on `main`, unless its line
+says otherwise, so this fork doesn't wait on them. When one is merged upstream, the next merge of Mindcraft-CE's code brings a change this
 fork already has, and goes in cleanly. Each pull request says why the fix is needed and how it was tested.
 
 How a fix is made and offered is in [AGENTS.md](../AGENTS.md), "Fixes to Inherited Code".
@@ -17,13 +17,16 @@ holds the fix and nothing else.
 
 | Pull request | Fix |
 |---|---|
-| [#264](https://github.com/mindcraft-ce/mindcraft-ce/pull/264) | The pathfinder patch opens every door, trapdoor and fence gate a hand opens, found by name, not only those in the pathfinder's `interactable.json`, which leaves out the newer woods and copper: a bot dug through a cherry or bamboo door instead of clicking it open |
+| [#264](https://github.com/mindcraft-ce/mindcraft-ce/pull/264) | The pathfinder patch opens every door, trapdoor and fence gate a hand opens, found by name, not only those in the pathfinder's `interactable.json`, which leaves out the newer woods and copper: a bot dug through a cherry or bamboo door instead of clicking it open. **Merged 2026-12-19**, after the last commit this fork has merged |
+| [#280](https://github.com/mindcraft-ce/mindcraft-ce/pull/280) | `!goal` as a module on Mindcraft-CE's framework, with four fixes: `!stfu` stops a goal that waits on a chat with another bot, a waiting goal survives a restart, an empty `!goal("")` is refused, and a command that can't be blocked stays in the command docs. **Not on `main`:** it is built on code this fork hasn't merged yet |
+| [#281](https://github.com/mindcraft-ce/mindcraft-ce/pull/281) | `!attack zombie 3` means three zombies, and a command named inside a sentence isn't run; generated code can declare a `bot` of its own; `moveAway` and fleeing say truly whether the bot got away; a failed save after a Brain's task doesn't end the process. **Not on `main`:** most of it mends changes this fork hasn't merged yet |
 | [#282](https://github.com/mindcraft-ce/mindcraft-ce/pull/282) | The watchdog, settings and pickup tests wait for what they check: some failed every time on a machine that drops a connection to a closed port, and one now and then on a busy one |
 | [#283](https://github.com/mindcraft-ce/mindcraft-ce/pull/283) | The end of a conversation between bots reaches the other bot, however each calls its tools, and asks no model: a forgotten bot went on asking its model for an answer. Also a third bot turned away each time, a conversation taken up after a restart, and a failed request said to people and not to the other bot |
 | [#284](https://github.com/mindcraft-ce/mindcraft-ce/pull/284) | A model's stop halts the bot and doesn't drop what a player asked for, a stopped follow doesn't start again, and a Brain is given everything said in a row |
 | [#285](https://github.com/mindcraft-ce/mindcraft-ce/pull/285) | A model on text commands goes on with its answer after its own `!stop`; answers begun earlier still end |
 | [#286](https://github.com/mindcraft-ce/mindcraft-ce/pull/286) | `placeBlock` steps back from the spot on foot, without digging or building, and a skill that walks with limits of its own puts the pathfinder's movements back |
 | [#287](https://github.com/mindcraft-ce/mindcraft-ce/pull/287) | Collecting water fills a bucket at a pond, where every source has more water beside it |
+| [#288](https://github.com/mindcraft-ce/mindcraft-ce/pull/288) | The search for a way to a mob or an item goes by how far it has looked, not by the clock alone: on a busy computer its 100 ms ran out before it got going, and a zombie a few steps away counted as out of reach |
 
 ## Libraries
 
@@ -34,11 +37,14 @@ change it carries, its pull request upstream and that pull request's state. How 
 
 | Library | Its offers |
 |---|---|
-| mineflayer, and the Bedrock adapter (Pix3lPirat3/mineflayer) | [FORK.md](https://github.com/lantern-eight/mineflayer/blob/integration/FORK.md) |
+| mineflayer, its 26.4 branch (VolmitSoftware/mineflayer), and the Bedrock adapter (Pix3lPirat3/mineflayer) | [FORK.md](https://github.com/lantern-eight/mineflayer/blob/integration/FORK.md) |
 | mineflayer-pathfinder | [FORK.md](https://github.com/lantern-eight/mineflayer-pathfinder/blob/integration/FORK.md) |
+| minecraft-protocol's 26.4 branch (VolmitSoftware/node-minecraft-protocol) | [FORK.md](https://github.com/lantern-eight/node-minecraft-protocol/blob/integration/FORK.md) |
 | minecraft-data | [FORK.md](https://github.com/lantern-eight/minecraft-data/blob/integration/FORK.md) |
 | prismarine-physics, and the Bedrock physics (Pix3lPirat3/prismarine-physics) | [FORK.md](https://github.com/lantern-eight/prismarine-physics/blob/integration/FORK.md) |
 | prismarine-block | [FORK.md](https://github.com/lantern-eight/prismarine-block/blob/integration/FORK.md) |
+| prismarine-chunk's Bedrock branch (Pix3lPirat3/prismarine-chunk) | [FORK.md](https://github.com/lantern-eight/prismarine-chunk/blob/integration/FORK.md) |
+| prismarine-registry's Bedrock branch (mc-zuri/prismarine-registry) | [FORK.md](https://github.com/lantern-eight/prismarine-registry/blob/integration/FORK.md) |
 | bedrock-protocol | [FORK.md](https://github.com/lantern-eight/bedrock-protocol/blob/integration/FORK.md) |
 
 One library this fork doesn't use has a report of its own: [nxg-org/mineflayer-util-plugin#109](https://github.com/nxg-org/mineflayer-util-plugin/pull/109),
