@@ -18,6 +18,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   (`src/agent/topography/chunk_source.js`) says which chunks a map feed is made on, and a module answers `MAP_SOURCE` to
   supply them. World memory's handle no longer has `onPerception`: ask the `PERCEPTION` slot.
   ([`docs/framework.md`](docs/framework.md))
+- **For code built on this fork: more of what the features reached round the framework for is a point of it.** What the
+  pathfinder asks as it plans a route is asked at `src/agent/library/route_search.js`, which replaces `place_costs.js`:
+  `addPlaceCosts` takes a module's `ctx`, and no module patches the pathfinder's class. The bot's legs are asked for with
+  `fairLegsOf(bot)` from `src/agent/legs/points.js`. A chest window's `withdraw` and `deposit` are pipelines.
+  `agent.routing` and `agent.threatReflexes` are gone: `routingOf(agent)` (`src/agent/corridor/install.js`) and the
+  module's handle hold what they did. ([`docs/framework.md`](docs/framework.md))
 
 ## [3.0.0] - 2026-12-23
 

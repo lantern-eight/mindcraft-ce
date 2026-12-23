@@ -30,9 +30,10 @@
 //     goes through it, and the window it hands back asks before items go out or in, as do the bot's lower calls
 //     that move items in a window (a slot clicked, a transfer, a move). Opening and looking are never refused.
 import {
-    ACTIVATE_BLOCK, ACTIVATE_ITEM, ATTACK, CHASE, CLICK_WINDOW, DEACTIVATE_ITEM, DIG, MOVE_SLOT_ITEM, OPEN_BLOCK,
-    PLACE_BLOCK, PLACE_BLOCK_WITH_OPTIONS, PUT_AWAY, PUT_SELECTED_ITEM_RANGE, TRANSFER,
+    ACTIVATE_BLOCK, ACTIVATE_ITEM, ATTACK, CHASE, CLICK_WINDOW, DEACTIVATE_ITEM, DEPOSIT, DIG, MOVE_SLOT_ITEM, OPEN_BLOCK,
+    PLACE_BLOCK, PLACE_BLOCK_WITH_OPTIONS, PUT_AWAY, PUT_SELECTED_ITEM_RANGE, TRANSFER, WITHDRAW,
 } from '../body/points.js';
+import { runWindowMoves } from '../body/windows.js';
 import { takeTrust } from '../library/chest_rule.js';
 import { ROUTE_DIG } from '../library/route_search.js';
 import { editionOf } from '../edition/index.js';
@@ -276,8 +277,8 @@ export function guardHazards(ctx, rule) {
  */
 export function guardChests(ctx, rule) {
     const { bot } = ctx;
-    // The chest each window stands open on, or null when nothing is asked about it. A window is wrapped once,
-    // and follows whichever chest it was last handed out for.
+    // The chest each window stands open on, or null when nothing is asked about it: whichever it was last handed out
+    // for.
     const windows = new WeakMap();
     const refused = (way, text) => Object.assign(
         new Error(`${way === 'take' ? 'Taking from' : 'Putting into'} the chest refused: ${text}`), { code: 'good_neighbor', reason: 'chest' });
@@ -304,8 +305,10 @@ export function guardChests(ctx, rule) {
         if (!held) return ['take'];
         return there && there.type !== held.type ? ['take', 'put'] : ['put'];
     };
-    // Each lower call, and what it reads as: the window it moves items in, and the ways it moves them.
-    const lowerCalls = [
+    // Each call that moves items, and what it reads as: the window it moves them in, and the ways it does.
+    const moves = [
+        [WITHDRAW, window => [window, ['take']]],
+        [DEPOSIT, window => [window, ['put']]],
         [CLICK_WINDOW, (slot, button, mode) => [bot.currentWindow, clickWays(bot.currentWindow, slot, mode)]],
         [TRANSFER, (options = {}) => {
             const window = options.window ?? bot.currentWindow;
@@ -315,7 +318,7 @@ export function guardChests(ctx, rule) {
         [PUT_AWAY, slot => [bot.currentWindow, ways(bot.currentWindow, { from: slot })]],
         [PUT_SELECTED_ITEM_RANGE, (start, end, window) => [window ?? bot.currentWindow, ways(window ?? bot.currentWindow, { to: start })]],
     ];
-    for (const [point, read] of lowerCalls) {
+    for (const [point, read] of moves) {
         ctx.intercept(point, 'protect', (next, ...args) => {
             check(...read(...args));
             return next(...args);
@@ -325,19 +328,8 @@ export function guardChests(ctx, rule) {
         const own = takeTrust(block);
         const window = await next(block, ...rest);
         if (!window || typeof window !== 'object') return window;
-        const wrapped = windows.has(window);
         windows.set(window, own ? null : block);
-        if (wrapped) return window;
-        for (const [method, way] of [['withdraw', 'take'], ['deposit', 'put']]) {
-            const move = window[method];
-            if (typeof move !== 'function') continue;
-            window[method] = async function (...args) {
-                const chest = windows.get(window);
-                const text = chest ? rule.refusal(chest, way) : null;
-                if (text) throw refused(way, text);
-                return move.apply(this, args);
-            };
-        }
+        runWindowMoves(bot, window);
         return window;
     });
 }
