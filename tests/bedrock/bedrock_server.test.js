@@ -33,6 +33,11 @@ test('a throwaway server can make the routing land instead', () => {
     assert.equal(env.VIEW_DISTANCE, '10');
 });
 
+test('a throwaway server is held to the processors a slow run gives it, and to none otherwise', () => {
+    assert.deepEqual(valuesOf(containerArgs({ name: 'n', port: 24000, owner: 'host:1', cpus: '3' }), '--cpuset-cpus'), ['3']);
+    assert.deepEqual(valuesOf(containerArgs({ name: 'n', port: 24000, owner: 'host:1', cpus: undefined }), '--cpuset-cpus'), []);
+});
+
 test('a throwaway server listens on its own two ports, on this machine only', () => {
     const env = envOf(args);
     assert.equal(env.SERVER_PORT, '24000');

@@ -58,6 +58,7 @@ const entityOf = kind => kind.split(' ')[0];
 const NAMED_ROUNDS = [
     { name: '1 frostbite', mobs: [['frostbite', 7, 0]], named: true },
     { name: '1 frostbite with ice balls', mobs: [['frostbite with ice balls', 7, 0]], named: true },
+    { name: '2 frostbites with ice balls', mobs: [['frostbite with ice balls', 7, -3], ['frostbite with ice balls', 7, 3]], named: true },
 ];
 // The kits, as Java's console gives them (the names are arena_meter.js's).
 const KITS = [

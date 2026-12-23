@@ -12,6 +12,7 @@ import { keepChatPiecesPlain } from '../utils/text.js';
 import { addBrowserViewer } from './vision/browser_viewer.js';
 import { serverProxy, sendOutputToServer } from './mindserver_proxy.js';
 import settings from './settings.js';
+import { isFailureReply } from '../models/failure_replies.js';
 import { speak } from './speak.js';
 import { AgentSystem } from './agents/system.js';
 import { DecisionService } from './decisions.js';
@@ -31,6 +32,10 @@ export function skinCommand(profile) {
 
 export class Agent {
     legacyStopGeneration = 0;
+    // Answers on text commands run side by side, numbered as they begin. A model's !stop ends those that began
+    // before its own.
+    legacyTurns = 0;
+    legacyStoppedBefore = 0;
     // Where Cartography's map feed takes its chunks from (the `source` option in topography/feed.js).
     // Set before start(); null keeps the default, the columns the server has sent the bot.
     feedSource = null;
@@ -38,8 +43,8 @@ export class Agent {
     prompting = 0;
     // Player messages come in through receiveMessage, one at a time and in order (intake is the chain that
     // keeps that order). Chat said within settings.listen_cooldown of the first message is answered once,
-    // for the last message (waiting_answer); a stop or a typed command bumps player_message_generation and
-    // cancels that answer.
+    // for all of it (waiting_answer); a command run by a player or the MindServer page bumps
+    // player_message_generation and cancels that answer.
     intake = Promise.resolve();
     waiting_answer = null;
     player_message_timer = null;
@@ -222,7 +227,8 @@ export class Agent {
         if (last_sender && convoManager.otherAgentInGame(last_sender)) {
             const msg_package = {
                 message: `You have restarted and this message is auto-generated. Continue the conversation with me.`,
-                start: true
+                start: true,
+                resumed: true
             };
             convoManager.receiveFromBot(last_sender, msg_package);
         }
@@ -346,7 +352,8 @@ export class Agent {
         const self_prompt = source === 'system' || source === this.name;
         const from_other_bot = convoManager.isOtherAgent(source);
 
-        const checkInterrupt = () => legacyStopGeneration !== this.legacyStopGeneration ||
+        const turn = ++this.legacyTurns;
+        const checkInterrupt = () => legacyStopGeneration !== this.legacyStopGeneration || turn < this.legacyStoppedBefore ||
             selfPrompterOf(this).shouldInterrupt(self_prompt) || this.shut_up || convoManager.responseScheduledFor(source);
 
         if (!self_prompt && selfPrompterOf(this).isActive()) // message is from user during self-prompting
@@ -359,6 +366,7 @@ export class Agent {
                 this.prompting = Math.max(0, this.prompting - 1);
             }
         }
+        let just_stopped = false;
         for (let i=0; i<max_responses; i++) {
             if (checkInterrupt()) break;
             let history = this.history.getHistory();
@@ -411,8 +419,14 @@ export class Agent {
                         this.routeResponse(source, pre_message);
                 }
 
-                // Stop this command chain as well as any legacy turn awaiting a reply.
-                if (command_name === '!stop') this.legacyStopGeneration++;
+                // A model's stop halts the bot and ends the answers begun before this one, which would go on with
+                // what was stopped. This one goes on: the stop may be the first half of what was asked. A model
+                // that only says stop once more has nothing to add.
+                if (command_name === '!stop') {
+                    if (just_stopped) break;
+                    this.legacyStoppedBefore = Math.max(this.legacyStoppedBefore, turn);
+                }
+                just_stopped = command_name === '!stop';
                 let execute_res = await executeCommand(this, res);
 
                 console.log('Agent executed:', command_name, 'and got:', execute_res);
@@ -425,7 +439,10 @@ export class Agent {
             }
             else { // conversation response
                 await this.history.add(this.name, res);
-                this.routeResponse(source, res);
+                // A failed request is said in open chat, for people to see. Told to another bot it would be answered,
+                // and two bots whose requests fail would tell each other so without end.
+                if (isFailureReply(res) && this.botListening(source)) this.openChat(res);
+                else this.routeResponse(source, res);
                 this.history.save();
                 break;
             }
@@ -484,18 +501,23 @@ export class Agent {
         return sayReply(this, this._routeReply, to_player, message);
     }
 
-    async _routeResponse(to_player, message) {
-        if (this.shut_up) return null;
+    /** The bot that hears what is said in answer to `to_player`, when that is one it is in conversation with; else null. */
+    botListening(to_player) {
         let self_prompt = to_player === 'system' || to_player === this.name;
         if (self_prompt && this.last_sender) {
             // this is for when the agent is prompted by system while still in conversation
             // so it can respond to events like death but be routed back to the last sender
             to_player = this.last_sender;
         }
+        return convoManager.isOtherAgent(to_player) && convoManager.inConversation(to_player) ? to_player : null;
+    }
 
-        if (convoManager.isOtherAgent(to_player) && convoManager.inConversation(to_player)) {
+    async _routeResponse(to_player, message) {
+        if (this.shut_up) return null;
+        const bot = this.botListening(to_player);
+        if (bot) {
             // if we're in an ongoing conversation with the other bot, send the response to it
-            convoManager.sendToBot(to_player, message);
+            convoManager.sendToBot(bot, message);
             return 'bot';
         }
         // otherwise, use open chat
@@ -551,11 +573,13 @@ export class Agent {
     /**
      * The one way in for what players say: in-game chat, whispers, and chat sent from the MindServer page.
      * Each message passes here once, in the order it was said: translated, then offered to the modules
-     * (MESSAGE, turn/points.js), where one may take it, and it goes no further. A typed !command runs at once.
+     * (MESSAGE, turn/points.js), where one may take it, and it goes no further. A typed !command runs at once,
+     * and so does a plain "stop" on native tools, which needs no model.
      * Other chat goes into history at once, and the listen_cooldown only decides when the model answers:
      * settings.listen_cooldown milliseconds after the first message, once, for everything said in that time.
-     * A command or a stop from any route cancels an answer still waiting (cancelWaitingAnswer), so an older
-     * message is never answered after a newer command such as !stop; what was said stays in history.
+     * A command from a player or the MindServer page cancels an answer still waiting (cancelWaitingAnswer), so an
+     * older message is never answered after a newer command such as !stop; what was said stays in history. A stop
+     * the model runs cancels nothing: the message waiting came after the one the model is at work on.
      * @returns {Promise<any>} settles once the message is handled; for a command, once it has run.
      */
     async receiveMessage(source, message) {
@@ -576,10 +600,18 @@ export class Agent {
         }
         console.log('received message from', source, ':', message);
         this.storeMessage(source, message);
+        if (this.agentSystem?.isPlainStop(message)) {
+            this.cancelWaitingAnswer();
+            return await this.answerMessage(source, message);
+        }
         const cooldown = settings.listen_cooldown ?? 1000;
         if (!(cooldown > 0)) return await this.answerMessage(source, message);
 
-        this.waiting_answer = { source, message };
+        // History has every line, but a Brain reads only the message it is given, so it is given them all. The
+        // answer goes to who spoke last; what someone else said has their name before it.
+        const said = this.waiting_answer?.said ?? [];
+        said.push({ source, message });
+        this.waiting_answer = { source, said };
         if (this.player_message_timer) return;
         const generation = this.player_message_generation;
         this.player_message_timer = setTimeout(() => {
@@ -587,7 +619,8 @@ export class Agent {
             const waiting = this.waiting_answer;
             this.waiting_answer = null;
             if (!waiting || generation !== this.player_message_generation) return;
-            this.answerMessage(waiting.source, waiting.message)
+            this.answerMessage(waiting.source, waiting.said.map(line =>
+                line.source === waiting.source ? line.message : `${line.source}: ${line.message}`).join('\n'))
                 .catch(error => console.error('Error handling message:', error));
         }, cooldown);
     }

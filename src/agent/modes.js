@@ -86,7 +86,7 @@ const modes_list = [
             let blockAbove = localBlock(bot, bot.entity.position.offset(0, 1, 0));
             if (!block) block = {name: 'air'}; // hacky fix when blocks are not loaded
             if (!blockAbove) blockAbove = {name: 'air'};
-            // Water, lava and fire by their Java names (edition seam): Bedrock's spreading water is "flowing_water".
+            // Water, lava and fire by their Java names (edition seam), by either name its game data has.
             const here = mc.javaNameOf(block.name), above = mc.javaNameOf(blockAbove.name);
             // water is also every waterlogged block: a flooded cave is full of glow lichen, and a bot with its head in
             // one was taken to be in the air, by this mode and by swimToSurface, and drowned with nothing done about it

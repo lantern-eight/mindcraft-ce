@@ -34,7 +34,7 @@ const MAX_DISTANCE = 48;
 // `evocation_illager`, a zombified piglin `zombie_pigman`, and has a second zombie villager.
 export const GROUPS = {
     zombies: ['zombie', 'husk', 'drowned', 'frostbite', 'zombie_villager', 'zombie_villager_v2'],
-    skeletons: ['skeleton', 'stray', 'bogged'],
+    skeletons: ['skeleton', 'stray', 'bogged', 'parched'],
     spiders: ['spider', 'cave_spider'],
     creepers: ['creeper'],
     endermen: ['enderman'],

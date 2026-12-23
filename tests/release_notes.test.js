@@ -62,6 +62,21 @@ test('a tag of a line of its own names the same version as the main line\'s tag'
         releaseNotes('v1.2.0-bedrock.1.3.0', MAIN));
 });
 
+test('a two-part version\'s Bedrock pins follow under their own heading, and are all the notes of a release of those alone', () => {
+    const changelogs = ['../CHANGELOG.md', '../CHANGELOG-bedrock.md'].map(file => readFileSync(new URL(file, import.meta.url), 'utf8'));
+    // released with both: the notes of 1.5.0 and the pins that came with it
+    const both = releaseNotes('framework-v1.5.0-bedrock.1.5.0', ...changelogs);
+    const [notes, pins] = both.split('## Bedrock library pins\n\n');
+    assert.ok(notes.startsWith(unwrap(sectionOf(changelogs[0], '1.5.0-bedrock.1.5.0'))));
+    assert.ok(pins.startsWith(unwrap(sectionOf(changelogs[1], '1.5.0-bedrock.1.5.0'))));
+    assert.match(both, /\*\*Full changelog:\*\* \S+\n$/);
+    // released alone, as the main line did now and then
+    const alone = releaseNotes('v1.9.0-bedrock.1.10.2', MAIN, '## [1.9.0-bedrock.1.10.2] - 2026-10-01\n\nPins alone.\n');
+    assert.equal(alone, '## Bedrock library pins\n\nPins alone.\n');
+    // a plain version has one changelog
+    assert.equal(releaseNotes('v2.0.0', MAIN, '## [2.0.0] - 2026-12-12\n\nNot this.\n'), releaseNotes('v2.0.0', MAIN));
+});
+
 test('a version with no section has no notes: nothing is published empty', () => {
     assert.equal(releaseNotes('v9.9.9', MAIN), null);
     assert.equal(sectionOf(MAIN, '1.2.0'), null, 'a version is matched whole, not by its start');

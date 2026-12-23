@@ -566,7 +566,7 @@ try {
     // says what its light does; set down under that icicle with nothing to do, the bot moves out from under it.
     await step('torches: none where its light would bring an icicle down, one where the icicles hold, a torch it is told to place comes with a warning, and it steps out from under the lit icicle', async () => {
         const Z = 420;
-        const hang = (x, z) => [`setblock ${x} ${G + 4} ${z} ${stage.block('icicle', { vertical_direction: 'down', thickness: 'frustum' })}`,
+        const hang = (x, z) => [`setblock ${x} ${G + 4} ${z} ${stage.block('icicle', { vertical_direction: 'down', thickness: 'frustum', attached: true })}`,
             `setblock ${x} ${G + 3} ${z} ${stage.block('icicle', { vertical_direction: 'down', thickness: 'tip' })}`];
         await build(4, Z - 6, 20, Z + 6, [`fill 4 ${G - 1} ${Z - 6} 20 ${G - 1} ${Z + 6} stone`, `fill 4 ${G + 5} ${Z - 6} 20 ${G + 5} ${Z + 6} packed_ice`, ...hang(15, Z)]);
         await ready(10, Z);
@@ -610,7 +610,7 @@ try {
         const off = () => Math.hypot(bot.entity.position.x - 15.5, bot.entity.position.z - (Z + 4.5));
         await delay(600);
         // what the bot knows of the cells over its head, for a failure: the icicle is out of its view there
-        const overhead = () => [1, 2, 3, 4, 5].map(dy => { const b = worldQueries().believedAt(bot, new Vec3(15, G + dy, Z + 4)); return b ? `${b.name}${b.rememberedAt === undefined ? '' : '(remembered)'}` : 'unknown'; }).join(' ');
+        const overhead = () => [1, 2, 3, 4, 5].map(dy => { const b = worldQueries(bot).believedAt(bot, new Vec3(15, G + dy, Z + 4)); return b ? `${b.name}${b.rememberedAt === undefined ? '' : '(remembered)'}` : 'unknown'; }).join(' ');
         await waitFor(() => off() >= 1.5 && !agent.actions.executing, 15000, () => `still ${round1(off())} from under it, over its head ${overhead()}, lit ${JSON.stringify(litIcicleOver(bot))}, idle ${agent.isIdle()}, the torch ${rawName(13, G, Z + 4)}, said ${JSON.stringify(said)}: ${bot.modes.behavior_log.trim().split('\n').slice(-3).join(' | ')}`);
         const outcome = { held, lit, told: { placed, at: rawName(13, G, Z + 4), said }, steppedOut: { off: round1(off()), log: bot.modes.behavior_log.trim().split('\n').slice(-2) } };
         await after();

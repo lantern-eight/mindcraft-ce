@@ -19,7 +19,7 @@
 // pickup has looked and found nothing.
 import pf from 'mineflayer-pathfinder';
 import { Vec3 } from 'vec3';
-import { cancellable } from '../action_context.js';
+import { cancellable, keepMovements } from '../action_context.js';
 import * as world from '../library/world.js';
 import { lookAround, looksOf } from '../perception/look_around.js';
 
@@ -97,7 +97,7 @@ export async function lookForMissingDrop(bot, cell, { scattered = false, seesIte
     // the feet dropped its item onto open ground, which the look has already shown.
     const goal = new GoalBesideCell(cell);
     if (above || goal.isEnd(feet)) return true;
-    const previous = bot.pathfinder.movements;
+    const putBack = keepMovements(bot);
     bot.pathfinder.setMovements(walkingMoves(bot));
     try {
         await cancellable(bot, () => bot.pathfinder.goto(goal), WALK_MS, () => bot.pathfinder.setGoal(null));
@@ -105,7 +105,7 @@ export async function lookForMissingDrop(bot, cell, { scattered = false, seesIte
         if (bot.interrupt_code) throw error;
         // No way over, or not in time: the look from here is all a player would manage too.
     } finally {
-        if (previous) bot.pathfinder.setMovements(previous);
+        putBack();
     }
     if (!bot.interrupt_code) await lookAtFloor();
     return true;
@@ -120,7 +120,7 @@ async function walkRound(bot, ground, { screen, seesItemNear, holdMs, walkingMov
     const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => ({ x: ground.x + dx, y: ground.y, z: ground.z + dz }))
         .filter(side => side.x !== feet.x || side.z !== feet.z)
         .sort((a, b) => Math.hypot(a.x - feet.x, a.z - feet.z) - Math.hypot(b.x - feet.x, b.z - feet.z));
-    const previous = bot.pathfinder.movements;
+    const putBack = keepMovements(bot);
     let walked = false;
     try {
         for (const side of sides) {
@@ -137,7 +137,7 @@ async function walkRound(bot, ground, { screen, seesItemNear, holdMs, walkingMov
             if (bot.interrupt_code || seesItemNear(bot, ground)) break;
         }
     } finally {
-        if (previous) bot.pathfinder.setMovements(previous);
+        putBack();
     }
     return walked;
 }

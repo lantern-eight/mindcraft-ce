@@ -9,6 +9,10 @@ import {History} from '../src/agent/history.js';
 import {Goals} from '../src/agent/goals/goals.js';
 import {getCommand} from '../src/agent/commands/index.js';
 import {setSettings} from '../src/agent/settings.js';
+import {ActionManager} from '../src/agent/action_manager.js';
+import {SelfPrompter} from '../src/agent/self_prompter.js';
+import {SELF_PROMPTER} from '../src/agent/self_prompting/points.js';
+import {answer} from './helpers/slots.js';
 import {Replay} from '../src/models/replay.js';
 import {writeFileSync} from 'node:fs';
 
@@ -67,6 +71,47 @@ test('a plain stop cancels immediately without invoking the Brain or an optional
     const {system,agent,counts,said}=setup(t);
     agent.decisions={enabled:true,triage:()=>{throw new Error('Stop must bypass classification');}};
     await system.handleMessage('Player','stop');assert.equal(counts().brainCalls,0);assert.equal(counts().stops,1);assert.equal(said[0][1],'Stopped.');
+});
+test('nothing that was stopped starts again by itself: a follow to pick up when idle, or a goal',async t=>{
+    // What a player says, and what the Brain does in answer to a longer message.
+    const ways={plain:['stop',[]],'the Brain':['Never mind that now, thanks.',[turn(call('stopTask'),call('say',{message:'Stopped.'}))]],
+        'a new job':['Mine iron instead',[turn(call('directTask',{objective:'Mine iron',replace:true}))]]};
+    for(const [way,[message,brain]] of Object.entries(ways)) {
+        const {system,agent,said}=setup(t,brain,[turn(call('taskDone',{summary:'Mined'}))]);
+        Object.assign(agent,{clearBotLogs:()=>{},requestInterrupt:()=>{}});agent.actions=new ActionManager(agent);
+        let follows=0;
+        system.task.performTask=()=>agent.actions.runAction('action:followPlayer',()=>{follows++;return new Promise(()=>{});},{resume:true}).then(()=>({work_done:false}));
+        await system.startDirective({objective:'Follow the player'},'Player');await settle();assert.equal(follows,1);
+        delete system.task.performTask;
+        await system.handleMessage('Player',message);await system.activeTask;
+        agent.actions.resumeAction();await settle();
+        assert.equal(follows,1,`stopped by ${way}`);
+        if(way!=='a new job') assert.deepEqual(said.map(s=>s[1]),['Stopped.']);
+    }
+});
+test('a plain stop ends a goal the bot prompts itself with, active or paused',async t=>{
+    for(const pause of [false,true]) {
+        const {system,agent,counts}=setup(t);agent.prompter.use_brain=false;
+        agent.prompter.promptTools=()=>new Promise(()=>{});
+        agent.handleMessage=(source,message,max,onResult)=>system.handleMessage(source,message,()=>false,8,onResult);
+        const goal=new SelfPrompter(agent);answer(agent,SELF_PROMPTER,goal);goal.handleUserPromptedCmd=()=>{};
+        if(pause) goal.setPromptPaused('build a house');else goal.start('build a house');
+        await settle();
+        await system.handleMessage('Player','stop');
+        assert.equal(goal.isStopped(),true);assert.equal(counts().stops,1);
+    }
+});
+test('after the Brain stops a task, a note does not bring back an older one, and the next starts without the old notes',async t=>{
+    const {system}=setup(t);const started=[];let finish;
+    system.task.performTask=objective=>{started.push(objective);return new Promise(resolve=>{finish=resolve;});};
+    await system.startDirective({objective:'Gather wood'},'Player');finish({work_done:true});await system.activeTask;
+    await system.startDirective({objective:'Mine iron'},'Player');
+    await system.apply(call('injectNote',{note:'Use the stone pickaxe'}),'Player');
+    await system.apply(call('stopTask'),'Player');finish({work_done:false});await system.activeTask;
+    assert.deepEqual([system.lastDirective.objective,system.lastDirective.outcome],['Mine iron','stopped']);
+    assert.deepEqual(system.queue.drain(),[]);
+    await system.apply(call('injectNote',{note:'The player is at the spawn'}),'Player');
+    assert.deepEqual(started,['Gather wood','Mine iron']);
 });
 test('decision triage ignores confident unrelated chat and uncertainty falls back to Brain',async t=>{
     const {system,agent,counts}=setup(t,[turn(call('wait'))]);

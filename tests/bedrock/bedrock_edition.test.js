@@ -165,6 +165,17 @@ test('a Bedrock shooter shows no bow drawn, only a crossbow charged or a blaze o
     assert.equal(bedrockEdition.isDrawing(null, shooter('pillager', { charged: true }), at), true, 'a crossbow charged');
     assert.equal(bedrockEdition.isDrawing(null, shooter('blaze', { charge_attack: true }), at), true);
     assert.equal(bedrockEdition.isDrawing(null, null, at), false);
+    // A frostbite throwing holds its ice balls up at its target all the while, and turns to its hands close by.
+    const frostbite = (throwing, held = 'ice_ball') => ({ name: 'frostbite', position: { x: 0, y: 64, z: 0 }, yaw: 0, headYaw: 0,
+        heldItem: held && { name: held }, metadata: { flags: {}, flags_extended: { facing_target_to_range_attack: throwing } } });
+    assert.equal(bedrockEdition.isAiming(null, frostbite(true), at), true);
+    assert.equal(bedrockEdition.isDrawing(null, frostbite(true), at), true);
+    assert.equal(bedrockEdition.isAiming(null, frostbite(false), at), false, 'fighting by hand, facing the bot');
+    assert.equal(bedrockEdition.isDrawing(null, frostbite(false), at), false);
+    assert.equal(bedrockEdition.isAggressive(null, frostbite(false)), true, 'it attacks any player it sees');
+    assert.deepEqual(bedrockEdition.throwBand(frostbite(true)), { within: 3, until: 5 });
+    assert.equal(bedrockEdition.throwBand(frostbite(false, null)), null, 'nothing to throw');
+    assert.equal(bedrockEdition.throwBand(shooter('skeleton')), null);
 });
 
 test('a Bedrock archer shoots on a fixed beat, quicker on hard, as the game\'s own behavior files give it', () => {
@@ -172,6 +183,7 @@ test('a Bedrock archer shoots on a fixed beat, quicker on hard, as the game\'s o
     assert.equal(bedrockEdition.shotBeatMs('skeleton', 'easy'), 3000);
     assert.equal(bedrockEdition.shotBeatMs('skeleton', 'hard'), 2000);
     assert.equal(bedrockEdition.shotBeatMs('stray', 'normal'), 3000);
+    assert.equal(bedrockEdition.shotBeatMs('parched', 'normal'), 3500);
     assert.equal(bedrockEdition.shotBeatMs('bogged', 'normal'), 3500);
     assert.equal(bedrockEdition.shotBeatMs('bogged', 'hard'), 2500);
     assert.equal(bedrockEdition.shotBeatMs('pillager', 'normal'), null, 'a crossbow is loaded, not on a beat');
@@ -295,6 +307,10 @@ test('Bedrock smelts in furnaces, blast furnaces and smokers, as Java does', () 
 test('a survival player on Bedrock reaches half a block farther to a block than on Java, and as far to a mob', () => {
     // The keyboard, mouse and controller reach. A touch screen reaches a block 6 away; the bot is held to 5.
     assert.deepEqual(bedrockEdition.survivalReach(), { blocks: 5, entities: 3 });
+});
+
+test('a Bedrock server moves the player itself', () => {
+    assert.equal(bedrockEdition.serverMovesPlayer(), true);
 });
 
 test('Bedrock daylight is worked out from the blocks over a cell, as the game does on the player\'s device', { skip: needsBedrockLibraries }, () => {
@@ -428,6 +444,10 @@ test('a spike hangs on Bedrock when its `hanging` says so, read from the game da
     assert.equal(bedrockEdition.hangs(block('pointed_dripstone', { hanging: true })), true);
     assert.equal(bedrockEdition.hangs(block('stone')), false);
     assert.equal(bedrockEdition.hangs(null), false);
+    assert.equal(bedrockEdition.holdsToRoof(block('icicle', { hanging: 1, attached_bit: 1 })), true);
+    assert.equal(bedrockEdition.holdsToRoof(block('icicle', { hanging: 1, attached_bit: 0 })), false);
+    assert.equal(bedrockEdition.holdsToRoof(block('stone')), null, 'a block that doesn\'t say');
+    assert.equal(bedrockEdition.holdsToRoof(null), null);
     // the game data's own blocks: each of the three spikes has a hanging and a standing state under these names
     const registry = registryFactory('bedrock_1.26.70'), Block = blockFactory(registry);
     for (const name of ['icicle', 'pointed_dripstone', 'sulfur_spike']) {
@@ -512,6 +532,8 @@ test('Bedrock leaves the bot\'s air to the adapter, which reads the bot\'s own',
     // How frozen it is: Bedrock's own entry for it, where a server sends one for the bot.
     assert.equal(bedrockEdition.frostOf({ entity: { metadata: {} } }).read(), 0, 'nothing sent: not freezing');
     assert.equal(bedrockEdition.frostOf({ entity: { metadata: { freezing_effect_strength: 0.5 } } }).read(), 0.5);
+    assert.equal(bedrockEdition.frostOf({ entity: { metadata: { freezing_effect_strength: 0.0071428571827709675 } } }).read() > 0, true, 'the first tick of a freeze');
+    assert.equal(bedrockEdition.frostOf({ entity: { metadata: { freezing_effect_strength: 1.30385160446167e-8 } } }).read(), 0, 'what a thaw leaves by rounding is no frost');
     assert.equal(bedrockEdition.frostOf({}).read(), 0);
 });
 

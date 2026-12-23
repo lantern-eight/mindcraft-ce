@@ -61,8 +61,8 @@ export const actionsList = [
         name: '!stop',
         description: 'Force stop all actions and commands that are currently executing.',
         perform: async function (agent) {
-            // Chat still waiting to be answered was said before the stop.
-            agent.cancelWaitingAnswer?.();
+            // Chat still waiting to be answered is left alone: a model that stops the bot has not read it yet. For a
+            // player's own stop, runUserCommand has dropped it already.
             await agent.actions.stop();
             agent.clearBotLogs();
             agent.actions.cancelResume();
@@ -460,10 +460,10 @@ export const actionsList = [
             'player_name': { type: 'string', description: 'The name of the player to end the conversation with.' }
         },
         perform: async function (agent, player_name) {
-            if (!convoManager.inConversation(player_name))
+            // A bot on text commands sent this command along with its last words, which ended it already.
+            if (!convoManager.leaveConversation(player_name) && !convoManager.hasEnded(player_name))
                 return `Not in conversation with ${player_name}.`;
-            convoManager.endConversation(player_name);
-            return `Converstaion with ${player_name} ended.`;
+            return `Conversation with ${player_name} ended.`;
         }
     },
     {

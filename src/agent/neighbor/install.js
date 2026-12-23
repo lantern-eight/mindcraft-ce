@@ -60,7 +60,7 @@ export const goodNeighbor = defineModule({
             || rules.protect_chests === true || rules.close_gates === true;
     },
     // What the settings mean as rules, which fair play's policy reads too.
-    shares: ['rules.js'],
+    shares: ['natural.js', 'rules.js'],
     setup,
 });
 

@@ -61,6 +61,25 @@ test('a gate the route opens is shut from the node after the one a block past it
     assert.deepEqual(closer.pending(), []);
 });
 
+test('a route planned again once the gate is open, before the bot is through it, still shuts it', () => {
+    const { state, closer, click } = gateWorld();
+    closer.addClosingSteps([node(1), node(2, [opens()]), node(3), node(4), node(5)], { x: 0.5, y: 64, z: 0.5 });
+    click(GATE);
+    // The pathfinder plans no click through an open gate, so the new route has none on it.
+    const path = [node(2), node(3), node(4), node(5)];
+    assert.equal(closer.addClosingSteps(path, { x: 1.5, y: 64, z: 0.5 }), 1);
+    assert.deepEqual(closingOf(path), [2], 'clicked when the bot stands at x 3, making for x 4');
+    assert.equal(click(GATE), true);
+    assert.equal(state.open, false);
+    assert.deepEqual(closer.pending(), []);
+    // One that turns back from it shuts it on its way.
+    closer.addClosingSteps([node(1), node(2, [opens()]), node(3), node(4)], { x: 0.5, y: 64, z: 0.5 });
+    click(GATE);
+    const back = [node(0), node(-1)];
+    assert.equal(closer.addClosingSteps(back, { x: 1.5, y: 64, z: 0.5 }), 1);
+    assert.deepEqual(closingOf(back), [0]);
+});
+
 test('a route that ends a block past the gate gets a last node where the bot stands, to shut it from', () => {
     const { closer } = gateWorld();
     const path = [node(1), node(2, [opens()]), node(3)];

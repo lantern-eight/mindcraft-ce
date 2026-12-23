@@ -56,6 +56,19 @@ test('the piece against the roof never falls; every piece under it can', () => {
     assert.equal(canFall(world, 5, 7, 0), false, 'air under the tip');
 });
 
+test('where the block says whether it holds to the roof, that is what counts, not what is over it', () => {
+    // Bedrock's rule: the root of an icicle set by a command holds to nothing and falls whole.
+    const cells = {};
+    hang(cells, 0, 10, 0, 2);
+    hang(cells, 5, 10, 0, 1);
+    const holding = new Map([['0,10,0', true], ['0,9,0', false], ['5,10,0', false]]);
+    const world = { ...worldOf(cells), holdsAt: (x, y, z) => holding.get(`${x},${y},${z}`) ?? null };
+    assert.equal(canFall(world, 0, 10, 0), false, 'the root holds');
+    assert.equal(canFall(world, 0, 9, 0), true);
+    assert.equal(canFall(world, 5, 10, 0), true, 'one long, and holding to nothing');
+    assert.equal(canFall({ ...world, holdsAt: () => null }, 5, 10, 0), false, 'not known: by its place');
+});
+
 test('a light brings down the pieces it lights to 5 or more, and no others', () => {
     const cells = {};
     const single = hang(cells, 1, 4, 0, 1);

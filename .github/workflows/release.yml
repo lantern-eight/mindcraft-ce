@@ -3,8 +3,9 @@
 # (.github/release_notes.js). Pushing the tag `vX` at the end of a release (AGENTS.md, "Making a release") is
 # all it takes; on the framework line the tag is `framework-vX`, and its releases are never marked the
 # repository's latest, which stays the main line's. Run by hand with a tag, it publishes a release for a tag that has none, or puts the
-# changelog's notes on one that has. The notes come from the changelog as it is at the tag, read with the
-# script of the commit the workflow runs from, so a tag made before this workflow existed works too.
+# changelog's notes on one that has. The notes come from the changelogs as they are at the tag, read with the
+# script of the commit the workflow runs from, so a tag made before this workflow existed works too. Some tags
+# from before 2.0.0 have a second one, for Bedrock Edition's library pins.
 name: Release
 
 on:
@@ -31,10 +32,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: The notes, from the changelog at the tag
+      - name: The notes, from the changelogs at the tag
         run: |
           mkdir -p "$RUNNER_TEMP/at-tag"
-          git show "refs/tags/$TAG:CHANGELOG.md" > "$RUNNER_TEMP/at-tag/CHANGELOG.md"
+          for file in CHANGELOG.md CHANGELOG-bedrock.md; do
+            git show "refs/tags/$TAG:$file" > "$RUNNER_TEMP/at-tag/$file" 2> /dev/null || rm -f "$RUNNER_TEMP/at-tag/$file"
+          done
           node .github/release_notes.js "$TAG" "$RUNNER_TEMP/at-tag" > "$RUNNER_TEMP/notes.md"
       - name: Publish the release
         env:

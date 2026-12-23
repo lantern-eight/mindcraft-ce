@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live checks of fair legs against a real server, on either edition (no model calls, free to run).
-//   node tests/live/legs_scenarios.js [--edition=java|bedrock] [--port=55932] [--only=7,8] [--story]
+//   node tests/live/legs_scenarios.js [--edition=java|bedrock] [--port=55932] [--only=7,8] [--story] [--repeat=10]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker (stage.js).
 //
@@ -25,6 +25,7 @@
 //   8. A frozen pond, with the bot in the water under the ice. It breaks through the ice and climbs out.
 //   9. Deep snow across the way and on the steps of a hill. The bot digs the snow it can't step up onto.
 //   9b. A wall of snow blocks across a corridor, with empty hands. The bot digs through it.
+//   9c. Snow three layers deep in under low leaves. The bot clears the snow it has no room to stand on.
 //  10. A stone pit with the bot at its bottom and nothing in its hands. It digs its way out by hand.
 //  11. A corridor a block wide that bends, the bot short of the bend, never having looked round it. It walks
 //      up to the bend and on round it.
@@ -34,6 +35,8 @@
 //      the bot gets back down to where it started, its own way under water and shut at the top.
 //  15. A crevasse roofed with brittle ice, which cracks under whoever stands on it and then gives way. The bot
 //      walks round it; walled in with it, it crosses in one go; and left standing on it, it steps off.
+//  16. An ice crystal in shallow water, less than half a block high, with the bot standing on it. It walks off
+//      through the water to the firm ground.
 //
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
@@ -43,9 +46,11 @@ import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor } from './stage.js';
+import { traceOf } from './trace.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { failedStep, repeated } from '../helpers/step_repeat.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55932);
 const NAME = 'Strider';
@@ -55,16 +60,20 @@ const only = process.argv.find(a => a.startsWith('--only='))?.split('=')[1].spli
 // --story prints the story of scenes 7 and 8 (what happened, second by second) even when they pass.
 const STORY = process.argv.includes('--story');
 const step = async (name, fn) => {
-    if (only && !/^after all/.test(name) && !only.some(n => name.startsWith(`${n}:`) || name.startsWith(`${n}b:`))) return;
+    if (only && !/^after all/.test(name) && !only.some(n => name.startsWith(`${n}:`) || new RegExp(`^${n}[b-z]:`).test(name))) return;
     const started = Date.now();
-    const details = await fn();
+    trace?.start();
+    const details = await repeated(fn).catch(error => {
+        if (trace && error instanceof Error) error.message += trace.text();
+        return failedStep(name, error);
+    });
     const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     results.push(result);
     console.log(JSON.stringify(result));
 };
 
 const stage = await openStage({ port });
-let bot;
+let bot, trace;
 try {
     setSettings({ ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true });
     const { initBot } = await import('../../src/utils/mcdata.js');
@@ -100,6 +109,7 @@ try {
     const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('legs-live-') });
     assert.ok(handle?.legs && fairLegsOf(bot) === handle.legs, 'strict fair play gives the bot fair legs');
     silence(bot, TRAVEL_GUIDE); // the legs alone: no walk here follows the trail
+    trace = traceOf(bot);
 
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 3 });
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek at the truth
@@ -718,6 +728,33 @@ try {
         });
     }
 
+    // ---- 9c. Snow under low branches ----
+    {
+        // A walled strip across flat ground, snow three layers deep all along it, and leaves over the middle of it with
+        // two blocks of room under them. On that snow a body stands a quarter of a block up and has no room there:
+        // a player clears the snow and walks through. Snowy woods are full of such spots.
+        const Z = 975;
+        const snow = stage.block('snow', { layers: 3 });
+        await build(4, Z - 6, 30, Z + 6, [
+            `fill 8 ${G} ${Z - 5} 20 ${G + 4} ${Z + 5} stone`,
+            `fill 8 ${G} ${Z - 1} 20 ${G + 4} ${Z + 1} air`,
+            `fill 8 ${G} ${Z - 1} 20 ${G} ${Z + 1} ${snow}`,
+            `fill 12 ${G + 2} ${Z - 1} 16 ${G + 2} ${Z + 1} ${stage.block('oak_leaves', { persistent: true })}`,
+        ]);
+
+        await step('9c: over snow three layers deep and in under leaves two blocks up, the bot clears the snow and never sticks', async () => {
+            await cmd(`clear ${NAME}`);
+            await placeAt(0, Z);
+            await settled();
+            const trip = await walkAlive({ x: 24, y: G, z: Z }, { deadlineMs: 60000 });
+            if (STORY || trip.resets.stuck || trip.left > 2) console.log(`scene 9c story (G ${G}):\n  ${trip.story.join('\n  ')}`);
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+            assert.ok(!trip.resets.stuck, `it never stuck under the leaves: ${JSON.stringify(trip.resets)}`);
+            const { story, ...rest } = trip;
+            return rest;
+        });
+    }
+
     // ---- 9b. Snow blocks across a corridor ----
     {
         // A dead-end corridor one wide into a block of stone, with a wall of snow blocks two high across it, the goal
@@ -1065,7 +1102,8 @@ try {
             assert.ok(trip.lowest >= G - 0.1, `it did not fall through (lowest y ${trip.lowest}); the ice: ${JSON.stringify(ice)}`);
             assert.ok(trip.movesOnIce > 0, 'it went over the ice');
             assert.ok(ages.every(age => typeof age === 'number' && age < 3), `no block broke or cracked through: ${JSON.stringify(ice)}`);
-            assert.ok(ages.filter(age => age >= 1).length >= 4, `the blocks it crossed show it: ${JSON.stringify(ice)}`);
+            // Four when it walks across; it may jump the first two, and then only the ones it lands on and walks off by crack.
+            assert.ok(ages.filter(age => age >= 1).length >= 2, `the blocks it crossed show it: ${JSON.stringify(ice)}`);
             delete trip.spots;
             return { ...trip, cracked: ages.filter(age => age >= 1).length, deepest: Math.max(...ages) };
         });
@@ -1095,6 +1133,31 @@ try {
             assert.ok(lowest === Infinity || lowest >= G - 0.1, `it did not fall through (lowest y ${lowest}); the ice: ${JSON.stringify(ice)}`);
             assert.ok(Object.values(ice).every(age => typeof age === 'number'), `no block of the ice broke: ${JSON.stringify(ice)}`);
             return { seconds: Number(((Date.now() - started) / 1000).toFixed(1)), at: `${bot.entity.position.floored()}`, deepest: Math.max(...Object.values(ice)) };
+        });
+    }
+
+    // ---- 16. Standing on an ice crystal in shallow water ----
+    // A crystal is 0.44 high. The firm ground is four blocks from it, straight on across the water: a jump the bot
+    // makes off a full block and not off this. An ice cave has them in its pools.
+    if (bot.registry.blocksByName.ice_crystal) {
+        const Z = 2100, POOL = G - 1;
+        await build(-6, Z - 16, 40, Z + 16, [
+            `fill 17 ${POOL} ${Z - 3} 23 ${POOL} ${Z + 3} water`,
+            `setblock 20 ${POOL} ${Z} ${stage.block('ice_crystal', { facing: 'up' })}`,
+        ]);
+        await step('16: standing on an ice crystal in shallow water, it walks off it to the firm ground', async () => {
+            await placeAt(20, Z);
+            await settled();
+            await sent(-6, Z - 16, 40, Z + 16);
+            // It has looked at the pool and at the ground across it, as a bot that came this way has.
+            for (const pitch of [-1.1, -0.7, -0.35]) { await bot.look(-Math.PI / 2, pitch, true); await settled(); }
+            const from = bot.entity.position.clone();
+            assert.equal(rawName(20, POOL, Z), 'ice_crystal', 'the scene is as built');
+            assert.ok(Math.abs(from.y - (POOL + 0.4375)) < 0.02, `it stands on the crystal (at ${from})`);
+            const trip = await walk({ x: 32, y: G, z: Z }, { deadlineMs: 30000 });
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short, at ${bot.entity.position}: ${JSON.stringify(trip)}`);
+            assert.ok(!trip.resets.stuck, `it never stood at a step it can't make: ${JSON.stringify(trip)}`);
+            return trip;
         });
     }
 

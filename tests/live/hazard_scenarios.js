@@ -13,6 +13,7 @@
 // as in the head-to-head, and each scene checks that it got there, how long it took, that it lost no health,
 // and that it never fell.
 import assert from 'node:assert/strict';
+import { Vec3 } from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
@@ -69,6 +70,8 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
+    // The reflexes on the physics tick, as a start sets them up before fair play.
+    (await import('../../src/agent/tick_reflexes/index.js')).installTickReflexes(agent);
     const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('hazard-memory-') });
     assert.ok(handle, 'fair play installed');
     await stage.freezeDay();
@@ -94,10 +97,11 @@ try {
     }
 
     /** Builds a scene, lets the bot see it, and walks it to the goal; what came of the walk. */
-    async function walkAcross(build, { give = [], limitSeconds = 45 } = {}) {
+    async function walkAcross(build, { give = [], limitSeconds = 45, ready = async () => {} } = {}) {
         await arena();
         for (const line of build) await cmd(line);
         for (const item of give) await cmd(`give ${NAME} ${item}`);
+        await ready();
         await delay(2500);
         lost = 0; lastHealth = bot.health;
         let lowest = bot.entity.position.y;
@@ -146,6 +150,39 @@ try {
 
     await step('a lava pool on the way: the bot goes round it and is not burnt', async () =>
         unhurt(await walkAcross(['fill -3 68 -2 3 69 2 lava']), 'the lava'));
+
+    // A trench beside the way, a block deep, with lava springing at both ends of it and running along it. On Bedrock
+    // lava that a command sets down lies still until a block beside it changes, so the stone between the two ends is
+    // taken away last.
+    const FLOW = ['setblock -3 69 1 lava', 'setblock 3 69 1 lava', 'fill -2 69 1 2 69 1 air'];
+    const flowing = () => waitFor(() => [-2, -1, 0, 1, 2].every(x => /lava/.test(bot.blockAt(new Vec3(x, 69, 1))?.name ?? '')), 15000, () => 'the scene: the lava runs along the trench');
+    await step('lava running beside the way: the bot walks past it and is not burnt', async () =>
+        unhurt(await walkAcross(FLOW, { ready: flowing }), 'the lava'));
+
+    // The walking keys held a little toward the lava, as a walk that drifts: the lava guard keeps the bot beside it.
+    await step('a bot carried toward running lava by its own steps is kept out of it', async () => {
+        await arena();
+        for (const line of FLOW) await cmd(line);
+        await flowing();
+        await cmd(`tp ${NAME} -3.5 70 0.3 -78 0`);
+        await delay(1500);
+        lost = 0; lastHealth = bot.health; bot.lava_guarded = 0;
+        const track = [];
+        const watch = () => { const p = bot.entity.position; track.push(`${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`); };
+        bot.on('physicsTick', watch);
+        await agent.actions.runAction('test:drift', async () => {
+            bot.setControlState('forward', true);
+            await delay(1500);
+            bot.setControlState('forward', false);
+        });
+        await delay(1000);
+        bot.off('physicsTick', watch);
+        const seen = `at ${bot.entity.position}, ${lost} health lost; ${track.join(' ')}`;
+        assert.ok(bot.lava_guarded, `the scene: it never came near the lava: ${seen}`);
+        assert.equal(lost, 0, seen);
+        assert.ok(bot.entity.position.y > 69.9, seen);
+        return { ended: bot.entity.position.toString() };
+    });
 
     await step('lit campfires on the way: the bot goes round them and is not burnt', async () =>
         unhurt(await walkAcross([`fill -3 70 -2 3 70 2 ${block('campfire', { lit: true })}`]), 'the campfires'));

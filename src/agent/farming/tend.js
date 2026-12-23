@@ -13,7 +13,7 @@
 // ATTRIBUTION.md): visit the ripe cells in a plough's order, break, wait for the seeds, replant.
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
-import { actionContext, assertActionOwner, cancellable } from '../action_context.js';
+import { actionContext, assertActionOwner, cancellable, keepMovements } from '../action_context.js';
 import { CONTROL } from '../body/points.js';
 import { editionOf } from '../edition/index.js';
 import { addPlaceCosts } from '../library/place_costs.js';
@@ -180,7 +180,7 @@ export async function walkTo(bot, field, cell, distance = WORK_DISTANCE) {
     for (let slips = 0; slips <= SLIPS && !stopped(bot); slips++) {
         if (fieldWaterAt(bot, field)) await climbOut(bot, field, () => stopped(bot));
         if (distanceFromEye(bot, cell) <= distance + 1) return true;
-        const previous = bot.pathfinder.movements;
+        const putBack = keepMovements(bot);
         bot.pathfinder.setMovements(fieldMovements(bot, field));
         const jumpAgain = noJumping(bot);
         const watch = setInterval(() => { if (fieldWaterAt(bot, field)) bot.pathfinder.setGoal(null); }, 100);
@@ -192,7 +192,7 @@ export async function walkTo(bot, field, cell, distance = WORK_DISTANCE) {
         } finally {
             clearInterval(watch);
             jumpAgain();
-            if (previous && !stopped(bot)) bot.pathfinder.setMovements(previous);
+            putBack();
         }
         if (!fieldWaterAt(bot, field)) break;
     }

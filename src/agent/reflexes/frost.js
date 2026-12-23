@@ -2,7 +2,7 @@
 // The freezing reflex, `freezing_safety`: a piece of leather on when the bot starts to freeze, and a word to
 // the model when it has none.
 //
-// A player freezes in powder snow, and from Java Edition 26.4 under the Freezing effect too (a frostbite's hand
+// A player freezes in powder snow, and from Java Edition 26.4 and Bedrock 1.26.70 under the Freezing effect too (a frostbite's hand
 // gives it for three seconds a hit; a potion or an arrow for longer). Frost creeps over the screen for seven
 // seconds, and once it covers it the player loses health every two seconds (1 in powder snow, 1.5 under the
 // effect) until they thaw, which takes three and a half seconds more. One piece of leather armor stops all of
@@ -71,7 +71,7 @@ const wornOf = bot => Object.fromEntries(Object.keys(SLOTS).map(slot => {
     return [slot, bot.inventory?.slots?.[at ?? SLOTS[slot]]?.name ?? null];
 }));
 
-/** Whether the Freezing effect is on the bot, by the game's own name for it (none before Java Edition 26.4). */
+/** Whether the Freezing effect is on the bot, by the game's own name for it (none in an older game). */
 function hasFreezing(bot) {
     const id = bot.registry?.effectsByName?.Freezing?.id;
     return id !== undefined && Boolean(bot.entity?.effects?.[id]);
@@ -115,11 +115,12 @@ export function createFrost({ now = Date.now } = {}) {
         else if (now() - frozenAt >= THAWED_MS) {
             // The freeze is over. What the leather replaced goes back on, when nothing else is going on.
             told = false;
+            // It is remembered until it is on again, so a swap that fails or is cut short is tried again; it is
+            // forgotten once the leather is off, or the piece is no longer in the bag.
             if (replaced && agent.isIdle() && now() - failedAt >= RETRY_MS) {
-                const back = replaced;
-                replaced = null;
-                if (worn[back.slot]?.startsWith('leather_') && bot.inventory.items().some(item => item.name === back.item))
-                    act(agent, { ...back, replaces: null }, `Thawed: putting my ${spoken(back.item)} back on.`, null);
+                if (worn[replaced.slot]?.startsWith('leather_') && bot.inventory.items().some(item => item.name === replaced.item))
+                    act(agent, { ...replaced, replaces: null }, `Thawed: putting my ${spoken(replaced.item)} back on.`, null);
+                else replaced = null;
             }
             return;
         }
@@ -154,7 +155,7 @@ export function createFrost({ now = Date.now } = {}) {
                 const item = bot.inventory.items().find(carried => carried.name === wear.item);
                 if (!item) return;
                 await bot.equip(item, wear.slot);
-                done = true;
+                done = wornOf(bot)[wear.slot] === wear.item; // what is on is what counts, not that the call came back
             }, { timeout: 1 });
         } catch (error) {
             say(agent, `Could not put on my ${spoken(wear.item)}: ${error.message}`);
@@ -162,6 +163,7 @@ export function createFrost({ now = Date.now } = {}) {
             mode.active = false;
         }
         if (!done) failedAt = now();
+        else if (replaced?.item === wear.item) replaced = null; // back on
         else if (wear.replaces && !wear.replaces.startsWith('leather_')) replaced = { item: wear.replaces, slot: wear.slot };
         bot.emit?.('threat_reflex', { event: 'done', at: performance.now(), stance: 'wear', item: wear.item, worn: done, mode: MODE_NAME });
         if (toModel && done) tellModel(agent, interrupted, result, toModel);

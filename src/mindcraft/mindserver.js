@@ -20,6 +20,7 @@ import {
     savedFirehosePage,
     closeFirehose,
 } from './firehose.js';
+import { enteredIn, settingsAfterChange, specFor, workedOut, worldFor } from './edition_settings.js';
 import * as sessions from './sessions.js';
 import { historyPage, historyLength } from './bot_history.js';
 
@@ -35,6 +36,7 @@ const agent_connections = Object.create(null);
 const agent_listeners = new Set();
 
 const settings_spec = JSON.parse(readFileSync(path.join(__dirname, 'public/settings_spec.json'), 'utf8'));
+const settingsSpec = () => specFor(settings_spec, rootSettings); // main.js changes settings.js's values as it starts
 
 // What bots have sent each other: kept for compatibility with saved sessions. CE keeps the conversation system;
 // messageBot is not adopted.
@@ -257,7 +259,7 @@ Note from the user: ${note}` : LOADED_NOTE;
             // which it reads with its next prompt. A restart after this prompts it as any restart does. Its settings
             // say it loads its memory, as it is created to: they are what the page shows and sends back when they
             // are edited, and what a stopped agent's first start then goes by
-            const settings = { ...agent.settings, ...where, load_memory: true };
+            const settings = { ...agent.settings, ...worldFor(where, agent.settings, restored.session.agents[0]?.settings), load_memory: true };
             if (!settings.profile || typeof settings.profile !== 'object' || Array.isArray(settings.profile)
                 || !sessions.validAgentName(settings.profile.name) || settings.profile.name !== agent.name) {
                 failed.push(`${agent.name}: invalid settings`);
@@ -402,9 +404,12 @@ function runAutosave(on) {
 }
 
 class AgentConnection {
-    constructor(settings, viewer_port, process_token) {
+    constructor(settings, viewer_port, process_token, server = null) {
         this.socket = null;
+        // as they were set: a version or port left to the edition is null in them
         this.settings = settings;
+        // the port and version found for them when the server was last looked for, or null (setAgentServer)
+        this.server = server;
         this.in_game = false;
         this.full_state = null;
         this.viewer_port = viewer_port;
@@ -419,7 +424,12 @@ class AgentConnection {
     }
     setSettings(settings) {
         this.settings = settings;
+        this.server = null;
         this.view_on = !!settings.render_bot_view;
+    }
+    /** The settings as the bot has them: with the port and version it connects with. */
+    get in_use() {
+        return workedOut(this.settings, this.server);
     }
 }
 
@@ -450,16 +460,23 @@ export function sanitizeDisplayText(value) {
     return String(value ?? '').replaceAll('<', '＜');
 }
 
-/** The settings the MindServer holds for an agent (the object itself), or null for one it doesn't have. */
+/** The settings the MindServer holds for an agent, as they were set (the object itself), or null for one it doesn't have. */
 export function getAgentSettings(agentName) {
     if (typeof agentName !== 'string' || !Object.hasOwn(agent_connections, agentName)) return null;
     return agent_connections[agentName].settings ?? null;
 }
 
-export function registerAgent(settings, viewer_port, process_token) {
+/** The port and version found for these settings of an agent. Settings changed since are looked up again by their own start. */
+export function setAgentServer(agentName, settings, server) {
+    if (getAgentSettings(agentName) !== settings) return;
+    agent_connections[agentName].server = server;
+    agentsStatusUpdate();
+}
+
+export function registerAgent(settings, viewer_port, process_token, server = null) {
     const name = settings?.profile?.name;
     if (!sessions.validAgentName(name)) throw new Error(`Invalid agent name: ${String(name ?? '')}`);
-    const agentConnection = new AgentConnection(settings, viewer_port, process_token);
+    const agentConnection = new AgentConnection(settings, viewer_port, process_token, server);
     clearAgentWatchdog(name);
     agent_connections[name] = agentConnection;
     if (io) {
@@ -656,6 +673,8 @@ export function createMindServer(host_public = false, port = 8080, options = {})
         next();
     });
 
+    // the settings as the page's forms are to show them (edition_settings.js), in place of the file as it is
+    app.get('/settings_spec.json', (req, res) => { res.json(settingsSpec()); });
     app.use(express.static(path.join(__dirname, 'public')));
 
     app.get('/assets/item/:agent/:name.png', controlHttpGate, async (req, res) => {
@@ -669,7 +688,7 @@ export function createMindServer(host_public = false, port = 8080, options = {})
                 return;
             }
             const conn = Object.hasOwn(agent_connections, agentName) ? agent_connections[agentName] : null;
-            const preferred = conn?.settings?.minecraft_version;
+            const preferred = conn?.in_use.minecraft_version;
             const candidates = [];
             if (preferred && preferred !== 'auto') candidates.push(preferred);
             candidates.push('1.21.11');
@@ -884,17 +903,18 @@ export function createMindServer(host_public = false, port = 8080, options = {})
                 callback?.({ success: false, error: 'Settings are required.' });
                 return;
             }
-            for (const key in settings_spec) {
+            const spec = settingsSpec();
+            for (const key in spec) {
                 if (!Object.hasOwn(settings, key)) {
-                    if (settings_spec[key].required) {
+                    if (spec[key].required) {
                         callback?.({ success: false, error: `Setting ${key} is required` });
                         return;
                     }
-                    settings[key] = settings_spec[key].default;
+                    settings[key] = spec[key].default;
                 }
             }
             for (const key of Object.keys(settings)) {
-                if (!Object.hasOwn(settings_spec, key)) delete settings[key];
+                if (!Object.hasOwn(spec, key)) delete settings[key];
             }
             if (!settings.profile || typeof settings.profile !== 'object' || Array.isArray(settings.profile)) {
                 console.error('Agent name is required in profile');
@@ -938,7 +958,9 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             if (!controlAuthorized() && !requireAgent(agentName, callback)) return;
             const conn = agentConnection(agentName);
             if (conn) {
-                callback?.({ settings: conn.settings });
+                // `settings` is what the bot connects with, `entered` the version and port as they were set, null
+                // for one left to the edition: a form shows and sends back those
+                callback?.({ settings: conn.in_use, entered: enteredIn(conn.settings) });
             } else {
                 callback?.({ error: typeof agentName === 'string' ? `Agent '${agentName}' not found.` : 'Agent not found.' });
             }
@@ -994,8 +1016,9 @@ export function createMindServer(host_public = false, port = 8080, options = {})
         // settings changed on the page. A connected agent restarts to read them. One that is not connected has no
         // socket (asking for it took the whole MindServer down): it keeps them for its next start, which is now
         // with {start: true}. A start that comes of this prompts the agent with its first message, if it has one,
-        // in place of the word that it was restarted
-        socket.on('set-agent-settings', (agentName, settings, options, callback) => {
+        // in place of the word that it was restarted. The agent's server is asked before either, and one it can't
+        // speak to leaves it as it is, with the new settings kept and the reason in the answer
+        socket.on('set-agent-settings', async (agentName, settings, options, callback) => {
             if (typeof options === 'function') [options, callback] = [{}, options];
             if (!requireControl(callback)) return;
             if (rejectIfBusy(callback)) return;
@@ -1017,6 +1040,8 @@ export function createMindServer(host_public = false, port = 8080, options = {})
                 rejectError(callback, `Invalid agent name: ${String(settings.profile.name)}`);
                 return;
             }
+            try { settings = settingsAfterChange(agent.settings, settings, agent.in_use); }
+            catch (error) { return rejectError(callback, error.message); }
             agent.setSettings(settings);
             const first = typeof settings.init_message === 'string' && settings.init_message.trim() ? settings.init_message : null;
             const agentProcess = agent_control.getAgentProcess(agentName);
@@ -1029,15 +1054,20 @@ export function createMindServer(host_public = false, port = 8080, options = {})
                     note: current.note ?? null,
                 });
             }
+            const kept = (reason) => rejectError(callback, `The settings are kept, but ${agentName} did not start with them: ${reason}`);
             if (agent.socket) {
+                try { await agent_control.findAgentServer?.(agentName); }
+                catch (error) { return kept(error.message); }
                 agent_control.setRestartMessage(agentName, first);
-                agent.socket.emit('restart-agent');
+                agent.socket?.emit('restart-agent');
             }
             else if (options?.start) {
                 agent.stopped = false;
                 agent_control.setRestartMessage(agentName, first);
-                agent_control.startAgent(agentName);
+                const started = await agent_control.startAgent(agentName);
+                if (started?.success === false) return kept(started.error);
             }
+            agentsStatusUpdate();
             callback?.({ success: true });
         });
 
@@ -1070,7 +1100,8 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             callback?.({ success: true });
         });
 
-        socket.on('start-agent', (agentName, callback) => {
+        // answered once the agent's server has been asked, so that a server it can't speak to is told with the reason
+        socket.on('start-agent', async (agentName, callback) => {
             if (!requireControl(callback)) return;
             if (rejectIfBusy(callback)) return;
             if (rejectIfAgentBusy(agentName, callback)) return;
@@ -1080,8 +1111,8 @@ export function createMindServer(host_public = false, port = 8080, options = {})
                 return;
             }
             agent.stopped = false;
-            agent_control.startAgent(agentName);
-            callback?.({ success: true });
+            const started = await agent_control.startAgent(agentName);
+            callback?.(started?.success === false ? started : { success: true });
         });
 
         socket.on('destroy-agent', async (agentName, callback) => {
@@ -1360,8 +1391,8 @@ function agentsStatusUpdate(socket) {
             view_on: conn.view_on,
             // what the page draws a card with, so it keeps no copy of the agent's settings that can go stale
             host: conn.settings?.host,
-            port: conn.settings?.port,
-            minecraft_version: conn.settings?.minecraft_version,
+            port: conn.in_use.port,
+            minecraft_version: conn.in_use.minecraft_version,
             render_bot_view: conn.settings?.render_bot_view === true,
         });
     }

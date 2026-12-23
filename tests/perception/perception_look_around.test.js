@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
-import { watchLooks, lookAround, lookBeforeSearching, lookAroundCommand, stalestHeading } from '../../src/agent/perception/look_around.js';
+import { watchLooks, lookAround, lookBeforeSearching, lookAroundCommand, lookUpAround, stalestHeading } from '../../src/agent/perception/look_around.js';
 import { screenOf } from '../../src/agent/perception/sight.js';
 import { lookBeforeSearch } from '../../src/agent/library/search_look.js';
 import { SEARCH_LOOK } from '../../src/agent/library/points.js';
@@ -34,6 +34,21 @@ test('turning round takes a few looks, and then every way is fresh from here', a
     assert.equal(looks.unseen().length, 0);
     assert.equal(await lookAround(bot, quick), 0, 'nothing left to look at');
     assert.equal(turns.length, n);
+});
+
+test('looking up all round goes over every way afresh, level and then up', async () => {
+    const { bot, turns } = looker();
+    const pitches = [], { look } = bot;
+    bot.look = (yaw, pitch) => { pitches.push(pitch); return look(yaw, pitch); };
+    await lookAround(bot, quick);
+    const before = turns.length;
+    await lookUpAround(bot, quick);
+    const after = pitches.slice(before), up = after.filter(pitch => pitch > 0.4).length;
+    assert.ok(up >= 3 && after.length - up >= 2, `level and up, though every way was looked at a moment ago: ${after}`);
+    assert.ok(after.slice(-up).every(pitch => pitch > 0.4), 'level first');
+    const { bot: seer, turns: none } = looker({ narrow: false });
+    assert.equal(await lookUpAround(seer, quick), 0);
+    assert.deepEqual(none, [], 'seeing all around, there is nothing to turn for');
 });
 
 test('a look counts from about where it was made, and for a while', async () => {

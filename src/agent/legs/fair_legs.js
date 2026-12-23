@@ -18,6 +18,7 @@
 //     looking at one takes it for deep water, not for a floor just under the surface. Taken for open
 //     ground, it had routes walk across a bay on a floor that wasn't there, and the bot sank and drowned.
 //     Taken for water, a route across swims at the surface, or goes round when that is quicker;
+//   - never seen, but right over falling water the bot has seen, on a walk out of a hollow: WATER, which is what falls there;
 //   - never seen, but under natural ground the bot has seen: THAT GROUND. A person knows there is more earth
 //     under the earth they walk on. Taken for open ground, it made a tunnel as cheap as a walk: routes went
 //     down into the ground and on through it, and the bot dug itself into sandstone it couldn't dig by hand.
@@ -53,6 +54,7 @@ import pf from 'mineflayer-pathfinder';
 import Move from 'mineflayer-pathfinder/lib/move.js';
 import Vec3 from 'vec3';
 import { patchRoutePricing, placeCostAt } from '../library/place_costs.js';
+import { SPIKES } from '../library/no_ground.js';
 import { editionOf } from '../edition/index.js';
 import { GOTO } from '../body/points.js';
 import { broughtDown, cellsUnder } from './icicle_falls.js';
@@ -100,6 +102,10 @@ const POWDER_PRICE = 3;
 // (onBrittleIce). A block dug or set down from where the bot stands on brittle ice costs this much on top
 // too: the work is done standing still.
 const BRITTLE_PRICE = 8;
+// How much higher than the block it jumps from the ground across a gap may be, in blocks. Off farmland or a path, a
+// sixteenth lower than a full block, the bot makes the jumps it makes off a full one; off a block three quarters
+// high or less it can miss the ones of three and four blocks.
+const LEAP_RISE = 0.2;
 const CRACKED_THROUGH = 3;
 // Snow lying too deep to step up onto is dug off the step (digDeepSnow), and costs this much on top: about the
 // time the dig takes by hand, so a way beside it on snow the bot can walk onto is taken when there is one.
@@ -160,6 +166,11 @@ const FAR_REPLAN_GAP_MS = 3000;
 // back down when it lets go. A player climbs a ladder to get somewhere, not the vines on a tree. Where the vines
 // are the only way up, a route still takes them.
 const VINE_CLIMB_PRICE = 6;
+// Each block swum up a waterfall costs this much on top, on the walks that may do it (upFalls): it is slow, and
+// a swimmer who loses the stream falls.
+const FALLS_CLIMB_PRICE = 5;
+// The tallest waterfall a route swims up, in blocks: a fall from the top of it is one an unhurt bot lives through.
+const FALLS_MOST = 16;
 // Farmland is a field someone sowed. A player walks round a field rather than across it, and never jumps or
 // drops onto one. So a step onto farmland costs FIELD_PRICE on top; one that lands on it, down a drop or at the
 // end of a running jump, and tramples it back to dirt is priced by the pathfinder itself (trampleCost, read
@@ -925,7 +936,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // the ice were a floor to walk on, and bots walked in under the ice and drowned. Under brittle ice
             // it is the same: the water it froze out of, or a crevasse, which is a few blocks of air and then
             // water, and no floor either way.
-            block = cover && water && (isWater(cover) || OVER_WATER_ICE.test(javaName(cover))) ? waterCell(x, y, z)
+            block = water && overFalls(x, y, z) ? waterCell(x, y, z)
+                : cover && water && (isWater(cover) || OVER_WATER_ICE.test(javaName(cover))) ? waterCell(x, y, z)
                 : cover && isEarth(cover) ? earthCell(x, y, z, cover)
                 : (walls = iceSheet(x, y, z)) ? earthCell(x, y, z, walls)
                 : openBeyond(x, y, z)
@@ -938,6 +950,16 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return block;
     }
 
+    // Is a cell right over falling water the bot has seen? Then it is water too: water falls from water. Only a walk
+    // that may swim up falls asks (upFalls). To a bot digging up through wet rock, the water running down its own
+    // stair behind it would be a lake overhead.
+    const climbsOut = () => bot.pathfinder?.goal?.climbsOut === true;
+    function overFalls(x, y, z) {
+        if (!climbsOut()) return false;
+        const under = seen(x, y - 1, z);
+        return Boolean(under) && isWater(under) && edition?.fallingWater?.(fallSeen(x, y - 1, z, under)) === true;
+    }
+
     // Which rule a cell the bot hasn't seen is filled in by, in the order believed tries them, for the record
     // of a stalled trip: a route that comes and goes as the bot walks shows here which rule changed its mind.
     function ruleAt(x, y, z) {
@@ -945,6 +967,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         freshen();
         if (seen(x, y, z)) return 'seen';
         if (wasOpen(x, y, z)) return 'wasOpen';
+        if (water && overFalls(x, y, z)) return 'overFalls';
         const cover = coverOver(x, y, z);
         if (cover && water && (isWater(cover) || OVER_WATER_ICE.test(javaName(cover)))) return 'underWater';
         if (cover && isEarth(cover)) return 'cover';
@@ -1117,6 +1140,19 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return false;
     }
 
+    // May a route swim up the waterfall a cell is in? Only a walk out of a hollow or a hole (its goal says so,
+    // `climbsOut`): water pouring in is a way up for a player who is down there with no other. And only one no
+    // taller than FALLS_MOST, as far as the bot has seen it, with room at its top to come up into.
+    function upFalls(movements, x, y, z) {
+        if (!climbsOut()) return false;
+        const falls = at => edition?.fallingWater?.(movements.getBlock({ x, y: at, z }, 0, 0, 0)) === true;
+        let top = y, foot = y;
+        while (top - foot < FALLS_MOST && falls(top + 1)) top++;
+        while (top - foot < FALLS_MOST && falls(foot - 1)) foot--;
+        const over = movements.getBlock({ x, y: top + 1, z }, 0, 0, 0);
+        return top - foot < FALLS_MOST && !over.physical;
+    }
+
     // Is there seen ground close under every cell of a gap a jump crosses?
     function floorUnder(movements, node, move) {
         const steps = Math.max(Math.abs(move.x - node.x), Math.abs(move.z - node.z));
@@ -1172,9 +1208,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // point, not a floor. One hanging from a roof can only be stood on once the block it hangs from is dug, and
     // then it falls, with the bot on it: digging down through a cave's roof onto a spike seen from the cave
     // below, bots fell fifteen blocks, and the spike that fell with them killed them. A remembered spike comes
-    // back in its default state, which says nothing of which way it pointed, so this goes by its name alone.
-    // Both editions use the same names.
-    const SPIKE = /^(pointed_dripstone|sulfur_spike|icicle)$/;
+    // back in its default state, which says nothing of which way it pointed, so this goes by its name alone
+    // (SPIKES, the shared list of what is no ground). Both editions use the same names.
 
     // Where the fall of a step down ends up counting from. A vine slows a fall and the fall starts again below it,
     // so down a column of vines the bot knows of, it is the lowest vine over the landing; otherwise the step's
@@ -1200,7 +1235,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // stair. The pathfinder prices that jump like a step on dry ground, the same as a stroke upward.
             if (move.y > node.y && move.toPlace?.length && isWater(movements.getBlock(node, 0, 0, 0))
                 && isWater(movements.getBlock(node, 0, 1, 0))) return false;
-            if (SPIKE.test(movements.getBlock(move, 0, -1, 0).name)) return false;
+            if (SPIKES.has(movements.getBlock(move, 0, -1, 0).name)) return false;
             if (node.y - move.y > movements.maxDropDown && slideFrom(movements, node, move) - move.y > movements.maxDropDown
                 && !pool(movements.getBlock(move, 0, 0, 0), movements.getBlock(move, 0, -1, 0))) return false;
             // Nothing over the bot's head is dug with sand or gravel over it: what is over it falls on the bot, and
@@ -1221,8 +1256,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // No step up a waterfall. Down a mountain's stepped face the water runs across each ledge and falls again,
             // so ground was always close under the next step up, and routes swam up the falls: bots came out on a
             // ledge twenty blocks up with no way on, or lost the stream forty blocks up and fell. A player goes
-            // up beside a waterfall, not in it.
-            if (move.y > node.y && edition?.fallingWater?.(movements.getBlock(move, 0, 0, 0)) === true) return false;
+            // up beside a waterfall, not in it. Out of a hollow is another matter (upFalls).
+            if (move.y > node.y && edition?.fallingWater?.(movements.getBlock(move, 0, 0, 0)) === true
+                && !upFalls(movements, move.x, move.y, move.z)) return false;
             // Digging out the block under its own feet drops it onto whatever is under that, which nobody can see
             // until the block above it is gone, so it is planned only onto ground the bot has seen (back down a
             // pillar it built, say). A player doesn't dig straight down. Coming back down to a deep cave, bots dug
@@ -1272,9 +1308,15 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // slopes zigzagged by such jumps and the bot stood jumping at one for minutes), and a player climbs
             // there by the slope instead.
             if (leap && move.y > node.y) return false;
+            // Nor from a block lower than a full one up to a higher top: an ice crystal, a slab, the snow on the ground.
+            // The search has both a cell apart from their neighbors and calls the jump level, but the bot rises
+            // over the difference as well, and falls short.
+            if (leap && movements.getBlock(move, 0, -1, 0).height - movements.getBlock(node, 0, -1, 0).height > LEAP_RISE) return false;
             // Nor into a waterfall with no ground seen close under it: falling water carries a swimmer down
             // with it, off whatever ledge it falls from. Routes swam down the falls in a shaft and went over.
-            if (edition?.fallingWater?.(movements.getBlock(move, 0, 0, 0)) === true && !floorBelow(movements, move.x, move.y, move.z)) return false;
+            // From one stream of falls the bot is swimming up into the next is no such step.
+            if (edition?.fallingWater?.(movements.getBlock(move, 0, 0, 0)) === true && !floorBelow(movements, move.x, move.y, move.z)
+                && !(move.y >= node.y && edition.fallingWater(movements.getBlock(node, 0, 0, 0)) === true && upFalls(movements, move.x, move.y, move.z))) return false;
             if (move.y >= node.y && !near && !leap) return true;
             // A step down a block to the side that digs out the cell it goes into may land on ground never seen,
             // underground or on the way down to a goal deep in the ground. Once that block is gone the floor under
@@ -1294,6 +1336,11 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // from where the bot is, not back down the whole stair it came up by.
             if (!leap && move.y === node.y - 1 && move.toBreak?.some(b => b.x === move.x && b.y === move.y && b.z === move.z)
                 && ((notBelowGoal(move) && (deepRock() || deepGoal())) || ducksUnderBreach(move))) return true;
+            // Off a bank into water a block down that the bot has seen: water breaks the fall whatever its depth, and the
+            // way out is the way in. (Falling water is another matter, and was dealt with above.) The bank hides the bed of a narrow strip, and a piece of sugar cane that had
+            // sunk there was left lying, with no way to it. Further down it is a well, and its bed is looked at first.
+            const into = movements.getBlock(move, 0, 0, 0);
+            if (!leap && move.y === node.y - 1 && !move.toBreak?.length && seenWater(into)) return true;
             const ground = movements.getBlock(move, 0, -1, 0);
             if (lookedAt(ground) || (near && !leap && move.y >= node.y && movements.getBlock(move, 0, 0, 0).liquid)) return true;
             // A level step (or one up) next to the bot, onto ground it can't see from where it stands, is taken as a
@@ -1489,6 +1536,42 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return true;
     }
 
+    /**
+     * Snow under a low ceiling. A body on three layers of snow or more stands a quarter of a block up, with its head
+     * in the third block over the ground, and the pathfinder asks for two free: a walk went in under the branches
+     * of a snowy wood with two blocks of room, pushed against the leaves and stood there. So where the snow a step
+     * leaves or lands on leaves too little room under what hangs over it, that snow is dug, as a player would.
+     * Returns false for a step whose snow may not be dug.
+     */
+    const BODY = 1.8;
+    function digSnowUnderCeiling(movements, node, move) {
+        if (Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1 || (move.x === node.x && move.z === node.z)) return true;
+        const digs = (list, x, y, z) => list?.some(b => b.x === x && b.y === y && b.z === z) ?? false;
+        /** How far over the floor of a cell what hangs over a body there begins; no end to it where nothing is known to. */
+        const room = (x, y, z) => {
+            if (digs(move.toBreak, x, y + 2, z)) return Infinity;
+            const over = believed(x, y + 2, z);
+            if (!lookedAt(over) || over.boundingBox !== 'block' || !over.shapes?.length) return Infinity;
+            return 2 + Math.min(...over.shapes.map(shape => shape[1]));
+        };
+        const dig = (x, y, z) => {
+            if (!movements.canDig || believed(x, y, z).diggable === false) return false;
+            move.toBreak.push(new Vec3(x, y, z));
+            move.cost += DEEP_SNOW_PRICE;
+            return true;
+        };
+        const fits = (height, ceiling) => height + BODY <= ceiling + 0.001;
+        const up = move.y - node.y;
+        // The snow the bot steps onto: under what hangs over it, and, as the body is over both cells on its way
+        // up, over the cell it comes from.
+        const top = digs(move.toBreak, move.x, move.y, move.z) ? 0 : lowTop(believed(move.x, move.y, move.z));
+        if (top && !(fits(top, room(move.x, move.y, move.z)) && fits(top + up, room(node.x, node.y, node.z))) && !dig(move.x, move.y, move.z)) return false;
+        // The snow it steps off: its body goes in over the next cell at that height.
+        const from = digs(node.toBreak, node.x, node.y, node.z) || digs(move.toBreak, node.x, node.y, node.z) ? 0 : lowTop(believed(node.x, node.y, node.z));
+        if (from && up <= 0 && !fits(from, room(move.x, node.y, move.z)) && !dig(node.x, node.y, node.z)) return false;
+        return true;
+    }
+
     // The cells under hanging icicles that a lamp the bot has seen will bring down: where one lands. Worked out
     // every two seconds at most, and from nothing at all until the bot has seen an icicle: the lamps and the
     // icicles are both from what it saw, and the light is reckoned from each lamp (lampsNear), as isDark's is.
@@ -1512,6 +1595,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const world = {
             // one the bot only remembers is known by name, not which way it points: taken to hang, as nearly all do
             hangsAt: (x, y, z) => { const block = at(x, y, z); return block?.type === icicleType && (block.rememberedAt !== undefined || edition.hangs(block)); },
+            holdsAt: (x, y, z) => { const block = at(x, y, z); return block && block.rememberedAt === undefined ? edition.holdsToRoof(block) : null; },
             opacityAt: (x, y, z) => { const block = at(x, y, z); return block ? bot.registry.blocks[block.type]?.filterLight ?? 0 : 0; },
             openAt: (x, y, z) => { const block = at(x, y, z); return !block || block.boundingBox === 'empty'; },
         };
@@ -1604,6 +1688,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // block with a falling block over it costs more to dig instead (FALLING_PRICE, in priceSteps): a route goes
     // round where it can. The library's other half of that rule stays: a block with a mob standing on it.
     function safeToBreak(movements, library, block) {
+        if (isPlug(block.position)) return false;
         if (nearBreach(block.position) && !LAKE_ICE.test(javaName(block)) && !underOpenGround(movements, block)) return false;
         if (movements.getNumEntitiesAt(block.position, 0, 1, 0) > 0) return false;
         const lifted = ['dontCreateFlow', 'dontMineUnderFallingBlock'].filter(rule => movements[rule]);
@@ -1802,7 +1887,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     function priceSteps(movements, node, neighbors) {
         freshen(); // the dark and the lava kept are numbered as the believed list is
-        neighbors = neighbors.filter(move => digDeepSnow(movements, node, move) && !climbsOutOfPowder(movements, node, move) && onBrittleIce(node, move));
+        neighbors = neighbors.filter(move => digDeepSnow(movements, node, move) && digSnowUnderCeiling(movements, node, move) && !climbsOutOfPowder(movements, node, move) && onBrittleIce(node, move));
         const flood = floodAt(movements, node);
         for (const move of neighbors) {
             if (flood > 1 && !isWater(movements.getBlock(move, 0, 0, 0)) && floodsInto(movements, node, move)) move.flood = flood - 1;
@@ -1821,6 +1906,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (move.y > node.y && move.x === node.x && move.z === node.z && movements.getBlock(node, 0, 0, 0)?.name === 'vine') {
                 move.cost += VINE_CLIMB_PRICE;
             }
+            if (move.y > node.y && edition?.fallingWater?.(movements.getBlock(move, 0, 0, 0)) === true) move.cost += FALLS_CLIMB_PRICE;
             if (move.flood || roofedWater(movements, move)) move.cost += ROOFED_WATER_PRICE;
             const ground = movements.getBlock(move, 0, -1, 0);
             if (ground && !ground.unseen && javaName(ground) === 'farmland') move.cost += FIELD_PRICE;
@@ -1880,7 +1966,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         }
         if (left < deadWatch.best) Object.assign(deadWatch, { best: left, x: here.x, y: here.y, z: here.z });
         if (t - deadWatch.at < DEAD_END_MS) return false;
-        if (deadEnds.length >= 16) deadEnds.shift();
+        if (deadEnds.length >= 32) deadEnds.shift();
         deadEnds.push({ x: Math.floor(deadWatch.x), y: Math.floor(deadWatch.y), z: Math.floor(deadWatch.z), until: t + DEAD_END_FOR });
         deadWatch = null;
         return true;
@@ -1979,9 +2065,15 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     //
     // The step is the route's own: from the cell the route took it from, wherever the bot is by then. A bot that
     // slid back down the vines it was climbing is at their foot, two cells under the step that failed. The first
-    // step of a route has no cell before it, and is taken from where the bot stands.
+    // step of a route has no cell before it, and is taken from where the search began (startCell).
     const GAVE_UP = new Set(['stuck', 'place_error', 'dig_error']);
     const stuckSteps = new Map(); // key -> { tries, at }
+    // The cell a route search from here begins in, as the pathfinder picks it: the one the bot's feet are in, or the
+    // one over it where the bot stands partway up the block in that cell, on a slab or an ice crystal.
+    const startCell = p => {
+        const cell = p.floored(), partway = bot.entity.onGround && p.y - cell.y > 0.001 && bot.blockAt(cell)?.shapes?.length > 0;
+        return `${cell.x},${cell.y + (partway ? 1 : 0)},${cell.z}`;
+    };
     const onReset = reason => {
         // A new search starts from what the bot sees now. After a look at the way ahead found a step gone (with its
         // own fresh list), a search from what it believed a moment before would plan the same way again.
@@ -1989,7 +2081,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const p = bot.entity?.position, next = route?.[0];
         if (GAVE_UP.has(reason) && p && next?.hash) {
             const { x, y, z } = cellOf(next);
-            const key = `${cameFrom.get(next.hash) ?? `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}`}>${x},${y},${z}`;
+            const key = `${cameFrom.get(next.hash) ?? startCell(p)}>${x},${y},${z}`;
             const seen = stuckSteps.get(key);
             const fresh = !seen || clock() - seen.at >= STUCK_STEP_MS;
             if (fresh && stuckSteps.size >= 64) stuckSteps.delete(stuckSteps.keys().next().value);
@@ -2458,6 +2550,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         }
         return false;
     }
+    // Is a cell a hole the bot has shut, with its plug in it? That one block stays, whatever is open round it: the
+    // ground over it may be the bot's own tunnel (underOpenGround), and the ground round it open again to a bot shut
+    // in (openTo), and the water is right behind the plug all the same.
+    function isPlug(at) {
+        const hole = breaches.size ? breaches.get(cellKey(at)) : null;
+        return hole?.shut === true && clock() - hole.at < BREACH_HOLD_MS;
+    }
     // Is a step down still on its way under the ground kept round a hole: within the hole's reach, with its head
     // not yet clear of that ground?
     function ducksUnderBreach(move) {
@@ -2859,7 +2958,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // Lava run into the cell, or under it: a dug step opened onto a pocket of it.
         if (isLava(at) || isLava(under)) return true;
         // A spike under it is no floor: one a dug step uncovered hangs from the block just dug, and falls.
-        if (SPIKE.test(under.name)) return true;
+        if (SPIKES.has(under.name)) return true;
         // Nothing to stand on, in or under the cell: but the cell over the top of a ladder or a vine is where
         // a climb comes out, held up by what it climbed.
         return !at.liquid && !under.physical && !under.liquid && !at.climbable && !under.climbable;
@@ -2888,15 +2987,15 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return replan(clock(), 'unlookedStep');
     }
 
-    // The step under way, when it ends on snow the bot now sees lying too deep to step onto and the route doesn't
-    // dig it (digDeepSnow): snow on a step above the bot's eye shows how deep it lies only from close by.
+    // The step under way, when it ends on snow the bot now sees lying too deep to step onto, or too deep for the
+    // room over it, and the route doesn't dig it (digDeepSnow, digSnowUnderCeiling): snow on a step above the bot's eye shows how deep it lies only from close by.
     function snowedUnder(movements, step, here) {
         if (!step) return false;
         const cell = cellOf(step), from = { x: Math.floor(here.x), y: Math.floor(here.y), z: Math.floor(here.z) };
         if (cell.x === from.x && cell.y === from.y && cell.z === from.z) return false;
         const planned = step.toBreak?.length ?? 0;
         const move = { x: cell.x, y: cell.y, z: cell.z, cost: 0, toBreak: [...(step.toBreak ?? [])] };
-        return !digDeepSnow(movements, from, move) || move.toBreak.length > planned;
+        return !digDeepSnow(movements, from, move) || !digSnowUnderCeiling(movements, from, move) || move.toBreak.length > planned;
     }
 
     // The pathfinder gives a search 5 seconds, then ends the walk ("Took to long to decide path"), though the bot
@@ -3001,7 +3100,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         deadEnds: () => (inDeadEnd(NaN, NaN, NaN), deadEnds.map(end => [end.x, end.y, end.z])),
         /** Takes a spot for a dead end from now on, as one the bot went round and round in: routes go round it for a while. */
         shun(x, y, z) {
-            if (deadEnds.length >= 16) deadEnds.shift();
+            if (deadEnds.length >= 32) deadEnds.shift();
             deadEnds.push({ x: Math.floor(x), y: Math.floor(y), z: Math.floor(z), until: clock() + DEAD_END_FOR, shunned: true });
         },
         /** Whether a spot is in a place the bot was told to go round (shun) and still does: a way it remembers into one is not one to follow. */

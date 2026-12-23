@@ -15,6 +15,7 @@ const STEP = 2 * Math.PI / HEADINGS;
 const NEAR = 4;            // blocks: a look from farther away than this saw other ground
 const FRESH_MS = 15_000;   // a heading looked at this recently need not be looked at again
 const PITCH = -0.35;       // about 20 degrees down: the ground near the bot and the land beyond both on screen
+const UP_PITCH = 0.6;      // about 35 degrees up: the walls round a bot down in a hole, up to where they end
 const HOLD_MS = 250;       // each look is held this long, so world memory has time to look as well
 const memories = new WeakMap(); // bot -> what it has looked at
 
@@ -82,11 +83,12 @@ export const looksOf = bot => memories.get(bot) ?? null;
  * @param {number} [options.freshMs] - a heading looked at more recently than this is skipped
  * @param {number} [options.since] - and only if looked at since this time: the start of a look round asked for
  * @param {number} [options.holdMs] - how long each look is held
+ * @param {number} [options.pitch] - how far up it looks each way (radians over level); a little down if left out
  * @param {() => boolean} [options.stop] - true to stop part way (an interrupted action)
  * @param {() => void} [options.each] - called at every look, once it has been held
  * @returns {Promise<number>} how many looks it took
  */
-export async function lookAround(bot, { freshMs = FRESH_MS, since = -Infinity, holdMs = HOLD_MS, stop = () => Boolean(bot.interrupt_code), each = null } = {}) {
+export async function lookAround(bot, { freshMs = FRESH_MS, since = -Infinity, holdMs = HOLD_MS, pitch = PITCH, stop = () => Boolean(bot.interrupt_code), each = null } = {}) {
     const memory = looksOf(bot);
     if (!memory) return 0;
     let looks = 0;
@@ -94,13 +96,27 @@ export async function lookAround(bot, { freshMs = FRESH_MS, since = -Infinity, h
         if (stop()) break;
         // The farthest stale heading within one turn of the screen's width would leave a gap; the nearest one
         // turned to brings its neighbours on screen with it.
-        await bot.look(yawOf(stale[0]), PITCH);
+        await bot.look(yawOf(stale[0]), pitch);
         memory.note();
         looks++;
         await new Promise(resolve => setTimeout(resolve, holdMs));
         each?.();
     }
     return looks;
+}
+
+/**
+ * Looks all round and then up all round, as a player down in a hole looks for a way out of it: at the floor and what
+ * leads off it, and at the walls and where they end. Does nothing seeing all around.
+ */
+export async function lookUpAround(bot, { holdMs = HOLD_MS } = {}) {
+    if (!looksOf(bot)?.getScreen()) return 0;
+    const level = await lookAround(bot, { since: Date.now(), holdMs });
+    if (bot.interrupt_code) return level;
+    // The way it faces counts as looked at whatever the pitch, so the look up begins there.
+    await bot.look(bot.entity.yaw, UP_PITCH);
+    await new Promise(resolve => setTimeout(resolve, holdMs));
+    return level + 1 + await lookAround(bot, { since: Date.now(), pitch: UP_PITCH, holdMs });
 }
 
 // A find this close needs no look round first: nothing unseen can be nearer than the cells about the feet.

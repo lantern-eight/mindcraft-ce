@@ -63,8 +63,10 @@ export function cacheVolume(version = SERVER_VERSION, platform = PLATFORM) {
  * @param {object} [options.world] - { levelType: 'FLAT' | 'DEFAULT', seed, viewDistance }
  * @param {string} [options.version]
  * @param {string} [options.platform]
+ * @param {string} [options.cpus] - the processors the server is held to, as Docker takes them ("3"): BEDROCK_TEST_CPUS,
+ *     which a slow fleet run sets (slow_core.js), or all of them
  */
-export function containerArgs({ name, port, owner, world = {}, version = SERVER_VERSION, platform = PLATFORM }) {
+export function containerArgs({ name, port, owner, world = {}, version = SERVER_VERSION, platform = PLATFORM, cpus = process.env.BEDROCK_TEST_CPUS }) {
     const { levelType, seed, viewDistance } = { ...FLAT_WORLD, ...world };
     const env = {
         EULA: 'TRUE', // Starting it accepts Minecraft's end user license agreement, as running any Bedrock server does.
@@ -90,7 +92,7 @@ export function containerArgs({ name, port, owner, world = {}, version = SERVER_
     const start = 'cp -a /cache/. /data/ && exec /opt/demoter-entry.sh';
     return [
         'create', '--name', name, '--label', `${LABEL}=1`, '--label', `${OWNER_LABEL}=${owner}`,
-        '--platform', platform, '--stop-timeout', '10',
+        '--platform', platform, '--stop-timeout', '10', ...(cpus ? ['--cpuset-cpus', cpus] : []),
         '-p', `127.0.0.1:${port}:${port}/tcp`, '-p', `127.0.0.1:${port}:${port}/udp`,
         '-p', `127.0.0.1:${port + 1}:${port + 1}/udp`,
         '--mount', `type=volume,src=${cacheVolume(version, platform)},dst=/cache,readonly`,

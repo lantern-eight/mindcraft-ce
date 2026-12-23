@@ -3,7 +3,7 @@
 // round flagged where it did worse than another.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { trappedSpells, respawnsOf, loopedDeaths, checkTrip, summarize, worseThan } from './helpers/round_check.js';
+import { trappedSpells, respawnsOf, loopedDeaths, checkTrip, summarize, worseThan, partShared } from './helpers/round_check.js';
 import { tempDir } from './helpers/temp_dir.js';
 
 // A track of one sample a second along a list of [seconds, x, y, z] stops, held at each stop until the next.
@@ -96,4 +96,23 @@ test('a release keeps a short record of its round: per edition, route and leg, n
     const recorded = groupsOf(record);
     const now = summarize([trip('java', 'lake', 'there', false, 900), trip('java', 'lake', 'there', true, 300)]);
     assert.ok(worseThan(now, recorded).some(flag => flag.key === 'java lake there' && /arrived 1\/2 against 2\/2/.test(flag.what)));
+});
+
+test('a route the other side has not got is new, compared with nothing and in no total; a run with no result is a miss of the way there', () => {
+    const trips = [{ edition: 'java', route: 'lake', leg: 'there', arrived: true }, { edition: 'java', route: 'ice', leg: 'there', arrived: false }, { edition: 'java', route: 'lake', error: 'no result' }];
+    const { shared, fresh } = partShared(trips, key => key === 'java lake there');
+    assert.deepEqual(shared, [trips[0], trips[2]]);
+    assert.deepEqual(fresh, [trips[1]]);
+    const there = summarize(shared).get('java lake there');
+    assert.deepEqual([there.arrived, there.trips], [1, 2]);
+});
+
+test('only a round with the same number of trips of every route becomes a release\'s record', async () => {
+    const { unevenRound, RECORD_TRIPS } = await import('./helpers/route_results.js');
+    const runs = (route, count, edition = 'java') => Array.from({ length: count }, (_, i) => [{ edition, route, run: i + 1, leg: 'there' }, { edition, route, run: i + 1, leg: 'back' }]).flat();
+    assert.equal(unevenRound({ trips: [...runs('lake', RECORD_TRIPS), ...runs('lake', RECORD_TRIPS, 'bedrock'), ...runs('dry', RECORD_TRIPS)] }), null);
+    assert.equal(unevenRound({ trips: [...runs('lake', RECORD_TRIPS - 1), { edition: 'java', route: 'lake', run: RECORD_TRIPS, error: 'no result' }] }), null, 'a run with no result was made');
+    assert.equal(unevenRound({ trips: runs('lake', RECORD_TRIPS), riskyTrips: runs('highland', 12, 'bedrock') }), null, 'the risky trips are kept apart');
+    assert.match(unevenRound({ trips: [...runs('lake', RECORD_TRIPS), ...runs('highland', 12, 'bedrock')] }), /bedrock highland 12/);
+    assert.match(unevenRound({ trips: [] }), /no route trips/);
 });

@@ -73,6 +73,9 @@ function noteOpen(bot) {
     if (trail.length > OPEN_MAX) trail.shift();
 }
 
+/** The last spot in the open the bot stood on during its long walks, or null when it has stood on none. */
+export const lastOpen = bot => openState(bot).trail.at(-1) ?? null;
+
 /** The spot in the open the bot would go back to from where it is: null with none in reach, or none left to try. */
 export function wayBack(bot, now) {
     const state = openState(bot), here = bot.entity.position;
@@ -112,6 +115,22 @@ export async function backToDaylight(bot, legs, walk, log) {
     return { out: !legs.underground?.(), turned, mouth };
 }
 
+// The goals of parts of walks that were stopped. Taking the pathfinder's goal away ends a walk to it, as a goal changed
+// under it does, but not for good: a walk that fails while the bot is in the water swims for the shore and sets out
+// for the same goal again, and one that is looking round when it is stopped has no goal just then to take away. So
+// a part that was stopped stays stopped: its goal is taken away again whenever it is back (keepStopped).
+const stoppedGoals = new WeakSet();
+/** Stops the walk to a goal, for good. */
+export function stopWalk(bot, goal) {
+    if (goal) stoppedGoals.add(goal);
+    bot.pathfinder?.setGoal(null);
+}
+/** Stops the walk under way again if it is one that was stopped. */
+function keepStopped(bot) {
+    const goal = bot.pathfinder?.goal;
+    if (goal && stoppedGoals.has(goal)) bot.pathfinder.setGoal(null);
+}
+
 /**
  * Looks at the bot as it makes a long walk: a spot in the open joins its trail, and a part of the walk that has
  * run underground for `underMs` is stopped when there is a spot to go back to. The stop takes the pathfinder's
@@ -122,25 +141,26 @@ export async function backToDaylight(bot, legs, walk, log) {
  * @param {number} [options.watchMs] - how often the bot is looked at
  * @param {number} [options.underMs] - how long a part may go on underground before it is stopped
  * @param {() => void} [options.also] - run at every look, for what else a walk keeps track of
- * @returns {{look: () => void, walking: (on: boolean) => void, inTheOpen: () => void, stop: () => void}}
+ * @returns {{look: () => void, walking: (on: boolean, goal?: object) => void, inTheOpen: () => void, stop: () => void}}
  */
 export function daylightWatch(bot, legs, { watchMs = WATCH_MS, underMs = UNDER_MS, also = null } = {}) {
-    let partOn = false, underSince = 0;
+    let partOn = false, partGoal = null, underSince = 0;
     const look = () => {
+        keepStopped(bot);
         also?.();
         if (!legs.underground?.()) { underSince = 0; noteOpen(bot); return; }
         underSince ||= Date.now();
         if (partOn && Date.now() - underSince >= underMs && wayBack(bot, Date.now())) {
             partOn = false;
-            bot.pathfinder?.setGoal(null);
+            stopWalk(bot, partGoal);
         }
     };
     const timer = setInterval(look, watchMs);
     timer.unref?.();
     return {
         look,
-        /** Says whether a part of the walk is being walked now: only then is it stopped for running underground. */
-        walking(on) { partOn = on; },
+        /** Says whether a part of the walk is being walked now, and to which goal: only then is it stopped for running underground. */
+        walking(on, goal = null) { partOn = on; partGoal = goal; },
         /** The bot is back in the open: the time it spent underground starts again from nothing. */
         inTheOpen() { underSince = 0; },
         stop() { clearInterval(timer); },

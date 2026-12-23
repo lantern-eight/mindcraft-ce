@@ -61,14 +61,14 @@ test('cover is never a spot over lava', () => {
 test('cover the pathfinder finds no way to ends the move at once, for the caller to back out instead', async () => {
     // Behind the wall, as the bot knows it, but with no way there (the far side of a pen wall, say): the
     // pathfinder says so and keeps its goal. Waiting on it ran the move out of time while a skeleton shot.
-    const blocks = world(wall);
+    const blocks = world(wall), before = {};
     const bot = Object.assign(new EventEmitter(), {
         registry: minecraftData(GAME_VERSION), entity: { position: new Vec3(4.5, 64, 3.5), height: 1.8 },
         blockAt: pos => blocks({ x: Math.floor(pos.x), y: Math.floor(pos.y), z: Math.floor(pos.z) }),
         world: { getBlock: () => null }, inventory: { items: () => [] }, interrupt_code: false,
         clearControlStates() {},
         pathfinder: {
-            goal: null, isMoving: () => false, setMovements() {},
+            goal: null, isMoving: () => false, movements: before, setMovements(movements) { this.movements = movements; },
             setGoal(goal) { this.goal = goal; if (goal) setImmediate(() => bot.emit('path_update', { status: 'noPath', path: [] })); },
         },
     });
@@ -77,4 +77,5 @@ test('cover the pathfinder finds no way to ends the move at once, for the caller
     assert.equal(ended, 'no way there');
     assert.ok(Date.now() - started < 1000, `it gave up in ${Date.now() - started} ms`);
     assert.equal(bot.pathfinder.goal, null, 'and left the pathfinder with no goal');
+    assert.ok(bot.pathfinder.movements === before, 'nor with the limits of a move that digs nothing');
 });

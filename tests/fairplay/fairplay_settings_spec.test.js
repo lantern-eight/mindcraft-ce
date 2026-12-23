@@ -7,7 +7,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import settings from '../../settings.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 
 const spec = JSON.parse(readFileSync('src/mindcraft/public/settings_spec.json', 'utf8'));
@@ -21,10 +20,11 @@ function throughMindServer(given) {
     return out;
 }
 
-test('every fair-play setting is listed, with the same default as settings.js', () => {
+// That the defaults are the ones settings.js ships with is tests/settings_defaults.test.js's to check.
+test('every fair-play setting is listed, with a default', () => {
     for (const key of KEYS) {
         assert.ok(spec[key], `${key} is missing from settings_spec.json`);
-        assert.deepEqual(spec[key].default, settings[key], `${key} has a different default in settings.js`);
+        assert.notEqual(spec[key].default, undefined, `${key} has no default`);
     }
 });
 
@@ -35,8 +35,7 @@ test('an agent created through MindServer keeps fair play: strict by default, or
     assert.equal(resolvePolicy(throughMindServer({ profile: { name: 'a' }, fair_play: 'off' })).mode, 'off');
 });
 
-test('world memory is on by default, in settings.js and for an agent created through MindServer', () => {
-    assert.equal(settings.world_memory, true);
+test('world memory is on by default for an agent created through MindServer', () => {
     assert.equal(throughMindServer({ profile: { name: 'a' } }).world_memory, true);
     assert.equal(throughMindServer({ profile: { name: 'a' }, world_memory: false }).world_memory, false, 'and stays off when it was turned off');
 });

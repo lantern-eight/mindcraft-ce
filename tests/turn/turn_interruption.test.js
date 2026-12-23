@@ -3,6 +3,7 @@
 // (src/agent/turn/interruption.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import convoManager from '../../src/agent/conversation.js';
 import { tellOfInterruption } from '../../src/agent/turn/interruption.js';
 import { SELF_PROMPTER } from '../../src/agent/self_prompting/points.js';
 import { answer } from '../helpers/slots.js';
@@ -57,4 +58,12 @@ test('a mode that ran out of its own time still has the model told: nothing else
     assert.equal(tellOfInterruption(agent, { action: 'action:goToCoordinates', by: 'lava_escape', why: 'I fell in lava and could not climb out.',
         result: { interrupted: true, timedout: true } }), true);
     assert.equal(agent.messages.length, 1);
+});
+
+test('in a conversation where the other bot has yet to speak, the model is told by the system', t => {
+    t.mock.method(convoManager, 'inConversation', () => true);
+    const agent = agentWith();
+    agent.last_sender = null;
+    assert.equal(tellOfInterruption(agent, { action: 'action:collectBlocks', by: 'freezing_safety' }), true);
+    assert.equal(agent.messages[0][0], 'system');
 });

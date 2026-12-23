@@ -15,11 +15,13 @@
 //   6. A pickaxe with Efficiency V digs at its own speed.
 //   7. Sugar cane: a stalk is cut above its bottom block, and a lone bottom block is left.
 //   8. Smelting the iron: the ingots are in the bag without the bot starting again.
+//   9. Water: a bucket filled at a pond, where every source has more water beside it.
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION, GROUND_Y } from './stage.js';
+import { traceOf } from './trace.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55918);
@@ -37,6 +39,7 @@ let failed = false;
 const scenario = async (name, fn) => {
     if (only && !name.includes(only)) return;
     const started = Date.now();
+    trace.start();
     try {
         await fn();
         const result = { name, status: 'passed', durationMs: Date.now() - started };
@@ -44,14 +47,14 @@ const scenario = async (name, fn) => {
         console.log(JSON.stringify(result));
     } catch (error) {
         failed = true;
-        const result = { name, status: 'failed', durationMs: Date.now() - started, error: error.message };
+        const result = { name, status: 'failed', durationMs: Date.now() - started, error: error.message + trace.text() };
         results.push(result);
         console.log(JSON.stringify(result));
     }
 };
 
 const stage = await openStage({ port });
-let bot;
+let bot, trace;
 try {
     setSettings({ ...rootSettings, ...stage.settings });
     const { initBot } = await import('../../src/utils/mcdata.js');
@@ -63,6 +66,7 @@ try {
     let connected = true;
     bot.once('end', () => { connected = false; });
     await stage.join(bot);
+    trace = traceOf(bot);
     const cmd = stage.cmd;
 
     // The parts of a CE agent that an action needs, without a model behind them.
@@ -204,6 +208,17 @@ try {
         assert.equal(result.status, 'ok', result.text);
         assert.equal(count('iron_ingot') - before, 2, 'two ingots came out');
         assert.ok(connected, 'the bot is still connected');
+    });
+
+    await scenario('9: a bucket filled at a pond', async () => {
+        await home();
+        await cmd(`fill 5 ${G - 1} -1 7 ${G - 1} 1 water`); // in the floor, so it stays where it is put
+        await cmd(`give ${NAME} bucket`);
+        await delay(700);
+        const result = await mine('water', 1);
+        assert.equal(result.status, 'ok', result.text);
+        assert.equal(count('water_bucket'), 1, result.text);
+        await cmd(`fill 5 ${G - 1} -1 7 ${G - 1} 1 stone`);
     });
 } catch (error) {
     failed = true;

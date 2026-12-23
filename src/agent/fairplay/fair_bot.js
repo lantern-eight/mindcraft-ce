@@ -346,7 +346,8 @@ export function createFairBot(realBot, { Vec3, perception, guard = () => {}, cha
     function copyOf(value, depth, seen) {
         if (Array.isArray(value)) return harden(value.map(v => toSafe(v, depth + 1, seen)));
         if (typeof value.stateId === 'number' && value.position) return blockSnapshot(value);
-        if (value.id !== undefined && value.position && typeof value.height === 'number') return entitySnapshot(value);
+        // An entity's height is a number, or null where the game data has no size for it (a dropped item on Bedrock).
+        if (value.id !== undefined && value.position && (typeof value.height === 'number' || value.height === null)) return entitySnapshot(value);
         if (typeof value.count === 'number' && typeof value.name === 'string' && 'slot' in value) return itemSnapshot(value);
         if ([value.x, value.y, value.z].every(n => typeof n === 'number') && Object.keys(value).length <= 3) return vec(value);
         // Plain data (like a tool result): copy own enumerable fields, dropping functions and host objects.

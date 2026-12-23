@@ -26,7 +26,7 @@ export function lightOf(registry, name) {
  * The world as the bot knows it, in this file's terms: world.js's own block reader, so with fair play on a
  * cell the bot hasn't seen is unknown, lets light through and lets an icicle fall through.
  * @param {object} bot
- * @returns {object} hangsAt, opacityAt and openAt, as icicle_falls.js asks them
+ * @returns {object} hangsAt, holdsAt, opacityAt and openAt, as icicle_falls.js asks them
  */
 export function knownWorld(bot) {
     const queries = worldQueries(bot), registry = bot.registry;
@@ -41,6 +41,7 @@ export function knownWorld(bot) {
         // An icicle the bot only remembers is known by its name alone, not which way it points (world memory
         // keeps no state for it): it is taken to hang, as nearly all do, and an icicle only grows downward.
         hangsAt: (x, y, z) => { const block = at(x, y, z); return block?.name === 'icicle' && (block.rememberedAt !== undefined || edition.hangs(block)); },
+        holdsAt: (x, y, z) => { const block = at(x, y, z); return block && block.rememberedAt === undefined ? edition.holdsToRoof(block) : null; },
         opacityAt: (x, y, z) => { const block = at(x, y, z); return block ? registry?.blocksByName?.[block.name]?.filterLight ?? 0 : 0; },
         openAt: (x, y, z) => { const block = at(x, y, z); return !block || block.boundingBox === 'empty'; },
     };

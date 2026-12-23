@@ -296,11 +296,14 @@ test('a Brain reply the agent system threw away is marked too', async t => {
     assert.deepEqual(said, [], 'and it was not said');
 });
 
-test('work the model stops with its own tool is not laid to the player who asked for it', async t => {
-    const { agent, run } = make(t, { conversation: [{ calls: [call('c1', 'stop')] }] }, { profile: { use_brain_agent: false } });
-    await agent.handleMessage('Player', 'dig a hole');
-    const { events } = run();
-    assert.deepEqual(events.filter(e => e.type === 'interrupt').map(e => [e.by, e.what]), [['model', 'conversation']]);
+test('a model that calls stop while it answers a player has not interrupted that answer', async t => {
+    const { agent, run, said } = make(t, { conversation: [{ calls: [call('c1', 'stop')] }, { text: 'Stopped.' }] }, { profile: { use_brain_agent: false } });
+    Object.assign(agent, { clearBotLogs() {} });
+    agent.actions.cancelResume = () => {};
+    agent.self_prompter.isActive = () => false;
+    await agent.handleMessage('Player', 'cancel the digging');
+    assert.deepEqual(run().events.filter(e => e.type === 'interrupt'), []);
+    assert.deepEqual(said, ['Stopped.']);
 });
 
 test('a Task that calls stop while working its job has not interrupted the job', async t => {

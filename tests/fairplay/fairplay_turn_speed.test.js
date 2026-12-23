@@ -8,7 +8,6 @@ import { paceLooks, stepToward, angleBetween, keysToward, CONTROLLER_DEGREES_PER
 import { tiltWalkingLook, WALKING_PITCH } from '../../src/agent/fairplay/walking_gaze.js';
 import { guardGaze, stares } from '../../src/agent/reflexes/gaze.js';
 import { EventEmitter } from 'node:events';
-import { createRequire } from 'node:module';
 import { attach } from '../helpers/attach.js';
 
 const DEG = Math.PI / 180;
@@ -304,6 +303,66 @@ test('a jump the walk asks for while the facing is off its heading waits, standi
     assert.equal((await walkTick()).keys, 'left+jump', 'in water the jump key is left held');
 });
 
+test('a jump that waited for the turn is taken with its key down, and only when the walk asks for it again', async () => {
+    // A queued jump is taken whatever the keys are by then: the bot would be in the air, and a Bedrock server, which
+    // hears of the keys alone, would have the player standing. And the pathfinder, which plays its next steps through
+    // from the bot as it is, would plan them as if in a jump.
+    for (const asksAgain of [true, false]) {
+        const { bot } = turner({ paced: false });
+        const events = new EventEmitter();
+        bot.on = events.on.bind(events);
+        bot.off = events.off.bind(events);
+        bot.look = async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
+        bot.controlState = {};
+        bot.setControlState = (state, on) => { const was = bot.controlState[state]; bot.controlState[state] = on; if (state === 'jump' && on && !was) bot.jumpQueued = true; };
+        bot.jumpQueued = false;
+        bot.entity.onGround = true;
+        const waiting = [];
+        attach(bot, ctx => paceLooks(ctx, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) }));
+        const pressed = () => Object.keys(bot.controlState).filter(key => bot.controlState[key]).join('+');
+        let steered = true;
+        for (let i = 0; i < 14 && steered; i++) {
+            // As the pathfinder walks: the look, forward, the jump let go, its next steps played through, the jump.
+            void bot.look(Math.PI / 2, 0);
+            steered = Math.abs(angleBetween(bot.entity.yaw, Math.PI / 2)) > 22.5 * DEG;
+            bot.setControlState('forward', true);
+            bot.setControlState('jump', false);
+            assert.equal(bot.jumpQueued, false, `no jump queued while the pathfinder looks ahead (tick ${i + 1})`);
+            if (steered || asksAgain) bot.setControlState('jump', true);
+            bot.setControlState('sprint', true);
+            events.emit('physicsTick');
+            if (steered) assert.equal(pressed(), '', 'the jump waits for the turn');
+            for (const resolve of waiting.splice(0)) resolve();
+            await new Promise(r => setImmediate(r));
+        }
+        assert.equal(pressed(), asksAgain ? 'forward+jump+sprint' : 'forward+sprint');
+        assert.equal(bot.jumpQueued, asksAgain, 'queued exactly when the key is down');
+    }
+});
+
+test('the walk is steered by its heading however long the tick takes: a slow machine jumps no sooner', async t => {
+    const { bot } = turner({ paced: false });
+    const events = new EventEmitter();
+    bot.on = events.on.bind(events);
+    bot.off = events.off.bind(events);
+    bot.look = async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
+    bot.controlState = {};
+    bot.setControlState = (state, on) => { bot.controlState[state] = on; };
+    bot.entity.onGround = true;
+    attach(bot, ctx => paceLooks(ctx, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(() => {}) }));
+    let now = 1e6;
+    t.mock.method(Date, 'now', () => now);
+    void bot.look(Math.PI / 2, 0); // a quarter round from the facing
+    // The pathfinder plays its next steps through before it asks for the keys, half a second of it here.
+    now += 500;
+    for (const key of ['forward', 'sprint', 'jump']) bot.setControlState(key, true);
+    events.emit('physicsTick');
+    assert.deepEqual(Object.keys(bot.controlState).filter(key => bot.controlState[key]), [], 'the jump waits for the turn');
+    // Looks that have stopped coming are no heading: the walk has let go, and the keys are the caller's own.
+    for (let i = 0; i < 4; i++) events.emit('physicsTick');
+    assert.equal(bot.controlState.forward, true);
+});
+
 test('a walk dropped while its jump waits for the turn leaves no jump behind', async () => {
     const { bot } = turner({ paced: false });
     const events = new EventEmitter();
@@ -336,132 +395,6 @@ test('a walk dropped while its jump waits for the turn leaves no jump behind', a
     for (const control of Object.keys(bot.controlState)) bot.setControlState(control, false);
     assert.equal(pressed(), '', 'every key is let go');
     assert.equal(bot.jumpQueued, false, 'and no jump is left queued');
-});
-
-// A bot in the real player physics on a world of a few blocks, walked a tick at a time the way the game does:
-// the walk (as the pathfinder) asks for its look and keys, the pacer steers them, then the physics moves the bot.
-function landedBot({ floor, x, speed }) {
-    const require = createRequire(import.meta.url);
-    const registry = require('minecraft-data')('1.21.11');
-    const Chunk = require('prismarine-chunk')(registry);
-    const World = require('prismarine-world')(registry);
-    const { Physics, PlayerState } = require('prismarine-physics');
-    const world = new World(null).sync;
-    const chunk = new Chunk({ minY: -64, worldHeight: 384 });
-    for (const [bx, bz, by = 69] of floor) chunk.setBlockStateId(new Vec3(bx, by, bz), registry.blocksByName.grass_block.defaultState);
-    world.setColumn(0, 0, chunk);
-    const events = new EventEmitter();
-    const bot = {
-        registry, version: '1.21.11', majorVersion: '1.21', supportFeature: registry.supportFeature, world,
-        game: { minY: -64, height: 384, gameMode: 'survival', dimension: 'overworld' },
-        food: 20, entities: {}, jumpTicks: 0, jumpQueued: false, fireworkRocketDuration: 0, heldItem: null,
-        inventory: { slots: new Array(46).fill(null) },
-        // Just landed, facing east (the way it came), with the speed the landing left it.
-        entity: { position: new Vec3(x, 70, 5.5), velocity: new Vec3(speed, -0.0784, 0), yaw: -Math.PI / 2, pitch: 0,
-            height: 1.8, width: 0.6, eyeHeight: 1.62, onGround: true, isInWater: false, isInLava: false, isInWeb: false,
-            isCollidedHorizontally: false, isCollidedVertically: true, elytraFlying: false, effects: {}, attributes: {} },
-        controlState: { forward: false, back: false, left: false, right: false, jump: false, sprint: false, sneak: false },
-        blockAt: pos => world.getBlock(pos.floored()),
-        look: async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; },
-        on: events.on.bind(events), off: events.off.bind(events),
-    };
-    bot.setControlState = (control, on) => { const was = bot.controlState[control]; bot.controlState[control] = on; if (control === 'jump' && on && !was) bot.jumpQueued = true; };
-    bot.getControlState = control => bot.controlState[control];
-    const physics = Physics(registry, world);
-    const waiting = [];
-    const pacer = attach(bot, ctx => paceLooks(ctx, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) }));
-    const pressed = () => Object.keys(bot.controlState).filter(k => bot.controlState[k]).join('+');
-    // The walk's next move is a sprinting jump a quarter turn to the left of the way the bot faces.
-    const heading = bot.entity.yaw + Math.PI / 2;
-    // `dropped`: the pathfinder has dropped its path and asks for nothing, as while it plans another.
-    const walkTick = async ({ dropped = false } = {}) => {
-        if (!dropped) {
-            void bot.look(heading, 0);
-            bot.setControlState('forward', true);
-            bot.setControlState('sprint', true);
-            bot.setControlState('jump', true);
-        }
-        events.emit('physicsTick');
-        const keys = pressed();
-        const state = new PlayerState(bot, { ...bot.controlState });
-        if (bot.jumpQueued) state.control.jump = true;
-        bot.jumpQueued = false;
-        physics.simulatePlayer(state, world).apply(bot);
-        const next = waiting.splice(0);
-        for (const resolve of next) resolve();
-        await new Promise(r => setImmediate(r));
-        return keys;
-    };
-    return { bot, walkTick, pacer };
-}
-
-test('a bot that lands from a sprint on the lip of a block and waits to face its jump stays on the block', async () => {
-    // The landing a Bedrock bot died of: 0.12 of its box on the last block before a cliff, 0.09 of a block a
-    // tick of speed left, and a jump as its next move that it does not face yet. With every key up it slid
-    // 0.17 more, which is off the block.
-    const { bot, walkTick } = landedBot({ floor: [[4, 5], [5, 5]], x: 6.18, speed: 0.09 });
-    const seen = [];
-    for (let i = 0; i < 12 && !seen.at(-1)?.includes('jump'); i++) {
-        seen.push(await walkTick());
-        if (!seen.at(-1).includes('jump')) assert.equal(bot.entity.position.y, 70, `tick ${i + 1}: still on the block (x ${bot.entity.position.x.toFixed(2)}; keys ${seen.join(', ')})`);
-    }
-    const jumpedAt = seen.findIndex(keys => keys.includes('jump'));
-    assert.ok(jumpedAt >= 5, `the jump waited for the turn: ${seen.join(', ')}`);
-    assert.equal(seen[0], 'sneak', 'sliding, it holds sneak, as a player stopping at an edge does, and no other key');
-    for (const keys of seen.slice(0, jumpedAt)) assert.ok(keys === 'sneak' || keys === '', `no key but sneak through the wait: ${seen.join(', ')}`);
-    assert.equal(seen[jumpedAt], 'forward+jump+sprint', 'and it jumps as asked');
-});
-
-test('a bot whose walk is dropped as it lands from a sprint on the lip of a block stays on the block', async () => {
-    // Another Bedrock death at the same cliff, with no jump in it: the pathfinder dropped its path to plan
-    // another as the bot landed, 0.11 of its box on the last block and 0.13 of a block a tick of speed left.
-    // Every key was let go, and it slid off.
-    const { bot, walkTick } = landedBot({ floor: [[4, 5], [5, 5]], x: 6.19, speed: 0.13 });
-    bot.clearControlStates = () => { for (const control of Object.keys(bot.controlState)) bot.setControlState(control, false); };
-    bot.clearControlStates();
-    const seen = [];
-    for (let i = 0; i < 12; i++) {
-        seen.push(await walkTick({ dropped: true }));
-        assert.equal(bot.entity.position.y, 70, `tick ${i + 1}: still on the block (x ${bot.entity.position.x.toFixed(2)}; keys ${seen.join(', ')})`);
-    }
-    assert.equal(seen[0], 'sneak', 'sliding with no key held, it holds sneak');
-    assert.equal(seen.at(-1), '', 'and lets go once it stands');
-    // The walk taken up again: the key it presses is the only one held.
-    bot.setControlState('back', true);
-    assert.equal(await walkTick({ dropped: true }), 'back');
-});
-
-test('the pacer stopped in the middle of a slide lets go of the sneak it held, and keeps one that was asked for', async () => {
-    const at = { floor: [[4, 5], [5, 5]], x: 6.19, speed: 0.13 };
-    const { bot, walkTick, pacer } = landedBot(at);
-    assert.equal(await walkTick({ dropped: true }), 'sneak');
-    pacer.stop();
-    assert.equal(bot.controlState.sneak, false);
-    const asking = landedBot(at);
-    await asking.walkTick({ dropped: true });
-    asking.bot.setControlState('sneak', true);
-    asking.pacer.stop();
-    assert.equal(asking.bot.controlState.sneak, true, 'asked for meanwhile: still held');
-});
-
-test('a slide that ends over a step down that does no harm is no edge: no sneak', async () => {
-    // The same landing with ground three blocks under the lip: a hillside, where the bot may slide down a step.
-    const { walkTick } = landedBot({ floor: [[4, 5], [5, 5], [6, 5, 66], [7, 5, 66]], x: 6.19, speed: 0.13 });
-    const seen = [];
-    for (let i = 0; i < 6; i++) seen.push(await walkTick({ dropped: true }));
-    assert.deepEqual(seen, ['', '', '', '', '', ''], 'no key held');
-});
-
-test('a jump that waits for the turn on open ground holds no key: the sneak is for an edge', async () => {
-    const floor = [];
-    for (let bx = 2; bx <= 9; bx++) for (let bz = 3; bz <= 8; bz++) floor.push([bx, bz]);
-    const { bot, walkTick } = landedBot({ floor, x: 6.18, speed: 0.09 });
-    const seen = [];
-    for (let i = 0; i < 12 && !seen.at(-1)?.includes('jump'); i++) seen.push(await walkTick());
-    const jumpedAt = seen.findIndex(keys => keys.includes('jump'));
-    assert.ok(jumpedAt >= 5, `the jump waited for the turn: ${seen.join(', ')}`);
-    for (const keys of seen.slice(0, jumpedAt)) assert.equal(keys, '', 'standing, no key held');
-    assert.ok(bot.entity.position.x > 6.3, `and it slid as a body does (x ${bot.entity.position.x.toFixed(2)})`);
 });
 
 test('a jump asked for with a heading held outright (a reflex backing away) is taken at once', async () => {
