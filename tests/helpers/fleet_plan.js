@@ -337,3 +337,28 @@ export function landsThatDiffer(prints) {
     return [...lands].filter(([, copies]) => copies.size > 1)
         .map(([land, copies]) => ({ land, copies: [...copies.values()].sort((a, b) => b.length - a.length) }));
 }
+
+/**
+ * Which copies make every machine hold the same kept land: for each land, the machine to copy it from and the ones
+ * to copy it to. The copy most machines hold is the one kept, taken from this machine when it holds that one, which
+ * saves bringing it here first. A land nobody holds is made on the first machine given, and copied from there.
+ * @param {{machine: string, land: string, print: string|null}[]} prints - each machine's fingerprint of each
+ *   land's files, null where it holds no copy yet
+ * @param {{here?: string}} [options] - the name of the machine fleet.js runs on
+ * @returns {{land: string, from: string, make: boolean, missing: string[], differing: string[]}[]} the lands that
+ *   need anything done: `missing` are the machines without a copy, `differing` those whose copy is another one
+ */
+export function landPlan(prints, { here = null } = {}) {
+    const plans = [];
+    for (const [land, held] of Map.groupBy(prints, ({ land }) => land)) {
+        const without = held.filter(({ print }) => !print).map(({ machine }) => machine);
+        const copies = [...Map.groupBy(held.filter(({ print }) => print), ({ print }) => print).values()].map(copy => copy.map(({ machine }) => machine))
+            .sort((a, b) => b.length - a.length);
+        if (!copies.length) {
+            plans.push({ land, from: without[0], make: true, missing: without.slice(1), differing: [] });
+        } else if (without.length || copies.length > 1) {
+            plans.push({ land, from: copies[0].includes(here) ? here : copies[0][0], make: false, missing: without, differing: copies.slice(1).flat() });
+        }
+    }
+    return plans;
+}

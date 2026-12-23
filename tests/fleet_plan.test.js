@@ -4,7 +4,7 @@
 // many runs a machine takes at once. All plain data; nothing is run or reached over the network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { suiteJobs, olderJavaJobs, riskyJobs, riskyLines, triesLines, iceText, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer } from './helpers/fleet_plan.js';
+import { suiteJobs, olderJavaJobs, riskyJobs, riskyLines, triesLines, iceText, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer, landPlan } from './helpers/fleet_plan.js';
 import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES, RISKY, RISKY_RUNS, OLDER_JAVA } from './live/live_suites.js';
 import { ROUTES, routeIsOn, routesFor } from './live/routing_meter.js';
 
@@ -295,4 +295,14 @@ test('a step made many times in each run is summed over the runs; the ice of a g
     assert.deepEqual(triesLines([{ steps: [] }]), []);
     assert.equal(iceText([{ ice: { cracked: 2, broke: 1, icicles: 0 } }, {}, { ice: { cracked: 1, broke: 0, icicles: 3 } }]), '  ice cracked 3, gave way 1, icicles down 3');
     assert.equal(iceText([{ ice: { cracked: 0, broke: 0, icicles: 0 } }, {}]), '', 'nothing said of a route without ice');
+});
+
+test('the kept lands are evened out from the copy most machines hold, or made once where none holds any', () => {
+    const print = (machine, land, value) => ({ machine, land, print: value });
+    assert.deepEqual(landPlan([print('a', 'l', 'x'), print('b', 'l', 'x')]), [], 'the same everywhere: nothing to do');
+    assert.deepEqual(landPlan([print('a', 'l', 'x'), print('b', 'l', null), print('c', 'l', 'x')], { here: 'c' }),
+        [{ land: 'l', from: 'c', make: false, missing: ['b'], differing: [] }], "this machine's own copy is taken when it is the one kept");
+    assert.deepEqual(landPlan([print('a', 'l', 'y'), print('b', 'l', 'x'), print('c', 'l', 'x')], { here: 'a' }),
+        [{ land: 'l', from: 'b', make: false, missing: [], differing: ['a'] }], 'never from this machine when its copy is the odd one');
+    assert.deepEqual(landPlan([print('a', 'l', null), print('b', 'l', null)]), [{ land: 'l', from: 'a', make: true, missing: ['b'], differing: [] }]);
 });
