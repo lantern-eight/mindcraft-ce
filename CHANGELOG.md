@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A new building that comes into view a piece at a time is noticed whole.** When a wall's upper rows were seen a moment
+  before its lowest one, world memory told only part of it and didn't mark the rest as someone's, which is what keeps
+  the bot from breaking a wall of dirt or stone.
+
 ## [3.0.0] - 2026-12-23
 
 This fork moves onto a framework: fair play, world memory, the reflexes and every other feature are now modules that plug
