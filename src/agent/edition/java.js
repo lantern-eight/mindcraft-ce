@@ -198,7 +198,7 @@ const AGGRESSIVE = 0x04;    // mob_flags: the mob has a target, and raises its a
 const BLAZE_CHARGED = 0x01; // a blaze's own flags: it glows and smokes before it fires
 const SHORN = 0x10;          // a sheep's `wool` entry: its colour in the low bits, this bit once it is shorn
 // Mobs that shoot with a bow, and mobs that shoot with a crossbow (a piglin only when it holds one).
-const BOW_SHOOTERS = new Set(['skeleton', 'stray', 'bogged', 'illusioner']);
+const BOW_SHOOTERS = new Set(['skeleton', 'stray', 'bogged', 'parched', 'illusioner']);
 const CROSSBOW_SHOOTERS = new Set(['pillager', 'piglin']);
 const holds = (entity, item) => [entity?.heldItem, entity?.equipment?.[0]].some(held => held?.name === item);
 // A frostbite (Java Edition 26.4) throws the ice balls it holds at a target up to 16 blocks off. It drops its arms

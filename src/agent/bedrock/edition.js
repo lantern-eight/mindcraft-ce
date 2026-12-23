@@ -425,17 +425,17 @@ const BEDROCK_DAMAGE = new Map([
 ]);
 // How often an archer shoots on Bedrock, in ms, on easy and normal and on hard (see shotBeatMs): each one's
 // ranged attack interval in Mojang's published behavior files.
-const SHOT_BEATS = { skeleton: [3000, 2000], stray: [3000, 2000], bogged: [3500, 2500] };
+const SHOT_BEATS = { skeleton: [3000, 2000], stray: [3000, 2000], bogged: [3500, 2500], parched: [3500, 2500] };
 
 // A mob hurt can't be hurt again for 10 ticks. With no attack meter, that is how often a swing counts.
 const BEDROCK_HURT_PAUSE_MS = 500;
 
 // Mobs that attack any player they see, whatever happens, and the ones among them that shoot (see
 // isAggressive and isAiming). By Bedrock's names: an evoker is `evocation_illager` there.
-const ALWAYS_HOSTILE = new Set(['zombie', 'husk', 'drowned', 'zombie_villager', 'zombie_villager_v2', 'skeleton', 'stray', 'bogged',
+const ALWAYS_HOSTILE = new Set(['zombie', 'husk', 'drowned', 'zombie_villager', 'zombie_villager_v2', 'skeleton', 'stray', 'bogged', 'parched',
     'wither_skeleton', 'creeper', 'witch', 'pillager', 'vindicator', 'evocation_illager', 'ravager', 'slime', 'magma_cube', 'silverfish',
     'endermite', 'blaze', 'ghast', 'phantom', 'guardian', 'elder_guardian', 'hoglin', 'piglin_brute', 'vex', 'zoglin', 'breeze', 'shulker', 'frostbite']);
-const SHOOTERS = new Set(['skeleton', 'stray', 'bogged', 'pillager', 'blaze', 'ghast']);
+const SHOOTERS = new Set(['skeleton', 'stray', 'bogged', 'parched', 'pillager', 'blaze', 'ghast']);
 const AIM_DEGREES = 20;
 // The entity flag a mob has while it holds a weapon up at a target it attacks from afar: number 88 of them, bit 24
 // of the second 64. Read by its place: the installed data's names for the second 64 are each one bit too low
@@ -1053,7 +1053,7 @@ export const bedrockEdition = Object.freeze({
 
     /**
      * How often a kind of archer shoots, when it shoots on a fixed beat. A Bedrock skeleton shows no bow drawn
-     * (isDrawing), but its shots keep time: one every 3 s (2 s on hard), a bogged's every 3.5 s (2.5 s), each
+     * (isDrawing), but its shots keep time: one every 3 s (2 s on hard), a bogged's and a parched's every 3.5 s (2.5 s), each
      * with its `bow` sound, which a player hears and learns. Watched on a real server, a skeleton's first shot
      * came 3.1 s after it took the bot as its target and the rest 3.05 s apart.
      * @param {string} kind - the mob's name

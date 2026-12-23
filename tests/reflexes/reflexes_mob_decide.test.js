@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { decideMobThreat, chooseFight, joinsFight, ordersAfterGivingUp, fightScope, shotTargets, cubeToSwipe, armForPhantoms, LOW_HEALTH, isRanged, isMelee, explainsHit } from '../../src/agent/reflexes/mob_decide.js';
 import { createClaims } from '../../src/agent/reflexes/claims.js';
+import { GROUPS } from '../../src/agent/reflexes/orders.js';
 
 const self = (fields = {}) => ({ position: { x: 0, y: 64, z: 0 }, health: 20, food: 20, gameMode: 'survival', ...fields });
 let nextId = 1;
@@ -114,6 +115,17 @@ test('one owner per threat: the fight doesn\'t hold back a crowd, and waits for 
     assert.equal(chooseFight([a], self(), { ownerOf: claims.ownerOf }), null, 'the fight waits for the mob reflex\'s claim');
     t = 5000;
     assert.equal(chooseFight([a], self(), { ownerOf: claims.ownerOf }), a, 'then takes it');
+});
+
+test('a parched, the desert skeleton, is an archer as its kin are: hidden from bare-handed, rushed with a sword', () => {
+    const at = name => mob(name, 12, { aiming: true });
+    for (const name of ['skeleton', 'bogged', 'parched']) {
+        assert.equal(isRanged({ name }), true, name);
+        assert.equal(isMelee({ name }), false, name);
+        assert.equal(decideMobThreat([at(name)], self()).stance, 'take_cover', name);
+        assert.equal(decideMobThreat([at(name)], armed()).stance, 'ignore', `${name}, armed`);
+        assert.ok(GROUPS.skeletons.includes(name), `${name} is one of the skeletons in a standing order`);
+    }
 });
 
 test("an evoker counts as a mob that fights from afar by Bedrock's name for it too", () => {

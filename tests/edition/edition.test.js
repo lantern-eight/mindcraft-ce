@@ -375,6 +375,7 @@ test('Java reads a shot about to be loosed: a bow drawn, a crossbow loading or h
     assert.equal(javaEdition.isDrawing(registry, mob('skeleton', [[at('skeleton', 'living_entity_flags'), 0x01]])), true, 'bow drawn');
     assert.equal(javaEdition.isDrawing(registry, mob('skeleton', [[at('skeleton', 'mob_flags'), 0x04]])), false, 'only held up');
     assert.equal(javaEdition.isDrawing(registry, mob('bogged', [[at('bogged', 'living_entity_flags'), 0x01]])), true);
+    assert.equal(javaEdition.isDrawing(registry, mob('parched', [[at('parched', 'living_entity_flags'), 0x01]])), true);
     // A crossbow shows nothing between loaded and loosed: held up loaded is about to fire.
     assert.equal(javaEdition.isDrawing(registry, mob('pillager', [[at('pillager', 'is_charging_crossbow'), true]])), true, 'loading');
     assert.equal(javaEdition.isDrawing(registry, mob('pillager', [[at('pillager', 'mob_flags'), 0x04]])), true, 'held up');

@@ -151,7 +151,7 @@ blocks, as much as its gear takes on, with the bot at half health or more and fe
 | Gear | It takes on | Why |
 |---|---|---|
 | Bare hands | One melee mob | Measured melee trials (unarmed, unarmored) won one mob of most kinds and lost two zombies at once |
-| A sword or an axe | Up to three melee mobs and one skeleton (or stray, or bogged), which it rushes instead of hiding from | In the arenas a stone or a copper sword beat three zombies with at most 3 damage taken. By its own judgment it now beat a lone skeleton every time, with 3 to 5 damage on Java and none on Bedrock; backing away from it, as it did before, cost 8 to 16 on Java, and on Bedrock brought the bot near death every time. Two zombies, a skeleton and a spider at once it now won 6 times in 6 on Java (1 before) and 4 in 6 on Bedrock (none before) |
+| A sword or an axe | Up to three melee mobs and one skeleton (or stray, bogged or parched), which it rushes instead of hiding from | In the arenas a stone or a copper sword beat three zombies with at most 3 damage taken. By its own judgment it now beat a lone skeleton every time, with 3 to 5 damage on Java and none on Bedrock; backing away from it, as it did before, cost 8 to 16 on Java, and on Bedrock brought the bot near death every time. Two zombies, a skeleton and a spider at once it now won 6 times in 6 on Java (1 before) and 4 in 6 on Bedrock (none before) |
 | A sword or an axe, and a shield | Up to three melee mobs and two skeletons | In the arenas, by its own judgment, a stone sword and a shield beat two skeletons every time, with 8 damage on Java and 5 to 8 on Bedrock. Backing away from them instead, as it did before, lost two rounds of three on Java (13 damage) and every round on Bedrock |
 | A sword or an axe, and 15 armor points or more (a full iron set) | Up to three melee mobs and two skeletons | In the arenas an iron sword in iron armor won every round on both editions, two skeletons with 4 damage taken at most. Two skeletons are still backed away from with a sword alone, as a cautious player would; in the walled pen that cost 10 to 25 damage, but the pen is the worst place to back away in |
 
@@ -271,8 +271,8 @@ longer holds, and the mob reflex deals with it as with any mob (cover from an ar
 an urgent move (low health, a mob aiming); a retreat does hold back the fight from the mobs it ran from.
 
 **With a bow and arrows**, the fight shoots what a sword doesn't answer, from where the bot stands: an archer
-(a skeleton, a stray or a bogged) that has come for the bot and that the fight won't rush (one up on a ledge,
-or more than its gear takes on), and a ghast, a blaze or a phantom in view within 48 blocks. It shoots only
+(a skeleton, a stray, a bogged or a parched) that has come for the bot and that the fight won't rush (one up
+on a ledge, or more than its gear takes on), and a ghast, a blaze or a phantom in view within 48 blocks. It shoots only
 with a clear line to the mob, not at low health, not with a melee mob within 5 (that is a fight in reach, or
 a retreat), not with a creeper within 7 (the creeper reflex's), and not at a mob a standing order says to
 flee from or leave alone. An archer the fight shoots at is not hidden from. How it shoots is Mindcraft-CE's
@@ -427,7 +427,7 @@ wins: a mob's own name, then its group, then `all`. The groups, with both editio
 | Group | Mobs |
 |---|---|
 | `zombies` | zombie, husk, drowned, frostbite, zombie villager |
-| `skeletons` | skeleton, stray, bogged |
+| `skeletons` | skeleton, stray, bogged, parched |
 | `spiders` | spider, cave spider |
 | `creepers` | creeper |
 | `endermen` | enderman |

@@ -60,12 +60,12 @@ const CLOSE = 5;                    // a melee mob this close counts as coming, 
 
 // Mobs that fight from afar. A witch throws potions with no tell to see, so it counts as ranged but is
 // never seen aiming. An evoker is `evocation_illager` on Bedrock.
-const RANGED = new Set(['skeleton', 'stray', 'bogged', 'pillager', 'illusioner', 'evoker', 'evocation_illager', 'witch', 'blaze', 'ghast', 'breeze', 'shulker']);
+const RANGED = new Set(['skeleton', 'stray', 'bogged', 'parched', 'pillager', 'illusioner', 'evoker', 'evocation_illager', 'witch', 'blaze', 'ghast', 'breeze', 'shulker']);
 // Melee mobs the bot doesn't pick a fight with on its own: poison, or far stronger than an unarmed
 // player. The fight's scope (rule 6) leaves them out, and rule 5b retreats from them.
 const TOO_STRONG = new Set(['cave_spider', 'warden', 'ravager', 'vindicator', 'piglin_brute', 'hoglin', 'zoglin', 'enderman', 'wither_skeleton', 'wither']);
 // Archers the bot may rush when armed: the bow-carrying kin of the skeleton, the ones the arena measured.
-const ARCHERS = new Set(['skeleton', 'stray', 'bogged']);
+export const ARCHERS = new Set(['skeleton', 'stray', 'bogged', 'parched']);
 // Armor points of a full iron set: the armored kit the arena measured.
 export const ARMORED = 15;
 // Mobs that are no reason to run along the ground: they fly over it.
