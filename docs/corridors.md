@@ -189,11 +189,11 @@ after another. Instead it climbs out, before anything else:
 
 - **To where it came down from, or to any open ground about as high.** A bot that slid down a face, or was carried
   over a ledge by water, often can't get back up there. A player looks for any place where the open ground can be
-  reached again, on the far side as well, and so does the bot: it turns round looking up first.
+  reached again, on the far side as well, and so does the bot: it turns round first, looking level and then up.
 - **By every way a player has, the quick ones first.** A climb out swims up a waterfall, which no other walk does: the
   water that pours into a hole is often the way out of it for a player with empty hands. What leads out may be round a
-  corner, so with no way up in sight the bot walks to other spots down there, up to five of them ten blocks apart,
-  and looks up from each. Only then does it dig rock by hand, minutes of work ([stuck-recovery.md](stuck-recovery.md)),
+  corner, so with no way up in sight the bot walks to other spots down there, up to five of them ten blocks apart
+  (or five, where it knows no farther), and looks from each. Only then does it dig rock by hand, minutes of work ([stuck-recovery.md](stuck-recovery.md)),
   steered up and not toward the goal.
 - **For as long as it gets on:** higher than it has been, or another block dug, every 30 seconds, for five minutes
   at most. The unstuck reflex stands aside while it climbs, as it does for the stuck ladder's rungs: the bot has

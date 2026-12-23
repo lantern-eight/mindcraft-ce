@@ -36,15 +36,19 @@ test('turning round takes a few looks, and then every way is fresh from here', a
     assert.equal(turns.length, n);
 });
 
-test('looking up all round goes over every way afresh, looking up', async () => {
+test('looking up all round goes over every way afresh, level and then up', async () => {
     const { bot, turns } = looker();
     const pitches = [], { look } = bot;
     bot.look = (yaw, pitch) => { pitches.push(pitch); return look(yaw, pitch); };
     await lookAround(bot, quick);
     const before = turns.length;
-    assert.ok(await lookUpAround(bot) >= 3, 'though every way was looked at a moment ago');
-    assert.ok(pitches.slice(before).every(pitch => pitch > 0.4), `up: ${pitches}`);
-    assert.ok(pitches.slice(0, before).every(pitch => pitch < 0), 'where a look round looks at the ground');
+    await lookUpAround(bot, quick);
+    const after = pitches.slice(before), up = after.filter(pitch => pitch > 0.4).length;
+    assert.ok(up >= 3 && after.length - up >= 2, `level and up, though every way was looked at a moment ago: ${after}`);
+    assert.ok(after.slice(-up).every(pitch => pitch > 0.4), 'level first');
+    const { bot: seer, turns: none } = looker({ narrow: false });
+    assert.equal(await lookUpAround(seer, quick), 0);
+    assert.deepEqual(none, [], 'seeing all around, there is nothing to turn for');
 });
 
 test('a look counts from about where it was made, and for a while', async () => {
