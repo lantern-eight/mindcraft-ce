@@ -472,7 +472,7 @@ export class Agent {
                 await this.history.add(this.name, res);
                 // A failed request is said in open chat, for people to see. Told to another bot it would be answered,
                 // and two bots whose requests fail would tell each other so without end.
-                if (isFailureReply(res) && this.botListening(source)) fireAndForget(() => this.openChat(res), 'Error routing response');
+                if (isFailureReply(res) && this.botListening(source)) fireAndForget(() => this.openChat(res), 'Error sending chat');
                 else fireAndForget(() => this.routeResponse(source, res), 'Error routing response');
                 fireAndForget(() => this.history.save(), 'Failed to save history');
                 break;

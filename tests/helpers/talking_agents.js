@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: CC0-1.0
 // Bots that talk to each other, for tests: each agent runs in a thread of its own, since an agent process holds one
 // agent, and this file carries their messages between them as the MindServer does. The agents are the real ones
 // (messages, tools, commands, conversations, self-prompting) with a bot that stands still and replies written
@@ -46,7 +45,7 @@ function takeThread() {
  *   commands) or "brain"; `replies`, what the model answers in turn, each a text or { text, calls }; `settings`,
  *   laid over the repo's; `save`, what a restarted agent has kept ({ last_sender }).
  * @returns {Promise<object>} by name an agent to `tell(from, message)`, `hear(from, message)` as from another bot,
- *   `run(command, ...args)` as if it was typed, `keepBusy(action)` or `keepBusy(null)`, `setGoal(prompt)`, `state()` and
+ *   `run(command, ...args)` as if it was typed, `keepBusy(action)` or `keepBusy(null)`, `state()` and
  *   `stop()` (its process ends); and `pass(ms, step)`, which lets that much time go by for all of them, a step
  *   (100 ms) at a time; `start(name, options)`; and `messages`, all that was sent: { from, to, message, start, end }.
  */
@@ -74,7 +73,6 @@ export async function startTalk(t, agents) {
             hear: (from, message) => ask('hear', from, message),
             run: (command, ...args) => ask('run', command, args),
             keepBusy: action => ask('busy', action),
-            setGoal: prompt => ask('goal', prompt),
             state: () => ask('state'),
             async stop() {
                 agent.running = false;
@@ -105,11 +103,10 @@ if (!isMainThread && workerData?.talkingAgent) await runThread();
 
 async function runThread() {
     for (const level of ['log', 'warn', 'error']) console[level] = () => {};
-    const [{ setSettings }, { default: rootSettings }, { Agent }, { AgentSystem }, { SelfPrompter }, { default: convoManager }, { serverProxy }, { executeCommand },
-        { SELF_PROMPTER }, { answer: answerSlot }] = await Promise.all([
+    const [{ setSettings }, { default: rootSettings }, { Agent }, { AgentSystem }, { default: convoManager }, { serverProxy }, { executeCommand }, { startModules }, { default: selfPrompting }] = await Promise.all([
         import('../../src/agent/settings.js'), import('../../settings.js'), import('../../src/agent/agent.js'), import('../../src/agent/agents/system.js'),
-        import('../../src/agent/self_prompter.js'), import('../../src/agent/conversation.js'), import('../../src/agent/mindserver_proxy.js'), import('../../src/agent/commands/index.js'),
-        import('../../src/agent/self_prompting/points.js'), import('./slots.js'),
+        import('../../src/agent/conversation.js'), import('../../src/agent/mindserver_proxy.js'), import('../../src/agent/commands/index.js'), import('../../src/agent/modules.js'),
+        import('../../src/agent/self_prompting/index.js'),
     ]);
     const sent = [];
     let ops = {};
@@ -157,10 +154,10 @@ async function runThread() {
                 inventory: { items: () => [] }, game: { dimension: 'overworld' }, entity: { position: { x: 0, y: 64, z: 0 } }, entities: {}, food: 20, output: '',
             }),
         });
-        const goal = new SelfPrompter(agent);
-        answerSlot(agent, SELF_PROMPTER, goal);
         convoManager.initAgent(agent);
         if (mode !== 'text') agent.agentSystem = new AgentSystem(agent);
+        // Of the modules, the goal alone: the others look at a world this bot isn't in.
+        startModules(agent, [selfPrompting]);
 
         // What a player says is handled while time goes by: a test that waited for the answer would hold the clock.
         const detached = work => { Promise.resolve(work).catch(error => { calls.push({ role: 'error', about: error.message }); }); };
@@ -172,11 +169,9 @@ async function runThread() {
             hear: (from, json) => detached(convoManager.receiveFromBot(from, json)),
             run: (command, args) => executeCommand(agent, `${command}(${args.map(arg => JSON.stringify(arg)).join(', ')})`),
             busy: action => Object.assign(agent.actions, { executing: !!action, currentActionLabel: action || '' }),
-            goal: prompt => { goal.start(prompt); },
             state: () => ({
                 talkingTo: Object.keys(convoManager.convos).filter(other => convoManager.inConversation(other)),
                 calls, history, said, brain: agent.agentSystem?.brain.message_history.map(m => String(m.content)) ?? [],
-                goal: goal.isActive() ? 'active' : goal.isPaused() ? 'paused' : 'stopped',
             }),
         };
     };
