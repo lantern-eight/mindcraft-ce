@@ -17,7 +17,7 @@
 // The deciding is kept apart from the walking. `createNavigator` works on the memory store and a small
 // set of "legs" it is handed, so its tests need no game. `pathfinderLegs` is the real pair of legs.
 import pf from 'mineflayer-pathfinder';
-import { cancellable } from '../action_context.js';
+import { cancellable, keepMovements } from '../action_context.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const NOT_FOLLOWED = reason => ({ followed: false, reason });
@@ -652,7 +652,7 @@ export function pathfinderLegs(bot, { hopTimeoutMs = 120000, shapeMovements = ()
     const lengthOf = spots => spots.slice(1).reduce((sum, spot, i) => sum + dist(spots[i], spot), 0);
 
     async function go(movements, point, within) {
-        const previous = bot.pathfinder.movements;
+        const putBack = keepMovements(bot);
         // The pathfinder says "stuck" when it has stood still for a few seconds, then plans again.
         // Twice in one hop means it is not going to get there, and waiting out the clock helps no one.
         let stuck = 0;
@@ -663,7 +663,7 @@ export function pathfinderLegs(bot, { hopTimeoutMs = 120000, shapeMovements = ()
             await cancellable(bot, () => bot.pathfinder.goto(near(point, within)), hopTimeoutMs, () => bot.pathfinder.setGoal(null));
         } finally {
             bot.off('path_reset', onReset);
-            if (previous) bot.pathfinder.setMovements(previous);
+            putBack();
         }
     }
 

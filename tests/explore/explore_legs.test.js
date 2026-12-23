@@ -36,6 +36,21 @@ function pretendBot() {
 }
 const quick = { swimMs: 150, stallMs: 5000, watchMs: 10, shoreMs: 500, movements: () => ({}) };
 
+test('a leg\'s limits end with it, arrived or not: what is collected next may be dug for', async () => {
+    for (const ends of ['arrived', 'no_path']) {
+        const { bot } = pretendBot();
+        const before = {}, leg = {}, walkedWith = [];
+        Object.assign(bot.pathfinder, { walkMs: 1, movements: before, setMovements(movements) { this.movements = movements; } });
+        bot.pathfinder.onWalk = () => {
+            walkedWith.push(bot.pathfinder.movements);
+            if (ends === 'no_path') throw Object.assign(new Error('No path to the goal!'), { name: 'NoPath' });
+        };
+        assert.equal(await realLegs(bot, { ...quick, movements: () => leg }).walk({ x: 32, y: 64, z: 0 }), ends);
+        assert.ok(walkedWith.length > 0 && walkedWith.every(movements => movements === leg));
+        assert.ok(bot.pathfinder.movements === before, 'put back');
+    }
+});
+
 test('swimming is limited without a break, across legs, and the bot goes back to the last dry ground', async () => {
     const { bot, goals } = pretendBot();
     const legs = realLegs(bot, quick);
