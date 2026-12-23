@@ -94,6 +94,7 @@ export class Agent {
         console.log(this.name, 'logging into minecraft...');
         this.bot = initBot(this.name);
         this.bot.on('mining_progress', ({message}) => this.actions.reportProgress(message));
+        this.actions.attachSkillProgress(this.bot);
         // The feed owns the chunk events and the seen ledger (see topography/feed.js).
         // Fork hook (docs/core-hooks.md, 46): under fair play the feed's chunks come from world memory (memory/map_feed.js).
         this.feedSource = mapSourceFor(this);
