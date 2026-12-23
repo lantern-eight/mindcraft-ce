@@ -1,5 +1,5 @@
-// What a bot did in a scene, kept short, for a failure's message: where it was twice a second, its walks, digs,
-// health and the server's corrections, each with its time from the scene's start. A scene that fails once in
+// What a bot did in a scene, kept short, for a failure's message: where it was twice a second, its walks, digs, clicks
+// on blocks, health and the server's corrections, each with its time from the scene's start. A scene that fails once in
 // twenty runs is told by its log alone.
 //
 //   const trace = traceOf(bot);
@@ -32,6 +32,12 @@ export function traceOf(bot) {
     bot.on('stoppedAttacking', () => note('attack ends'));
     bot.on('attackedTarget', () => note('hit'));
     bot.on('forcedMove', () => note(`put at ${spot(bot.entity?.position)} by the server`));
+    // Set up before the agent's modules are, this is under them: the clicks it hears are the ones that go out.
+    const click = bot.activateBlock;
+    if (typeof click === 'function') bot.activateBlock = function (block, ...rest) {
+        note(`click on ${block?.name} at ${spot(block?.position)}`);
+        return click.call(this, block, ...rest);
+    };
     let health = bot.health;
     bot.on('health', () => {
         if (health !== undefined && bot.health < health) note(`hurt, ${health.toFixed(1)} to ${bot.health.toFixed(1)}`);
