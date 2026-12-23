@@ -292,7 +292,7 @@ out by walking.
 | `src/agent/corridor/survey.js` | Reads the ground round the bot from world memory into the map |
 | `src/agent/perception/ground.js` | Which block names are ground, water or lava, and which are a way someone laid |
 | `src/agent/corridor/hand_back.js` | When the walk stops to hand the trip back, and what it says |
-| `src/agent/corridor/install.js` | The setting, and the hook into travel |
+| `src/agent/corridor/install.js` | The module `routing`: the bot's fair legs, the setting, and the answers to travel's slots |
 | `src/agent/corridor/map_route.js` | A long walk routed over Cartography's map first, when the map is on |
 | `src/agent/perception/skyline.js` | The far view |
 | `src/agent/legs/long_walk.js` | What corridors and stretches share: going back out to the daylight, and the record of why a long walk ended |

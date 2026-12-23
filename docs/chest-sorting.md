@@ -578,6 +578,7 @@ The code is in `src/agent/storage/`.
 | `item_groups.js` | Which items belong together, by name. The only file that knows item names |
 | `sorter.js` | Carries a plan out, checks every step, and plans again after a surprise. Touches no game: it is handed "hands" |
 | `bot_hands.js` | The real hands: getting to a chest, opening it, reading slots, clicking. The only file that touches the bot's windows |
+| `shelf_hands.js` | The hands on a shelf, which has no window: seeing what is on it, and taking a stack off with a click |
 | `chests.js` | Which blocks are chests to sort, and which two blocks are one chest |
 | `chest_book.js` | Whose each chest is, how it may be sorted, and what a player said it is for. A plain store that never touches the game |
 | `permit.js` | Which chests a request may sort, in sets that never cross owners, and why the rest are left. A pure function |
@@ -627,12 +628,12 @@ asked for before counting what moved.
 
 | Layer | Where | Needs |
 |---|---|---|
-| The plan, and who may be sorted | `tests/storage/storage_keep_plan.test.js`, `tests/storage/storage_take_put.test.js`, `tests/storage/storage_stow_plan.test.js`, `tests/storage/storage_sort_plan.test.js`, `tests/storage/storage_item_groups.test.js`, `tests/storage/storage_chest_book.test.js`, `tests/storage/storage_purposes.test.js`, `tests/storage/storage_hand_over.test.js`, `tests/storage/storage_permit.test.js`, `tests/storage/storage_asker.test.js`, `tests/storage/storage_made_chests.test.js` | Nothing |
+| The plan, and who may be sorted | `tests/storage/storage_keep_plan.test.js`, `tests/storage/storage_take_put.test.js`, `tests/storage/storage_stow_plan.test.js`, `tests/storage/storage_sort_plan.test.js`, `tests/storage/storage_item_groups.test.js`, `tests/storage/storage_chest_book.test.js`, `tests/storage/storage_purposes.test.js`, `tests/storage/storage_hand_over.test.js`, `tests/storage/storage_permit.test.js`, `tests/storage/storage_made_chests.test.js` | Nothing |
+| Who is behind what the bot does | `tests/turn/*.test.js` | Nothing |
 | The doing, in a fake room | `tests/storage/storage_stow.test.js`, `tests/storage/storage_inbox.test.js`, `tests/storage/storage_stow_commands.test.js`, `tests/storage/storage_sorter.test.js`, `tests/storage/storage_commands.test.js`, `tests/storage/storage_chest_access.test.js`, `tests/storage/storage_install.test.js`. The room (`tests/helpers/fake_chest_bot.js`) keeps the server's copy of a window apart from the bot's guess | Nothing |
 | The doing, for real | `tests/live/stow_scenarios.js` puts away and fetches in a room several people share. `tests/live/storage_scenarios.js`: the server console fills the chests, and they are read back from the server, not from the bot (its console on Java; on Bedrock, opened by hand round the bot's own wrappers). Its last steps are a room several players share, where every chest a sort was not approved for must be slot for slot as it was | A throwaway server, no model |
 | The asking | `tests/live/storage_agent_scenarios.js`: the whole agent is told things in plain words ("that chest is mine", "sort my chests", "keep them tidy"), and the chests and the bot's own file are read back, the chests by a second player of the script's own, on either edition. On recorded replies it checks that the commands reach the model as tools and that the bot knows who is speaking | A throwaway server, no model |
 | The asking, by a model | The same script with `--live-model --runs=5`. A model's answers vary, so it reports how often each step came out right | A throwaway server and the model in `andy.json`, **which costs money** |
 
-Edits to inherited files are listed in [core-hooks.md](core-hooks.md): the setting, one line in
-`agent.js`, and the command list's `addCommand`, which the `COMMANDS` registry adds through
-([framework.md](framework.md#registries)).
+It is a module on the agent's list (`src/agent/modules.js`), and its commands go into the `COMMANDS` registry
+([framework.md](framework.md#registries)). Edits to inherited files are listed in [core-hooks.md](core-hooks.md).

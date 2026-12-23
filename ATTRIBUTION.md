@@ -253,7 +253,7 @@ No code was copied for these. They are credited because the work builds on them.
   `src/agent/reflexes/orders.js` and `src/agent/reflexes/order_commands.js`.
 - **One owner at a time of the use-item channel that a shield, eating and a bow share** comes from the shield
   guard in the [`asanrivas/mindcraft`](https://github.com/asanrivas/mindcraft) fork (`shield_guard.js`). Used by
-  `src/agent/reflexes/item_use.js`.
+  `src/agent/hand.js`.
 - **Closing on a skeleton behind a shield, and never raising one against a witch** come from the shield fight
   in the [`wehos/mc-agent-neko`](https://github.com/wehos/mc-agent-neko) fork (`bots/_supervisor/skills/shieldFight.js`).
   Used by `src/agent/reflexes/shield.js` and `src/agent/reflexes/melee.js`.

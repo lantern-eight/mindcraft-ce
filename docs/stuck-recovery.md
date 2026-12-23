@@ -131,7 +131,8 @@ The walk's own messages, in the action's output:
 | `src/agent/recovery/hand_dig.js` | Which rock may be dug by hand, at what price, and for which walk |
 | `src/agent/library/last_resort.js` | The seam beside `skills.js`: `walkWith`, which every walk is made through, and `wastedDigPrice`, the price of digging a block the tools can't harvest. With nothing installed both leave stock behavior as it is |
 
-The hooks in `skills.js` and `agent.js` are in [core-hooks.md](core-hooks.md), number 39.
+It is a module on the agent's list (`src/agent/modules.js`, [framework.md](framework.md)). The edits in
+`skills.js` are in [core-hooks.md](core-hooks.md), number 39.
 
 ## Tests
 

@@ -122,7 +122,8 @@ All of it lives in `src/agent/explore/`:
 | `saved.js` | The last walk, saved with world memory (`explore.json` in the memory folder of the world and dimension) |
 | `install.js` | Adds the commands when `explore` is on |
 
-`agent.js` calls `installExplore(this)` once (core hook 35 in [`core-hooks.md`](core-hooks.md)).
+It is a module on the agent's list (`src/agent/modules.js`, [framework.md](framework.md)), set up when the
+agent starts; [`core-hooks.md`](core-hooks.md), row 35, says why it stands where it does.
 
 **Tests.** `tests/explore/*.test.js` cover the heading, the loop on a pretend world and the commands.
 `tests/live/explore_scenarios.js` runs the commands on a real server of either edition, with no model calls:

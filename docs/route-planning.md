@@ -372,7 +372,7 @@ assume I can walk there, and look when I get to it."
   stands on that ice for a tick and cracks it. Each block dug or set down from where the bot stands on brittle
   ice costs eight more too, since that is work done standing still. Ice the bot only remembers is priced as whole:
   memory keeps a block's name, not its cracks. And a bot left with nothing to do on brittle ice steps off to
-  the nearest floor that holds (`self_preservation`, [`core-hooks.md`](core-hooks.md) hook 79). On a
+  the nearest floor that holds (`self_preservation`, [`core-hooks.md`](core-hooks.md) hook 87). On a
   Bedrock server (1.26.71) the ice keeps the same clock, block for block, so one rule serves both.
 - **Deep snow is dug off a step.** Snow lies in layers, and a body stands on top of them. The pathfinder
   takes a cell with any snow in it for level ground. A step that ends on snow the bot sees lying more than a

@@ -441,7 +441,8 @@ The code is in `src/agent/neighbor/`:
 | `rules.js` | Turns the `good_neighbor` setting into the rules: each one on unless the setting turns it off, and all off when neither it nor fair play is set. Fair play's policy reads them from here too |
 | `install.js` | Takes the rules, builds the reader (fair play's view, or the raw world), and guards the bot: the rule for builds and the rule for players and mobs, each under its own setting, and the gate closer with its `door_closing` mode |
 
-It is installed by one call in `src/agent/agent.js` ([core hook](core-hooks.md) 30). The skills and modes that
+It is a module on the agent's list (`src/agent/modules.js`, [framework.md](framework.md)), which
+[core-hooks.md](core-hooks.md), row 30, says more of. The skills and modes that
 pick a target ask it through `src/agent/library/mob_rule.js` (core hook 72), through the `MOB_RULE` slot (`src/agent/library/points.js`) the module answers. The chest rule itself is chest
 sorting's (`useOne` in `src/agent/storage/take_put.js`, read from the chest book): `src/agent/storage/install.js`
 answers the `CHEST_RULE` slot with it (`src/agent/library/points.js`, asked through `chest_rule.js`), where the chest skills ask it (core hook 73) and
