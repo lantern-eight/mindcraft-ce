@@ -1,6 +1,6 @@
 // The settings forms read each field by its type in settings_spec.json. Text in an object or array field that
 // isn't JSON of that type is refused with a reason, never sent as a string, and a cleared number, object or
-// array field means the setting's default.
+// array field means the setting's default, or null for one that is left to the edition when it is empty.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -53,7 +53,7 @@ test('a cleared number, object or array field is the setting\'s default', () => 
     const problems = [];
     const values = formWith(cleared)('agent-', problems);
     assert.deepEqual(problems, []);
-    for (const key of Object.keys(cleared)) assert.deepEqual(values[key], spec[key].default, key);
+    for (const key of Object.keys(cleared)) assert.deepEqual(values[key], spec[key].follows_edition ? null : spec[key].default, key);
     assert.equal(values.max_messages, spec.max_messages.default);
     assert.notEqual(values.max_messages, 0);
 });

@@ -713,8 +713,8 @@
                 <label for="loadName">Session</label><select id="loadName" onchange="fillLoadWorld()"></select>
                 <span class="meta" id="loadMeta"></span>
                 <label for="loadHost">Host</label><input type="text" id="loadHost" spellcheck="false" autocomplete="off">
-                <label for="loadPort">Port</label><input type="number" id="loadPort">
-                <label for="loadVersion">Version</label><input type="text" id="loadVersion" spellcheck="false" autocomplete="off">
+                <label for="loadPort">Port</label><input type="number" id="loadPort" placeholder="as saved" title="Empty: each bot keeps the port it was saved with">
+                <label for="loadVersion">Version</label><input type="text" id="loadVersion" placeholder="as saved" title="Empty: each bot keeps the version it was saved with" spellcheck="false" autocomplete="off">
                 <label for="loadAuth">Auth</label><select id="loadAuth"><option>offline</option><option>microsoft</option></select>
                 <label for="loadCopy" title="Load a copy under a new name, and leave this save as it is. Off: saves go over it">New copy</label>
                 <span class="inline"><span class="switch"><input type="checkbox" id="loadCopy" onchange="fillLoadWorld(true)"><span></span></span><span id="loadCopyName"></span></span>
@@ -2111,11 +2111,42 @@
         // ---- settings forms ----
         fetch('settings_spec.json').then(r => r.json()).then(spec => { settingsSpec = spec; });
 
-        // an agent's settings as the MindServer has them now: {settings} or {error}. Asked for each time they are
+        // an agent's settings as the MindServer has them now: {settings, entered} or {error}. `settings` is what the bot
+        // has; `entered` is the version and port as they were set, null for one nobody set. A form starts from those,
+        // so that it shows such a one as empty and sends it back so. Asked for each time they are
         // needed and not kept, since the MindServer changes them too (a mode the agent switched, a server it found)
         // and a loaded session brings other agents under the same names
         function askSettings(name) {
             return new Promise(resolve => socket.emit('get-settings', name, res => resolve(res ?? { error: 'No answer.' })));
+        }
+        // what a form shows for a setting: its value, or its default. Null is a value of its own for a setting that
+        // can be left to the edition, and is what such a setting has when neither is there
+        function settingValue(values, key) {
+            const cfg = settingsSpec[key];
+            const value = values?.[key];
+            if (cfg?.follows_edition) return value === undefined ? cfg.default ?? null : value;
+            return value ?? cfg?.default;
+        }
+
+        // The version and the port follow the edition while their fields are empty, and say what it gives them. When
+        // another edition is picked, what the form opened with for the first one is taken out of them, and comes back
+        // with it. What was typed since stays
+        function followEdition(prefix, onChange) {
+            const edition = byId(prefix + 'minecraft_edition');
+            const opened = edition.value;
+            const given = (key, of) => String(settingsSpec[key].follows_edition?.[of] ?? '');
+            const fields = ['minecraft_version', 'port'].map(key => ({ key, input: byId(prefix + key), was: byId(prefix + key).value }));
+            const hint = () => { for (const { key, input } of fields) input.placeholder = given(key, edition.value); };
+            edition.addEventListener('change', () => {
+                const [from, to] = edition.value === opened ? [() => '', field => field.was] : [field => field.was, () => ''];
+                for (const field of fields) {
+                    const of_edition = field.key === 'port' ? field.was === given('port', opened) : field.was !== 'auto';
+                    if (of_edition && field.input.value === from(field)) field.input.value = to(field);
+                }
+                hint();
+                onChange?.();
+            });
+            hint();
         }
 
         // builds one field per setting. values: current values, or the defaults
@@ -2123,7 +2154,7 @@
             form.innerHTML = '';
             for (const [key, cfg] of Object.entries(settingsSpec)) {
                 if (key === 'profile' || skip?.has(key)) continue;
-                const value = values?.[key] ?? cfg.default;
+                const value = settingValue(values, key);
                 const row = document.createElement('div');
                 row.className = 'setting';
                 const label = document.createElement('label');
@@ -2146,7 +2177,7 @@
                     row.appendChild(sw);
                 } else {
                     input.type = cfg.type === 'number' ? 'number' : 'text';
-                    input.value = typeof value === 'object' ? JSON.stringify(value) : (value ?? '');
+                    input.value = value !== null && typeof value === 'object' ? JSON.stringify(value) : (value ?? '');
                     row.appendChild(input);
                 }
                 if (cfg.show_description && cfg.description) {
@@ -2162,7 +2193,7 @@
         }
 
         // the settings as the form has them, each read by its type in the spec. A number, object or array field
-        // left empty is the setting's default. A field whose text is not of its type is left out, and why goes
+        // left empty is the setting's default, and one that can be left to the edition is null. A field whose text is not of its type is left out, and why goes
         // into `problems`, so that it is never sent as the text it holds
         function readForm(prefix, problems = []) {
             const out = {};
@@ -2172,6 +2203,7 @@
                 if (!input) continue;
                 const label = cfg.label ?? key;
                 if (cfg.type === 'boolean') { out[key] = input.checked; continue; }
+                if (cfg.follows_edition && input.value.trim() === '') { out[key] = null; continue; }
                 if (cfg.type !== 'number' && cfg.type !== 'array' && cfg.type !== 'object') { out[key] = input.value; continue; }
                 const text = input.value.trim();
                 if (text === '') { out[key] = cfg.default === undefined ? undefined : JSON.parse(JSON.stringify(cfg.default)); continue; }
@@ -2220,7 +2252,7 @@
                 <span class="inline model-field"><input type="text" id="${pp}model" spellcheck="false" autocomplete="off" title='Chat model: "provider/model", a bare model name, or a JSON object'>${MODEL_HELP_HTML}</span>
                 <label for="${sp}host">Server</label>
                 <span class="inline"><input type="text" id="${sp}host" spellcheck="false" autocomplete="off" title="The Minecraft server's address">
-                    <input type="number" id="${sp}port" class="port" title="The Minecraft server's port. -1 to find it"></span>
+                    <input type="number" id="${sp}port" class="port" title="The Minecraft server's port. Empty: the edition's usual one. -1 to find it (Java)"></span>
                 <label for="${sp}base_profile">Base profile</label>
                 <select id="${sp}base_profile" title="The prompts and behaviors the agent starts from"></select>
                 <label for="${sp}init_message" title="${first}">First message</label>
@@ -2284,13 +2316,14 @@
                 const res = await askSettings(name);
                 if (byId('create-base_profile').value !== choice) return; // another was picked while this one was asked for
                 if (!res?.settings) return setCreateStatus(res?.error || `Could not read ${name}`, true);
-                const settings = res.settings;
+                const settings = { ...res.settings, ...res.entered };
                 createCopy = { name, base_profile: settings.base_profile ?? settingsSpec.base_profile.default };
                 byId('create-host').value = settings.host ?? byId('create-host').value;
-                byId('create-port').value = settings.port ?? byId('create-port').value;
+                byId('create-port').value = settings.port ?? '';
                 byId('create-allow_vision').checked = settings.allow_vision === true;
                 byId('create-allow_insecure_coding').checked = settings.allow_insecure_coding === true;
                 buildForm(byId('createForm'), settings, 'create-', null, CREATE_MAIN);
+                followEdition('create-');
                 const { name: _, ...profile } = JSON.parse(JSON.stringify(settings.profile || {}));
                 fillCreateProfile(profile, true);
                 setCreateStatus(`Copy of ${name}`);
@@ -2365,14 +2398,15 @@
             createCopy = null;
             // a new agent joins the server the first agent here is on, unless told otherwise
             const like = currentAgents[0];
-            const like_settings = like ? (await askSettings(like.name)).settings : null;
-            const world = like ? { host: like.host ?? like_settings?.host, port: like.port ?? like_settings?.port,
-                auth: like_settings?.auth, minecraft_version: like_settings?.minecraft_version } : {};
-            const value = (key) => world[key] ?? settingsSpec[key].default;
+            const like_res = like ? await askSettings(like.name) : null;
+            const like_settings = { ...like_res?.settings, ...like_res?.entered };
+            const world = like ? { host: like.host ?? like_settings.host, port: like_settings.port, auth: like_settings.auth,
+                minecraft_edition: like_settings.minecraft_edition, minecraft_version: like_settings.minecraft_version } : {};
+            const value = (key) => settingValue(world, key);
             byId('new-name').value = '';
             byId('new-model').value = DEFAULT_MODEL;
             byId('create-host').value = value('host');
-            byId('create-port').value = value('port');
+            byId('create-port').value = value('port') ?? '';
             const base = byId('create-base_profile');
             base.innerHTML = '';
             for (const option of settingsSpec.base_profile.options) base.add(new Option(baseLabel(option), option, false, option === settingsSpec.base_profile.default));
@@ -2386,6 +2420,7 @@
             byId('create-allow_vision').checked = settingsSpec.allow_vision.default === true;
             byId('create-allow_insecure_coding').checked = settingsSpec.allow_insecure_coding.default === true;
             buildForm(byId('createForm'), world, 'create-', null, CREATE_MAIN);
+            followEdition('create-');
             byId('createProfileFields').innerHTML = createFields().filter(f => f.key !== 'model').map(f => {
                 const id = 'new-' + f.key;
                 return `<div class="setting"><label for="${id}" title="${esc(f.description)}">${esc(f.key)}</label>` +
@@ -2442,7 +2477,7 @@
         function settingsChanged() {
             if (!originalSettings) return false;
             const edited = readForm('agent-');
-            return Object.keys(edited).some(k => JSON.stringify(edited[k]) !== JSON.stringify(originalSettings[k] ?? settingsSpec[k]?.default))
+            return Object.keys(edited).some(k => JSON.stringify(edited[k]) !== JSON.stringify(settingValue(originalSettings, k)))
                 || JSON.stringify(readProfileForm()) !== JSON.stringify(originalSettings.profile || {});
         }
 
@@ -2559,7 +2594,7 @@
         }
         // the settings dialog as the agent has it now: the main fields, the rest under Advanced, the profile
         function buildSettingsForm() {
-            const value = (key) => originalSettings?.[key] ?? settingsSpec[key]?.default;
+            const value = (key) => settingValue(originalSettings, key);
             // (load_memory is not shown: it is for a new agent. One there is always starts with its memory)
             buildForm(byId('agentSettingsForm'), originalSettings, 'agent-', onSettingsInput, new Set([...CREATE_MAIN, 'load_memory']));
             const base = byId('agent-base_profile');
@@ -2574,20 +2609,21 @@
                 const input = byId('agent-' + key);
                 input.oninput = input.onchange = onSettingsInput;
             }
+            followEdition('agent-', onSettingsInput);
             buildProfileForm();
         }
         // the dialog starts from the settings as they are when it opens, so what Apply sends back is not older than that
         let settingsAsked = 0;
         async function openAgentSettings(name) {
             const asked = ++settingsAsked; // a second click before the first is answered: only the last one opens
-            const { settings, error } = await askSettings(name);
+            const { settings, entered, error } = await askSettings(name);
             if (asked !== settingsAsked) return;
             if (!settings) return showRefusal(name, error || `Could not read ${name}'s settings.`);
             const res = await new Promise(resolve => socket.emit('get-profile-defaults', settings.base_profile ?? settingsSpec.base_profile?.default, settings.profile || {}, resolve));
             if (asked !== settingsAsked) return;
             settingsAgent = name;
             byId('settingsTitle').textContent = name;
-            originalSettings = settings;
+            originalSettings = { ...settings, ...entered };
             profileDefaults = res?.defaults || {};
             buildSettingsForm();
             byId('settingsAdvanced').open = byId('settingsPromptsBox').open = false;

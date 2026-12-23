@@ -27,7 +27,7 @@ npm install
 Vision and the browser viewer need packages that are an optional install; `npm install --omit=optional` leaves them out if you do not use either.
 
 ### Open a world
-Start a Java server, or open a world to LAN. Set `host`, `port` and `auth` in `settings.js` to match. `minecraft_version` defaults to `26.4`; set it to your server's version or `"auto"` if needed. A LAN world's port can change every time you open it.
+Start a Java server, or open a world to LAN. Set `host`, `port` and `auth` in `settings.js` to match. `minecraft_version` and `port` come as `null`, which means `26.4` and 55916 on Java Edition; set it to your server's version or `"auto"` if needed. A LAN world's port can change every time you open it.
 
 ### Start the bot
 ```bash
