@@ -20,6 +20,7 @@ import { ask } from '../framework/index.js';
 import { DIG_DOWN_STAIRS, SMELT_WAY } from './points.js';
 import { standInViewOf } from './use_on_spot.js';
 import { editionOf } from '../edition/index.js';
+import { isNoGround, javaNameOfBlock } from './no_ground.js';
 import { collectBlocks, blockTypes, timedDig } from './mining.js';
 import { opening } from './windows.js';
 import { assertActionOwner, actionContext, onActionCleanup, keepMovements, cancellable, withoutAction } from '../action_context.js';
@@ -4226,7 +4227,7 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
     const isLiquid = (block) => !!block && (block.name === 'lava' || isWaterBlock(block));
     const isEmpty = (block) => block && block.boundingBox !== 'block' && !isLiquid(block);
     // a spike is no ground: one hanging from a cave's roof hangs from the very cell a step digs last, and drops with it
-    const isGround = (block) => block && block.boundingBox === 'block' && !['magma_block', 'cactus', 'campfire', 'soul_campfire', 'pointed_dripstone', 'sulfur_spike', 'icicle', 'brittle_ice'].includes(block.name);
+    const isGround = (block) => block && block.boundingBox === 'block' && !isNoGround(bot, block);
     const isGravity = (block) => !!block && /sand$|gravel|concrete_powder/.test(block.name);
     const sides = [new Vec3(0, 1, 0), new Vec3(0, -1, 0), new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 0, 1), new Vec3(0, 0, -1)];
     const horizSides = [new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 0, 1), new Vec3(0, 0, -1)];
@@ -4845,7 +4846,7 @@ export async function escapeLava(bot, max_ms = 5000) {
         return [0, 1].some(dy => queryBlock(bot, p.offset(0, dy, 0))?.name === 'lava');
     };
     if (!inLava()) return true;
-    const hot = (block) => !block || block.name === 'lava' || block.name === 'fire' || block.name === 'magma_block';
+    const hot = (block) => !block || ['lava', 'fire', 'magma_block'].includes(javaNameOfBlock(bot, block));
     const open = (block) => block && block.boundingBox !== 'block' && !hot(block);
     const solid = (pos) => queryBlock(bot, pos)?.boundingBox === 'block';
     const landing = (tried) => {
@@ -5936,7 +5937,6 @@ function aimFrom(bot, eye, source_pos) {
 
 function bucketVantages(bot, source_pos) {
     const HURTS = ['fire', 'soul_fire', 'lava', 'water', 'bubble_column', 'sweet_berry_bush', 'wither_rose', 'powder_snow', 'cobweb', 'cactus'];
-    const BAD_FLOOR = ['magma_block', 'cactus', 'campfire', 'soul_campfire', 'brittle_ice']; // brittle ice gives way under whoever stands on it
     const open = (block) => block && block.boundingBox === 'empty' && !HURTS.includes(block.name) && block._properties?.waterlogged !== true;
     const shallow = (block) => { const level = editionOf(bot.registry).liquidLevel(block); return mc.javaNameOf(block?.name ?? '') === 'water' && level > 0 && level < 8; }; // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
     const found = [];
@@ -5944,7 +5944,7 @@ function bucketVantages(bot, source_pos) {
         const feet = source_pos.offset(dx, dy, dz);
         if (feet.equals(source_pos)) continue;
         const floor = queryBlock(bot, feet.offset(0, -1, 0));
-        if (!floor || floor.boundingBox !== 'block' || BAD_FLOOR.includes(floor.name)) continue;
+        if (!floor || floor.boundingBox !== 'block' || isNoGround(bot, floor)) continue;
         if (!floor.shapes?.length || floor.shapes.some(s => s[4] > 1) || !floor.shapes.some(s => s[0] <= 0.01 && s[2] <= 0.01 && s[3] >= 0.99 && s[5] >= 0.99 && s[4] >= 0.99)) continue;
         const at_feet = queryBlock(bot, feet);
         const wet = shallow(at_feet);
