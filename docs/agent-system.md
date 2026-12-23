@@ -99,7 +99,8 @@ idle, and a `!goal`. `!stop` leaves a `!goal` on, and says so; `!endGoal` ends i
 job takes its follow with it.
 
 A message a player sent within `listen_cooldown` of a model's stop is still answered: the model had not read it
-when it stopped the bot. A player's own stop drops the answer to what was said before it.
+when it stopped the bot. A player's own stop acts at once, without that wait, and drops the answer to what was said
+before it.
 
 Inventory goals are checked against actual held items. A failed check prevents
 the rest of its completion announcement batch. RP can rewrite Brain replies but
