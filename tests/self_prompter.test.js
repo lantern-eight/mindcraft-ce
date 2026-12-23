@@ -3,6 +3,9 @@ import test from 'node:test';
 import { SelfPrompter } from '../src/agent/self_prompter.js';
 import { AgentSystem } from '../src/agent/agents/system.js';
 import { setSettings } from '../src/agent/settings.js';
+import { goalCommands } from '../src/agent/self_prompting/commands.js';
+import { SELF_PROMPTER } from '../src/agent/self_prompting/points.js';
+import { answer } from './helpers/slots.js';
 
 function deferred() {
     let resolve, reject;
@@ -278,6 +281,13 @@ test('stalled goal attempts keep the goal active, add a stall note and back off 
     assert.ok(times[1] - times[0] >= 15, 'first stall uses the first backoff delay');
     assert.ok(times[2] - times[1] >= 45, 'a second consecutive stall backs off further');
     assert.ok(times[3] - times[2] >= 75, 'a stalled attempt with earlier progress also backs off');
+});
+
+test('!goal is refused in Brain mode instead of advertising unavailable endGoal', async () => {
+    const agent = {prompter: {use_brain: true}};
+    answer(agent, SELF_PROMPTER, {start() { throw new Error('must not start'); }, setPromptPaused() { throw new Error('must not pause'); }});
+    const result = await goalCommands.find(command => command.name === '!goal').perform(agent, 'mine obsidian');
+    assert.match(result, /not used in Brain mode/);
 });
 
 test('stop cancels an active cooldown timer immediately without waiting for cooldown expiry', async t => {

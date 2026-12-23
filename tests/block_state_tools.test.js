@@ -66,6 +66,7 @@ test('placement validates requested state, sends it, and verifies the server sta
     const result=await executeTool(agent,'placeBlockAt',args);
     assert.equal(result.status,'ok');
     assert.match(result.text,/verified/);
+    assert.equal(result.progressed,true,'which tells the stall guard that something was built');
     assert.deepEqual(sent,['/setblock 1 64 2 oak_stairs[facing=north,half=bottom]']);
     await executeTool(agent,'placeBlockAt',args);
     assert.equal(sent.length,1);

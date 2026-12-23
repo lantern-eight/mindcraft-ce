@@ -59,9 +59,9 @@ export function getBlockAtPosition(bot, x=0, y=0, z=0) {
      /**
      * Get a block from the bot's relative position 
      * @param {Bot} bot - The bot to get the block for.
-     * @param {number} x - The relative x offset to serach, default 0.
-     * @param {number} y - The relative y offset to serach, default 0.
-     * @param {number} y - The relative z offset to serach, default 0. 
+     * @param {number} x - The relative x offset to search, default 0.
+     * @param {number} y - The relative y offset to search, default 0.
+     * @param {number} z - The relative z offset to search, default 0. 
      * @returns {Block} - The block there, or one named 'unknown' when the bot has no block for that spot
      *   (its chunk isn't loaded), since calling that 'air' would tell the model it is open space.
      * @example
@@ -228,7 +228,7 @@ export function getNearestBlocks(bot, block_types=null, distance=8, count=10000)
      * Get a list of the nearest blocks of the given types.
      * @param {Bot} bot - The bot to get the nearest block for.
      * @param {string[]} block_types - The names of the blocks to search for.
-     * @param {number} distance - The maximum distance to search, default 16.
+     * @param {number} distance - The maximum distance to search, default 8.
      * @param {number} count - The maximum number of blocks to find, default 10000.
      * @returns {Block[]} - The nearest blocks of the given type.
      * @example
@@ -259,20 +259,34 @@ export function getNearestBlocks(bot, block_types=null, distance=8, count=10000)
     return getNearestBlocksWhere(bot, block_ids, distance, count);  
 }
 
+// Bound a block search so a caller cannot ask for an unbounded scan that stalls the
+// bot: at most 128 blocks out and 4000 results, and non-numeric arguments fall back
+// to the defaults rather than reaching findBlocks as NaN.
+const MAX_BLOCK_SEARCH_DISTANCE = 128;
+const MAX_BLOCK_SEARCH_COUNT = 4000;
+
 export function getNearestBlocksWhere(bot, predicate, distance=8, count=10000) {
     /**
      * Get a list of the nearest blocks that satisfy the given predicate.
      * @param {Bot} bot - The bot to get the nearest blocks for.
      * @param {function} predicate - The predicate to filter the blocks.
-     * @param {number} distance - The maximum distance to search, default 16.
+     * @param {number} distance - The maximum distance to search, default 8.
      * @param {number} count - The maximum number of blocks to find, default 10000.
      * @returns {Block[]} - The nearest blocks that satisfy the given predicate.
      * @example
      * let waterBlocks = world.getNearestBlocksWhere(bot, block => block.name === 'water', 16, 10);
      **/
-    let positions = worldQueries(bot).findBlocks(bot, {matching: predicate, maxDistance: distance, count: count});
-    // A remembered position can come back without a readable block (it changed, or its chunk unloaded);
-    // drop it rather than hand callers a null.
+    const requestedDistance = Number(distance);
+    const requestedCount = Number(count);
+    distance = Number.isFinite(requestedDistance)
+        ? Math.min(Math.max(requestedDistance, 1), MAX_BLOCK_SEARCH_DISTANCE)
+        : 8;
+    count = Number.isFinite(requestedCount)
+        ? Math.min(Math.max(Math.floor(requestedCount), 1), MAX_BLOCK_SEARCH_COUNT)
+        : MAX_BLOCK_SEARCH_COUNT;
+    let positions = worldQueries(bot).findBlocks(bot, {matching: predicate, maxDistance: distance, count});
+    // A position can come back without a readable block (it changed, or its chunk unloaded); drop it
+    // rather than hand callers a null.
     let blocks = positions.map(position => worldQueries(bot).blockAt(bot, position)).filter(Boolean);
     return blocks;
 }
@@ -316,6 +330,16 @@ export function getNearestEntityWhere(bot, predicate, maxDistance=16) {
 }
 
 
+/** Look up a player's server-list entry, preferring an exact name match. */
+export function getPlayerEntry(bot, username, { visibleOnly = false } = {}) {
+    const players = Object.entries(bot.players ?? {}).filter(([, player]) => !visibleOnly || player.entity);
+    const lower = String(username).toLowerCase();
+    const nameOf = ([key, player]) => player.username ?? key;
+    const match = players.find(entry => nameOf(entry) === username)
+        ?? players.find(entry => nameOf(entry).toLowerCase() === lower);
+    return match?.[1] ?? null;
+}
+
 export function getPlayerEntity(bot, username) {
     /**
      * Get a player's entity by name, if that player is near enough for the bot to know where they are.
@@ -325,23 +349,12 @@ export function getPlayerEntity(bot, username) {
      * @example
      * let player = world.getPlayerEntity(bot, 'Steve');
      **/
-    // Names are unique on a server whatever their case, and a model often writes one in another case than the
-    // game's. The name as written is looked for first, and then the same name in any case.
+    // Asked of the entities the bot knows about, so a provider that answers from sight decides who is near.
+    // The name as written is looked for first, and then the same name in any case.
     const players = worldQueries(bot).entities(bot).filter(entity => entity.type === 'player');
     const lower = String(username).toLowerCase();
     return players.find(entity => entity.username === username)
         ?? players.find(entity => entity.username?.toLowerCase() === lower) ?? null;
-}
-
-
-/** Look up a player's server-list entry, preferring an exact name match. */
-export function getPlayerEntry(bot, username, { visibleOnly = false } = {}) {
-    const players = Object.entries(bot.players ?? {}).filter(([, player]) => !visibleOnly || player.entity);
-    const lower = String(username).toLowerCase();
-    const nameOf = ([key, player]) => player.username ?? key;
-    const match = players.find(entry => nameOf(entry) === username)
-        ?? players.find(entry => nameOf(entry).toLowerCase() === lower);
-    return match?.[1] ?? null;
 }
 
 
@@ -525,8 +538,8 @@ export function getNearbyBlockTypes(bot, distance=16) {
 
 // How long the bot looks for a way to a mob or an item before it takes there to be none: WAY_MS, and until it has
 // looked at WAY_STEPS places, but never past WAY_MOST_MS. By the clock alone a busy computer, which gets a part of
-// each second, had hardly begun when its time was up: a bot armed for the fight took the mobs in front of it to be
-// out of reach, hid from them behind its shield, and was too hurt to fight them once it looked again.
+// each second, had hardly begun when its time was up, and a zombie nine blocks off, a few steps round the
+// end of a wall, was taken to be out of reach.
 const WAY_MS = 100, WAY_STEPS = 500, WAY_MOST_MS = 1000;
 
 /**

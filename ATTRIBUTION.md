@@ -5,8 +5,9 @@ with. What this fork adds is given to the public domain.
 
 | Part | License | Notice |
 |---|---|---|
-| **Inherited code:** everything that came from Mindcraft and Mindcraft-CE, which is every file not listed in the next row | [MIT](LICENSE) | Copyright (c) 2024 Kolby Nottingham, and the Mindcraft and Mindcraft-CE contributors |
+| **Inherited code:** everything that came from Mindcraft and Mindcraft-CE, which is every file not listed in the next two rows | [MIT](LICENSE) | Copyright (c) 2024 Kolby Nottingham, and the Mindcraft and Mindcraft-CE contributors |
 | **This fork's additions:** the files listed under "What This Fork Added" below | [CC0 1.0 Universal](LICENSE-CC0) | No rights reserved |
+| **CC0 files from Mindcraft-CE:** the few listed under "CC0 Files That Came With Mindcraft-CE" | [CC0 1.0 Universal](LICENSE-CC0) | No rights reserved |
 
 ## What That Means for You
 
@@ -429,6 +430,19 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 
 Mindcraft-CE's guides in `docs/` (listed in `docs/README.md`) stay under MIT; `docs/getting-started.md`,
 `docs/configuration.md` and `docs/FAQ.md` name this fork's game versions.
+
+## CC0 Files That Came With Mindcraft-CE
+
+Written for Mindcraft-CE by [@marlucool](https://github.com/marlucool), who marked them CC0 there. They are not this
+fork's work, and the mark stays as it came.
+
+- `src/models/gpt_utils.js`, `tests/agent_fire_and_forget.test.js`, `tests/code_agent_cancellation.test.js`,
+  `tests/craftable_output.test.js`, `tests/door_interruption.test.js`, `tests/executor_cancellation.test.js`,
+  `tests/gpt_qwen_compat.test.js`, `tests/mode_execution_finally.test.js`, `tests/move_away_contract.test.js`,
+  `tests/nonlethal_attack_result.test.js`, `tests/openrouter_context_retry.test.js`,
+  `tests/pickup_result_truthfulness.test.js`, `tests/prompt_log_lazy.test.js`,
+  `tests/skill_progress_watchdog.test.js`, `tests/underwater_recovery.test.js`,
+  `tests/vision_abort_signal.test.js`, `tests/world_block_search_limits.test.js`
 
 ## Keeping This File True
 

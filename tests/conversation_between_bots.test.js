@@ -12,6 +12,9 @@ const LONG = 100000;
 const start = (name, message) => call('startConversation', { player_name: name, message });
 const end = name => call('endConversation', { player_name: name });
 const asked = async agent => (await agent.state()).calls.length;
+// One turn of a goal, and how many times a goal has prompted the bot.
+const WORKS = [{ calls: [call('stats')] }, 'Working on it.'];
+const promptedByGoal = async agent => (await agent.state()).calls.filter(c => /self-prompting with the goal/.test(c.about)).length;
 
 /** Lets time go by and checks that no model is asked in it, that nobody is in a conversation, and that nothing is sent. */
 async function assertOver(talk, ms = LONG) {
@@ -129,14 +132,16 @@ test('a bot told to be quiet ends its conversation, and the other bot is told', 
 });
 
 test('a goal paused for a conversation goes on once the other bot has ended it', async t => {
-    const talk = await startTalk(t, { Andy: {}, Bob: { replies: [{ calls: [call('stats')] }] } });
-    await talk.Bob.setGoal('build a house');
-    await talk.Andy.run('!startConversation', 'Bob', 'Hello');
+    const talk = await startTalk(t, { Andy: {}, Bob: { replies: [...WORKS, 'Hi.', ...WORKS] } });
+    await talk.Bob.run('!goal', 'build a house');
     await talk.pass(100);
-    assert.equal((await talk.Bob.state()).goal, 'paused');
+    assert.equal(await promptedByGoal(talk.Bob), 1);
+    await talk.Andy.run('!startConversation', 'Bob', 'Hello');
+    await talk.pass(10000);
+    assert.equal(await promptedByGoal(talk.Bob), 1, 'the goal waits');
     await talk.Andy.run('!endConversation', 'Bob');
     await talk.pass(6000);
-    assert.equal((await talk.Bob.state()).goal, 'active');
+    assert.equal(await promptedByGoal(talk.Bob), 2, 'the goal goes on');
 });
 
 test('a bot whose partner goes away is told once, and does not wait on it', async t => {
@@ -189,15 +194,16 @@ test('turning a third bot away does not make a bot wait for an answer from the o
 });
 
 test('a bot that comes back knowing nothing of the conversation it is in goes on with its goal once that ends', async t => {
-    const talk = await startTalk(t, { Andy: {}, Bob: { replies: ['Yes.', { calls: [call('stats')] }] } });
-    await talk.Bob.setGoal('build a house');
+    const talk = await startTalk(t, { Andy: {}, Bob: { replies: [...WORKS, 'Yes.', ...WORKS] } });
+    await talk.Bob.run('!goal', 'build a house');
+    await talk.pass(100);
     // Andy goes on with a conversation that Bob, started again without his memory, never saw begin.
     await talk.Bob.hear('Andy', { message: 'Still there?', start: false, end: false });
     await talk.pass(1000);
-    assert.deepEqual([(await talk.Bob.state()).goal, (await talk.Bob.state()).talkingTo], ['paused', ['Andy']]);
+    assert.deepEqual([await promptedByGoal(talk.Bob), (await talk.Bob.state()).talkingTo], [1, ['Andy']]);
     await talk.Bob.hear('Andy', { message: '!endConversation("Bob")', start: false, end: true });
     await talk.pass(6000);
-    assert.equal((await talk.Bob.state()).goal, 'active');
+    assert.equal(await promptedByGoal(talk.Bob), 2);
 });
 
 test('a bot that restarts in a conversation takes it up again, though the other had given it up', async t => {

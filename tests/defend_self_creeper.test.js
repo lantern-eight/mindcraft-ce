@@ -108,7 +108,6 @@ test('the self-defense reflex backs away from a creeper that comes close during 
             started.push(label);
             return execution = action().then(() => ({ message: '' }));
         } },
-        self_prompter: { isActive: () => false },
     };
     initModes(agent);
     for (const name of Object.keys(bot.modes.getJson())) bot.modes.setOn(name, name === 'self_defense');

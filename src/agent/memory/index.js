@@ -23,5 +23,5 @@ export { createNavigator, pathfinderLegs } from './navigator.js';
 // What the map service is fed from memory, and what a walk routed over the map asks of it.
 export { MemoryColumns } from './map_feed.js';
 export { routeMemory } from './route_memory.js';
-// How the commands put what the bot remembers into words.
-export { ago, recallText } from './commands.js';
+// The commands that ask it, and how they put what the bot remembers into words.
+export { memoryList, ago, recallText } from './commands.js';

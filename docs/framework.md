@@ -1,8 +1,9 @@
 # The Framework: How Modules Attach to an Agent
 
-Every feature this fork adds is a **module**: a folder under `src/agent/` with a manifest. So are three of
-Mindcraft-CE's own parts, which stock code reaches only through points: its goal (`self_prompting`), its camera
-(`vision`) and its reflexes on the physics tick (`tick_reflexes`). An agent sets its modules up through a
+Every feature this fork adds is a **module**: a folder under `src/agent/` with a manifest. So are three parts
+every agent came with, which stock code reaches only through points: the goal (`self_prompting`), the camera
+(`vision`) and the reflexes on the physics tick (`tick_reflexes`). Mindcraft-CE has the same framework, with the goal,
+world memory and fair play as its modules; the points and modules beyond those are this fork's. An agent sets its modules up through a
 **kernel**, which also tells them when the moments of the bot's life come and undoes what they attached. This
 page is the contract between the two.
 
@@ -394,7 +395,7 @@ An agent started the usual way gets its modules from the list. A test or a live 
 | `runAlone(manifest, agent, options)` | Sets one module up on an agent, which gets a kernel if it has none. Answers the module's handle, or null when its settings leave it off |
 | `runTogether(manifests, agent, options)` | Sets several up together, as a start does: on a bot already in the world, each is told of the world only once all are set up |
 | `installX(agent, options)` | Each module's own installer (`installFairPlay`, `installWorldMemory`, `installSmelting`, ...): that module alone, through `runAlone`. `installFairPlay` is fair play alone, with no world memory and no routing |
-| `fairPlayAsAtStart(agent, options)` | Fair play as a start sets it up: `runTogether([fairPlay, worldMemory, routing], agent, options)`, with world memory (the two share one perception) and routing (`tests/helpers/fair_play_at_start.js`). On a bot already in the world this is the way to have both: memory opens the world the moment it is set up, under the rules of sight in force then, so memory set up before fair play is refused at fair play's spawn, with the reason |
+| `fairPlayAsAtStart(agent, options)` | Fair play as a start sets it up: `runTogether([worldMemory, fairPlay, routing], agent, options)`, with world memory (the two share one perception) and routing (`tests/helpers/fair_play_at_start.js`). On a bot already in the world this is the way to have both: memory opens the world the moment it is set up, under the rules of sight in force then, so memory set up before fair play is refused at fair play's spawn, with the reason |
 
 `options.config` is the settings to go by, in place of `settings.js`. `tests/helpers/slots.js` answers a slot
 for a test (`answer`, `silence`), and `tests/helpers/attach.js` sets up one piece of a module.

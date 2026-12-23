@@ -49,13 +49,18 @@ import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay } from './stage.js';
+import { repeated } from '../helpers/step_repeat.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55930);
 const NAME = 'Walker';
 const results = [];
+// --only=tunnel,pillar runs only the steps with one of the words in their name; with --repeat=10 each is made that
+// often on the one server (tests/helpers/step_repeat.js).
+const only = process.argv.find(a => a.startsWith('--only='))?.split('=')[1].split(',');
 const step = async (name, fn) => {
+    if (only && !only.some(word => name.includes(word))) return;
     const started = Date.now();
-    const details = await fn();
+    const details = await repeated(fn);
     const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     results.push(result);
     console.log(JSON.stringify(result));
@@ -90,6 +95,20 @@ try {
         const onReset = reason => { if (reason === 'stuck') count++; };
         bot.on('path_reset', onReset);
         return { get count() { return count; }, stop: () => bot.off('path_reset', onReset) };
+    };
+    // Keeps how each search for a route ended (the walk's own planning too): its status, places looked at, and time.
+    const searchesTold = () => {
+        const search = bot.pathfinder.getPathFromTo;
+        const told = [];
+        bot.pathfinder.getPathFromTo = function* (...args) {
+            const entry = {};
+            if (told.length < 8) told.push(entry);
+            for (const slice of search.apply(this, args)) {
+                Object.assign(entry, { digs: args[0].canDig, status: slice.result.status, places: slice.result.visitedNodes, ms: Math.round(slice.result.time) });
+                yield slice;
+            }
+        };
+        return { told, stop: () => { bot.pathfinder.getPathFromTo = search; } };
     };
     // Gives up on a walk after `ms`, so a hang is measured instead of waited out.
     const withDeadline = async (walk, ms) => {
@@ -151,24 +170,27 @@ try {
         return result;
     });
 
-    await placeAt(START);
-    await build();
-
     await step('goToGoal walks the tunnel round both corners, never stuck, breaking nothing', async () => {
+        await placeAt(START);
+        await build();
+        // Told when the step fails: where the walk set out from, what of the tunnel the bot didn't see as built, and
+        // how each search for a way ended.
+        const from = bot.entity.position.clone(), unlikeBuilt = changed().slice(0, 5), searches = searchesTold();
         bot.output = '';
         const stuck = stuckCounter();
         const started = Date.now();
         const outcome = await withDeadline(() => skills.goToGoal(bot, goal(END)), 60000);
         stuck.stop();
+        searches.stop();
         const said = bot.output.trim().split('\n');
         const seconds = Number(((Date.now() - started) / 1000).toFixed(1));
         assert.equal(outcome, 'arrived', `goToGoal ended with ${outcome}; it said ${JSON.stringify(said)}`);
         assert.ok(distanceTo(END) <= 2, `it stopped ${distanceTo(END).toFixed(1)} blocks from the end`);
         // A walk that digs nothing: one that places nothing either, when there is one, or one that may place.
-        assert.ok(said.some(line => /^Found (?:non-destructive path|a path that breaks no blocks)\.$/.test(line)), `it found the walk: ${JSON.stringify(said)}`);
+        assert.ok(said.some(line => /^Found (?:non-destructive path|a path that breaks no blocks)\.$/.test(line)), `it found the walk: ${JSON.stringify(said)}; from ${from}, in ${rawName(Math.floor(from.x), Math.floor(from.y), Math.floor(from.z))}, unlike as built: ${unlikeBuilt.join(' ') || 'nothing'}; searches: ${JSON.stringify(searches.told)}`);
         assert.equal(stuck.count, 0, 'the pathfinder never stood still at a corner');
         assert.deepEqual(changed(), [], 'nothing was dug or placed');
-        return { seconds, said };
+        return { seconds, said, searches: searches.told };
     });
 
     // The pickup scene, well away from the tunnel: a floor at Y - 1 with open air above it.

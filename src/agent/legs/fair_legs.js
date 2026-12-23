@@ -2990,7 +2990,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // of a corridor looks round it. One that finds no way with a hole still to plug plugs it (plugByHand), and
     // one beside a hole just shut waits for the water it let in to run off its way back (letWaterRunOff); both
     // plan again.
-    // `walk` is the pathfinder's goto, as the walk pipeline hands it on (lookOnWalks).
+    // `walk` is the pathfinder's goto, as the walk pipeline hands it on (walkOnLegs).
     const gotoLooking = async (walk, goal, ...rest) => {
         const looked = lookedFor === goal;
         lookedFor = null;
