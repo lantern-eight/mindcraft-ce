@@ -12,6 +12,16 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-23
+
+One branch now plays both editions, on Minecraft Java Edition 26.4 and Bedrock Edition 1.26.70. `framework` plays Java
+by default, one setting, `"minecraft_edition": "bedrock"`, makes it play Bedrock, and the `framework-bedrock` branch
+goes away. Version numbers become plain. It is the main line's releases from 1.54.2-bedrock.1.57.2 to 2.3.0, made again
+on this line: the library forks both editions share, the falls that are gone, what 26.4's ice caves can do to a bot,
+DeepInfra's hosted models and a wider gym. In the full live round all 144 trips arrived and nobody died; 123 of 126
+scenes passed. The three that failed did not come back in 36 reruns, but one of them, a gate the bot opened on Java and
+left open behind it, did in a later round, and its cause is not known yet. It is built on Mindcraft-CE's commit `8aa43f5b`.
+
 ### Added
 
 - **Minecraft Java Edition 26.4.** A `minecraft_version` left to the edition (`null`, as `settings.js` comes)
@@ -919,7 +929,8 @@ Mindcraft-CE's commit `4b19b552`.
   action then timed out (no way out of the lava, no air found), the model was not told its action had stopped,
   and the bot stood still. It is told now, as it already was for the stock modes.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.5.0-bedrock.1.5.0...framework
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v2.0.0...framework
+[2.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.5.0-bedrock.1.5.0...framework-v2.0.0
 [1.5.0-bedrock.1.5.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.4.1-bedrock.1.4.1...framework-v1.5.0-bedrock.1.5.0
 [1.4.1-bedrock.1.4.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.4.0-bedrock.1.4.0...framework-v1.4.1-bedrock.1.4.1
 [1.4.0-bedrock.1.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.1-bedrock.1.3.1...framework-v1.4.0-bedrock.1.4.0
