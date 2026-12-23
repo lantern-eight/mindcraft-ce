@@ -74,8 +74,12 @@ punches out. The bot does that, and only that:
   dripstone, sandstone, red sandstone, terracotta, netherrack, basalt, smooth basalt, blackstone and end
   stone. Never ore, which would be wasted, and never cobblestone, bricks or anything else more likely to be
   part of something built.
-- **As little as it can.** Each block dug by hand costs a route its digging time and twenty blocks of walking
-  more, so the way out digs the fewest blocks and walks wherever it can walk.
+- **As little as it can.** Each block dug by hand costs a route its digging time and five blocks of walking
+  more, so the way out digs few blocks and walks wherever it can walk.
+- **Up as well as along.** A block costs no more than 31 in all, however long it takes to dig. The pathfinder
+  leaves out a step that costs a hundred or more, and a step up through solid rock digs three blocks: at the
+  price of their time alone, those of stone would come to 71 and those of deepslate to 138, and a bot at the
+  bottom of a hole would have no stair out.
 
 The good-neighbor rules still hold: a block they protect is never dug, by hand or with a tool.
 
