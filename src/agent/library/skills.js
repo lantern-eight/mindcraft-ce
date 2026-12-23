@@ -3,7 +3,7 @@ import * as world from "./world.js";
 import { worldQueries } from './world_queries.js';
 import { followKnownWay, keepToWay } from './travel_guide.js';
 import { shapeForTrip } from './trip_way.js';
-import { fairLegsOf } from '../legs/fair_legs.js';
+import { fairLegsOf } from '../legs/points.js';
 import { fillOrder } from './fill_order.js';
 import { walkWith, walkHandlesStuck, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';

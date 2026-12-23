@@ -11,7 +11,7 @@ import Vec3 from 'vec3';
 import { fixtureWorld } from '../helpers/fixture_world.js';
 import { planRoute, walkerBot } from '../helpers/walker_bot.js';
 import { compileArea, createProtector } from '../../src/agent/neighbor/protect.js';
-import { guardBot, protectorOf } from '../../src/agent/neighbor/enforce.js';
+import { guardBot } from '../../src/agent/neighbor/enforce.js';
 import { isNaturalTerrain, isTrunk } from '../../src/agent/library/natural_blocks.js';
 import { leftAloneNote } from '../../src/agent/library/left_alone.js';
 import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
@@ -297,7 +297,6 @@ test('the pathfinder digs through stone but never plans through a player\'s plan
         noDig.canDig = false;
         assert.equal(noDig.safeToBreak(bot.blockAt(new Vec3(4, 1, 6))), false);
     } finally { unguard(); }
-    assert.equal(protectorOf(bot), null);
     const unguarded = planRoute(bot, new pf.Movements(bot), new pf.goals.GoalBlock(10, 1, 0));
     assert.equal(unguarded.status, 'success', 'without the rule the pathfinder digs in, as stock Mindcraft does');
 });

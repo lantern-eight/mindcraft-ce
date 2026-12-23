@@ -21,7 +21,8 @@ import { handBackLimits } from './hand_back.js';
 import { worldQueries } from '../library/world_queries.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
-import { fairLegsOf, givenUpAt, installFairLegs, lookOnWalks, wayPriceAt } from '../legs/fair_legs.js';
+import { givenUpAt, installFairLegs, walkOnLegs, wayPriceAt } from '../legs/fair_legs.js';
+import { walkInStretches } from '../legs/stretches.js';
 import { farView } from '../perception/skyline.js';
 import { lookAround, lookUpAround } from '../perception/look_around.js';
 import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
@@ -150,7 +151,7 @@ function walkOn(ctx, { agent, bot, merged, profile }) {
         /** What the legs plan over: what the bot perceives under the rules in force, or its view of everything. */
         get perception() { return rules ? ctx.ask(PERCEPTION) : whole; },
         /** The legs the bot walks on, once it has spawned with a pathfinder. */
-        get legs() { return fairLegsOf(bot); },
+        get legs() { return legs; },
         corridors: null,
     };
     // With no rules in force, a view of everything, one for each world and dimension the bot is in.
@@ -165,13 +166,12 @@ function walkOn(ctx, { agent, bot, merged, profile }) {
     }
     const getPerception = () => handle.perception;
 
-    // A walk by the pathfinder's goto goes by the legs, once the bot has them.
-    lookOnWalks(ctx);
-    // The pathfinder is there from the bot's spawn. The legs ask for the view each time they need it, so they
+    // Routes and walks go by the legs, once the bot has them. The pathfinder is there from the bot's spawn. The legs ask for the view each time they need it, so they
     // keep working when a new dimension brings a new one, and outlive a respawn.
     let legs = null;
+    walkOnLegs(ctx, () => legs);
     ctx.at('spawn', () => {
-        if (!bot.pathfinder || !handle.perception || fairLegsOf(bot)) return;
+        if (!bot.pathfinder || !handle.perception || legs) return;
         legs = installFairLegs(bot, {
             getPerception,
             // Under rules of sight, the mobs and players the world's queries answer with; else all the view holds.
@@ -181,10 +181,10 @@ function walkOn(ctx, { agent, bot, merged, profile }) {
         });
     });
     // They stop when the bot leaves the server, and when the module is taken off the agent.
-    const stopLegs = () => { if (legs && fairLegsOf(bot) === legs) legs.stop(); legs = null; };
+    const stopLegs = () => { legs?.stop(); legs = null; };
     ctx.listen(bot, 'end', stopLegs);
     ctx.own(stopLegs);
-    // A long walk on those legs is planned along a corridor, when `corridors` is on.
+    // A long walk on those legs is planned along a corridor, when `corridors` is on, and else made in stretches.
     const corridors = corridorWalk(bot, {
         config: merged, profile, getMemory: () => ctx.ask(WORLD_MEMORY) ?? null, farView: farView(bot, { getPerception }),
         // A bot that sees only the way it faces turns to look before it plans, every way afresh: a way it
@@ -193,7 +193,7 @@ function walkOn(ctx, { agent, bot, merged, profile }) {
         lookUp: rules ? lookUpAround : null,
         holdStuck: stuckHolder(agent),
     });
-    if (corridors) ctx.provide(LONG_WALK, corridors.walk);
+    ctx.provide(LONG_WALK, corridors?.walk ?? walkInStretches);
     handle.corridors = corridors?.parts ?? null;
 
     if (!rules) console.log('[corridors] On, with fair play off.');

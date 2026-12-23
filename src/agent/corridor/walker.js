@@ -38,7 +38,7 @@
 //
 // It runs from travel_guide.js in place of stretches when it is installed (install.js), so it needs no hook
 // of its own in skills.js. A leg is itself a goToGoal: a mark on the bot stops it from starting another.
-import { fairLegsOf } from '../legs/fair_legs.js';
+import { fairLegsOf } from '../legs/points.js';
 import { onLongWalk, setOnLongWalk, placeOf, deepGoal, wayBack, lastOpen, backToDaylight, daylightWatch, stopWalk, noteEnd } from '../legs/long_walk.js';
 import { createTileMap, tileOf, tileKey, neighborsOf, TILE } from './tiles.js';
 import { planField } from './field.js';

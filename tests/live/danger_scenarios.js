@@ -49,7 +49,7 @@ try {
     const { initModes } = await import('../../src/agent/modes.js');
     const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
-    const { placeCostAt } = await import('../../src/agent/library/place_costs.js');
+    const { placeCostAt } = await import('../../src/agent/library/route_search.js');
     const skills = await import('../../src/agent/library/skills.js');
     const world = await import('../../src/agent/library/world.js');
     const { editionOf } = await import('../../src/agent/edition/index.js');

@@ -58,7 +58,7 @@ try {
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
-    const { fairLegsOf } = await import('../../src/agent/legs/fair_legs.js');
+    const { fairLegsOf } = await import('../../src/agent/legs/points.js');
     const { tendField } = await import('../../src/agent/farming/tend.js');
     const { sowField } = await import('../../src/agent/farming/sow.js');
     const { createFieldBook, ME } = await import('../../src/agent/farming/field_book.js');

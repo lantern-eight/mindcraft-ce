@@ -29,7 +29,7 @@
 //
 // Beside the reflexes, danger zones: the danger watch (danger_watch.js) remembers where the bot met
 // danger for a while (danger_zones.js), and every route the bot plans pays to go deeper into one
-// (src/agent/library/place_costs.js), so its walks bend round them.
+// (src/agent/library/route_search.js), so its walks bend round them.
 //
 // And standing orders (orders.js): what a player told the bot to do about a kind of mob, fight, flee or
 // ignore, which all three reflexes apply. They start from the profile's `threat_rules`, and the model adds
@@ -56,7 +56,7 @@ import { guardGaze } from './gaze.js';
 import { createGlance } from './glance.js';
 import { createDangerZones } from './danger_zones.js';
 import { createDangerWatch } from './danger_watch.js';
-import { addPlaceCosts } from '../library/place_costs.js';
+import { addPlaceCosts } from '../library/route_search.js';
 
 /** Threat reflexes, as a module of the agent (docs/framework.md). */
 export const threatReflexes = defineModule({
@@ -157,7 +157,7 @@ function setup(ctx) {
     // are as dangerous as they were. The watch forgets them when the dimension changes.
     watch.watch(agent, listen);
     ctx.own(() => watch.stop());
-    ctx.own(addPlaceCosts(agent.bot, zones));
+    addPlaceCosts(ctx, zones);
     return { lava, breath, frost, creeper, mob, fight, claims, zones, watch, orders, shield, beat, glance };
 }
 

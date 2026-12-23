@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { fixtureWorld, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { walkerBot } from '../helpers/walker_bot.js';
-import { fairLegsOf } from '../../src/agent/legs/fair_legs.js';
+import { fairLegsOf } from '../../src/agent/legs/points.js';
 import { installRouting, routing, routingOf } from '../../src/agent/corridor/install.js';
 import { createPerception } from '../../src/agent/perception/perception.js';
 import { sightRules } from '../../src/agent/perception/rules.js';

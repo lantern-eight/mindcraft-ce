@@ -5,7 +5,7 @@ import * as mc from '../../utils/mcdata.js';
 import { worldQueries } from './world_queries.js';
 // Path verdicts found a moment ago, when a module keeps them (fork hook, docs/core-hooks.md 26).
 import { keptVerdict, keepVerdict } from './path_verdicts.js';
-import { searchUnpriced } from './place_costs.js';
+import { searchUnpriced } from './route_search.js';
 // Fork hook: the hanging icicles a torch's light would bring down (see the module).
 import { iciclesBroughtDownBy } from './icicles.js';
 
@@ -564,7 +564,7 @@ export async function isClearPath(bot, target) {
     movements.scafoldingBlocks = [];
     movements.allow1by1towers = false;
     movements.canOpenDoors = false;
-    searchUnpriced(movements); // fork hook: whether there is a way is no question of what it costs (place_costs.js)
+    searchUnpriced(movements); // fork hook: whether there is a way is no question of what it costs (route_search.js)
     let goal = new pf.goals.GoalNear(target.position.x, target.position.y, target.position.z, 1);
     const path = await searchWay(bot, movements, goal);
     keepVerdict(bot, target, path?.status === 'success'); // fork hook

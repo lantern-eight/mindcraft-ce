@@ -16,7 +16,7 @@ import Vec3 from 'vec3';
 import { actionContext, assertActionOwner, cancellable, keepMovements } from '../action_context.js';
 import { CONTROL } from '../body/points.js';
 import { editionOf } from '../edition/index.js';
-import { addPlaceCosts } from '../library/place_costs.js';
+import { addPlaceCosts } from '../library/route_search.js';
 import { lookBeforeSearch } from '../library/search_look.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
@@ -489,13 +489,23 @@ export async function tendField(bot, { seed = null, book, behind = {}, name = ''
     } finally { for (const close of closes) close(); }
 }
 
-// What every route pays, while the harvest goes to the chests, to go deeper into the field (library/place_costs.js):
+// What every route pays, while the harvest goes to the chests, to go deeper into the field (library/route_search.js):
 // onto its farmland, and more into its water. The walk to a chest is the storage module's, made with the plain
 // walking rules, and the bot starts it on the field: priced, it leaves the field round its water, where it might
 // wade in and jump out onto the farmland, trampling it, and comes back across it only for a chest it can reach no
 // other way.
 const FARMLAND_PRICE = 20;
 const FIELD_WATER_PRICE = 60;
+
+const priced = new WeakMap(); // bot -> the prices of the field its routes pay for now
+
+/**
+ * Has the bot's routes pay for the field it is taking a harvest away from, for as long as the module is on.
+ * @param {object} ctx - the module's context
+ */
+export function priceFields(ctx) {
+    addPlaceCosts(ctx, { priceAt: (x, y, z) => priced.get(ctx.bot)?.get(`${x},${y},${z}`) ?? 0 });
+}
 
 /** The field's prices by cell, for the cells the bot's feet would be in. */
 function fieldPrices(field) {
@@ -504,7 +514,7 @@ function fieldPrices(field) {
     for (const c of (field.between ?? []).filter(b => b.name === 'water')) {
         for (const y of [c.y, c.y + 1]) prices.set(posKey({ x: c.x, y, z: c.z }), FIELD_WATER_PRICE);
     }
-    return { priceAt: (x, y, z) => prices.get(`${x},${y},${z}`) ?? 0 };
+    return prices;
 }
 
 /** How far from the bot, at the end of a round, a chest counts as the field's. */
@@ -524,13 +534,13 @@ export async function storeHarvest(bot, field, whose, behind, store) {
     const owner = whose?.owner;
     const mine = !owner || sameOwner(owner, ME) || sameOwner(owner, SHARED);
     let result;
-    const unprice = addPlaceCosts(bot, fieldPrices(field));
+    priced.set(bot, fieldPrices(field));
     try {
         result = await store(plan.store, { whose: mine ? 'any' : owner, distance: FIELD_CHEST_RANGE, asked: behind?.asked ?? null });
     } catch (error) {
         if (stopped(bot)) return null;
         return `Could not put the harvest away: ${error.message}`;
-    } finally { unprice(); }
+    } finally { priced.delete(bot); }
     if (!result || result.status === 'none' || !result.text) return null;
     const kept = plan.keep.length ? `\nKept on you, to sow the field again and to eat: ${plan.keep.map(({ name, count }) => `${name} ${count}`).join(', ')}.` : '';
     return `The harvest, to the field's chest: ${result.text}${result.stored ? kept : ''}`;

@@ -140,12 +140,12 @@ export const TRAVEL_GUIDE = defineSlot({ name: 'travel_guide', about: 'Walks the
  * How a long walk is made before goToGoal plans to the goal itself:
  * `(bot, goal, log, { between }) => Promise<{handBack?: string}|null>`.
  *
- * A bot with fair legs makes a long walk a stretch at a time (legs/stretches.js), which is what is done with no
- * answer; a bot without them makes none. An answer is called in place of stretches and like them only ever has
- * to get the bot closer; `between` asks the travel guide again on the way. It may stop short to hand the trip
- * back to whoever sent the bot, having said why (`handBack`). Routing answers with a walk along a corridor.
+ * It only ever has to get the bot closer, and `between` asks the travel guide again on the way. It may stop short to
+ * hand the trip back to whoever sent the bot, having said why (`handBack`). Routing answers for a bot on fair legs:
+ * with a walk along a corridor, or a stretch at a time (legs/stretches.js) while `corridors` is off. With no answer
+ * nothing is walked first, as in Mindcraft.
  */
-export const LONG_WALK = defineSlot({ name: 'long_walk', about: 'Another way of making a long walk than a stretch at a time' });
+export const LONG_WALK = defineSlot({ name: 'long_walk', about: 'Makes a long walk in parts, before a walk is planned to the goal itself' });
 
 /**
  * A long walk routed over a map, which goes before the long walk above:

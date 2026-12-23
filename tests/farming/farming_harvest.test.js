@@ -3,6 +3,7 @@
 // and food to eat.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { attach } from '../helpers/attach.js';
 import { FOOD_RESERVE, SEED_KEEP_MAX, harvestPlan, isHarvest } from '../../src/agent/farming/harvest_plan.js';
 
 const cells = (block, n) => Array.from({ length: n }, () => ({ above: block }));
@@ -83,10 +84,11 @@ test('a round asks for its harvest to go to the chests of whose field it is, and
 });
 
 test('while the harvest goes to the chests, every route prices the field: its water most, its farmland less', async () => {
-    const { storeHarvest } = await import('../../src/agent/farming/tend.js');
-    const { placeCostAt } = await import('../../src/agent/library/place_costs.js');
+    const { priceFields, storeHarvest } = await import('../../src/agent/farming/tend.js');
+    const { placeCostAt } = await import('../../src/agent/library/route_search.js');
     const stacks = [{ name: 'wheat', count: 12 }, { name: 'wheat_seeds', count: 20 }];
     const bot = { inventory: { items: () => stacks, slots: [...Array(9).fill(null), ...stacks] }, registry: { foodsByName: {} } };
+    attach(bot, priceFields);
     // Farmland at y 69 from x 3 to 5, with water at x 4 among it; the bot stands with its feet at y 70.
     const field = {
         cells: [{ x: 3, y: 69, z: 0, above: 'wheat' }, { x: 5, y: 69, z: 0, above: 'wheat' }],

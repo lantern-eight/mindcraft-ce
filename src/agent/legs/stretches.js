@@ -30,7 +30,7 @@
 // It runs from travel_guide.js, after any known way has been followed and before goToGoal plans, so it needs no
 // hook of its own in skills.js. A stretch is itself a goToGoal: a mark on the bot stops it from stretching again.
 import pf from 'mineflayer-pathfinder';
-import { fairLegsOf } from './fair_legs.js';
+import { fairLegsOf } from './points.js';
 import { onLongWalk, setOnLongWalk, placeOf, deepGoal, wayBack, backToDaylight, daylightWatch, noteEnd, longWalkEndsOf } from './long_walk.js';
 
 export const STRETCH_FROM = 96;

@@ -8,7 +8,7 @@
 import { defineModule, runAlone } from '../framework/index.js';
 import { javaNameOf } from '../../utils/mcdata.js';
 import { LAST_RESORTS } from '../library/points.js';
-import { fairLegsOf } from '../legs/fair_legs.js';
+import { fairLegsOf } from '../legs/points.js';
 import { createHandDig } from './hand_dig.js';
 import { createLadder } from './ladder.js';
 import { stuckHolder } from '../action/stuck_hold.js';

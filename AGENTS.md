@@ -42,7 +42,8 @@ play**: the bot may only know and do what a human survival player could.
   turn at it, what the bot says, a result), `src/agent/action/` (every action, and what runs the code the model
   writes), `src/agent/body/` (the bot's own methods), `src/agent/tick/` (the modes, and what Mindcraft-CE's combat
   and tick reflexes leave to a module), `src/agent/commands/points.js` (the commands), `src/agent/points.js`
-  (the agent's saved places), `src/agent/library/points.js` (what the inherited skills ask), `src/agent/topography/points.js`
+  (the agent's saved places), `src/agent/library/points.js` (what the inherited skills ask),
+  `src/agent/library/route_search.js` (what the pathfinder asks as it plans a route), `src/agent/topography/points.js`
   (what the map is fed) and `src/models/points.js` (what the agent asks of models).
 - `README.md` says what the fork is and how it differs from its sources. `CHANGELOG.md` records what
   changed in each version, for both editions. Two others are closed records, and nothing is added to them:

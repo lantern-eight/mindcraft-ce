@@ -80,7 +80,7 @@ export function targetOf(goal) {
  * @param {(cell: {x:number,y:number,z:number,name:string}) => ({why: string, text: string}|null)} [options.ownerOf] -
  *   is a remembered block someone's (good-neighbor rules, `refusal`)? A way blocked by someone's block is
  *   not dug past or round. Without it, every blocker is treated as one a player would dig out
- * @param {(point: object) => number} [options.priceAt] - what a spot costs a route to be in (place_costs.js),
+ * @param {(point: object) => number} [options.priceAt] - what a spot costs a route to be in (route_search.js),
  *   or none. A way that goes deeper into a priced place is left to ordinary travel, which goes round it
  * @param {(point: object) => boolean} [options.givenUpAt] - is a spot in a place the bot turned back from and
  *   goes round for now? A way that ends in one is left to ordinary travel, from inside the place too

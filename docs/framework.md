@@ -254,6 +254,10 @@ movement keys, walks, meals, chat and modes, each a pipeline over mineflayer's o
 what each band decides. A module that wants a say in any of them stands in a band there, and no module
 replaces a method of the bot.
 
+**What a route search asks is in `src/agent/library/route_search.js`:** the pathfinder's `Movements` is a class that
+every search makes an object of, so its methods are no one bot's to wrap. That one file stands in for them on the class
+and asks at the points of the bot the search is for, and no module puts anything on the class.
+
 ## Registries
 
 A registry is a list the agent keeps that modules add entries to. There are two: the commands the model has,
@@ -346,6 +350,8 @@ THE LIFE: the bot's own moments
 | `src/agent/topography/points.js` | The slot `MAP_SOURCE`: where the map's chunks come from when the ones the server sent may not be sent on, under rules of sight, or can't be read, on Bedrock. World memory answers; with no answer the map is sent nothing then |
 | `src/agent/body/points.js` | Eyes: `LOOK`, `LOOK_AT`. Hands, on blocks: `DIG`, `PLACE_BLOCK`, `PLACE_BLOCK_WITH_OPTIONS`, `GENERIC_PLACE` (the click a placement comes down to), `ACTIVATE_BLOCK`, `OPEN_CONTAINER`, `OPEN_CHEST`, `OPEN_FURNACE`, `OPEN_BLOCK`. The held item: `ACTIVATE_ITEM` (bands `protect`, `hand`), `DEACTIVATE_ITEM` (`protect`), `CONSUME` (`hand`), where `hand` is the record of what the hand is busy with (`src/agent/hand.js`). Hands, in a window: `CLICK_WINDOW`, `TRANSFER`, `MOVE_SLOT_ITEM`, `PUT_AWAY`, `PUT_SELECTED_ITEM_RANGE`. Hands, on mobs: `ATTACK`, `CHASE` (the combat plugin set on a mob), `ACTIVATE_ENTITY`, `ACTIVATE_ENTITY_AT`, `USE_ON`. The clicks and placements have a band `stand`, for a bot that is holding itself at an edge. Legs: `CONTROL`, `GOTO`, `HARVEST_TOOL`, and the slots `KEY_WALK`, `WALK_GLANCE`. `EAT` (bands `moment`, `share`, `hand`): a meal the eating plugin starts. Voice: `CHAT`, `WHISPER`. Modes switched: `MODE_SWITCH`, `MODE_LOAD` |
 | `src/agent/library/points.js` | Slots the inherited skills ask. A fight: `ATTACK_REACH`, `FACE_BEFORE_HIT`, `PATH_VERDICTS`, `MOB_RULE`. Gathering: `DIG_DOWN_STAIRS`, `DROP_LOOK`, `SEARCH_LOOK`, `ROOM_MAKER`, `SMELT_WAY`. Chests: `CHEST_RULE`. A walk: `LAST_RESORTS`, `TRAVEL_GUIDE`, `LONG_WALK`, `MAP_ROUTE`, `ROUTE_MEMORY` |
+| `src/agent/library/route_search.js` | What the pathfinder asks as it plans a route. The slot `ROUTE_CELLS`, what is in a cell, and the pipelines `ROUTE_STEPS` (band `legs`), the steps from it, `ROUTE_DIG` (`legs`, `protect`), whether a block may be dug, `ROUTE_MOBS` (`legs`), where the mobs stand, and `PLACE_PRICE` (`sum`), what a place costs to walk through |
+| `src/agent/legs/points.js` | The slot `LEGS`: the legs that plan the bot's routes over what it may know. Routing answers |
 | `src/agent/library/world_queries.js` | The slot `WORLD_QUERIES`: every block and entity search of `world.js` |
 | `src/agent/perception/points.js` | Slots `SIGHT_RULES`, `PERCEPTION`, `HEARING` |
 | `src/agent/memory/points.js` | Slots: `WORLD_MEMORY`, world memory's handle, and what it asks the other modules: `WAY_PRICE`, `GIVEN_UP`, `BLOCK_OWNER`, `PLACEMENT_KIND`, `FIELD_OWNERS`, `CHEST_OWNERS` |

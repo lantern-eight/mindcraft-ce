@@ -11,7 +11,7 @@ import { planRoute, walkerBot } from '../helpers/walker_bot.js';
 import { AREA_PRICE, areaPrices, loadAreaBook, parseAreaWord } from '../../src/agent/neighbor/areas.js';
 import { compileArea, createProtector } from '../../src/agent/neighbor/protect.js';
 import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
-import { placeCostAt } from '../../src/agent/library/place_costs.js';
+import { placeCostAt } from '../../src/agent/library/route_search.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { handling } from '../helpers/turn.js';
 

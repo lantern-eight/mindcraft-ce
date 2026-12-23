@@ -25,7 +25,7 @@ import Vec3 from 'vec3';
 import { defineModule, runAlone } from '../framework/index.js';
 import { BLOCK_OWNER, PLACEMENT_KIND, WORLD_MEMORY } from '../memory/points.js';
 import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
-import { fairLegsOf } from '../legs/fair_legs.js';
+import { fairLegsOf } from '../legs/points.js';
 import { goodNeighborRules } from './rules.js';
 import { editionOf } from '../edition/index.js';
 import { compileArea, createProtector } from './protect.js';

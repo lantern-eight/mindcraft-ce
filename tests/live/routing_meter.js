@@ -27,7 +27,7 @@ async function forkModule(file) {
 const edition = await forkModule('../../src/agent/edition/index.js');
 const stretches = await forkModule('../../src/agent/legs/stretches.js');
 const corridorWalker = await forkModule('../../src/agent/corridor/walker.js');
-const fairLegs = await forkModule('../../src/agent/legs/fair_legs.js');
+const fairLegs = await forkModule('../../src/agent/legs/points.js');
 const memoryHandle = await forkModule('../../src/agent/memory/handle.js');
 // World memory's store and recorder for an agent, where the checkout has world memory. The code measured can be an
 // older ref of this fork (--code-java=), whose handle still holds them as its plain `memory` and `recorder`.

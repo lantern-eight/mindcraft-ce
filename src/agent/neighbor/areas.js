@@ -13,12 +13,12 @@
 // are not changed from the chat at all.
 //
 // The areas are kept per world and dimension, in a file under the bot's folder, so they hold after a restart.
-// Routes pay a small price to go into a protected area (library/place_costs.js): the bot walks round a garden
+// Routes pay a small price to go into a protected area (library/route_search.js): the bot walks round a garden
 // when the way round is short, and still crosses it when there is no other way or its goal is inside.
 import path from 'node:path';
 import { listenToPlayers } from './player_words.js';
 import { compileArea } from './protect.js';
-import { addPlaceCosts } from '../library/place_costs.js';
+import { addPlaceCosts } from '../library/route_search.js';
 import { readJsonFile, scopeDir, writeJsonFile } from '../scope/files.js';
 
 /** What a step into a protected area adds to a route: the way round is taken when it is under this many blocks longer. */
@@ -132,7 +132,7 @@ export function loadAreaBook(baseDir, { scope, warn = console.warn }) {
 }
 
 /**
- * What protected areas cost a route (library/place_costs.js): the same price everywhere inside one, so a route
+ * What protected areas cost a route (library/route_search.js): the same price everywhere inside one, so a route
  * pays once for going in and nothing for moving about or leaving.
  * @param {() => object[]} areas - the areas now, from compileArea
  * @param {() => string} dimension - the dimension the bot is in
@@ -237,6 +237,6 @@ export function installAreas(ctx, { fixed, baseDir, scope, origin }) {
         return all;
     };
     areaListener(ctx, { book: bookNow, fixed, origin, standing: () => bot.entity?.position ?? null });
-    ctx.own(addPlaceCosts(bot, areaPrices(allNow, () => bot.game?.dimension ?? 'overworld')));
+    addPlaceCosts(ctx, areaPrices(allNow, () => bot.game?.dimension ?? 'overworld'));
     return { all: allNow };
 }

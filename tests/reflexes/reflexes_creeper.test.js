@@ -10,7 +10,7 @@ import { ActionManager } from '../../src/agent/action_manager.js';
 import { heldFrom } from '../../src/agent/action_hold.js';
 import { initModes } from '../../src/agent/modes.js';
 import { installThreatReflexes } from '../../src/agent/reflexes/install.js';
-import { placeCostAt } from '../../src/agent/library/place_costs.js';
+import { placeCostAt } from '../../src/agent/library/route_search.js';
 import { kernelOf } from '../../src/agent/framework/index.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { answer } from '../helpers/slots.js';
