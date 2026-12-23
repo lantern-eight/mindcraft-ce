@@ -268,7 +268,8 @@ longer holds, and the mob reflex deals with it as with any mob (cover from an ar
 
 **One owner per threat.** The mob reflex and the fight share claims: the one that takes a mob keeps it for
 5 s, so they don't take turns over it, each stopping the other. A fight doesn't hold back a crowd retreat or
-an urgent move (low health, a mob aiming); a retreat does hold back the fight from the mobs it ran from.
+an urgent move (low health, a mob aiming); a retreat does hold back the fight from the mobs it ran from. Cover doesn't, once it is over: an archer the gear
+takes on is the fight's to have again, and only when the fight finds no way to it is it hidden from anew.
 
 **With a bow and arrows**, the fight shoots what a sword doesn't answer, from where the bot stands: an archer
 (a skeleton, a stray, a bogged or a parched) that has come for the bot and that the fight won't rush (one up
