@@ -9,7 +9,7 @@ const defaults = {
     openai: 'gpt-5.4-mini', anthropic: 'claude-sonnet-4-6', google: 'gemini-3.5-flash',
     groq: 'openai/gpt-oss-120b', cerebras: 'gpt-oss-120b', ollama: 'sweaterdog/andy-4:micro-q8_0',
     ollama_cloud: 'gpt-oss:120b', andy: 'auto', mistral: 'mistral-large-latest', lmstudio: 'andy-4.1',
-    deepseek: 'deepseek-chat', qwen: 'qwen-plus', grok: 'grok-4.1-fast-non-reasoning', mercury: 'mercury-coder-small',
+    deepseek: 'deepseek-flash', qwen: 'qwen-plus', grok: 'grok-4.1-fast-non-reasoning', mercury: 'mercury-coder-small',
     novita: 'meta-llama/llama-4-scout-17b-16e-instruct', vllm: 'deepseek-ai/DeepSeek-R1-Distill-Qwen-32B',
 };
 
@@ -36,13 +36,19 @@ export function normalizeToolResponse(text, calls = []) {
     return [text || '', normalized];
 }
 
-export function toolCallMessage(text, calls) {
+/**
+ * The turn to keep of a model's reply, as OpenAI's API writes it.
+ * @param {string} text
+ * @param {object[]} calls
+ * @param {string} [reasoning] - what the model thought first, when its provider wants that back (sendToolRequest)
+ */
+export function toolCallMessage(text, calls, reasoning = null) {
     const message = { role: 'assistant', content: text || '' };
     if (calls.length) message.tool_calls = calls.map(call => ({
         id: call.id, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.arguments) },
     }));
     if (calls[0]?.provider_content) message.provider_content = calls[0].provider_content;
-    if (calls[0]?.reasoning_content != null) message.reasoning_content = calls[0].reasoning_content;
+    if (reasoning != null) message.reasoning_content = reasoning;
     return message;
 }
 
@@ -89,7 +95,8 @@ export function compactBuildingInspections(history, limit = 2, {summaries = fals
 
 /**
  * Sends a native tool request: the conversation made ready (prepareToolTurns), then sent (sendPreparedToolRequest).
- * @returns {Promise<[string, object[]]>} the reply's text, raw, and its tool calls
+ * @returns {Promise<[string, object[], string?]>} the reply's text, raw, its tool calls, and what the model thought
+ *   first when the provider wants that back with the turn (toolCallMessage)
  */
 export async function sendToolRequest(provider, turns, systemMessage, tools = [], responseFormat = null, {signal, role, nativeVision = false, buildingTools = false, maxContextImages = 4, maxContextBuildingInspections = 2} = {}) {
     const prepared = await prepareToolTurns(provider, turns, {nativeVision, buildingTools, maxContextImages, maxContextBuildingInspections});
@@ -144,7 +151,7 @@ export async function prepareToolTurns(provider, turns, {nativeVision = false, b
 
 /**
  * Sends a conversation made ready by prepareToolTurns to its provider, in that provider's shape.
- * @returns {Promise<[string, object[]]>} the reply's text, raw, and its tool calls
+ * @returns {Promise<[string, object[], string?]>} as sendToolRequest
  */
 export async function sendPreparedToolRequest(provider, { model, params, history }, systemMessage, tools = [], responseFormat = null, {signal, role, nativeVision = false} = {}) {
     if (provider.anthropic) {
@@ -197,7 +204,11 @@ export async function sendPreparedToolRequest(provider, { model, params, history
             throw new Error(`Provider blocked completion: ${response.promptFeedback?.blockReason || reason}`);
         return normalizeToolResponse(response.text, (response.functionCalls || []).map(call => ({ ...call, provider_content: response.candidates?.[0]?.content?.parts })));
     }
-    const messages = [...(systemMessage ? [{ role: 'system', content: systemMessage }] : []), ...history];
+    // DeepSeek, thinking, refuses a request with tools whose assistant turns don't all say what it thought there. One
+    // kept without that (the bot's own history keeps a turn's text alone) says it was nothing.
+    const wantsThoughts = provider.constructor.prefix === 'deepseek' && params.thinking?.type !== 'disabled';
+    const turns = wantsThoughts ? history.map(turn => (turn.role === 'assistant' ? { reasoning_content: '', ...turn } : turn)) : history;
+    const messages = [...(systemMessage ? [{ role: 'system', content: systemMessage }] : []), ...turns];
     const pack = { ...params, model, messages, stream: false, ...(tools.length ? { tools } : {}),
         ...(responseFormat ? { response_format: { ...responseFormat, json_schema: { ...responseFormat.json_schema, strict: false } } } : {}),
     };
@@ -225,6 +236,6 @@ export async function sendPreparedToolRequest(provider, { model, params, history
     if (choice.finish_reason === 'length') throw new Error('Tool response was truncated; increase the output token limit');
     if (choice.message.refusal) throw new Error(`Provider declined completion: ${choice.message.refusal}`);
     const normalized = normalizeToolResponse(choice.message.content, choice.message.tool_calls);
-    if (nativeVision && choice.message.reasoning_content != null) for (const call of normalized[1]) call.reasoning_content = choice.message.reasoning_content;
-    return normalized;
+    const reasoning = choice.message.reasoning_content;
+    return reasoning != null && (wantsThoughts || (nativeVision && normalized[1].length)) ? [...normalized, reasoning] : normalized;
 }

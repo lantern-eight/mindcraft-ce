@@ -479,6 +479,8 @@ export class Prompter {
         return this.task_models.get(id);
     }
 
+    // Answers the reply's text, its tool calls, and what the model thought first when its provider wants that back
+    // with the turn (toolCallMessage).
     // `fresh`: the parts of the prompt's template it sends in the fresh block (layoutRequest), with the stats and
     // inventory; `examples` fills them in.
     async requestTools(messages, prompt, tools = [], response_format = null, model = this.chat_model, role = 'task',
@@ -500,14 +502,14 @@ export class Prompter {
         this.pendingControllers.add(controller);
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(seconds * 1000)]);
         let abort;
-        let text, calls;
+        let text, calls, reasoning;
         // Kept for the MindServer page, which shows the last conversation request's prompt. Brain/Task/RP
         // requests must not overwrite it.
         if (role === 'conversation') this.last_system_prompt = prompt;
         const request = { role, kind: 'tools', model, system: prompt, tools, responseFormat: response_format, messages,
             sent: requestMessages, fresh: filled, prepared, image: null, signal };
         try {
-            [text, calls] = await this.usage.run(role, () => callModel(this.agent, request, () => Promise.race([
+            [text, calls, reasoning] = await this.usage.run(role, () => callModel(this.agent, request, () => Promise.race([
                 sendPreparedToolRequest(model, prepared, prompt, tools, response_format, {signal, role, nativeVision: vision.nativeVision}),
                 new Promise((_, reject) => {
                     abort = () => reject(signal.reason);
@@ -520,7 +522,7 @@ export class Prompter {
             this.pendingControllers.delete(controller);
         }
         await this._saveLog(prompt, (vision.buildingTools ? compactBuildingInspections(structuredClone(messages), 0, {summaries:true}) : messages), JSON.stringify({ text, calls }), 'tools');
-        return [withoutThinking(text), calls];
+        return reasoning == null ? [withoutThinking(text), calls] : [withoutThinking(text), calls, reasoning];
     }
 
     async promptTools(messages, tools) {

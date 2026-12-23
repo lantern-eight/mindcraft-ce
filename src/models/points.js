@@ -11,7 +11,8 @@ import { definePipeline } from '../agent/framework/index.js';
  * completion and picture request the usage meter sees (a model's `sendRequest` and `sendVisionRequest`, usage.js).
  * A request made inside another of the same model (a picture request that sends a plain one) is the outer's,
  * and is not run here again. It answers what the model answered, raw, with any `<think>` text still in it
- * (thinking.js): `[text, calls]` for a tool request, the text for a plain one.
+ * (thinking.js): the text for a plain request; `[text, calls]` for a tool request, with what the model thought first
+ * as a third where its provider wants that back (_tool_request.js).
  *
  * `request` is `{ role, kind, model, system, tools, responseFormat, messages, sent, fresh, prepared, image, signal }`:
  * - `role`: who asks (`brain`, `task`, `rp`, `conversation`, `coding`, `vision`, `summary`, `classifier`, or
