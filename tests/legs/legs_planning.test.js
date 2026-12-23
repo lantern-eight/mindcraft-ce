@@ -17,6 +17,7 @@ import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { wayPriceAt } from '../../src/agent/legs/fair_legs.js';
 import { fairLegsOf } from '../../src/agent/legs/points.js';
 import { putOnLegs } from '../helpers/legs.js';
+import { isClearPath, isEasyPath } from '../../src/agent/library/world.js';
 import { attach } from '../helpers/attach.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
 import { openMemory } from '../../src/agent/memory/store.js';
@@ -3250,6 +3251,24 @@ test('a bot that has not seen the ground at its feet looks down toward the goal 
     assert.equal(await legs.lookAhead(near(0, 1, 0, 0)), false, 'already there');
     assert.equal(await legs.lookAhead(new pf.goals.GoalY(5)), false, 'no way to look toward');
     assert.equal(bot.entity.pitch, 0);
+});
+
+test('asked whether there is a way to a mob, the ground at its feet that the bot has not looked at is no reason to say no', async () => {
+    // The bot looks level at a zombie across flat ground, or at one up on a pillar.
+    for (const up of [0, 3]) {
+        const { bot, legs, lookAround } = setup(world => { if (up) world.fill('stone', [7, 1, 0], [7, up, 0]); },
+            { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+        bot.entity.pitch = 0;
+        lookAround();
+        assert.equal(legs.believed(1, 0, 0).unseen, true, 'the ground a step ahead is out of view');
+        const zombie = { id: 7, name: 'zombie', position: new Vec3(7.5, 1 + up, 0.5) };
+        assert.equal(await isClearPath(bot, zombie), !up, `${up} up`);
+        assert.equal(await isEasyPath(bot, zombie), !up, `${up} up`);
+        assert.equal(bot.entity.pitch, 0, 'it was asked, not sent: it keeps its eyes on the zombie');
+        const walk = new pf.Movements(bot);
+        walk.canDig = false;
+        assert.equal(planRoute(bot, walk, near(6, 1, 0)).status, 'noPath', 'a walk there still looks at the ground first');
+    }
 });
 
 test('a walk to within reach of a block begins with the same look at the ground', async () => {

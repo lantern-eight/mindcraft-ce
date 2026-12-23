@@ -121,7 +121,7 @@ export function addPlaceCosts(ctx, source) {
     ctx.intercept(PLACE_PRICE, 'sum', (rest, x, y, z) => rest(x, y, z) + (source.priceAt(x, y, z) || 0));
 }
 
-const unpriced = new WeakSet(); // movements whose searches pay no place's price
+const unpriced = new WeakSet(); // movements whose searches only ask whether there is a way, and pay no place's price
 
 /**
  * Marks movements whose route searches pay no place's price: for a search that only asks whether there is
@@ -135,6 +135,9 @@ export function searchUnpriced(movements) {
     unpriced.add(movements);
     return movements;
 }
+
+/** Whether a route search with these movements only asks whether there is a way (searchUnpriced), and is not walked. */
+export const onlyAsks = movements => unpriced.has(movements);
 
 /** What a cell costs one bot to be in, from all its sources: 0 where nothing is priced. */
 export const placeCostAt = (bot, x, y, z) => run(bot, PLACE_PRICE, free, Math.floor(x), Math.floor(y), Math.floor(z));

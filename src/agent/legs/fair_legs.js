@@ -52,7 +52,7 @@
 import pf from 'mineflayer-pathfinder';
 import Move from 'mineflayer-pathfinder/lib/move.js';
 import Vec3 from 'vec3';
-import { ROUTE_CELLS, ROUTE_DIG, ROUTE_MOBS, ROUTE_STEPS, librarySteps, placeCostAt } from '../library/route_search.js';
+import { ROUTE_CELLS, ROUTE_DIG, ROUTE_MOBS, ROUTE_STEPS, librarySteps, onlyAsks, placeCostAt } from '../library/route_search.js';
 import { SPIKES } from '../library/no_ground.js';
 import { editionOf } from '../edition/index.js';
 import { GOTO } from '../body/points.js';
@@ -1200,6 +1200,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const seenWater = block => !block.unseen && !block.inferred && isWater(block);
         const pool = (top, under) => seenWater(top) && seenWater(under) && (edition ? edition.stillWater(top) === true : true);
         const ownCell = here && node.x === Math.floor(here.x) && node.y === Math.floor(here.y) && node.z === Math.floor(here.z);
+        // A search that only asks whether there is a way (to a mob, for the reflexes) is not about to be walked: a step
+        // next to the bot is as far off to it as any other. A player facing a zombie across a field knows they can walk
+        // up to it without a look at their own feet.
+        const asked = onlyAsks(movements);
         return neighbors.filter(move => {
             if (stuckSteps.size && wasStuckOn(node, move)) return false;
             if (move.toPlace?.length && !placeable(movements, ownCell, move)) return false;
@@ -1266,7 +1270,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // the route was planned, so a step further on, and there was no ground there at all. It touched the rim
             // for one tick and fell sixty-eight blocks.
             const dropsTo = here && node.y < Math.floor(here.y) && Math.hypot(node.x + 0.5 - here.x, node.z + 0.5 - here.z) <= STEP_LOOK;
-            const near = here && (Math.hypot(move.x + 0.5 - here.x, move.z + 0.5 - here.z) <= STEP_LOOK || dropsTo)
+            const near = here && !asked && (Math.hypot(move.x + 0.5 - here.x, move.z + 0.5 - here.z) <= STEP_LOOK || dropsTo)
                 && Math.abs(move.y - here.y) <= 2 && here.y + (bot.entity.eyeHeight ?? 1.62) >= move.y + EYES_OVER
                 && !move.toBreak?.length && !move.toPlace?.length;
             // A jump across a gap (the library's parkour, up to four blocks) lands only on ground the bot has

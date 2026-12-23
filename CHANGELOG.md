@@ -93,6 +93,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   that is slowed or stuck, say) stood half a block too far to be hit and too near for the bot to walk up to it, and the
   bot stood in front of it for good. It goes after it now. This is Mindcraft-CE's own fight (`defendSelf`), which runs
   with the threat reflexes off and with `aggression` on.
+- **A bot looking straight at a mob knows it can walk up to it.** Asked whether there was a way to a zombie across open
+  ground, the bot said no when it hadn't looked at the ground right before its feet, as it hasn't with its eyes on the
+  zombie. The reflexes that ask (fighting, fleeing, hunting) then left the mob alone. Only a walk it sets out on needs
+  that look now, not the question.
 
 ## [3.2.0] - 2026-12-24
 

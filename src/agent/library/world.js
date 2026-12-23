@@ -601,6 +601,7 @@ export async function isEasyPath(bot, target, max_drop = 1) {
     movements.canOpenDoors = false;
     movements.allowParkour = false;
     movements.maxDropDown = max_drop;
+    searchUnpriced(movements); // fork hook: as for isClearPath
     const goal = new pf.goals.GoalNear(target.position.x, target.position.y, target.position.z, 1);
     const path = typeof bot.pathfinder.getPathFromTo === 'function'
         ? await searchWay(bot, movements, goal)
