@@ -470,12 +470,27 @@ try {
         await bot.look(-Math.PI / 2, 0, true);
         await stage.summon('creeper', 30.5, 70, 0.5);
         const started = Date.now();
-        // Over when the creeper is dead, or when it has stopped coming for 10 s with the bot idle.
+        // Over when the creeper is dead, when the bot has left it behind, or when it has stopped coming for 10 s with
+        // the bot idle.
         let quietSince = Date.now();
+        // Left behind: the bot has made its move to leave and stands, and the creeper isn't after it any more. One
+        // that is comes straight on at 2.5 blocks a second; one that has lost the bot stands, or strolls about more
+        // slowly. A stroll that happens to bring it back within its 16 blocks is a new meeting, not the same chase.
+        const LOST_MS = 2000, AFTER_IT = 2;
+        const gaps = []; // {at, off}: how far off the creeper was, while the bot has stood since leaving it
+        const leftBehind = creeper => {
+            const last = events.findLast(e => e.event === 'decided' || e.event === 'done');
+            if (last?.event !== 'done' || last.stance !== 'leave') { gaps.length = 0; return false; }
+            const at = Date.now(), off = flat(bot.entity.position, creeper.position);
+            gaps.push({ at, off });
+            while (gaps.length > 1 && at - gaps[1].at >= LOST_MS) gaps.shift();
+            const seconds = (at - gaps[0].at) / 1000;
+            return seconds * 1000 >= LOST_MS && (gaps[0].off - off) / seconds < AFTER_IT;
+        };
         try {
             await waitFor(() => {
                 const creeper = rawCreeper();
-                if (!creeper) return true;
+                if (!creeper || leftBehind(creeper)) return true;
                 if (agent.actions.currentActionLabel === 'mode:creeper_safety') quietSince = Date.now();
                 return Date.now() - quietSince > 10000 && flat(bot.entity.position, creeper.position) > 10;
             }, 90000, () => JSON.stringify(events.filter(e => e.event !== 'step')).slice(-1500));
