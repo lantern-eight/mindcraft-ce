@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: CC0-1.0
 // Bots that talk to each other, for tests: each agent runs in a thread of its own, since an agent process holds one
 // agent, and this file carries their messages between them as the MindServer does. The agents are the real ones
 // (messages, tools, commands, conversations, self-prompting) with a bot that stands still and replies written

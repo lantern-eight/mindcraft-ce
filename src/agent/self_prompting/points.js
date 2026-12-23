@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: CC0-1.0
 // The agent's own goal, as the turn, the conversations and the history ask for it (docs/framework.md).
 import { ask, defineSlot } from '../framework/index.js';
 import { STOPPED } from '../self_prompter.js';

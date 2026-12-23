@@ -4,11 +4,6 @@
 import OpenAIApi from 'openai';
 import { strictFormat } from '../utils/text.js';
 import { BRAIN_DISCONNECTED } from './failure_replies.js';
-import path from 'path';
-import { promises as fs } from 'fs';
-import { fileURLToPath } from 'url';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export class VLLM {
     static prefix = 'vllm';

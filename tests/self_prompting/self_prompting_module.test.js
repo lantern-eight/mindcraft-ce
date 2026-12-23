@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: CC0-1.0
 // Self-prompting as a module (src/agent/self_prompting/): what the agent has with it and without it, and the
 // clock that starts the loop again.
 import test from 'node:test';

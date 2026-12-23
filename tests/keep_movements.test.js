@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: CC0-1.0
 // A skill that walks with movements of its own puts back the ones that were set, whichever way its walk ends:
 // arrived, failed, or stopped. What walks next without setting any is then not held to another walk's limits.
 import test from 'node:test';

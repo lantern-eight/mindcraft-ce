@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: CC0-1.0
 // Conversations between bots, from start to end, with the real agents on both sides and a stand-in for the MindServer
 // between them. What is checked is what each side knows, and how many times a model is asked: a conversation that is
 // over must cost nothing more, on either side, whichever way each bot calls its tools.

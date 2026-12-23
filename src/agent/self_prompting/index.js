@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: CC0-1.0
 // Self-prompting as a module: `!goal`, which has the agent prompt itself toward a goal it set.
 //
 // The self-prompter itself is src/agent/self_prompter.js. What the module adds is where it stands: it is made
