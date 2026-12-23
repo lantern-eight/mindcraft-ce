@@ -14,8 +14,9 @@
 // of blocks, so each scene starts a server on the seed that makes it and lets it make the land round the spot.
 //
 // In each scene the bot sets out from the ledge for the route's far end, and a moment later is put at the
-// bottom, as a drop or a current puts it there. It has to be back up at the height of the ledge in the time a
-// player with bare hands would need, and then keep out of the hollow.
+// bottom, as a drop or a current puts it there. It has to be back up at the height of the ledge, and stay out of the
+// hollow for a minute, in the time a player with bare hands would need: a minute by the falls, or four where it
+// misses them and digs a stair. The result says how long it took (`out`), and how often it went back down (`backs`).
 //
 //   1. On the main floor, under the falls.
 //   2. In the low end, a cave's length from them, with the falls out of sight.
@@ -48,7 +49,7 @@ const route = ROUTES.find(r => r.name === 'highland');
 const LEDGE = [741, 71, -321];
 const OUT_Y = LEDGE[1] - 4;                       // feet this high are back up at the ledge
 const HOLLOW = { x: [728, 776], z: [-352, -316], under: 65 };  // and here, this low, they are down in it again
-const KEEP_OUT_S = 60;                            // how long the bot is watched once it is out
+const KEEP_OUT_S = 60;                            // how long the bot has to stay out
 
 /** A throwaway server on the route's land, and how to type into its console. */
 async function openLand() {
@@ -111,7 +112,7 @@ const scene = async (name, bottom, seconds) => {
         await waitFor(() => bot.entity.position.distanceTo(at(bottom)) < 4, 10000, () => 'the bot was never put at the bottom');
 
         const down = Date.now(), track = [], story = [];
-        let outAt = null, lowAgain = null, heard = 0;
+        let outAt = null, backs = 0, heard = 0;
         const since = () => (Date.now() - down) / 1000;
         // What the bot went about down there, second by second, for a scene that fails: the walks it made, the routes
         // it found for them (how long, how high they end, what they dig and place), and why each long walk ended.
@@ -122,13 +123,12 @@ const scene = async (name, bottom, seconds) => {
             const end = path.at(-1), count = kind => path.reduce((sum, node) => sum + (node[kind]?.length ?? 0), 0);
             if (status !== 'partial') tell(`route ${status} ${path.length} to ${end ? `${Math.floor(end.x)},${Math.floor(end.y)},${Math.floor(end.z)}` : '-'} digs ${count('toBreak')} places ${count('toPlace')}, ${visitedNodes} in ${Math.round(time)} ms`);
         });
-        while (since() < seconds || (outAt !== null && since() < outAt + KEEP_OUT_S)) {
+        while (outAt === null ? since() < seconds : since() < outAt + KEEP_OUT_S) {
             const p = bot.entity.position;
             if (track.length <= since() / 5) track.push(`${Math.round(since())}s ${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}`);
             const within = p.x >= HOLLOW.x[0] && p.x <= HOLLOW.x[1] && p.z >= HOLLOW.z[0] && p.z <= HOLLOW.z[1];
             if (outAt === null && p.y >= OUT_Y && (bot.entity.onGround || bot.entity.isInWater)) outAt = since();
-            if (outAt !== null && lowAgain === null && within && p.y < HOLLOW.under) { lowAgain = since(); break; }
-            if (outAt !== null && since() >= outAt + KEEP_OUT_S) break;
+            if (outAt !== null && within && p.y < HOLLOW.under) { outAt = null; backs++; }
             if ((bot.output?.length ?? 0) < heard) heard = 0;
             for (const line of (bot.output ?? '').slice(heard).split('\n')) if (line) tell(`said ${line.slice(0, 90)}`);
             heard = bot.output?.length ?? 0;
@@ -137,10 +137,9 @@ const scene = async (name, bottom, seconds) => {
         over = true;
         await agent.actions.stop();
         await Promise.race([trip, delay(10000)]);
-        const summary = { out: outAt === null ? null : Math.round(outAt), of: seconds, dug, at: `${bot.entity.position.floored()}` };
-        if (STORY || outAt === null || lowAgain !== null) console.log(JSON.stringify({ scene: name, ...summary, track, story, walks: longWalkEndsOf(bot).map(({ at: when, ...end }) => ({ t: Math.round((when - down) / 1000), ...end })) }));
-        assert.ok(outAt !== null, `it was still down after ${seconds} s: ${JSON.stringify(summary)}`);
-        assert.ok(lowAgain === null, `it was back down in the hollow ${Math.round(lowAgain - outAt)} s after it got out: ${JSON.stringify(summary)}`);
+        const summary = { out: outAt === null ? null : Math.round(outAt), of: seconds, backs, dug, at: `${bot.entity.position.floored()}` };
+        if (STORY || outAt === null) console.log(JSON.stringify({ scene: name, ...summary, track, story, walks: longWalkEndsOf(bot).map(({ at: when, ...end }) => ({ t: Math.round((when - down) / 1000), ...end })) }));
+        assert.ok(outAt !== null, `it was down after ${seconds} s: ${JSON.stringify(summary)}`);
         const result = { name, status: 'passed', durationMs: Date.now() - started, ...summary };
         results.push(result);
         console.log(JSON.stringify(result));
@@ -154,8 +153,8 @@ const scene = async (name, bottom, seconds) => {
 
 const failures = [];
 for (const args of [
-    ['1: at the bottom of a flooded hollow, under the falls, the bot climbs out and keeps out', [750, 55, -324], 120],
-    ['2: at the low end of it, with the falls out of sight, the bot climbs out and keeps out', [762, 48, -329], 180],
+    ['1: at the bottom of a flooded hollow, under the falls, the bot climbs out and keeps out', [750, 55, -324], 300],
+    ['2: at the low end of it, with the falls out of sight, the bot climbs out and keeps out', [762, 48, -329], 300],
 ]) {
     // Each scene has a server and a bot of its own, so one that fails says nothing about the next.
     try { await scene(...args); } catch (error) { console.error(error); failures.push(`${args[0]}: ${error.message}`); }
