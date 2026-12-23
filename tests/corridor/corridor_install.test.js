@@ -6,7 +6,7 @@ import { EventEmitter } from 'node:events';
 import { fixtureWorld, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { walkerBot } from '../helpers/walker_bot.js';
 import { fairLegsOf } from '../../src/agent/legs/fair_legs.js';
-import { installRouting, routing } from '../../src/agent/corridor/install.js';
+import { installRouting, routing, routingOf } from '../../src/agent/corridor/install.js';
 import { createPerception } from '../../src/agent/perception/perception.js';
 import { sightRules } from '../../src/agent/perception/rules.js';
 import { PERCEPTION, SIGHT_RULES } from '../../src/agent/perception/points.js';
@@ -28,7 +28,7 @@ test('with fair play off, the bot walks on legs that plan over every loaded bloc
     const { agent, bot } = setUp({ fair_play: 'off', corridors: true });
     const handle = installRouting(agent);
     assert.ok(handle, 'installed');
-    assert.equal(agent.routing, handle);
+    assert.equal(routingOf(agent), handle);
     assert.ok(fairLegsOf(bot), 'the bot has legs');
     assert.deepEqual(handle.corridors, { heights: true, farView: true, handBack: true });
     // Nothing is hidden from a bot with fair play off: the legs are told of the block inside the stone.
@@ -51,7 +51,7 @@ function setUpFair(config) {
 
 test('under fair play, the legs plan over what the bot has seen, and long walks go by corridor', () => {
     const { agent, bot, fair } = setUpFair({ fair_play: 'strict', corridors: true });
-    const handle = agent.routing;
+    const handle = routingOf(agent);
     assert.ok(handle, 'routing is set up with fair play');
     assert.ok(fairLegsOf(bot), 'the bot has legs');
     assert.equal(fair.legs, fairLegsOf(bot), 'which fair play\'s handle shows');
@@ -67,13 +67,13 @@ test('under fair play, the legs plan over what the bot has seen, and long walks 
 test('under fair play with corridors off, the legs walk in stretches', () => {
     const { agent, bot } = setUpFair({ fair_play: 'strict', corridors: false });
     assert.ok(fairLegsOf(bot), 'the bot has legs');
-    assert.equal(agent.routing.corridors, null);
+    assert.equal(routingOf(agent).corridors, null);
     bot.emit('end');
 });
 
 test('under fair play whose rules leave route planning alone, travel is stock Mindcraft-CE\'s', () => {
     const { agent, bot } = setUpFair({ fair_play: 'custom', fair_play_custom: { route_planning: 'all' }, corridors: true });
-    assert.equal(agent.routing, undefined);
+    assert.equal(routingOf(agent), null);
     assert.equal(fairLegsOf(bot), null);
     bot.emit('end');
 });
@@ -91,13 +91,13 @@ test('rules of sight from a module set up after routing are the ones it walks by
     // A module of one's own, after routing on the list, as an extra module always is.
     const houseRules = { name: 'house_rules', setup: ctx => { ctx.provide(SIGHT_RULES, rules); ctx.provide(PERCEPTION, perception); } };
     runTogether([routing, houseRules], agent);
-    assert.ok(agent.routing, 'routing found the rules, though they came after it');
-    assert.equal(agent.routing.perception, perception);
+    assert.ok(routingOf(agent), 'routing found the rules, though they came after it');
+    assert.equal(routingOf(agent).perception, perception);
     assert.ok(fairLegsOf(bot), 'the bot has legs');
     // Taken off the agent, routing leaves no legs walking.
     kernelOf(agent).remove('routing');
     assert.equal(fairLegsOf(bot), null);
-    assert.equal(agent.routing, undefined);
+    assert.equal(routingOf(agent), null);
     kernelOf(agent).dispose();
 });
 

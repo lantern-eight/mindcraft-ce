@@ -66,6 +66,17 @@ test('code that is no module\'s imports nothing of a module but its points', asy
     assert.deepEqual(strays, [], `a module may be off: ask it at a slot, or move what is no module's own out of its folder:\n${strays.join('\n')}`);
 });
 
+test('no module puts itself on the agent but the two whose handles Mindcraft-CE\'s hosts read there', async () => {
+    const found = [];
+    for (const { folder } of await modulesOnTheList()) {
+        for (const file of sourcesUnder(folder)) {
+            for (const [, name] of readFileSync(file, 'utf8').matchAll(/\bagent\.(\w+) = /g)) found.push(`${file}: agent.${name}`);
+        }
+    }
+    assert.deepEqual(found.sort(), ['src/agent/fairplay/install.js: agent.fairPlay', 'src/agent/memory/install.js: agent.worldMemory'],
+        'answer a slot, or hand it out as the module\'s handle (what setup returns)');
+});
+
 test('a file a module shares is there, and imports nothing of the module that is not shared too', async () => {
     for (const { folder, manifest } of await modulesOnTheList()) {
         const all = sourcesUnder(folder);

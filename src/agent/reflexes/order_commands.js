@@ -38,24 +38,21 @@ export function saveOrders(dir, saved, { warn = () => {} } = {}) {
 
 const GROUP_LIST = Object.entries(GROUPS).map(([group, names]) => `${group} (${[...new Set(names)].join(', ')})`).join('; ');
 
-// The orders of the agent a command is run for. Commands are shared by every agent in the process, so
-// they find the orders through the agent they are given, not through the one that registered them.
-const ordersOf = agent => agent.threatReflexes?.orders ?? null;
-const OFF = 'The threat reflexes are off, so there are no standing orders.';
-
 /**
+ * The two commands for one bot's standing orders. A module's commands are its agent's alone, so they hold the
+ * orders they read and give.
+ * @param {object} orders - from createStandingOrders (orders.js)
  * @returns {{command: object, action: boolean}[]}
  */
-export function orderCommands() {
+export function orderCommands(orders) {
     return [
         {
             action: false,
             command: {
                 name: '!threatRules',
                 description: 'List your standing orders about hostile mobs: which you fight, back away from or ignore on your own, without being asked each time.',
-                perform: async function (agent) {
-                    if (!ordersOf(agent)) return OFF;
-                    const list = ordersOf(agent).list();
+                perform: async function () {
+                    const list = orders.list();
                     const lines = list.length
                         ? list.map(order => `- ${describe(order.target, order)}${order.from === 'profile' ? ' [from your profile]' : ''}`)
                         : ['- none: you go by your own judgment with every mob'];
@@ -78,9 +75,8 @@ export function orderCommands() {
                     min_health: { type: 'int', description: `Under this health the order lapses and you go by your own judgment (${FLOOR_HEALTH} to 20; 0 for ${DEFAULT_MIN_HEALTH}).`, domain: [0, 21] },
                     distance: { type: 'int', description: 'For flee: how many blocks to back away to (8 to 48; 0 for the usual).', domain: [0, 49] },
                 },
-                perform: async function (agent, mobs, order, min_health, distance) {
-                    if (!ordersOf(agent)) return OFF;
-                    return ordersOf(agent).give(mobs, order, { min_health, distance }).text;
+                perform: async function (_agent, mobs, order, min_health, distance) {
+                    return orders.give(mobs, order, { min_health, distance }).text;
                 },
             },
         },

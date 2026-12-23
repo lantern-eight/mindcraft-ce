@@ -13,7 +13,7 @@
 // trip back when something changes on the way (hand_back.js). When it stops is `topography_handback`, the same
 // list a route over Cartography's map goes by.
 import settings from '../settings.js';
-import { defineModule, kernelFor, runAlone } from '../framework/index.js';
+import { defineModule, kernelFor, kernelOf, runAlone } from '../framework/index.js';
 import { LONG_WALK, MAP_ROUTE } from '../library/points.js';
 import { walkCorridor, takeHandBack } from './walker.js';
 import { memorySurvey } from './survey.js';
@@ -103,13 +103,20 @@ export const routing = defineModule({
  * @param {object} agent - the CE Agent
  * @param {object} [options]
  * @param {object} [options.config] - the settings to go by
- * @returns {object|null} the routing handle (also on agent.routing), or null when the bot walks as stock or its
- *   plugins are not loaded yet. An agent that has routing already is left as it is
+ * @returns {object|null} what the bot walks by (`routingOf`). An agent that has routing already is left as it is
  */
 export function installRouting(agent, options) {
     if (!kernelFor(agent).module(routing.name)) runAlone(routing, agent, options);
-    return agent.routing ?? null;
+    return routingOf(agent);
 }
+
+/**
+ * What an agent's bot walks by under this fork's routing: `perception`, what its legs plan over, `legs`, and
+ * `corridors`, which parts of the map its corridors go by (null with `corridors` off).
+ * @param {object} agent
+ * @returns {object|null} null when the bot walks as stock, has no routing, or its plugins are not loaded yet
+ */
+export const routingOf = agent => kernelOf(agent)?.module(routing.name)?.handle?.walking ?? null;
 
 /** Every loaded block counts as seen, all round. */
 const WHOLE_VIEW = sightRules({ sight: 'all', fov_degrees: 360 });
@@ -124,17 +131,20 @@ function setup(ctx) {
     ctx.provide(GIVEN_UP, point => givenUpAt(bot, point));
     // The legs are the module's from the plugins on, when every module is set up and the rules of sight in force
     // are whoever's answers them.
-    ctx.at('plugins', life => walkOn(life, { agent, bot, merged: { ...config, ...profile }, profile }));
+    const handle = { walking: null };
+    ctx.at('plugins', life => { handle.walking = walkOn(life, { agent, bot, merged: { ...config, ...profile }, profile }); });
+    return handle;
 }
 
 /**
  * The legs, and the corridors on them, for the rest of the bot's life: under rules of sight that have routes
  * planned over what the bot has seen, or with none in force and `corridors` on. Otherwise travel is stock.
  * @param {object} ctx - the context of the plugins' lifetime: what is attached here lasts as long as the module
+ * @returns {object|null} what the bot walks by (`routingOf`), or null when travel is stock
  */
 function walkOn(ctx, { agent, bot, merged, profile }) {
     const rules = ctx.ask(SIGHT_RULES);
-    if (rules ? rules.route_planning !== 'seen' : merged.corridors !== true) return;
+    if (rules ? rules.route_planning !== 'seen' : merged.corridors !== true) return null;
 
     const handle = {
         /** What the legs plan over: what the bot perceives under the rules in force, or its view of everything. */
@@ -186,7 +196,6 @@ function walkOn(ctx, { agent, bot, merged, profile }) {
     if (corridors) ctx.provide(LONG_WALK, corridors.walk);
     handle.corridors = corridors?.parts ?? null;
 
-    agent.routing = handle;
-    ctx.own(() => { if (agent.routing === handle) delete agent.routing; });
     if (!rules) console.log('[corridors] On, with fair play off.');
+    return handle;
 }

@@ -158,10 +158,7 @@ function setup(ctx) {
     watch.watch(agent, listen);
     ctx.own(() => watch.stop());
     ctx.own(addPlaceCosts(agent.bot, zones));
-    const handle = { lava, breath, frost, creeper, mob, fight, claims, zones, watch, orders, shield, beat, glance };
-    agent.threatReflexes = handle;
-    ctx.own(() => { if (agent.threatReflexes === handle) delete agent.threatReflexes; });
-    return handle;
+    return { lava, breath, frost, creeper, mob, fight, claims, zones, watch, orders, shield, beat, glance };
 }
 
 // The standing orders: the profile's `threat_rules` (the built-in ones when the profile has none), with
@@ -177,6 +174,6 @@ function installOrders(ctx, dir) {
         save: saved => saveOrders(dir, saved, { warn }),
         isMob, warn,
     });
-    for (const { command, action } of orderCommands()) ctx.register(COMMANDS, command, { action });
+    for (const { command, action } of orderCommands(orders)) ctx.register(COMMANDS, command, { action });
     return orders;
 }
