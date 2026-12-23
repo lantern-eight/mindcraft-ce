@@ -240,6 +240,7 @@ export function parseCommandMessage(message, agent = null) {
                 arg = normalizeMinecraftName(arg);
                 if (arg.endsWith('plank') || arg.endsWith('seed'))
                     arg += 's'; // add 's' to for common mistakes like "oak_plank" or "wheat_seed"
+                break;
             case 'string':
                 break;
             default:
