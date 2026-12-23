@@ -49,13 +49,18 @@ import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay } from './stage.js';
+import { repeated } from '../helpers/step_repeat.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55930);
 const NAME = 'Walker';
 const results = [];
+// --only=tunnel,pillar runs only the steps with one of the words in their name; with --repeat=10 each is made that
+// often on the one server (tests/helpers/step_repeat.js).
+const only = process.argv.find(a => a.startsWith('--only='))?.split('=')[1].split(',');
 const step = async (name, fn) => {
+    if (only && !only.some(word => name.includes(word))) return;
     const started = Date.now();
-    const details = await fn();
+    const details = await repeated(fn);
     const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     results.push(result);
     console.log(JSON.stringify(result));
@@ -151,10 +156,9 @@ try {
         return result;
     });
 
-    await placeAt(START);
-    await build();
-
     await step('goToGoal walks the tunnel round both corners, never stuck, breaking nothing', async () => {
+        await placeAt(START);
+        await build();
         bot.output = '';
         const stuck = stuckCounter();
         const started = Date.now();
