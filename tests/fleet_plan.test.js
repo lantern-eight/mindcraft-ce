@@ -95,6 +95,8 @@ test('a scene is expected to take as long as its past runs did, else its typical
     // A script with arguments and no runs is unknown: its typical length is for the whole script.
     assert.equal(expectedMinutes(job('mob_scenarios', 'narrow', 'mob_scenarios --stock'), history), Infinity);
     assert.equal(expectedMinutes(job('routing_replay'), history), Infinity);
+    // A round slowed on purpose says nothing of how long its scenes take.
+    assert.equal(sceneHistory([{ slow: 2, sceneRuns: [{ edition: 'java', label: 'mob_scenarios', view: 'narrow', minutes: 90 }] }]).size, 0);
 });
 
 test('scenes go out before routes; the big ones first, then the longest', () => {
@@ -156,7 +158,7 @@ test('a slot takes the next job of its edition while its machine is under its li
     assert.equal(pick('java', running([8261, 'route']), { sceneCap: 1 }), 1, 'routes do not count against the scene cap');
 });
 
-test('a script never runs twice at once on one machine, since its runs would share its bot folder', () => {
+test('a script that starts the whole bot never runs twice at once on one machine, since its runs would share its bot folder', () => {
     const queue = [
         { id: 1, edition: 'java', scene: 'storage_agent_scenarios', size: 1 },
         { id: 2, edition: 'java', scene: 'mob_scenarios', size: 1 },
@@ -169,8 +171,10 @@ test('a script never runs twice at once on one machine, since its runs would sha
     assert.deepEqual(choose(new Map([scene(8361, 'storage_agent_scenarios')])), { index: 1 });
     assert.deepEqual(choose(new Map([scene(8361, 'mob_scenarios')]), 'pc-2'), { index: 0 }, 'another machine, running something else, takes it');
     // A big job held back only by its own script running is not held for: room is not what it lacks.
-    const big = [queue[2]];
-    assert.deepEqual(chooseJob(big, { edition: 'java', machine: 'pc', capacity: 12, inUse: new Map([scene(8361, 'danger_scenarios', 6)]), reservations }), { index: -1 });
+    const big = [{ ...queue[0], size: 'half' }];
+    assert.deepEqual(chooseJob(big, { edition: 'java', machine: 'pc', capacity: 12, inUse: new Map([scene(8361, 'storage_agent_scenarios', 6)]), reservations }), { index: -1 });
+    // A script with no whole bot keeps nothing its other runs use: asked for many times, it runs side by side.
+    assert.deepEqual(chooseJob([queue[1]], { edition: 'java', machine: 'pc', capacity: 12, inUse: new Map([scene(8361, 'mob_scenarios')]), reservations }), { index: 0 });
     // Routes run side by side: many runs of the head-to-head on one machine is what the slots are for.
     assert.deepEqual(chooseJob([{ id: 4, edition: 'java', route: 'lake' }], { edition: 'java', machine: 'pc', capacity: 12, inUse: new Map([[8261, { kind: 'route', weight: 1 }]]) }), { index: 0 });
 });
