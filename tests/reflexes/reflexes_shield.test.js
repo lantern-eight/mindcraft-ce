@@ -106,30 +106,49 @@ test('the shield stays up a moment after the draw ends: the arrow is on its way'
     assert.equal(window(null), null, 'landed');
 });
 
+// Asks the window every 50 ms, as the fight does, for so long: whether it said to block, all the while.
+function asked(window, clock, ms, coming) {
+    const answers = new Set();
+    for (const end = clock.at + ms; clock.at < end;) { clock.at += 50; answers.add(window(coming?.(clock.at) ?? null)); }
+    return [...answers];
+}
+const thrower = (distance, id = 7) => ({ id, name: 'frostbite', distance });
+
 test('against a frostbite, which throws with no tell: the shield is up while it comes nearer, and down for a while when it doesn\'t', () => {
-    let clock = 0;
-    const window = shotWindow(() => clock);
-    const thrower = distance => ({ id: 7, name: 'frostbite', distance });
+    const clock = { at: 0 };
+    const window = shotWindow(() => clock.at);
     assert.equal(window(thrower(12)), 7, 'throwing: up');
-    // It walks up to the bot: up all the way.
-    for (let distance = 11; distance >= 4; distance--) {
-        clock += STANDS_MS - 100;
-        assert.equal(window(thrower(distance)), 7, `up at ${distance}`);
-    }
+    // It walks up to the bot, slowly: up all the way.
+    for (let distance = 11; distance >= 4; distance--)
+        assert.deepEqual(asked(window, clock, STANDS_MS - 100, () => thrower(distance)), [7], `up at ${distance}`);
     // It stops coming (a fence, a gap): after a while the shield comes down, once the last ball has landed.
-    clock += STANDS_MS - 100;
-    assert.equal(window(thrower(4)), 7, 'no nearer, but not for long yet');
-    clock += 100;
-    assert.equal(window(thrower(4)), 7, 'given up on: the ball on its way is still blocked');
-    clock += AFTER_SHOT_MS;
-    assert.equal(window(thrower(4)), null, 'down: the bot moves');
-    clock += MOVES_MS - AFTER_SHOT_MS - 1;
-    assert.equal(window(thrower(9)), null, 'still moving');
-    clock += 1;
-    assert.equal(window(thrower(9)), 7, 'then up again, counted from where it is now');
-    clock += STANDS_MS - 1;
+    assert.deepEqual(asked(window, clock, AFTER_SHOT_MS + 50, () => thrower(4)), [7], 'given up on: the ball on its way is still blocked');
+    assert.deepEqual(asked(window, clock, MOVES_MS - AFTER_SHOT_MS, () => thrower(4)), [null], 'down: the bot moves');
+    assert.deepEqual(asked(window, clock, STANDS_MS, () => thrower(9)), [null, 7], 'then up again, counted from where it is now');
     assert.equal(window(thrower(9)), 7);
     // A skeleton's draw is a tell of its own: no such limit.
-    const other = shotWindow(() => clock);
-    for (let i = 0; i < 5; i++) { clock += STANDS_MS; assert.equal(other({ id: 4, name: 'skeleton', distance: 10 }), 4); }
+    const other = shotWindow(() => clock.at);
+    assert.deepEqual(asked(other, clock, 5 * STANDS_MS, () => ({ id: 4, name: 'skeleton', distance: 10 })), [4]);
+});
+
+test('a frostbite that throws again after it came to blows is blocked again at once, from wherever it is', () => {
+    const clock = { at: 0 };
+    const window = shotWindow(() => clock.at);
+    for (let distance = 12; distance > 3.4; distance -= 0.1) assert.equal(asked(window, clock, 50, () => thrower(distance))[0], 7);
+    // By hand for ten seconds: nothing thrown. Then a knock sends it nine blocks off, and it walks in throwing.
+    asked(window, clock, 10000);
+    for (let distance = 9; distance > 5; distance -= 0.1) assert.equal(asked(window, clock, 50, () => thrower(distance))[0], 7, `up at ${distance.toFixed(1)}`);
+});
+
+test('two frostbites that throw: one count for both, so the bot neither stands for good nor leaves one that comes unblocked', () => {
+    const clock = { at: 0 };
+    // Neither comes nearer (both behind a fence), and which of them is nearer changes every two seconds.
+    const penned = shotWindow(() => clock.at);
+    const turns = at => thrower(8, Math.floor(at / 2000) % 2);
+    asked(penned, clock, STANDS_MS + AFTER_SHOT_MS, turns);
+    assert.deepEqual(asked(penned, clock, MOVES_MS - AFTER_SHOT_MS - 100, turns), [null], 'down: the bot moves');
+    // One stands still and the other walks up to it, taking turns as the nearer: up all the while.
+    const walked = shotWindow(() => clock.at), from = clock.at;
+    const answers = asked(walked, clock, 9000, at => (Math.floor(at / 200) % 2 ? thrower(12 - (at - from) / 1200, 1) : thrower(6, 2)));
+    assert.deepEqual(answers.sort(), [1, 2]);
 });
