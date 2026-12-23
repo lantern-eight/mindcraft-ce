@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live checks of work that a player's turning could slow or spoil (no model calls, free to run).
-//   node tests/live/turning_scenarios.js [--edition=java|bedrock] [--port=55936] [--only=3] [--story]
+//   node tests/live/turning_scenarios.js [--edition=java|bedrock] [--port=55936] [--only=3] [--story] [--repeat=10]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker (stage.js).
 //
@@ -31,6 +31,7 @@ import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings, LIVE_VIEW, LIVE_TURN } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { repeated } from '../helpers/step_repeat.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55936);
 const NAME = 'Turner';
@@ -46,9 +47,9 @@ const step = async (name, fn) => {
     const started = Date.now();
     let result;
     try {
-        result = { name, status: 'passed', durationMs: Date.now() - started, ...((await fn()) || {}) };
+        result = { name, status: 'passed', durationMs: Date.now() - started, ...((await repeated(fn)) || {}) };
     } catch (error) {
-        result = { name, status: 'failed', durationMs: Date.now() - started, error: error.message };
+        result = { name, status: 'failed', durationMs: Date.now() - started, ...(error.tries ? { tries: error.tries } : {}), error: error.message };
     }
     result.durationMs = Date.now() - started;
     results.push(result);

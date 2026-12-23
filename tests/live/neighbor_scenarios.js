@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live scenarios for good-neighbor rules: the bot doesn't break what other players built, attack them or their
 // animals, or bring lava, fire or TNT near either (no model calls, free to run).
-//   node tests/live/neighbor_scenarios.js [--edition=java|bedrock] [--port=55939] [--only=<regex>]
+//   node tests/live/neighbor_scenarios.js [--edition=java|bedrock] [--port=55939] [--only=<regex>] [--repeat=10]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker (stage.js).
 //
@@ -22,6 +22,7 @@ import { fairPlaySettings, faceToward } from '../helpers/live_view.js';
 import { storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { handling } from '../helpers/turn.js';
+import { failedStep, repeated } from '../helpers/step_repeat.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55939);
 const NAME = 'Neighbor';
@@ -30,7 +31,7 @@ const ONLY = process.argv.find(a => a.startsWith('--only='))?.split('=')[1];
 const step = async (name, fn) => {
     if (ONLY && !new RegExp(ONLY).test(name)) return;
     const started = Date.now();
-    const details = await fn();
+    const details = await repeated(fn).catch(error => failedStep(name, error));
     const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     results.push(result);
     console.log(JSON.stringify(result));
