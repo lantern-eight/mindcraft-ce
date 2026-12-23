@@ -161,7 +161,8 @@ shield; a zombie took 0 to 6 health), and the three seconds of Freezing its hit 
 seven it takes to hurt, so it is not among the too strong, as a cave spider is for its poison. One holding ice
 balls throws them at its target from up to 16 blocks, one every second and a half on normal, with nothing to
 see before a throw. It goes over to its hands once its target is within 3 blocks, and back to throwing once that is
-5 off. A ball takes 2 or 3 health and knocks a
+5 off, measured from its feet to its target's, up and down as well as across: one on a ledge over the bot throws
+down at it. A ball takes 2 or 3 health and knocks a
 player back two blocks. While it throws it counts as an archer does: one beside up to three melee mobs with a
 sword, two with a shield or full iron. **Bare-handed, a lone one is fought too:** unlike a skeleton it walks up
 to the bot as it throws, so hiding from it only puts the fight off. By its own judgment, four runs each: fought,
