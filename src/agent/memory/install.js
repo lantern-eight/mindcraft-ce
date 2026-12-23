@@ -25,6 +25,7 @@ import { shapeForTrip } from '../library/trip_way.js';
 import { OPEN_BLOCK } from '../body/points.js';
 import { RESULT } from '../turn/points.js';
 import { TRAVEL_GUIDE } from '../library/points.js';
+import { SAVED_PLACES } from '../points.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
 import { COMMANDS } from '../commands/points.js';
@@ -258,13 +259,8 @@ function setup(ctx) {
         try { agent.openChat?.(reply); } catch { /* chat may not be ready yet */ }
         return true;
     });
-    // Saved places (!rememberHere, !goToRememberedPlace) now live in world memory, as places. What memory puts on
-    // the agent is taken off again when the module is, and the agent's own bank put back.
-    if (agent.memory_bank) {
-        const own = agent.memory_bank, bank = placeBank(() => handle[STORE], own);
-        agent.memory_bank = bank;
-        ctx.own(() => { if (agent.memory_bank === bank) agent.memory_bank = own; });
-    }
+    // Saved places (!rememberHere, !goToRememberedPlace) live in world memory, as places, over the agent's own bank.
+    if (agent.memory_bank) ctx.provide(SAVED_PLACES, placeBank(() => handle[STORE], agent.memory_bank));
     // What a trip routed over Cartography's map asks of memory: places on the way, bridges, how it ended.
     if (agent.memory == null) {
         const routes = routeMemory(() => handle[STORE]);
@@ -315,16 +311,16 @@ const goToPlaceCommandSpec = {
 };
 
 /**
- * Saved places, kept in world memory. It stands in for Mindcraft-CE's MemoryBank (a name-to-position
- * map behind !rememberHere and !goToRememberedPlace) and offers the same five calls, so the commands
- * and the agent system's save file work unchanged. A name saved here becomes a place: it gets the trail
+ * Saved places, kept in world memory: memory's answer to `SAVED_PLACES` (src/agent/points.js). It offers the five
+ * calls of Mindcraft-CE's MemoryBank (the name-to-position map behind !rememberHere and !goToRememberedPlace), so
+ * the commands and the save files work the same on either. A name saved here becomes a place: it gets the trail
  * crumb the bot stood on, shows up in !places, and can be asked about with !recall.
  *
  * The original bank is kept underneath. It still holds everything, so turning world memory off loses
  * nothing, and it answers on its own while no world is open (before the first spawn).
  *
  * @param {() => object|null} getMemory - the open memory, or null
- * @param {object} bank - the MemoryBank being stood in for
+ * @param {object} bank - the agent's own MemoryBank, which is kept underneath
  */
 export function placeBank(getMemory, bank) {
     const adopt = (name, pos) => {

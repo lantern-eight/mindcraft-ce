@@ -23,6 +23,7 @@ import { pushPositionIfMoved } from './topography/service.js';
 import { Feed } from './topography/feed.js';
 import { mapSourceFor } from './memory/index.js';
 import { selfPrompterOf } from './self_prompting/points.js';
+import { savedPlacesOf } from './points.js';
 import { offerMessage, sayReply, takeTurn } from './turn/message.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
@@ -688,7 +689,7 @@ export class Agent {
             if (jsonMsg.translate && jsonMsg.translate.startsWith('death') && message.startsWith(this.name)) {
                 console.log('Agent died: ', message);
                 let death_pos = this.bot.entity.position;
-                this.memory_bank.rememberPlace('last_death_position', death_pos.x, death_pos.y, death_pos.z);
+                savedPlacesOf(this).rememberPlace('last_death_position', death_pos.x, death_pos.y, death_pos.z);
                 // a death can end the process before the next save: keep the place now
                 try { await this.history.save(); }
                 catch (error) { console.error('Error saving history after death:', error); }

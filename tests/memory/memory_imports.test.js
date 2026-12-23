@@ -18,6 +18,8 @@ const BUILT_ON = ['src/agent/memory/', 'src/agent/perception/', 'src/agent/editi
     // What the skills ask of the modules, where memory answers for travel; and a helper the modules share: how the
     // trip in flight may go.
     'src/agent/library/points.js', 'src/agent/library/trip_way.js',
+    // Where the agent asks for its saved places, which memory keeps.
+    'src/agent/points.js',
     // The registry its commands go in.
     'src/agent/commands/points.js'];
 // Mindcraft-CE's own files it plugs into: the settings, the command list, Cartography's commands and chunk feed,

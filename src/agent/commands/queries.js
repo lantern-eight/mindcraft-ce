@@ -5,6 +5,7 @@ import convoManager from '../conversation.js';
 import { load } from 'cheerio';
 import { ask } from '../framework/index.js';
 import { HEARING } from '../perception/points.js';
+import { savedPlacesOf } from '../points.js';
 import { Vec3 } from 'vec3';
 import { worldQueries } from '../library/world_queries.js';
 
@@ -273,7 +274,7 @@ export const queryList = [
         name: '!savedPlaces',
         description: 'List all saved locations.',
         perform: async function (agent) {
-            return "Saved place names: " + agent.memory_bank.getKeys();
+            return "Saved place names: " + savedPlacesOf(agent).getKeys();
         }
     }, 
     {

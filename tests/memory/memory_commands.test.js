@@ -13,6 +13,7 @@ import { getCommand } from '../../src/agent/commands/index.js';
 import { worldQueries } from '../../src/agent/library/world_queries.js';
 import { fairPlayAsAtStart } from '../helpers/fair_play_at_start.js';
 import { MemoryBank } from '../../src/agent/memory_bank.js';
+import { savedPlacesOf } from '../../src/agent/points.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
 import { installWorldMemory, placeBank } from '../../src/agent/memory/install.js';
@@ -204,9 +205,10 @@ test('world_memory: true turns it all on through the fair-play installer, per wo
         assert.match(getCommand('!recall', agent).perform(agent, 'sand'), /^You don't remember any "sand"/);
         assert.match(getCommand('!places', agent).perform(agent), /an unnamed site near 3, 1, 3: chest 1/);
         assert.equal(getCommand('!namePlace', agent).perform(agent, 'hut'), 'This place is now called "hut".');
-        agent.memory_bank.rememberPlace('door', 1, 1, 1);
+        savedPlacesOf(agent).rememberPlace('door', 1, 1, 1);
         assert.equal(storeOf(agent).places.byName('door').kind, 'named', 'a saved spot inside a named site is a place of its own');
-        assert.deepEqual(agent.memory_bank.recallPlace('door'), [1, 1, 1]);
+        assert.deepEqual(savedPlacesOf(agent).recallPlace('door'), [1, 1, 1]);
+        assert.deepEqual(agent.memory_bank.recallPlace('door'), [1, 1, 1], 'and the agent\'s own bank holds it too');
         // A routed trip asks the same places (agent.memory, memory/route_memory.js).
         assert.equal(agent.memory.enabled, true);
         assert.deepEqual(agent.memory.placesNear(0, 0, 10).map(place => place.name), ['door', 'hut']);

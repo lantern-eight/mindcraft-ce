@@ -381,7 +381,7 @@ All of it lives in `src/agent/memory/`:
 | `index.js` | **What code outside the folder may use:** installing it, and the pieces a host can put together its own way |
 | `handle.js` | **What code outside the folder may ask at run time:** the questions on world memory's handle |
 | `points.js` | The slot the handle is answered at (`WORLD_MEMORY`), for the other modules to ask, and the slots where memory asks them |
-| `install.js` | Starts it for one agent, fair play on or off, and stands in for the saved-places bank |
+| `install.js` | Starts it for one agent, fair play on or off, and keeps the agent's saved places as places of its own |
 | `map_feed.js` | The map's feed under fair play: sends Cartography what memory holds ([The Map](#the-map)) |
 | `route_memory.js` | What a walk routed over the map asks of memory: places on the way, bridges, how it ended ([The Map](#the-map)) |
 
@@ -409,8 +409,9 @@ recorder does the looking around. Route planning asks perception in turn, so the
 over remembered blocks, and over the air the bot has looked through (`seenOpen` in `cells.js`): over ground it
 looked down on, up to the height its eye was at, and under a roof it looked up at, down to its eye. Only as
 far as the eye: in a tunnel the bot sees the floor and the roof from the height it stands at, and the rock
-over and under the tunnel is no more open for that. Saved places are swapped in through a stand-in with the same
-calls as the place bank. Travel has one line added: before it plans a walk, it asks a guide whether the
+over and under the tunnel is no more open for that. Memory answers the agent's `SAVED_PLACES` slot
+(`src/agent/points.js`) with the same calls as the agent's own place bank, and writes each name to that bank too, so
+turning world memory off loses none. Travel has one line added: before it plans a walk, it asks a guide whether the
 bot knows a way, and the navigator is that guide: memory answers travel's `TRAVEL_GUIDE` slot with it. See
 [`core-hooks.md`](core-hooks.md).
 

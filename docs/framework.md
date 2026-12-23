@@ -337,6 +337,7 @@ THE LIFE: the bot's own moments
 | Where | What is there |
 |---|---|
 | `src/agent/turn/points.js` | Pipelines `MESSAGE` (band `answer`), `TURN` (`turn`), `REPLY` (`words`) and `RESULT` (`news`, `notes`, `hint`); the slot `ASKER` |
+| `src/agent/points.js` | The slot `SAVED_PLACES`: where the places saved by name are kept (`!rememberHere`, the bot's last death), asked by the commands, the history and the agent system. World memory answers; with no answer, the agent's own bank |
 | `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER`: what runs the code the model writes, with Mindcraft-CE's `compile()` contract |
 | `src/agent/commands/points.js` | The registry `COMMANDS` |
 | `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, which native vision's tools ask for |
@@ -432,6 +433,7 @@ there that you would run yourself.
 | `src/agent/framework/scope.js` | Scopes: what is attached for a stretch, undone when it ends |
 | `src/agent/framework/bot_lifetimes.js` | Reads the lifetimes off a mineflayer bot's events |
 | `src/agent/framework/extra_modules.js` | Loads the modules named in `extra_modules` |
+| `src/agent/points.js` | Where the agent's saved places are kept, and `savedPlacesOf`, which asks |
 | `src/agent/body/points.js` | The pipelines over the bot's own methods, and what each band decides |
 | `src/agent/action/points.js` | The pipeline every action runs through, and what each band decides; and the slot for what runs the code the model writes |
 | `src/agent/action/as_action.js` | `asAction`: makes a module's command one of the bot's actions |

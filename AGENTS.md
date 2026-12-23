@@ -41,8 +41,9 @@ play**: the bot may only know and do what a human survival player could.
   in something the agent does. The points themselves are in `src/agent/turn/` (a message coming in, the agent's
   turn at it, what the bot says, a result), `src/agent/action/` (every action, and what runs the code the model
   writes), `src/agent/body/` (the bot's own methods), `src/agent/tick/` (the modes, and what Mindcraft-CE's combat
-  and tick reflexes leave to a module), `src/agent/commands/points.js` (the commands), `src/agent/library/points.js`
-  (what the inherited skills ask) and `src/models/points.js` (what the agent asks of models).
+  and tick reflexes leave to a module), `src/agent/commands/points.js` (the commands), `src/agent/points.js`
+  (the agent's saved places), `src/agent/library/points.js` (what the inherited skills ask) and `src/models/points.js`
+  (what the agent asks of models).
 - `README.md` says what the fork is and how it differs from its sources. `CHANGELOG.md` records what
   changed in each version, for both editions. Two others are closed records, and nothing is added to them:
   `CHANGELOG-bedrock.md`, from before 2.0.0, when a `bedrock` branch pinned Bedrock Edition's libraries apart, and

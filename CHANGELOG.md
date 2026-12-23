@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Changed
+
+- **For code built on this fork: world memory attaches through the framework alone.** Saved places are asked for with
+  `savedPlacesOf(agent)` (`src/agent/points.js`). `agent.memory_bank` is now always the agent's own bank, which still
+  gets every name. ([`docs/framework.md`](docs/framework.md))
+
 ## [3.0.0] - 2026-12-23
 
 This fork moves onto a framework: fair play, world memory, the reflexes and every other feature are now modules that plug

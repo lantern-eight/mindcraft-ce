@@ -3,6 +3,7 @@ import * as world from '../library/world.js';
 import settings from '../settings.js';
 import convoManager from '../conversation.js';
 import { selfPrompterOf } from '../self_prompting/points.js';
+import { savedPlacesOf } from '../points.js';
 import { serverProxy } from '../mindserver_proxy.js';
 import { toolResult } from '../tool_result.js';
 
@@ -177,7 +178,7 @@ export const actionsList = [
         params: {'name': { type: 'string', description: 'The name to remember the location as.' }},
         perform: async function (agent, name) {
             const pos = agent.bot.entity.position;
-            agent.memory_bank.rememberPlace(name, pos.x, pos.y, pos.z);
+            savedPlacesOf(agent).rememberPlace(name, pos.x, pos.y, pos.z);
             // saved places travel in the history file: kept now, not with the next message
             await agent.history?.save?.();
             return `Location saved as "${name}".`;
@@ -188,7 +189,7 @@ export const actionsList = [
         description: 'Go to a saved location.',
         params: {'name': { type: 'string', description: 'The name of the location to go to.' }},
         perform: runAsAction(async (agent, name) => {
-            const pos = agent.memory_bank.recallPlace(name);
+            const pos = savedPlacesOf(agent).recallPlace(name);
             if (!pos) {
                 skills.log(agent.bot, `No location named "${name}" saved.`);
                 return false;
