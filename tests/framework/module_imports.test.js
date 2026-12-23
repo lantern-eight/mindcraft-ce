@@ -77,6 +77,13 @@ test('no module puts itself on the agent but the two whose handles Mindcraft-CE\
         'answer a slot, or hand it out as the module\'s handle (what setup returns)');
 });
 
+test('no module writes the action manager\'s stuck flag itself', async () => {
+    const writers = [];
+    for (const { folder } of await modulesOnTheList())
+        for (const file of sourcesUnder(folder)) if (/\.handlesStuck\s*=[^=]/.test(readFileSync(file, 'utf8'))) writers.push(file);
+    assert.deepEqual(writers, [], 'hold it with stuckHolder (src/agent/action/stuck_hold.js), which gives it back');
+});
+
 test('a file a module shares is there, and imports nothing of the module that is not shared too', async () => {
     for (const { folder, manifest } of await modulesOnTheList()) {
         const all = sourcesUnder(folder);

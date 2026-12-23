@@ -28,7 +28,7 @@ import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { WALK_GLANCE } from '../body/points.js';
 import { GIVEN_UP, WAY_PRICE, WORLD_MEMORY } from '../memory/points.js';
 import { mapRouteFor } from './map_route.js';
-import { stuckHolder } from '../recovery/index.js';
+import { stuckHolder } from '../action/stuck_hold.js';
 
 /**
  * What the hand-back weighs: the bot's health and food, the time of day, and the other players near it, as the
