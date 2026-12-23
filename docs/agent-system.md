@@ -81,6 +81,18 @@ cancelled action continuations cannot start work. Repeated unchanged tasks are
 bounded. Completion wakes Brain once; timed checks run only with an active
 directive. `brain_check_in_seconds: 0` disables timed checks.
 
+### What a stop ends
+
+Who asks decides how much a stop ends. A model halts the bot; it never throws away what a player asked for.
+
+| The stop | What the bot is doing | The work it was asked for |
+|---|---|---|
+| A player's: `!stop`, or on native tools a plain "stop" | Halted | Ended, with everything waiting behind it. No model is asked |
+| `stop` run from the MindServer page | Halted | Ended, the same way |
+| `stop` called by the Task | Halted | Goes on: the Task is told the bot has stopped, and takes its next step |
+| `stop` called by the single agent (no Brain) | Halted | Goes on, the same way. The next player's message still gets its answer |
+| `stopTask` called by the Brain | Halted | That task ends. The Brain is asked what comes next, unless it said so in the same reply |
+
 Inventory goals are checked against actual held items. A failed check prevents
 the rest of its completion announcement batch. RP can rewrite Brain replies but
 is optional (`use_rp_agent: false`); narration bypasses it. This is supervisory
