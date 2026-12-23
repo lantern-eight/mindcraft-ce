@@ -15,8 +15,8 @@ Pull requests to [mindcraft-ce/mindcraft-ce](https://github.com/mindcraft-ce/min
 branch this fork is built on. Each comes from a `fix/...` branch of this repository, cut from `develop`, so it
 holds the fix and nothing else.
 
-All of these are merged, the last on 2026-12-23 (UTC), and none is still open. They are listed until this fork has
-merged Mindcraft-CE's code that far.
+#264 to #288 are merged, the last on 2026-12-23 (UTC), and are listed until this fork has merged Mindcraft-CE's code
+that far. #290 to #292 are open.
 
 | Pull request | Fix |
 |---|---|
@@ -30,6 +30,9 @@ merged Mindcraft-CE's code that far.
 | [#286](https://github.com/mindcraft-ce/mindcraft-ce/pull/286) | `placeBlock` steps back from the spot on foot, without digging or building, and a skill that walks with limits of its own puts the pathfinder's movements back |
 | [#287](https://github.com/mindcraft-ce/mindcraft-ce/pull/287) | Collecting water fills a bucket at a pond, where every source has more water beside it |
 | [#288](https://github.com/mindcraft-ce/mindcraft-ce/pull/288) | The search for a way to a mob or an item goes by how far it has looked, not by the clock alone: on a busy computer its 100 ms ran out before it got going, and a zombie a few steps away counted as out of reach |
+| [#290](https://github.com/mindcraft-ce/mindcraft-ce/pull/290) | A player's plain "stop" ends a `!goal` too: the bot said "Stopped." and went back to it seconds later |
+| [#291](https://github.com/mindcraft-ce/mindcraft-ce/pull/291) | A parched is an archer: the bot raised no shield as one took aim, and fought it as it would a zombie |
+| [#292](https://github.com/mindcraft-ce/mindcraft-ce/pull/292) | A fight for a mob that was behind the bot goes for the mob itself once it is in view, not for the spot where it was last seen |
 
 ## Libraries
 
