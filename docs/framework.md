@@ -1,8 +1,9 @@
 # The Framework: How Modules Attach to an Agent
 
-Every feature this fork adds is a **module**: a folder under `src/agent/` with a manifest. So are three of
-Mindcraft-CE's own parts, which stock code reaches only through points: its goal (`self_prompting`), its camera
-(`vision`) and its reflexes on the physics tick (`tick_reflexes`). An agent sets its modules up through a
+Every feature this fork adds is a **module**: a folder under `src/agent/` with a manifest. So are three parts
+every agent came with, which stock code reaches only through points: the goal (`self_prompting`), the camera
+(`vision`) and the reflexes on the physics tick (`tick_reflexes`). Mindcraft-CE has the same framework, with the goal,
+world memory and fair play as its modules; the points and modules beyond those are this fork's. An agent sets its modules up through a
 **kernel**, which also tells them when the moments of the bot's life come and undoes what they attached. This
 page is the contract between the two.
 

@@ -6,32 +6,18 @@ brings a change this fork already has, and goes in cleanly. Each pull request sa
 
 How a fix is made and offered is in [AGENTS.md](../AGENTS.md), "Fixes to Inherited Code".
 
-*As of `3.0.0`, on Mindcraft-CE's `develop` through `8aa43f5b`.* A line is removed once its fix is merged
+*On Mindcraft-CE's `develop` through `d47d7429`.* A line is removed once its fix is merged
 upstream and this fork is on code that has it. A fix that is declined stays on `main`, and its line says so.
 
 ## Mindcraft-CE
 
 Pull requests to [mindcraft-ce/mindcraft-ce](https://github.com/mindcraft-ce/mindcraft-ce), on `develop`, the
 branch this fork is built on. Each fix comes from a `fix/...` branch of this repository, cut from `develop`, so
-it holds the fix and nothing else. #263 is not a fix: it offers this fork's way of attaching a feature.
-
-#262 to #288 are merged, the last on 2026-12-23 (UTC), and are listed until this fork has merged Mindcraft-CE's code that far. #290 to
-#292 are open.
+it holds the fix and nothing else. #289 is not a fix: it moves a part of Mindcraft-CE onto the framework both share.
 
 | Pull request | Fix |
 |---|---|
-| [#264](https://github.com/mindcraft-ce/mindcraft-ce/pull/264) | The pathfinder patch opens every door, trapdoor and fence gate a hand opens, found by name, not only those in the pathfinder's `interactable.json`, which leaves out the newer woods and copper: a bot dug through a cherry or bamboo door instead of clicking it open |
-| [#262](https://github.com/mindcraft-ce/mindcraft-ce/pull/262) | An explosion is heard on Java 1.21.2 to 1.21.8, where the packet gives the blast's middle as `x`, `y` and `z` on the packet itself and not as a `center`: the edition seam read `center` alone, so on those versions perception never heard a blast. **Not on `main`:** made on Mindcraft-CE's code first |
-| [#263](https://github.com/mindcraft-ce/mindcraft-ce/pull/263) | This fork's framework: the kernel (modules with a manifest, lifetimes, slots, pipelines, registries), with world memory and fair play moved onto it as modules and `docs/framework.md` |
-| [#280](https://github.com/mindcraft-ce/mindcraft-ce/pull/280) | `!goal` as a module on Mindcraft-CE's framework, with four fixes: `!stfu` stops a goal that waits on a chat with another bot, a waiting goal survives a restart, an empty `!goal("")` is refused, and a command that can't be blocked stays in the command docs. **Not on `main`:** it is built on code this fork hasn't merged yet |
-| [#281](https://github.com/mindcraft-ce/mindcraft-ce/pull/281) | `!attack zombie 3` means three zombies, and a command named inside a sentence isn't run; generated code can declare a `bot` of its own; `moveAway` and fleeing say truly whether the bot got away; a failed save after a Brain's task doesn't end the process. **Not on `main`:** most of it mends changes this fork hasn't merged yet |
-| [#282](https://github.com/mindcraft-ce/mindcraft-ce/pull/282) | The watchdog, settings and pickup tests wait for what they check: some failed every time on a machine that drops a connection to a closed port, and one now and then on a busy one |
-| [#283](https://github.com/mindcraft-ce/mindcraft-ce/pull/283) | The end of a conversation between bots reaches the other bot, however each calls its tools, and asks no model: a forgotten bot went on asking its model for an answer. Also a third bot turned away each time, a conversation taken up after a restart, and a failed request said to people and not to the other bot |
-| [#284](https://github.com/mindcraft-ce/mindcraft-ce/pull/284) | A model's stop halts the bot and doesn't drop what a player asked for, a stopped follow doesn't start again, and a Brain is given everything said in a row |
-| [#285](https://github.com/mindcraft-ce/mindcraft-ce/pull/285) | A model on text commands goes on with its answer after its own `!stop`; answers begun earlier still end |
-| [#286](https://github.com/mindcraft-ce/mindcraft-ce/pull/286) | `placeBlock` steps back from the spot on foot, without digging or building, and a skill that walks with limits of its own puts the pathfinder's movements back |
-| [#287](https://github.com/mindcraft-ce/mindcraft-ce/pull/287) | Collecting water fills a bucket at a pond, where every source has more water beside it |
-| [#288](https://github.com/mindcraft-ce/mindcraft-ce/pull/288) | The search for a way to a mob or an item goes by how far it has looked, not by the clock alone: on a busy computer its 100 ms ran out before it got going, and a zombie a few steps away counted as out of reach |
+| [#289](https://github.com/mindcraft-ce/mindcraft-ce/pull/289) | The camera (`allow_vision`) as a module on the framework, as it is here (`src/agent/vision/`) |
 | [#290](https://github.com/mindcraft-ce/mindcraft-ce/pull/290) | A player's plain "stop" ends a `!goal` too: the bot said "Stopped." and went back to it seconds later |
 | [#291](https://github.com/mindcraft-ce/mindcraft-ce/pull/291) | A parched is an archer: the bot raised no shield as one took aim, and fought it as it would a zombie |
 | [#292](https://github.com/mindcraft-ce/mindcraft-ce/pull/292) | A fight for a mob that was behind the bot goes for the mob itself once it is in view, not for the spot where it was last seen |
