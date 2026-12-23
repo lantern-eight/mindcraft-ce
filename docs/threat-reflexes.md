@@ -274,7 +274,7 @@ takes on is the fight's to have again, and only when the fight finds no way to i
 **With a bow and arrows**, the fight shoots what a sword doesn't answer, from where the bot stands: an archer
 (a skeleton, a stray, a bogged or a parched) that has come for the bot and that the fight won't rush (one up
 on a ledge, or more than its gear takes on), and a ghast, a blaze or a phantom in view within 48 blocks. It shoots only
-with a clear line to the mob, not at low health, not with a melee mob within 5 (that is a fight in reach, or
+with a clear line to the mob (one that shows only in part, at the edge of the screen, it turns to first), not at low health, not with a melee mob within 5 (that is a fight in reach, or
 a retreat), not with a creeper within 7 (the creeper reflex's), and not at a mob a standing order says to
 flee from or leave alone. An archer the fight shoots at is not hidden from. How it shoots is Mindcraft-CE's
 (`fightArchers` and `shootFlyers` in `skills.js`), each arrow under the good-neighbor guard on the bow (no

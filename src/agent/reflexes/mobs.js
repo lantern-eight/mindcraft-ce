@@ -12,13 +12,16 @@
 // when it comes, as under a standing order to.
 //
 // Creepers are left out: the creeper reflex owns them.
+import Vec3 from 'vec3';
 import * as world from '../library/world.js';
+import { worldQueries } from '../library/world_queries.js';
 import * as mc from '../../utils/mcdata.js';
 import { sparedBy } from '../library/mob_rule.js';
 import settings from '../settings.js';
 import { editionOf } from '../edition/index.js';
 import { bestWeapon } from './decide.js';
 import { RETREAT_TO } from './mob_decide.js';
+import { lineBlocked } from './moves.js';
 import { offHandOf, shieldTuning } from './shield.js';
 import { canShoot, archersInSight, flyersInSight } from '../library/skills.js';
 
@@ -133,13 +136,37 @@ export function selfOf(bot) {
     };
 }
 
+// The mobs an arrow from where the bot stands would reach by Mindcraft-CE's own tests for its shots, an archer with
+// a line to the bot and a flyer in the open (skills.js), each asking what the bot knows of the blocks between.
+const inClearShot = bot => new Set([...archersInSight(bot, 40), ...flyersInSight(bot, 48)].map(entity => entity.id));
+
 /**
- * Whether an arrow from where the bot stands would reach a mob: Mindcraft-CE's own tests for its shots, an
- * archer with a line to the bot and a flyer in the open (skills.js), each asking what the bot knows of the
- * blocks between. Worked out once, for the mobs round the bot now.
- * @returns {(mob: {id: number}) => boolean}
+ * Whether the bot would shoot at a mob in view from where it stands: with a clear line to it, or with no block it
+ * knows of in the way. A mob at the edge of a player's screen shows its feet and not its head, and the air up to
+ * the head is then air the bot isn't looking at; a player turns to the mob to shoot, and has the line (faceForShot).
+ * Worked out once, for the mobs round the bot now.
+ * @returns {(mob: {id: number, position: object, height: number}) => boolean}
  */
 export function inBowShot(bot) {
-    const ids = new Set([...archersInSight(bot, 40), ...flyersInSight(bot, 48)].map(entity => entity.id));
-    return mob => ids.has(mob.id);
+    const clear = inClearShot(bot);
+    const here = bot.entity.position, eye = { x: here.x, y: here.y + (bot.entity.eyeHeight ?? 1.62), z: here.z };
+    const blockAt = pos => worldQueries(bot).believedAt(bot, pos);
+    return mob => clear.has(mob.id) || !lineBlocked(blockAt, eye, headOf(mob));
+}
+
+const headOf = mob => ({ x: mob.position.x, y: mob.position.y + (mob.height ?? 1.8) * 0.9, z: mob.position.z });
+
+/**
+ * Turns to a mob the bot is about to shoot, when it hasn't the whole line to it in view yet.
+ * @param {object} bot
+ * @param {number} id
+ * @returns {Promise<boolean>} whether the line is clear, facing it
+ */
+export async function faceForShot(bot, id) {
+    if (inClearShot(bot).has(id)) return true;
+    const mob = mobInView(bot, id);
+    if (!mob) return false;
+    const head = headOf(mob);
+    await bot.lookAt(new Vec3(head.x, head.y, head.z), true);
+    return inClearShot(bot).has(id);
 }

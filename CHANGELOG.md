@@ -83,6 +83,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A mob the bot killed is no longer reported as lost.** The bot looked once a second at the mob it fought, so one
   that was off its screen at the last of those looks was told as "Lost sight of cow; it may still be alive", though the
   bot had seen it fall in between. It now counts as killed when the bot saw it lying there at any moment.
+- **With a bow, the bot turns to a skeleton at the edge of its screen and shoots it,** instead of hiding. Only the
+  skeleton's legs showed there, so the bot hadn't looked at the air up to its head and took the shot for blocked. It
+  ran out of range, and stayed there without a shot fired. The same goes for a ghast, a blaze and a phantom.
 
 ## [3.2.0] - 2026-12-24
 

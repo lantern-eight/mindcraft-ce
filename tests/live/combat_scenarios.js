@@ -174,12 +174,13 @@ try {
 
     // ---- The bow ----
 
-    await step('a skeleton on a ledge with no way up: the bot shoots it down with its bow', async () => {
+    const shootsOffLedge = async (look = async () => {}) => {
         await reset({ kit: BOW });
         await stage.giveEffect(NAME, 'resistance', 60, 2);
         // Deep enough behind the skeleton that the arrows' knock back doesn't throw it off the far side, out of
         // sight behind the ledge.
         await cmd('fill 12 70 -2 20 72 2 stone');
+        await look();
         await stage.summonStill('skeleton', 13.5, 73, 0.5, { wits: true });
         await waitFor(() => raw('skeleton').length === 1, 5000);
         await noBurning();
@@ -188,6 +189,14 @@ try {
             () => `the skeleton still stands: ${arrows - count('arrow')} arrows shot, holding ${held()}, ${did()}`);
         assert.ok(arrows - count('arrow') > 0, 'it was shot down, not gone some other way');
         return { arrowsShot: arrows - count('arrow'), damage };
+    };
+    await step('a skeleton on a ledge with no way up: the bot shoots it down with its bow', () => shootsOffLedge());
+
+    // Facing 40 degrees past it and a little down, a player's screen shows the skeleton's legs and not its head.
+    await step('the same skeleton at the edge of the screen: the bot turns to it and shoots', async () => {
+        bot.modes.setOn('idle_staring', false); // the idle look-around would turn the bot from where the scene has it look
+        try { return await shootsOffLedge(() => faceExactly(bot, (40 - 90) * Math.PI / 180, -20 * Math.PI / 180)); }
+        finally { bot.modes.setOn('idle_staring', true); }
     });
 
     // The skeletons in the next three have their wits, so each is one the bot would shoot at, but for what the
