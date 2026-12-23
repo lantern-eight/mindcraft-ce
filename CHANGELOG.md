@@ -9,6 +9,16 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-23
+
+This fork moves onto a framework: fair play, world memory, the reflexes and every other feature are now modules that plug
+into one small kernel, which Mindcraft-CE has taken too. For someone running the bot little changes: settings, commands
+and what the bot has saved stay as they were. A module of your own can now join in without editing the agent, and code
+that was built on this fork's old setters has to move. Several fixes came with it, among them a gate that opened again
+behind the bot and, on Bedrock Edition, a slow crafting table that ended the whole agent. Until now the framework was a
+line of releases of its own (`framework-v2.1.0` was the last, [its changelog](CHANGELOG-framework.md)); with this release
+there is one line again. It is built on Mindcraft-CE's commit `8aa43f5b`, as 2.4.0 is.
+
 ### Added
 
 - **Modules of your own.** The new `extra_modules` setting names modules in an `extra_modules/` folder, which are set up
@@ -4196,7 +4206,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.4.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.4.0...v3.0.0
 [2.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.1.0...v2.2.0
