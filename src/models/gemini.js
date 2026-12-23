@@ -6,6 +6,7 @@ import { UNEXPECTED_ERROR, VISION_UNSUPPORTED } from './failure_replies.js';
 
 // The model a request uses when the profile names none: the same for text and for images.
 const DEFAULT_MODEL = 'gemini-3.5-flash';
+
 function requestSignal(options) {
     return options?.signal ?? (typeof options?.addEventListener === 'function' ? options : undefined);
 }
