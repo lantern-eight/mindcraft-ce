@@ -216,8 +216,8 @@ test('between legs the travel guide is asked again, and a way it follows to near
 
 test('a travel guide that keeps walking the bot back to where a leg set out is asked no more on that trip', async () => {
     // A wall across the way, gone round by its south end; a trail that ends just short of the wall. Near that
-    // end, the guide walks the bot back to it, nearer the goal as the crow flies than the way round. A highland
-    // trip spent six minutes so: a leg round, the guide back, the same leg again.
+    // end, the guide walks the bot back to it, nearer the goal as the crow flies than the way round: a leg round,
+    // the guide back, the same leg again.
     const bot = stoodBot(), { walk } = land({ shut: (tx, tz) => tx === 20 && tz >= -12 && tz <= 6, reach: 4 });
     const end = { x: 19 * TILE + 8, z: 8 };
     let pulled = 0;

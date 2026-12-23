@@ -224,11 +224,10 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             }
             // The way the bot knows is looked for again between legs, not only when the walk began: a trip back
             // whose trail broke where it fell down a cliff passes near the part that leads home only later.
-            // But not by a guide that keeps undoing the corridor: one whose trail ends short of something the
-            // corridor goes round walks the bot back to that end, nearer the goal as the crow flies, and the
-            // next leg sets out round again from there. A highland trip spent six minutes so, leg and guide in
-            // turn. Once the guide has walked the bot back to where a leg of the trip set out a second time, the
-            // rest of the trip is left to the corridor.
+            // But not by a guide that keeps undoing the corridor: a trail that ends short of something the corridor
+            // goes round leads the bot back to that end, nearer the goal as the crow flies, and the next leg sets
+            // out round again from there. Once the guide has walked the bot back to where a leg of the trip set
+            // out a second time, the rest of the trip is left to the corridor.
             if (walked && between && trip.undone < GUIDE_UNDOES) {
                 const before = tileHere(bot);
                 await between();
