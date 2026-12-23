@@ -165,7 +165,7 @@ export function createGateCloser({ read, readBlock = block => read(block.positio
             forget();
             expected.clear();
             if (!Array.isArray(path) || !path.length) return 0;
-            const gates = new Map(); // key -> {position, from}: the gate, and the node the bot walks into it at
+            const gates = new Map(); // key -> {position, from}: the gate, and the node the bot walks into it at (-1: none)
             path.forEach((node, index) => {
                 for (const step of node.toPlace ?? []) {
                     if (!step?.useOne || step.closing) continue;
@@ -180,7 +180,10 @@ export function createGateCloser({ read, readBlock = block => read(block.positio
             for (const [key, gate] of opened) {
                 if (gates.has(key)) continue;
                 if (reachTo(gate.position, at) > REACH || occupied(gate.position)) continue;
-                gates.set(key, { position: gate.position, from: sameColumn(gate.position, at) ? 0 : -1, earlier: true });
+                // Planned again between the click that opened it and the step into it, the route has no click on it any
+                // more and still walks through: it is shut from past it, as on the route that opened it.
+                const into = path.findIndex(node => sameColumn(node, gate.position) && Math.abs(Math.floor(node.y) - gate.position.y) <= 1);
+                gates.set(key, { position: gate.position, from: sameColumn(gate.position, at) ? 0 : into, earlier: true });
             }
             let added = 0;
             for (const [key, gate] of gates) {
@@ -198,7 +201,7 @@ export function createGateCloser({ read, readBlock = block => read(block.positio
                 if (path.slice(past + 1).some(node => sameColumn(node, gate.position) && Math.abs(Math.floor(node.y) - gate.position.y) <= 1)) continue;
                 const click = { ...gate.position, dx: 0, dy: 0, dz: 0, useOne: true, closing: true };
                 if (past < 0) {
-                    // Already out of it: shut it before the first step.
+                    // Already out of it, and the route goes another way: shut it before the first step.
                     (path[0].toPlace ??= []).unshift(click);
                 } else if (past + 1 < path.length) {
                     (path[past + 1].toPlace ??= []).unshift(click);
