@@ -383,8 +383,7 @@ export class Agent {
         const self_prompt = source === 'system' || source === this.name;
         const from_other_bot = convoManager.isOtherAgent(source);
 
-        const turn = ++this.legacyTurns;
-        const checkInterrupt = () => legacyStopGeneration !== this.legacyStopGeneration || turn < this.legacyStoppedBefore ||
+        const checkInterrupt = () => legacyStopGeneration !== this.legacyStopGeneration ||
             selfPrompter.shouldInterrupt(self_prompt) || this.shut_up || convoManager.responseScheduledFor(source);
 
         if (!self_prompt && selfPrompter.isActive()) // message is from user during self-prompting
@@ -397,9 +396,11 @@ export class Agent {
                 this.prompting = Math.max(0, this.prompting - 1);
             }
         }
+        const turn = ++this.legacyTurns;
+        const ended = () => checkInterrupt() || turn < this.legacyStoppedBefore;
         let just_stopped = false;
         for (let i=0; i<max_responses; i++) {
-            if (checkInterrupt()) break;
+            if (ended()) break;
             let history = this.history.getHistory();
             this.prompting++;
             let res;
@@ -408,7 +409,7 @@ export class Agent {
             } finally {
                 this.prompting = Math.max(0, this.prompting - 1);
             }
-            if (checkInterrupt()) break;
+            if (ended()) break;
 
             console.log(`${this.name} full response to ${source}: ""${res}""`);
 
@@ -422,6 +423,7 @@ export class Agent {
             if (command_name) { // contains query or command
                 res = truncCommandMessage(res, this); // everything after the command is ignored
                 await this.history.add(this.name, res);
+                if (ended()) break;
                 
                 if (!commandExists(command_name, this)) {
                     await this.history.add('system', `Command ${command_name} does not exist.`);
