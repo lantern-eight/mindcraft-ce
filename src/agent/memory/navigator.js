@@ -54,11 +54,12 @@ const TRAIL_SPEED = 5; // and about this fast along it, to tell how long a way o
 
 /**
  * Reads a fixed spot out of a pathfinder goal, or null when the goal has none: following something that
- * moves, moving away from a spot, or a goal with no height. Those are left to ordinary travel.
+ * moves, moving away from a spot, or a goal with no height. Those are left to ordinary travel, and so is a
+ * climb out of a hollow, which may end elsewhere than its spot (corridor/out_goal.js).
  * @returns {{x:number,y:number,z:number,range:number}|null}
  */
 export function targetOf(goal) {
-    if (!goal || goal.entity || goal.goal || goal.goals) return null;
+    if (!goal || goal.entity || goal.goal || goal.goals || goal.climbsOut) return null;
     const { x, y, z } = goal;
     if (![x, y, z].every(Number.isFinite)) return null;
     return { x, y, z, range: Number.isFinite(goal.rangeSq) ? Math.sqrt(goal.rangeSq) : 0 };

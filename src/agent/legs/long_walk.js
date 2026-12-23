@@ -73,6 +73,9 @@ function noteOpen(bot) {
     if (trail.length > OPEN_MAX) trail.shift();
 }
 
+/** The last spot in the open the bot stood on during its long walks, or null when it has stood on none. */
+export const lastOpen = bot => openState(bot).trail.at(-1) ?? null;
+
 /** The spot in the open the bot would go back to from where it is: null with none in reach, or none left to try. */
 export function wayBack(bot, now) {
     const state = openState(bot), here = bot.entity.position;

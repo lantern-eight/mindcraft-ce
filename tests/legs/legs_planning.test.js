@@ -354,6 +354,44 @@ test('a waterfall is never swum up, even where it runs across a ledge every few 
     assert.equal(legs.withoutBlindDrops(movements, { x: 20, y: 1, z: 0 }, [side]).length, 1, 'into the falls over the ledge');
 });
 
+test('a walk out of a hollow swims up a waterfall, and no other walk does', () => {
+    // Falls ten blocks high into the bottom of a hollow, and falls of twenty beside them.
+    const { bot, legs } = setup();
+    const falling = { name: 'water', liquid: true, safe: true, getProperties: () => ({ level: 8 }) };
+    const running = { name: 'water', liquid: true, safe: true, getProperties: () => ({ level: 1 }) };
+    const stone = { name: 'stone', physical: true }, open = { name: 'air' };
+    const falls = (height, over = running) => ({ maxDropDown: 4, scafoldingBlocks: [], getBlock: (pos, dx, dy) => {
+        const y = pos.y + dy;
+        return pos.x + dx !== 21 ? open : y < 1 ? stone : y <= height ? falling : over;
+    } });
+    const up = () => ({ x: 21, y: 4, z: 0, cost: 2, toBreak: [], toPlace: [] }), node = { x: 21, y: 3, z: 0 };
+    const kept = movements => legs.withoutBlindDrops(movements, node, [up()]).length;
+    bot.pathfinder.setGoal(new pf.goals.GoalNear(40, 20, 0, 1));
+    assert.equal(kept(falls(10)), 0, 'a walk to somewhere goes up beside them');
+    bot.pathfinder.setGoal(Object.assign(new pf.goals.GoalNear(40, 20, 0, 1), { climbsOut: true }));
+    assert.equal(kept(falls(10)), 1, 'a walk out of a hollow goes up them');
+    assert.equal(kept(falls(20)), 0, 'not up falls it would not live through falling from');
+    assert.equal(kept(falls(10, stone)), 0, 'nor up against a roof');
+    const over = { x: 21, y: 9, z: 0, cost: 2, toBreak: [], toPlace: [] };
+    assert.equal(legs.withoutBlindDrops({ ...falls(10), getBlock: (pos, dx, dy) => (pos.y + dy < 1 ? stone : pos.y + dy <= 10 ? falling : running) },
+        { x: 20, y: 9, z: 0 }, [over]).length, 1, 'and across from one stream of them into the next, high up');
+});
+
+test('a cell never seen right over falling water is taken for water, not for open ground or rock', () => {
+    // Falls down a shaft, whose top is hidden from the bot by the lip of the opening it sees them through.
+    const { bot, legs, lookAround } = setup(w => {
+        w.fill('stone', [5, 1, -6], [12, 14, 6]).fill('air', [5, 1, 0], [6, 4, 0]);
+        for (let y = 1; y <= 9; y++) w.set('water', 6, y, 0, { level: 8 });
+        w.set('water', 6, 10, 0);
+    });
+    lookAround();
+    let top = 1;
+    while (legs.cellNote(6, top + 1, 0) === 'water') top++;
+    assert.ok(top < 9, `the top of the falls is out of sight (seen to y ${top})`);
+    assert.equal(legs.cellNote(6, top + 1, 0), 'water~ overFalls');
+    assert.ok(bot);
+});
+
 test('a waterfall the bot has seen is still one when it is out of sight, though memory keeps water by its name alone', () => {
     // Falls down the face of a wall at x 5, seen from near by, then remembered from forty blocks off. World memory
     // gives the cells back as plain water, which reads as still, and a route swam up them: at the falls it found
