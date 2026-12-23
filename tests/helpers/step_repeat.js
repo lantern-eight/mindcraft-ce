@@ -19,17 +19,19 @@ export function repeatsAsked(argv = process.argv) {
  * fails, and each way it did.
  * @param {() => Promise<object|void>} fn - the step's own work, which throws when it fails
  * @param {{times?: number}} [options]
- * @returns {Promise<object|void>} what the step returned, made once; else `tries`: how many were made and passed
+ * @returns {Promise<object|void>} what the step returned the last time, and made more than once, `tries`: how many
+ *   were made and passed
  * @throws once, after the last try, when any failed: the error has the same `tries`, and says each failure
  */
 export async function repeated(fn, { times = repeatsAsked() } = {}) {
     if (times === 1) return fn();
     const failures = [];
+    let last;
     for (let n = 1; n <= times; n++) {
-        try { await fn(); } catch (error) { failures.push(`try ${n}: ${error.message}`); }
+        try { last = await fn(); } catch (error) { failures.push(`try ${n}: ${error.message}`); }
     }
     const tries = { made: times, passed: times - failures.length };
-    if (!failures.length) return { tries };
+    if (!failures.length) return { ...last, tries };
     throw Object.assign(new Error(`passed ${tries.passed} of ${times} times. ${failures.join(' | ')}`), { tries });
 }
 

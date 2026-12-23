@@ -17,7 +17,7 @@ test('made once, a step returns or throws what it did itself', async () => {
 
 test('made many times, every try is made though some fail, and it says how many passed and how each failed', async () => {
     let made = 0;
-    assert.deepEqual(await repeated(async () => { made++; }, { times: 4 }), { tries: { made: 4, passed: 4 } });
+    assert.deepEqual(await repeated(async () => ({ made: ++made }), { times: 4 }), { made: 4, tries: { made: 4, passed: 4 } }, 'with what the last try returned');
     assert.equal(made, 4);
     await assert.rejects(repeated(async () => { if (++made % 2) throw new Error(`fell at ${made}`); }, { times: 4 }), error => {
         assert.deepEqual(error.tries, { made: 4, passed: 2 });
