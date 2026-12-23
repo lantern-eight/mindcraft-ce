@@ -1882,8 +1882,14 @@ export async function attackEntity(bot, entity, kill=true) {
     if (!kill) {
         if (!withinAttackReach(bot, entity)) {
             console.log('moving to mob...');
-            // If the bot cannot reach the entity, attacking from here does nothing.
-            if (!await goToPosition(bot, pos.x, pos.y, pos.z)) return false;
+            await goToPosition(bot, pos.x, pos.y, pos.z);
+            if (bot.interrupt_code) return false;
+            // Judged by the reach, not by how the walk ended: the mob moves too, nearer or away. A swing from out of
+            // reach does nothing.
+            if (!withinAttackReach(bot, entity)) {
+                log(bot, `Could not get close enough to the ${entity.name} to hit it.`);
+                return false;
+            }
         }
         console.log('attacking mob...');
         await faceBeforeHit(bot, entity);
