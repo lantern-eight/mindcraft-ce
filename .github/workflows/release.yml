@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: CC0-1.0
 # Publishes a GitHub release for each version tag, with that version's changelog section as its notes
 # (.github/release_notes.js). Pushing the tag `vX` at the end of a release (AGENTS.md, "Making a release") is
-# all it takes; on the framework line the tag is `framework-vX`, and its releases are never marked the
-# repository's latest, which stays the main line's. Run by hand with a tag, it publishes a release for a tag that has none, or puts the
+# all it takes. Run by hand with a tag, it publishes a release for a tag that has none, or puts the
 # changelog's notes on one that has. The notes come from the changelogs as they are at the tag, read with the
 # script of the commit the workflow runs from, so a tag made before this workflow existed works too. Some tags
 # from before 2.0.0 have a second one, for Bedrock Edition's library pins.
@@ -10,11 +9,11 @@ name: Release
 
 on:
   push:
-    tags: ['v*', 'framework-v*']
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
-        description: 'The version tag, such as v2.0.0 (run from the tag''s own branch)'
+        description: 'The version tag, such as v2.0.0'
         required: true
 
 permissions:
@@ -46,8 +45,5 @@ jobs:
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release edit "$TAG" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
           else
-            case "$TAG" in
-              v*) gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" ;;
-              *) gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --latest=false ;;
-            esac
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
           fi

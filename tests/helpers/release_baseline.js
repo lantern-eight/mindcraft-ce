@@ -6,19 +6,18 @@
 // round or bench is X's own: it is compared with the release before. Everywhere else (a working branch, main
 // after the release merged) it is the release this checkout is built on, already made: that release is the one
 // to compare with, and the one whose record must not be overwritten. The tag tells them apart: a release is
-// made once its tag (`vX` on the main line, release_line.js) is on this checkout's history.
+// made once its tag `vX` is on this checkout's history.
 import { execFileSync } from 'node:child_process';
-import { releaseLine, tagOf } from './release_line.js';
 
 /**
- * Whether `version` is a release already made in this checkout's history: its tag on the checkout's release
- * line (`v<version>` on the main line) is HEAD or behind it. A tag of the same version on another line doesn't count. False when the tag doesn't exist (the release being made) or git can't answer.
+ * Whether `version` is a release already made in this checkout's history: its tag `v<version>` is HEAD or
+ * behind it. False when the tag doesn't exist (the release being made) or git can't answer.
  * @param {string} version - as in package.json
  * @param {{cwd?: string}} [options] - the checkout to ask; this process's folder if left out
  */
 export function isReleased(version, { cwd = process.cwd() } = {}) {
     try {
-        execFileSync('git', ['merge-base', '--is-ancestor', tagOf(version, releaseLine({ cwd })), 'HEAD'], { cwd, stdio: 'ignore' });
+        execFileSync('git', ['merge-base', '--is-ancestor', `v${version}`, 'HEAD'], { cwd, stdio: 'ignore' });
         return true;
     } catch {
         return false;

@@ -18,8 +18,8 @@ import path from 'node:path';
 
 /**
  * The trace format's version. A reader ignores fields it doesn't know, so adding a field keeps this number. 2: the
- * manifest's `fork.line` says which release line made the run (`main`, `framework`), since each line records in
- * its own way and a version number alone does not say which line it is from.
+ * manifest's `fork.line` says which release line made the run: `main`, or `framework` for the line that ended with
+ * 3.0.0, since each recorded in its own way and a version number alone does not say which it is from.
  */
 export const SCHEMA = 2;
 

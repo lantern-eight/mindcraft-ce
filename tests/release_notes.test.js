@@ -4,7 +4,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { releaseNotes, sectionOf, unwrap, versionOf } from '../.github/release_notes.js';
-import { tagOf } from './helpers/release_line.js';
 
 const MAIN = `# Changelog
 
@@ -55,24 +54,18 @@ test('a plain version and the two-part version before it are found alike', () =>
     assert.equal(sectionOf(MAIN, '2.0.0'), 'The first plain version.\n\n### Changed\n\n- A change.', 'it stops at the release before');
 });
 
-test('a tag of a line of its own names the same version as the main line\'s tag', () => {
-    assert.equal(versionOf('v1.2.0-bedrock.1.3.0'), '1.2.0-bedrock.1.3.0');
-    assert.equal(versionOf('framework-v1.2.0-bedrock.1.3.0'), '1.2.0-bedrock.1.3.0');
-    assert.equal(releaseNotes('framework-v1.2.0-bedrock.1.3.0', MAIN),
-        releaseNotes('v1.2.0-bedrock.1.3.0', MAIN));
-});
-
 test('a two-part version\'s Bedrock pins follow under their own heading, and are all the notes of a release of those alone', () => {
     const changelogs = ['../CHANGELOG.md', '../CHANGELOG-bedrock.md'].map(file => readFileSync(new URL(file, import.meta.url), 'utf8'));
-    // released with both: the notes of 1.5.0 and the pins that came with it
-    const both = releaseNotes('framework-v1.5.0-bedrock.1.5.0', ...changelogs);
+    // released with both: the notes of 1.54.0 and the pins that came with it
+    const both = releaseNotes('v1.54.0-bedrock.1.57.0', ...changelogs);
     const [notes, pins] = both.split('## Bedrock library pins\n\n');
-    assert.ok(notes.startsWith(unwrap(sectionOf(changelogs[0], '1.5.0-bedrock.1.5.0'))));
-    assert.ok(pins.startsWith(unwrap(sectionOf(changelogs[1], '1.5.0-bedrock.1.5.0'))));
+    assert.ok(notes.startsWith(unwrap(sectionOf(changelogs[0], '1.54.0-bedrock.1.57.0'))));
+    assert.ok(pins.startsWith(unwrap(sectionOf(changelogs[1], '1.54.0-bedrock.1.57.0'))));
     assert.match(both, /\*\*Full changelog:\*\* \S+\n$/);
-    // released alone, as the main line did now and then
-    const alone = releaseNotes('v1.9.0-bedrock.1.10.2', MAIN, '## [1.9.0-bedrock.1.10.2] - 2026-10-01\n\nPins alone.\n');
-    assert.equal(alone, '## Bedrock library pins\n\nPins alone.\n');
+    // released alone
+    const alone = releaseNotes('v1.9.0-bedrock.1.10.2', ...changelogs);
+    assert.match(alone, /^## Bedrock library pins\n\nThe first release of `bedrock`'s pins alone/);
+    assert.match(alone, /\*\*Full changelog:\*\* \S+\/compare\/v1\.9\.0-bedrock\.1\.10\.1\.\.\.v1\.9\.0-bedrock\.1\.10\.2\n$/);
     // a plain version has one changelog
     assert.equal(releaseNotes('v2.0.0', MAIN, '## [2.0.0] - 2026-12-12\n\nNot this.\n'), releaseNotes('v2.0.0', MAIN));
 });
@@ -85,9 +78,9 @@ test('a version with no section has no notes: nothing is published empty', () =>
 test('every release in this changelog has notes and a compare link', () => {
     const text = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
     const versions = [...text.matchAll(/^## \[(\d[^\]]*)\]/gm)].map(m => m[1]);
-    assert.ok(versions.length > 0);
+    assert.ok(versions.length > 10);
     for (const version of versions) {
-        const notes = releaseNotes(tagOf(version), text);
+        const notes = releaseNotes(`v${version}`, text);
         assert.ok(notes && notes.trim().length > 0, version);
         assert.match(notes, /\*\*Full changelog:\*\* https:\/\/github\.com\/lantern-eight\/mindcraft-ce\//, version);
     }
@@ -96,4 +89,11 @@ test('every release in this changelog has notes and a compare link', () => {
 test('wrapped paragraphs and list items are put back on one line; headings, tables and code are not', () => {
     const wrapped = 'A paragraph wrapped\nover two lines.\n\n### Fixed\n\n- An item wrapped\n  over two lines.\n- Another.\n\n| a | b |\n|---|---|\n\n```\ncode\nkept\n```';
     assert.equal(unwrap(wrapped), 'A paragraph wrapped over two lines.\n\n### Fixed\n\n- An item wrapped over two lines.\n- Another.\n\n| a | b |\n|---|---|\n\n```\ncode\nkept\n```');
+});
+
+test('a tag of the framework line, which had a prefix, names its version', () => {
+    assert.equal(versionOf('framework-v2.1.0'), '2.1.0');
+    assert.equal(versionOf('framework-v1.2.0-bedrock.1.3.0'), '1.2.0-bedrock.1.3.0');
+    assert.equal(versionOf('v1.2.0-bedrock.1.3.0'), '1.2.0-bedrock.1.3.0');
+    assert.equal(releaseNotes('framework-v1.2.0-bedrock.1.3.0', MAIN), releaseNotes('v1.2.0-bedrock.1.3.0', MAIN));
 });

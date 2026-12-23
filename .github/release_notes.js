@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // The notes of a GitHub release: the version's own section of the changelog, as it was written for the release.
 //   node .github/release_notes.js v2.0.0 [folder]
-//   node .github/release_notes.js framework-v2.0.0 [folder]   (a line of its own: tests/helpers/release_line.js)
 // Prints the notes, or fails when no changelog has the version, so that a release is never published empty. The
 // changelogs are read from the folder given (the release workflow puts the tagged commit's there), or from here.
 //
@@ -19,7 +18,7 @@ const inTwoParts = version => version.includes('-bedrock.');
 
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** The version a tag names: `v1.0.0` and `framework-v1.0.0` both name `1.0.0`. */
+/** The version a tag names. The framework line, which ended with 3.0.0, had tags with a prefix (`framework-v1.0.0`). */
 export const versionOf = tag => tag.replace(/^(?:[a-z]+(?:-[a-z]+)*-)?v(?=\d)/, '');
 
 /**
@@ -69,7 +68,7 @@ export function unwrap(text) {
 
 /**
  * The release notes for a tag, from the changelogs.
- * @param {string} tag - the line's prefix (`v` on the main line) and the version
+ * @param {string} tag - `v` and the version
  * @param {string} text - the changelog
  * @param {string} bedrock_text - the changelog of the Bedrock pins, for a version in two parts
  * @returns {string|null} null when no changelog has the version

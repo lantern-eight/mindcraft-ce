@@ -48,22 +48,20 @@ export const training = defineModule({
  */
 export const installTrainingTraces = (agent, options) => runAlone(training, agent, options);
 
-// Which build of this code made the run: the version in package.json, the release line it is from (this line's
-// package.json names it; main's names none), the commit, and whether files differed from that commit. A copy
-// that is not a git checkout has no commit.
+// Which build of this code made the run: the version in package.json, the release line it is from, the commit, and
+// whether files differed from that commit. A copy that is not a git checkout has no commit. There is one line of
+// releases, `main`; runs from before 3.0.0 can be of the framework line, whose versions had numbers of their own.
 function buildInfo() {
-    let version = null, line = 'main', commit = null, dirty = null;
+    let version = null, commit = null, dirty = null;
     try {
-        const pkg = JSON.parse(readFileSync(path.join(REPOSITORY, 'package.json'), 'utf8'));
-        version = pkg.version ?? null;
-        if (typeof pkg.releaseLine?.branch === 'string') line = pkg.releaseLine.branch;
+        version = JSON.parse(readFileSync(path.join(REPOSITORY, 'package.json'), 'utf8')).version ?? null;
     } catch { /* no package.json */ }
     const git = args => execFileSync('git', args, { cwd: REPOSITORY, timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8' }).trim();
     try {
         commit = git(['rev-parse', 'HEAD']);
         dirty = git(['status', '--porcelain', '--untracked-files=no']) !== '';
     } catch { /* not a checkout, or no git */ }
-    return { version, line, commit, dirty };
+    return { version, line: 'main', commit, dirty };
 }
 
 // Every value that must never reach a trace: what keys.json holds, and what the environment holds under a name

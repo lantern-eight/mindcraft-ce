@@ -171,7 +171,7 @@ test('a Brain run is recorded call by call, with the events that tie the calls t
     // The manifest says what the run is and whether it may be trained on.
     assert.equal(manifest.botName, 'TestBot');
     assert.equal(manifest.schema, 2);
-    assert.equal(manifest.fork.line, 'framework', 'which release line made the run');
+    assert.equal(manifest.fork.line, 'main', 'which release line made the run');
     assert.deepEqual(manifest.mode, { brain: true, rp: false, functionCalling: true });
     assert.deepEqual(manifest.endpoints.map(e => [e.role, e.provider, e.model, e.host, e.trainingUse, e.rule]),
         [['brain', 'scripted', 'scripted-1', 'custom', 'allowed', 'test-model'], ['task', 'scripted', 'scripted-1', 'custom', 'allowed', 'test-model']]);

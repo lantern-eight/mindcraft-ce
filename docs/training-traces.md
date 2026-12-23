@@ -101,8 +101,8 @@ Rules every file keeps:
 2. **Each line of a `.jsonl` file is one whole JSON object.** A process that dies can leave the last line cut
    off; a reader skips it.
 3. **A reader ignores fields it does not know.** Adding a field does not change `schema`, which is `2`.
-   Schema 2 added `fork.line`: the release lines record in their own ways, and a version number alone does
-   not say which line made a run. A schema 1 run has no `line`, and is the main line's.
+   Schema 2 added `fork.line`. Until 3.0.0 there was a second line of releases, `framework`, which recorded in
+   its own way and had version numbers of its own. A schema 1 run has no `line`, and is from `main` before 3.0.0.
 4. **A blob is named by the SHA-256 of its bytes** and an extension (`blobs/<sha256>.txt`). A record refers to
    a blob by that file name.
 
@@ -116,7 +116,7 @@ Small, and rewritten whole as the run goes.
 |---|---|
 | `schema`, `runId`, `botName` | |
 | `startedAt`, `endedAt` | UTC. A manifest with no `endedAt` is a run whose process was killed |
-| `fork` | `{version, line, commit, dirty}`: this code's version, the release line it is from (`framework` here, from `package.json`'s `releaseLine`; `main` when it names none), its git commit, and whether files differed from it |
+| `fork` | `{version, line, commit, dirty}`: this code's version, the release line it is from (`main`; a run of the framework line, from before 3.0.0, says `framework`), its git commit, and whether files differed from it |
 | `edition`, `minecraftVersion` | `java` or `bedrock`, and the game's version. Set when the bot spawns |
 | `mode` | `{brain, rp, functionCalling}`, each true or false |
 | `settings`, `profile` | Blobs: the settings and the profile as the run ran, without credentials |

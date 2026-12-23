@@ -7,7 +7,6 @@ import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { baselineOf, isReleased, recordRefusal } from './helpers/release_baseline.js';
-import { releaseLine } from './helpers/release_line.js';
 import { lastRecorded } from './helpers/route_results.js';
 import { tempDir } from './helpers/temp_dir.js';
 
@@ -50,26 +49,4 @@ test('a version is released once its tag is on the branch, and only then is --re
     assert.match(recordRefusal('1.0.0', { released: true }), /already released/);
     assert.equal(recordRefusal('1.1.0', { released: false }), null);
     assert.equal(isReleased('1.0.0', { cwd: tmpdir() }), false, 'no repository: not known to be released');
-});
-
-test('on a line of its own, only that line\'s tag makes a version released', () => {
-    const dir = tempDir('release-line-');
-    const git = (...args) => execFileSync('git', ['-c', 'tag.gpgSign=false', '-c', 'commit.gpgSign=false', ...args], { cwd: dir, stdio: 'ignore',
-        env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
-    git('init', '-q');
-    const commit = (text, pkg = {}) => {
-        writeFileSync(path.join(dir, 'package.json'), JSON.stringify(pkg));
-        git('add', 'package.json');
-        git('commit', '-q', '--allow-empty', '-m', text);
-    };
-    commit('the main line\'s 1.0.0');
-    git('tag', 'v1.0.0');
-    const line = { releaseLine: { tagPrefix: 'framework-v', branch: 'framework' } };
-    commit('a line of its own starts, at its own 1.0.0', line);
-    assert.equal(isReleased('1.0.0', { cwd: dir }), false, 'the main line\'s v1.0.0 is not this line\'s');
-    git('tag', 'framework-v1.0.0');
-    commit('work after it', line);
-    assert.equal(isReleased('1.0.0', { cwd: dir }), true);
-    assert.deepEqual(releaseLine({ cwd: dir }), line.releaseLine);
-    assert.deepEqual(releaseLine({ cwd: tmpdir() }), { tagPrefix: 'v', branch: 'main' }, 'no package.json: the main line');
 });
