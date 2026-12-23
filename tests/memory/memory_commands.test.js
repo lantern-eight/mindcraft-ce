@@ -26,7 +26,7 @@ import { readByModel } from '../../src/agent/turn/result.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
 // The handle's public keys: its parts, and the questions code outside memory asks (docs/world-memory.md).
-const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'withNotes', 'onPerception', 'save',
+const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'withNotes', 'save',
     'isOpen', 'dir', 'blockAt', 'seenOpen', 'tagOf', 'ownerOf', 'belongsToSomeone', 'nearestBlocks', 'lookedAt', 'hasCells', 'eachCell',
     'contentsAt', 'thingsWithin', 'findItem', 'placeNamed', 'fieldsNear', 'viewTakenIn'];
 

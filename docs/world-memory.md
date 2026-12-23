@@ -469,7 +469,6 @@ holds nothing else:
 | `perception`, `navigator`, `scope` | Memory's perception, the navigator (null without the pathfinder), and the world and dimension |
 | `rules` | The rules of sight memory records under |
 | `withNotes(result)` | A result's words with any change the bot noticed along the way added, once each. Memory adds them to the result the model reads (the `result` pipeline, [framework.md](framework.md#pipelines)) |
-| `onPerception(listener)` | Calls `listener` with each perception memory opens (one per world and dimension) and the one open now; returns a function that stops it |
 | `save({budgetMs})` | Saves what changed, the cells within `budgetMs`; memory saves on a timer and when the bot leaves, so this is for a host that needs it sooner |
 
 **Tests.** `tests/memory/*.test.js` cover each layer and the recorder on hand-built worlds.

@@ -154,7 +154,6 @@ function setup(ctx) {
     const { agent, bot, config } = ctx;
     const { rules = null, memoryDir = null, perceptionOptions = {}, saveEveryMs = 60_000 } = ctx.options;
     const worldDir = memoryDir ?? `./bots/${agent.name}/memory`;
-    const perceptionListeners = new Set();
     // Who asked for each action, taken as it starts. What it builds to keep is theirs, whoever chats while it
     // runs. Only one player plainly behind it counts: with two in the picture, or the bot's own prompting beside
     // a player's, what it builds is its own. A mode's action (a torch, say) is always the bot's own, as is
@@ -176,16 +175,6 @@ function setup(ctx) {
         perception: null, navigator: null, scope: null, rules,
         /** The action result with any change the bot noticed along the way added, once each. */
         withNotes: result => withNotes(result, handle[STORE]),
-        /**
-         * Calls `listener(perception)` with each new perception memory opens (one per world and dimension),
-         * and with the one open now. Fair play hangs its own wiring on it.
-         * @returns {() => void} stops listening
-         */
-        onPerception(listener) {
-            perceptionListeners.add(listener);
-            if (handle.perception) listener(handle.perception);
-            return () => perceptionListeners.delete(listener);
-        },
         /** Saves what the bot remembers. The timer's saves get a few milliseconds and carry on next time. */
         save({ budgetMs = 8 } = {}) {
             try {
@@ -224,7 +213,6 @@ function setup(ctx) {
         life.own(close);
         // Under rules in force, what memory perceives is what the bot perceives.
         if (inForce) life.provide(PERCEPTION, perception);
-        for (const listener of perceptionListeners) listener(handle.perception);
     });
 
     const saveTimer = ctx.every(saveEveryMs, () => handle.save());

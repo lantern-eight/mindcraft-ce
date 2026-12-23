@@ -16,7 +16,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   gets every name. What a trip routed over the map asks of memory is the slot `ROUTE_MEMORY`, where it was
   `agent.memory`. `mapSourceFor` and `feedFor` are gone: `chunkSourceFor(agent)`
   (`src/agent/topography/chunk_source.js`) says which chunks a map feed is made on, and a module answers `MAP_SOURCE` to
-  supply them. ([`docs/framework.md`](docs/framework.md))
+  supply them. World memory's handle no longer has `onPerception`: ask the `PERCEPTION` slot.
+  ([`docs/framework.md`](docs/framework.md))
 
 ## [3.0.0] - 2026-12-23
 
