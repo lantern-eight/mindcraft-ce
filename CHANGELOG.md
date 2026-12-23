@@ -12,6 +12,16 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-23
+
+A release of fixes on both editions: the main line's 2.4.0, made again on this line, and what the rounds here found.
+Conversations end when they should: one between two bots ends for both, a bot told to stop doesn't start again by itself,
+and a model's own stop no longer drops what a player asked for. A bot gets itself out of flooded hollows, snowy woods and
+caves where it used to stay stuck, and holds on at edges and ladders. On Bedrock Edition it sees every mob of its version,
+no longer freezes while it looks for a block, and no longer goes down when a crafting table is slow to open. The gate that
+2.0.0 could leave open behind the bot stays shut. In the full live round all 152 trips arrived and nobody died. It is built
+on Mindcraft-CE's commit `8aa43f5b`.
+
 ### Changed
 
 - **The MindServer page shows a version or port nobody set as empty,** with what the edition gives it in grey, and
@@ -1128,7 +1138,8 @@ Mindcraft-CE's commit `4b19b552`.
   action then timed out (no way out of the lava, no air found), the model was not told its action had stopped,
   and the bot stood still. It is told now, as it already was for the stock modes.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v2.0.0...framework
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v2.1.0...framework
+[2.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v2.0.0...framework-v2.1.0
 [2.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.5.0-bedrock.1.5.0...framework-v2.0.0
 [1.5.0-bedrock.1.5.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.4.1-bedrock.1.4.1...framework-v1.5.0-bedrock.1.5.0
 [1.4.1-bedrock.1.4.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.4.0-bedrock.1.4.0...framework-v1.4.1-bedrock.1.4.1
