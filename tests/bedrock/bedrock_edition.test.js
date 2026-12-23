@@ -297,6 +297,10 @@ test('a survival player on Bedrock reaches half a block farther to a block than 
     assert.deepEqual(bedrockEdition.survivalReach(), { blocks: 5, entities: 3 });
 });
 
+test('a Bedrock server moves the player itself', () => {
+    assert.equal(bedrockEdition.serverMovesPlayer(), true);
+});
+
 test('Bedrock daylight is worked out from the blocks over a cell, as the game does on the player\'s device', { skip: needsBedrockLibraries }, () => {
     // A Bedrock server sends no light. With none to read, a bot in a tall cavern, its roof out of sight, could
     // not tell it was underground: it took the land it hadn't seen for open ground, and tunnelled sideways

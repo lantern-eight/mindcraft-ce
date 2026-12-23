@@ -14,7 +14,7 @@ import { editionOf } from '../edition/index.js';
 import { onActionCleanup } from '../action_context.js';
 import { holdHand, itemInUse, noteItemUse, noteItemRelease } from '../hand.js';
 import { ACTIVATE_ITEM, CONSUME, DEACTIVATE_ITEM, EAT } from '../body/points.js';
-import { SHIELD_BEARER } from '../tick/points.js';
+import { EDGE_HOLDER, SHIELD_BEARER } from '../tick/points.js';
 import { getNearbyEntities } from '../library/world.js';
 import { isHostile } from '../library/mobs.js';
 
@@ -538,7 +538,9 @@ function watchHazards(ctx, bot) {
     let wasSneaking = false;
     const edgeSneakGuard = () => {
         const entity = bot.entity;
-        if (!entity || bot.game?.gameMode === 'creative') { wasSneaking = false; return; }
+        // Fork hook (docs/core-hooks.md, 92): a module that holds the bot at an edge itself (EDGE_HOLDER: fair play,
+        // fairplay/holds.js) lets go again too. That one alone, or each would take the other's sneak for one asked for.
+        if (!entity || bot.game?.gameMode === 'creative' || ctx.ask(EDGE_HOLDER)) { wasSneaking = false; return; }
         const sneakingNow = bot.getControlState?.('sneak');
         if (wasSneaking && !sneakingNow && entity.onGround && !entity.isInWater && !entity.isInLava && !bot.getControlState?.('jump')) {
             const pos = entity.position;

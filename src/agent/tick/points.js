@@ -52,3 +52,13 @@ export const COMBAT_TAKEN = defineSlot({ name: 'combat_taken', about: 'Which of 
  * so the one shield has one owner. With no answer the arrow watch has it.
  */
 export const SHIELD_BEARER = defineSlot({ name: 'shield_bearer', about: 'Whether a module raises the bot\'s shield, so Mindcraft-CE\'s arrow watch stands aside' });
+
+/**
+ * Whether a module holds sneak itself where the bot stands at an edge: true when it does.
+ *
+ * Mindcraft-CE's edge guard presses sneak again when it is let go with the bot's middle over a drop. A module that
+ * holds the bot at an edge, and lets go once it stands, would have each of its own sneaks taken for one dropped by
+ * mistake: the guard's press looks like one a walk asked for, no walk lets go of it, and the next jump goes out
+ * sneaking and falls short. Fair play answers (fairplay/holds.js). With no answer the guard works as it did.
+ */
+export const EDGE_HOLDER = defineSlot({ name: 'edge_holder', about: 'Whether a module holds the bot at an edge, so Mindcraft-CE\'s edge guard stands aside' });

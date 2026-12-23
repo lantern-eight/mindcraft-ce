@@ -17,9 +17,9 @@
 // `turn_speed` (in the fair-play policy) is degrees a second, or "instant" for mineflayer's own way. The
 // pacer is put on either way; at "instant" it passes every look straight on.
 //
-// It also keeps the keys that keep a standing bot where it is: sneak on a ladder through a turn, and sneak at
-// an edge while the bot slides to a stop with no key held.
-import { Vec3 } from 'vec3';
+// It stands in the bot's keys too: the walk's are steered while the head comes round, and holds.js hears of each, to
+// hold sneak where a bot with no key held would come off a ladder or an edge.
+import { createHolds } from './holds.js';
 import { CONTROL, LOOK } from '../body/points.js';
 
 export const CONTROLLER_DEGREES_PER_SECOND = 180;
@@ -33,23 +33,15 @@ const THERE = 0.002;
 // jumps once looking down. This far down the block below is on screen, and the last bit of the turn, as the
 // place looks at the very face, is a tick or two.
 const TOWER_PITCH = -65 * Math.PI / 180;
-// The walk's heading counts as current for this long after its last look: the pathfinder looks every tick.
-const HEADING_FRESH_MS = 120;
+// The walk's heading counts as current for this many game ticks after its last look: the pathfinder looks every tick.
+// Ticks, not time: between its look and the steering of its keys the pathfinder plays its next steps through, which
+// on a slow machine takes longer than ticks do.
+const HEADING_FRESH_TICKS = 2;
 // The movement keys a player holds for a heading this far round from the facing (cos and sin of 67.5
 // degrees): eight ways, as a keyboard gives, each within 22.5 degrees of the way it means to go.
 const KEY_SHARE = Math.cos(67.5 * Math.PI / 180);
 const MOVES = ['forward', 'back', 'left', 'right', 'sprint'];
-// A body with no key held slides on with the speed it has: each tick on the ground leaves a little over half of
-// it, so the whole slide is about 2.2 times the next tick's move. Three times is past where it ends.
-const SLIDE = 3;
-const HALF_WIDTH = 0.3;
-// A fall of this many blocks does no harm.
-const SAFE_FALL = 3;
-const MOVE_KEYS = ['forward', 'back', 'left', 'right', 'jump'];
-// What a player stays put on by holding sneak: a ladder and the vines. Scaffolding is left out, as sneaking on it
-// goes down. The names are the same on both editions.
-const HELD_BY_SNEAKING = new Set(['ladder', 'vine', 'twisting_vines', 'twisting_vines_plant', 'weeping_vines',
-    'weeping_vines_plant', 'cave_vines', 'cave_vines_plant']);
+const STEERED = [...MOVES, 'jump'];
 
 /**
  * The movement keys that carry the bot toward a heading while it faces another way, as a player walks with
@@ -91,83 +83,26 @@ export function stepToward(yaw, pitch, toYaw, toPitch, maxStep) {
  */
 export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
     const bot = ctx.bot;
-    const ticks = typeof bot.on === 'function';
+    const hearsTicks = typeof bot.on === 'function';
     let turn = 0;                     // the number of the newest turn; an older one stops when it sees a newer
     let stopped = false;
-    let heading = null;               // where the walk is going: the newest unforced look, {yaw, at}
-
-    // A turn of more than a tick, made hanging on a ladder or a vine with no key held, holds sneak, as a player
-    // holds on: with no key held the bot slides down, and the walk lets go of every key while a click of its
-    // waits, the click's own turn included. Clicking open the trapdoor over a ladder, the bot turned up to the
-    // hatch (a second, at a player's speed) and slid two blocks, out of the climb the walk had planned. Let go
-    // when no turn is under way any more, and at once when a movement key is asked for (a player lets go to
-    // climb). A click that follows the turn is made let go, as sneaking would make it place what is in hand.
-    let turning = 0;                  // turns under way
-    let holdingOn = false;            // sneak pressed by the pacer to hang on
-    const held = control => Boolean(bot.getControlState?.(control) ?? bot.controlState?.[control]);
-    const hangs = entity => !entity.onGround && !entity.isInWater && typeof bot.blockAt === 'function'
-        && HELD_BY_SNEAKING.has(bot.blockAt(entity.position.floored())?.name)
-        && ![...MOVE_KEYS, 'sneak'].some(held);
-    const holdOn = entity => {
-        if (holdingOn || !canPress() || !hangs(entity)) return;
-        holdingOn = true;
-        press('sneak', true);
-    };
-    const letGo = ({ now = false } = {}) => {
-        if (!holdingOn || (turning > 0 && !now)) return;
-        holdingOn = false;
-        if (canPress()) press('sneak', Boolean(asked.sneak) || onLip);
-    };
-
-    // A bot whose keys are let go is not standing yet: from a sprint it slides a third of a block more. The keys
-    // are let go while a jump waits for the turn (below), and whenever the pathfinder drops its path to plan
-    // another, which it does many times a minute. Landing from a run on the last block before a cliff, with the
-    // keys let go for one or the other, bots slid off the block and fell 45. A player who stops at an edge holds
-    // sneak, which keeps a body on its block. So, sliding on the ground with no key held, the bot holds sneak
-    // wherever its whole footprint, at the end of the slide, is not over floor: a floor within a fall that does
-    // no harm counts, so a step down a hillside is not an edge. It lets go when it stands or a key is pressed.
-    // On open ground, which is most stops, no key is touched.
-    let onLip = false;                // sneak pressed by the pacer to stay on the block it slides on
-    const floorUnder = (x, y, z) => {
-        const below = Math.floor(y - 0.001);
-        for (const cx of new Set([Math.floor(x - HALF_WIDTH), Math.floor(x + HALF_WIDTH)])) {
-            for (const cz of new Set([Math.floor(z - HALF_WIDTH), Math.floor(z + HALF_WIDTH)])) {
-                let floor = false;
-                for (let down = 0; down <= SAFE_FALL && !floor; down++) floor = bot.blockAt(new Vec3(cx, below - down, cz))?.boundingBox === 'block';
-                if (!floor) return false;
-            }
-        }
-        return true;
-    };
-    const holdLip = on => {
-        if (on === onLip) return;
-        onLip = on;
-        press('sneak', on || holdingOn || Boolean(asked.sneak));
-    };
-    const guardEdge = () => {
-        const entity = bot.entity;
-        if (!canPress()) return;
-        if (stopped || typeof bot.blockAt !== 'function' || !entity?.onGround || entity.isInWater || MOVE_KEYS.some(held)) return holdLip(false);
-        const vx = entity.velocity?.x || 0, vz = entity.velocity?.z || 0;
-        if (vx === 0 && vz === 0) return holdLip(false);
-        const { x, y, z } = entity.position;
-        holdLip(!floorUnder(x + vx * SLIDE, y, z + vz * SLIDE));
-    };
+    let heading = null;               // where the walk is going: the newest unforced look, {yaw, tick}
+    let ticks = 0;                    // game ticks steered
 
     // `step` is one step of a turn: the rest of the look, guards and all.
     async function paced(step, yaw, pitch, force) {
         const speed = getSpeed();
         const entity = bot.entity;
         // The pathfinder alone looks unforced, every tick it walks, along the way it is going.
-        if (!force) heading = { yaw, at: Date.now() };
+        if (!force) heading = { yaw, tick: ticks };
         if (stopped || speed === 'instant' || !(speed > 0) || !entity || !Number.isFinite(entity.yaw)) return step(yaw, pitch, force);
         const mine = ++turn;
         const maxStep = (speed * Math.PI / 180) * (TICK_MS / 1000);
-        turning++;
+        holds.turnBegins();
         try {
             for (;;) {
                 const next = stepToward(entity.yaw, entity.pitch, yaw, pitch, maxStep);
-                if (!next.there) holdOn(entity);
+                if (!next.there) holds.turning(entity);
                 // Each step is sent at once: it is no bigger than a player turns in a tick.
                 await step(next.yaw, next.pitch, true);
                 if (next.there || mine !== turn || stopped) return;
@@ -181,8 +116,7 @@ export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => s
                 if (entity !== bot.entity || entity.yaw !== leftYaw || entity.pitch !== leftPitch) return;
             }
         } finally {
-            turning--;
-            letGo();
+            holds.turnEnds();
         }
     }
     ctx.intercept(LOOK, 'pace', paced);
@@ -204,7 +138,7 @@ export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => s
         lookingDown = true;
         Promise.resolve(bot.look(entity.yaw, -Math.PI / 2, true)).catch(() => {}).finally(() => { lookingDown = false; });
     };
-    if (ticks) ctx.listen(bot, 'physicsTick', holdTowerJump);
+    if (hearsTicks) ctx.listen(bot, 'physicsTick', holdTowerJump);
 
     // The pathfinder walks by looking the way it is going and holding forward. At a player's turning speed
     // the facing lags behind that look, and forward then carries the bot the way it faces: round a corner it
@@ -216,7 +150,8 @@ export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => s
     // A jump is the one move the keys can't steer: a sprinting jump throws the bot the way it faces, and the
     // pathfinder asks for one only where a jump made facing its heading lands. So a jump the pathfinder asks
     // for from the ground while the facing is still off its heading waits, the bot standing, for the few ticks
-    // the turn takes: a player stops, turns and jumps.
+    // the turn takes: a player stops, turns and jumps. And it waits for a move made without the sneak held at an
+    // edge: a Bedrock server starts no sprint on the tick a player stops sneaking, and the jump would fall short.
     const asked = {};
     let steering = false;
     let jumpWaits = false;
@@ -227,48 +162,65 @@ export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => s
         own = true;
         try { bot.setControlState(control, state); } finally { own = false; }
     };
+    // The sneak that keeps a standing bot on a ladder or at an edge. It presses the key itself, so that it is not
+    // taken for one asked for.
+    const holds = createHolds(ctx, { press: down => { if (canPress()) press('sneak', down); }, asked: () => Boolean(asked.sneak), wait });
     ctx.intercept(CONTROL, 'steer', (next, control, state) => {
         if (own) return next(control, state);
         asked[control] = state;
-        if (state && control !== 'sneak' && control !== 'sprint') letGo({ now: true });
-        // While it steers, a movement key asked for between ticks (a reflex's walk sets its keys on its
-        // own clock) is steered at once too, or it would hold forward and back together until the tick.
-        if (steering && MOVES.includes(control)) return steer();
-        return next(control, state || (control === 'sneak' && onLip));
+        if (state) holds.keyPressed(control);
+        // While it steers, a key asked for between ticks (a reflex's walk sets its keys on its own clock) is
+        // steered at once too, or it would hold forward and back together until the tick.
+        if (steering && STEERED.includes(control)) steer();
+        if (!steering || !STEERED.includes(control)) next(control, state || (control === 'sneak' && holds.on));
+        holds.keyChanged(control);
     });
-    const putBack = () => {
-        if (!steering) return;
-        steering = false;
-        for (const control of MOVES) press(control, Boolean(asked[control]));
-        // A jump that waited is the walk's, and is put back only while the walk still holds forward. The
-        // pathfinder dropping its path lets go of the keys one at a time, forward first: put back then, with
-        // the jump still asked for, the key was pressed for an instant, and a press queues a jump that letting
-        // go does not take back. The bot, stopped at the lip of a block, jumped with no key held and drifted off.
+    // `ticking`: on the game tick, when the keys asked for are all this tick's. Between ticks, as the pathfinder sets
+    // its keys one at a time, the jump asked for is still the last tick's.
+    const putBack = ({ ticking = false } = {}) => {
+        if (steering) {
+            steering = false;
+            for (const control of MOVES) press(control, Boolean(asked[control]));
+        }
+        if (!ticking) return;
+        // A jump that waited is the walk's, and is put back only while the walk still asks for it and holds forward.
+        // A press queues a jump that letting go does not take back: the bot would take it, the pathfinder would plan
+        // its next step as if in it, and a Bedrock server, told of the keys alone, would leave the player standing.
         if (jumpWaits) press('jump', Boolean(asked.jump) && Boolean(asked.forward));
         jumpWaits = false;
     };
-    const steer = () => {
+    const steer = ({ ticking = false } = {}) => {
         if (!canPress()) return;
         const entity = bot.entity;
         const speed = getSpeed();
-        const walking = asked.forward && !asked.back && !asked.left && !asked.right && heading && (heading.held || Date.now() - heading.at <= HEADING_FRESH_MS);
-        if (stopped || speed === 'instant' || !(speed > 0) || !walking || !entity || !Number.isFinite(entity.yaw)) return putBack();
+        const walking = asked.forward && !asked.back && !asked.left && !asked.right && heading && (heading.held || ticks - heading.tick <= HEADING_FRESH_TICKS);
+        if (stopped || speed === 'instant' || !(speed > 0) || !walking || !entity || !Number.isFinite(entity.yaw)) return putBack({ ticking });
         const keys = keysToward(angleBetween(entity.yaw, heading.yaw));
-        if (keys.forward && !keys.left && !keys.right) return putBack();
+        const jumps = Boolean(asked.jump) && !heading.held && entity.onGround && !entity.isInWater;
+        const faces = keys.forward && !keys.left && !keys.right;
+        if (faces && !(jumps && holds.sneaked)) return putBack({ ticking });
         steering = true;
-        const wait = Boolean(asked.jump) && !heading.held && entity.onGround && !entity.isInWater;
-        for (const control of ['forward', 'back', 'left', 'right']) press(control, !wait && keys[control]);
-        press('sprint', !wait && Boolean(asked.sprint) && keys.forward);
-        if (wait) {
+        for (const control of ['forward', 'back', 'left', 'right']) press(control, !jumps && keys[control]);
+        press('sprint', !jumps && Boolean(asked.sprint) && keys.forward);
+        if (jumps) {
             // Asking for the jump also queued one, so both are taken back.
             press('jump', false);
             bot.jumpQueued = false;
-        } else if (jumpWaits) press('jump', Boolean(asked.jump));
-        jumpWaits = wait;
+        } else press('jump', Boolean(asked.jump));
+        jumpWaits = jumps;
     };
-    if (ticks) ctx.listen(bot, 'physicsTick', steer);
-    // After the keys are steered: the keys it reads are the ones the next move is made with.
-    if (ticks) ctx.listen(bot, 'physicsTick', guardEdge);
+    // The holds after the keys are steered: the keys they read are the ones the next move is made with.
+    if (hearsTicks) ctx.listen(bot, 'physicsTick', () => { steer({ ticking: true }); ticks++; holds.tick(); });
+
+    /** Every look goes straight through from now on, and the keys are as they were asked for. */
+    const stop = () => {
+        if (stopped) return;
+        stopped = true;
+        if (canPress()) putBack({ ticking: true });
+        holds.stop();
+    };
+    // Taken off in the middle of a hold, the module leaves no key down that nobody asked for.
+    ctx.own(stop);
 
     return {
         /**
@@ -276,12 +228,7 @@ export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => s
          * for a move that walks without the pathfinder, as a reflex backing away while it turns to run does.
          * Held until called with null, or until the pathfinder walks somewhere and looks its own way.
          */
-        walkToward(yaw) { heading = Number.isFinite(yaw) ? { yaw, at: Date.now(), held: true } : null; },
-        /** Every look goes straight through from now on, and the keys are as they were asked for. */
-        stop() {
-            stopped = true;
-            letGo({ now: true });
-            if (canPress()) { holdLip(false); putBack(); }
-        },
+        walkToward(yaw) { heading = Number.isFinite(yaw) ? { yaw, tick: ticks, held: true } : null; },
+        stop,
     };
 }

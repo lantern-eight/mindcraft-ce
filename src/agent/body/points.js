@@ -49,6 +49,8 @@ export const DIG = ofBot('dig', 'dig', 'Breaks a block', ['protect', 'reach', 'a
  *   (good-neighbor rules). It is the outermost band, and answers at once: a refusal is thrown at the call, before
  *   anything is weighed or done. Good-neighbor rules also note here the cells the pathfinder sets out to fill,
  *   as it asks: its blocks are its own to take down again.
+ * - `stand`: a placement begun while the bot holds itself at an edge goes out sneaking (fair play's holds.js). It is
+ *   outside `reach`, so what it waits for is over when the reach is weighed.
  * - `reach`: as for a dig.
  *
  * This and the two below answer at once (they are sync pipelines over mineflayer's async methods: a call hands
@@ -57,16 +59,24 @@ export const DIG = ofBot('dig', 'dig', 'Breaks a block', ['protect', 'reach', 'a
  * it ends the caller there, with the reason. A band that waits on something (fair play's look before a click)
  * answers with a promise, as the method does.
  */
-export const PLACE_BLOCK = ofBot('place_block', 'placeBlock', 'Places a block against another', ['protect', 'reach'], { sync: true });
+export const PLACE_BLOCK = ofBot('place_block', 'placeBlock', 'Places a block against another', ['protect', 'stand', 'reach'], { sync: true });
 /** `bot._placeBlockWithOptions(referenceBlock, faceVector, options)`: what placeBlock is built on. Bands as for placeBlock. */
-export const PLACE_BLOCK_WITH_OPTIONS = ofBot('place_block_with_options', '_placeBlockWithOptions', 'Places a block against another, with options', ['protect', 'reach'], { sync: true });
+export const PLACE_BLOCK_WITH_OPTIONS = ofBot('place_block_with_options', '_placeBlockWithOptions', 'Places a block against another, with options', ['protect', 'stand', 'reach'], { sync: true });
+/**
+ * `bot._genericPlace(referenceBlock, faceVector, options)`: the click every placement comes down to, which is done
+ * once it is sent; what a placement does after it only waits for the server's word.
+ * - `stand`: the placement's click is out, so the bot need not go on sneaking for it (fair play's holds.js).
+ */
+export const GENERIC_PLACE = ofBot('generic_place', '_genericPlace', 'Sends the click of a placement', ['stand']);
 /**
  * `bot.activateBlock(block)`: a click on a block (a door, a lever, a bed). `protect` and `reach` as for placeBlock.
+ * - `stand`: sneaking changes what a click does, so one waits until a bot that holds itself at an edge has come to a
+ *   stop and stands up (fair play's holds.js).
  * - `route`: the clicks a walk makes on the gates and doors it goes through (good-neighbor rules): a click that
  *   would shut one already shut, or one someone stands in, is passed over. It is the innermost band, so a click
  *   refused is never weighed. Which gates the bot opened, good neighbor learns by observing this pipeline.
  */
-export const ACTIVATE_BLOCK = ofBot('activate_block', 'activateBlock', 'Uses a block', ['protect', 'reach', 'route'], { sync: true });
+export const ACTIVATE_BLOCK = ofBot('activate_block', 'activateBlock', 'Uses a block', ['protect', 'stand', 'reach', 'route'], { sync: true });
 /**
  * `bot.activateItem(offHand)`: the item in the hand used where the bot looks (a bucket emptied, a flint and steel
  * struck at nothing in reach), or held in use (a bow drawn, a shield raised in the off hand, a meal). Not async in
@@ -147,10 +157,12 @@ export const CHASE = definePipeline({
     name: 'chase', about: 'Sets the combat plugin on a mob', bands: ['protect'], sync: true,
     method: { of: agent => agent.bot?.pvp, name: 'attack', at: 'firstSpawn' },
 });
-/** `bot.activateEntity(entity)`. `reach`: as for a hit. */
-export const ACTIVATE_ENTITY = ofBot('activate_entity', 'activateEntity', 'Uses a mob', ['reach']);
-/** `bot.useOn(entity)`. `reach`: as for a hit. */
-export const USE_ON = ofBot('use_on', 'useOn', 'Uses the held item on a mob', ['reach']);
+/** `bot.activateEntity(entity)`. `stand` as for a click on a block, `reach` as for a hit. */
+export const ACTIVATE_ENTITY = ofBot('activate_entity', 'activateEntity', 'Uses a mob', ['stand', 'reach']);
+/** `bot.activateEntityAt(entity, position)`: a click on one spot of a mob. `stand` as for a click on a block. */
+export const ACTIVATE_ENTITY_AT = ofBot('activate_entity_at', 'activateEntityAt', 'Uses a mob at a spot on it', ['stand']);
+/** `bot.useOn(entity)`. `stand` as for a click on a block, `reach` as for a hit. */
+export const USE_ON = ofBot('use_on', 'useOn', 'Uses the held item on a mob', ['stand', 'reach']);
 
 // ---- Legs ----
 
