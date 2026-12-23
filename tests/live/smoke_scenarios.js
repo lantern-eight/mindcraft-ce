@@ -13,7 +13,7 @@
 // so the first that fails ends the run, and its line says what is broken:
 //   joining; game data; seeing blocks; chat out and back; walking ten blocks; digging by hand; picking up;
 //   placing; a block put back where one was dug; a chest, and one that can't open; crafting, and crafting with what was
-//   crafted.
+//   crafted; a shield put in the off-hand and taken out again; standing on scaffolding.
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import pathfinderPlugin from 'mineflayer-pathfinder';
@@ -228,6 +228,36 @@ try {
         assert.equal(count('crafting_table'), 1);
         assert.equal(count('oak_planks'), 0);
         return { inventory: names() };
+    });
+
+    await step('the bot puts a shield in its off-hand and takes it out again', async () => {
+        await cmd(`give ${NAME} shield 1`);
+        await delay(900);
+        const offHand = () => bot.inventory.slots[bot.getEquipmentDestSlot('off-hand')]?.name ?? null;
+        const shield = () => bot.inventory.items().find(item => item.name === 'shield');
+        await bot.equip(shield(), 'off-hand');
+        await delay(500);
+        assert.equal(offHand(), 'shield');
+        await bot.unequip('off-hand');
+        await delay(500);
+        assert.equal(offHand(), null);
+        // And it is the same shield to the server: it goes back in.
+        await bot.equip(shield(), 'off-hand');
+        await delay(500);
+        assert.equal(offHand(), 'shield');
+    });
+
+    await step('the bot stands still on top of scaffolding', async () => {
+        const top = at(12, 3, -2);
+        for (let dy = 0; dy < 3; dy++) await cmd(`setblock ${xyz(at(12, dy, -2))} scaffolding`);
+        await cmd(`tp ${NAME} ${top.x + 0.5} ${top.y} ${top.z + 0.5}`);
+        await delay(2000);
+        const heights = new Set();
+        const watch = () => heights.add(bot.entity.position.y.toFixed(3));
+        bot.on('physicsTick', watch);
+        await delay(2000);
+        bot.removeListener('physicsTick', watch);
+        assert.deepEqual([...heights], [top.y.toFixed(3)], 'where its feet were, tick by tick');
     });
 
     console.log(JSON.stringify(summary()));

@@ -18,6 +18,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   Edition and 5 on Bedrock, whatever it was told meanwhile. It now lets go at once, and on Java gives up by itself after
   4 seconds. Part of Mindcraft-CE's mineflayer patch was missing here, and with it the bot can now take from a chest
   with no empty slot, as much as fits on a stack it holds.
+- **On Bedrock Edition the bot can bake a cake.** The server refused it, and a block of honey too: both give something back
+  (the three buckets, the four bottles), which the bot didn't ask for. It also took a pair of leggings for the egg, which
+  has its name in theirs. The fixes are in the mineflayer fork.
+- **On Bedrock Edition the bot stands on scaffolding.** It sank into it and was put back on top by the server, three times
+  a second. Sneaking, it now climbs down through it. The fix is in the physics library's fork.
+- **On Bedrock Edition the bot can take a shield, or whatever else it holds there, out of its off-hand.** The server
+  refused every try.
 - **A stopped bot leaves a Bedrock Edition server at once.** The process ended without a word to the server, which went on
   showing the player for some 15 seconds and turned the bot away when it was started again in that time.
 - **On Bedrock Edition the bot crafts from mixed kinds where a recipe takes any of a kind.** With a brown and a red
