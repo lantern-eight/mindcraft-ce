@@ -71,7 +71,7 @@ function setup(t, script = []) {
     bot.on('action_start', ({ action }) => labels.push(action));
     const agent = {
         name: 'Bot', bot, shut_up: true, blocked_actions: [], task: {},
-        prompter: { profile: { cartography_enabled: true }, getInitModes: () => null },
+        prompter: { profile: { cartography_enabled: true, topography_routing: true }, getInitModes: () => null },
         clearBotLogs() { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt() { bot.interrupt_code = true; stopLeg?.(); },
         isIdle() { return !agent.actions.executing; },

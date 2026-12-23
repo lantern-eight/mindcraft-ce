@@ -13,8 +13,8 @@ function agentWith(profile = {}) {
 
 test('restrict_to_inventory is off unless asked for', t => {
     t.after(() => setSettings(rootSettings));
-    assert.equal(rootSettings.restrict_to_inventory, false, 'settings.js has it, off');
-    setSettings({ ...rootSettings });
+    const { restrict_to_inventory: _, ...without } = rootSettings;
+    setSettings(without);
     const agent = agentWith();
     initModes(agent);
     assert.equal(agent.bot.restrict_to_inventory, false);

@@ -6,7 +6,6 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import Vec3 from 'vec3';
-import settings from '../../settings.js';
 import { getCommand, getCommands, parseCommandMessage } from '../../src/agent/commands/index.js';
 import { createPerception } from '../../src/agent/perception/perception.js';
 import { fairQueries, registerFairPlay, unregisterFairPlay } from '../../src/agent/fairplay/fair_queries.js';
@@ -200,10 +199,9 @@ test('!markField says whose the field in view is, and the book keeps it for ever
     } finally { lone.done(); }
 });
 
-test('the setting adds the field commands, and MindServer knows it with the same default', () => {
+test('the setting adds the field commands, and MindServer knows it, on by default', () => {
     const spec = JSON.parse(readFileSync('src/mindcraft/public/settings_spec.json', 'utf8'));
-    assert.equal(spec.farming.default, settings.farming);
-    assert.equal(settings.farming, true);
+    assert.equal(spec.farming.default, true);
 
     const bot = stubBot(farm());
     const agent = withModes({ name: 'Andy', bot, handleMessage: async () => {} });

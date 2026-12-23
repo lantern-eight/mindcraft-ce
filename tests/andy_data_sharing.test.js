@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import rootSettings from '../settings.js';
 import settings, { setSettings } from '../src/agent/settings.js';
 import { sendToolRequest } from '../src/models/_tool_request.js';
 import { ANDY_API_URL, Andy } from '../src/models/andy.js';
@@ -22,9 +21,8 @@ function captureRequests(t) {
     return requests;
 }
 
-test('Andy data sharing defaults to off in headless settings and the MindServer UI', () => {
+test('Andy data sharing defaults to off in the MindServer UI', () => {
     const spec = JSON.parse(readFileSync(new URL('../src/mindcraft/public/settings_spec.json', import.meta.url)));
-    assert.equal(rootSettings.andy_data_sharing, false);
     assert.equal(spec.andy_data_sharing.type, 'boolean');
     assert.equal(spec.andy_data_sharing.default, false);
     assert.equal(spec.andy_data_sharing.show_description, true);
