@@ -165,6 +165,28 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
         }
         return null;
     }
+    /**
+     * Is the way straight to a target open ground the bot remembers all of, short enough to plan in one go?
+     *
+     * Then it needs no way it walked before. Every column of the line has to be known, from the bot to where it is
+     * near enough: ground it saw the top of, with nothing it remembers at head height over it, a step up or down from
+     * one to the next at most. A wall, a drop, water or ground it never saw between them leaves the trail its say.
+     */
+    function openWay(from, target) {
+        if (!blocksWay || !memory.cells) return false;
+        const flat = Math.hypot(target.x - from.x, target.z - from.z);
+        if (dist(from, target) > hopReach + target.range) return false;
+        const open = (x, y, z) => { const name = memory.cells.read(x, y, z); return name === null ? memory.cells.seenOpen(x, y, z, 1) : !blocksWay(name); };
+        let level = Math.floor(from.y + 0.2);
+        for (let walked = 0.5; walked <= flat - Math.max(target.range, 0.5); walked += 0.5) {
+            const x = Math.floor(from.x + (target.x - from.x) * (walked / flat));
+            const z = Math.floor(from.z + (target.z - from.z) * (walked / flat));
+            const stand = [level, level + 1, level - 1].find(y => solidAt(x, y - 1, z) && open(x, y, z) && !solidAt(x, y + 1, z));
+            if (stand === undefined) return false;
+            level = stand;
+        }
+        return Math.abs(level - Math.floor(target.y)) <= 1;
+    }
     // A remembered block that stands in the way.
     function solidAt(x, y, z) {
         const name = memory.cells.read(x, y, z);
@@ -379,6 +401,9 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
         async follow(target, { say = () => {} } = {}) {
             if (busy) return NOT_FOLLOWED('busy');
             const goal = { range: 0, ...target };
+            // Over open ground it can see straight across, the bot just walks there. The nearest spot on the trail that
+            // counts as being there may lie behind it.
+            if (openWay(legs.position(), goal)) return NOT_FOLLOWED('open ground all the way');
             let noDigging = false;
             // Once a way turns out to be blocked by someone's block, the rest of the trip digs nothing. Said
             // once, with what the player can do about it.

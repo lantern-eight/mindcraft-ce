@@ -128,6 +128,28 @@ try {
         return { text: result.text.trim() };
     });
 
+    await step('told to place blocks a few steps off in the open, the bot walks to each and never first the other way', async () => {
+        await reset();
+        const walk = await act('test:walk', () => skills.goToPosition(bot, 6, 70, 0, 0));
+        assert.equal(walk.status, 'ok', walk.text);
+        // Each spot is just out of reach from the one before: to the side, on past it, and back across.
+        const strays = [];
+        for (const [x, z] of [[6, 5], [6, -4], [0, -4], [1, 4]]) {
+            const spot = new Vec3(x, 70, z), away = () => bot.entity.position.distanceTo(spot);
+            const from = bot.entity.position.clone(), set = away();
+            let farthest = set;
+            const watch = () => { farthest = Math.max(farthest, away()); };
+            bot.on('move', watch);
+            const result = await act('test:place', () => skills.placeBlock(bot, 'dirt', x, 70, z));
+            bot.off('move', watch);
+            assert.equal(result.status, 'ok', result.text);
+            assert.equal(rawName(x, 70, z), 'dirt');
+            strays.push({ spot: [x, z], from: [from.x, from.z].map(n => Number(n.toFixed(1))), away: Number(set.toFixed(1)), stray: Number((farthest - set).toFixed(2)) });
+        }
+        assert.ok(strays.every(s => s.stray < 1), `it went away from the spot first: ${JSON.stringify(strays)}`);
+        return { strays };
+    });
+
     // A bot in its own shelter, told to put a block down where it stands: it steps aside on foot, or says it can't.
     await step('told to put a chest where it stands in a shelter with no room to spare, the bot steps aside and leaves the walls whole', async () => {
         const walls = [];

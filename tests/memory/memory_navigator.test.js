@@ -309,6 +309,47 @@ test('one trip at a time: a hop never starts another trip', async () => {
     assert.equal((await first).reached, 'end');
 });
 
+/** Open flat ground the bot has seen all of: grass at 63, looked down on from eye height. */
+function flatGround(cells, { from = -10, to = 30 } = {}) {
+    for (let x = from; x <= to; x++) for (let z = from; z <= to; z++) {
+        cells.write(x, 63, z, 'grass_block');
+        cells.sawEmpty(x, 64, z, 65);
+    }
+}
+
+test('a spot a few steps ahead over open ground the bot sees is walked to, not reached back along the trail', async () => {
+    // The bot walked east and stopped. Its next errand is just out of reach (a block to place, say, from four
+    // blocks away), over open ground. A crumb behind the bot is near enough to it to count as being there.
+    const memory = laid([at(0.5, 0.5), at(10.5, 0.5)]);
+    memory.cells = createCells();
+    flatGround(memory.cells);
+    const blocksWay = name => name === 'dirt' || name === 'grass_block';
+    for (const target of [at(11, 5), at(11, -5), at(13, 4)]) {
+        const body = legs(at(10.5, 0.5));
+        const result = await createNavigator({ memory, legs: body, blocksWay }).follow({ ...target, range: 4 });
+        assert.deepEqual(body.walked, [], `${JSON.stringify(target)}: it walked nowhere first`);
+        assert.equal(result.followed, false);
+    }
+});
+
+test('a near spot past a wall, a drop or ground the bot never saw is still reached by the way it knows', async () => {
+    // Round three sides of a square: the end is four blocks from where the bot stands, and 44 on foot.
+    const between = { wall: cells => { for (let x = -5; x <= 15; x++) for (const y of [64, 65]) cells.write(x, y, 2, 'dirt'); },
+        trench: cells => { for (let x = -5; x <= 15; x++) cells.write(x, 63, 2, 'air'); },
+        unseen: null };
+    const blocksWay = name => name === 'dirt' || name === 'grass_block';
+    for (const [what, change] of Object.entries(between)) {
+        const memory = laid([at(0.5, 0.5), at(20.5, 0.5), at(20.5, 4.5), at(0.5, 4.5)]);
+        memory.cells = createCells();
+        if (change) { flatGround(memory.cells); change(memory.cells); }
+        const across = crossesZ(2.5, -5, 16);
+        const body = legs(stand(memory, at(0.5, 0.5)), { open: (a, b) => !across(a, b) });
+        const result = await createNavigator({ memory, legs: body, blocksWay }).follow({ x: 0, y: 64, z: 4, range: 0 });
+        assert.equal(result.reached, 'end', `${what}: ${JSON.stringify(result)}`);
+        assert.ok(body.walked.length > 1, `${what}: walked round`);
+    }
+});
+
 test('a crumb close to the target but behind a wall the bot remembers is not a way there', async () => {
     // The bot walked one arm of a corridor and round the corner. The target is at the far end of the
     // other arm, which it has not walked: straight ahead, and two blocks from where it started, through
