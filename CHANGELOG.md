@@ -14,6 +14,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A new building that comes into view a piece at a time is noticed whole.** When a wall's upper rows were seen a moment
   before its lowest one, world memory told only part of it and didn't mark the rest as someone's, which is what keeps
   the bot from breaking a wall of dirt or stone.
+- **"Stop" ends the wait for a chest, a furnace or a table that doesn't open.** The bot waited up to 20 seconds on Java
+  Edition and 5 on Bedrock, whatever it was told meanwhile. It now lets go at once, and on Java gives up by itself after
+  4 seconds. Part of Mindcraft-CE's mineflayer patch was missing here, and with it the bot can now take from a chest
+  with no empty slot, as much as fits on a stack it holds.
 - **On Bedrock Edition the bot crafts from mixed kinds where a recipe takes any of a kind.** With a brown and a red
   mushroom it said it hadn't enough for a stew, and with three oak planks and three birch ones it made one wooden
   pickaxe of the two asked for: such a recipe was counted against one kind alone.

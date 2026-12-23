@@ -39,7 +39,8 @@ const OPEN_TIMEOUT_MS = 5000;
  * wraps `bot.openBlock` to note what was in a chest, and that one wrapper has to see every way in.
  *
  * Only the latest open waits for a window: an older one that is still waiting gives way, instead of
- * taking the window the newer one opened and handing it to a caller that gave up on it.
+ * taking the window the newer one opened and handing it to a caller that gave up on it. And as on Java,
+ * `bot.cancelWindowOpen()` ends the wait at once: a server that won't open a chest says nothing.
  */
 function chestsLikeJava(bot) {
     if (typeof bot.openContainer !== 'function') return; // an adapter without containers: nothing to shape
@@ -55,12 +56,15 @@ function chestsLikeJava(bot) {
     };
 
     let latest = 0; // the open asked for last
+    let calledOff = 0; // the last one that was called off
+    bot.cancelWindowOpen = () => { calledOff = latest; };
     async function openAndWait(block) {
         const ticket = ++latest;
         const before = bot.currentWindow;
         click(block);
         const deadline = Date.now() + OPEN_TIMEOUT_MS;
         while (Date.now() < deadline) {
+            if (ticket <= calledOff) throw new Error(`The wait for the ${block?.name ?? 'container'} to open was called off`);
             if (ticket !== latest) throw new Error(`Something else was opened while waiting for the ${block?.name ?? 'container'}`);
             const window = bot.currentWindow;
             if (window && window !== before) return withHands(window);

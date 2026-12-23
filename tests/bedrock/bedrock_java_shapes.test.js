@@ -33,6 +33,19 @@ function adapterBot({ opens = true, ignoredClicks = 0 } = {}) {
     return { bot, calls };
 }
 
+test('a wait for a chest is called off at once, as on Java, and the next open waits as ever', async () => {
+    // The agent calls it off when an action is stopped: a server that won't open a chest says nothing.
+    const { bot } = adapterBot({ opens: false });
+    const started = Date.now();
+    const open = bot.openContainer({ name: 'chest' });
+    setTimeout(() => bot.cancelWindowOpen(), 60);
+    await assert.rejects(open, /called off/);
+    assert.ok(Date.now() - started < 1000, `it took ${Date.now() - started} ms`);
+    bot.cancelWindowOpen(); // with nothing waiting it does nothing
+    setTimeout(() => { bot.currentWindow = {}; }, 60);
+    assert.equal(await bot.openContainer({ name: 'chest' }), bot.currentWindow);
+});
+
 test('opening a chest hands back the window, with deposit, withdraw and close on it', async () => {
     const { bot, calls } = adapterBot();
     const chest = await bot.openContainer({ name: 'chest' });

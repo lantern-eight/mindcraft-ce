@@ -12,7 +12,8 @@
 // It is the first script of each suite and takes about half a minute. Each step leans on the ones before it,
 // so the first that fails ends the run, and its line says what is broken:
 //   joining; game data; seeing blocks; chat out and back; walking ten blocks; digging by hand; picking up;
-//   placing; a block put back where one was dug; a chest; crafting, and crafting with what was crafted.
+//   placing; a block put back where one was dug; a chest, and one that can't open; crafting, and crafting with what was
+//   crafted.
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import pathfinderPlugin from 'mineflayer-pathfinder';
@@ -190,6 +191,20 @@ try {
         // inventory up to date as a window closes.
         assert.equal(count('cobblestone'), 2, 'the other two are in the bag');
         return { inChest: 6, carried: 2 };
+    });
+
+    await step('the wait for a chest that can\'t open is called off at once', async () => {
+        // A chest with a block on it opens for nobody, and the server says nothing of it. The agent calls the wait
+        // off when it is told to stop.
+        await cmd(`setblock ${xyz(at(9, 1, 2))} stone`);
+        await delay(900);
+        const started = Date.now();
+        setTimeout(() => bot.cancelWindowOpen(), 1000);
+        await assert.rejects(bot.openContainer(bot.blockAt(at(9, 0, 2))), /called off/);
+        const tookMs = Date.now() - started;
+        assert.ok(tookMs < 2000, `it took ${tookMs} ms`);
+        await cmd(`setblock ${xyz(at(9, 1, 2))} air`);
+        return { tookMs };
     });
 
     await step('the bot crafts in its own grid', async () => {

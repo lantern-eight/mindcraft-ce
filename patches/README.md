@@ -71,10 +71,6 @@ window snapshots instead of waiting for a result-slot change that the server
 may not send. Inventory-grid crafts also confirm the final put-away click,
 just as crafting-table crafts do. Original errors retain their stack traces.
 
-Each window keeps its own state id, as the vanilla client does. With one id for
-all of them, the player inventory's updates replaced an open chest's or crafting
-table's id, and every click in it was answered with a resync that undid it.
-
 The wait for a window to open is `bot.windowOpenTimeout` (4 seconds, from 20) and
 `bot.cancelWindowOpen()` ends it at once: a server that won't open a window says
 nothing, and the action that asked for it couldn't be stopped while it waited.
@@ -87,10 +83,14 @@ ownership of the bot.
 
 Digging waits for the server's block update after sending finish-digging. It no
 longer writes speculative air locally, which could resolve collection before the
-server broke the block. The update that ends a dig is air, or any other block
-with no collision box in place of the one dug: broken ice over water, and a
-broken waterlogged block, leave water. A missing confirmation rejects after five
-seconds; interruption removes the block listener and settles the pending dig.
+server broke the block. A missing confirmation rejects after five seconds;
+interruption removes the block listener and settles the pending dig.
+
+`package.json` pins this fork's own mineflayer (`lantern-eight/mineflayer`), which
+already does two things Mindcraft-CE's patch does, so they are not in the patch here:
+each window keeps its own state id, and a dig also ends when its block turns to water.
+A third is left out because the Prismarine-block patch below covers it: a block whose
+material is `incorrect_for_wooden_tool` is dug at its tool's speed.
 
 ## Prismarine-block 1.23.0
 
