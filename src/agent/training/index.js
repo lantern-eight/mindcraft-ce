@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
-// Training traces, the module's public face. docs/training-traces.md describes what a trace holds.
-export { installTrainingTraces } from './install.js';
+// Training traces, as a module of the agent (src/agent/modules.js), and the module's public face: what reads a
+// run back, rates it or sets its scenario. docs/training-traces.md describes what a trace holds.
+export { training as default, installTrainingTraces } from './install.js';
 export { TraceRecorder, SCHEMA, runId, scrubber, withoutSecretFields } from './recorder.js';
 export { Traces } from './traces.js';
 export { BUILT_IN_RULES, hostOf, labelAddress, trainingUseOf, ruleProblem } from './provider_rules.js';

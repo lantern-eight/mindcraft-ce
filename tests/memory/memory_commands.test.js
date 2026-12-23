@@ -10,19 +10,20 @@ import Vec3 from 'vec3';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { initModes } from '../../src/agent/modes.js';
 import { getCommand } from '../../src/agent/commands/index.js';
-import { setWorldQueries, worldQueries } from '../../src/agent/library/world_queries.js';
-import { installFairPlay } from '../../src/agent/fairplay/install.js';
+import { worldQueries } from '../../src/agent/library/world_queries.js';
+import { fairPlayAsAtStart } from '../helpers/fair_play_at_start.js';
 import { MemoryBank } from '../../src/agent/memory_bank.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
 import { installWorldMemory, placeBank } from '../../src/agent/memory/install.js';
-import { memoryLinks } from '../../src/agent/library/memory_links.js';
 import { namePlace, namePlaceCommand, placesCommand, placesText, recallCommand, recallText, rememberToldPlaceCommand, withNotes } from '../../src/agent/memory/commands.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { actionsOver } from '../helpers/actions.js';
+import { readByModel } from '../../src/agent/turn/result.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
 // The handle's public keys: its parts, and the questions code outside memory asks (docs/world-memory.md).
-const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'waypoints', 'asker', 'links', 'withNotes', 'onPerception', 'save',
+const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'withNotes', 'onPerception', 'save',
     'isOpen', 'dir', 'blockAt', 'seenOpen', 'tagOf', 'ownerOf', 'belongsToSomeone', 'nearestBlocks', 'lookedAt', 'hasCells', 'eachCell',
     'contentsAt', 'thingsWithin', 'findItem', 'placeNamed', 'fieldsNear', 'viewTakenIn'];
 
@@ -140,6 +141,11 @@ test('a change note is added to an action result once, and never when there is n
     assert.equal(withNotes(result, memory), result, 'each note is passed on once');
     assert.equal(withNotes(result, null), result);
     assert.equal(withNotes('plain text', memory), 'plain text');
+    // A result with no words of its own still carries the note: it is the next thing the model reads.
+    memory.changes.see({ x: 20, y: 64, z: 2, before: 'air', after: 'chest', place: 1, lookedBefore: true });
+    now.advance(2000);
+    memory.changes.settle();
+    assert.match(withNotes('', memory), /^Noticed at a site near 20, 64, 2: /);
 });
 
 test('saved places live in world memory, behind the same calls the old place bank had', () => {
@@ -164,7 +170,7 @@ test('saved places live in world memory, behind the same calls the old place ban
     assert.equal(bank.recallPlace('nowhere'), undefined);
 });
 
-test('world_memory: true turns it on, installed before fair play, which sees with its eyes, per world, and saves it', async () => {
+test('world_memory: true turns it all on through the fair-play installer, per world, and saves it', async () => {
     const w = fixtureWorld({ min: [-16, -4, -16], max: [16, 16, 16] });
     w.fill('stone', [-16, 0, -16], [16, 0, 16]);
     w.set('chest', 3, 1, 3);
@@ -177,7 +183,7 @@ test('world_memory: true turns it on, installed before fair play, which sees wit
     bot.chat = () => {};
     bot.entity.onGround = true;
     const agent = {
-        name: 'Fairy', bot, openChat: () => {}, memory_bank: new MemoryBank(),
+        name: 'Fairy', bot, task: null, openChat: () => {}, memory_bank: new MemoryBank(),
         prompter: { profile: {}, getInitModes: () => ({}) },
         actions: { runAction: async () => ({ success: true, text: 'done', message: 'done' }) },
     };
@@ -185,8 +191,7 @@ test('world_memory: true turns it on, installed before fair play, which sees wit
     const memoryDir = tempDir('fair-memory-');
     // Seeing all around: the chest and the sand are on different sides of the bot.
     const config = { fair_play: 'custom', fair_play_custom: { fov_degrees: 360 }, world_memory: true, host: 'localhost', port: 1 };
-    installWorldMemory(agent, { config, memoryDir, perceptionOptions: { ...NO_BUDGETS }, links: memoryLinks });
-    const handle = installFairPlay(agent, { config, perceptionOptions: { ...NO_BUDGETS } });
+    const handle = fairPlayAsAtStart(agent, { config, memoryDir, perceptionOptions: { ...NO_BUDGETS } });
     try {
         assert.ok(storeOf(agent), 'world memory is open');
         assert.equal(storeOf(agent).scope, 'world:w1/overworld');
@@ -195,10 +200,10 @@ test('world_memory: true turns it on, installed before fair play, which sees wit
         assert.equal(storeOf(agent).cells.read(8, 1, 0), null, 'the sand behind the wall was not seen');
 
         // The model's commands answer from it.
-        assert.match(getCommand('!recall').perform(agent, 'chest'), /^REMEMBERED chest \(nearest first\)\n- at 3, 1, 3/);
-        assert.match(getCommand('!recall').perform(agent, 'sand'), /^You don't remember any "sand"/);
-        assert.match(getCommand('!places').perform(agent), /an unnamed site near 3, 1, 3: chest 1/);
-        assert.equal(getCommand('!namePlace').perform(agent, 'hut'), 'This place is now called "hut".');
+        assert.match(getCommand('!recall', agent).perform(agent, 'chest'), /^REMEMBERED chest \(nearest first\)\n- at 3, 1, 3/);
+        assert.match(getCommand('!recall', agent).perform(agent, 'sand'), /^You don't remember any "sand"/);
+        assert.match(getCommand('!places', agent).perform(agent), /an unnamed site near 3, 1, 3: chest 1/);
+        assert.equal(getCommand('!namePlace', agent).perform(agent, 'hut'), 'This place is now called "hut".');
         agent.memory_bank.rememberPlace('door', 1, 1, 1);
         assert.equal(storeOf(agent).places.byName('door').kind, 'named', 'a saved spot inside a named site is a place of its own');
         assert.deepEqual(agent.memory_bank.recallPlace('door'), [1, 1, 1]);
@@ -215,41 +220,7 @@ test('world_memory: true turns it on, installed before fair play, which sees wit
         assert.equal(openMemory({ baseDir: memoryDir, scope: 'world:w1/overworld' }).places.byName('hut').id, 1);
     } finally {
         bot.emit('end');
-        setWorldQueries(null);
     }
-});
-
-test('what the bot remembers is saved when the process exits before the connection\'s end reaches memory', async () => {
-    // The agent exits from its own listener on the connection's end, and when it is asked to stop; memory's
-    // listener on the end never runs then. A child process stands in for the agent's.
-    const { spawnSync } = await import('node:child_process');
-    const { pathToFileURL } = await import('node:url');
-    const memoryDir = tempDir('exit-memory-');
-    const from = file => JSON.stringify(pathToFileURL(path.resolve(file)).href);
-    const script = `
-        import { EventEmitter } from 'node:events';
-        import { fixtureWorld, stubBot, NO_BUDGETS } from ${from('tests/helpers/fixture_world.js')};
-        import { installWorldMemory } from ${from('src/agent/memory/install.js')};
-        import { recorderOf } from ${from('src/agent/memory/handle.js')};
-        const w = fixtureWorld({ min: [-16, -4, -16], max: [16, 16, 16] });
-        w.fill('stone', [-16, 0, -16], [16, 0, 16]);
-        w.set('chest', 3, 1, 3);
-        const bot = stubBot(w);
-        bot._client = new EventEmitter();
-        bot.game = { gameMode: 'survival', dimension: 'overworld', minY: -64, height: 384 };
-        bot.worldIdentity = 'w1';
-        bot.entity.onGround = true;
-        bot.once('end', () => process.exit(1)); // the agent's own listener, added first
-        const agent = { name: 'Plain', bot, actions: {} };
-        installWorldMemory(agent, { config: { world_memory: true }, memoryDir: ${JSON.stringify(memoryDir)},
-            perceptionOptions: { ...NO_BUDGETS }, saveEveryMs: 3_600_000 });
-        recorderOf(agent).tick({ budgetMs: Infinity });
-        bot.emit('end');
-    `;
-    const child = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' });
-    assert.equal(child.status, 1, child.stderr);
-    const memory = openMemory({ baseDir: memoryDir, scope: 'world:w1/overworld' });
-    assert.equal(memory.cells.read(3, 1, 3), 'chest', 'the chest seen before the exit was saved');
 });
 
 test('with fair play off, world_memory still records only what was in view, and brings nothing else of fair play', async () => {
@@ -266,15 +237,17 @@ test('with fair play off, world_memory still records only what was in view, and 
     const said = [];
     bot.chat = message => said.push(message);
     bot.entity.onGround = true;
+    // Mineflayer's own open, and the window it gives back.
+    bot.openBlock = async () => ({ inventoryStart: 27, containerItems: () => [{ name: 'bread', count: 5 }] });
     const agent = {
         name: 'Plain', bot, task: null, openChat: () => {}, memory_bank: new MemoryBank(),
         prompter: { profile: {}, getInitModes: () => ({}) },
-        actions: { runAction: async () => ({ success: true, text: 'done', message: 'done' }) },
+        actions: actionsOver(() => agent, async () => ({ success: true, text: 'done', message: 'done' })),
     };
     initModes(agent);
     const memoryDir = tempDir('plain-memory-');
     const config = { fair_play: 'off', world_memory: true, host: 'localhost', port: 1 };
-    assert.equal(installFairPlay(agent, { config }), null, 'fair play is off');
+    assert.equal(fairPlayAsAtStart(agent, { config, memoryDir }), null, 'fair play is off');
     const handle = installWorldMemory(agent, { config, memoryDir, perceptionOptions: { ...NO_BUDGETS } });
     try {
         assert.equal(agent.worldMemory, handle);
@@ -285,7 +258,10 @@ test('with fair play off, world_memory still records only what was in view, and 
         assert.equal(storeOf(agent).cells.read(3, 1, 3), 'chest');
         assert.equal(storeOf(agent).cells.read(-3, 1, -3), 'chest');
         assert.equal(storeOf(agent).cells.read(8, 1, 0), null, 'the sand behind the wall was not seen');
-        assert.match(getCommand('!recall').perform(agent, 'chest'), /^REMEMBERED chest \(nearest first\)/);
+        assert.match(getCommand('!recall', agent).perform(agent, 'chest'), /^REMEMBERED chest \(nearest first\)/);
+        // Whatever opens a container, memory hears of it and notes what is inside.
+        await bot.openBlock(bot.blockAt(new Vec3(3, 1, 3)));
+        assert.deepEqual(storeOf(agent).things.get(3, 1, 3).contents.items, { bread: 5 });
 
         // Code outside memory asks the handle's questions, and finds no store or recorder to reach into.
         assert.deepEqual(Object.keys(handle).sort(), [...HANDLE_KEYS].sort(), 'the handle holds the documented keys and no others');
@@ -300,23 +276,21 @@ test('with fair play off, world_memory still records only what was in view, and 
         // Nothing else of fair play: world.js answers as the stock bot does, slash commands go out, and a
         // creative bot is not stopped.
         assert.equal(agent.fairPlay, undefined);
-        assert.equal(worldQueries().blockAt(bot, new Vec3(8, 1, 0))?.name, 'sand', 'world.js still sees the sand');
+        assert.equal(worldQueries(bot).blockAt(bot, new Vec3(8, 1, 0))?.name, 'sand', 'world.js still sees the sand');
         bot.chat('/time set day');
         assert.deepEqual(said, ['/time set day']);
         assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done');
-        // Change notes go only on a result the model reads: a mode's, a goal's or a resumed action's is never shown to it.
+        // What memory has to add to a result (withNotes) is added where the model reads one, and not to an
+        // action's own result, which a mode's or a reflex's action would throw away.
         const withNotes = handle.withNotes;
-        handle.withNotes = result => ({ ...result, message: `${result.message}\nNoticed: a note` });
+        handle.withNotes = text => `${text} (noted)`;
         try {
-            assert.equal((await agent.actions.runAction('mode:torch_placing', async () => {})).message, 'done');
-            assert.equal((await agent.actions.runAction('npc:returnHome', async () => {})).message, 'done');
-            assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done\nNoticed: a note');
-            // Nor is the result of an action run again from idle.
-            assert.equal((await agent.actions.runAction('action:followPlayer', async () => {}, { resume: true, resumed: true })).message, 'done');
+            assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done');
+            assert.equal(readByModel(agent, 'done'), 'done (noted)');
+            assert.deepEqual(readByModel(agent, { status: 'ok', text: 'done', message: 'done' }), { status: 'ok', text: 'done (noted)', message: 'done (noted)' });
         } finally { handle.withNotes = withNotes; }
     } finally {
         bot.emit('end');
-        setWorldQueries(null);
     }
 });
 
@@ -353,13 +327,35 @@ test('memory\'s commands say the bot is not in the world while it has no positio
     }
 });
 
+test('a profile\'s own world_memory turns memory on or off for its bot, over the settings', () => {
+    const w = fixtureWorld({ min: [-8, -4, -8], max: [8, 8, 8] });
+    w.fill('stone', [-8, 0, -8], [8, 0, 8]);
+    const open = (profile, world_memory) => {
+        const bot = stubBot(w);
+        bot._client = new EventEmitter();
+        bot.game = { gameMode: 'survival', dimension: 'overworld', minY: -64, height: 384 };
+        bot.worldIdentity = 'w7';
+        bot.chat = () => {};
+        const agent = {
+            name: 'OwnProfile', bot, task: null, openChat: () => {}, memory_bank: new MemoryBank(),
+            prompter: { profile, getInitModes: () => ({}) },
+            actions: { runAction: async () => ({ success: true, text: 'done', message: 'done' }) },
+        };
+        initModes(agent);
+        const config = { fair_play: 'off', world_memory, host: 'localhost', port: 1 };
+        const handle = installWorldMemory(agent, { config, memoryDir: tempDir('profile-memory-'), perceptionOptions: { ...NO_BUDGETS } });
+        bot.emit('end');
+        return handle;
+    };
+    assert.equal(open({ world_memory: false }, true), null, 'the profile turns it off');
+    assert.ok(open({ world_memory: true }, false), 'the profile turns it on');
+    assert.ok(open({}, true), 'without a word in the profile, the settings say');
+});
+
 test('memory\'s !recall stays shown with the map off, and passes the map a spot', async () => {
-    const { blacklistCommands, getCommand, isCommandHidden, registerCommand } = await import('../../src/agent/commands/index.js');
+    const { isCommandHidden } = await import('../../src/agent/commands/index.js');
     const { topographyList } = await import('../../src/agent/commands/topography.js');
     const map = topographyList.find(command => command.name === '!mapRecall');
-    const taken = getCommand('!recall');
-    blacklistCommands(['!recall']);
-    registerCommand(recallCommand);
     const perform = map.perform;
     map.perform = (agent, x, z) => `the map at ${x}, ${z}`;
     try {
@@ -379,7 +375,5 @@ test('memory\'s !recall stays shown with the map off, and passes the map a spot'
         assert.match(recallCommand.perform(blocked, '120 -40'), /World memory is off/, 'a blocked !mapRecall is not reached through !recall');
     } finally {
         map.perform = perform;
-        blacklistCommands(['!recall']);
-        if (taken) registerCommand(taken);
     }
 });

@@ -7,7 +7,9 @@ import { Vec3 } from 'vec3';
 import minecraftData from 'minecraft-data';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { isClearPath } from '../../src/agent/library/world.js';
-import { keepPathVerdicts } from '../../src/agent/library/path_verdicts.js';
+import { createPathVerdicts } from '../../src/agent/library/path_verdicts.js';
+import { PATH_VERDICTS } from '../../src/agent/library/points.js';
+import { answer } from '../helpers/slots.js';
 
 const registry = minecraftData(GAME_VERSION);
 function makeBot() {
@@ -33,7 +35,8 @@ test('with no cache, every ask searches', async () => {
 test('a verdict is kept for 3 s, then searched again', async () => {
     const bot = makeBot();
     let t = 0;
-    const cache = keepPathVerdicts(bot, { now: () => t });
+    const cache = createPathVerdicts({ now: () => t });
+    answer(bot, PATH_VERDICTS, cache);
     assert.equal(await isClearPath(bot, zombie()), true);
     bot.answer = 'noPath';
     t = 2900;
@@ -47,7 +50,7 @@ test('a verdict is kept for 3 s, then searched again', async () => {
 
 test('the mob or the bot moving 4 blocks makes the verdict stale', async () => {
     const bot = makeBot();
-    keepPathVerdicts(bot, { now: () => 0 });
+    answer(bot, PATH_VERDICTS, createPathVerdicts({ now: () => 0 }));
     await isClearPath(bot, zombie(5));
     await isClearPath(bot, zombie(8));
     assert.equal(bot.searches, 1, '3 blocks: kept');

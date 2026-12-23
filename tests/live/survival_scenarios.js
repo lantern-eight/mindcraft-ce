@@ -23,7 +23,6 @@
 // The test peeks at raw world data to check; the bot never may.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
@@ -65,15 +64,11 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
-    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
-    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
     const skills = await import('../../src/agent/library/skills.js');
 
     bot = initBot(NAME);
-    // The reflexes on the physics tick, as agent.start installs them right after initBot.
-    (await import('../../src/agent/reflexes.js')).installReflexes(bot);
     bot.on('error', error => console.error('Bot error:', error.message));
     await stage.join(bot);
     const cmd = stage.cmd;
@@ -84,7 +79,6 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
         prompter: { profile: {}, getInitModes: () => defaultModes },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
         openChat: () => {}, handleMessage: (role, text) => messages.push(text),
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
@@ -94,8 +88,9 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    installWorldMemory(agent, { memoryDir: tempDir('survival-memory-'), links: memoryLinks });
-    const fair = installFairPlay(agent);
+    // CE's reflexes on the physics tick, the module a start sets up before fair play.
+    (await import('../../src/agent/tick_reflexes/index.js')).installTickReflexes(agent);
+    const fair = fairPlayAsAtStart(agent, { memoryDir: tempDir('survival-memory-') });
     assert.ok(LIVE_FAIR === 'off' ? !fair : fair, 'fair play installed as asked');
     const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('survival-orders-') });
     assert.ok(reflexes, 'threat reflexes installed');
@@ -345,7 +340,7 @@ try {
     // ~ the liquid, . open, ? unknown), and which cells of the pool the doorway and the corridor beside it count
     // as a place to use the bucket from.
     async function believedRound(Z) {
-        const believed = pos => worldQueries().believedAt(bot, new Vec3(pos.x, pos.y, pos.z));
+        const believed = pos => worldQueries(bot).believedAt(bot, new Vec3(pos.x, pos.y, pos.z));
         const lines = [];
         for (let y = G - 1; y <= G + 2; y++) {
             lines.push(`y ${y}:`);
@@ -411,7 +406,7 @@ try {
         await faceToward(bot, { x: 11.5, y: G - 1, z: Z + 1.5 });
         await delay(2000);
         // The scene needs the bot to know of the pool: wait until it has really seen it from the doorway.
-        const knowsPool = () => new RegExp(liquid).test(worldQueries().believedAt(bot, new Vec3(11, G - 1, Z + 1))?.name ?? '');
+        const knowsPool = () => new RegExp(liquid).test(worldQueries(bot).believedAt(bot, new Vec3(11, G - 1, Z + 1))?.name ?? '');
         await waitFor(knowsPool, 8000, () => 'the bot never saw the pool from the doorway').catch(async error => {
             await faceToward(bot, { x: 11.5, y: G - 1, z: Z + 1.5 });
             await waitFor(knowsPool, 4000, () => error.message);
@@ -615,7 +610,7 @@ try {
         const off = () => Math.hypot(bot.entity.position.x - 15.5, bot.entity.position.z - (Z + 4.5));
         await delay(600);
         // what the bot knows of the cells over its head, for a failure: the icicle is out of its view there
-        const overhead = () => [1, 2, 3, 4, 5].map(dy => { const b = worldQueries().believedAt(bot, new Vec3(15, G + dy, Z + 4)); return b ? `${b.name}${b.rememberedAt === undefined ? '' : '(remembered)'}` : 'unknown'; }).join(' ');
+        const overhead = () => [1, 2, 3, 4, 5].map(dy => { const b = worldQueries(bot).believedAt(bot, new Vec3(15, G + dy, Z + 4)); return b ? `${b.name}${b.rememberedAt === undefined ? '' : '(remembered)'}` : 'unknown'; }).join(' ');
         await waitFor(() => off() >= 1.5 && !agent.actions.executing, 15000, () => `still ${round1(off())} from under it, over its head ${overhead()}, lit ${JSON.stringify(litIcicleOver(bot))}, idle ${agent.isIdle()}, the torch ${rawName(13, G, Z + 4)}, said ${JSON.stringify(said)}: ${bot.modes.behavior_log.trim().split('\n').slice(-3).join(' | ')}`);
         const outcome = { held, lit, told: { placed, at: rawName(13, G, Z + 4), said }, steppedOut: { off: round1(off()), log: bot.modes.behavior_log.trim().split('\n').slice(-2) } };
         await after();

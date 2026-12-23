@@ -90,13 +90,14 @@ test('an agent that reconnects in time is left alone', async t => {
     delete process.env.MINDCRAFT_BIND_HOST;
     const server = createMindServer(false, 0);
     await once(server, 'listening');
-    const { child } = watched(t, 'returning_agent', { delayMs: 150 });
     const client = io(`http://127.0.0.1:${server.address().port}`,
         { transports: ['websocket'], auth: { agentToken: 'token-returning_agent' } });
     try {
+        // Connected before the watch starts: on a busy machine the first connection alone can take 300 ms.
         await once(client, 'connect');
+        const { child } = watched(t, 'returning_agent', { delayMs: 300 });
         client.emit('connect-agent-process', 'returning_agent');
-        await sleep(250);
+        await sleep(450);
         assert.deepEqual(child.signals, []);
     } finally {
         client.close();

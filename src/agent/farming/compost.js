@@ -71,7 +71,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
  * @param {(ms: number) => Promise<void>} [deps.sleep]
  * @param {Function} [deps.lookAround] - looks round when nothing is in view (library/search_look.js)
  */
-export function composting({ world: w = world, skills: s = skills, blockAt = (bot, pos) => worldQueries().blockAt(bot, pos),
+export function composting({ world: w = world, skills: s = skills, blockAt = (bot, pos) => worldQueries(bot).blockAt(bot, pos),
     sleep: wait = sleep, lookAround = lookBeforeSearch } = {}) {
     const countOf = (bot, name) => w.getInventoryCounts(bot)[name] ?? 0;
     const stopped = bot => Boolean(bot.interrupt_code);

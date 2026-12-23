@@ -3,6 +3,8 @@ import * as mc from '../../utils/mcdata.js';
 import { getCommandDocs } from './index.js';
 import convoManager from '../conversation.js';
 import { load } from 'cheerio';
+import { ask } from '../framework/index.js';
+import { HEARING } from '../perception/points.js';
 import { Vec3 } from 'vec3';
 import { worldQueries } from '../library/world_queries.js';
 
@@ -151,9 +153,9 @@ export const queryList = [
         },
         perform: function (agent, x, y, z) {
             const pos = new Vec3(x, y, z);
-            const block = worldQueries().believedAt(agent.bot, pos);
+            const block = worldQueries(agent.bot).believedAt(agent.bot, pos);
             if (!block) {
-                const why = worldQueries().whyNoBlock(agent.bot, pos);
+                const why = worldQueries(agent.bot).whyNoBlock(agent.bot, pos);
                 return pad(why === 'unseen'
                     ? `The block at (${x}, ${y}, ${z}) has not been seen.`
                     : `The block at (${x}, ${y}, ${z}) is too far away to read.`);
@@ -244,7 +246,7 @@ export const queryList = [
             }
 
             // Fair play: sounds the bot heard whose source it can't see (direction and rough distance only).
-            for (const line of agent.fairPlay?.heardLines?.() ?? []) {
+            for (const line of ask(agent, HEARING)?.lines() ?? []) {
                 res += `\n- ${line}`;
             }
 

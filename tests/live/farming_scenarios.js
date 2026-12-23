@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live farming scenarios against a real server (no model calls, free to run).
-//   node tests/live/farming_scenarios.js [--edition=java|bedrock] [--port=55942] [--only=<regex>] [--view=all]
+//   node tests/live/farming_scenarios.js [--edition=java|bedrock] [--port=55942] [--only=<regex>] [--repeat=10] [--view=all]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker (stage.js).
 //
@@ -8,15 +8,17 @@
 // scene runs. The bot tends it through fair play and world memory as an agent does. The test peeks at the
 // real blocks to check what happened; the bot never may.
 import assert from 'node:assert/strict';
-import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y, EDITION } from './stage.js';
+import { traceOf } from './trace.js';
+import { failedStep, repeated } from '../helpers/step_repeat.js';
 import { worldQueries } from '../../src/agent/library/world_queries.js';
 import { LIVE_VIEW, faceExactly, fairPlaySettings } from '../helpers/live_view.js';
 import { storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { turnOf } from '../helpers/turn.js';
 
 // What the test reads off the real blocks differently on each edition. A crop's stage is its `age` on Java
 // and its `growth` on Bedrock, where every crop counts it 0 to 7: beetroot too, which Java has ripe at 3. A
@@ -38,22 +40,24 @@ const ONLY = process.argv.find(a => a.startsWith('--only='))?.split('=')[1];
 const step = async (name, fn) => {
     if (ONLY && !new RegExp(ONLY).test(name)) return;
     const started = Date.now();
-    const details = await fn();
+    trace?.start();
+    const details = await repeated(fn).catch(error => {
+        if (trace && error instanceof Error) error.message += trace.text();
+        return failedStep(name, error);
+    });
     const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     results.push(result);
     console.log(JSON.stringify(result));
 };
 
 const stage = await openStage({ port });
-let bot;
+let bot, trace;
 try {
     setSettings({ ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true, farming: true });
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
-    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
-    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { fairLegsOf } = await import('../../src/agent/legs/fair_legs.js');
     const { tendField } = await import('../../src/agent/farming/tend.js');
     const { sowField } = await import('../../src/agent/farming/sow.js');
@@ -63,6 +67,7 @@ try {
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
     await stage.join(bot);
+    trace = traceOf(bot);
     const cmd = stage.cmd;
     const block = stage.block;
     // The blocks the editions name differently, as this one names them: for the console, for the bot when it
@@ -160,8 +165,7 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
         prompter: { profile: {}, getInitModes: () => ({}) },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
-        openChat: () => {}, handleMessage: (source, run) => Promise.resolve(typeof run === 'function' ? run() : undefined),
+        openChat: () => {}, handleMessage: turnOf((source, run) => Promise.resolve(typeof run === 'function' ? run() : undefined)),
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
             bot.interrupt_code = true; bot.stopDigging(); bot.pathfinder.setGoal(null); bot.clearControlStates(); bot.pvp?.stop();
@@ -172,8 +176,7 @@ try {
     function agentIdle() { return !agent.actions?.executing; }
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    installWorldMemory(agent, { memoryDir: tempDir('farming-memory-'), links: memoryLinks });
-    const handle = installFairPlay(agent);
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('farming-memory-') });
     assert.ok(storeOf(agent), 'fair play installed, with world memory');
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 5 });
 
@@ -422,7 +425,7 @@ try {
         // Every drop still on the ground, however far, with the block it is in and the one the bot takes it to be, and
         // where the bot ended.
         const left = () => {
-            const still = items().map(e => { const p = e.position.floored(); return `${e.getDroppedItem?.()?.name ?? '?'} at ${spot(e.position)} in ${raw(p.x, p.y, p.z)?.name}, taken for ${worldQueries().believedAt(bot, p)?.name}`; });
+            const still = items().map(e => { const p = e.position.floored(); return `${e.getDroppedItem?.()?.name ?? '?'} at ${spot(e.position)} in ${raw(p.x, p.y, p.z)?.name}, taken for ${worldQueries(bot).believedAt(bot, p)?.name}`; });
             const b = bot.entity.position;
             return ` drops: ${drops.join('; ')}; collecting took ${took} ms; walks: ${walks.join(' / ') || 'none'}; still lying: ${still.join('; ') || 'nothing'}; the bot at ${b.x.toFixed(1)},${b.y.toFixed(1)},${b.z.toFixed(1)}; ${String(bot.output ?? '').replace(/\n/g, ' | ')}`;
         };
@@ -450,9 +453,9 @@ try {
         // has seen, and the water at its feet is below the screen of one looking straight ahead.
         await bot.lookAt(lay.position, true);
         await delay(500);
-        await act('test:pickup', () => skills.pickupNearbyItems(bot));
+        const fetched = await act('test:pickup', () => skills.pickupNearbyItems(bot));
         const now = items().map(e => `${e.position.x.toFixed(1)},${e.position.y.toFixed(1)},${e.position.z.toFixed(1)}`);
-        assert.equal(have('sugar_cane') - before, 1, `the cane that lay at ${from} reached the bag; still lying: ${now.join('; ') || 'nothing'}; the bot at ${bot.entity.position}: ${bot.output}`);
+        assert.equal(have('sugar_cane') - before, 1, `the cane that lay at ${from} reached the bag; still lying: ${now.join('; ') || 'nothing'}; the bot at ${bot.entity.position}: ${String(fetched.text ?? '').trim()}`);
         return { from };
     });
 
@@ -551,7 +554,7 @@ try {
             assert.equal(have('wheat'), 0, refusedText);
             // A round of tending, as a command, with nobody to tell it was the bot's own idea: it is tended,
             // beetroot and all.
-            const tendedText = String(await getCommand('!tendField').perform(agent, 'any') ?? '');
+            const tendedText = String(await getCommand('!tendField', agent).perform(agent, 'any') ?? '');
             assert.equal(farmlandLeft(), FARMLAND, `farmland trampled (${trampled()}): ${tendedText}`);
             checked(checkRound, tendedText);
             return { refused: refusedText.trim().slice(-200), tended: tendedText.trim().slice(-300), dropped, ...(motion.length ? { motion } : {}) };
@@ -716,17 +719,18 @@ try {
         // The test's own way to open a chest, as it was before chest storage took the bot's over.
         const rawOpen = bot.openContainer;
         const { installStorage } = await import('../../src/agent/storage/install.js');
-        const { storerOf } = await import('../../src/agent/library/store_way.js');
+        const { ask } = await import('../../src/agent/framework/index.js');
+        const { STORER } = await import('../../src/agent/storage/points.js');
         const { getCommand } = await import('../../src/agent/commands/index.js');
         const storage = installStorage(agent, { config: { ...rootSettings, ...stage.settings, chest_sorting: true, store_and_fetch: true },
             bookDir: tempDir('farming-chests-') });
-        assert.ok(storage && storerOf(bot), 'chest storage is on, with putting away');
+        assert.ok(storage && ask(bot, STORER), 'chest storage is on, with putting away');
         // A player puts the chests by the field and says what they are for. The bot has looked at them.
         await bot.lookAt(new Vec3(6.5, Y + 1.5, 4.5), true);
         await delay(1500);
         for (const [c, what] of [[PLANTS, 'plants'], [FOOD, 'food'], [ANYTHING, null]]) {
-            assert.match(String(await agent.handleMessage('Alex', () => getCommand('!markChest').perform(agent, c.x, c.y, c.z, NAME, 'same'))), /is now|was already/);
-            if (what) assert.match(String(await agent.handleMessage('Alex', () => getCommand('!chestFor').perform(agent, c.x, c.y, c.z, what))), new RegExp(`For ${what}`));
+            assert.match(String(await agent.handleMessage('Alex', () => getCommand('!markChest', agent).perform(agent, c.x, c.y, c.z, NAME, 'same'))), /is now|was already/);
+            if (what) assert.match(String(await agent.handleMessage('Alex', () => getCommand('!chestFor', agent).perform(agent, c.x, c.y, c.z, what))), new RegExp(`For ${what}`));
         }
         await bot.lookAt(new Vec3(9.5, Y + 1, 0.5), true);
 
@@ -739,7 +743,7 @@ try {
         const consume = bot.consume.bind(bot);
         bot.consume = (...args) => { meals.push(`${bot.heldItem?.name} at food ${bot.food}`); return consume(...args); };
         bot.output = '';
-        const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: false }, name: NAME, memory: agent.worldMemory, store: storerOf(bot) }));
+        const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: false }, name: NAME, memory: agent.worldMemory, store: ask(bot, STORER) }));
         bot.consume = consume;
         // The report on one line: a failure message keeps only its first. A failure also says what the bag held
         // at the start, what dropped and what still lies about, and the bot's own log of the round.

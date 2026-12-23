@@ -53,6 +53,8 @@ await (async () => {
 
         console.log('Starting agent');
         const agent = new Agent();
+        // A stop asked of this process (the MindServer's, or Ctrl-C) saves the history and lets the agent's
+        // modules save their files, then exits cleanly.
         agent.exitOnStopSignals();
         serverProxy.setAgent(agent);
         await agent.start(argv.load_memory, argv.init_message, argv.count_id, argv.note);

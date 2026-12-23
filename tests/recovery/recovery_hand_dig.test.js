@@ -10,9 +10,9 @@ import settings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { initBot } from '../../src/utils/mcdata.js';
 import { goToPosition } from '../../src/agent/library/skills.js';
-import { setLastResorts, wastedDigPrice, walkWith, NEVER_DUG } from '../../src/agent/library/last_resort.js';
+import { wastedDigPrice, walkWith, NEVER_DUG } from '../../src/agent/library/last_resort.js';
+import { createHandDig, HAND_DIG_PRICE, PLAIN_ROCK, HAND_DIG_MOST } from '../../src/agent/recovery/hand_dig.js';
 import pf from 'mineflayer-pathfinder';
-import { createHandDig, HAND_DIG_PRICE, HAND_DIG_MOST, PLAIN_ROCK } from '../../src/agent/recovery/hand_dig.js';
 import { installStuckRecovery } from '../../src/agent/recovery/install.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { pathfinderBot } from '../helpers/pathfinder_bot.js';
@@ -79,7 +79,6 @@ function loadGameData() {
 }
 
 test('with nothing installed, a block the tools can\'t harvest is never dug and a walk is made once', async () => {
-    setLastResorts(null);
     const { bot } = shutInBot('noPath');
     assert.equal(wastedDigPrice(bot, blockOf('stone')), NEVER_DUG);
     let tries = 0;
@@ -88,10 +87,10 @@ test('with nothing installed, a block the tools can\'t harvest is never dug and 
 });
 
 test('the setting off installs nothing', () => {
-    setLastResorts(null);
-    assert.equal(installStuckRecovery({}, { config: { stuck_recovery: false } }), null);
-    assert.equal(installStuckRecovery({}, { config: {} }), null, 'a config without the key gets stock behavior');
-    assert.equal(wastedDigPrice({}, blockOf('stone')), NEVER_DUG);
+    const agent = { bot: {} };
+    assert.equal(installStuckRecovery(agent, { config: { stuck_recovery: false } }), null);
+    assert.equal(installStuckRecovery(agent, { config: {} }), null, 'a config without the key gets stock behavior');
+    assert.equal(wastedDigPrice(agent.bot, blockOf('stone')), NEVER_DUG);
 });
 
 test('rock is dug by hand only on the walk it was allowed for, and only plain rock', () => {
@@ -156,10 +155,9 @@ test('the other edition\'s names are read as Java\'s', () => {
 
 test('a walk that finds no path at all digs stone by hand, and the next walk does not', async () => {
     loadGameData();
-    try {
-        assert.ok(installStuckRecovery({}, { config: { stuck_recovery: true } }));
-
+    {
         const shut = shutInBot('noPath');
+        assert.ok(installStuckRecovery({ bot: shut.bot }, { config: { stuck_recovery: true } }));
         assert.equal(await goToPosition(shut.bot, 5, 64, 0, 1), true);
         assert.equal(shut.calls.gotos, 2, 'once finding no path, and once more digging');
         assert.equal(shut.calls.stopped, false, 'the walk is not stopped for digging stone by hand');
@@ -169,6 +167,7 @@ test('a walk that finds no path at all digs stone by hand, and the next walk doe
 
         // A search that ran out of time is no sign of being shut in: stone stays out of the route.
         const slow = shutInBot('timeout');
+        assert.ok(installStuckRecovery({ bot: slow.bot }, { config: { stuck_recovery: true } }));
         slow.bot.entity.position = new Vec3(40, 64, 0);
         assert.equal(await goToPosition(slow.bot, 5, 64, 0, 1), false);
         assert.equal(slow.calls.stopped, true);
@@ -182,7 +181,5 @@ test('a walk that finds no path at all digs stone by hand, and the next walk doe
         assert.equal(await goToPosition(shut.bot, 5, 64, 0, 1), false);
         assert.equal(shut.calls.priceOnTheWalk, NEVER_DUG);
         assert.equal(shut.calls.stopped, true, 'stone by hand stops this walk, as ever');
-    } finally {
-        setLastResorts(null);
     }
 });

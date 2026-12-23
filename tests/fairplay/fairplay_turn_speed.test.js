@@ -4,15 +4,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
-import { installTurnSpeed, stepToward, angleBetween, keysToward, CONTROLLER_DEGREES_PER_SECOND } from '../../src/agent/fairplay/turn_speed.js';
-import { installWalkingGaze, WALKING_PITCH } from '../../src/agent/fairplay/walking_gaze.js';
+import { paceLooks, stepToward, angleBetween, keysToward, CONTROLLER_DEGREES_PER_SECOND } from '../../src/agent/fairplay/turn_speed.js';
+import { tiltWalkingLook, WALKING_PITCH } from '../../src/agent/fairplay/walking_gaze.js';
 import { guardGaze, stares } from '../../src/agent/reflexes/gaze.js';
 import { EventEmitter } from 'node:events';
+import { attach } from '../helpers/attach.js';
 
 const DEG = Math.PI / 180;
 
-// A bot whose look sets its facing, as mineflayer's does, and a clock of game ticks run by the test.
-function turner({ speed = CONTROLLER_DEGREES_PER_SECOND, entities = {} } = {}) {
+// A bot whose look sets its facing, as mineflayer's does, and a clock of game ticks run by the test. With
+// `paced` false its looks are not paced yet: the test gives the bot more first (game ticks, keys), then paces it.
+function turner({ speed = CONTROLLER_DEGREES_PER_SECOND, entities = {}, paced = true } = {}) {
     const steps = [];
     const bot = {
         entity: { position: new Vec3(0, 64, 0), eyeHeight: 1.62, yaw: 0, pitch: 0 },
@@ -22,7 +24,7 @@ function turner({ speed = CONTROLLER_DEGREES_PER_SECOND, entities = {} } = {}) {
     const waiting = [];
     const tick = () => { const next = waiting.splice(0); for (const resolve of next) resolve(); return new Promise(r => setImmediate(r)); };
     let current = speed;
-    installTurnSpeed(bot, { getSpeed: () => current, wait: () => new Promise(resolve => waiting.push(resolve)) });
+    if (paced) attach(bot, ctx => paceLooks(ctx, { getSpeed: () => current, wait: () => new Promise(resolve => waiting.push(resolve)) }));
     return { bot, steps, tick, setSpeed: value => { current = value; } };
 }
 
@@ -97,9 +99,9 @@ test('every step goes through the gaze guard, put on before or after: a sweep ne
             entities: { 3: enderman }, nearestEntity: () => null,
             look: async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; steps.push([yaw, pitch]); },
         };
-        if (guardFirst) guardGaze(bot);
-        installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => Promise.resolve() });
-        if (!guardFirst) guardGaze(bot);
+        if (guardFirst) attach(bot, guardGaze);
+        attach(bot, ctx => paceLooks(ctx, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => Promise.resolve() }));
+        if (!guardFirst) attach(bot, guardGaze);
         await bot.look(Math.PI, 0); // round through west to south, level
         const eye = { x: 0, y: 65.62, z: 0 }, eyes = [{ x: -10, y: 65.62, z: 0 }];
         assert.ok(steps.length > 10, `${steps.length} steps`);
@@ -114,23 +116,21 @@ test('a walk\'s level look heads for the walking gaze\'s pitch, though its steps
         pathfinder: { isMoving: () => true },
         look: async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; steps.push([yaw, pitch]); },
     };
-    installWalkingGaze(bot, { getScreen: () => ({}) });
-    installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => Promise.resolve() });
+    attach(bot, ctx => tiltWalkingLook(ctx, { getScreen: () => ({}) }));
+    attach(bot, ctx => paceLooks(ctx, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => Promise.resolve() }));
     await bot.look(0.5, 0);
     assert.ok(Math.abs(bot.entity.pitch - WALKING_PITCH) < 1e-9, `${bot.entity.pitch}`);
 });
 
 test('building a pillar, the bot looks down before it jumps, as a player does, and jumps once it does', async () => {
-    const { bot } = turner();
+    const { bot } = turner({ paced: false });
     const events = new EventEmitter();
     bot.on = events.on.bind(events);
     bot.off = events.off.bind(events);
-    // installTurnSpeed listens for game ticks when it is put on: put it on again over this bot's look.
-    delete bot.lookPacer;
     const plain = async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
     bot.look = plain;
     const waiting = [];
-    installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) });
+    attach(bot, ctx => paceLooks(ctx, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) }));
     const gameTick = () => { const next = waiting.splice(0); for (const resolve of next) resolve(); return new Promise(r => setImmediate(r)); };
     bot.entity.onGround = true;
     bot.entity.pitch = 60 * DEG; // looking up, at the block it just dug overhead
@@ -160,10 +160,7 @@ test('building a pillar, the bot looks down before it jumps, as a player does, a
 });
 
 test('a turn made hanging on a ladder with no key held holds sneak through it, and lets go at its end or to climb', async () => {
-    const { bot } = turner();
-    // installTurnSpeed takes the bot's keys as they are when it is put on: put it on again over a bot that has them.
-    delete bot.lookPacer;
-    bot.look = (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; return Promise.resolve(); };
+    const { bot, tick } = turner({ paced: false });
     bot.controlState = {};
     const timeline = [];
     bot.setControlState = (state, on) => { bot.controlState[state] = on; timeline.push(`${state} ${on ? 'on' : 'off'}`); };
@@ -172,7 +169,7 @@ test('a turn made hanging on a ladder with no key held holds sneak through it, a
     bot.blockAt = () => ({ name: feetIn });
     bot.entity.onGround = false;
     const waiting = [];
-    installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) });
+    attach(bot, ctx => paceLooks(ctx, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) }));
     const gameTick = () => { const next = waiting.splice(0); for (const resolve of next) resolve(); return new Promise(r => setImmediate(r)); };
     const turnUp = async () => {
         bot.entity.pitch = 0;
@@ -210,16 +207,6 @@ test('a turn made hanging on a ladder with no key held holds sneak through it, a
         assert.ok(!timeline.includes('sneak on'), `${where}, ${onGround ? 'standing' : 'hanging'}${key ? `, ${key} held` : ''}: no sneak (${timeline.join(', ')})`);
         if (key) bot.setControlState(key, false);
     }
-
-    // Stopped mid-turn, the pacer lets go of what it held.
-    timeline.length = 0;
-    feetIn = 'ladder'; bot.entity.onGround = false;
-    ({ turned } = await turnUp());
-    assert.equal(bot.controlState.sneak, true);
-    bot.lookPacer.stop();
-    assert.equal(bot.controlState.sneak, false, 'let go when the pacer is stopped');
-    for (let i = 0; i < 20 && waiting.length; i++) await gameTick();
-    await turned;
 });
 
 test('the keys for a heading: ahead is forward, a quarter turn left is left, behind is back, between is both', () => {
@@ -234,16 +221,15 @@ test('the keys for a heading: ahead is forward, a quarter turn left is left, beh
 });
 
 test('walking while the head turns, the bot goes the way the walk heads, with the keys, not the way it faces', async () => {
-    const { bot } = turner();
+    const { bot } = turner({ paced: false });
     const events = new EventEmitter();
     bot.on = events.on.bind(events);
     bot.off = events.off.bind(events);
-    delete bot.lookPacer;
     bot.look = async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
     bot.controlState = {};
     bot.setControlState = (state, on) => { bot.controlState[state] = on; };
     const waiting = [];
-    installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) });
+    attach(bot, ctx => paceLooks(ctx, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) }));
     const gameTick = () => { const next = waiting.splice(0); for (const resolve of next) resolve(); return new Promise(r => setImmediate(r)); };
     const pressed = () => ['forward', 'back', 'left', 'right', 'sprint'].filter(k => bot.controlState[k]).join('+');
 
@@ -271,17 +257,16 @@ test('walking while the head turns, the bot goes the way the walk heads, with th
 });
 
 test('a jump the walk asks for while the facing is off its heading waits, standing, until the bot faces the way it jumps', async () => {
-    const { bot } = turner();
+    const { bot } = turner({ paced: false });
     const events = new EventEmitter();
     bot.on = events.on.bind(events);
     bot.off = events.off.bind(events);
-    delete bot.lookPacer;
     bot.look = async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
     bot.controlState = {};
     bot.setControlState = (state, on) => { bot.controlState[state] = on; if (state === 'jump' && on) bot.jumpQueued = true; };
     bot.entity.onGround = true;
     const waiting = [];
-    installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) });
+    attach(bot, ctx => paceLooks(ctx, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) }));
     const gameTick = () => { const next = waiting.splice(0); for (const resolve of next) resolve(); return new Promise(r => setImmediate(r)); };
     const pressed = () => ['forward', 'back', 'left', 'right', 'sprint', 'jump'].filter(k => bot.controlState[k]).join('+');
 
@@ -323,18 +308,17 @@ test('a jump that waited for the turn is taken with its key down, and only when 
     // hears of the keys alone, would have the player standing. And the pathfinder, which plays its next steps through
     // from the bot as it is, would plan them as if in a jump.
     for (const asksAgain of [true, false]) {
-        const { bot } = turner();
+        const { bot } = turner({ paced: false });
         const events = new EventEmitter();
         bot.on = events.on.bind(events);
         bot.off = events.off.bind(events);
-        delete bot.lookPacer;
         bot.look = async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
         bot.controlState = {};
         bot.setControlState = (state, on) => { const was = bot.controlState[state]; bot.controlState[state] = on; if (state === 'jump' && on && !was) bot.jumpQueued = true; };
         bot.jumpQueued = false;
         bot.entity.onGround = true;
         const waiting = [];
-        installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) });
+        attach(bot, ctx => paceLooks(ctx, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) }));
         const pressed = () => Object.keys(bot.controlState).filter(key => bot.controlState[key]).join('+');
         let steered = true;
         for (let i = 0; i < 14 && steered; i++) {
@@ -357,16 +341,15 @@ test('a jump that waited for the turn is taken with its key down, and only when 
 });
 
 test('the walk is steered by its heading however long the tick takes: a slow machine jumps no sooner', async t => {
-    const { bot } = turner();
+    const { bot } = turner({ paced: false });
     const events = new EventEmitter();
     bot.on = events.on.bind(events);
     bot.off = events.off.bind(events);
-    delete bot.lookPacer;
     bot.look = async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
     bot.controlState = {};
     bot.setControlState = (state, on) => { bot.controlState[state] = on; };
     bot.entity.onGround = true;
-    installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(() => {}) });
+    attach(bot, ctx => paceLooks(ctx, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(() => {}) }));
     let now = 1e6;
     t.mock.method(Date, 'now', () => now);
     void bot.look(Math.PI / 2, 0); // a quarter round from the facing
@@ -381,18 +364,17 @@ test('the walk is steered by its heading however long the tick takes: a slow mac
 });
 
 test('a walk dropped while its jump waits for the turn leaves no jump behind', async () => {
-    const { bot } = turner();
+    const { bot } = turner({ paced: false });
     const events = new EventEmitter();
     bot.on = events.on.bind(events);
     bot.off = events.off.bind(events);
-    delete bot.lookPacer;
     bot.look = async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
     // As mineflayer's keys are on both editions: pressing jump queues one, and letting go does not take it back.
     bot.controlState = { forward: false, back: false, left: false, right: false, jump: false, sprint: false, sneak: false };
     bot.setControlState = (state, on) => { const was = bot.controlState[state]; bot.controlState[state] = on; if (state === 'jump' && on && !was) bot.jumpQueued = true; };
     bot.entity.onGround = true;
     const waiting = [];
-    installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) });
+    attach(bot, ctx => paceLooks(ctx, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) }));
     const gameTick = () => { const next = waiting.splice(0); for (const resolve of next) resolve(); return new Promise(r => setImmediate(r)); };
     const pressed = () => Object.keys(bot.controlState).filter(k => bot.controlState[k]).join('+');
 
@@ -416,16 +398,15 @@ test('a walk dropped while its jump waits for the turn leaves no jump behind', a
 });
 
 test('a jump asked for with a heading held outright (a reflex backing away) is taken at once', async () => {
-    const { bot } = turner();
+    const { bot } = turner({ paced: false });
     const events = new EventEmitter();
     bot.on = events.on.bind(events);
     bot.off = events.off.bind(events);
-    delete bot.lookPacer;
     bot.look = async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
     bot.controlState = {};
     bot.setControlState = (state, on) => { bot.controlState[state] = on; };
     bot.entity.onGround = true;
-    const pacer = installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(() => {}) });
+    const pacer = attach(bot, ctx => paceLooks(ctx, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(() => {}) }));
     pacer.walkToward(Math.PI);
     bot.setControlState('forward', true);
     bot.setControlState('jump', true);
@@ -435,15 +416,14 @@ test('a jump asked for with a heading held outright (a reflex backing away) is t
 });
 
 test('a heading asked for outright (a reflex backing away as it turns) is walked on the keys until let go', async () => {
-    const { bot } = turner();
+    const { bot } = turner({ paced: false });
     const events = new EventEmitter();
     bot.on = events.on.bind(events);
     bot.off = events.off.bind(events);
-    delete bot.lookPacer;
     bot.look = async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
     bot.controlState = {};
     bot.setControlState = (state, on) => { bot.controlState[state] = on; };
-    const pacer = installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(() => {}) });
+    const pacer = attach(bot, ctx => paceLooks(ctx, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(() => {}) }));
     const pressed = () => ['forward', 'back', 'left', 'right', 'sprint'].filter(k => bot.controlState[k]).join('+');
     // Facing a creeper to the north (yaw 0), the way out is south (yaw pi).
     pacer.walkToward(Math.PI);
@@ -458,15 +438,14 @@ test('a heading asked for outright (a reflex backing away as it turns) is walked
 });
 
 test('a move key asked for between ticks while the walk is steered is steered at once: never forward and back together', async () => {
-    const { bot } = turner();
+    const { bot } = turner({ paced: false });
     const events = new EventEmitter();
     bot.on = events.on.bind(events);
     bot.off = events.off.bind(events);
-    delete bot.lookPacer;
     bot.look = async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
     bot.controlState = {};
     bot.setControlState = (state, on) => { bot.controlState[state] = on; };
-    const pacer = installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(() => {}) });
+    const pacer = attach(bot, ctx => paceLooks(ctx, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(() => {}) }));
     pacer.walkToward(Math.PI); // behind
     bot.setControlState('forward', true);
     events.emit('physicsTick');

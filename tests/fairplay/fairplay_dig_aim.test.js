@@ -4,7 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
-import { aimPoints, facingOf, installDigAim } from '../../src/agent/fairplay/dig_aim.js';
+import { aimPoints, facingOf, aimDigs } from '../../src/agent/fairplay/dig_aim.js';
+import { attach } from '../helpers/attach.js';
 
 const degrees = radians => radians * 180 / Math.PI;
 
@@ -50,13 +51,12 @@ function fakeBot({ clear = true } = {}) {
         },
     };
     const target = new Vec3(0, 1, -1);
-    installDigAim(bot);
+    attach(bot, aimDigs);
     return { bot, calls, block: { position: target, name: 'deepslate', shapes: [[0, 0, 0, 1, 1, 1]] } };
 }
 
 test('a dig the pathfinder asks for turns to the nearest part of the block, and mineflayer turns no further', async () => {
     const { bot, calls, block } = fakeBot();
-    const lookAt = bot.lookAt;
     await bot.dig(block, true);
     assert.equal(calls.length, 2, `one look and the dig: ${JSON.stringify(calls)}`);
     const [[kind, point], [, , forceLook, face]] = calls;
@@ -65,7 +65,8 @@ test('a dig the pathfinder asks for turns to the nearest part of the block, and 
     assert.ok(point.z === 0 && Math.abs(point.y - 1.605) < 1e-9, `at the near side, level with the eye: ${point}`);
     assert.equal(forceLook, true);
     assert.deepEqual([face.x, face.y, face.z], [0, 0, 1], 'dug on the side looked at');
-    assert.equal(bot.lookAt, lookAt, 'lookAt is itself again');
+    await bot.lookAt(new Vec3(3, 1, 3), true);
+    assert.deepEqual(calls[2].slice(0, 1), ['lookAt'], 'only that one look was passed over: the next is made');
 });
 
 test('a block with no side in a clear line, or a dig asked for with a side of its own, is dug as mineflayer digs it', async () => {

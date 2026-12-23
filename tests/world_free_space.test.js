@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import * as world from '../src/agent/library/world.js';
-import { setWorldQueries } from '../src/agent/library/world_queries.js';
+import { WORLD_QUERIES } from '../src/agent/library/world_queries.js';
+import { answer } from './helpers/slots.js';
 
 // A flat dirt floor at y 63 with air above it, and one block of stone standing on the floor at (1, 64, 0).
 function flatWorld() {
@@ -19,10 +20,9 @@ function flatWorld() {
 }
 
 test('a 2x2 free space is not reported where one of its cells is occupied', () => {
-    setWorldQueries(flatWorld());
     // The bot stands away from both candidates, so its own body takes neither.
     const bot = { entity: { position: new Vec3(8.5, 64, 0.5) } };
+    answer(bot, WORLD_QUERIES, flatWorld());
     assert.deepEqual(world.getNearestFreeSpace(bot, 2, 8), new Vec3(4, 64, 4));
     assert.deepEqual(world.getNearestFreeSpace(bot, 1, 8), new Vec3(0, 64, 0), 'a single cell is still found at once');
-    setWorldQueries(null);
 });

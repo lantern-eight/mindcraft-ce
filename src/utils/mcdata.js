@@ -12,8 +12,7 @@ import { loader as autoEat } from 'mineflayer-auto-eat';
 import plugin from 'mineflayer-armor-manager';
 import { editionOf } from '../agent/edition/index.js';
 import { placeClear } from '../agent/library/place_clear.js';
-import { watchAggro, watchDeaths } from '../agent/library/mobs.js';
-import { startTickPhase } from './tick.js';
+import { startBotWatches } from './bot_watches.js';
 // Which mobs are enemies depends on what they have done to the bot, which is kept in mobs.js. The names stay here
 // for the many callers of mc.isHostile.
 export { isHuntable, isHostile, isNeutral, isHarmless, isBabyPiglin, isLitCreeper, noteAggro, hasDied } from '../agent/library/mobs.js';
@@ -186,10 +185,8 @@ export function initBot(username) {
     if (view_distance > 0) options.viewDistance = view_distance;
 
     const bot = createBot(options);
-    watchAggro(bot);
-    watchDeaths(bot);
-    // what acts before the pathfinder and the other plugins in a tick: see tick.js
-    startTickPhase(bot, 'early');
+    // the tick loop and the mob watches, as on Bedrock: see bot_watches.js
+    startBotWatches(bot);
     nameJavaWorld(bot, settings);
 
     enableFabricRegistrySync(bot);
@@ -219,10 +216,6 @@ export function initBot(username) {
     bot.loadPlugin(autoEat);
     bot.loadPlugin(armorManager); // auto equip armor
     bot.loadPlugin(placeClear); // a block placed under itself in mid-jump waits until the bot is clear of it
-    // Plugins are injected on inject_allowed. The late phase must attach its physicsTick listener after
-    // pathfinder and pvp have attached theirs, so it is started only once injection has happened. The
-    // handler arrays exist already from the early phase, so late handlers registered before that are kept.
-    bot.once('inject_allowed', () => startTickPhase(bot, 'late'));
     bot.once('spawn', () => guardBotActions(bot));
     bot.once('resourcePack', () => {
         bot.acceptResourcePack();
@@ -304,7 +297,7 @@ export function isAir(blockName) {
 // though a layer and a block drop nothing without a shovel.
 const SNOW_BLOCKS = new Set(['snow', 'snow_block', 'powder_snow']);
 export function isSnow(blockName) {
-    return SNOW_BLOCKS.has(javaNameOf(blockName)); // Fork hook (docs/core-hooks.md, 72): the list is in Java's names
+    return SNOW_BLOCKS.has(javaNameOf(blockName)); // Fork hook (docs/core-hooks.md, 78): the list is in Java's names
 }
 
 // The game's own names carry a `minecraft:` namespace, which models often write. The data is keyed by the

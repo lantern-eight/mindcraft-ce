@@ -80,18 +80,19 @@ export function chestDug(book, block) {
 }
 
 /**
- * Keeps the chest book up to date with the chests a bot places and digs up, from the bot's own events.
- * @param {object} bot - the mineflayer bot
+ * Keeps the chest book up to date with the chests a bot places and digs up, from the bot's own events, for as long
+ * as the module is on.
+ * @param {object} ctx - the module's context: its bot is watched
  * @param {object} options
  * @param {() => object} options.book - the chest book for the world the bot is in now
  * @param {() => {asked?: boolean|null, by?: string|null}} [options.behind] - who is behind what the bot is doing
  * @param {() => void} [options.save] - writes the book down after a change
  * @param {(text: string) => void} [options.say] - adds a line to the result of what the bot is doing
  * @param {(...args: any[]) => void} [options.warn]
- * @returns {() => void} stops watching
  */
-export function watchMadeChests(bot, { book, behind = () => ({}), save = () => {}, say = () => {}, warn = console.warn } = {}) {
-    if (typeof bot?.on !== 'function') return () => {};
+export function watchMadeChests(ctx, { book, behind = () => ({}), save = () => {}, say = () => {}, warn = console.warn } = {}) {
+    const { bot } = ctx;
+    if (typeof bot?.on !== 'function') return;
     // These run inside the bot's own placing and digging. A problem here must never break those.
     const quietly = fn => (...args) => {
         try { fn(...args); }
@@ -104,19 +105,8 @@ export function watchMadeChests(bot, { book, behind = () => ({}), save = () => {
         if (note) say(note);
     });
     const onDug = quietly(block => { if (block?.position && chestDug(book(), block)) save(); });
-    // mineflayer drops every listener for a finished dig when the bot dies, this one included. It is
-    // put back once the death has been dealt with, whichever of the two heard of the death first.
-    let stopped = false;
-    const listenForDigs = () => { bot.off('diggingCompleted', onDug); if (!stopped) bot.on('diggingCompleted', onDug); };
-    const onDeath = () => queueMicrotask(listenForDigs);
-
-    bot.on('blockPlaced', onPlaced);
-    bot.on('death', onDeath);
-    listenForDigs();
-    return () => {
-        stopped = true;
-        bot.off('blockPlaced', onPlaced);
-        bot.off('death', onDeath);
-        bot.off('diggingCompleted', onDug);
-    };
+    ctx.listen(bot, 'blockPlaced', onPlaced);
+    // mineflayer drops every listener for a finished dig when the bot dies, this one included, so it is listened
+    // for anew at each spawn, a respawn after a death included.
+    ctx.at('spawn', life => life.listen(bot, 'diggingCompleted', onDug));
 }

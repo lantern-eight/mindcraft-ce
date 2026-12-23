@@ -8,22 +8,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import path from 'node:path';
 import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import { fixtureWorld, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { planRoute, walkerBot } from '../helpers/walker_bot.js';
 import { createPerception } from '../../src/agent/perception/perception.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
-import { memoryLinks, wayPriceAt } from '../../src/agent/library/memory_links.js';
-import { fairLegsOf, installFairLegs } from '../../src/agent/legs/fair_legs.js';
+import { fairLegsOf, installFairLegs, lookOnWalks, wayPriceAt } from '../../src/agent/legs/fair_legs.js';
+import { attach } from '../helpers/attach.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { createRecorder } from '../../src/agent/memory/recorder.js';
-import { installWorldMemory } from '../../src/agent/memory/install.js';
-import { installFairPlay } from '../../src/agent/fairplay/install.js';
+import { fairPlayAsAtStart } from '../helpers/fair_play_at_start.js';
 import { initModes } from '../../src/agent/modes.js';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
 const SCOPE = 'world:legs/overworld';
@@ -67,6 +64,8 @@ function setup(build = () => {}, { memory = true, legs = true, position = [0.5, 
     }
     // The tests call check() themselves, and time stands still unless a test moves it.
     const handle = legs ? installFairLegs(bot, { getPerception: () => perception, clock: now, checkEveryMs: 0, ...(edition ? { edition } : {}), ...(wait ? { wait } : {}) }) : null;
+    // A walk by the pathfinder's goto goes by the legs, as it does for whichever module puts them on a bot.
+    if (handle) attach(bot, lookOnWalks);
     /** The bot looks over everything around it, as the recorder does a few times a second in the game. */
     const lookAround = () => { bot.emit('blockUpdate', null, { position: bot.entity.position }); recorder?.tick(); };
     /** Puts the bot somewhere else and lets a moment pass, so nothing it believed a moment ago is reused. */
@@ -1508,27 +1507,23 @@ test('installing fair play gives the bot fair legs, unless the policy says route
         const agent = { name: 'Fairy', bot, task: null, openChat: () => {}, prompter: { profile: {}, getInitModes: () => ({}) } };
         initModes(agent);
         const dir = tempDir('legs-install-');
-        const settings = { host: 'localhost', port: 1, ...config };
-        installWorldMemory(agent, { config: settings, memoryDir: dir, perceptionOptions: NO_BUDGETS, links: memoryLinks });
-        const handle = installFairPlay(agent, { config: settings, perceptionOptions: NO_BUDGETS });
+        const handle = fairPlayAsAtStart(agent, { config: { host: 'localhost', port: 1, ...config }, memoryDir: dir, perceptionOptions: NO_BUDGETS });
         return { bot, handle };
     };
-    try {
-        for (const world_memory of [true, false]) {
-            const strict = install({ fair_play: 'strict', world_memory });
-            assert.ok(strict.handle.legs, `strict fair play, world memory ${world_memory ? 'on' : 'off'}`);
-            assert.equal(fairLegsOf(strict.bot), strict.handle.legs);
-            // Inside stone it has only seen the outside of, the bot plans as over open ground.
-            assert.deepEqual(movesFrom(new pf.Movements(strict.bot), 30, 6, 30)['31,6,30'], { cost: 1, dig: 0, place: 0 });
-            strict.bot.emit('end');
-            assert.equal(fairLegsOf(strict.bot), null, 'they come off when the bot leaves');
-        }
-        const loose = install({ fair_play: 'custom', fair_play_custom: { route_planning: 'all' } });
-        assert.equal(loose.handle.legs, null);
-        assert.equal(fairLegsOf(loose.bot), null);
-        assert.equal(movesFrom(new pf.Movements(loose.bot), 30, 6, 30)['31,6,30'].dig, 2, 'stock planning: it knows the stone is there');
-        loose.bot.emit('end');
-    } finally { setWorldQueries(null); }
+    for (const world_memory of [true, false]) {
+        const strict = install({ fair_play: 'strict', world_memory });
+        assert.ok(strict.handle.legs, `strict fair play, world memory ${world_memory ? 'on' : 'off'}`);
+        assert.equal(fairLegsOf(strict.bot), strict.handle.legs);
+        // Inside stone it has only seen the outside of, the bot plans as over open ground.
+        assert.deepEqual(movesFrom(new pf.Movements(strict.bot), 30, 6, 30)['31,6,30'], { cost: 1, dig: 0, place: 0 });
+        strict.bot.emit('end');
+        assert.equal(fairLegsOf(strict.bot), null, 'they come off when the bot leaves');
+    }
+    const loose = install({ fair_play: 'custom', fair_play_custom: { route_planning: 'all' } });
+    assert.equal(loose.handle.legs, null);
+    assert.equal(fairLegsOf(loose.bot), null);
+    assert.equal(movesFrom(new pf.Movements(loose.bot), 30, 6, 30)['31,6,30'].dig, 2, 'stock planning: it knows the stone is there');
+    loose.bot.emit('end');
 });
 
 test('a drop of two blocks is a way that can\'t be climbed back: a one-block step near by is taken instead', () => {
@@ -2909,6 +2904,47 @@ test('a route does not dig up into water in view with no air over it, as into a 
     };
     assert.equal(pond('air'), true, 'under open water it digs up: the bot swims up to the air');
     assert.equal(pond('ice'), false, 'not up into water under ice');
+});
+
+test('a plug under a frozen pond is not dug again for the air over the ice', () => {
+    // Coming up out of a cave, a bot dug up into the edge of a frozen pond: the cell it opened had the pond's water
+    // beside it and the pond's ice over it, and the water ran in. It put a block in, planned again, and the next
+    // route dug that block out, 136 times in one trip, till its time ran out. The air it remembered over the ice
+    // was taken for open ground over the plug, which lets a block near a hole be dug; but the ice is the pond's
+    // lid, with the water right under it.
+    const { world, bot, legs, lookAround, standAt } = setup(w => {
+        w.fill('dirt', [-12, 1, -8], [12, 12, 8]);
+        w.fill('water', [2, 11, -3], [6, 11, 3]);
+        w.fill('ice', [1, 12, -3], [6, 12, 3]);
+        w.fill('air', [-1, 9, -1], [0, 10, 1]);
+        w.fill('glass', [0, 11, -1], [0, 12, 1]); // where the bot sees up through the ice, as through the water in the game
+    }, { position: [0.5, 9, 0.5] });
+    lookAround();
+    const dirtItem = world.registry.itemsByName.dirt;
+    bot.inventory.items = () => [{ type: dirtItem.id, name: 'dirt', count: 16 }];
+    bot.pathfinder.setGoal(near(40, 13, 0, 0));
+    const dirt = world.registry.blocksByName.dirt.id, air = world.registry.blocksByName.air.id, water = world.registry.blocksByName.water.id;
+    const hole = new Vec3(1, 11, 0);
+    // The bot digs the cell, and the pond runs into it.
+    world.set('air', 1, 11, 0);
+    bot.emit('blockUpdate', { type: dirt, position: hole }, { type: air, position: hole });
+    world.set('water', 1, 11, 0);
+    bot.emit('blockUpdate', { type: air, position: hole }, { type: water, name: 'water', position: hole });
+    assert.equal(legs.replanWhy.breach, 1, 'the water breaking in is seen');
+    // The plug goes in.
+    world.set('dirt', 1, 11, 0);
+    bot.emit('blockUpdate', { type: water, position: hole }, { type: dirt, name: 'dirt', position: hole });
+    assert.equal(legs.replanWhy.plugged, 1, 'and the plug');
+    lookAround();
+    const m = new pf.Movements(bot);
+    legs.planning = true;
+    try {
+        assert.equal(m.safeToBreak(bot.blockAt(hole)), false, 'the plug is not dug out again');
+        assert.equal(m.safeToBreak(bot.blockAt(new Vec3(1, 11, 1))), false, 'nor the ground beside it, under the same ice');
+    } finally {
+        legs.planning = false;
+    }
+    legs.stop();
 });
 
 test('brittle ice costs more the further it has cracked, and ice cracked through is no step: a way round on firm ground is taken', () => {

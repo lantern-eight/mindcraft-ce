@@ -1,13 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { Vec3 } from 'vec3';
 import minecraftData from 'minecraft-data';
 import { initModes } from '../src/agent/modes.js';
 import { TRAVEL } from '../src/agent/combat.js';
-import { fixtureWorld, stubBot } from './helpers/fixture_world.js';
-import { setWorldQueries } from '../src/agent/library/world_queries.js';
 
 function baseBot(overrides = {}) {
     const bot = new EventEmitter();
@@ -54,6 +52,7 @@ function baseAgent(bot, { runAction } = {}) {
     return { agent, bot, started };
 }
 
+// door_closing is good neighbor's mode here (neighbor/install.js); a profile's key switches it when it is there.
 test('profile defaults turn aggression off everywhere except survival, with door_closing on', () => {
     const modesOf = name => JSON.parse(readFileSync(new URL(`../profiles/defaults/${name}.json`, import.meta.url))).modes;
     for (const name of ['_default', 'assistant', 'creative', 'god_mode']) {
@@ -166,36 +165,4 @@ test('modes do not start while an action is waiting to take over', async () => {
     agent.actions.waitingToStart = false;
     await bot.modes.update();
     assert.ok(nearestCalls > 0);
-});
-
-test('door_closing shuts an open door in reach through the world query provider', async t => {
-    t.mock.method(console, 'log', () => {});
-    const world = fixtureWorld({ min: [-4, 0, -4], max: [6, 6, 4] });
-    world.fill('stone', [-4, 0, -4], [6, 0, 4]);
-    world.set('oak_door', 2, 1, 0, { half: 'lower', open: true, facing: 'north' });
-    const bot = stubBot(world);
-    bot.activated = [];
-    bot.activateBlock = block => { bot.activated.push(block); return Promise.resolve(); };
-    const { agent } = baseAgent(bot);
-    agent.bot.modes.setOn('door_closing', true);
-    await bot.modes.update();
-    assert.equal(bot.activated.length, 1);
-    assert.equal(bot.activated[0].name, 'oak_door');
-
-    // Hidden by a fair provider that finds nothing, the mode closes nothing.
-    const hiddenWorld = fixtureWorld({ min: [-4, 0, -4], max: [6, 6, 4] });
-    hiddenWorld.fill('stone', [-4, 0, -4], [6, 0, 4]);
-    hiddenWorld.set('oak_door', 2, 1, 0, { half: 'lower', open: true, facing: 'north' });
-    const hiddenBot = stubBot(hiddenWorld);
-    hiddenBot.activated = [];
-    hiddenBot.activateBlock = block => { hiddenBot.activated.push(block); return Promise.resolve(); };
-    setWorldQueries({ findBlocks: () => [], entities: () => [hiddenBot.entity] });
-    try {
-        const hidden = baseAgent(hiddenBot);
-        hidden.agent.bot.modes.setOn('door_closing', true);
-        await hiddenBot.modes.update();
-        assert.deepEqual(hiddenBot.activated, []);
-    } finally {
-        setWorldQueries(null);
-    }
 });

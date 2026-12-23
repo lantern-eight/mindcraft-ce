@@ -3,13 +3,16 @@
 // reads, and whose a remembered field is in !recall.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCommandMessage, registerCommand } from '../../src/agent/commands/index.js';
+import { addCommand, parseCommandMessage } from '../../src/agent/commands/index.js';
+import { createKernel } from '../../src/agent/framework/index.js';
 import { farmingCommands } from '../../src/agent/farming/commands.js';
 import { ME, SHARED, createFieldBook, fieldOwnerWords } from '../../src/agent/farming/field_book.js';
 import { sowField } from '../../src/agent/farming/sow.js';
-import { fieldOwnersOf, setFieldOwners } from '../../src/agent/library/field_owners.js';
 import { recallText } from '../../src/agent/memory/commands.js';
 import { openMemory } from '../../src/agent/memory/store.js';
+import { ask } from '../../src/agent/framework/index.js';
+import { FIELD_OWNERS } from '../../src/agent/memory/points.js';
+import { answer } from '../helpers/slots.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
 // A bot holding these, in slots after the armor (where world.getInventoryCounts looks).
@@ -38,9 +41,12 @@ test('!sowField needs a hoe and seeds before it tills anything, and says how to 
     assert.equal(onlyStems.code, 'no_seed', '"any" never takes stem seed');
 });
 
-test('!sowField reads its seed and size', () => {
-    for (const { command, action } of farmingCommands({ book })) registerCommand(command, { action });
-    assert.deepEqual(parseCommandMessage('!sowField("carrot", 12)'), { commandName: '!sowField', args: ['carrot', 12] });
+test('!sowField reads its seed and size', t => {
+    const agent = {};
+    const kernel = createKernel({ agent });
+    t.after(() => kernel.dispose());
+    for (const { command, action } of farmingCommands({ book })) addCommand(kernel, command, { action });
+    assert.deepEqual(parseCommandMessage('!sowField("carrot", 12)', agent), { commandName: '!sowField', args: ['carrot', 12] });
 });
 
 test('whose a remembered field is, in a few words, from the farmland under its crops', () => {
@@ -67,24 +73,26 @@ test('!recall names whose a field is when something knows, and nothing otherwise
     assert.match(broken, /\(5 ripe when last seen\) near/, 'a failing owner lookup says nothing');
 
     const bot = {};
-    assert.equal(fieldOwnersOf(bot)({}), null, 'nothing installed');
-    setFieldOwners(bot, () => 'your field');
-    assert.equal(fieldOwnersOf(bot)({}), 'your field');
-    setFieldOwners(bot, null);
-    assert.equal(fieldOwnersOf(bot)({}), null);
+    assert.equal(ask(bot, FIELD_OWNERS)({}), null, 'nothing installed');
+    answer(bot, FIELD_OWNERS, () => 'your field');
+    assert.equal(ask(bot, FIELD_OWNERS)({}), 'your field');
+    answer(bot, FIELD_OWNERS, null);
+    assert.equal(ask(bot, FIELD_OWNERS)({}), null);
 });
 
 test('a field command\'s answer reaches the model through the action runner, not only the log', async () => {
     const { EventEmitter } = await import('node:events');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { getCommand } = await import('../../src/agent/commands/index.js');
-    for (const { command, action } of farmingCommands({ book })) registerCommand(command, { action });
     const bot = Object.assign(new EventEmitter(), holding(['wheat_seeds', 4]), { output: '', interrupt_code: false });
     bot.stopDigging = () => {};
     bot.pathfinder = { setGoal() {} };
     bot.clearControlStates = () => {};
     const agent = { name: 'Andy', bot, requestInterrupt: () => {}, clearBotLogs: () => { bot.output = ''; } };
     agent.actions = new ActionManager(agent);
-    const said = await getCommand('!sowField').perform(agent, 'any', 4);
+    const kernel = createKernel({ agent });
+    for (const { command, action } of farmingCommands({ book })) addCommand(kernel, command, { action });
+    const said = await getCommand('!sowField', agent).perform(agent, 'any', 4);
     assert.match(String(said), /no hoe to till the ground with/);
+    kernel.dispose();
 });

@@ -7,13 +7,14 @@
 // player does, never jumping or dropping onto farmland, which would trample it back to dirt.
 //
 // Everything it knows of the world comes through world.js (perception, with fair play on): blocks by
-// `worldQueries().blockAt`, dropped items by `world.getNearbyEntities`. Every walk is planned by the
+// `worldQueries(bot).blockAt`, dropped items by `world.getNearbyEntities`. Every walk is planned by the
 // pathfinder, so fair play's route planning covers it, and every break and click goes through the reach
 // guard like any other. The work loop follows akarkin1/mindcraft-fk's `harvestWork` (MIT, see
 // ATTRIBUTION.md): visit the ripe cells in a plough's order, break, wait for the seeds, replant.
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import { actionContext, assertActionOwner, cancellable, keepMovements } from '../action_context.js';
+import { CONTROL } from '../body/points.js';
 import { editionOf } from '../edition/index.js';
 import { addPlaceCosts } from '../library/place_costs.js';
 import { lookBeforeSearch } from '../library/search_look.js';
@@ -55,7 +56,7 @@ const posKey = p => `${p.x},${p.y},${p.z}`;
 export function blockReader(bot) {
     const edition = editionOf(bot.registry);
     return (x, y, z) => {
-        const block = worldQueries().blockAt(bot, new Vec3(x, y, z));
+        const block = worldQueries(bot).blockAt(bot, new Vec3(x, y, z));
         if (!block || block.name === 'unknown') return null;
         const name = edition.javaNameOf(bot.registry, block.name);
         const seenNow = block.rememberedAt === undefined;
@@ -134,6 +135,8 @@ export async function findStart(bot, memory) {
     return farmland ? { start: farmland.position, how: 'remembered' } : { start: null, how: 'gone' };
 }
 
+const jumpHeld = new WeakMap(); // bot -> how many walks hold its jump off now
+
 /**
  * Keeps the bot from jumping until the returned function is called.
  *
@@ -144,11 +147,26 @@ export async function findStart(bot, memory) {
  * that needs a jump isn't made, the walk ends short, and the cell is reported out of reach.
  */
 export function noJumping(bot) {
-    const press = bot.setControlState;
-    const guarded = function (control, state) { return press.call(this, control, control === 'jump' ? false : state); };
-    bot.setControlState = guarded;
-    press.call(bot, 'jump', false);
-    return () => { if (bot.setControlState === guarded) bot.setControlState = press; };
+    jumpHeld.set(bot, (jumpHeld.get(bot) ?? 0) + 1);
+    bot.setControlState('jump', false);
+    let done = false;
+    return () => {
+        if (done) return;
+        done = true;
+        const left = jumpHeld.get(bot) - 1;
+        if (left > 0) jumpHeld.set(bot, left);
+        else jumpHeld.delete(bot);
+    };
+}
+
+/**
+ * Stands the hold in the way of the bot's keys, for as long as the module is on: while a walk holds jump off
+ * (noJumping), a press of jump goes on as a release.
+ * @param {object} ctx - the module's context
+ */
+export function holdJump(ctx) {
+    const bot = ctx.bot;
+    ctx.intercept(CONTROL, 'hold', (next, control, state) => next(control, control === 'jump' && jumpHeld.has(bot) ? false : state));
 }
 
 /**
@@ -295,7 +313,7 @@ export function ownerText(owner, botName) {
  * @param {object|null} [options.memory] - world memory, to find a remembered field
  * @param {(cells: object[]) => () => void} [options.tending] - opens the field to good-neighbor rules for the
  *   round (neighborly.js), and returns its close
- * @param {Function|null} [options.store] - puts things away in the chests meant for them (library/store_way.js):
+ * @param {Function|null} [options.store] - puts things away in the chests meant for them (chest storage's STORER slot):
  *   with it, the round ends by taking the harvest to the field's chest
  * @returns {Promise<{status: string, text: string}>}
  */

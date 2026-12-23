@@ -353,21 +353,24 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/toolcare/` (all files)
 - `src/agent/trips/` (all files)
 - `src/agent/training/` (all files)
+- `src/agent/vision/index.js` and `src/agent/vision/points.js` (the rest of `src/agent/vision/` is MIT, `commands.js` holding Mindcraft-CE's `!lookAtPlayer` and `!lookAtPosition` moved there from `src/agent/commands/actions.js`)
+- `src/agent/self_prompting/` (all files but `commands.js`, Mindcraft-CE's `!goal` and `!endGoal` moved there from `src/agent/commands/actions.js`, which is MIT)
+- `src/agent/tick_reflexes/` (all files but `reflexes.js`, Mindcraft-CE's file of that name moved there from `src/agent/`, which is MIT), `src/utils/bot_watches.js`
 - `src/agent/corridor/` (all files)
+- `src/agent/framework/` (all files), `src/agent/modules.js`, `src/agent/body/` (all files), `src/agent/action/` (all files), `src/agent/turn/` (all files), `src/agent/tick/` (all files), `src/agent/commands/points.js`, `src/models/points.js`, `src/models/model_call.js`, `src/utils/facts.js`
 - `src/agent/farming/` (all files but `visit_order.js`, which is MIT: see "Code Ported From Other Forks")
-- `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
-  `src/agent/library/look_first.js`, `src/agent/library/dig_down_way.js`, `src/agent/library/smelt_way.js`,
-  `src/agent/library/path_verdicts.js`, `src/agent/library/place_costs.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/left_alone.js`, `src/agent/library/no_ground.js`,
-  `src/agent/library/fetch_way.js`, `src/agent/library/mob_rule.js`, `src/agent/library/chest_rule.js`, `src/agent/library/chest_owners.js`, `src/agent/library/drop_look.js`, `src/agent/library/explore_way.js`, `src/agent/library/field_owners.js`, `src/agent/library/memory_links.js`, `src/agent/library/store_way.js`,
+- `src/agent/library/points.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
+  `src/agent/library/look_first.js`, `src/agent/library/path_verdicts.js`,
+  `src/agent/library/place_costs.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/left_alone.js`, `src/agent/library/mob_rule.js`, `src/agent/library/chest_rule.js`,
+  `src/agent/library/drop_look.js`,
   `src/agent/library/place_clear.js`, `src/agent/library/place_in_hand.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`, `src/agent/library/use_on_spot.js`, `src/agent/library/fill_order.js`,
-  `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/read_by_model.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`, `src/models/deepinfra.js`
-  `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/read_by_model.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`
-- `src/mindcraft/edition_settings.js`, `src/mindcraft/server_version.js`, `tests/edition_settings.test.js`, `tests/server_refused.test.js`, `tests/settings_defaults.test.js`
-  `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/read_by_model.js`, `src/agent/library/alive.js`, `src/agent/library/brittle_ice.js`, `src/agent/library/icicles.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`
-- `.github/release_notes.js`, `.github/workflows/release.yml`, `tests/release_notes.test.js`, `tests/tracked_paths.test.js`, `tests/gym_report.test.js`, `tests/vllm_key.test.js`
+  `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`, `src/models/deepinfra.js`,
+  `src/agent/library/brittle_ice.js`, `src/agent/library/icicles.js`, `src/agent/library/no_ground.js`, `src/mindcraft/edition_settings.js`,
+  `src/mindcraft/server_version.js`
+- `.github/release_notes.js`, `.github/workflows/release.yml`, `tests/release_notes.test.js`, `tests/tracked_paths.test.js`, `tests/vllm_key.test.js`, `tests/gym_report.test.js`
 - `patches/apply.js`
-- `tests/fairplay/*.test.js`, `tests/perception/*.test.js`, `tests/legs/*.test.js`, `tests/memory/*.test.js`, `tests/scope/*.test.js`, `tests/storage/*.test.js` (but `tests/storage/storage_keep_plan.test.js`, which is MIT), `tests/reflexes/*.test.js`, `tests/neighbor/*.test.js`, `tests/explore/*.test.js`, `tests/farming/*.test.js`, `tests/recovery/*.test.js`, `tests/toolcare/*.test.js`, `tests/trips/*.test.js`, `tests/training/*.test.js`, `tests/corridor/*.test.js`, `tests/smelting/*.test.js`, `tests/edition/edition.test.js`, `tests/edition/edition_metadata_lint.test.js`, `tests/edition/edition_food_lint.test.js`,
-  `tests/world_queries.test.js`, `tests/world_free_space.test.js`, `tests/world_unknown_block.test.js`,
+- `tests/fairplay/*.test.js`, `tests/perception/*.test.js`, `tests/legs/*.test.js`, `tests/memory/*.test.js`, `tests/scope/*.test.js`, `tests/framework/*.test.js`, `tests/body/*.test.js`, `tests/action/*.test.js`, `tests/turn/*.test.js`, `tests/training/*.test.js`, `tests/storage/*.test.js` (but `tests/storage/storage_keep_plan.test.js`, which is MIT), `tests/reflexes/*.test.js`, `tests/neighbor/*.test.js`, `tests/explore/*.test.js`, `tests/farming/*.test.js`, `tests/recovery/*.test.js`, `tests/toolcare/*.test.js`, `tests/trips/*.test.js`, `tests/corridor/*.test.js`, `tests/self_prompting/*.test.js`, `tests/smelting/*.test.js`, `tests/edition/edition.test.js`, `tests/edition/edition_metadata_lint.test.js`, `tests/edition/edition_food_lint.test.js`,
+  `tests/world_queries.test.js`, `tests/world_free_space.test.js`, `tests/world_unknown_block.test.js`, `tests/model_points.test.js`, `tests/agent_facts.test.js`,
   `tests/skills_missing_player.test.js`, `tests/skills_chest_kinds.test.js`, `tests/skin_command.test.js`, `tests/command_blacklist.test.js`,
   `tests/command_register.test.js`, `tests/live_jar_cache.test.js`, `tests/live_test_worlds.test.js`, `tests/live_seeded_land_lock.test.js`, `tests/bag_room.test.js`, `tests/collect_left_alone.test.js`, `tests/goto_path_search.test.js`, `tests/clear_path_search.test.js`,
   `tests/pathfinder_diagonal_corners.test.js`, `tests/pathfinder_reserved_blocks.test.js`, `tests/pathfinder_hatch_climb.test.js`, `tests/pathfinder_reflex_hold.test.js`, `tests/game_data_shears.test.js`,
@@ -379,50 +382,49 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/place_block_cheat.test.js`, `tests/till_and_sow_cheat.test.js`, `tests/till_and_sow_survival.test.js`, `tests/collect_ripe_crops.test.js`, `tests/collect_without_collision.test.js`,
   `tests/collect_plant_base.test.js`, `tests/collect_dig_in_view.test.js`, `tests/chat_pieces.test.js`,
   `tests/inventory_counts_armor.test.js`, `tests/novita_retry.test.js`, `tests/deepinfra_provider.test.js`,
-  `tests/inventory_counts_armor.test.js`, `tests/novita_retry.test.js`, `tests/conversation_between_bots.test.js`, `tests/helpers/talking_agents.js`,
   `tests/create_agent_failure.test.js`, `tests/attack_input.test.js`,
   `tests/attack_lost_sight.test.js`, `tests/attack_player_name.test.js`, `tests/attack_reach.test.js`, `tests/bedrock/*.test.js`,
   `tests/defend_self_creeper.test.js`, `tests/avoid_enemies_creeper.test.js`, `tests/avoid_enemies_self_preservation.test.js`,
-  `tests/tool_docs_once.test.js`, `tests/system_notes_in_place.test.js`,
+  `tests/tool_docs_once.test.js`, `tests/own_commands_in_prompt.test.js`, `tests/system_notes_in_place.test.js`,
   `tests/claude_text_requests.test.js`, `tests/claude_tool_requests.test.js`, `tests/prompt_caching.test.js`, `tests/usage_cache_writes.test.js`,
   `tests/conversing_prompt_order.test.js`, `tests/prompt_caching_text.test.js`, `tests/prompt_layout.test.js`, `tests/stair_facing.test.js`, `tests/goto_dig_check.test.js`,
   `tests/route_map.test.js`, `tests/test_servers.test.js`, `tests/fleet_plan.test.js`, `tests/cave_routes.test.js`,
   `tests/round_check.test.js`, `tests/first_texts.test.js`, `tests/temp_dir_lint.test.js`, `tests/temp_dir_signal.test.js`, `tests/place_in_hand.test.js`, `tests/world_free_space_raw.test.js`, `tests/release_baseline.test.js`, `tests/world_block_names.test.js`, `tests/craft_equip_armor.test.js`,
   `tests/craft_recipe_choice.test.js`, `tests/door_stuck_helper.test.js`, `tests/bed_stop.test.js`,
-  `tests/world_free_space_body.test.js`, `tests/place_block_step_back.test.js`, `tests/keep_movements.test.js`, `tests/collect_liquid.test.js`, `tests/walk_limits_lint.test.js`,
+  `tests/world_free_space_body.test.js`, `tests/place_block_step_back.test.js`,
   `tests/bed_occupied.test.js`, `tests/goto_walk_result.test.js`,
   `tests/follow_player_missing.test.js`, `tests/player_name_case.test.js`,
-  `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/read_by_model.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`, `tests/no_ground.test.js`
-  `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/read_by_model.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`, `tests/step_repeat.test.js`, `tests/ice_watch.test.js`
-  `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/read_by_model.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`,
-  `tests/agent_watchdog.test.js`, `tests/attribution.test.js`, `tests/brittle_ice.test.js`, `tests/craft_interrupt_result.test.js`,
-  `tests/craft_table_out_of_reach.test.js`, `tests/disconnection_reason.test.js`, `tests/give_to_player.test.js`, `tests/goto_position_teleport.test.js`,
-  `tests/gpt_stop_sequence.test.js`, `tests/hostile_mobs.test.js`, `tests/mode_narration.test.js`, `tests/mode_timeout_reprompt.test.js`,
-  `tests/modes_while_dead.test.js`, `tests/ollama_thinking.test.js`, `tests/pickup_unreachable_items.test.js`, `tests/place_block_reach.test.js`,
-  `tests/place_clear.test.js`, `tests/restrict_to_inventory_setting.test.js`, `tests/run_command_replies.test.js`, `tests/sessions_set_aside_kept.test.js`,
-  `tests/skill_docs_internal_helpers.test.js`, `tests/smelt_furnace_in_use.test.js`, `tests/smelt_furnace_placement.test.js`, `tests/torch_in_caves.test.js`,
-  `tests/villager_listing.test.js`, `tests/window_late_close.test.js`
+  `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`, `tests/modes_per_agent.test.js`,
+  `tests/agent_watchdog.test.js`, `tests/attribution.test.js`, `tests/brittle_ice.test.js`, `tests/collect_liquid.test.js`,
+  `tests/conversation_between_bots.test.js`, `tests/craft_interrupt_result.test.js`, `tests/craft_table_out_of_reach.test.js`,
+  `tests/disconnection_reason.test.js`, `tests/edition_settings.test.js`, `tests/give_to_player.test.js`, `tests/goto_position_teleport.test.js`,
+  `tests/gpt_stop_sequence.test.js`, `tests/hostile_mobs.test.js`, `tests/ice_watch.test.js`, `tests/keep_movements.test.js`,
+  `tests/mode_narration.test.js`, `tests/mode_timeout_reprompt.test.js`, `tests/modes_while_dead.test.js`, `tests/no_ground.test.js`,
+  `tests/ollama_thinking.test.js`, `tests/pickup_unreachable_items.test.js`, `tests/place_block_reach.test.js`, `tests/place_clear.test.js`,
+  `tests/restrict_to_inventory_setting.test.js`, `tests/run_command_replies.test.js`, `tests/server_refused.test.js`,
+  `tests/sessions_set_aside_kept.test.js`, `tests/settings_defaults.test.js`, `tests/skill_docs_internal_helpers.test.js`, `tests/slow_core.test.js`,
+  `tests/smelt_furnace_in_use.test.js`, `tests/smelt_furnace_placement.test.js`, `tests/step_repeat.test.js`, `tests/tick_reflexes_keys_away.test.js`,
+  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/walk_limits_lint.test.js`,
+  `tests/window_late_close.test.js`
 - `tests/helpers/fixture_world.js`, `tests/helpers/temp_dir.js`, `tests/helpers/first_texts.js`, `tests/helpers/fake_chest_bot.js`, `tests/helpers/local_imports.js`, `tests/helpers/server_jar_cache.js`,
   `tests/helpers/walker_bot.js`, `tests/helpers/game_version.js`, `tests/helpers/game_data.js`, `tests/helpers/bedrock_libraries.js`,
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,
   `tests/helpers/seeded_land.js`, `tests/helpers/cartography_service.js`, `tests/helpers/cartography_client.js`,
   `tests/helpers/loaded_feed.js`, `tests/helpers/bedrock_server.js`, `tests/helpers/test_servers.js`, `tests/helpers/fleet_plan.js`, `tests/helpers/cave_routes.js`, `tests/helpers/route_map/` (all files),
-  `tests/helpers/round_check.js`, `tests/helpers/route_results.js`, `tests/helpers/release_baseline.js`, `tests/helpers/release_records.js`, `tests/release_records.test.js`, `tests/helpers/command_watch.js`, `tests/helpers/console_questions.js`, `tests/console_questions.test.js`, `tests/helpers/whole_agent.js`, `tests/helpers/gym_report.js`,
-  `tests/helpers/viewer_packages.js`
-  `tests/helpers/round_check.js`, `tests/helpers/route_results.js`, `tests/helpers/release_baseline.js`, `tests/helpers/release_records.js`, `tests/release_records.test.js`, `tests/helpers/command_watch.js`, `tests/helpers/whole_agent.js`, `tests/helpers/gym_report.js`,
-  `tests/helpers/viewer_packages.js`, `tests/helpers/landed_bot.js`
-  `tests/helpers/viewer_packages.js`, `tests/helpers/step_repeat.js`, `tests/helpers/ice_watch.js`
+  `tests/helpers/round_check.js`, `tests/helpers/route_results.js`, `tests/helpers/release_baseline.js`, `tests/helpers/release_records.js`, `tests/release_records.test.js`, `tests/helpers/release_line.js`, `tests/helpers/command_watch.js`, `tests/helpers/console_questions.js`, `tests/console_questions.test.js`, `tests/helpers/gym_report.js`, `tests/helpers/whole_agent.js`, `tests/helpers/slots.js`, `tests/helpers/modes.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js`, `tests/helpers/wiring_trace_preload.mjs`,
+  `tests/helpers/viewer_packages.js`, `tests/helpers/tick_reflexes.js`, `tests/helpers/turn.js`,
+  `tests/helpers/fair_play_at_start.js`, `tests/helpers/ice_watch.js`, `tests/helpers/landed_bot.js`, `tests/helpers/slow_core.js`,
+  `tests/helpers/step_repeat.js`, `tests/helpers/talking_agents.js`, `tests/helpers/vision.js`
 - `tests/run.js`
 - `tests/live/fairplay_*.js`, `tests/live/prompt_cache_check.js`, `tests/live/memory_scenarios.js`, `tests/live/navigator_scenarios.js`,
   `tests/live/storage_scenarios.js`, `tests/live/stow_scenarios.js`, `tests/live/storage_agent_scenarios.js`, `tests/live/farming_scenarios.js`, `tests/live/travel_scenarios.js`, `tests/live/turning_scenarios.js`,
-  `tests/live/legs_scenarios.js`, `tests/live/sprint_probe.js`, `tests/live/hazard_scenarios.js`, `tests/live/villager_scenarios.js`, `tests/live/smoke_scenarios.js`, `tests/live/conversation_scenarios.js`, `tests/live/skills_scenarios.js`, `tests/live/look_first_scenarios.js`, `tests/live/crafting_scenarios.js`, `tests/live/neighbor_scenarios.js`, `tests/live/narrow_view_scenarios.js`, `tests/live/threat_scenarios.js`, `tests/live/mob_scenarios.js`, `tests/live/danger_scenarios.js`, `tests/live/combat_scenarios.js`, `tests/live/explore_scenarios.js`, `tests/live/fight_arena.js`, `tests/live/arena_meter.js`, `tests/live/routing_head_to_head.js`, `tests/live/routing_model.js`, `tests/live/routing_meter.js`, `tests/live/routing_scout.js`, `tests/live/cave_scout.js`, `tests/live/fleet.js`, `tests/live/fleet.example.json`, `tests/live/routing_replay.js`, `tests/live/route_map.js`, `tests/live/live_suites.js`, `tests/live/stage.js`, `tests/live/smelting_scenarios.js`, `tests/live/survival_scenarios.js`, `tests/live/bedrock_*.js`,
-  `tests/live/storage_scenarios.js`, `tests/live/stow_scenarios.js`, `tests/live/storage_agent_scenarios.js`, `tests/live/farming_scenarios.js`, `tests/live/travel_scenarios.js`, `tests/live/turning_scenarios.js`, `tests/live/edge_scenarios.js`,
   `tests/live/legs_scenarios.js`, `tests/live/sprint_probe.js`, `tests/live/hazard_scenarios.js`, `tests/live/villager_scenarios.js`, `tests/live/smoke_scenarios.js`, `tests/live/skills_scenarios.js`, `tests/live/look_first_scenarios.js`, `tests/live/crafting_scenarios.js`, `tests/live/neighbor_scenarios.js`, `tests/live/narrow_view_scenarios.js`, `tests/live/threat_scenarios.js`, `tests/live/mob_scenarios.js`, `tests/live/danger_scenarios.js`, `tests/live/combat_scenarios.js`, `tests/live/explore_scenarios.js`, `tests/live/fight_arena.js`, `tests/live/arena_meter.js`, `tests/live/routing_head_to_head.js`, `tests/live/routing_model.js`, `tests/live/routing_meter.js`, `tests/live/routing_scout.js`, `tests/live/cave_scout.js`, `tests/live/fleet.js`, `tests/live/fleet.example.json`, `tests/live/routing_replay.js`, `tests/live/route_map.js`, `tests/live/live_suites.js`, `tests/live/stage.js`, `tests/live/smelting_scenarios.js`, `tests/live/survival_scenarios.js`, `tests/live/bedrock_*.js`,
-  `tests/live/legs_scenarios.js`, `tests/live/sprint_probe.js`, `tests/live/hazard_scenarios.js`, `tests/live/villager_scenarios.js`, `tests/live/smoke_scenarios.js`, `tests/live/pit_scenarios.js`, `tests/live/skills_scenarios.js`, `tests/live/look_first_scenarios.js`, `tests/live/crafting_scenarios.js`, `tests/live/neighbor_scenarios.js`, `tests/live/narrow_view_scenarios.js`, `tests/live/threat_scenarios.js`, `tests/live/mob_scenarios.js`, `tests/live/danger_scenarios.js`, `tests/live/combat_scenarios.js`, `tests/live/explore_scenarios.js`, `tests/live/fight_arena.js`, `tests/live/arena_meter.js`, `tests/live/routing_head_to_head.js`, `tests/live/routing_model.js`, `tests/live/routing_meter.js`, `tests/live/routing_scout.js`, `tests/live/cave_scout.js`, `tests/live/fleet.js`, `tests/live/fleet.example.json`, `tests/live/routing_replay.js`, `tests/live/route_map.js`, `tests/live/live_suites.js`, `tests/live/stage.js`, `tests/live/smelting_scenarios.js`, `tests/live/survival_scenarios.js`, `tests/live/bedrock_*.js`,
+  `tests/live/wiring_trace.js`,
   `tests/live/bedrock-server/` (all files), `tests/live/perception_bench_results/` (all files), `tests/live/round_check.js`,
-  `tests/live/route_results/` (all files), `tests/live/gym.js`, `tests/live/gym/` (all files)
+  `tests/live/route_results/` (all files), `tests/live/gym.js`, `tests/live/gym/` (all files),
+  `tests/live/conversation_scenarios.js`, `tests/live/edge_scenarios.js`, `tests/live/pit_scenarios.js`
 - `docs/fair-play.md`, `docs/perception.md`, `docs/route-planning.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/farming.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,
-  `docs/upstream.md`, `docs/prompt-caching.md`, `docs/training-traces.md`, `docs/gym.md`
+  `docs/upstream.md`, `docs/library-forks.md`, `docs/prompt-caching.md`, `docs/framework.md`, `docs/training-traces.md`, `docs/gym.md`
 - `README.md`, `CHANGELOG.md`, `CHANGELOG-bedrock.md`, `AGENTS.md`, `CLAUDE.md`, and this file
 
 Mindcraft-CE's guides in `docs/` (listed in `docs/README.md`) stay under MIT; `docs/getting-started.md`,

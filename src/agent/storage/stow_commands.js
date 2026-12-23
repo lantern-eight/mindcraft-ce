@@ -22,7 +22,7 @@ import { handOver } from './hand_over.js';
 import { craftRecipe } from '../library/skills.js';
 import * as world from '../library/world.js';
 import { carriedTool, craftOrder, craftPlan, fetchOrder, isLog, isPlanks, planksOf, readKind, readMaterial, SHAPES } from './tool_kit.js';
-import { asAction, chestsAround, forgetGone, labelOf, ownerLabel, purposesOn, real } from './commands.js';
+import { chestsAround, forgetGone, labelOf, ownerLabel, purposesOn, real } from './commands.js';
 import { LOOT, ME, SHARED } from './chest_book.js';
 import { isSortable } from './chests.js';
 import { grouper } from './item_groups.js';
@@ -32,6 +32,7 @@ import { fileInbox } from './inbox.js';
 import { fitFor, isInbox } from './purposes.js';
 import { fetchItem, lookInto, putAway } from './stow.js';
 import { ANY, putInto, takeFrom, useOne } from './take_put.js';
+import { asAction } from '../action/as_action.js';
 
 /** The game's food table, from the edition seam: Bedrock's game data has none. */
 const foodsOf = bot => editionOf(bot.registry).foodsOf(bot.registry);
@@ -185,7 +186,7 @@ export async function putAwayHere(bot, whatText, whoseText, distance, deps = {})
 
 /**
  * Puts the given items into the chests within `distance` that are for them: another module's question
- * (farming stores a round's harvest in the field's chest: library/store_way.js). Only a chest a player has
+ * (farming stores a round's harvest in the field's chest: the STORER slot). Only a chest a player has
  * said is for one of them, by its name or its group (a player's word or a sign), is used; one for anything
  * is not, since nobody said the harvest goes there.
  * @param {object} bot

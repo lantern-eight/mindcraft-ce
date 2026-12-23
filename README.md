@@ -8,6 +8,12 @@ its `develop` branch. Mindcraft-CE stays the core. This fork adds its own module
 its edits to the core small, so upstream updates stay easy to merge and pieces of this work stay easy to
 offer back.
 
+> [!NOTE]
+> **This is the framework line,** on the `framework` branch: the fork rebuilt around a kernel that every
+> feature plugs into as a module, with points where a module of your own can stand in the agent's loops
+> ([docs/framework.md](docs/framework.md)). It is released on its own, with versions of its own (tags
+> `framework-vX`), beside the fork's main line on `main`. The two don't merge into each other.
+
 **It plays Minecraft Java Edition, currently 26.4, and Bedrock Edition, currently 1.26.70.** Both
 run from the same code and the same libraries: forks of them that carry the Java and Bedrock work not released
 yet. It starts a Java bot by default; set `minecraft_edition` to `"bedrock"` in `settings.js` and it plays
@@ -112,8 +118,8 @@ answer, and says when new code must go through it.
 1. Install [Node.js 22](https://nodejs.org/) (`nvm use` picks the right version) and have
    [Minecraft Java Edition](https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc)
    26.4.
-2. Clone this repository and run `SKIP_BUILD=1 npm install` in it: the variable skips a build that needs
-   CMake and that the bot does not need. For Bedrock Edition, set `minecraft_edition` to `"bedrock"` in
+2. Clone this repository, check out the `framework` branch and run `SKIP_BUILD=1 npm install` in it: the
+   variable skips a build that needs CMake and that the bot does not need. For Bedrock Edition, set `minecraft_edition` to `"bedrock"` in
    `settings.js`; [docs/bedrock.md](docs/bedrock.md#trying-it) has the rest of the Bedrock setup. The camera
    and the browser view (`allow_vision`, `render_bot_view`) draw with packages that are an optional install:
    `npm install --omit=optional` leaves them out, about 450 MB and two native builds less, and a native build
@@ -195,6 +201,7 @@ node tests/live/fairplay_scenarios.js
 | `sprint_probe.js` | A probe, not a check: a bot walks a straight line on flat ground, walking only and with sprint held for its first 1, 5 or all 100 ticks, while a second bot watches where the server has it. Prints how far each took it to have gone, the widest gap, and every correction the server sent (`--trace` for each tick; `--speed`, `--sprint`, `--hold` and `--break` try other numbers and key presses in the bot's own physics). For telling whether the bot's own movement agrees with the server's, on Bedrock above all, where the server steps the player itself |
 | `route_map.js` | Pictures of head-to-head trips over the land they crossed, from any round's file (a fleet round, a head-to-head `--out`, a replay `--out`), old ones too: each route's trips over the shaded land with their stalls, falls and deaths marked, the height along the way, where the time went, the worst moments close up with the route planned there, every trip as a bar over its time, and a page to look round in with a time slider and a 3D view. `--compare=` draws where one round spent more or less time than another. Off unless run, or asked for with `fleet.js --maps` or a replay's `--maps`. The land comes from the kept land, with land made round any route that leaves it. Machines are shown by their number in `fleet.json`, the same in every round, so the pictures can be shared as they are; `--machine-names` shows their names |
 | `fleet.js` | Runs the routing head-to-head on several machines at once, Java and Bedrock, and gathers the results into one table: `--jobs=java:lake:6,bedrock:mountain:4` hands each run to the next free slot of a machine that runs that edition (`--routes=java,bedrock` runs every route, two trips of each, as a release does once; `--risky` runs twelve times each the scripts and routes that have hidden a bug that comes and goes, told as so many of 12 and kept apart from the round's own trips), copying this checkout's code over first, and its libraries (installed on each machine the first time a round uses that set; `--libs-java=` and `--libs-bedrock=` take them from another folder or Git ref). Its table gives arrivals and trip times (the middle trip, and the slowest tenth, misses counted at their deadline); Each round's results and every run's log come back here, to `server_data/fleet-rounds/<name>/`, kept 30 days (`--keep` keeps one longer; `--prune` clears old ones, as each round does when it starts), and the machines keep nothing of a run. Before a round of Java trips it checks that the machines hold the same copy of the kept land: a machine with none is given it (a land no machine has yet is made on one and copied to the rest), and over land that differs the round doesn't begin, unless `--copy-land` gives every machine the copy most hold or `--any-land` begins it anyway. `--table=a.json,b.json` reprints rounds already run, and `--maps` draws a round's pictures with `route_map.js` when it ends. `--suite=java,bedrock` runs whole live suites the same way, every script in each view a job of its own, the longest first; a machine's `maxRuns` caps its runs at once over both editions, and `--scene-cap=` its scenes. `--unit` runs the unit tests of the checkout as it is on the machine with the most room for them (`--unit=each` on every one, `--unit-files=` only some) and exits with their code. The machines are listed in a `fleet.json` kept out of the repository (`fleet.example.json` shows its shape); without one, it runs on the machine it is started on |
+| `wiring_trace.js` | What is attached to a running agent, measured rather than checked: it starts the whole agent with every module on and lists every method of the bot, the agent, the action runner and the mode controller that something replaced, in order, with the file that did it and the moment of the start it came after; the handles modules leave on them; and which files listen to which of the bot's events. For reading when changing how modules attach |
 | `neighbor_scenarios.js` | Good-neighbor rules: a plank wall and a dirt wall the bot saw go up are never dug through, a plank it is told to break is refused with the reason and broken once when a player allows it, collecting logs fells a tree and leaves a log cabin standing, and a corridor it walked that someone walls up with planks as it watches is neither dug through nor round. Mobs that are someone's (named, young, tamed, on a lead, fenced in) are left alone beside a wild one that is taken, a pen is hunted in once a player allows it, fire, lava and TNT are refused beside a build, a second player is never attacked, and a garden a player marks in chat is neither dug nor walked through |
 | `storage_scenarios.js` | Chest sorting, and whose chests may be sorted: a chest of part stacks, a full chest, and a chest, a double chest, a barrel and a trapped chest sorted together; a chest sealed in stone never found; a room several players share, where a sort touches only the chests it was approved for; a chest the bot places or digs up; and a chest and a barrel named by where they are, looked into, taken from and put into |
 | `stow_scenarios.js` | Putting away and fetching in a storage room people share: where things go, what the bot keeps, and the chests it may not use left as they were; a sign and a player's word for what a chest is for, an inbox filed, iron brought to a player, a full bag emptied while gathering, a tool fetched or made, a barrel and a shelf used as chests. A chest nobody has spoken for and a player's chest stay shut on the bot's own idea by every way in; a player says one is loot, or that every chest far off is, and the bot takes from it and never fills it |
@@ -276,8 +283,11 @@ server that doesn't start is stopped at once and its folder removed, and the err
 | [docs/stuck-recovery.md](docs/stuck-recovery.md) | Stuck recovery: what a walk tries when it is stuck or shut in, digging rock by hand, and what the model is told |
 | [docs/corridors.md](docs/corridors.md) | Corridors: the map a long walk is planned on, what a crossing costs, how a leg is walked and what a failed one marks, the far view, and why it is fair |
 | [docs/explore.md](docs/explore.md) | Exploring: the two commands, how the bot keeps its heading and gets round what is in the way, and why it is fair |
+| [docs/framework.md](docs/framework.md) | How a feature attaches to an agent: modules and their manifests, the kernel, lifetimes, the order everything runs in, and modules of your own |
 | [docs/prompt-caching.md](docs/prompt-caching.md) | How a model request is laid out so its start repeats, and the cache markers Claude gets |
 | [docs/edition-seam.md](docs/edition-seam.md) | What differs between Java and Bedrock below mineflayer, the one place this fork asks about it, and how to add a question |
+| [docs/training-traces.md](docs/training-traces.md) | What a run of the bot records for training: every model request and reply, what happened around them, where the files go and how to turn it off |
+| [docs/gym.md](docs/gym.md) | Measuring a model as the whole agent: small scenarios a program checks, the table a round gives, and its recorded examples |
 | [docs/README.md](docs/README.md) | Mindcraft-CE's guides: getting started, models and providers, profiles, running on servers and in Docker, configuration (inherited) |
 | [docs/agent-system.md](docs/agent-system.md) | Native tools and the Brain, Task and RP agents (inherited) |
 | [docs/bedrock.md](docs/bedrock.md) | Bedrock Edition: what works, what doesn't, how to try it and how to test it |
@@ -285,7 +295,7 @@ server that doesn't start is stopped at once and its folder removed, and the err
 | [docs/library-forks.md](docs/library-forks.md) | The forks of the Minecraft libraries this fork runs on, and how they are kept |
 | [docs/FAQ.md](docs/FAQ.md) | Common problems (inherited) |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version, for both editions |
-| [CHANGELOG-bedrock.md](CHANGELOG-bedrock.md) | A closed record from before 2.0.0, when a `bedrock` branch pinned Bedrock Edition's libraries apart from `main`: what changed in those pins |
+| [CHANGELOG-bedrock.md](CHANGELOG-bedrock.md) | A closed record from before 2.0.0, when a `framework-bedrock` branch pinned Bedrock Edition's libraries apart from `framework`: what changed in those pins |
 | [ATTRIBUTION.md](ATTRIBUTION.md) | Credits, and which license covers which files |
 
 ## Where It Came From
@@ -324,7 +334,8 @@ If you use Mindcraft in research, please cite the original paper:
 ## Staying in Step With Upstream
 
 `main` is Mindcraft-CE's `develop` branch plus this fork's work, so an upstream update comes in by
-merge:
+merge. The framework line takes nothing by merge: a change from upstream or from the main line is brought
+to `framework` by hand, on a branch of its own. On `main`:
 
 ```bash
 git fetch upstream

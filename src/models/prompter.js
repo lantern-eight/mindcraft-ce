@@ -3,20 +3,24 @@ import { Examples } from '../utils/examples.js';
 import { getCommandDocs } from '../agent/commands/index.js';
 import { SkillLibrary } from "../agent/library/skill_library.js";
 import { stringifyTurns } from '../utils/text.js';
-import { getCommand } from '../agent/commands/index.js';
+import { getCommand, containsCommand, commandExists } from '../agent/commands/index.js';
 import settings from '../agent/settings.js';
 import { visionSettings } from '../agent/vision/vision_settings.js';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { selectAPI, createModel } from './_model_map.js';
-import { sendToolRequest, supportsNativeTools, compactBuildingInspections } from './_tool_request.js';
+import { prepareToolTurns, sendPreparedToolRequest, supportsNativeTools, compactBuildingInspections } from './_tool_request.js';
+import { callModel } from './model_call.js';
+import { Facts } from '../utils/facts.js';
 import { getToolDefinitions } from '../agent/commands/tool_registry.js';
 import { responseFormatSchema } from './_response_format.js';
 import { narrationInstructions, narrationConfig } from '../agent/narration.js';
 import { UsageMeter } from './usage.js';
 import { layoutPrompt, freshParts, withFresh as appendFresh } from './prompt_layout.js';
 import { fetchPerception, pushPosition, isOverworld } from '../agent/topography/service.js';
+import { selfPrompterOf } from '../agent/self_prompting/points.js';
+import { codeEnvironment } from '../agent/coder.js';
 import { isFailureReply } from './failure_replies.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -203,11 +207,14 @@ export class Prompter {
                 throw new Error('default_task_model must name an enabled roster entry');
         }
         this.task_models = new Map();
+        // What the prompter tells of its requests (src/utils/facts.js): `reply_dropped` ({ role, reason }) when a
+        // reply came back and is not used, because a newer message came in while it was written.
+        this.events = new Facts();
         this.pendingControllers = new Set();
         this.cancelEpoch = 0;
         this.roleEpochs = new Map();
         this.usage = new UsageMeter(this.profile.usage_budget ?? settings.usage_budget,
-            {file:`./bots/${this.profile.name}/usage.json`});
+            {file:`./bots/${this.profile.name}/usage.json`, agent});
         for (const model of [this.chat_model,this.brain_model,this.task_model,this.rp_model]) {
             this.usage.instrument(model, this.profile.model_pricing ?? settings.model_pricing);
         }
@@ -287,7 +294,12 @@ export class Prompter {
 
     async initExamples() {
         try {
-            this.convo_examples = new Examples(this.embedding_model, settings.num_examples);
+            // An example whose reply uses a command the agent hasn't got (blocked, withheld, or a module's that is
+            // off, like vision's look commands) would teach the model to call it: it is left out. Asked each
+            // time, as modules add and take commands while the agent runs.
+            const ownCommandsOnly = example => example.every(turn => turn.role !== 'assistant' || typeof turn.content !== 'string'
+                || !containsCommand(turn.content) || commandExists(containsCommand(turn.content), this.agent));
+            this.convo_examples = new Examples(this.embedding_model, settings.num_examples, ownCommandsOnly);
             this.coding_examples = new Examples(this.embedding_model, settings.num_examples);
             
             // Wait for both examples to load before proceeding
@@ -314,15 +326,21 @@ export class Prompter {
         prompt = prompt.replaceAll('$NARRATION_RULES', narrationInstructions(this.profile));
         prompt = prompt.replaceAll('$NAME', this.agent.name);
 
+        // A command the agent hasn't got (blocked by its profile, or withheld by a module) adds nothing.
+        const readOut = async name => {
+            const command = getCommand(name, this.agent);
+            return command ? await command.perform(this.agent) : null;
+        };
         if (prompt.includes('$STATS')) {
-            let stats = await getCommand('!stats').perform(this.agent) + '\n';
-            stats += await getCommand('!entities').perform(this.agent) + '\n';
-            stats += await getCommand('!nearbyBlocks').perform(this.agent);
-            prompt = prompt.replaceAll('$STATS', stats);
+            const stats = [];
+            for (const name of ['!stats', '!entities', '!nearbyBlocks']) {
+                const text = await readOut(name);
+                if (text != null) stats.push(text);
+            }
+            prompt = prompt.replaceAll('$STATS', stats.join('\n'));
         }
         if (prompt.includes('$INVENTORY')) {
-            let inventory = await getCommand('!inventory').perform(this.agent);
-            prompt = prompt.replaceAll('$INVENTORY', inventory);
+            prompt = prompt.replaceAll('$INVENTORY', await readOut('!inventory') ?? '');
         }
         const topographyEnabled = this.profile?.cartography_enabled ?? settings.cartography_enabled ?? false;
         const perceptionEnabled = topographyEnabled && (this.profile?.topography_perception ?? settings.topography_perception ?? true);
@@ -371,6 +389,9 @@ export class Prompter {
                 await this.skill_libary.getRelevantSkillDocs(code_task_content, settings.relevant_docs_count)
             );
         }
+        // What the agent's generated code has, as the runner in force says (src/agent/coder.js).
+        if (prompt.includes('$CODE_ENV'))
+            prompt = prompt.replaceAll('$CODE_ENV', codeEnvironment(this.agent));
         if (prompt.includes('$EXAMPLES') && examples !== null)
             prompt = prompt.replaceAll('$EXAMPLES', await examples.createExampleMessage(messages));
         if (prompt.includes('$MAX_MEMORY_CHARS'))
@@ -383,7 +404,7 @@ export class Prompter {
             prompt = prompt.replaceAll('$CONVO', 'Recent conversation:\n' + stringifyTurns(messages));
         if (prompt.includes('$SELF_PROMPT')) {
             // if active or paused, show the current goal
-            let self_prompt = !this.agent.self_prompter.isStopped() ? `YOUR CURRENT ASSIGNED GOAL: "${this.agent.self_prompter.prompt}"\n` : '';
+            let self_prompt = !selfPrompterOf(this.agent).isStopped() ? `YOUR CURRENT ASSIGNED GOAL: "${selfPrompterOf(this.agent).prompt}"\n` : '';
             prompt = prompt.replaceAll('$SELF_PROMPT', self_prompt);
         }
         // check if there are any remaining placeholders with syntax $<word>
@@ -463,9 +484,13 @@ export class Prompter {
         { fresh = [], examples = null } = {}) {
         const epoch = this.cancelEpoch, roleEpoch = this.roleEpochs.get(role) || 0;
         await this.checkCooldown();
-        // Fork hook (docs/core-hooks.md, 67): a training trace (src/agent/training/) keeps the fresh block's parts.
-        const filled = this.traces?.recording ? {} : null;
+        // What each part of the fresh block read, for whoever watches the call (MODEL_CALL).
+        const filled = {};
         const requestMessages = await this.withFresh(messages, freshParts(fresh, TOOL_STATE), examples, filled);
+        const vision = visionSettings(this.profile, settings);
+        // The conversation as the model is given it, before it is reshaped for one provider's API.
+        const prepared = await prepareToolTurns(model, requestMessages, {nativeVision: vision.nativeVision, buildingTools: vision.buildingTools,
+            maxContextImages: vision.maxContextImages, maxContextBuildingInspections: vision.maxContextBuildingInspections});
         if (epoch !== this.cancelEpoch || roleEpoch !== (this.roleEpochs.get(role) || 0)) throw new Error('Request cancelled');
         const seconds = this.profile.request_timeout_seconds ?? settings.request_timeout_seconds ?? 120;
         if (!Number.isFinite(seconds) || seconds <= 0) throw new Error('request_timeout_seconds must be positive');
@@ -475,28 +500,20 @@ export class Prompter {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(seconds * 1000)]);
         let abort;
         let text, calls;
-        const vision = visionSettings(this.profile, settings);
         // Kept for the MindServer page, which shows the last conversation request's prompt. Brain/Task/RP
         // requests must not overwrite it.
         if (role === 'conversation') this.last_system_prompt = prompt;
-        // Fork hook (docs/core-hooks.md, 67): the training trace records this request, its reply or its error.
-        const trace = this.traces?.open({ role, model, system: prompt, tools, responseFormat: response_format,
-            messages, sent: requestMessages, fresh: filled });
+        const request = { role, kind: 'tools', model, system: prompt, tools, responseFormat: response_format, messages,
+            sent: requestMessages, fresh: filled, prepared, image: null, signal };
         try {
-            [text, calls] = await this.usage.run(role, () => Promise.race([
-                sendToolRequest(model, requestMessages, prompt, tools, response_format, {signal, role, trace,
-                    nativeVision: vision.nativeVision, buildingTools: vision.buildingTools, maxContextImages: vision.maxContextImages,
-                    maxContextBuildingInspections: vision.maxContextBuildingInspections}),
+            [text, calls] = await this.usage.run(role, () => callModel(this.agent, request, () => Promise.race([
+                sendPreparedToolRequest(model, prepared, prompt, tools, response_format, {signal, role, nativeVision: vision.nativeVision}),
                 new Promise((_, reject) => {
                     abort = () => reject(signal.reason);
                     signal.addEventListener('abort', abort, {once:true});
                     if (signal.aborted) abort();
                 }),
-            ]));
-            trace?.reply(text, calls);
-        } catch (error) {
-            trace?.fail(error);
-            throw error;
+            ])));
         } finally {
             signal.removeEventListener('abort', abort);
             this.pendingControllers.delete(controller);
@@ -593,6 +610,7 @@ export class Prompter {
 
             if (superseded()) {
                 console.warn(`${this.agent.name} received new message while generating, discarding old response.`);
+                this.events.tell('reply_dropped', { role: 'conversation', reason: 'superseded' });
                 return '';
             }
 

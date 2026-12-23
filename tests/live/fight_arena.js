@@ -87,17 +87,13 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
-    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
-    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
     const { getCommand } = await import('../../src/agent/commands/index.js');
     const { shieldTuning } = await import('../../src/agent/reflexes/shield.js');
     shieldTuning.betweenSwings = SHIELD_BETWEEN;
 
     bot = initBot(NAME);
-    // The reflexes on the physics tick, as agent.start installs them right after initBot.
-    (await import('../../src/agent/reflexes.js')).installReflexes(bot);
     bot.on('error', error => console.error('Bot error:', error.message));
     await once(bot, 'spawn');
     const commandsSent = watchCommands(bot);
@@ -107,7 +103,6 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
         prompter: { profile: {}, getInitModes: () => defaultModes },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
         openChat: () => {}, handleMessage: (role, text) => messages.push(text),
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
@@ -117,8 +112,9 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    installWorldMemory(agent, { memoryDir: tempDir('arena-memory-'), links: memoryLinks });
-    const fair = installFairPlay(agent);
+    // CE's reflexes on the physics tick, the module a start sets up before fair play.
+    (await import('../../src/agent/tick_reflexes/index.js')).installTickReflexes(agent);
+    const fair = fairPlayAsAtStart(agent, { memoryDir: tempDir('arena-memory-') });
     assert.ok(FAIR ? fair : !fair, `fair play ${FAIR ? 'installed' : 'off'}`);
     const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('arena-orders-') });
     assert.ok(reflexes, 'threat reflexes installed');
@@ -145,7 +141,7 @@ try {
     });
     bot._client.on('entity_status', packet => { if (packet.entityId === bot.entity?.id && packet.entityStatus === 29) blocked(); });
 
-    const order = (...args) => getCommand('!setThreatRule').perform(agent, ...args);
+    const order = (...args) => getCommand('!setThreatRule', agent).perform(agent, ...args);
     if (ORDERS) for (const group of ['zombies', 'skeletons', 'spiders'])
         assert.match(await order(group, 'fight', 6, 0), /fight/, `the order to fight ${group}`);
 

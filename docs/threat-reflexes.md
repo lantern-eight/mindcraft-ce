@@ -72,7 +72,8 @@ switch, and the actions that pause it still do.
 
 Mindcraft's own combat plans (`src/agent/combat.js`: getting away from a mob the bot can't fight, shooting
 back at archers and flyers, building up out of a pack's reach) are made for `aggression` alone while the
-reflexes are on ([core hook](core-hooks.md) 71). Getting away and defending in place are the reflexes' work
+reflexes are on: they answer the `COMBAT_TAKEN` slot (`src/agent/tick/points.js`), which says which of those
+answers they give instead. Getting away and defending in place are the reflexes' work
 (the fight shoots back with a bow: [The Fight](#the-fight)), and `self_preservation` keeps the rest of its own:
 the water bucket, burning, eating to heal.
 
@@ -284,7 +285,9 @@ Two smaller answers are Mindcraft-CE's too. **A slime or a magma cube in reach**
 the bot stands, whatever it is doing, and never gone after: it hops slowly, harms only by touch, and shows the
 game no target, so the fight never takes one on. With `aggression` on, cubes are aggression's. **With phantoms
 in view and no bow**, a bot with a sword or an axe puts it in hand while idle: a phantom swoops faster than a
-weapon is taken out, and the reflex that hits one in reach (`src/agent/reflexes.js`) hits with whatever is held.
+weapon is taken out, and the tick reflex that hits one in reach (`src/agent/tick_reflexes/`) hits with whatever
+is held. Either swaps the item only while nothing else has the bot's hand (`src/agent/hand.js`: a meal, a drawn
+bow, a raised shield, an open window, the walk digging or building); a busy hand swipes with what it holds.
 
 Building up out of a pack's reach (`towerFight`) stays `aggression`'s. With the threat reflexes on, the fight
 takes a pack first where its gear and the standing orders say to (a bot with a sword fights zombies however
@@ -693,7 +696,7 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 
 | File | What it does |
 |---|---|
-| `install.js` | Registers the lava, drowning and freezing reflexes just before `self_preservation`, the creeper reflex right after it, the mob reflex right after it, and the fight in `self_defense`'s place (core hook 22, `registerMode`); connects fair play's hearing; keeps path verdicts; puts the gaze guard on the bot; sets up the standing orders and their commands |
+| `install.js` | Registers the lava, drowning and freezing reflexes just before `self_preservation`, the creeper reflex right after it, the mob reflex right after it, and the fight in `self_defense`'s place (the `MODES` registry, `src/agent/tick/points.js`); connects fair play's hearing; keeps path verdicts; puts the gaze guard on the bot; sets up the standing orders and their commands |
 | `lava_escape.js` | The lava mode: whether the bot is in lava, the way out (`lavaExit`, pure), and the climb on the keys |
 | `breath.js` | The drowning mode: when to swim for air (`needsAir`, pure), the cells with air the bot knows of (`airCells`), and the swim |
 | `frost.js` | The freezing mode: which leather piece to put on (`leatherToWear`, pure), what to tell the model (`freezeWarning`, pure), and the swap and the swap back |
@@ -709,9 +712,8 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 | `mobs.js` | The hostile mobs around, read the fair way, with the tells the seam reads |
 | `claims.js` | One owner per threat. Pure |
 | `moves.js` | `backOffFrom`, `retreatFrom`, `hitAndStepBack` and `takeCover`, the safe first step, the line of sight over cells the bot knows, and the guard that stops a move behind the shield |
-| `shield.js` | The shield: put in the off-hand, raised and lowered, and which mob a shot is coming from |
+| `shield.js` | The shield: put in the off-hand, raised and lowered as one use of the bot's hand (`src/agent/hand.js`), which mob a shot is coming from, and the eating plugin's meals made to wait for the hand |
 | `shot_beat.js` | The beat of an archer's shots heard, for a game that shows no bow drawn: when the next is due |
-| `item_use.js` | One owner of the use-item channel the shield, eating and a bow share, and the eating plugin made to ask it |
 | `gaze.js` | The guard on every look, for endermen, and on each step of a paced turn |
 | `glance.js` | The glance: turning toward a hit, a sound or a shot from what the bot can't see, and the notes of what it looked at |
 | `danger_zones.js` | The zones: where, how wide, for how long, and what a cell costs to be in. Pure |

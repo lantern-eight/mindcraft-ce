@@ -29,7 +29,7 @@ export function lightOf(registry, name) {
  * @returns {object} hangsAt, holdsAt, opacityAt and openAt, as icicle_falls.js asks them
  */
 export function knownWorld(bot) {
-    const queries = worldQueries(), registry = bot.registry;
+    const queries = worldQueries(bot), registry = bot.registry;
     const edition = editionOf(registry);
     const cell = new Map();
     const at = (x, y, z) => {
@@ -64,7 +64,7 @@ export function iciclesBroughtDownBy(bot, position, light = 'torch') {
     const at = new Vec3(Math.floor(position.x), Math.floor(position.y), Math.floor(position.z));
     let icicles = [];
     try {
-        icicles = worldQueries().findBlocks(bot, { matching: [icicle.id], point: at, maxDistance: level - MELT_LIGHT + 1, count: 512 }) ?? [];
+        icicles = worldQueries(bot).findBlocks(bot, { matching: [icicle.id], point: at, maxDistance: level - MELT_LIGHT + 1, count: 512 }) ?? [];
     } catch { /* nothing known near: nothing to bring down */ }
     if (!icicles.length) return [];
     return broughtDown(at, level, icicles, knownWorld(bot));
@@ -122,10 +122,10 @@ export function litIcicleOver(bot) {
     const tip = pieces[0];
     let lamps = [];
     try {
-        lamps = worldQueries().findBlocks(bot, { matching: lights.map(block => block.id), point: new Vec3(tip.x, tip.y, tip.z), maxDistance: 15 - MELT_LIGHT + 4, count: 64 }) ?? [];
+        lamps = worldQueries(bot).findBlocks(bot, { matching: lights.map(block => block.id), point: new Vec3(tip.x, tip.y, tip.z), maxDistance: 15 - MELT_LIGHT + 4, count: 64 }) ?? [];
     } catch { /* no light known */ }
     for (const lamp of lamps) {
-        const level = lightOf(registry, worldQueries().believedAt(bot, new Vec3(lamp.x, lamp.y, lamp.z))?.name);
+        const level = lightOf(registry, worldQueries(bot).believedAt(bot, new Vec3(lamp.x, lamp.y, lamp.z))?.name);
         const lit = broughtDown(lamp, level, pieces, world);
         if (lit.length) return lit[0];
     }

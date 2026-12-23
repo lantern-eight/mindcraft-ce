@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import { collectBlocks } from '../src/agent/library/mining.js';
 import { leftAloneNote } from '../src/agent/library/left_alone.js';
-import { guardBot } from '../src/agent/neighbor/enforce.js';
+import { refusalError } from '../src/agent/neighbor/enforce.js';
+import { PROTECTOR } from '../src/agent/neighbor/points.js';
+import { answer } from './helpers/slots.js';
 import { withSearchHint } from '../src/agent/fairplay/commands.js';
 import { problemMessage } from '../src/agent/user_messages.js';
 
@@ -17,9 +19,10 @@ const movements = (cantBreak = [], liquidAt = () => false) => ({
     getBlock: (p, x, y, z) => ({ liquid: liquidAt(p.x + x, p.y + y, p.z + z) }),
 });
 
-test('a block the good-neighbor rule protects is named with the words of a refused dig', t => {
+test('a block the good-neighbor rule protects is named with the words of a refused dig', () => {
     const bot = bare();
-    t.after(guardBot(bot, { refusal: block => (block === table ? { why: 'kept', owner: 'Player', text: 'I built it for Player' } : null) }));
+    const words = block => (block === table ? refusalError(block, { why: 'kept', owner: 'Player', text: 'I built it for Player' }).message : null);
+    answer(bot, PROTECTOR, { words });
     const note = leftAloneNote(bot, table, movements());
     assert.match(note, /^The crafting_table found may not be broken\. Breaking crafting_table at 0, -61, 0 refused: I built it for Player\./);
     assert.match(note, /!allowBreak 0, -61, 0/);
@@ -33,10 +36,10 @@ test('a block collecting passes over for its own reasons says which', () => {
     assert.equal(leftAloneNote(bare(), null, movements()), null);
 });
 
-test('of a kind that is found in the wild it also says no other was, and fair play adds its hint to explore', async t => {
+test('of a kind that is found in the wild it also says no other was, and fair play adds its hint to explore', async () => {
     const bot = bare();
     const cabin = { name: 'oak_log', type: 3, position: new Vec3(4, 70, 1) };
-    t.after(guardBot(bot, { refusal: () => ({ why: 'not a tree', text: "it is not part of a tree I can see, so it may be someone's build" }) }));
+    answer(bot, PROTECTOR, { words: block => refusalError(block, { why: 'not a tree', text: "it is not part of a tree I can see, so it may be someone's build" }).message });
     const run = block => collectBlocks(bot, block.name, 10, { find: () => [], pickup: async () => {}, whyNone: () => leftAloneNote(bot, block, movements()) });
     const told = withSearchHint(await run(cabin), { remembers: true });
     assert.match(told.text, /The oak_log found may not be broken\. Breaking oak_log at 4, 70, 1 refused: it is not part of a tree/);

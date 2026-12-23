@@ -1,4 +1,5 @@
 import { getKey } from '../utils/keys.js';
+import { askDecision } from '../models/model_call.js';
 
 const providers={
     typesafe:{url:'https://api.typesafe.ai/v1/systemone',key:'TYPESAFE_API_KEY',model:'jev-latest'},
@@ -42,8 +43,13 @@ export class DecisionService {
         if(!probability(c.min_confidence)||!probability(c.min_probability)||c.min_probability<=0.5||!Number.isFinite(c.timeout_ms)||c.timeout_ms<=0)
             throw new Error('Invalid decision confidence thresholds or timeout');
     }
+    // Each question goes out through DECISION (src/models/points.js), for the modules that stand round it.
     async ask(purpose,state,questions) {
         if(!this.enabled) return null;
+        this._ask??=(...args)=>this.send(...args);
+        return await askDecision(this.agent,this._ask,purpose,state,questions);
+    }
+    async send(purpose,state,questions) {
         const c=this.config,p=providers[c.provider];
         try {
             this.agent.prompter?.usage?.assertAvailable();

@@ -7,7 +7,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import { attackEntity } from '../src/agent/library/skills.js';
-import { setAttackReach, withinAttackReach, setFaceBeforeHit } from '../src/agent/library/attack_reach.js';
+import { withinAttackReach } from '../src/agent/library/attack_reach.js';
+import { ATTACK_REACH, FACE_BEFORE_HIT } from '../src/agent/library/points.js';
+import { answer } from './helpers/slots.js';
 
 // Cheat mode stands in for the walk: goToPosition then teleports, which the test can see in chat.
 function botNear(target) {
@@ -34,14 +36,14 @@ test('stock: a mob four blocks away is hit from where the bot stands', async () 
 
 test('with a reach installed, a mob beyond it is walked to first, and one within it is not', async () => {
     const { bot, said, hits } = botNear();
-    setAttackReach(bot, entity => bot.entity.position.distanceTo(entity.position) <= 3);
+    answer(bot, ATTACK_REACH, entity => bot.entity.position.distanceTo(entity.position) <= 3);
     await attackEntity(bot, { id: 3, name: 'cow', position: new Vec3(4, 64, 0) }, false);
     assert.equal(said.length, 1, 'walked to the cow');
     assert.match(said[0], /^\/tp @s 4 64 0/);
     await attackEntity(bot, { id: 4, name: 'pig', position: new Vec3(2, 64, 0) }, false);
     assert.equal(said.length, 1, 'the pig is near enough');
     assert.deepEqual(hits, [3, 4]);
-    setAttackReach(bot, null);
+    answer(bot, ATTACK_REACH, null);
     assert.equal(withinAttackReach(bot, { position: new Vec3(4, 64, 0) }), true, 'removed: stock again');
 });
 
@@ -52,8 +54,8 @@ test('with a look installed, the bot faces the mob before the single hit; with n
     const cow = { id: 4, name: 'cow', position: new Vec3(2, 64, 0) };
     await attackEntity(bot, cow, false);
     assert.deepEqual(order, ['hit 4'], 'stock: no look');
-    setFaceBeforeHit(bot, async entity => { order.push(`look ${entity.id}`); });
+    answer(bot, FACE_BEFORE_HIT, async entity => { order.push(`look ${entity.id}`); });
     await attackEntity(bot, cow, false);
     assert.deepEqual(order, ['hit 4', 'look 4', 'hit 4'], 'faced it, then hit it');
-    setFaceBeforeHit(bot, null);
+    answer(bot, FACE_BEFORE_HIT, null);
 });

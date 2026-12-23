@@ -24,7 +24,7 @@ const TRIES = 3;   // how many of the nearest are walked to before the ice is le
 const HARMS = /lava|water|fire|cactus|berry|wither_rose|powder_snow|cobweb/;
 
 const blockAt = (bot, position) => {
-    const queries = worldQueries();
+    const queries = worldQueries(bot);
     return (queries.believedAt ?? queries.blockAt)(bot, position);
 };
 

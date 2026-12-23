@@ -157,8 +157,8 @@ test('the bot has the tick loop the reflexes run on: the early phase at once, th
     assert.deepEqual(bot.tick_phases, { early: true, late: false });
     bot.emit('inject_allowed');
     assert.deepEqual(bot.tick_phases, { early: true, late: true });
-    const { installReflexes } = await import('../../src/agent/reflexes.js');
-    assert.doesNotThrow(() => installReflexes(bot));
+    const { installTickReflexes } = await import('../../src/agent/tick_reflexes/index.js');
+    assert.doesNotThrow(() => installTickReflexes({ bot }));
 });
 
 test('the agent sets up eating by name, as on Java, and finds the Bedrock eater there', () => {

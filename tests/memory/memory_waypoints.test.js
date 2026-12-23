@@ -3,12 +3,15 @@
 // and a told place a player takes back is forgotten.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { loadPlaces } from '../../src/agent/memory/places.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
-import { dimensionOf, parseWaypoint, waypointListener } from '../../src/agent/memory/waypoints.js';
+import { dimensionOf, parseWaypoint, takeWaypoints } from '../../src/agent/memory/waypoints.js';
+import { attach } from '../helpers/attach.js';
 import { forgetPlace, tellPlace, tellWaypoint } from '../../src/agent/memory/commands.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { handling } from '../helpers/turn.js';
 
 const SCOPE = 'world:seed1/overworld';
 const HERE = { x: 0.5, y: 64, z: 0.5 };
@@ -82,14 +85,19 @@ test('with world memory off the message goes to the model', () => {
 
 test('only a player\'s waypoint is taken out of what the agent answers', async () => {
     const seen = [];
-    const agent = { name: 'Bot', handleMessage: async (source, message) => { seen.push([source, message]); return 'model'; } };
+    const agent = { name: 'Bot', bot: new EventEmitter(), handleMessage: handling(async (source, message) => { seen.push([source, message]); return 'model'; }) };
     const told = [];
-    waypointListener(agent, (player, waypoint) => { told.push([player, waypoint.name]); return true; });
-    await agent.handleMessage('Steve', '[name:"Base", x:1, y:2, z:3]');
-    await agent.handleMessage('Steve', 'hello');
+    let keep = true;
+    attach(agent, ctx => takeWaypoints(ctx, (player, waypoint) => { told.push([player, waypoint.name]); return keep; }));
+    assert.equal(await agent.handleMessage('Steve', '[name:"Base", x:1, y:2, z:3]'), true, 'taken: the model is not asked');
+    assert.equal(await agent.handleMessage('Steve', 'hello'), 'model');
     await agent.handleMessage('system', '[name:"Base", x:1, y:2, z:3]');
+    await agent.handleMessage('Bot', '[name:"Base", x:1, y:2, z:3]');
     assert.deepEqual(told, [['Steve', 'Base']]);
-    assert.deepEqual(seen.map(([source]) => source), ['Steve', 'system']);
+    assert.deepEqual(seen.map(([source]) => source), ['Steve', 'system', 'Bot']);
+    // One that could not be saved goes on to the model, which can say so.
+    keep = false;
+    assert.equal(await agent.handleMessage('Steve', '[name:"Mine", x:4, y:5, z:6]'), 'model');
 });
 
 test('a told place can be taken back; a seen one stays', () => {

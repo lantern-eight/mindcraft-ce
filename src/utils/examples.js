@@ -2,11 +2,14 @@ import { cosineSimilarity, isValidEmbedding } from './math.js';
 import { stringifyTurns, wordOverlapScore } from './text.js';
 
 export class Examples {
-    constructor(model = null, select_num = 2) {
+    // Fork hook (docs/core-hooks.md, 10): `usable` says whether an example may be shown now; one that may not
+    // (it uses a command the agent hasn't got) is never selected.
+    constructor(model = null, select_num = 2, usable = null) {
         this.examples = [];
         this.model = model ?? null;
         this.select_num = select_num;
         this.embeddings = {};
+        this.usable = usable;
     }
 
     turnsToText(turns) {
@@ -82,7 +85,7 @@ export class Examples {
             return isValidEmbedding(vec) && vec.length === embedding.length;
         });
 
-        const ranked = [...this.examples];
+        const ranked = this.usable ? this.examples.filter(example => this.usable(example)) : [...this.examples];
         if (canUseEmbeddings) {
             ranked.sort((a, b) =>
                 cosineSimilarity(embedding, this.embeddings[this.turnsToText(b)]) -

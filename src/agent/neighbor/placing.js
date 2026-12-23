@@ -21,6 +21,7 @@
 // A tool the bot places and picks up again (a crafting table, a furnace) is kept too: the action that placed it
 // may take it back (protect.js), and one left behind stays, as a player's would.
 import { actionContext } from '../action_context.js';
+import { PLACE_BLOCK, PLACE_BLOCK_WITH_OPTIONS } from '../body/points.js';
 
 const PILLAR_REACH = 2; // how far over a block's bottom the feet can be when the block holds the bot up
 const NOTED_MS = 10000; // how long a cell the pathfinder set out to fill stays its own, waiting for the block
@@ -36,39 +37,26 @@ function pathfinderPlaced(bot, cell) {
 }
 
 /**
- * Notes the cells the pathfinder asks to fill, as it asks: a placement call made while it is placing and outside
- * every action. Wraps the bot's placing calls once its plugins have loaded.
- * @param {object} bot - the mineflayer bot
- * @returns {() => void} undoes it
+ * Notes the cells the pathfinder asks to fill, as it asks, for as long as the module is on: a placement call made
+ * while it is placing and outside every action. It stands in the `protect` band of the bot's placing calls
+ * (src/agent/body/points.js), so the note is made before the block can land.
+ * @param {object} ctx - the module's context
  */
-export function notePathfinderPlacing(bot) {
+export function notePathfinderPlacing(ctx) {
+    const { bot } = ctx;
     const cells = new Map();
     pathfinderCells.set(bot, cells);
-    const undo = [];
-    const attach = () => {
-        for (const name of ['placeBlock', '_placeBlockWithOptions']) {
-            const original = bot[name];
-            if (typeof original !== 'function') continue;
-            const noting = bot[name] = function (reference, face, ...rest) {
-                const p = reference?.position;
-                if (p && face && !actionContext(bot) && bot.pathfinder?.isBuilding?.()) {
-                    const now = Date.now();
-                    for (const [key, at] of cells) if (now - at > NOTED_MS) cells.delete(key);
-                    cells.set(keyOf(p.x + face.x, p.y + face.y, p.z + face.z), now);
-                }
-                return original.call(this, reference, face, ...rest);
-            };
-            undo.push(() => { if (bot[name] === noting) bot[name] = original; });
+    ctx.own(() => { if (pathfinderCells.get(bot) === cells) pathfinderCells.delete(bot); });
+    const note = (next, reference, face, ...rest) => {
+        const p = reference?.position;
+        if (p && face && !actionContext(bot) && bot.pathfinder?.isBuilding?.()) {
+            const now = Date.now();
+            for (const [key, at] of cells) if (now - at > NOTED_MS) cells.delete(key);
+            cells.set(keyOf(p.x + face.x, p.y + face.y, p.z + face.z), now);
         }
+        return next(reference, face, ...rest);
     };
-    const loaded = () => typeof bot.placeBlock === 'function';
-    if (loaded() || typeof bot.once !== 'function') attach();
-    else bot.once('inject_allowed', attach);
-    return () => {
-        bot.off?.('inject_allowed', attach);
-        for (const restore of undo.splice(0)) restore();
-        if (pathfinderCells.get(bot) === cells) pathfinderCells.delete(bot);
-    };
+    for (const point of [PLACE_BLOCK, PLACE_BLOCK_WITH_OPTIONS]) ctx.intercept(point, 'protect', note);
 }
 
 /**

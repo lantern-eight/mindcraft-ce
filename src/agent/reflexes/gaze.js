@@ -7,7 +7,8 @@
 // at its feet. The bot looks around all the time: the idle look-around, a dash away from a creeper, walking.
 // Any of those can sweep over an enderman's head and start a fight the bot can't win.
 //
-// So every look the bot makes goes through a guard (bot.look, which bot.lookAt also calls). When the look
+// So every look the bot makes goes through a guard (the `guard` band of a look, body/points.js; a turn made in
+// steps is judged at each step, since a sweep round can pass over an enderman's eyes on the way). When the look
 // would come within twice the game's angle of an enderman's eyes, its pitch is lowered until it doesn't:
 // the bot looks at the enderman's feet, or the ground before it. A look that is nowhere near one is let
 // through untouched.
@@ -18,7 +19,8 @@
 // already. One behind a wall can't see the bot's stare, and doesn't. Without fair play, world.js hands out
 // every enderman near, walls or not.
 import * as world from '../library/world.js';
-import { fairPlayOf } from '../fairplay/fair_queries.js';
+import { PERCEPTION } from '../perception/points.js';
+import { LOOK } from '../body/points.js';
 
 const ENDERMAN_EYE = 2.55;
 const MARGIN = 2;          // twice the game's angle
@@ -52,56 +54,34 @@ export function safePitch(eye, yaw, pitch, eyes) {
 }
 
 /**
- * Puts the guard on the bot's looks. Once per bot. A bot is made a moment before mineflayer's plugins give
- * it `look`, and the reflexes are installed in between: then the guard goes on as soon as the plugins load.
- * @param {object} bot
+ * Keeps every look the bot makes off an enderman's eyes.
+ * @param {object} ctx - the module's context
  */
-export function guardGaze(bot) {
-    if (!bot || bot.look?.gazeGuarded || bot.gazeGuarded) return;
-    if (typeof bot.look !== 'function') {
-        if (typeof bot.once === 'function' && !bot.gazeGuardWaiting) {
-            bot.gazeGuardWaiting = true;
-            bot.once('inject_allowed', () => { bot.gazeGuardWaiting = false; guardGaze(bot); });
-        }
-        return;
-    }
-    bot.gazeGuarded = true;
-    // Under fair play's turn speed (fairplay/turn_speed.js) a turn is made in steps, and each step must be
-    // judged, not only where the turn ends: a sweep round can pass over an enderman's eyes on the way.
-    if (bot.lookPacer) bot.lookPacer.stepThrough(look => guarded(bot, look));
-    else bot.look = guarded(bot, bot.look);
-}
-
-function guarded(bot, look) {
+export function guardGaze(ctx) {
+    const bot = ctx.bot;
     // The pathfinder looks the way it walks every tick, and asking what is in view costs a look around; the
     // endermen in view are asked for at most every 250 ms. Their eyes are read where they stand at each
     // look, as one moves or teleports, and an enderman that turns up is asked about at the next look.
     let endermen = [], askedAt = -Infinity;
     const isEnderman = entity => entity?.name === 'enderman';
-    bot.on?.('entitySpawn', entity => { if (isEnderman(entity)) askedAt = -Infinity; });
+    if (typeof bot.on === 'function') ctx.listen(bot, 'entitySpawn', entity => { if (isEnderman(entity)) askedAt = -Infinity; });
     const endermenEyes = () => {
         if (Date.now() - askedAt >= EYES_KEPT_MS) {
             askedAt = Date.now();
             const found = new Map(world.getNearbyEntities(bot, NOTICE_WITHIN).filter(isEnderman).map(e => [e.id, e]));
-            for (const entity of fairPlayOf(bot)?.perception?.entitiesInSightAnyWay?.(NOTICE_WITHIN, isEnderman) ?? [])
+            for (const entity of ctx.ask(PERCEPTION)?.entitiesInSightAnyWay?.(NOTICE_WITHIN, isEnderman) ?? [])
                 found.set(entity.id, entity);
             endermen = [...found.values()];
         }
         return endermen.filter(entity => entity.isValid !== false && entity.position)
             .map(entity => ({ x: entity.position.x, y: entity.position.y + ENDERMAN_EYE, z: entity.position.z }));
     };
-    const guard = async (yaw, pitch, force) => {
+    ctx.intercept(LOOK, 'guard', (next, yaw, pitch, force) => {
         const position = bot.entity?.position;
-        if (!position) return look(yaw, pitch, force);
+        if (!position) return next(yaw, pitch, force);
         const eyes = endermenEyes();
-        if (!eyes.length) return look(yaw, pitch, force);
+        if (!eyes.length) return next(yaw, pitch, force);
         const eye = { x: position.x, y: position.y + (bot.entity.eyeHeight ?? 1.62), z: position.z };
-        // The pitch the look will really have: fair play tilts the pathfinder's level look down while it
-        // walks (fairplay/walking_gaze.js). A safe look is passed on as asked, a lowered one as lowered.
-        const intended = bot.lookWalkingGaze?.(yaw, pitch, force) ?? pitch;
-        const safe = safePitch(eye, yaw, intended, eyes);
-        return look(yaw, safe === intended ? pitch : safe, force);
-    };
-    guard.gazeGuarded = true;
-    return guard;
+        return next(yaw, safePitch(eye, yaw, pitch, eyes), force);
+    });
 }

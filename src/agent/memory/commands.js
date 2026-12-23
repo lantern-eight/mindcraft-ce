@@ -8,7 +8,7 @@
 //   !places           the places it knows, near and far, and what is at each
 //   !namePlace(name)  names the place it is standing in
 //   !rememberToldPlace(name, where)   a place a player told it of, kept apart until seen (told.js)
-//   !goToPlace(name)  walks to a place, told or seen (registered as an action by the fair-play installer)
+//   !goToPlace(name)  walks to a place, told or seen (registered as an action when memory is set up)
 // Change notes are also added to the result of the action during which they were noticed, once each.
 //
 // Everything here is text built from the store. Nothing reads the live world.
@@ -20,6 +20,10 @@ import { topographyList } from '../commands/topography.js';
 import { terrainUnavailableMessage } from '../topography/service.js';
 import settings from '../settings.js';
 import { storeOf } from './handle.js';
+import { ask } from '../framework/index.js';
+import { CHEST_OWNERS, FIELD_OWNERS } from './points.js';
+import { askerOf } from '../turn/asker.js';
+import { withLines } from '../turn/result.js';
 
 export const ago = ms => {
     const seconds = Math.round(ms / 1000);
@@ -177,7 +181,7 @@ export function placesText(memory, here, { limit = 10, now = Date.now } = {}) {
  * make up a place and call it told.
  * @param {object} memory - from openMemory
  * @param {{x,y,z}} here - where the bot is
- * @param {{asked?: boolean|null, by?: string|null}} [behind] - who is behind the request (storage/asker.js)
+ * @param {{asked?: boolean|null, by?: string|null}} [behind] - who is behind the request (turn/asker.js)
  */
 export function tellPlace(memory, here, name, where, behind = {}) {
     const label = String(name ?? '').trim();
@@ -291,20 +295,24 @@ export function namePlace(memory, here, name) {
     return `There is no known site here, so this spot is saved as "${label}".`;
 }
 
-/** Adds any change notes not yet shown to an action's result, so the model hears of them once, in passing. */
+/**
+ * Adds any change notes not yet shown to a result (its words, or the result itself), so the model hears of them
+ * once, in passing.
+ */
 export function withNotes(result, memory) {
-    if (!memory || !result || typeof result !== 'object') return result;
+    if (!memory || result == null || (typeof result !== 'object' && typeof result !== 'string')) return result;
     const notes = memory.changes.fresh();
     if (!notes.length) return result;
-    const add = text => (typeof text === 'string' ? `${text}\n${notes.map(note => note.text).join('\n')}` : text);
+    const add = text => (typeof text === 'string' ? withLines(text, notes.map(note => note.text)) : text);
+    if (typeof result === 'string') return add(result);
     return { ...result, text: add(result.text), message: add(result.message) };
 }
 
 const memoryOf = storeOf;
-// Whose a remembered field is, when memory was handed a way to ask (its `fieldOwnerOf` link).
-const fieldOwnerOf = (agent, field) => agent.worldMemory?.links?.fieldOwnerOf(agent.bot, field) ?? null;
-// Whose a remembered chest is, the same way (its `chestOwnerOf` link).
-const chestOwnerOf = (agent, thing) => agent.worldMemory?.links?.chestOwnerOf(agent.bot, thing) ?? null;
+// Whose a remembered field is, as whoever keeps a field book says (points.js).
+const fieldOwnerOf = (agent, field) => ask(agent, FIELD_OWNERS)(field) ?? null;
+// Whose a remembered chest is, as whoever keeps a chest book says (points.js).
+const chestOwnerOf = (agent, thing) => ask(agent, CHEST_OWNERS)(thing) ?? null;
 const OFF = 'World memory is off (set world_memory to true in settings.js).';
 const NOT_IN_WORLD = 'You are not in the world right now.';
 
@@ -324,7 +332,6 @@ const mapOn = agent => (agent.prompter?.profile?.cartography_enabled ?? settings
 const mapBlocked = agent => (agent.blocked_actions ?? settings.blocked_actions ?? []).includes('!mapRecall');
 const SPOT = /^\s*(-?\d+)\s*[\s,]\s*(-?\d+)\s*$/;
 
-// Registered in place of fair play's own !recall, which only knows block types.
 export const recallCommand = {
     name: '!recall',
     description: 'Ask what you remember, however far away: a block type ("sand", "iron_ore"), a kind of thing ("chest", "door", "bed"), '
@@ -354,7 +361,7 @@ export const rememberToldPlaceCommand = {
         'where': { type: 'string', description: 'The position the player gave, e.g. "300 64 -120" or "300 -120".' },
     },
     perform: (agent, name, where) => fromHere(agent,
-        (memory, here) => tellPlace(memory, here, name, where, agent.worldMemory?.asker?.() ?? {})),
+        (memory, here) => tellPlace(memory, here, name, where, askerOf(agent).behind())),
 };
 
 export const forgetPlaceCommand = {

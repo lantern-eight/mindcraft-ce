@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
 import rootSettings from '../settings.js';
 import { setSettings } from '../src/agent/settings.js';
-import { setChestRule } from '../src/agent/library/chest_rule.js';
+import { CHEST_RULE } from '../src/agent/library/points.js';
+import { answer } from './helpers/slots.js';
 import { GAME_VERSION } from './helpers/game_version.js';
 
 // The skills name blocks through mcdata.js, which loads its game data when a bot logs in. A bot pointed at a
@@ -93,7 +94,7 @@ test('a chest good-neighbor rules keep shut is neither taken from nor put into, 
     const { bot, opened } = botBeside([chest]);
     bot.inventory.findInventoryItem = () => ({ name: 'dirt', type: 2, count: 4 });
     const asked = [];
-    setChestRule(bot, { refusal: (block, way) => { asked.push([block.position.x, way]); return `Not yours to ${way}.`; } });
+    answer(bot, CHEST_RULE, { refusal: (block, way) => { asked.push([block.position.x, way]); return `Not yours to ${way}.`; } });
     assert.equal(await skills.takeFromChest(bot, 'iron_ingot', 4), false);
     assert.match(bot.output, /Not yours to take\./);
     assert.equal(await skills.putInChest(bot, 'dirt', 4), false);
@@ -105,7 +106,7 @@ test('a chest good-neighbor rules keep shut is neither taken from nor put into, 
     assert.equal(await skills.viewChest(bot), true);
     assert.deepEqual(opened, ['chest']);
     // A rule that lets the bot use it.
-    setChestRule(bot, { refusal: () => null });
+    answer(bot, CHEST_RULE, { refusal: () => null });
     assert.equal(await skills.takeFromChest(bot, 'iron_ingot', 4), true, bot.output);
     assert.equal(chest.items[0].count, 5);
 });

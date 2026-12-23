@@ -360,7 +360,7 @@ export function cubeToSwipe(mobs, self, { orderOf = noOrders, givenUp = () => fa
 /**
  * Whether to have the weapon in hand for phantoms (Mindcraft-CE's, combat.js): one is in view, the bot has a
  * sword or an axe and no bow. A phantom swoops faster than a weapon is taken out, and the reflex that hits one
- * in reach (src/agent/reflexes.js) hits with whatever is held.
+ * in reach (Mindcraft-CE's tick reflexes, src/agent/tick_reflexes/) hits with whatever is held.
  * @param {object[]} mobs - as for decideMobThreat
  * @param {object} self - as for decideMobThreat, with `armed` and `shoots`
  */

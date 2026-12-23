@@ -102,15 +102,19 @@ export function createDangerWatch({ zones, everyMs = LOOK_EVERY_MS }) {
         }
     }
 
-    /** Starts looking once a second, and listening to the reflexes' decisions, for one agent. */
-    function watch(agent) {
-        agent.bot.on?.('threat_reflex', event => decided(agent, event));
+    /**
+     * Starts looking once a second, and listening to the reflexes' decisions, for one agent, until `stop`.
+     * @param {object} agent
+     * @param {(event: string, fn: Function) => void} [listen] - how to listen to the bot, for whoever must stop it
+     */
+    function watch(agent, listen = (event, fn) => agent.bot.on?.(event, fn)) {
+        listen('threat_reflex', event => decided(agent, event));
         if (everyMs > 0) {
             timer = setInterval(() => {
                 try { look(agent); } catch (error) { console.warn('[danger zones] Could not look around:', error.message); }
             }, everyMs);
             timer.unref?.(); // never the only thing keeping the process alive
-            agent.bot.on?.('end', stop);
+            listen('end', stop);
         }
     }
 

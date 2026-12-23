@@ -23,7 +23,6 @@
 // in a place of its own, built while the bot is elsewhere, and the bot is put down facing its work, as a
 // player who walked up to it would be.
 import assert from 'node:assert/strict';
-import path from 'node:path';
 import Vec3 from 'vec3';
 import WalkPhysics from 'mineflayer-pathfinder/lib/physics.js';
 import rootSettings from '../../settings.js';
@@ -65,9 +64,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
-    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
-    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const skills = await import('../../src/agent/library/skills.js');
 
@@ -80,7 +77,6 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [], memory_bank: new MemoryBank(),
         prompter: { profile: {}, getInitModes: () => ({}) },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
         openChat: () => {}, handleMessage: () => {},
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
@@ -90,8 +86,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    installWorldMemory(agent, { memoryDir: tempDir('turning-live-'), links: memoryLinks });
-    const handle = installFairPlay(agent);
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('turning-live-') });
     assert.ok(handle, 'fair play is on');
     console.log(JSON.stringify({ view: LIVE_VIEW, turn: LIVE_TURN, turnSpeed: handle.policy?.turn_speed ?? null }));
 

@@ -8,11 +8,12 @@ import { Vec3 } from 'vec3';
 import minecraftData from 'minecraft-data';
 import * as skills from '../../src/agent/library/skills.js';
 import { initModes } from '../../src/agent/modes.js';
-import { setMobRule } from '../../src/agent/library/mob_rule.js';
-import { setSearchLook } from '../../src/agent/library/search_look.js';
+import { SEARCH_LOOK } from '../../src/agent/library/points.js';
+import { answer } from '../helpers/slots.js';
 import { mobsAround, ordersFor } from '../../src/agent/reflexes/mobs.js';
 import { chooseFight, decideMobThreat, joinsFight } from '../../src/agent/reflexes/mob_decide.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
+import { MOB_RULE } from '../../src/agent/library/points.js';
 import { dies } from '../helpers/deaths.js';
 
 const registry = minecraftData(GAME_VERSION);
@@ -39,7 +40,7 @@ function botAmong(mobs) {
     };
     for (const mob of mobs) bot.entities[mob.id] = mob;
     // The rule spares the mobs marked `kept`, with the reason marked on them.
-    setMobRule(bot, { refusal: entity => (entity.kept ? { why: 'named', who: `The ${entity.name}`, text: entity.kept, hint: 'Leave it be.' } : null) });
+    answer(bot, MOB_RULE, { refusal: entity => (entity.kept ? { why: 'named', who: `The ${entity.name}`, text: entity.kept, hint: 'Leave it be.' } : null) });
     return { bot, attacked };
 }
 const mob = (id, name, x, { type = 'animal', kept = null } = {}) =>
@@ -63,12 +64,12 @@ test('with only mobs that are left alone in view, attackNearest looks around for
     const { bot, attacked } = botAmong([mob(1, 'cow', 2, { kept: 'it has a name tag' })]);
     const asked = [];
     // Looking around as fair play does: told the nearest find, it turns and a wild cow comes into view.
-    setSearchLook(bot, async (_bot, nearest) => {
+    answer(bot, SEARCH_LOOK, async (_bot, nearest) => {
         asked.push(nearest);
         if (!nearest) bot.entities[2] = mob(2, 'cow', -4);
         return !nearest;
     });
-    t.after(() => setSearchLook(bot, null));
+    t.after(() => answer(bot, SEARCH_LOOK, null));
     assert.equal(await skills.attackNearest(bot, 'cow'), true);
     assert.deepEqual(asked, [null], 'a mob it may not attack is no find');
     assert.deepEqual(attacked, [2]);
@@ -78,8 +79,8 @@ test('a mob that is left alone and out of view after the look around is still wh
     const penned = mob(1, 'cow', 2, { kept: 'it is fenced in, so it is someone\'s' });
     const { bot, attacked } = botAmong([penned]);
     // The bot turns to look for a cow it may attack, finds none, and ends the turn facing away from the pen.
-    setSearchLook(bot, async () => { delete bot.entities[1]; return false; });
-    t.after(() => setSearchLook(bot, null));
+    answer(bot, SEARCH_LOOK, async () => { delete bot.entities[1]; return false; });
+    t.after(() => answer(bot, SEARCH_LOOK, null));
     assert.equal(await skills.attackNearest(bot, 'cow'), false);
     assert.deepEqual(attacked, []);
     assert.match(bot.output, /The cow is left alone: it is fenced in, so it is someone's\. Leave it be\./);
@@ -89,8 +90,8 @@ test('a mob that is left alone and out of view after the look around is still wh
 test('a mob it may attack that is out of view after the look around is simply not found', async t => {
     const { bot, attacked } = botAmong([mob(1, 'cow', 2)]);
     // The bot turns to the wild cow, and by then it has wandered out of view.
-    setSearchLook(bot, async () => { delete bot.entities[1]; return false; });
-    t.after(() => setSearchLook(bot, null));
+    answer(bot, SEARCH_LOOK, async () => { delete bot.entities[1]; return false; });
+    t.after(() => answer(bot, SEARCH_LOOK, null));
     assert.equal(await skills.attackNearest(bot, 'cow'), false);
     assert.deepEqual(attacked, []);
     assert.match(bot.output, /Could not find any cow to attack\./);
@@ -118,7 +119,7 @@ test('defendSelf fights the hostile mobs it may, and leaves a named one alone', 
 
 test('with no rule installed every mob is fair game, as in stock Mindcraft', async () => {
     const { bot, attacked } = botAmong([mob(1, 'cow', 2, { kept: 'it has a name tag' })]);
-    setMobRule(bot, null);
+    answer(bot, MOB_RULE, null);
     assert.equal(await skills.attackNearest(bot, 'cow'), true);
     assert.deepEqual(attacked, [1]);
 });

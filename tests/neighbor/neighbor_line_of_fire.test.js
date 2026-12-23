@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: CC0-1.0
 // An arrow is a hit on whatever it meets first: a bow is let go only when that is not a player or a mob the
-// good-neighbor rules spare (line_of_fire.js, enforce.js guardShots).
+// good-neighbor rules spare (line_of_fire.js, enforce.js guardShots: an observer of ACTIVATE_ITEM and the
+// `protect` band of DEACTIVATE_ITEM).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { arrowSpeed, firstHit } from '../../src/agent/neighbor/line_of_fire.js';
 import { guardShots } from '../../src/agent/neighbor/enforce.js';
+import { Refusal } from '../../src/agent/framework/index.js';
+import { ACTIVATE_ITEM } from '../../src/agent/body/points.js';
+import { itemInUse } from '../../src/agent/hand.js';
+import { startTickPhase } from '../../src/utils/tick.js';
+import { attach } from '../helpers/attach.js';
+import { installReflexes } from '../helpers/tick_reflexes.js';
 import '../../src/agent/bedrock/edition.js'; // registers the Bedrock edition
 
 const EAST = -Math.PI / 2; // mineflayer's yaw facing +x
@@ -44,7 +51,7 @@ test('the arrow falls as it flies: aimed level at a mob far off, it drops under 
     assert.equal(firstHit({ from: eye, yaw: EAST, pitch: 0, speed: 3, entities: [low], solidAt: open }), low);
 });
 
-function bowBot({ entities, held = 'bow', bedrock = false }) {
+function bowBot({ entities, held = 'bow', bedrock = false, reflexes = false }) {
     const bot = new EventEmitter();
     const sent = [];
     Object.assign(bot, {
@@ -63,11 +70,18 @@ function bowBot({ entities, held = 'bow', bedrock = false }) {
         bot.activateItem = function () { this._usingItem = true; sent.push('draw'); };
         bot.deactivateItem = function () { this._usingItem = false; sent.push('loose'); };
     }
+    if (reflexes) {
+        // Mindcraft-CE's tick reflexes, which keep the hand's record, set up first, as the agent's list has them.
+        Object.assign(bot, { health: 20, game: { gameMode: 'survival' }, setControlState() {}, getControlState: () => false });
+        startTickPhase(bot, 'early');
+        startTickPhase(bot, 'late');
+        installReflexes(bot);
+    }
     let clock = 0;
     const held_ = [];
     bot.on('shot_held', event => held_.push(event));
     const rule = { refusal: entity => (entity.type === 'player' || entity.kept ? { who: entity.name, text: 'it is spared', hint: 'Leave it be.' } : null) };
-    const stop = guardShots(bot, rule, { entitiesNear: () => entities, solidAt: open, now: () => clock });
+    const stop = attach(bot, ctx => { guardShots(ctx, rule, { entitiesNear: () => entities, solidAt: open, now: () => clock }); return ctx.stop; });
     return { bot, sent, held: held_, stop, wait: ms => { clock += ms; } };
 }
 
@@ -139,4 +153,31 @@ test('anything but a bow is let go as it was, and the guard comes off', () => {
     bow.wait(1000);
     bow.bot.deactivateItem();
     assert.deepEqual(bow.sent, ['draw', 'loose'], 'unguarded once stopped');
+});
+
+test('a draw refused before it goes out is no draw: the let-go after it is not judged', () => {
+    const player = { ...mob('player', 5.5), type: 'player' };
+    const { bot, sent, wait, stop } = bowBot({ entities: [player] });
+    const refuse = attach(bot, ctx => {
+        ctx.intercept(ACTIVATE_ITEM, 'protect', () => { throw new Refusal('not now', { code: 'test' }); });
+        return ctx.stop;
+    });
+    assert.throws(() => bot.activateItem(), error => error.code === 'test');
+    refuse();
+    wait(1000);
+    bot.deactivateItem();
+    assert.deepEqual(sent, ['loose'], 'nothing was drawn, so nothing is held back');
+    stop();
+});
+
+test('a draw put down leaves the hand free: the hand\'s record watches the let-go however it ends', () => {
+    const player = { ...mob('player', 5.5), type: 'player' };
+    const { bot, held, wait, stop } = bowBot({ entities: [player], reflexes: true });
+    bot.activateItem();
+    assert.equal(itemInUse(bot), 'use');
+    wait(1000);
+    bot.deactivateItem();
+    assert.equal(held.length, 1);
+    assert.equal(itemInUse(bot), null);
+    stop();
 });

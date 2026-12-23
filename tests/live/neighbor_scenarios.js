@@ -22,6 +22,7 @@ import { traceOf } from './trace.js';
 import { fairPlaySettings, faceToward } from '../helpers/live_view.js';
 import { storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { handling } from '../helpers/turn.js';
 import { failedStep, repeated } from '../helpers/step_repeat.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55939);
@@ -50,9 +51,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
-    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
-    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const skills = await import('../../src/agent/library/skills.js');
     const { placeCostAt } = await import('../../src/agent/library/place_costs.js');
@@ -72,8 +71,7 @@ try {
         agent = {
             name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
             prompter: { profile: {}, getInitModes: () => ({}) },
-            self_prompter: { isActive: () => false, stopLoop: () => {} },
-            openChat: () => {}, handleMessage: () => {},
+            openChat: () => {}, handleMessage: handling(() => {}),
             clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
             requestInterrupt: () => {
                 bot.interrupt_code = true; bot.stopDigging(); bot.pathfinder.setGoal(null); bot.clearControlStates(); bot.pvp?.stop();
@@ -82,8 +80,7 @@ try {
         };
         agent.actions = new ActionManager(agent);
         initModes(agent);
-        installWorldMemory(agent, { memoryDir, links: memoryLinks });
-        handle = installFairPlay(agent);
+        handle = fairPlayAsAtStart(agent, { memoryDir });
         assert.ok(handle, 'fair play installed');
         neighbor = installGoodNeighbor(agent, { config, areasDir });
         assert.ok(neighbor, 'good-neighbor rules installed');
@@ -674,7 +671,7 @@ try {
         assert.match(told.text, /Steve is left alone: Steve is a player, and you don't attack players/, told.text);
         assert.equal(await refusedFor(steve), 'player');
         const { getCommand } = await import('../../src/agent/commands/index.js');
-        assert.equal(getCommand('!attackPlayer'), undefined, 'and the model has no command for it');
+        assert.equal(getCommand('!attackPlayer', agent), undefined, 'and the model has no command for it');
         await cmd(`give ${NAME} lava_bucket 1`);
         await delay(1500);
         const poured = await act('test:lava', () => skills.useToolOnBlock(bot, 'lava_bucket', bot.blockAt(new Vec3(0, 69, 2))), 1);

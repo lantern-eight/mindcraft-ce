@@ -4,12 +4,14 @@ import * as mc from '../utils/mcdata.js';
 import { handBusy } from './hand.js';
 import { sparedBy } from './library/mob_rule.js';
 import { say, execute } from './modes.js'; // (modes.js imports this file too: neither uses the other until a mode updates)
+import { ask } from './framework/index.js';
+import { COMBAT_TAKEN } from './tick/points.js';
 
 // (z1) What to do about the enemies around the bot is one decision, and three modes act on it:
 //   self_preservation  gets the bot away: when it is too hurt to fight on, has nothing to fight with, or is shot
 //                      at by what it can not answer
 //   self_defense       fights what has come near (within 8 blocks, by a walk), hits what is in reach, shoots what is
-//                      in sight. (Its reflexes, in reflexes.js, raise the shield, bat a fireball back and hit a phantom.)
+//                      in sight. (Its reflexes, in tick_reflexes/reflexes.js, raise the shield, bat a fireball back and hit a phantom.)
 //   aggression         goes further: to an archer in sight that there is a walk to, and fights it, or builds up out
 //                      of a pack's reach
 // It is worked out once for each round of the modes, by whichever of them asks first, and the one it falls to
@@ -18,31 +20,40 @@ import { say, execute } from './modes.js'; // (modes.js imports this file too: n
 // self_defense off, aggression does the shooting too. A fight that has paused self_defense (defendSelf, the bow
 // fights) is left alone by all three. One that has paused only aggression (attackEntity: a fight the bot was told
 // to have) keeps its defenders: what else comes at the bot is still answered, and a bot too hurt still gets away.
-export const combat = {
-    modes: null, // the ModeController the state below belongs to (one bot per process, but tests have several)
-    cornered_until: 0,
-    strike_at: 0,
-    tower_at: 0,
-    action: '', // the action that was running at the last round, and since when
-    action_since: 0,
-    seen_at: [], // where the bot was at the last few rounds, to tell whether it is getting anywhere
-    round: -1,
-    plan: null,
-    by: null, // the mode that claimed the last plan: while it is at it, nothing new is decided
+//
+// What the decision keeps between rounds is each agent's own, by its mode controller: two agents in one process
+// keep their own plans, and a new controller (a respawned agent) starts from nothing.
+const states = new WeakMap(); // ModeController -> its combat state
+function stateOf(modes) {
+    let state = states.get(modes);
+    if (!state) {
+        state = {
+            cornered_until: 0,
+            strike_at: 0,
+            tower_at: 0,
+            action: '', // the action that was running at the last round, and since when
+            action_since: 0,
+            seen_at: [], // where the bot was at the last few rounds, to tell whether it is getting anywhere
+            round: -1,
+            plan: null,
+            by: null, // the mode that claimed the last plan: while it is at it, nothing new is decided
+        };
+        states.set(modes, state);
+    }
+    return state;
+}
 
+export const combat = {
     async decide(agent) {
         const modes = agent.bot.modes;
-        if (this.modes !== modes) {
-            Object.assign(this, { modes, cornered_until: 0, strike_at: 0, tower_at: 0, action: '', action_since: 0,
-                seen_at: [], round: -1, plan: null, by: null });
-        }
+        const state = stateOf(modes);
         const round = modes.round;
-        if (this.round !== round) {
-            this.round = round;
-            this.plan = null;
-            if (!this.by?.active) this.plan = await this.work(agent);
+        if (state.round !== round) {
+            state.round = round;
+            state.plan = null;
+            if (!state.by?.active) state.plan = await this.work(agent);
         }
-        return this.plan;
+        return state.plan;
     },
 
     /**
@@ -52,8 +63,9 @@ export const combat = {
     async claim(mode, agent) {
         const plan = await this.decide(agent);
         if (!plan || plan.owner !== mode.name) return null;
-        this.plan = null;
-        this.by = mode;
+        const state = stateOf(agent.bot.modes);
+        state.plan = null;
+        state.by = mode;
         return {
             message: plan.message,
             run: async () => {
@@ -67,23 +79,25 @@ export const combat = {
         const modes = agent.bot.modes;
         const paused = name => typeof modes.isPaused === 'function' ? modes.isPaused(name) : false;
         if (paused('self_defense')) return null;
-        // Fork hook (docs/core-hooks.md, 71): with the threat reflexes on, the fork's fight (the mode named
-        // self_defense), its mob reflex and its creeper reflex answer threats, so plans are made for aggression alone.
-        const reflexes = Boolean(agent.threatReflexes);
-        const defends = !reflexes && modes.isOn('self_defense'), goes = modes.isOn('aggression') && !paused('aggression'), flees = !reflexes && modes.isOn('self_preservation');
+        // Fork hook (docs/core-hooks.md, 83): a module that answers some threats itself takes those parts
+        // (COMBAT_TAKEN): the threat reflexes' fight (the mode named self_defense), mob reflex and creeper reflex
+        // leave the plans to aggression alone.
+        const taken = ask(agent, COMBAT_TAKEN) ?? {};
+        const defends = !taken.defend && modes.isOn('self_defense'), goes = modes.isOn('aggression') && !paused('aggression'), flees = !taken.flee && modes.isOn('self_preservation');
+        const state = stateOf(modes); // this agent's, between rounds
         if (!defends && !goes && !flees) return null;
         const shooter = defends ? 'self_defense' : 'aggression';
         const can_attack = defends || goes;
         const bot = agent.bot;
         const now = Date.now();
-        combat.seen_at = combat.seen_at.filter(seen => now - seen.time < 1500);
-        const covered = combat.seen_at.length > 0 ? combat.seen_at[0].pos.distanceTo(bot.entity.position) : 0;
+        state.seen_at = state.seen_at.filter(seen => now - seen.time < 1500);
+        const covered = state.seen_at.length > 0 ? state.seen_at[0].pos.distanceTo(bot.entity.position) : 0;
         const moving = covered > 1.5;
-        combat.seen_at.push({ time: now, pos: bot.entity.position.clone() });
+        state.seen_at.push({ time: now, pos: bot.entity.position.clone() });
 
         // A creeper to get away from (skills.creeperToFlee) is got away from before anything else is weighed:
         // whichever modes are on, and with a shield or a sword. defendSelf ends its fight for the same creeper.
-        if (!reflexes && skills.creeperToFlee(bot)) { // fork hook 71: the creeper reflex backs off with the reflexes on
+        if (!taken.creepers && skills.creeperToFlee(bot)) { // a module's creeper reflex backs off itself (COMBAT_TAKEN)
             if (flees) return { owner: 'self_preservation', message: 'A creeper! Getting away from it.', run: async () => {
                 await skills.avoidEnemies(agent.bot, 12, 8);
             } };
@@ -121,14 +135,14 @@ export const combat = {
         // a pack of walkers, more than the bot should take on where it stands: three blocks up none of them
         // reaches it, and it reaches them. A busy bot is taken off its work for this: two piglins take an
         // unarmoured bot from full health to dead in under a second, and it used to work on until it was hit
-        if (goes && now - (combat.tower_at ?? 0) > 4000 && skills.shouldTower(bot)) {
-            combat.tower_at = now;
+        if (goes && now - (state.tower_at ?? 0) > 4000 && skills.shouldTower(bot)) {
+            state.tower_at = now;
             return { owner: 'aggression', message: 'Too many to fight down here. Building up out of reach.', run: async () => {
                 bot.towering = true; // (y2a) see self_preservation
                 let how;
                 try { how = await skills.towerFight(agent.bot); } finally { bot.towering = false; }
                 if (how === 'failed' || how === 'fell' || how === 'hurt') await skills.avoidEnemies(agent.bot, 24, 15);
-                combat.tower_at = Date.now();
+                state.tower_at = Date.now();
             } };
         }
 
@@ -142,10 +156,10 @@ export const combat = {
 
         // a slime or a magma cube that is not an enemy (skills.farCube: with aggression off, one that has not hurt
         // the bot) is swiped at in reach where the bot stands, whatever it is doing, and not gone after
-        // Fork hook (docs/core-hooks.md, 64): a mob the good-neighbor rules leave alone is no enemy here.
+        // Fork hook (docs/core-hooks.md, 72): a mob the good-neighbor rules leave alone is no enemy here.
         const cube = world.getNearestEntityWhere(bot, entity => (entity.name === 'slime' || entity.name === 'magma_cube') && skills.farCube(bot, entity) && !sparedBy(bot, entity), 3.2);
-        if (can_attack && cube && now - combat.strike_at >= 600) {
-            combat.strike_at = now;
+        if (can_attack && cube && now - state.strike_at >= 600) {
+            state.strike_at = now;
             await strike(bot, cube);
         }
 
@@ -170,9 +184,9 @@ export const combat = {
         if (sheltered && (!skills.hasMeleeWeapon(bot) || bot.health < 14)) return null;
         // walled in, it stays in whatever its health: it comes out when it is told to do something
         const come_out = false;
-        if (agent.actions.currentActionLabel !== combat.action) {
-            combat.action = agent.actions.currentActionLabel;
-            combat.action_since = now;
+        if (agent.actions.currentActionLabel !== state.action) {
+            state.action = agent.actions.currentActionLabel;
+            state.action_since = now;
         }
         const hurt = now - bot.lastDamageTime < 3000;
         const under_fire = hurt && !!archer_vis;
@@ -210,15 +224,15 @@ export const combat = {
         const slow_ahead = travelling && !unreachable_archer && !!bot.pathfinder.workAhead?.();
         const exposed = travelling && bot.health < skills.RETREAT_HEALTH && skills.nowhereToHide(bot);
         const stand = exposed && slow_ahead && !outmatched;
-        if (stand) combat.cornered_until = Math.max(combat.cornered_until, now + 10000);
-        const go_on = travelling && !slow_ahead && (bot.health >= skills.RETREAT_HEALTH ? under_fire && (covered > 3.5 || now - combat.action_since < 2500 || unreachable_archer) // (the walk may have only just begun)
+        if (stand) state.cornered_until = Math.max(state.cornered_until, now + 10000);
+        const go_on = travelling && !slow_ahead && (bot.health >= skills.RETREAT_HEALTH ? under_fire && (covered > 3.5 || now - state.action_since < 2500 || unreachable_archer) // (the walk may have only just begun)
             : exposed);
-        const retreat = flees && clear && (outmatched || (unreachable_archer && !go_on) || (bot.health < skills.RETREAT_HEALTH && now > combat.cornered_until && !go_on));
+        const retreat = flees && clear && (outmatched || (unreachable_archer && !go_on) || (bot.health < skills.RETREAT_HEALTH && now > state.cornered_until && !go_on));
         // a bot that is busy and getting somewhere keeps going for walkers, hitting in passing;
         // but under active arrow fire it responds immediately before dropping to critical health
-        if ((!under_fire || go_on) && !retreat && !stand && !agent.isIdle() && (go_on || moving || !hurt || now - combat.action_since < 2000)) {
-            if (now - combat.strike_at >= 600 && bot.entity.position.distanceTo(enemy.position) < 3.2) {
-                combat.strike_at = now;
+        if ((!under_fire || go_on) && !retreat && !stand && !agent.isIdle() && (go_on || moving || !hurt || now - state.action_since < 2000)) {
+            if (now - state.strike_at >= 600 && bot.entity.position.distanceTo(enemy.position) < 3.2) {
+                state.strike_at = now;
                 await strike(bot, enemy);
             }
             return null;
@@ -234,7 +248,7 @@ export const combat = {
                 const escaped = await skills.avoidEnemies(agent.bot, enemy === far_shooter ? 44 : 24, outmatched && agent.isIdle() ? 30 : 15);
                 // with nowhere to run, fighting is all that is left. not for a bot with nothing to fight with:
                 // it goes on keeping out of sight and out of reach
-                if (!escaped && !outmatched && !unreachable_archer) combat.cornered_until = Date.now() + 30000;
+                if (!escaped && !outmatched && !unreachable_archer) state.cornered_until = Date.now() + 30000;
             } };
         }
         // The fight: the enemy chosen here first (defendSelf takes it as its target), then what else is within
@@ -243,11 +257,11 @@ export const combat = {
         // a walk (path_clear): what has no such way to it is got away from, or left. A bot with self_preservation
         // off fights on however hurt. A fight the bot is in already with this enemy (attackEntity's, through the
         // pvp plugin) is not taken over.
-        const cornered = Date.now() <= combat.cornered_until;
+        const cornered = Date.now() <= state.cornered_until;
         const reach = Math.max(seek, Math.ceil(bot.entity.position.distanceTo(enemy.position)) + 1);
         const fight = owner => ({ owner, message: `Fighting ${enemy.name}!`, run: async () => {
             await skills.defendSelf(agent.bot, reach, cornered || !flees ? 0 : skills.RETREAT_HEALTH, enemy);
-            combat.action = null; // whatever runs next is new, even the same action given again
+            state.action = null; // whatever runs next is new, even the same action given again
         } });
         const fighting_it = !!bot.pvp?.target && bot.pvp.target.id === enemy.id;
         if (!goes) {
@@ -257,8 +271,8 @@ export const combat = {
             const distance = bot.entity.position.distanceTo(enemy.position);
             if (!defends || fighting_it) return null;
             if (path_clear && distance <= seek) return fight('self_defense');
-            if (distance < 3.4 && now - combat.strike_at >= 600) {
-                combat.strike_at = now;
+            if (distance < 3.4 && now - state.strike_at >= 600) {
+                state.strike_at = now;
                 await strike(bot, enemy);
             }
             return null;

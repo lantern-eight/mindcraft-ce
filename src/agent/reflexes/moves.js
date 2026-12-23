@@ -24,6 +24,8 @@
 // with the shield up, and goes on once it is past. Never moving with the shield up: shield.js says why.
 import pf from 'mineflayer-pathfinder';
 import { worldQueries } from '../library/world_queries.js';
+import { ask } from '../framework/index.js';
+import { KEY_WALK } from '../body/points.js';
 import { keepMovements } from '../action_context.js';
 import { editionOf } from '../edition/index.js';
 import { bestWeapon } from './decide.js';
@@ -196,7 +198,8 @@ export function awayFrom(position, points) {
  * @returns {Promise<number>} when it took its first step back (performance.now()), or 0 if it took none
  */
 async function backWhileTurning(bot, { turning, away, blockAt, finished, blocked = () => false }) {
-    if (!bot.lookPacer?.walkToward) return 0;
+    const walkToward = ask(bot, KEY_WALK);
+    if (!walkToward) return 0;
     let turned = false;
     // Whether the turn went or failed (the action stopped mid-turn), it is over. Its failure is the caller's, who
     // waits on the turn itself; this only marks the end.
@@ -212,7 +215,7 @@ async function backWhileTurning(bot, { turning, away, blockAt, finished, blocked
             const room = open(blockAt(next)) && open(blockAt({ ...next, y: next.y + 1 }));
             const ok = room && (!blockAt(below) || safeCell(blockAt, next));
             if (ok && !first) {
-                bot.lookPacer.walkToward(yaw);
+                walkToward(yaw);
                 bot.setControlState('forward', true);
                 bot.setControlState('sprint', true);
                 first = performance.now();
@@ -223,7 +226,7 @@ async function backWhileTurning(bot, { turning, away, blockAt, finished, blocked
             await wait(STEP_MS);
         }
     } finally {
-        bot.lookPacer.walkToward(null);
+        walkToward(null);
         // Turned round while backing away, the keys stay down: facing the way out now, forward is the way
         // out, and the sprint that follows starts at speed rather than from a stand.
         if (first && stopped) stopWalking(bot);
@@ -248,7 +251,7 @@ async function backWhileTurning(bot, { turning, away, blockAt, finished, blocked
  */
 export async function retreatFrom(bot, { from, to = 16, maxMs = 6000, done = () => false, report = () => {}, guard = null }) {
     const started = Date.now();
-    const blockAt = pos => worldQueries().believedAt(bot, pos);
+    const blockAt = pos => worldQueries(bot).believedAt(bot, pos);
     let threats = from();
     const distance = () => (threats?.length ? Math.min(...threats.map(point => flat(bot.entity.position, point))) : null);
     const finished = () => {
@@ -357,7 +360,7 @@ const BEAT_GRACE_MS = 4500;    // ...or at most this long after its time, a litt
  */
 export async function backAwayFacing(bot, { from, face, to = 16, maxMs = 8000, done = () => false, report = () => {}, guard = null }) {
     const started = Date.now();
-    const blockAt = pos => worldQueries().believedAt(bot, pos);
+    const blockAt = pos => worldQueries(bot).believedAt(bot, pos);
     let threats = from();
     const distance = () => (threats?.length ? Math.min(...threats.map(point => flat(bot.entity.position, point))) : null);
     const finished = () => {
@@ -445,7 +448,7 @@ export async function hitAndStepBack(bot, { creeper, inReach, to = 8, report = (
             if (facing(bot, aim)) {
                 // Facing it: in at a sprint, and the hit as soon as it is in reach. Sprinting as the hit lands
                 // is what knocks it back far.
-                bot.lookPacer?.walkToward?.(null);
+                ask(bot, KEY_WALK)?.(null);
                 bot.setControlState('sprint', true);
                 bot.setControlState('forward', true);
                 if (inReach(target)) {
@@ -457,20 +460,20 @@ export async function hitAndStepBack(bot, { creeper, inReach, to = 8, report = (
             } else if (flat(bot.entity.position, target.position) > STANDOFF) {
                 // Turning to it at a player's speed, the bot closes in on the keys meanwhile, as a player does
                 // (fairplay/turn_speed.js; at an instant turn it already faces it)...
-                bot.lookPacer?.walkToward?.(yawTo(bot.entity.position, aim));
+                ask(bot, KEY_WALK)?.(yawTo(bot.entity.position, aim));
                 bot.setControlState('sprint', true);
                 bot.setControlState('forward', true);
             } else {
                 // ...but no nearer than this until it faces it: a creeper lights with a player within 3 blocks,
                 // and one that lit while the bot's head came round is still burning after the hit.
-                bot.lookPacer?.walkToward?.(null);
+                ask(bot, KEY_WALK)?.(null);
                 bot.setControlState('forward', false);
                 bot.setControlState('sprint', false);
             }
             await wait(STEP_MS);
         }
     } finally {
-        bot.lookPacer?.walkToward?.(null);
+        ask(bot, KEY_WALK)?.(null);
         bot.clearControlStates();
     }
     const last = creeper();
@@ -554,7 +557,7 @@ export function coverSpots(blockAt, position, eye, { radius = 6, limit = 5 } = {
  */
 export async function takeCover(bot, { eye, maxMs = 6000, done = () => false, report = () => {} }) {
     const started = Date.now();
-    const blockAt = pos => worldQueries().believedAt(bot, pos);
+    const blockAt = pos => worldQueries(bot).believedAt(bot, pos);
     let from = eye();
     const finished = () => {
         if (bot.interrupt_code) return 'stopped';

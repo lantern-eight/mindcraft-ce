@@ -9,7 +9,10 @@ import { getCommand } from '../../src/agent/commands/index.js';
 import { markRemembered } from '../../src/agent/storage/commands.js';
 import { installStorage } from '../../src/agent/storage/install.js';
 import { fakeChestBot } from '../helpers/fake_chest_bot.js';
+import { answer } from '../helpers/slots.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { WORLD_MEMORY } from '../../src/agent/memory/points.js';
+import { turnOf } from '../helpers/turn.js';
 
 const thing = (x, z, name = 'chest') => ({ x, y: 40, z, name });
 // The bot at the origin. It remembers two chests at home, three out in the world (one a barrel), and a furnace.
@@ -129,20 +132,19 @@ test('installed, the command asks world memory for the chests and the place, and
     const { bot } = fakeChestBot({ chests: {} });
     bot.on = () => {};
     const askedFor = [];
-    const agent = {
-        name: 'Keeper', bot, async handleMessage(source, run) { return run(); },
-        worldMemory: {
-            isOpen: true,
-            thingsWithin: (min, max, options) => { askedFor.push(options.names); return [thing(120, 0), thing(3, 0)]; },
-            placeNamed: name => (name === 'mine' ? { name: 'mine', min: { x: 100, y: 0, z: -5 }, max: { x: 140, y: 80, z: 5 } } : null),
-        },
-    };
+    const agent = { name: 'Keeper', bot, handleMessage: turnOf((source, run) => run()) };
+    // World memory, as its handle answers.
+    answer(agent, WORLD_MEMORY, {
+        isOpen: true,
+        thingsWithin: (min, max, options) => { askedFor.push(options.names); return [thing(120, 0), thing(3, 0)]; },
+        placeNamed: name => (name === 'mine' ? { name: 'mine', min: { x: 100, y: 0, z: -5 }, max: { x: 140, y: 80, z: 5 } } : null),
+    });
     const storage = installStorage(agent, { config: { chest_sorting: true, host: 'localhost', port: 25565, world_id: 'mark-remembered' },
         bookDir: tempDir('mark-remembered-') });
     assert.ok(storage.commands.includes('!markRememberedChests'));
-    const alone = await agent.handleMessage('system', () => getCommand('!markRememberedChests').perform(agent, 'mine', 0, 'loot'));
+    const alone = await agent.handleMessage('system', () => getCommand('!markRememberedChests', agent).perform(agent, 'mine', 0, 'loot'));
     assert.match(alone, /^Only a player can say a chest is loot/);
-    const said = await agent.handleMessage('Alice', () => getCommand('!markRememberedChests').perform(agent, 'mine', 0, 'loot'));
+    const said = await agent.handleMessage('Alice', () => getCommand('!markRememberedChests', agent).perform(agent, 'mine', 0, 'loot'));
     assert.match(said, /^Marked 1 chest you remember, in "mine", as loot .*: 120, 40, 0\.$/);
     assert.deepEqual(askedFor.at(-1), ['chest', 'trapped_chest', 'barrel']);
     assert.equal(storage.book().at(120, 40, 0).owner, 'loot');

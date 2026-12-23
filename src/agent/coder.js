@@ -4,9 +4,11 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { types } from 'util';
 import { makeCompartment, lockdown } from './library/lockdown.js';
-import { makeSandbox } from './library/sandbox.js';
+import { makeSandbox, PACKAGE_NAMES } from './library/sandbox.js';
 import {ESLint, Linter} from "eslint";
 import { guardLoops } from './loop_guard.js';
+import { ask } from './framework/index.js';
+import { CODE_RUNNER } from './action/points.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -136,13 +138,15 @@ export function hostError(compiled, thrown) {
 
 /**
  * Compiles and runs generated code in CE's sandbox (library/sandbox.js), inside an SES compartment. It is the
- * one place model-written code runs: !newAction's code, the executeCode tool's and generated augments.
- * A code runner has one method, compile(src), which returns { main, unwrap? }.
+ * runner model-written code runs in when no module answers CODE_RUNNER (src/agent/action/points.js): !newAction's
+ * code, the executeCode tool's and generated augments.
+ * A code runner has compile(src), which returns { main, unwrap? }, and the list it gives.
  * - src is a function expression, (async (bot, ...inputs) => { ... }), and gets interrupt checks added.
  * - main(...inputs) runs it with the sandbox's bot and returns its promise. Inputs are plain values (strings,
  *   numbers, booleans, null, undefined); anything the code needs built from them it builds itself.
  * - unwrap(e), when the runner has one, turns what the code threw back into the value it threw (see
  *   describeCodeError and hostError).
+ * - gives, a list of what the code has in scope, each in a few words for the model ($CODE_ENV, codeEnvironment).
  * The code gets the sandbox's endowments: skills, world, log, Vec3, require, goals and mcData.
  * The sandbox is made once per bot, so objects the code leaves on the bot are its own again next time. It is
  * kept only once it has been made: a setup that fails throws its own error and is tried again on the next call.
@@ -151,6 +155,7 @@ export function makeSandboxRunner(agent) {
     let sandbox = null;
     let sandbox_bot = null;
     return {
+        gives: SANDBOX_GIVES,
         compile(src) {
             lockdown();
             if (!sandbox || sandbox_bot !== agent.bot) {
@@ -171,16 +176,39 @@ export function makeSandboxRunner(agent) {
     };
 }
 
+// What the sandbox's code has, in the words the coding prompts use ($CODE_ENV).
+const SANDBOX_GIVES = Object.freeze([
+    '`bot` (the mineflayer bot)', '`skills`', '`world`', '`Vec3`', '`log(bot, message)`',
+    '`mcData` (minecraft-data for this version, read-only)', '`goals` (the mineflayer-pathfinder goals)',
+    '`require` for these packages and no others: ' + PACKAGE_NAMES
+        .map(name => name === 'mineflayer-pathfinder' ? 'mineflayer-pathfinder (goals, Movements)' : name).join(', '),
+]);
+
 const runners = new WeakMap();
 
-/** The agent's code runner. There is one per agent, so all of its generated code shares one sandbox. */
+/**
+ * The agent's code runner: the one a module answers CODE_RUNNER with (fair play's, src/agent/fairplay/
+ * code_runner.js), or else the sandbox's, one per agent, so all of its generated code shares one sandbox. It is
+ * asked at each use. It throws, with words for the model, when a module has turned code writing off.
+ */
 export function codeRunnerFor(agent) {
-    // Fork hook (docs/core-hooks.md, 5): under fair play, its runner (src/agent/fairplay/code_runner.js), with the
-    // same contract; this throws when fair play turns code writing off.
-    const fair = agent.fairPlay?.codeRunner();
-    if (fair) return fair.runner;
+    const answered = ask(agent, CODE_RUNNER)();
+    if (answered) return answered;
     if (!runners.has(agent)) runners.set(agent, makeSandboxRunner(agent));
     return runners.get(agent);
+}
+
+/**
+ * What the agent's generated code has in scope, as a sentence for the coding prompts ($CODE_ENV): the runner in
+ * force says, so the prompt never promises what the code will not find. Empty when code writing is off.
+ */
+export function codeEnvironment(agent) {
+    let runner;
+    try { runner = codeRunnerFor(agent); } catch { return ''; }
+    const gives = Array.isArray(runner?.gives) ? runner.gives : [];
+    if (!gives.length) return '';
+    const list = gives.length > 1 ? `${gives.slice(0, -1).join(', ')} and ${gives.at(-1)}` : gives[0];
+    return `Your code has ${list}.`;
 }
 
 export class Coder {
@@ -191,8 +219,6 @@ export class Coder {
         this.code_template = '';
         this.code_lint_template = '';
         this.ready = null;
-        // Fork hook (docs/core-hooks.md, 5): no runner kept here. Fair play can be put on after the coder is made,
-        // and with code writing off it has no runner to give, so _compileCode asks codeRunnerFor each time.
         this.abandoned_answer = null; // a request for code that was interrupted and has not come back yet
         mkdirSync('.' + this.fp, { recursive: true });
         this.prewarm_promise = this._prewarmEslint();
@@ -234,8 +260,8 @@ export class Coder {
     }
 
     async generateCode(agent_history) {
-        // Fair play may turn code writing off; say so before spending a model call.
-        try { this.agent.fairPlay?.codeRunner(); } catch (error) { return error.message; }
+        // A module may turn code writing off (CODE_RUNNER); say so before spending a model call.
+        try { codeRunnerFor(this.agent); } catch (error) { return error.message; }
         await this._ensureReady();
         this.agent.bot.modes.pause('unstuck');
         lockdown();
@@ -417,9 +443,10 @@ export class Coder {
 
     // only call on code that passed linting, since code with syntax errors will throw
     _compileCode(src) {
-        // The environment the agent's code is exposed to is decided in library/sandbox.js. It has only those
-        // things, in addition to basic javascript objects like Array, Object, etc.
-        return codeRunnerFor(this.agent).compile(src); // Fork hook (docs/core-hooks.md, 5): asked each time, as fair play is put on after the coder is made
+        // The environment the agent's code is exposed to is decided by the runner (library/sandbox.js for the
+        // stock one). It has only those things, in addition to basic javascript objects like Array, Object, etc.
+        // The runner is asked at each use: CODE_RUNNER's answer may change as the agent runs.
+        return codeRunnerFor(this.agent).compile(src);
     }
 
     _sanitizeCode(code) {

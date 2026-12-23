@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // CE's three ways to run model-written code, !newAction (Coder), the executeCode tool (ExecutorCodeAgent) and
-// generated augments (CodeAgent), all ask codeRunnerFor(agent) for the runner; under fair play it is fair play's.
+// generated augments (CodeAgent), all ask codeRunnerFor(agent) for the runner; under fair play it is fair play's,
+// its answer to CODE_RUNNER (src/agent/action/points.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -8,11 +9,10 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { setSettings } from '../../src/agent/settings.js';
 import { initModes } from '../../src/agent/modes.js';
-import { Coder, codeRunnerFor } from '../../src/agent/coder.js';
+import { Coder, codeEnvironment, codeRunnerFor } from '../../src/agent/coder.js';
 import { ExecutorCodeAgent } from '../../src/agent/agents/executor.js';
 import { CodeAgent, getAugmentRegistry } from '../../src/agent/agents/code.js';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
-import { installFairPlay } from '../../src/agent/fairplay/install.js';
+import { fairPlayAsAtStart } from '../helpers/fair_play_at_start.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 
 function agentWith(custom = {}, build = () => {}) {
@@ -37,11 +37,11 @@ function agentWith(custom = {}, build = () => {}) {
         },
     };
     initModes(agent);
-    installFairPlay(agent, {
+    fairPlayAsAtStart(agent, {
         config: { fair_play: Object.keys(custom).length ? 'custom' : 'strict', fair_play_custom: custom, host: 'h', port: 1 },
         perceptionOptions: { getStateId: w.getStateId, ...NO_BUDGETS },
     });
-    const done = () => { bot.emit('end'); setWorldQueries(null); };
+    const done = () => bot.emit('end');
     return { agent, bot, chats, done, world: w };
 }
 
@@ -123,5 +123,30 @@ test('with generated_code "raw", code runs in CE\'s own sandbox instead of the f
     assert.deepEqual(await compiled.main(), ['object', 'undefined']);
     const raw = coder._compileCode((await coder._stageCode('return typeof bot._client;')).src);
     await assert.rejects(raw.main(), /not available in generated code/);
+    done();
+});
+
+test('the coding prompt names what the runner in force gives: no mcData, goals or require under fair play', () => {
+    const fair = agentWith();
+    const told = codeEnvironment(fair.agent);
+    assert.match(told, /`bot`.*`skills`.*`world`.*`Vec3`.*`log\(bot, message\)`/);
+    assert.doesNotMatch(told, /mcData|goals|require/);
+    fair.done();
+    const raw = agentWith({ generated_code: 'raw' });
+    assert.match(codeEnvironment(raw.agent), /`mcData`.*`goals`.*`require` for these packages and no others: minecraft-data/);
+    raw.done();
+});
+
+test('code in the fair runner stops at the next statement once the action is stopped, not only at a loop', async () => {
+    const { agent, bot, done } = agentWith();
+    const compiled = codeRunnerFor(agent).compile(`(async bot => {
+        log(bot, 'first');
+        log(bot, 'second');
+    })`);
+    bot.interrupt_code = true;
+    await compiled.main();
+    assert.match(bot.output, /first/);
+    assert.match(bot.output, /Code interrupted/);
+    assert.doesNotMatch(bot.output, /second/);
     done();
 });

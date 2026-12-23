@@ -9,6 +9,7 @@ import { createHazardRule, hazardOf } from '../../src/agent/neighbor/hazards.js'
 import { guardHazards } from '../../src/agent/neighbor/enforce.js';
 import { takesTheClick } from '../../src/agent/neighbor/hazards.js';
 import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
+import { attach } from '../helpers/attach.js';
 import { fixtureWorld, stubBot } from '../helpers/fixture_world.js';
 
 const NATURAL = new Set(['stone', 'dirt', 'grass_block']);
@@ -82,12 +83,15 @@ test('lava, fire and TNT are refused near a player or an animal the bot leaves a
     assert.match(rule.refusal('lava_bucket', at(28, 64, 0)).text, /this close to the cow at 30, 64, 0/);
 });
 
-/** A bot with the methods that place and use things, each recording its call. */
+/** The hazard guard alone on a bot, until the returned function is called. */
+const guard = (bot, rule) => attach(bot, ctx => { guardHazards(ctx, rule); return ctx.stop; });
+
+/** A bot with the methods that place and use things, each recording its call; spawned unless `loaded` is false. */
 function handyBot({ held = 'lava_bucket', loaded = true } = {}) {
     const bot = new EventEmitter();
     bot.calls = [];
     bot.heldItem = held ? { name: held } : null;
-    bot.entity = { position: new Vec3(0.5, 64, 0.5) };
+    const spawned = () => { bot.entity = { position: new Vec3(0.5, 64, 0.5) }; };
     bot.blockAtCursor = () => ({ name: 'stone', position: new Vec3(2, 63, 0) });
     const give = () => {
         bot.activateItem = async (...args) => { bot.calls.push(['activateItem', ...args]); };
@@ -95,8 +99,7 @@ function handyBot({ held = 'lava_bucket', loaded = true } = {}) {
         bot.placeBlock = async (ref, face) => { bot.calls.push(['placeBlock', ref.position.x + face.x]); };
         bot._placeBlockWithOptions = async (ref, face) => { bot.calls.push(['_placeBlockWithOptions', ref.position.x + face.x]); };
     };
-    if (loaded) give();
-    else bot.load = () => { give(); bot.emit('inject_allowed'); };
+    if (loaded) { give(); spawned(); } else bot.load = () => { give(); spawned(); bot.emit('spawn'); };
     return bot;
 }
 /** A stand-in rule: nothing hazardous at x of 10 or more, and it notes what it was asked. */
@@ -113,7 +116,7 @@ const refusedHazard = error => error.code === 'good_neighbor' && error.reason ==
 test('using a hazard is checked where it would land, and refused there with the reason', async () => {
     const bot = handyBot({ held: 'lava_bucket' });
     const rule = lineRule();
-    const unguard = guardHazards(bot, rule);
+    const unguard = guard(bot, rule);
     // A bucket is emptied where the bot looks.
     await bot.activateItem();
     assert.deepEqual(rule.asked.at(-1), ['lava_bucket', 2, 63, 0]);
@@ -144,7 +147,7 @@ test('a click a block takes (a chest, a table, a bed, a door) uses nothing in th
     const rule = lineRule();
     for (const held of ['lava_bucket', 'flint_and_steel', 'tnt']) {
         const bot = handyBot({ held });
-        guardHazards(bot, rule);
+        guard(bot, rule);
         for (const name of ['chest', 'crafting_table', 'furnace', 'red_bed', 'oak_door', 'spruce_trapdoor', 'oak_fence_gate', 'stone_button', 'lever', 'anvil', 'shulker_box', 'lime_shulker_box'])
             await bot.activateBlock(block(10, 64, 0, name));
         assert.equal(bot.calls.length, 12, held);
@@ -158,7 +161,7 @@ test('a click a block takes (a chest, a table, a bed, a door) uses nothing in th
     assert.deepEqual(rule.asked.filter(([, x]) => x !== 10), [], 'nothing else was asked');
     // Flint and steel on a block of TNT lights it.
     const lighter = handyBot({ held: 'flint_and_steel' });
-    guardHazards(lighter, lineRule());
+    guard(lighter, lineRule());
     assert.throws(() => lighter.activateBlock(block(10, 64, 0, 'tnt')), refusedHazard);
 });
 
@@ -166,7 +169,7 @@ test('a refusal is thrown at once, so a caller that does not wait for the call s
     const bot = handyBot({ held: 'lava_bucket' });
     // mineflayer's activateItem is not async: it sends the packet and returns.
     bot.activateItem = (...args) => { bot.calls.push(['activateItem', ...args]); return 'sent'; };
-    guardHazards(bot, lineRule());
+    guard(bot, lineRule());
     assert.equal(bot.activateItem(), 'sent', 'still a plain call, not a promise');
     bot.blockAtCursor = () => ({ name: 'stone', position: new Vec3(11, 63, 0) });
     assert.throws(() => bot.activateItem(), refusedHazard);
@@ -188,7 +191,7 @@ test('anything else in the hand is used as before, without a question asked', as
     const rule = lineRule();
     for (const held of ['water_bucket', 'oak_planks', 'bread', null]) {
         const bot = handyBot({ held });
-        guardHazards(bot, rule);
+        guard(bot, rule);
         bot.blockAtCursor = () => ({ name: 'stone', position: new Vec3(11, 63, 0) });
         await bot.activateItem();
         await bot.activateBlock(block(10));
@@ -198,9 +201,9 @@ test('anything else in the hand is used as before, without a question asked', as
     assert.deepEqual(rule.asked, []);
 });
 
-test('a bot guarded before its plugins are loaded is guarded once they are', async () => {
+test('a bot guarded before it spawns is guarded once it has', async () => {
     const bot = handyBot({ held: 'tnt', loaded: false });
-    guardHazards(bot, lineRule());
+    guard(bot, lineRule());
     bot.load();
     await assert.rejects(async () => bot.placeBlock(block(9), new Vec3(1, 0, 0)), refusedHazard);
 });
@@ -223,7 +226,7 @@ const OFF = { protect_builds: false, protect_animals: false, protect_players: fa
 
 test('installed, the bot lights no fire and pours no lava beside a build, and may out in the field', async () => {
     const bot = hutBot();
-    const on = installGoodNeighbor({ bot, name: 'Fairy' }, { config: { fair_play: 'off', good_neighbor: { ...OFF, protect_builds: true } }, blockCommands: () => {} });
+    const on = installGoodNeighbor({ bot, name: 'Fairy' }, { config: { fair_play: 'off', good_neighbor: { ...OFF, protect_builds: true } } });
     try {
         bot.heldItem = { name: 'flint_and_steel' };
         await assert.rejects(async () => bot.activateBlock(bot.blockAt(new Vec3(2, 0, 4))),
@@ -244,7 +247,7 @@ test('with only players protected, lava is kept from players and builds are not 
     const bot = hutBot();
     const steve = { id: 7, type: 'player', name: 'player', username: 'Steve', position: new Vec3(-10.5, 1, -10.5) };
     bot.entities[7] = steve;
-    const on = installGoodNeighbor({ bot, name: 'Fairy' }, { config: { fair_play: 'off', good_neighbor: { ...OFF, protect_players: true } }, blockCommands: () => {} });
+    const on = installGoodNeighbor({ bot, name: 'Fairy' }, { config: { fair_play: 'off', good_neighbor: { ...OFF, protect_players: true } } });
     try {
         bot.heldItem = { name: 'lava_bucket' };
         bot.blockAtCursor = () => bot.blockAt(new Vec3(-8, 0, -10));

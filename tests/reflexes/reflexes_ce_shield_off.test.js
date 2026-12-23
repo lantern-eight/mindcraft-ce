@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: CC0-1.0
 // The shield has one owner. With the threat reflexes' shield (reflexes/shield.js), Mindcraft-CE's projectile watch
-// (reflexes.js) leaves it alone: two watches raising, lowering and turning the bot for the same shield blocked no
-// arrow on Bedrock (core hook 74).
+// (tick_reflexes/reflexes.js) leaves it alone: two watches raising, lowering and turning the bot for the same
+// shield blocked no arrow on Bedrock. The threat reflexes answer SHIELD_BEARER.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
 import { startTickPhase } from '../../src/utils/tick.js';
-import { installReflexes } from '../../src/agent/reflexes.js';
-import { createShield } from '../../src/agent/reflexes/shield.js';
-import { createItemUse } from '../../src/agent/reflexes/item_use.js';
+import { installReflexes } from '../helpers/tick_reflexes.js';
+import { SHIELD_BEARER } from '../../src/agent/tick/points.js';
+import { answer } from '../helpers/slots.js';
 
 function shieldBot() {
     const bot = new EventEmitter();
@@ -50,8 +50,8 @@ test('without the threat reflexes\' shield, CE raises the shield against an arro
 
 test('with the threat reflexes\' shield, CE\'s watch neither raises it nor turns the bot', () => {
     const bot = shieldBot();
-    createShield(bot, { use: createItemUse() });
-    installReflexes(bot);
+    const agent = installReflexes(bot);
+    answer(agent, SHIELD_BEARER, true); // as the threat reflexes' setup does
     shoot(bot);
     assert.deepEqual(bot.actions.filter(([what]) => what === 'activate' || what === 'look'), []);
 });

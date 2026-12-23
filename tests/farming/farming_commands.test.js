@@ -10,14 +10,17 @@ import { getCommand, getCommands, parseCommandMessage } from '../../src/agent/co
 import { createPerception } from '../../src/agent/perception/perception.js';
 import { fairQueries, registerFairPlay, unregisterFairPlay } from '../../src/agent/fairplay/fair_queries.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
+import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
+import { answer } from '../helpers/slots.js';
 import { markField, nearestField, readOwner, readTending } from '../../src/agent/farming/commands.js';
 import { findField } from '../../src/agent/farming/field.js';
 import { ME, SHARED, createFieldBook } from '../../src/agent/farming/field_book.js';
 import { installFarming } from '../../src/agent/farming/install.js';
-import { blockReader, fieldMovements, ownerText } from '../../src/agent/farming/tend.js';
+import { blockReader, fieldMovements, holdJump, noJumping, ownerText } from '../../src/agent/farming/tend.js';
+import { attach } from '../helpers/attach.js';
 import { climbOut, fieldWaterAt } from '../../src/agent/farming/water_exit.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
+import { withModes } from '../helpers/modes.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
 const STRICT = resolvePolicy({ fair_play: 'strict' });
@@ -47,8 +50,8 @@ function fair(w, options = {}) {
     const bot = stubBot(w, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, pitch: -0.4, ...options });
     const perception = createPerception({ bot, rules: STRICT, getStateId: w.getStateId, ...NO_BUDGETS });
     registerFairPlay(bot, { perception, policy: STRICT });
-    setWorldQueries(fairQueries);
-    return { bot, done: () => { setWorldQueries(null); unregisterFairPlay(bot); } };
+    answer(bot, WORLD_QUERIES, fairQueries);
+    return { bot, done: () => unregisterFairPlay(bot) };
 }
 
 test('under fair play the field is what the bot sees, and a crop is ripe or not only when seen', () => {
@@ -201,19 +204,41 @@ test('the setting adds the field commands, and MindServer knows it, on by defaul
     assert.equal(spec.farming.default, true);
 
     const bot = stubBot(farm());
-    const agent = { name: 'Andy', bot, handleMessage: async () => {} };
+    const agent = withModes({ name: 'Andy', bot, handleMessage: async () => {} });
     assert.equal(installFarming(agent, { config: { farming: false } }), null);
     assert.equal(installFarming(agent, { config: {} }), null, 'a config that leaves the key out gets nothing new');
     const bookDir = tempDir('farming-install-');
     const installed = installFarming(agent, { config: { farming: true, world_id: 'test' }, bookDir });
     assert.deepEqual(installed.commands, ['!tendField', '!sowField', '!compost', '!boneMealField', '!markField']);
-    for (const name of installed.commands) assert.ok(getCommands().includes(getCommand(name)), name);
-    assert.deepEqual(parseCommandMessage('!tendField("wheat_seeds")'), { commandName: '!tendField', args: ['wheat_seeds'] });
-    assert.deepEqual(parseCommandMessage('!markField("Alice", "always")'), { commandName: '!markField', args: ['Alice', 'always'] });
+    for (const name of installed.commands) assert.ok(getCommands(agent).includes(getCommand(name, agent)), name);
+    assert.deepEqual(parseCommandMessage('!tendField("wheat_seeds")', agent), { commandName: '!tendField', args: ['wheat_seeds'] });
+    assert.deepEqual(parseCommandMessage('!markField("Alice", "always")', agent), { commandName: '!markField', args: ['Alice', 'always'] });
     // What the bot is told is kept between runs, in its world's own book.
     const book = installed.book();
     book.mark([{ x: 2, y: 0, z: 0 }], { owner: 'Alice' });
     installed.save();
-    const again = installFarming({ name: 'Andy', bot, handleMessage: async () => {} }, { config: { farming: true, world_id: 'test' }, bookDir });
+    installed.stop();
+    const again = installFarming(agent, { config: { farming: true, world_id: 'test' }, bookDir });
     assert.equal(again.book().whose([{ x: 2, y: 0, z: 0 }]).owner, 'Alice');
+});
+
+test('a walk among the crops holds jump off: a press of it goes on as a release, until every such walk is done', () => {
+    const keys = {};
+    const bot = { setControlState: (key, on) => { keys[key] = on; } };
+    attach(bot, holdJump);
+    bot.setControlState('jump', true);
+    assert.equal(keys.jump, true, 'nothing holds it yet');
+    const first = noJumping(bot);
+    assert.equal(keys.jump, false, 'let go as the hold begins');
+    bot.setControlState('jump', true);
+    bot.setControlState('forward', true);
+    assert.deepEqual(keys, { jump: false, forward: true }, 'only jump is held');
+    const second = noJumping(bot);
+    first();
+    first();
+    bot.setControlState('jump', true);
+    assert.equal(keys.jump, false, 'the other walk still holds it, and ending one twice ends it once');
+    second();
+    bot.setControlState('jump', true);
+    assert.equal(keys.jump, true);
 });

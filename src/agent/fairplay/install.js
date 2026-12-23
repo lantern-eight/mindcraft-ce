@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// Turns fair play on for one agent. Called once from agent.js, right after the modes are set up.
+// Fair play as a module of the agent: when it is on, and what it sets up, right after the modes are.
 //
 // What it installs, in order:
 //   1. Mode lock: cheat mode can't be switched on by the model (!setMode), a player in chat, a profile,
@@ -11,72 +11,75 @@
 //   3. Permission watch: if the server makes the bot an operator or puts it outside survival, strict fair
 //      play stops acting and says why, instead of quietly playing with powers a survival player lacks.
 //   4. On spawn (and on every respawn, since the dimension may change): the perception service, and the
-//      fair query provider for world.js. With world memory on (memory/install.js, installed first), the
-//      perception is memory's, so a search also finds what the bot remembers seeing.
+//      fair query provider for world.js. With world memory on, memory opens it and the two share it.
 //   5. Reach guard, on the first spawn: the bot's click, dig, place and hit methods only work on targets
 //      within a player's reach and in view.
 //   6. For the model: a sentence added to an empty-handed search explaining that "not found" now means
 //      "not seen".
-//   7. Fair legs, on the first spawn: the pathfinder plans its routes over what the bot has seen, not
-//      over every loaded block (legs/fair_legs.js).
-//   8. Digging down, on each spawn: `digDown` digs a staircase instead of a shaft (dig_down_way.js).
-//   9. A wiring check on each spawn: a block buried under the bot must be unknown to world.js. If it
+//   7. World memory, when `world_memory` is on, opened first so that it records with fair play's eyes
+//      (src/agent/memory/install.js, which also runs with fair play off). With it off, the bot knows only
+//      what it touches and sees now.
+//   8. Its rules of sight and what the bot perceives, answered to whoever asks (perception/points.js). The
+//      routing module asks, and has the pathfinder plan its routes over what the bot has seen, not over
+//      every loaded block (corridor/install.js).
+//   9. Digging down, on each spawn: `digDown` digs Mindcraft-CE's staircase instead of a shaft (DIG_DOWN_STAIRS).
+//  10. A wiring check on each spawn: a block buried under the bot must be unknown to world.js. If it
 //      isn't, fair play is not in the way and every action is refused (wiring_check.js).
 // With `fair_play: "off"` (the default when the setting is absent) nothing is installed.
 import { cameraIsFair } from './vision_rule.js';
-import settings from '../settings.js';
+import { ask, defineModule, Refusal, runAlone } from '../framework/index.js';
 import { resolvePolicy } from './policy.js';
 import { makeChatGuard, guardChat } from './chat_guard.js';
 import { createPerception } from '../perception/perception.js';
 import { editionOf } from '../edition/index.js';
-import { fairQueries, registerFairPlay } from './fair_queries.js';
-import { setWorldQueries, worldQueries } from '../library/world_queries.js';
+import { fairQueries, registerFairPlay, unregisterFairPlay, fairPlayOf } from './fair_queries.js';
+import { WORLD_QUERIES, worldQueries } from '../library/world_queries.js';
 import { checkFairWiring } from './wiring_check.js';
 import { createCodeRunner } from './code_runner.js';
-import { createReachGuard, installReachGuard } from './reach_guard.js';
-import { installWalkingGaze } from './walking_gaze.js';
-import { installTurnSpeed } from './turn_speed.js';
-import { installDigAim } from './dig_aim.js';
-import { lookAround, lookAroundCommand, lookBeforeSearching, lookUpAround, watchLooks } from '../perception/look_around.js';
-import { setSearchLook } from '../library/search_look.js';
-import { setDropLook } from '../library/drop_look.js';
+import { createReachGuard, guardReach } from './reach_guard.js';
+import { tiltWalkingLook } from './walking_gaze.js';
+import { paceLooks } from './turn_speed.js';
+import { aimDigs } from './dig_aim.js';
+import { KEY_WALK, MODE_LOAD, MODE_SWITCH } from '../body/points.js';
+import { ACTION, CODE_RUNNER } from '../action/points.js';
+import { RESULT } from '../turn/points.js';
+import { lookAroundCommand, lookBeforeSearching, watchLooks } from '../perception/look_around.js';
 import { lookForMissingDrop } from './missing_drop.js';
 import { createIdleLook } from './idle_look.js';
-import { registerMode } from '../modes.js';
-import { setAttackReach, setFaceBeforeHit } from '../library/attack_reach.js';
-import { setDigsStairs } from '../library/dig_down_way.js';
-import { installFairLegs } from '../legs/fair_legs.js';
-import { installCorridors } from '../corridor/install.js';
-import { stuckHolder } from '../recovery/install.js';
-import { farView } from '../perception/skyline.js';
+import { MODES } from '../tick/points.js';
+import { ATTACK_REACH, DIG_DOWN_STAIRS, DROP_LOOK, FACE_BEFORE_HIT, SEARCH_LOOK } from '../library/points.js';
 import { withSearchHint } from './commands.js';
-import { asAction } from '../memory/index.js';
+import { asAction } from '../action/as_action.js';
+import { WORLD_MEMORY } from '../memory/points.js';
+import { HEARING, PERCEPTION, SIGHT_RULES } from '../perception/points.js';
+import { fairLegsOf } from '../legs/fair_legs.js';
 import { scopeOf } from '../scope/scope.js';
-import { registerCommand } from '../commands/index.js';
+import { COMMANDS } from '../commands/points.js';
 import * as skills from '../library/skills.js';
 import * as worldModule from '../library/world.js';
 import Vec3 from 'vec3';
-import { resultReadByModel } from '../read_by_model.js';
 
 /**
- * Locks cheat mode off on a ModeController instance (bot.modes). Returns false from setOn when it
- * refuses, so callers like !setMode can say so honestly.
+ * Locks cheat mode off: whoever asks for it (the profile, the model, a player, code) is turned down, and
+ * `setOn` answers false, so callers like !setMode can say so honestly.
+ * @param {object} ctx - the module's context, after initModes
+ * @param {object} policy
+ * @param {(text: string) => void} [warn]
  */
-export function lockModes(modes, policy, warn = console.warn) {
+export function lockModes(ctx, policy, warn = console.warn) {
     if (policy.cheat_mode === true) return;
-    const setOn = modes.setOn.bind(modes);
-    const loadJson = modes.loadJson.bind(modes);
-    modes.setOn = (name, on) => {
+    const modes = ctx.bot.modes;
+    ctx.intercept(MODE_SWITCH, 'lock', (next, name, on) => {
         if (name === 'cheat' && on) {
             warn('[fair play] Refused to turn on cheat mode.');
-            return false;
+            throw new Refusal('cheat mode is locked off by fair play');
         }
-        return setOn(name, on);
-    };
-    modes.loadJson = json => loadJson(json?.cheat ? { ...json, cheat: false } : json);
+        return next(name, on);
+    });
+    ctx.intercept(MODE_LOAD, 'lock', (next, json) => next(json?.cheat ? { ...json, cheat: false } : json));
     if (modes.isOn('cheat')) {
         warn('[fair play] The profile turned cheat mode on; fair play turned it back off.');
-        setOn('cheat', false);
+        modes.setOn('cheat', false);
     }
 }
 
@@ -98,33 +101,55 @@ export function watchPermissions(bot, { onViolation, onClear }) {
         current = reason;
     };
     // How the server tells the bot its operator level depends on the edition of the game (src/agent/edition/).
-    editionOf(bot.registry).onOperatorLevel(bot, level => {
+    const unwatchLevel = editionOf(bot.registry).onOperatorLevel(bot, level => {
         opLevel = level;
         check();
     });
     bot.on?.('game', check);
-    return { check, get violation() { return current; } };
+    return {
+        check,
+        get violation() { return current; },
+        /** Stops watching. */
+        stop() { unwatchLevel?.(); bot.off?.('game', check); },
+    };
 }
 
+/** Fair play, as a module of the agent (docs/framework.md). */
+export const fairPlay = defineModule({
+    name: 'fair_play',
+    about: 'The bot plays by the rules a player has: it knows only what it has seen, and reaches, turns and digs as a player can',
+    enabled: (config, profile) => resolvePolicy({ ...config, ...profile }).mode !== 'off',
+    // Whether the camera is fair under the settings, which the command list and the vision settings read.
+    shares: ['vision_rule.js'],
+    setup,
+});
+
 /**
+ * Sets fair play up on an agent by hand, alone: a test, a live scene, a host of its own. With world memory too,
+ * set the two up together (`runTogether`, docs/framework.md "By Hand"), since memory opens the world under the
+ * rules of sight in force when it is set up.
  * @param {object} agent - the CE Agent, after initModes
- * @param {object} [options.wiringWorld] - what the wiring check asks; world.js, or a stand-in in tests
+ * @param {object} [options] - the module's options (see `setup`), and `config`, the settings to go by
  * @returns {object|null} the fair-play handle (also stored on agent.fairPlay), or null when off
  */
-export function installFairPlay(agent, { config = settings, perceptionOptions = {}, wiringWorld = worldModule } = {}) {
-    const policy = resolvePolicy({ ...config, ...(agent.prompter?.profile ?? {}) });
+export const installFairPlay = (agent, options) => runAlone(fairPlay, agent, options);
+
+/**
+ * @param {object} ctx - the module's context, after initModes. Its options: `perceptionOptions`; `wiringWorld`,
+ *   what the wiring check asks (world.js, or a stand-in in tests)
+ * @returns {object} the fair-play handle (also stored on agent.fairPlay)
+ */
+function setup(ctx) {
+    const { agent, config } = ctx;
+    const { perceptionOptions = {}, wiringWorld = worldModule } = ctx.options;
+    const policy = resolvePolicy({ ...config, ...ctx.profile });
     const narrowView = (policy.fov_degrees ?? 360) < 360 && policy.sight !== 'all';
-    if (policy.mode === 'off') return null;
     const bot = agent.bot;
     const chatGuard = makeChatGuard(policy);
     const say = message => { try { agent.openChat?.(message); } catch { /* chat may not be ready yet */ } };
 
-    lockModes(bot.modes, policy);
-    // mineflayer injects its plugins (bot.chat included) on 'inject_allowed', a tick after createBot
-    // returns, and that injection would overwrite a wrapper installed earlier. So guard chat once the
-    // plugins are in; our listener runs after mineflayer's own because it was registered later.
-    if (typeof bot.chat === 'function') guardChat(bot, chatGuard);
-    else bot.once('inject_allowed', () => guardChat(bot, chatGuard));
+    lockModes(ctx, policy);
+    guardChat(ctx, chatGuard);
 
     // While fair play is broken (operator, creative, or a task harness that needs operator rights),
     // every action is refused with a reason the model can read.
@@ -132,20 +157,13 @@ export function installFairPlay(agent, { config = settings, perceptionOptions = 
     // Kept apart from `violation`, which the permission watch clears when the bot is deopped: a broken
     // wiring stays broken until a spawn's check passes.
     let wiringBroken = null;
-    if (agent.actions?.runAction) {
-        const runAction = agent.actions.runAction.bind(agent.actions);
-        agent.actions.runAction = async (label, fn, options) => {
-            // An empty-handed search gets one sentence explaining what "not found" means under fair play, only
-            // on a result the model reads (read_by_model.js).
-            const reason = violation ?? wiringBroken;
-            if (!reason) {
-                const result = await runAction(label, fn, options);
-                return resultReadByModel(label, options) ? withSearchHint(result, { remembers: Boolean(agent.worldMemory) }) : result;
-            }
-            const text = `Refused: fair play is on, but ${reason}.`;
-            return { status: 'blocked', text, code: 'fair_play', success: false, message: text, interrupted: false, timedout: false };
-        };
-    }
+    ctx.intercept(ACTION, 'guard', (next, ...args) => {
+        const reason = violation ?? wiringBroken;
+        if (reason) throw new Refusal(`Refused: fair play is on, but ${reason}.`, { code: 'fair_play' });
+        return next(...args);
+    });
+    // An empty-handed search gets one sentence explaining what "not found" means under fair play.
+    ctx.intercept(RESULT, 'hint', (next, text) => withSearchHint(next(text), { remembers: !!ask(bot, WORLD_MEMORY) }));
     const permissions = watchPermissions(bot, {
         onViolation: reason => {
             violation = reason;
@@ -154,18 +172,19 @@ export function installFairPlay(agent, { config = settings, perceptionOptions = 
         },
         onClear: () => { violation = null; say('Fair play conditions are back to normal.'); },
     });
+    ctx.own(permissions);
 
     const heardListeners = new Set(); // see handle.onHeard
     const handle = {
         policy, chatGuard,
         perception: null, scope: null,
-        // World memory, when `world_memory` is on: its own handle is agent.worldMemory (memory/install.js).
-        get navigator() { return agent.worldMemory?.navigator ?? null; },
-        get waypoints() { return agent.worldMemory?.waypoints ?? null; },
-        legs: null, // route planning over what the bot has seen, unless the policy says `route_planning: "all"`
+        // World memory's, when `world_memory` is on (memory/install.js).
+        get navigator() { return ask(bot, WORLD_MEMORY)?.navigator ?? null; },
+        /** The legs the routing module walks the bot on: null when the policy says `route_planning: "all"`. */
+        get legs() { return fairLegsOf(bot); },
         get violation() { return violation ?? wiringBroken; },
         wiring: null, // the last wiring check's result: { status: 'ok' | 'broken' | 'skipped', reason }
-        // The reach guard wraps the bot's own methods (see reach_guard.js), so it covers skills and
+        // The reach guard stands in the bot's own methods (see reach_guard.js), so it covers skills and
         // generated code alike. This hook is where good-neighbor rules will plug in; the code runner calls it.
         guard: () => {},
         reach: null,
@@ -192,8 +211,9 @@ export function installFairPlay(agent, { config = settings, perceptionOptions = 
                 .map(sound => `heard: ${sound.subject} (${sound.text})`));
         },
         /**
-         * The runner for model-written code (newAction, executeCode, augments). null when policy says
-         * "raw" (stock behavior); throws when it says "off". One runner per agent, created on first use;
+         * The fair runner for model-written code (newAction, executeCode, augments): `{ fairBot, endowments,
+         * compile, runner }`, where `runner` has CE's contract (src/agent/fairplay/code_runner.js). null when
+         * policy says "raw" (CE's sandbox runs it); throws when it says "off". One per agent, made on first use;
          * it looks perception up on each call, so it keeps working after a respawn swaps perception.
          */
         codeRunner() {
@@ -220,75 +240,80 @@ export function installFairPlay(agent, { config = settings, perceptionOptions = 
     };
     let runner = null;
 
-    // What the bot sees with, one perception per world and dimension.
-    const seeWith = (perception, scope) => {
-        handle.perception = perception;
-        handle.scope = scope;
-        perception.onHeard(sound => { for (const listener of heardListeners) listener(sound); });
-        registerFairPlay(bot, { perception, policy });
-        setWorldQueries(fairQueries);
-    };
-    // World memory, installed first, opens a perception for each world and dimension under these same rules, and
-    // stops it. Its spawn listener comes before fair play's, so a spawn finds the new one already here.
-    const memory = agent.worldMemory ?? null;
-    memory?.onPerception(perception => seeWith(perception, memory.scope));
+    // What the bot's body does goes through fair play (body/points.js). The bot's own methods are there from
+    // its first spawn; these stand in their pipelines from the start.
+    // A dig the pathfinder asks for aims at the nearest part of the block, as a player does, not its middle.
+    aimDigs(ctx);
+    // The bot clicks, digs, places against and hits only what a player standing in its place could.
+    handle.reach = createReachGuard({ policy, getPerception: () => handle.perception, getRegistry: () => bot.registry });
+    guardReach(ctx, handle.reach);
+    // Through a player's screen the bot looks a little down as it walks, at the ground it is about to step on,
+    // instead of level over it.
+    tiltWalkingLook(ctx, { getScreen: () => handle.perception?.screenNow?.() ?? null });
+    // Every turn of the head at the policy's speed, a step each game tick, so no look is a free look round. And
+    // a move that walks as it turns can ask for the keys that take it the way it means to go.
+    ctx.provide(KEY_WALK, paceLooks(ctx, { getSpeed: () => policy.turn_speed }).walkToward);
 
-    // Each spawn may be a new dimension (or a new world identity). Without world memory, fair play makes its own
-    // perception for it.
-    let wiredFor = null;
-    const onSpawn = () => {
-        permissions.check();
-        if (!memory) {
-            const scope = scopeOf(bot, config);
-            if (handle.scope !== scope || !handle.perception) {
-                handle.perception?.stop();
-                const perception = createPerception({ bot, rules: policy, ...perceptionOptions });
-                seeWith(perception, scope);
-                perception.start();
-            }
-        }
-        if (!handle.perception || wiredFor === handle.perception) return;
-        wiredFor = handle.perception;
-        // By the first spawn the bot's plugins are loaded, so its methods exist to be wrapped.
-        // A dig the pathfinder asks for aims at the nearest part of the block, as a player does, not its middle.
-        // Before the reach guard wraps dig, so the guard's checks come first.
-        installDigAim(bot);
-        handle.reach ??= createReachGuard({ policy, getPerception: () => handle.perception, getRegistry: () => bot.registry });
-        installReachGuard(bot, handle.reach);
-        // Through a player's screen the bot looks a little down as it walks, at the ground it is about to
-        // step on, instead of level over it.
-        installWalkingGaze(bot, { getScreen: () => handle.perception?.screenNow?.() ?? null });
-        // Every turn of the head at the policy's speed, a step each game tick, so no look is a free look round.
-        installTurnSpeed(bot, { getSpeed: () => policy.turn_speed });
-        // Which ways the bot has looked lately, for looking round before a search gives up, and when idle.
-        handle.looks = watchLooks(bot, { getScreen: () => handle.perception?.screenNow?.() ?? null });
-        // And a skill that searches looks round before it gives up, or walks off to a far find.
-        setSearchLook(bot, lookBeforeSearching);
+    // The rules of sight in force, for whoever looks on the bot's behalf: world memory records under them.
+    ctx.provide(SIGHT_RULES, policy);
+    // And what the bot hears, for the reflexes and for what the model is told of its surroundings.
+    ctx.provide(HEARING, { onHeard: handle.onHeard, lines: handle.heardLines });
+    // What the coder and the code agents run the model's code with.
+    ctx.provide(CODE_RUNNER, () => handle.codeRunner()?.runner ?? null);
+
+    // What the stock skills and world.js ask of fair play (library/points.js), answered once, at the first spawn.
+    let answered = false;
+    const answerSkills = () => {
+        if (answered) return;
+        answered = true;
+        // Every search behind world.js answers from what the bot has seen.
+        ctx.provide(WORLD_QUERIES, fairQueries);
+        // A skill that searches looks round before it gives up, or walks off to a far find.
+        ctx.provide(SEARCH_LOOK, lookBeforeSearching);
         // And gathering looks where a block was when its drop didn't come, stepping over to the hole if need be:
         // a drop out of view is never picked up.
-        setDropLook(bot, lookForMissingDrop);
+        ctx.provide(DROP_LOOK, lookForMissingDrop);
         // A single hit walks within the reach the guard allows first, instead of swinging from where the
         // stock skill would and being refused.
-        setAttackReach(bot, entity => handle.reach.withinReach(entity));
+        ctx.provide(ATTACK_REACH, entity => handle.reach.withinReach(entity));
         // And faces the mob before it swings, as a player does: the hit needs it in view.
-        setFaceBeforeHit(bot, entity => bot.lookAt(entity.position.offset(0, (entity.height ?? 1) * 0.6, 0), true));
+        ctx.provide(FACE_BEFORE_HIT, entity => bot.lookAt(entity.position.offset(0, (entity.height ?? 1) * 0.6, 0), true));
         // Digging down goes as a staircase, so each block the bot stands on next is in view first. The
         // stock way reads the blocks under the floor, which only a bot that sees everything could.
-        if (policy.sight !== 'all') setDigsStairs(bot, true);
-        // And the pathfinder is there to be told what the bot has seen. The legs ask for perception each
-        // time they need it, so they keep working when a new dimension brings a new one.
-        if (policy.route_planning === 'seen' && bot.pathfinder) {
-            handle.legs ??= installFairLegs(bot, { getPerception: () => handle.perception, getEntities: () => fairQueries.entities(bot) });
-            // A long walk on those legs is planned along a corridor, when `corridors` is on.
-            handle.corridors ??= installCorridors(bot, {
-                config, profile: agent.prompter?.profile, getMemory: () => agent.worldMemory ?? null, farView: farView(bot, { getPerception: () => handle.perception }),
-                // Every way afresh: a way the bot faced a moment ago was not looked at for the land far off.
-                lookRound: (b, each) => lookAround(b, { since: Date.now(), each }),
-                lookUp: lookUpAround,
-                holdStuck: stuckHolder(agent),
-            });
-        }
-        checkWiring();
+        if (policy.sight !== 'all') ctx.provide(DIG_DOWN_STAIRS, true);
+    };
+
+    // What the bot perceives in the world it is in. With world memory on, memory opens it for each world and
+    // dimension, since it answers from what memory holds too; without it, fair play makes its own.
+    ctx.at('scope', life => {
+        if (ask(bot, WORLD_MEMORY)) return;
+        const perception = createPerception({ bot, rules: policy, ...perceptionOptions });
+        perception.start();
+        life.own(() => perception.stop());
+        life.provide(PERCEPTION, perception);
+    });
+    // Every spawn, once each module has done what a new world asks of it: the permissions are checked, and the
+    // perception in force is wired in. The wiring is the spawn's: the kernel undoes it at the next spawn, which
+    // wires it in again, and when fair play is taken off. A perception that is not the one of the spawn before
+    // is checked too.
+    const onSpawn = life => {
+        permissions.check();
+        const perception = ask(bot, PERCEPTION);
+        // Fair play makes one at the scope unless world memory opened the world, so none means memory did, on a
+        // bot already in the world, before these rules were in force: it would record what the bot can't see.
+        if (!perception) throw new Error('world memory opened this world before fair play\'s rules of sight were in force: set the two up together (runTogether)');
+        const fresh = perception !== handle.perception;
+        handle.perception = perception;
+        if (fresh) handle.scope = scopeOf(bot, config);
+        life.own(perception.onHeard(sound => { for (const listener of heardListeners) listener(sound); }));
+        registerFairPlay(bot, { perception, policy });
+        life.own(() => { if (fairPlayOf(bot)?.perception === perception) unregisterFairPlay(bot); });
+        // Which ways the bot has looked lately, for looking round before a search gives up, and when idle.
+        const looks = watchLooks(bot, { getScreen: () => handle.perception?.screenNow?.() ?? null });
+        handle.looks = looks;
+        life.own(() => { looks.stop(); if (handle.looks === looks) handle.looks = null; });
+        answerSkills();
+        if (fresh) checkWiring();
     };
 
     // With every rule loosened to "see everything" there is nothing to check. Otherwise a check that
@@ -297,7 +322,7 @@ export function installFairPlay(agent, { config = settings, perceptionOptions = 
     const checkWiring = (triesLeft = 6) => {
         if (policy.sight === 'all') return;
         const perception = handle.perception;
-        const result = checkFairWiring({ bot, perception, world: wiringWorld, queries: worldQueries() });
+        const result = checkFairWiring({ bot, perception, world: wiringWorld, queries: worldQueries(bot) });
         handle.wiring = result;
         if (result.status === 'broken') {
             wiringBroken = `its wiring is broken: ${result.reason}`;
@@ -306,30 +331,26 @@ export function installFairPlay(agent, { config = settings, perceptionOptions = 
         } else if (result.status === 'ok') {
             wiringBroken = null;
         } else if (triesLeft > 1) {
-            setTimeout(() => { if (handle.perception === perception) checkWiring(triesLeft - 1); }, 5000).unref?.();
+            ctx.after(5000, () => { if (handle.perception === perception) checkWiring(triesLeft - 1); }).unref?.();
         } else {
             console.warn(`[fair play] Could not check the wiring: ${result.reason}.`);
         }
     };
-    bot.on('spawn', onSpawn);
-    if (bot.entity?.position && bot.registry) onSpawn(); // already spawned (tests, late install)
-
-    // Memory stops its own perception and saves itself at the end.
-    bot.on('end', () => { handle.legs?.stop(); if (!memory) handle.perception?.stop(); });
+    ctx.at('spawn', onSpawn);
 
     // Through a player's screen, a way for the model to have the bot turn round and look.
-    if (narrowView) registerCommand(lookAroundCommandSpec, { action: true });
+    if (narrowView) ctx.register(COMMANDS, lookAroundCommandSpec, { action: true });
 
     // The idle look-around in place of the stock one, in the same place and under the same name, keeping its
     // switch: it looks about the whole circle in turn, and at mobs as a person does, not at one forever.
     if (bot.modes?.exists?.('idle_staring')) {
         const idle = createIdleLook();
         idle.mode.on = bot.modes.isOn('idle_staring');
-        const names = Object.keys(bot.modes.getJson());
-        registerMode(idle.mode, { before: names[names.indexOf('idle_staring') + 1] ?? null });
+        ctx.register(MODES, idle.mode, { replace: true });
     }
 
     agent.fairPlay = handle;
+    ctx.own(() => { if (agent.fairPlay === handle) delete agent.fairPlay; });
     console.log(`[fair play] ${policy.mode} mode is on.`);
     const profile = agent.prompter?.profile ?? {};
     if (config.allow_vision && !cameraIsFair(profile, config))

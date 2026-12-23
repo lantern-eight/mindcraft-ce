@@ -6,6 +6,7 @@ import { EventEmitter } from 'node:events';
 import Vec3 from 'vec3';
 import { withAction } from '../../src/agent/action_context.js';
 import { notePathfinderPlacing, placementKind } from '../../src/agent/neighbor/placing.js';
+import { attach } from '../helpers/attach.js';
 
 /** A stand-in bot at `feet`, whose pathfinder is or isn't placing a block of its own. */
 function botAt(feet, { building = false } = {}) {
@@ -74,7 +75,7 @@ test('a block the pathfinder set out to place is temporary, though its path was 
         const placed = block(reference.position.x + face.x, reference.position.y + face.y, reference.position.z + face.z, 'dirt');
         bot.emit('blockPlaced', null, placed);
     };
-    const stop = notePathfinderPlacing(bot);
+    const stop = attach(bot, ctx => { notePathfinderPlacing(ctx); return ctx.stop; });
     const kinds = [];
     bot.on('blockPlaced', (oldBlock, newBlock) => kinds.push(placementKind(bot, newBlock)));
     await bot.placeBlock(block(-1, 70, 4), new Vec3(0, 1, 0));

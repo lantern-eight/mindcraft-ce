@@ -10,6 +10,7 @@ import { getCommand } from '../../src/agent/commands/index.js';
 import { installStorage } from '../../src/agent/storage/install.js';
 import { fakeChestBot, stack } from '../helpers/fake_chest_bot.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { turnOf } from '../helpers/turn.js';
 
 const row = (size, stacks = []) => Array.from({ length: size }, (_, i) => stacks[i] ?? null);
 const posOf = id => Object.fromEntries(id.split(',').map((n, i) => ['xyz'[i], Number(n)]));
@@ -48,8 +49,8 @@ bot.on = (name, fn) => { (listeners[name] ??= []).push(fn); };
 bot.off = (name, fn) => { listeners[name] = (listeners[name] ?? []).filter(listener => listener !== fn); };
 bot.emit = (name, ...args) => { for (const fn of [...(listeners[name] ?? [])]) fn(...args); };
 const agent = {
-    name: 'Keeper', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {}, self_prompter: { isActive: () => false },
-    async handleMessage(source, run) { return run(); },
+    name: 'Keeper', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {},
+    handleMessage: turnOf((source, run) => run()),
 };
 agent.actions = new ActionManager(agent);
 installStorage(agent, {
@@ -71,7 +72,7 @@ installStorage(agent, {
         shelfHands: { edition, answerMs: 50, wait: async () => {} },
     },
 });
-const during = (source, command, ...args) => agent.handleMessage(source, () => getCommand(command).perform(agent, ...args));
+const during = (source, command, ...args) => agent.handleMessage(source, () => getCommand(command, agent).perform(agent, ...args));
 
 test('the shelves are marked: the torch shelf is for torches, the bare one only the bot\'s own', async () => {
     await during('Alice', '!markChest', 0, 64, 0, 'Keeper', 'same');

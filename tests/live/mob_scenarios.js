@@ -87,17 +87,13 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
-    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
-    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
     const { editionOf } = await import('../../src/agent/edition/index.js');
     const skills = await import('../../src/agent/library/skills.js');
     const world = await import('../../src/agent/library/world.js');
 
     bot = initBot(NAME);
-    // The reflexes on the physics tick, as agent.start installs them right after initBot.
-    (await import('../../src/agent/reflexes.js')).installReflexes(bot);
     bot.on('error', error => console.error('Bot error:', error.message));
     await stage.join(bot);
     trace = traceOf(bot);
@@ -107,7 +103,6 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
         prompter: { profile: {}, getInitModes: () => defaultModes },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
         openChat: () => {}, handleMessage: (role, text) => messages.push(text),
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
@@ -117,11 +112,12 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
+    // CE's reflexes on the physics tick, the module a start sets up before fair play.
+    (await import('../../src/agent/tick_reflexes/index.js')).installTickReflexes(agent);
     // The bot's own look, before anything wraps it (fair play paces turns, and a paced turn's steps go
     // through the gaze guard), for the enderman scene's comparison.
     const unguardedLook = bot.look;
-    installWorldMemory(agent, { memoryDir: tempDir('mob-memory-'), links: memoryLinks });
-    const fair = installFairPlay(agent);
+    const fair = fairPlayAsAtStart(agent, { memoryDir: tempDir('mob-memory-') });
     assert.ok(LIVE_FAIR === 'off' ? !fair : fair, 'fair play installed as asked');
     // Standing orders given in a scene are kept in a folder of its own, never the bot's real one.
     const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('mob-orders-') });
@@ -295,20 +291,32 @@ try {
         bot.on('threat_reflex', onDecided);
         reflexes.mob.mode.on = false; reflexes.fight.mode.on = false;
         bot.modes.setOn('idle_staring', false);
-        let spawned;
+        // When the reflexes came on (ms after the zombies were set on the bot), how far each zombie was then, and
+        // how many times the scene was set up.
+        let spawned, ready = null;
         try {
-            await stage.summonTogether('zombie', [[-5.5, 70, -2], [-2, 70, -5.5]], NAME);
-            spawned = performance.now();
-            // And both inside the crowd's 8 blocks, with a little to spare: a hit that sets them on the bot
-            // knocks them back, and one still out past 8 as the reflexes come on is a lone zombie coming with
-            // another behind it.
-            await waitFor(() => raw('zombie').length === 2 && raw('zombie').every(z => edition.isAggressive(bot.registry, z) && flat(bot.entity.position, z.position) <= 7.5), 5000,
-                () => JSON.stringify(raw('zombie').map(z => ({ at: z.position, aggressive: edition.isAggressive(bot.registry, z) }))));
-            // Facing between them where they are now, not where they were summoned: a zombie wanders a little
-            // on its way in, and one 8 degrees further round is out of a player's screen.
-            const bearing = z => { const dx = z.position.x - bot.entity.position.x, dz = z.position.z - bot.entity.position.z, d = Math.hypot(dx, dz); return { x: dx / d, z: dz / d }; };
-            const [a, b] = raw('zombie').map(bearing);
-            await faceExactly(bot, Math.atan2(-(a.x + b.x), -(a.z + b.z)), 0);
+            for (let setUps = 1; ; setUps++) {
+                await stage.summonTogether('zombie', [[-5.5, 70, -2], [-2, 70, -5.5]], NAME);
+                spawned = performance.now();
+                // And both inside the crowd's 8 blocks, with a little to spare: a hit that sets them on the bot
+                // knocks them back, and one still out past 8 as the reflexes come on is a lone zombie coming with
+                // another behind it.
+                await waitFor(() => raw('zombie').length === 2 && raw('zombie').every(z => edition.isAggressive(bot.registry, z) && flat(bot.entity.position, z.position) <= 7.5), 5000,
+                    () => JSON.stringify(raw('zombie').map(z => ({ at: z.position, aggressive: edition.isAggressive(bot.registry, z) }))));
+                // Facing between them where they are now, not where they were summoned: a zombie wanders a little
+                // on its way in, and one 8 degrees further round is out of a player's screen.
+                const bearing = z => { const dx = z.position.x - bot.entity.position.x, dz = z.position.z - bot.entity.position.z, d = Math.hypot(dx, dz); return { x: dx / d, z: dz / d }; };
+                const [a, b] = raw('zombie').map(bearing);
+                await faceExactly(bot, Math.atan2(-(a.x + b.x), -(a.z + b.z)), 0);
+                ready = { afterMs: Math.round(performance.now() - spawned), from: raw('zombie').map(z => Number(flat(bot.entity.position, z.position).toFixed(1))), setUps };
+                // Now and then the server shows the second zombie coming three seconds after the first, which
+                // meanwhile walks up to the bot with the reflexes still off: it reached the bot before they came
+                // on, and the bot took its hits however fast it decided. Once the reflexes are on, a decision
+                // takes 30 to 300 ms (40 runs, 2026-12-20). So a scene where a zombie is already within 3 blocks
+                // is not the one to measure: it is set up again, at most twice.
+                if (Math.min(...ready.from) >= 3 || setUps === 3) break;
+                await reset({ facing: 135 });
+            }
         } finally {
             reflexes.mob.mode.on = true; reflexes.fight.mode.on = true;
             bot.modes.setOn('idle_staring', true);
@@ -327,8 +335,8 @@ try {
         // within the crowd's 8 blocks. All around it sees them the whole way.
         const least = LIVE_VIEW === 'all' ? 12 : 10;
         assert.ok(nearest >= least, `ended ${nearest.toFixed(1)} from the nearest: ${JSON.stringify(events.filter(e => e.event !== 'step').map(e => ({ ...e, at: Math.round(e.at - spawned) })))}`);
-        assert.ok(damage <= 4, `${damage} damage, deciding ${Math.round(decided()[0].at - spawned)} ms after the zombies were set on the bot; as it first decided: ${JSON.stringify(atDecision)}`);
-        return { decidedAfterMs: Math.round(decided('mob_safety')[0].at - spawned), firstStepMs: first ? Math.round(first.at - decided('mob_safety')[0].at) : null,
+        assert.ok(damage <= 4, `${damage} damage, deciding ${Math.round(decided()[0].at - spawned)} ms after the zombies were set on the bot; as it first decided: ${JSON.stringify(atDecision)}; the reflexes came on: ${JSON.stringify(ready)}`);
+        return { ready, decidedAfterMs: Math.round(decided('mob_safety')[0].at - spawned), firstStepMs: first ? Math.round(first.at - decided('mob_safety')[0].at) : null,
             how: first?.how, endedFromNearest: Number(nearest.toFixed(1)), damage };
     });
 
@@ -795,7 +803,7 @@ try {
         healthAtDecisions.push(decision);
     });
     const { getCommand } = await import('../../src/agent/commands/index.js');
-    const order = (...args) => getCommand('!setThreatRule').perform(agent, ...args);
+    const order = (...args) => getCommand('!setThreatRule', agent).perform(agent, ...args);
 
     await step('armed with a stone sword, two zombies coming: the built-in order fights them instead of backing away, while health holds', async () => {
         await reset({ facing: 135 }); // facing north-west, between where the two zombies will be

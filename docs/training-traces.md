@@ -25,7 +25,10 @@ Recording is **on by default**. In `settings.js`:
 ```
 
 It works in every mode (Brain or not, native tools or text commands), with fair play on or off, and on both
-editions. Traces are written under `training/`, which git ignores, and are never sent anywhere.
+editions. Traces are written under `training/`, which git ignores, and are never sent anywhere. Each checkout
+writes into its own `training/` folder. The recorder is the module `training`, last on the agent's list of
+modules ([framework.md](framework.md)); with `capture: false`, or with no `training` block at all, it is not
+set up.
 
 **Recording cannot break the game.** A write that fails (a full disk, a folder that cannot be made) warns once
 and recording stops for that run; the bot plays on.
@@ -97,7 +100,9 @@ Rules every file keeps:
 1. **A written line is never changed.** A later fact is a new line that names the earlier one by its ID.
 2. **Each line of a `.jsonl` file is one whole JSON object.** A process that dies can leave the last line cut
    off; a reader skips it.
-3. **A reader ignores fields it does not know.** Adding a field does not change `schema`, which is `1`.
+3. **A reader ignores fields it does not know.** Adding a field does not change `schema`, which is `2`.
+   Schema 2 added `fork.line`: the release lines record in their own ways, and a version number alone does
+   not say which line made a run. A schema 1 run has no `line`, and is the main line's.
 4. **A blob is named by the SHA-256 of its bytes** and an extension (`blobs/<sha256>.txt`). A record refers to
    a blob by that file name.
 
@@ -111,7 +116,7 @@ Small, and rewritten whole as the run goes.
 |---|---|
 | `schema`, `runId`, `botName` | |
 | `startedAt`, `endedAt` | UTC. A manifest with no `endedAt` is a run whose process was killed |
-| `fork` | `{version, commit, dirty}`: this code's version, its git commit, and whether files differed from it |
+| `fork` | `{version, line, commit, dirty}`: this code's version, the release line it is from (`framework` here, from `package.json`'s `releaseLine`; `main` when it names none), its git commit, and whether files differed from it |
 | `edition`, `minecraftVersion` | `java` or `bedrock`, and the game's version. Set when the bot spawns |
 | `mode` | `{brain, rp, functionCalling}`, each true or false |
 | `settings`, `profile` | Blobs: the settings and the profile as the run ran, without credentials |
@@ -172,16 +177,16 @@ One line per thing that happened: `{seq, ts, type, …}`. `seq` counts from 1.
 
 | `type` | Fields | When |
 |---|---|---|
-| `run_start`, `run_end` | `reason` on the end | `reason` is the shutdown message, or `exit:<code>` when the process ended another way |
-| `chat_in` | `from`, `text`, `kind` | A message the agent was given to answer. `kind` is `player`, `bot` or `system` |
-| `chat_out` | `text`, `to` | What the bot said in the game. `to` is who it answered, when known. `via: "bot_conversation"` marks a reply sent to another bot rather than said in open chat |
+| `run_start`, `run_end` | `reason` on the end | `reason` is the shutdown message (a stop from the MindServer, a kick, a lost connection, `Stopped (SIGINT).`), or `exit:<code>` when the process ended another way |
+| `chat_in` | `from`, `text`, `kind`, `taken` | A message that came in for the agent, once, where it came in: a player's chat as soon as it is translated (before the listen cooldown), anything else as it is handled. `kind` is `player`, `bot` or `system`. `taken: true` marks one a module answered itself, which never reached history or the model; its line comes after what that module did |
+| `chat_out` | `text`, `to` | What the bot said. `to` is who it answered, or null for words said in open chat to no one (a mode's, a reflex's). `via: "bot_conversation"` marks a reply sent to another bot's conversation, which the game's chat never shows. With `chat_bot_messages` on, that reply is also shown in open chat as `(To <bot>) …`, a second `chat_out` with no `to` |
 | `tool_end` | `callId`, `toolCallId`, `name`, `status`, `code`, `text`, `durationMs`, `attachments` | A tool call ended and its result went into the conversation: the Task's tools, and the Brain's own (`directTask`, `say`, goals). `callId` is the model call that asked. `status` is one of `ok`, `partial`, `failed`, `blocked`, `cancelled` |
 | `reply_dropped` | `callId`, `reason` | The reply came back and the game did not use it. `interrupted`: the work was cancelled or replaced while the model was answering. `superseded`: a newer message came in first |
 | `directive_start` | `directiveId`, `objective`, `briefing`, `constraints`, `tools`, `model`, `source`, `byCall` | The Brain gave the Task work. `byCall` is the Brain call that did |
 | `directive_end` | `directiveId`, `outcome`, `steps`, `summary`, `state` | `outcome` is `done`, `blocked`, `paused`, `stopped` or `error`. `done` is what the Task said of its own work: nothing checked it |
 | `goal` | `op`, `name`, `target`, `verified` | `op` is `add`, `complete` or `remove`. For a goal with an inventory target, `verified` is whether the bag held it when completion was claimed |
 | `death` | `message`, `pos` | |
-| `mode` | `name`, `what` | A reflex acted without the model (fled, ate, defended). `what` is what it said |
+| `mode` | `name`, `what` | A reflex acted without the model (fled, ate, defended). Written as its action ends; `what` is what the modes said since the last `mode` line |
 | `memory_saved` | `hash` | The memory summary was rewritten; `hash` is a blob of the new one |
 | `interrupt` | `by`, `what` | Work was stopped from outside the Brain: by a player's message (their name), by a tool the model called that ends its work (`model`: `stfu`, `restart`; its `stop` only halts the bot, so it interrupts nothing), or by the game (`system`) |
 
@@ -223,20 +228,28 @@ is `human`, `judge:<model>` or `rule:<name>`.
 
 ## How It Attaches
 
-Model calls reach the recorder through three small hooks: in the request path, in the function that sends a
-native tool request, and in the Task loop ([core-hooks.md](core-hooks.md), 67 to 69). Everything else is
-watched from the module itself (`src/agent/training/install.js`), which puts its own function in front of a
-method (the agent's chat and shutdown, the usage meter, each model's plain completion, goals, typed
-decisions), listens to the bot's events, and watches the agent system's current directive. Each of those
-passes straight through to the original.
+The recorder is a module (`src/agent/training/`), and it attaches only where the kernel lets a module attach
+([framework.md](framework.md)); nothing of the agent is replaced or wrapped.
+
+- **Model calls** at the model points (`src/models/points.js`): `MODEL_CALL` stands round each request, from
+  the moment it is put together to its reply, with the conversation as the provider is given it; `MODEL_USAGE`
+  tells what the usage meter counted of each answer, inside the request it belongs to; `DECISION` stands round
+  each typed decision.
+- **Chat** at the turn's points (`src/agent/turn/points.js`): `MESSAGE` for each message where it comes in,
+  `TURN` for the agent's answer to it (which says who an `interrupt` came from), `REPLY` for what the bot says.
+- **Modes** at `ACTION` (`src/agent/action/points.js`), for each action labelled `mode:<name>`.
+- **The rest as facts** (`src/utils/facts.js`), told where they happen by the code they happen in: the agent
+  system's directives, stops, Brain tool results, Task tool results, goals and replies not used; the prompter's
+  replies overtaken by a newer message; the history's memory summary; what the modes say.
+- **The game** from the bot's own events (the first spawn, players joining, deaths), and **the end** from the
+  kernel's `end` lifetime, which is told why the agent is ending.
 
 ## Limits
 
 - A run is usable for training as a whole or not at all. One request to an endpoint that is not `allowed`
   marks the run.
 - Names, chat and positions are recorded as they were. Do not share a trace as it is.
-- What woke the Brain (`ctx.wake`) and what a mode said (`mode.what`) are read from text the game writes for
-  the model, and follow its wording.
+- What woke the Brain (`ctx.wake`) is read from text the game writes for the model, and follows its wording.
 - `interrupt.by` names the player whose message was being handled when the work was stopped, if no model had
   been asked about that message yet. Once one has, a stop in that message's wake is taken for the model's own
   (`model`). A stop that came from the game (a death, a shutdown) says `system`.

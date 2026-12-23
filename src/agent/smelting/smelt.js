@@ -59,7 +59,7 @@ const listOf = parts => parts.length <= 1 ? parts.join('') : `${parts.slice(0, -
  * @param {(bot: object) => {x: number, y: number, z: number}[]} [deps.knownBuckets] - furnaces the bot
  *   remembers holding an empty bucket (world memory), for filling one from a lava farm
  * @param {(bot: object, name: string, count: number) => Promise<object|null>} [deps.fetchItem] - fetches an
- *   item from the chests (chest storage's, through library/fetch_way.js): an empty bucket for a lava farm
+ *   item from the chests (chest storage's FETCHER slot): an empty bucket for a lava farm
  * @param {() => number} [deps.now]
  * @param {(ms: number) => Promise<void>} [deps.sleep]
  */

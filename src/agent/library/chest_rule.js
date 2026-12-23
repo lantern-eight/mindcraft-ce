@@ -12,15 +12,9 @@
 // chests it uses by its own rules (a player's chest marked "always" is sorted unasked), so it says which
 // openings are its own (trustOpen), and those are not asked about again.
 //
-// The setter lives here, not in skills.js, because that file is handed to generated code.
-
-const chestRules = new WeakMap(); // bot -> { refusal(block, way) }
-
-/** Installs the rule for a bot's chest skills (null removes it). */
-export function setChestRule(bot, rule) {
-    if (rule) chestRules.set(bot, rule);
-    else chestRules.delete(bot);
-}
+// The rule is the CHEST_RULE slot (points.js), answered by chest sorting.
+import { ask } from '../framework/index.js';
+import { CHEST_RULE } from './points.js';
 
 /**
  * Why the bot may not use this chest now, as a sentence for the model, or null when it may.
@@ -30,7 +24,7 @@ export function setChestRule(bot, rule) {
  * @returns {string|null}
  */
 export function chestRefusal(bot, block, way) {
-    return chestRules.get(bot)?.refusal(block, way) ?? null;
+    return ask(bot, CHEST_RULE)?.refusal(block, way) ?? null;
 }
 
 const trusted = new WeakSet(); // chest blocks chest sorting is about to open by its own rules

@@ -6,15 +6,10 @@
 // the calf beside it, and a refusal reads as a plain answer instead of a failed swing. With the rules off
 // nothing is installed, and every mob is fair game as in stock Mindcraft.
 //
-// The setter lives here, not in skills.js, because that file is handed to generated code.
-
-const mobRules = new WeakMap(); // bot -> { refusal(entity) }
-
-/** Installs the rule for a bot's attacks (null removes it). */
-export function setMobRule(bot, rule) {
-    if (rule) mobRules.set(bot, rule);
-    else mobRules.delete(bot);
-}
+// The rule is the MOB_RULE slot (points.js), answered by the good-neighbor module. It is asked here, not in
+// skills.js, because that file is handed to generated code.
+import { ask } from '../framework/index.js';
+import { MOB_RULE } from './points.js';
 
 /**
  * Why the bot leaves this player or mob alone, as a sentence for the model, or null when it may attack it.
@@ -23,7 +18,7 @@ export function setMobRule(bot, rule) {
  * @returns {string|null}
  */
 export function sparedBy(bot, entity) {
-    const reason = mobRules.get(bot)?.refusal(entity);
+    const reason = ask(bot, MOB_RULE)?.refusal(entity);
     if (!reason) return null;
     const who = String(reason.who);
     return `${who.charAt(0).toUpperCase()}${who.slice(1)} is left alone: ${reason.text}. ${reason.hint}`;

@@ -5,7 +5,7 @@ import { EventEmitter } from 'node:events';
 import rootSettings from '../settings.js';
 import { setSettings } from '../src/agent/settings.js';
 import { onTick, startTickPhase } from '../src/utils/tick.js';
-import { installReflexes } from '../src/agent/reflexes.js';
+import { installReflexes } from './helpers/tick_reflexes.js';
 import { GAME_VERSION } from './helpers/game_version.js';
 
 function closeBot(bot) {
@@ -70,7 +70,9 @@ test('initBot applies the server hitbox on login once physics is injected', asyn
     assert.equal(bot.physics.playerHeight, Math.fround(1.8));
 });
 
-test('projectile reflex wrappers wait for inject_allowed when item methods are not present yet', () => {
+// The hand's bands stand in the body's pipelines (body/points.js), which are put on the bot's item methods at its
+// first spawn: the methods mineflayer's plugins add at inject_allowed are there by then.
+test('the projectile reflex\'s hand bands are on the item methods from the first spawn, added after the set-up', () => {
     const bot = new EventEmitter();
     startTickPhase(bot, 'early');
     startTickPhase(bot, 'late');
@@ -82,6 +84,7 @@ test('projectile reflex wrappers wait for inject_allowed when item methods are n
     bot.deactivateItem = () => calls.push(['deactivate']);
     bot.consume = async () => { calls.push(['consume']); return true; };
     bot.emit('inject_allowed');
+    bot.emit('spawn');
 
     assert.equal(typeof bot.activateItem, 'function');
     bot.activateItem(true);
@@ -89,7 +92,7 @@ test('projectile reflex wrappers wait for inject_allowed when item methods are n
     assert.deepEqual(calls.slice(0, 3), [['activate', true], ['deactivate'], ['activate', false]]);
 });
 
-test('a consume wrapper installed on inject_allowed still runs the meal', async () => {
+test('consume, its band put on at the first spawn, still runs the meal', async () => {
     const bot = new EventEmitter();
     startTickPhase(bot, 'early');
     startTickPhase(bot, 'late');
@@ -99,6 +102,7 @@ test('a consume wrapper installed on inject_allowed still runs the meal', async 
     bot.deactivateItem = () => {};
     bot.consume = async () => { consumed++; return true; };
     bot.emit('inject_allowed');
+    bot.emit('spawn');
     assert.equal(await bot.consume(), true);
     assert.equal(consumed, 1);
 });

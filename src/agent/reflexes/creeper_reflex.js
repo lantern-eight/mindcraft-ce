@@ -26,7 +26,7 @@
 // it. A creeper that just slipped out of view is handed out as a stand-in where it was last seen; its fuse
 // isn't read from that (it would read the live creeper behind the wall), the picture estimates it instead.
 import Vec3 from 'vec3';
-import convoManager from '../conversation.js';
+import { tellOfInterruption } from '../turn/interruption.js';
 import * as world from '../library/world.js';
 import { worldQueries } from '../library/world_queries.js';
 import { withinAttackReach } from '../library/attack_reach.js';
@@ -34,8 +34,10 @@ import { holdActions, holdKind } from '../action_hold.js';
 import { log } from '../library/skills.js';
 import { editionOf } from '../edition/index.js';
 import { describeDirection } from '../perception/perception.js';
+import { looksOf } from '../perception/look_around.js';
 import { say } from './mobs.js';
-import { fairPlayOf } from '../fairplay/fair_queries.js';
+import { ask } from '../framework/index.js';
+import { PERCEPTION } from '../perception/points.js';
 import { createThreatPicture } from './picture.js';
 import { bestWeapon, blockTheBlast, decideThreat, fitToHit, hitsNeeded } from './decide.js';
 import { backOffFrom, hitAndStepBack } from './moves.js';
@@ -98,7 +100,7 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
         const position = bot.entity.position;
         let underground = false;
         for (let dy = 2; dy <= ROOF_CHECK + 1 && !underground; dy++) {
-            const block = worldQueries().blockAt(bot, position.offset(0, dy, 0));
+            const block = worldQueries(bot).blockAt(bot, position.offset(0, dy, 0));
             underground = Boolean(block) && block.boundingBox !== 'empty';
         }
         const carried = bot.inventory?.items?.().map(item => item.name) ?? [];
@@ -127,8 +129,8 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
         // Whether the bot can see where a creeper stood, by the middle of its body, within the distance it
         // follows creepers at: one lit there that isn't there any more went off. Sight, not touch: a cell the
         // bot touches tells it about the block there, not whether a creeper it just ran past stands in it.
-        // Fair play's eyes only; without them, the picture never guesses.
-        const perception = fairPlayOf(bot)?.perception;
+        // Under rules of sight only; without them, the picture never guesses.
+        const perception = ask(bot, PERCEPTION);
         const spotInView = perception?.seesPoint ? spot => Math.hypot(spot.x - self.position.x, spot.y - self.position.y, spot.z - self.position.z) <= LOOK_WITHIN
             && perception.seesPoint({ x: spot.x, y: spot.y + 0.85, z: spot.z }) : undefined;
         picture.see(inView, self, { spotInView });
@@ -276,7 +278,7 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
     }
 
     // Whether the bot sees through a player's screen (fair play's look memory knows).
-    const narrowView = agent => Boolean(agent.fairPlay?.looks?.getScreen?.());
+    const narrowView = agent => Boolean(looksOf(agent.bot)?.getScreen());
 
     // Out of view for a while: the creeper no longer sees the bot either, and loses it.
     function outOfSight(bot, key) {
@@ -287,21 +289,21 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
     function tellModel(agent, decision, interrupted, result, line) {
         const track = picture.creepers(selfOf(agent.bot)).find(c => c.key === picture.resolve(decision.key));
         const already = track?.told;
-        if (!interrupted || agent.actions.resume_func || agent.self_prompter?.isActive?.() || result?.interrupted || already) {
+        if (already || !tellOfInterruption(agent, { action: interrupted, by: MODE_NAME, why: line, result })) {
             agent.bot.modes.flushBehaviorLog?.();
             return;
         }
         picture.noteTold(decision.key);
-        const role = (convoManager.inConversation() ? agent.last_sender : null) ?? 'system';
-        const logs = agent.bot.modes.flushBehaviorLog();
-        agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${interrupted}' was interrupted by ${MODE_NAME}: ${line}`
-            + `\nYour behavior log: ${logs}\nRespond accordingly.`);
     }
 
-    /** Listens for mobs dying and going, on the bot it acts for. */
-    function watch(bot) {
-        bot.on?.('entityDead', entity => dying.add(entity.id));
-        bot.on?.('entityGone', entity => dying.delete(entity.id));
+    /**
+     * Listens for mobs dying and going, on the bot it acts for.
+     * @param {object} bot
+     * @param {(event: string, fn: Function) => void} [listen] - how to listen to the bot, for whoever must stop it
+     */
+    function watch(bot, listen = (event, fn) => bot.on?.(event, fn)) {
+        listen('entityDead', entity => dying.add(entity.id));
+        listen('entityGone', entity => dying.delete(entity.id));
     }
 
     return { mode, hear, picture, round, watch };

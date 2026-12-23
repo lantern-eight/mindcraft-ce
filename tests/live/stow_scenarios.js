@@ -24,6 +24,7 @@ import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { turnOf } from '../helpers/turn.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55948);
 const NAME = 'Stower';
@@ -54,9 +55,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
-    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
-    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installStorage } = await import('../../src/agent/storage/install.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const skills = await import('../../src/agent/library/skills.js');
@@ -73,10 +72,9 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [], memory_bank: new MemoryBank(),
         prompter: { profile: {}, getInitModes: () => ({}) },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
         // A message here is a piece of the test to run while that message is being handled: that is how
         // the bot is told who is behind what it does (a player's name, or "system" for its own idea).
-        openChat: () => {}, handleMessage: async (source, run) => (typeof run === 'function' ? run() : undefined),
+        openChat: () => {}, handleMessage: turnOf(async (source, run) => (typeof run === 'function' ? run() : undefined)),
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
             bot.interrupt_code = true; bot.stopDigging(); bot.pathfinder.setGoal(null); bot.clearControlStates(); bot.pvp?.stop();
@@ -85,8 +83,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    installWorldMemory(agent, { memoryDir: tempDir('stow-live-'), links: memoryLinks });
-    const handle = installFairPlay(agent);
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('stow-live-') });
     assert.ok(storeOf(agent), 'fair play and world memory are on');
     const storage = installStorage(agent, { bookDir: tempDir('stow-live-book-') });
     assert.ok(storage?.commands.includes('!putAway') && storage.commands.includes('!fetchItem'), 'putting away and fetching are on');
@@ -98,7 +95,7 @@ try {
         const stuck = new Promise((_, reject) => {
             timer = setTimeout(() => reject(new Error(`${command} did not finish in ${seconds} s at ${bot.entity.position.floored()}: ${bot.output}`)), seconds * 1000);
         });
-        try { return await Promise.race([agent.handleMessage(source, () => getCommand(command).perform.structured(agent, ...args)), stuck]); }
+        try { return await Promise.race([agent.handleMessage(source, () => getCommand(command, agent).perform.structured(agent, ...args)), stuck]); }
         finally { clearTimeout(timer); }
     };
     /** Runs a skill as one of the bot's actions, while a message from `source` is handled: what the model reads back. */
@@ -141,7 +138,7 @@ try {
 
     await step('a player says whose the chests are', async () => {
         for (const [pos, owner] of [[OWN, NAME], [SPARE, NAME], [SHARED, 'shared'], [ALICE, 'Alice']]) {
-            assert.match(await agent.handleMessage('Alice', () => getCommand('!markChest').perform(agent, ...pos, owner, 'same')), /is now|was already/);
+            assert.match(await agent.handleMessage('Alice', () => getCommand('!markChest', agent).perform(agent, ...pos, owner, 'same')), /is now|was already/);
         }
     });
 
@@ -194,7 +191,7 @@ try {
     });
 
     // ---- What a chest is for ----
-    const chestsList = () => agent.handleMessage('Alice', () => getCommand('!chests').perform(agent, 16));
+    const chestsList = () => agent.handleMessage('Alice', () => getCommand('!chests', agent).perform(agent, 16));
 
     await step('a sign over a chest says what it is for, and the list reads it as a sign, not a word', async () => {
         const [x, y, z] = SHARED;
@@ -207,7 +204,7 @@ try {
     });
 
     await step('a player says a chest is for tools: put-away follows that and the sign, over what each chest holds', async () => {
-        assert.match(await agent.handleMessage('Alice', () => getCommand('!chestFor').perform(agent, ...SPARE, 'tools')), /For tools/);
+        assert.match(await agent.handleMessage('Alice', () => getCommand('!chestFor', agent).perform(agent, ...SPARE, 'tools')), /For tools/);
         const was = { own: await read(OWN), shared: await read(SHARED), spare: await read(SPARE) };
         for (const give of ['dirt 20', 'oak_log 8', 'stone_pickaxe 1']) await cmd(`give ${NAME} ${give}`);
         await delay(500);
@@ -232,7 +229,7 @@ try {
         await cmd(`setblock ${x} ${y} ${z} ${stage.block('chest', { facing: 'south' })}`);
         await bot.lookAt(new Vec3(x + 0.5, y + 0.5, z + 0.5), true);
         await settled();
-        const named = await agent.handleMessage('Alice', () => getCommand('!chestFor').perform(agent, ...INBOX, 'inbox'));
+        const named = await agent.handleMessage('Alice', () => getCommand('!chestFor', agent).perform(agent, ...INBOX, 'inbox'));
         assert.match(named, /The inbox.*it is now shared/, named);
         // Players drop things in it.
         await fill(INBOX, { 0: 'oak_log x6', 1: 'iron_ingot x4', 2: 'bone x5', 3: 'cobblestone x7' });
@@ -326,7 +323,7 @@ try {
         await delay(800);
         await bot.lookAt(new Vec3(x + 0.5, y + 0.5, z + 0.5), true);
         await settled();
-        assert.match(await agent.handleMessage('Alice', () => getCommand('!markChest').perform(agent, ...BARREL, NAME, 'same')), /is now|was already/);
+        assert.match(await agent.handleMessage('Alice', () => getCommand('!markChest', agent).perform(agent, ...BARREL, NAME, 'same')), /is now|was already/);
         await cmd(`give ${NAME} string 10`);
         await delay(500);
         const put = await run('Alice', '!putAway', ['string', 'any', 16], 120);
@@ -359,11 +356,11 @@ try {
         await delay(800);
         await bot.lookAt(new Vec3(x - 0.5, y + 0.5, z + 1), true);
         await settled();
-        const listed = await agent.handleMessage('Alice', () => getCommand('!chests').perform(agent, 16));
+        const listed = await agent.handleMessage('Alice', () => getCommand('!chests', agent).perform(agent, 16));
         assert.match(listed, /oak_shelf at -8, 70, -10: owner unknown\. A shelf: never sorted\. On it: 40 torch, 3 apple; one slot free/, listed);
         assert.match(listed, /oak_shelf at -10, 70, -10: [^\n]*On it: 5 feather; 2 slots free/, listed);
         for (const shelf of [SHELF, POWERED]) {
-            assert.match(await agent.handleMessage('Alice', () => getCommand('!markChest').perform(agent, ...shelf, NAME, 'same')), /is now|was already/);
+            assert.match(await agent.handleMessage('Alice', () => getCommand('!markChest', agent).perform(agent, ...shelf, NAME, 'same')), /is now|was already/);
         }
         const held = bot.heldItem?.name ?? null;
         const fetched = await run('Alice', '!fetchItem', ['torch', 10], 120);
@@ -373,7 +370,7 @@ try {
         assert.equal(bot.heldItem?.name ?? null, held, 'the bot holds what it held before');
 
         // Said to be for torches, the shelf takes them back: into its empty slot, not onto the 30.
-        assert.match(await agent.handleMessage('Alice', () => getCommand('!chestFor').perform(agent, ...SHELF, 'torch')), /For torch/);
+        assert.match(await agent.handleMessage('Alice', () => getCommand('!chestFor', agent).perform(agent, ...SHELF, 'torch')), /For torch/);
         const put = await run('Alice', '!putAway', ['torch', 'any', 16], 120);
         assert.equal(put.status, 'ok', put.text);
         assert.match(put.text, /oak_shelf at -8, 70, -10 \(your own\): torch 10/, put.text);
@@ -426,10 +423,10 @@ try {
         assert.deepEqual(await read(FOUND), was, 'the chest is slot for slot as it was');
         assert.equal(carried('diamond'), 0);
         // The bot can't say it is loot by itself.
-        const self = await agent.handleMessage('system', () => getCommand('!markChest').perform(agent, ...FOUND, 'loot', 'same'));
+        const self = await agent.handleMessage('system', () => getCommand('!markChest', agent).perform(agent, ...FOUND, 'loot', 'same'));
         assert.match(self, /Only a player can say a chest is loot/, self);
 
-        const marked = await agent.handleMessage('Alice', () => getCommand('!markChest').perform(agent, ...FOUND, 'loot', 'same'));
+        const marked = await agent.handleMessage('Alice', () => getCommand('!markChest', agent).perform(agent, ...FOUND, 'loot', 'same'));
         assert.match(marked, /loot/, marked);
         // Now it is the bot's to take from, on its own idea, by every way in.
         const fetched = await run('system', '!fetchItem', ['diamond', 1], 60);
@@ -455,7 +452,7 @@ try {
     });
 
     await step('Alice\'s chest stays shut on the bot\'s own idea by every way in, and opens when she asks', async () => {
-        assert.match(await agent.handleMessage('Alice', () => getCommand('!markChest').perform(agent, ...ALICE, 'Alice', 'same')), /is now|was already/);
+        assert.match(await agent.handleMessage('Alice', () => getCommand('!markChest', agent).perform(agent, ...ALICE, 'Alice', 'same')), /is now|was already/);
         await cmd(`tp ${NAME} 0.5 70 -7.5 180 10`);
         await delay(1200);
         await bot.lookAt(new Vec3(0.5, 70.5, -9.5), true);
@@ -496,10 +493,10 @@ try {
         const short = await run('system', '!fetchItem', ['emerald', 2], 60);
         assert.equal(short.status, 'failed', short.text);
         assert.match(short.text, /Farther away, you remember 5 emerald in an unclaimed chest at 120, -?\d+, -10 \(\d+ blocks away\): ask a player whether you may take from it/, short.text);
-        const recalled = await agent.handleMessage('system', () => getCommand('!recall').perform(agent, 'emerald'));
+        const recalled = await agent.handleMessage('system', () => getCommand('!recall', agent).perform(agent, 'emerald'));
         assert.match(recalled, /- chest at 120, -?\d+, -10 \(unclaimed\): emerald 5/, recalled);
 
-        const marked = await agent.handleMessage('Alice', () => getCommand('!markRememberedChests').perform(agent, 'anywhere', 64, 'loot'));
+        const marked = await agent.handleMessage('Alice', () => getCommand('!markRememberedChests', agent).perform(agent, 'anywhere', 64, 'loot'));
         assert.match(marked, /^Marked 1 chest you remember, more than 64 blocks from here, as loot .*: 120, -?\d+, -10\.$/, marked);
         const told = await run('system', '!fetchItem', ['emerald', 2], 60);
         assert.match(told.text, /Farther away, you remember 5 emerald in the chest at 120, -?\d+, -10 \(loot\), \d+ blocks away: go there and fetch again/, told.text);

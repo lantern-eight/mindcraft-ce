@@ -1,16 +1,15 @@
 // An agent's output.log keeps everything its process printed, up to the very end: what is still in the pipes
 // when the process exits, often a crash's stack trace, is written before the line that says it exited.
-import test, { after } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter, once } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pipeOutput } from '../src/process/agent_process.js';
+import { tempDir } from './helpers/temp_dir.js';
 
-const root = mkdtempSync(path.join(tmpdir(), 'ce-output-log-'));
-after(() => rmSync(root, { recursive: true, force: true }));
+const root = tempDir('ce-output-log-');
 
 // A child process as pipeOutput sees it. Node fires 'exit' when the process ends, and 'close' once its
 // output streams have ended, which can be later.

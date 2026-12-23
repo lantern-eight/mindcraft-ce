@@ -10,25 +10,13 @@ import { explore } from './explorer.js';
 import { parseDirection } from './heading.js';
 import { realLegs, targetsOf } from './legs.js';
 import { loadWalk, saveWalk } from './saved.js';
+import { asAction } from '../action/as_action.js';
 
 const STATUS = { explored: 'ok', found: 'ok', known: 'ok', blocked: 'blocked', interrupted: 'cancelled' };
 
 const DIRECTION = { type: 'string', description: 'Which way: north, south, east, west, north-east, north-west, '
     + 'south-east or south-west; or "on" to keep going the way you were exploring (a new way if you weren\'t).' };
 const DISTANCE = { type: 'int', description: 'How far to go from here, in blocks.', domain: [16, 512, '[]'] };
-
-/** Runs a command's body as one of the bot's actions, as the built-in action commands do. */
-function asAction(label, fn) {
-    const run = async (agent, args, structured) => {
-        const result = await agent.actions.runAction(`action:${label}`, () => fn(agent, ...args), { timeout: -1 });
-        if (structured) return result;
-        if (result.interrupted && !result.timedout) return;
-        return result.message;
-    };
-    const perform = (agent, ...args) => run(agent, args, false);
-    perform.structured = (agent, ...args) => run(agent, args, true);
-    return perform;
-}
 
 /**
  * @param {object} options
@@ -42,7 +30,7 @@ export function exploreCommands(options) {
 
 /**
  * Exploring for one or more agents: the two commands, and `run(agent, what, direction, distance)`, the same
- * walk for callers that are already inside an action (the NPC's item goal). `what` is null just to explore.
+ * walk for callers that are already inside an action. `what` is null just to explore.
  * @param {object} options - as for exploreCommands
  * @returns {{commands: object[], run: (agent: object, what: string|null, direction: string, distance: number) => Promise<object>}}
  */

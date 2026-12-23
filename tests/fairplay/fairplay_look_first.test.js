@@ -4,14 +4,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
 import { lookFirst, sideToPlaceAgainst } from '../../src/agent/library/look_first.js';
 import { breakBlockAt } from '../../src/agent/library/skills.js';
 import { namedCells, EMPTY, plainMovements, walker, loadGameData } from '../helpers/named_cells.js';
 
 let restoreMovements;
 test.beforeEach(() => { restoreMovements = plainMovements(); });
-test.afterEach(() => { restoreMovements(); setWorldQueries(null); });
+test.afterEach(() => restoreMovements());
 
 // ---- lookFirst ----
 

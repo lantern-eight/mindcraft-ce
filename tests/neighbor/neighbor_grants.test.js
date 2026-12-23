@@ -3,8 +3,12 @@
 // another bot; each block once, for ten minutes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGrants, grantListener, parseGrant } from '../../src/agent/neighbor/grants.js';
+import { EventEmitter } from 'node:events';
+import { createGrants, takeGrants, parseGrant } from '../../src/agent/neighbor/grants.js';
+import { originOf } from '../../src/agent/turn/origin.js';
+import { attach } from '../helpers/attach.js';
 import { createProtector } from '../../src/agent/neighbor/protect.js';
+import { handling } from '../helpers/turn.js';
 
 test('a grant is read as a player types it: one block, or two corners of a small box', () => {
     assert.deepEqual(parseGrant('!allowBreak 10 64 -5'), { min: { x: 10, y: 64, z: -5 }, max: { x: 10, y: 64, z: -5 }, count: 1 });
@@ -111,14 +115,14 @@ test('a granted block is let through before every other rule, a protected area t
 /** An agent whose own handleMessage records what reached it. */
 function chatAgent() {
     const reached = [], said = [];
-    const agent = { name: 'Bot', handleMessage: async (source, message) => { reached.push([source, message]); return false; } };
+    const agent = { name: 'Bot', bot: new EventEmitter(), handleMessage: handling(async (source, message) => { reached.push([source, message]); return false; }) };
     return { agent, reached, said };
 }
 
 test('a player\'s grant in chat is taken and answered, and never reaches the model', async () => {
     const { agent, reached, said } = chatAgent();
     const grants = createGrants();
-    grantListener(agent, { grants, say: text => said.push(text) });
+    attach(agent, ctx => takeGrants(ctx, { grants, say: text => said.push(text) }));
     assert.equal(await agent.handleMessage('Steve', '!allowBreak 3 70 -2'), true);
     assert.deepEqual(grants.grantsAt(3, 70, -2), [{ by: 'Steve', ownOnly: false }]);
     assert.deepEqual(reached, []);
@@ -132,7 +136,7 @@ test('a player\'s grant in chat is taken and answered, and never reaches the mod
 test('the bot itself, the system and another bot can\'t grant: their messages go on untouched', async () => {
     const { agent, reached, said } = chatAgent();
     const grants = createGrants();
-    grantListener(agent, { grants, isBot: name => name === 'OtherBot', say: text => said.push(text) });
+    attach(agent, ctx => takeGrants(ctx, { grants, origin: source => (source === 'OtherBot' ? 'bot' : originOf(agent, source)), say: text => said.push(text) }));
     for (const source of ['Bot', 'system', 'OtherBot']) await agent.handleMessage(source, '!allowBreak 1 2 3');
     assert.equal(grants.size, 0);
     assert.equal(reached.length, 3);
@@ -142,7 +146,7 @@ test('the bot itself, the system and another bot can\'t grant: their messages go
 test('a grant that can\'t be used is said back to the player, and grants nothing', async () => {
     const { agent, reached, said } = chatAgent();
     const grants = createGrants();
-    grantListener(agent, { grants, say: text => said.push(text) });
+    attach(agent, ctx => takeGrants(ctx, { grants, say: text => said.push(text) }));
     await agent.handleMessage('Steve', '!allowBreak that plank');
     assert.equal(grants.size, 0);
     assert.deepEqual(reached, []);
@@ -157,7 +161,7 @@ test('the model has no command to grant with', async () => {
 test('a player who draws a big box is told it covers only what the bot built for them; one too big is refused', async () => {
     const { agent, said } = chatAgent();
     const grants = createGrants();
-    grantListener(agent, { grants, say: text => said.push(text) });
+    attach(agent, ctx => takeGrants(ctx, { grants, say: text => said.push(text) }));
     await agent.handleMessage('Steve', '!allowBreak 0 64 0 9 69 9');
     assert.equal(said[0], 'Okay, Steve: I may break what I built for you from 0, 64, 0 to 9, 69, 9, once each, in the next 10 minutes.');
     assert.deepEqual(grants.grantsAt(4, 66, 4), [{ by: 'Steve', ownOnly: true }]);
@@ -169,7 +173,7 @@ test('a player who draws a big box is told it covers only what the bot built for
 test('without world memory a big box is turned down, said plainly: whom the bot built for isn\'t known', async () => {
     const { agent, said } = chatAgent();
     const grants = createGrants();
-    grantListener(agent, { grants, say: text => said.push(text), ownersKnown: () => false });
+    attach(agent, ctx => takeGrants(ctx, { grants, say: text => said.push(text), ownersKnown: () => false }));
     await agent.handleMessage('Alice', '!allowBreak 0 64 0 9 68 9');
     assert.match(said[0], /^I can't tell what I built for whom without my world memory, so a box over 64 blocks would let go of nothing: give a smaller box\.$/);
     assert.equal(grants.size, 0);

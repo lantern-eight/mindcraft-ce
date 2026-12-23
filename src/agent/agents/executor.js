@@ -16,8 +16,8 @@ export class ExecutorCodeAgent {
 
     async executeTask(task, context) {
         if (!settings.allow_insecure_coding) throw new Error('Code execution is disabled');
-        // Fair play may turn code writing off; say so before spending a model call.
-        try { this.agent.fairPlay?.codeRunner(); } catch (error) { return error.message; }
+        // A module may turn code writing off (CODE_RUNNER); say so before spending a model call.
+        try { codeRunnerFor(this.agent); } catch (error) { return error.message; }
         log.info(`Task: ${task}`);
 
         let lastError = null;

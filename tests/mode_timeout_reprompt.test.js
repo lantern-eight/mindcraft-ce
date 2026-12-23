@@ -47,9 +47,8 @@ function setup(t) {
     guardBotActions(bot);
     const messages = [], sources = [];
     const agent = {
-        name: 'Bot', bot, shut_up: true, blocked_actions: [], last_sender: null,
+        name: 'Bot', bot, shut_up: true, blocked_actions: [], task: {}, last_sender: null,
         prompter: { profile: {}, getInitModes: () => null },
-        self_prompter: { isActive: () => false, stopLoop() {}, handleUserPromptedCmd() {} },
         clearBotLogs() { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt() { bot.interrupt_code = true; },
         isIdle() { return !agent.actions.executing; },

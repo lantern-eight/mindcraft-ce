@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // Installing fair play on an agent: the cheat-mode lock, the slash-command guard, the operator and
-// game-mode watch, and the spawn-time wiring of perception and the world.js provider.
+// game-mode watch, and the spawn-time wiring of perception and the world queries.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -8,10 +8,17 @@ import Vec3 from 'vec3';
 import { initModes } from '../../src/agent/modes.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import * as world from '../../src/agent/library/world.js';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
+import { worldQueries } from '../../src/agent/library/world_queries.js';
 import { withAction } from '../../src/agent/action_context.js';
 import { withinAttackReach } from '../../src/agent/library/attack_reach.js';
+import { ask } from '../../src/agent/framework/index.js';
+import { DIG_DOWN_STAIRS } from '../../src/agent/library/points.js';
 import { installFairPlay, lockModes, watchPermissions } from '../../src/agent/fairplay/install.js';
+import { fairPlayAsAtStart } from '../helpers/fair_play_at_start.js';
+import { installWorldMemory } from '../../src/agent/memory/install.js';
+import { tempDir } from '../helpers/temp_dir.js';
+import { fairQueries, fairPlayOf } from '../../src/agent/fairplay/fair_queries.js';
+import { kernelOf } from '../../src/agent/framework/index.js';
 import { makeChatGuard, guardChat, chatPieces, cleanChat, runsAsCommand } from '../../src/agent/fairplay/chat_guard.js';
 import { Agent } from '../../src/agent/agent.js';
 import { serverProxy } from '../../src/agent/mindserver_proxy.js';
@@ -19,7 +26,10 @@ import { setSettings } from '../../src/agent/settings.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { withSearchHint, SEARCH_HINT, SEARCH_HINT_NO_MEMORY } from '../../src/agent/fairplay/commands.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
+import { attach } from '../helpers/attach.js';
 import { recallCommand } from '../../src/agent/memory/commands.js';
+import { actionsOver } from '../helpers/actions.js';
+import { readByModel } from '../../src/agent/turn/result.js';
 
 const STRICT = resolvePolicy({ fair_play: 'strict' });
 const quiet = () => {};
@@ -33,7 +43,7 @@ function agentWithModes(initial) {
 test('cheat mode stays off whether the profile, the model, a player, or code asks', async () => {
     const agent = agentWithModes({ cheat: true, hunting: false }); // a god_mode-style profile
     assert.equal(agent.bot.modes.isOn('cheat'), true);
-    lockModes(agent.bot.modes, STRICT, quiet);
+    attach(agent, ctx => lockModes(ctx, STRICT, quiet));
     assert.equal(agent.bot.modes.isOn('cheat'), false, 'the profile setting is undone');
     assert.equal(agent.bot.modes.setOn('cheat', true), false);
     agent.bot.modes.loadJson({ cheat: true });
@@ -48,7 +58,7 @@ test('cheat mode stays off whether the profile, the model, a player, or code ask
 
 test('with cheat_mode allowed by a custom policy, the lock stays out of the way', () => {
     const agent = agentWithModes({ cheat: false });
-    lockModes(agent.bot.modes, resolvePolicy({ fair_play: 'custom', fair_play_custom: { cheat_mode: true } }), quiet);
+    attach(agent, ctx => lockModes(ctx, resolvePolicy({ fair_play: 'custom', fair_play_custom: { cheat_mode: true } }), quiet));
     agent.bot.modes.setOn('cheat', true);
     assert.equal(agent.bot.modes.isOn('cheat'), true);
 });
@@ -64,7 +74,7 @@ test('only whispers get through as slash commands; a leading space hides none', 
 
     const sent = [];
     const bot = { chat: message => sent.push(message) };
-    guardChat(bot, guard, quiet);
+    attach(bot, ctx => guardChat(ctx, guard, quiet));
     bot.chat('/skin clear');
     bot.chat('hi');
     bot.chat('/tell Alex hi');
@@ -95,7 +105,7 @@ test('a command on a line of its own is caught, and the whole message is dropped
     for (const message of letThrough) assert.deepEqual(guard(message), { allowed: true, message }, JSON.stringify(message.slice(-30)));
 
     const { bot, commands, chats } = piecingBot();
-    guardChat(bot, guard, quiet);
+    attach(bot, ctx => guardChat(ctx, guard, quiet));
     bot.chat('Done!\n/give @s diamond_block 64');
     bot.chat('All done.\n/tell Alex the wheat is in');
     assert.deepEqual(commands, ['/tell Alex the wheat is in']);
@@ -113,7 +123,7 @@ test('a slash a cut puts at the start of a piece is made plain, and the message 
     ]) assert.deepEqual(guard(message), { allowed: true, message: sent }, JSON.stringify(message.slice(-30)));
 
     const { bot, commands, chats } = piecingBot();
-    guardChat(bot, guard, quiet);
+    attach(bot, ctx => guardChat(ctx, guard, quiet));
     bot.chat('a'.repeat(256) + '/gamemode creative');
     assert.deepEqual(commands, []);
     assert.deepEqual(chats, ['a'.repeat(256), '∕gamemode creative']);
@@ -121,7 +131,7 @@ test('a slash a cut puts at the start of a piece is made plain, and the message 
 
 test('on versions that cut chat at 100 characters, the guard cuts there too', () => {
     const { bot, commands, chats } = piecingBot({ oldVersion: true });
-    guardChat(bot, makeChatGuard(STRICT), quiet);
+    attach(bot, ctx => guardChat(ctx, makeChatGuard(STRICT), quiet));
     bot.chat('a'.repeat(100) + '/tp 0 300 0');
     bot.chat('a'.repeat(98) + ' /tp is how admins move');
     assert.deepEqual(commands, []);
@@ -133,7 +143,7 @@ test('a reply openChat made plain is sent whole when cleaning it moves the cuts'
     t.mock.method(serverProxy, 'getSocket', () => ({ emit() {} }));
     const { bot, commands, chats } = piecingBot();
     const warned = [];
-    guardChat(bot, makeChatGuard(STRICT), message => warned.push(message));
+    attach(bot, ctx => guardChat(ctx, makeChatGuard(STRICT), message => warned.push(message)));
     const agent = new Agent();
     agent.name = 'Fairy';
     agent.bot = bot;
@@ -160,7 +170,7 @@ test('what a player cannot type is taken out before it is sent', () => {
     assert.deepEqual(open('§k/tp 0 0 0'), { allowed: true, message: '/tp 0 0 0' });
 
     const { bot, chats, whispers } = piecingBot();
-    guardChat(bot, guard, quiet);
+    attach(bot, ctx => guardChat(ctx, guard, quiet));
     bot.chat('§6gold\tstar');
     bot.chat(42);
     bot.whisper('Alex', '§chi\x07 there');
@@ -205,11 +215,21 @@ test('becoming an operator or leaving survival is noticed, and cleared when fixe
     bot.emit('game');
     assert.equal(watch.violation, null);
     assert.deepEqual(events.map(e => e[0]), ['bad', 'bad', 'bad', 'ok']);
+    // Stopped, it watches nothing more, and leaves no listener behind.
+    watch.stop();
+    assert.deepEqual([bot.listenerCount('game'), bot._client.listenerCount('entity_status')], [0, 0]);
 });
 
 // Strict, but seeing all around: the scenes put things on every side of the bot.
 const ALL_AROUND = { fair_play: 'custom', fair_play_custom: { fov_degrees: 360 } };
 function fairAgent(build, config = { ...ALL_AROUND, host: 'localhost', port: 1 }, prepare = () => {}) {
+    const { w, bot, agent, ran } = fairAgentParts(build, prepare);
+    const handle = fairPlayAsAtStart(agent, { config, perceptionOptions: { getStateId: w.getStateId, ...NO_BUDGETS } });
+    return { agent, bot, handle, ran };
+}
+
+/** The world, bot and agent `fairAgent` sets fair play up on, with nothing set up yet. */
+function fairAgentParts(build, prepare = () => {}) {
     const w = fixtureWorld({ min: [-16, -4, -16], max: [16, 16, 16] });
     w.fill('stone', [-16, 0, -16], [16, 0, 16]);
     build(w);
@@ -221,18 +241,17 @@ function fairAgent(build, config = { ...ALL_AROUND, host: 'localhost', port: 1 }
     prepare(bot);
     const ran = [];
     const agent = {
-        name: 'Fairy', bot, openChat: () => {},
+        name: 'Fairy', bot, task: null, openChat: () => {},
         prompter: { profile: {}, getInitModes: () => ({}) },
-        // Stands in for CE's action runner: records the label; a label with "search" in it comes back empty-handed.
-        actions: { runAction: async (label) => {
+        // Stands in for CE's action runner: records the label; a label starting "search:" comes back empty-handed.
+        actions: actionsOver(() => agent, async label => {
             ran.push(label);
-            return label.includes('search') ? { success: false, text: 'Could not find any sand in 64 blocks.', message: 'Could not find any sand in 64 blocks.' }
+            return label.startsWith('search:') ? { success: false, text: 'Could not find any sand in 64 blocks.', message: 'Could not find any sand in 64 blocks.' }
                 : { success: true, message: 'done' };
-        } },
+        }),
     };
     initModes(agent);
-    const handle = installFairPlay(agent, { config, perceptionOptions: { getStateId: w.getStateId, ...NO_BUDGETS } });
-    return { agent, bot, handle, ran };
+    return { w, bot, agent, ran };
 }
 
 test('installing with fair_play off changes nothing', () => {
@@ -254,8 +273,29 @@ test('installing fair play on a spawned bot makes world.js fair', () => {
     assert.equal(handle.scope, 'world:w1/overworld');
     const found = world.getNearestBlocksWhere(bot, b => b.name === 'diamond_ore', 32, 5);
     assert.deepEqual(found.map(b => b.position.x), [-6]);
+    assert.equal(worldQueries(bot).findBlocks, fairQueries.findBlocks, 'its world queries are the fair ones');
+    assert.notEqual(worldQueries({}).findBlocks, fairQueries.findBlocks,
+        'and a bot fair play was not installed on keeps the raw ones');
     bot.emit('end');
-    setWorldQueries(null);
+});
+
+test('fair play alone on a bot already in the world wires itself in, and is refused after world memory set up alone', () => {
+    const plain = { ...ALL_AROUND, host: 'localhost', port: 1 };
+    // Alone, with memory off: it makes its own perception at once, and world.js is fair.
+    const bare = fairAgentParts(() => {});
+    const handle = installFairPlay(bare.agent, { config: plain, perceptionOptions: { getStateId: bare.w.getStateId, ...NO_BUDGETS } });
+    assert.ok(handle.perception, 'its own perception');
+    assert.equal(worldQueries(bare.bot).findBlocks, fairQueries.findBlocks);
+    bare.bot.emit('end');
+
+    // World memory set up first, alone, opens the world with no rules of sight in force: it would record what the
+    // bot can't see, so fair play set up after it says so instead of running unwired.
+    const late = fairAgentParts(() => {});
+    const withMemory = { ...plain, world_memory: true };
+    assert.ok(installWorldMemory(late.agent, { config: withMemory, memoryDir: tempDir('fair-after-memory-'), perceptionOptions: NO_BUDGETS }));
+    assert.throws(() => installFairPlay(late.agent, { config: withMemory, perceptionOptions: NO_BUDGETS }),
+        /world memory opened this world before fair play's rules of sight were in force: set the two up together/);
+    late.bot.emit('end');
 });
 
 test('!entities lists what the bot heard but cannot see, without coordinates', () => {
@@ -272,7 +312,6 @@ test('!entities lists what the bot heard but cannot see, without coordinates', (
     assert.doesNotMatch(report, /heard: cow/, 'something in view is not also reported as heard');
     assert.doesNotMatch(report, /8\.5/, 'no coordinates');
     bot.emit('end');
-    setWorldQueries(null);
 });
 
 test('end to end: once installed, a skill cannot open a chest it cannot see, but the pathfinder is left alone', async () => {
@@ -288,11 +327,10 @@ test('end to end: once installed, a skill cannot open a chest it cannot see, but
     assert.deepEqual(opened, []);
     assert.equal(await bot.openContainer(chest), 'window', 'a call from outside any action passes through');
     bot.emit('end');
-    setWorldQueries(null);
 });
 
 test('with world memory off the bot knows what is in view, nothing beyond it, and has no memory !recall', () => {
-    const { bot, handle } = fairAgent(w => {
+    const { agent, bot, handle } = fairAgent(w => {
         w.set('chest', 6, 1, 0);
         w.fill('stone', [6, 1, 3], [6, 5, 8]); // a wall to hide behind, south of the chest
     });
@@ -300,20 +338,19 @@ test('with world memory off the bot knows what is in view, nothing beyond it, an
     assert.equal(handle.perception.blockAt(chest)?.name, 'chest', 'in view');
     bot.moveTo(6.5, 1, 10.5); // behind the wall
     assert.equal(handle.perception.blockAt(chest), null, 'out of view, it is not remembered');
-    assert.notEqual(getCommand('!recall'), recallCommand, 'nothing to recall, so no memory command for it');
+    assert.notEqual(getCommand('!recall', agent), recallCommand, 'nothing to recall, so no memory command for it');
     bot.emit('end');
-    setWorldQueries(null);
 });
 
 test('an empty-handed search is explained once: not found means not seen', async () => {
     const { agent, bot } = fairAgent(() => {});
     const found = await agent.actions.runAction('action:collectBlocks', async () => {});
-    assert.equal(found.message, 'done', 'ordinary results are left alone');
-    const empty = await agent.actions.runAction('action:searchSand', async () => {});
-    assert.equal(empty.message, 'Could not find any sand in 64 blocks.' + SEARCH_HINT_NO_MEMORY,
-        'the action runner adds the sentence, which offers no memory when world memory is off');
-    const byMode = await agent.actions.runAction('mode:search', async () => {});
-    assert.equal(byMode.message, 'Could not find any sand in 64 blocks.', 'a mode\'s result is never read by the model, so it gets no hint');
+    assert.equal(readByModel(agent, found.message), 'done', 'ordinary results are left alone');
+    const empty = await agent.actions.runAction('search:sand', async () => {});
+    assert.equal(empty.message, 'Could not find any sand in 64 blocks.', 'the action\'s own result is its own words');
+    assert.equal(readByModel(agent, empty.message), 'Could not find any sand in 64 blocks.' + SEARCH_HINT_NO_MEMORY,
+        'the sentence is added where the model reads it, and offers no memory when world memory is off');
+    assert.equal(readByModel(agent, empty).text, 'Could not find any sand in 64 blocks.' + SEARCH_HINT_NO_MEMORY, 'a tool\'s result gets it too');
     const remembers = { remembers: true };
     assert.deepEqual(withSearchHint({ status: 'failed', text: 'Could not find any sand in 64 blocks.', message: 'Could not find any sand in 64 blocks.' }, remembers).message,
         'Could not find any sand in 64 blocks.' + SEARCH_HINT);
@@ -333,7 +370,6 @@ test('an empty-handed search is explained once: not found means not seen', async
     assert.equal(withSearchHint({ text: 'Could not find a chest nearby.' }).text, 'Could not find a chest nearby.' + SEARCH_HINT_NO_MEMORY,
         'without being told memory is on, the sentence offers none');
     bot.emit('end');
-    setWorldQueries(null);
 });
 
 test('installed, a single hit walks within a survival player\'s reach first, not the stock five blocks', () => {
@@ -342,7 +378,16 @@ test('installed, a single hit walks within a survival player\'s reach first, not
     assert.equal(withinAttackReach(bot, mob(3.4)), true, 'eye to hitbox within 3');
     assert.equal(withinAttackReach(bot, mob(4.5)), false, 'four blocks off: walk closer first');
     bot.emit('end');
-    setWorldQueries(null);
+});
+
+test('installed, digDown digs a staircase, unless the rules of sight see all round', () => {
+    const { bot } = fairAgent(() => {});
+    assert.equal(ask(bot, DIG_DOWN_STAIRS), true);
+    bot.emit('end');
+    const seeing = fairAgent(() => {}, { fair_play: 'custom', fair_play_custom: { sight: 'all' }, host: 'localhost', port: 1 });
+    assert.equal(ask(seeing.bot, DIG_DOWN_STAIRS), false, 'a bot that sees all round can read what is under the floor');
+    seeing.bot.emit('end');
+    assert.equal(ask({}, DIG_DOWN_STAIRS), false, 'with no fair play, the shaft');
 });
 
 test('a new dimension gets its own perception on respawn', () => {
@@ -353,7 +398,26 @@ test('a new dimension gets its own perception on respawn', () => {
     assert.notEqual(handle.perception, first);
     assert.equal(handle.scope, 'world:w1/the_nether');
     bot.emit('end');
-    setWorldQueries(null);
+});
+
+test('what fair play wires in at a spawn is undone by the kernel: once at a respawn, and all of it when fair play is taken off', () => {
+    const { agent, bot, handle } = fairAgent(() => {});
+    const ticks = () => bot.listenerCount('physicsTick');
+    const watching = ticks();
+    const heard = [];
+    handle.onHeard(sound => heard.push(sound));
+    bot.emit('spawn'); // a respawn in the same world
+    assert.equal(ticks(), watching, 'the look watch is there once');
+    handle.perception.hearSound('entity.zombie.ambient', new Vec3(3, 1, 0));
+    assert.equal(heard.length, 1, 'a sound is passed on once');
+    const perception = handle.perception;
+    kernelOf(agent).remove('fair_play');
+    assert.equal(fairPlayOf(bot), null, 'the queries are no longer fair play\'s');
+    assert.equal(ticks(), 0, 'nothing of fair play\'s, the look watch included, still watches the ticks');
+    assert.equal(agent.fairPlay, undefined);
+    perception.hearSound?.('entity.zombie.ambient', new Vec3(3, 1, 0));
+    assert.equal(heard.length, 1, 'nothing is heard through it');
+    bot.emit('end');
 });
 
 test('while the bot is an operator, every action is refused with a reason', async () => {
@@ -367,7 +431,6 @@ test('while the bot is an operator, every action is refused with a reason', asyn
     await agent.actions.runAction('action:collectBlocks', async () => {});
     assert.deepEqual(ran, ['action:collectBlocks']);
     bot.emit('end');
-    setWorldQueries(null);
 });
 
 test("strict refuses CE's task harness, which needs an operator bot", async () => {
@@ -375,5 +438,4 @@ test("strict refuses CE's task harness, which needs an operator bot", async () =
     const result = await agent.actions.runAction('action:anything', async () => {});
     assert.match(result.message, /task harness/);
     bot.emit('end');
-    setWorldQueries(null);
 });

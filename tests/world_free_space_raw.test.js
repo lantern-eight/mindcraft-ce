@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: CC0-1.0
-// world.getNearestFreeSpace on the raw path: no provider installed, so the search is the bot's own findBlocks and
-// the blocks are the game's, with the drops and hardness its data gives them. The floor a spot needs is judged
-// from those, so this checks them on real blocks: ground a player could dig up counts, bedrock and air don't.
+// world.getNearestFreeSpace on the raw path: nothing answers the bot's world queries (WORLD_QUERIES), so the
+// search is the bot's own findBlocks and the blocks are the game's, with the drops and hardness its data gives them.
+// The floor a spot needs is judged from those, so this checks them on real blocks: ground a player could dig up
+// counts, bedrock and air don't.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import * as world from '../src/agent/library/world.js';
-import { setWorldQueries } from '../src/agent/library/world_queries.js';
 import { fixtureWorld, stubBot } from './helpers/fixture_world.js';
 
 /** A bot in a fixture world whose findBlocks looks at every cell in reach, air too, nearest first, as mineflayer's does. */
@@ -27,7 +27,6 @@ function rawBot(fixture, position) {
 }
 
 test('on the raw path, a free space is air over ground that can be dug up, on the game\'s own blocks', () => {
-    setWorldQueries(null);
     const fixture = fixtureWorld({ min: [-8, 60, -8], max: [8, 70, 8] });
     // A floor of bedrock at y 63, with one cell of dirt in it and a hole beside that.
     fixture.fill('bedrock', [-8, 63, -8], [8, 63, 8]);
@@ -41,7 +40,6 @@ test('on the raw path, a free space is air over ground that can be dug up, on th
 });
 
 test('on the raw path, the air the bot stands in is not free', () => {
-    setWorldQueries(null);
     const fixture = fixtureWorld({ min: [-8, 60, -8], max: [8, 70, 8] });
     fixture.fill('grass_block', [-8, 63, -8], [8, 63, 8]);
     const bot = rawBot(fixture, [0.5, 64, 0.5]);

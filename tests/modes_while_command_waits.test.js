@@ -13,22 +13,23 @@ import { execute, initModes } from '../src/agent/modes.js';
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+// The agent's own modes (initModes): which one ranks above which is read in the agent's own list.
 function setup(t) {
     t.mock.method(console, 'log', () => {});
     const bot = new EventEmitter();
     Object.assign(bot, {
         output: '', interrupt_code: false, health: 20,
-        modes: { unPauseAll() {}, flushBehaviorLog: () => '' },
         clearControlStates() {}, pathfinder: { stop() {} },
     });
     const messages = [];
     const agent = {
-        bot,
-        self_prompter: { isActive: () => false, stopLoop() {} },
+        name: 'Bot', bot,
+        prompter: { profile: {}, getInitModes: () => null },
         clearBotLogs() { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt() { bot.interrupt_code = true; },
         handleMessage: (source, message) => { messages.push(message); },
     };
+    initModes(agent);
     agent.actions = new ActionManager(agent);
     return { agent, bot, messages };
 }
@@ -112,7 +113,6 @@ test('the mode loop runs only the modes ranked above the one a command waits for
     const agent = {
         name: 'Bot', bot, shut_up: true,
         prompter: { profile: {}, getInitModes: () => null },
-        self_prompter: { isActive: () => false, stopLoop() {} },
         isIdle: () => false,
         actions: { currentActionLabel: 'mode:self_defense', waitingToStart: true, waitingOn: 'self_defense' },
     };

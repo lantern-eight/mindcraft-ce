@@ -1,3 +1,4 @@
+import { selfPrompterOf } from '../self_prompting/points.js';
 import { randomUUID } from 'node:crypto';
 import { BrainAgent, brainTools } from './brain.js';
 import { validateArguments } from './structured.js';
@@ -7,24 +8,42 @@ import { MessageQueue } from '../message_queue.js';
 import settings from '../settings.js';
 import { getToolDefinitions } from '../commands/tool_registry.js';
 import { responseProblem } from '../user_messages.js';
+import { Facts } from '../../utils/facts.js';
 
 const near = (a,b) => {
     const tokens=s=>new Set(String(s).toLowerCase().split(/\W+/).filter(w=>w.length>2));
     const x=tokens(a),y=tokens(b);
     return x.size&&y.size?[...x].filter(w=>y.has(w)).length/Math.max(x.size,y.size)>=0.8:a===b;
 };
+// What the agent system tells of its work (`events`, src/utils/facts.js), each where it happens, for whoever
+// listens (the training recorder): `directive` ({ previous, current, last }) whenever the directive being worked
+// on changes; `interrupt` ({ what }) when work is stopped from outside the Brain; `brain_tool` ({ call, result })
+// when a Brain tool's result goes back to the Brain; `goal` ({ op, name, target, verified, error }) from the
+// goals; and from the Task and here, `tool_end` ({ call, result, ms }) when a tool's result goes into the
+// conversation and `reply_dropped` ({ role, reason }) when a model's reply came back to work that was stopped
+// or replaced meanwhile, and is not used.
 export class AgentSystem {
     constructor(agent,{now=Date.now}={}) {
-        this.agent=agent;this.now=now;this.queue=new MessageQueue();this.brain=new BrainAgent(agent,this.queue);
-        this.rp=new RPAgent(agent);this.task=new TaskAgent(agent,this.queue);agent.taskAgent=this.task;
+        this.events=new Facts();
+        this.agent=agent;this.now=now;this.queue=new MessageQueue();this.brain=new BrainAgent(agent,this.queue,{events:this.events});
+        this.rp=new RPAgent(agent);this.task=new TaskAgent(agent,this.queue,{events:this.events});agent.taskAgent=this.task;
         this.pending=Promise.resolve();this.activeTask=null;this.generation=0;this.currentDirective=null;this.lastDirective=null;
         this.ready=false;this.lastCheck=now();this.retasks=0;this.lastFingerprint='';this.lastSaid=null;
     }
     cancelTask() {
+        // What was stopped: the directive, or the conversation the Task was having.
+        const what=this.currentDirective?.objective??(this.task?.is_running?'conversation':null);
+        if(what) this.events.tell('interrupt',{what});
         this.generation++;this.task.cancelTask();this.queue.clear();clearTimeout(this.wakeTimer);this.wakeTimer=null;
         this.agent.prompter?.cancelPending?.();this.pendingWake=null;
         if(this.currentDirective) this.lastDirective={...this.currentDirective,outcome:'stopped'};
-        this.currentDirective=null;
+        this.setDirective(null);
+    }
+    // The directive being worked on. Every change goes through here, so the change is told.
+    setDirective(next) {
+        const previous=this.currentDirective??null;
+        this.currentDirective=next??null;
+        if(previous?.id!==this.currentDirective?.id) this.events.tell('directive',{previous,current:this.currentDirective,last:this.lastDirective});
     }
     /** Halts the bot, and drops the action it would take up again by itself when idle, such as an endless follow. */
     async halt() {
@@ -39,9 +58,9 @@ export class AgentSystem {
     /** A player's stop: ends the work in hand, what waits behind it and a goal the bot prompts itself with. */
     async stopEverything(source) {
         this.cancelTask();
-        const goal=this.agent.self_prompter;
+        const goal=selfPrompterOf(this.agent);
         // Not waited for: the goal's loop ends once the turn it is in has seen that it is cancelled.
-        if(goal?.isActive?.()||goal?.isPaused?.()) goal.stop(false).catch(error=>console.warn('Goal stop:',error.message));
+        if(goal.isActive()||goal.isPaused()) goal.stop(false).catch(error=>console.warn('Goal stop:',error.message));
         await this.halt();
         await this.say(source,'Stopped.');
         return true;
@@ -72,7 +91,7 @@ export class AgentSystem {
                 if(triage?.intent==='stop'&&triage.addressed>=this.agent.decisions.config.min_probability) return await this.stopEverything(source);
             }
             if(!this.agent.prompter.use_brain) {
-                const runner=new TaskAgent(this.agent);
+                const runner=new TaskAgent(this.agent,undefined,{events:this.events});
                 this.task=runner;this.agent.taskAgent=runner;runner.source=source;
                 let result;
                 try {
@@ -110,6 +129,7 @@ export class AgentSystem {
     }
     async assess(source,message,interrupted=()=>false,attempt=0,steps=0,told=false) {
         const decision=await this.brain.processRequest(source,message);
+        if(interrupted()&&decision) this.events.tell('reply_dropped',{role:'brain',reason:'interrupted'});
         if(interrupted()||!decision) return false;
         if(decision.operations) {
             let errorText='',terminal=false;
@@ -119,8 +139,8 @@ export class AgentSystem {
             const named=name=>decision.operations.some(call=>call.name===name);
             const unheard=!told&&source!=='system'&&Boolean(decision.text?.trim())&&!['directTask','injectNote','say'].some(named);
             for(const call of decision.operations) {
-                if(interrupted()) {this.brain.recordToolResult(call,'Cancelled before execution.');continue;}
-                if(errorText) {this.brain.recordToolResult(call,'NOT executed: an earlier supervision tool failed. Reassess its error first.');continue;}
+                if(interrupted()) {this.toolResult(call,'Cancelled before execution.');continue;}
+                if(errorText) {this.toolResult(call,'NOT executed: an earlier supervision tool failed. Reassess its error first.');continue;}
                 let result;
                 try {
                     result=await this.apply(call,source,interrupted);
@@ -131,7 +151,7 @@ export class AgentSystem {
                     }
                     else if(['directTask','injectNote','say','wait'].includes(call.name)) terminal=true;
                 } catch(error) {result=`Error: ${error.message}`;errorText=result;}
-                this.brain.recordToolResult(call,result);
+                this.toolResult(call,result);
             }
             await this.agent.history?.save();
             if(errorText&&!this.currentDirective&&!interrupted()) {
@@ -171,7 +191,7 @@ export class AgentSystem {
             this.queue.clear();
             await this.halt();
             if(this.currentDirective) this.lastDirective={...this.currentDirective,outcome:'stopped'};
-            this.currentDirective=null;
+            this.setDirective(null);
             return 'Task stopped.';
         }
         if(call.name==='injectNote') {
@@ -216,14 +236,14 @@ export class AgentSystem {
         this.agent.prompter.selectTaskModel?.(args.model||this.agent.prompter.model_selection?.default_task_model);
         const directive={id:randomUUID(),objective:args.objective,briefing:args.briefing||'',constraints:args.constraints||'',
             tools:args.tools,model:args.model||(this.agent.prompter.model_selection?.enabled?this.agent.prompter.model_selection.default_task_model:undefined),source,startedAt:this.now()};
-        this.currentDirective=directive;this.lastCheck=this.now();
+        this.setDirective(directive);this.lastCheck=this.now();
         const generation=this.generation;
         this.task.source=source;
         const active=this.task.performTask(directive.objective,[directive.briefing,directive.constraints].filter(Boolean).join('\n'),directive)
             .then(async result=>{
                 if(generation!==this.generation||this.task.cancelJob||this.currentDirective?.id!==directive.id) return;
                 this.lastDirective={...directive,outcome:result.work_done?'done':result.blocked?'blocked':'paused',result};
-                this.currentDirective=null;this.brain.recordTaskOutcome(result);
+                this.setDirective(null);this.brain.recordTaskOutcome(result);
                 if(this.agent.decisions?.enabled&&result.work_done) {
                     const goals=this.brain.goals.active().filter(g=>!g.target);
                     const completed=await this.agent.decisions.checkGoals(goals,{results:this.task.lastResults,inventory:this.fingerprint()});
@@ -234,7 +254,7 @@ export class AgentSystem {
                 if(this.ready) this.wake(source,`Task ${this.lastDirective.outcome}: ${JSON.stringify(result)}\nRecent tools: ${JSON.stringify(this.task.lastResults)}`);
             }).catch(async error=>{
                 if(generation!==this.generation||this.task.cancelJob) return;
-                this.lastDirective={...directive,outcome:'blocked',error:error.message};this.currentDirective=null;
+                this.lastDirective={...directive,outcome:'blocked',error:error.message};this.setDirective(null);
                 console.warn('Task failed:',error.stack||error);
                 await this.reportProblem(source,error);
                 if(this.ready) this.wake(source,`Task error: ${error.message}`);
@@ -274,14 +294,25 @@ export class AgentSystem {
     }
     async reply(source,message,decision,interrupted) {
         const reply=decision.reply||await this.rp.respond(source,message,decision);
+        if(reply&&!decision.reply&&interrupted()) this.events.tell('reply_dropped',{role:'rp',reason:'interrupted'});
         if(reply&&!interrupted()) {await this.say(source,reply);await this.agent.history.save();}
+    }
+    // A Brain tool's result goes back to the Brain, as a line of text.
+    toolResult(call,result) {
+        this.events.tell('brain_tool',{call,result:String(result)});
+        this.brain.recordToolResult(call,result);
     }
     async say(source,text,transform=false) {
         if(!text?.trim()) return;
         const generation=this.generation;
         if(this.lastSaid?.source===source&&this.lastSaid.text===text&&this.now()-this.lastSaid.at<10000) return;
+        const replies=this.rp.replies;
         if(transform&&this.agent.prompter.profile?.use_rp_agent!==false) text=await this.rp.transform(text,source);
-        if(generation!==this.generation) return;
+        if(generation!==this.generation) {
+            // A line put into the character's voice is said only if nothing was stopped while it was rewritten.
+            if(this.rp.replies!==replies) this.events.tell('reply_dropped',{role:'rp',reason:'interrupted'});
+            return;
+        }
         this.lastSaid={source,text,at:this.now()};
         try {await this.agent.history?.add(this.agent.name,text);} catch(error) {console.warn('Reply history:',error.message);}
         await this.agent.routeResponse(source,text);

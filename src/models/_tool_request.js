@@ -87,7 +87,24 @@ export function compactBuildingInspections(history, limit = 2, {summaries = fals
     return history;
 }
 
-export async function sendToolRequest(provider, turns, systemMessage, tools = [], responseFormat = null, {signal, role, trace = null, nativeVision = false, buildingTools = false, maxContextImages = 4, maxContextBuildingInspections = 2} = {}) {
+/**
+ * Sends a native tool request: the conversation made ready (prepareToolTurns), then sent (sendPreparedToolRequest).
+ * @returns {Promise<[string, object[]]>} the reply's text, raw, and its tool calls
+ */
+export async function sendToolRequest(provider, turns, systemMessage, tools = [], responseFormat = null, {signal, role, nativeVision = false, buildingTools = false, maxContextImages = 4, maxContextBuildingInspections = 2} = {}) {
+    const prepared = await prepareToolTurns(provider, turns, {nativeVision, buildingTools, maxContextImages, maxContextBuildingInspections});
+    return await sendPreparedToolRequest(provider, prepared, systemMessage, tools, responseFormat, {signal, role, nativeVision});
+}
+
+/**
+ * The conversation of a native tool request as the model is given it, before it is reshaped for one provider's
+ * API: a copy of `turns` with the older building inspections shortened, and pictures attached or dropped. This is
+ * the one place a provider-neutral record of what the model really gets exists, so the prompter hands it to
+ * whoever watches the call (MODEL_CALL, points.js) as `prepared`.
+ * @returns {Promise<{model: string, params: object, history: object[]}>} the model's name as sent, the sampling
+ *   settings as sent, and the conversation
+ */
+export async function prepareToolTurns(provider, turns, {nativeVision = false, buildingTools = false, maxContextImages = 4, maxContextBuildingInspections = 2} = {}) {
     const model = provider.model_name || defaults[provider.constructor.prefix];
     if (!model) throw new Error('Select an explicit model for native tool calling');
     const params = { ...(provider.params || {}) };
@@ -122,9 +139,14 @@ export async function sendToolRequest(provider, turns, systemMessage, tools = []
         }
         turn.content = parts.length > 1 ? parts : parts[0].text;
     }
-    // Fork hook (docs/core-hooks.md, 68): a training trace (src/agent/training/) is given the conversation as the
-    // model gets it, before it is reshaped for one provider's API.
-    trace?.sent(history, params, model);
+    return { model, params, history };
+}
+
+/**
+ * Sends a conversation made ready by prepareToolTurns to its provider, in that provider's shape.
+ * @returns {Promise<[string, object[]]>} the reply's text, raw, and its tool calls
+ */
+export async function sendPreparedToolRequest(provider, { model, params, history }, systemMessage, tools = [], responseFormat = null, {signal, role, nativeVision = false} = {}) {
     if (provider.anthropic) {
         const messages = history.map(systemNoteInPlace).map(turn => {
             if (turn.role === 'tool') return { role: 'user', content: [{ type: 'tool_result', tool_use_id: turn.tool_call_id, content: turn.content }] };

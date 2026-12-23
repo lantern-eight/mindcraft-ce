@@ -8,6 +8,8 @@ import { createJobs, holdsOnly, leftToLoad, loadJobs, stillInFurnace } from '../
 import { installSmelting } from '../../src/agent/smelting/install.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
 import { existsSync } from 'node:fs';
+import { actionsOver } from '../helpers/actions.js';
+import { readByModel } from '../../src/agent/turn/result.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
 const SCOPE = 'world/overworld';
@@ -98,37 +100,35 @@ test('jobs are saved per world and loaded back; a file for another world is set 
     assert.equal(loadJobs(dir, { scope: SCOPE, warn: () => {} }).list().length, 0, 'a damaged file costs the jobs, not the bot');
 });
 
-test('installed, it adds its commands, and a furnace that should be done is said once on the next result', async () => {
+test('installed, it adds its commands, and a furnace that should be done is said once in the next result the model reads', async () => {
     const dir = tempDir('smelting-install-');
     const bot = { game: { dimension: 'overworld' }, worldIdentity: 'seed2', entity: { position: { x: 0, y: 64, z: 0 } } };
-    const agent = { name: 'Smelter', bot, actions: { runAction: async () => ({ status: 'ok', text: 'Done.', message: 'Done.' }) } };
+    const agent = { name: 'Smelter', bot, actions: actionsOver(() => agent, async () => ({ status: 'ok', text: 'Done.', message: 'Done.' })) };
     const way = installSmelting(agent, { config: { smelting: true }, jobsDir: dir });
     assert.deepEqual(way.commands, ['!loadFurnace', '!collectFurnace', '!furnaces']);
     const { commandExists } = await import('../../src/agent/commands/index.js');
-    assert.ok(commandExists('!loadFurnace') && commandExists('!collectFurnace') && commandExists('!furnaces'));
+    assert.ok(['!loadFurnace', '!collectFurnace', '!furnaces'].every(name => commandExists(name, agent)));
 
     way.jobs().start({ x: 3, y: 64, z: 0 }, { input: 'sand', product: 'glass', total: 4 });
     way.jobs().note({ x: 3, y: 64, z: 0 }, { loaded: 4, readyAt: Date.now() - 1000 });
-    const byMode = await agent.actions.runAction('mode:torch_placing', async () => {});
-    assert.equal(byMode.message, 'Done.', 'a mode\'s result is never read by the model, so the note waits');
-    const byGoal = await agent.actions.runAction('itemGoal:next', async () => {});
-    assert.equal(byGoal.message, 'Done.', 'nor is a goal\'s');
-    const first = await agent.actions.runAction('action:test', async () => {});
-    assert.equal(first.message, 'Done.\nThe glass in the furnace at 3, 64, 0 should be done (!collectFurnace).');
-    const second = await agent.actions.runAction('action:test', async () => {});
-    assert.equal(second.message, 'Done.', 'said once');
+    // An action nobody reads the result of (a mode's, a reflex's) does not use the news up.
+    const unread = await agent.actions.runAction('mode:torch_placing', async () => {});
+    assert.equal(unread.message, 'Done.');
+    assert.equal(readByModel(agent, 'Done.'), 'Done.\nThe glass in the furnace at 3, 64, 0 should be done (!collectFurnace).');
+    assert.equal(readByModel(agent, 'Done.'), 'Done.', 'said once');
     assert.ok(existsSync(scopeDir(dir, 'world:seed2/overworld')), 'and that it was said is kept');
 });
 
 test('installed for a bot, the jobs are kept per world and dimension, under the folder given', () => {
     const dir = tempDir('smelting-install-');
     const bot = { game: { dimension: 'overworld' }, worldIdentity: 'seed1' };
-    const way = installSmelting({ name: 'Smelter', bot }, { config: { smelting: true }, jobsDir: dir });
+    const agent = { name: 'Smelter', bot };
+    const way = installSmelting(agent, { config: { smelting: true }, jobsDir: dir });
     const book = way.jobs();
     assert.equal(book.scope, 'world:seed1/overworld');
     assert.equal(way.jobs(), book, 'the same store while the bot stays in that world');
     bot.game.dimension = 'the_nether';
     assert.notEqual(way.jobs(), book, 'the Nether has its own');
-    assert.equal(installSmelting({ name: 'Smelter', bot }, { config: { smelting: false }, jobsDir: dir }), null);
+    assert.equal(installSmelting(agent, { config: { smelting: false }, jobsDir: dir }), null);
     assert.equal(existsSync(scopeDir(dir, 'world:seed1/overworld')), false, 'nothing written until a job is');
 });

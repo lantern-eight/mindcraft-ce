@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
 import { createGlance } from '../../src/agent/reflexes/glance.js';
+import { looksOf, watchLooks } from '../../src/agent/perception/look_around.js';
 
 function scene({ narrow = true } = {}) {
     let t = 1_000_000;
@@ -21,7 +22,9 @@ function scene({ narrow = true } = {}) {
         targetDigBlock: null,
         look: async (yaw, pitch) => { looks.push(Math.round(yaw * 100) / 100); },
     });
-    const agent = { bot, actions: { currentActionLabel: '' }, fairPlay: { looks: { getScreen: () => (narrow ? {} : null), holdUntil: 0 } } };
+    const agent = { bot, actions: { currentActionLabel: '' } };
+    // The bot's look memory, which knows whether it sees through a player's screen.
+    watchLooks(bot, { getScreen: () => (narrow ? {} : null) });
     const glance = createGlance({ now });
     return { bot, agent, glance, looks, advance: ms => { t += ms; } };
 }
@@ -32,7 +35,7 @@ test('a hostile heard close and not seen turns the bot toward it, and holds the 
     const { agent, glance, looks } = scene();
     glance.hear(agent, heard('zombie', 'south', 'close'));
     assert.deepEqual(looks, [SOUTH]);
-    assert.ok(agent.fairPlay.looks.holdUntil > 1_000_000, 'the idle look-around gives way');
+    assert.ok(looksOf(agent.bot).holdUntil > 1_000_000, 'the idle look-around gives way');
     glance.hear(agent, heard('cow', 'west', 'very close'));
     glance.hear(agent, heard('zombie', 'west', 'far'));
     glance.hear(agent, heard('zombie', 'west', 'close', true));
