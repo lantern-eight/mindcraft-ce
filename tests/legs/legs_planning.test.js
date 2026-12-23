@@ -316,6 +316,30 @@ test('a block set down costs the time it takes: a bot with blocks walks round a 
     assert.equal(two.cost - one.cost, one.cost - plain.cost, 'and each block the same');
 });
 
+test('the bot steps off a bank into water it sees, though the bank hides the bed of it', () => {
+    // A strip of water one block wide in level ground, as sugar cane grows by. From beside it the bot sees the water and
+    // not the floor under it. A cut piece of cane that sank there could not be fetched: no way led into the water.
+    const strip = w => {
+        w.fill('stone', [-20, 1, -20], [20, 1, 20]);
+        w.fill('water', [-4, 1, 0], [-4, 1, 4]);
+    };
+    const { bot, lookAround } = setup(strip, { position: [-1.5, 2, 3.5] });
+    lookAround();
+    const movements = new pf.Movements(bot);
+    movements.canDig = false;
+    const bed = movements.getBlock({ x: -4, y: 0, z: 2 }, 0, 0, 0);
+    assert.ok(bed.unseen || bed.inferred, `the bed is out of sight (${bed.name})`);
+    const route = planRoute(bot, movements, new pf.goals.GoalNear(-4, 1, 2, 0));
+    assert.equal(route.status, 'success', route.cells.join(' '));
+
+    // Two blocks down it is a well: a drop to somewhere the bot can't step out of again, and it wants its bed seen.
+    const well = setup(w => { w.fill('stone', [-20, 1, -20], [20, 2, 20]); w.fill('air', [-4, 2, 0], [-4, 2, 4]); w.fill('water', [-4, 1, 0], [-4, 1, 4]); }, { position: [-1.5, 3, 3.5] });
+    well.lookAround();
+    const down = new pf.Movements(well.bot);
+    down.canDig = false;
+    assert.notEqual(planRoute(well.bot, down, new pf.goals.GoalNear(-4, 1, 2, 0)).status, 'success');
+});
+
 test('a waterfall is swum into only with ground seen close under it', () => {
     // Falling water carries a swimmer down with it, off whatever ledge it falls from. Routes swam down the falls
     // in a shaft and went over. The filter is asked straight about a step into falling water far from the bot,
