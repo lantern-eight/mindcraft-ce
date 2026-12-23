@@ -539,8 +539,8 @@ export function getNearbyBlockTypes(bot, distance=16) {
 
 // How long the bot looks for a way to a mob or an item before it takes there to be none: WAY_MS, and until it has
 // looked at WAY_STEPS places, but never past WAY_MOST_MS. By the clock alone a busy computer, which gets a part of
-// each second, had hardly begun when its time was up: a bot armed for the fight took the mobs in front of it to be
-// out of reach, hid from them behind its shield, and was too hurt to fight them once it looked again.
+// each second, had hardly begun when its time was up, and a zombie nine blocks off, a few steps round the
+// end of a wall, was taken to be out of reach.
 const WAY_MS = 100, WAY_STEPS = 500, WAY_MOST_MS = 1000;
 
 /**
