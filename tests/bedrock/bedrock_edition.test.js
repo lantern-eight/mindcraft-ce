@@ -167,7 +167,7 @@ test('a Bedrock shooter shows no bow drawn, only a crossbow charged or a blaze o
     assert.equal(bedrockEdition.isDrawing(null, null, at), false);
     // A frostbite throwing holds its ice balls up at its target all the while, and turns to its hands close by.
     const frostbite = (throwing, held = 'ice_ball') => ({ name: 'frostbite', position: { x: 0, y: 64, z: 0 }, yaw: 0, headYaw: 0,
-        heldItem: held && { name: held }, metadata: { flags: {}, flags_extended: { _value: (1n << 62n) + (1n << 25n) + (throwing ? 1n << 24n : 0n) } } }); // as a 1.26.71 server sends them
+        heldItem: held && { name: held }, metadata: { flags: {}, flags_extended: { facing_target_to_range_attack: throwing } } });
     assert.equal(bedrockEdition.isAiming(null, frostbite(true), at), true);
     assert.equal(bedrockEdition.isDrawing(null, frostbite(true), at), true);
     assert.equal(bedrockEdition.isAiming(null, frostbite(false), at), false, 'fighting by hand, facing the bot');
