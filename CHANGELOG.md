@@ -105,6 +105,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   back the way it had come: a spot on its trail behind it was near enough to where it was going to count as being there.
   Told to place a block just out of reach, it set off away from it. Over open ground it remembers, up to about 20 blocks,
   it now leaves its trail out. Past a wall, a drop or ground it hasn't seen it takes the way it knows, as before.
+- **At the end of a way it knows, the bot no longer turns back for a few seconds.** Stopping a little short of the last
+  spot of its trail, it could take itself for not there yet: it walked back along the trail and forth again before it
+  went on to where it was sent.
 
 ## [3.2.0] - 2026-12-24
 

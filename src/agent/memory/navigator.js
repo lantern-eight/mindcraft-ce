@@ -298,7 +298,8 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
 
     /**
      * The route worth following from `here` towards `target`, or null when ordinary travel should do it.
-     * @returns {{points: object[], end: object, seconds: number}|null}
+     * @returns {{points: object[], end: object, arrives: boolean, seconds: number}|null} `arrives` when the end of the
+     *   way is as good as the target
      */
     function plan(here, target) {
         if (!trail.size || dist(here, target) <= target.range) return null;
@@ -327,7 +328,7 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                 }
                 // A route that arrives ends at the target, a few blocks on from its last crumb: in that place too.
                 if ((priceAt && climbs(here, route.points)) || givenUp(route.points) || (arrives && givenUpAt?.(target))) continue;
-                return { points: route.points, end, seconds: route.seconds };
+                return { points: route.points, end, arrives, seconds: route.seconds };
             }
         }
         // No spot near the target is joined to here: the way there went down a cliff, say, that no one
@@ -342,7 +343,7 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
             const gain = dist(here, target) - dist(end, target);
             if (gain < minGain || lengthOf(route.points) > detourLimit * gain) continue;
             if ((priceAt && climbs(here, route.points)) || givenUp(route.points)) continue;
-            return { points: route.points, end, seconds: route.seconds };
+            return { points: route.points, end, arrives: false, seconds: route.seconds };
         }
         return null;
     }
@@ -488,7 +489,10 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                 }
                 return false;
             };
-            const arrived = () => dist(legs.position(), goal) <= goal.range + arriveWithin;
+            // Walked to its end, a way that arrives has brought the bot there, though a walk may stop up to a block short
+            // of the last spot, and so a little further off than such a spot may lie.
+            let atEnd = false;
+            const arrived = () => atEnd || dist(legs.position(), goal) <= goal.range + arriveWithin;
             busy = true;
             try {
                 let result = null, hops = 0, rejoined = 0;
@@ -496,6 +500,7 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                     const trip = planChecked();
                     result = trip ? await walkRoute(trip) : { ...NOT_FOLLOWED('no known way') };
                     hops += result.hops ?? 0;
+                    atEnd = Boolean(trip?.arrives) && result.reached === 'end';
                     if (noDigging || arrived() || rejoined >= MAX_REJOINS) break;
                     if (!(await rejoin())) break;
                     rejoined++;

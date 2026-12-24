@@ -247,7 +247,7 @@ try {
         assert.deepEqual(changed(), [], `no block was broken or placed (${went()})`);
         assert.ok(farthestEast >= LENGTH - 1, `it went round by the far corner (x reached ${farthestEast.toFixed(1)})`);
         assert.match(text, /Following a way you have walked before/);
-        assert.equal(trips.at(-1).reached, 'end', 'the navigator took it all the way');
+        assert.equal(trips.at(-1).reached, 'end', `the navigator took it all the way (${went()})`);
         return { seconds: Number(((Date.now() - started) / 1000).toFixed(1)), text: text.trim().split('\n')[0], trip: trips.at(-1) };
     });
 
