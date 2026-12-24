@@ -80,6 +80,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   its keys for as long as it was left to. Both editions.
 - **Sneaking holds a bot that has just come off an edge,** over ground less than a step lower, as it does in the game:
   a bot that ran down onto a low block no longer drifts off the far side of it. Java Edition.
+- **What changes a player's speed changes the bot's.** On Java Edition the bot walked at one speed whatever the server
+  said: Speed, Slowness, Soul Speed and freezing did nothing to how it reckoned its own steps. Measured on a real server,
+  Speed II now takes it 1.40 times as far, Slowness I 0.85 times and Soul Speed III on soul sand 1.6 times. Plain walking
+  and sprinting are as they were.
 - **A mob the bot killed is no longer reported as lost.** The bot looked once a second at the mob it fought, so one
   that was off its screen at the last of those looks was told as "Lost sight of cow; it may still be alive", though the
   bot had seen it fall in between. It now counts as killed when the bot saw it lying there at any moment.
