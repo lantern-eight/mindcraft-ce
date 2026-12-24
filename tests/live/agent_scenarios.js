@@ -123,9 +123,11 @@ try {
         assert.ok(agent.heard.length >= 3, 'Native content and per-tool narration must be visible');
         assert.equal(agent.log.includes('full response to ADMIN: ""!'), false, 'Legacy inline command path must not execute');
         if (!live) {
-            const saved = JSON.parse(readFileSync(`bots/${NAME}/memory.json`, 'utf8'));
+            // The last reply is said first and saved after, with the goal as it stands then.
+            const read = () => JSON.parse(readFileSync(`bots/${NAME}/memory.json`, 'utf8'));
+            await waitFor(() => read().agent_system.goals[0]?.status === 'completed', 10000, () => JSON.stringify(read().agent_system.goals));
+            const saved = read();
             assert.ok(saved.turns.some(t => t.content.includes('craftRecipe: [failed]')), 'Missing crafting ingredients must return a typed failure');
-            assert.equal(saved.agent_system.goals[0].status, 'completed');
             assert.equal(saved.agent_system.lastDirective.model, 'worker');
             assert.ok(agent.heard.some(m => m.includes('gathering the wood')), 'Content accompanying a native call must reach chat');
         }
