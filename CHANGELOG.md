@@ -86,6 +86,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   and sprinting are as they were.
 - **Soul sand and honey slow the bot on Java Edition as they slow a player,** unless it wears Soul Speed boots, and it
   jumps half as high off honey. From 1.21 on it walked over them at full speed, which no player can.
+- **The bot keeps to the way it is on while it works out a new one.** Each block it dug on its way started the search for a
+  route over, and it turned round at once for whatever the new search had in its first moments. Climbing under a far
+  goal it could dig out the block it stood on, put it back and dig it out again for minutes. On Bedrock Edition's
+  hardest route, out of a deep cave under a frozen sea, 44 of 48 trips now arrive where 35 did.
 - **A mob the bot killed is no longer reported as lost.** The bot looked once a second at the mob it fought, so one
   that was off its screen at the last of those looks was told as "Lost sight of cow; it may still be alive", though the
   bot had seen it fall in between. It now counts as killed when the bot saw it lying there at any moment.

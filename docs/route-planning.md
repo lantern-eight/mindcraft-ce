@@ -195,6 +195,11 @@ assume I can walk there, and look when I get to it."
   stands only where it can, on the ground: on a ladder or a vine a bot that presses nothing slides down,
   and in water it sinks, so there it walks the best part so far while the search goes on. Nor does it stand
   when it is getting away from something: then the best part so far leads away, which is all the walk is for.
+- **It keeps to the route it walks until a new search leads as near the goal.** Each block a route digs starts the
+  search over from the ground as it is now, and what a search has in its first moments is the way to the nearest spot
+  to the goal within a step or two, often straight back where the bot came from. Walked at once, that had a bot under a
+  far goal dig out the block it stood on to go round, set it down again and stand on it, over and over for minutes.
+  A player who has just cleared the next step of their way takes it. A search that ends has the last word.
 - **A long walk goes along a corridor.** For a goal more than 96 blocks off, a rough map of what the bot has
   seen, walked and tried picks the way, and the bot walks it a short leg at a time, going round what failed:
   [corridors.md](corridors.md). With `corridors` off it goes a stretch at a time instead, as the next point says.

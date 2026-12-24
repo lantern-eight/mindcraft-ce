@@ -1207,6 +1207,35 @@ test('the bot stands while a route search is still going, and walks what a finis
     assert.equal(partOf({}, 100), 0, 'sent somewhere again, it stands');
 });
 
+test('a search that has only begun does not take the bot off the route it walks: that waits until it leads as near the goal', () => {
+    const { bot } = setup();
+    bot.pathfinder.setGoal(near(30, 1, 0));
+    const partTo = (x, search, ms = 3000, status = 'partial') => {
+        const update = { ...planRoute(bot, bot.pathfinder.movements, near(x, 1, 0, 0)), status, time: ms, context: search };
+        bot.emit('path_update', update);
+        return update.path;
+    };
+    const ends = path => Math.floor(path.at(-1).x);
+    const first = {}, second = {}, third = {};
+    const walked = partTo(8, first);
+    assert.equal(ends(walked), 8);
+    // The bot digs a block its route dug through, and the search starts over from the world without it.
+    assert.equal(partTo(2, second, 40), walked, 'a moment into the new search, its best is two steps: the bot walks on');
+    walked.shift();
+    assert.equal(partTo(5, second, 100), walked, 'the same list, less what the bot has walked of it');
+    assert.equal(ends(partTo(8, second, 200)), 8, 'as near the goal');
+    assert.notEqual(partTo(9, second, 300), walked, 'and nearer: the new route it is');
+    // A route given up is not gone back to, and one walked to its end holds nothing.
+    bot.emit('path_reset', 'stuck');
+    const next = partTo(3, third);
+    assert.equal(ends(next), 3);
+    next.length = 0;
+    assert.equal(ends(partTo(2, {})), 2);
+    // A search that ended has the last word, however far it leads.
+    partTo(8, {});
+    assert.equal(ends(partTo(4, {}, 100, 'timeout')), 4);
+});
+
 test('a pocket the bot goes round in for a minute, no nearer the goal, is a dead end for a while: steps in it cost more', () => {
     // The search ends each time in the cell it got nearest a far goal, and that can be a pocket that leads nowhere:
     // bots spent whole trips in a hollow under a mountain's face, a few blocks nearer the goal than the slope over it.

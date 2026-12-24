@@ -2019,12 +2019,24 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     let thinking = 0;       // how long it has thought (ms)
     let thoughtBefore = 0;  // how long the searches it replaced thought, since the last search that ended
     const startThinking = () => { search = null; thinking = 0; thoughtBefore = 0; };
+    // While a search goes on, does the route in hand still lead nearer the goal than the best part of one the search
+    // has so far? The pathfinder starts a search over each time the bot digs a block out of its way, and hands on what
+    // it finds from the first moment: the way to the spot nearest the goal within a step or two, which may be back
+    // where the bot came from. A player who has just cleared the next step of their way takes it. So the bot walks on
+    // along the route it has until the new search leads as far, or has ended.
+    const leadsNearer = path => {
+        const goal = bot.pathfinder.goal;
+        if (!goal || !route?.length || !path?.length) return Boolean(route?.length);
+        return goal.heuristic(cellOf(route[route.length - 1])) < goal.heuristic(cellOf(path[path.length - 1]));
+    };
     const onPathUpdate = result => {
         searching = result?.status === 'partial';
         if (searching) {
             if (result.context !== search) { thoughtBefore += thinking; search = result.context; }
             thinking = result.time ?? 0;
             if (thoughtBefore + thinking < THINK_STILL_MS && canStand() && !gettingAway()) result.path = [];
+            // The list in hand has had its plug put in already, if it wanted one.
+            else if (leadsNearer(result.path)) { result.path = route; return; }
         } else {
             startThinking();
         }
