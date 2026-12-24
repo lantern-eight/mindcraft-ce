@@ -9,6 +9,27 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+Mindcraft-CE's changes through its commit `3870f98f`. Most of them were this fork's own, taken there since 3.2.0. Its
+vision module is the one both use now.
+
+### Changed
+
+- **The camera is made once the bot is out of water it spawned in,** since loading what it draws with holds everything
+  else up for a moment.
+- **A look that failed is told to a model on native tools as failed,** with why, where it read as a look that worked.
+  A camera that stops working a moment after it started is let go too, and the look commands say so.
+- **A text model's example chats show no `!newAction` while code writing is off.** The bot's log says once which examples
+  were left out, and for which command.
+
+### Fixed
+
+- **A goal that was ended stays ended after a crash.** What "stop", `!endGoal`, `!stfu`, `!goal` or `!clearChat` changed
+  was not saved until the bot next said or did something, so a bot that crashed before then went back to how it was.
+- **A single hit is not swung at where a mob was last seen.** For a mob behind the bot, which it knows only by where it
+  saw it, the bot swung at the empty spot and said it had hit. It now turns to the spot, hits the mob if it is there,
+  and says that it lost sight of it otherwise.
+- **The default examples call commands that exist.** One showed `!collectBlock` and `!craftItem`, which no bot has.
+
 ## [3.3.0] - 2026-12-24
 
 A release of fixes. The bot falls and gets stuck less: it keeps to its way while it plans a new one, looks at the ground
