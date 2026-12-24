@@ -61,7 +61,7 @@ export class AgentSystem {
         this.cancelTask();
         const goal=selfPrompterOf(this.agent);
         // Not waited for: the goal's loop ends once the turn it is in has seen that it is cancelled.
-        if(goal.isActive()||goal.isPaused()) goal.stop(false).catch(error=>console.warn('Goal stop:',error.message));
+        if(!goal.isStopped()) goal.stop(false).catch(error=>console.warn('Goal stop:',error.message));
         await this.halt();
         await this.say(source,'Stopped.');
         return true;

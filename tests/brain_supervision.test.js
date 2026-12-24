@@ -10,9 +10,8 @@ import {Goals} from '../src/agent/goals/goals.js';
 import {getCommand} from '../src/agent/commands/index.js';
 import {setSettings} from '../src/agent/settings.js';
 import {ActionManager} from '../src/agent/action_manager.js';
-import {SelfPrompter} from '../src/agent/self_prompter.js';
-import {SELF_PROMPTER} from '../src/agent/self_prompting/points.js';
-import {answer} from './helpers/slots.js';
+import {kernelOf,runAlone} from '../src/agent/framework/index.js';
+import {selfPrompting} from '../src/agent/self_prompting/index.js';
 import {Replay} from '../src/models/replay.js';
 import {writeFileSync} from 'node:fs';
 
@@ -89,14 +88,14 @@ test('nothing that was stopped starts again by itself: a follow to pick up when 
         if(way!=='a new job') assert.deepEqual(said.map(s=>s[1]),['Stopped.']);
     }
 });
-test('a plain stop ends a goal the bot prompts itself with, active or paused',async t=>{
-    for(const pause of [false,true]) {
+test('a plain stop ends a goal the bot prompts itself with, active or waiting',async t=>{
+    for(const waits of [false,true]) {
         const {system,agent,counts}=setup(t);agent.prompter.use_brain=false;
         agent.prompter.promptTools=()=>new Promise(()=>{});
         agent.handleMessage=(source,message,max,onResult)=>system.handleMessage(source,message,()=>false,8,onResult);
-        const goal=new SelfPrompter(agent);answer(agent,SELF_PROMPTER,goal);goal.handleUserPromptedCmd=()=>{};
-        if(pause) goal.setPromptPaused('build a house');else goal.start('build a house');
-        await settle();
+        const goal=runAlone(selfPrompting,agent);t.after(()=>kernelOf(agent)?.dispose());
+        if(waits) goal.setPromptPaused('build a house');else goal.start('build a house');
+        await settle();assert.equal(goal.isStopped(),false);
         await system.handleMessage('Player','stop');
         assert.equal(goal.isStopped(),true);assert.equal(counts().stops,1);
     }
