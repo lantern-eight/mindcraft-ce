@@ -2,6 +2,7 @@
 // Does the server go on sprinting a player after the bot lets go of sprint? (no model calls, free to run)
 //   node tests/live/sprint_probe.js [--edition=java|bedrock] [--port=55990] [--trace]
 //                                     [--speed=0.1] [--sprint=0.3] [--hold] [--break=1]
+//                                     [--effect=speed:1] [--floor=soul_sand] [--boots=soul_speed:3] [--frozen]
 //
 // On flat ground a bot walks east in a straight line for 100 ticks, four times: walking only, and with sprint
 // held for the first 1, 5 and all 100 ticks. A second bot stands by and watches, and what it is told of the first
@@ -16,6 +17,12 @@
 //   --hold                go on sprinting for as long as the bot walks forward
 //   --break=N             let go of forward too for N ticks when sprint is let go, as a player does to stop sprinting
 //
+// What the server does to a player's speed reaches the bot as its movement speed attribute. These say whether the
+// bot's physics takes it in, by how far it gets beside a run without them (effects count from level 0):
+//   --effect=NAME[:LEVEL]     an effect on the bot, such as speed:1 or slowness:0
+//   --floor=BLOCK, --boots=ENCHANTMENT:LEVEL (Java)   another floor, and enchanted boots on the bot
+//   --frozen (Java)           the bot has stood in powder snow until it was frozen
+//
 // A probe to read, not a test: it passes whatever it finds.
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
@@ -27,6 +34,9 @@ const WALKER = 'Runner', WATCHER = 'Looker';
 const WALK_TICKS = 100;
 const number = name => { const text = process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1]; return text === undefined ? null : Number(text); };
 const SPEED = number('speed'), SPRINT = number('sprint'), HOLD = process.argv.includes('--hold'), BREAK = number('break');
+
+const word = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
+const EFFECT = word('effect')?.split(':'), FLOOR = word('floor') ?? 'grass_block', BOOTS = word('boots')?.split(':'), FROZEN = process.argv.includes('--frozen');
 
 const stage = await openStage({ port });
 let walker, watcher;
@@ -42,7 +52,8 @@ try {
     const cmd = stage.cmd;
     await stage.keepLoaded(-8, -8, 40, 8);
     await cmd('fill -4 -60 -3 36 -56 3 air');
-    await cmd('fill -4 -61 -3 36 -61 3 grass_block');
+    await cmd(`fill -4 -61 -3 36 -61 3 ${FLOOR}`);
+    if (BOOTS) await cmd(`item replace entity ${WALKER} armor.feet with diamond_boots[enchantments={${BOOTS[0]}:${BOOTS[1]}}]`);
     await cmd(`tp ${WATCHER} 12.5 -60 6.5 180 0`);
     await delay(1500);
 
@@ -62,7 +73,13 @@ try {
         walker.clearControlStates();
         await cmd(`tp ${WALKER} 0.5 -60 0.5 -90 0`);
         await waitFor(() => Math.abs(walker.entity.position.x - 0.5) < 0.05 && Math.abs(walker.entity.position.z - 0.5) < 0.05, 10000, () => 'the walker was never put at the start');
-        await delay(1500);
+        if (EFFECT) await stage.giveEffect(WALKER, EFFECT[0], 60, Number(EFFECT[1] ?? 0));
+        if (FROZEN) {
+            await cmd('fill 0 -60 0 0 -59 0 powder_snow');
+            await delay(9000);
+            await cmd('fill 0 -60 0 0 -59 0 air');
+        }
+        await delay(FROZEN ? 100 : 1500);
         await walker.look(-Math.PI / 2, 0, true); // east
         await ticks(5);
         const corrections = [];
