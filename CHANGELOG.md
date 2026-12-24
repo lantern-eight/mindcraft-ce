@@ -9,6 +9,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-24
+
+A release of fixes. The bot falls and gets stuck less: it keeps to its way while it plans a new one, looks at the ground
+before it digs down onto it, and doesn't run over the rim of a cliff. On Bedrock Edition it stands on scaffolding, climbs
+at the game's speeds, gets out through trapdoors and bakes a cake; on Java Edition what changes a player's speed changes
+the bot's. Fights and harvests no longer stall. Two things work differently: a door is taken before a wall is dug, and
+on Bedrock Edition the shield works with fair play off. It is built on Mindcraft-CE's commit `d47d7429`, as 3.2.0 is.
+
 ### Changed
 
 - **The bot goes round to a door rather than through a wall.** With `protect_builds` off, a bot with an axe dug through
@@ -4420,7 +4428,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.2.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.3.0...HEAD
+[3.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.4.0...v3.0.0
