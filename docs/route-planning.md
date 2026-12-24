@@ -298,8 +298,8 @@ assume I can walk there, and look when I get to it."
   within reach) before it goes anywhere; once the plug is in, it is planned once more. Where the block goes
   is worked out as each route is taken up, for a few seconds: a bot that stood in the cell as the water came
   plugs it once it has stepped back, and a block the server refused is tried again. A walk that ends with no
-  way found, so with no route for the plug to go on, puts it in by hand and plans again. For ten minutes after,
-  the cell is not dug again, nor is any block within eight blocks of it at that height, a block over it or two
+  way found, so with no route for the plug to go on, puts it in by hand, against the first side of the hole that
+  is in the bot's view, and plans again. For ten minutes after, the cell is not dug again, nor is any block within eight blocks of it at that height, a block over it or two
   under it: the bot saw the lake come in there, so it knows a lake is there, as a player who just plugged such
   a hole would, and comes up well clear of it. A hole says a lake is there and not where it ends, so eight
   blocks is a pond's worth, and no more for a second hole near the first: under ground full of flooded caves

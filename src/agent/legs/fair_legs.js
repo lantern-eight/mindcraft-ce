@@ -2463,36 +2463,44 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // block went in.
     async function plugByHand() {
         if (!plug || clock() > plug.until || typeof bot.placeBlock !== 'function') return false;
-        const place = plugFor(plug.at), item = bot.pathfinder?.movements?.getScaffoldingItem?.();
-        const against = place && item && bot.blockAt?.(new Vec3(place.x, place.y, place.z), false);
-        if (!against) return false;
-        const key = plug.key;
-        try {
-            await bot.equip(item, 'hand');
-            await bot.placeBlock(against, new Vec3(place.dx, place.dy, place.dz));
-        } catch (error) {
-            return false;
+        const { key, at } = plug, item = bot.pathfinder?.movements?.getScaffoldingItem?.();
+        if (!item) return false;
+        for (const place of plugSides(at)) {
+            const against = bot.blockAt?.(new Vec3(place.x, place.y, place.z), false);
+            if (!against) continue;
+            try {
+                await bot.equip(item, 'hand');
+                await bot.placeBlock(against, new Vec3(place.dx, place.dy, place.dz));
+            } catch (error) {
+                // A side fair play won't have clicked, out of the bot's view from where it is: another may be in view
+                if (error?.code === 'fair_play_reach' && !bot.interrupt_code) continue;
+                return false;
+            }
+            return breaches.get(key)?.shut === true;
         }
-        return breaches.get(key)?.shut === true;
+        return false;
     }
-    // Where to put a block into the cell `at`: against a solid block the bot has seen beside it, as the
-    // pathfinder lists a placement ({ x, y, z } of the block placed against, { dx, dy, dz } the face). Null when
+    // Where to put a block into the cell `at`: the first of its sides that will hold one, or null (plugSides).
+    const plugFor = at => plugSides(at)[0] ?? null;
+    // The sides a block can go into the cell `at` against: each a solid block the bot has seen beside it, as the
+    // pathfinder lists a placement ({ x, y, z } of the block placed against, { dx, dy, dz } the face). None when
     // the bot has no block to place, stands in the cell, or has nothing to put one against within reach.
-    function plugFor(at) {
+    function plugSides(at) {
         const p = bot.entity.position, eye = p.y + (bot.entity.eyeHeight ?? 1.62);
-        if (!bot.pathfinder?.movements?.getScaffoldingItem?.()) return null;
+        if (!bot.pathfinder?.movements?.getScaffoldingItem?.()) return [];
         const half = (bot.entity.width ?? 0.6) / 2;
         const inCell = p.x + half > at.x && p.x - half < at.x + 1 && p.z + half > at.z && p.z - half < at.z + 1
             && p.y + (bot.entity.height ?? 1.8) > at.y && p.y < at.y + 1;
-        if (inCell || Math.hypot(at.x + 0.5 - p.x, at.y + 0.5 - eye, at.z + 0.5 - p.z) > PLUG_REACH) return null;
+        if (inCell || Math.hypot(at.x + 0.5 - p.x, at.y + 0.5 - eye, at.z + 0.5 - p.z) > PLUG_REACH) return [];
+        const sides = [];
         for (const [dx, dy, dz] of [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]]) {
             // The walls of a hole the bot has just dug are rock it dug into: known, if not yet looked at side on
             // (seen, remembered, or taken for the ground behind a face it saw). Never a cell it knows nothing of.
             const against = believed(at.x + dx, at.y + dy, at.z + dz);
             if (against.unseen || against.boundingBox !== 'block') continue;
-            return { x: at.x + dx, y: at.y + dy, z: at.z + dz, dx: -dx, dy: -dy, dz: -dz };
+            sides.push({ x: at.x + dx, y: at.y + dy, z: at.z + dz, dx: -dx, dy: -dy, dz: -dz });
         }
-        return null;
+        return sides;
     }
     // Was water seen coming in a short while ago by this cell, or by one near it (BREACH_NEAR blocks to any side)
     // at this height, a block up or down? Then the lake is right there, and the cell is not dug: a player who

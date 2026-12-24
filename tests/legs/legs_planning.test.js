@@ -2100,6 +2100,51 @@ test('a walk that finds no way with a hole still to plug puts the block in by ha
     }
 });
 
+test('a plug the bot has no view of the side for goes in against another side of the hole', async () => {
+    // The hole is over a block whose top is higher than the bot's eye: under fair play that side can't be clicked
+    // from here, and the wall at the back of the hole can.
+    const build = w => {
+        w.fill('dirt', [-12, 1, -8], [12, 13, 8]);
+        w.fill('water', [-12, 14, -8], [12, 15, 8]);
+        w.fill('air', [0, 10, 0], [0, 12, 0]);
+    };
+    const { world, bot, perception, legs, lookAround } = setup(build, { position: [0.5, 10, 0.5], wait: async () => {} });
+    const dirtItem = world.registry.itemsByName.dirt;
+    bot.inventory.items = () => [{ type: dirtItem.id, name: 'dirt', count: 16 }];
+    const dirt = world.registry.blocksByName.dirt.id, air = world.registry.blocksByName.air.id, water = world.registry.blocksByName.water.id;
+    const hole = new Vec3(1, 12, 0);
+    const clicked = [];
+    bot.equip = async () => {};
+    bot.placeBlock = async (against, face) => {
+        clicked.push([face.x, face.y, face.z]);
+        if (!perception.seesFace(against.position, face)) throw Object.assign(new Error('no view of that side'), { code: 'fair_play_reach' });
+        const at = against.position.plus(face);
+        world.set('dirt', at.x, at.y, at.z);
+        bot.emit('blockUpdate', { type: water, position: at }, { type: dirt, name: 'dirt', position: at });
+    };
+    lookAround();
+    const goal = near(6, 10, 0, 0);
+    let goals = 0, ended = null;
+    bot.on('goal_updated', to => { if (to === goal) goals++; });
+    const walk = bot.pathfinder.goto(goal).then(() => { ended = 'reached'; }, error => { ended = error.name; });
+    try {
+        await waitUntil(() => goals === 1);
+        world.set('air', hole.x, hole.y, hole.z);
+        bot.emit('blockUpdate', { type: dirt, position: hole }, { type: air, position: hole });
+        world.set('water', hole.x, hole.y, hole.z);
+        bot.emit('blockUpdate', { type: air, position: hole }, { type: water, name: 'water', position: hole });
+        bot.emit('path_update', { status: 'noPath', path: [], cost: 0 });
+        await waitUntil(() => legs.replanWhy.plugged || ended);
+        assert.deepEqual(clicked[0], [0, 1, 0], 'the block under the hole was tried first');
+        assert.equal(legs.replanWhy.plugged, 1, `the hole is shut (clicked: ${JSON.stringify(clicked)})`);
+        assert.equal(ended, null, 'and the walk goes on');
+    } finally {
+        bot.pathfinder.setGoal(null);
+        await Promise.race([walk, new Promise(resolve => setTimeout(resolve, 200))]);
+        legs.stop();
+    }
+});
+
 test('ground kept for a hole into a lake is dug again when it shuts the bot in', () => {
     // The lake came in by the cell beside the bot's head, in a pocket the bot has no way back out of: every block
     // round it is at the height the water came in, or just under it. A rule that kept all of them would leave it

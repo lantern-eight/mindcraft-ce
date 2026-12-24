@@ -47,6 +47,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   stairs for the ground, and go back down into it, up and down for minutes until its time ran out.
 - **`!bringItem` throws from where the player can reach it.** It threw from two blocks off, and on Java now and then the
   item landed past a player who stood still. It is handed over as `!givePlayer` does it now, from about three blocks.
+- **A bot shutting out water that breaks in tries another side of the hole when it can't see the first.** With no
+  route left to walk, the bot puts the block in by hand, against the first solid side of the hole. Under fair play a
+  side out of its view can't be clicked, and every new try aimed at that same side while the water ran in. It now
+  goes on to the next side until one is in view. Both editions.
 
 ## [3.2.0] - 2026-12-24
 
