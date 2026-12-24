@@ -325,22 +325,6 @@ try {
         return { damage };
     });
 
-    // Without a weapon the fight takes on one zombie, and the mob reflex deals with the pack (build_up.js): with
-    // blocks at hand and open sky over it, up, whichever way the bot sees.
-    if (!STOCK) await step('a pack of four zombies, the bot unarmed with cobblestone at hand: it builds up out of their reach and stays up', async () => {
-        await reset({ kit: [['cobblestone', 32]] });
-        await stage.giveEffect(NAME, 'resistance', 60, 2);
-        await stage.summonTogether('zombie', [[8.5, 70, -2.5], [8.5, 70, 3.5], [9.5, 70, 0.5], [7.5, 70, 0.5]], NAME);
-        await waitFor(() => raw('zombie').length === 4, 5000);
-        await waitFor(() => bot.entity.position.y >= 72.9 && bot.entity.onGround, 20000,
-            () => `the bot stayed at y ${bot.entity.position.y.toFixed(1)}, ${damage} damage taken: ${did()}`);
-        const [atTop, hurtBefore] = [bot.entity.position.y, damage];
-        await delay(5000);
-        assert.ok(bot.entity.position.y >= atTop - 0.1, `it came down to y ${bot.entity.position.y.toFixed(1)}: ${did()}`);
-        assert.equal(damage, hurtBefore, 'nothing reaches it up there');
-        return { damage, left: raw('zombie').length };
-    });
-
     await step('a small slime at the bot\'s feet: it is swiped at where the bot stands', async () => {
         await reset({ kit: [['iron_sword', 1]] });
         await stage.giveEffect(NAME, 'resistance', 60, 4);

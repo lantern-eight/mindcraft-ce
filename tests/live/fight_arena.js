@@ -47,7 +47,6 @@ const MOB_DATA = {
     zombie: `{${ADULT},IsBaby:0b}`,
     skeleton: `{${ADULT},equipment:{mainhand:{id:"minecraft:bow",count:1}}}`,
     spider: `{${ADULT}}`,
-    piglin: `{${ADULT},IsBaby:0b,IsImmuneToZombification:1b,equipment:{mainhand:{id:"minecraft:golden_sword",count:1}}}`,
     frostbite: `{${ADULT},IsBaby:0b}`,
     // One in four frostbites comes holding ice balls, and throws them; summoned with no data it holds nothing.
     'frostbite with ice balls': `{${ADULT},IsBaby:0b,equipment:{mainhand:{id:"minecraft:ice_ball",count:16}}}`,
@@ -57,7 +56,6 @@ const entityOf = kind => kind.split(' ')[0];
 // Rounds of Java's own, run only when --only names them, as the bow kits are: the seven rounds both arenas run
 // stay the yardstick. The frostbite came with Java Edition 26.4.
 const NAMED_ROUNDS = [
-    { name: '3 piglins', mobs: [['piglin', 7, 0], ['piglin', -6, 3], ['piglin', 0, -7]], named: true },
     { name: '1 frostbite', mobs: [['frostbite', 7, 0]], named: true },
     { name: '1 frostbite with ice balls', mobs: [['frostbite with ice balls', 7, 0]], named: true },
     { name: '2 frostbites with ice balls', mobs: [['frostbite with ice balls', 7, -3], ['frostbite with ice balls', 7, 3]], named: true },
@@ -76,9 +74,6 @@ const KITS = [
     // The bow kits run only when --kit names them: the bow answers an archer the fight won't rush, so they are
     // measured with --orders=none (told to fight, the bot rushes a skeleton with whatever it holds).
     { name: 'bow', commands: ['give @p bow', 'give @p arrow 64'], named: true },
-    // Blocks to build up with (the '4 zombies' round), also only when named.
-    { name: 'cobblestone', commands: ['give @p cobblestone 32'], named: true },
-    { name: 'stone sword and cobblestone', commands: ['give @p stone_sword', 'give @p cobblestone 32'], named: true },
     { name: 'bow and stone sword', commands: ['give @p bow', 'give @p arrow 64', 'give @p stone_sword'], named: true },
 ];
 

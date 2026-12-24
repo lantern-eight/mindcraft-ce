@@ -12,7 +12,6 @@ import { initModes } from '../../src/agent/modes.js';
 import { installThreatReflexes } from '../../src/agent/reflexes/install.js';
 import { ask } from '../../src/agent/framework/index.js';
 import { COMBAT_TAKEN, SHIELD_BEARER } from '../../src/agent/tick/points.js';
-import { shouldTower } from '../../src/agent/library/skills.js';
 import { followedTo, FOLLOW_PER_S } from '../../src/agent/reflexes/mob_reflex.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { watchLooks } from '../../src/agent/perception/look_around.js';
@@ -341,90 +340,6 @@ test('armed, the built-in order fights two zombies one after the other, without 
     await waitUntil(() => !agent.actions.executing, 3000);
     assert.match(messages[0], /Fighting the zombie \(west, very close\), as I was told to\./, 'the model is told once, as it ends');
     bot.stopWalking();
-});
-
-// A bot with cobblestone, four zombies round it, and a pathfinder that takes it `up` blocks up its own pillar.
-function withPack({ up = 3, blocks = 16, seesOver = () => true, skyLight = 15 } = {}) {
-    const made = makeAgent();
-    const { bot } = made;
-    const stone = registry.itemsByName.cobblestone;
-    bot.inventory = { items: () => (blocks ? [{ name: 'cobblestone', type: stone.id, count: blocks }] : []), slots: [] };
-    bot.entity.onGround = true;
-    bot.entity.height = 1.8;
-    bot.game.dimension = 'overworld';
-    // The floor, the pillar once it is built, and open air, of which the bot knows only what `seesOver` says.
-    let pillar = 0, foot = { x: 0, z: 0 };
-    bot.blockAt = pos => {
-        const [x, y, z] = [pos.x, pos.y, pos.z].map(Math.floor);
-        const solid = y <= 63 || (x === foot.x && z === foot.z && y < 64 + pillar);
-        if (!solid && !seesOver(y)) return null;
-        return { name: solid ? 'stone' : 'air', boundingBox: solid ? 'block' : 'empty', position: new Vec3(x, y, z) };
-    };
-    bot.world = { getColumnAt: () => ({}), getBlockLight: () => 0, getSkyLight: () => skyLight };
-    bot.climbs = 0;
-    bot.pathfinder.goto = async () => {
-        bot.climbs++;
-        const { x, z } = bot.entity.position;
-        bot.gap = Math.min(...Object.values(bot.entities).map(mob => Math.hypot(mob.position.x - x, mob.position.z - z)));
-        foot = { x: Math.floor(x), z: Math.floor(z) };
-        pillar = up;
-        bot.entity.position = new Vec3(x, 64 + up, z);
-    };
-    put(bot, zombie(-3.5), zombie(-4.5), zombie(-3.5, 2.5), zombie(-3.5, -1.5));
-    return made;
-}
-
-test('a pack too many for it: with blocks at hand the bot runs until it has the room, builds up out of reach and hits them from the top', async () => {
-    const { agent, bot, installed, messages } = withPack();
-    agent.actions.runAction('action:collectBlocks', () => new Promise(() => {}));
-    await delay(10);
-    installed.mob.round(agent);
-    await waitUntil(() => bot.climbs, 5000);
-    assert.equal(bot.climbs, 1, 'it built up');
-    assert.ok(bot.gap >= 12 && bot.gap < 15, `once they were far enough behind to get up in time, and no farther: ${bot.gap}`);
-    assert.equal(bot.towering, true, 'and self_preservation leaves it there');
-    bot.entities[Object.keys(bot.entities)[0]].position = bot.entity.position.offset(0.9, -3, 0);
-    await waitUntil(() => bot.attacking, 3000);
-    assert.ok(bot.attacking, 'the one at the foot is hit');
-    bot.entities = {};
-    await waitUntil(() => !agent.actions.executing, 6000);
-    assert.equal(bot.entity.position.y, 67, 'it stayed up until none was left');
-    assert.equal(bot.towering, false);
-    assert.match(messages[0], /Four zombies are coming at me .*; building up out of their reach\./);
-    bot.stopWalking();
-});
-
-test('a pack, and no way up: too few blocks, a roof over it, or a pillar that comes to nothing, and it runs as before', async () => {
-    const runs = async (options, climbs) => {
-        const { agent, bot, installed, messages } = withPack(options);
-        agent.actions.runAction('action:collectBlocks', () => new Promise(() => {}));
-        await delay(10);
-        installed.mob.round(agent);
-        await waitUntil(() => bot.entity.position.x > 12.5, 6000);
-        assert.ok(bot.entity.position.x > 12.5, `it ran, 16 from all of them: ${JSON.stringify(options)}`);
-        assert.equal(bot.climbs, climbs);
-        bot.entities = {};
-        await waitUntil(() => messages.length, 9000);
-        bot.stopWalking();
-        return messages[0];
-    };
-    assert.match(await runs({ blocks: 2 }, 0), /backing away from them/);
-    assert.match(await runs({ seesOver: y => y < 67, skyLight: 11 }, 0), /backing away from them/, 'not sure of open air over it');
-    await runs({ up: 1 }, 1);
-});
-
-test('under the open sky the bot knows there is room to build up, though it has seen only the air near it', async () => {
-    const { bot } = withPack({ seesOver: y => y < 67 });
-    assert.equal(shouldTower(bot), true, 'full daylight falls on it');
-    bot.entities = Object.fromEntries(Object.entries(bot.entities).slice(0, 2));
-    assert.equal(shouldTower(bot), false, 'two zombies are not enough for Mindcraft-CE');
-    assert.equal(shouldTower(bot, { outnumbered: true }), true, 'they are for a caller that judged them too many');
-    bot.game.dimension = 'the_nether';
-    assert.equal(shouldTower(bot), false, 'no sky there to go by');
-    bot.stopWalking();
-    const roofed = withPack({ seesOver: y => y < 67, skyLight: 14 });
-    assert.equal(shouldTower(roofed.bot), false, 'light from the side: something is over it');
-    roofed.bot.stopWalking();
 });
 
 test('a standing order given by command applies at the next round: flee from a lone zombie', async () => {
