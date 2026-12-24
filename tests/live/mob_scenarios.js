@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live scenarios for the mob reflex (`mob_safety`), the fight (`self_defense`) and the enderman gaze guard
 // (no model calls, free to run).
-//   node tests/live/mob_scenarios.js [--edition=java|bedrock] [--port=55932] [--only=<part of a scene's name>] [--stock] [--story]
+//   node tests/live/mob_scenarios.js [--edition=java|bedrock] [--port=55932] [--only=<part of a scene's name>] [--repeat=10] [--stock] [--story]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker (stage.js).
 //
@@ -17,6 +17,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION, GROUND_Y } from './stage.js';
 import { traceOf } from './trace.js';
+import { repeated } from '../helpers/step_repeat.js';
 import { fairPlaySettings, faceToward, lookRound, LIVE_VIEW, LIVE_FAIR, faceExactly } from '../helpers/live_view.js';
 import { recorderOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
@@ -49,12 +50,11 @@ const step = async (name, fn, { skip = null } = {}) => {
     }
     const started = Date.now();
     let result;
-    trace.start();
     try {
-        const details = await fn();
+        const details = await repeated(fn, { trace });
         result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     } catch (error) {
-        result = { name, status: 'failed', durationMs: Date.now() - started, error: error.message + trace.text() };
+        result = { name, status: 'failed', durationMs: Date.now() - started, ...(error.tries ? { tries: error.tries } : {}), error: error.message };
     }
     results.push(result);
     console.log(JSON.stringify(result));

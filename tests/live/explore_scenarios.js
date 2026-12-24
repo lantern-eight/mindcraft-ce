@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live checks of exploring against a real server (no model calls, free to run).
-//   node tests/live/explore_scenarios.js [--edition=java|bedrock] [--port=55940] [--only=<part of a scene's name>]
+//   node tests/live/explore_scenarios.js [--edition=java|bedrock] [--port=55940] [--only=<part of a scene's name>] [--repeat=10]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker (stage.js).
 //
@@ -21,6 +21,7 @@ import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor } from './stage.js';
+import { failedStep, repeated } from '../helpers/step_repeat.js';
 import { fairPlaySettings, LIVE_VIEW } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
@@ -33,7 +34,7 @@ const results = [];
 const step = async (name, fn) => {
     if (only && !name.includes(only)) return;
     const started = Date.now();
-    const details = await fn();
+    const details = await repeated(fn).catch(error => failedStep(name, error));
     const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     results.push(result);
     console.log(JSON.stringify(result));
@@ -230,8 +231,10 @@ try {
     });
 
     // ---- 7. A cave ----
+    let caves = 0;
     await step('7: underground, the bot follows a tunnel that bends, and digs none of it', async () => {
-        const Z = 1500;
+        // Made more than once (--repeat=), each cave is in a strip of its own: the bot remembers the last one.
+        const Z = 1500 + 100 * caves++;
         // A block of stone over the ground, with a tunnel three wide and two high carved through it: east 20,
         // north 30, then east again to its end.
         await build(-6, Z - 36, 70, Z + 4, [

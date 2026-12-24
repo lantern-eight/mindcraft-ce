@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live scenarios for the creeper reflex (no model calls, free to run).
-//   node tests/live/threat_scenarios.js [--edition=java|bedrock] [--port=55931] [--runs=5] [--only=<part of a scene's name>]
+//   node tests/live/threat_scenarios.js [--edition=java|bedrock] [--port=55931] [--runs=5] [--only=<part of a scene's name>] [--repeat=10]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker (stage.js).
 //
@@ -21,6 +21,7 @@ import { readFileSync } from 'node:fs';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
+import { repeated } from '../helpers/step_repeat.js';
 import { fairPlaySettings, faceToward, lookRound, LIVE_VIEW, LIVE_TURN, faceExactly } from '../helpers/live_view.js';
 import { recorderOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
@@ -38,10 +39,10 @@ const step = async (name, fn) => {
     const started = Date.now();
     let result;
     try {
-        const details = await fn();
+        const details = await repeated(fn);
         result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     } catch (error) {
-        result = { name, status: 'failed', durationMs: Date.now() - started, error: error.message };
+        result = { name, status: 'failed', durationMs: Date.now() - started, ...(error.tries ? { tries: error.tries } : {}), error: error.message };
     }
     results.push(result);
     console.log(JSON.stringify(result));
