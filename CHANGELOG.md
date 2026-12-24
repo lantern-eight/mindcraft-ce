@@ -55,6 +55,22 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **The bot no longer puts its crafting table or furnace where a mob is standing.** It looked for a free spot by the
   blocks alone, and a server places no block into a body: with an animal beside the bot the craft failed now and then
   with "Server refused to place crafting_table". Both editions.
+- **The bot gets out of a shaft by a ladder that ends a block under the floor above.** It took itself to be on the
+  ladder's top while it still hung on the ladder, could not reach the floor from there, let go and slid down, again
+  and again. It now steps onto the ladder's top first and jumps from it. Both editions.
+- **On Bedrock the bot gets out through a trapdoor over a ladder.** A Bedrock server doesn't let a player climb an
+  open trapdoor, as Java does, and the bot thought it did: it opened the hatch, rose into it and was put back, for
+  ten seconds, and gave up in the shaft. It now jumps out from the ladder's top.
+- **On Bedrock the bot goes up and down ladders, vines and scaffolding at the game's own speeds.** It had Java's, which
+  are slower on a ladder, and the server put it right about twice a second.
+- **On Bedrock the first block of a pillar goes in.** The bot jumped and then looked down, which took longer than the
+  jump: it clicked standing in the block's own cell, and the server refused, every time. The click now waits until
+  the bot is over the cell.
+- **A bot that can't get to where it places a block from gives that step up,** as it does any other after three and a
+  half seconds. Knocked out of the column it was building in, or kept from the edge it was to build from, it pressed
+  its keys for as long as it was left to. Both editions.
+- **Sneaking holds a bot that has just come off an edge,** over ground less than a step lower, as it does in the game:
+  a bot that ran down onto a low block no longer drifts off the far side of it. Java Edition.
 
 ## [3.2.0] - 2026-12-24
 

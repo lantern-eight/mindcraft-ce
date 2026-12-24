@@ -6,7 +6,7 @@ patched package, compare its upstream source before rebasing or removing the pat
 
 ## Pathfinder 2.4.5
 
-`package.json` pins this fork's own pathfinder, `lantern-eight/mineflayer-pathfinder` at tag `v2.4.5-int.4`:
+`package.json` pins this fork's own pathfinder, `lantern-eight/mineflayer-pathfinder` at tag `v2.4.5-int.5`:
 PrismarineJS's `master`, which is past the 2.4.5 release and still carries its number, with this fork's walking
 fixes on top. Its `FORK.md` lists each fix and its pull request upstream.
 
@@ -31,7 +31,8 @@ the `isEnd` fix), so those parts are not in the patch here. The patch here ports
   collecting) are never used.
 - A closed trapdoor two blocks over a ladder or vine is opened with a click and climbed through, when the cell
   above it is free. Any other move through a closed trapdoor digs it, and one lying closed on the floor is
-  stepped on, not opened.
+  stepped on, not opened. The walk up through a hatch goes by the top of the ladder under it: on Bedrock an open
+  hatch is not climbed, and the bot jumps out from there.
 - No dig or placement starts while a placement of a dropped path is still unanswered by the server.
 - A move that lands on farmland from above, or at the end of a running jump at the level it left, costs
   `trampleCost` (60) more and is marked `trampling`; with `neverTrample` it is no move at all. Read through
