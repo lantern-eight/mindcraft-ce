@@ -169,7 +169,7 @@ function pitExit(bot) {
  * A bot standing in a hole one block deep, walled in at its feet but not at its head, can step up and out.
  * So can one on the top step of a staircase it dug up out of the ground: walled in on three sides, with the
  * step it came up by open on the fourth, its head just over the ground; or with that ground a block over its feet
- * on two sides, and a hole the climb dug on a third. Returns the cell to step up to, on ground the bot knows of
+ * on two sides, and a hole the climb dug on a third; or with holes on every side that isn't rock. Returns the cell to step up to, on ground the bot knows of
  * with room to stand, or null when it isn't so walled in or knows of no way out.
  */
 function stepOut(bot) {
@@ -189,7 +189,10 @@ function stepOut(bot) {
         const at = knownBlockAt(bot, side);
         return Boolean(at) && !solid(at) && solid(knownBlockAt(bot, side.offset(0, -1, 0)));
     };
-    if (steps.length >= 2 && sides.filter(wayOn).length <= 1) return steps[0].offset(0, 1, 0);
+    const ways = sides.filter(wayOn).length;
+    if (steps.length >= 2 && ways <= 1) return steps[0].offset(0, 1, 0);
+    // With no way on at all, and every side seen, one step up is enough.
+    if (ways === 0 && sides.every(side => knownBlockAt(bot, side))) return steps[0].offset(0, 1, 0);
     return null;
 }
 

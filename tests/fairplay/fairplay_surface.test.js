@@ -264,3 +264,21 @@ test('under fair play too, by the ground it has seen beside it', async t => {
     assert.equal(await goToSurface(bot), true, bot.output);
     assert.equal(goals[0]?.y, 21, bot.output);
 });
+
+test('in a notch in the hilltop with holes on its other sides, one step up is enough to take', async () => {
+    // As a live scene on Bedrock ended, a block short of the top: rock at its feet on two sides, and on the other two
+    // the holes its climb had dug, whose floor it hadn't seen. Over one of the rocks it hadn't seen a player's height.
+    const world = ground();
+    world.fill('air', [0, 20, 0], [0, 20, 0]);
+    world.fill('air', [1, 18, 0], [1, 20, 0]);
+    world.fill('air', [0, 18, -1], [0, 20, -1]);
+    const known = new Set();
+    const see = (x, y, z) => known.add([x, y, z].join());
+    for (let y = 19; y <= 24; y++) for (const [x, z] of [[0, 0], [0, 1]]) see(x, y, z);
+    for (const [x, z] of [[1, 0], [0, -1]]) for (let y = 20; y <= 24; y++) see(x, y, z);
+    see(-1, 20, 0); see(-1, 21, 0);
+    const { bot, goals } = walkingBot(world, [0.5, 20, 0.5], { onArrive: b => { for (let y = 21; y <= 24; y++) see(b.entity.position.x - 0.5, y, b.entity.position.z - 0.5); } });
+    answer(bot, WORLD_QUERIES, { blockAt: (b, pos) => (known.has([pos.x, pos.y, pos.z].map(Math.floor).join()) ? b.blockAt(pos) : null) });
+    assert.equal(await goToSurface(bot), true, bot.output);
+    assert.deepEqual(goals.map(goal => goal.toString()), ['(0, 21, 1)'], bot.output);
+});
