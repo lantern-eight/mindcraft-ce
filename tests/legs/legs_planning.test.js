@@ -2941,6 +2941,46 @@ test('a route goes round a field rather than across it, and never drops or jumps
         `no step on the field: ${route.path.map(s => `${s.x},${s.y},${s.z}`).join(' ')}`);
 });
 
+test('a route goes round to the door of a house rather than through its wall, and through the wall when the door is far off', () => {
+    // A hut of planks round the goal, its door in the wall away from the bot, `long` blocks from corner to corner
+    // each way of the middle. The bot has an axe, so the wall is quickly dug, and nothing says it may not be.
+    const hut = (wall, long, door = true) => w => {
+        w.fill(wall, [6, 1, -long], [12, 4, long]);
+        w.fill('air', [7, 1, 1 - long], [11, 3, long - 1]);
+        if (door) for (const y of [1, 2]) w.set('oak_door', 12, y, 0, { half: y === 1 ? 'lower' : 'upper', facing: 'west', open: false });
+    };
+    const digs = (wall, long, door) => {
+        const { bot, lookAround, standAt } = setup(hut(wall, long, door));
+        // It has been round the hut and knows its door.
+        const along = Array.from({ length: Math.floor(long / 6) * 2 + 1 }, (_, i) => (i - Math.floor(long / 6)) * 6);
+        for (const [x, z] of [...along.map(z => [18, z]), [9, long + 6], [9, -long - 6], ...along.map(z => [0, z]), [0, 0]]) { standAt(x + 0.5, 1, z + 0.5); lookAround(); }
+        bot.pathfinder.bestHarvestTool = () => ({ type: bot.registry.itemsByName.diamond_axe.id });
+        const route = planRoute(bot, Object.assign(new pf.Movements(bot), { canOpenDoors: true, allow1by1towers: false, scafoldingBlocks: [] }), near(9, 1, 0, 0));
+        assert.equal(route.status, 'success');
+        return route.path.flatMap(step => step.toBreak.map(p => `${p.x},${p.y},${p.z}`));
+    };
+    assert.deepEqual(digs('oak_planks', 4), [], 'round to the door');
+    assert.equal(digs('oak_planks', 30).length, 2, 'a wall sixty blocks long is gone through');
+    assert.equal(digs('oak_planks', 4, false).length, 2, 'with no door, through the wall');
+    // Ground is not someone's wall: a bank of dirt in the way is dug as it was.
+    assert.equal(digs('dirt', 4).length, 2, 'a hollow in a bank of dirt is dug into');
+});
+
+test('what someone built costs more to dig through, the ground and trees do not, nor what the bot stands on', () => {
+    const cost = (name, to) => {
+        const { bot, lookAround } = setup(w => { w.set(name, 1, 1, 0); w.set(name, 1, 2, 0); w.set('stone', 0, -1, 0); w.set(name, 0, 0, 0); });
+        lookAround();
+        bot.pathfinder.bestHarvestTool = () => null;
+        const movements = Object.assign(new pf.Movements(bot), { digCost: 0 }); // what the dig itself takes, left out
+        return movesFrom(movements, 0, 1, 0)[to]?.cost;
+    };
+    const ground = cost('dirt', '1,1,0');
+    assert.ok(cost('oak_planks', '1,1,0') >= ground + 20, 'a wall of planks');
+    assert.ok(cost('cobblestone', '1,1,0') >= ground + 20, 'a wall of cobblestone');
+    for (const name of ['stone', 'oak_log', 'oak_leaves', 'iron_ore']) assert.equal(cost(name, '1,1,0'), ground, name);
+    assert.equal(cost('oak_planks', '0,0,0'), cost('dirt', '0,0,0'), 'a pillar it built is dug back down as before');
+});
+
 test('a route digs on beside water, as a player swimming does, but not beside lava', () => {
     // A pocket of water in solid rock, two blocks high, with the bot in it: every block round it is beside the water.
     const pocket = lava => w => {

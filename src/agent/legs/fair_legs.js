@@ -54,6 +54,7 @@ import Move from 'mineflayer-pathfinder/lib/move.js';
 import Vec3 from 'vec3';
 import { ROUTE_CELLS, ROUTE_DIG, ROUTE_MOBS, ROUTE_STEPS, librarySteps, onlyAsks, placeCostAt } from '../library/route_search.js';
 import { SPIKES } from '../library/no_ground.js';
+import { isCanopy, isNaturalTerrain, isTrunk } from '../library/natural_blocks.js';
 import { editionOf } from '../edition/index.js';
 import { GOTO } from '../body/points.js';
 import { LEGS, fairLegsOf } from './points.js';
@@ -185,6 +186,11 @@ const LEAP_PRICE = 2;
 // The pathfinder prices a dig at three for each second it takes, and this is a placement at the same rate, so a
 // route builds only where building saves that much walking, and a bot keeps its blocks for where it needs them.
 const PLACE_PRICE = 5;
+// A step dug through something built (planks, bricks, cobblestone: what no world makes by itself) costs this much
+// on top, however fast it is dug: a player walks round to the door of a house, and a bot with an axe found its wall
+// the shorter way. About as many blocks as a player goes round; where the way round is much longer, or there is
+// none, the wall is dug. (Whether it may be dug at all is the good-neighbor rules' to say, and is asked first.)
+const BUILT_PRICE = 40;
 // Hostile mobs spawn where no lamp lights the block and the sky's light, after night has dimmed it, is below 8.
 const SPAWN_SKY_LIGHT = 8;
 // How high a roof can be and still keep the sky's light off a cell, in the judging from what was seen.
@@ -1719,6 +1725,25 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         }
         return true;
     }
+    // Does a step dig through something built? Not straight down: that is how the bot takes down a pillar it stands
+    // on, and there is no way round one. A log and leaves count as a tree's, by their names alone: judging whether a
+    // log is part of a tree (as the good-neighbor rules do) reads the whole tree, and a wood is no wall. Nor does
+    // ground the bot only guesses at.
+    const builtNames = new Map(); // asked of every dig of a search: kept by name, as isEarth's are
+    function digsBuilt(movements, node, move) {
+        if (move.y < node.y && move.x === node.x && move.z === node.z) return false;
+        return move.toBreak.some(cell => {
+            const block = movements.getBlock(cell, 0, 0, 0);
+            if (block.boundingBox !== 'block' || block.unseen || block.inferred) return false;
+            let built = builtNames.get(block.name);
+            if (built === undefined) {
+                const name = javaName(block);
+                built = !isNaturalTerrain(name) && !isTrunk(name) && !isCanopy(name);
+                builtNames.set(block.name, built);
+            }
+            return built;
+        });
+    }
     // What digging a step's blocks costs on top when the bot digs them from water. The pathfinder prices a dig by
     // how long it takes on dry ground. With the eye under water a dig takes five times as long, and floating, with
     // nothing to stand on, five times that again: ice a pickaxe breaks in a fifth of a second on land took a bot
@@ -1902,6 +1927,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                 move.cost += wetDigPrice(movements, node, move, flood);
                 move.cost += digs * waterBeside(movements, node, move);
                 for (const block of move.toBreak) if (movements.getBlock(block, 0, 1, 0).canFall) move.cost += FALLING_PRICE;
+                if (digsBuilt(movements, node, move)) move.cost += BUILT_PRICE;
             }
             if (lavaNear(move.x, move.y, move.z)) move.cost += LAVA_NEAR_PRICE;
             const number = cellNumber(move.x, move.y, move.z);

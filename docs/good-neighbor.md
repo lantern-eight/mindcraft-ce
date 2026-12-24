@@ -367,6 +367,9 @@ bottom of the world to the top. `dimension` is optional. Players add areas of th
 With world memory off, nothing is known to have been built by someone, and the bot's own blocks are only those
 it placed since it started.
 
+With `protect_builds` off the bot may dig through a build, but its routes still go round to a door before they go
+through a wall ([route-planning.md](route-planning.md)).
+
 Each switch works by itself: `protect_animals`, `protect_players` and `close_gates` need neither
 `protect_builds` nor world memory.
 

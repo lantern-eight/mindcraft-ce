@@ -248,6 +248,13 @@ assume I can walk there, and look when I get to it."
   a player walks round a field, and a landing from more than half a block up tramples farmland back to dirt
   and uproots what grows on it. A jump up onto it doesn't. Where a field is the only way, a route still
   crosses it on foot.
+- **Digging through something built costs more,** about forty blocks of walking a step: planks, bricks,
+  cobblestone, whatever no world makes by itself. A bot with an axe is through a wooden wall in a second, and went
+  through it with the door a few steps round the corner. A player uses the door, and so does the bot now, unless the
+  way round is much longer or there is none. Ground, ores and trees cost what they did (a log counts as a tree's by its
+  name, so a wall of bare logs isn't held to be one), and so does digging straight down, which is how the bot takes
+  its own pillar down. This says only which way is chosen: whether a build may be broken at all is the
+  [good-neighbor](good-neighbor.md) rule's to say, and with `protect_builds` on it may not.
 - **A drop of two blocks or more costs more,** about eight blocks of walking: it is a way the bot can't
   climb back up. A one-block step down near by is taken instead, so the way back is the way it came. With
   no other way down, it drops.

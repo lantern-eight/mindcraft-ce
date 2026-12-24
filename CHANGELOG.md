@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Changed
+
+- **The bot goes round to a door rather than through a wall.** With `protect_builds` off, a bot with an axe dug through
+  the wall of a house whose door was a few steps round the corner. Digging through what someone built now costs a
+  route about forty blocks of walking. With `protect_builds` on, as it is unless changed, the bot breaks no build.
+
 ### Fixed
 
 - **A new building that comes into view a piece at a time is noticed whole.** When a wall's upper rows were seen a moment
