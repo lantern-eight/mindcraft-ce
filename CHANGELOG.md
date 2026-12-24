@@ -84,6 +84,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   said: Speed, Slowness, Soul Speed and freezing did nothing to how it reckoned its own steps. Measured on a real server,
   Speed II now takes it 1.40 times as far, Slowness I 0.85 times and Soul Speed III on soul sand 1.6 times. Plain walking
   and sprinting are as they were.
+- **Soul sand and honey slow the bot on Java Edition as they slow a player,** unless it wears Soul Speed boots, and it
+  jumps half as high off honey. From 1.21 on it walked over them at full speed, which no player can.
 - **A mob the bot killed is no longer reported as lost.** The bot looked once a second at the mob it fought, so one
   that was off its screen at the last of those looks was told as "Lost sight of cow; it may still be alive", though the
   bot had seen it fall in between. It now counts as killed when the bot saw it lying there at any moment.

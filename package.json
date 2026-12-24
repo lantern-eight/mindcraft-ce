@@ -52,7 +52,7 @@
         "mineflayer-pathfinder": "$mineflayer-pathfinder",
         "minecraft-protocol": "github:lantern-eight/node-minecraft-protocol#v1.68.0-int.2",
         "prismarine-chunk": "github:lantern-eight/prismarine-chunk#v1.41.0-int.2",
-        "prismarine-physics": "github:lantern-eight/prismarine-physics#v1.11.1-int.5",
+        "prismarine-physics": "github:lantern-eight/prismarine-physics#v1.11.1-int.6",
         "prismarine-registry": "github:lantern-eight/prismarine-registry#v1.12.0-int.1",
         "prismarine-block": "github:lantern-eight/prismarine-block#v1.23.0-int.2",
         "bedrock-protocol": "github:lantern-eight/bedrock-protocol#v3.62.0-int.1",
