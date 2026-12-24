@@ -51,6 +51,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   route left to walk, the bot puts the block in by hand, against the first solid side of the hole. Under fair play a
   side out of its view can't be clicked, and every new try aimed at that same side while the water ran in. It now
   goes on to the next side until one is in view. Both editions.
+- **The bot no longer puts its crafting table or furnace where a mob is standing.** It looked for a free spot by the
+  blocks alone, and a server places no block into a body: with an animal beside the bot the craft failed now and then
+  with "Server refused to place crafting_table". Both editions.
 
 ## [3.2.0] - 2026-12-24
 
