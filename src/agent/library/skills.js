@@ -5907,7 +5907,8 @@ export async function goToSurface(bot) {
             spot = out;
             pit = true;
         }
-        // the same place again after a try that got no higher, or no higher for two tries: the way there is not getting anywhere
+        // the same place again after a try that got no higher, or no higher for two tries: the way there is not getting
+        // anywhere
         if ((stalled && last_spot?.equals(spot)) || stalled >= 2) {
             log(bot, `Could not reach the surface at ${spot}.`);
             return false;
