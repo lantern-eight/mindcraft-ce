@@ -7,28 +7,10 @@
 //
 // The rest of the memory code asks these questions and knows nothing about Minecraft's block list.
 
-// ---- Names from another edition of the game ----
-//
-// The names here are Java Edition's. Another edition names some of the same blocks differently (Bedrock
-// Edition's `wooden_door` is Java's `oak_door`) and describes their states with other properties. Its
-// module hands a translation to translateNamesWith, and each question below is then asked of the Java
-// name and properties. Memory itself keeps the names and properties of the game it plays, as the rest of
-// the bot sees them. A name or state the translation doesn't know is taken as it is, which is every one
-// a Java bot meets.
-let toJava = null;
-
-/**
- * Sets the translation into Java's names, or removes it with null. One bot runs per process, and it plays
- * one edition, so there is one translation at a time.
- * @param {((name: string, state?: object|null) => {name: string, state: object|null}|null)|null} translate
- *   gives the Java name (and, when a state is passed, the Java properties) or null when it has none
- */
-export function translateNamesWith(translate) {
-    toJava = translate;
-}
-
-const javaName = name => (name && toJava?.(name)?.name) || name;
-const javaBlock = (name, state) => (name && toJava?.(name, state)) || { name, state };
+// The names here are Java Edition's, and each question is asked of a block's Java name and properties
+// (edition/java_names.js), whichever edition the bot plays. Memory itself keeps the names and properties of the
+// game it plays, as the rest of the bot sees them.
+import { javaBlock, javaName } from '../edition/java_names.js';
 
 const CONTAINERS = new Set(['chest', 'trapped_chest', 'ender_chest', 'barrel', 'hopper', 'dropper', 'dispenser',
     'furnace', 'blast_furnace', 'smoker', 'brewing_stand', 'crafter', 'chiseled_bookshelf', 'decorated_pot']);

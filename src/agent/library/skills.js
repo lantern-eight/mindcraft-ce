@@ -3,7 +3,7 @@ import * as world from "./world.js";
 import { worldQueries } from './world_queries.js';
 import { followKnownWay, keepToWay } from './travel_guide.js';
 import { shapeForTrip } from './trip_way.js';
-import { fairLegsOf } from '../legs/fair_legs.js';
+import { fairLegsOf } from '../legs/points.js';
 import { fillOrder } from './fill_order.js';
 import { walkWith, walkHandlesStuck, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
@@ -2744,12 +2744,21 @@ export async function discard(bot, itemName, num=-1) {
      **/
     let discarded = 0;
     while (true) {
-        const { item, equipmentDestination } = findInventoryOrEquipmentItem(bot, itemName);
+        const { item } = findInventoryOrEquipmentItem(bot, itemName);
         if (!item) {
             break;
         }
         let to_discard = num === -1 ? item.count : Math.min(num - discarded, item.count);
-        await editionOf(bot.registry).throwStack(bot, item, to_discard, equipmentDestination);
+        await bot.transfer({
+            window: bot.inventory,
+            itemType: item.type,
+            metadata: item.metadata,
+            nbt: item.nbt,
+            count: to_discard,
+            sourceStart: item.slot,
+            sourceEnd: item.slot + 1,
+            destStart: -999
+        });
         discarded += to_discard;
         if (num !== -1 && discarded >= num) {
             break;

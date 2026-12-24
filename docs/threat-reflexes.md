@@ -720,8 +720,8 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 | `danger_watch.js` | Notes zones from what the bot sees, hears and feels, once a second and as each sound arrives |
 
 Outside the folder: `src/agent/action_hold.js` (the hold), `src/agent/library/path_verdicts.js` (the kept
-path verdicts), `src/agent/library/place_costs.js` (the prices on places that every route search pays, which
-other features can put prices on too), the `isFusing`, `isAiming`, `isAggressive`, `onHurt`, `meleeOf` and `survivalReach` questions in the edition seam, `isDrawing`, `shotBeatMs` and `raiseShield` for the shield, `airOf` and `frostOf` for the air and the frost a player sees, and
+path verdicts), `src/agent/library/route_search.js` (`addPlaceCosts`: the prices on places that every route search pays,
+which other features can put prices on too), the `isFusing`, `isAiming`, `isAggressive`, `onHurt`, `meleeOf` and `survivalReach` questions in the edition seam, `isDrawing`, `shotBeatMs` and `raiseShield` for the shield, `airOf` and `frostOf` for the air and the frost a player sees, and
 perception's `onHeard` listener (`src/agent/perception/perception.js`), which passes a sound on with what
 `heard()` gives and never its position.
 

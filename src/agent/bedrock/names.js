@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: CC0-1.0
-// Bedrock's names for blocks and their states, in Java Edition's terms, for world memory's kinds.js.
+// Bedrock's names for blocks and their states, in Java Edition's terms, for code that goes by a block's name alone.
 //
-// kinds.js decides what a block is (a door, a bed, a crop that is ripe) from Java's names and properties.
+// World memory's kinds.js, say, decides what a block is (a door, a bed, a crop that is ripe) from Java's names and properties.
 // Bedrock names some blocks differently (`wooden_door`, `bed`, `mob_spawner`, `beetroot`) and describes
 // every state with other properties (a door's top half is `upper_block_bit=1`, a crop's age is `growth`).
 // World memory keeps Bedrock's names, which are the ones the rest of a Bedrock bot uses; this only answers
-// kinds.js, which is handed the translation when a Bedrock bot starts (connect.js).
+// `javaName` and `javaBlock` (edition/java_names.js), which are handed the translation when a Bedrock bot starts
+// (connect.js).
 //
 // The game data has a table from every Bedrock block state to the Java state it stands for. That table
 // fills in what Bedrock doesn't say: every Bedrock bed comes out black, since its color is kept elsewhere,
 // and every Bedrock chest comes out as the right half of a double chest, since Bedrock pairs chests
 // elsewhere too. Taken at its word, memory would pair every chest with a neighbour that isn't there. So a
 // Java property that comes out the same for every state of a Bedrock block is left out: it was filled in,
-// not translated. The name still says what kind of thing the block is, which is all kinds.js reads it for.
+// not translated. The name still says what kind of thing the block is, which is all it is read for.
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -36,7 +37,7 @@ const valueText = value => (typeof value === 'boolean' ? (value ? '1' : '0') : S
 const stateKey = (name, props) => `${name}[${Object.keys(props).sort().map(key => `${key}=${valueText(props[key])}`).join(',')}]`;
 
 /**
- * The translation for kinds.js (see translateNamesWith there), built from a table of Bedrock states to
+ * The translation for `translateNamesWith` (edition/java_names.js), built from a table of Bedrock states to
  * Java states as the game data has it.
  *
  * @param {Object<string, string>} table - Bedrock state -> Java state, both written "minecraft:name[a=1,b=x]"

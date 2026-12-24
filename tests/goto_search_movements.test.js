@@ -11,7 +11,7 @@ import { goToGoal, goToPosition } from '../src/agent/library/skills.js';
 import { NO_BUDGETS } from './helpers/fixture_world.js';
 import { createPerception } from '../src/agent/perception/perception.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
-import { installFairLegs } from '../src/agent/legs/fair_legs.js';
+import { putOnLegs } from './helpers/legs.js';
 
 // A bot on open ground whose searches answer with `answers`, one per search, in order. It records the
 // Movements it was told to walk with, and whether it set off.
@@ -112,7 +112,7 @@ test('with this fork\'s legs, a deep goal is walked to first: no quick look and 
     });
     const policy = resolvePolicy({ fair_play: 'custom', fair_play_custom: { fov_degrees: 360 } });
     const perception = createPerception({ bot, rules: policy, ...NO_BUDGETS });
-    const legs = installFairLegs(bot, { getPerception: () => perception, checkEveryMs: 0 });
+    const legs = putOnLegs(bot, { getPerception: () => perception, checkEveryMs: 0 });
     try {
         await goToPosition(bot, 2, 0, 0, 1);
         // goToPosition's quick look is the one search given a second and a half
@@ -120,6 +120,6 @@ test('with this fork\'s legs, a deep goal is walked to first: no quick look and 
         assert.ok(walks.length > 0, 'it walked');
         assert.doesNotMatch(bot.output, /digging down toward it in steps|dives too far/);
     } finally {
-        legs?.uninstall?.();
+        legs.stop();
     }
 });

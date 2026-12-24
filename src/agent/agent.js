@@ -23,7 +23,8 @@ import { listModules, startModules, endModules, endModulesNow } from './modules.
 import { readByModel } from './turn/result.js';
 import { pushPositionIfMoved } from './topography/service.js';
 import { Feed } from './topography/feed.js';
-import { mapSourceFor } from './memory/index.js';
+import { chunkSourceFor } from './topography/chunk_source.js';
+import { savedPlacesOf } from './points.js';
 import { offerMessage, sayReply, takeTurn } from './turn/message.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
@@ -47,7 +48,8 @@ export class Agent {
     legacyTurns = 0;
     legacyStoppedBefore = 0;
     // Where Cartography's map feed takes its chunks from (the `source` option in topography/feed.js).
-    // Set before start(); null keeps the default, the columns the server has sent the bot.
+    // Set before start(); null keeps the default, the columns the server has sent the bot. Used only where the
+    // map may be sent more than the bot has seen (topography/chunk_source.js).
     feedSource = null;
     // How many model calls are running for this agent's conversation; getStatus says 'thinking' while any is.
     prompting = 0;
@@ -108,13 +110,7 @@ export class Agent {
         this.bot = initBot(this.name);
         this.bot.on('mining_progress', ({message}) => this.actions.reportProgress(message));
         this.actions.attachSkillProgress(this.bot);
-        // The feed owns the chunk events and the seen ledger (see topography/feed.js).
-        // Fork hook (docs/core-hooks.md, 46): under fair play the feed's chunks come from world memory (memory/map_feed.js).
-        this.feedSource = mapSourceFor(this);
-        this.feed = new Feed(this, { source: this.feedSource });
-        this.seen = this.feed.seen;
-        try { this.feed.attach(this.bot); } catch (e) { console.warn('[topography] chunk feed:', e?.message || e); }
-        
+
         // Bind events
         this.bot.once('kicked', (reason) => this.onDisconnect('Kicked', reason));
         this.bot.once('end', (reason) => this.onDisconnect('Disconnected', reason));
@@ -131,6 +127,13 @@ export class Agent {
         // that fails to set up throws, and the agent does not start without it.
         startModules(this, modules);
         this.endModulesOnExit();
+
+        // The feed owns the chunk events and the seen ledger (see topography/feed.js). It is made once the modules
+        // are set up, since they say which chunks the map may be sent, and in the same tick, so it misses none.
+        // Fork hook (docs/core-hooks.md, 46).
+        this.feed = new Feed(this, { source: chunkSourceFor(this) });
+        this.seen = this.feed.seen;
+        try { this.feed.attach(this.bot); } catch (e) { console.warn('[topography] chunk feed:', e?.message || e); }
 
         this.bot.on('login', () => {
             console.log(this.name, 'logged in!');
@@ -734,7 +737,7 @@ export class Agent {
             if (jsonMsg.translate && jsonMsg.translate.startsWith('death') && message.startsWith(this.name)) {
                 console.log('Agent died: ', message);
                 let death_pos = this.bot.entity.position;
-                this.memory_bank.rememberPlace('last_death_position', death_pos.x, death_pos.y, death_pos.z);
+                savedPlacesOf(this).rememberPlace('last_death_position', death_pos.x, death_pos.y, death_pos.z);
                 // a death can end the process before the next save: keep the place now
                 try { await this.history.save(); }
                 catch (error) { console.error('Error saving history after death:', error); }

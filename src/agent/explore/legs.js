@@ -12,7 +12,7 @@ import { lookBeforeSearch } from '../library/search_look.js';
 import { keepMovements } from '../action_context.js';
 import { newGroundAlong } from './heading.js';
 import { LEG } from './explorer.js';
-import { fairLegsOf } from '../legs/fair_legs.js';
+import { fairLegsOf } from '../legs/points.js';
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 

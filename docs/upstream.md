@@ -21,6 +21,7 @@ it holds the fix and nothing else. #289 is not a fix: it moves a part of Mindcra
 | [#290](https://github.com/mindcraft-ce/mindcraft-ce/pull/290) | A player's plain "stop" ends a `!goal` too: the bot said "Stopped." and went back to it seconds later |
 | [#291](https://github.com/mindcraft-ce/mindcraft-ce/pull/291) | A parched is an archer: the bot raised no shield as one took aim, and fought it as it would a zombie |
 | [#292](https://github.com/mindcraft-ce/mindcraft-ce/pull/292) | A fight for a mob that was behind the bot goes for the mob itself once it is in view, not for the spot where it was last seen |
+| [#296](https://github.com/mindcraft-ce/mindcraft-ce/pull/296) | A single hit goes by whether the mob is within reach after the walk to it: one that came to the bot while its walk failed was not hit, and one that had walked off was swung at from any distance |
 
 ## Libraries
 

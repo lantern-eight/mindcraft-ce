@@ -1,6 +1,7 @@
 import { writeFileSync, readFileSync, mkdirSync, existsSync, renameSync } from 'fs';
 import settings from './settings.js';
 import { selfPrompterOf } from './self_prompting/points.js';
+import { savedPlacesOf } from './points.js';
 import { Facts } from '../utils/facts.js';
 
 
@@ -151,7 +152,7 @@ export class History {
                 self_prompting_state: selfPrompterOf(this.agent).state,
                 self_prompt: selfPrompterOf(this.agent).isStopped() ? null : selfPrompterOf(this.agent).prompt,
                 last_sender: this.agent.last_sender,
-                saved_places: this.agent.memory_bank?.getJson?.(),
+                saved_places: savedPlacesOf(this.agent)?.getJson?.(),
                 agent_system: this.agent.agentSystem?.snapshot()
             };
             const temporary = `${this.memory_fp}.${process.pid}.tmp`;
@@ -175,7 +176,7 @@ export class History {
             this.memory = typeof data.memory === 'string' ? data.memory : '';
             this.turns = Array.isArray(data.turns) ? data.turns.filter(t => t && ['system','user','assistant'].includes(t.role) && typeof t.content === 'string') : [];
             if (data.saved_places && typeof data.saved_places === 'object' && !Array.isArray(data.saved_places))
-                this.agent.memory_bank?.loadJson?.(data.saved_places);
+                savedPlacesOf(this.agent)?.loadJson?.(data.saved_places);
             this.agent.agentSystem?.restore(data.agent_system, this.getHistory());
             console.log('Loaded memory:', this.memory);
             return data;

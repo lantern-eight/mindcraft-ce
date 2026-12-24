@@ -64,7 +64,8 @@ export async function handOver(bot, name, player, count, { walk = goToPlayer, lo
             const stack = bot.inventory.items().find(item => item.name === name);
             if (!stack) break;
             const n = Math.min(left, stack.count);
-            await bot.toss(stack.type, null, n);
+            // A throw the server refuses is an error; what left the inventory by then is what counts.
+            try { await bot.toss(stack.type, null, n); } catch { break; }
             left -= n;
         }
         const thrown = Math.max(0, before - countOf(bot, name));

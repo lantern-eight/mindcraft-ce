@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import Vec3 from 'vec3';
 import { routedTravel, routeOrNull, shouldRoute, fetchRoute, handbackLimits, HANDBACK, WAYPOINT_REACHED, MAX_CONSECUTIVE_FAILS } from '../src/agent/library/route_travel.js';
+import { ROUTE_MEMORY } from '../src/agent/library/points.js';
+import { answer } from './helpers/slots.js';
 import settings from '../src/agent/settings.js';
 
 // Topography is off by default; these tests exercise it switched on.
@@ -27,7 +29,9 @@ function makeBot({ x = 0, z = 0, loaded = false, health = 20, food = 20, time = 
 function makeAgent(opts = {}) {
     const { profile = {}, memory = undefined, ...botOpts } = opts;
     const bot = makeBot(botOpts);
-    return { name: 'Bot', bot, memory, prompter: { profile: { topography_routing: true, ...profile } } };
+    const agent = { name: 'Bot', bot, prompter: { profile: { topography_routing: true, ...profile } } };
+    if (memory) answer(agent, ROUTE_MEMORY, { placesNear: () => [], ...memory });
+    return agent;
 }
 
 /** Plans from the bot's current position straight at the target in steps; every call is recorded. */
@@ -275,6 +279,25 @@ test('hand back: entering a known place not recently visited; a recently visited
     const bridgePlace = [{ name: 'bridge near (10,0)', x: 120, z: 0, visited: false, lastVisitTs: null }];
     r = await handBackScenario({}, () => ({ nearbyPlaces: placesAt(bridgePlace) }));
     assert.equal(r.result.status, 'ok'); // a bridge we recorded ourselves never stops the trip
+});
+
+test('the known places are asked of the ROUTE_MEMORY slot, which is also told how the trip ended', async () => {
+    const trip = async memory => {
+        const agent = makeAgent({ memory });
+        const { nearbyPlaces: _, ...deps } = makeDeps(agent, { fetchRoute: stepRoute(), now: () => 10 * 3600 * 1000 });
+        return await run(agent, { x: 300, y: 70, z: 0 }, deps);
+    };
+    const asked = [], told = [];
+    const oak = placesAt([{ name: 'Oak Hollow', x: 120, z: 0, visited: true, lastVisitTs: 1 }]);
+    const result = await trip({
+        enabled: true, logExperience: text => told.push(text),
+        placesNear: (x, z, radius) => { asked.push(radius); return oak(null, { x, z }, radius); },
+    });
+    assertHandBack(result, 'handback', /entering Oak Hollow/);
+    assert.ok(asked.length > 0 && asked.every(radius => radius === HANDBACK.placeRadius));
+    assert.equal(told.length, 1);
+    assert.match(told[0], /stopped: you are entering Oak Hollow/);
+    assert.equal((await trip(undefined)).status, 'ok', 'with no answer no place stops the trip');
 });
 
 test('a place the trip set out from, or is going to, never hands it back', async () => {

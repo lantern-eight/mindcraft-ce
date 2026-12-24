@@ -219,7 +219,7 @@ No code was copied for these. They are credited because the work builds on them.
 - **Remembering where danger was met, and pricing those places into routes so that only going deeper costs
   and the bot can always walk out** come from the danger zones in the
   [`LarsHamb/mindcraft-ce`](https://github.com/LarsHamb/mindcraft-ce) fork (`library/danger.js`). Used by
-  `src/agent/reflexes/danger_zones.js` and `src/agent/library/place_costs.js`.
+  `src/agent/reflexes/danger_zones.js` and `src/agent/library/route_search.js`.
 - **Never looking at an enderman's head** comes from the enderman gaze mode in the
   [`LarsHamb/mindcraft-ce`](https://github.com/LarsHamb/mindcraft-ce) fork. Used by `src/agent/reflexes/gaze.js`.
 - **Keeping whether a mob can be walked to for a few seconds, and leaving alone a mob the bot gave up on**
@@ -271,7 +271,7 @@ No code was copied for these. They are credited because the work builds on them.
   natural ground, a tree told by its trunk running up into grown leaves with nothing a builder would put
   against it, and enforcing them through the pathfinder's `safeToBreak` on the class** come from the
   protection rule in the [`nengoxx/mindcraft`](https://github.com/nengoxx/mindcraft) fork (`src/agent/work/protect.js`
-  and `src/agent/work/data/natural_blocks.json`, MIT). The list of block names in `src/agent/neighbor/natural.js`
+  and `src/agent/work/data/natural_blocks.json`, MIT). The list of block names in `src/agent/library/natural_blocks.js`
   starts from that list, with the Nether and the End added; the code is written afresh. Used by
   `src/agent/neighbor/`.
 - **A player letting the bot break exact protected blocks, one cell at a time and only for a short while**
@@ -358,17 +358,17 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/self_prompting/` (all files but `commands.js`, Mindcraft-CE's `!goal` and `!endGoal` moved there from `src/agent/commands/actions.js`, which is MIT)
 - `src/agent/tick_reflexes/` (all files but `reflexes.js`, Mindcraft-CE's file of that name moved there from `src/agent/`, which is MIT), `src/utils/bot_watches.js`
 - `src/agent/corridor/` (all files)
-- `src/agent/framework/` (all files), `src/agent/modules.js`, `src/agent/body/` (all files), `src/agent/action/` (all files), `src/agent/turn/` (all files), `src/agent/tick/` (all files), `src/agent/commands/points.js`, `src/models/points.js`, `src/models/model_call.js`, `src/utils/facts.js`
+- `src/agent/framework/` (all files), `src/agent/modules.js`, `src/agent/points.js`, `src/agent/topography/points.js`, `src/agent/topography/chunk_source.js`, `src/agent/body/` (all files), `src/agent/action/` (all files), `src/agent/turn/` (all files), `src/agent/tick/` (all files), `src/agent/commands/points.js`, `src/models/points.js`, `src/models/model_call.js`, `src/utils/facts.js`
 - `src/agent/farming/` (all files but `visit_order.js`, which is MIT: see "Code Ported From Other Forks")
 - `src/agent/library/points.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
   `src/agent/library/look_first.js`, `src/agent/library/path_verdicts.js`,
-  `src/agent/library/place_costs.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/left_alone.js`, `src/agent/library/mob_rule.js`, `src/agent/library/chest_rule.js`,
+  `src/agent/library/route_search.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/left_alone.js`, `src/agent/library/mob_rule.js`, `src/agent/library/chest_rule.js`,
   `src/agent/library/drop_look.js`,
   `src/agent/library/place_clear.js`, `src/agent/library/place_in_hand.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`, `src/agent/library/use_on_spot.js`, `src/agent/library/fill_order.js`,
   `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`, `src/models/deepinfra.js`,
-  `src/agent/library/brittle_ice.js`, `src/agent/library/icicles.js`, `src/agent/library/no_ground.js`, `src/mindcraft/edition_settings.js`,
+  `src/agent/library/brittle_ice.js`, `src/agent/library/icicles.js`, `src/agent/library/icicle_falls.js`, `src/agent/library/natural_blocks.js`, `src/agent/library/no_ground.js`, `src/mindcraft/edition_settings.js`,
   `src/mindcraft/server_version.js`
-- `.github/release_notes.js`, `.github/workflows/release.yml`, `tests/release_notes.test.js`, `tests/tracked_paths.test.js`, `tests/vllm_key.test.js`, `tests/gym_report.test.js`
+- `.github/release_notes.js`, `.github/workflows/release.yml`, `tests/release_notes.test.js`, `tests/tracked_paths.test.js`, `tests/vllm_key.test.js`, `tests/gym_report.test.js`, `tests/icicle_falls.test.js`, `tests/route_search.test.js`
 - `patches/apply.js`
 - `tests/fairplay/*.test.js`, `tests/perception/*.test.js`, `tests/legs/*.test.js`, `tests/memory/*.test.js`, `tests/scope/*.test.js`, `tests/framework/*.test.js`, `tests/body/*.test.js`, `tests/action/*.test.js`, `tests/turn/*.test.js`, `tests/training/*.test.js`, `tests/storage/*.test.js` (but `tests/storage/storage_keep_plan.test.js`, which is MIT), `tests/reflexes/*.test.js`, `tests/neighbor/*.test.js`, `tests/explore/*.test.js`, `tests/farming/*.test.js`, `tests/recovery/*.test.js`, `tests/toolcare/*.test.js`, `tests/trips/*.test.js`, `tests/corridor/*.test.js`, `tests/self_prompting/*.test.js`, `tests/smelting/*.test.js`, `tests/edition/edition.test.js`, `tests/edition/edition_metadata_lint.test.js`, `tests/edition/edition_food_lint.test.js`,
   `tests/world_queries.test.js`, `tests/world_free_space.test.js`, `tests/world_unknown_block.test.js`, `tests/model_points.test.js`, `tests/agent_facts.test.js`,

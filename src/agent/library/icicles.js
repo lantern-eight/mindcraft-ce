@@ -2,7 +2,7 @@
 // The bot's lights and an ice cave's icicles.
 //
 // A hanging icicle breaks off and falls once a light reaches 5 in its own cell, and a falling icicle can kill
-// (the rule and its numbers: src/agent/legs/icicle_falls.js). So the torch mode keeps its torch away from
+// (the rule and its numbers: icicle_falls.js). So the torch mode keeps its torch away from
 // icicles it would bring down (world.shouldPlaceTorch), a light the bot is told to place is placed and the bot
 // says what it did (skills.placeBlock), and a bot with nothing to do steps out from under an icicle that a
 // light has lit (the self_preservation mode).
@@ -13,7 +13,7 @@
 import { Vec3 } from 'vec3';
 import { worldQueries } from './world_queries.js';
 import { editionOf } from '../edition/index.js';
-import { MELT_LIGHT, broughtDown, canFall } from '../legs/icicle_falls.js';
+import { MELT_LIGHT, broughtDown, canFall } from './icicle_falls.js';
 
 /** The light a block gives where it is set down, by the name of the block or of the item that places it. */
 export function lightOf(registry, name) {

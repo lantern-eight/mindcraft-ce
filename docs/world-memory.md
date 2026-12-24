@@ -280,17 +280,18 @@ a spawn or in a new dimension, memory round the bot is sent afresh. Cells the bo
 takes a column's ground to be the highest block seen in it, and knows nothing of a column the bot saw nothing of.
 The map's list of the chunks it may answer for holds the columns memory knows something of, while they are loaded
 round the bot. Memory is a chunk source for Mindcraft-CE's feed (`MemoryColumns`), which still does the queueing,
-batching, retries and dimension handling. With
-fair play on and world memory off, nothing is sent at all. With fair play off, the map gets Mindcraft-CE's feed,
+batching, retries and dimension handling. It offers itself at the feed's own slot, `MAP_SOURCE`, and
+`chunkSourceFor` (`src/agent/topography/chunk_source.js`) decides when the feed takes it. With
+fair play on and world memory off, nobody answers and nothing is sent at all. With fair play off, the map gets Mindcraft-CE's feed,
 as it would without this fork, on Java Edition. That feed reads chunks in Java's shape only, so on Bedrock Edition
 the map is fed from world memory whatever fair play is set to, with block names put into Java's, which the map
-reads; there the map needs world memory on.
+reads; there the map needs world memory on, and gets nothing without it.
 
 The map's own `!mapRecall` tells what the ground was like at a spot. A spot asked of memory's `!recall` as
 `"x z"` is passed on to it whenever the map is on.
 
-A walk routed over the map (`docs/corridors.md`, "With the Map") asks memory three things, at `agent.memory`
-(`route_memory.js`): the named places near its way, to hand the trip back on coming to one the bot hasn't walked
+A walk routed over the map (`docs/corridors.md`, "With the Map") asks memory three things, at the `ROUTE_MEMORY` slot
+(`src/agent/library/points.js`, answered by `route_memory.js`): the named places near its way, to hand the trip back on coming to one the bot hasn't walked
 in for half an hour, or has only been told of; whether a bridge it walked across is a place yet, to name it
 "bridge near (x,z)" if not, unless it is part of a known place; and nothing more than a log line on how a trip
 that stopped short ended. A place's last visit is the last time the trail went through it. The place the trip
@@ -381,8 +382,8 @@ All of it lives in `src/agent/memory/`:
 | `index.js` | **What code outside the folder may use:** installing it, and the pieces a host can put together its own way |
 | `handle.js` | **What code outside the folder may ask at run time:** the questions on world memory's handle |
 | `points.js` | The slot the handle is answered at (`WORLD_MEMORY`), for the other modules to ask, and the slots where memory asks them |
-| `install.js` | Starts it for one agent, fair play on or off, and stands in for the saved-places bank |
-| `map_feed.js` | The map's feed under fair play: sends Cartography what memory holds ([The Map](#the-map)) |
+| `install.js` | Starts it for one agent, fair play on or off, and keeps the agent's saved places as places of its own |
+| `map_feed.js` | Memory as a chunk source for the map's feed: what Cartography is sent under fair play ([The Map](#the-map)) |
 | `route_memory.js` | What a walk routed over the map asks of memory: places on the way, bridges, how it ended ([The Map](#the-map)) |
 
 Which world and dimension the bot is in (`scope.js`), what a Java world is called (`java_world_name.js`), and the folder per world with its atomic writes and
@@ -397,9 +398,9 @@ and the real ones wrap the pathfinder.
 **Staying apart from the game.** The store keeps names, positions and times, never the game's numbers for
 blocks, states or items, which change with every game version. A world saved under one version loads
 under the next; a block name the new version dropped simply never matches. When a game update does need
-a tweak, `kinds.js` is where it goes. Its names are Java Edition's; another edition of the game hands it
-a translation of its own names (`translateNamesWith`), while memory keeps the names the game in play
-uses. Which two blocks make one double chest is read from the state where the game keeps it there, and
+a tweak, `kinds.js` is where it goes. Its names are Java Edition's; it asks the
+[edition seam](edition-seam.md) for a block's Java name (`java_names.js`), while memory keeps the names the game in
+play uses. Which two blocks make one double chest is read from the state where the game keeps it there, and
 otherwise asked of the [edition seam](edition-seam.md) (`otherHalfOf`), so a double chest is one thing
 either way. What a sign says is asked of the seam too (`signSidesOf`): each edition keeps it in a block
 entity of its own shape.
@@ -409,14 +410,17 @@ recorder does the looking around. Route planning asks perception in turn, so the
 over remembered blocks, and over the air the bot has looked through (`seenOpen` in `cells.js`): over ground it
 looked down on, up to the height its eye was at, and under a roof it looked up at, down to its eye. Only as
 far as the eye: in a tunnel the bot sees the floor and the roof from the height it stands at, and the rock
-over and under the tunnel is no more open for that. Saved places are swapped in through a stand-in with the same
-calls as the place bank. Travel has one line added: before it plans a walk, it asks a guide whether the
+over and under the tunnel is no more open for that. Memory answers the agent's `SAVED_PLACES` slot
+(`src/agent/points.js`) with the same calls as the agent's own place bank, and writes each name to that bank too, so
+turning world memory off loses none. Travel has one line added: before it plans a walk, it asks a guide whether the
 bot knows a way, and the navigator is that guide: memory answers travel's `TRAVEL_GUIDE` slot with it. See
 [`core-hooks.md`](core-hooks.md).
 
 **Standing by itself.** World memory imports its own files, what it is built on (perception, the edition seam,
 `src/agent/scope/`) and the Mindcraft-CE files it plugs into (the settings, the command list, the skills,
-Cartography's feed and commands), and nothing else of this fork. What it uses of this fork's other modules it
+Cartography's commands), and nothing else of this fork. What it does for the rest of the agent it answers at slots
+of theirs: saved places (`SAVED_PLACES`), what a routed trip asks (`ROUTE_MEMORY`), the map's chunks (`MAP_SOURCE`),
+the way it knows (`TRAVEL_GUIDE`) and what the bot perceives (`PERCEPTION`). What it uses of this fork's other modules it
 asks at **slots of its own** (`points.js`, [framework.md](framework.md)), which those modules answer. Each has a
 fallback, which is what memory does when nobody answers:
 
@@ -465,7 +469,6 @@ holds nothing else:
 | `perception`, `navigator`, `scope` | Memory's perception, the navigator (null without the pathfinder), and the world and dimension |
 | `rules` | The rules of sight memory records under |
 | `withNotes(result)` | A result's words with any change the bot noticed along the way added, once each. Memory adds them to the result the model reads (the `result` pipeline, [framework.md](framework.md#pipelines)) |
-| `onPerception(listener)` | Calls `listener` with each perception memory opens (one per world and dimension) and the one open now; returns a function that stops it |
 | `save({budgetMs})` | Saves what changed, the cells within `budgetMs`; memory saves on a timer and when the bot leaves, so this is for a host that needs it sooner |
 
 **Tests.** `tests/memory/*.test.js` cover each layer and the recorder on hand-built worlds.

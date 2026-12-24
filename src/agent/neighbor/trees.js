@@ -18,7 +18,7 @@
 // whose top the bot hasn't seen, is taken for a tree too: from the foot of a tree, through a player's
 // screen, the canopy is out of sight. A "not a tree" is kept only a few seconds, since the bot may yet see
 // more of it.
-import { besideTrees, isCanopy, isEmpty } from './natural.js';
+import { besideTrees, isCanopy, isEmpty } from '../library/natural_blocks.js';
 
 const MAX_LOGS = 160;        // a giant 2x2 spruce or jungle tree, branches included, stays under this
 const MIN_LEAVES = 3;        // leaves touching the trunk before it counts as having a canopy

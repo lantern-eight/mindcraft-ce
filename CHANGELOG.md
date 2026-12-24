@@ -9,6 +9,38 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-24
+
+What this fork's own features still did outside the framework is on it now. World memory, route planning, good neighbor,
+stuck recovery and the threat reflexes reach the agent, the bot and the pathfinder only through points, which
+[`docs/framework.md`](docs/framework.md) lists. For someone running the bot nothing changes but one thing on Bedrock
+Edition: what it wears can be thrown away with a full bag. It is built on Mindcraft-CE's commit `d47d7429`, as 3.1.0 is.
+
+### Changed
+
+- **For code built on this fork: world memory attaches through the framework alone.** Saved places are asked for with
+  `savedPlacesOf(agent)` (`src/agent/points.js`). `agent.memory_bank` is now always the agent's own bank, which still
+  gets every name. What a trip routed over the map asks of memory is the slot `ROUTE_MEMORY`, where it was
+  `agent.memory`. `mapSourceFor` and `feedFor` are gone: `chunkSourceFor(agent)`
+  (`src/agent/topography/chunk_source.js`) says which chunks a map feed is made on, and a module answers `MAP_SOURCE` to
+  supply them. World memory's handle no longer has `onPerception`: ask the `PERCEPTION` slot.
+  ([`docs/framework.md`](docs/framework.md))
+- **For code built on this fork: more of what the features reached round the framework for is a point of it.** What the
+  pathfinder asks as it plans a route is asked at `src/agent/library/route_search.js`, which replaces `place_costs.js`:
+  `addPlaceCosts` takes a module's `ctx`, and no module patches the pathfinder's class. The bot's legs are asked for with
+  `fairLegsOf(bot)` from `src/agent/legs/points.js`. A chest window's `withdraw` and `deposit` are pipelines.
+  `agent.routing` and `agent.threatReflexes` are gone: `routingOf(agent)` (`src/agent/corridor/install.js`) and the
+  module's handle hold what they did. ([`docs/framework.md`](docs/framework.md))
+
+### Fixed
+
+- **On Bedrock Edition a worn thing is thrown away straight from where it is worn,** with `!discard` or handed to a player:
+  it no longer needs a free slot in the bag to be taken off into first. The fix is in the mineflayer fork
+  (`v4.39.0-int.10`), where moving an item out of the window now throws it as it does on Java, so `throwStack` is gone from
+  the edition seam.
+- **On Bedrock Edition a throw the server refuses is known to have failed.** It was taken for done, though the item was
+  still in the bag.
+
 ## [3.1.0] - 2026-12-23
 
 Mindcraft-CE's changes through its commit `d47d7429`, which this release is built on. It has taken this fork's framework (#263), so the kernel, world
@@ -4267,7 +4299,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.1.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.2.0...HEAD
+[3.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.4.0...v3.0.0
 [2.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.3.0...v2.4.0

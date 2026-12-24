@@ -27,7 +27,7 @@ async function forkModule(file) {
 const edition = await forkModule('../../src/agent/edition/index.js');
 const stretches = await forkModule('../../src/agent/legs/stretches.js');
 const corridorWalker = await forkModule('../../src/agent/corridor/walker.js');
-const fairLegs = await forkModule('../../src/agent/legs/fair_legs.js');
+const fairLegs = await forkModule('../../src/agent/legs/points.js');
 const memoryHandle = await forkModule('../../src/agent/memory/handle.js');
 // World memory's store and recorder for an agent, where the checkout has world memory. The code measured can be an
 // older ref of this fork (--code-java=), whose handle still holds them as its plain `memory` and `recorder`.
@@ -206,7 +206,7 @@ export function standInAgent(name, bot, { ActionManager, MemoryBank }) {
 
 /**
  * Installs a contender on a joined bot, and starts its update loop (the modes, and the map's position updates).
- * "Together" feeds the map from world memory, with the agent's own feed (src/agent/memory/map_feed.js). On Bedrock
+ * "Together" feeds the map from world memory, with the agent's own feed (src/agent/topography/chunk_source.js). On Bedrock
  * (`bedrock` true) "theirs" is fed by a stand-in: Mindcraft-CE's chunk feed reads Java's chunks only
  * (tests/helpers/loaded_feed.js says why). `reflexes` false leaves this fork's threat reflexes out.
  * @returns {{ handle, feedStats: () => object|undefined, travelOnce: (to: number[]) => Promise, mapCaughtUp: () => Promise, stop: () => void }}
@@ -243,8 +243,9 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
     }
     if (contender === 'together') {
         // The agent's own feed under fair play: the map is told what world memory holds.
-        const { feedFor } = await import('../../src/agent/memory/map_feed.js');
-        feed = feedFor(agent, { getMemory: () => storeOf(agent) });
+        const { Feed } = await import('../../src/agent/topography/feed.js');
+        const { chunkSourceFor } = await import('../../src/agent/topography/chunk_source.js');
+        feed = new Feed(agent, { source: chunkSourceFor(agent) });
         feed.attach(bot);
     }
     bot.on('idle', () => { bot.clearControlStates(); bot.pathfinder.stop(); bot.modes.unPauseAll(); });

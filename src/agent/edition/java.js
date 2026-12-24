@@ -1082,22 +1082,4 @@ export const javaEdition = Object.freeze({
         await bot.clickWindow(to, 0, 0);
         if (window.selectedItem) await bot.clickWindow(from, 0, 0);
     },
-
-    /**
-     * Throws `count` of the stack in one slot of the bot's own inventory on the ground, one it wears or has in its
-     * off-hand among them (`destination`, as `bot.equip` names it; null for a stack in the bag). On Java the bag's
-     * window holds those slots too, so either is picked up and clicked outside it.
-     */
-    async throwStack(bot, item, count, _destination = null) {
-        await bot.transfer({
-            window: bot.inventory,
-            itemType: item.type,
-            metadata: item.metadata,
-            nbt: item.nbt,
-            count,
-            sourceStart: item.slot,
-            sourceEnd: item.slot + 1,
-            destStart: -999,
-        });
-    },
 });

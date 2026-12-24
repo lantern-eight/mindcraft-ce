@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bedrockEdition } from '../../src/agent/bedrock/edition.js';
-import { bedrockSlotOf, containerSideOf, moveStack, planMove, stacksWith, throwStack } from '../../src/agent/bedrock/window_moves.js';
+import { bedrockSlotOf, containerSideOf, moveStack, planMove, stacksWith } from '../../src/agent/bedrock/window_moves.js';
 import { botHands } from '../../src/agent/storage/bot_hands.js';
 
 // ---- The other half of a double chest ----
@@ -154,20 +154,4 @@ test('chest sorting\'s hands on a Bedrock bot make each move as a request, not a
     await chest.settle();
     await chest.close();
     assert.deepEqual(requests.map(r => r.type_id), ['place', 'take']);
-});
-
-test('a stack is thrown from the bag, and a thing worn is taken off into it first', async () => {
-    const slots = Array(46).fill(null);
-    slots[9] = { name: 'iron_helmet', count: 1, slot: 9 };
-    slots[5] = { name: 'iron_helmet', count: 1, slot: 5 };
-    const thrown = [];
-    const bot = {
-        inventory: { slots, items: () => slots.slice(9, 45).filter(Boolean) },
-        unequip: destination => { assert.equal(destination, 'head'); slots[10] = { ...slots[5], slot: 10 }; slots[5] = null; return Promise.resolve(); },
-        tossStack: (item, count) => { thrown.push([item.slot, count]); slots[item.slot] = null; return Promise.resolve(); },
-    };
-    await throwStack(bot, slots[5], 1, 'head');
-    assert.deepEqual(thrown, [[10, 1]], 'the one taken off, not the one that was in the bag');
-    await throwStack(bot, slots[9], 1);
-    assert.deepEqual(thrown, [[10, 1], [9, 1]]);
 });

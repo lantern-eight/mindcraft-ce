@@ -3,13 +3,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
 import zlib from 'node:zlib';
 import { Feed } from '../../src/agent/topography/feed.js';
 import { SeenReporter } from '../../src/agent/topography/seen.js';
 import { LoadedColumns } from '../../src/agent/topography/loaded_columns.js';
-import { MemoryColumns, feedFor } from '../../src/agent/memory/map_feed.js';
+import { NO_CHUNKS, chunkSourceFor } from '../../src/agent/topography/chunk_source.js';
+import { MAP_SOURCE } from '../../src/agent/topography/points.js';
+import { SIGHT_RULES } from '../../src/agent/perception/points.js';
+import { runTogether } from '../../src/agent/framework/index.js';
+import fairPlay from '../../src/agent/fairplay/index.js';
+import worldMemory, { MemoryColumns } from '../../src/agent/memory/index.js';
 import { openMemory } from '../../src/agent/memory/store.js';
-import { STORE } from '../../src/agent/memory/handle.js';
+import { recorderOf } from '../../src/agent/memory/handle.js';
+import { initModes } from '../../src/agent/modes.js';
+import { answer } from '../helpers/slots.js';
+import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
+import { localImportsOf } from '../helpers/local_imports.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
 const settle = (ms = 5) => new Promise(resolve => setTimeout(resolve, ms));
@@ -38,46 +48,139 @@ function cellsOf(section) {
     return (x, y, z) => section.palette[data.readUInt16LE(2 * ((y & 15) * 256 + (z & 15) * 16 + (x & 15)))];
 }
 
-function setUp({ memory = true } = {}) {
+/** A map service that only writes down what it is sent. */
+function listeningMap() {
     const calls = [];
     const fetchImpl = async (url, init) => {
         const raw = init.headers?.['Content-Encoding'] === 'gzip' ? zlib.gunzipSync(init.body) : init.body;
         calls.push({ url, body: JSON.parse(String(raw)) });
         return { ok: true };
     };
-    const clock = { now: 100_000 };
-    const agent = { name: 'Mapper', prompter: { profile: { cartography_enabled: true, fair_play: 'strict' } } };
-    const opened = memory ? openMemory({ baseDir: tempDir('map-feed-'), scope: 'world:m/overworld' }) : null;
-    agent.worldMemory = { [STORE]: opened };
+    return { calls, fetchImpl };
+}
+
+/** The feed an agent makes, once its modules are set up, on a map that writes down what it is sent. */
+function feedOf(agent, { calls, fetchImpl } = listeningMap(), options = {}) {
     const seen = new SeenReporter(agent, { intervalMs: 600000, resyncMs: 0, fetchImpl });
-    const feed = feedFor(agent, { fetchImpl, now: () => clock.now, seen });
+    return { feed: new Feed(agent, { ...options, fetchImpl, seen, source: chunkSourceFor(agent) }), seen, calls };
+}
+
+/** An agent under rules of sight, with a world memory filled by hand to feed the map from. */
+function setUp() {
+    const clock = { now: 100_000 };
     const bot = makeBot();
-    agent.bot = bot;
-    return { agent, bot, feed, seen, memory: opened, calls, clock };
+    const agent = { name: 'Mapper', bot, prompter: { profile: { cartography_enabled: true } } };
+    const open = { memory: openMemory({ baseDir: tempDir('map-feed-'), scope: 'world:m/overworld' }) };
+    answer(agent, SIGHT_RULES, {});
+    answer(agent, MAP_SOURCE, new MemoryColumns({ getMemory: () => open.memory }));
+    return { open, bot, memory: open.memory, clock, ...feedOf(agent, undefined, { now: () => clock.now }) };
 }
 
 const chunkPosts = calls => calls.filter(call => call.url.endsWith('/chunk_raw'));
 
-test('fair play off on Java keeps Mindcraft-CE\'s feed; on, the map is fed from memory', () => {
-    const off = feedFor({ name: 'a', prompter: { profile: { fair_play: 'off' } } });
-    assert.equal(off.constructor, Feed);
-    assert.ok(off.source instanceof LoadedColumns, 'the columns the server sent');
-    const on = feedFor({ name: 'b', prompter: { profile: { fair_play: 'strict' } } });
-    assert.equal(on.constructor, Feed);
-    assert.ok(on.source instanceof MemoryColumns);
+/** An agent with a bot in a world: a chest in the open on a stone floor, and diamonds under the floor. */
+function agentInWorld({ profile = {} } = {}) {
+    const w = fixtureWorld({ min: [-16, -4, -16], max: [16, 16, 16] });
+    w.fill('stone', [-16, -2, -16], [16, 0, 16]);
+    w.set('chest', 3, 1, 3);
+    w.set('diamond_ore', 2, -1, 2);
+    const bot = stubBot(w);
+    bot._client = new EventEmitter();
+    bot.game = { gameMode: 'survival', dimension: 'overworld', minY: -64, height: 384 };
+    bot.worldIdentity = 'map';
+    bot.chat = () => {};
+    bot.entity.onGround = true;
+    const agent = {
+        name: 'Mapped', bot, task: null, openChat: () => {},
+        prompter: { profile: { cartography_enabled: true, ...profile }, getInitModes: () => ({}) },
+        actions: { runAction: async () => ({ success: true, text: 'done', message: 'done' }) },
+    };
+    initModes(agent);
+    return agent;
+}
+
+/** Sets the modules up on the agent, in the order given, as its start does before the feed is made. */
+const setModulesUp = (agent, modules, config) => runTogether(modules, agent, {
+    config: { host: 'localhost', port: 1, fair_play: 'off', world_memory: false, ...config },
+    memoryDir: tempDir('map-modules-'), perceptionOptions: { ...NO_BUDGETS },
 });
 
-test('with fair play off, the agent\'s own source feeds the map; under fair play memory does all the same', () => {
-    const own = { watch: () => () => {}, columns: () => [], serialize: () => null };
-    const off = feedFor({ name: 'a', feedSource: own, prompter: { profile: { fair_play: 'off' } } });
-    assert.equal(off.source, own);
-    const on = feedFor({ name: 'b', feedSource: own, prompter: { profile: { fair_play: 'strict' } } });
-    assert.ok(on.source instanceof MemoryColumns);
+test('with fair play off on Java the map gets the chunks the server sent, or the agent\'s own source, world memory on or off', () => {
+    for (const world_memory of [false, true]) {
+        const agent = agentInWorld();
+        setModulesUp(agent, [fairPlay, worldMemory], { world_memory });
+        try {
+            assert.ok(chunkSourceFor(agent) instanceof LoadedColumns, `the columns the server sent (world_memory ${world_memory})`);
+            agent.feedSource = { watch: () => () => {}, columns: () => [], serialize: () => null };
+            assert.equal(chunkSourceFor(agent), agent.feedSource);
+        } finally { agent.bot.emit('end'); }
+    }
 });
 
-test('on Bedrock the map is fed from memory with fair play off too, as the stock feed reads only Java\'s chunks', () => {
-    const bedrock = feedFor({ name: 'c', prompter: { profile: { fair_play: 'off', minecraft_edition: 'bedrock' } } });
-    assert.ok(bedrock.source instanceof MemoryColumns);
+test('under fair play the map is fed from memory, whichever module is set up first and whatever source the agent has', () => {
+    for (const modules of [[fairPlay, worldMemory], [worldMemory, fairPlay]]) {
+        const agent = agentInWorld();
+        agent.feedSource = new LoadedColumns();
+        setModulesUp(agent, modules, { fair_play: 'strict', world_memory: true });
+        try { assert.ok(chunkSourceFor(agent) instanceof MemoryColumns, modules.map(module => module.name).join(', ')); }
+        finally { agent.bot.emit('end'); }
+    }
+});
+
+test('on Bedrock the map is fed from memory with fair play off too, as the stock source reads only Java\'s chunks', () => {
+    const agent = agentInWorld({ profile: { minecraft_edition: 'bedrock' } });
+    setModulesUp(agent, [fairPlay, worldMemory], { world_memory: true });
+    try { assert.ok(chunkSourceFor(agent) instanceof MemoryColumns); }
+    finally { agent.bot.emit('end'); }
+});
+
+// With nobody to say what the bot has seen, the map is told nothing: what the server sent is never the way out.
+for (const [what, profile, config] of [
+    ['under fair play', {}, { fair_play: 'strict' }],
+    ['on Bedrock with fair play off', { minecraft_edition: 'bedrock' }, {}],
+]) {
+    test(`with world memory off, nothing at all is sent ${what}`, async () => {
+        const agent = agentInWorld({ profile });
+        const { bot } = agent;
+        agent.feedSource = new LoadedColumns();
+        setModulesUp(agent, [fairPlay, worldMemory], config);
+        let rawReads = 0;
+        bot.world = { ...bot.world, getColumn: () => { rawReads++; return null; }, getColumns: () => { rawReads++; return [{ chunkX: 0, chunkZ: 0 }]; } };
+        const { feed, seen, calls } = feedOf(agent);
+        assert.equal(feed.source, NO_CHUNKS);
+        feed.attach(bot);
+        try {
+            bot.emit('chunkColumnLoad', { x: 0, z: 0 });
+            bot.emit('blockUpdate', { stateId: 1 }, { stateId: 2, position: { x: 2, y: -1, z: 2 } });
+            feed._resync();
+            await drain(feed);
+            await seen.flush();
+            assert.equal(chunkPosts(calls).length, 0);
+            assert.deepEqual(calls.flatMap(call => call.body.chunks ?? []), [], 'nor is the map told of a chunk the bot has loaded');
+            assert.equal(rawReads, 0, 'the server\'s chunks were never read');
+        } finally { bot.emit('end'); }
+    });
+}
+
+test('with fair play and world memory set up as at a start, the map is told what the bot saw and not what is buried', async () => {
+    const agent = agentInWorld();
+    setModulesUp(agent, [fairPlay, worldMemory], { fair_play: 'custom', fair_play_custom: { fov_degrees: 360 }, world_memory: true });
+    const { feed, calls } = feedOf(agent);
+    feed.attach(agent.bot);
+    try {
+        recorderOf(agent).tick({ budgetMs: Infinity });
+        feed.source.follow();
+        await drain(feed);
+        const names = new Set(chunkPosts(calls).flatMap(call => call.body.chunks).flatMap(chunk => chunk.sections).flatMap(section => section.palette));
+        assert.ok(names.has('minecraft:chest'), [...names].join(', '));
+        assert.ok(!names.has('minecraft:diamond_ore'), 'never seen, never told');
+    } finally { agent.bot.emit('end'); }
+});
+
+test('an agent makes its map feed once its modules are set up, and imports nothing of world memory', () => {
+    const agent = readFileSync('src/agent/agent.js', 'utf8');
+    assert.ok(agent.indexOf('startModules(this, modules)') < agent.indexOf('chunkSourceFor(this)'), 'before that no rules of sight are in force, and the server\'s chunks would be sent');
+    assert.ok(!localImportsOf('src/agent/agent.js').some(file => file.startsWith('src/agent/memory/')));
 });
 
 test('the map gets what memory holds round the bot, unseen cells as air, and never a raw chunk', async () => {
@@ -130,17 +233,6 @@ test('a change to what memory holds is sent again, after the wait the stock feed
     bot.emit('end');
 });
 
-test('with world memory off, nothing at all is sent under fair play', async () => {
-    const { bot, feed, calls } = setUp({ memory: false });
-    feed.attach(bot);
-    feed.source.follow();
-    feed._resync();
-    await drain(feed);
-    assert.equal(chunkPosts(calls).length, 0);
-    assert.equal(bot.rawReads, 0);
-    bot.emit('end');
-});
-
 test('a column that leaves the bot\'s loaded area leaves the map\'s seen list', async () => {
     const { bot, feed, seen, memory } = setUp();
     memory.cells.write(3, 64, 3, 'grass_block');
@@ -178,7 +270,7 @@ test('a column memory first learns of goes to the map on the next tick, whole', 
 });
 
 test('a new memory, as in another dimension, is sent round the bot afresh', async () => {
-    const { agent, bot, feed, memory, calls, clock } = setUp();
+    const { open, bot, feed, memory, calls, clock } = setUp();
     memory.cells.write(3, 64, 3, 'grass_block');
     feed.attach(bot);
     feed.source.follow();
@@ -186,7 +278,7 @@ test('a new memory, as in another dimension, is sent round the bot afresh', asyn
     assert.equal(chunkPosts(calls).length, 1);
     const nether = openMemory({ baseDir: tempDir('map-feed-'), scope: 'world:m/the_nether' });
     nether.cells.write(5, 64, 5, 'netherrack');
-    agent.worldMemory[STORE] = nether;
+    open.memory = nether;
     bot.game.dimension = 'the_nether';
     bot.emit('respawn');
     clock.now += 6000;

@@ -45,7 +45,7 @@ test('no torch is wanted where the bot stands in water or a plant', async () => 
     assert.equal(world.shouldPlaceTorch(botStandingIn('short_grass')), false);
 });
 
-// ---- Icicles: a torch's light brings the hanging ones down (src/agent/library/icicles.js, legs/icicle_falls.js) ----
+// ---- Icicles: a torch's light brings the hanging ones down (src/agent/library/icicles.js, icicle_falls.js beside it) -
 
 // The same bot in an ice cave: real blocks of the test's game version, a roof four over the floor, and icicles
 // hanging from it at the given cells, each `length` long.
