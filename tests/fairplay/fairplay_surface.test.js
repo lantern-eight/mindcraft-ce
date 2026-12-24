@@ -94,6 +94,41 @@ test('from a sealed cave under fair play it climbs, round after round, until it 
     assert.match(bot.output, /Reached the surface at y=11/);
 });
 
+test('out on top, the bot is at the surface, whatever it takes the ground to be from the walls of its own shaft', async () => {
+    // It came up a shaft seven deep and has seen the rock round it only from inside, up to a few blocks under the
+    // ground: as far as it knows, that is as high as the rock there goes. As in a live scene, where a bot out on a
+    // hilltop went back down, to a place in the middle of the rock.
+    const world = ground();
+    world.fill('air', [-1, 14, 0], [-1, 20, 0]);
+    const known = new Set();
+    const see = (x, y, z) => known.add([x, y, z].join());
+    for (let y = 13; y <= 24; y++) see(-1, y, 0);
+    for (const [x, z] of [[-2, 0], [-1, 1], [-1, -1]]) for (let y = 14; y <= 17; y++) see(x, y, z);
+    const { bot, goals } = walkingBot(world, [-0.5, 14, 0.5], {
+        onArrive: (b, goal, n) => {
+            if (n > 1) return;
+            b.entity.position = new Vec3(0.5, 21, 0.5); // out, beside the shaft
+            for (let y = 20; y <= 24; y++) see(0, y, 0);
+        },
+    });
+    answer(bot, WORLD_QUERIES, { blockAt: (b, pos) => (known.has([pos.x, pos.y, pos.z].map(Math.floor).join()) ? b.blockAt(pos) : null) });
+    assert.equal(await goToSurface(bot), true, bot.output);
+    assert.equal(goals.length, 1, `it stayed out: ${goals.map(g => g.toString()).join(' ')}`);
+    assert.match(bot.output, /Reached the surface at y=21/);
+});
+
+test('a ledge the climb stopped on, open to the sky but below the ground around, is not the surface', async () => {
+    const world = ground();
+    world.fill('air', [-2, 10, -2], [2, 20, 2]); // a pit five across
+    world.fill('stone', [1, 10, -2], [2, 14, 2]); // with a ledge along one side, half way up
+    const { bot, goals } = walkingBot(world, [-0.5, 10, 0.5], {
+        onArrive: (b, goal, n) => { if (n === 1) b.entity.position = new Vec3(1.5, 15, 0.5); },
+    });
+    assert.equal(await goToSurface(bot), true, bot.output);
+    assert.ok(goals.length > 1, 'it went on from the ledge');
+    assert.match(bot.output, /Reached the surface at y=21/);
+});
+
 test('in a cave two high, a floor whose roof the bot has not seen yet is no surface: the way is still up', async t => {
     // As a live scene in the narrow view had it: the bot knows the cave's floor and the two open cells over each
     // cell of it, but has seen the roof only over its own head. Two open cells over ground are all a cave two

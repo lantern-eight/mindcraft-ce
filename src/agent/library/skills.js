@@ -14,7 +14,7 @@ import { chestRefusal } from './chest_rule.js';
 import { leftAloneNote } from './left_alone.js';
 // Fork hook: what a light set down in an ice cave does to the icicles over it (see the module).
 import { litIciclesNote } from './icicles.js';
-import { lookFirst, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, pitWayOut } from './look_first.js';
+import { lookFirst, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, climbedOut, pitWayOut } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { ask } from '../framework/index.js';
 import { DIG_DOWN_STAIRS, SMELT_WAY } from './points.js';
@@ -5842,10 +5842,14 @@ export async function goToSurface(bot) {
         // the ground level around here, not a tree or a tower, nor the bottom of a shaft
         const heights = spots.map(spot => spot.y).sort((a, b) => a - b);
         const surface_y = heights[Math.floor(heights.length / 2)];
+        // Fork hook (20): out on top already, whatever the rock seen from inside the climb makes of that level
+        const out = climbedOut(bot, spots, pos, surface_y, start_y);
+        if (out) return out;
         return spots
             .filter(spot => Math.abs(spot.y - surface_y) <= 2)
             .sort((a, b) => a.distanceTo(pos) - b.distanceTo(pos))[0];
     };
+    const start_y = Math.floor(bot.entity.position.y);
     let last_spot = null;
     let stalled = 0;
     for (let round = 0; round < 64 && !bot.interrupt_code; round++) {

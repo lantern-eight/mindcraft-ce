@@ -43,6 +43,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **Tending a field, the bot fetches what it cut without standing about.** A drop still hopping up from its plant, or
   lying on the farmland, was walked to as if at a spot where nobody can stand: the bot stood still for up to 15 seconds,
   left the next drop lying, or stopped the round because "the crops you broke gave you nothing".
+- **`!goToSurface` stops once it is out.** Out on top, the bot could take the rock it had seen only from inside its own
+  stairs for the ground, and go back down into it, up and down for minutes until its time ran out.
 - **`!bringItem` throws from where the player can reach it.** It threw from two blocks off, and on Java now and then the
   item landed past a player who stood still. It is handed over as `!givePlayer` does it now, from about three blocks.
 

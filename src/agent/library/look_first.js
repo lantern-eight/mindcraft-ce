@@ -122,6 +122,8 @@ export function sideToPlaceAgainst(bot, target, dirs, isEmpty, actsWhenClicked =
 const LOOK_UP = 1.45; // radians: nearly straight up (the game stops a look at 90 degrees)
 const SIDEWAYS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const solid = block => Boolean(block) && !isAir(block.name) && block.boundingBox === 'block';
+/** Whether the bot has seen open air over a column's top: a player's height and one more, as no cave two high has. */
+const seenOpen = (bot, spot) => [0, 1, 2].every(up => Boolean(knownBlockAt(bot, spot.offset(0, up, 0))));
 
 /**
  * Under open sky, the bot may still stand at the bottom of a pit: the shaft it dug its way up, say, with
@@ -214,10 +216,24 @@ export function pitWayOut(bot) {
  * the nearest of those, to look again from there. With fair play off every cell is known, and this is always null.
  */
 export function climbToward(bot, spots, pos) {
-    const seenOpen = spot => [0, 1, 2].every(up => Boolean(knownBlockAt(bot, spot.offset(0, up, 0))));
-    if (spots.some(seenOpen)) return null;
+    if (spots.some(spot => seenOpen(bot, spot))) return null;
     const highest = Math.max(...spots.map(spot => spot.y));
     return spots.filter(spot => spot.y === highest).sort((a, b) => a.distanceTo(pos) - b.distanceTo(pos))[0];
+}
+
+/**
+ * The cell the bot has climbed up to, when it is out: under open air the bot has seen, no lower than the ground level
+ * found round it. Null when it isn't, or when the bot hasn't climbed. That level can be far too low under fair play:
+ * the rock the bot came up through it has seen from inside its own stairs alone, and as far as it knows the ground
+ * there is no higher than what it saw. Whether the cell is walled in is pitWayOut's to say.
+ * @param {Vec3[]} spots - the column tops found round the bot
+ * @param {Vec3} pos - the cell the bot stands in
+ * @param {number} level - the ground level found among the spots
+ * @param {number} from_y - the height the bot set out from
+ */
+export function climbedOut(bot, spots, pos, level, from_y) {
+    if (pos.y <= from_y || pos.y < level) return null;
+    return spots.find(spot => spot.distanceTo(pos) < 1 && seenOpen(bot, spot)) ?? null;
 }
 
 /**
