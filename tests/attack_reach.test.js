@@ -17,7 +17,7 @@ function botNear({ stuck = false } = {}) {
     const said = [], hits = [];
     const bot = {
         output: '', interrupt_code: false,
-        entity: { position: new Vec3(0, 64, 0) },
+        entity: { position: new Vec3(0, 64, 0) }, entities: {},
         inventory: { items: () => [] },
         modes: { isOn: mode => mode === 'cheat' },
         chat: message => {
