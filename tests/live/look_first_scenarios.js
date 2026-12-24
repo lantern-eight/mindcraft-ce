@@ -76,17 +76,18 @@ try {
 
     // A thick stone floor with its top at y 69 and open air above, the bot in the middle. Each scene
     // starts from this, so one scene's digging can't spoil the next.
-    async function reset({ facing = -90 } = {}) {
-        await cmd('fill -12 56 -12 12 69 12 stone');
-        await cmd('fill -12 70 -12 12 90 12 air');
+    async function reset({ facing = -90, x = 0 } = {}) {
+        await cmd(`fill ${x - 12} 56 -12 ${x + 12} 69 12 stone`);
+        await cmd(`fill ${x - 12} 70 -12 ${x + 12} 90 12 air`);
         await cmd(`clear ${NAME}`);
-        await cmd(`tp ${NAME} 0.5 70 0.5 ${facing} 0`);
+        await cmd(`tp ${NAME} ${x + 0.5} 70 0.5 ${facing} 0`);
         await cmd(`give ${NAME} iron_pickaxe`);
         await cmd(`give ${NAME} iron_shovel`);
         await cmd(`give ${NAME} dirt 16`);
         await delay(1500);
     }
     await stage.freezeDay();
+    await stage.keepLoaded(-12, -12, 92, 12); // the scenes that are built on ground of their own go east
     await waitFor(() => handle.wiring && handle.wiring.status !== 'skipped', 12000, () => `the wiring check said: ${handle.wiring?.reason}`);
 
     await step('told to break a block under the floor, the bot goes to look, and says it cannot see it rather than what it is', async () => {
@@ -293,15 +294,17 @@ try {
     // A hanging spike falls with the block it hangs from, so it is no ground for the step that digs that block. A
     // hollow with a roof two blocks thick, a spike under every block of it, and a drop of nine to its floor, all round
     // the one column the bot stands on: whichever way the staircase goes, its first step goes into the roof, and the
-    // second one's last dig opens it.
-    for (const spike of ['pointed_dripstone', 'sulfur_spike', 'icicle'].filter(name => bot.registry.blocksByName[name])) {
+    // second one's last dig opens it. Each hollow is on ground of its own: a bot that remembers one there doesn't dig into
+    // its roof. The first is where the scene before it stood, whose solid rock the bot remembers.
+    for (const [n, spike] of ['pointed_dripstone', 'sulfur_spike', 'icicle'].filter(name => bot.registry.blocksByName[name]).entries()) {
         await step(`digDown into the roof of a hollow hung with ${spike} takes no fall`, async () => {
-            await reset({ facing: -90 }); // east
-            await cmd('fill -7 59 -7 7 67 7 air');
-            await cmd(`fill -7 67 -7 7 67 7 ${stage.block(spike, { vertical_direction: 'down', thickness: 'tip' })}`);
-            await cmd('fill 0 59 0 0 67 0 stone');
+            const mid = 40 * n;
+            await reset({ facing: -90, x: mid }); // east
+            await cmd(`fill ${mid - 7} 59 -7 ${mid + 7} 67 7 air`);
+            await cmd(`fill ${mid - 7} 67 -7 ${mid + 7} 67 7 ${stage.block(spike, { vertical_direction: 'down', thickness: 'tip' })}`);
+            await cmd(`fill ${mid} 59 0 ${mid} 67 0 stone`);
             await delay(800);
-            assert.equal(rawName(2, 67, 0), spike, 'the scene: a spike hangs under the second step');
+            assert.equal(rawName(mid + 2, 67, 0), spike, 'the scene: a spike hangs under the second step');
             // How far it drops at a time, from where it last stood.
             let stood = bot.entity.position.y, furthest = 0;
             const watch = () => {
@@ -315,7 +318,7 @@ try {
             assert.ok(furthest <= 3, `it fell: ${seen}`);
             assert.equal(bot.health, 20, seen);
             const opened = [];
-            for (let x = -7; x <= 7; x++) for (let z = -7; z <= 7; z++) if ((x || z) && rawName(x, 68, z) === 'air') opened.push(`${x},${z}`);
+            for (let x = -7; x <= 7; x++) for (let z = -7; z <= 7; z++) if ((x || z) && rawName(mid + x, 68, z) === 'air') opened.push(`${x},${z}`);
             assert.ok(opened.length, `the scene: the staircase opened the roof of the hollow. ${seen}`);
             return { opened, fell: furthest, text: result.text.trim() };
         });
