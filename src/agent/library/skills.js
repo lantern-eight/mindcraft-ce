@@ -14,7 +14,7 @@ import { chestRefusal } from './chest_rule.js';
 import { leftAloneNote } from './left_alone.js';
 // Fork hook: what a light set down in an ice cave does to the icicles over it (see the module).
 import { litIciclesNote } from './icicles.js';
-import { lookFirst, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, climbedOut, lookRoundOutside, pitWayOut } from './look_first.js';
+import { lookFirst, inViewNow, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, climbedOut, lookRoundOutside, pitWayOut } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { ask } from '../framework/index.js';
 import { DIG_DOWN_STAIRS, SMELT_WAY } from './points.js';
@@ -4347,9 +4347,12 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
     };
     // Fork hook (docs/core-hooks.md, 81): a player looks at a block before digging it or stepping onto it.
     // Through a player's screen (fair play's field of view) the cell under the next step is out of view until
-    // the bot looks down at it; with every direction in view the look changes nothing.
+    // the bot looks down at it; with every direction in view the look changes nothing. What the bot only remembers
+    // there won't do: someone may have dug since.
     const lookInto = async (position, face_y = 0.5) => {
-        if (!queryBlock(bot, position)) await bot.lookAt?.(position.offset(0.5, face_y, 0.5), true);
+        const block = queryBlock(bot, position);
+        if (inViewNow(block)) return block;
+        await bot.lookAt?.(position.offset(0.5, face_y, 0.5), true);
         return queryBlock(bot, position);
     };
     const open = async (position) => {
@@ -4469,11 +4472,15 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
         if (!opened || bot.interrupt_code || !cells.every(cell => isEmpty(queryBlock(bot, cell)))) return false;
         // water there would follow the bot in
         if (cells.some(wetBeside)) return false;
-        // Fork hook (81): the ground under the last cell, looked at from the top down, as the bot will land on it
+        // Fork hook (81): the ground under the last cell, looked at from the top down, as the bot will land on it. It
+        // has to be in view: ground the bot can't see now, it doesn't step out over
         const last = cells[cells.length - 1];
-        for (let drop = 0; drop <= max_drop && dropUnder(last, max_drop) === null; drop++)
-            await lookInto(last.offset(0, -drop - 1, 0), 1);
-        if ((dropUnder(last, max_drop) ?? -1) < 0) return false;
+        let under = null;
+        for (let drop = 0; drop <= max_drop; drop++) {
+            under = await lookInto(last.offset(0, -drop - 1, 0), 1);
+            if (!isEmpty(under)) break;
+        }
+        if (!inViewNow(under) || (dropUnder(last, max_drop) ?? -1) < 0) return false;
         return await moveInto(feet.plus(dir)) && bot.entity.position.y < feet.y + (down ? -0.5 : 0.5);
     };
 
