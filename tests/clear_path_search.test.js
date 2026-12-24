@@ -11,8 +11,9 @@ import { isClearPath } from '../src/agent/library/world.js';
 const registry = minecraftData('1.21.11');
 
 // A stand-in for mineflayer-pathfinder's search: the same generator shape as bot.pathfinder.getPathFromTo,
-// yielding one result per slice, and a getPathTo that, like the real one, returns only the first.
-function fakeBot(statuses, { sliceMs = 0, nodesPerSlice } = {}) {
+// yielding one result per slice, and a getPathTo that, like the real one, returns only the first. A slice takes its
+// time on the test's own clock, where it has one.
+function fakeBot(statuses, { sliceMs = 0, nodesPerSlice, clock = null } = {}) {
     const calls = { slices: 0, options: null, movements: null };
     const bot = {
         registry,
@@ -23,7 +24,7 @@ function fakeBot(statuses, { sliceMs = 0, nodesPerSlice } = {}) {
                 calls.options = options;
                 for (const status of statuses) {
                     calls.slices++;
-                    for (const until = performance.now() + sliceMs; performance.now() < until;);
+                    if (clock) clock.now += sliceMs;
                     yield { result: { status, path: [], visitedNodes: nodesPerSlice === undefined ? undefined : calls.slices * nodesPerSlice } };
                     if (status !== 'partial') return;
                 }
@@ -45,12 +46,14 @@ test('a way found in a later slice of the search is a clear path', async () => {
     assert.ok(calls.options.timeout <= 1000, 'within its time');
 });
 
-test('a search a busy computer has hardly begun goes on past its time; one that has looked far enough ends', async () => {
+test('a search a busy computer has hardly begun goes on past its time; one that has looked far enough ends', async t => {
+    const clock = { now: 1000 };
+    t.mock.method(performance, 'now', () => clock.now);
     // Slices of 40 ms in which a busy computer looks at 20 places: the way is found in the eighth.
-    const slow = fakeBot([...Array(7).fill('partial'), 'success'], { sliceMs: 40, nodesPerSlice: 20 });
+    const slow = fakeBot([...Array(7).fill('partial'), 'success'], { sliceMs: 40, nodesPerSlice: 20, clock });
     assert.equal(await isClearPath(slow.bot, zombie), true, 'not taken for no way after 100 ms');
     // At 1000 places a slice there is no way to be found near: it ends in the slice its 100 ms run out in.
-    const fast = fakeBot([...Array(20).fill('partial'), 'success'], { sliceMs: 40, nodesPerSlice: 1000 });
+    const fast = fakeBot([...Array(20).fill('partial'), 'success'], { sliceMs: 40, nodesPerSlice: 1000, clock });
     assert.equal(await isClearPath(fast.bot, zombie), false);
     assert.equal(fast.calls.slices, 3);
 });
