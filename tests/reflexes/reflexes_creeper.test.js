@@ -4,6 +4,7 @@
 // model once per creeper.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
 import minecraftData from 'minecraft-data';
 import { ActionManager } from '../../src/agent/action_manager.js';
@@ -33,7 +34,7 @@ function makeBot() {
         entity: { position: new Vec3(0.5, 64, 0.5), id: 0 },
         entities: {},
         inventory: { items: () => [] },
-        controls, steps: [],
+        controls, steps: [], _client: new EventEmitter(),
         on(name, fn) { (listeners[name] ??= []).push(fn); },
         emit(name, ...args) { for (const fn of listeners[name] ?? []) fn(...args); },
         blockAt: pos => (Math.floor(pos.y) <= 63 ? { name: 'stone', boundingBox: 'block' } : { name: 'air', boundingBox: 'empty' }),
@@ -61,7 +62,7 @@ function makeBot() {
     return bot;
 }
 
-function makeAgent(profileModes = null) {
+function makeAgent(profileModes = null, { hears = true } = {}) {
     const bot = makeBot();
     const messages = [];
     const hearing = new Set();
@@ -77,7 +78,7 @@ function makeAgent(profileModes = null) {
     agent.actions = new ActionManager(agent);
     initModes(agent);
     // The bot's hearing, as fair play answers it: a listener told of each sound as it arrives.
-    answer(agent, HEARING, { onHeard: fn => { hearing.add(fn); return () => hearing.delete(fn); }, lines: () => [] });
+    if (hears) answer(agent, HEARING, { onHeard: fn => { hearing.add(fn); return () => hearing.delete(fn); }, lines: () => [] });
     const ordersDir = tempDir('threat-rules-');
     const installed = installThreatReflexes(agent, { config: { threat_reflexes: true }, ordersDir });
     return { agent, bot, messages, installed };
@@ -91,6 +92,25 @@ test('it is installed right after self_preservation, on, and nothing when the se
     assert.equal(agent.bot.modes.isOn('creeper_safety'), true);
     assert.equal(installThreatReflexes(agent, { config: {} }), null, 'missing setting: off');
     bot.stopWalking();
+});
+
+test('with nobody to answer for hearing (fair play off), an archer\'s shots are taken from the sounds the server sends', () => {
+    const skeleton = { id: 9, name: 'skeleton', type: 'hostile', height: 2, position: new Vec3(8.5, 64, 0.5), metadata: [] };
+    const at = skeleton.position;
+    const shoot = bot => bot._client.emit('sound_effect', { soundName: 'entity.skeleton.shoot', x: at.x * 8, y: at.y * 8, z: at.z * 8 });
+    for (const hears of [false, true]) {
+        const { agent, bot, installed } = makeAgent(null, { hears });
+        bot.entities[9] = skeleton;
+        const beats = [];
+        const { hear } = installed.beat;
+        installed.beat.hear = (...args) => { const id = hear(...args); beats.push(id); return id; };
+        shoot(bot);
+        assert.deepEqual(beats, hears ? [] : [9], hears ? 'fair play\'s hearing is all it goes by' : 'the shot is the skeleton\'s');
+        kernelOf(agent).remove('threat_reflexes');
+        shoot(bot);
+        assert.equal(beats.length, hears ? 0 : 1, 'taken off, it listens no more');
+        bot.stopWalking();
+    }
 });
 
 test('taken off the agent, the reflexes stop pricing the places the bot met danger in', () => {

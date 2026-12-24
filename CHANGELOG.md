@@ -17,6 +17,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **On Bedrock Edition the shield goes up against a skeleton with fair play off too.** A skeleton shows no bow drawn there,
+  so the bot goes by the beat of its shots, which it heard only through fair play's hearing.
 - **A new building that comes into view a piece at a time is noticed whole.** When a wall's upper rows were seen a moment
   before its lowest one, world memory told only part of it and didn't mark the rest as someone's, which is what keeps
   the bot from breaking a wall of dirt or stone.

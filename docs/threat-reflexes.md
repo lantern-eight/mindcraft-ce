@@ -339,7 +339,7 @@ direction and a rough distance), takes it as the skeleton it sees on that side, 
 just before the next shot is due until the arrow lands (`shot_beat.js`). The first arrow comes unwarned. It
 does so backing out of a skeleton's range with no cover near: in a walled pen, an unarmed bot took 4 damage
 from a skeleton with a shield, against 11 without. Measured live, the beat holds to within a tenth of a second.
-With fair play off there is no hearing, so no beat: on Bedrock the shield then never goes up against an archer.
+With fair play off, when nothing stands for the bot's hearing, the beat is taken from the sounds the server sends.
 A back-away that runs out of time ends just after a shot lands: ended with the shield up, or just before the
 next shot, it would leave the shield down while the reflex decides again, and that arrow would get through.
 The fight doesn't keep the beat: it mostly kills a skeleton
@@ -668,8 +668,7 @@ instead of 100, and spent half a second on their rounds instead of four and a ha
 - **The fight doesn't jump for critical hits:** whether they pay off in a fight against mobs is still to be
   measured.
 - **A shield blocks only what the bot sees or hears coming.** On Bedrock no skeleton shows a bow drawn, so
-  its first arrow is never blocked, and the rest only by the beat of its shots heard, which needs fair play's
-  hearing: with fair play off, Bedrock arrows are not blocked. Nothing is blocked from a mob out of view, or between swings at a mob in reach (in the
+  its first arrow is never blocked, and the rest only by the beat of its shots heard. Nothing is blocked from a mob out of view, or between swings at a mob in reach (in the
   arena that saved nothing and cost a little: see "Measured"). Arrows from archers on two sides at once are not
   blocked at all.
 - **A frostbite among other mobs was not measured:** one that throws beside zombies goes by the archers' numbers.

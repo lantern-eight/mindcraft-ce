@@ -4,7 +4,8 @@
 // The threat reflexes are their own feature behind their own setting (`threat_reflexes`). They need
 // nothing else from this fork: with fair play off they see the way every stock reflex does, and with it on
 // they see only what the bot sees, because they ask world.js. Fair play adds one thing, hearing: a creeper's
-// hiss or an explosion reaches the reflex the moment the server sends it.
+// hiss or an explosion reaches the reflex the moment the server sends it. (Without it, only the shots of archers
+// are listened for, for the shield.)
 //
 // In the order of the mode list, which is their priority:
 //   - the lava reflex, `lava_safety` (lava_escape.js), and the drowning reflex, `drowning_safety` (breath.js),
@@ -42,6 +43,8 @@ import { loadSavedOrders, orderCommands, saveOrders } from './order_commands.js'
 import { createPathVerdicts } from '../library/path_verdicts.js';
 import { PATH_VERDICTS } from '../library/points.js';
 import { HEARING } from '../perception/points.js';
+import { describeDirection, soundSubject } from '../perception/perception.js';
+import { editionOf } from '../edition/index.js';
 import { createCreeperReflex } from './creeper_reflex.js';
 import { createMobReflex } from './mob_reflex.js';
 import { createFightReflex } from './fight_reflex.js';
@@ -107,23 +110,33 @@ function setup(ctx) {
     listen('respawn', () => creeper.picture.clear());
     creeper.watch(agent.bot, listen);
     // Under fair play the bot hears, and a hiss reaches the reflex the moment it arrives. Without fair play
-    // there is no hearing, and the reflex goes by sight alone.
+    // there is no hearing, and the creeper reflex goes by sight alone.
     const zones = createDangerZones();
     const watch = createDangerWatch({ zones });
     const beat = createShotBeat();
     // Through a player's screen, a sound or a hit from what the bot can't see turns its head (glance.js).
     const glance = createGlance();
+    // A shot heard, matched to the archer seen on that side (only shots: the rest pass at once).
+    const hearShot = sound => {
+        if (/ \(shooting\)$/.test(sound.subject) && agent.bot?.entity) beat.hear(sound, mobsAround(agent.bot), agent.bot.entity.position);
+    };
     const hear = sound => {
         creeper.hear(agent, sound);
         glance.hear(agent, sound);
         watch.hear(agent, sound);
-        // A shot heard, matched to the archer seen on that side (only shots: the rest pass at once).
-        if (/ \(shooting\)$/.test(sound.subject) && agent.bot?.entity) beat.hear(sound, mobsAround(agent.bot), agent.bot.entity.position);
+        hearShot(sound);
     };
+    // With fair play off nobody answers for hearing, and the bot knows of every mob around without it. But when an
+    // archer that shows no bow drawn shoots next is told by its shots alone, so those are taken from the sounds the
+    // server sends.
+    const hearShotsSent = () => editionOf(agent.bot.registry).onSound(agent.bot, (name, position) => {
+        const subject = soundSubject(name), here = agent.bot.entity?.position;
+        if (subject && position && here) hearShot({ subject, ...describeDirection(here, position) });
+    });
     // Asked once the bot is in the world, when every module has been set up, whichever comes first in the list.
     ctx.at('firstSpawn', life => {
-        const stop = ctx.ask(HEARING)?.onHeard(hear);
-        if (stop) life.own(stop);
+        const hearing = ctx.ask(HEARING);
+        life.own(hearing ? hearing.onHeard(hear) : hearShotsSent());
     });
     const claims = createClaims();
     let fight = null;
