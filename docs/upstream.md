@@ -25,6 +25,9 @@ it holds the fix and nothing else. #289 is not a fix: it moves a part of Mindcra
 | [#294](https://github.com/mindcraft-ce/mindcraft-ce/pull/294) | A model's thinking is taken out of every reply in one place, unfinished blocks included: generated code, picture descriptions and the choice to answer another bot were read with it |
 | [#295](https://github.com/mindcraft-ce/mindcraft-ce/pull/295) | DeepSeek's own API works with native tools: what the model thought goes back with each turn, and the default model is one it has |
 | [#296](https://github.com/mindcraft-ce/mindcraft-ce/pull/296) | A single hit goes by whether the mob is within reach after the walk to it: one that came to the bot while its walk failed was not hit, and one that had walked off was swung at from any distance |
+| [#297](https://github.com/mindcraft-ce/mindcraft-ce/pull/297) | A bot that stands still to dig or place beside a door isn't taken for stuck: after 1.2 seconds the door was opened |
+| [#298](https://github.com/mindcraft-ce/mindcraft-ce/pull/298) | No crafting table or furnace goes where a mob is standing, which the server refuses |
+| [#299](https://github.com/mindcraft-ce/mindcraft-ce/pull/299) | `!goToSurface` goes on after a walk that got higher but not all the way |
 
 ## Libraries
 
