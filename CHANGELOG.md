@@ -25,9 +25,9 @@ vision module is the one both use now.
 
 - **A goal that was ended stays ended after a crash.** What "stop", `!endGoal`, `!stfu`, `!goal` or `!clearChat` changed
   was not saved until the bot next said or did something, so a bot that crashed before then went back to how it was.
-- **A single hit is not swung at where a mob was last seen.** For a mob behind the bot, which it knows only by where it
-  saw it, the bot swung at the empty spot and said it had hit. It now turns to the spot, hits the mob if it is there,
-  and says that it lost sight of it otherwise.
+- **Told to hit a mob that has left, the bot says that it lost sight of it.** For a mob behind the bot, which it knows
+  only by where it saw it, it said it couldn't get close enough, standing right there. It now turns to the spot, and
+  hits the mob if it is there.
 - **The default examples call commands that exist.** One showed `!collectBlock` and `!craftItem`, which no bot has.
 
 ## [3.3.0] - 2026-12-24
