@@ -15,6 +15,9 @@ Pull requests to [mindcraft-ce/mindcraft-ce](https://github.com/mindcraft-ce/min
 branch this fork is built on. Each fix comes from a `fix/...` branch of this repository, cut from `develop`, so
 it holds the fix and nothing else. #289 is not a fix: it moves a part of Mindcraft-CE onto the framework both share.
 
+#289 to #300 are merged, all on 2026-12-24 (UTC), and are listed until this fork has merged Mindcraft-CE's code that far.
+#301 is open.
+
 | Pull request | Fix |
 |---|---|
 | [#289](https://github.com/mindcraft-ce/mindcraft-ce/pull/289) | The camera (`allow_vision`) as a module on the framework, as it is here (`src/agent/vision/`) |
@@ -29,6 +32,7 @@ it holds the fix and nothing else. #289 is not a fix: it moves a part of Mindcra
 | [#298](https://github.com/mindcraft-ce/mindcraft-ce/pull/298) | No crafting table or furnace goes where a mob is standing, which the server refuses |
 | [#299](https://github.com/mindcraft-ce/mindcraft-ce/pull/299) | `!goToSurface` goes on after a walk that got higher but not all the way |
 | [#300](https://github.com/mindcraft-ce/mindcraft-ce/pull/300) | A mob knocked just out of reach that doesn't come on by itself is gone after: `defendSelf` stood in front of it for good |
+| [#301](https://github.com/mindcraft-ce/mindcraft-ce/pull/301) | A mob the bot saw lying dead counts as killed, whichever way it looked a moment before and after |
 
 ## Libraries
 
