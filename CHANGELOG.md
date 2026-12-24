@@ -90,6 +90,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   route over, and it turned round at once for whatever the new search had in its first moments. Climbing under a far
   goal it could dig out the block it stood on, put it back and dig it out again for minutes. On Bedrock Edition's
   hardest route, out of a deep cave under a frozen sea, 44 of 48 trips now arrive where 35 did.
+- **The bot no longer runs over the rim at a corner of a cliff.** Coming down a step at a sprint it took the next one while
+  still in the air, landed at the far edge, and went on over where the way turned past a drop. On one route it fell
+  twenty-seven blocks that way, about once in fifty trips.
 - **Digging down, the bot looks at the ground before it steps out over it,** where it took what it remembered for it. Where
   someone had dug since, `!digDown` and a walk to a place far below could step off into the hole and fall.
 - **A mob the bot killed is no longer reported as lost.** The bot looked once a second at the mob it fought, so one

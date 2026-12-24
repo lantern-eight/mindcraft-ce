@@ -6,7 +6,7 @@ patched package, compare its upstream source before rebasing or removing the pat
 
 ## Pathfinder 2.4.5
 
-`package.json` pins this fork's own pathfinder, `lantern-eight/mineflayer-pathfinder` at tag `v2.4.5-int.5`:
+`package.json` pins this fork's own pathfinder, `lantern-eight/mineflayer-pathfinder` at tag `v2.4.5-int.6`:
 PrismarineJS's `master`, which is past the 2.4.5 release and still carries its number, with this fork's walking
 fixes on top. Its `FORK.md` lists each fix and its pull request upstream.
 

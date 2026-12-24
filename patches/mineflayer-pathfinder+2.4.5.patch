@@ -83,7 +83,7 @@ index 2dc0823..3c23645 100644
        // A node whose own cell is still filled to the top has no spot to stand on yet: its last block is being
        // dug (toBreak is emptied as each dig starts, before the block is gone), or a block was put there since
        // the route was planned. The top of that block is the cell above, and every later partial path update
-@@ -760,6 +782,20 @@ function inject (bot) {
+@@ -774,6 +796,20 @@ function inject (bot) {
    }
  
    function monitorMovement () {
@@ -104,7 +104,7 @@ index 2dc0823..3c23645 100644
      // Test freemotion
      if (stateMovements && stateMovements.allowFreeMotion && stateGoal && stateGoal.entity) {
        const target = stateGoal.entity
-@@ -851,6 +887,7 @@ function inject (bot) {
+@@ -865,6 +901,7 @@ function inject (bot) {
      // Handle digging. Not while a block is being placed: while a search is still running, the next part of the
      // route can begin with a different step, and a dig begun then would take the hand the placement clicks with
      if (digging || (!placing && nextPoint.toBreak.length > 0)) {
@@ -112,7 +112,7 @@ index 2dc0823..3c23645 100644
        // On the ground, or swimming: a block over the water (a roof of ice, say) is dug from under it, as the bot
        // floats against it. Waiting to land first, the bot sank to the bottom, too far below the roof to reach it
        // or too long without air, and drowned there.
-@@ -864,7 +901,13 @@ function inject (bot) {
+@@ -878,7 +915,13 @@ function inject (bot) {
          // nothing to dig, and digging air fails and would drop the whole path. Go on to the rest of the step.
          // So with a block that has turned into water or lava, as ice dug over water does: a liquid can't be dug,
          // and the dig of it never finished.
@@ -127,7 +127,7 @@ index 2dc0823..3c23645 100644
          digging = true
          plannedDig = new Vec3(b.x, b.y, b.z)
          // Noted as dug by this step as soon as it starts: the block can fall back in before the dig's own end
-@@ -909,6 +952,7 @@ function inject (bot) {
+@@ -923,6 +966,7 @@ function inject (bot) {
      // TODO: sneak when placing or make sure the block is not interactive
      if (placing || nextPoint.toPlace.length > 0) {
        if (!placing) {
@@ -135,7 +135,7 @@ index 2dc0823..3c23645 100644
          placing = true
          placingBlock = nextPoint.toPlace.shift()
          fullStop()
-@@ -922,6 +966,7 @@ function inject (bot) {
+@@ -936,6 +980,7 @@ function inject (bot) {
          bot.activateBlock(bot.blockAt(new Vec3(placingBlock.x, placingBlock.y, placingBlock.z))).then(() => {
            lockUseBlock.release()
            placingBlock = nextPoint.toPlace.shift()
@@ -143,7 +143,7 @@ index 2dc0823..3c23645 100644
          }, err => {
            console.error(err)
            lockUseBlock.release()
-@@ -965,6 +1010,7 @@ function inject (bot) {
+@@ -979,6 +1024,7 @@ function inject (bot) {
              if (interactableBlocks.includes(refBlock.name)) {
                bot.setControlState('sneak', true)
              }
@@ -151,7 +151,7 @@ index 2dc0823..3c23645 100644
              bot.placeBlock(refBlock, new Vec3(toPlace.dx, toPlace.dy, toPlace.dz))
                .then(function () {
                  if (generation !== pathGeneration) return
-@@ -973,12 +1019,14 @@ function inject (bot) {
+@@ -987,12 +1033,14 @@ function inject (bot) {
                  // flight): back held without sneak walks the bot off the edge behind it.
                  bot.setControlState('back', false)
                  bot.setControlState('sneak', false)
@@ -166,7 +166,7 @@ index 2dc0823..3c23645 100644
                  if (generation !== pathGeneration) return
                  lockPlaceBlock.release()
                  placing = false
-@@ -1060,6 +1108,9 @@ function inject (bot) {
+@@ -1074,6 +1122,9 @@ function inject (bot) {
        else if (over < -0.1) sinking = false
        bot.setControlState('jump', !sinking)
        bot.setControlState('sprint', false)
