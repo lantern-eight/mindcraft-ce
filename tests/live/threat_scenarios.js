@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live scenarios for the creeper reflex (no model calls, free to run).
-//   node tests/live/threat_scenarios.js [--edition=java|bedrock] [--port=55931] [--runs=5] [--only=<part of a scene's name>]
+//   node tests/live/threat_scenarios.js [--edition=java|bedrock] [--port=55931] [--runs=5] [--only=<part of a scene's name>] [--repeat=10]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker (stage.js).
 //
@@ -21,6 +21,7 @@ import { readFileSync } from 'node:fs';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
+import { repeated } from '../helpers/step_repeat.js';
 import { fairPlaySettings, faceToward, lookRound, LIVE_VIEW, LIVE_TURN, faceExactly } from '../helpers/live_view.js';
 import { recorderOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
@@ -38,10 +39,10 @@ const step = async (name, fn) => {
     const started = Date.now();
     let result;
     try {
-        const details = await fn();
+        const details = await repeated(fn);
         result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     } catch (error) {
-        result = { name, status: 'failed', durationMs: Date.now() - started, error: error.message };
+        result = { name, status: 'failed', durationMs: Date.now() - started, ...(error.tries ? { tries: error.tries } : {}), error: error.message };
     }
     results.push(result);
     console.log(JSON.stringify(result));
@@ -469,12 +470,27 @@ try {
         await bot.look(-Math.PI / 2, 0, true);
         await stage.summon('creeper', 30.5, 70, 0.5);
         const started = Date.now();
-        // Over when the creeper is dead, or when it has stopped coming for 10 s with the bot idle.
+        // Over when the creeper is dead, when the bot has left it behind, or when it has stopped coming for 10 s with
+        // the bot idle.
         let quietSince = Date.now();
+        // Left behind: the bot has made its move to leave and stands, and the creeper isn't after it any more. One
+        // that is comes straight on at 2.5 blocks a second; one that has lost the bot stands, or strolls about more
+        // slowly. A stroll that happens to bring it back within its 16 blocks is a new meeting, not the same chase.
+        const LOST_MS = 2000, AFTER_IT = 2;
+        const gaps = []; // {at, off}: how far off the creeper was, while the bot has stood since leaving it
+        const leftBehind = creeper => {
+            const last = events.findLast(e => e.event === 'decided' || e.event === 'done');
+            if (last?.event !== 'done' || last.stance !== 'leave') { gaps.length = 0; return false; }
+            const at = Date.now(), off = flat(bot.entity.position, creeper.position);
+            gaps.push({ at, off });
+            while (gaps.length > 1 && at - gaps[1].at >= LOST_MS) gaps.shift();
+            const seconds = (at - gaps[0].at) / 1000;
+            return seconds * 1000 >= LOST_MS && (gaps[0].off - off) / seconds < AFTER_IT;
+        };
         try {
             await waitFor(() => {
                 const creeper = rawCreeper();
-                if (!creeper) return true;
+                if (!creeper || leftBehind(creeper)) return true;
                 if (agent.actions.currentActionLabel === 'mode:creeper_safety') quietSince = Date.now();
                 return Date.now() - quietSince > 10000 && flat(bot.entity.position, creeper.position) > 10;
             }, 90000, () => JSON.stringify(events.filter(e => e.event !== 'step')).slice(-1500));

@@ -14,7 +14,7 @@ import { chestRefusal } from './chest_rule.js';
 import { leftAloneNote } from './left_alone.js';
 // Fork hook: what a light set down in an ice cave does to the icicles over it (see the module).
 import { litIciclesNote } from './icicles.js';
-import { lookFirst, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, pitWayOut } from './look_first.js';
+import { lookFirst, inViewNow, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, climbedOut, lookRoundOutside, pitWayOut } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { ask } from '../framework/index.js';
 import { DIG_DOWN_STAIRS, SMELT_WAY } from './points.js';
@@ -1793,6 +1793,8 @@ async function takeCover(bot) {
 function attackRange(bot) {
     return hasBow(bot) ? 48 : 40;
 }
+// How long a fight goes on with the mob out of reach and the bot getting nowhere, before it is given up.
+const OUT_OF_REACH_MS = 10_000;
 
 /**
  * Whether the bot may attack this entity at all. Every attack path asks before it picks or keeps a target, with
@@ -1954,25 +1956,43 @@ export async function attackEntity(bot, entity, kill=true) {
         return known === undefined ? null : known === bot.entities[entity.id];
     };
     let seen = inView() === true;
-    bot.pvp.attack(entity);
-    for (let now = inView(); now !== null; now = inView()) {
-        seen = now;
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        if (bot.interrupt_code) {
-            await bot.pvp.stop();
-            return false;
+    // A fallen mob lies there about a second before the server takes it away. The bot saw it die if it had it in view at
+    // any moment of that, wherever it was looking at either end.
+    let seen_dead = false;
+    const watch = setInterval(() => { seen_dead ||= entityDead(bot, entity) && inView() === true; }, 100);
+    // When the bot last had the mob in reach or was on its way to it, and where it was then.
+    let getting_on = { at: Date.now(), from: bot.entity.position.clone() };
+    try {
+        bot.pvp.attack(entity);
+        for (let now = inView(); now !== null; now = inView()) {
+            seen = now;
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            if (bot.interrupt_code) {
+                await bot.pvp.stop();
+                return false;
+            }
+            // The fight may have begun on a stand-in, for a mob the bot had its back to. In view, it is about the mob
+            // itself: a stand-in stays where it is, and the bot stood over that spot, swinging, the mob a few blocks off.
+            const known = asKnown();
+            if (inView() && bot.pvp.target && bot.pvp.target !== known) bot.pvp.attack(known);
+            // A mob behind a fence, or across a gap, may stay just out of reach with no way nearer.
+            if (withinAttackReach(bot, known ?? entity) || bot.entity.position.distanceTo(getting_on.from) > 0.5) {
+                getting_on = { at: Date.now(), from: bot.entity.position.clone() };
+            } else if (Date.now() - getting_on.at > OUT_OF_REACH_MS) {
+                await bot.pvp.stop();
+                log(bot, `Could not get to the ${entity.username || entity.name}: it stays out of reach, and you found no way nearer.`);
+                return false;
+            }
         }
-        // The fight may have begun on a stand-in, for a mob the bot had its back to. In view, it is about the mob
-        // itself: a stand-in stays where it is, and the bot stood over that spot, swinging, the mob a few blocks off.
-        const known = asKnown();
-        if (inView() && bot.pvp.target && bot.pvp.target !== known) bot.pvp.attack(known);
+    } finally {
+        clearInterval(watch);
     }
     // The fight ends here either way, so the bot doesn't go on chasing a mob it can't see.
     await bot.pvp.stop();
     const name = entity.username || entity.name; // a player by name, not as "player"
     // Killed: it died while the bot was watching (see entityDead). Gone while out of view, or taken away by the
     // server without dying (despawned, out of tracking range), it may well be alive.
-    if (!seen || !entityDead(bot, entity)) {
+    if (!seen_dead && !(seen && entityDead(bot, entity))) {
         log(bot, `Lost sight of ${name}; it may still be alive.`);
         return false;
     }
@@ -2034,6 +2054,11 @@ export async function defendSelf(bot, range=9, retreat_health=0, target=null) {
             } catch (err) {/* might error if entity dies, ignore */}
         }
         bot.pvp.attack(enemy);
+        // The combat plugin sets out after a mob it is newly given, and only goes on hitting one it has already. The
+        // walks here took the pathfinder from its chase, so that one is taken up again: a mob knocked back just out of
+        // reach, that doesn't come on by itself, is otherwise stood in front of for good.
+        const { target: chased, followGoal } = bot.pvp;
+        if (chased === enemy && followGoal && bot.pathfinder.goal !== followGoal) bot.pathfinder.setGoal(followGoal, true);
         attacked = true;
         await new Promise(resolve => setTimeout(resolve, 500));
         enemy = nextEnemy();
@@ -3029,6 +3054,9 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
     // stand on a block or a pillar.
     const eyeHeight = player.eyeHeight ?? Math.min(player.height ?? 1.62, 1.62);
     await bot.lookAt(player.position.offset(0, eyeHeight, 0));
+    // Fork hook (docs/core-hooks.md, 50): the server throws an item the way it last heard the bot face, and hears of a
+    // paced turn's last step with the next movement packet.
+    await bot.waitForTicks?.(2);
     assertActionOwner(bot);
     if (world.getPlayerEntity(bot, username) !== player || planFor(player).action !== 'toss') {
         log(bot, `${username} moved out of tossing range.`);
@@ -4331,9 +4359,12 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
     };
     // Fork hook (docs/core-hooks.md, 81): a player looks at a block before digging it or stepping onto it.
     // Through a player's screen (fair play's field of view) the cell under the next step is out of view until
-    // the bot looks down at it; with every direction in view the look changes nothing.
+    // the bot looks down at it; with every direction in view the look changes nothing. What the bot only remembers
+    // there won't do: someone may have dug since.
     const lookInto = async (position, face_y = 0.5) => {
-        if (!queryBlock(bot, position)) await bot.lookAt?.(position.offset(0.5, face_y, 0.5), true);
+        const block = queryBlock(bot, position);
+        if (inViewNow(block)) return block;
+        await bot.lookAt?.(position.offset(0.5, face_y, 0.5), true);
         return queryBlock(bot, position);
     };
     const open = async (position) => {
@@ -4453,11 +4484,15 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
         if (!opened || bot.interrupt_code || !cells.every(cell => isEmpty(queryBlock(bot, cell)))) return false;
         // water there would follow the bot in
         if (cells.some(wetBeside)) return false;
-        // Fork hook (81): the ground under the last cell, looked at from the top down, as the bot will land on it
+        // Fork hook (81): the ground under the last cell, looked at from the top down, as the bot will land on it. It
+        // has to be in view: ground the bot can't see now, it doesn't step out over
         const last = cells[cells.length - 1];
-        for (let drop = 0; drop <= max_drop && dropUnder(last, max_drop) === null; drop++)
-            await lookInto(last.offset(0, -drop - 1, 0), 1);
-        if ((dropUnder(last, max_drop) ?? -1) < 0) return false;
+        let under = null;
+        for (let drop = 0; drop <= max_drop; drop++) {
+            under = await lookInto(last.offset(0, -drop - 1, 0), 1);
+            if (!isEmpty(under)) break;
+        }
+        if (!inViewNow(under) || (dropUnder(last, max_drop) ?? -1) < 0) return false;
         return await moveInto(feet.plus(dir)) && bot.entity.position.y < feet.y + (down ? -0.5 : 0.5);
     };
 
@@ -5839,17 +5874,22 @@ export async function goToSurface(bot) {
         // the ground level around here, not a tree or a tower, nor the bottom of a shaft
         const heights = spots.map(spot => spot.y).sort((a, b) => a - b);
         const surface_y = heights[Math.floor(heights.length / 2)];
+        // Fork hook (20): out on top already, whatever the rock seen from inside the climb makes of that level
+        const out = climbedOut(bot, spots, pos, surface_y, start_y);
+        if (out) return out;
         return spots
             .filter(spot => Math.abs(spot.y - surface_y) <= 2)
             .sort((a, b) => a.distanceTo(pos) - b.distanceTo(pos))[0];
     };
+    const start_y = Math.floor(bot.entity.position.y);
     let last_spot = null;
     let stalled = 0;
     for (let round = 0; round < 64 && !bot.interrupt_code; round++) {
         // Fork hook (docs/core-hooks.md, 20): judged on its feet, not from the top of a jump, and after a look up the
-        // column, which a player's view doesn't take in while looking ahead (look_first.js).
+        // column, which a player's view doesn't take in while looking ahead, and round it once out (look_first.js).
         await landed(bot);
         await lookUp(bot);
+        await lookRoundOutside(bot);
         const pos = bot.entity.position.floored();
         let spot = surfaceNear(pos);
         if (!spot) {
@@ -5868,8 +5908,8 @@ export async function goToSurface(bot) {
             spot = out;
             pit = true;
         }
-        // the same place again, or no higher for two tries: the way there is not getting anywhere
-        if (last_spot?.equals(spot) || stalled >= 2) {
+        // the same place again after a try that got no higher, or no higher for two tries: the way there is not getting anywhere
+        if ((stalled && last_spot?.equals(spot)) || stalled >= 2) {
             log(bot, `Could not reach the surface at ${spot}.`);
             return false;
         }

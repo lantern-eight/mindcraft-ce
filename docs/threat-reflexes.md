@@ -274,7 +274,7 @@ takes on is the fight's to have again, and only when the fight finds no way to i
 **With a bow and arrows**, the fight shoots what a sword doesn't answer, from where the bot stands: an archer
 (a skeleton, a stray, a bogged or a parched) that has come for the bot and that the fight won't rush (one up
 on a ledge, or more than its gear takes on), and a ghast, a blaze or a phantom in view within 48 blocks. It shoots only
-with a clear line to the mob, not at low health, not with a melee mob within 5 (that is a fight in reach, or
+with a clear line to the mob (one that shows only in part, at the edge of the screen, it turns to first), not at low health, not with a melee mob within 5 (that is a fight in reach, or
 a retreat), not with a creeper within 7 (the creeper reflex's), and not at a mob a standing order says to
 flee from or leave alone. An archer the fight shoots at is not hidden from. How it shoots is Mindcraft-CE's
 (`fightArchers` and `shootFlyers` in `skills.js`), each arrow under the good-neighbor guard on the bow (no
@@ -289,7 +289,8 @@ weapon is taken out, and the tick reflex that hits one in reach (`src/agent/tick
 is held. Either swaps the item only while nothing else has the bot's hand (`src/agent/hand.js`: a meal, a drawn
 bow, a raised shield, an open window, the walk digging or building); a busy hand swipes with what it holds.
 
-Building up out of a pack's reach (`towerFight`) stays `aggression`'s. With the threat reflexes on, the fight
+Building up out of a pack's reach (`towerFight`) stays `aggression`'s: where a pack is about there is mostly an archer
+too, whose arrow knocks a bot off its pillar and back among them, so the reflexes run. With the threat reflexes on, the fight
 takes a pack first where its gear and the standing orders say to (a bot with a sword fights zombies however
 many come), and the mob reflex backs away from the rest.
 
@@ -339,7 +340,7 @@ direction and a rough distance), takes it as the skeleton it sees on that side, 
 just before the next shot is due until the arrow lands (`shot_beat.js`). The first arrow comes unwarned. It
 does so backing out of a skeleton's range with no cover near: in a walled pen, an unarmed bot took 4 damage
 from a skeleton with a shield, against 11 without. Measured live, the beat holds to within a tenth of a second.
-With fair play off there is no hearing, so no beat: on Bedrock the shield then never goes up against an archer.
+With fair play off, when nothing stands for the bot's hearing, the beat is taken from the sounds the server sends.
 A back-away that runs out of time ends just after a shot lands: ended with the shield up, or just before the
 next shot, it would leave the shield down while the reflex decides again, and that arrow would get through.
 The fight doesn't keep the beat: it mostly kills a skeleton
@@ -402,8 +403,8 @@ How frozen the bot is comes from the edition seam (`frostOf`): the frost a playe
 freeze's loss of health is no hit: the game sends no hit with it, so the mob reflex's "hit by something unseen"
 never counts it (seen live: nine losses, none felt as a hit, nothing backed away from).
 
-Not handled: the slower walk. The server slows a freezing player down to half speed, and mineflayer's physics
-never applies it, so a frozen bot walks at a thawed player's speed.
+The server slows a freezing player down to half speed. On Java the bot walks as slowly as the server says. On
+Bedrock that is not handled: a frozen bot reckons its steps at a thawed player's speed.
 
 On Bedrock it is the same: the frost climbs and thaws at the same pace, in powder snow and under the effect, and a
 piece of leather stops it (watched on a 1.26.71 server), and a freeze costs what it costs on Java.
@@ -662,11 +663,13 @@ instead of 100, and spent half a second on their rounds instead of four and a ha
   pillagers at the outpost alone" can't be said as an order.
 - **A fight under orders is still paused by the actions that pause `self_defense`** (`goToPlayer`,
   `defendSelf`, `stay`), as the bot's own fight is.
-- **The fight has no bow.** It doesn't jump for critical hits either: whether they pay off in a fight against
-  mobs is still to be measured.
+- **The bow is for archers that have come for the bot, ghasts, blazes and phantoms only,** and only from where
+  the bot stands: a mob that comes on foot is met with the sword or backed away from, however many arrows the bot
+  carries, and the bot doesn't move to get a clear shot.
+- **The fight doesn't jump for critical hits:** whether they pay off in a fight against mobs is still to be
+  measured.
 - **A shield blocks only what the bot sees or hears coming.** On Bedrock no skeleton shows a bow drawn, so
-  its first arrow is never blocked, and the rest only by the beat of its shots heard, which needs fair play's
-  hearing: with fair play off, Bedrock arrows are not blocked. Nothing is blocked from a mob out of view, or between swings at a mob in reach (in the
+  its first arrow is never blocked, and the rest only by the beat of its shots heard. Nothing is blocked from a mob out of view, or between swings at a mob in reach (in the
   arena that saved nothing and cost a little: see "Measured"). Arrows from archers on two sides at once are not
   blocked at all.
 - **A frostbite among other mobs was not measured:** one that throws beside zombies goes by the archers' numbers.
@@ -742,8 +745,9 @@ illagers were seen, a walk out of the middle of one, and the zones an evoker in 
 explosion heard leave (see the [README](../README.md#tests)).
 `tests/live/combat_scenarios.js` checks Mindcraft's own ranged and pack fighting, and the good-neighbor rules
 on the bow: an archer on a ledge and a blaze shot down, no arrow at what is behind a wall, at a named skeleton,
-or into a player in the line of fire (one lobbed over their head is let go), the sword for phantoms, a small slime swiped at, and a zombie pack with
-aggression on (beaten on the ground by the fight; with `--stock` and fair play off, built away from). The fleet
+or into a player in the line of fire (one lobbed over their head is let go), a skeleton at the edge of the screen turned to and shot, the sword for phantoms,
+a small slime swiped at, and a zombie pack with aggression on (beaten on the ground by the fight; with `--stock` and
+fair play off, built away from). The fleet
 runs it under fair play and again with fair play off.
 `tests/live/fight_arena.js` measures how a fight goes once the bot has chosen one: rounds of zombies,
 skeletons and spiders against kits from bare hands to iron, each run several times, with wins, time, damage

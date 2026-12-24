@@ -83,7 +83,7 @@ assume I can walk there, and look when I get to it."
   the bot is in the air until it lands, and can't stop or look again. Sprinting down a slope to a canyon, a bot
   dropped two steps and ran on from the second onto ground taken to lie behind the rim's face, a step further on
   when the route was planned, and fell sixty-eight blocks. A step that digs its way or places
-  its own ground, and swimming, are left alone. So is a step whose ground is still over the bot's eyes: up a
+  its own ground, and swimming, are left alone, and so is a search that only asks whether there is a way to a mob: it is not walked. So is a step whose ground is still over the bot's eyes: up a
   ladder, under the lip of the ledge it leads to, the top of that ground is hidden by its own edge, and the
   bot sees it as it comes up over it. So, until it comes into sight, is a level step (or one up) onto ground the
   bot can't see from where it stands, whichever way it turns: round the bend of a corridor the floor is hidden
@@ -195,6 +195,11 @@ assume I can walk there, and look when I get to it."
   stands only where it can, on the ground: on a ladder or a vine a bot that presses nothing slides down,
   and in water it sinks, so there it walks the best part so far while the search goes on. Nor does it stand
   when it is getting away from something: then the best part so far leads away, which is all the walk is for.
+- **It keeps to the route it walks until a new search leads as near the goal.** Each block a route digs starts the
+  search over from the ground as it is now, and what a search has in its first moments is the way to the nearest spot
+  to the goal within a step or two, often straight back where the bot came from. Walked at once, that had a bot under a
+  far goal dig out the block it stood on to go round, set it down again and stand on it, over and over for minutes.
+  A player who has just cleared the next step of their way takes it. A search that ends has the last word.
 - **A long walk goes along a corridor.** For a goal more than 96 blocks off, a rough map of what the bot has
   seen, walked and tried picks the way, and the bot walks it a short leg at a time, going round what failed:
   [corridors.md](corridors.md). With `corridors` off it goes a stretch at a time instead, as the next point says.
@@ -243,6 +248,13 @@ assume I can walk there, and look when I get to it."
   a player walks round a field, and a landing from more than half a block up tramples farmland back to dirt
   and uproots what grows on it. A jump up onto it doesn't. Where a field is the only way, a route still
   crosses it on foot.
+- **Digging through something built costs more,** about forty blocks of walking a step: planks, bricks,
+  cobblestone, whatever no world makes by itself. A bot with an axe is through a wooden wall in a second, and went
+  through it with the door a few steps round the corner. A player uses the door, and so does the bot now, unless the
+  way round is much longer or there is none. Ground, ores and trees cost what they did (a log counts as a tree's by its
+  name, so a wall of bare logs isn't held to be one), and so does digging straight down, which is how the bot takes
+  its own pillar down. This says only which way is chosen: whether a build may be broken at all is the
+  [good-neighbor](good-neighbor.md) rule's to say, and with `protect_builds` on it may not.
 - **A drop of two blocks or more costs more,** about eight blocks of walking: it is a way the bot can't
   climb back up. A one-block step down near by is taken instead, so the way back is the way it came. With
   no other way down, it drops.
@@ -298,8 +310,8 @@ assume I can walk there, and look when I get to it."
   within reach) before it goes anywhere; once the plug is in, it is planned once more. Where the block goes
   is worked out as each route is taken up, for a few seconds: a bot that stood in the cell as the water came
   plugs it once it has stepped back, and a block the server refused is tried again. A walk that ends with no
-  way found, so with no route for the plug to go on, puts it in by hand and plans again. For ten minutes after,
-  the cell is not dug again, nor is any block within eight blocks of it at that height, a block over it or two
+  way found, so with no route for the plug to go on, puts it in by hand, against the first side of the hole that
+  is in the bot's view, and plans again. For ten minutes after, the cell is not dug again, nor is any block within eight blocks of it at that height, a block over it or two
   under it: the bot saw the lake come in there, so it knows a lake is there, as a player who just plugged such
   a hole would, and comes up well clear of it. A hole says a lake is there and not where it ends, so eight
   blocks is a pond's worth, and no more for a second hole near the first: under ground full of flooded caves
@@ -337,10 +349,11 @@ assume I can walk there, and look when I get to it."
 - **Dark ground costs more,** on every step: where no lamp lights the ground and the sky's light is too dim,
   hostile mobs spawn, and a player can see where it is dark. A lit way up to about twice as long is taken
   instead. It is a price, not a wall: with no lit way, or at night when it is dark everywhere, the bot still
-  goes, and one already in the dark can always walk on. On Java the light is the one the server sends, except
-  that the sky's light counts as full over ground with no roof the bot has seen over it: what the server sends
-  can come through with no daylight at all for a mountain's open slopes at noon, and steps up the slope turned
-  dear one by one as they came into view, and the bot turned back. A Bedrock server sends none: the sky's
+  goes, and one already in the dark can always walk on. On Java the light is the one the server sends with
+  the chunk. What changes near the bot after that it leaves to the player's game to work out, so two things are
+  judged by eye: the sky's light counts as full over ground with no roof the bot has seen over it, as in a pit dug
+  since, and a lamp set down since, a torch of the bot's own among them, lights the ground round it. Ground roofed
+  over since still counts as lit by the sky. A Bedrock server sends none: the sky's
   light is worked out from the blocks, as the game does on the player's device (straight down, then spread
   sideways), and a lamp's from the lamps the bot has seen near it. Ground never seen near the bot (within eight blocks) is judged from
   what the bot did see, a roof over it and lamps near it, as a player knows it is night over the ground out of
@@ -441,8 +454,8 @@ rules for what can be walked through or stood on stay the library's: its own `ge
 slantwise ones over unseen ground, and only mobs the bot knows of are counted. See "Replaced Pieces" in
 [`core-hooks.md`](core-hooks.md).
 
-The legs import the [edition seam](edition-seam.md), the points they stand at and the pathfinder, and are handed the
-perception to plan from. They import nothing from fair play.
+The legs import the [edition seam](edition-seam.md), the points they stand at, the pathfinder and the skill library's lists
+of blocks (what is natural, what is no ground, what icicles do), and are handed the perception to plan from. They import nothing from fair play.
 
 Tests are `tests/legs/*.test.js` (`legs_imports.test.js` keeps the legs, and every other module, from importing
 fair play); `node tests/live/legs_scenarios.js` runs them on a real server: a wall and a

@@ -36,7 +36,7 @@ import { bestWeapon } from './decide.js';
 import { editionOf } from '../edition/index.js';
 import { handBusy, takeHand } from '../hand.js';
 import { fightMelee } from './melee.js';
-import { inBowShot, mobsAround, mobInView, ordersFor, say, selfOf } from './mobs.js';
+import { faceForShot, inBowShot, mobsAround, mobInView, ordersFor, say, selfOf } from './mobs.js';
 import { CLAIM_MS } from './claims.js';
 import { shotComing, shotWindow } from './shield.js';
 
@@ -161,7 +161,8 @@ export function createFightReflex({ claims, orders = null, shield = null, now = 
         let result, ended = null;
         try {
             result = await agent.actions.runAction(`mode:${MODE_NAME}`, async () => {
-                if (ARCHERS.has(pick.name)) ended = (await fightArchers(bot, true)) ? 'gone' : 'no shot';
+                if (!await faceForShot(bot, pick.id)) ended = 'no shot';
+                else if (ARCHERS.has(pick.name)) ended = (await fightArchers(bot, true)) ? 'gone' : 'no shot';
                 else ended = await shootFlyers(bot, LOW_HEALTH);
                 // One the bow couldn't finish is left to the rest of the reflexes for a while.
                 if (ended !== 'gone' && ended !== 'done') unreachable.set(pick.id, now() + UNREACHABLE_MS);

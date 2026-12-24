@@ -44,6 +44,12 @@ The default profile can use the [Andy API](https://docs.mindcraft-ce.com/andy/) 
 
 For the open Andy models to run locally, see [Andy models](andy.md).
 
+## DeepSeek
+
+DeepSeek's own API. With no model named the bot asks for `deepseek-flash`; `deepseek-v4-pro` is its larger one. Both
+think before they answer unless told otherwise, which costs output tokens and time on every request:
+`"params": { "thinking": { "type": "disabled" } }` turns it off, and `"params": { "reasoning_effort": "low" }` shortens it.
+
 ## DeepInfra
 
 [DeepInfra](https://deepinfra.com) hosts open-weight models from many makers. Name one as its catalog writes it,

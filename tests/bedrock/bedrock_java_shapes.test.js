@@ -9,6 +9,7 @@ import { EventEmitter } from 'node:events';
 import Vec3 from 'vec3';
 import { javaShapes, keepOpensHeard, recipesLikeGameData, stepToTheMiddle } from '../../src/agent/bedrock/java_shapes.js';
 import { itemTagsFor } from '../../src/agent/bedrock/item_tags.js';
+import { loadGameData } from '../helpers/game_data.js';
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -31,6 +32,19 @@ function adapterBot({ opens = true, ignoredClicks = 0 } = {}) {
     javaShapes(bot);
     return { bot, calls };
 }
+
+test('a wait for a chest is called off at once, as on Java, and the next open waits as ever', async () => {
+    // The agent calls it off when an action is stopped: a server that won't open a chest says nothing.
+    const { bot } = adapterBot({ opens: false });
+    const started = Date.now();
+    const open = bot.openContainer({ name: 'chest' });
+    setTimeout(() => bot.cancelWindowOpen(), 60);
+    await assert.rejects(open, /called off/);
+    assert.ok(Date.now() - started < 1000, `it took ${Date.now() - started} ms`);
+    bot.cancelWindowOpen(); // with nothing waiting it does nothing
+    setTimeout(() => { bot.currentWindow = {}; }, 60);
+    assert.equal(await bot.openContainer({ name: 'chest' }), bot.currentWindow);
+});
 
 test('opening a chest hands back the window, with deposit, withdraw and close on it', async () => {
     const { bot, calls } = adapterBot();
@@ -215,7 +229,7 @@ test('only recipes the bot holds every ingredient of are handed out, as on Java'
     const { bot, items } = recipeBot({ holding: ['oak_planks', 'birch_planks'], more: sticks });
     const found = bot.recipesFor(items.stick, null, 1, null);
     assert.equal(found.length, 1, 'the bamboo one is left out');
-    assert.deepEqual(found[0].ingredients.map(cell => cell.id), [items.oak_planks, items.oak_planks], 'the planks one is handed out');
+    assert.deepEqual(found[0].ingredients.map(cell => cell.id), [items.oak_planks, items.birch_planks], 'the planks one is handed out, with one of each kind held');
     assert.equal(bot.recipesAll(items.stick).length, 2, 'recipesAll still lists every recipe');
     // One plank is not enough for a recipe that takes two.
     const short = recipeBot({ holding: ['oak_planks'], more: sticks });
@@ -235,12 +249,35 @@ test('a tag whose word is in no item\'s name is held by the items it means', () 
     const { bot, items } = recipeBot({ holding, more: stonePickaxe, also, tags: true });
     const [recipe] = bot.recipesFor(items.stone_pickaxe, null, 1, true);
     assert.ok(recipe, 'two kinds of stone are three stones between them');
-    assert.deepEqual(recipe.inShape[0].map(cell => cell.id), [items.cobblestone, items.cobblestone, items.cobblestone], 'counted as the kind held');
-    assert.deepEqual(recipesLikeGameData(bot, items.stone_pickaxe)[0].inShape[0], [items.cobblestone, items.cobblestone, items.cobblestone]);
+    assert.deepEqual(recipe.inShape[0].map(cell => cell.id), [items.cobblestone, items.cobblestone, items.blackstone], 'counted as the kinds held, no more of each than there are');
+    assert.deepEqual(recipesLikeGameData(bot, items.stone_pickaxe)[0].inShape[0], [items.cobblestone, items.cobblestone, items.blackstone]);
     assert.deepEqual(recipeBot({ holding: ['cobblestone', 'stick', 'stick'], more: stonePickaxe, also, tags: true }).bot
         .recipesFor(items.stone_pickaxe, null, 1, true), [], 'one stone is not three');
     // With nothing held, the first item of the tag stands for it, so a recipe still says what it takes.
     assert.equal(recipesLikeGameData(recipeBot({ more: stonePickaxe, also, tags: true }).bot, items.stone_pickaxe)[0].inShape[0][0], items.cobblestone);
+});
+
+test('a recipe that takes two of a tag is made as often as the kinds held come to between them', async () => {
+    // The skill plans how often it can craft from the ingredients each recipe names. A mushroom stew takes any two
+    // mushrooms: named as two brown ones it was "not enough" for a bot holding a brown and a red.
+    const { getItemId, ingredientsFromPrismarineRecipe, planCrafts } = await loadGameData();
+    const mushroom = { tag: 'minecraft:mushrooms_for_stew', count: 1 };
+    const stew = items => ({ [items.mushroom_stew]: [{ id: 940, type: 'shapeless', result: { type: items.mushroom_stew, count: 1 }, requiresTable: false,
+        ingredients: [{ name: 'bowl', id: items.bowl, count: 1 }, mushroom, mushroom], shape: null }] });
+    const also = Object.fromEntries(['bowl', 'brown_mushroom', 'red_mushroom', 'mushroom_stew'].map(name => [name, getItemId(name)]));
+    const planned = (holding, num) => {
+        const { bot, items, crafted } = recipeBot({ holding, more: stew, also, tags: true });
+        const recipes = bot.recipesFor(items.mushroom_stew, null, 1, null);
+        const held = {};
+        for (const name of holding) held[name] = (held[name] ?? 0) + 1;
+        return { recipes, crafted, bot, plan: planCrafts(held, recipes.map(ingredientsFromPrismarineRecipe), num) };
+    };
+    assert.equal(planned(['bowl', 'brown_mushroom', 'red_mushroom'], 1).plan.num, 1, 'a brown and a red one');
+    const { plan, recipes, bot, crafted } = planned(['bowl', 'bowl', 'brown_mushroom', 'red_mushroom', 'red_mushroom', 'red_mushroom'], 2);
+    assert.equal(plan.num, 2, 'one brown and three red');
+    for (const step of plan.crafts) await bot.craft(recipes[step.recipe], step.num, null);
+    assert.ok(crafted.every(([recipe]) => recipe.id === 940), 'each is the one recipe the server knows');
+    assert.deepEqual(planned(['bowl', 'red_mushroom'], 1).recipes, [], 'one mushroom is not two');
 });
 
 test('a tag is not held by an item that only has its word in its name', () => {

@@ -26,3 +26,12 @@ test('made many times, every try is made though some fail, and it says how many 
     });
     assert.equal(made, 8);
 });
+
+test('with an account of what the bot did, a failed try tells its own, from where that try began', async () => {
+    let lines = [], made = 0;
+    const trace = { start: () => { lines = []; }, text: () => ` what happened: ${lines.join('; ')}` };
+    const step = async () => { lines.push(`walked ${++made}`); if (made === 2) throw new Error('fell'); return { made }; };
+    await assert.rejects(repeated(step, { times: 3, trace }), { message: 'passed 2 of 3 times. try 2: fell what happened: walked 2' });
+    made = 1;
+    await assert.rejects(repeated(step, { times: 1, trace }), { message: 'fell what happened: walked 2' }, 'made once too');
+});

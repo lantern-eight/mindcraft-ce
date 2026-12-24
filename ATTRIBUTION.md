@@ -365,7 +365,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `src/agent/library/route_search.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/left_alone.js`, `src/agent/library/mob_rule.js`, `src/agent/library/chest_rule.js`,
   `src/agent/library/drop_look.js`,
   `src/agent/library/place_clear.js`, `src/agent/library/place_in_hand.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`, `src/agent/library/use_on_spot.js`, `src/agent/library/fill_order.js`,
-  `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`, `src/models/deepinfra.js`,
+  `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`, `src/models/deepinfra.js`, `src/models/thinking.js`,
   `src/agent/library/brittle_ice.js`, `src/agent/library/icicles.js`, `src/agent/library/icicle_falls.js`, `src/agent/library/natural_blocks.js`, `src/agent/library/no_ground.js`, `src/mindcraft/edition_settings.js`,
   `src/mindcraft/server_version.js`
 - `.github/release_notes.js`, `.github/workflows/release.yml`, `tests/release_notes.test.js`, `tests/tracked_paths.test.js`, `tests/vllm_key.test.js`, `tests/gym_report.test.js`, `tests/icicle_falls.test.js`, `tests/route_search.test.js`
@@ -382,7 +382,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/craft_table_placement.test.js`, `tests/craft_no_recipe.test.js`, `tests/place_block_failure.test.js`,
   `tests/place_block_cheat.test.js`, `tests/till_and_sow_cheat.test.js`, `tests/till_and_sow_survival.test.js`, `tests/collect_ripe_crops.test.js`, `tests/collect_without_collision.test.js`,
   `tests/collect_plant_base.test.js`, `tests/collect_dig_in_view.test.js`, `tests/chat_pieces.test.js`,
-  `tests/inventory_counts_armor.test.js`, `tests/novita_retry.test.js`, `tests/deepinfra_provider.test.js`,
+  `tests/inventory_counts_armor.test.js`, `tests/novita_retry.test.js`, `tests/deepinfra_provider.test.js`, `tests/thinking.test.js`, `tests/deepseek_thinking.test.js`,
   `tests/create_agent_failure.test.js`, `tests/attack_input.test.js`,
   `tests/attack_lost_sight.test.js`, `tests/attack_player_name.test.js`, `tests/attack_reach.test.js`, `tests/bedrock/*.test.js`,
   `tests/defend_self_creeper.test.js`, `tests/avoid_enemies_creeper.test.js`, `tests/avoid_enemies_self_preservation.test.js`,
@@ -406,7 +406,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/sessions_set_aside_kept.test.js`, `tests/settings_defaults.test.js`, `tests/skill_docs_internal_helpers.test.js`, `tests/slow_core.test.js`,
   `tests/smelt_furnace_in_use.test.js`, `tests/smelt_furnace_placement.test.js`, `tests/step_repeat.test.js`, `tests/tick_reflexes_keys_away.test.js`,
   `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/walk_limits_lint.test.js`,
-  `tests/window_late_close.test.js`
+  `tests/window_late_close.test.js`, `tests/window_open_wait.test.js`, `tests/defend_self_chase.test.js`
 - `tests/helpers/fixture_world.js`, `tests/helpers/temp_dir.js`, `tests/helpers/first_texts.js`, `tests/helpers/fake_chest_bot.js`, `tests/helpers/local_imports.js`, `tests/helpers/server_jar_cache.js`,
   `tests/helpers/walker_bot.js`, `tests/helpers/game_version.js`, `tests/helpers/game_data.js`, `tests/helpers/bedrock_libraries.js`,
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,
@@ -415,7 +415,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/helpers/round_check.js`, `tests/helpers/route_results.js`, `tests/helpers/release_baseline.js`, `tests/helpers/release_records.js`, `tests/release_records.test.js`, `tests/helpers/command_watch.js`, `tests/helpers/console_questions.js`, `tests/console_questions.test.js`, `tests/helpers/gym_report.js`, `tests/helpers/whole_agent.js`, `tests/helpers/slots.js`, `tests/helpers/modes.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js`, `tests/helpers/wiring_trace_preload.mjs`,
   `tests/helpers/viewer_packages.js`, `tests/helpers/tick_reflexes.js`, `tests/helpers/turn.js`,
   `tests/helpers/fair_play_at_start.js`, `tests/helpers/ice_watch.js`, `tests/helpers/landed_bot.js`, `tests/helpers/slow_core.js`,
-  `tests/helpers/step_repeat.js`, `tests/helpers/talking_agents.js`, `tests/helpers/vision.js`
+  `tests/helpers/step_repeat.js`, `tests/helpers/legs.js`, `tests/helpers/talking_agents.js`, `tests/helpers/vision.js`
 - `tests/run.js`
 - `tests/live/fairplay_*.js`, `tests/live/prompt_cache_check.js`, `tests/live/memory_scenarios.js`, `tests/live/navigator_scenarios.js`,
   `tests/live/storage_scenarios.js`, `tests/live/stow_scenarios.js`, `tests/live/storage_agent_scenarios.js`, `tests/live/farming_scenarios.js`, `tests/live/travel_scenarios.js`, `tests/live/turning_scenarios.js`,

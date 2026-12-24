@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live scenarios for the mob reflex (`mob_safety`), the fight (`self_defense`) and the enderman gaze guard
 // (no model calls, free to run).
-//   node tests/live/mob_scenarios.js [--edition=java|bedrock] [--port=55932] [--only=<part of a scene's name>] [--stock] [--story]
+//   node tests/live/mob_scenarios.js [--edition=java|bedrock] [--port=55932] [--only=<part of a scene's name>] [--repeat=10] [--stock] [--story]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker (stage.js).
 //
@@ -17,6 +17,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION, GROUND_Y } from './stage.js';
 import { traceOf } from './trace.js';
+import { repeated } from '../helpers/step_repeat.js';
 import { fairPlaySettings, faceToward, lookRound, LIVE_VIEW, LIVE_FAIR, faceExactly } from '../helpers/live_view.js';
 import { recorderOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
@@ -36,11 +37,8 @@ const step = async (name, fn, { skip = null } = {}) => {
     if (ONLY && !new RegExp(ONLY).test(name)) return null;
     if (STOCK && !/^(nuisance|standing by)/.test(name)) return null;
     // A hit from something unseen needs a bot that doesn't know what is behind a wall: with fair play off it knows.
-    // And a shield raised against an archer needs a cue it is about to shoot (BY_EDITION).
     const why = skip ? skip : LIVE_FAIR !== 'off' ? null
-        : /by something unseen/.test(name) ? 'with fair play off nothing is unseen'
-            : /with a shield it is given/.test(name) && !BY_EDITION.shieldWithoutFairPlay ? 'no bow drawn shows and, with fair play off, no shot is heard'
-                : null;
+        : /by something unseen/.test(name) ? 'with fair play off nothing is unseen' : null;
     if (why) {
         const skipped = { name, status: 'skipped', why };
         results.push(skipped);
@@ -49,12 +47,11 @@ const step = async (name, fn, { skip = null } = {}) => {
     }
     const started = Date.now();
     let result;
-    trace.start();
     try {
-        const details = await fn();
+        const details = await repeated(fn, { trace });
         result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     } catch (error) {
-        result = { name, status: 'failed', durationMs: Date.now() - started, error: error.message + trace.text() };
+        result = { name, status: 'failed', durationMs: Date.now() - started, ...(error.tries ? { tries: error.tries } : {}), error: error.message };
     }
     results.push(result);
     console.log(JSON.stringify(result));
@@ -69,13 +66,12 @@ const shown = value => JSON.stringify(value, (key, v) => (typeof v === 'bigint' 
 const BY_EDITION = {
     // A Java server shows when a mob has picked a target (the aggressive bit of its flags), so a zombie that
     // has none is seen to have none.
-    java: { showsTarget: true, shieldWithoutFairPlay: true, throwsFromOverhead: true },
+    java: { showsTarget: true, throwsFromOverhead: true },
     // A Bedrock server shows no mob's target: a mob that always attacks players counts as having come for
     // the bot by its kind, whether it has or not (docs/edition-seam.md, `isAggressive`).
-    // It shows no bow drawn either: the shield keeps the beat of the shots heard instead (shot_beat.js), and
-    // with fair play off there is no hearing, so no beat and no shield against an archer.
+    // It shows no bow drawn either: the shield keeps the beat of the shots heard instead (shot_beat.js).
     // And its frostbite never throws at a target less than three blocks off across the floor, however high it stands.
-    bedrock: { showsTarget: false, shieldWithoutFairPlay: false, throwsFromOverhead: false },
+    bedrock: { showsTarget: false, throwsFromOverhead: false },
 }[EDITION];
 
 const defaultModes = JSON.parse(readFileSync('profiles/defaults/_default.json', 'utf8')).modes;

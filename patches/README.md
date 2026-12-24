@@ -6,7 +6,7 @@ patched package, compare its upstream source before rebasing or removing the pat
 
 ## Pathfinder 2.4.5
 
-`package.json` pins this fork's own pathfinder, `lantern-eight/mineflayer-pathfinder` at tag `v2.4.5-int.4`:
+`package.json` pins this fork's own pathfinder, `lantern-eight/mineflayer-pathfinder` at tag `v2.4.5-int.6`:
 PrismarineJS's `master`, which is past the 2.4.5 release and still carries its number, with this fork's walking
 fixes on top. Its `FORK.md` lists each fix and its pull request upstream.
 
@@ -31,7 +31,8 @@ the `isEnd` fix), so those parts are not in the patch here. The patch here ports
   collecting) are never used.
 - A closed trapdoor two blocks over a ladder or vine is opened with a click and climbed through, when the cell
   above it is free. Any other move through a closed trapdoor digs it, and one lying closed on the floor is
-  stepped on, not opened.
+  stepped on, not opened. The walk up through a hatch goes by the top of the ladder under it: on Bedrock an open
+  hatch is not climbed, and the bot jumps out from there.
 - No dig or placement starts while a placement of a dropped path is still unanswered by the server.
 - A move that lands on farmland from above, or at the end of a running jump at the level it left, costs
   `trampleCost` (60) more and is marked `trampling`; with `neverTrample` it is no move at all. Read through
@@ -71,10 +72,6 @@ window snapshots instead of waiting for a result-slot change that the server
 may not send. Inventory-grid crafts also confirm the final put-away click,
 just as crafting-table crafts do. Original errors retain their stack traces.
 
-Each window keeps its own state id, as the vanilla client does. With one id for
-all of them, the player inventory's updates replaced an open chest's or crafting
-table's id, and every click in it was answered with a resync that undid it.
-
 The wait for a window to open is `bot.windowOpenTimeout` (4 seconds, from 20) and
 `bot.cancelWindowOpen()` ends it at once: a server that won't open a window says
 nothing, and the action that asked for it couldn't be stopped while it waited.
@@ -87,10 +84,14 @@ ownership of the bot.
 
 Digging waits for the server's block update after sending finish-digging. It no
 longer writes speculative air locally, which could resolve collection before the
-server broke the block. The update that ends a dig is air, or any other block
-with no collision box in place of the one dug: broken ice over water, and a
-broken waterlogged block, leave water. A missing confirmation rejects after five
-seconds; interruption removes the block listener and settles the pending dig.
+server broke the block. A missing confirmation rejects after five seconds;
+interruption removes the block listener and settles the pending dig.
+
+`package.json` pins this fork's own mineflayer (`lantern-eight/mineflayer`), which
+already does two things Mindcraft-CE's patch does, so they are not in the patch here:
+each window keeps its own state id, and a dig also ends when its block turns to water.
+A third is left out because the Prismarine-block patch below covers it: a block whose
+material is `incorrect_for_wooden_tool` is dug at its tool's speed.
 
 ## Prismarine-block 1.23.0
 
@@ -108,11 +109,10 @@ Vanilla lets a player climb cave vines, twisting vines and weeping vines as well
 ordinary vines. Prismarine-physics only listed `vine`; the patch adds the cave and nether vine block
 ids to `isOnLadder` so the bot can climb them (the pathfinder still plans climbs on ladders and vines
 only). `package.json` overrides the package with this fork's own, `lantern-eight/prismarine-physics` at
-tag `v1.11.1-int.2`, and `patches/apply.js` applies the patch with the others.
+tag `v1.11.1-int.6`, and `patches/apply.js` applies the patch with the others.
 
-The climb up an open trapdoor over a ladder, on newer versions and on Bedrock, used to be patched here too. It
-is a fix to the library, so it now lives in the fork (its `FORK.md`, the two trapdoor rows), and the patch holds
-only Mindcraft-CE's vines.
+The climb up an open trapdoor over a ladder, on newer Java versions, used to be patched here too. It is a fix to
+the library, so it now lives in the fork (its `FORK.md`), and the patch holds only Mindcraft-CE's vines.
 
 ## PVP 1.3.2
 

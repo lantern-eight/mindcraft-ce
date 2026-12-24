@@ -15,6 +15,7 @@ import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { createPerception } from '../../src/agent/perception/perception.js';
 import { ask } from '../../src/agent/framework/index.js';
 import { digDown } from '../../src/agent/library/skills.js';
+import Vec3 from 'vec3';
 
 // Solid stone up to y 20, open air over it, and the bot standing on top facing `yaw`.
 function minerOnRock(t, { yaw = 0, items = ['diamond_pickaxe'], fair = true } = {}) {
@@ -75,4 +76,30 @@ test('with no answer, digDown is the stock shaft straight down', async t => {
     assert.equal(Math.floor(bot.entity.position.x), 0);
     assert.equal(Math.floor(bot.entity.position.z), 0);
     assert.equal(Math.floor(bot.entity.position.y), 18);
+});
+
+test('ground the bot only remembers is looked at before it steps out over it', async t => {
+    // It dug and walked here before, and remembers solid rock. Since then someone has hollowed it out: under a roof
+    // two blocks thick there is a drop of eight. What it remembers is no ground to step onto until it has looked.
+    const { world, bot } = minerOnRock(t, { yaw: -Math.PI / 2 });
+    world.fill('air', [-8, 10, -8], [8, 18, 8]);
+    world.fill('stone', [0, 10, 0], [0, 18, 0]);
+    const rock = () => bot.blockAt(new Vec3(-10, 0, -10));
+    const looked = new Set();
+    const key = p => [p.x, p.y, p.z].map(Math.floor).join();
+    const lookAt = bot.lookAt;
+    bot.lookAt = async (point, ...rest) => { looked.add(key(point)).add(key(point.offset(0, -0.01, 0))); // a block's top is looked at from over it
+        return lookAt?.call(bot, point, ...rest); };
+    const known = (b, pos) => {
+        const feet = b.entity.position.floored(), at = new Vec3(Math.floor(pos.x), Math.floor(pos.y), Math.floor(pos.z));
+        const beside = Math.abs(at.x - feet.x) + Math.abs(at.z - feet.z) <= 1 && at.y >= feet.y - 1 && at.y <= feet.y + 2;
+        if (at.y > 20 || beside || looked.has(key(at))) return b.blockAt(at);
+        return Object.assign(Object.create(Object.getPrototypeOf(rock())), rock(), { position: at, rememberedAt: 1 });
+    };
+    answer(bot, WORLD_QUERIES, { ...fairQueries, blockAt: known, believedAt: known });
+    let lowest = bot.entity.position.y;
+    const setControlState = bot.setControlState;
+    bot.setControlState = (...args) => { setControlState(...args); lowest = Math.min(lowest, bot.entity.position.y); };
+    await digDown(bot, 2);
+    assert.ok(Math.min(lowest, bot.entity.position.y) >= 18, `it fell to y ${Math.min(lowest, bot.entity.position.y)}: ${bot.output}`);
 });

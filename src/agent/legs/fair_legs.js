@@ -52,8 +52,9 @@
 import pf from 'mineflayer-pathfinder';
 import Move from 'mineflayer-pathfinder/lib/move.js';
 import Vec3 from 'vec3';
-import { ROUTE_CELLS, ROUTE_DIG, ROUTE_MOBS, ROUTE_STEPS, librarySteps, placeCostAt } from '../library/route_search.js';
+import { ROUTE_CELLS, ROUTE_DIG, ROUTE_MOBS, ROUTE_STEPS, librarySteps, onlyAsks, placeCostAt } from '../library/route_search.js';
 import { SPIKES } from '../library/no_ground.js';
+import { isCanopy, isNaturalTerrain, isTrunk } from '../library/natural_blocks.js';
 import { editionOf } from '../edition/index.js';
 import { GOTO } from '../body/points.js';
 import { LEGS, fairLegsOf } from './points.js';
@@ -185,6 +186,11 @@ const LEAP_PRICE = 2;
 // The pathfinder prices a dig at three for each second it takes, and this is a placement at the same rate, so a
 // route builds only where building saves that much walking, and a bot keeps its blocks for where it needs them.
 const PLACE_PRICE = 5;
+// A step dug through something built (planks, bricks, cobblestone: what no world makes by itself) costs this much
+// on top, however fast it is dug: a player walks round to the door of a house, and a bot with an axe found its wall
+// the shorter way. About as many blocks as a player goes round; where the way round is much longer, or there is
+// none, the wall is dug. (Whether it may be dug at all is the good-neighbor rules' to say, and is asked first.)
+const BUILT_PRICE = 40;
 // Hostile mobs spawn where no lamp lights the block and the sky's light, after night has dimmed it, is below 8.
 const SPAWN_SKY_LIGHT = 8;
 // How high a roof can be and still keep the sky's light off a cell, in the judging from what was seen.
@@ -786,8 +792,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // ice aren't a roof (LETS_DAYLIGHT). The bot's own cell
     // is one of them, so with nothing else seen it comes to what is over its head. A wide overhang has a roof over
     // every open cell a few blocks round, so the look reaches twelve blocks: a player under one sees the daylight
-    // at its rim. Java's light can read no daylight for some cells of open ground (isDark says more), but among
-    // all the cells looked at here some read it; in a cave, where none does, a roof out of sight is no daylight.
+    // at its rim. Java's light reads no daylight for ground dug open since it was sent, but among all the cells
+    // looked at here some read it; in a cave, where none does, a roof out of sight is no daylight.
     // Only what was seen counts, asked of perception
     // itself: the believed list would keep, for each cell asked about here, what it made of it before this
     // answer was known, and unseen rock round a cave would stay open ground in it.
@@ -1200,6 +1206,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const seenWater = block => !block.unseen && !block.inferred && isWater(block);
         const pool = (top, under) => seenWater(top) && seenWater(under) && (edition ? edition.stillWater(top) === true : true);
         const ownCell = here && node.x === Math.floor(here.x) && node.y === Math.floor(here.y) && node.z === Math.floor(here.z);
+        // A search that only asks whether there is a way (to a mob, for the reflexes) is not about to be walked: a step
+        // next to the bot is as far off to it as any other. A player facing a zombie across a field knows they can walk
+        // up to it without a look at their own feet.
+        const asked = onlyAsks(movements);
         return neighbors.filter(move => {
             if (stuckSteps.size && wasStuckOn(node, move)) return false;
             if (move.toPlace?.length && !placeable(movements, ownCell, move)) return false;
@@ -1266,7 +1276,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // the route was planned, so a step further on, and there was no ground there at all. It touched the rim
             // for one tick and fell sixty-eight blocks.
             const dropsTo = here && node.y < Math.floor(here.y) && Math.hypot(node.x + 0.5 - here.x, node.z + 0.5 - here.z) <= STEP_LOOK;
-            const near = here && (Math.hypot(move.x + 0.5 - here.x, move.z + 0.5 - here.z) <= STEP_LOOK || dropsTo)
+            const near = here && !asked && (Math.hypot(move.x + 0.5 - here.x, move.z + 0.5 - here.z) <= STEP_LOOK || dropsTo)
                 && Math.abs(move.y - here.y) <= 2 && here.y + (bot.entity.eyeHeight ?? 1.62) >= move.y + EYES_OVER
                 && !move.toBreak?.length && !move.toPlace?.length;
             // A jump across a gap (the library's parkour, up to four blocks) lands only on ground the bot has
@@ -1336,13 +1346,19 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     const lampLight = new Map();
     for (const block of Object.values(bot.registry.blocks ?? {})) if ((block.emitLight ?? 0) >= 8) lampLight.set(block.id, block.emitLight);
     let lamps = [], lampsAt = -Infinity;
+    // The lamps the bot has seen near it, burning. `sent`: whether the light the server sent has this one in it.
     function lampsNear() {
         const t = clock();
         if (t - lampsAt < 2000) return lamps;
         lampsAt = t;
         try {
             lamps = (getPerception()?.findBlocks({ matching: [...lampLight.keys()], maxDistance: 48, count: 256 }) ?? [])
-                .map(pos => ({ pos, light: lampLight.get(believed(pos.x, pos.y, pos.z).type) ?? 15 }));
+                .map(pos => ({ pos, block: believed(pos.x, pos.y, pos.z) }))
+                .filter(({ block }) => !edition?.isOut?.(block))
+                .map(({ pos, block }) => {
+                    const light = lampLight.get(block.type) ?? 15;
+                    return { pos, light, sent: edition?.lightAt(bot, pos)?.block >= light };
+                });
         } catch { lamps = []; }
         return lamps;
     }
@@ -1376,11 +1392,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (!p || Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z) > UNSEEN_DARK_NEAR || Math.abs(y - p.y) > UNSEEN_DARK_NEAR) return null;
         }
         let light = unseen ? null : edition?.lightAt(bot, new Vec3(x, y, z)) ?? null;
-        // The sky's light as the server sent it can read none for cells of open ground: on a mountain's open
-        // slopes at noon, cell after cell read no daylight, with full daylight a few blocks over them. A step there turned dear as each came into view, the route
-        // was planned again for it, and the bot turned back from the way up a mountain over and over. A player
-        // sees the open sky over a cell, so the sky lights a cell unless the bot has seen a roof over it, or is
-        // deep in the rock; what the server sends still says how a cell under a roof is lit.
+        // The sky's light is as the server sent it with the chunk (the edition's lightAt), so ground dug open to the
+        // sky since reads none. A player sees the open sky over a cell, so the sky lights a cell unless the bot has
+        // seen a roof over it, or is deep in the rock; what the server sends still says how a cell under a roof
+        // is lit.
         if (light && light.sky < 15 && !roofOver(x, y + 1, z) && deepRock() === null) light = { block: light.block, sky: 15 };
         // With no light to read, the sky's is judged from what was seen: a roof the bot saw over the cell keeps
         // the sky out, as the rock round it does underground. The roof is looked for in what the bot saw, not in
@@ -1388,10 +1403,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // work out.
         if (!light) light = { block: null, sky: roofOver(x, y + 1, z) || deepRock() !== null ? 0 : 15 };
         // And with no lamp light to read (Bedrock's server sends none), a lamp the bot has seen near enough
-        // lights the cell: a lamp's light falls by one a block.
-        if (light.block === null) {
+        // lights the cell: a lamp's light falls by one a block. A lamp set down since Java's server sent the
+        // light is reckoned the same way.
+        if (!light.block) {
             let lit = 0;
             for (const lamp of lampsNear()) {
+                if (light.block === 0 && lamp.sent) continue;
                 lit = Math.max(lit, lamp.light - (Math.abs(lamp.pos.x - x) + Math.abs(lamp.pos.y - y) + Math.abs(lamp.pos.z - z)));
             }
             light = { block: Math.max(0, lit), sky: light.sky };
@@ -1708,6 +1725,25 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         }
         return true;
     }
+    // Does a step dig through something built? Not straight down: that is how the bot takes down a pillar it stands
+    // on, and there is no way round one. A log and leaves count as a tree's, by their names alone: judging whether a
+    // log is part of a tree (as the good-neighbor rules do) reads the whole tree, and a wood is no wall. Nor does
+    // ground the bot only guesses at.
+    const builtNames = new Map(); // asked of every dig of a search: kept by name, as isEarth's are
+    function digsBuilt(movements, node, move) {
+        if (move.y < node.y && move.x === node.x && move.z === node.z) return false;
+        return move.toBreak.some(cell => {
+            const block = movements.getBlock(cell, 0, 0, 0);
+            if (block.boundingBox !== 'block' || block.unseen || block.inferred) return false;
+            let built = builtNames.get(block.name);
+            if (built === undefined) {
+                const name = javaName(block);
+                built = !isNaturalTerrain(name) && !isTrunk(name) && !isCanopy(name);
+                builtNames.set(block.name, built);
+            }
+            return built;
+        });
+    }
     // What digging a step's blocks costs on top when the bot digs them from water. The pathfinder prices a dig by
     // how long it takes on dry ground. With the eye under water a dig takes five times as long, and floating, with
     // nothing to stand on, five times that again: ice a pickaxe breaks in a fifth of a second on land took a bot
@@ -1891,6 +1927,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                 move.cost += wetDigPrice(movements, node, move, flood);
                 move.cost += digs * waterBeside(movements, node, move);
                 for (const block of move.toBreak) if (movements.getBlock(block, 0, 1, 0).canFall) move.cost += FALLING_PRICE;
+                if (digsBuilt(movements, node, move)) move.cost += BUILT_PRICE;
             }
             if (lavaNear(move.x, move.y, move.z)) move.cost += LAVA_NEAR_PRICE;
             const number = cellNumber(move.x, move.y, move.z);
@@ -2008,12 +2045,24 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     let thinking = 0;       // how long it has thought (ms)
     let thoughtBefore = 0;  // how long the searches it replaced thought, since the last search that ended
     const startThinking = () => { search = null; thinking = 0; thoughtBefore = 0; };
+    // While a search goes on, does the route in hand still lead nearer the goal than the best part of one the search
+    // has so far? The pathfinder starts a search over each time the bot digs a block out of its way, and hands on what
+    // it finds from the first moment: the way to the spot nearest the goal within a step or two, which may be back
+    // where the bot came from. A player who has just cleared the next step of their way takes it. So the bot walks on
+    // along the route it has until the new search leads as far, or has ended.
+    const leadsNearer = path => {
+        const goal = bot.pathfinder.goal;
+        if (!goal || !route?.length || !path?.length) return Boolean(route?.length);
+        return goal.heuristic(cellOf(route[route.length - 1])) < goal.heuristic(cellOf(path[path.length - 1]));
+    };
     const onPathUpdate = result => {
         searching = result?.status === 'partial';
         if (searching) {
             if (result.context !== search) { thoughtBefore += thinking; search = result.context; }
             thinking = result.time ?? 0;
             if (thoughtBefore + thinking < THINK_STILL_MS && canStand() && !gettingAway()) result.path = [];
+            // The list in hand has had its plug put in already, if it wanted one.
+            else if (leadsNearer(result.path)) { result.path = route; return; }
         } else {
             startThinking();
         }
@@ -2456,36 +2505,44 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // block went in.
     async function plugByHand() {
         if (!plug || clock() > plug.until || typeof bot.placeBlock !== 'function') return false;
-        const place = plugFor(plug.at), item = bot.pathfinder?.movements?.getScaffoldingItem?.();
-        const against = place && item && bot.blockAt?.(new Vec3(place.x, place.y, place.z), false);
-        if (!against) return false;
-        const key = plug.key;
-        try {
-            await bot.equip(item, 'hand');
-            await bot.placeBlock(against, new Vec3(place.dx, place.dy, place.dz));
-        } catch (error) {
-            return false;
+        const { key, at } = plug, item = bot.pathfinder?.movements?.getScaffoldingItem?.();
+        if (!item) return false;
+        for (const place of plugSides(at)) {
+            const against = bot.blockAt?.(new Vec3(place.x, place.y, place.z), false);
+            if (!against) continue;
+            try {
+                await bot.equip(item, 'hand');
+                await bot.placeBlock(against, new Vec3(place.dx, place.dy, place.dz));
+            } catch (error) {
+                // A side fair play won't have clicked, out of the bot's view from where it is: another may be in view
+                if (error?.code === 'fair_play_reach' && !bot.interrupt_code) continue;
+                return false;
+            }
+            return breaches.get(key)?.shut === true;
         }
-        return breaches.get(key)?.shut === true;
+        return false;
     }
-    // Where to put a block into the cell `at`: against a solid block the bot has seen beside it, as the
-    // pathfinder lists a placement ({ x, y, z } of the block placed against, { dx, dy, dz } the face). Null when
+    // Where to put a block into the cell `at`: the first of its sides that will hold one, or null (plugSides).
+    const plugFor = at => plugSides(at)[0] ?? null;
+    // The sides a block can go into the cell `at` against: each a solid block the bot has seen beside it, as the
+    // pathfinder lists a placement ({ x, y, z } of the block placed against, { dx, dy, dz } the face). None when
     // the bot has no block to place, stands in the cell, or has nothing to put one against within reach.
-    function plugFor(at) {
+    function plugSides(at) {
         const p = bot.entity.position, eye = p.y + (bot.entity.eyeHeight ?? 1.62);
-        if (!bot.pathfinder?.movements?.getScaffoldingItem?.()) return null;
+        if (!bot.pathfinder?.movements?.getScaffoldingItem?.()) return [];
         const half = (bot.entity.width ?? 0.6) / 2;
         const inCell = p.x + half > at.x && p.x - half < at.x + 1 && p.z + half > at.z && p.z - half < at.z + 1
             && p.y + (bot.entity.height ?? 1.8) > at.y && p.y < at.y + 1;
-        if (inCell || Math.hypot(at.x + 0.5 - p.x, at.y + 0.5 - eye, at.z + 0.5 - p.z) > PLUG_REACH) return null;
+        if (inCell || Math.hypot(at.x + 0.5 - p.x, at.y + 0.5 - eye, at.z + 0.5 - p.z) > PLUG_REACH) return [];
+        const sides = [];
         for (const [dx, dy, dz] of [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]]) {
             // The walls of a hole the bot has just dug are rock it dug into: known, if not yet looked at side on
             // (seen, remembered, or taken for the ground behind a face it saw). Never a cell it knows nothing of.
             const against = believed(at.x + dx, at.y + dy, at.z + dz);
             if (against.unseen || against.boundingBox !== 'block') continue;
-            return { x: at.x + dx, y: at.y + dy, z: at.z + dz, dx: -dx, dy: -dy, dz: -dz };
+            sides.push({ x: at.x + dx, y: at.y + dy, z: at.z + dz, dx: -dx, dy: -dy, dz: -dz });
         }
-        return null;
+        return sides;
     }
     // Was water seen coming in a short while ago by this cell, or by one near it (BREACH_NEAR blocks to any side)
     // at this height, a block up or down? Then the lake is right there, and the cell is not dug: a player who

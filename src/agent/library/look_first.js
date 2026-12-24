@@ -17,6 +17,7 @@
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import { worldQueries } from './world_queries.js';
+import { lookBeforeSearch } from './search_look.js';
 import { assertActionOwner } from '../action_context.js';
 import { isAir } from '../../utils/mcdata.js';
 
@@ -122,16 +123,18 @@ export function sideToPlaceAgainst(bot, target, dirs, isEmpty, actsWhenClicked =
 const LOOK_UP = 1.45; // radians: nearly straight up (the game stops a look at 90 degrees)
 const SIDEWAYS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const solid = block => Boolean(block) && !isAir(block.name) && block.boundingBox === 'block';
+/** Whether the bot has seen open air over a column's top: a player's height and one more, as no cave two high has. */
+const seenOpen = (bot, spot) => [0, 1, 2].every(up => Boolean(knownBlockAt(bot, spot.offset(0, up, 0))));
 
 /**
  * Under open sky, the bot may still stand at the bottom of a pit: the shaft it dug its way up, say, with
  * its head just level with the ground. A pit is the open ground at the bot's height, as far as it runs within
  * NEAR blocks, walled in all round at head height: one cell, or the few its climb dug, the staircase it came up
  * by among them (a climb out digs a staircase, as a route never digs straight up, and its top step is open on
- * the side it came in by). Then the way out is to rise until a wall is open: the feet height above the lowest
- * wall. Returns that height, or null when the bot isn't walled in: the open ground runs on further, or a side
- * is a step up onto ground with room over it (stepOut's case). A cell it hasn't seen is neither a wall nor a
- * way on: it is left out. Each side was judged alone before, and a pit
+ * the side it came in by). Then the way out is a step up onto ground with room over it beside any of those cells,
+ * or else to rise until a wall is open: the feet height above the lowest wall. Returns the cell to go to, or null
+ * when the bot isn't walled in: the open ground runs on further. A cell it hasn't seen is neither a wall, a step nor
+ * a way on: it is left out. Each side was judged alone before, and a pit
  * two cells across, open at head height on two sides, was taken for the surface: the bot stood two blocks down
  * in a hilltop.
  */
@@ -141,7 +144,7 @@ function pitExit(bot) {
     const isSolid = (x, y, z) => solid(at(x, y, z));
     const seen = new Set([`${feet.x},${feet.z}`]);
     const queue = [[feet.x, feet.z]];
-    let exit = Infinity;
+    let exit = Infinity, step = null;
     while (queue.length) {
         const [x, z] = queue.shift();
         for (const [dx, dz] of SIDEWAYS) {
@@ -153,22 +156,26 @@ function pitExit(bot) {
                 exit = Math.min(exit, y);
                 continue;
             }
-            if (isSolid(nx, feet.y, nz)) return null; // a step up onto open ground
+            if (isSolid(nx, feet.y, nz)) {
+                if (at(nx, feet.y + 1, nz) && !isSolid(nx, feet.y + 2, nz)) step ??= new Vec3(nx, feet.y + 1, nz);
+                continue;
+            }
             if (!at(nx, feet.y, nz) || !at(nx, feet.y + 1, nz)) continue; // never seen: neither a wall nor a way
             if (Math.max(Math.abs(nx - feet.x), Math.abs(nz - feet.z)) > NEAR) return null; // the open ground runs on
             seen.add(`${nx},${nz}`);
             queue.push([nx, nz]);
         }
     }
-    return exit === Infinity ? null : exit;
+    return step ?? (exit === Infinity ? null : new Vec3(feet.x, exit, feet.z));
 }
 
 /**
  * A bot standing in a hole one block deep, walled in at its feet but not at its head, can step up and out.
  * So can one on the top step of a staircase it dug up out of the ground: walled in on three sides, with the
  * step it came up by open on the fourth, its head just over the ground; or with that ground a block over its feet
- * on two sides, and a hole the climb dug on a third. Returns the cell to step up to, on ground the bot knows of
- * with room to stand, or null when it isn't so walled in or knows of no way out.
+ * on two sides, and a hole the climb dug on a third; or with holes on every side that isn't rock. Returns the cell
+ * to step up to, on ground the bot knows of with room to stand, or null when it isn't so walled in or knows of no
+ * way out.
  */
 function stepOut(bot) {
     const feet = cellOf(bot.entity.position);
@@ -187,7 +194,10 @@ function stepOut(bot) {
         const at = knownBlockAt(bot, side);
         return Boolean(at) && !solid(at) && solid(knownBlockAt(bot, side.offset(0, -1, 0)));
     };
-    if (steps.length >= 2 && sides.filter(wayOn).length <= 1) return steps[0].offset(0, 1, 0);
+    const ways = sides.filter(wayOn).length;
+    if (steps.length >= 2 && ways <= 1) return steps[0].offset(0, 1, 0);
+    // With no way on at all, and every side seen, one step up is enough.
+    if (ways === 0 && sides.every(side => knownBlockAt(bot, side))) return steps[0].offset(0, 1, 0);
     return null;
 }
 
@@ -197,10 +207,7 @@ function stepOut(bot) {
  * Returns the cell to go to, or null when the bot isn't in a pit.
  */
 export function pitWayOut(bot) {
-    const feet = cellOf(bot.entity.position);
-    const exitY = pitExit(bot);
-    if (exitY !== null) return new Vec3(feet.x, exitY, feet.z);
-    return stepOut(bot);
+    return pitExit(bot) ?? stepOut(bot);
 }
 
 /**
@@ -214,10 +221,33 @@ export function pitWayOut(bot) {
  * the nearest of those, to look again from there. With fair play off every cell is known, and this is always null.
  */
 export function climbToward(bot, spots, pos) {
-    const seenOpen = spot => [0, 1, 2].every(up => Boolean(knownBlockAt(bot, spot.offset(0, up, 0))));
-    if (spots.some(seenOpen)) return null;
+    if (spots.some(spot => seenOpen(bot, spot))) return null;
     const highest = Math.max(...spots.map(spot => spot.y));
     return spots.filter(spot => spot.y === highest).sort((a, b) => a.distanceTo(pos) - b.distanceTo(pos))[0];
+}
+
+/**
+ * Looks round, where the bot has seen open air over itself: what is beside it says whether it is out or still down in
+ * a pit, and coming up it has looked at nothing but the way up. Ways it has looked lately are left out, and a bot that
+ * sees all around has nothing to turn for (the SEARCH_LOOK slot).
+ */
+export async function lookRoundOutside(bot) {
+    if (seenOpen(bot, cellOf(bot.entity.position))) await lookBeforeSearch(bot, null);
+}
+
+/**
+ * The cell the bot has climbed up to, when it is out: under open air the bot has seen, no lower than the ground level
+ * found round it. Null when it isn't, or when the bot hasn't climbed. That level can be far too low under fair play:
+ * the rock the bot came up through it has seen from inside its own stairs alone, and as far as it knows the ground
+ * there is no higher than what it saw. Whether the cell is walled in is pitWayOut's to say.
+ * @param {Vec3[]} spots - the column tops found round the bot
+ * @param {Vec3} pos - the cell the bot stands in
+ * @param {number} level - the ground level found among the spots
+ * @param {number} from_y - the height the bot set out from
+ */
+export function climbedOut(bot, spots, pos, level, from_y) {
+    if (pos.y <= from_y || pos.y < level) return null;
+    return spots.find(spot => spot.distanceTo(pos) < 1 && seenOpen(bot, spot)) ?? null;
 }
 
 /**

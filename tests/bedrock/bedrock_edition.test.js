@@ -437,6 +437,16 @@ test('a block that hurts on Bedrock, under its own names and states: growth, mag
     assert.equal(bedrockEdition.hurtsAt(null), null);
 });
 
+test('a campfire or a candle that is out is told from one that burns, by Bedrock\'s states', () => {
+    const block = (name, props = {}) => ({ name, getProperties: () => props });
+    assert.equal(bedrockEdition.isOut(block('campfire', { extinguished: 1 })), true);
+    assert.equal(bedrockEdition.isOut(block('soul_campfire', { extinguished: 0 })), false);
+    assert.equal(bedrockEdition.isOut(block('candle', { lit: 0 })), true);
+    assert.equal(bedrockEdition.isOut(block('candle', { lit: 1 })), false);
+    assert.equal(bedrockEdition.isOut(block('torch')), false, 'a torch never goes out');
+    assert.equal(bedrockEdition.isOut(null), null);
+});
+
 test('a spike hangs on Bedrock when its `hanging` says so, read from the game data\'s own states', () => {
     const block = (name, props = {}) => ({ name, getProperties: () => props });
     assert.equal(bedrockEdition.hangs(block('icicle', { hanging: 1, dripstone_thickness: 'tip', attached_bit: 0 })), true);

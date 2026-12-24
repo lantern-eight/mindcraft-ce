@@ -56,14 +56,20 @@ function stand(memory, pos) {
 /**
  * Pretend legs. `open(a, b)` says whether the straight way between two spots can be walked without
  * digging; `through(a, b)` says whether an ordinary path (one that may dig) gets there, and `detour(a, b)`
- * how long that path is, in blocks (the straight line, unless a test says otherwise).
+ * how long that path is, in blocks (the straight line, unless a test says otherwise). `short` is how far from a spot
+ * a walk to it stops.
  */
-function legs(start, { open = () => true, through = () => false, detour = dist, planReach = 30 } = {}) {
+function legs(start, { open = () => true, through = () => false, detour = dist, planReach = 30, short = 0 } = {}) {
     let pos = { ...start };
     let interrupted = false;
     const walked = [], plans = [];
     const can = p => dist(pos, p) <= planReach && open(pos, p);
-    const moveTo = (p, extra = {}) => { walked.push({ from: pos, to: { x: p.x, y: p.y, z: p.z }, ...extra }); pos = { x: p.x, y: p.y, z: p.z }; };
+    const moveTo = (p, extra = {}) => {
+        const f = dist(pos, p) > short ? 1 - short / dist(pos, p) : 0;
+        const to = { x: pos.x + (p.x - pos.x) * f, y: pos.y + (p.y - pos.y) * f, z: pos.z + (p.z - pos.z) * f };
+        walked.push({ from: pos, to, ...extra });
+        pos = to;
+    };
     return {
         walked, plans,
         get pos() { return pos; },
@@ -162,6 +168,21 @@ test('a place the bot walked to is a place the trail leads to, though its last c
     assert.equal(result.reached, 'end');
     assert.ok(dist(body.pos, last) <= 0.5, `ended at ${JSON.stringify(body.pos)}`);
     for (const hop of body.walked) assert.ok(!wall(hop.from, hop.to), 'no hop crosses the rock');
+});
+
+test('at the end of the way, a block short of its last crumb, the bot is there: it does not go back for the trail', async () => {
+    // The last crumb is just near enough to the target to count as being there. A walk to a crumb ends within a block
+    // of it, so the bot stops a little further off than that.
+    const memory = laid([at(60.5, 0.5), at(0.5, 0.5)]);
+    const target = { x: -4, y: 64, z: 0 }, last = memory.trail.nearest(target);
+    assert.ok(dist(last, target) > 4.5 && dist(last, target) <= 5.5, `the last crumb is ${dist(last, target).toFixed(2)} from the target`);
+    const body = legs(stand(memory, at(60.5, 0.5)), { short: 1, through: () => true });
+    const result = await createNavigator({ memory, legs: body }).follow(target);
+
+    assert.ok(dist(body.pos, target) > 5.5, `it stopped ${dist(body.pos, target).toFixed(2)} from the target`);
+    assert.equal(result.reached, 'end', JSON.stringify(result));
+    assert.equal(result.rejoins, undefined);
+    assert.ok(body.walked.every(hop => hop.to.x < hop.from.x), 'and never turned round');
 });
 
 test('a remembered thing is approached from where it was seen, not from the crumb nearest to it', async () => {
@@ -307,6 +328,47 @@ test('one trip at a time: a hop never starts another trip', async () => {
     const first = navigator.follow({ x: 60, y: 64, z: 0, range: 1 });
     assert.deepEqual(await navigator.follow({ x: 60, y: 64, z: 0, range: 1 }), { followed: false, reason: 'busy' });
     assert.equal((await first).reached, 'end');
+});
+
+/** Open flat ground the bot has seen all of: grass at 63, looked down on from eye height. */
+function flatGround(cells, { from = -10, to = 30 } = {}) {
+    for (let x = from; x <= to; x++) for (let z = from; z <= to; z++) {
+        cells.write(x, 63, z, 'grass_block');
+        cells.sawEmpty(x, 64, z, 65);
+    }
+}
+
+test('a spot a few steps ahead over open ground the bot sees is walked to, not reached back along the trail', async () => {
+    // The bot walked east and stopped. Its next errand is just out of reach (a block to place, say, from four
+    // blocks away), over open ground. A crumb behind the bot is near enough to it to count as being there.
+    const memory = laid([at(0.5, 0.5), at(10.5, 0.5)]);
+    memory.cells = createCells();
+    flatGround(memory.cells);
+    const blocksWay = name => name === 'dirt' || name === 'grass_block';
+    for (const target of [at(11, 5), at(11, -5), at(13, 4)]) {
+        const body = legs(at(10.5, 0.5));
+        const result = await createNavigator({ memory, legs: body, blocksWay }).follow({ ...target, range: 4 });
+        assert.deepEqual(body.walked, [], `${JSON.stringify(target)}: it walked nowhere first`);
+        assert.equal(result.followed, false);
+    }
+});
+
+test('a near spot past a wall, a drop or ground the bot never saw is still reached by the way it knows', async () => {
+    // Round three sides of a square: the end is four blocks from where the bot stands, and 44 on foot.
+    const between = { wall: cells => { for (let x = -5; x <= 15; x++) for (const y of [64, 65]) cells.write(x, y, 2, 'dirt'); },
+        trench: cells => { for (let x = -5; x <= 15; x++) cells.write(x, 63, 2, 'air'); },
+        unseen: null };
+    const blocksWay = name => name === 'dirt' || name === 'grass_block';
+    for (const [what, change] of Object.entries(between)) {
+        const memory = laid([at(0.5, 0.5), at(20.5, 0.5), at(20.5, 4.5), at(0.5, 4.5)]);
+        memory.cells = createCells();
+        if (change) { flatGround(memory.cells); change(memory.cells); }
+        const across = crossesZ(2.5, -5, 16);
+        const body = legs(stand(memory, at(0.5, 0.5)), { open: (a, b) => !across(a, b) });
+        const result = await createNavigator({ memory, legs: body, blocksWay }).follow({ x: 0, y: 64, z: 4, range: 0 });
+        assert.equal(result.reached, 'end', `${what}: ${JSON.stringify(result)}`);
+        assert.ok(body.walked.length > 1, `${what}: walked round`);
+    }
 });
 
 test('a crumb close to the target but behind a wall the bot remembers is not a way there', async () => {

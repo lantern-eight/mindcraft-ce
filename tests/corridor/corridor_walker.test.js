@@ -669,9 +669,9 @@ test('a leg that goes down and keeps getting on, or down to low ground it is ste
     const downhill = async (b, goal) => {
         if (!first) return walk(b, goal);
         first = false;
-        for (let i = 1; i <= 8; i++) { b.entity.position = b.entity.position.offset(3, -1, 0); await new Promise(resolve => setTimeout(resolve, 8)); }
+        for (let i = 1; i <= 12; i++) { b.entity.position = b.entity.position.offset(3, -1, 0); await new Promise(resolve => setTimeout(resolve, 25)); }
     };
-    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: downhill, survey: landAt(1), watchMs: 1, hollowMs: 20 });
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: downhill, survey: landAt(1), watchMs: 1, hollowMs: 200 });
     assert.equal(stopped, 0);
     assert.ok(!longWalkEndsOf(bot).some(end => end.why === 'climbedBack'));
 

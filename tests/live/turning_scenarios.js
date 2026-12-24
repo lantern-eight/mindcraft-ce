@@ -16,7 +16,8 @@
 //   5. Vines up a tree trunk.
 //   6. Back down the vines of 5, the way it came up: climbed down, not jumped, nor dug.
 //   7. A stone shaft with the bot at its bottom, blocks in its bag and no pickaxe: it builds a pillar up and out.
-//   8. A ladder up a shaft through a shut trapdoor: clicked open and climbed through, not dug.
+//   8. A ladder up a shaft to a shut trapdoor over its top: clicked open, and out onto the floor above, not dug.
+//   9. A ladder up a shaft that ends a block under the floor above, with nothing over it.
 //
 // Each must succeed in any view and at any turn speed: slower is fine, a fall or a stall is not. Run it with
 // MC_TEST_TURN=instant (and MC_TEST_VIEW=all) to compare: tests/helpers/live_view.js reads both. Each scene is
@@ -371,27 +372,32 @@ try {
         });
     }
 
-    // ---- 8. Up a ladder through a shut trapdoor ----
-    {
-        const Z = 800, TOP = G + 5;
-        // A block of stone five high with a shaft one block across, a ladder up its south wall, and an oak trapdoor
-        // shut in the top over it, facing the ladder's way: open, it is climbed like the ladder.
+    // ---- 8. and 9. Up a ladder that ends a block under the floor above: under a shut trapdoor, and in the open ----
+    for (const { name, Z, hatched } of [
+        { name: '8: up a ladder through a shut trapdoor: clicked open and out onto the floor, nothing dug', Z: 800, hatched: true },
+        { name: '9: up a ladder that ends a block under the floor above: out onto it, nothing dug', Z: 900, hatched: false },
+    ]) {
+        const TOP = G + 5;
+        // A block of stone five high with a shaft one block across and a ladder up its south wall. In 8, an oak
+        // trapdoor is shut in the top over it, facing the ladder's way: open, it is climbed like the ladder on Java.
+        // On Bedrock it isn't, so there, as in 9, the way out is a step onto the ladder's top, and a jump from it.
         await build(-4, Z - 6, 20, Z + 6, [
             `fill 8 ${G} ${Z - 2} 12 ${TOP} ${Z + 2} stone`,
             `fill 10 ${G} ${Z} 10 ${TOP - 1} ${Z} ${stage.block('ladder', { facing: 'north' })}`,
-            `setblock 10 ${TOP} ${Z} ${stage.block('oak_trapdoor', { facing: 'north', half: 'top' })}`,
+            `setblock 10 ${TOP} ${Z} ${hatched ? stage.block('oak_trapdoor', { facing: 'north', half: 'top' }) : 'air'}`,
         ]);
         await placeAt(10, G, Z, 0);
         await cmd(`clear ${NAME}`);
         await settled();
 
-        await step('8: up a ladder through a shut trapdoor: clicked open and climbed through, nothing dug', async () => {
+        await step(name, async () => {
+            await placeAt(10, G, Z, 0);
             const hatch = bot.blockAt(new Vec3(10, TOP, Z));
             const trip = await walk({ x: 11, y: TOP + 1, z: Z }, { deadlineMs: 60000 });
-            assert.ok(trip.left <= 1.5, `it stopped ${trip.left} blocks short (the hatch as built: ${hatch?.name} ${JSON.stringify(hatch?.getProperties?.())}): ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
+            assert.ok(trip.left <= 0.9, `it stopped ${trip.left} blocks short (the hatch as built: ${hatch?.name} ${JSON.stringify(hatch?.getProperties?.())}): ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
             assert.equal(trip.damage, 0, `it took no fall: ${JSON.stringify(trip)}`);
             const changed = [];
-            if (!rawName(10, TOP, Z).endsWith('trapdoor')) changed.push(`10,${TOP},${Z}:${rawName(10, TOP, Z)}`);
+            if (hatched && !rawName(10, TOP, Z).endsWith('trapdoor')) changed.push(`10,${TOP},${Z}:${rawName(10, TOP, Z)}`);
             for (let y = G; y < TOP; y++) if (rawName(10, y, Z) !== 'ladder') changed.push(`10,${y},${Z}:${rawName(10, y, Z)}`);
             assert.deepEqual(changed, [], `the hatch and the ladder are as built: ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
             return trip;

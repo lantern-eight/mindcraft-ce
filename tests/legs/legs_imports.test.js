@@ -11,6 +11,7 @@ import { localImportsOf } from '../helpers/local_imports.js';
 
 const LEGS = 'src/agent/legs';
 const LEGS_MAY_IMPORT = ['src/agent/legs/', 'src/agent/edition/', 'src/agent/body/', 'src/agent/framework/', 'src/agent/library/route_search.js', 'src/agent/library/no_ground.js', 'src/agent/library/icicle_falls.js',
+    'src/agent/library/natural_blocks.js',
     // The stock walk, loaded when a long walk is made in stretches and was handed no other.
     'src/agent/library/skills.js'];
 

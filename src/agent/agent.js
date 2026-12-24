@@ -26,6 +26,7 @@ import { Feed } from './topography/feed.js';
 import { chunkSourceFor } from './topography/chunk_source.js';
 import { savedPlacesOf } from './points.js';
 import { offerMessage, sayReply, takeTurn } from './turn/message.js';
+import { editionOf } from './edition/index.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
 export function skinCommand(profile) {
@@ -850,8 +851,17 @@ export class Agent {
         } catch (error) { console.error(`[exit] ${this.name}: could not stop the action running`, error?.message || error); }
         begun(endModules(this, { reason, code })
             .catch(error => console.error(`[exit] ${this.name}: the modules did not end cleanly`, error?.message || error))
+            .then(() => this.leaveServer())
             .then(() => process.exit(code)));
         return this._exiting;
+    }
+
+    // Takes the bot out of the world, as its edition does it. The connection ending is no news then.
+    async leaveServer() {
+        this._disconnectHandled = true;
+        try {
+            await editionOf(this.bot?.registry).leave(this.bot);
+        } catch (error) { console.error(`[exit] ${this.name}: could not leave the server`, error?.message || error); }
     }
 
     // A process that ends any other way (an uncaught error, a `process.exit` somewhere else) waits for nothing.

@@ -22,6 +22,7 @@ import { fetchPerception, pushPosition, isOverworld } from '../agent/topography/
 import { selfPrompterOf } from '../agent/self_prompting/points.js';
 import { codeEnvironment } from '../agent/coder.js';
 import { isFailureReply } from './failure_replies.js';
+import { withoutThinking } from './thinking.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -478,6 +479,8 @@ export class Prompter {
         return this.task_models.get(id);
     }
 
+    // Answers the reply's text, its tool calls, and what the model thought first when its provider wants that back
+    // with the turn (toolCallMessage).
     // `fresh`: the parts of the prompt's template it sends in the fresh block (layoutRequest), with the stats and
     // inventory; `examples` fills them in.
     async requestTools(messages, prompt, tools = [], response_format = null, model = this.chat_model, role = 'task',
@@ -499,14 +502,14 @@ export class Prompter {
         this.pendingControllers.add(controller);
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(seconds * 1000)]);
         let abort;
-        let text, calls;
+        let text, calls, reasoning;
         // Kept for the MindServer page, which shows the last conversation request's prompt. Brain/Task/RP
         // requests must not overwrite it.
         if (role === 'conversation') this.last_system_prompt = prompt;
         const request = { role, kind: 'tools', model, system: prompt, tools, responseFormat: response_format, messages,
             sent: requestMessages, fresh: filled, prepared, image: null, signal };
         try {
-            [text, calls] = await this.usage.run(role, () => callModel(this.agent, request, () => Promise.race([
+            [text, calls, reasoning] = await this.usage.run(role, () => callModel(this.agent, request, () => Promise.race([
                 sendPreparedToolRequest(model, prepared, prompt, tools, response_format, {signal, role, nativeVision: vision.nativeVision}),
                 new Promise((_, reject) => {
                     abort = () => reject(signal.reason);
@@ -525,7 +528,7 @@ export class Prompter {
             ? (vision.buildingTools ? compactBuildingInspections(structuredClone(messages), 0, {summaries:true}) : messages)
             : messages;
         await this._saveLog(prompt, loggedMessages, JSON.stringify({ text, calls }), 'tools');
-        return [text.includes('</think>') ? text.split('</think>').pop() : text, calls];
+        return reasoning == null ? [withoutThinking(text), calls] : [withoutThinking(text), calls, reasoning];
     }
 
     async promptTools(messages, tools) {
@@ -572,7 +575,7 @@ export class Prompter {
         }
         if (epoch !== this.cancelEpoch || roleEpoch !== (this.roleEpochs.get(role) || 0))
             throw new Error('Request cancelled');
-        return result;
+        return withoutThinking(result);
     }
 
     // A newer prompt supersedes an older one still being generated, and the older reply is dropped, so
@@ -602,6 +605,7 @@ export class Prompter {
                 }
                 console.log("Generated response:", generation);
                 await this._saveLog(system, request, generation, 'conversation');
+                generation = withoutThinking(generation);
 
             } catch (error) {
                 console.error('Error during message generation or file writing:', error);
@@ -618,11 +622,6 @@ export class Prompter {
                 console.warn(`${this.agent.name} received new message while generating, discarding old response.`);
                 this.events.tell('reply_dropped', { role: 'conversation', reason: 'superseded' });
                 return '';
-            }
-
-            if (generation?.includes('</think>')) {
-                const [_, afterThink] = generation.split('</think>');
-                generation = afterThink;
             }
 
             return generation;
@@ -647,7 +646,7 @@ export class Prompter {
         }
         finally { this.awaiting_coding = false; }
         await this._saveLog(system, request, resp, 'coding');
-        return resp;
+        return withoutThinking(resp);
     }
 
     async promptMemSaving(to_summarize) {
@@ -659,11 +658,7 @@ export class Prompter {
         // A provider answers a failed request with a failure reply, which is no summary: the caller keeps the
         // turns and tries again later.
         if (isFailureReply(resp)) throw new Error(`Memory summary request failed: ${resp}`);
-        if (resp?.includes('</think>')) {
-            const [_, afterThink] = resp.split('</think>');
-            resp = afterThink;
-        }
-        return resp;
+        return withoutThinking(resp);
     }
 
     async promptShouldRespondToBot(new_message) {
@@ -673,14 +668,14 @@ export class Prompter {
         messages.push({role: 'user', content: new_message});
         prompt = await this.replaceStrings(prompt, null, null, messages);
         let res = await this.usage.run('classifier', () => this.chat_model.sendRequest([], prompt));
-        return res.trim().toLowerCase() === 'respond';
+        return withoutThinking(res).trim().toLowerCase() === 'respond';
     }
 
     async promptVision(messages, imageBuffer) {
         await this.checkCooldown();
         let prompt = this.profile.image_analysis;
         prompt = await this.replaceStrings(prompt, messages);
-        return await this.usage.run('vision', () => this.vision_model.sendVisionRequest(messages, prompt, imageBuffer));
+        return withoutThinking(await this.usage.run('vision', () => this.vision_model.sendVisionRequest(messages, prompt, imageBuffer)));
     }
 
     async _saveLog(prompt, messages, generation, tag) {

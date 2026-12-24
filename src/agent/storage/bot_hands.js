@@ -235,8 +235,8 @@ export function botHands(bot, { goTo, blockAt, isChest = () => true, reach = ARM
                 },
                 /**
                  * Takes up to `count` of an item out of the chest onto the bot's stacks of it, then into
-                 * empty slots. Java's `withdraw` refuses a bag with no empty slot even when a stack has
-                 * room; then the stacks are topped up with a transfer.
+                 * empty slots. Where `withdraw` refuses a bag with no empty slot, the stacks with room are
+                 * topped up with a transfer.
                  */
                 async takeOut(name, count) {
                     try { await window.withdraw(itemId(name), null, count); }

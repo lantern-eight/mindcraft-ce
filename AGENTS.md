@@ -186,7 +186,7 @@ this repository is a GitHub fork of Mindcraft-CE and holds the fix branches too.
 
 **Every fix offered to Mindcraft-CE gets a line in `docs/upstream.md`** when it is offered, on the working
 branch the fix came from, so the line ships in that branch's pull request. Its line comes out once it is
-merged and this fork is on a release that has it; a declined one stays, marked declined. A fix offered to a
+merged there; a declined one stays, marked declined. A fix offered to a
 library is tracked in that library fork's `FORK.md` instead (below).
 
 **Libraries** (mineflayer, minecraft-protocol, minecraft-data, prismarine-*, the pathfinder,

@@ -9,6 +9,135 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-24
+
+A release of fixes. The bot falls and gets stuck less: it keeps to its way while it plans a new one, looks at the ground
+before it digs down onto it, and doesn't run over the rim of a cliff. On Bedrock Edition it stands on scaffolding, climbs
+at the game's speeds, gets out through trapdoors and bakes a cake; on Java Edition what changes a player's speed changes
+the bot's. Fights and harvests no longer stall. Two things work differently: a door is taken before a wall is dug, and
+on Bedrock Edition the shield works with fair play off. It is built on Mindcraft-CE's commit `d47d7429`, as 3.2.0 is.
+
+### Changed
+
+- **The bot goes round to a door rather than through a wall.** With `protect_builds` off, a bot with an axe dug through
+  the wall of a house whose door was a few steps round the corner. Digging through what someone built now costs a
+  route about forty blocks of walking. With `protect_builds` on, as it is unless changed, the bot breaks no build.
+
+### Fixed
+
+- **On Bedrock Edition the shield goes up against a skeleton with fair play off too.** A skeleton shows no bow drawn there,
+  so the bot goes by the beat of its shots, which it heard only through fair play's hearing.
+- **A new building that comes into view a piece at a time is noticed whole.** When a wall's upper rows were seen a moment
+  before its lowest one, world memory told only part of it and didn't mark the rest as someone's, which is what keeps
+  the bot from breaking a wall of dirt or stone.
+- **"Stop" ends the wait for a chest, a furnace or a table that doesn't open.** The bot waited up to 20 seconds on Java
+  Edition and 5 on Bedrock, whatever it was told meanwhile. It now lets go at once, and on Java gives up by itself after
+  4 seconds. Part of Mindcraft-CE's mineflayer patch was missing here, and with it the bot can now take from a chest
+  with no empty slot, as much as fits on a stack it holds.
+- **On Bedrock Edition the bot can bake a cake.** The server refused it, and a block of honey too: both give something back
+  (the three buckets, the four bottles), which the bot didn't ask for. It also took a pair of leggings for the egg, which
+  has its name in theirs. The fixes are in the mineflayer fork.
+- **On Bedrock Edition the bot stands on scaffolding.** It sank into it and was put back on top by the server, three times
+  a second. Sneaking, it now climbs down through it. The fix is in the physics library's fork.
+- **On Bedrock Edition the bot can take a shield, or whatever else it holds there, out of its off-hand.** The server
+  refused every try.
+- **A stopped bot leaves a Bedrock Edition server at once.** The process ended without a word to the server, which went on
+  showing the player for some 15 seconds and turned the bot away when it was started again in that time.
+- **On Java Edition the bot makes a stew of any two mushrooms.** Since 26.3 the game takes brown, red and shelf mushrooms
+  mixed, and the game data had two brown ones alone, for mushroom stew and every suspicious stew.
+- **On Bedrock Edition the bot crafts from mixed kinds where a recipe takes any of a kind.** With a brown and a red
+  mushroom it said it hadn't enough for a stew, and with three oak planks and three birch ones it made one wooden
+  pickaxe of the two asked for: such a recipe was counted against one kind alone.
+- **On Java Edition the bot sees by a torch it has just set down.** The server sends a chunk's light once and leaves
+  what changes near a player to the player's own game, so a cave the bot had lit was as dark as before to the routes
+  it planned, and they kept going round it. A lamp the bot has seen that the light sent doesn't show now counts. On
+  both editions a campfire that is out no longer passes for a lamp.
+- **An agent whose server turns it away is on the MindServer page.** One started from `profiles` for a server on a
+  version the bot can't speak was named in the console alone, and the page stayed empty. It is there now, stopped, and
+  **Connect** on its card tries again or says why it can't.
+- **DeepSeek's own API works with native tools again, and has a default model that exists.** Its models think before
+  they answer by default now, and with tools in the request it refuses a conversation whose earlier turns come back
+  without what the model thought there. The bot keeps that and sends it back. The default model and the `deepseek`
+  profile named `deepseek-chat`, which DeepSeek was to end in July 2026; they name `deepseek-flash`. Checked against
+  DeepSeek's documentation, not against the API itself.
+- **What a model thinks no longer passes for its answer.** Some models write their thinking into the reply, between
+  `<think>` and `</think>`. It was taken out in some places and not in others: generated code, the description of a
+  picture and the choice whether to answer another bot were read with the thinking still in them, and a reply cut off
+  in the middle of its thinking could be said in chat, or run as a command. It is now taken out of every reply in one
+  place, whichever provider wrote it. Training traces keep the reply as the model wrote it, for every provider.
+- **Tending a field, the bot fetches what it cut without standing about.** A drop still hopping up from its plant, or
+  lying on the farmland, was walked to as if at a spot where nobody can stand: the bot stood still for up to 15 seconds,
+  left the next drop lying, or stopped the round because "the crops you broke gave you nothing".
+- **`!goToSurface` stops once it is out.** Out on top, the bot could take the rock it had seen only from inside its own
+  stairs for the ground, and go back down into it, up and down for minutes until its time ran out. It also no longer
+  stops a block short in a notch of a hilltop, or gives up after a walk that ended short of its place but higher.
+- **`!bringItem` throws from where the player can reach it.** It threw from two blocks off, and on Java now and then the
+  item landed past a player who stood still. It is handed over as `!givePlayer` does it now, from about three blocks.
+- **A bot shutting out water that breaks in tries another side of the hole when it can't see the first.** With no
+  route left to walk, the bot puts the block in by hand, against the first solid side of the hole. Under fair play a
+  side out of its view can't be clicked, and every new try aimed at that same side while the water ran in. It now
+  goes on to the next side until one is in view. Both editions.
+- **The bot no longer puts its crafting table or furnace where a mob is standing.** It looked for a free spot by the
+  blocks alone, and a server places no block into a body: with an animal beside the bot the craft failed now and then
+  with "Server refused to place crafting_table". Both editions.
+- **The bot gets out of a shaft by a ladder that ends a block under the floor above.** It took itself to be on the
+  ladder's top while it still hung on the ladder, could not reach the floor from there, let go and slid down, again
+  and again. It now steps onto the ladder's top first and jumps from it. Both editions.
+- **On Bedrock the bot gets out through a trapdoor over a ladder.** A Bedrock server doesn't let a player climb an
+  open trapdoor, as Java does, and the bot thought it did: it opened the hatch, rose into it and was put back, for
+  ten seconds, and gave up in the shaft. It now jumps out from the ladder's top.
+- **On Bedrock the bot goes up and down ladders, vines and scaffolding at the game's own speeds.** It had Java's, which
+  are slower on a ladder, and the server put it right about twice a second.
+- **On Bedrock the first block of a pillar goes in.** The bot jumped and then looked down, which took longer than the
+  jump: it clicked standing in the block's own cell, and the server refused, every time. The click now waits until
+  the bot is over the cell.
+- **A bot that can't get to where it places a block from gives that step up,** as it does any other after three and a
+  half seconds. Knocked out of the column it was building in, or kept from the edge it was to build from, it pressed
+  its keys for as long as it was left to. Both editions.
+- **Sneaking holds a bot that has just come off an edge,** over ground less than a step lower, as it does in the game:
+  a bot that ran down onto a low block no longer drifts off the far side of it. Java Edition.
+- **What changes a player's speed changes the bot's.** On Java Edition the bot walked at one speed whatever the server
+  said: Speed, Slowness, Soul Speed and freezing did nothing to how it reckoned its own steps. Measured on a real server,
+  Speed II now takes it 1.40 times as far, Slowness I 0.85 times and Soul Speed III on soul sand 1.6 times. Plain walking
+  and sprinting are as they were.
+- **Soul sand and honey slow the bot on Java Edition as they slow a player,** and it jumps half as high off honey. Soul
+  Speed boots take that away on soul sand. From 1.21 on it walked over them at full speed, which no player can.
+- **The bot keeps to the way it is on while it works out a new one.** Each block it dug on its way started the search for a
+  route over, and it turned round at once for whatever the new search had in its first moments. Climbing under a far
+  goal it could dig out the block it stood on, put it back and dig it out again for minutes. On Bedrock Edition's
+  hardest route, out of a deep cave under a frozen sea, 44 of 48 trips now arrive where 35 did.
+- **The bot no longer runs over the rim at a corner of a cliff.** Coming down a step at a sprint it took the next one while
+  still in the air, landed at the far edge, and went on over where the way turned past a drop. On one route it fell
+  twenty-seven blocks that way, about once in fifty trips.
+- **Digging down, the bot looks at the ground before it steps out over it,** where it took what it remembered for it. Where
+  someone had dug since, `!digDown` and a walk to a place far below could step off into the hole and fall.
+- **A mob the bot killed is no longer reported as lost.** The bot looked once a second at the mob it fought, so one
+  that was off its screen at the last of those looks was told as "Lost sight of cow; it may still be alive", though the
+  bot had seen it fall in between. It now counts as killed when the bot saw it lying there at any moment.
+- **With a bow, the bot turns to a skeleton at the edge of its screen and shoots it,** instead of hiding. Only the
+  skeleton's legs showed there, so the bot hadn't looked at the air up to its head and took the shot for blocked. It
+  ran out of range, and stayed there without a shot fired. The same goes for a ghast, a blaze and a phantom.
+- **Exploring underground goes on round a bend it stopped just short of.** With its last stop against the corner, the
+  bot saw only the first step or two of the passage on, took them for a spot it had already been to, and said that every
+  way was blocked. It now takes the step and looks from there.
+- **The bot gives up on a mob it can't get to, and says so.** Told to attack a cow behind a fence that its first hit had
+  knocked out of reach, it stood there until the action's time ran out. After ten seconds of getting nowhere it stops.
+- **A fight no longer stalls with the mob just out of reach.** Knocked back by a hit, a mob that didn't come on again (one
+  that is slowed or stuck, say) stood half a block too far to be hit and too near for the bot to walk up to it, and the
+  bot stood in front of it for good. It goes after it now. This is Mindcraft-CE's own fight (`defendSelf`), which runs
+  with the threat reflexes off and with `aggression` on.
+- **A bot looking straight at a mob knows it can walk up to it.** Asked whether there was a way to a zombie across open
+  ground, the bot said no when it hadn't looked at the ground right before its feet, as it hasn't with its eyes on the
+  zombie. The reflexes that ask (fighting, fleeing, hunting) then left the mob alone. Only a walk it sets out on needs
+  that look now, not the question.
+- **Sent to a spot a few steps off in the open, the bot walks straight to it.** With world memory on it could first walk
+  back the way it had come: a spot on its trail behind it was near enough to where it was going to count as being there.
+  Told to place a block just out of reach, it set off away from it. Over open ground it remembers, up to about 20 blocks,
+  it now leaves its trail out. Past a wall, a drop or ground it hasn't seen it takes the way it knows, as before.
+- **At the end of a way it knows, the bot no longer turns back for a few seconds.** Stopping a little short of the last
+  spot of its trail, it could take itself for not there yet: it walked back along the trail and forth again before it
+  went on to where it was sent.
+
 ## [3.2.0] - 2026-12-24
 
 What this fork's own features still did outside the framework is on it now. World memory, route planning, good neighbor,
@@ -3983,7 +4112,7 @@ Edition's 1.0.0. For Java Edition this release brings fixes only. Built on the s
   mineflayer with the Bedrock edition adapter, the libraries under it with their Bedrock changes, and the
   `bedrock-protocol` transport. None of it is released, so each is pinned by commit to a branch that holds
   the Bedrock work on top of the 26.3 work (listed under [For Bedrock
-  Edition](docs/core-hooks.md#for-bedrock-edition)). The bot uses them only when `minecraft_edition` is
+  Edition](docs/core-hooks.md#hooks-for-bedrock-edition)). The bot uses them only when `minecraft_edition` is
   `"bedrock"`; set to `"java"`, it plays Java Edition exactly as before.
 - Installing the `bedrock` branch has two wrinkles. npm warns that three packages want Node 24; they run on
   Node 22. And one of the new packages builds a binary with CMake on most machines (Apple silicon and
@@ -4299,7 +4428,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.2.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.3.0...HEAD
+[3.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.4.0...v3.0.0

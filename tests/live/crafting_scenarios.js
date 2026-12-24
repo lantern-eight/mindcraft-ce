@@ -17,6 +17,9 @@
 //   5. Three pickaxes in a row at a crafting table the bot puts down.
 //   6. A stone pickaxe from cobblestone and a furnace from cobbled deepslate: recipes that take any stone of a
 //      kind, which a Bedrock server writes as a tag and not as the stones.
+//   7. A mushroom stew from one mushroom of each color: its recipe asks for two of a tag.
+//   8. A cake, with leather leggings in the bag: three buckets of milk that don't stack, which come back empty, and
+//      an egg, which a Bedrock server writes as a tag whose word is in "leggings" too.
 import assert from 'node:assert/strict';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
@@ -173,6 +176,22 @@ try {
         assert.ok(await craft('furnace', 1, 60000), said());
         assert.equal(count('furnace'), 1, `furnace made; the bag holds ${JSON.stringify(bag())}. The bot said: ${said()}`);
         assert.equal(count('cobbled_deepslate'), 0, `deepslate used; the bag holds ${JSON.stringify(bag())}`);
+        await cmd(`fill -3 -60 -3 3 -57 3 air`);
+    }));
+
+    await step('7: a mushroom stew from a brown and a red mushroom', () => roundsOf(async () => {
+        await startWith({ bowl: 1, brown_mushroom: 1, red_mushroom: 1 });
+        assert.ok(await craft('mushroom_stew', 1), said());
+        assert.deepEqual(bag(), { mushroom_stew: 1 }, `the bag after it. The bot said: ${said()}`);
+    }));
+
+    await step('8: a cake, with leather leggings in the bag', () => roundsOf(async () => {
+        await cmd(`fill -3 -60 -3 3 -57 3 air`);
+        await startWith({ leather_leggings: 1, milk_bucket: 3, sugar: 2, egg: 1, wheat: 3, crafting_table: 1 });
+        assert.ok(await craft('cake', 1, 60000), said());
+        assert.equal(count('cake'), 1, `cake made; the bag holds ${JSON.stringify(bag())}. The bot said: ${said()}`);
+        assert.equal(count('bucket'), 3, `the buckets come back; the bag holds ${JSON.stringify(bag())}. The bot said: ${said()}`);
+        for (const used of ['milk_bucket', 'sugar', 'egg', 'wheat']) assert.equal(count(used), 0, `${used} used; the bag holds ${JSON.stringify(bag())}`);
         await cmd(`fill -3 -60 -3 3 -57 3 air`);
     }));
 

@@ -115,6 +115,8 @@ export async function findAgentServer(agentName) {
  * settings' own for this start only, and are not kept in them: init_message null starts it without a prompt.
  * options.note is put in its recent behaviors log, which it reads with its next prompt. options.start false registers
  * it without starting its process: it is on the page as a stopped agent, and starts when it is connected there.
+ * options.keep leaves one that could not be started there the same way, for a start nobody is at the page to be told
+ * of; the answer is the failure all the same.
  */
 export async function createAgent(settings, options = {}) {
     if (!settings || typeof settings !== 'object' || !settings.profile || typeof settings.profile !== 'object') {
@@ -147,12 +149,17 @@ export async function createAgent(settings, options = {}) {
     let init_message = options.init_message !== undefined ? options.init_message : (settings.init_message || null);
     const initial_options = { load_memory, init_message, note: options.note ?? null };
 
-    if (options.start === false) {
-        registerAgent(settings, viewer_port, process_token);
+    // puts the agent on the page, with a process that is not started yet: to be started where `server` was found, or stopped
+    const list = (server = null) => {
+        registerAgent(settings, viewer_port, process_token, server).stopped = !server;
         const agentProcess = new AgentProcess(agent_name, mindserver_port, process_token);
         agentProcess.count_id = agentIndex;
         agentProcess.setInitialOptions(initial_options);
-        agent_processes[agent_name] = agentProcess;
+        return agentProcess;
+    };
+
+    if (options.start === false) {
+        agent_processes[agent_name] = list();
         return { success: true, error: null };
     }
 
@@ -160,16 +167,14 @@ export async function createAgent(settings, options = {}) {
         const server = await serverFor(settings);
         // put on the page only now: the page reads an agent's settings as soon as it is listed, keeps them, and
         // sends them back when they are edited, so it must never see a server still to be worked out
-        registerAgent(settings, viewer_port, process_token, server);
-        const agentProcess = new AgentProcess(agent_name, mindserver_port, process_token);
-        agentProcess.count_id = agentIndex;
-        agentProcess.setInitialOptions(initial_options);
+        const agentProcess = list(server);
         if (options.note) agentProcess.start(load_memory, init_message, agentIndex, options.note);
         else agentProcess.start(load_memory, init_message, agentIndex);
         agent_processes[agent_name] = agentProcess;
     } catch (error) {
         console.error(`Error creating agent ${agent_name}:`, error);
         destroyAgent(agent_name);
+        if (options.keep) agent_processes[agent_name] = list();
         return {
             success: false,
             error: error.message

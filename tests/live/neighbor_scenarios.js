@@ -32,11 +32,7 @@ const ONLY = process.argv.find(a => a.startsWith('--only='))?.split('=')[1];
 const step = async (name, fn) => {
     if (ONLY && !new RegExp(ONLY).test(name)) return;
     const started = Date.now();
-    trace?.start();
-    const details = await repeated(fn).catch(error => {
-        if (trace && error instanceof Error) error.message += trace.text();
-        return failedStep(name, error);
-    });
+    const details = await repeated(fn, { trace }).catch(error => failedStep(name, error));
     const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     results.push(result);
     console.log(JSON.stringify(result));
@@ -343,12 +339,6 @@ try {
         await gatedRoom({ open: false });
         const result = await act('test:go', () => skills.goToPosition(bot, 0, 70, 9, 1), 2);
         assert.ok(rawName(0, 70, 5)?.endsWith('fence_gate'), `the gate stands: ${result.text}`);
-        if (stage.edition === 'bedrock') {
-            // The Bedrock pathfinder opens no gates (its canOpenDoors is off), so there is none for the bot to
-            // shut; it is not broken either.
-            assert.equal(gateOpen(), false, `still shut: ${result.text}`);
-            return { text: result.text.trim().slice(-300) };
-        }
         assert.equal(result.status, 'ok', result.text);
         assert.ok(bot.entity.position.z > 6, `through the gate, at ${bot.entity.position}`);
         await waitFor(() => !gateOpen(), 3000, () => `the gate was left open: ${result.text}`);
@@ -359,12 +349,6 @@ try {
     await step('a gate the bot found open is left open', async () => {
         await gatedRoom({ open: true });
         const result = await act('test:go', () => skills.goToPosition(bot, 0, 70, 9, 1), 2);
-        if (stage.edition === 'bedrock') {
-            // The Bedrock pathfinder finds no way through an open fence gate either; the gate is left as it was.
-            assert.ok(rawName(0, 70, 5)?.endsWith('fence_gate'), `the gate stands: ${result.text}`);
-            assert.equal(gateOpen(), true, `it was shut: ${result.text}`);
-            return { text: result.text.trim().slice(-300) };
-        }
         assert.equal(result.status, 'ok', result.text);
         assert.ok(bot.entity.position.z > 6, `through the gate, at ${bot.entity.position}`);
         await delay(1500);
@@ -552,7 +536,13 @@ try {
         agent.openChat = text => said.push(text);
         try { await agent.handleMessage('Steve', '!allowHunt cow'); } finally { agent.openChat = openChat; }
         assert.match(said[0] ?? '', /^Okay, Steve: I may hunt 1 fenced-in cow in the next 10 minutes/);
-        const hunt = await act('test:attack', () => skills.attackNearest(bot, 'cow'), 2);
+        // A hit can knock the cow back out of reach behind its fence. The bot says so, and is asked again: cows wander.
+        let hunt;
+        for (let tries = 0; tries < 4; tries++) {
+            hunt = await act('test:attack', () => skills.attackNearest(bot, 'cow'), 2);
+            if (!/Could not get to the cow/.test(hunt.text)) break;
+            await delay(5000);
+        }
         const left = [alive('cow', 0, 5), alive('cow', 0, 7)].filter(Boolean).length;
         // "Lost sight of cow" came once with nothing to say whether the cow had died: so what is left, and what is known.
         assert.match(hunt.text, /Successfully killed cow/, `${hunt.text} Left in the pen: ${left}; the cows it knows of: ${JSON.stringify(cowsKnown())}; the bot at ${bot.entity.position}, yaw ${bot.entity.yaw.toFixed(2)}`);

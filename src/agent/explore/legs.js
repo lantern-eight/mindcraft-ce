@@ -28,6 +28,7 @@ const DROP = 8;                // a leg's end this far below the bot's level, ov
 const ROOF = 24;               // how far above the head a roof makes the bot underground
 const CAVE_MIN = 3;            // underground, a spot nearer than this is no way on
 const BEEN = 4;                // underground, a spot this near one where the bot has stood or been sent is not gone to again
+const STEP_ON = 2;             // ...unless it is all there is that way: then a spot this far from them will do
 const TAKE_IN_MS = 5000;       // the longest a leg underground waits for memory to take in what is in view
 const LOOK_DEPTH = 16;         // how far down open air is known over ground the bot looked at (as route planning asks)
 
@@ -114,6 +115,9 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
                 if (bot.interrupt_code) return 'interrupted';
                 spot = caveSpot(point);
             }
+            // No room that way but near where it has been: at a corner, the passage on may open just past the end of
+            // the last leg, with the corner itself hiding the rest. A step or two on shows it.
+            spot ??= caveSpot(point, STEP_ON);
             if (!spot) return 'unseen';
             goal = new pf.goals.GoalNear(spot.x, spot.y, spot.z, 1);
             stood.push(spot);
@@ -226,14 +230,14 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
     // Where the bot has stood and been sent underground: a cave leg never goes back to one of these, or a
     // bend in a passage would have it step back and forth between two corners.
     const stood = [];
-    const beenNear = (x, z) => stood.some(p => Math.hypot(p.x - x, p.z - z) < BEEN);
+    const beenNear = (x, z, within) => stood.some(p => Math.hypot(p.x - x, p.z - z) < within);
 
     // The farthest spot towards a leg's end the bot has seen room to stand on: two open cells over a floor,
-    // near the straight line there, within a few blocks of its level, and not where it has already been.
+    // near the straight line there, within a few blocks of its level, and not within `been` of where it has already been.
     // Null when there is none. Every distance along the way is tried, one block at a time: two at a time, a
     // side passage seen only three blocks in round a corner was missed whenever the leg's length came out
     // even, and the bot took an open way for blocked.
-    function caveSpot(point) {
+    function caveSpot(point, been = BEEN) {
         const p = position();
         const angle = Math.atan2(point.z - p.z, point.x - p.x);
         const length = Math.hypot(point.x - p.x, point.z - p.z);
@@ -245,7 +249,7 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
                 const z = Math.floor(p.z + Math.sin(angle) * d + side.z * off);
                 for (const dy of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]) {
                     const y = y0 + dy;
-                    if (beenNear(x + 0.5, z + 0.5)) break;
+                    if (beenNear(x + 0.5, z + 0.5, been)) break;
                     if (isAir(remembered(x, y, z)) && isAir(remembered(x, y + 1, z)) && isFloor(remembered(x, y - 1, z))) return { x: x + 0.5, y, z: z + 0.5 };
                 }
             }

@@ -40,11 +40,7 @@ const ONLY = process.argv.find(a => a.startsWith('--only='))?.split('=')[1];
 const step = async (name, fn) => {
     if (ONLY && !new RegExp(ONLY).test(name)) return;
     const started = Date.now();
-    trace?.start();
-    const details = await repeated(fn).catch(error => {
-        if (trace && error instanceof Error) error.message += trace.text();
-        return failedStep(name, error);
-    });
+    const details = await repeated(fn, { trace }).catch(error => failedStep(name, error));
     const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     results.push(result);
     console.log(JSON.stringify(result));
@@ -62,6 +58,7 @@ try {
     const { tendField } = await import('../../src/agent/farming/tend.js');
     const { sowField } = await import('../../src/agent/farming/sow.js');
     const { createFieldBook, ME } = await import('../../src/agent/farming/field_book.js');
+    const { installFarming } = await import('../../src/agent/farming/install.js');
     const skills = await import('../../src/agent/library/skills.js');
 
     bot = initBot(NAME);
@@ -178,6 +175,12 @@ try {
     initModes(agent);
     const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('farming-memory-') });
     assert.ok(storeOf(agent), 'fair play installed, with world memory');
+    // Farming itself, which every round here is walked with: it is what holds jump off among the crops, and what prices
+    // the field for the walk that takes the harvest away.
+    const setUpFarming = () => installFarming(agent, { config: { ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true, farming: true },
+        bookDir: tempDir('farming-book-') });
+    let farming = setUpFarming();
+    assert.ok(farming, 'farming installed');
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 5 });
 
     const lying = () => items().filter(e => Math.hypot(e.position.x - 6.5, e.position.z - 0.5) < 10)
@@ -206,22 +209,34 @@ try {
     // A Bedrock wheat or beetroot plant drops 0 to 3 seeds (a Java one always at least 1), so a row cut gives
     // fewer seeds than it had plants now and then. A player can't replant without a seed either: the cells
     // left over (`bare`, of the `cut` plants) must be empty, said to be, and with none of that seed in the bag
-    // or left lying about.
-    function shortOfSeed(bare, crop, seed, cut, text) {
+    // or left lying about. `held`: the seed the bot came with.
+    function shortOfSeed(bare, crop, seed, cut, text, held = 0) {
         if (!bare.length) return;
         const where = `${crop} left unplanted at ${bare.join(', ')}`;
-        assert.ok((dropped[seed] ?? 0) < cut, `${where}, though ${dropped[seed]} seeds dropped (${text})`);
+        assert.ok((dropped[seed] ?? 0) + held < cut, `${where}, though ${dropped[seed]} seeds dropped and it came with ${held} (${text})`);
         assert.equal(have(seed), 0, `${where}, with ${seed} in the bag (${text})`);
         assert.ok(!lying().some(item => item.startsWith(seed)), `${where}, with ${seed} left lying (${text})`);
         assert.match(text, /farmland left empty: no seed for it/, `${where}, and the round didn't say why`);
     }
-    /** A whole round on the field as built: the ripe rows cut and replanted, the young wheat left, the harvest in the bag. */
+    /** The row of ripe wheat, cut and replanted, as far as the seed went. */
+    function checkWheatRow(text, held) {
+        const bare = [];
+        for (let x = X0; x <= X1; x++) {
+            if (raw(x, Y + 1, -2)?.name === 'wheat' && ageAt(x, Y + 1, -2) < 7) continue;
+            assert.equal(raw(x, Y + 1, -2)?.name, 'air', `the ripe wheat at ${x} was cut (there: ${raw(x, Y + 1, -2)?.name} of age ${ageAt(x, Y + 1, -2)}): ${text}`);
+            bare.push(x);
+        }
+        shortOfSeed(bare, 'wheat', 'wheat_seeds', X1 - X0 + 1, text, held);
+    }
+    /**
+     * A whole round on the field as built, by a bot that came with two wheat seeds: the ripe rows cut and replanted, the
+     * young wheat left, the harvest in the bag.
+     */
     function checkRound(text) {
+        checkWheatRow(text, 2);
         for (let x = X0; x <= X1; x++) {
             assert.equal(raw(x, Y + 1, -1)?.name, 'wheat', `the young wheat at ${x} is still there`);
             assert.equal(ageAt(x, Y + 1, -1), 2, 'and still at age 2');
-            assert.ok(raw(x, Y + 1, -2)?.name === 'wheat' && ageAt(x, Y + 1, -2) < 7,
-                `the cut wheat at ${x} was replanted (there: ${raw(x, Y + 1, -2)?.name} of age ${ageAt(x, Y + 1, -2)})`);
             if (!isWater(x, 0)) assert.ok(raw(x, Y + 1, 0)?.name === 'carrots' && ageAt(x, Y + 1, 0) < 7, `carrots replanted at ${x}`);
         }
         const bare = [];
@@ -305,13 +320,7 @@ try {
         assert.doesNotMatch(result.text, /gave you nothing/, where);
         assert.ok(farmlandLeft() >= FARMLAND - CLIMB.cells, `more farmland trampled than the climb may cost, ${CLIMB.cells} (${trampled()}): ${where}`);
         // The bot came with no seed, so the row is replanted from what its own plants dropped.
-        const bare = [];
-        for (let x = X0; x <= X1; x++) {
-            if (raw(x, Y + 1, -2)?.name === 'wheat' && ageAt(x, Y + 1, -2) < 7) continue;
-            assert.equal(raw(x, Y + 1, -2)?.name, 'air', `the wheat at ${x} was cut (${where})`);
-            bare.push(x);
-        }
-        shortOfSeed(bare, 'wheat', 'wheat_seeds', X1 - X0 + 1, result.text);
+        checkWheatRow(where, 0);
         assert.ok(have('wheat') >= 7, `the wheat reached the bag (${where})`);
         return { text: result.text, peak: Number(peak.toFixed(2)), dropped, ...(motion.length ? { motion } : {}) };
     });
@@ -439,8 +448,9 @@ try {
 
     await step('a piece of cane that fell in the water beside it is fetched out of the water', async () => {
         // A cut cane often drops into the water it grows by, sinks to the bottom and floats up from there over some
-        // seconds. The console drops one low in the strip, at its far end, where the bank's other corner is nearest.
-        await reset({ x: -1.5, z: 4, facing: 90 });
+        // seconds. The console drops one low in the strip, at its far end. The bot stands at the water's edge, where it
+        // sees all of the strip's bed: from a step back the bank hides a piece that lies against it.
+        await reset({ x: -2.5, z: 2.5, facing: 90 });
         await cmd(`fill -4 ${Y} 1 -4 ${Y} 5 water`);
         await cmd(`setblock -3 ${Y + 1} 1 ${CANE}`);
         await cmd(`setblock -3 ${Y + 1} 4 ${CANE}`);
@@ -449,10 +459,12 @@ try {
         await cmd(`loot spawn -3.5 ${Y + 0.1} 5.9 mine -3 ${Y + 1} 1`);
         await waitFor(() => items().length > 0, 5000, () => 'no cane was dropped');
         const lay = items()[0], from = `${lay.position.x.toFixed(1)},${lay.position.y.toFixed(1)},${lay.position.z.toFixed(1)}`;
-        // The bot looks at it, as it does at the cane it has just cut: through a player's screen it knows only of what it
-        // has seen, and the water at its feet is below the screen of one looking straight ahead.
-        await bot.lookAt(lay.position, true);
+        // The bot looks at it once it has sunk, as it does at the cane it has just cut: through a player's screen it knows
+        // only of what it has seen, and the water at its feet is below the screen of one looking straight ahead.
         await delay(500);
+        await bot.lookAt(lay.position, true);
+        await waitFor(() => have('sugar_cane') > before || worldQueries(bot).entities(bot).some(e => e.id === lay.id), 3000,
+            () => `the bot sees no cane at ${lay.position} from ${bot.entity.position}`);
         const fetched = await act('test:pickup', () => skills.pickupNearbyItems(bot));
         const now = items().map(e => `${e.position.x.toFixed(1)},${e.position.y.toFixed(1)},${e.position.z.toFixed(1)}`);
         assert.equal(have('sugar_cane') - before, 1, `the cane that lay at ${from} reached the bag; still lying: ${now.join('; ') || 'nothing'}; the bot at ${bot.entity.position}: ${String(fetched.text ?? '').trim()}`);
@@ -537,13 +549,13 @@ try {
     await step('with good-neighbor rules on, a stranger\'s wheat is not collected, and a field the bot is asked to tend is tended', async () => {
         await reset({ kit: ['wheat_seeds 2'] });
         const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
-        const { installFarming } = await import('../../src/agent/farming/install.js');
         const { getCommand } = await import('../../src/agent/commands/index.js');
         const config = { ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true, farming: true,
             good_neighbor: { protect_builds: true, protect_chests: true, protect_animals: true, protected_areas: [] } };
-        // As agent.js does it: good-neighbor rules first, then farming, which answers them about crops.
+        // As a start does it: good-neighbor rules first, then farming, which answers them about crops.
+        farming.stop();
         const neighbor = installGoodNeighbor(agent, { config });
-        const farming = installFarming(agent, { config, bookDir: tempDir('farming-book-') });
+        farming = setUpFarming();
         assert.ok(neighbor && farming, 'both installed');
         try {
             farming.book().mark(fieldCells(), { owner: 'Alex' });
@@ -558,43 +570,46 @@ try {
             assert.equal(farmlandLeft(), FARMLAND, `farmland trampled (${trampled()}): ${tendedText}`);
             checked(checkRound, tendedText);
             return { refused: refusedText.trim().slice(-200), tended: tendedText.trim().slice(-300), dropped, ...(motion.length ? { motion } : {}) };
-        } finally { neighbor.stop(); farming.stop(); }
+        } finally {
+            // And farming alone again, for the steps after this one.
+            farming.stop();
+            neighbor.stop();
+            farming = setUpFarming();
+        }
     });
 
     await step('idle, on its own idea, the bot tends its own field that it remembers as mostly ripe, and only once', async () => {
         // The field as built: half the wheat ripe, all the carrots and beetroot. The bot looks at it, so world
         // memory holds it, and is told it is its own. Then the mode's turn comes, as it does when the bot is idle.
         await reset({ kit: ['wheat_seeds 2'] });
-        const { installFarming } = await import('../../src/agent/farming/install.js');
-        const config = { ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true, farming: true };
-        const farming = installFarming(agent, { config, bookDir: tempDir('farming-book-') });
-        try {
-            farming.book().mark(fieldCells(), { owner: ME });
-            await bot.lookAt(new Vec3(6.5, Y + 1, 0.5), true);
-            const remembered = () => agent.worldMemory.fieldsNear(bot.entity.position, { maxDistance: 48 }) ?? [];
-            await waitFor(() => remembered().some(f => f.ripe > 0), 10000, () => `memory holds no ripe field: ${JSON.stringify(remembered())}`);
-            bot.modes.flushBehaviorLog();
-            // Every action begun and ended while the mode has its turn, and every reflex: a round that stops
-            // half-way was stopped by one of them, and a failure names it.
-            const ran = [];
-            const onStart = event => ran.push(`start ${event.action}`);
-            const onEnd = event => ran.push(`end ${event.result?.status}${event.result?.interrupted ? ' interrupted' : ''}: ${String(event.result?.message ?? '').slice(0, 300)}`);
-            const onReflex = event => ran.push(`reflex ${event.event} ${event.mode ?? ''}`);
-            bot.on('action_start', onStart); bot.on('action_complete', onEnd); bot.on('threat_reflex', onReflex);
-            try { await farming.mode.update(agent); }
-            finally { bot.off('action_start', onStart); bot.off('action_complete', onEnd); bot.off('threat_reflex', onReflex); }
-            const log = bot.modes.flushBehaviorLog();
-            assert.match(log, /Tending my field at .*: it was mostly ripe/, `the mode said what it was doing: ${log}`);
-            try { checkRound(log); } catch (error) { error.message += ` (${log} ${bot.output ?? ''}; ran: ${ran.join(' | ')})${motionText()}`; throw error; }
-            assert.equal(farmlandLeft(), FARMLAND, `farmland trampled (${trampled()})`);
-            // Its next turn, once the wait between looks is past: the field was just tended, so it stays put.
-            await delay(5500);
-            const before = have('wheat');
-            await farming.mode.update(agent);
-            assert.equal(bot.modes.flushBehaviorLog(), '', 'it did not go again');
-            assert.equal(have('wheat'), before);
-            return { log: log.trim(), ...(motion.length ? { motion } : {}) };
-        } finally { farming.stop(); }
+        // Set up afresh: the mode remembers which fields it went to lately.
+        farming.stop();
+        farming = setUpFarming();
+        farming.book().mark(fieldCells(), { owner: ME });
+        await bot.lookAt(new Vec3(6.5, Y + 1, 0.5), true);
+        const remembered = () => agent.worldMemory.fieldsNear(bot.entity.position, { maxDistance: 48 }) ?? [];
+        await waitFor(() => remembered().some(f => f.ripe > 0), 10000, () => `memory holds no ripe field: ${JSON.stringify(remembered())}`);
+        bot.modes.flushBehaviorLog();
+        // Every action begun and ended while the mode has its turn, and every reflex: a round that stops
+        // half-way was stopped by one of them, and a failure names it.
+        const ran = [];
+        const onStart = event => ran.push(`start ${event.action}`);
+        const onEnd = event => ran.push(`end ${event.result?.status}${event.result?.interrupted ? ' interrupted' : ''}: ${String(event.result?.message ?? '').slice(0, 300)}`);
+        const onReflex = event => ran.push(`reflex ${event.event} ${event.mode ?? ''}`);
+        bot.on('action_start', onStart); bot.on('action_complete', onEnd); bot.on('threat_reflex', onReflex);
+        try { await farming.mode.update(agent); }
+        finally { bot.off('action_start', onStart); bot.off('action_complete', onEnd); bot.off('threat_reflex', onReflex); }
+        const log = bot.modes.flushBehaviorLog();
+        assert.match(log, /Tending my field at .*: it was mostly ripe/, `the mode said what it was doing: ${log}`);
+        try { checkRound(log); } catch (error) { error.message += ` (${log} ${bot.output ?? ''}; ran: ${ran.join(' | ')})${motionText()}`; throw error; }
+        assert.equal(farmlandLeft(), FARMLAND, `farmland trampled (${trampled()})`);
+        // Its next turn, once the wait between looks is past: the field was just tended, so it stays put.
+        await delay(5500);
+        const before = have('wheat');
+        await farming.mode.update(agent);
+        assert.equal(bot.modes.flushBehaviorLog(), '', 'it did not go again');
+        assert.equal(have('wheat'), before);
+        return { log: log.trim(), ...(motion.length ? { motion } : {}) };
     });
 
     await step('melons and pumpkins: the fruit beside each stem is picked, the stems stay, a gap among melon stems is sown with melon seed', async () => {
@@ -807,10 +822,7 @@ try {
             const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: true, by: 'Alex' }, name: NAME, memory: agent.worldMemory }));
             assert.equal(failed, 1, 'the dig of that wheat failed once');
             assert.ok(['ok', 'partial'].includes(result.status), result.text);
-            for (let x = X0; x <= X1; x++) {
-                assert.ok(raw(x, Y + 1, -2)?.name === 'wheat' && ageAt(x, Y + 1, -2) < 7,
-                    `the cut wheat at ${x} was replanted (there: ${raw(x, Y + 1, -2)?.name} of age ${ageAt(x, Y + 1, -2)}): ${result.text}`);
-            }
+            checkWheatRow(result.text, 2);
             return { text: result.text };
         } finally {
             bot.dig = dig;

@@ -861,8 +861,10 @@ export const javaEdition = Object.freeze({
     /**
      * The light at a cell, as the server sent it: `block` from lamps, torches, lava and the like, and
      * `sky` from the sky, both 0 to 15. The sky's is the daylight value; how much night takes off it is
-     * the caller's to work out from the time. Java's server sends both with every chunk and keeps them
-     * up to date. Null for a cell in no loaded chunk.
+     * the caller's to work out from the time. Java's server sends both with every chunk, and what changes after
+     * that only for the chunks at the edge of the player's view: nearer by, the game's client works it out
+     * itself. So near the bot this is the light as it was when the chunk came, whatever was lit, roofed over or
+     * dug open since. Null for a cell in no loaded chunk.
      * @returns {{block: number, sky: number}|null}
      */
     lightAt(bot, pos) {
@@ -926,8 +928,22 @@ export const javaEdition = Object.freeze({
         if (block.name === 'sweet_berry_bush') return Number(props.age ?? 0) > 0 ? 'touch' : false;
         if (block.name === 'wither_rose') return 'touch';
         if (block.name === 'magma_block') return 'stand';
-        if (block.name === 'campfire' || block.name === 'soul_campfire') return props.lit === false || props.lit === 'false' ? false : 'stand';
+        if (block.name === 'campfire' || block.name === 'soul_campfire') return javaEdition.isOut(block) ? false : 'stand';
         return false;
+    },
+
+    /**
+     * Whether a block that can burn or shine is out: a campfire or a candle put out, a redstone lamp with no
+     * power. False for one that burns, and for a block that is never out.
+     *
+     * @param {object} block - a prismarine block
+     * @returns {boolean|null} null when there is no block
+     */
+    isOut(block) {
+        if (!block?.name) return null;
+        let props = {};
+        try { props = block.getProperties?.() ?? {}; } catch { /* a shape without properties: none known */ }
+        return props.lit === false || props.lit === 'false';
     },
 
     /**
@@ -993,6 +1009,15 @@ export const javaEdition = Object.freeze({
         if (up) bot.activateItem(true);
         else bot.deactivateItem();
     },
+
+    /**
+     * Takes the bot out of the world before its process ends, and answers once the server has had time to hear of
+     * it. A Java server needs no telling: the connection closes with the process, and the server sees it at once.
+     *
+     * @param {object} bot
+     * @returns {Promise<void>}
+     */
+    async leave(bot) {},
 
     /**
      * Marks the item in use as no longer in use, once a draw was put down without a shot (the hotbar turned to

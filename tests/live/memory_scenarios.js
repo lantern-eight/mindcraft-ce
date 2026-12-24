@@ -295,7 +295,13 @@ try {
         assert.doesNotMatch(text, /stone/, `it watched its box of stone open: ${text}`);
         // The hut stands partly on the chest's site, so its planks may be told in two notes.
         const planks = [...text.matchAll(/New: [^\n]*oak_planks (\d+)/g)].reduce((sum, found) => sum + Number(found[1]), 0);
-        assert.ok(planks >= 20, `the walls it can see are counted, not only the ground row: ${text}`);
+        // Told short of the walls, how the rest stood: groups still gathering, and what they came to a while after.
+        const short = async () => {
+            const { pending } = memory().changes;
+            await delay(6000);
+            return `${pending} groups still gathering; later: ${memory().changes.recent(4).map(note => note.text).join(' / ')}`;
+        };
+        assert.ok(planks >= 20, `the walls it can see are counted, not only the ground row: ${text}${planks >= 20 ? '' : ` (${await short()})`}`);
         assert.equal(memory().things.count('chest'), 0);
         const again = await act('action:noop', async () => true);
         assert.doesNotMatch(again.text ?? again.message ?? '', /Noticed/, 'a note is passed on once');

@@ -184,7 +184,7 @@ reach), and both flat worlds have the ground at the same height, so a scene is w
 to Bedrock in each:
 
 - **`smoke_scenarios.js`** joins through the repo's own start-up code and checks what every skill leans on:
-  game data, seeing blocks, chat, walking, digging, picking up, placing, a chest, crafting. It is the first
+  game data, seeing blocks, chat, walking, digging, picking up, placing, a chest, crafting, the off-hand, standing on scaffolding. It is the first
   script of each edition's suite, and stops at the first step that fails.
 - **`skills_scenarios.js`** calls each stock skill the way the agent does, with fair play off, and checks
   the world afterwards. A second bot joins for the skills that need another player. Two scenes, the one

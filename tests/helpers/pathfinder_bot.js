@@ -15,16 +15,18 @@ export const VERSION = '1.21.11';
  *   world within -16..31 on x and z and 60..90 on y; outside that nothing is loaded
  * @param {Vec3} options.position - where the bot stands
  * @param {{name: string, count: number}[]} [options.items] - what it carries
+ * @param {string} [options.version] - the game's version, `bedrock_...` for one of Bedrock Edition
+ * @param {number} [options.turn] - how far it turns its head in a tick at most, in radians; at once if left out
  */
-export function pathfinderBot({ blocks, position, items = [] }) {
-    const registry = minecraftData(VERSION);
+export function pathfinderBot({ blocks, position, items = [], version = VERSION, turn = Infinity }) {
+    const registry = version.startsWith('bedrock') ? require('prismarine-registry')(version) : minecraftData(version);
     const Chunk = require('prismarine-chunk')(registry);
     const World = require('prismarine-world')(registry);
     const { Physics, PlayerState } = require('prismarine-physics');
     const world = new World(null).sync;
     for (let cx = -1; cx <= 1; cx++) {
         for (let cz = -1; cz <= 1; cz++) {
-            const chunk = new Chunk({ minY: -64, worldHeight: 384 });
+            const chunk = new Chunk({ minY: -64, worldHeight: 384, x: cx, z: cz });
             for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) for (let y = 60; y <= 90; y++) {
                 const name = blocks(cx * 16 + x, y, cz * 16 + z);
                 if (name !== 'air') chunk.setBlockStateId(new Vec3(x, y, z), registry.blocksByName[name].defaultState);
@@ -37,8 +39,8 @@ export function pathfinderBot({ blocks, position, items = [] }) {
     bot.setMaxListeners(100);
     Object.assign(bot, {
         registry,
-        version: VERSION,
-        majorVersion: '1.21',
+        version,
+        majorVersion: registry.version.majorVersion,
         supportFeature: registry.supportFeature,
         game: { minY: -64, height: 384, gameMode: 'survival', dimension: 'overworld' },
         world,
@@ -77,7 +79,12 @@ export function pathfinderBot({ blocks, position, items = [] }) {
     bot.setControlState = (control, state) => { bot.controlState[control] = state; };
     bot.getControlState = control => bot.controlState[control];
     bot.clearControlStates = () => { for (const control in bot.controlState) bot.controlState[control] = false; };
-    bot.look = (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; return Promise.resolve(); };
+    let facing = 0;
+    const turnHead = () => {
+        const left = Math.atan2(Math.sin(facing - bot.entity.yaw), Math.cos(facing - bot.entity.yaw));
+        bot.entity.yaw += Math.sign(left) * Math.min(turn, Math.abs(left));
+    };
+    bot.look = (yaw, pitch) => { facing = yaw; bot.entity.pitch = pitch; if (turn === Infinity) turnHead(); return Promise.resolve(); };
     bot.lookAt = point => {
         const delta = point.minus(bot.entity.position.offset(0, bot.entity.eyeHeight, 0));
         return bot.look(Math.atan2(-delta.x, -delta.z), Math.atan2(delta.y, Math.hypot(delta.x, delta.z)));
@@ -131,6 +138,7 @@ export function pathfinderBot({ blocks, position, items = [] }) {
     require('mineflayer-pathfinder').pathfinder(bot);
     // The bot's own physics runs after the pathfinder has set the keys for the tick, as mineflayer's does.
     bot.on('physicsTick', () => {
+        turnHead();
         const state = new PlayerState(bot, { ...bot.controlState });
         bot.physics.simulatePlayer(state, world);
         state.apply(bot);

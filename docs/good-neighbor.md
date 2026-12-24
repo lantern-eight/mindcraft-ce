@@ -258,9 +258,8 @@ The profile's `door_closing` mode is the switch for one bot: off, it shuts nothi
 `close_gates` decides whether the mode is there at all. Iron doors and iron trapdoors are left alone: a hand
 doesn't open them.
 
-On Bedrock the pathfinder opens no gates or doors at all: it goes round a closed one, or the walk fails (the
-gate is someone's, so it isn't broken either), and walks leave nothing to shut. It finds no way through an open
-fence gate either. A door or trapdoor a skill opened is shut once the bot is through, as on Java.
+It is the same on Bedrock: a walk opens a shut gate and shuts it behind the bot, and goes through one that stands
+open and leaves it so.
 
 ## Lava, Fire and TNT
 
@@ -367,6 +366,9 @@ bottom of the world to the top. `dimension` is optional. Players add areas of th
 ([above](#protected-areas)); those are kept beside the settings, not in them. It works with fair play on or off.
 With world memory off, nothing is known to have been built by someone, and the bot's own blocks are only those
 it placed since it started.
+
+With `protect_builds` off the bot may dig through a build, but its routes still go round to a door before they go
+through a wall ([route-planning.md](route-planning.md)).
 
 Each switch works by itself: `protect_animals`, `protect_players` and `close_gates` need neither
 `protect_builds` nor world memory.
