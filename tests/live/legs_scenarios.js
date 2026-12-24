@@ -63,11 +63,7 @@ const STORY = process.argv.includes('--story');
 const step = async (name, fn) => {
     if (only && !/^after all/.test(name) && !only.some(n => name.startsWith(`${n}:`) || new RegExp(`^${n}[b-z]:`).test(name))) return;
     const started = Date.now();
-    trace?.start();
-    const details = await repeated(fn).catch(error => {
-        if (trace && error instanceof Error) error.message += trace.text();
-        return failedStep(name, error);
-    });
+    const details = await repeated(fn, { trace }).catch(error => failedStep(name, error));
     const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     results.push(result);
     console.log(JSON.stringify(result));

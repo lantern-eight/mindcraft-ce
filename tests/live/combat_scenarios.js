@@ -35,11 +35,10 @@ const step = async (name, fn) => {
     const started = Date.now();
     let result;
     try {
-        trace?.start();
-        const details = await repeated(fn);
+        const details = await repeated(fn, { trace });
         result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     } catch (error) {
-        result = { name, status: 'failed', durationMs: Date.now() - started, ...(error.tries ? { tries: error.tries } : {}), error: error.message + (trace?.text() ?? '') };
+        result = { name, status: 'failed', durationMs: Date.now() - started, ...(error.tries ? { tries: error.tries } : {}), error: error.message };
     }
     results.push(result);
     console.log(JSON.stringify(result));
