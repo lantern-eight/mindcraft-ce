@@ -153,6 +153,23 @@ test("an explosion is heard where it went off, from the sound inside the explosi
     assert.deepEqual(heard, [['entity.generic.explode', { x: 4.5, y: 70, z: -2.5 }]]);
 });
 
+test("an explosion is heard on the versions whose packet gives the blast's middle as x, y, z (Java 1.21.2 to 1.21.8)", () => {
+    for (const version of ['1.21.3', '1.21.4', '1.21.6', '1.21.8']) {
+        const registry = minecraftData(version);
+        // The packet's shape is read off the game data, so that a change to it there fails here.
+        const fields = registry.protocol.play.toClient.types.packet_explosion[1].map(field => field.name);
+        assert.deepEqual(fields.filter(name => ['x', 'y', 'z', 'center', 'sound'].includes(name)), ['x', 'y', 'z', 'sound'], version);
+        const bot = new EventEmitter();
+        bot._client = new EventEmitter();
+        bot.registry = registry;
+        const heard = [];
+        javaEdition.onSound(bot, (name, position) => heard.push([name, position]));
+        const boom = registry.soundsByName['entity.generic.explode'];
+        bot._client.emit('explosion', { x: 4.5, y: 70, z: -2.5, sound: { soundId: boom.id - registry.soundsArray[0].id } });
+        assert.deepEqual(heard, [['entity.generic.explode', { x: 4.5, y: 70, z: -2.5 }]], version);
+    }
+});
+
 test('the operator level comes from the status a Java server sets on the bot itself', () => {
     const bot = new EventEmitter();
     bot._client = new EventEmitter();

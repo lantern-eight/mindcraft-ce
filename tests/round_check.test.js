@@ -64,7 +64,7 @@ test('a release keeps a short record of its round: per edition, route and leg, n
             trip('java', 'lake', 'back', false, 900, { machine: 'another' }), trip('bedrock', 'lake', 'there', true, 360)],
     };
     const record = recordOf(round, { release: '1.0.0-bedrock.1.0.0', date: '2026-12-07', gameVersions: { java: '26.3' } });
-    assert.equal(record.machines, 2);
+    assert.ok(!('machines' in record), 'nor how many there were');
     assert.doesNotMatch(JSON.stringify(record), /a-machine-name|another|a-branch/, 'no machine or branch named');
     assert.deepEqual(record.libraries, { java: ['mineflayer-pathfinder#a57669f'] });
     assert.deepEqual(record.game_versions, { java: '26.3', bedrock: null });

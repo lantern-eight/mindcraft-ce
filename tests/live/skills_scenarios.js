@@ -224,6 +224,31 @@ const walk = [
         assert.ok(ok, said());
         assert.equal(count('cobblestone'), 0, said());
     } },
+    { name: 'discard: throw away the helmet the bot wears', async run() {
+        await give('iron_helmet', 1); await give('cobblestone', 2);
+        assert.ok(await withinTime(skills.equip(bot, 'iron_helmet'), 15000, 'equip'), said());
+        await delay(500);
+        const worn = () => bot.inventory.slots[bot.getEquipmentDestSlot('head')]?.name;
+        assert.equal(worn(), 'iron_helmet', `the bot wears ${worn()}; ${said()}`);
+        const ok = await withinTime(skills.discard(bot, 'iron_helmet'), 30000, 'discard');
+        assert.ok(ok, said());
+        await delay(500);
+        assert.equal(worn(), undefined, `the bot still wears ${worn()}; ${said()}`);
+        assert.deepEqual([count('iron_helmet'), count('cobblestone')], [0, 2], said());
+        // Thrown away, and seen lying there: it is not only gone from the bot's own books.
+        assert.ok(Object.values(bot.entities).some(entity => droppedName(entity) === 'iron_helmet'), 'no helmet lies on the ground');
+    } },
+    { name: 'escapeSpawnWater: a bot that joins under water comes up', async run() {
+        const { escapeSpawnWater, isUnderwaterSpawn } = await import('../../src/utils/spawn_safety.js');
+        await cmd(`fill ${xyz(at(-2, -1, -2))} ${xyz(at(2, 5, 2))} stone`);
+        await cmd(`fill ${xyz(at(-1, 0, -1))} ${xyz(at(1, 4, 1))} water`);
+        await cmd(`fill ${xyz(at(-1, 5, -1))} ${xyz(at(1, 5, 1))} air`);
+        await put(bot, 0, 0, 0);
+        assert.equal(isUnderwaterSpawn(bot), true, 'the bot starts under water');
+        const { recovered } = await withinTime(escapeSpawnWater(bot), 12000, 'escapeSpawnWater');
+        assert.equal(recovered, true);
+        assert.ok(bot.entity.position.y > at(0, 3, 0).y, `the bot is at y ${bot.entity.position.y.toFixed(1)}, the water's top at ${at(0, 5, 0).y}`);
+    } },
     { name: 'consume: eat', async run() {
         await give('golden_apple', 1); // the one food that can be eaten on a full stomach
         const ok = await withinTime(skills.consume(bot, 'golden_apple'), 20000, 'consume');

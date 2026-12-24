@@ -29,10 +29,11 @@
 // The answers come through the kernel rather than a setter in skills.js on purpose: skills.js is handed to
 // generated code, so a setter there would let that code swap the guide.
 
-import { fairLegsOf } from '../legs/fair_legs.js';
-import { walkInStretches } from '../legs/stretches.js';
+import { fairLegsOf } from '../legs/points.js';
 import { ask } from '../framework/index.js';
 import { LONG_WALK, MAP_ROUTE, TRAVEL_GUIDE } from './points.js';
+
+const noLongWalk = async () => null;
 
 /**
  * Lets the bot's travel guide move it towards the goal along a way it knows. Resolves when the guide
@@ -42,7 +43,7 @@ import { LONG_WALK, MAP_ROUTE, TRAVEL_GUIDE } from './points.js';
  * @returns {Promise<{noDigging?: boolean, handBack?: string}|null>}
  */
 export async function followKnownWay(bot, goal, log) {
-    const guide = ask(bot, TRAVEL_GUIDE), mapRoute = ask(bot, MAP_ROUTE), longWalk = ask(bot, LONG_WALK) ?? walkInStretches;
+    const guide = ask(bot, TRAVEL_GUIDE), mapRoute = ask(bot, MAP_ROUTE), longWalk = ask(bot, LONG_WALK) ?? noLongWalk;
     const way = guide ? (await guide(bot, goal, log)) ?? null : null;
     // Between stretches, the guide is asked again: the bot may have come near a way it knows. Not once the way
     // turned out to be blocked by someone's build: the guide said so already, and that verdict stands.

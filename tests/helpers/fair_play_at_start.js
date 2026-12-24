@@ -14,5 +14,5 @@ import routing from '../../src/agent/corridor/index.js';
  * @returns {object|null} the fair-play handle, or null when fair play is off
  */
 export function fairPlayAsAtStart(agent, options) {
-    return runTogether([fairPlay, worldMemory, routing], agent, options)[0];
+    return runTogether([worldMemory, fairPlay, routing], agent, options)[1];
 }

@@ -3,9 +3,11 @@ import { Coder } from './coder.js';
 import { Prompter } from '../models/prompter.js';
 import { initModes } from './modes.js';
 import { initBot } from '../utils/mcdata.js';
-import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction } from './commands/index.js';
+import { escapeSpawnWater } from '../utils/spawn_safety.js';
+import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction, unblockableAmong } from './commands/index.js';
 import { ActionManager } from './action_manager.js';
 import { MemoryBank } from './memory_bank.js';
+import { selfPrompterOf } from './self_prompting/points.js';
 import convoManager from './conversation.js';
 import { handleTranslation, handleEnglishTranslation } from '../utils/translator.js';
 import { keepChatPiecesPlain } from '../utils/text.js';
@@ -21,14 +23,23 @@ import { listModules, startModules, endModules, endModulesNow } from './modules.
 import { readByModel } from './turn/result.js';
 import { pushPositionIfMoved } from './topography/service.js';
 import { Feed } from './topography/feed.js';
-import { mapSourceFor } from './memory/index.js';
-import { selfPrompterOf } from './self_prompting/points.js';
+import { chunkSourceFor } from './topography/chunk_source.js';
+import { savedPlacesOf } from './points.js';
 import { offerMessage, sayReply, takeTurn } from './turn/message.js';
 import { editionOf } from './edition/index.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
 export function skinCommand(profile) {
     return profile?.skin ? `/skin set URL ${profile.skin.model} ${profile.skin.path}` : null;
+}
+
+// Fire-and-forget an async operation whose failure should be logged, not crash the
+// process: an un-awaited rejection would otherwise take the agent down on Node's
+// default unhandled-rejection behaviour. The operation starts at once, not a microtask
+// later: history.save() writes its file before it returns, and cleanKill relies on that.
+function fireAndForget(operation, label) {
+    const report = error => console.error(`${label}:`, error?.message ?? error);
+    try { Promise.resolve(operation()).catch(report); } catch (error) { report(error); }
 }
 
 export class Agent {
@@ -38,7 +49,8 @@ export class Agent {
     legacyTurns = 0;
     legacyStoppedBefore = 0;
     // Where Cartography's map feed takes its chunks from (the `source` option in topography/feed.js).
-    // Set before start(); null keeps the default, the columns the server has sent the bot.
+    // Set before start(); null keeps the default, the columns the server has sent the bot. Used only where the
+    // map may be sent more than the bot has seen (topography/chunk_source.js).
     feedSource = null;
     // How many model calls are running for this agent's conversation; getStatus says 'thinking' while any is.
     prompting = 0;
@@ -88,6 +100,9 @@ export class Agent {
             save_data = this.history.load();
         }
         this.blocked_actions = settings.blocked_actions || [];
+        // The commands are read through this list from here on (commands/index.js), so it holds for a command a
+        // module adds later as well.
+        for (const name of unblockableAmong(this.blocked_actions)) console.warn(`Command ${name} is unblockable`);
 
         // The modules are read before the bot is made: they are set up in the same tick as it, before its plugins load.
         const modules = await listModules();
@@ -95,13 +110,8 @@ export class Agent {
         console.log(this.name, 'logging into minecraft...');
         this.bot = initBot(this.name);
         this.bot.on('mining_progress', ({message}) => this.actions.reportProgress(message));
-        // The feed owns the chunk events and the seen ledger (see topography/feed.js).
-        // Fork hook (docs/core-hooks.md, 46): under fair play the feed's chunks come from world memory (memory/map_feed.js).
-        this.feedSource = mapSourceFor(this);
-        this.feed = new Feed(this, { source: this.feedSource });
-        this.seen = this.feed.seen;
-        try { this.feed.attach(this.bot); } catch (e) { console.warn('[topography] chunk feed:', e?.message || e); }
-        
+        this.actions.attachSkillProgress(this.bot);
+
         // Bind events
         this.bot.once('kicked', (reason) => this.onDisconnect('Kicked', reason));
         this.bot.once('end', (reason) => this.onDisconnect('Disconnected', reason));
@@ -114,10 +124,17 @@ export class Agent {
         });
 
         initModes(this);
-        // This fork's modules (src/agent/modules.js), each off unless its setting turns it on. One that fails to
-        // set up throws, and the agent does not start without it.
+        // The agent's modules (src/agent/modules.js), those its settings turn on and those that are always on. One
+        // that fails to set up throws, and the agent does not start without it.
         startModules(this, modules);
         this.endModulesOnExit();
+
+        // The feed owns the chunk events and the seen ledger (see topography/feed.js). It is made once the modules
+        // are set up, since they say which chunks the map may be sent, and in the same tick, so it misses none.
+        // Fork hook (docs/core-hooks.md, 46).
+        this.feed = new Feed(this, { source: chunkSourceFor(this) });
+        this.seen = this.feed.seen;
+        try { this.feed.attach(this.bot); } catch (e) { console.warn('[topography] chunk feed:', e?.message || e); }
 
         this.bot.on('login', () => {
             console.log(this.name, 'logged in!');
@@ -135,9 +152,19 @@ export class Agent {
             log(this.name, msg);
             this.exit(1, msg);
         }, spawnTimeoutDuration * 1000);
+        // A bot can spawn underwater and be stuck or drowning before it does anything.
+        // Recover during spawn only, so intentional underwater movement later is not interrupted.
+        let spawnRecovery = Promise.resolve();
+        this.bot.on('spawn', () => {
+            spawnRecovery = escapeSpawnWater(this.bot).catch(error => {
+                console.warn('Spawn water recovery failed:', error?.message || error);
+                return { recovered: false, error };
+            });
+        });
         this.bot.once('spawn', async () => {
             try {
                 clearTimeout(spawnTimeout);
+                await spawnRecovery;
                 // From here on the session's history is worth saving if the connection drops.
                 this.spawned = true;
                 addBrowserViewer(this.bot, count_id);
@@ -233,11 +260,15 @@ export class Agent {
             };
             convoManager.receiveFromBot(last_sender, msg_package);
         }
-        else if (init_message) {
-            await this.handleMessage('system', init_message, 2);
-        }
-        else if (!note) {
-            this.openChat("Hello world! I am "+this.name);
+        else {
+            // A goal saved while it waited for a conversation: with none to end, nothing else starts it again.
+            if (selfPrompterOf(this).isPaused() && !convoManager.inConversation()) selfPrompterOf(this).start();
+            if (init_message) {
+                await this.handleMessage('system', init_message, 2);
+            }
+            else if (!note) {
+                this.openChat("Hello world! I am "+this.name);
+            }
         }
     }
 
@@ -260,7 +291,8 @@ export class Agent {
     shutUp() {
         this.agentSystem?.cancelTask();
         this.shut_up = true;
-        if (selfPrompterOf(this).isActive()) {
+        // A paused goal too, and before the conversations end: their end is what starts a paused goal again.
+        if (!selfPrompterOf(this).isStopped()) {
             selfPrompterOf(this).stop(false);
         }
         convoManager.endAllConversations();
@@ -277,16 +309,18 @@ export class Agent {
      */
     async handleMessage(source, message, max_responses=null, onResult=null) {
         const legacyStopGeneration = this.legacyStopGeneration;
+        const selfPrompter = selfPrompterOf(this);
         if (!source || !message) {
             console.warn('Received empty message from', source);
             return false;
         }
         if (await offerMessage(this, source, message)) return true;
-        return await this._handleMessage(source, message, max_responses, onResult, legacyStopGeneration);
+        return await this._handleMessage(source, message, max_responses, onResult, legacyStopGeneration, selfPrompter);
     }
 
     /** handleMessage once no module has taken the message, which was offered where it came in. */
-    async _handleMessage(source, message, max_responses=null, onResult=null, legacyStopGeneration=this.legacyStopGeneration) {
+    async _handleMessage(source, message, max_responses=null, onResult=null, legacyStopGeneration=this.legacyStopGeneration,
+        selfPrompter=selfPrompterOf(this)) {
         const self_prompt = source === 'system' || source === this.name;
         const from_other_bot = convoManager.isOtherAgent(source);
 
@@ -294,7 +328,7 @@ export class Agent {
             const user_command_name = containsCommand(message);
             if (user_command_name) {
                 if (!commandExists(user_command_name, this)) {
-                    this.routeResponse(source, `Command '${user_command_name}' does not exist.`);
+                    fireAndForget(() => this.routeResponse(source, `Command '${user_command_name}' does not exist.`), 'Error routing response');
                     return false;
                 }
                 await this.runUserCommand(source, user_command_name, () => executeCommand(this, message), message);
@@ -309,7 +343,7 @@ export class Agent {
         message = await handleEnglishTranslation(message);
         console.log('received message from', source, ':', message);
         this.storeMessage(source, message);
-        return await this.answerMessage(source, message, max_responses, legacyStopGeneration, onResult);
+        return await this.answerMessage(source, message, max_responses, legacyStopGeneration, onResult, selfPrompter);
     }
 
     /** Puts a message into history, after what the bot did since the last one (the behavior log). */
@@ -324,7 +358,7 @@ export class Agent {
             this.history.add('system', behavior_log);
         }
         this.history.add(source, message);
-        this.history.save();
+        fireAndForget(() => this.history.save(), 'Failed to save history');
     }
 
     /**
@@ -334,14 +368,17 @@ export class Agent {
      * @param {number} legacyStopGeneration - legacyStopGeneration when the message came in; a stop since then
      *   ends the answer.
      * @param {Function|null} onResult - told how the answer went (see handleMessage).
+     * @param {object} selfPrompter - the self-prompter when the message came in. A goal's turn is interrupted
+     *   through the one that began it, which the slot no longer answers with once the module is off the agent.
      * @returns {Promise<boolean>} whether the model used a command.
      */
-    answerMessage(source, message, max_responses=null, legacyStopGeneration=this.legacyStopGeneration, onResult=null) {
+    answerMessage(source, message, max_responses=null, legacyStopGeneration=this.legacyStopGeneration, onResult=null,
+        selfPrompter=selfPrompterOf(this)) {
         this._answerTurn ??= (...args) => this._answerMessage(...args);
-        return takeTurn(this, this._answerTurn, source, message, max_responses, legacyStopGeneration, onResult);
+        return takeTurn(this, this._answerTurn, source, message, max_responses, legacyStopGeneration, onResult, selfPrompter);
     }
 
-    async _answerMessage(source, message, max_responses, legacyStopGeneration, onResult) {
+    async _answerMessage(source, message, max_responses, legacyStopGeneration, onResult, selfPrompter) {
         let used_command = false;
         if (max_responses === null) {
             max_responses = settings.max_commands === -1 ? Infinity : settings.max_commands;
@@ -353,11 +390,10 @@ export class Agent {
         const self_prompt = source === 'system' || source === this.name;
         const from_other_bot = convoManager.isOtherAgent(source);
 
-        const turn = ++this.legacyTurns;
-        const checkInterrupt = () => legacyStopGeneration !== this.legacyStopGeneration || turn < this.legacyStoppedBefore ||
-            selfPrompterOf(this).shouldInterrupt(self_prompt) || this.shut_up || convoManager.responseScheduledFor(source);
+        const checkInterrupt = () => legacyStopGeneration !== this.legacyStopGeneration ||
+            selfPrompter.shouldInterrupt(self_prompt) || this.shut_up || convoManager.responseScheduledFor(source);
 
-        if (!self_prompt && selfPrompterOf(this).isActive()) // message is from user during self-prompting
+        if (!self_prompt && selfPrompter.isActive()) // message is from user during self-prompting
             max_responses = 1; // force only respond to this message, then let self-prompting take over
         if (this.agentSystem) {
             this.prompting++;
@@ -367,9 +403,11 @@ export class Agent {
                 this.prompting = Math.max(0, this.prompting - 1);
             }
         }
+        const turn = ++this.legacyTurns;
+        const ended = () => checkInterrupt() || turn < this.legacyStoppedBefore;
         let just_stopped = false;
         for (let i=0; i<max_responses; i++) {
-            if (checkInterrupt()) break;
+            if (ended()) break;
             let history = this.history.getHistory();
             this.prompting++;
             let res;
@@ -378,7 +416,7 @@ export class Agent {
             } finally {
                 this.prompting = Math.max(0, this.prompting - 1);
             }
-            if (checkInterrupt()) break;
+            if (ended()) break;
 
             console.log(`${this.name} full response to ${source}: ""${res}""`);
 
@@ -390,8 +428,9 @@ export class Agent {
             let command_name = containsCommand(res);
 
             if (command_name) { // contains query or command
-                res = truncCommandMessage(res); // everything after the command is ignored
+                res = truncCommandMessage(res, this); // everything after the command is ignored
                 await this.history.add(this.name, res);
+                if (ended()) break;
                 
                 if (!commandExists(command_name, this)) {
                     await this.history.add('system', `Command ${command_name} does not exist.`);
@@ -400,10 +439,10 @@ export class Agent {
                 }
 
                 if (checkInterrupt()) break;
-                selfPrompterOf(this).handleUserPromptedCmd(self_prompt, isAction(command_name, this));
+                selfPrompter.handleUserPromptedCmd(self_prompt, isAction(command_name, this));
 
                 if (settings.show_command_syntax === "full") {
-                    this.routeResponse(source, res);
+                    fireAndForget(() => this.routeResponse(source, res), 'Error routing response');
                 }
                 else if (settings.show_command_syntax === "shortened") {
                     // show only "used !commandname"
@@ -411,13 +450,13 @@ export class Agent {
                     let chat_message = `*used ${command_name.substring(1)}*`;
                     if (pre_message.length > 0)
                         chat_message = `${pre_message}  ${chat_message}`;
-                    this.routeResponse(source, chat_message);
+                    fireAndForget(() => this.routeResponse(source, chat_message), 'Error routing response');
                 }
                 else {
                     // no command at all
                     let pre_message = res.substring(0, res.indexOf(command_name)).trim();
                     if (pre_message.trim().length > 0)
-                        this.routeResponse(source, pre_message);
+                        fireAndForget(() => this.routeResponse(source, pre_message), 'Error routing response');
                 }
 
                 // A model's stop halts the bot and ends the answers begun before this one, which would go on with
@@ -442,13 +481,13 @@ export class Agent {
                 await this.history.add(this.name, res);
                 // A failed request is said in open chat, for people to see. Told to another bot it would be answered,
                 // and two bots whose requests fail would tell each other so without end.
-                if (isFailureReply(res) && this.botListening(source)) this.openChat(res);
-                else this.routeResponse(source, res);
-                this.history.save();
+                if (isFailureReply(res) && this.botListening(source)) fireAndForget(() => this.openChat(res), 'Error sending chat');
+                else fireAndForget(() => this.routeResponse(source, res), 'Error routing response');
+                fireAndForget(() => this.history.save(), 'Failed to save history');
                 break;
             }
             
-            this.history.save();
+            fireAndForget(() => this.history.save(), 'Failed to save history');
         }
 
         if (typeof onResult === 'function') onResult({ stalled: false, usedTool: used_command, progressed: used_command });
@@ -473,7 +512,7 @@ export class Agent {
         this.cancelWaitingAnswer();
         if (['!stop', '!restart', '!clearChat'].includes(commandName)) this.agentSystem?.cancelTask();
         if (commandName === '!stop' && !this.agentSystem) this.legacyStopGeneration++;
-        this.routeResponse(source, `*${source} used ${commandName.substring(1)}*`);
+        fireAndForget(() => this.routeResponse(source, `*${source} used ${commandName.substring(1)}*`), 'Error routing response');
         // The model does not see a command someone else runs on it unless it is in the recent behaviors log.
         if (this.bot?.modes && typeof this.bot.modes.behavior_log === 'string') {
             this.bot.modes.behavior_log += `${source} ran the command ${commandName.substring(1)} on you.\n`;
@@ -488,7 +527,7 @@ export class Agent {
         }
         const result = await perform();
         if (result)
-            this.routeResponse(source, result);
+            fireAndForget(() => this.routeResponse(source, result), 'Error routing response');
         return result;
     }
 
@@ -536,7 +575,17 @@ export class Agent {
         return sayReply(this, this._openReply, null, message);
     }
 
+    // Most callers do not wait for it, so a failure (the translation, or a chat the connection can't take) is
+    // logged here and never rejects: a message that was not said stops nothing else.
     async _openChat(message) {
+        try {
+            await this._sendOpenChat(message);
+        } catch (error) {
+            console.error('Failed to send chat:', error?.message ?? error);
+        }
+    }
+
+    async _sendOpenChat(message) {
         let to_translate = message;
         let remaining = '';
         let command_name = containsCommand(message);
@@ -689,7 +738,7 @@ export class Agent {
             if (jsonMsg.translate && jsonMsg.translate.startsWith('death') && message.startsWith(this.name)) {
                 console.log('Agent died: ', message);
                 let death_pos = this.bot.entity.position;
-                this.memory_bank.rememberPlace('last_death_position', death_pos.x, death_pos.y, death_pos.z);
+                savedPlacesOf(this).rememberPlace('last_death_position', death_pos.x, death_pos.y, death_pos.z);
                 // a death can end the process before the next save: keep the place now
                 try { await this.history.save(); }
                 catch (error) { console.error('Error saving history after death:', error); }
@@ -846,7 +895,8 @@ export class Agent {
         } catch (error) {
             console.error(`[cleanKill] ${this.name}: failed to send exit message`, error?.message || error);
         }
-        this.history.save();
+        // Runs the save now, so the file is written before the exit starts; a failed one does not stop the exit.
+        fireAndForget(() => this.history.save(), 'Failed to save history');
         return this.exit(code, msg);
     }
 }

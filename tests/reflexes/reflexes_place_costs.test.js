@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// Costs on places (src/agent/library/place_costs.js), with danger zones as the places: the real
+// Costs on places (src/agent/library/route_search.js), with danger zones as the places: the real
 // pathfinder's route search for a stand-in bot in a hand-built world. Nothing walks, so no server is
 // needed. Routes bend round a zone, a bot inside one walks out at the price of plain ground, a goal inside
 // one is still reached, other bots plan as before, and fair legs' own steps are priced too, once.
@@ -8,12 +8,13 @@ import assert from 'node:assert/strict';
 import pf from 'mineflayer-pathfinder';
 import { fixtureWorld, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { planRoute, walkerBot } from '../helpers/walker_bot.js';
-import { addPlaceCosts, placeCostAt, searchUnpriced } from '../../src/agent/library/place_costs.js';
+import { addPlaceCosts, placeCostAt, searchUnpriced } from '../../src/agent/library/route_search.js';
 import { isClearPath } from '../../src/agent/library/world.js';
 import { createDangerZones } from '../../src/agent/reflexes/danger_zones.js';
 import { createPerception } from '../../src/agent/perception/perception.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
-import { installFairLegs } from '../../src/agent/legs/fair_legs.js';
+import { attach } from '../helpers/attach.js';
+import { putOnLegs } from '../helpers/legs.js';
 
 const near = (x, y, z, range = 1) => new pf.goals.GoalNear(x, y, z, range);
 
@@ -23,7 +24,7 @@ function setup({ position = [0.5, 1, 0.5], priced = true } = {}) {
     world.fill('stone', [-64, 0, -64], [96, 0, 64]);
     const bot = walkerBot(world, { position });
     const zones = createDangerZones();
-    if (priced) addPlaceCosts(bot, zones);
+    if (priced) attach(bot, ctx => { addPlaceCosts(ctx, zones); });
     return { world, bot, zones, movements: new pf.Movements(bot) };
 }
 
@@ -124,9 +125,9 @@ test("fair legs' own steps are priced too, and each step only once, whichever is
     let on = false;
     const zones = createDangerZones();
     zones.note('illagers', { x: 60.5, y: 1, z: 0.5 });
-    addPlaceCosts(bot, { priceAt: (x, y, z) => (on ? zones.priceAt(x, y, z) : 0) });
+    attach(bot, ctx => { addPlaceCosts(ctx, { priceAt: (x, y, z) => (on ? zones.priceAt(x, y, z) : 0) }); });
     const perception = createPerception({ bot, rules: resolvePolicy({ fair_play: 'strict' }), ...NO_BUDGETS });
-    const legs = installFairLegs(bot, { getPerception: () => perception, checkEveryMs: 0 });
+    const legs = putOnLegs(bot, { getPerception: () => perception, checkEveryMs: 0 });
     try {
         const movements = new pf.Movements(bot);
         // Far out in country the bot never saw, where fair legs adds the level slantwise steps itself.

@@ -15,7 +15,7 @@
 import { javaNameOf } from '../../utils/mcdata.js';
 import { ask } from '../framework/index.js';
 import { PROTECTOR } from '../neighbor/points.js';
-import { isCanopy, isNaturalTerrain, isTrunk } from '../neighbor/natural.js';
+import { isCanopy, isNaturalTerrain, isTrunk } from './natural_blocks.js';
 
 const BESIDE = [[0, 1, 0], [-1, 0, 0], [1, 0, 0], [0, 0, -1], [0, 0, 1]];
 

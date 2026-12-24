@@ -17,6 +17,7 @@
 // field is, whether a block it placed is to stay) it asks at slots of its own (points.js), where each fallback is
 // what memory does when nobody answers.
 import { routeMemory } from './route_memory.js';
+import { MemoryColumns } from './map_feed.js';
 import { ask, defineModule, runAlone } from '../framework/index.js';
 import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { BLOCK_OWNER, GIVEN_UP, PLACEMENT_KIND, WAY_PRICE, WORLD_MEMORY } from './points.js';
@@ -24,14 +25,16 @@ import { askerOf } from '../turn/asker.js';
 import { shapeForTrip } from '../library/trip_way.js';
 import { OPEN_BLOCK } from '../body/points.js';
 import { RESULT } from '../turn/points.js';
-import { TRAVEL_GUIDE } from '../library/points.js';
+import { ROUTE_MEMORY, TRAVEL_GUIDE } from '../library/points.js';
+import { SAVED_PLACES } from '../points.js';
+import { MAP_SOURCE } from '../topography/points.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
 import { COMMANDS } from '../commands/points.js';
 import * as skills from '../library/skills.js';
 import pf from 'mineflayer-pathfinder';
 import { takeWaypoints } from './waypoints.js';
-import { forgetPlaceCommand, goToPlace, namePlaceCommand, placesCommand, recallCommand, rememberToldPlaceCommand, tellWaypoint, withNotes } from './commands.js';
+import { goToPlace, memoryList, tellWaypoint, withNotes } from './commands.js';
 import { adoptFormerScope } from '../scope/files.js';
 import { moveKindOf } from './kinds.js';
 import { createNavigator, pathfinderLegs, targetOf } from './navigator.js';
@@ -131,7 +134,13 @@ export const worldMemory = defineModule({
 
 /**
  * Sets world memory up on an agent by hand: a test, a live scene, a host of its own. An agent that has it
- * already is handed the handle it has.
+ * already is handed the handle it has. With fair play as well, on a bot already in the world, set the two up
+ * together (`runTogether`, naming both): memory asks for the rules of sight as it opens a
+ * world, and on such a bot it opens at once.
+ *
+ * The last save is made at the end of the agent's kernel, and when the bot's connection ends. An Agent comes to
+ * that end on every way out of its process; a host of its own calls `kernelOf(agent).end()` before it lets its
+ * process go.
  * @param {object} agent - the CE Agent, after initModes
  * @param {object} [options] - the module's options (see `setup`), and `config`, the settings to go by
  * @returns {object|null} the memory handle (also on agent.worldMemory), or null when `world_memory` is off
@@ -151,7 +160,6 @@ function setup(ctx) {
     const { agent, bot, config } = ctx;
     const { rules = null, memoryDir = null, perceptionOptions = {}, saveEveryMs = 60_000 } = ctx.options;
     const worldDir = memoryDir ?? `./bots/${agent.name}/memory`;
-    const perceptionListeners = new Set();
     // Who asked for each action, taken as it starts. What it builds to keep is theirs, whoever chats while it
     // runs. Only one player plainly behind it counts: with two in the picture, or the bot's own prompting beside
     // a player's, what it builds is its own. A mode's action (a torch, say) is always the bot's own, as is
@@ -173,16 +181,6 @@ function setup(ctx) {
         perception: null, navigator: null, scope: null, rules,
         /** The action result with any change the bot noticed along the way added, once each. */
         withNotes: result => withNotes(result, handle[STORE]),
-        /**
-         * Calls `listener(perception)` with each new perception memory opens (one per world and dimension),
-         * and with the one open now. Fair play hangs its own wiring on it.
-         * @returns {() => void} stops listening
-         */
-        onPerception(listener) {
-            perceptionListeners.add(listener);
-            if (handle.perception) listener(handle.perception);
-            return () => perceptionListeners.delete(listener);
-        },
         /** Saves what the bot remembers. The timer's saves get a few milliseconds and carry on next time. */
         save({ budgetMs = 8 } = {}) {
             try {
@@ -221,7 +219,6 @@ function setup(ctx) {
         life.own(close);
         // Under rules in force, what memory perceives is what the bot perceives.
         if (inForce) life.provide(PERCEPTION, perception);
-        for (const listener of perceptionListeners) listener(handle.perception);
     });
 
     const saveTimer = ctx.every(saveEveryMs, () => handle.save());
@@ -239,15 +236,10 @@ function setup(ctx) {
     // Any change the bot noticed along the way is added to the next result the model reads, once.
     ctx.intercept(RESULT, 'notes', (next, text) => handle.withNotes(next(text)));
 
-    // The model's ways to ask what the bot remembers. Memory's !recall passes the questions put as a spot on to
-    // the map's !mapRecall.
-    ctx.register(COMMANDS, recallCommand);
-    ctx.register(COMMANDS, placesCommand);
-    ctx.register(COMMANDS, namePlaceCommand);
-    // Places a player told the bot of. Only a player can tell (the model acting on its own idea can't make one
-    // up), and the place records who said so (turn/asker.js).
-    ctx.register(COMMANDS, rememberToldPlaceCommand);
-    ctx.register(COMMANDS, forgetPlaceCommand);
+    // The model's ways to ask what the bot remembers (memory's !recall passes the questions put as a spot on to the
+    // map's !mapRecall), and its places. A told place is one a player told the bot of: only a player can tell (the
+    // model acting on its own idea can't make one up), and the place records who said so (turn/asker.js).
+    for (const command of memoryList) ctx.register(COMMANDS, command);
     ctx.register(COMMANDS, goToPlaceCommandSpec, { action: true });
     // A waypoint a player shares from a map mod is them telling where a place is: saved at once, answered in a
     // line of chat, and noted for the model, with no model call to read it.
@@ -258,19 +250,12 @@ function setup(ctx) {
         try { agent.openChat?.(reply); } catch { /* chat may not be ready yet */ }
         return true;
     });
-    // Saved places (!rememberHere, !goToRememberedPlace) now live in world memory, as places. What memory puts on
-    // the agent is taken off again when the module is, and the agent's own bank put back.
-    if (agent.memory_bank) {
-        const own = agent.memory_bank, bank = placeBank(() => handle[STORE], own);
-        agent.memory_bank = bank;
-        ctx.own(() => { if (agent.memory_bank === bank) agent.memory_bank = own; });
-    }
+    // Saved places (!rememberHere, !goToRememberedPlace) live in world memory, as places, over the agent's own bank.
+    if (agent.memory_bank) ctx.provide(SAVED_PLACES, placeBank(() => handle[STORE], agent.memory_bank));
     // What a trip routed over Cartography's map asks of memory: places on the way, bridges, how it ended.
-    if (agent.memory == null) {
-        const routes = routeMemory(() => handle[STORE]);
-        agent.memory = routes;
-        ctx.own(() => { if (agent.memory === routes) delete agent.memory; });
-    }
+    ctx.provide(ROUTE_MEMORY, routeMemory(() => handle[STORE]));
+    // What Cartography's map is fed where the server's own chunks may not be sent: what the bot has seen.
+    ctx.provide(MAP_SOURCE, new MemoryColumns({ getMemory: () => handle[STORE] }));
 
     agent.worldMemory = handle;
     ctx.own(() => { if (agent.worldMemory === handle) delete agent.worldMemory; });
@@ -315,16 +300,16 @@ const goToPlaceCommandSpec = {
 };
 
 /**
- * Saved places, kept in world memory. It stands in for Mindcraft-CE's MemoryBank (a name-to-position
- * map behind !rememberHere and !goToRememberedPlace) and offers the same five calls, so the commands
- * and the agent system's save file work unchanged. A name saved here becomes a place: it gets the trail
+ * Saved places, kept in world memory: memory's answer to `SAVED_PLACES` (src/agent/points.js). It offers the five
+ * calls of Mindcraft-CE's MemoryBank (the name-to-position map behind !rememberHere and !goToRememberedPlace), so
+ * the commands and the save files work the same on either. A name saved here becomes a place: it gets the trail
  * crumb the bot stood on, shows up in !places, and can be asked about with !recall.
  *
  * The original bank is kept underneath. It still holds everything, so turning world memory off loses
  * nothing, and it answers on its own while no world is open (before the first spawn).
  *
  * @param {() => object|null} getMemory - the open memory, or null
- * @param {object} bank - the MemoryBank being stood in for
+ * @param {object} bank - the agent's own MemoryBank, which is kept underneath
  */
 export function placeBank(getMemory, bank) {
     const adopt = (name, pos) => {

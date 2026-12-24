@@ -10,8 +10,8 @@ import { scopeOf } from './scope/scope.js';
 import selfPrompting from './self_prompting/index.js';
 import vision from './vision/index.js';
 import tickReflexes from './tick_reflexes/index.js';
-import fairPlay from './fairplay/index.js';
 import worldMemory from './memory/index.js';
+import fairPlay from './fairplay/index.js';
 import routing from './corridor/index.js';
 import chestSorting from './storage/index.js';
 import threatReflexes from './reflexes/index.js';
@@ -35,10 +35,10 @@ export const MODULES = Object.freeze([
     vision,
     // Mindcraft-CE's reflexes on the physics tick, and its record of what the hand is busy with.
     tickReflexes,
-    // First: it locks cheat mode, and makes the fair legs and corridors itself when it is on.
-    fairPlay,
-    // Records under fair play's rules of sight when they are in force, and its own when not.
+    // Records what the bot sees, under fair play's rules of sight when they are in force, and its own when not.
     worldMemory,
+    // Every world search answers only from what the bot can see. It locks cheat mode, and sees with memory's eyes.
+    fairPlay,
     // Routes long walks over the map, and over corridors when fair play is off.
     routing,
     chestSorting,

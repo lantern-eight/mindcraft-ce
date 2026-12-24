@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: CC0-1.0
-// While stuck recovery carries out a rung it holds the action manager's handlesStuck flag, so the unstuck mode
-// and a routed trip's own stuck watch stand aside, and gives it back after.
+// While a module's walk gets the bot unstuck by itself (a rung of stuck recovery, the climb out of a hollow) it holds
+// the action manager's handlesStuck flag, so the unstuck mode and a routed trip's own stuck watch stand aside, and
+// gives it back after.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stuckHolder } from '../../src/agent/recovery/install.js';
+import { stuckHolder } from '../../src/agent/action/stuck_hold.js';
 import { withAction } from '../../src/agent/action_context.js';
 
 const agentWith = (handlesStuck = null) => {

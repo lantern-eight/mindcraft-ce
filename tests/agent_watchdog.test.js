@@ -90,14 +90,25 @@ test('an agent that reconnects in time is left alone', async t => {
     delete process.env.MINDCRAFT_BIND_HOST;
     const server = createMindServer(false, 0);
     await once(server, 'listening');
+    // The test ends the watchdog's wait itself, once the agent is back, so a slow machine can't end it first.
+    const delayMs = 123_456;
+    const realSetTimeout = globalThis.setTimeout;
+    let endWait = null;
+    t.mock.method(globalThis, 'setTimeout', (fn, ms, ...args) => {
+        const timer = realSetTimeout(fn, ms, ...args);
+        if (ms === delayMs) endWait = fn;
+        return timer;
+    });
+    const { child } = watched(t, 'returning_agent', { delayMs });
+    assert.ok(endWait, 'the watchdog is waiting');
     const client = io(`http://127.0.0.1:${server.address().port}`,
         { transports: ['websocket'], auth: { agentToken: 'token-returning_agent' } });
     try {
-        // Connected before the watch starts: on a busy machine the first connection alone can take 300 ms.
         await once(client, 'connect');
-        const { child } = watched(t, 'returning_agent', { delayMs: 300 });
         client.emit('connect-agent-process', 'returning_agent');
-        await sleep(450);
+        // The server takes a client's messages in order, so once it answers this one it has taken that one.
+        await new Promise(resolve => client.emit('get-settings', 'returning_agent', resolve));
+        endWait();
         assert.deepEqual(child.signals, []);
     } finally {
         client.close();

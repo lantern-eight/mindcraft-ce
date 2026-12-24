@@ -52,7 +52,7 @@ import { withSearchHint } from './commands.js';
 import { asAction } from '../action/as_action.js';
 import { WORLD_MEMORY } from '../memory/points.js';
 import { HEARING, PERCEPTION, SIGHT_RULES } from '../perception/points.js';
-import { fairLegsOf } from '../legs/fair_legs.js';
+import { fairLegsOf } from '../legs/points.js';
 import { scopeOf } from '../scope/scope.js';
 import { COMMANDS } from '../commands/points.js';
 import * as skills from '../library/skills.js';

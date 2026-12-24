@@ -2,7 +2,7 @@
 // Puts a stop check at the top of every loop in model-written code.
 //
 // A loop that never awaits holds the thread: no timer can fire and no stop command can be read until it ends.
-// The check reads `bot.interrupt_code`, which is true once the action is stopped or past its deadline, and
+// The check reads the bot's `interrupt_code`, which is true once the action is stopped or past its deadline, and
 // returns from the function the loop is in, as the check Mindcraft-CE puts after each statement does. A return
 // ends the action's own code when the loop is in it, and ends just the call it is in when the loop is in a
 // listener or a timer the code left behind: that one can run after the action, when the stop flag still reads
@@ -21,16 +21,21 @@ const espree = createRequire(import.meta.resolve('eslint'))('espree');
 
 const LOOPS = new Set(['ForStatement', 'ForInStatement', 'ForOfStatement', 'WhileStatement', 'DoWhileStatement']);
 
-export const LOOP_CHECK = 'if (bot.interrupt_code) return;';
+// The name the checks read the bot by. The code runner gives it to the code from outside (makeSandboxRunner in
+// coder.js), and it is a name the model will not use: code that declares a `bot` of its own, with var, let or const and
+// at any depth, would otherwise have the checks read that one, often before it has a value.
+export const CHECKED_BOT = '__mc_bot';
+export const LOOP_CHECK = `if (${CHECKED_BOT}.interrupt_code) return;`;
 // For a loop with no function around it to return from: in a class's static block.
-export const LOOP_CHECK_THROWS = 'if (bot.interrupt_code) throw new Error("Code interrupted.");';
+export const LOOP_CHECK_THROWS = `if (${CHECKED_BOT}.interrupt_code) throw new Error("Code interrupted.");`;
 
 // What a loop's check returns from: the nearest of these around it.
 const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
 
 /**
  * Adds a stop check at the top of every loop body in a function body.
- * @param {string} body - the body of an async function (it may use `await` and `return`); `bot` is in scope
+ * @param {string} body - the body of an async function (it may use `await` and `return`), run where
+ *     CHECKED_BOT is the bot
  * @param {string} [check] - the statement to put in each loop
  * @returns {string} the body with the checks in, or as it was if it doesn't parse
  */

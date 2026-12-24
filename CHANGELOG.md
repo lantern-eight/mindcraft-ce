@@ -41,6 +41,99 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   in the middle of its thinking could be said in chat, or run as a command. It is now taken out of every reply in one
   place, whichever provider wrote it. Training traces keep the reply as the model wrote it, for every provider.
 
+## [3.2.0] - 2026-12-24
+
+What this fork's own features still did outside the framework is on it now. World memory, route planning, good neighbor,
+stuck recovery and the threat reflexes reach the agent, the bot and the pathfinder only through points, which
+[`docs/framework.md`](docs/framework.md) lists. For someone running the bot nothing changes but one thing on Bedrock
+Edition: what it wears can be thrown away with a full bag. It is built on Mindcraft-CE's commit `d47d7429`, as 3.1.0 is.
+
+### Changed
+
+- **For code built on this fork: world memory attaches through the framework alone.** Saved places are asked for with
+  `savedPlacesOf(agent)` (`src/agent/points.js`). `agent.memory_bank` is now always the agent's own bank, which still
+  gets every name. What a trip routed over the map asks of memory is the slot `ROUTE_MEMORY`, where it was
+  `agent.memory`. `mapSourceFor` and `feedFor` are gone: `chunkSourceFor(agent)`
+  (`src/agent/topography/chunk_source.js`) says which chunks a map feed is made on, and a module answers `MAP_SOURCE` to
+  supply them. World memory's handle no longer has `onPerception`: ask the `PERCEPTION` slot.
+  ([`docs/framework.md`](docs/framework.md))
+- **For code built on this fork: more of what the features reached round the framework for is a point of it.** What the
+  pathfinder asks as it plans a route is asked at `src/agent/library/route_search.js`, which replaces `place_costs.js`:
+  `addPlaceCosts` takes a module's `ctx`, and no module patches the pathfinder's class. The bot's legs are asked for with
+  `fairLegsOf(bot)` from `src/agent/legs/points.js`. A chest window's `withdraw` and `deposit` are pipelines.
+  `agent.routing` and `agent.threatReflexes` are gone: `routingOf(agent)` (`src/agent/corridor/install.js`) and the
+  module's handle hold what they did. ([`docs/framework.md`](docs/framework.md))
+
+### Fixed
+
+- **On Bedrock Edition a worn thing is thrown away straight from where it is worn,** with `!discard` or handed to a player:
+  it no longer needs a free slot in the bag to be taken off into first. The fix is in the mineflayer fork
+  (`v4.39.0-int.10`), where moving an item out of the window now throws it as it does on Java, so `throwStack` is gone from
+  the edition seam.
+- **On Bedrock Edition a throw the server refuses is known to have failed.** It was taken for done, though the item was
+  still in the bag.
+
+## [3.1.0] - 2026-12-23
+
+Mindcraft-CE's changes through its commit `d47d7429`, which this release is built on. It has taken this fork's framework (#263), so the kernel, world
+memory, fair play and the goal are now the same modules in both, listed in the same order, and this fork is that list
+with more modules on it. The rest is fixes: this fork's own that Mindcraft-CE merged, and others' work new here.
+
+### Added
+
+- **A command can be typed without quotes or brackets** when its first argument is text and the others are optional:
+  `!recall home`, `!attack zombie 3`. It is read where the command starts a line or a sentence, so one that is only
+  being talked about ("what does !goal do?") doesn't run. A module's commands take it too. See
+  [docs/commands.md](docs/commands.md).
+- **A wrong item or block name is answered with names that match:** `iron` suggests `iron_ingot` first, since most
+  recipes use it, to players and to models on native tools alike.
+- **`!discard` throws away what the bot wears** or has in its off-hand, once its bag has no more of it. On Bedrock
+  Edition a worn thing is taken off into the bag first, which needs a free slot.
+- **A bot that joins under water swims up** before it does anything else.
+
+### Changed
+
+- **An agent that crashes is started again up to five times,** a little later each time (1 to 10 seconds), where one that
+  ran for less than ten seconds stayed down. A minute of steady running starts the count afresh.
+- **`!craftable` is in name order,** headed with how many there are.
+- **Picking up counts only what the bot collected,** by the server's word: an item that despawned, or that someone
+  else took, is no longer reported as picked up.
+- **A single hit needs the mob in reach.** The bot said it had attacked a mob it couldn't walk to. It now asks after the
+  walk whether the mob is in reach, hits one that came nearer meanwhile, and says so when it couldn't get close enough.
+- **The model is told truly whether the bot got away.** Moving away or fleeing that was stopped or ran out of time says
+  how far it got, and a flight that something else stopped no longer has a hurt bot take itself for cornered.
+- **A Minecraft server has five seconds to answer,** not one, before it is reported as not found.
+- **A search for blocks looks at most 128 blocks out and gives at most 4,000,** so a wild number from a model can't hold
+  the bot up.
+
+### Fixed
+
+- **`!stfu` stops a goal that waits for a conversation,** a waiting goal is taken up again after a restart, an empty
+  `!goal("")` is refused with the reason instead of bringing an ended goal back, and the commands that
+  `blocked_actions` can't block stay in the command docs.
+- **An explosion is heard on Java 1.21.2 to 1.21.8,** where the packet gives its middle in another shape.
+- **Code the model writes can declare a `bot` of its own.** The stop checks read that one, often before it had a value,
+  and the code crashed. They read the bot by a name of their own now, in fair play's code runner too.
+- **Ways out of Mindcraft-CE's code sandbox are closed** (#265, #277): through shared constructors, built-in setters,
+  prototype and listener methods, and callbacks. Fair play's runner, which never hands out the real bot, is as it was.
+- **A failed save or chat message no longer ends the agent.** It is logged where nothing waits for it.
+- **The trail has no gaps where the bot sprints and jumps,** so a walk that crosses it joins it.
+- **Generation that was stopped is not tried again,** in the executor and in augments, and a stop reaches a request for
+  a picture's description.
+- **Block placing counts as progress again.** `placeBlockAt` no longer told the stall guard that something was built, so
+  a bot that builds block after block could be taken for one that is stuck.
+- **Models:** Qwen's reasoning is kept and its last answer read, Novita's thinking is cut out whole, an OpenRouter
+  conversation that is too long is shortened and sent again, and a Gemini embedding that isn't numbers is refused.
+
+### For Developers
+
+- **Fewer edits to Mindcraft-CE's files:** six of the hooks in [docs/core-hooks.md](docs/core-hooks.md) are
+  Mindcraft-CE's own code now and are marked as retired.
+- **World memory offers its commands as one list,** `memoryList` in `src/agent/memory/index.js`, as Mindcraft-CE's does,
+  and is set up before fair play. Neither depends on the order.
+- **A release no longer runs the `--risky` round.** `fleet.js --risky` stays, for looking into a bug that comes and goes.
+- **How a stack is thrown on the ground is asked of the edition seam,** `throwStack` ([docs/edition-seam.md](docs/edition-seam.md)).
+
 ## [3.0.0] - 2026-12-23
 
 This fork moves onto a framework: fair play, world memory, the reflexes and every other feature are now modules that plug
@@ -4238,7 +4331,9 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.2.0...HEAD
+[3.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.1.0...v3.2.0
+[3.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.4.0...v3.0.0
 [2.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.2.0...v2.3.0

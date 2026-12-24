@@ -54,7 +54,7 @@ try {
     const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const skills = await import('../../src/agent/library/skills.js');
-    const { placeCostAt } = await import('../../src/agent/library/place_costs.js');
+    const { placeCostAt } = await import('../../src/agent/library/route_search.js');
     const world = await import('../../src/agent/library/world.js');
 
     const cmd = stage.cmd;

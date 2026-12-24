@@ -83,3 +83,10 @@ test('a generated augment: a loop that never waits ends at the time limit in the
         done(await tool.execute(agent));`);
     assert.match(result, /timed out/);
 });
+
+test('the stop checks read the bot itself, not a bot the code declares for its own use', async () => {
+    const result = await scenario(`
+        const { main } = runner.runner.compile('(async (bot) => { { let n = 1; const bot = { interrupt_code: true }; while (n < 5) { n++; } return n; } })');
+        done(await main());`);
+    assert.equal(result, 5);
+});

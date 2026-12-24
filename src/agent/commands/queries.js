@@ -5,6 +5,7 @@ import convoManager from '../conversation.js';
 import { load } from 'cheerio';
 import { ask } from '../framework/index.js';
 import { HEARING } from '../perception/points.js';
+import { savedPlacesOf } from '../points.js';
 import { Vec3 } from 'vec3';
 import { worldQueries } from '../library/world_queries.js';
 
@@ -184,13 +185,14 @@ export const queryList = [
         name: "!craftable",
         description: "Get the craftable items with the bot's inventory.",
         perform: function (agent) {
-            let craftable = world.getCraftableItems(agent.bot);
-            let res = 'CRAFTABLE_ITEMS';
+            // Sorted so the list is stable and scannable rather than in catalogue order, and headed
+            // with a count so a long list reads as a summary first.
+            let craftable = world.getCraftableItems(agent.bot).sort();
+            let res = craftable.length
+                ? `CRAFTABLE_ITEMS (${craftable.length}):`
+                : 'CRAFTABLE_ITEMS: none';
             for (const item of craftable) {
                 res += `\n- ${item}`;
-            }
-            if (res == 'CRAFTABLE_ITEMS') {
-                res += ': none';
             }
             return pad(res);
         }
@@ -273,7 +275,7 @@ export const queryList = [
         name: '!savedPlaces',
         description: 'List all saved locations.',
         perform: async function (agent) {
-            return "Saved place names: " + agent.memory_bank.getKeys();
+            return "Saved place names: " + savedPlacesOf(agent).getKeys();
         }
     }, 
     {

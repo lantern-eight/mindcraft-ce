@@ -44,22 +44,21 @@
 // the route are put to the pathfinder again, under what the bot now believes. A step that is no longer
 // there, or has become dearer, makes the pathfinder plan again from where the bot stands.
 //
-// How it hooks in: no file of Mindcraft-CE's or of the pathfinder's is edited. The pathfinder's
-// `Movements` class has one method that reads the world, `getBlock`, and every route search, by every
-// skill and plugin, goes through it. This module replaces that method on the class once, at run time,
-// and answers from the believed world for bots that have fair legs. Any other bot gets the library's
-// own answer, so stock behavior is untouched (the same arrangement as fair_queries.js). The walking
+// How it hooks in: no file of Mindcraft-CE's or of the pathfinder's is edited. What a route search, by any
+// skill or plugin, asks of the world and of its steps it asks at points (library/route_search.js), and the
+// legs stand at them (`walkOnLegs`), answering from the believed world for the bot that has them. Any other bot
+// gets the library's own answer, so stock behavior is untouched. The walking
 // itself, the step-by-step physics, still feels the real ground under the bot, as a player's legs do.
 import pf from 'mineflayer-pathfinder';
 import Move from 'mineflayer-pathfinder/lib/move.js';
 import Vec3 from 'vec3';
-import { patchRoutePricing, placeCostAt } from '../library/place_costs.js';
+import { ROUTE_CELLS, ROUTE_DIG, ROUTE_MOBS, ROUTE_STEPS, librarySteps, placeCostAt } from '../library/route_search.js';
 import { SPIKES } from '../library/no_ground.js';
 import { editionOf } from '../edition/index.js';
 import { GOTO } from '../body/points.js';
-import { broughtDown, cellsUnder } from './icicle_falls.js';
+import { LEGS, fairLegsOf } from './points.js';
+import { broughtDown, cellsUnder } from '../library/icicle_falls.js';
 
-const legsOf = new WeakMap();      // bot -> its fair legs
 const VIEW = Symbol('believedView'); // on a Movements object: a copy of it that reads the believed world
 const DIAGONALS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
 const AIR_NAMES = ['air', 'cave_air', 'void_air'];
@@ -119,7 +118,7 @@ const HURT_PRICE = 10;
 const CLEAR_PRICE = 3;
 // A step under a hanging icicle that a lamp the bot has seen lights to 5 or more costs the same on top: such an
 // icicle breaks off within a few minutes and falls, and what it lands on is hurt by 6 a block it fell past the
-// first (icicle_falls.js). The moment is chance, so a walk under one is seldom hit, and a player who
+// first (library/icicle_falls.js). The moment is chance, so a walk under one is seldom hit, and a player who
 // knows goes round all the same, and passes under only where there is no other way.
 // A step beside lava the bot has seen, level with the feet or with the ground under them, costs this much on top.
 // The pathfinder keeps out of lava but walks right along its edge, and a bot is carried on: it slides on ice, it
@@ -223,13 +222,6 @@ const MAX_FALL_CUBES = 256;
 const cubeNumber = (x, y, z) => (((x >> 4) + 2097152) * 4194304 + ((z >> 4) + 2097152)) * 64 + ((y >> 4) + 32);
 const bitInCube = (x, y, z) => ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
 
-let patched = false;
-let libraryNeighbors = null;    // the library's own getNeighbors, kept for explainSteps
-
-// Replaces four Movements methods, once for the whole process: the one that reads a block, the one that
-// lists the steps from a cell, the one that says whether a block may be dug on the way, and the one that
-// notes where mobs stand (a route costs more through them). Each asks whether the bot it is planning for has fair legs, and is exactly the library's own
-// method when it has not.
 // The cell a search goes on from. A search that takes more than one tick hands over the best part of a route
 // it has so far, and goes on from the last step of that part at its next tick. The released pathfinder
 // rewrites each step it hands over into the exact spot to stand on (the middle of the block, sometimes a
@@ -244,47 +236,6 @@ function searchCell(node) {
     return Object.assign(Object.create(Object.getPrototypeOf(node)), node, { x, y, z });
 }
 
-function patchMovements() {
-    if (patched) return;
-    patched = true;
-    const proto = pf.Movements.prototype;
-    const libraryGetBlock = proto.getBlock;
-    const libraryGetNeighbors = proto.getNeighbors;
-    libraryNeighbors = libraryGetNeighbors;
-    const libraryUpdateCollisionIndex = proto.updateCollisionIndex;
-    const librarySafeToBreak = proto.safeToBreak;
-    proto.getBlock = function (pos, dx, dy, dz) {
-        const legs = pos ? legsOf.get(this.bot) : null;
-        return legs ? legs.getBlock(this, libraryGetBlock, pos, dx, dy, dz) : libraryGetBlock.call(this, pos, dx, dy, dz);
-    };
-    proto.getNeighbors = function (asGiven) {
-        const legs = legsOf.get(this.bot);
-        if (!legs) return libraryGetNeighbors.call(this, asGiven);
-        const node = searchCell(asGiven);
-        let neighbors;
-        legs.planning = true;
-        try { neighbors = libraryGetNeighbors.call(this, node); } finally { legs.planning = false; }
-        legs.addUnseenDiagonals(this, node, neighbors);
-        return legs.priceSteps(this, node, legs.withoutBlindDrops(this, node, neighbors));
-    };
-    proto.safeToBreak = function (block) {
-        const legs = legsOf.get(this.bot);
-        return legs?.planning ? legs.safeToBreak(this, librarySafeToBreak, block) : librarySafeToBreak.call(this, block);
-    };
-    proto.updateCollisionIndex = function () {
-        const legs = legsOf.get(this.bot);
-        return legs ? legs.updateCollisionIndex(this, libraryUpdateCollisionIndex) : libraryUpdateCollisionIndex.call(this);
-    };
-    // Costs on places (danger zones) price every step a search considers, these legs' slantwise steps
-    // included, so that pricing goes back on top of the wrap just made.
-    patchRoutePricing();
-}
-
-/** The fair legs of a bot, or null when it plans as stock Mindcraft does. */
-export function fairLegsOf(bot) {
-    return legsOf.get(bot) ?? null;
-}
-
 // What a spot in a place the bot's legs turned back from costs a remembered way: enough that no way is followed
 // into one.
 const SHUNNED_PRICE = 20;
@@ -294,7 +245,7 @@ const SHUNNED_PRICE = 20;
  * @param {object} bot
  * @param {{x: number, y: number, z: number}} point
  */
-export const givenUpAt = (bot, point) => !!legsOf.get(bot)?.shunnedAt?.(point.x, point.y, point.z);
+export const givenUpAt = (bot, point) => !!fairLegsOf(bot)?.shunnedAt?.(point.x, point.y, point.z);
 
 /**
  * What a spot costs a way the bot remembers: what its routes pay to enter the place (a danger zone), and more
@@ -308,15 +259,39 @@ export function wayPriceAt(bot, point) {
 }
 
 /**
- * Has every walk by the pathfinder's goto go by the bot's fair legs, while it has them and for as long as the
- * module is on: the `look` band of the walk (src/agent/body/points.js). Whoever puts fair legs on a bot
- * (installFairLegs) calls this once, in its setup.
+ * Has a bot walk on the legs `legsNow()` gives, whenever it gives some, for as long as the module is on: every route
+ * search plans by them (`ROUTE_CELLS` and the `legs` bands of library/route_search.js), every walk by the pathfinder's goto looks as
+ * they do (the `look` band of `GOTO`, src/agent/body/points.js), and whoever asks for the bot's legs is given them
+ * (`LEGS`, points.js). Whoever makes legs for a bot (installFairLegs) calls this once, in its setup.
  * @param {object} ctx - the module's context
+ * @param {() => object|null} legsNow - the bot's legs, or null while it walks as stock
  */
-export function lookOnWalks(ctx) {
-    const bot = ctx.bot;
+export function walkOnLegs(ctx, legsNow) {
+    ctx.provide(LEGS, legsNow);
+    ctx.provide(ROUTE_CELLS, (read, movements, pos, dx, dy, dz) => {
+        const legs = pos ? legsNow() : null;
+        return legs ? legs.getBlock(read, movements, pos, dx, dy, dz) : read(movements, pos, dx, dy, dz);
+    });
+    ctx.intercept(ROUTE_STEPS, 'legs', (list, movements, asGiven) => {
+        const legs = legsNow();
+        if (!legs) return list(movements, asGiven);
+        const node = searchCell(asGiven);
+        let neighbors;
+        legs.planning = true;
+        try { neighbors = list(movements, node); } finally { legs.planning = false; }
+        legs.addUnseenDiagonals(movements, node, neighbors);
+        return legs.priceSteps(movements, node, legs.withoutBlindDrops(movements, node, neighbors));
+    });
+    ctx.intercept(ROUTE_DIG, 'legs', (mayDig, movements, block) => {
+        const legs = legsNow();
+        return legs?.planning ? legs.safeToBreak(mayDig, movements, block) : mayDig(movements, block);
+    });
+    ctx.intercept(ROUTE_MOBS, 'legs', (note, movements) => {
+        const legs = legsNow();
+        return legs ? legs.updateCollisionIndex(note, movements) : note(movements);
+    });
     ctx.intercept(GOTO, 'look', (walk, goal, ...rest) => {
-        const legs = legsOf.get(bot);
+        const legs = legsNow();
         return legs ? legs.goto(walk, goal, ...rest) : walk(goal, ...rest);
     });
 }
@@ -349,8 +324,6 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     glance = () => {}, wait = ms => new Promise(resolve => setTimeout(resolve, ms)),
     edition = (() => { try { return editionOf(bot.registry); } catch { return null; } })() } = {}) {
     if (typeof getPerception !== 'function') throw new Error('installFairLegs needs getPerception()');
-    legsOf.get(bot)?.stop();
-    patchMovements();
 
     const air = bot.registry.blocksByName.air;
     const water = bot.registry.blocksByName.water;
@@ -993,13 +966,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (falls === undefined) fallingNames.set(block.name, falls = edition?.fallsUnheld?.(block) === true);
         return falls;
     };
-    function getBlock(movements, libraryGetBlock, pos, dx, dy, dz) {
+    function getBlock(read, movements, pos, dx, dy, dz) {
         let view = movements[VIEW];
         if (view?.bot !== believer) { // none yet, or one left by legs the bot had before these
             view = Object.create(movements, { bot: { value: believer } });
             Object.defineProperty(movements, VIEW, { value: view, writable: true, configurable: true });
         }
-        const block = libraryGetBlock.call(view, pos, dx, dy, dz);
+        const block = read(view, pos, dx, dy, dz);
         // The library knows only sand and gravel fall, and won't dig under them. A Bedrock snow layer falls too,
         // into each cell dug under it: a bot dug, the snow dropped, it dug again, for minutes. Red sand and
         // concrete powder fall on both editions. The edition seam says which blocks fall.
@@ -1694,14 +1667,14 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // again what falls in, until it stops falling. So while a route is planned that rule is lifted too, and a
     // block with a falling block over it costs more to dig instead (FALLING_PRICE, in priceSteps): a route goes
     // round where it can. The library's other half of that rule stays: a block with a mob standing on it.
-    function safeToBreak(movements, library, block) {
+    function safeToBreak(mayDig, movements, block) {
         if (isPlug(block.position)) return false;
         if (nearBreach(block.position) && !LAKE_ICE.test(javaName(block)) && !underOpenGround(movements, block)) return false;
         if (movements.getNumEntitiesAt(block.position, 0, 1, 0) > 0) return false;
         const lifted = ['dontCreateFlow', 'dontMineUnderFallingBlock'].filter(rule => movements[rule]);
         for (const rule of lifted) movements[rule] = false;
         let safe;
-        try { safe = library.call(movements, block); } finally { for (const rule of lifted) movements[rule] = true; }
+        try { safe = mayDig(movements, block); } finally { for (const rule of lifted) movements[rule] = true; }
         if (!safe) return false;
         for (const [dx, dy, dz] of [[0, 1, 0], [-1, 0, 0], [1, 0, 0], [0, 0, -1], [0, 0, 1]]) {
             if (isLava(movements.getBlock(block.position, dx, dy, dz))) return false;
@@ -1990,8 +1963,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     // A route costs more through a cell a mob stands in. The library notes where every mob the server
     // has told the client about stands, behind walls or not. Here it is shown only the ones the bot knows of.
-    function updateCollisionIndex(movements, libraryUpdateCollisionIndex) {
-        libraryUpdateCollisionIndex.call(Object.create(movements, { bot: { value: { entities: getEntities(), entity: bot.entity } } }));
+    function updateCollisionIndex(note, movements) {
+        note(Object.create(movements, { bot: { value: { entities: getEntities(), entity: bot.entity } } }));
     }
 
     // ---- Watching the way ahead ----
@@ -2709,11 +2682,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             const at = cellOf(to);
             // And whether the library's own steps still have it: if they do, one of fair legs' rules took it away.
             let library = null;
-            const self = legsOf.get(bot);
-            if (self && libraryNeighbors) {
-                self.planning = true;
-                try { library = libraryNeighbors.call(movements, { ...from, remainingBlocks: path[i].remainingBlocks }).some(move => move.hash === to.hash); }
-                catch { library = null; } finally { self.planning = false; }
+            if (!stopped) {
+                legs.planning = true;
+                try { library = librarySteps(movements, { ...from, remainingBlocks: path[i].remainingBlocks }).some(move => move.hash === to.hash); }
+                catch { library = null; } finally { legs.planning = false; }
             }
             lastReplan = { step: i, from: `${from.x},${from.y},${from.z}`, to: to.hash, was: Math.round(to.cost * 10) / 10,
                 now: Math.round(cost * 10) / 10, digs: to.toBreak?.length ?? 0, places: to.toPlace?.length ?? 0,
@@ -3025,7 +2997,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // of a corridor looks round it. One that finds no way with a hole still to plug plugs it (plugByHand), and
     // one beside a hole just shut waits for the water it let in to run off its way back (letWaterRunOff); both
     // plan again.
-    // `walk` is the pathfinder's goto, as the walk pipeline hands it on (lookOnWalks).
+    // `walk` is the pathfinder's goto, as the walk pipeline hands it on (walkOnLegs).
     const gotoLooking = async (walk, goal, ...rest) => {
         const looked = lookedFor === goal;
         lookedFor = null;
@@ -3080,7 +3052,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (result?.status !== 'noPath' || lookingRound) return;
         setTimeout(async () => {
             const goal = bot.pathfinder?.goal;
-            if (!goal || lookingRound || legsOf.get(bot) !== legs) return;
+            if (!goal || lookingRound || stopped) return;
             lookingRound = true;
             try {
                 if (await lookAtRefused() && bot.pathfinder.goal === goal) replan(clock(), 'lookedRound');
@@ -3099,7 +3071,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         timer.unref?.(); // never the only thing keeping the process alive
     }
 
+    let stopped = false;
     const legs = {
+        /** Whether they were taken off the bot (`stop`). */
+        get stopped() { return stopped; },
         believed, getBlock, addUnseenDiagonals, updateCollisionIndex, check, withoutBlindDrops, priceSteps, safeToBreak, isDark, roofOver, lookAhead,
         /** True while the pathfinder lists the steps from a cell (safeToBreak's rule holds only then). */
         planning: false,
@@ -3129,8 +3104,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
          * keep it. A search that finds no way at all from where the bot stands shows here what refused it.
          */
         explainSteps(movements, node) {
-            if (!libraryNeighbors) return [];
-            const offered = libraryNeighbors.call(movements, node);
+            const offered = librarySteps(movements, node);
             addUnseenDiagonals(movements, node, offered);
             const kept = new Set(withoutBlindDrops(movements, node, offered));
             return offered.map(move => [move.hash, Math.round(move.cost * 10) / 10, move.toBreak?.length ?? 0, move.toPlace?.length ?? 0, kept.has(move)]);
@@ -3165,9 +3139,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             for (const [event, listener] of pathEvents) bot.off(event, listener);
             bot.off('path_update', onNoWay);
             bot.off('path_update', lakeShutsIn);
-            if (legsOf.get(bot) === legs) legsOf.delete(bot);
+            stopped = true;
         },
     };
-    legsOf.set(bot, legs);
     return legs;
 }

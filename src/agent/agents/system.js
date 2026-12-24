@@ -1,4 +1,5 @@
 import { selfPrompterOf } from '../self_prompting/points.js';
+import { savedPlacesOf } from '../points.js';
 import { randomUUID } from 'node:crypto';
 import { BrainAgent, brainTools } from './brain.js';
 import { validateArguments } from './structured.js';
@@ -261,7 +262,9 @@ export class AgentSystem {
             }).finally(async()=>{
                 if(this.activeTask===active) this.activeTask=null;
                 await this.agent.history?.save();
-            });
+            })
+            // Only a task that replaces this one waits for its end, so what fails there (the save, the reply) is logged.
+            .catch(error=>console.error('Failed to finish up after the task:',error?.message??error));
         this.activeTask=active;
         return 'Task assigned.';
     }
@@ -328,7 +331,7 @@ export class AgentSystem {
         else await this.say(source,text);
     }
     fingerprint() {return JSON.stringify(this.agent.bot?.inventory?.items()?.map(i=>[i.name,i.count])||[]);}
-    snapshot() {return {version:1,goals:this.brain.goals.toJSON(),notes:this.rp.playerNotes,locations:this.agent.memory_bank?.getJson?.(),
+    snapshot() {return {version:1,goals:this.brain.goals.toJSON(),notes:this.rp.playerNotes,locations:savedPlacesOf(this.agent)?.getJson?.(),
         directive:this.currentDirective,lastDirective:this.lastDirective,scope:this.scope()};}
     scope() {return `${settings.host}:${settings.port}/${settings.world_id||this.agent.bot?.worldIdentity||'unknown'}/${this.agent.bot?.game?.dimension||'unknown'}`;}
     restore(state, turns = []) {
@@ -345,7 +348,7 @@ export class AgentSystem {
         if(this.saved) {
             this.brain.goals.restore(this.saved.goals);
             this.rp.playerNotes=Object.assign(Object.create(null),this.saved.notes||{});
-            if(this.saved.scope===this.scope()&&this.saved.locations) this.agent.memory_bank?.loadJson?.(this.saved.locations);
+            if(this.saved.scope===this.scope()&&this.saved.locations) savedPlacesOf(this.agent)?.loadJson?.(this.saved.locations);
             if(this.saved.scope===this.scope()&&this.saved.directive) {
                 this.lastDirective={...this.saved.directive,outcome:'paused'};
                 this.wake(this.saved.directive.source,`Restarted. Reassess this saved objective against fresh world state before resuming: ${this.saved.directive.objective}`);

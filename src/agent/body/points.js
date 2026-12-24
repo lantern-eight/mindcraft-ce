@@ -134,6 +134,15 @@ export const PUT_AWAY = ofBot('put_away', 'putAway', 'Shift-clicks a slot out to
 /** `bot.putSelectedItemRange(start, end, window, slot)`: what the cursor holds put down in a range of slots. */
 export const PUT_SELECTED_ITEM_RANGE = ofBot('put_selected_item_range', 'putSelectedItemRange', 'Puts down what the cursor holds in a range of slots', ['protect'], { sync: true });
 
+// And the container's own two, which the skills call on the window an opening hands back. A window is a new object each
+// time, so these are run by windows.js and not wrapped by the kernel: each is handed the window first, then what the
+// window's method is handed. mineflayer's are async, and a refusal arrives as a rejection.
+
+/** `window.withdraw(itemType, metadata, count)`: items taken out of an open container. */
+export const WITHDRAW = definePipeline({ name: 'withdraw', about: 'Takes items out of an open container', bands: ['protect'] });
+/** `window.deposit(itemType, metadata, count)`: items put into an open container. */
+export const DEPOSIT = definePipeline({ name: 'deposit', about: 'Puts items into an open container', bands: ['protect'] });
+
 // ---- Hands, on mobs ----
 
 /**

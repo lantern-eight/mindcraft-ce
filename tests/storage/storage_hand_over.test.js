@@ -79,3 +79,16 @@ test('the turn toward the player reaches the server before the throw', async () 
     await handOver(bot, 'iron_ingot', 'Alice', 5, { walk, takeMs: 200 });
     assert.deepEqual(order, ['turn', 'wait 2 ticks', 'throw']);
 });
+
+test('a throw the server refuses ends the handing over, with what did leave counted', async () => {
+    const refusing = fakeBot({ stacks: [['bread', 6]] });
+    refusing.toss = async () => { throw new Error('refused'); };
+    const nothing = await handOver(refusing, 'bread', 'Alice', 2, { walk, takeMs: 100 });
+    assert.deepEqual([nothing.thrown, nothing.taken], [0, false]);
+    assert.match(nothing.problem, /did not leave your inventory/);
+    const half = fakeBot({ stacks: [['bread', 3], ['bread', 6]] });
+    const { toss } = half;
+    let throws = 0;
+    half.toss = async (...args) => { if (++throws > 1) throw new Error('refused'); return toss(...args); };
+    assert.deepEqual(await handOver(half, 'bread', 'Alice', 5, { walk, takeMs: 500 }), { thrown: 3, taken: true });
+});

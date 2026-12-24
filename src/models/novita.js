@@ -51,7 +51,7 @@ export class Novita {
               res = BRAIN_DISCONNECTED;
           }
       }
-      return res;
+      return res.trim();
   }
 
 	async embed(text) {

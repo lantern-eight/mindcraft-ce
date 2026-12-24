@@ -299,8 +299,8 @@ Those calls pass through the bot's world queries (`world_queries.js`), a slot th
 That is why commands, skills, reflexes and prompts all became fair without being edited one by one. Every
 edit to a Mindcraft file is listed in [`core-hooks.md`](core-hooks.md).
 
-**How route planning hooks in.** `fair_legs.js` replaces the one method the pathfinder reads the world
-with, and answers from perception. [route-planning.md](route-planning.md), "The Files", tells how.
+**How route planning hooks in.** `fair_legs.js` answers what the pathfinder asks of the world as it plans
+(`src/agent/library/route_search.js`) from perception. [route-planning.md](route-planning.md), "The Files", tells how.
 
 **Writing or porting a skill.** Plan walks with the pathfinder, never with a search of your own over
 `bot.blockAt`, so that fair legs cover them. Find blocks and entities with `world.*`, never with `bot.findBlocks`,

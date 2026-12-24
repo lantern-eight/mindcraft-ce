@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createMobRule } from '../../src/agent/neighbor/mobs.js';
 import { createHuntLeave, parseHuntLeave, takeHuntLeave } from '../../src/agent/neighbor/hunt_leave.js';
-import { guardAttacks, mobRuleOf } from '../../src/agent/neighbor/enforce.js';
+import { guardAttacks } from '../../src/agent/neighbor/enforce.js';
 import { sparedBy } from '../../src/agent/library/mob_rule.js';
 import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
 import { getCommand } from '../../src/agent/commands/index.js';
@@ -207,9 +207,7 @@ test('an attack on a spared mob is refused with words the model can act on, and 
     bot.attack(penned);
     assert.deepEqual(bot.hits, [cow.id, penned.id, penned.id]);
     assert.equal(leave.left('cow'), 0);
-    assert.ok(mobRuleOf(bot));
     unguard();
-    assert.equal(mobRuleOf(bot), null);
     bot.attack(mob('cow', { pen: true }));
     assert.equal(bot.hits.length, 4, 'and nothing is refused once the rule is taken off');
 });

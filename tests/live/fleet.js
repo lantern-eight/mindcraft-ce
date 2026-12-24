@@ -28,7 +28,7 @@
 // why each is there), --risky-runs= times each (12 if left out), on every edition or the ones it names. Alone or
 // beside a suite or the routes: what they came to is told at the end as so many of 12, and their trips are kept in
 // the round's file apart from its own (`riskyTrips`), so a route round's record counts what it always does. A
-// release runs them once: a scene of them that failed even once fails the round.
+// scene of them that failed even once fails the round. It is for looking into such a bug, no part of a release.
 //   node tests/live/fleet.js --risky
 //
 // Java's routes need the same kept land on every machine: a round copies it to a machine that has none, and

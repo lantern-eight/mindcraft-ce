@@ -81,7 +81,9 @@ try {
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
-    const { installFairLegs, fairLegsOf } = await import('../../src/agent/legs/fair_legs.js');
+    const { fairLegsOf } = await import('../../src/agent/legs/points.js');
+    const { installRouting, routing } = await import('../../src/agent/corridor/install.js');
+    const { kernelOf } = await import('../../src/agent/framework/index.js');
     const { STRETCH_FROM } = await import('../../src/agent/legs/stretches.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const { TRAVEL_GUIDE } = await import('../../src/agent/library/points.js');
@@ -269,12 +271,12 @@ try {
             assert.deepEqual(known, [], `every cell of the route inside the bank is dug, or never seen: ${solid.dug}`);
 
             // For contrast, the same two searches as stock Mindcraft makes them, over every loaded block.
-            handle.legs.stop();
+            kernelOf(agent).remove(routing.name);
             const stockHollow = plan(goal);
             await cmd(`fill 7 ${G} ${Z - 13} 13 ${G + 2} ${Z + 13} dirt`);
             await delay(800);
             const stockSolid = plan(goal);
-            installFairLegs(bot, { getPerception: () => handle.perception });
+            installRouting(agent);
             assert.notDeepEqual(stockHollow.cells, stockSolid.cells, 'stock planning knows which bank is hollow');
             return {
                 fair: { cost: solid.cost, steps: solid.cells.length, dug: solid.dug },
@@ -381,10 +383,10 @@ try {
 
         await step('for comparison: the same trip as stock Mindcraft plans it', async () => {
             // Recorded, not asserted: it is here to show what scene 4 changes.
-            handle.legs.stop();
+            kernelOf(agent).remove(routing.name);
             await placeAt(START_X, Z + 60);
             const trip = await walk({ x: goal.x, y: G, z: Z + 60 }, { deadlineMs: 120000 });
-            installFairLegs(bot, { getPerception: () => handle.perception });
+            installRouting(agent);
             const { firstRoute, ...rest } = trip;
             return { ...rest, firstRouteSteps: firstRoute?.length ?? 0 };
         });

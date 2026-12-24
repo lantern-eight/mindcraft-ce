@@ -5,7 +5,7 @@
 // was: pillagers by that tower, a skeleton in that ravine, something that exploded over there. They walk
 // round those places for a while instead of straight back in. Each zone here is one such memory: a kind,
 // a middle, a size, a price, and when it is forgotten. The danger watch (danger_watch.js) notes them from
-// what the bot saw and heard, and the route search pays their price (src/agent/library/place_costs.js),
+// what the bot saw and heard, and the route search pays their price (src/agent/library/route_search.js),
 // rising toward the middle, so a route goes round when going round is cheap enough, and a bot inside one
 // walks out for free.
 //

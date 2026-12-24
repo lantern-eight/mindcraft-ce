@@ -27,14 +27,14 @@ const OPEN_STEP = 2;         // blocks between two spots of the trail
 const OPEN_MAX = 48;         // spots kept
 const WATCH_MS = 500;        // how often the bot is looked at while it walks
 
-const WALKING = Symbol('longWalk');
+const walking = new WeakSet(); // the bots on a long walk now
 
 /** Whether the bot is on a long walk now: a part of one is itself a walk, and must not start another. */
-export const onLongWalk = bot => Boolean(bot[WALKING]);
+export const onLongWalk = bot => walking.has(bot);
 /** Marks the bot as on a long walk, or no longer on one. */
 export function setOnLongWalk(bot, on) {
-    if (on) bot[WALKING] = true;
-    else delete bot[WALKING];
+    if (on) walking.add(bot);
+    else walking.delete(bot);
 }
 
 /** Where a goal is on the map, for the goals a walk to a place uses; null for one that moves or has no place. */

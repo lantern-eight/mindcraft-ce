@@ -1,8 +1,9 @@
 # The Framework: How Modules Attach to an Agent
 
-Every feature this fork adds is a **module**: a folder under `src/agent/` with a manifest. So are three of
-Mindcraft-CE's own parts, which stock code reaches only through points: its goal (`self_prompting`), its camera
-(`vision`) and its reflexes on the physics tick (`tick_reflexes`). An agent sets its modules up through a
+Every feature this fork adds is a **module**: a folder under `src/agent/` with a manifest. So are three parts
+every agent came with, which stock code reaches only through points: the goal (`self_prompting`), the camera
+(`vision`) and the reflexes on the physics tick (`tick_reflexes`). Mindcraft-CE has the same framework, with the goal,
+world memory and fair play as its modules; the points and modules beyond those are this fork's. An agent sets its modules up through a
 **kernel**, which also tells them when the moments of the bot's life come and undoes what they attached. This
 page is the contract between the two.
 
@@ -254,6 +255,10 @@ movement keys, walks, meals, chat and modes, each a pipeline over mineflayer's o
 what each band decides. A module that wants a say in any of them stands in a band there, and no module
 replaces a method of the bot.
 
+**What a route search asks is in `src/agent/library/route_search.js`:** the pathfinder's `Movements` is a class that
+every search makes an object of, so its methods are no one bot's to wrap. That one file stands in for them on the class
+and asks at the points of the bot the search is for, and no module puts anything on the class.
+
 ## Registries
 
 A registry is a list the agent keeps that modules add entries to. There are two: the commands the model has,
@@ -337,13 +342,17 @@ THE LIFE: the bot's own moments
 | Where | What is there |
 |---|---|
 | `src/agent/turn/points.js` | Pipelines `MESSAGE` (band `answer`), `TURN` (`turn`), `REPLY` (`words`) and `RESULT` (`news`, `notes`, `hint`); the slot `ASKER` |
+| `src/agent/points.js` | The slot `SAVED_PLACES`: where the places saved by name are kept (`!rememberHere`, the bot's last death), asked by the commands, the history and the agent system. World memory answers; with no answer, the agent's own bank |
 | `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER`: what runs the code the model writes, with Mindcraft-CE's `compile()` contract |
 | `src/agent/commands/points.js` | The registry `COMMANDS` |
 | `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, which native vision's tools ask for |
 | `src/agent/self_prompting/points.js` | The slot `SELF_PROMPTER`: the agent's own goal (`!goal`), asked by the turn, the conversations and the history |
 | `src/agent/tick/points.js` | The registry `MODES`; slots `COMBAT_TAKEN`, which parts of Mindcraft-CE's combat decision a module answers itself, `SHIELD_BEARER`, whether a module raises the bot's shield, so the tick reflexes' arrow watch stands aside, and `EDGE_HOLDER`, whether one holds the bot at an edge, so their edge guard does |
-| `src/agent/body/points.js` | Eyes: `LOOK`, `LOOK_AT`. Hands, on blocks: `DIG`, `PLACE_BLOCK`, `PLACE_BLOCK_WITH_OPTIONS`, `GENERIC_PLACE` (the click a placement comes down to), `ACTIVATE_BLOCK`, `OPEN_CONTAINER`, `OPEN_CHEST`, `OPEN_FURNACE`, `OPEN_BLOCK`. The held item: `ACTIVATE_ITEM` (bands `protect`, `hand`), `DEACTIVATE_ITEM` (`protect`), `CONSUME` (`hand`), where `hand` is the record of what the hand is busy with (`src/agent/hand.js`). Hands, in a window: `CLICK_WINDOW`, `TRANSFER`, `MOVE_SLOT_ITEM`, `PUT_AWAY`, `PUT_SELECTED_ITEM_RANGE`. Hands, on mobs: `ATTACK`, `CHASE` (the combat plugin set on a mob), `ACTIVATE_ENTITY`, `ACTIVATE_ENTITY_AT`, `USE_ON`. The clicks and placements have a band `stand`, for a bot that is holding itself at an edge. Legs: `CONTROL`, `GOTO`, `HARVEST_TOOL`, and the slots `KEY_WALK`, `WALK_GLANCE`. `EAT` (bands `moment`, `share`, `hand`): a meal the eating plugin starts. Voice: `CHAT`, `WHISPER`. Modes switched: `MODE_SWITCH`, `MODE_LOAD` |
-| `src/agent/library/points.js` | Slots the inherited skills ask. A fight: `ATTACK_REACH`, `FACE_BEFORE_HIT`, `PATH_VERDICTS`, `MOB_RULE`. Gathering: `DIG_DOWN_STAIRS`, `DROP_LOOK`, `SEARCH_LOOK`, `ROOM_MAKER`, `SMELT_WAY`. Chests: `CHEST_RULE`. A walk: `LAST_RESORTS`, `TRAVEL_GUIDE`, `LONG_WALK`, `MAP_ROUTE` |
+| `src/agent/topography/points.js` | The slot `MAP_SOURCE`: where the map's chunks come from when the ones the server sent may not be sent on, under rules of sight, or can't be read, on Bedrock. World memory answers; with no answer the map is sent nothing then |
+| `src/agent/body/points.js` | Eyes: `LOOK`, `LOOK_AT`. Hands, on blocks: `DIG`, `PLACE_BLOCK`, `PLACE_BLOCK_WITH_OPTIONS`, `GENERIC_PLACE` (the click a placement comes down to), `ACTIVATE_BLOCK`, `OPEN_CONTAINER`, `OPEN_CHEST`, `OPEN_FURNACE`, `OPEN_BLOCK`. The held item: `ACTIVATE_ITEM` (bands `protect`, `hand`), `DEACTIVATE_ITEM` (`protect`), `CONSUME` (`hand`), where `hand` is the record of what the hand is busy with (`src/agent/hand.js`). Hands, in a window: `CLICK_WINDOW`, `TRANSFER`, `MOVE_SLOT_ITEM`, `PUT_AWAY`, `PUT_SELECTED_ITEM_RANGE`, and the container's own `WITHDRAW` and `DEPOSIT`. Hands, on mobs: `ATTACK`, `CHASE` (the combat plugin set on a mob), `ACTIVATE_ENTITY`, `ACTIVATE_ENTITY_AT`, `USE_ON`. The clicks and placements have a band `stand`, for a bot that is holding itself at an edge. Legs: `CONTROL`, `GOTO`, `HARVEST_TOOL`, and the slots `KEY_WALK`, `WALK_GLANCE`. `EAT` (bands `moment`, `share`, `hand`): a meal the eating plugin starts. Voice: `CHAT`, `WHISPER`. Modes switched: `MODE_SWITCH`, `MODE_LOAD` |
+| `src/agent/library/points.js` | Slots the inherited skills ask. A fight: `ATTACK_REACH`, `FACE_BEFORE_HIT`, `PATH_VERDICTS`, `MOB_RULE`. Gathering: `DIG_DOWN_STAIRS`, `DROP_LOOK`, `SEARCH_LOOK`, `ROOM_MAKER`, `SMELT_WAY`. Chests: `CHEST_RULE`. A walk: `LAST_RESORTS`, `TRAVEL_GUIDE`, `LONG_WALK`, `MAP_ROUTE`, `ROUTE_MEMORY` |
+| `src/agent/library/route_search.js` | What the pathfinder asks as it plans a route. The slot `ROUTE_CELLS`, what is in a cell, and the pipelines `ROUTE_STEPS` (band `legs`), the steps from it, `ROUTE_DIG` (`legs`, `protect`), whether a block may be dug, `ROUTE_MOBS` (`legs`), where the mobs stand, and `PLACE_PRICE` (`sum`), what a place costs to walk through |
+| `src/agent/legs/points.js` | The slot `LEGS`: the legs that plan the bot's routes over what it may know. Routing answers |
 | `src/agent/library/world_queries.js` | The slot `WORLD_QUERIES`: every block and entity search of `world.js` |
 | `src/agent/perception/points.js` | Slots `SIGHT_RULES`, `PERCEPTION`, `HEARING` |
 | `src/agent/memory/points.js` | Slots: `WORLD_MEMORY`, world memory's handle, and what it asks the other modules: `WAY_PRICE`, `GIVEN_UP`, `BLOCK_OWNER`, `PLACEMENT_KIND`, `FIELD_OWNERS`, `CHEST_OWNERS` |
@@ -386,7 +395,7 @@ An agent started the usual way gets its modules from the list. A test or a live 
 | `runAlone(manifest, agent, options)` | Sets one module up on an agent, which gets a kernel if it has none. Answers the module's handle, or null when its settings leave it off |
 | `runTogether(manifests, agent, options)` | Sets several up together, as a start does: on a bot already in the world, each is told of the world only once all are set up |
 | `installX(agent, options)` | Each module's own installer (`installFairPlay`, `installWorldMemory`, `installSmelting`, ...): that module alone, through `runAlone`. `installFairPlay` is fair play alone, with no world memory and no routing |
-| `fairPlayAsAtStart(agent, options)` | Fair play as a start sets it up: `runTogether([fairPlay, worldMemory, routing], agent, options)`, with world memory (the two share one perception) and routing (`tests/helpers/fair_play_at_start.js`). On a bot already in the world this is the way to have both: memory opens the world the moment it is set up, under the rules of sight in force then, so memory set up before fair play is refused at fair play's spawn, with the reason |
+| `fairPlayAsAtStart(agent, options)` | Fair play as a start sets it up: `runTogether([worldMemory, fairPlay, routing], agent, options)`, with world memory (the two share one perception) and routing (`tests/helpers/fair_play_at_start.js`). On a bot already in the world this is the way to have both: memory opens the world the moment it is set up, under the rules of sight in force then, so memory set up before fair play is refused at fair play's spawn, with the reason |
 
 `options.config` is the settings to go by, in place of `settings.js`. `tests/helpers/slots.js` answers a slot
 for a test (`answer`, `silence`), and `tests/helpers/attach.js` sets up one piece of a module.
@@ -432,14 +441,18 @@ there that you would run yourself.
 | `src/agent/framework/scope.js` | Scopes: what is attached for a stretch, undone when it ends |
 | `src/agent/framework/bot_lifetimes.js` | Reads the lifetimes off a mineflayer bot's events |
 | `src/agent/framework/extra_modules.js` | Loads the modules named in `extra_modules` |
+| `src/agent/points.js` | Where the agent's saved places are kept, and `savedPlacesOf`, which asks |
 | `src/agent/body/points.js` | The pipelines over the bot's own methods, and what each band decides |
+| `src/agent/body/windows.js` | `runWindowMoves`: runs an open container's own withdraw and deposit through their pipelines |
 | `src/agent/action/points.js` | The pipeline every action runs through, and what each band decides; and the slot for what runs the code the model writes |
 | `src/agent/action/as_action.js` | `asAction`: makes a module's command one of the bot's actions |
+| `src/agent/action/stuck_hold.js` | `stuckHolder`: holds the agent's stuck handling while a module's walk gets the bot unstuck by itself |
 | `src/agent/commands/points.js`, `src/agent/tick/points.js` | The registries: the commands the model has, and the modes |
 | `src/agent/turn/points.js` | The pipelines of a turn: a message that comes in, the agent's turn at it, what the bot says, and a result as the model reads it |
 | `src/agent/turn/message.js`, `src/agent/turn/result.js`, `src/agent/turn/origin.js`, `src/agent/turn/asker.js` | `offerMessage`, `takeTurn` and `sayReply`, which run the message's, the turn's and the reply's pipelines; `readByModel`, which runs the result's; who a message is from; who is behind what the bot is doing |
 | `src/agent/turn/interruption.js` | `tellOfInterruption`: whether the model is told that a mode or a reflex cut its action short, and in what words |
 | `src/agent/perception/points.js` | What the bot may know: the rules of sight in force, what it perceives and what it hears, answered by fair play (and by world memory, for what it perceives) |
+| `src/agent/topography/points.js`, `src/agent/topography/chunk_source.js` | The map feed's question to the modules, and `chunkSourceFor`, which settles which chunks an agent's map is fed |
 | `src/agent/memory/points.js` | World memory's handle, for the modules that ask what the bot remembers |
 | `src/models/points.js`, `src/models/model_call.js` | The pipelines round what the agent asks of models, and `callModel` and `askDecision`, which the prompter, the usage meter and the decision service run them with |
 | `src/utils/facts.js` | `Facts`: an emitter on which a part of the agent tells what happened in it, for modules that listen |

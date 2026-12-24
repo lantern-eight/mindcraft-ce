@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: CC0-1.0
-// What the map service (Cartography, src/agent/topography/) is told of the land, under fair play.
+// What the map service (Cartography, src/agent/topography/) is told of the land from world memory: what the bot has
+// seen, and nothing else.
 //
-// Mindcraft-CE's feed sends the map every chunk the server sends the bot, underground and behind walls too, so
-// with it the map, and the terrain block and map commands built on it, would know what no player could. Under
-// fair play the map is fed from world memory instead: what the bot has seen, and nothing else. A column is sent
-// when the bot first remembers something in it and again whenever what it remembers there changes.
+// Mindcraft-CE's feed (topography/feed.js) takes its chunks from a source: what a column holds, which columns there
+// are, and a signal when one is added, changed or dropped. Its queue, batching, retries and dimension handling are
+// its own; `MemoryColumns` is such a source, answered from world memory. A column is sent when the bot first
+// remembers something in it and again whenever what it remembers there changes.
+//
+// World memory offers it at the slot `MAP_SOURCE` (topography/points.js). When the map is fed from it, and not from
+// the chunks the server sent, is the feed's to say (topography/chunk_source.js): under rules of sight, where those
+// would tell the map what no player could know, and on Bedrock Edition, where the stock source can't read them.
 //
 // The map takes a chunk as its blocks, and the top block of a column that isn't air as its ground. A cell the bot
 // never saw goes to it as air, so the map knows a column only as high as the bot saw it, and a column it saw
@@ -12,49 +17,11 @@
 //
 // The map also keeps a list of the chunks the bot has "seen", which it answers for. Here those are the columns
 // memory knows something of, for as long as the server has them loaded round the bot.
-//
-// Mindcraft-CE's feed (topography/feed.js) takes its chunks from a source: what a column holds, which columns
-// there are, and a signal when one is added, changed or dropped. Its queue, batching, retries and dimension
-// handling stay as they are; `MemoryColumns` is that source, answered from world memory.
-//
-// With fair play off the map gets Mindcraft-CE's own feed, as it would without this fork. That feed reads chunks in
-// the shape Java Edition keeps them, so on Bedrock Edition the map is fed from world memory whatever fair play is
-// set to. With world memory off nothing is sent then: under fair play there is nothing the bot could fairly tell
-// the map, and on Bedrock nothing the map could read.
-import settings from '../settings.js';
-import { Feed } from '../topography/feed.js';
 import { javaNameOf } from '../../utils/mcdata.js';
-import { storeOf } from './handle.js';
 
 const TICK_MS = 1000;
 const RESYNC_RADIUS = 12;   // chunks round the bot whose memory is sent again on a spawn or a new dimension
 const AIR = 'minecraft:air';
-
-/**
- * Where the map's feed takes its chunks from, for an agent: on Java Edition with fair play off, the agent's own
- * `feedSource` (null for the columns the server sent, Mindcraft-CE's default); otherwise world memory, whatever
- * source the agent was given. Chosen when the bot is made, before anything loads, so that the server's chunks are
- * never sent under fair play.
- * @param {object} agent
- * @param {object} [options]
- * @param {() => object|null} [options.getMemory] - the bot's world memory now (a new one in each dimension)
- * @returns {object|null} a chunk source as `Feed` takes it
- */
-export function mapSourceFor(agent, { getMemory = () => storeOf(agent) } = {}) {
-    const config = { ...settings, ...(agent?.prompter?.profile ?? {}) };
-    const stock = (config.fair_play ?? 'off') === 'off' && config.minecraft_edition !== 'bedrock';
-    return stock ? agent?.feedSource ?? null : new MemoryColumns({ getMemory });
-}
-
-/**
- * The map's feed for an agent, on the source `mapSourceFor` picks: the feed an agent makes, for scripts that make
- * one themselves.
- * @param {object} agent
- * @param {object} [options] - passed to the feed, and `getMemory` to `mapSourceFor`
- */
-export function feedFor(agent, { getMemory, ...options } = {}) {
-    return new Feed(agent, { ...options, source: mapSourceFor(agent, { getMemory }) });
-}
 
 /** A chunk name in the map's spelling: Java Edition's, with its namespace. */
 function mapName(name) {
@@ -64,7 +31,7 @@ function mapName(name) {
 }
 
 /**
- * The map feed's chunk source under fair play: world memory. It holds the columns memory knows something of round
+ * World memory as a chunk source for the map's feed. It holds the columns memory knows something of round
  * the bot, and a column as the map gets it is what memory holds there, every cell never seen sent as air. Only
  * where the server's chunks are is used here, never what is in them: a column that unloads round the bot is
  * dropped.

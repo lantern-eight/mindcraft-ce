@@ -9,7 +9,8 @@ import { fixtureWorld, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { walkerBot } from '../helpers/walker_bot.js';
 import { createPerception } from '../../src/agent/perception/perception.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
-import { installFairLegs, fairLegsOf } from '../../src/agent/legs/fair_legs.js';
+import { fairLegsOf } from '../../src/agent/legs/points.js';
+import { putOnLegs } from '../helpers/legs.js';
 import { longWalkEndsOf } from '../../src/agent/legs/long_walk.js';
 import { walkCorridor, corridorLegsOf, corridorPlanOf, tileMapOf, takeHandBack, FROM, NEAR } from '../../src/agent/corridor/walker.js';
 import { tileOf, tileKey, TILE } from '../../src/agent/corridor/tiles.js';
@@ -23,7 +24,7 @@ function stoodBot({ legs = true, at = [8.5, 1, 8.5] } = {}) {
     if (legs) {
         const policy = resolvePolicy({ fair_play: 'custom', fair_play_custom: { fov_degrees: 360 } });
         const perception = createPerception({ bot, rules: policy, ...NO_BUDGETS });
-        installFairLegs(bot, { getPerception: () => perception, checkEveryMs: 0 });
+        putOnLegs(bot, { getPerception: () => perception, checkEveryMs: 0 });
     }
     return bot;
 }

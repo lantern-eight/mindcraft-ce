@@ -24,7 +24,7 @@ import { placeClearWith } from '../library/place_clear.js';
 import './edition.js'; // fair play, world memory and chest sorting read Bedrock's game data through it
 import { bedrockNamesFor } from './names.js';
 import { loadReflectMetadataForLockdown } from './lockdown_ready.js';
-import { translateNamesWith } from '../memory/kinds.js';
+import { translateNamesWith } from '../edition/java_names.js';
 import { startBotWatches } from '../../utils/bot_watches.js';
 
 const require = createRequire(import.meta.url);
@@ -295,7 +295,7 @@ export function initBedrockBot(username, settings, useGameData, { createBot = cr
         // What each tag in a recipe means, where the adapter's crafting looks for it (item_tags.js).
         bot.registry.itemTags = itemTagsFor(bot.registry);
         useGameData(gameDataFor(bot.registry, bot));
-        // World memory decides what a block is from Java's names; this bot's are Bedrock's (names.js).
+        // Code that goes by a block's name alone knows Java's; this bot's are Bedrock's (names.js).
         translateNamesWith(bedrockNamesFor(bot.registry.version?.minecraftVersion));
     });
     bot._client?.once?.('start_game', packet => {

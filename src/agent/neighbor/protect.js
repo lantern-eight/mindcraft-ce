@@ -12,7 +12,7 @@
 //   4. world memory saw it turn up where there had been empty space, or in place of another block, with
 //      nobody but someone else to have put it there: someone's, even dirt (a tunnel walled off);
 //   5. a log: free only as part of a natural tree (trees.js); leaves: free unless placed by hand;
-//   6. natural terrain by name (natural.js): free. Anything else (planks, glass, cobblestone, a rail) was made
+//   6. natural terrain by name (library/natural_blocks.js): free. Anything else (planks, glass, cobblestone, a rail) was made
 //      by someone: theirs.
 // Logs and leaves skip rule 4: a sapling grows into a tree where there was air, and that tree is the
 // world's. The tree test judges them instead.
@@ -22,7 +22,7 @@
 // The rule only ever forbids. It reads the world through the reader it is handed, which under fair play is
 // what the bot sees and remembers, so it can make the bot more careful than a player but never better
 // informed. It decides nothing else: where it is enforced is enforce.js.
-import { isCanopy, isEmpty, isNaturalTerrain, isTrunk } from './natural.js';
+import { isCanopy, isEmpty, isNaturalTerrain, isTrunk } from '../library/natural_blocks.js';
 import { createTreeJudge } from './trees.js';
 
 const FLUIDS = new Set(['water', 'lava', 'bubble_column']);

@@ -94,15 +94,14 @@ test('orders are kept in a file in the bot\'s folder, and the commands read and 
     const dir = tempDir('threat-rules-');
     assert.deepEqual(loadSavedOrders(dir), {}, 'no file yet');
     const orders = createStandingOrders({ profile: {}, save: saved => saveOrders(dir, saved) });
-    const agent = { threatReflexes: { orders } };
-    const [list, give] = orderCommands().map(({ command }) => command);
+    const agent = {};
+    const [list, give] = orderCommands(orders).map(({ command }) => command);
     assert.match(await list.perform(agent), /none/);
     assert.match(await give.perform(agent, 'skeletons', 'flee', 0, 24), /back away from skeletons to 24 blocks/);
     assert.match(await give.perform(agent, 'creepers', 'ignore', 0, 0), /creeper_safety/);
     assert.match(await list.perform(agent), /back away from skeletons to 24 blocks \(down to 10 health\)/);
     assert.deepEqual(JSON.parse(readFileSync(path.join(dir, 'threat_rules.json'), 'utf8')), { skeletons: { stance: 'flee', min_health: 10, distance: 24 } });
     assert.deepEqual(loadSavedOrders(dir), { skeletons: { stance: 'flee', min_health: 10, distance: 24 } });
-    assert.match(await list.perform({}), /off/, 'with the reflexes off there are none');
 });
 
 // ---- The mob reflex and the fight under orders ----

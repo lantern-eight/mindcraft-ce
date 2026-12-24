@@ -13,7 +13,7 @@
 // trip back when something changes on the way (hand_back.js). When it stops is `topography_handback`, the same
 // list a route over Cartography's map goes by.
 import settings from '../settings.js';
-import { defineModule, kernelFor, runAlone } from '../framework/index.js';
+import { defineModule, kernelFor, kernelOf, runAlone } from '../framework/index.js';
 import { LONG_WALK, MAP_ROUTE } from '../library/points.js';
 import { walkCorridor, takeHandBack } from './walker.js';
 import { memorySurvey } from './survey.js';
@@ -21,14 +21,15 @@ import { handBackLimits } from './hand_back.js';
 import { worldQueries } from '../library/world_queries.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
-import { fairLegsOf, givenUpAt, installFairLegs, lookOnWalks, wayPriceAt } from '../legs/fair_legs.js';
+import { givenUpAt, installFairLegs, walkOnLegs, wayPriceAt } from '../legs/fair_legs.js';
+import { walkInStretches } from '../legs/stretches.js';
 import { farView } from '../perception/skyline.js';
 import { lookAround, lookUpAround } from '../perception/look_around.js';
 import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { WALK_GLANCE } from '../body/points.js';
 import { GIVEN_UP, WAY_PRICE, WORLD_MEMORY } from '../memory/points.js';
 import { mapRouteFor } from './map_route.js';
-import { stuckHolder } from '../recovery/index.js';
+import { stuckHolder } from '../action/stuck_hold.js';
 
 /**
  * What the hand-back weighs: the bot's health and food, the time of day, and the other players near it, as the
@@ -103,13 +104,20 @@ export const routing = defineModule({
  * @param {object} agent - the CE Agent
  * @param {object} [options]
  * @param {object} [options.config] - the settings to go by
- * @returns {object|null} the routing handle (also on agent.routing), or null when the bot walks as stock or its
- *   plugins are not loaded yet. An agent that has routing already is left as it is
+ * @returns {object|null} what the bot walks by (`routingOf`). An agent that has routing already is left as it is
  */
 export function installRouting(agent, options) {
     if (!kernelFor(agent).module(routing.name)) runAlone(routing, agent, options);
-    return agent.routing ?? null;
+    return routingOf(agent);
 }
+
+/**
+ * What an agent's bot walks by under this fork's routing: `perception`, what its legs plan over, `legs`, and
+ * `corridors`, which parts of the map its corridors go by (null with `corridors` off).
+ * @param {object} agent
+ * @returns {object|null} null when the bot walks as stock, has no routing, or its plugins are not loaded yet
+ */
+export const routingOf = agent => kernelOf(agent)?.module(routing.name)?.handle?.walking ?? null;
 
 /** Every loaded block counts as seen, all round. */
 const WHOLE_VIEW = sightRules({ sight: 'all', fov_degrees: 360 });
@@ -124,23 +132,26 @@ function setup(ctx) {
     ctx.provide(GIVEN_UP, point => givenUpAt(bot, point));
     // The legs are the module's from the plugins on, when every module is set up and the rules of sight in force
     // are whoever's answers them.
-    ctx.at('plugins', life => walkOn(life, { agent, bot, merged: { ...config, ...profile }, profile }));
+    const handle = { walking: null };
+    ctx.at('plugins', life => { handle.walking = walkOn(life, { agent, bot, merged: { ...config, ...profile }, profile }); });
+    return handle;
 }
 
 /**
  * The legs, and the corridors on them, for the rest of the bot's life: under rules of sight that have routes
  * planned over what the bot has seen, or with none in force and `corridors` on. Otherwise travel is stock.
  * @param {object} ctx - the context of the plugins' lifetime: what is attached here lasts as long as the module
+ * @returns {object|null} what the bot walks by (`routingOf`), or null when travel is stock
  */
 function walkOn(ctx, { agent, bot, merged, profile }) {
     const rules = ctx.ask(SIGHT_RULES);
-    if (rules ? rules.route_planning !== 'seen' : merged.corridors !== true) return;
+    if (rules ? rules.route_planning !== 'seen' : merged.corridors !== true) return null;
 
     const handle = {
         /** What the legs plan over: what the bot perceives under the rules in force, or its view of everything. */
         get perception() { return rules ? ctx.ask(PERCEPTION) : whole; },
         /** The legs the bot walks on, once it has spawned with a pathfinder. */
-        get legs() { return fairLegsOf(bot); },
+        get legs() { return legs; },
         corridors: null,
     };
     // With no rules in force, a view of everything, one for each world and dimension the bot is in.
@@ -155,13 +166,13 @@ function walkOn(ctx, { agent, bot, merged, profile }) {
     }
     const getPerception = () => handle.perception;
 
-    // A walk by the pathfinder's goto goes by the legs, once the bot has them.
-    lookOnWalks(ctx);
-    // The pathfinder is there from the bot's spawn. The legs ask for the view each time they need it, so they
-    // keep working when a new dimension brings a new one, and outlive a respawn.
+    // Routes and walks go by the legs, once the bot has them. The pathfinder is there from the bot's spawn. The legs
+    // ask for the view each time they need it, so they keep working when a new dimension brings a new one, and
+    // outlive a respawn.
     let legs = null;
+    walkOnLegs(ctx, () => legs);
     ctx.at('spawn', () => {
-        if (!bot.pathfinder || !handle.perception || fairLegsOf(bot)) return;
+        if (!bot.pathfinder || !handle.perception || legs) return;
         legs = installFairLegs(bot, {
             getPerception,
             // Under rules of sight, the mobs and players the world's queries answer with; else all the view holds.
@@ -171,10 +182,10 @@ function walkOn(ctx, { agent, bot, merged, profile }) {
         });
     });
     // They stop when the bot leaves the server, and when the module is taken off the agent.
-    const stopLegs = () => { if (legs && fairLegsOf(bot) === legs) legs.stop(); legs = null; };
+    const stopLegs = () => { legs?.stop(); legs = null; };
     ctx.listen(bot, 'end', stopLegs);
     ctx.own(stopLegs);
-    // A long walk on those legs is planned along a corridor, when `corridors` is on.
+    // A long walk on those legs is planned along a corridor, when `corridors` is on, and else made in stretches.
     const corridors = corridorWalk(bot, {
         config: merged, profile, getMemory: () => ctx.ask(WORLD_MEMORY) ?? null, farView: farView(bot, { getPerception }),
         // A bot that sees only the way it faces turns to look before it plans, every way afresh: a way it
@@ -183,10 +194,9 @@ function walkOn(ctx, { agent, bot, merged, profile }) {
         lookUp: rules ? lookUpAround : null,
         holdStuck: stuckHolder(agent),
     });
-    if (corridors) ctx.provide(LONG_WALK, corridors.walk);
+    ctx.provide(LONG_WALK, corridors?.walk ?? walkInStretches);
     handle.corridors = corridors?.parts ?? null;
 
-    agent.routing = handle;
-    ctx.own(() => { if (agent.routing === handle) delete agent.routing; });
     if (!rules) console.log('[corridors] On, with fair play off.');
+    return handle;
 }

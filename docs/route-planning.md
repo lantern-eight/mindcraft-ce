@@ -403,7 +403,7 @@ assume I can walk there, and look when I get to it."
   dead, from five blocks up, with no armor. So the cells under a hanging icicle the bot has seen, lit to 5 by a
   lamp it has seen (a torch, a lantern, lava: any light of 8 or more), cost a step about ten blocks of walking
   on top, like the others that hurt. The light is reckoned from the lamp, one less a block, round walls and not
-  through them (`src/agent/legs/icicle_falls.js`). An icicle one block long never falls, and nothing is priced
+  through them (`src/agent/library/icicle_falls.js`). An icicle one block long never falls, and nothing is priced
   under it. The torch mode leaves no torch where it would light one (`world.shouldPlaceTorch`), and an idle bot
   steps out from under one (the `self_preservation` mode).
 - **A block is placed only against something solid.** The game puts a placed block on the face clicked,
@@ -429,19 +429,21 @@ player's legs do.
 |---|---|
 | `fair_legs.js` | What the pathfinder is told while it plans a route, the prices on its steps, and the watch on the way ahead |
 | `stretches.js` | A long walk made a stretch at a time, when corridors are off |
+| `points.js` | The slot the bot's legs are asked at (`LEGS`, through `fairLegsOf`), by the skills and the other modules |
 | `long_walk.js` | What every way of making a long walk shares: which goals lie deep in the ground, the way back out to daylight, and why each long walk ended |
 
-**How it hooks in.** The pathfinder's `Movements` class reads the world in one method, `getBlock`, and every
-route search by every skill and plugin goes through it. `fair_legs.js` replaces that method on the class at
-run time, for bots that have the legs only, and answers from perception (`believedAt`). No file of the
-pathfinder or of Mindcraft-CE is edited. The rules for what can be walked through or stood on stay the
-library's: its own `getBlock` is run on a copy of the `Movements` object whose `bot` answers from what the bot
-believes. Two more methods are wrapped: `getNeighbors`, to add level slantwise steps over unseen ground, and
-`updateCollisionIndex`, so that only mobs the bot knows of are counted. See "Replaced Pieces" in
+**How it hooks in.** Every route search, by every skill and plugin, asks the pathfinder's `Movements` class what is
+in a cell, which steps lead on from it, whether a block may be dug and where the mobs are.
+`src/agent/library/route_search.js` stands in for those four methods on the class, once, and asks each at a point of
+the bot the search is for ([framework.md](framework.md)). `fair_legs.js` answers there (`walkOnLegs`), from
+perception (`believedAt`), for a bot that has the legs. No file of the pathfinder or of Mindcraft-CE is edited. The
+rules for what can be walked through or stood on stay the library's: its own `getBlock` is run on a copy of the
+`Movements` object whose `bot` answers from what the bot believes. To the library's steps the legs add level
+slantwise ones over unseen ground, and only mobs the bot knows of are counted. See "Replaced Pieces" in
 [`core-hooks.md`](core-hooks.md).
 
-The legs import the [edition seam](edition-seam.md) and the pathfinder, and are handed the perception to
-plan from. They import nothing from fair play.
+The legs import the [edition seam](edition-seam.md), the points they stand at and the pathfinder, and are handed the
+perception to plan from. They import nothing from fair play.
 
 Tests are `tests/legs/*.test.js` (`legs_imports.test.js` keeps the legs, and every other module, from importing
 fair play); `node tests/live/legs_scenarios.js` runs them on a real server: a wall and a

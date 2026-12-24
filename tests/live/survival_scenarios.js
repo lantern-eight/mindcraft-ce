@@ -559,7 +559,7 @@ try {
 
     // ---- No torch under icicles it would bring down ----
     // A hanging icicle breaks off and falls once a light reaches 5 in its own cell, every piece but the one against
-    // the roof, and a falling icicle hurts by 6 a block (src/agent/legs/icicle_falls.js). An icicle two long hangs
+    // the roof, and a falling icicle hurts by 6 a block (src/agent/library/icicle_falls.js). An icicle two long hangs
     // from a roof of packed ice five blocks ahead of the bot, where it can see it: a torch at its feet would light
     // the tip to 6. So the torch mode sets none down. Once the tip is gone the icicle is one long and holds under
     // any light, and the torch comes. A torch the bot is told to place by another icicle is placed, and the answer

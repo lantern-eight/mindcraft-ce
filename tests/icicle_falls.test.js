@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: CC0-1.0
-// Which hanging icicles a light brings down, and where they land: src/agent/legs/icicle_falls.js.
+// Which hanging icicles a light brings down, and where they land: src/agent/library/icicle_falls.js.
 //
 // The numbers are the game's, seen on a Java 26.4 server: a piece breaks off at block light 5 in its own cell,
 // the piece against the roof never does, and light falls by one a block and stops at stone.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MELT_LIGHT, lightFrom, canFall, broughtDown, cellsUnder } from '../../src/agent/legs/icicle_falls.js';
+import { MELT_LIGHT, lightFrom, canFall, broughtDown, cellsUnder } from '../src/agent/library/icicle_falls.js';
 
 // A world of named cells: 'I' a hanging icicle piece, '#' stone, '~' water, anything else open.
 function worldOf(cells = {}) {
