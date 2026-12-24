@@ -50,6 +50,9 @@ const KITS = [
     { name: 'stone sword and shield', commands: [`give ${NAME} stone_sword`, `give ${NAME} shield`] },
     // The bow kits run only when --kit names them, measured with --orders=none (fight_arena.js says why).
     { name: 'bow', commands: [`give ${NAME} bow`, `give ${NAME} arrow 64`], named: true },
+    // Blocks to build up with (the '4 zombies' round), also only when named.
+    { name: 'cobblestone', commands: [`give ${NAME} cobblestone 32`], named: true },
+    { name: 'stone sword and cobblestone', commands: [`give ${NAME} stone_sword`, `give ${NAME} cobblestone 32`], named: true },
     { name: 'bow and stone sword', commands: [`give ${NAME} bow`, `give ${NAME} arrow 64`, `give ${NAME} stone_sword`], named: true },
 ];
 // Summoned the way that gives the same mob every round: a zombie made an adult by its own event.
@@ -168,7 +171,7 @@ try {
     for (const kit of KITS) {
         if (KIT ? !new RegExp(KIT).test(kit.name) : kit.named) continue;
         for (const scene of ROUNDS) {
-            if (ONLY && !new RegExp(ONLY).test(scene.name)) continue;
+            if (ONLY ? !new RegExp(ONLY).test(scene.name) : scene.named) continue;
             for (let run = 1; run <= RUNS; run++) {
                 await reset(kit);
                 const kinds = [...new Set(scene.mobs.map(([kind]) => kind))];

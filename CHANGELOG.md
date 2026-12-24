@@ -11,6 +11,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
+- **From a pack too many to fight, the bot builds up out of reach.** With three blocks at hand and open air over it, it
+  runs until it has the room, puts a pillar under itself and hits what comes to the foot of it, as a player does. Only
+  from mobs that walk and hit, such as zombies and piglins; from any that climb, shoot or blow up it runs as before.
+  Mindcraft-CE has this under `aggression`, where under fair play it never happened: the bot couldn't tell that the sky
+  over it was open. It now goes by the daylight that falls on it.
 - **The bot goes round to a door rather than through a wall.** With `protect_builds` off, a bot with an axe dug through
   the wall of a house whose door was a few steps round the corner. Digging through what someone built now costs a
   route about forty blocks of walking. With `protect_builds` on, as it is unless changed, the bot breaks no build.

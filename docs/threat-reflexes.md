@@ -125,7 +125,7 @@ once, and the first rule that matches wins:
 |---|---|---|
 | 1 | Health under 6, with a hostile in view or a hit felt just now | **Runs**, 20 blocks from every hostile about, newcomers included |
 | 2 | A mob in view aiming at the bot within 16 blocks: a skeleton's bow raised or drawn, a pillager's crossbow held up or loading, a ghast or blaze winding up, a frostbite with ice balls in its hand. Not a skeleton the fight will rush (one when the bot is armed, two in full iron or better, below), nor a frostbite it will (the same, and a lone one bare-handed) | **Takes cover:** walks to the nearest spot behind a wall it has seen that hides its whole body from the mob's eyes, picking again if the mob moves; with no cover near, backs out of range, stopping behind its shield while the bow is drawn. Through a player's screen, with a shield, it backs out walking backwards, facing the archer, so it sees each draw (or hears each shot due, on Bedrock) |
-| 3 | More melee mobs in view within 8 blocks that have come for the bot (or within 5, about to) than its gear takes on: two or more bare-handed, four or more with a sword or an axe. Or two or more with one too strong among them | **Backs away from all of them at once**, 16 blocks from each, rather than from the nearest into the next. A fight already started on one of them doesn't hold this back |
+| 3 | More melee mobs in view within 8 blocks that have come for the bot (or within 5, about to) than its gear takes on: two or more bare-handed, four or more with a sword or an axe. Or two or more with one too strong among them | **Backs away from all of them at once**, 16 blocks from each, rather than from the nearest into the next, or, where it can, builds up out of their reach (below). A fight already started on one of them doesn't hold this back |
 | 4 | One melee mob coming at it that the bot shouldn't fight: the bot under half health, or too hungry to sprint (food 6 or less), or the mob too strong for a fight nobody asked for (a cave spider's poison, a warden, a ravager, a vindicator, a piglin brute, a hoglin or zoglin, a provoked enderman, a wither skeleton) | Backs away from it |
 | 5 | Hit twice within 4 s with nothing in view that could have done it: no mob within reach, none that has picked a target, none that shoots | **Gets away from the side the hits came from**, once: hits it has got away from don't send it off again, only new ones do |
 | | Anything else | Nothing. A lone mob in a fair fight is the fight's |
@@ -133,6 +133,19 @@ once, and the first rule that matches wins:
 Not every mob in view is a reason to move. A skeleton is taken cover from when it aims, not whenever one is
 in view; a zombie counts when it has come for the bot. At night that is the difference between a bot that
 works and one that keeps running. Mobs that fly (a phantom, a vex) are no reason to run along the ground.
+
+**From a crowd that only walks and hits, the bot builds up if it can.** Three blocks up none of them reaches it,
+and it hits what comes to the foot of the pillar, until none is left. It takes some four seconds to get up, and a
+hit on the way knocks it off, so the bot runs first, until the crowd is 12 blocks behind (16 for the fast ones, such as
+piglins), looks back, and builds when they are still coming. In the live scene, four zombies coming at an unarmed
+bot with cobblestone, it got up and stayed up unhurt 60 times in 60, on both editions; walled in with a crowd all round
+it, it has no room to run and seldom gets up. The fight from the top is Mindcraft-CE's own
+(`towerFight`, which `aggression` uses too), and so is what a pillar is good against (`shouldTower`): the mobs about
+are zombies and their kin, piglins, hoglins, vindicators or wither skeletons, nothing about climbs, shoots or blows
+up, and the bot has three blocks to build with and open air over it. Under fair play it has seen little of the air over its head, however long it looks up at
+open sky; it goes by the daylight that falls on it, as a player does (`src/agent/library/open_sky.js`). In the
+Nether there is none, so there it builds up only where it has seen the room. A pillar that comes to nothing, or
+on which it is hurt, is left, and the bot runs as before (`src/agent/reflexes/build_up.js`).
 
 Moving away goes through the same moves as the creeper reflex: a straight sprint first where the way is
 safe, then the pathfinder, toward wherever is farthest from all of them. Leaving ends when the bot is far
@@ -289,9 +302,9 @@ weapon is taken out, and the tick reflex that hits one in reach (`src/agent/tick
 is held. Either swaps the item only while nothing else has the bot's hand (`src/agent/hand.js`: a meal, a drawn
 bow, a raised shield, an open window, the walk digging or building); a busy hand swipes with what it holds.
 
-Building up out of a pack's reach (`towerFight`) stays `aggression`'s. With the threat reflexes on, the fight
-takes a pack first where its gear and the standing orders say to (a bot with a sword fights zombies however
-many come), and the mob reflex backs away from the rest.
+A pack goes to the fight first, where the bot's gear and the standing orders say to (a bot with a sword fights
+zombies however many come). The mob reflex gets the bot away from the rest: up, or back
+([What the Mob Reflex Does](#what-the-mob-reflex-does)).
 
 ## The Shield
 
@@ -714,6 +727,7 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 | `mobs.js` | The hostile mobs around, read the fair way, with the tells the seam reads |
 | `claims.js` | One owner per threat. Pure |
 | `moves.js` | `backOffFrom`, `retreatFrom`, `hitAndStepBack` and `takeCover`, the safe first step, the line of sight over cells the bot knows, and the guard that stops a move behind the shield |
+| `build_up.js` | Building up out of a crowd's reach: whether to, how much room it takes, and the climb, ended when the bot is knocked off it |
 | `shield.js` | The shield: put in the off-hand, raised and lowered as one use of the bot's hand (`src/agent/hand.js`), which mob a shot is coming from, and the eating plugin's meals made to wait for the hand |
 | `shot_beat.js` | The beat of an archer's shots heard, for a game that shows no bow drawn: when the next is due |
 | `gaze.js` | The guard on every look, for endermen, and on each step of a paced turn |

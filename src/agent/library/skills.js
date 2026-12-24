@@ -7,6 +7,7 @@ import { fairLegsOf } from '../legs/points.js';
 import { fillOrder } from './fill_order.js';
 import { walkWith, walkHandlesStuck, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
+import { openToSky } from './open_sky.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
 import { lookBeforeSearch } from './search_look.js';
 import { sparedBy } from './mob_rule.js';
@@ -1582,15 +1583,16 @@ function onPillar(bot) {
 }
 
 /** True when the walkers closing in are more than the bot should fight on the ground, and it can build up. */
-export function shouldTower(bot) {
+export function shouldTower(bot, { outnumbered = false } = {}) { // Fork hook (docs/core-hooks.md, 100): outnumbered, the caller has judged them too many
     if (!bot.entity.onGround || bot.entity.isInWater) return false;
     const { threat, other } = packThreat(bot, 12);
-    if (other || threat < 3 || (threat < 4.5 && armourPoints(bot) >= 12)) return false;
+    if (other || (!outnumbered && (threat < 3 || (threat < 4.5 && armourPoints(bot) >= 12)))) return false;
     if (onPillar(bot)) return true;
     if (new pf.Movements(bot).countScaffoldingItems() < 3) return false;
     const feet = bot.entity.position.floored();
     for (let dy = 0; dy <= 5; dy++) {
         const block = queryBlock(bot, feet.offset(0, dy, 0));
+        if (!block && openToSky(bot, feet)) continue; // Fork hook (docs/core-hooks.md, 100): air the bot hasn't seen, under the open sky
         if (!block || block.boundingBox === 'block' || /lava|fire|water/.test(block.name)) return false;
     }
     return true;
@@ -1645,7 +1647,8 @@ export async function towerFight(bot) {
         } else quiet_since = 0;
         const eye = bot.entity.position.offset(0, 1.62, 0);
         const reach = (e) => e.position.offset(0, e.height ?? 1.8, 0).distanceTo(eye);
-        const target = near.filter(e => reach(e) <= 3.8).sort((a, b) => reach(a) - reach(b))[0];
+        // Fork hook (docs/core-hooks.md, 72): not one the good-neighbor rules leave alone, nor one out of view.
+        const target = near.filter(e => reach(e) <= 3.8 && e.lastSeenAt === undefined && !sparedBy(bot, e)).sort((a, b) => reach(a) - reach(b))[0];
         if (target && now - last_swing >= cooldown) {
             await bot.lookAt(target.position.offset(0, (target.height ?? 1.8) * 0.9, 0), true);
             try { bot.attack(target); } catch (err) { /* gone */ }

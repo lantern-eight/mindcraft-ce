@@ -15,11 +15,13 @@
 //   2. Claim the mobs it is about (claims.js), so the fight doesn't take them straight back.
 //   3. Start the move as an action of this mode: retreat from all of them at once, or take cover (moves.js).
 //      With no cover near, it backs out of the archer's range, and with a shield it stops behind it while
-//      the archer draws (shield.js), as the fight does.
+//      the archer draws (shield.js), as the fight does. From a crowd that only walks and hits, with blocks at
+//      hand under open air, it builds up out of reach instead of running (build_up.js).
 //   4. Lift the hold a moment after the move ends, so whatever comes next doesn't walk straight back.
 //   5. Tell the model once, in one fair line, if the move interrupted what it was doing. The same threat
 //      coming back (a crowd that keeps following, a skeleton that keeps finding the bot) is still one
 //      message a minute, so a night full of mobs doesn't flood the model.
+import Vec3 from 'vec3';
 import { tellOfInterruption } from '../turn/interruption.js';
 import { holdActions } from '../action_hold.js';
 import { log } from '../library/skills.js';
@@ -28,6 +30,7 @@ import { describeDirection } from '../perception/perception.js';
 import { looksOf } from '../perception/look_around.js';
 import { decideMobThreat, explainsHit, isMelee, ordersAfterGivingUp, shotTargets } from './mob_decide.js';
 import { backAwayFacing, retreatFrom, takeCover } from './moves.js';
+import { createBuildUp } from './build_up.js';
 import { inBowShot, mobsAround, mobInView, ordersFor, say, selfOf } from './mobs.js';
 import { CLAIM_MS } from './claims.js';
 import { shotComing, shotWindow } from './shield.js';
@@ -35,6 +38,7 @@ import { shotComing, shotWindow } from './shield.js';
 export const MODE_NAME = 'mob_safety';
 const MOVES = new Set(['flee', 'retreat', 'take_cover']);
 const HOLD_AFTER_MS = 1500;   // after a move, how long other starts still wait
+const LOOK_BACK_MS = 150;     // turned to a crowd it ran from, how long until the bot has seen whether it follows
 const TELL_AGAIN_MS = 60000;  // the same threat is told about once a minute at most
 const HITS_KEPT_MS = 10000;
 const LOST_SIGHT_MS = 2000;   // all of them out of view this long while retreating: they lost the bot too
@@ -56,6 +60,7 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
     const hits = [];          // {at, direction}: hits felt lately, oldest first
     const told = new Map();   // threat key -> when the model was last told about it
     const dying = new Set();  // mobs seen dying
+    const buildUp = createBuildUp({ now });
 
     const mode = {
         name: MODE_NAME,
@@ -89,7 +94,8 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
         const hold = holdActions(agent, { lets: label => lets.has(label), reason: `the bot is getting away from ${whatOf(decision)}` });
         for (const id of decision.ids ?? []) claims.claim(`id:${id}`, MODE_NAME, CLAIM_MS);
         const interrupted = agent.actions.currentActionLabel;
-        const line = sayLine(decision, describeDirection(self.position, decision.from[0]).text);
+        const climbs = buildUp.wanted(bot, decision);
+        const line = sayLine(decision, describeDirection(self.position, decision.from[0]).text, climbs);
         say(agent, line);
         const report = event => bot.emit?.('threat_reflex', { ...event, stance: decision.stance, key: decision.key, reason: decision.reason, mode: MODE_NAME });
         // Where the mobs were, as seen: the danger watch keeps a zone where an archer stood (danger_watch.js).
@@ -128,6 +134,19 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
         let lastSeen = now();
         const seeing = setInterval(() => { if (ids.some(id => mobInView(bot, id))) lastSeen = now(); }, 250);
 
+        // Gets the room to build up in, running first where the crowd is close: whether the bot has it, and they are
+        // still coming. The look back says so: through a player's screen it ran with its back to them.
+        const getUp = async () => {
+            const room = buildUp.roomFrom(decision.names);
+            if (buildUp.hasRoom(bot, from(), room)) return true;
+            const ran = await retreatFrom(bot, { from, to: room, report, maxMs: 6000 });
+            if (ran.ended !== 'far enough') return false;
+            const nearest = from().sort((a, b) => bot.entity.position.distanceTo(a) - bot.entity.position.distanceTo(b))[0];
+            await bot.lookAt(new Vec3(nearest.x, nearest.y + 1, nearest.z), true);
+            await new Promise(resolve => setTimeout(resolve, LOOK_BACK_MS));
+            return !bot.interrupt_code && ids.some(id => mobInView(bot, id)) && buildUp.wanted(bot, decision);
+        };
+
         // The hits this move answers. Run from once, they are spent: only new ones send the bot away again.
         const answered = decision.reason === 'unseen hits' ? hits.slice() : [];
         let result, ended = null;
@@ -161,6 +180,14 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
                     log(bot, `Took cover from the ${decision.name} (${ended}).`);
                     return;
                 }
+                if (climbs && await getUp()) {
+                    ended = await buildUp.fight(bot);
+                    report({ event: 'built up', at: performance.now(), ended });
+                    if (ended === 'done' || ended === 'interrupted') {
+                        log(bot, `Built up out of reach of ${whatOf(decision)} (${ended}).`);
+                        return;
+                    }
+                }
                 // Out of the bot's view means out of the mobs' only when the bot sees all around: through a
                 // player's screen it backs away facing the way out, so it goes by distance, and looks back when
                 // it stops (the glance). The same for backing out of an archer's range with no cover, above.
@@ -168,7 +195,7 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
                     done: () => !narrowView(agent) && lostSight() });
                 ended = outcome.ended;
                 log(bot, `${decision.stance === 'flee' ? 'Ran' : 'Backed away'} from ${whatOf(decision)} (${ended}).`);
-            }, { timeout: 1 });
+            }, { timeout: climbs ? 2 : 1 }); // in minutes: a fight from a pillar lasts up to a minute and a half
         } finally {
             clearInterval(seeing);
             mode.active = false;
@@ -248,7 +275,7 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
         listen('entityGone', entity => dying.delete(entity.id));
     }
 
-    return { mode, round, watch, hits, clear: () => { hits.length = 0; told.clear(); dying.clear(); } };
+    return { mode, round, watch, hits, clear: () => { hits.length = 0; told.clear(); dying.clear(); buildUp.clear(); } };
 }
 
 /**
@@ -281,11 +308,11 @@ function whatOf(decision) {
 }
 
 // One fair line about what happened: where the threat was as a direction and rough distance.
-function sayLine(decision, where) {
+function sayLine(decision, where, climbs = false) {
     switch (decision.reason) {
         case 'low health': return `I'm badly hurt with mobs about (${where}); running.`;
         case 'aiming': return `A ${spoken(decision.name)} is aiming at me (${where}); taking cover.`;
-        case 'outnumbered': return `${whatOf(decision).replace(/^./, c => c.toUpperCase())} are coming at me (${where}); backing away from them.`;
+        case 'outnumbered': return `${whatOf(decision).replace(/^./, c => c.toUpperCase())} are coming at me (${where}); ${climbs ? 'building up out of their reach' : 'backing away from them'}.`;
         case 'unseen hits': return `Something I can't see keeps hitting me (${where}); getting away.`;
         case 'too strong': return `A ${spoken(decision.name)} is coming at me (${where}); backing away, it's too strong to fight.`;
         case 'hurt': return `A ${spoken(decision.name)} is coming at me (${where}); backing away, I'm too hurt to fight.`;
