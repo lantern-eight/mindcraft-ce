@@ -9,6 +9,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-24
+
+What this fork's own features still did outside the framework is on it now. World memory, route planning, good neighbor,
+stuck recovery and the threat reflexes reach the agent, the bot and the pathfinder only through points, which
+[`docs/framework.md`](docs/framework.md) lists. For someone running the bot nothing changes but one thing on Bedrock
+Edition: what it wears can be thrown away with a full bag. It is built on Mindcraft-CE's commit `d47d7429`, as 3.1.0 is.
+
 ### Changed
 
 - **For code built on this fork: world memory attaches through the framework alone.** Saved places are asked for with
@@ -4292,7 +4299,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.1.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.2.0...HEAD
+[3.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.4.0...v3.0.0
 [2.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.3.0...v2.4.0
