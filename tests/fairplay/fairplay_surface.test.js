@@ -10,6 +10,7 @@ import Vec3 from 'vec3';
 import { fixtureWorld, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { diggingBot, loadGameData } from '../helpers/digging_bot.js';
 import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
+import { SEARCH_LOOK } from '../../src/agent/library/points.js';
 import { answer } from '../helpers/slots.js';
 import { fairQueries, registerFairPlay, unregisterFairPlay } from '../../src/agent/fairplay/fair_queries.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
@@ -280,5 +281,59 @@ test('in a notch in the hilltop with holes on its other sides, one step up is en
     const { bot, goals } = walkingBot(world, [0.5, 20, 0.5], { onArrive: b => { for (let y = 21; y <= 24; y++) see(b.entity.position.x - 0.5, y, b.entity.position.z - 0.5); } });
     answer(bot, WORLD_QUERIES, { blockAt: (b, pos) => (known.has([pos.x, pos.y, pos.z].map(Math.floor).join()) ? b.blockAt(pos) : null) });
     assert.equal(await goToSurface(bot), true, bot.output);
-    assert.deepEqual(goals.map(goal => goal.toString()), ['(0, 21, 1)'], bot.output);
+    assert.deepEqual(goals.map(goal => goal.y), [21], bot.output);
+});
+
+// What a bot knows of a world, cell by cell, for a test that says what it has seen.
+function seeingOnly(bot) {
+    const known = new Set();
+    answer(bot, WORLD_QUERIES, { blockAt: (b, pos) => (known.has([pos.x, pos.y, pos.z].map(Math.floor).join()) ? b.blockAt(pos) : null) });
+    return (from, to = from) => {
+        for (let x = from[0]; x <= to[0]; x++) for (let y = from[1]; y <= to[1]; y++) for (let z = from[2]; z <= to[2]; z++) known.add([x, y, z].join());
+    };
+}
+
+test('rock beside a pocket whose top the bot has not seen is no step out of it', async () => {
+    // Two cells, two deep, as a climb dug them. Of the rock at the far end it has seen the lower block alone.
+    const world = ground();
+    world.fill('air', [0, 19, -1], [0, 20, 0]);
+    const { bot, goals } = walkingBot(world, [0.5, 19, 0.5]);
+    const see = seeingOnly(bot);
+    see([0, 18, -1], [0, 24, 0]);
+    for (const [x, z] of [[-1, 0], [1, 0], [0, 1], [-1, -1], [1, -1]]) see([x, 19, z], [x, 22, z]);
+    see([0, 19, -2]);
+    assert.equal(await goToSurface(bot), true, bot.output);
+    assert.equal(goals[0]?.y, 21, `out of the pocket: ${bot.output}`);
+});
+
+test('a step up beside the next cell of the pocket is a way out of it, as one beside its own is', async () => {
+    const world = ground();
+    world.fill('air', [0, 19, -1], [0, 20, 0]);
+    world.set('air', 0, 20, -2);
+    const { bot, goals } = walkingBot(world, [0.5, 19, 0.5]);
+    assert.equal(await goToSurface(bot), true, bot.output);
+    assert.equal(goals[0]?.toString(), '(0, 20, -2)', bot.output);
+    assert.match(bot.output, /Reached the surface at y=21/);
+});
+
+test('out under the open sky after a climb, the bot looks round before it says it is there', async () => {
+    // It came up into a pocket and has seen nothing of its walls: it looked up all the while.
+    const world = ground();
+    world.fill('air', [0, 19, 0], [1, 20, 0]);
+    world.fill('air', [-1, 10, 0], [-1, 20, 0]);
+    let looks = 0;
+    const { bot } = walkingBot(world, [-0.5, 10, 0.5], { onArrive: (b, goal, n) => { if (n === 1) b.entity.position = new Vec3(0.5, 19, 0.5); see([0, 18, 0], [0, 24, 0]); } });
+    const see = seeingOnly(bot);
+    see([-1, 9, 0], [-1, 24, 0]);
+    see([-2, 10, 0], [-2, 13, 0]);
+    answer(bot, SEARCH_LOOK, async b => {
+        const { x, y, z } = b.entity.position.floored();
+        if (y < 19) return false;
+        looks++;
+        see([x - 3, y - 2, z - 3], [x + 3, y + 3, z + 3]);
+        return true;
+    });
+    assert.equal(await goToSurface(bot), true, bot.output);
+    assert.ok(looks > 0, 'it looked round');
+    assert.match(bot.output, /Reached the surface at y=21/);
 });

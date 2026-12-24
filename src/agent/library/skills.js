@@ -14,7 +14,7 @@ import { chestRefusal } from './chest_rule.js';
 import { leftAloneNote } from './left_alone.js';
 // Fork hook: what a light set down in an ice cave does to the icicles over it (see the module).
 import { litIciclesNote } from './icicles.js';
-import { lookFirst, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, climbedOut, pitWayOut } from './look_first.js';
+import { lookFirst, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, climbedOut, lookRoundOutside, pitWayOut } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { ask } from '../framework/index.js';
 import { DIG_DOWN_STAIRS, SMELT_WAY } from './points.js';
@@ -5867,9 +5867,10 @@ export async function goToSurface(bot) {
     let stalled = 0;
     for (let round = 0; round < 64 && !bot.interrupt_code; round++) {
         // Fork hook (docs/core-hooks.md, 20): judged on its feet, not from the top of a jump, and after a look up the
-        // column, which a player's view doesn't take in while looking ahead (look_first.js).
+        // column, which a player's view doesn't take in while looking ahead, and round it once out (look_first.js).
         await landed(bot);
         await lookUp(bot);
+        await lookRoundOutside(bot);
         const pos = bot.entity.position.floored();
         let spot = surfaceNear(pos);
         if (!spot) {
