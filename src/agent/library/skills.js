@@ -1793,6 +1793,8 @@ async function takeCover(bot) {
 function attackRange(bot) {
     return hasBow(bot) ? 48 : 40;
 }
+// How long a fight goes on with the mob out of reach and the bot getting nowhere, before it is given up.
+const OUT_OF_REACH_MS = 10_000;
 
 /**
  * Whether the bot may attack this entity at all. Every attack path asks before it picks or keeps a target, with
@@ -1958,6 +1960,8 @@ export async function attackEntity(bot, entity, kill=true) {
     // any moment of that, wherever it was looking at either end.
     let seen_dead = false;
     const watch = setInterval(() => { seen_dead ||= entityDead(bot, entity) && inView() === true; }, 100);
+    // When the bot last had the mob in reach or was on its way to it, and where it was then.
+    let getting_on = { at: Date.now(), from: bot.entity.position.clone() };
     try {
         bot.pvp.attack(entity);
         for (let now = inView(); now !== null; now = inView()) {
@@ -1971,6 +1975,14 @@ export async function attackEntity(bot, entity, kill=true) {
             // itself: a stand-in stays where it is, and the bot stood over that spot, swinging, the mob a few blocks off.
             const known = asKnown();
             if (inView() && bot.pvp.target && bot.pvp.target !== known) bot.pvp.attack(known);
+            // A mob behind a fence, or across a gap, may stay just out of reach with no way nearer.
+            if (withinAttackReach(bot, known ?? entity) || bot.entity.position.distanceTo(getting_on.from) > 0.5) {
+                getting_on = { at: Date.now(), from: bot.entity.position.clone() };
+            } else if (Date.now() - getting_on.at > OUT_OF_REACH_MS) {
+                await bot.pvp.stop();
+                log(bot, `Could not get to the ${entity.username || entity.name}: it stays out of reach, and you found no way nearer.`);
+                return false;
+            }
         }
     } finally {
         clearInterval(watch);

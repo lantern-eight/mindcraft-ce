@@ -536,7 +536,13 @@ try {
         agent.openChat = text => said.push(text);
         try { await agent.handleMessage('Steve', '!allowHunt cow'); } finally { agent.openChat = openChat; }
         assert.match(said[0] ?? '', /^Okay, Steve: I may hunt 1 fenced-in cow in the next 10 minutes/);
-        const hunt = await act('test:attack', () => skills.attackNearest(bot, 'cow'), 2);
+        // A hit can knock the cow back out of reach behind its fence. The bot says so, and is asked again: cows wander.
+        let hunt;
+        for (let tries = 0; tries < 4; tries++) {
+            hunt = await act('test:attack', () => skills.attackNearest(bot, 'cow'), 2);
+            if (!/Could not get to the cow/.test(hunt.text)) break;
+            await delay(5000);
+        }
         const left = [alive('cow', 0, 5), alive('cow', 0, 7)].filter(Boolean).length;
         // "Lost sight of cow" came once with nothing to say whether the cow had died: so what is left, and what is known.
         assert.match(hunt.text, /Successfully killed cow/, `${hunt.text} Left in the pen: ${left}; the cows it knows of: ${JSON.stringify(cowsKnown())}; the bot at ${bot.entity.position}, yaw ${bot.entity.yaw.toFixed(2)}`);
