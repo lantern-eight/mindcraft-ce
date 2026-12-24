@@ -27,6 +27,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   refused every try.
 - **A stopped bot leaves a Bedrock Edition server at once.** The process ended without a word to the server, which went on
   showing the player for some 15 seconds and turned the bot away when it was started again in that time.
+- **On Java Edition the bot makes a stew of any two mushrooms.** Since 26.3 the game takes brown, red and shelf mushrooms
+  mixed, and the game data had two brown ones alone, for mushroom stew and every suspicious stew.
 - **On Bedrock Edition the bot crafts from mixed kinds where a recipe takes any of a kind.** With a brown and a red
   mushroom it said it hadn't enough for a stew, and with three oak planks and three birch ones it made one wooden
   pickaxe of the two asked for: such a recipe was counted against one kind alone.

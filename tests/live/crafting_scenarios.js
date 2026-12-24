@@ -17,8 +17,7 @@
 //   5. Three pickaxes in a row at a crafting table the bot puts down.
 //   6. A stone pickaxe from cobblestone and a furnace from cobbled deepslate: recipes that take any stone of a
 //      kind, which a Bedrock server writes as a tag and not as the stones.
-//   7. On Bedrock, a mushroom stew from one mushroom of each color: its recipe asks for two of a tag. (Java's game
-//      data for 26.3 and 26.4 lists the stew from two brown mushrooms only, so a bot there can't make it of the two.)
+//   7. A mushroom stew from one mushroom of each color: its recipe asks for two of a tag.
 //   8. A cake, with leather leggings in the bag: three buckets of milk that don't stack, which come back empty, and
 //      an egg, which a Bedrock server writes as a tag whose word is in "leggings" too.
 import assert from 'node:assert/strict';
@@ -180,7 +179,7 @@ try {
         await cmd(`fill -3 -60 -3 3 -57 3 air`);
     }));
 
-    if (EDITION === 'bedrock') await step('7: a mushroom stew from a brown and a red mushroom', () => roundsOf(async () => {
+    await step('7: a mushroom stew from a brown and a red mushroom', () => roundsOf(async () => {
         await startWith({ bowl: 1, brown_mushroom: 1, red_mushroom: 1 });
         assert.ok(await craft('mushroom_stew', 1), said());
         assert.deepEqual(bag(), { mushroom_stew: 1 }, `the bag after it. The bot said: ${said()}`);
