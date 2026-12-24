@@ -1,9 +1,7 @@
 // The example chats in a text prompt show a model how to call commands, so they are only of commands the agent has.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { setSettings } from '../src/agent/settings.js';
 import { commandExists, containsCommand } from '../src/agent/commands/index.js';
 import { runTogether } from '../src/agent/framework/index.js';
@@ -11,12 +9,13 @@ import { selfPrompting } from '../src/agent/self_prompting/index.js';
 import { vision } from '../src/agent/vision/index.js';
 import { Prompter } from '../src/models/prompter.js';
 import { withVision } from './helpers/vision.js';
+import { tempDir } from './helpers/temp_dir.js';
 
 // A prompter writes its agent's files under the current folder.
 const root = process.cwd();
-const temporary = mkdtempSync(path.join(tmpdir(), 'mindcraft-examples-'));
+const temporary = tempDir('examples-');
 test.before(() => process.chdir(temporary));
-test.after(() => { process.chdir(root); rmSync(temporary, { recursive: true, force: true }); });
+test.after(() => process.chdir(root));
 
 const examples = [
     [

@@ -3,21 +3,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { Agent } from '../src/agent/agent.js';
 import { History } from '../src/agent/history.js';
 import { kernelOf, runAlone } from '../src/agent/framework/index.js';
 import { selfPrompting } from '../src/agent/self_prompting/index.js';
 import { ACTIVE, STOPPED } from '../src/agent/self_prompter.js';
 import { setSettings } from '../src/agent/settings.js';
+import { tempDir } from './helpers/temp_dir.js';
 
 // History is written under the current folder.
 const root = process.cwd();
-const temporary = mkdtempSync(path.join(tmpdir(), 'mindcraft-commands-saved-'));
+const temporary = tempDir('commands-saved-');
 test.before(() => process.chdir(temporary));
-test.after(() => { process.chdir(root); rmSync(temporary, { recursive: true, force: true }); });
+test.after(() => process.chdir(root));
 
 let bots = 0;
 

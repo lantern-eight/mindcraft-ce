@@ -18,8 +18,7 @@ const LEGS_MAY_IMPORT = ['src/agent/legs/', 'src/agent/edition/', 'src/agent/bod
 // The files outside fair play that import from it, each with its reason.
 const IMPORTS_FAIR_PLAY = {
     'src/agent/modules.js': 'Lists fair play among the agent\'s modules.',
-    'src/agent/vision/vision_settings.js': 'Asks fair play\'s rules whether native vision\'s camera shows more than the bot may see (core hook 59).',
-    'src/agent/vision/index.js': 'Leaves the camera off while fair play\'s rules say its pictures show more than the bot may see (core hook 60).',
+    'src/agent/vision/vision_settings.js': 'Leaves the camera off while fair play\'s rules say its pictures show more than the bot may see.',
 };
 
 function* sourceFiles(dir) {
