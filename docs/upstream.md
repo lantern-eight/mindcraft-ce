@@ -28,6 +28,7 @@ it holds the fix and nothing else. #289 is not a fix: it moves a part of Mindcra
 | [#297](https://github.com/mindcraft-ce/mindcraft-ce/pull/297) | A bot that stands still to dig or place beside a door isn't taken for stuck: after 1.2 seconds the door was opened |
 | [#298](https://github.com/mindcraft-ce/mindcraft-ce/pull/298) | No crafting table or furnace goes where a mob is standing, which the server refuses |
 | [#299](https://github.com/mindcraft-ce/mindcraft-ce/pull/299) | `!goToSurface` goes on after a walk that got higher but not all the way |
+| [#300](https://github.com/mindcraft-ce/mindcraft-ce/pull/300) | A mob knocked just out of reach that doesn't come on by itself is gone after: `defendSelf` stood in front of it for good |
 
 ## Libraries
 
