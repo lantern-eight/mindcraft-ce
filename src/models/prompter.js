@@ -533,7 +533,8 @@ export class Prompter {
             ? (vision.buildingTools ? compactBuildingInspections(structuredClone(messages), 0, {summaries:true}) : messages)
             : messages;
         await this._saveLog(prompt, loggedMessages, JSON.stringify({ text, calls }), 'tools');
-        return reasoning == null ? [withoutThinking(text), calls] : [withoutThinking(text), calls, reasoning];
+        const answer = withoutThinking(text);
+        return reasoning == null ? [answer, calls] : [answer, calls, reasoning];
     }
 
     async promptTools(messages, tools) {
