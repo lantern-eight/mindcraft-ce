@@ -66,9 +66,8 @@ test('the stuck helper opens a shut door', () => {
     assert.deepEqual(standStill({ open: false, half: 'lower' }), ['oak_door']);
 });
 
-test('the stuck helper leaves the gate the walk is shutting, digging or building beside alone', () => {
-    // Turning round to a gate it has just come through takes a player's head a second, and longer on a slow computer.
-    // Counted as standing stuck, that opened the gate again a moment after it was shut.
+test('the stuck helper leaves a door beside a walk that is digging or placing alone', () => {
+    // A block can take longer to dig than the helper waits, and the bot stands still for it.
     for (const busy of ['isBuilding', 'isMining'])
         assert.deepEqual(standStill({ open: false, half: 'lower' }, { isBuilding: () => false, isMining: () => false, [busy]: () => true }), [], busy);
     assert.deepEqual(standStill({ open: false, half: 'lower' }, { isBuilding: () => false, isMining: () => false }), ['oak_door']);

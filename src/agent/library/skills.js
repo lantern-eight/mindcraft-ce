@@ -3884,8 +3884,7 @@ export function startDoorInterval(bot) {
     const doorCheckInterval = setInterval(() => {
         if (bot.interrupt_code) return;
         const now = Date.now();
-        // A walk that stands to click a gate, dig or place is at work, not stuck: turning round to shut the gate behind
-        // it takes a paced head a second or more, and this opened that gate again.
+        // A walk that stands to dig, place or click a gate is at work, not stuck, however long it takes.
         const at_work = bot.pathfinder?.isBuilding?.() || bot.pathfinder?.isMining?.();
         if (at_work || bot.entity.position.distanceTo(prev_pos) >= 0.1) {
             stuck_time = 0;
