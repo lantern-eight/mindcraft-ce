@@ -218,7 +218,7 @@ log that `!recall("changes")` shows. It states what was seen and carries no inst
 |---|---|
 | A remembered block is now a different block, or gone | Yes, whichever side it is seen from |
 | A block where the bot had seen empty space | Yes: it appeared |
-| More of the same kind of block, first seen in the same look and touching one that appeared | Yes, counted with it: it is the rest of the new wall |
+| More of the same kind of block, first seen in the same look (or one that ended up to two seconds before it) and touching one that appeared | Yes, counted with it: it is the rest of the new wall |
 | Any other block the bot simply had not seen before | No. It is newly seen, not changed |
 | A chest, door or other thing it never recorded, in a place it had looked over on an earlier visit | Yes, as "first seen" |
 | What the bot dug or placed itself | No |
@@ -238,7 +238,8 @@ the bot had seen empty space, or in place of a block it remembers, and nothing b
 it there. That holds whether or not the bot watched it go up, and whatever it is made of: dirt stacked
 across a tunnel is built. Blocks that grow, fall, flow, freeze or weather into place are not (crops, trees,
 gravel, water, ice, lava meeting water, copper turning green), and neither is the bot's own work. The rest of
-a new wall, first seen in the same look and touching a built block of its kind, is tagged with it. A block
+a new wall, first seen in the same look (or one that ended up to two seconds before it) and touching a built block of
+its kind, is tagged with it. A block
 the bot placed is its own only while it stands: once the bot sees it gone, or someone else's block in its
 place, the `placed` or `kept` tag goes, and a block set there later is built.
 [Good-neighbor rules](good-neighbor.md) leave built and kept blocks alone, and a way the bot remembers walking

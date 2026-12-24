@@ -137,7 +137,7 @@ It is a module on the agent's list (`src/agent/modules.js`, [framework.md](frame
 ## Tests
 
 - `tests/recovery/recovery_ladder.test.js`: the order of the rungs, the place remembered, what is left alone.
-- `tests/recovery/recovery_stuck_holder.test.js`: the flag held while a rung runs and given back after.
+- `tests/action/action_stuck_hold.test.js`: the flag held while a rung runs and given back after.
 - `tests/recovery/recovery_hand_dig.test.js`: which blocks, for which walk, and a walk through `goToPosition` that digs
   out and one that doesn't.
 - Live, on both editions: `tests/live/travel_scenarios.js` (shut in by stone with and without stuck recovery,

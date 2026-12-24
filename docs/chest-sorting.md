@@ -620,9 +620,9 @@ Two things to know before changing `bot_hands.js`:
 Taking from and putting into one chest use mineflayer's own `withdraw` and `deposit`, as the inherited
 chest skills do: there the item is meant to join the stacks the bot already carries. Putting away moves a
 whole stack from its own slot, and part of a stack by count: on Bedrock a part moved slot to slot while a
-chest is open goes whole. Taking falls back to topping up stacks when Java's `withdraw` refuses a bag with
-no empty slot. `settle` is still
-asked for before counting what moved.
+chest is open goes whole. With no empty slot, Java's `withdraw` takes what fits on a stack with room; where it
+refuses a full bag all the same, taking falls back to topping up the stacks. `settle` is still asked for before
+counting what moved.
 
 **Tests**, in three layers:
 

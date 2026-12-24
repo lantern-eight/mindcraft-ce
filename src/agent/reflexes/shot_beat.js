@@ -2,7 +2,7 @@
 // The beat of an archer's shots, for a game that shows no bow drawn.
 //
 //   createShotBeat()     heard shots, matched to the archer seen where each came from
-//   beat.hear(...)       a sound heard (fair play's hearing): a shot is noted against its archer
+//   beat.hear(...)       a sound heard: a shot is noted against its archer
 //   beat.due(id, ms)     whether that archer's next shot is due now, given how often it shoots
 //
 // A Bedrock skeleton shows nothing between taking its target and loosing each arrow: no bow drawn, so no
@@ -15,7 +15,8 @@
 //
 // What it goes by is what a player has. The sound comes from fair play's hearing, which gives only what it is
 // (a skeleton shooting), a direction and a rough distance, never where; the archer is one the bot sees on that
-// side. Without fair play there is no hearing, and no beat. How often each kind shoots is the edition's answer
+// side. Without fair play there is no hearing, and the shots are taken from the sounds the server sends
+// (install.js), told the same way. How often each kind shoots is the edition's answer
 // (shotBeatMs); on Java there is none, since the bow drawn is there to see. Pure: time comes from `now`.
 import { describeDirection } from '../perception/perception.js';
 
@@ -32,7 +33,7 @@ export function createShotBeat({ now = Date.now } = {}) {
         /**
          * A sound heard. A shot is noted against the archer it came from: one of its kind in view on the side it
          * was heard from, the nearest to the distance heard. Anything else is passed over.
-         * @param {{subject: string, direction: string, distance: string}} sound - as fair play's hearing gives it
+         * @param {{subject: string, direction: string, distance: string}} sound - as fair play's hearing gives it, or install.js without it
          * @param {object[]} mobs - from mobsAround (mobs.js): {id, name, position, seenNow}
          * @param {{x:number, y:number, z:number}} here - where the bot is
          * @returns {number|null} the archer it was matched to

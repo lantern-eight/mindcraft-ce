@@ -83,7 +83,7 @@ assume I can walk there, and look when I get to it."
   the bot is in the air until it lands, and can't stop or look again. Sprinting down a slope to a canyon, a bot
   dropped two steps and ran on from the second onto ground taken to lie behind the rim's face, a step further on
   when the route was planned, and fell sixty-eight blocks. A step that digs its way or places
-  its own ground, and swimming, are left alone. So is a step whose ground is still over the bot's eyes: up a
+  its own ground, and swimming, are left alone, and so is a search that only asks whether there is a way to a mob: it is not walked. So is a step whose ground is still over the bot's eyes: up a
   ladder, under the lip of the ledge it leads to, the top of that ground is hidden by its own edge, and the
   bot sees it as it comes up over it. So, until it comes into sight, is a level step (or one up) onto ground the
   bot can't see from where it stands, whichever way it turns: round the bend of a corridor the floor is hidden
@@ -454,8 +454,8 @@ rules for what can be walked through or stood on stay the library's: its own `ge
 slantwise ones over unseen ground, and only mobs the bot knows of are counted. See "Replaced Pieces" in
 [`core-hooks.md`](core-hooks.md).
 
-The legs import the [edition seam](edition-seam.md), the points they stand at and the pathfinder, and are handed the
-perception to plan from. They import nothing from fair play.
+The legs import the [edition seam](edition-seam.md), the points they stand at, the pathfinder and the skill library's lists
+of blocks (what is natural, what is no ground, what icicles do), and are handed the perception to plan from. They import nothing from fair play.
 
 Tests are `tests/legs/*.test.js` (`legs_imports.test.js` keeps the legs, and every other module, from importing
 fair play); `node tests/live/legs_scenarios.js` runs them on a real server: a wall and a

@@ -74,7 +74,8 @@ Mindcraft's own combat plans (`src/agent/combat.js`: getting away from a mob the
 back at archers and flyers, building up out of a pack's reach) are made for `aggression` alone while the
 reflexes are on: they answer the `COMBAT_TAKEN` slot (`src/agent/tick/points.js`), which says which of those
 answers they give instead. Getting away and defending in place are the reflexes' work
-(the fight shoots back with a bow: [The Fight](#the-fight)), and `self_preservation` keeps the rest of its own:
+(the fight shoots back with a bow: [The Fight](#the-fight)), the mob reflex builds up out of a pack's reach by itself
+([What the Mob Reflex Does](#what-the-mob-reflex-does)), and `self_preservation` keeps the rest of its own:
 the water bucket, burning, eating to heal.
 
 ## What the Creeper Reflex Does
@@ -415,8 +416,8 @@ How frozen the bot is comes from the edition seam (`frostOf`): the frost a playe
 freeze's loss of health is no hit: the game sends no hit with it, so the mob reflex's "hit by something unseen"
 never counts it (seen live: nine losses, none felt as a hit, nothing backed away from).
 
-Not handled: the slower walk. The server slows a freezing player down to half speed, and mineflayer's physics
-never applies it, so a frozen bot walks at a thawed player's speed.
+The server slows a freezing player down to half speed. On Java the bot walks as slowly as the server says. On
+Bedrock that is not handled: a frozen bot reckons its steps at a thawed player's speed.
 
 On Bedrock it is the same: the frost climbs and thaws at the same pace, in powder snow and under the effect, and a
 piece of leather stops it (watched on a 1.26.71 server), and a freeze costs what it costs on Java.
@@ -758,13 +759,15 @@ illagers were seen, a walk out of the middle of one, and the zones an evoker in 
 explosion heard leave (see the [README](../README.md#tests)).
 `tests/live/combat_scenarios.js` checks Mindcraft's own ranged and pack fighting, and the good-neighbor rules
 on the bow: an archer on a ledge and a blaze shot down, no arrow at what is behind a wall, at a named skeleton,
-or into a player in the line of fire (one lobbed over their head is let go), the sword for phantoms, a small slime swiped at, and a zombie pack with
-aggression on (beaten on the ground by the fight; with `--stock` and fair play off, built away from). The fleet
+or into a player in the line of fire (one lobbed over their head is let go), a skeleton at the edge of the screen turned to and shot, the sword for phantoms,
+a small slime swiped at, a zombie pack with aggression on (beaten on the ground by the fight; with `--stock` and fair
+play off, built away from), and the same pack built up away from by an unarmed bot with cobblestone. The fleet
 runs it under fair play and again with fair play off.
 `tests/live/fight_arena.js` measures how a fight goes once the bot has chosen one: rounds of zombies,
 skeletons and spiders against kits from bare hands to iron, each run several times, with wins, time, damage
 and swings per kill. It is a yardstick, run before and after a change to the fight. Two rounds of Java's own, a
-frostbite with empty hands and one with ice balls, run only when `--only` names them. Two bow kits, a bow and a
+frostbite with empty hands and one with ice balls, run only when `--only` names them; so do a crowd of four zombies
+and, on Java, three piglins, for the kits with cobblestone to build up with (`--kit=cobblestone`). Two bow kits, a bow and a
 bow with a stone sword, run only when `--kit` names them, with `--orders=none`, since a bot told to fight
 rushes a skeleton with whatever it holds. Against one and two skeletons, three runs each, bare hands won none
 on either edition; the bow alone won 4 of 6 on Java and 5 of 6 on Bedrock, and the bow with a sword all 6 on

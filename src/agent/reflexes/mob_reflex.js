@@ -64,7 +64,7 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
 
     const mode = {
         name: MODE_NAME,
-        description: 'Run at low health, take cover from a mob aiming at you, and back away when outnumbered or from a mob too strong to fight. Interrupts all actions; no action pauses it.',
+        description: 'Run at low health, take cover from a mob aiming at you, and back away when outnumbered (or build up out of reach) or from a mob too strong to fight. Interrupts all actions; no action pauses it.',
         interrupts: ['all'],
         on: true,
         active: false,

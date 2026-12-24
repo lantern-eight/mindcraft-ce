@@ -2,9 +2,8 @@
 // The bot's hands on a furnace: opening it, reading its three slots, putting in and taking out, closing
 // it. The only file in smelting that touches a window.
 //
-// Mineflayer's own furnace calls can wait for ever. Opening waits for the server to send a window, with no
-// limit, so a furnace that never opens (one that was just broken, a server that lags or refuses) hangs the
-// action and the agent with it. So every call here is given a deadline, and a window that turns up after
+// Mineflayer's own furnace calls can wait longer than a furnace is worth, some for ever: one that never opens or
+// never answers (just broken, a server that lags or refuses) would hang the action and the agent with it. So every call here is given a deadline, and a window that turns up after
 // the bot stopped waiting is closed again at once: a window left open makes the next open fail.
 //
 // Counts are read from the furnace's slots, before and after: what a call says it did isn't taken on

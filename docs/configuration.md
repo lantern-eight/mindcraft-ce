@@ -68,8 +68,8 @@ Most of these can be overridden per profile in a bot profile.
 
 | Setting | Default | Purpose |
 | :--- | :--- | :--- |
-| `fair_play` | `"off"` | Restrict searches to what the bot can see: `strict`, `custom` or `off`. See [Fair play](fair-play.md) and [Perception](perception.md) |
-| `world_memory` | `false` | Remember seen blocks, chests, places and changes. See [World memory](world-memory.md) |
+| `fair_play` | `"strict"` | Restrict searches to what the bot can see: `strict`, `custom` or `off`. See [Fair play](fair-play.md) and [Perception](perception.md) |
+| `world_memory` | `true` | Remember seen blocks, chests, places and changes. See [World memory](world-memory.md) |
 | `allow_vision` | `false` | Let the vision model interpret screenshots |
 | `native_vision` | `false` | Enable native vision tools while `allow_vision` is on. See [Native vision and building tools](native-vision.md) |
 | `building_tools` | `false` | Building and block-state inspection, explicit block-state placement and non-destructive walking. See [Block states](block-state-tools.md) and [Walking tool](walking-tool.md) |

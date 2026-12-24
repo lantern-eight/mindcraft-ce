@@ -97,8 +97,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   said: Speed, Slowness, Soul Speed and freezing did nothing to how it reckoned its own steps. Measured on a real server,
   Speed II now takes it 1.40 times as far, Slowness I 0.85 times and Soul Speed III on soul sand 1.6 times. Plain walking
   and sprinting are as they were.
-- **Soul sand and honey slow the bot on Java Edition as they slow a player,** unless it wears Soul Speed boots, and it
-  jumps half as high off honey. From 1.21 on it walked over them at full speed, which no player can.
+- **Soul sand and honey slow the bot on Java Edition as they slow a player,** and it jumps half as high off honey. Soul
+  Speed boots take that away on soul sand. From 1.21 on it walked over them at full speed, which no player can.
 - **The bot keeps to the way it is on while it works out a new one.** Each block it dug on its way started the search for a
   route over, and it turned round at once for whatever the new search had in its first moments. Climbing under a far
   goal it could dig out the block it stood on, put it back and dig it out again for minutes. On Bedrock Edition's
@@ -4109,7 +4109,7 @@ Edition's 1.0.0. For Java Edition this release brings fixes only. Built on the s
   mineflayer with the Bedrock edition adapter, the libraries under it with their Bedrock changes, and the
   `bedrock-protocol` transport. None of it is released, so each is pinned by commit to a branch that holds
   the Bedrock work on top of the 26.3 work (listed under [For Bedrock
-  Edition](docs/core-hooks.md#for-bedrock-edition)). The bot uses them only when `minecraft_edition` is
+  Edition](docs/core-hooks.md#hooks-for-bedrock-edition)). The bot uses them only when `minecraft_edition` is
   `"bedrock"`; set to `"java"`, it plays Java Edition exactly as before.
 - Installing the `bedrock` branch has two wrinkles. npm warns that three packages want Node 24; they run on
   Node 22. And one of the new packages builds a binary with CMake on most machines (Apple silicon and
