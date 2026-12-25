@@ -82,11 +82,10 @@ test('at the next dawn the day is written up once, with what was said, and peopl
     const { agent, diary, people, asked, end, told, dawn } = setup(t);
     people.met('Sam');
     end('done', 'Make armor');
-    end('done', 'Get coal');
     await offerMessage(agent, 'Sam', 'you are the best');
     await sayReply(agent, () => Promise.resolve('chat'), 'Sam', 'Thanks!');
     await dawn();
-    assert.equal(asked.length, 0, 'two small jobs make no entry');
+    assert.equal(asked.length, 0, 'one small job and a new face make no entry');
     end('done', 'Give Sam the armor');
     await dawn();
     assert.equal(asked.length, 1);
@@ -113,6 +112,20 @@ test('what people did before the first thing worth noting is part of the day too
     for (const job of ['d', 'e', 'f']) end('done', job);
     await dawn();
     assert.doesNotMatch(asked[1].text, /bread|first time/, 'and of no day after it');
+});
+
+test('people met and what they gave make a day worth an entry, with little else in it', async t => {
+    const { people, asked, end, dawn } = setup(t);
+    end('done', 'Follow Sam');
+    people.met('Rosa');
+    await dawn();
+    assert.equal(asked.length, 0);
+    people.did('Sam', 'gift', { what: 'bread', count: 3 });
+    await dawn();
+    assert.equal(asked.length, 1);
+    end('done', 'Follow Sam');
+    await dawn();
+    assert.equal(asked.length, 1, 'they count for that day alone');
 });
 
 test('a day that could not be written up is tried again later, with what came since', async t => {

@@ -57,14 +57,20 @@ function setup(ctx) {
         hear: (speaker, text) => book.hear(speaker, text, { gameDay: gameDay() }),
     });
 
+    // What people had to do with the time since a moment: what they did, and who was met for the first time.
+    const peopleSince = since => {
+        const people = ask(agent, PEOPLE);
+        return { deeds: people?.deedsSince(since) ?? [], met: people?.known().filter(person => person.met >= since).map(person => person.name) ?? [] };
+    };
+    const isDue = () => { const { deeds, met } = peopleSince(book.since()); return book.isDue({ gameDay: gameDay(), besides: deeds.length + met.length }); };
+
     let writing = null, notBefore = 0; // the day a model is at work on: { open, day }
     async function writeUp() {
         const open = book, people = ask(agent, PEOPLE);
         const day = open.close();
         writing = { open, day };
         try {
-            const deeds = people?.deedsSince(day.since) ?? [];
-            const met = people?.known().filter(person => person.met >= day.since).map(person => person.name) ?? [];
+            const { deeds, met } = peopleSince(day.since);
             const reply = await agent.prompter.promptAside('diary', WRITING, dayText({ day, deeds, met, latest: open.latest(ENTRIES_GIVEN) }));
             const answer = readAnswer(reply, speakersOf(day));
             if (!answer) { console.warn('[diary] The answer held no entry, so the day goes unwritten.'); return; }
@@ -82,7 +88,7 @@ function setup(ctx) {
             open.save();
         }
     }
-    ctx.every(LOOK_EVERY_MS, () => { if (!writing && Date.now() >= notBefore && book.isDue({ gameDay: gameDay() })) void writeUp(); });
+    ctx.every(LOOK_EVERY_MS, () => { if (!writing && Date.now() >= notBefore && isDue()) void writeUp(); });
     ctx.every(SAVE_EVERY_MS, () => book.save());
     ctx.at('end', () => {
         // The answer won't come any more: the day is kept as it was.

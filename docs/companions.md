@@ -71,7 +71,7 @@ The book is `bots/<name>/people.json`, one for all worlds.
 A companion remembers its days (`diary`, on by default; a helper keeps none):
 
 1. **As it happens,** code notes what the bot did: jobs finished or given up, goals reached, deaths, and what was said. This costs no model calls.
-2. **At the next dawn** of the game's day, one request to a model (`rp_model`, or the main one) writes the day up in the bot's voice, in one to three sentences. A day with little in it is left to go on into the next. Where the clock stands still, 40 minutes do for a day.
+2. **At the next dawn** of the game's day, one request to a model (`rp_model`, or the main one) writes the day up in the bot's voice, in one to three sentences. People met and what they gave count too. A day with little in it is left to go on into the next. Where the clock stands still, 40 minutes do for a day.
 3. **From then on** the entry comes to mind when the bot is near where it happened, or with someone it happened with. The bot can also look in it ("have we been here before?") and is told where that was, by the name it knows the place by.
 
 The same request says how each person spoke to the bot that day, and a fact worth keeping about them, which goes to [the people it knows](#the-people-it-knows). It may also leave an idea for something to do some day.

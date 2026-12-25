@@ -71,9 +71,10 @@ export function createDiary({ world, dir = null, name = 'Bot', most = MOST_ENTRI
             day.talk = [...day.talk, { speaker, text: String(text).slice(0, LINE_LENGTH) }].slice(-TALK_KEPT);
         },
         today: () => day.facts,
+        since: () => day.since,
         talk: () => day.talk,
-        /** Whether the day is over and was worth an entry. */
-        isDue: ({ gameDay = null }) => weightOf(day) >= WORTH_WRITING
+        /** Whether the day is over and was worth an entry. `besides`: what else there was to it, a small thing each. */
+        isDue: ({ gameDay = null, besides = 0 }) => day.began !== null && weightOf(day) + besides >= WORTH_WRITING
             && ((gameDay !== null && day.gameDay !== null && gameDay > day.gameDay) || now() - day.began >= LONGEST_DAY_MS),
         /** Ends the day, so what comes in from here on belongs to the next. Answers it. */
         close() { const closed = day; day = emptyDay(now()); change(); return closed; },

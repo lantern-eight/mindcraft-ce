@@ -15,7 +15,7 @@ import { heedOrders } from './heeding.js';
 const ACTIONS = ['goToPlayer', 'followPlayer', 'goToPlace', 'goToRememberedPlace', 'goToBed', 'stay', 'moveAway',
     'consume', 'equip', 'discard', 'givePlayer', 'bringItem', 'putAway'];
 // What a step takes when the Brain leaves it out, for what a player's order seldom says.
-const USUAL = { goToPlayer: { closeness: 3 }, stay: { type: -1 }, moveAway: { distance: 8 }, putAway: { what: 'all', whose: 'any', distance: 32 } };
+const USUAL = { goToPlayer: { closeness: 3 }, stay: { type: 300 }, moveAway: { distance: 8 }, putAway: { what: 'all', whose: 'any', distance: 32 } };
 // What the bot can do beside someone it follows, and go on following.
 const BESIDE = new Set(['consume', 'equip', 'discard', 'givePlayer', 'bringItem']);
 const MOST_STEPS = 4;
@@ -41,6 +41,7 @@ function setup(ctx) {
         name: 'quickAction',
         description: `Do something simple yourself, at once, without the Task: one to ${count(MOST_STEPS)} steps, each an action and its args, done in order until one fails. `
             + 'Use it for a short order such as "come here"; use directTask for anything that takes looking, choosing or gathering. It takes the place of a job under way. '
+            + 'To stop following or staying, call stopTask. '
             + `You are told only if it fails or cut a job short. The actions:\n${words.join('\n')}`,
         properties: { steps: { type: 'array', items: { type: 'object', properties: { action: { type: 'string', enum: [...known.keys()] }, args: { type: 'object' } }, required: ['action'] } } },
         required: ['steps'],

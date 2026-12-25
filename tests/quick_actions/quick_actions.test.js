@@ -56,6 +56,7 @@ test('what the Brain can do itself, and how, is in the tool\'s words', t => {
     const { description, parameters } = brainToolsOf(agent).find(tool => tool.function.name === 'quickAction').function;
     assert.match(description, /goToPlayer\(player_name, closeness\?\): Does goToPlayer\.\n/);
     assert.doesNotMatch(description, /goToBed|collectBlocks|And more/);
+    assert.match(description, /stop following or staying[^.]*stopTask/);
     assert.deepEqual(parameters.required, ['steps']);
 });
 
@@ -105,6 +106,17 @@ test('a player\'s stop ends it, and what it was to do next is not done', async t
     assert.deepEqual(ran.map(([name]) => name), ['goToPlayer']);
     assert.equal(system.lastDirective.outcome, 'stopped');
     assert.equal(asked.length, 0);
+});
+
+test('a stay it gives no time for ends by itself, so the bot does not stand there for good', async t => {
+    const { agent, system, ran, pass } = setup(t);
+    attach(agent, ctx => ctx.register(COMMANDS, { name: '!stay', description: 'Stays.', params: { type: { type: 'int', description: 'Seconds.' } },
+        perform: (_agent, seconds) => { ran.push(['stay', seconds]); return Promise.resolve(toolResult('ok', 'Stayed.')); } }, { action: true, replace: true }));
+    await system.apply(quick(['stay', {}]), 'Sam');
+    await pass(500);
+    await system.apply(quick(['stay', { type: -1 }]), 'Sam');
+    await pass(500);
+    assert.deepEqual(ran, [['stay', 300], ['stay', -1]]);
 });
 
 test('following someone goes on by itself: the job is done once it has begun, and nothing is asked meanwhile', async t => {
