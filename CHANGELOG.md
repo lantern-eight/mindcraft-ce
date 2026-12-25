@@ -20,6 +20,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A Brain on Claude is no longer locked out when the bot dies as it carries out the Brain's calls.** The note of the
   death was written between a call and its result, and Anthropic's API refused every request after that. It goes before
   the call now.
+- **On Bedrock Edition, one failed craft no longer breaks all crafting.** A craft with a full bag, one stopped partway or
+  one cut short by a death left its ingredients in the crafting grid, and every craft after it failed with "could not
+  place an ingredient into the grid (status 50)" until the bot joined again. The ingredients now come back to the bag, or
+  go on the ground when it is full, and a craft first takes back what an earlier one left. What a craft makes also
+  joins a stack of the same item with space, where each craft took a slot of its own.
+- **On Java Edition, a craft at a table stops at once.** Stopping one held the bot for 20 seconds, and then it said that
+  an event did not fire.
 
 ## [3.4.0] - 2026-12-25
 

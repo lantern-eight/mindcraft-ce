@@ -187,7 +187,7 @@ is in its `FORK.md`.
 | `prismarine-physics` | [prismarine-physics](https://github.com/lantern-eight/prismarine-physics/blob/integration/FORK.md) `v1.11.1-int.6` | Java 26.4; Bedrock physics (a draft upstream), fixes of this fork's on both editions | A release has all its rows |
 | `bedrock-protocol` | [bedrock-protocol](https://github.com/lantern-eight/bedrock-protocol/blob/integration/FORK.md) `v3.62.0-int.1` | The HTTP hand-off a current Bedrock Dedicated Server uses for direct connections | A release has #831 |
 | `nethernet` | `PrismarineJS/node-nethernet` `6431f0f` (not a fork) | The transport under `bedrock-protocol`: its master at the merge of HTTP signalling (#32) | A release after 1.1.2 |
-| `mineflayer` | [mineflayer](https://github.com/lantern-eight/mineflayer/blob/integration/FORK.md) `v4.39.0-int.12` | Java 26.3 and 26.4; the Bedrock Edition adapter; fixes of this fork's on both editions | A release lists 26.4 and has the adapter and every row |
+| `mineflayer` | [mineflayer](https://github.com/lantern-eight/mineflayer/blob/integration/FORK.md) `v4.39.0-int.13` | Java 26.3 and 26.4; the Bedrock Edition adapter; fixes of this fork's on both editions | A release lists 26.4 and has the adapter and every row |
 | `mineflayer-pathfinder` | [mineflayer-pathfinder](https://github.com/lantern-eight/mineflayer-pathfinder/blob/integration/FORK.md) `v2.4.5-int.6` | Upstream `master` (past release 2.4.5) with this fork's walking fixes | A release has every row. Mindcraft-CE's patch is for 2.4.5: the parts `master` already has are left out of the one here |
 
 The Java bot runs on these libraries' Bedrock code too (the adapter in mineflayer, Bedrock physics, the
