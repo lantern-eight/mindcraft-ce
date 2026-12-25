@@ -99,6 +99,8 @@ active, and while a goal is. `brain_check_in_seconds: 0` disables timed checks.
   respawn. A single agent is asked to go on when a death cut its answer short.
 - **A goal with no job.** After half a minute with nothing under way the Brain is asked for the next job toward it,
   then after 1, 2 and every 4 minutes, until a job starts or someone speaks. With no goal, an idle bot asks no model anything.
+  What a player has the bot do by command (`!followPlayer`, `!stay`) counts as something under way until it ends, however
+  long that is.
 - **An event it could not be told.** When the request that told it failed, it is told again after 30 seconds, then after
   60, 120 and 240 more, until one goes through, a player says stop, or those are over.
 - **A usage limit that lifts.** When one cut a job short, or a message found no answer, the Brain is told once there is

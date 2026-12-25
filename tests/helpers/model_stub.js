@@ -43,7 +43,7 @@ export function agentOn(models, { profile = {}, settings = {} } = {}) {
         name: 'TestBot', blocked_actions: [], said, turns, opened,
         bot: Object.assign(new EventEmitter(), { entity: { position: { x: 0, y: 64, z: 0 } }, game: { dimension: 'overworld' }, inventory: { items: () => [] },
             players: { TestBot: {}, Player: {} }, modes: { flushBehaviorLog: () => '' } }),
-        actions: { currentActionLabel: '', stop: async () => {}, cancelResume() {} },
+        actions: { currentActionLabel: '', stop: async () => {}, cancelResume() {} }, isIdle: () => true,
         history: { memory: '', events: new Facts(), getHistory: () => structuredClone(turns), save: () => Promise.resolve(),
             add: (name, content) => { turns.push({ role: name === 'system' ? 'system' : name === 'TestBot' ? 'assistant' : 'user', content }); return Promise.resolve(); } },
         decisions: { enabled: false },

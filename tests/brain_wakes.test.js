@@ -208,3 +208,46 @@ test('a server that tells nobody of a death still has the Brain woken, and its g
     await pass(40);
     assert.equal(asked.length, 2, 'the goal is watched again');
 });
+
+test('what a player has the bot do by command is theirs until it ends, and no goal takes its place', async t => {
+    const { agent, system, asked, pass } = setup(t);
+    system.brain.goals.addGoal('armor', '');
+    await pass(20);
+    Object.assign(agent.actions, { executing: true, currentActionLabel: 'action:stay' });
+    await pass(600);
+    assert.equal(asked.length, 0, 'while it runs');
+    Object.assign(agent.actions, { executing: false, currentActionLabel: '', resume_func: () => {} });
+    await pass(600);
+    assert.equal(asked.length, 0, 'while it waits to be gone on with, as a follow does after a fight');
+    agent.actions.resume_func = null;
+    await pass(20);
+    assert.equal(asked.length, 0, 'the wait begins once it has ended');
+    await pass(12);
+    assert.equal(asked.length, 1);
+});
+
+test('what the bot does by itself puts a goal off no longer than it takes', async t => {
+    const { agent, system, asked, pass } = setup(t);
+    system.brain.goals.addGoal('armor', '');
+    for (let i = 0; i < 3; i++) {
+        await pass(8);
+        Object.assign(agent.actions, { executing: true, currentActionLabel: 'mode:torch_placing' });
+        await pass(2);
+        assert.equal(asked.length, 0, 'not in the middle of it');
+        Object.assign(agent.actions, { executing: false, currentActionLabel: '' });
+    }
+    await pass(2);
+    assert.equal(asked.length, 1);
+});
+
+test('work a usage limit cut short is not taken up over what a player has the bot do by command', async t => {
+    const { agent, system, asked, pass } = setup(t);
+    system.limited = { directive: { objective: 'Mine three diamonds' }, source: 'Player' };
+    agent.actions.resume_func = () => {};
+    await pass(60);
+    assert.equal(asked.length, 0);
+    agent.actions.resume_func = null;
+    await pass(2);
+    assert.equal(asked.length, 1);
+    assert.match(asked[0], /Mine three diamonds/);
+});

@@ -387,11 +387,18 @@ export class AgentSystem {
         missed.at=Infinity; // until it is known how this one went
         this.wake(missed.source,`The request that told you this failed, so here it is again. ${missed.message}`);
     }
+    // Whether the bot does what a command told it to, now or as soon as it is idle again (an endless follow). It is then at
+    // work with no job of the Brain's, and what a mode does of itself is not that.
+    commanded() {
+        const {actions}=this.agent;
+        return Boolean(actions?.resume_func)||(!this.agent.isIdle()&&!this.ownIdea());
+    }
+    ownIdea() {return Boolean(this.agent.actions?.currentActionLabel?.startsWith('mode:'));}
     // Work a usage limit cut short is taken up once there is room below the limit, by whoever was at it, unless a player
     // has stopped it meanwhile or something else is under way.
     resumeAfterLimit() {
         const {limited,agent}=this;
-        if(!limited||this.held||!this.deaths.alive||this.deaths.times||this.activeTask||this.wakeTimer||agent.prompting||agent.prompter.usage?.available?.()===false) return;
+        if(!limited||this.held||!this.deaths.alive||this.deaths.times||this.activeTask||this.commanded()||this.wakeTimer||agent.prompting||agent.prompter.usage?.available?.()===false) return;
         this.limited=null;
         const brain=agent.prompter.use_brain,job=limited.directive;
         const told=`The usage limit that paused you has lifted. ${job
@@ -402,11 +409,12 @@ export class AgentSystem {
     }
     // A goal is worked on through jobs. When none is under way and nothing else will bring one, the Brain is asked.
     watchGoals() {
-        const waiting=!this.held&&this.deaths.alive&&!this.deaths.times&&!this.activeTask&&!this.wakeTimer&&!this.agent.prompting
+        const waiting=!this.held&&this.deaths.alive&&!this.deaths.times&&!this.activeTask&&!this.commanded()&&!this.wakeTimer&&!this.agent.prompting
             &&this.brain.goals.active().length>0&&!convoManager.inConversation()&&this.agent.prompter.usage?.available?.()!==false;
         if(!waiting) {this.goalSince=null;return;}
         this.goalSince??=this.now();
         if(this.now()-this.goalSince<Math.min(GOAL_WAIT_MS*2**this.goalChecks,LONGEST_GOAL_WAIT_MS)) return;
+        if(!this.agent.isIdle()) return; // a mode is at something: as soon as it is done
         this.goalSince=null;this.goalChecks++;
         this.wake('system','No job is under way, and your goals are not done. Give the next job toward one with directTask, taking another way if the last one failed. If a goal is done, complete it; if it is no longer wanted, remove it.',{kind:'goals'});
     }
