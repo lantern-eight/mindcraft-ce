@@ -13,6 +13,7 @@ import { LiveSettings, HANDLED } from '../src/agent/live_settings.js';
 import { Prompter } from '../src/models/prompter.js';
 import { Agent } from '../src/agent/agent.js';
 import { getCommand } from '../src/agent/commands/index.js';
+import { serverProxy } from '../src/agent/mindserver_proxy.js';
 import { modeNamed } from '../src/agent/modes.js';
 import { wholeModuleAgent, moduleListing } from './helpers/whole_module_agent.js';
 import { tempDir } from './helpers/temp_dir.js';
@@ -155,12 +156,12 @@ test('the server is asked for another view distance, at once or as the bot joins
     Object.assign(agent.bot, { settings: { viewDistance: 8 }, setSettings: given => asked.push(given) });
     await change({ bot_view_distance: 4 });
     assert.deepEqual([asked, agent.bot.settings.viewDistance], [[], 4], 'the settings are sent as it logs in');
-    agent.spawned = true;
+    agent.joined = true;
     await change({ bot_view_distance: 0 });
     assert.deepEqual(asked, [{ viewDistance: 'far' }]);
     end();
     const bedrock = await playing({ minecraft_edition: 'bedrock' });
-    Object.assign(bedrock.agent, { spawned: true });
+    Object.assign(bedrock.agent, { joined: true, spawned: true });
     bedrock.agent.bot.setSettings = () => { throw new Error('no such packet'); };
     await bedrock.change({ bot_view_distance: 4 });
     bedrock.end();
@@ -216,6 +217,31 @@ test('a feature waits for the action under way; what no action depends on does n
     assert.equal((await action).status, 'ok', 'the action ends as it would have');
     await change_;
     assert.equal(getCommand('!tendField', agent), undefined);
+    end();
+});
+
+test('an agent that is leaving takes nothing up, and its process leaves the change for the next start', async () => {
+    const { agent, change, end } = await playing();
+    const killed = [];
+    agent.cleanKill = reason => killed.push(reason);
+    agent.exit = Agent.prototype.exit;
+    agent.leaveServer = async () => {};
+    const { exit } = process;
+    process.exit = () => {};
+    const handlers = {};
+    Object.assign(serverProxy, { socket: { on: (event, fn) => { handlers[event] = fn; }, emit() {} }, name: 'Fairy', agent });
+    serverProxy._registerSocketHandlers();
+    void agent.actions.runAction('action:dig', () => new Promise(() => {}));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    let answer = null;
+    void handlers['apply-settings']({ ...structuredClone({ ...settings, farming: false }) }, ['farming'], given => { answer = given; });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    await agent.exit(0, 'Stopped');
+    await new Promise(resolve => setTimeout(resolve, 20));
+    process.exit = exit;
+    assert.equal(answer, null, 'the MindServer keeps it once the process is gone');
+    assert.deepEqual(killed, []);
+    void change;
     end();
 });
 

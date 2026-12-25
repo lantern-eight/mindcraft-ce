@@ -66,6 +66,20 @@ test('an action that is taken up again by itself is stopped for it, as a mode st
     await actions.stop();
 });
 
+test('the bot is not called idle when another action has begun by the time the follow was stopped', async () => {
+    const { actions, bot } = runner();
+    const seen = [];
+    bot.on('idle', () => seen.push(actions.executing ? 'idle while busy' : 'idle'));
+    void actions.runAction('action:followPlayer', () => new Promise(() => {}), { timeout: -1, resume: true });
+    await later();
+    const between = actions.betweenActions(() => {}, { within: 50 });
+    void actions.runAction('action:dig', () => new Promise(() => {}));
+    await between;
+    await later();
+    assert.deepEqual(seen, []);
+    await actions.stop();
+});
+
 test('a stop makes room for it, and so does a start that was called off', async () => {
     const { actions } = runner();
     const seen = [];

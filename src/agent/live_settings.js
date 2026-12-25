@@ -56,7 +56,7 @@ const UPDATES = [
         update: agent => {
             if (isBedrock(settings)) return;
             const viewDistance = settings.bot_view_distance || 'far';
-            if (agent.spawned) agent.bot.setSettings({ viewDistance });
+            if (agent.joined) agent.bot.setSettings({ viewDistance });
             else if (agent.bot.settings) agent.bot.settings.viewDistance = viewDistance;
         },
     },
@@ -130,6 +130,8 @@ export class LiveSettings {
         await fresh?.initExamples();
 
         const takeUp = () => {
+            // the action it waited for may have been stopped because the agent is leaving, its modules with it
+            if (agent._exiting) throw new Error(`${agent.name} is leaving`);
             const takeBack = this._change(next, fresh, touches(['modes']));
             this._renewModules(modules, takeBack, touches(['base_profile', 'modes']));
             for (const { update } of updates) update?.(agent);

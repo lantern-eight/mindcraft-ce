@@ -122,7 +122,7 @@ export class ActionManager {
         });
         if (this.executing && !this.waitingToStart && this.resume_func && this.resume_func === this.currentActionFn) {
             await this._stopCurrent();
-            this.agent.bot.emit('idle');
+            if (!this.executing && !this.waitingToStart) this.agent.bot.emit('idle');
         }
         return done;
     }

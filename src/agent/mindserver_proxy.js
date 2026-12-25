@@ -110,7 +110,8 @@ class MindServerProxy {
         });
 
         // settings changed on the page, to be taken up without a restart (live_settings.js): all of them as they are to
-        // be, and the names of those that changed. Answered once they are, or with why they can't be
+        // be, and the names of those that changed. Answered once they are, or with why they can't be. An agent that is
+        // leaving doesn't answer: the MindServer keeps them for its next start
         this.socket.on('apply-settings', async (settings, changed, callback) => {
             try {
                 const live = this.agent?.liveSettings;
@@ -118,7 +119,7 @@ class MindServerProxy {
                 await live.apply(settings, changed);
                 callback?.({ success: true });
             } catch (error) {
-                callback?.({ success: false, error: error.message });
+                if (!this.agent?._exiting) callback?.({ success: false, error: error.message });
             }
         });
 
