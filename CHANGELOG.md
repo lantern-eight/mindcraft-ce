@@ -23,6 +23,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   dearest finished one of its model, and one the provider turned away costs nothing. A model that never gives a price
   still stops a USD limit.
 - **What Gemini spends on thinking is counted.** Its thinking tokens were left out, so its cost read low.
+- **With `speak` on, a bot that talks to named players alone is heard too.** One with `only_chat_with` set never spoke
+  aloud.
 
 ## [3.4.0] - 2026-12-25
 
