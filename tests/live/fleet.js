@@ -597,6 +597,13 @@ const holdSlot = slot => {
 // run goes back in the queue for another machine. Its Java runs go on.
 const DOCKER_DOWN = /Internal Server Error for API route|Cannot connect to the Docker daemon|error during connect/;
 const dockerDown = new Set();
+/** Whether a run in this slot ended at once because its machine's Docker doesn't answer. The machine then takes no more Bedrock runs. */
+function lostToDocker({ machine, edition }, { code, ms, text }, label) {
+    if (edition !== 'bedrock' || code === 0 || ms >= 2 * 60000 || !DOCKER_DOWN.test(text)) return false;
+    if (!dockerDown.has(machine.name)) say(`${machine.name}'s Docker isn't answering; no more Bedrock runs go there this round, and ${label} goes back in the queue`);
+    dockerDown.add(machine.name);
+    return true;
+}
 /** Whether a run's script found its slot taken on its machine, and started nothing. */
 const foundBusy = (code, out) => code === SLOT_BUSY && out.includes('slot busy');
 
@@ -701,11 +708,7 @@ async function runScene(job, slot) {
     const started = Date.now();
     const { code, out } = await onMachine(machine, script, Number(option('scene-minutes', slow ? 120 : 40)) * 60000);
     if (foundBusy(code, out)) return 'busy';
-    if (edition === 'bedrock' && code !== 0 && Date.now() - started < 2 * 60000 && DOCKER_DOWN.test(out)) {
-        if (!dockerDown.has(machine.name)) say(`${machine.name}'s Docker isn't answering; no more Bedrock runs go there this round, and ${job.label} goes back in the queue`);
-        dockerDown.add(machine.name);
-        return null;
-    }
+    if (lostToDocker(slot, { code, ms: Date.now() - started, text: out }, job.label)) return null;
     const minutes = ((Date.now() - started) / 60000).toFixed(1);
     if (neverBegan({ code, out, ms: Date.now() - started })) {
         say(`${machine.name}/${edition}${n} ${job.label} (${job.view}) run ${job.run}: couldn't reach ${machine.name}; the run goes back in the queue`);
@@ -756,6 +759,8 @@ async function run(job, slot) {
     const log = takeLog(out, tag) ?? `left on ${machine.name}: server_data/fleet-logs/${tag}.log`;
     const minutes = ((Date.now() - started) / 60000).toFixed(1);
     if (!trips.length) {
+        // A route's own words are in its log alone.
+        if (lostToDocker(slot, { code, ms: Date.now() - started, text: existsSync(log) ? readFileSync(log, 'utf8') : out }, job.route)) return null;
         if (neverBegan({ code, out, ms: Date.now() - started })) {
             say(`${machine.name}/${edition}${n} ${job.route} run ${job.run}: couldn't reach ${machine.name}; the run goes back in the queue`);
             return null;
