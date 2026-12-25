@@ -5,8 +5,12 @@
 // prismarine-viewer's WorldView keeps track of which chunks and mobs a page has. It is handed the world as drawn
 // blocks (drawn_world.js), and nothing comes back: a page can look, and do nothing to the bot.
 import { EventEmitter, once } from 'node:events';
+import { createReadStream } from 'node:fs';
 import { createServer } from 'node:http';
+import path from 'node:path';
+import { pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { createGzip } from 'node:zlib';
 import express from 'express';
 import { Server } from 'socket.io';
 import { WorldView } from 'prismarine-viewer/viewer/lib/worldView.js';
@@ -30,6 +34,12 @@ export async function startViewServer(bot, { port, code, assets }) {
     const app = express();
     app.get('/', (_request, response) => response.sendFile(PAGE));
     for (const name of ['page', 'worker']) app.get(`/${name}.js`, (_request, response) => response.type('js').send(code[name]));
+    const models = `blocksStates/${assets.name}.json`;
+    app.get(`/${models}`, (_request, response) => {
+        // Packed, it is a fortieth of its size, which a page opened from another computer waits for.
+        response.type('json').set('Content-Encoding', 'gzip');
+        pipeline(createReadStream(path.join(assets.root, models)), createGzip(), response, () => {}); // a page may leave half way
+    });
     app.use(express.static(assets.root, { index: false }));
     app.use(express.static(LIBRARY_FILES, { index: false }));
 

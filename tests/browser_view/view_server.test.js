@@ -52,11 +52,12 @@ async function open(t, bot) {
 
 test('a page is served with its code, its assets, and the library\'s textures of mobs', options, async t => {
     const { server } = await open(t, fakeBot());
-    const get = async file => { const response = await fetch(`http://127.0.0.1:${server.port}/${file}`); return { status: response.status, text: await response.text() }; };
+    const get = async file => { const response = await fetch(`http://127.0.0.1:${server.port}/${file}`); return { status: response.status, packed: response.headers.get('content-encoding'), text: await response.text() }; };
     assert.match((await get('')).text, /<script src="page\.js">/);
     assert.equal((await get('page.js')).text, 'the page');
     assert.equal((await get('worker.js')).text, 'the worker');
-    assert.equal((await get('blocksStates/x.json')).text, '{"stone":{}}');
+    // 19 MB of models for a real version, and under half of one packed.
+    assert.deepEqual(await get('blocksStates/x.json'), { status: 200, packed: 'gzip', text: '{"stone":{}}' });
     assert.equal((await get('textures/1.16.4/entity/pig/pig.png')).status, 200);
     assert.equal((await get('../package.json')).status, 404);
 });
