@@ -135,6 +135,18 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   `!allowBreak`, and typed on the page it was no command. `!allowBreak`, `!allowHunt` and `!protectedAreas` work there
   now. What belongs to one player (a big box, a block built for someone, marking an area) asks for your name in the
   username box.
+- **On Bedrock Edition, one failed craft no longer breaks all crafting.** A craft with a full bag, one stopped partway or
+  one cut short by a death left its ingredients in the crafting grid, and every craft after it failed with "could not
+  place an ingredient into the grid (status 50)" until the bot joined again. The ingredients now come back to the bag, or
+  go on the ground when it is full, and a craft first takes back what an earlier one left. What a craft makes also
+  joins a stack of the same item with space, where each craft took a slot of its own.
+- **On Java Edition, a craft at a table stops at once.** Stopping one held the bot for 20 seconds, and then it said that
+  an event did not fire.
+- **On Java Edition, dying while crafting at a table no longer brings the bot down.** Now and then the craft went on
+  clicking for a table that had closed, without end, until the bot ran out of memory.
+- **A craft with a full bag says there is no room for it.** On Java Edition the bot crafted all the same, threw what it
+  made on the ground and called it a success. It now uses nothing up and says what to do. The slot the ingredients leave
+  empty and a stack of the same item with space count as room.
 
 ## [3.4.0] - 2026-12-25
 

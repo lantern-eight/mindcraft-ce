@@ -68,18 +68,9 @@ index 325be12..ba4e494 100644
 +  }
  }
 diff --git a/node_modules/mineflayer/lib/plugins/inventory.js b/node_modules/mineflayer/lib/plugins/inventory.js
-index 7b4afe8..da89d57 100644
+index e57539a..7daa43d 100644
 --- a/node_modules/mineflayer/lib/plugins/inventory.js
 +++ b/node_modules/mineflayer/lib/plugins/inventory.js
-@@ -1,7 +1,7 @@
- const assert = require('assert')
- const { isDeepStrictEqual } = require('node:util')
- const { Vec3 } = require('vec3')
--const { once, sleep, createDoneTask, createTask, withTimeout } = require('../promise_utils')
-+const { once, sleep, createDoneTask, createTask, withTimeout, onceWithCleanup } = require('../promise_utils')
- const { getPlayerActionIds } = require('../playerActionIds')
- const { toNotchianYaw, toNotchianPitch } = require('../conversions')
- 
 @@ -379,7 +379,8 @@ function inject (bot, { hideErrors }) {
      }
  
