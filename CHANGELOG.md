@@ -13,6 +13,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - **Notes for your bots.** What you write in `.md` files under `bots/notes/` is part of what the bot goes by: a server's
   rules and commands, or what belongs to whom. A folder can be for one server or one bot. `owner_notes: false` leaves them out.
+- **Goals with steps, notes and patience.** In Brain mode a goal can be planned in steps, keep notes on what was learned,
+  and wait for something without costing model calls: a player, an item, day or night, some minutes. One whose items
+  are in the bag is closed by itself. `goal_keeping: false` turns it off.
 
 ### Fixed
 

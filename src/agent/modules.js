@@ -23,6 +23,7 @@ import stuckRecovery from './recovery/index.js';
 import toolCare from './toolcare/index.js';
 import trips from './trips/index.js';
 import ownerNotes from './owner_notes/index.js';
+import goalKeeping from './goal_keeping/index.js';
 import training from './training/index.js';
 
 /**
@@ -52,6 +53,7 @@ export const MODULES = Object.freeze([
     toolCare,
     trips,
     ownerNotes,
+    goalKeeping,
     // Last: it records what the others did.
     training,
 ]);

@@ -482,6 +482,11 @@
         "default": true,
         "description": "Owner's notes: .md files under bots/notes/ are part of what the bot goes by, such as a server's rules and commands, or what belongs to whom. bots/notes/<server>/ is for one server alone, bots/<name>/notes/ for one bot. See docs/brain.md."
     },
+    "goal_keeping": {
+        "type": "boolean",
+        "default": true,
+        "description": "Goal keeping (Brain mode): the Brain can plan a goal in steps, note what it learned, and set a goal aside until something comes (a player, an item, day, night, some minutes). A goal whose items are in the bag is closed without asking a model. See docs/brain.md."
+    },
     "corridors": {
         "type": "boolean",
         "default": true,
