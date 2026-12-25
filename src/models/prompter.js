@@ -12,6 +12,7 @@ import { fileURLToPath } from 'url';
 import { selectAPI, createModel } from './_model_map.js';
 import { prepareToolTurns, sendPreparedToolRequest, supportsNativeTools, compactBuildingInspections } from './_tool_request.js';
 import { callModel } from './model_call.js';
+import { askForUsableReply } from './bad_reply.js';
 import { INSTRUCTIONS, SITUATION } from './points.js';
 import { run } from '../agent/framework/index.js';
 import { Facts } from '../utils/facts.js';
@@ -494,9 +495,18 @@ export class Prompter {
     // with the turn (toolCallMessage).
     // `fresh`: the parts of the prompt's template it sends in the fresh block (layoutRequest), with the stats and
     // inventory; `examples` fills them in.
+    // A model that was offered tools and gives a reply that can't be used is told so and asked again (bad_reply.js).
     async requestTools(messages, prompt, tools = [], response_format = null, model = this.chat_model, role = 'task',
         { fresh = [], examples = null } = {}) {
         const epoch = this.cancelEpoch, roleEpoch = this.roleEpochs.get(role) || 0;
+        const cancelled = () => epoch !== this.cancelEpoch || roleEpoch !== (this.roleEpochs.get(role) || 0);
+        const send = corrections => this.sendToolRequest(corrections.length ? [...messages, ...corrections] : messages,
+            prompt, tools, response_format, model, role, { fresh, examples, cancelled });
+        return tools.length ? await askForUsableReply(send, cancelled) : await send([]);
+    }
+
+    // One native tool request, sent once.
+    async sendToolRequest(messages, prompt, tools, response_format, model, role, { fresh, examples, cancelled }) {
         await this.checkCooldown();
         // What each part of the fresh block read, for whoever watches the call (MODEL_CALL).
         const filled = {};
@@ -505,7 +515,7 @@ export class Prompter {
         // The conversation as the model is given it, before it is reshaped for one provider's API.
         const prepared = await prepareToolTurns(model, requestMessages, {nativeVision: vision.nativeVision, buildingTools: vision.buildingTools,
             maxContextImages: vision.maxContextImages, maxContextBuildingInspections: vision.maxContextBuildingInspections});
-        if (epoch !== this.cancelEpoch || roleEpoch !== (this.roleEpochs.get(role) || 0)) throw new Error('Request cancelled');
+        if (cancelled()) throw new Error('Request cancelled');
         const seconds = this.profile.request_timeout_seconds ?? settings.request_timeout_seconds ?? 120;
         if (!Number.isFinite(seconds) || seconds <= 0) throw new Error('request_timeout_seconds must be positive');
         const controller = new AbortController();

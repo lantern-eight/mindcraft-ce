@@ -169,6 +169,10 @@ Some things to know when reading calls:
   the Task's own requests.
 - A plain completion whose provider failed inside its own code may come back as an apology in the reply text
   rather than as an error. Such a call says `ok`.
+- **A reply that could not be used is a call with `status: "error"` and no `reply`:** an empty one, one cut off at the
+  output limit, or one whose tool call could not be read. `error` says which, and `usage` what it cost. The model is
+  then asked again, at most twice, and that is a call of its own: its `messages` are the failed call's with one more
+  user turn, `[Reply not used] …`, which says what was wrong. The calls after it carry neither.
 - Embedding requests and speech are not recorded.
 
 ## `events.jsonl`

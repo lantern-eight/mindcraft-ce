@@ -15,6 +15,7 @@
 // AsyncLocalStorage), and what the meter reports while that request is out is added to its call.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { isFreshTurn } from '../../models/prompt_layout.js';
+import { isCorrection } from '../../models/bad_reply.js';
 import { codeAgentResponseFormat, executorCodeAgentResponseFormat } from '../agents/responseFormat.js';
 import { DECISION_ADDRESS, hostOf, labelAddress, trainingUseOf } from './provider_rules.js';
 
@@ -232,7 +233,7 @@ export class Traces {
         if (role === 'conversation') return task?.currentStep ? { step: task.currentStep } : null;
         if (role !== 'brain') return null;
         // The Brain's own last turn says what woke it: `<source>: <message>`, then its goals and task.
-        const last = [...(messages || [])].reverse().find(turn => turn.role === 'user' && typeof turn.content === 'string');
+        const last = [...(messages || [])].reverse().find(turn => turn.role === 'user' && typeof turn.content === 'string' && !isCorrection(turn));
         if (!last) return null;
         const colon = last.content.indexOf(': ');
         const source = colon === -1 ? '' : last.content.slice(0, colon);

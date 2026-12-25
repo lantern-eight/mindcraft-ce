@@ -407,6 +407,20 @@ test('a failed request is recorded with how it failed', async t => {
     assert.deepEqual(calls[0].messages, messages);
 });
 
+test('a reply that could not be used is a failed call, and the next one shows what the model was told of it', async t => {
+    const { agent, run } = make(t, { brain: [{ calls: [] }, { calls: [call('b1', 'say', { message: 'Hello.' })] }] });
+    t.mock.method(console, 'warn', () => {});
+    await agent.handleMessage('Player', 'hi');
+    agent.cleanKill('Exiting.', 0);
+    const { calls: [failed, answered] } = run();
+    assert.deepEqual([failed.status, failed.error, failed.reply, failed.usage.completionTokens], ['error', 'Provider returned an empty completion', undefined, 20]);
+    assert.equal(answered.status, 'ok');
+    assert.deepEqual(answered.messages.slice(0, -1), failed.messages);
+    assert.match(answered.messages.at(-1).content, /^\[Reply not used\] .*was empty/);
+    assert.deepEqual([failed.ctx.wake, answered.ctx.wake], ['player_message', 'player_message'], 'the correction is not what woke the Brain');
+    assert.equal(answered.retryOf, undefined, 'it is not the very same request');
+});
+
 test('the same request sent again says which call it repeats', async t => {
     const { prompter, model, run } = make(t, { task: [new Error('overloaded'), { text: 'Hello.' }] });
     const messages = [{ role: 'user', content: 'Player: hi' }];

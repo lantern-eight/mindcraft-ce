@@ -5,6 +5,8 @@ import { defaultClaudeMaxTokens } from './claude_limits.js';
 import { readFile, stat } from 'node:fs/promises';
 import { parseBuildingSnapshot, buildingSnapshotSummary } from '../agent/building_inspections.js';
 import { extractQwenFinalAnswer } from './gpt_utils.js';
+import { cutOffReply, emptyReply, unreadableCall } from './bad_reply.js';
+import { withoutThinking } from './thinking.js';
 
 const defaults = {
     openai: 'gpt-5.4-mini', anthropic: 'claude-sonnet-4-6', google: 'gemini-3.5-flash',
@@ -14,26 +16,36 @@ const defaults = {
     novita: 'meta-llama/llama-4-scout-17b-16e-instruct', vllm: 'deepseek-ai/DeepSeek-R1-Distill-Qwen-32B',
 };
 
+// A tool call's arguments as an object. Providers write them as JSON text or hand them over parsed, and some leave
+// them blank for a tool that takes none.
+function readArguments(name, given) {
+    let read = given ?? {};
+    if (typeof read === 'string') {
+        try { read = read.trim() ? JSON.parse(read) : {}; }
+        catch (error) { throw unreadableCall(`the arguments of ${name} were not valid JSON (${error.message})`); }
+    }
+    if (!read || typeof read !== 'object' || Array.isArray(read)) throw unreadableCall(`the arguments of ${name} were not a JSON object`);
+    return read;
+}
+
 export function normalizeToolResponse(text, calls = []) {
     if (text != null && typeof text !== 'string') throw new Error('Provider returned non-text completion content');
     // OpenAI-compatible providers may send "tool_calls": null for a plain text answer.
     calls ??= [];
     if (!Array.isArray(calls)) throw new Error('Provider returned an invalid tool call list');
-    const normalized = calls.map(call => ({
-        ...call, id: call.id || randomUUID(), name: call.name || call.function?.name,
-        arguments: typeof (call.arguments ?? call.function?.arguments) === 'string'
-            ? JSON.parse(call.arguments ?? call.function.arguments)
-            : (call.arguments ?? call.function?.arguments ?? call.args ?? {}),
-    }));
+    const normalized = calls.map(call => {
+        const name = call.name || call.function?.name;
+        if (typeof name !== 'string' || !name.trim()) throw unreadableCall('a tool call had no name');
+        return { ...call, id: call.id || randomUUID(), name, arguments: readArguments(name, call.arguments ?? call.function?.arguments ?? call.args) };
+    });
     const ids = new Set();
     for (const call of normalized) {
-        if (typeof call.name !== 'string' || !call.name.trim() || typeof call.id !== 'string' ||
-            !call.arguments || typeof call.arguments !== 'object' || Array.isArray(call.arguments))
-            throw new Error('Provider returned a malformed tool call');
-        if (ids.has(call.id)) throw new Error('Provider returned duplicate tool call IDs');
+        if (typeof call.id !== 'string') throw unreadableCall(`the ID of ${call.name} was not text`);
+        if (ids.has(call.id)) throw unreadableCall('two tool calls had the same ID');
         ids.add(call.id);
     }
-    if (!text?.trim() && !normalized.length) throw new Error('Provider returned an empty completion');
+    // A model that only thought has not answered.
+    if (!normalized.length && !withoutThinking(text ?? '').trim()) throw emptyReply();
     return [text || '', normalized];
 }
 
@@ -179,7 +191,7 @@ export async function sendPreparedToolRequest(provider, { model, params, history
         };
         // Cache markers (prompt_cache.js). The closing turn and the fresh block are sent once only.
         const response = await provider.anthropic.messages.create(markForCache(body, { uncachedTail: closed ? 1 : 0 }), {signal});
-        if (response.stop_reason === 'max_tokens') throw new Error('Tool response was truncated; increase the output token limit');
+        if (response.stop_reason === 'max_tokens') throw cutOffReply();
         if (response.stop_reason === 'refusal')
             throw new Error(`Provider declined completion${response.stop_details?.category ? `: ${response.stop_details.category}` : ''}`);
         if (!Array.isArray(response.content)) throw new Error('Provider returned no completion');
@@ -200,7 +212,9 @@ export async function sendPreparedToolRequest(provider, { model, params, history
             ...(tools.length ? { tools: [{ functionDeclarations: tools.map(t => ({ name: t.function.name, description: t.function.description, parametersJsonSchema: t.function.parameters })) }] } : {}),
         } });
         const reason = response.candidates?.[0]?.finishReason;
-        if (reason === 'MAX_TOKENS') throw new Error('Tool response was truncated; increase the output token limit');
+        if (reason === 'MAX_TOKENS') throw cutOffReply();
+        if (['MALFORMED_FUNCTION_CALL', 'UNEXPECTED_TOOL_CALL'].includes(reason))
+            throw unreadableCall(response.candidates[0].finishMessage || 'a tool call was malformed, or named a tool that is not offered');
         if (response.promptFeedback?.blockReason || (reason && !['STOP','FINISH_REASON_UNSPECIFIED'].includes(reason)))
             throw new Error(`Provider blocked completion: ${response.promptFeedback?.blockReason || reason}`);
         return normalizeToolResponse(response.text, (response.functionCalls || []).map(call => ({ ...call, provider_content: response.candidates?.[0]?.content?.parts })));
@@ -219,7 +233,7 @@ export async function sendPreparedToolRequest(provider, { model, params, history
             return { ...turn, tool_calls: turn.tool_calls.map(call => ({ ...call, function: { ...call.function, arguments: JSON.parse(call.function.arguments) } })) };
         }), ...(responseFormat ? { format: responseFormat.json_schema.schema } : {}) }, {signal});
         if (!response.message) throw new Error(`Provider returned no completion${response.error ? `: ${response.error}` : ''}`);
-        if (response.done_reason === 'length') throw new Error('Tool response was truncated; increase the output token limit');
+        if (response.done_reason === 'length') throw cutOffReply();
         return normalizeToolResponse(response.message.content, response.message.tool_calls);
     }
     let response;
@@ -234,7 +248,7 @@ export async function sendPreparedToolRequest(provider, { model, params, history
     else throw new Error(`Native tool calling is not supported for provider '${provider.constructor.prefix}'. Disable use_function_calling or select a supported provider.`);
     const choice = response.choices?.[0];
     if (!choice?.message) throw new Error('Provider returned no completion');
-    if (choice.finish_reason === 'length') throw new Error('Tool response was truncated; increase the output token limit');
+    if (choice.finish_reason === 'length') throw cutOffReply();
     if (choice.message.refusal) throw new Error(`Provider declined completion: ${choice.message.refusal}`);
     // Qwen can leave its reasoning in <think> tags inside the content. Those tags are not an answer and
     // must not reach the command parser, so the content is reduced to the final answer first. The separate

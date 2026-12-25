@@ -14,9 +14,15 @@ Player-entered `!commands(...)` work in either mode.
 
 Native requests support OpenAI-compatible chat-completion clients, Claude,
 Gemini, Ollama/Cloud, Andy and Hugging Face chat completion. The model must
-support tools. Unsupported providers, empty/truncated replies and invalid
-arguments fail explicitly. Model prose is never executed as a native call.
+support tools. A provider that can't fails explicitly. Model prose is never executed as a native call.
 Signed Claude/Gemini content and tool-call IDs survive subsequent turns.
+
+**A reply that can't be used does not end the job.** When one is empty, cut off at the output limit, or has a tool
+call that can't be read (no name, arguments that are not JSON), the model is told so in one line and asked again, at
+most twice in a row; after that the request fails. The line is sent after the conversation for that request alone, and
+neither it nor the unusable reply is kept in the conversation. A refusal, a wrong key, a model that doesn't exist, a
+usage limit and a cancelled request are not asked again. A bad argument in a call that can be read is no failed reply:
+the tool answers with what is wrong.
 
 Tools use the existing command registry and implementations. Types, required
 arguments, numeric ranges, block/item names, blocked actions and coding flags
