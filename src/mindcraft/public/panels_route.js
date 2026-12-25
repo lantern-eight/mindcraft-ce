@@ -7,6 +7,9 @@
 const routes = Object.create(null); // name -> { route, key }: the last route told, and its text to compare by
 const routeOf = n => routes[n]?.route ?? null;
 
+/** Whether a route goes all the way. The pathfinder's others hold the first part, found so far or before its time ran out. */
+function isWhole(route) { return route.status === 'success'; }
+
 /** Where a spot is shown on a canvas `side` pixels wide: where it is, or at the edge on the straight line there from `from`. */
 function ontoMap(from, to, side) {
     let part = 1;
@@ -29,13 +32,13 @@ function goalMark(pen, [x, y], inside, dpr) {
     pen.fillStyle = '#5fd0ff'; pen.fill();
 }
 
-/** A layer of the map (MAP_LAYERS): the line still to walk, dashed while its end is still being looked for. */
+/** A layer of the map (MAP_LAYERS): the line still to walk, dashed when it is only the first part of the way. */
 function drawRoute(pen, { n, picture, at, dpr }) {
     const route = routeOf(n);
     if (!route) return;
     const middle = (x, z) => at(x + 0.5, z + 0.5);
     pen.lineJoin = pen.lineCap = 'round';
-    pen.setLineDash(route.status === 'partial' ? [6 * dpr, 5 * dpr] : []);
+    pen.setLineDash(isWhole(route) ? [] : [6 * dpr, 5 * dpr]);
     for (const [style, wide] of [['rgba(0,0,0,0.6)', 5], ['#5fd0ff', 2.5]]) {
         pen.strokeStyle = style; pen.lineWidth = wide * dpr;
         pen.beginPath();
@@ -52,8 +55,8 @@ function drawRoute(pen, { n, picture, at, dpr }) {
 /** A route in a few words. */
 function routeWords(route) {
     if (!route) return 'not walking';
-    const { status, steps, digs, places, goal } = route;
-    const partly = status === 'partial'; // the steps found so far do not reach the goal
+    const { steps, digs, places, goal } = route;
+    const partly = !isWhole(route);
     const where = goal ? ` ${partly ? 'toward' : 'to'} ${[goal.x, goal.y, goal.z].filter(part => part !== null).join(', ')}` : '';
     return [`${steps} step${steps === 1 ? '' : 's'}${partly ? ' so far' : ''}${where}`, digs ? `digs ${digs}` : '', places ? `places ${places}` : ''].filter(Boolean).join(' · ');
 }
@@ -71,8 +74,15 @@ function onRoutes(states) {
     }
 }
 
+/** A bot that is out of the game tells of no more states, and walks nowhere. */
+function onRouteAgents(agents) {
+    const gone = agents.filter(({ in_game }) => !in_game);
+    if (gone.length) onRoutes(Object.fromEntries(gone.map(({ name }) => [name, { answers: { planned_route: null } }])));
+}
+
 /** Called by startPanels. */
 function startRoutes() {
     MAP_LAYERS.push(drawRoute);
     socket.on('state-update', onRoutes);
+    socket.on('agents-status', onRouteAgents);
 }
