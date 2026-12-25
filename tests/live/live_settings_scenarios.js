@@ -16,7 +16,7 @@
 import { rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
-import { fairPlaySettings } from '../helpers/live_view.js';
+import { fairPlaySettings, LIVE_VIEW } from '../helpers/live_view.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { startAgent, joinWitness } from '../helpers/whole_agent.js';
 
@@ -165,7 +165,7 @@ try {
     await scenario('a change does not wait for an endless follow, which goes on after it', async () => {
         await stage.cmd(`tp ${witness.name} 8.5 ${G} 0.5`);
         await delay(1500);
-        await run('lookAround'); // through a player's screen it knows of the player once it has seen them
+        if (LIVE_VIEW === 'narrow') await run('lookAround'); // through a player's screen it knows of the player once it has seen them
         let ended = null;
         void agent.ask('run-command', NAME, { name: 'followPlayer', params: { player_name: witness.name, follow_dist: 2 } }).then(({ result, error }) => { ended = error ?? result; }, () => {});
         await waitFor(() => Math.hypot(at().x - 8.5, at().z - 0.5) < 4, 20000, () => `it is at ${JSON.stringify(at())}, and the follow says ${ended}`);
