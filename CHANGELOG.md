@@ -27,6 +27,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   joins a stack of the same item with space, where each craft took a slot of its own.
 - **On Java Edition, a craft at a table stops at once.** Stopping one held the bot for 20 seconds, and then it said that
   an event did not fire.
+- **On Java Edition, dying while crafting at a table no longer brings the bot down.** Now and then the craft went on
+  clicking for a table that had closed, without end, until the bot ran out of memory.
 
 ## [3.4.0] - 2026-12-25
 
