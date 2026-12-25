@@ -2,7 +2,7 @@
 // PAGE_REQUESTS (src/agent/page/points.js): what the MindServer page may ask of a bot is what its modules answer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PAGE_REQUESTS, answerPage, pageRequestsOf } from '../../src/agent/page/points.js';
+import { PAGE_REQUESTS, answerPage, pageStateOf } from '../../src/agent/page/points.js';
 import { attach } from '../helpers/attach.js';
 import { pageServer } from '../helpers/page_server.js';
 
@@ -13,7 +13,8 @@ test('a module answers a request, and one that throws says why', async () => {
         ctx.register(PAGE_REQUESTS, { name: 'add', answer: async (who, { a, b }) => { if (b === undefined) throw new Error('Two numbers.'); return `${who.name}: ${a + b}`; } });
         assert.throws(() => ctx.register(PAGE_REQUESTS, { name: 'add', answer() {} }), /already/);
     });
-    assert.deepEqual(pageRequestsOf(agent), ['add']);
+    attach(agent, ctx => ctx.register(PAGE_REQUESTS, { name: 'mood', answer() {}, state: who => `${who.name} is well` }));
+    assert.deepEqual(pageStateOf(agent), { add: null, mood: 'Andy is well' });
     assert.deepEqual(await answerPage(agent, 'add', { a: 1, b: 2 }), { result: 'Andy: 3' });
     assert.deepEqual(await answerPage(agent, 'add'), { error: 'Two numbers.' });
     assert.deepEqual(await answerPage(null, 'add'), { error: 'This bot has no answer to that.' });

@@ -5,20 +5,21 @@ import { defineRegistry, kernelOf } from '../framework/index.js';
 const added = new WeakMap(); // kernel -> its requests by name
 
 /**
- * The requests the page can make: `ctx.register(PAGE_REQUESTS, { name, answer })`. `answer(agent, args)` is called with
+ * The requests the page can make: `ctx.register(PAGE_REQUESTS, { name, answer, state })`. `answer(agent, args)` is called with
  * whatever the page sent, which it checks, and answers (or promises) data for the page; what it throws is told
- * there as the reason. Whoever may use the page may ask, and nobody else.
+ * there as the reason. Whoever may use the page may ask, and nobody else. `state(agent)`, when there is something to
+ * show without being asked, answers small plain data that goes with the bot's state every second a page is open.
  *
  * The page asks with `ask-bot` (src/mindcraft/mindserver.js), and is told in the bot's state which requests there are,
  * so it shows a section only for a module that is on.
  */
 export const PAGE_REQUESTS = defineRegistry({
     name: 'page_requests', about: 'What the MindServer page may ask of the bot',
-    put({ kernel, by }, { name, answer }) {
+    put({ kernel }, { name, answer, state = null }) {
         if (typeof answer !== 'function') throw new TypeError(`The page's request ${name} needs an answer function`);
         const requests = added.get(kernel) ?? new Map();
         if (requests.has(name)) throw new Error(`The page has a request named ${name} already`);
-        requests.set(name, { answer, by });
+        requests.set(name, { answer, state });
         added.set(kernel, requests);
         return () => requests.delete(name);
     },
@@ -26,8 +27,8 @@ export const PAGE_REQUESTS = defineRegistry({
 
 const requestsOf = agent => added.get(kernelOf(agent)) ?? new Map();
 
-/** The names of the requests this agent answers. */
-export const pageRequestsOf = agent => [...requestsOf(agent).keys()];
+/** The requests this agent answers, by name, each with what it has to show now (null when nothing). */
+export const pageStateOf = agent => Object.fromEntries([...requestsOf(agent)].map(([name, { state }]) => [name, state?.(agent) ?? null]));
 
 /**
  * Answers one request of the page's.

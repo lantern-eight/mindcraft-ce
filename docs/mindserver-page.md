@@ -20,6 +20,23 @@ The MindServer keeps the last 400 lines of each bot in memory, so they are there
 after the bot has stopped. They go when Mindcraft is closed. API keys never show in them. The setting `live_log`
 (on by default) turns it off for a bot.
 
+### Looking at each tool call before it is made
+
+**Ask me before each tool call**, at the top of the section, makes the bot's models wait for you. Each call then shows
+at the top of the card:
+
+- **Run** carries it out.
+- **Skip** doesn't, and tells the bot not to try it again.
+- **Change…** lets you edit what the call is given before it runs. The bot is told what you changed.
+- **Tell it…** gives the bot your words in place of a result: "not that hill, the one behind the house".
+
+Only what the models ask for waits, the Brain's jobs and goals included. The bot's reflexes go on, so it still eats,
+fights back and keeps out of lava. A stop, or a new job in the place of the one the call belongs to, ends the wait, and
+the call is not made. When no page has been open for 15 seconds, calls stop waiting and are carried out. The switch
+goes back to `pause_before_tools` in the bot's settings (off by default) when the bot restarts.
+
+### Marking a call good or bad
+
 While the run is recorded ([training traces](training-traces.md), on by default) each call has a thumb up and a thumb
 down. What you give is written beside the trace, for teaching or scoring a model later. The bot is not told.
 

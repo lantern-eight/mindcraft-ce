@@ -59,3 +59,15 @@
 .log-output summary { color: var(--muted); cursor: pointer; font-size: 12px; }
 .log-output pre { margin: 4px 0 0; padding: 6px 8px; max-height: 260px; overflow: auto; background: var(--bg); border-radius: 6px; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .line { flex-wrap: wrap; gap: 0 8px; } .line-at { width: 100%; line-height: 14px; } .thumb { opacity: 0.7; padding: 4px 6px; } }
+
+/* a tool call that waits for the person at the page */
+.pause-switch { display: flex; align-items: center; gap: 8px; padding: 2px 0 6px; color: var(--muted); cursor: pointer; }
+.pause-switch[hidden], .held[hidden], .held form[hidden] { display: none; }
+.held { margin: 4px 8px 0; padding: 8px 10px; background: var(--panel-2); border: 1px solid var(--amber); border-radius: 6px; font-size: 13px; }
+.held-call { overflow-wrap: anywhere; }
+.held-call b { color: var(--blue); }
+.held-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.held form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; justify-content: flex-end; }
+.held textarea { min-height: 90px; }
+.held input { flex: 1 1 160px; }
+.agent.asks { border-color: var(--amber); }

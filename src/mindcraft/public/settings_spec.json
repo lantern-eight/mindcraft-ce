@@ -368,6 +368,11 @@
         "description": "Live log: the bot's card shows what it does as it happens: the tools its models call and what came of them, what was said to it and what it said. See docs/mindserver-page.md",
         "default": true
     },
+    "pause_before_tools": {
+        "type": "boolean",
+        "description": "Start with the pause before each tool call on: each call waits for you to run, skip or change it on the bot's card, while the page is open. The switch is in the card's Activity section",
+        "default": false
+    },
     "training": {
         "type": "object",
         "default": {

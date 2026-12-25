@@ -20,7 +20,7 @@ const ALL_OFF = { fair_play: 'off', world_memory: false, corridors: false, chest
 
 test('the modules are listed in the order they are set up in', () => {
     assert.deepEqual(MODULES.map(module => module.name), ['self_prompting', 'vision', 'tick_reflexes', 'world_memory', 'fair_play', 'routing',
-        'chest_sorting', 'threat_reflexes', 'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'live_log', 'training']);
+        'chest_sorting', 'threat_reflexes', 'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'page_controls', 'live_log', 'training']);
     for (const module of MODULES) assert.ok(Object.isFrozen(module) && module.about, `${module.name} is a checked manifest that says what it does`);
 });
 
@@ -29,7 +29,7 @@ test('each of the fork\'s modules is off until its setting turns it on, and Mind
     const inOrder = names => names.sort((a, b) => MODULES.findIndex(m => m.name === a) - MODULES.findIndex(m => m.name === b));
     // Self-prompting and the tick reflexes are Mindcraft-CE's own, on as they always were. Routing is always set
     // up: it routes long walks over the map whenever the map is on.
-    const always = ['self_prompting', 'tick_reflexes', 'routing'];
+    const always = ['self_prompting', 'tick_reflexes', 'routing', 'page_controls'];
     assert.deepEqual(on(ALL_OFF), always);
     assert.deepEqual(on({}), always);
     for (const key of ['world_memory', 'chest_sorting', 'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'live_log'])
@@ -67,7 +67,7 @@ test('starting the modules gives the agent a kernel, found from the agent and it
     } }], { config: { ...ALL_OFF, world_id: 'home' } });
     assert.equal(kernelOf(agent), kernel);
     assert.equal(kernelOf(bot), kernel);
-    assert.deepEqual(kernel.modules.filter(module => module.on).map(module => module.name), ['self_prompting', 'tick_reflexes', 'routing', 'watch']);
+    assert.deepEqual(kernel.modules.filter(module => module.on).map(module => module.name), ['self_prompting', 'tick_reflexes', 'routing', 'page_controls', 'watch']);
     bot.emit('inject_allowed');
     bot.emit('spawn');
     assert.deepEqual(seen, [['setup', 'andy'], 'plugins', 'world:home/overworld']);

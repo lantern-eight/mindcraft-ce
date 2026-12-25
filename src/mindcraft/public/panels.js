@@ -14,7 +14,7 @@ const isPanelOpen = (n, key) => panelOpen[key]?.[n] === true;
 /** The sections, in the order they are on a card: what each holds at first (`html`), and what opening it does (`open`). */
 const PANELS = {
     goals: { title: 'Goals', icon: 'target' },
-    log: { title: 'Activity', icon: 'clock', html: () => logBox(), open: n => loadLog(n) },
+    log: { title: 'Activity', icon: 'clock', html: n => logBox(n), open: n => loadLog(n) },
 };
 
 /** One section of a card, folded unless it was opened: its title, a few words beside it, and what is in it. */
@@ -32,7 +32,7 @@ function panelSection(n, key) {
 
 /** This file's sections of an agent's card. */
 function panelSections(agent) {
-    return Object.keys(PANELS).map(key => panelSection(agent.name, key)).join('');
+    return `<div class="held" data-part="held" hidden></div>` + Object.keys(PANELS).map(key => panelSection(agent.name, key)).join('');
 }
 
 function togglePanel(n, key) {
@@ -109,7 +109,9 @@ const botLines = Object.create(null); // name -> its lines by id, once they were
 const MAX_BOT_LINES = 400;
 const botRuns = Object.create(null); // name -> what the ids of the lines since its last start begin with
 
-const logBox = () => `<div class="log" data-part="logLines"><span class="none">loading…</span></div>
+const logBox = (n) => `<label class="pause-switch" data-part="pauseSwitch" title="Each tool call the bot's models make waits for you to run it, skip it or change it, while this page is open. Its reflexes go on." hidden>
+        <span class="switch"><input type="checkbox" data-part="pauseBox" onchange='setPause(${esc(JSON.stringify(n))}, this)'><span></span></span>Ask me before each tool call</label>
+    <div class="log" data-part="logLines"><span class="none">loading…</span></div>
     <details class="log-output"><summary>What its process printed last (output.log)</summary><pre data-part="logOutput"></pre></details>`;
 
 /** A call's arguments in short: `distance: 3, name: "iron_ore"`. */
@@ -215,12 +217,78 @@ function loadLog(n) {
     });
 }
 
+// ---- the pause before a tool call ----
+// With it on, a call of the bot's models waits (src/agent/page/pause.js), and what to do with it is asked at the top of
+// the card's sections, whichever of them are open.
+
+function setPause(n, box) {
+    socket.emit('ask-bot', n, 'tool_pause', { on: box.checked }, res => {
+        if (res?.error) box.checked = !box.checked;
+        else drawPause(n, res.result);
+    });
+}
+
+/** Asks about the oldest call that waits. It is drawn once for each call, so what is being typed stays. */
+function drawPause(n, pause) {
+    const box = agentEl(n, 'held'), label = agentEl(n, 'pauseSwitch'), input = agentEl(n, 'pauseBox');
+    if (label) label.hidden = !pause;
+    if (input && document.activeElement !== input) input.checked = !!pause?.on;
+    if (!box) return;
+    const call = pause?.waiting?.[0] ?? null;
+    box.closest('.agent')?.classList.toggle('asks', !!call);
+    if (box.dataset.call === (call?.id ?? '')) return;
+    box.dataset.call = call?.id ?? '';
+    box.hidden = !call;
+    box.innerHTML = call ? heldHTML(n, call) : '';
+}
+
+function heldHTML(n, call) {
+    const q = esc(JSON.stringify(n)), id = esc(JSON.stringify(call.id));
+    const who = call.by === 'brain' ? `${n}'s Brain` : n;
+    return `<div class="held-call">${esc(who)} wants to use <b>${esc(call.name)}</b> <span class="line-args">${esc(argumentsText(call.arguments))}</span></div>
+        <div class="held-actions">
+            <button class="primary" onclick='answerHeld(${q}, ${id}, "run")'>Run</button>
+            <button onclick='answerHeld(${q}, ${id}, "skip")' title="It is not carried out, and the bot is told so">Skip</button>
+            <button class="quiet" onclick='openHeld(${q}, "heldArguments")' title="Change what the call is given, then run it">Change…</button>
+            <button class="quiet" onclick='openHeld(${q}, "heldWords")' title="It is not carried out: the bot reads your words instead">Tell it…</button>
+        </div>
+        <form data-part="heldArguments" hidden onsubmit='event.preventDefault(); answerHeld(${q}, ${id}, "run", true)'>
+            <textarea spellcheck="false" aria-label="What the call is given, as JSON">${esc(JSON.stringify(call.arguments, null, 2))}</textarea><button class="primary">Run with this</button></form>
+        <form data-part="heldWords" hidden onsubmit='event.preventDefault(); answerHeld(${q}, ${id}, "tell")'>
+            <input type="text" placeholder="Do this instead…" autocomplete="off" aria-label="What to tell the bot"><button class="primary">Tell it</button></form>
+        <p class="warn" data-part="heldError"></p>`;
+}
+
+/** Opens one of the two small forms under the buttons, and closes the other. */
+function openHeld(n, part) {
+    for (const other of ['heldArguments', 'heldWords']) {
+        const form = agentEl(n, other);
+        if (form) form.hidden = other !== part || !form.hidden;
+    }
+    agentEl(n, part)?.querySelector('textarea, input')?.focus();
+}
+
+function answerHeld(n, id, what, changed = false) {
+    const failed = text => { const el = agentEl(n, 'heldError'); if (el) el.textContent = text; };
+    const answer = { id, do: what };
+    if (what === 'tell') answer.words = agentEl(n, 'heldWords').querySelector('input').value;
+    if (changed) {
+        try { answer.arguments = JSON.parse(agentEl(n, 'heldArguments').querySelector('textarea').value); }
+        catch (error) { return failed(`Not valid JSON: ${error.message}`); }
+    }
+    socket.emit('ask-bot', n, 'tool_pause', answer, res => {
+        if (res?.error) failed(res.error);
+        else drawPause(n, res.result);
+    });
+}
+
 // ---- start ----
 
 function onPanelState(states) {
     for (const [n, state] of Object.entries(states || {})) {
         if (!state || state.error) continue;
         drawGoals(n, state);
+        drawPause(n, state.answers?.tool_pause);
     }
 }
 

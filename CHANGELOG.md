@@ -18,6 +18,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   `live_log: false` turns it off.
 - **Thumbs up or down on a tool call.** In the Activity section, while the run is recorded, a call can be marked good or
   bad. The mark goes into the run's training trace.
+- **A pause before each tool call.** With "Ask me before each tool call" on in a bot's Activity section, each call its
+  models make waits for you to run it, skip it, change what it is given, or tell the bot something instead. Its reflexes
+  go on. Off unless you switch it on, or set `pause_before_tools`.
 
 ### Changed
 
