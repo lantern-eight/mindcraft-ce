@@ -477,6 +477,16 @@
         "default": true,
         "description": "Trips: adds !goToXZ (a place on the map by x and z alone, ending on the ground there) and !goToXYZ, which both say how the trip may get there: on foot only, digging but placing nothing, building but digging nothing, or any. Every walk of the trip plans that way. Works with fair play on or off. See docs/trips.md."
     },
+    "bag_changes": {
+        "type": "boolean",
+        "default": true,
+        "description": "Bag changes: under an action's result the model reads what that action changed in the bag, as in [Bag: +3 raw_iron, -1 coal], or that nothing did. See docs/tool-results.md."
+    },
+    "failure_log": {
+        "type": "boolean",
+        "default": true,
+        "description": "Failure log: counts what the bot fails at (the tool, why, and the item or block), and which failures ended a job, in bots/<name>/failures.json, for you to read with npm run failures. No model is told of it or asked. See docs/failure-log.md."
+    },
     "owner_notes": {
         "type": "boolean",
         "default": true,

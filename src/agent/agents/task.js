@@ -20,8 +20,8 @@ const controls = [
 ];
 
 export class TaskAgent {
-    // events: where the Task tells how each tool call ended (`tool_end`) and of a reply it did not use
-    // (`reply_dropped`): the agent system's (system.js).
+    // events: where the Task tells how each tool call ended (`tool_end`), of a reply it did not use
+    // (`reply_dropped`) and of work it ended for getting nowhere (`stalled`): the agent system's (system.js).
     constructor(agent, messageQueue, {events=null}={}) {
         this.agent=agent;this.messageQueue=messageQueue;this.events=events;this.is_running=false;this.cancelJob=false;
         this.currentTaskDescription=null;this.currentStep=0;this.allowedTools=null;this.lastResults=[];
@@ -53,7 +53,7 @@ export class TaskAgent {
         if(!Number.isSafeInteger(callLimit)||callLimit<1||!Number.isSafeInteger(batchLimit)||batchLimit<1) throw new Error('Tool call limits must be positive integers');
         const wasRunning=this.is_running;
         this.is_running=true;
-        const stallGuard=new ToolStallGuard(this.agent);
+        const stallGuard=new ToolStallGuard(this.agent,{isAction:name=>isToolAction(this.agent,name)});
         let attemptProgressed=false;
         let narrator;
         try {
@@ -148,7 +148,7 @@ export class TaskAgent {
                     if(!control) {
                         const verdict=stallGuard.record(call,result,ownContent);
                         if(verdict.progressed) {attemptProgressed=true;loopWarning=null;}
-                        else if(verdict.warning&&!loopWarning) loopWarning=verdict.warning;
+                        if(verdict.warning&&!loopWarning) loopWarning=verdict.warning;
                         if(verdict.stalled) {stalled=true;stallKind=stallKind||verdict.stallKind;}
                     }
                     history.push({role:'tool',name:call.name,tool_call_id:call.id,content,
@@ -164,10 +164,13 @@ export class TaskAgent {
                 await this.agent.history?.save();
                 if(handoff) return {...handoff,steps:step,usedTool,progressed:attemptProgressed};
                 if(stalled) {
+                    this.events?.tell('stalled',{kind:stallKind||'stalled',blocker:stallGuard.lastFailure});
                     const message=stallKind==='no_progress'
                         ?"I'm not making progress with this approach. Could you give me a smaller next step?"
                         :"I'm stuck repeating the same step without making progress. Could you give me a smaller next step?";
-                    return {chat_response:message,steps:step,work_done:false,blocked:true,stalled:true,stallKind:stallKind||'stalled',progressed:attemptProgressed,usedTool};
+                    return {chat_response:message,steps:step,work_done:false,blocked:true,stalled:true,stallKind:stallKind||'stalled',
+                        // Why, in the last failure's own words: for the Brain. The player is told in plain ones.
+                        ...(stallGuard.lastFailure?{blocker:stallGuard.lastFailure}:{}),progressed:attemptProgressed,usedTool};
                 }
                 if(executed>=callLimit) return {chat_response:"I'm having trouble finishing this. Could you give me a smaller next step?",steps:step,work_done:false,usedTool,progressed:attemptProgressed};
                 if(!calls.length) {

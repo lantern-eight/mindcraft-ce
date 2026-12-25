@@ -29,8 +29,9 @@ const near = (a,b) => {
 // on changes; `interrupt` ({ what }) when work is stopped from outside the Brain; `brain_tool` ({ call, result })
 // when a Brain tool's result goes back to the Brain; `goal` ({ op, name, target, verified, error }) from the
 // goals; and from the Task and here, `tool_end` ({ call, result, ms }) when a tool's result goes into the
-// conversation and `reply_dropped` ({ role, reason }) when a model's reply came back to work that was stopped
-// or replaced meanwhile, and is not used.
+// conversation, `stalled` ({ kind, blocker }) when the Task ends work that got nowhere, with the last failure's words,
+// and `reply_dropped` ({ role, reason }) when a model's reply came back to work that was stopped or replaced
+// meanwhile, and is not used.
 export class AgentSystem {
     constructor(agent,{now=Date.now}={}) {
         this.events=new Facts();

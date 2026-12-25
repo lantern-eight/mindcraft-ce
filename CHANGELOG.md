@@ -20,9 +20,32 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   recipes. `brain_lookups: false` turns it off.
 - **A model is told what is worth acting on:** a bag nearly full, little food, night about to fall, a tool about to break,
   how far home is. `situation: false` leaves it out.
+- **The model reads what each action changed in the bag.** Under an action's result it finds a line such as
+  `[Bag: +3 raw_iron, -1 coal]`, or that nothing changed when the action failed or was meant to bring something.
+  `bag_changes: false` leaves it out ([docs](docs/tool-results.md)).
+- **See what your bots fail at.** Failures are counted by tool, reason and item in a file on your own disk, and
+  `npm run failures` ranks them over all your bots, what ended the most jobs first. No model is told of it or asked.
+  `failure_log: false` keeps no count ([docs](docs/failure-log.md)).
+- **The bot can look up what an item is good for.** `!getItemUses("coal")` answers what it is crafted into, what a
+  furnace makes of it and how much it smelts as fuel, from the recipes of the game in play.
+
+### Changed
+
+- **A crafting plan goes on through the furnace.** For something of iron, `!getCraftingPlan` said that iron ingots were
+  missing. It now says what to smelt for them, and what the bot has of it.
+- **`!searchWiki` finds the page, and reads out only what was asked.** It needed a page's exact name and handed the model
+  the whole page, however long. It now finds the page named in the question ("creeper drops"), or searches for one, and
+  gives its introduction and the sections on what was asked, at most 2,500 characters. A wiki that does not answer within
+  eight seconds is said to be out of reach.
 
 ### Fixed
 
+- **A job stops trying what can't work.** A call that failed in the same words was tried again and again when the bot
+  had moved a step in between. The model is now warned at the second such failure, and at the third the job ends as
+  blocked, with the tool's own words told to the Brain. A walk or a dig that gets further each time goes on.
+- **A tool the model writes gets a real second try.** When the code for `generateAugment` failed, the model was asked
+  again without being told what was wrong. It is told now, and so is the model that asked for the tool.
+- **`generateAugment` no longer says that the tool it makes is saved.** The tool is there until the bot restarts.
 - **A bot in Brain mode goes on after it dies.** A death ended its job and nothing asked it what to do next, so it
   stood where it came back until someone spoke to it. It is now told what happened once it is back, with the job that
   was cut short, and decides. Deaths one after another make one such moment, and work a player stopped stays stopped.

@@ -219,6 +219,20 @@
       "order": 89
     },
     {
+      "source": "tool-results.md",
+      "target": "tool-results.md",
+      "title": "Tool results",
+      "description": "What the model is told after each action.",
+      "order": 96
+    },
+    {
+      "source": "failure-log.md",
+      "target": "failure-log.md",
+      "title": "Failure log",
+      "description": "What your bots fail at most, counted and ranked.",
+      "order": 97
+    },
+    {
       "source": "andy.md",
       "target": "andy-models.md",
       "title": "Andy models",

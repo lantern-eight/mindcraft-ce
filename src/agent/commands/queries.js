@@ -2,12 +2,14 @@ import * as world from '../library/world.js';
 import * as mc from '../../utils/mcdata.js';
 import { getCommandDocs } from './index.js';
 import convoManager from '../conversation.js';
-import { load } from 'cheerio';
 import { ask } from '../framework/index.js';
 import { HEARING } from '../perception/points.js';
 import { savedPlacesOf } from '../points.js';
 import { Vec3 } from 'vec3';
 import { worldQueries } from '../library/world_queries.js';
+import { usesOf } from '../library/item_uses.js';
+import { lookUpOnWiki } from '../library/wiki.js';
+import { toolResult } from '../tool_result.js';
 
 const pad = (str) => {
     return '\n' + str + '\n';
@@ -321,33 +323,27 @@ export const queryList = [
         },
     },
     {
-        name: '!searchWiki',
-        description: 'Search the Minecraft Wiki for the given query.',
+        // Fork hook (docs/core-hooks.md): the answer is library/item_uses.js.
+        name: '!getItemUses',
+        description: 'What an item is good for, from the game\'s own recipes: what it is crafted into, what a furnace makes of it, and how far it goes as fuel.',
         params: {
-            'query': { type: 'string', description: 'The query to search for.' }
+            'item_name': { type: 'ItemName', description: 'The item to look up.' }
         },
-        perform: async function (agent, query) {
-            const url = `https://minecraft.wiki/w/${query}`
-            try {
-                const response = await fetch(url);
-                if (response.status === 404) {
-                  return `${query} was not found on the Minecraft Wiki. Try adjusting your search term.`;
-                }
-                const html = await response.text();
-                const $ = load(html);
-            
-                const parserOutput = $("div.mw-parser-output");
-                
-                parserOutput.find("table.navbox").remove();
-
-                const divContent = parserOutput.text();
-            
-                return divContent.trim();
-              } catch (error) {
-                console.error("Error fetching or parsing HTML:", error);
-                return `The following error occurred: ${error}`
-              }
-        }
+        perform: (agent, itemName) => pad(usesOf(agent.bot, itemName))
+    },
+    {
+        name: '!searchWiki',
+        description: 'Look something up on the Minecraft Wiki: gives the start of the page that fits best and its sections on what was asked.',
+        params: {
+            'query': { type: 'string', description: 'The name of an item, block, mob or other page, or words to search for. Name one thing and what to know of it, as in "creeper drops".' }
+        },
+        // Fork hook (docs/core-hooks.md): the lookup is library/wiki.js.
+        perform: Object.assign(async (_agent, query) => (await lookUpOnWiki(query)).text, {
+            structured: async (_agent, query) => {
+                const { ok, text } = await lookUpOnWiki(query);
+                return toolResult(ok ? 'ok' : 'failed', text);
+            }
+        })
     },
     {
         name: '!help',

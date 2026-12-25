@@ -26,6 +26,8 @@ import ownerNotes from './owner_notes/index.js';
 import goalKeeping from './goal_keeping/index.js';
 import brainLookups from './brain_lookups/index.js';
 import situation from './situation/index.js';
+import bagChanges from './bag_changes/index.js';
+import failureLog from './failure_log/index.js';
 import training from './training/index.js';
 
 /**
@@ -58,6 +60,8 @@ export const MODULES = Object.freeze([
     goalKeeping,
     brainLookups,
     situation,
+    bagChanges,
+    failureLog,
     // Last: it records what the others did.
     training,
 ]);

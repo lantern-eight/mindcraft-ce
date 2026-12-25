@@ -7,12 +7,12 @@
 // world.js (so under fair play, only ones it has seen or remembers), it walks with the pathfinder, and
 // opening a furnace goes through the reach rule. Nothing here reads the world past those.
 //
-// The decisions are in the pure files beside this one: what smelts into what (recipes.js) and what to burn
+// The decisions are in the pure files beside this one: what smelts into what (library/furnace_recipes.js) and what to burn
 // (fuel.js). The window is touched only through furnace_hands.js. What the bot has left smelting where is
 // kept in jobs.js, so a smelt that is stopped can be gone on with, and its own furnace isn't taken for
 // someone else's.
 import { Vec3 } from 'vec3';
-import { SPEED, cleanName, inputsFor, kindName, kindsFor, productOf } from './recipes.js';
+import { SPEED, cleanName, inputsFor, kindName, kindsFor, productOf } from '../library/furnace_recipes.js';
 import { LAVA, SMELT_MS, fuelPer, itemsFrom, nextFuel, planFuel } from './fuel.js';
 import { furnaceHands } from './furnace_hands.js';
 import { holdsOnly, leftToLoad, stillInFurnace } from './jobs.js';

@@ -180,11 +180,11 @@ furnace itself: anything in its input or output.
 
 ## For Developers
 
-All of it lives in `src/agent/smelting/`:
+All of it lives in `src/agent/smelting/`, but for its tables:
 
 | File | What it is |
 |---|---|
-| `recipes.js` | What a furnace makes of what, by exact name. Pure |
+| `src/agent/library/furnace_recipes.js` | What a furnace makes of what, by exact name, and how far each fuel goes. Pure, and no part of the module: crafting plans and `!getItemUses` read it with smelting off too |
 | `fuel.js` | What burns and how far, the fuel plan in stages, and what to add to the slot now. Pure |
 | `furnace_hands.js` | Opening a furnace with a deadline, reading its slots, putting and taking with a deadline each, closing it. The only file that touches a window |
 | `shares.js` | How a big smelt is shared between furnaces: by speed, only where each share is worth a furnace and the fuel covers it. Pure |

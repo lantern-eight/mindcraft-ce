@@ -21,6 +21,8 @@ These docs are published at [docs.mindcraft-ce.com/mindcraft-ce/](https://docs.m
 - [Route planning](route-planning.md), [corridors](corridors.md), [trips](trips.md), [exploring](explore.md), [stuck recovery](stuck-recovery.md) and [tool care](tool-care.md): how the bot finds its way.
 - [Threat reflexes](threat-reflexes.md) and [good-neighbor rules](good-neighbor.md): staying alive, and leaving other players' things alone.
 - [Chest sorting](chest-sorting.md), [smelting](smelting.md) and [farming](farming.md): chores done the way a careful player does them.
+- [Tool results](tool-results.md): what the model is told after each action, and what it can look up.
+- [The failure log](failure-log.md): what your bots fail at most.
 - [Native vision](native-vision.md), [building with block states](block-state-tools.md) and [walking](walking-tool.md): opt-in observation and building tools.
 - [Cartography](cartography.md) and [prompt caching](prompt-caching.md): optional map routing and request caching.
 - [Online servers, MindServer and Docker](running.md).
