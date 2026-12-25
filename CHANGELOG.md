@@ -31,6 +31,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   for the night and closed the hole over its head could never leave: every dig was refused, and every walk found it shut
   in. Shut in, a walk now takes down as much of what the bot built on its own idea as it must, a lid over its head first.
   What it built for a player still stays.
+- **On Bedrock Edition the bot eats one meal, not the whole stack.** It never let go of the use button after a meal, so the
+  server went on feeding it whatever was in its hand, a meal every two seconds, until it was full.
 - **A goal is not forgotten when its job ends without another.** After half a minute with nothing under way, the Brain
   is asked for the next job toward its goal, less and less often while nothing comes of it. `brain_check_in_seconds: 0`
   turns it off.

@@ -55,6 +55,27 @@ export function foodValues(itemsByName) {
 }
 
 /**
+ * Has the bot take one meal at a time and let go of the use button after each, as a player does, whoever starts it: the
+ * eater, a skill that eats to heal, the model. A Bedrock server takes a button still held as the start of the next meal,
+ * and feeds the player the rest of the stack, one every two seconds, for as long as there is room for it. Two meals begun
+ * together leave the button held for good. A plugin, loaded once the bot has its methods.
+ */
+export function oneMealAtATime(bot) {
+    const consume = bot.consume;
+    if (typeof consume !== 'function') return;
+    let last = Promise.resolve();
+    bot.consume = (...args) => {
+        const meal = last.then(async () => {
+            const eaten = await consume.apply(bot, args);
+            bot.deactivateItem?.();
+            return eaten;
+        });
+        last = meal.catch(() => {});
+        return meal;
+    };
+}
+
+/**
  * The thing the agent finds at `bot.autoEat` on Bedrock. Nothing happens until `enableAuto()` is called.
  *
  * `log`, `now`, `slowMealMs` and `noLookMs` are only parameters so that a test can watch what it says, and when.
