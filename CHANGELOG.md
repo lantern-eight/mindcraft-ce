@@ -64,6 +64,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   model's host was down.
 - **A picture the vision model could not be asked about is told as a failed look.** The provider's "My brain
   disconnected, try again." was handed to the model as what is in the picture.
+- **`params` of a model on OpenRouter are sent.** A profile's `max_tokens`, `temperature` or `reasoning` was ignored there.
 
 ## [3.4.0] - 2026-12-25
 
