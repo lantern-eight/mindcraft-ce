@@ -96,6 +96,16 @@ test('when one can\'t be set up none of them is on, each keeps its place, and th
     assert.deepEqual(names(kernel), ['a', 'b', 'c']);
 });
 
+test('settings a module can\'t go by are found as a change is weighed, before anything is undone', () => {
+    const config = { rules: 'strict' };
+    const kernel = createKernel({ config });
+    const enabled = given => { if (given.rules === 'fly') throw new Error('unknown rule: fly'); return true; };
+    kernel.load([{ name: 'rules', settings: ['rules'], enabled, setup() {} }]);
+    config.rules = 'fly';
+    assert.throws(() => kernel.affectedBy(['rules']), /unknown rule: fly/);
+    assert.deepEqual(names(kernel), ['rules']);
+});
+
 test('what a module reads and follows is said as lists of names', () => {
     const module = more => ({ name: 'x', setup() {}, ...more });
     assert.throws(() => defineModule(module({ settings: 'farming' })), /settings is a list of names/);

@@ -86,6 +86,17 @@ test('a stop makes room for it, and so does a start that was called off', async 
     assert.deepEqual(seen.slice(1), ['after the start called off']);
 });
 
+test('it waits a while for an action that does not end, and is then done in the middle of it', async () => {
+    const { actions } = runner();
+    const seen = [];
+    void actions.runAction('action:stay', () => new Promise(() => {}));
+    await later();
+    await actions.betweenActions(() => seen.push(`between, ${actions.currentActionLabel} goes on`), { within: 30 });
+    assert.deepEqual(seen, ['between, action:stay goes on']);
+    await actions.stop();
+    assert.equal(seen.length, 1, 'once');
+});
+
 test('what goes wrong in it is told to whoever asked, and the bot goes on', async () => {
     const { actions } = runner();
     await assert.rejects(actions.betweenActions(() => { throw new Error('no'); }), /no/);

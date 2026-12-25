@@ -412,8 +412,9 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
          * @returns {string[]} their names
          */
         affectedBy(keys) {
-            const reached = new Set(records.filter(({ manifest, config: ownConfig, on }) => manifest.settings?.some(key => keys.includes(key))
-                || kernel.enables(manifest, { config: ownConfig }) !== on).map(record => record.name));
+            // Every module is asked whether it is on, so that settings it can't go by are thrown here, before any is undone.
+            const reached = new Set(records.filter(({ manifest, config: ownConfig, on }) => kernel.enables(manifest, { config: ownConfig }) !== on
+                || manifest.settings?.some(key => keys.includes(key))).map(record => record.name));
             for (let before = -1; before !== reached.size;) {
                 before = reached.size;
                 for (const { name, manifest } of records) if (manifest.follows?.some(other => reached.has(other))) reached.add(name);
