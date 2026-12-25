@@ -52,10 +52,6 @@ function setup(ctx) {
     });
 
     const gameDay = () => bot.time?.day ?? null;
-    watchDay(ctx, {
-        add: fact => book.add({ ...fact, place: placeOf(agent, bot) }, { gameDay: gameDay() }),
-        hear: (speaker, text) => book.hear(speaker, text, { gameDay: gameDay() }),
-    });
 
     // What people had to do with the time since a moment: what they did, and who was met for the first time.
     const peopleSince = since => {
@@ -88,7 +84,13 @@ function setup(ctx) {
             open.save();
         }
     }
-    ctx.every(LOOK_EVERY_MS, () => { if (!writing && Date.now() >= notBefore && isDue()) void writeUp(); });
+    // Looked at before anything new is written down as well: what comes after dawn is of the new day.
+    const turnPage = () => { if (!writing && Date.now() >= notBefore && isDue()) void writeUp(); };
+    ctx.every(LOOK_EVERY_MS, turnPage);
+    watchDay(ctx, {
+        add: fact => { turnPage(); book.add({ ...fact, place: placeOf(agent, bot) }, { gameDay: gameDay() }); },
+        hear: (speaker, text) => { turnPage(); book.hear(speaker, text, { gameDay: gameDay() }); },
+    });
     ctx.every(SAVE_EVERY_MS, () => book.save());
     ctx.at('end', () => {
         // The answer won't come any more: the day is kept as it was.

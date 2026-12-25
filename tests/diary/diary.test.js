@@ -114,6 +114,17 @@ test('what people did before the first thing worth noting is part of the day too
     assert.doesNotMatch(asked[1].text, /bread|first time/, 'and of no day after it');
 });
 
+test('what happens just after dawn belongs to the new day, also before the bot has looked at the clock', async t => {
+    const { bot, asked, end, told, pass } = setup(t);
+    for (const job of ['a', 'b', 'c']) end('done', job);
+    bot.time.day++;
+    end('done', 'd');
+    await pass(1);
+    assert.equal(asked.length, 1);
+    assert.doesNotMatch(asked[0].text, /finished for Sam: d/);
+    assert.match(told(), /- yesterday, with Sam[^]*Today so far:\n- You finished for Sam: d/);
+});
+
 test('people met and what they gave make a day worth an entry, with little else in it', async t => {
     const { people, asked, end, dawn } = setup(t);
     end('done', 'Follow Sam');
