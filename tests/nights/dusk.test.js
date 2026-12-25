@@ -38,7 +38,7 @@ test('half a minute with nothing decided, and the bot sees to it, once it is dar
     assert.equal(dusk.due(view({ time: 13700 })), 'act');
 });
 
-test('what was decided stands, and a player\'s job, or company, is left alone unless there is danger', () => {
+test('what was decided stands, and a player\'s job, company, or what the bot is at by itself is left alone unless there is danger', () => {
     const { clock, dusk } = clocked();
     dusk.due(view());
     clock.t += 1000;
@@ -46,7 +46,7 @@ test('what was decided stands, and a player\'s job, or company, is left alone un
     clock.t += DECIDE_MS;
     assert.equal(dusk.due(view({ time: 13000 })), null, 'the Brain chose');
 
-    for (const reason of ['forPlayer', 'company']) {
+    for (const reason of ['forPlayer', 'company', 'atSomething']) {
         const next = clocked();
         next.dusk.due(view({ [reason]: true }));
         next.clock.t += DECIDE_MS + 1;
