@@ -14,7 +14,8 @@ function setup(t) {
     t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
     setSettings({ agent_max_steps: 8, max_messages: 100 });
     const asked = [];
-    const bot = { players: {}, time: { timeOfDay: 1000 }, inventory: { items: () => bot.bag, slots: [] }, bag: [] };
+    const bot = { players: {}, time: { timeOfDay: 1000 }, inventory: { slots: [] },
+        set bag(items) { bot.inventory.slots = [...Array(9), ...items]; } };
     const agent = { name: 'Andy', blocked_actions: [], bot, actions: { stop: () => Promise.resolve() },
         history: { add: () => Promise.resolve(), save: () => Promise.resolve() }, routeResponse: () => Promise.resolve(),
         prompter: { use_brain: true, profile: { use_rp_agent: false }, handleRequest: (_role, messages) => { asked.push(messages.at(-1).content); return Promise.resolve(['', [call('wait')]]); } } };

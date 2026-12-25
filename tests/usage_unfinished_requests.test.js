@@ -115,6 +115,17 @@ test('a budget that a cancelled request could not lock is not locked after a res
     assert.doesNotThrow(() => new UsageMeter({ usd_per_day: 1, tokens_per_hour: 100 }, { file }).assertAvailable());
 });
 
+test('a limit that was reached lets go when it is raised or taken away by hand', async () => {
+    for (const limits of [{ usd_per_session: 1.1 }, { usd_per_session: null }, {}]) {
+        const meter = new UsageMeter({ usd_per_session: 1 });
+        await model(meter, [reply(1)]).sendRequest();
+        assert.equal(meter.available(), false);
+        meter.setLimits(limits);
+        assert.equal(meter.available(), !('usd_per_session' in limits) ? false : true, JSON.stringify(limits));
+        assert.equal(meter.snapshot().state, 'usd_per_session' in limits ? 'ok' : 'paused');
+    }
+});
+
 test('what Gemini thought counts as output', () => {
     assert.equal(normalizeUsage({ usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 3, thoughtsTokenCount: 40 } }).output, 43);
 });

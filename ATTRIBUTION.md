@@ -406,7 +406,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/corridor/` (all files)
 - `src/agent/framework/` (all files), `src/agent/modules.js`, `src/agent/points.js`, `src/agent/agents/deaths.js`, `src/agent/agents/failed_jobs.js`, `src/agent/agents/points.js`, `src/agent/topography/points.js`, `src/agent/topography/chunk_source.js`, `src/agent/body/` (all files), `src/agent/action/` (all files), `src/agent/turn/` (all files), `src/agent/tick/` (all files), `src/agent/commands/points.js`, `src/models/points.js`, `src/models/model_call.js`, `src/utils/facts.js`
 - `src/agent/farming/` (all files but `visit_order.js`, which is MIT: see "Code Ported From Other Forks")
-- `src/agent/library/points.js`, `src/agent/library/where.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
+- `src/agent/library/points.js`, `src/agent/library/where.js`, `src/agent/library/had.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
   `src/agent/library/look_first.js`, `src/agent/library/path_verdicts.js`,
   `src/agent/library/route_search.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/left_alone.js`, `src/agent/library/mob_rule.js`, `src/agent/library/wiki.js`, `src/agent/library/furnace_recipes.js`, `src/agent/library/item_uses.js`, `src/agent/library/chest_rule.js`,
   `src/agent/library/drop_look.js`,

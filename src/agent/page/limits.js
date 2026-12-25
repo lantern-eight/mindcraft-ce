@@ -32,7 +32,7 @@ export function limitsFromPage(ctx) {
         answer(agent, asked) {
             const usage = agent.prompter?.usage;
             if (!usage) throw new Error('This bot counts no usage.');
-            usage.config = { ...usage.config, ...readLimits(asked) };
+            usage.setLimits(readLimits(asked));
             keep('usage_budget', usage.config);
             return inForce(agent);
         },

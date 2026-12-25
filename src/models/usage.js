@@ -91,6 +91,13 @@ export class UsageMeter {
             throw Object.assign(new Error('Token budget cannot be enforced because a provider did not report token counts.'),{code:'budget_unmetered'});
         if(this.limits().some(({share})=>share>=1)) throw Object.assign(new Error('Model usage budget reached; raise the configured limit or wait for its window to reset.'),{code:'budget_exhausted'});
     }
+    /** Changes limits while the bot runs: what is given replaces what is set, and null takes a limit away. */
+    setLimits(limits) {
+        this.config={...this.config,...limits};
+        // Whoever sets a limit by hand wants the bot to go on below it, however little room there is.
+        for(const name of Object.keys(limits)) this.paused.delete(name);
+        this.available();
+    }
     /**
      * Whether work nobody asked for may go on: false while a limit is reached or can't be measured, and after that until
      * there is room below it again. What a player asks for goes out as soon as it is under the limit (assertAvailable).
