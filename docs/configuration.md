@@ -76,6 +76,8 @@ Most of these can be overridden per profile in a bot profile.
 | `cartography_enabled` | `false` | Enable the optional Cartography map service. See [Cartography](cartography.md) |
 | `prompt_caching` | `"5m"` | Claude prompt cache lifetime: `5m`, `1h` or `off`. See [Prompt caching](prompt-caching.md) |
 | `andy_data_sharing` | `false` | Share official Andy requests and replies for training; keyless requests are kept regardless |
+| `live_log` | `true` | Show what a bot does on its card of the MindServer page, as it happens. See [The MindServer page](mindserver-page.md#activity) |
+| `pause_before_tools` | `false` | Start with each tool call waiting for you on the MindServer page. See [The MindServer page](mindserver-page.md#looking-at-each-tool-call-before-it-is-made) |
 | `restrict_to_inventory` | `false` | In cheat or creative mode, place only blocks the bot carries, as in survival, instead of making them out of nothing |
 | `extra_modules` | `[]` | Modules of your own to set up after the built-in ones, by name, from the uncommitted `extra_modules/` folder. Not per profile. See [The framework](framework.md) |
 

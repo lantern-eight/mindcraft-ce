@@ -218,7 +218,8 @@ references: [TypeSafe OpenAPI](https://api.typesafe.ai/openapi.json) and
 `tokens_per_hour`; `null` disables a limit. Instrumented Brain, Task, RP,
 summaries, code/vision requests and decisions share the meter. Daily/hourly
 windows persist in `bots/<name>/usage.json`; session totals reset. Calls, tokens,
-cached input, latency and available costs are exposed through MindServer.
+cached input, latency and available costs are exposed through MindServer, and its
+page can change the limits while the bot runs ([Usage](mindserver-page.md#usage)).
 Provider errors may omit usage. Unknown prices stay unknown.
 
 `model_pricing` supplies `input_per_million`, `output_per_million` and optional
