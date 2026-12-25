@@ -62,6 +62,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   unanswered in its conversation, which providers refuse, at every request.
 - **A routine check that failed is no longer told to the player,** who heard "I'm having trouble" every minute while the
   model's host was down.
+- **A picture the vision model could not be asked about is told as a failed look.** The provider's "My brain
+  disconnected, try again." was handed to the model as what is in the picture.
 
 ## [3.4.0] - 2026-12-25
 
