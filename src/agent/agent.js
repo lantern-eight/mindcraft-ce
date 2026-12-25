@@ -5,6 +5,7 @@ import { initModes } from './modes.js';
 import { initBot } from '../utils/mcdata.js';
 import { escapeSpawnWater } from '../utils/spawn_safety.js';
 import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction, unblockableAmong } from './commands/index.js';
+import { carryOutCommand } from './commands/tool_call.js';
 import { ActionManager } from './action_manager.js';
 import { MemoryBank } from './memory_bank.js';
 import { selfPrompterOf } from './self_prompting/points.js';
@@ -470,7 +471,7 @@ export class Agent {
                     this.legacyStoppedBefore = Math.max(this.legacyStoppedBefore, turn);
                 }
                 just_stopped = command_name === '!stop';
-                let execute_res = await executeCommand(this, res);
+                let execute_res = await carryOutCommand(this, command_name, res, ended);
 
                 console.log('Agent executed:', command_name, 'and got:', execute_res);
                 used_command = true;

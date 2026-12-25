@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// More sections for an agent's card on the MindServer page (index.html): its goals.
+// More sections for an agent's card on the MindServer page (index.html): its goals, and what it does as it happens.
 //
 // This is a plain script, loaded before the page's own, and it uses the page's helpers (`esc`, `agentEl`,
 // `toggleIcon`) and its socket. The page calls two functions of it: `panelSections`, for the sections' places on a
@@ -11,21 +11,22 @@
 const panelOpen = Object.create(null);
 const isPanelOpen = (n, key) => panelOpen[key]?.[n] === true;
 
-/** The sections, in the order they are on a card. `open` is called when one is opened. */
+/** The sections, in the order they are on a card: what each holds at first (`html`), and what opening it does (`open`). */
 const PANELS = {
     goals: { title: 'Goals', icon: 'target' },
+    log: { title: 'Activity', icon: 'clock', html: () => logBox(), open: n => loadLog(n) },
 };
 
 /** One section of a card, folded unless it was opened: its title, a few words beside it, and what is in it. */
 function panelSection(n, key) {
-    const { title, icon } = PANELS[key];
+    const { title, icon, html } = PANELS[key];
     const q = esc(JSON.stringify(n));
     const open = isPanelOpen(n, key);
     return `<div class="section">
         <button class="inv-toggle" aria-expanded="${open}" data-part="${key}Toggle" onclick='togglePanel(${q}, "${key}")'>
             <span class="chev">▸</span> ${toggleIcon(icon, n)} ${title} <span class="meta" data-part="${key}Meta"></span>
         </button>
-        <div class="panel" data-part="${key}" ${open ? '' : 'hidden'}><span class="none">loading…</span></div>
+        <div class="panel" data-part="${key}" ${open ? '' : 'hidden'}>${html?.(n) ?? '<span class="none">loading…</span>'}</div>
     </div>`;
 }
 
@@ -100,6 +101,99 @@ function drawGoals(n, state) {
     fillPanel(n, 'goals', goalsHTML(goals, state.inventory?.counts), goals.length ? `${active} active${goals.length > active ? ` · ${goals.length - active} done` : ''}` : 'none');
 }
 
+// ---- activity ----
+// The bot's live log, line by line as it comes (src/agent/live_log/), and the end of what its process printed. The
+// lines are asked for when the section opens, and from then on each new or changed one arrives by itself.
+
+const botLines = Object.create(null); // name -> its lines by id, once they were asked for
+const MAX_BOT_LINES = 400;
+
+const logBox = () => `<div class="log" data-part="logLines"><span class="none">loading…</span></div>
+    <details class="log-output"><summary>What its process printed last (output.log)</summary><pre data-part="logOutput"></pre></details>`;
+
+/** A call's arguments in short: `distance: 3, name: "iron_ore"`. */
+const argumentsText = args => Object.entries(args || {}).map(([name, value]) => `${name}: ${typeof value === 'string' ? value : JSON.stringify(value)}`).join(', ');
+
+/** What a line says, by its type: a word or two before it, and its text. */
+function lineParts(line) {
+    switch (line.type) {
+        case 'tool': return { label: line.name, text: line.text ?? '' };
+        case 'thought': return { label: line.by === 'brain' ? 'Brain' : line.by === 'task' ? 'Task' : 'model', text: line.text };
+        case 'wake': return { label: 'Brain woken', text: line.text };
+        case 'heard': return { label: line.from ?? 'system', text: line.text };
+        case 'ran': return { label: `${line.from} ran`, text: line.text };
+        case 'said': return { label: line.to ? `said to ${line.to}` : 'said', text: line.text };
+        case 'mode': return { label: 'by itself', text: line.text };
+        case 'job': return { label: `job ${line.status}`, text: line.text };
+        case 'stop': return { label: 'stopped', text: line.text };
+        case 'goal': case 'death': case 'start': case 'end': return { label: '', text: line.text };
+        default: return { label: line.type, text: line.text };
+    }
+}
+
+/** One line of the log. A long text is cut to a few rows until it is clicked. */
+function lineHTML(line) {
+    const { label, text } = lineParts(line);
+    const at = new Date(line.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+    const state = line.type === 'tool' ? line.status : line.type === 'error' || line.status === 'error' || line.status === 'blocked' ? 'failed' : '';
+    const args = line.type === 'tool' ? argumentsText(line.args) : '';
+    const took = line.ms >= 100 ? `${(line.ms / 1000).toFixed(1)} s` : '';
+    return `<div class="line line-${esc(line.type)} ${esc(state)}" data-line="${esc(line.id)}" onclick="this.classList.toggle('whole')">
+        <span class="line-at">${esc(at)}</span>
+        <span class="line-main"><span class="line-head">${label ? `<b>${esc(label)}</b> ` : ''}${args ? `<span class="line-args">${esc(args)}</span> ` : ''}${
+    line.type === 'tool' ? `<span class="line-state">${esc(line.status === 'running' ? 'running…' : [line.status === 'ok' ? '' : line.status, took].filter(Boolean).join(' · '))}</span>` : ''}</span>${
+    text ? `<span class="line-text">${esc(text)}</span>` : ''}</span>
+    </div>`;
+}
+
+/** Puts one line in the open log: in the place of the one it changes, or at the end. */
+function showLine(n, line) {
+    const box = agentEl(n, 'logLines');
+    if (!box) return;
+    const old = box.querySelector(`[data-line="${CSS.escape(line.id)}"]`);
+    const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+    if (old) {
+        const whole = old.classList.contains('whole');
+        old.outerHTML = lineHTML(line);
+        if (whole) box.querySelector(`[data-line="${CSS.escape(line.id)}"]`).classList.add('whole');
+    } else {
+        box.querySelector('.none')?.remove();
+        box.insertAdjacentHTML('beforeend', lineHTML(line));
+        while (box.children.length > MAX_BOT_LINES) box.firstElementChild.remove();
+    }
+    if (atEnd) box.scrollTop = box.scrollHeight; // stays on the newest, unless scrolled up to read
+}
+
+/** The few words beside the section's title: the last thing the bot did. */
+function showLast(n, line) {
+    const { label, text } = lineParts(line);
+    const beside = agentEl(n, 'logMeta');
+    if (beside) beside.textContent = beside.title = line.type === 'tool' ? `${label} ${argumentsText(line.args)}`.trim() : [label, text].filter(Boolean).join(': ').slice(0, 200);
+}
+
+function onBotLine(n, line) {
+    showLast(n, line);
+    const lines = botLines[n];
+    if (!lines) return;
+    lines.set(line.id, line);
+    while (lines.size > MAX_BOT_LINES) lines.delete(lines.keys().next().value);
+    if (isPanelOpen(n, 'log')) showLine(n, line);
+}
+
+function loadLog(n) {
+    socket.emit('get-bot-log', n, res => {
+        const box = agentEl(n, 'logLines'), output = agentEl(n, 'logOutput');
+        if (!box) return;
+        const lines = res?.lines ?? [];
+        botLines[n] = new Map(lines.map(line => [line.id, line]));
+        box.innerHTML = lines.map(lineHTML).join('')
+            || `<span class="none">${esc(res?.error || (res?.on === false ? 'The live log is off: turn on live_log in this bot\'s settings.' : 'nothing yet'))}</span>`;
+        box.scrollTop = box.scrollHeight;
+        if (output) { output.textContent = res?.output || 'nothing yet'; output.scrollTop = output.scrollHeight; }
+        if (lines.length) showLast(n, lines.at(-1));
+    });
+}
+
 // ---- start ----
 
 function onPanelState(states) {
@@ -113,5 +207,12 @@ function onPanelState(states) {
 function startPanels() {
     socket.on('state-update', onPanelState);
     // a card that was drawn again starts from what is known, not from "loading"
-    socket.on('agents-status', () => onPanelState(window.lastStates));
+    socket.on('agents-status', agents => {
+        onPanelState(window.lastStates);
+        for (const { name } of agents) if (isPanelOpen(name, 'log') && !agentEl(name, 'logLines')?.children[1] && !agentEl(name, 'logLines')?.dataset.asked) {
+            agentEl(name, 'logLines').dataset.asked = '1';
+            loadLog(name);
+        }
+    });
+    socket.on('bot-log', onBotLine);
 }

@@ -13,6 +13,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - **Goals on the MindServer page.** Each bot's card lists its goals with how they stand and how much of a target it has.
   The new [MindServer page guide](docs/mindserver-page.md) says what a card shows.
+- **A live log of what each bot does.** The Activity section of its card shows every tool its models call, with what
+  came of it, what the Brain decided and what woke it, as it happens, with what came before when the page is opened.
+  `live_log: false` turns it off.
 
 ### Changed
 

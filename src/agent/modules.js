@@ -22,6 +22,7 @@ import farming from './farming/index.js';
 import stuckRecovery from './recovery/index.js';
 import toolCare from './toolcare/index.js';
 import trips from './trips/index.js';
+import liveLog from './live_log/index.js';
 import training from './training/index.js';
 
 /**
@@ -50,7 +51,8 @@ export const MODULES = Object.freeze([
     stuckRecovery,
     toolCare,
     trips,
-    // Last: it records what the others did.
+    // Last: they record what the others did.
+    liveLog,
     training,
 ]);
 

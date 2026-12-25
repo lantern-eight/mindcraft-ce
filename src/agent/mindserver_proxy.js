@@ -292,6 +292,11 @@ class MindServerProxy {
         });
     }
 
+    /** Tells the MindServer one line of the bot's live log (src/agent/live_log/), new or changed. */
+    tellLog(line) {
+        this.socket?.emit('bot-log', line);
+    }
+
     getSocket() {
         return this.socket;
     }

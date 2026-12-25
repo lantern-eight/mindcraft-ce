@@ -363,6 +363,11 @@
         },
         "description": "Optional task model roster; entries contain id, model, optional scores, notes and pricing."
     },
+    "live_log": {
+        "type": "boolean",
+        "description": "Live log: the bot's card shows what it does as it happens: the tools its models call and what came of them, what was said to it and what it said. See docs/mindserver-page.md",
+        "default": true
+    },
     "training": {
         "type": "object",
         "default": {

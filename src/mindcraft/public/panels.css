@@ -25,3 +25,31 @@
 .goal li.done::before { content: '✓ '; color: var(--green); }
 .bar { height: 4px; margin: 4px 0 2px; background: var(--panel-3); border-radius: 2px; overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--green); border-radius: 2px; }
+
+/* activity: a line for each thing the bot did */
+.inv-toggle [data-part="logMeta"] { flex: 1; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.log { max-height: 380px; overflow: auto; background: var(--panel); border-radius: 6px; padding: 4px 0; }
+.log > .none { padding: 4px 8px; }
+.line { display: flex; gap: 8px; padding: 2px 8px; cursor: pointer; border-left: 2px solid transparent; }
+.line:hover { background: var(--panel-2); }
+.line-at { flex: none; width: 74px; color: var(--faint); font-size: 11px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.line-main { min-width: 0; flex: 1; }
+.line-head, .line-text { overflow-wrap: anywhere; }
+.line-text { color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: pre-line; }
+.line.whole .line-text { display: block; white-space: pre-wrap; }
+.line-head b { font-weight: 650; }
+.line-args { color: var(--muted); }
+.line-state { color: var(--faint); font-size: 12px; }
+.line-tool { border-color: var(--line); }
+.line-tool b { color: var(--blue); }
+.line.running { border-color: var(--amber); }
+.line.ok { border-color: var(--green-dark); }
+.line.failed, .line.blocked, .line.cancelled { border-color: var(--red-dark); }
+.line.failed .line-state, .line.blocked .line-state, .line-error b { color: var(--red); }
+.line-heard .line-text, .line-said .line-text, .line-thought .line-text { color: var(--text); }
+.line-wake b, .line-mode b { color: var(--amber); }
+.line-start, .line-end, .line-death { color: var(--faint); }
+.log-output { margin-top: 6px; }
+.log-output summary { color: var(--muted); cursor: pointer; font-size: 12px; }
+.log-output pre { margin: 4px 0 0; padding: 6px 8px; max-height: 260px; overflow: auto; background: var(--bg); border-radius: 6px; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .line { flex-direction: column; gap: 0; } .line-at { width: auto; line-height: 14px; } }

@@ -15,6 +15,7 @@
 import { appendFileSync, existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
+import { scrubber } from '../../utils/secrets.js';
 
 /**
  * The trace format's version. A reader ignores fields it doesn't know, so adding a field keeps this number. 2: the
@@ -22,9 +23,6 @@ import path from 'node:path';
  * 3.0.0, since each recorded in its own way and a version number alone does not say which it is from.
  */
 export const SCHEMA = 2;
-
-/** What a secret is written as. */
-export const SECRET = '[secret]';
 
 // The manifest is rewritten whole. Its running counts change with every line, so a rewrite for the counts
 // alone waits until this long after the previous one. Anything else (a new endpoint, the end of the run)
@@ -40,54 +38,6 @@ const MANIFEST_INTERVAL_MS = 5000;
 export function runId(now = Date.now(), random = randomBytes(2).toString('hex')) {
     const iso = new Date(now).toISOString();
     return `${iso.slice(0, 10).replaceAll('-', '')}-${iso.slice(11, 19).replaceAll(':', '')}-${random}`;
-}
-
-/**
- * Makes the function that takes secrets out of text. Each secret is looked for as it is and as JSON writes
- * it, since most text is checked after it has been made into a JSON line. Values shorter than 8 characters
- * are left alone: a short value is no key, and replacing it would eat ordinary words.
- * @param {string[]} secrets
- * @returns {(text: string) => string}
- */
-export function scrubber(secrets = []) {
-    const values = new Set();
-    for (const secret of secrets) {
-        if (typeof secret !== 'string' || secret.length < 8) continue;
-        values.add(secret);
-        values.add(JSON.stringify(secret).slice(1, -1));
-    }
-    // Longest first, so a secret that contains another is replaced whole.
-    const ordered = [...values].sort((a, b) => b.length - a.length);
-    if (!ordered.length) return text => text;
-    return text => {
-        for (const value of ordered) if (text.includes(value)) text = text.replaceAll(value, SECRET);
-        return text;
-    };
-}
-
-// Field names that hold a credential, in a settings or profile snapshot.
-const SECRET_FIELD = /key|token|secret|password|authorization/i;
-// The login in an address: what stands between `://` and `@`.
-const ADDRESS_LOGIN = /\b([a-z][a-z0-9+.-]*:\/\/)[^\/\s@"']+@/gi;
-
-/**
- * A copy of a settings or profile object with every credential field's value replaced, at any depth. A
- * snapshot is for knowing how a run was set up; what its keys were is nobody's business.
- * @param {*} value
- */
-export function withoutSecretFields(value) {
-    if (Array.isArray(value)) return value.map(withoutSecretFields);
-    // An address can carry a login (`https://name:password@host`), under any field name.
-    if (typeof value === 'string') return value.replace(ADDRESS_LOGIN, `$1${SECRET}@`);
-    if (!value || typeof value !== 'object') return value;
-    const copy = {};
-    for (const [name, inner] of Object.entries(value)) {
-        // Under a credential's name, a text or anything that could hold one (a list of keys, say) goes whole.
-        // A number or a switch under such a name (`max_tokens`) is a setting and stays.
-        const holdsSecret = (typeof inner === 'string' && inner) || (inner && typeof inner === 'object');
-        copy[name] = SECRET_FIELD.test(name) && holdsSecret ? SECRET : withoutSecretFields(inner);
-    }
-    return copy;
 }
 
 export class TraceRecorder {

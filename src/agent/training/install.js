@@ -24,7 +24,8 @@ import { MESSAGE, REPLY, TURN } from '../turn/points.js';
 import { ACTION } from '../action/points.js';
 import { modeSayingsOf } from '../modes.js';
 import { originOf } from '../turn/origin.js';
-import { TraceRecorder, withoutSecretFields } from './recorder.js';
+import { TraceRecorder } from './recorder.js';
+import { knownSecrets, withoutSecretFields } from '../../utils/secrets.js';
 import { Traces } from './traces.js';
 
 const REPOSITORY = fileURLToPath(new URL('../../../', import.meta.url));
@@ -64,23 +65,6 @@ function buildInfo() {
     return { version, line: 'main', commit, dirty };
 }
 
-// Every value that must never reach a trace: what keys.json holds, and what the environment holds under a name
-// that says it is a credential.
-function knownSecrets(config) {
-    const secrets = [];
-    try {
-        const keys = JSON.parse(readFileSync('./keys.json', 'utf8'));
-        for (const value of Object.values(keys)) if (typeof value === 'string') secrets.push(value);
-    } catch { /* no keys.json: the keys are in the environment */ }
-    for (const [name, value] of Object.entries(process.env))
-        if (/(KEY|TOKEN|SECRET|PASSWORD)$/i.test(name) && value) secrets.push(value);
-    // The decision service's key is given whole, or as `env:<NAME>` for an environment variable of any name.
-    const decisionKey = config.decisions?.api_key;
-    const value = typeof decisionKey === 'string' && decisionKey.startsWith('env:') ? process.env[decisionKey.slice(4)] : decisionKey;
-    if (typeof value === 'string' && value) secrets.push(value);
-    return secrets;
-}
-
 /**
  * @param {object} ctx - the module's context. Its options: `root`, the folder that holds run folders
  * @returns {{traces: Traces}|null} the run's record, or null when nothing could be recorded (then nothing is
@@ -91,7 +75,7 @@ function setup(ctx) {
     const settings = config.training;
     const recorder = new TraceRecorder({
         root: ctx.options.root ?? path.join('training', agent.name), botName: agent.name,
-        secrets: knownSecrets(config), maxRunMb: settings.maxRunMb,
+        secrets: knownSecrets(config, agent.prompter?.profile), maxRunMb: settings.maxRunMb,
     });
     const traces = new Traces(recorder, { agent, rules: settings.rules, includeImages: settings.includeImages });
     const prompter = agent.prompter;
