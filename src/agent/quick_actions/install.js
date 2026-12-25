@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: CC0-1.0
 // Simple things the Brain does itself: "come here", "give me some bread", "go to bed". It names one to four commands, and
 // they are carried out in order as a job with no Task model behind it (TaskAgent.performSteps), so such an order takes
-// one request instead of three or four. The commands are the agent's own, with their checks and whatever stands round them.
+// one request instead of three or four. A helper also stops to listen when it is given one (heeding.js). The commands are the agent's own, with their checks and whatever stands round them.
 //
 // This module comes after the ones whose commands it offers in src/agent/modules.js.
 import { defineModule, runAlone } from '../framework/index.js';
 import { BRAIN_TOOLS } from '../agents/points.js';
 import { validateArguments } from '../agents/structured.js';
 import { getToolDefinitions } from '../commands/tool_registry.js';
+import { isHelper } from '../character/mode.js';
+import { heedOrders } from './heeding.js';
 
 // Each is one thing to do that ends by itself, or goes on by itself. One the agent hasn't got is left out.
 const ACTIONS = ['goToPlayer', 'followPlayer', 'goToPlace', 'goToRememberedPlace', 'goToBed', 'stay', 'moveAway',
@@ -32,6 +34,7 @@ export const installQuickActions = (agent, options) => runAlone(quickActions, ag
 function setup(ctx) {
     const { agent } = ctx;
     if (!agent.agentSystem || !agent.prompter?.use_brain) return;
+    if (isHelper(ctx.config, ctx.profile)) heedOrders(ctx);
     const known = new Map(getToolDefinitions(agent).filter(tool => ACTIONS.includes(tool.function.name)).map(tool => [tool.function.name, tool]));
     const words = ACTIONS.filter(name => known.has(name)).map(name => signature(known.get(name).function));
     ctx.register(BRAIN_TOOLS, {

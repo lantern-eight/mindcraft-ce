@@ -45,7 +45,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   player's stop. A profile's `initiative` sets the pace; `wishes: false` has it wait to be asked, as before.
 - **Short orders are done at once.** "Come here", "give me some bread" or "follow me" is carried out by the Brain itself,
   as up to four of the bot's commands in a row, with one model request where it took three or four. A job it cuts
-  short is brought up again after. `quick_actions: false` has the Task do everything, as before.
+  short is brought up again after. A helper halts what it is doing the moment it hears an order, and goes on with it if
+  nothing comes of it. `quick_actions: false` has the Task do everything, as before.
 - **Goals on the MindServer page.** Each bot's card lists its goals with how they stand and how much of a target it has.
   The new [MindServer page guide](docs/mindserver-page.md) says what a card shows.
 - **A live log of what each bot does.** The Activity section of its card shows every tool its models call, with what
