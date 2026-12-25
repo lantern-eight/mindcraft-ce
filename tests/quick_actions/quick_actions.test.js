@@ -34,6 +34,7 @@ function setup(t, { replies = [], results = {}, config = {}, blocked = [] } = {}
     stand('goToPlayer', { player_name: { type: 'string', description: 'Who.' }, closeness: { type: 'float', description: 'How close.', domain: [0, Infinity] } });
     stand('givePlayer', { player_name: { type: 'string', description: 'Who.' }, item_name: { type: 'string', description: 'What.' }, num: { type: 'int', description: 'How many.' } });
     stand('followPlayer', { player_name: { type: 'string', description: 'Who.' }, follow_dist: { type: 'float', description: 'How far.', optional: true }, seconds: { type: 'int', description: 'How long.', optional: true } });
+    stand('shelter', {}); // another module's, there when that one is on
     const system = agent.agentSystem = new AgentSystem(agent);
     system.onSpawn();
     installQuickActions(agent, { config: { quick_actions: true, ...config } });
@@ -55,6 +56,7 @@ test('what the Brain can do itself, and how, is in the tool\'s words', t => {
     const { agent } = setup(t, { blocked: ['!goToBed'] });
     const { description, parameters } = brainToolsOf(agent).find(tool => tool.function.name === 'quickAction').function;
     assert.match(description, /goToPlayer\(player_name, closeness\?\): Does goToPlayer\.\n/);
+    assert.match(description, /shelter\(\): Does shelter\./);
     assert.doesNotMatch(description, /goToBed|collectBlocks|And more/);
     assert.match(description, /stop following or staying[^.]*stopTask/);
     assert.deepEqual(parameters.required, ['steps']);

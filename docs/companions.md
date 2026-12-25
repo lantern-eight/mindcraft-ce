@@ -45,7 +45,7 @@ What is said to others is overheard: the bot knows of it for five minutes, and d
 
 In [Brain mode](agent-system.md#brain-task-and-rp) the Brain plans and a Task model does the work. For "come here" that is three or four requests and a wait. With `quick_actions` (on by default) the Brain carries out a short order itself, in the same reply it answers with: one to four of the bot's own commands, in order.
 
-It can come or go to a person or a known place, follow, stay, move away, go to bed, eat, equip, drop, hand over or bring an item, and put its things away. Anything that takes looking, choosing or gathering still goes to the Task.
+It can come or go to a person or a known place, follow, stay, move away, go to bed, take shelter, eat, equip, drop, hand over or bring an item, and put its things away. Anything that takes looking, choosing or gathering still goes to the Task.
 
 - **A job under way** stops for it. When the order is done, the Brain is asked whether to take the job up again.
 - **When a step fails,** the rest is left and the Brain is told why. When all goes well nothing more is asked.
