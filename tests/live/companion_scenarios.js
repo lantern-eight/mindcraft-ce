@@ -110,17 +110,24 @@ try {
         await cmd(`setblock 0 ${G} 3 dirt`);
         await cmd(`setblock 0 ${G} 3 air destroy`);
         await delay(1000);
-        await cmd(`tp ${NAME} 0.5 ${G} 3.5 -90 0`);
-        await waitFor(() => bot.inventory.items().some(item => item.name === 'dirt'), 10000, () => 'the bot never picked the dirt up');
+        // It rolls some way, and may stop out of reach of the spot.
+        const dropped = bot.nearestEntity(entity => entity.name === 'item' && entity.position.distanceTo(new Vec3(0.5, G, 3.5)) < 3)?.position;
+        assert.ok(dropped, 'the bot sees no dirt');
+        await cmd(`tp ${NAME} ${dropped.x.toFixed(2)} ${G} ${dropped.z.toFixed(2)} -90 0`);
+        await waitFor(() => bot.inventory.items().some(item => item.name === 'dirt'), 10000, () => `the bot never picked up the dirt at ${dropped}`);
         await delay(500);
         assert.deepEqual(deeds('gift').items, { bread: 3 });
     });
 
     await step('Sam\'s blow is down to Sam', async () => {
         await face(2);
-        const health = bot.health;
+        // A bare hand takes one health, which a peaceful world gives back within the second: the hurt is what lasts.
+        let hurt = false;
+        const onHurt = entity => { if (entity === bot.entity) hurt = true; };
+        bot.on('entityHurt', onHurt);
         sam.attack(sam.players[NAME].entity);
-        await waitFor(() => bot.health < health, 5000, () => `the bot was not hurt: ${bot.health}`);
+        await waitFor(() => hurt, 5000, () => 'the bot was not hurt');
+        bot.off('entityHurt', onHurt);
         await waitFor(() => deeds('hit'), 2000, () => 'nobody was named for it');
         assert.equal(deeds('hit').times, 1);
     });
