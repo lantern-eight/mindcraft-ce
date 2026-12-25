@@ -14,6 +14,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **One bad reply no longer ends the job.** On native tools, a reply that was empty, cut off at the output limit or had
   a tool call that could not be read ended the job at once. The model is now told what was wrong and asked again, twice
   at most.
+- **A single agent on native tools may say nothing.** Its prompt tells it to answer with a tab when it has nothing to
+  say, and that was taken for a failed reply: it said it was having trouble.
 - **A bot in Brain mode goes on after it dies.** A death ended its job and nothing asked it what to do next, so it
   stood where it came back until someone spoke to it. It is now told what happened once it is back, with the job that
   was cut short, and decides. Deaths one after another make one such moment, and work a player stopped stays stopped.

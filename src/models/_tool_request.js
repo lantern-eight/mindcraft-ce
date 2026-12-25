@@ -28,7 +28,12 @@ function readArguments(name, given) {
     return read;
 }
 
-export function normalizeToolResponse(text, calls = []) {
+/**
+ * A reply as [text, tool calls]. One that can't be used throws a BadReply (bad_reply.js).
+ * @param {object} [options]
+ * @param {boolean} [options.maySayNothing] - a lone tab is an answer: that there is nothing to say (conversing.xml)
+ */
+export function normalizeToolResponse(text, calls = [], { maySayNothing = false } = {}) {
     if (text != null && typeof text !== 'string') throw new Error('Provider returned non-text completion content');
     // OpenAI-compatible providers may send "tool_calls": null for a plain text answer.
     calls ??= [];
@@ -44,8 +49,14 @@ export function normalizeToolResponse(text, calls = []) {
         if (ids.has(call.id)) throw unreadableCall('two tool calls had the same ID');
         ids.add(call.id);
     }
-    // A model that only thought has not answered.
-    if (!normalized.length && !withoutThinking(text ?? '').trim()) throw emptyReply();
+    if (!normalized.length) {
+        // A model that only thought has not answered.
+        const answer = withoutThinking(text ?? '');
+        if (!answer.trim()) {
+            if (maySayNothing && answer.includes('\t')) return ['', []];
+            throw emptyReply();
+        }
+    }
     return [text || '', normalized];
 }
 
@@ -167,6 +178,7 @@ export async function prepareToolTurns(provider, turns, {nativeVision = false, b
  * @returns {Promise<[string, object[], string?]>} as sendToolRequest
  */
 export async function sendPreparedToolRequest(provider, { model, params, history }, systemMessage, tools = [], responseFormat = null, {signal, role, nativeVision = false} = {}) {
+    const read = (text, calls) => normalizeToolResponse(text, calls, { maySayNothing: role === 'conversation' });
     if (provider.anthropic) {
         const messages = history.map(systemNoteInPlace).map(turn => {
             if (turn.role === 'tool') return { role: 'user', content: [{ type: 'tool_result', tool_use_id: turn.tool_call_id, content: turn.content }] };
@@ -195,7 +207,7 @@ export async function sendPreparedToolRequest(provider, { model, params, history
         if (response.stop_reason === 'refusal')
             throw new Error(`Provider declined completion${response.stop_details?.category ? `: ${response.stop_details.category}` : ''}`);
         if (!Array.isArray(response.content)) throw new Error('Provider returned no completion');
-        return normalizeToolResponse(response.content.filter(c => c.type === 'text').map(c => c.text).join('\n'),
+        return read(response.content.filter(c => c.type === 'text').map(c => c.text).join('\n'),
             response.content.filter(c => c.type === 'tool_use').map(c => ({ id: c.id, name: c.name, arguments: c.input, provider_content: response.content })));
     }
     if (provider.genAI) {
@@ -217,7 +229,7 @@ export async function sendPreparedToolRequest(provider, { model, params, history
             throw unreadableCall(response.candidates[0].finishMessage || 'a tool call was malformed, or named a tool that is not offered');
         if (response.promptFeedback?.blockReason || (reason && !['STOP','FINISH_REASON_UNSPECIFIED'].includes(reason)))
             throw new Error(`Provider blocked completion: ${response.promptFeedback?.blockReason || reason}`);
-        return normalizeToolResponse(response.text, (response.functionCalls || []).map(call => ({ ...call, provider_content: response.candidates?.[0]?.content?.parts })));
+        return read(response.text, (response.functionCalls || []).map(call => ({ ...call, provider_content: response.candidates?.[0]?.content?.parts })));
     }
     // DeepSeek, thinking, refuses a request with tools whose assistant turns don't all say what it thought there. One
     // kept without that (the bot's own history keeps a turn's text alone) says it was nothing.
@@ -234,7 +246,7 @@ export async function sendPreparedToolRequest(provider, { model, params, history
         }), ...(responseFormat ? { format: responseFormat.json_schema.schema } : {}) }, {signal});
         if (!response.message) throw new Error(`Provider returned no completion${response.error ? `: ${response.error}` : ''}`);
         if (response.done_reason === 'length') throw cutOffReply();
-        return normalizeToolResponse(response.message.content, response.message.tool_calls);
+        return read(response.message.content, response.message.tool_calls);
     }
     let response;
     const client = provider.openai || provider.groq || provider.vllm || provider.client;
@@ -243,7 +255,7 @@ export async function sendPreparedToolRequest(provider, { model, params, history
     else if (provider.huggingface?.chatCompletion) response = await provider.huggingface.chatCompletion(pack, {signal});
     else if (typeof provider.sendToolRequest === 'function') {
         const [text,calls] = await provider.sendToolRequest(history, systemMessage, tools, responseFormat, {signal,role});
-        return normalizeToolResponse(text,calls);
+        return read(text,calls);
     }
     else throw new Error(`Native tool calling is not supported for provider '${provider.constructor.prefix}'. Disable use_function_calling or select a supported provider.`);
     const choice = response.choices?.[0];
@@ -257,7 +269,7 @@ export async function sendPreparedToolRequest(provider, { model, params, history
     const content = provider.constructor.prefix === 'qwen'
         ? extractQwenFinalAnswer(choice.message)
         : choice.message.content;
-    const normalized = normalizeToolResponse(content, choice.message.tool_calls);
+    const normalized = read(content, choice.message.tool_calls);
     const reasoning = choice.message.reasoning_content;
     return reasoning != null && (wantsThoughts || (nativeVision && normalized[1].length)) ? [...normalized, reasoning] : normalized;
 }

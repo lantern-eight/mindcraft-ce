@@ -122,3 +122,14 @@ test('Claude\'s and Gemini\'s own words for a cut off or malformed reply are rea
     await assert.rejects(send(gemini({ finishReason: 'MALFORMED_FUNCTION_CALL', finishMessage: 'Malformed function call: stats(' })), error => error instanceof BadReply && /stats\(/.test(error.correction));
     await assert.rejects(send(gemini({ finishReason: 'SAFETY' })), error => !(error instanceof BadReply));
 });
+
+test('a lone tab is a single agent\'s way to say nothing, as its prompt tells it: it is left at that', async () => {
+    const model = openaiModel('m', [completion('\t')]);
+    const agent = agentOn({ chat: model });
+    assert.equal(await agent.agentSystem.handleMessage('Player', 'ok'), false);
+    assert.equal(model.sent.length, 1);
+    assert.deepEqual([agent.said, agent.turns], [[], []], 'nothing is said, and no blank turn is kept');
+    const task = openaiModel('m', [completion('\t'), good()]);
+    await ask(agentOn({ chat: task }));
+    assert.equal(task.sent.length, 2, 'the Task has a job, and is asked to go on');
+});
