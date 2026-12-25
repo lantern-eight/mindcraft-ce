@@ -129,3 +129,50 @@ test('a limit that was reached lets go when it is raised or taken away by hand',
 test('what Gemini thought counts as output', () => {
     assert.equal(normalizeUsage({ usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 3, thoughtsTokenCount: 40 } }).output, 43);
 });
+
+test('a limit in USD set while the bot runs is not held up by an earlier reply without a price, once its model gives one', async () => {
+    for (const limit of ['usd_per_day', 'usd_per_session']) {
+        const meter = new UsageMeter();
+        const provider = model(meter, [reply(null), reply(null), reply(0.1), reply(null), reply(0.1)]);
+        await provider.sendRequest();
+        await provider.sendRequest();
+        assert.equal(meter.snapshot().unpriced_calls, 2);
+        await provider.sendRequest();
+        assert.equal(meter.snapshot().unpriced_calls, 0);
+        meter.setLimits({ [limit]: 5 });
+        await provider.sendRequest();
+        await provider.sendRequest();
+        assert.equal(meter.snapshot().state, 'ok');
+    }
+});
+
+test('a model that never gave a price still stops a limit in USD set while the bot runs', async () => {
+    const meter = new UsageMeter();
+    const provider = model(meter, [reply(null)]);
+    await provider.sendRequest();
+    await model(meter, [reply(0.1)]).sendRequest(); // another's price says nothing of it
+    meter.setLimits({ usd_per_day: 5 });
+    await assert.rejects(provider.sendRequest(), { code: 'budget_unpriced' });
+});
+
+test('replies without a price from before a restart don\'t hold up a day\'s limit set after it, and do hold up one that was set', async () => {
+    const file = path.join(tempDir('ce-usage-unpriced-'), 'usage.json');
+    await model(new UsageMeter({}, { file }), [reply(null)]).sendRequest();
+    assert.throws(() => new UsageMeter({ usd_per_day: 5 }, { file }).assertAvailable(), { code: 'budget_unpriced' });
+    const meter = new UsageMeter({}, { file });
+    meter.setLimits({ usd_per_day: 5 });
+    await model(meter, [reply(0.1)]).sendRequest();
+    assert.equal(meter.snapshot().state, 'ok');
+    assert.doesNotThrow(() => new UsageMeter({ usd_per_day: 5 }, { file }).assertAvailable(), 'and it stays so');
+});
+
+test('a day\'s replies without a price are forgotten with the day', async () => {
+    let now = new Date(2026, 0, 1, 12).getTime();
+    const meter = new UsageMeter({ usd_per_day: 5 }, { now: () => now });
+    const provider = model(meter, [reply(null), reply(0.1)]);
+    await provider.sendRequest();
+    await assert.rejects(provider.sendRequest(), { code: 'budget_unpriced' });
+    now += 86400000;
+    await provider.sendRequest();
+    assert.equal(meter.snapshot().state, 'ok');
+});
