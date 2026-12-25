@@ -12,7 +12,7 @@ const tick = (ms = 2) => new Promise(resolve => setTimeout(resolve, ms));
 const named = (name, message = name) => Object.assign(new Error(message), { name });
 
 // A bot that stands at x 0 and notes what is asked of it. Its pathfinder's own goto (the walk back) arrives at once.
-function standIn({ mayDig, holdStuck } = {}) {
+function standIn({ mayDig, holdStuck, openLid } = {}) {
     const bot = new EventEmitter();
     Object.assign(bot, {
         entity: { position: new Vec3(0, 64, 0), yaw: 0, onGround: true },
@@ -26,7 +26,7 @@ function standIn({ mayDig, holdStuck } = {}) {
     });
     const handDig = createHandDig();
     const clock = { t: 1_000_000 };
-    const ladder = createLadder({ handDig, shun: (b, spot) => bot.shunned.push(spot), now: () => clock.t, sampleMs: 1, ...(mayDig ? { mayDig } : {}), ...(holdStuck ? { holdStuck } : {}) });
+    const ladder = createLadder({ handDig, shun: (b, spot) => bot.shunned.push(spot), now: () => clock.t, sampleMs: 1, ...(mayDig ? { mayDig } : {}), ...(holdStuck ? { holdStuck } : {}), ...(openLid ? { openLid } : {}) });
     const log = (b, text) => bot.output.push(text);
     return { bot, handDig, ladder, log, clock };
 }
@@ -84,6 +84,47 @@ test('shut in where digging finds no way either, the walk ends saying so, and th
     const again = script(bot, shutIn(bot));
     await assert.rejects(ladder.walk(bot, again.goal, log, again.go), /shut in at/);
     assert.equal(again.calls, 1, 'the dig was tried here already');
+});
+
+test('shut in, the walk may also take down what the bot built by itself; stuck, it may not, until it is shut in too', async () => {
+    const own = { x: 1, y: 65, z: 0, name: 'dirt', own: 'kept', owner: null };
+    const { bot, ladder, handDig, log } = standIn();
+    const seen = [];
+    const watch = then => goal => { bot.pathfinder.goal = goal; seen.push(Boolean(handDig.takesDown(bot, own))); return then(goal); };
+    const walk = script(bot, watch(shutIn(bot)), watch(arrives(bot)));
+    await ladder.walk(bot, walk.goal, log, walk.go);
+    assert.deepEqual(seen, [false, true], 'only once it was shut in');
+    assert.match(bot.output.join('\n'), /taking down what I built/);
+
+    // Stuck first, then shut in: digging was on already, and now what it built may go as well.
+    seen.length = 0;
+    bot.entity.position = new Vec3(40, 64, 0);
+    const slow = async () => { throw named('Timeout', 'Took to long to decide path to goal!'); };
+    const next = script(bot, sticksAt(bot, 54), sticksAt(bot, 54), sticksAt(bot, 54), watch(shutIn(bot)), watch(slow));
+    await assert.rejects(ladder.walk(bot, next.goal, log, next.go), /Took to long/);
+    assert.deepEqual(seen, [false, true]);
+});
+
+test('shut in, a lid over the bot\'s head is opened before the walk is made again, and never for a bot that is only stuck', async () => {
+    const order = [];
+    const { bot, ladder, log } = standIn({ openLid: async () => { order.push('lid'); } });
+    const walk = script(bot, async goal => { order.push('walk'); return shutIn(bot)(goal); }, async goal => { order.push('walk'); return arrives(bot)(goal); });
+    await ladder.walk(bot, walk.goal, log, walk.go);
+    assert.deepEqual(order, ['walk', 'lid', 'walk']);
+    order.length = 0;
+    const stuck = script(bot, sticksAt(bot, 14));
+    await assert.rejects(ladder.walk(bot, stuck.goal, log, stuck.go), /stuck at/);
+    assert.deepEqual(order, []);
+});
+
+test('a dig made between two tries of a walk is made under what that walk may dig, and only while it lasts', async () => {
+    const handDig = createHandDig();
+    const goal = {}, bot = { pathfinder: { goal: null } }, own = { own: 'kept', owner: null };
+    assert.equal(await handDig.digFor(bot, async () => 'dug'), undefined, 'no walk, no dig');
+    handDig.allowFor(bot, goal, { ownBlocks: true });
+    assert.equal(handDig.takesDown(bot, own), false);
+    assert.equal(await handDig.digFor(bot, async () => handDig.takesDown(bot, own)), true);
+    assert.equal(handDig.takesDown(bot, own), false);
 });
 
 test('a place given up on is tried afresh a minute after, however many walks end there meanwhile', async () => {

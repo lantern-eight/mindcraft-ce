@@ -89,7 +89,8 @@ interruption removes the block listener and settles the pending dig.
 
 `package.json` pins this fork's own mineflayer (`lantern-eight/mineflayer`), which
 already does two things Mindcraft-CE's patch does, so they are not in the patch here:
-each window keeps its own state id, and a dig also ends when its block turns to water.
+each window keeps its own state id, and a dig also ends when its block turns to water. It
+also imports `onceWithCleanup` in `inventory.js` itself, which the patch does in Mindcraft-CE's.
 A third is left out because the Prismarine-block patch below covers it: a block whose
 material is `incorrect_for_wooden_tool` is dug at its tool's speed.
 

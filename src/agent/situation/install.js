@@ -3,7 +3,8 @@
 // knows of itself: its bag, the time, and a place it saved as its home.
 import { defineModule, runAlone } from '../framework/index.js';
 import { SITUATION } from '../../models/points.js';
-import { editionOf } from '../edition/index.js';
+import { foodCarried } from '../library/had.js';
+import { timeOfDay } from '../library/night.js';
 import { isWorn, usesLeft } from '../toolcare/choose.js';
 import { savedPlacesOf } from '../points.js';
 import { situationLines } from './lines.js';
@@ -23,21 +24,20 @@ export const situation = defineModule({
 export const installSituation = (agent, options) => runAlone(situation, agent, options);
 
 function setup(ctx) {
-    const foods = ctx.options.foods ?? (bot => editionOf(bot.registry).foodsOf(bot.registry));
     ctx.intercept(SITUATION, 'facts', (next, role) => {
         const lines = next(role);
         if (!ROLES.has(role) || !ctx.bot.inventory?.items || !ctx.bot.entity?.position) return lines;
-        return [...lines, ...situationLines(lookAt(ctx, foods))];
+        return [...lines, ...situationLines(lookAt(ctx, ctx.options.foods?.(ctx.bot)))];
     });
 }
 
 function lookAt({ agent, bot }, foods) {
-    const items = bot.inventory.items(), edible = foods(bot), uneaten = bot.autoEat?.opts?.bannedFood ?? [];
+    const items = bot.inventory.items();
     const dimension = String(bot.game?.dimension ?? '').replace('minecraft:', '');
     return {
         freeSlots: bot.inventory.emptySlotCount?.() ?? null,
-        food: items.filter(item => edible[item.name] && !uneaten.includes(item.name)).reduce((total, item) => total + item.count, 0),
-        timeOfDay: bot.time?.timeOfDay,
+        food: foodCarried(bot, foods),
+        timeOfDay: timeOfDay(bot),
         dimension,
         worn: items.filter(isWorn).map(item => ({ name: item.name, left: usesLeft(item) })),
         here: bot.entity.position,

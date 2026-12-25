@@ -106,6 +106,8 @@ active, and while a goal is. `brain_check_in_seconds: 0` disables timed checks.
   60, 120 and 240 more, until one goes through, a player says stop, or those are over.
 - **A usage limit that lifts.** When one cut a job short, or a message found no answer, the Brain is told once there is
   room below the limit again, with the job, whether there is a goal or not. A single agent is asked to go on.
+- **Nightfall,** once a night, when the bot is out in the open with a job or a goal
+  ([nights-and-deaths.md](nights-and-deaths.md#at-nightfall)).
 
 Work a player stopped stays stopped: until someone asks for something again, neither a death, a goal nor a wish wakes
 the Brain, over a restart too (`load_memory`). With decisions on, players who talk to each other are not asking the bot for

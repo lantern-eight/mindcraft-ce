@@ -28,6 +28,9 @@
 // so a meal doesn't drop the shield mid-block and the shield doesn't cut a meal short. Mindcraft-CE's arrow
 // watch stands aside for this shield (SHIELD_BEARER).
 //
+// What the bot carries for an emergency is used there (emergency.js): a totem goes in the off-hand when it is hurt, a golden
+// apple is kept for that, and poor food is eaten only when it starves.
+//
 // Beside the reflexes, danger zones: the danger watch (danger_watch.js) remembers where the bot met
 // danger for a while (danger_zones.js), and every route the bot plans pays to go deeper into one
 // (src/agent/library/route_search.js), so its walks bend round them.
@@ -57,6 +60,7 @@ import { createShotBeat } from './shot_beat.js';
 import { mobsAround } from './mobs.js';
 import { guardGaze } from './gaze.js';
 import { createGlance } from './glance.js';
+import { installEmergency } from './emergency.js';
 import { createDangerZones } from './danger_zones.js';
 import { createDangerWatch } from './danger_watch.js';
 import { addPlaceCosts } from '../library/route_search.js';
@@ -95,6 +99,8 @@ function setup(ctx) {
     shareEating(ctx);
     const shield = createShield(agent.bot);
     ctx.provide(SHIELD_BEARER, true);
+    // A totem in the off-hand and a golden apple when it goes badly, and what is eaten when (emergency.js).
+    installEmergency(ctx, shield);
     // Lava and water first: they kill sooner than any mob, and self_preservation keeps its turn for a water
     // bucket and for what these leave to it.
     const lava = createLavaEscape();

@@ -206,10 +206,11 @@ export const WALK_GLANCE = defineSlot({ name: 'walk_glance', about: 'Lifts the w
 
 /**
  * `bot.pathfinder.goto(goal)`: a walk to a goal, to its end.
+ * - `leave`: getting out of where the bot has shut itself in, before the walk is planned (nights' shelter).
  * - `look`: what the bot looks at before and along the walk, and what it does when no way is found.
  */
 export const GOTO = definePipeline({
-    name: 'goto', about: 'Walks to a goal', bands: ['look'],
+    name: 'goto', about: 'Walks to a goal', bands: ['leave', 'look'],
     method: { of: pathfinder, name: 'goto', at: 'firstSpawn' },
 });
 
@@ -224,7 +225,9 @@ export const HARVEST_TOOL = definePipeline({
 });
 
 /**
- * `bot.autoEat.eat(...)`: a meal the eating plugin starts on its own.
+ * `bot.autoEat.eat(...)`: a meal the eating plugin starts on its own. A meal that is named comes as `{ food: item }`.
+ * - `choose`: what is eaten, or nothing, which answers `false`. Asked whenever the bot is hungry, with food in its bag that
+ *   the plugin itself would not eat too.
  * - `moment`: whether now is a time to eat: not in a fight, nothing hostile in reach; a starving bot eats anyway
  *   (Mindcraft-CE's tick reflexes). A meal passed up answers `false`.
  * - `share`: whether the hands are free for it. A meal passed up answers `false`, as the plugin's own does.
@@ -233,7 +236,7 @@ export const HARVEST_TOOL = definePipeline({
  *   than a press of the button is taken to last. It is inside `share`, so a meal passed up holds nothing.
  */
 export const EAT = definePipeline({
-    name: 'eat', about: 'Eats, when the eating plugin finds the bot hungry', bands: ['moment', 'share', 'hand'],
+    name: 'eat', about: 'Eats, when the eating plugin finds the bot hungry', bands: ['choose', 'moment', 'share', 'hand'],
     method: { of: agent => agent.bot?.autoEat, name: 'eat', at: 'firstSpawn' },
 });
 

@@ -22,7 +22,7 @@
 //      message a minute, so a night full of mobs doesn't flood the model.
 import { tellOfInterruption } from '../turn/interruption.js';
 import { holdActions } from '../action_hold.js';
-import { log } from '../library/skills.js';
+import { isSheltered, log } from '../library/skills.js';
 import { editionOf } from '../edition/index.js';
 import { describeDirection } from '../perception/perception.js';
 import { looksOf } from '../perception/look_around.js';
@@ -70,6 +70,8 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
         const bot = agent.bot;
         if (!mode.on || mode.active || !bot?.entity) return;
         while (hits.length && now() - hits[0].at > HITS_KEPT_MS) hits.shift();
+        // Shut in on every side, there is nowhere to back away to, and nothing to back away from until something hits it.
+        if (!hits.length && isSheltered(bot)) return;
         const self = selfOf(bot);
         const mobs = mobsAround(bot, dying);
         const orderOf = ordersAfterGivingUp(ordersFor(orders, self), gaveUp);

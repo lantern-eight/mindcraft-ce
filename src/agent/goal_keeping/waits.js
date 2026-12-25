@@ -2,14 +2,12 @@
 // What a goal can wait for, in words the Brain writes ("player Sam", "item wheat 10", "night", "20 minutes", "asked"),
 // and whether it has come. Only what any player knows is asked: who is on the server, the bag, the time.
 import { heldCount } from '../goals/goals.js';
+import { isNight } from '../library/night.js';
 import { getPlayerEntry } from '../library/world.js';
 
 const MINUTE = 60000;
 export const LONGEST_WAIT_MS = 60 * MINUTE; // what hasn't come by then is brought up again, but for being asked
 export const FORMS = '"player <name>", "item <item> <count>", "day", "night", "<n> minutes" or "asked" (until a player asks for it)';
-
-const NIGHT = { from: 13000, to: 23000 };
-const isNight = bot => { const time = bot.time?.timeOfDay; return time >= NIGHT.from && time < NIGHT.to; };
 
 const KINDS = [
     { form: /^player[\s:]+(\w+)$/i, read: ([, name]) => ({ met: bot => Boolean(getPlayerEntry(bot, name)), news: `${name} is on the server` }) },

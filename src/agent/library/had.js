@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // Everything the bot has, wherever it has it. What it carries is counted by `getInventoryCounts` (world.js), which
 // leaves out the armor it wears.
+import { editionOf } from '../edition/index.js';
 import { getInventoryCounts } from './world.js';
 
 /** Where the inventory window keeps the armor the bot wears. */
@@ -19,4 +20,15 @@ export function everythingHad(bot) {
     const rest = Array.isArray(slots) ? WORN.map(slot => slots[slot]) : counts && bot.inventory.items();
     for (const { name, count } of (rest ?? []).filter(item => item?.name)) counts[name] = (counts[name] ?? 0) + count;
     return counts;
+}
+
+/**
+ * How many pieces of food the bot carries, of what it eats unless it starves: what its own meals leave alone (rotten
+ * flesh) is not counted.
+ * @param {object} bot
+ * @param {object} [foods] - the food table, from the edition when left out
+ */
+export function foodCarried(bot, foods = editionOf(bot.registry).foodsOf(bot.registry)) {
+    const leftAlone = bot.autoEat?.opts?.bannedFood ?? [];
+    return bot.inventory.items().filter(item => foods[item.name] && !leftAlone.includes(item.name)).reduce((total, item) => total + item.count, 0);
 }

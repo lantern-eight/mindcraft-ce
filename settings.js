@@ -245,6 +245,14 @@ const settings = {
     // nearly full, little food, night about to fall, tools about to break, how far home is. Nothing when nothing is.
     // false leaves it out. See docs/brain.md.
     "situation": true,
+    // What to do about a death. Once the bot is back, it works out what it lost and where, and tells the model whether to go
+    // back for it: not when the drops would be gone before it got there, when a mob killed it there and it is night, or when
+    // it died there twice. It also remembers the bed it comes back at. No model calls of its own. See docs/nights-and-deaths.md.
+    "death_recovery": true,
+    // Getting through the night. !shelter shuts the bot in until morning (a pocket in a hillside, a pit with a lid, or walls), and
+    // !goToBed also uses a bed it carries. At nightfall in the open the model is told once, and when it decides nothing, or the
+    // bot comes back from a death at night with nothing, the bot sleeps or shelters by itself. See docs/nights-and-deaths.md.
+    "nights": true,
     // What kind of bot this is. "companion": a player with a life of its own, who talks in its own voice, gets to know people,
     // keeps a diary and has ideas of its own when idle. "helper": does what it is asked, at once and in few words, and starts nothing
     // by itself. false: neither, as in Mindcraft-CE. A profile's "agent_mode" wins, so one bot can be a helper among companions.

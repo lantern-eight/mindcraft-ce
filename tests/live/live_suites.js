@@ -11,7 +11,7 @@
 const BOTH_EDITIONS = ['smoke_scenarios', 'fairplay_perception_smoke', 'fairplay_scenarios', 'narrow_view_scenarios', 'look_first_scenarios',
     'memory_scenarios', 'navigator_scenarios', 'legs_scenarios', 'hazard_scenarios', 'travel_scenarios', 'explore_scenarios', 'turning_scenarios', 'edge_scenarios', 'mining_scenarios',
     'neighbor_scenarios', 'storage_scenarios', 'stow_scenarios', 'storage_agent_scenarios', 'smelting_scenarios', 'farming_scenarios', 'danger_scenarios', 'mob_scenarios', 'threat_scenarios',
-    'combat_scenarios', 'survival_scenarios', 'villager_scenarios', 'skills_scenarios', 'agent_scenarios', 'narration_scenarios', 'conversation_scenarios', 'companion_scenarios', 'order_scenarios', 'page_scenarios', 'crafting_scenarios', 'pit_scenarios', 'gym'];
+    'combat_scenarios', 'survival_scenarios', 'night_scenarios', 'villager_scenarios', 'skills_scenarios', 'agent_scenarios', 'narration_scenarios', 'conversation_scenarios', 'companion_scenarios', 'order_scenarios', 'page_scenarios', 'crafting_scenarios', 'pit_scenarios', 'gym'];
 
 // Each edition's suite. A script about something only one edition has goes in that edition's list alone.
 export const JAVA_SCRIPTS = [...BOTH_EDITIONS];
@@ -36,8 +36,8 @@ export const TYPICAL_MINUTES = {
     memory_scenarios: 2.4, navigator_scenarios: 3.2, legs_scenarios: 11, hazard_scenarios: 2, travel_scenarios: 5,
     explore_scenarios: 4, turning_scenarios: 1.8, edge_scenarios: 4, mining_scenarios: 1.8, neighbor_scenarios: 3.5, storage_scenarios: 2.8,
     stow_scenarios: 2.4, storage_agent_scenarios: 0.8, smelting_scenarios: 14, farming_scenarios: 10, danger_scenarios: 1.5,
-    mob_scenarios: 6.3, threat_scenarios: 6, combat_scenarios: 4.5, survival_scenarios: 5, villager_scenarios: 0.4, skills_scenarios: 5, agent_scenarios: 1.9,
-    narration_scenarios: 0.8, conversation_scenarios: 2.2, companion_scenarios: 1.1, order_scenarios: 1.5, page_scenarios: 1.5, crafting_scenarios: 2.5, pit_scenarios: 6, gym: 7,
+    mob_scenarios: 6.3, threat_scenarios: 6, combat_scenarios: 4.5, survival_scenarios: 5, night_scenarios: 9, villager_scenarios: 0.4, skills_scenarios: 5, agent_scenarios: 1.9,
+    narration_scenarios: 0.8, conversation_scenarios: 2.2, companion_scenarios: 1.1, order_scenarios: 1.5, page_scenarios: 1.5, crafting_scenarios: 2.5, crafting_scenarios: 6, pit_scenarios: 6, gym: 7,
 };
 
 // How much of a machine a script needs to itself, for the scripts that fail when other runs crowd the CPU:

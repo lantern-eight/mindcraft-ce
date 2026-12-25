@@ -30,6 +30,8 @@ import bagChanges from './bag_changes/index.js';
 import failureLog from './failure_log/index.js';
 import shortTools from './short_tools/index.js';
 import budget from './budget/index.js';
+import deathRecovery from './death_recovery/index.js';
+import nights from './nights/index.js';
 import character from './character/index.js';
 import addressing from './addressing/index.js';
 import people from './people/index.js';
@@ -76,6 +78,8 @@ export const MODULES = Object.freeze([
     shortTools,
     // Says how its usage limits stand (`usage_budget`), when one is set.
     budget,
+    deathRecovery,
+    nights,
     // What makes the bot a companion or a helper.
     character,
     addressing,

@@ -358,6 +358,11 @@ No code was copied for these. They are credited because the work builds on them.
   and a warning before a usage limit is reached** come from
   [Mindcraft Unleashed](https://github.com/mindcraft-ce/mindcraft-unleashed) (MIT). Ideas only, no code:
   `src/agent/short_tools/` and `src/models/bad_reply.js` are this fork's own.
+- **Working out in code whether to go back for dropped things, a shelter that counts the blocks its own digging gives,
+  telling the Brain of dusk and acting when it decides nothing, putting a carried bed down, and keeping a totem, a golden
+  apple and poor food for when they are needed** come from
+  [Mindcraft Unleashed](https://github.com/mindcraft-ce/mindcraft-unleashed) (MIT). Ideas only, no code:
+  `src/agent/death_recovery/`, `src/agent/nights/` and `src/agent/reflexes/emergency.js` are this fork's own.
 
 ## What This Fork Added
 
@@ -391,6 +396,8 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/budget/` (all files)
 - `src/agent/live_log/` (all files), `src/agent/page/` (all files), `src/agent/commands/tool_call.js`, `src/utils/secrets.js`, `src/mindcraft/bot_logs.js`, `src/mindcraft/setup_check.js`,
   `src/mindcraft/try_models.js`, `src/mindcraft/terminal.js`, `src/models/model_test.js`, `src/process/model_test.js`
+- `src/agent/nights/` (all files)
+- `src/agent/death_recovery/` (all files)
 - `src/agent/character/` (all files)
 - `src/agent/addressing/` (all files)
 - `src/agent/people/` (all files)
@@ -443,7 +450,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/follow_player_missing.test.js`, `tests/player_name_case.test.js`,
   `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`, `tests/modes_per_agent.test.js`,
   `tests/agent_watchdog.test.js`, `tests/attribution.test.js`, `tests/brittle_ice.test.js`, `tests/collect_liquid.test.js`,
-  `tests/conversation_between_bots.test.js`, `tests/craft_interrupt_result.test.js`, `tests/craft_table_out_of_reach.test.js`,
+  `tests/conversation_between_bots.test.js`, `tests/craft_interrupt_result.test.js`, `tests/craft_table_out_of_reach.test.js`, `tests/craft_full_inventory.test.js`,
   `tests/disconnection_reason.test.js`, `tests/edition_settings.test.js`, `tests/give_to_player.test.js`, `tests/goto_position_teleport.test.js`,
   `tests/gpt_stop_sequence.test.js`, `tests/hostile_mobs.test.js`, `tests/ice_watch.test.js`, `tests/keep_movements.test.js`,
   `tests/mode_narration.test.js`, `tests/mode_timeout_reprompt.test.js`, `tests/modes_while_dead.test.js`, `tests/no_ground.test.js`,
@@ -458,7 +465,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/a_failed_request.test.js`, `tests/too_long.test.js`, `tests/usage_of_every_request.test.js`,
   `tests/openrouter_claude_cache.test.js`, `tests/other_models.test.js`, `tests/bad_reply.test.js`
   `tests/speech.test.js`,
-  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/player_out_of_view.test.js`, `tests/quick_actions/` (all files), `tests/wishes/` (all files), `tests/days.test.js`, `tests/prompt_aside.test.js`, `tests/diary/` (all files), `tests/people/` (all files), `tests/addressing/` (all files), `tests/character/` (all files), `tests/situation/` (all files), `tests/brain_lookups/` (all files), `tests/goal_keeping/` (all files), `tests/owner_notes/` (all files), `tests/walk_limits_lint.test.js`,
+  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/nights/` (all files), `tests/death_recovery/` (all files), `tests/player_out_of_view.test.js`, `tests/quick_actions/` (all files), `tests/wishes/` (all files), `tests/days.test.js`, `tests/prompt_aside.test.js`, `tests/diary/` (all files), `tests/people/` (all files), `tests/addressing/` (all files), `tests/character/` (all files), `tests/situation/` (all files), `tests/brain_lookups/` (all files), `tests/goal_keeping/` (all files), `tests/owner_notes/` (all files), `tests/walk_limits_lint.test.js`,
   `tests/window_late_close.test.js`, `tests/window_open_wait.test.js`, `tests/defend_self_chase.test.js`,,,
   `tests/model_prompt_points.test.js`
   `tests/brain_wakes.test.js`
@@ -481,6 +488,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/live/wiring_trace.js`,
   `tests/live/bedrock-server/` (all files), `tests/live/perception_bench_results/` (all files), `tests/live/round_check.js`,
   `tests/live/route_results/` (all files), `tests/live/gym.js`, `tests/live/gym/` (all files),
+  `tests/live/night_scenarios.js`,
   `tests/live/page_scenarios.js`,
   `tests/live/companion_scenarios.js`, `tests/live/order_scenarios.js`, `tests/live/conversation_scenarios.js`, `tests/live/edge_scenarios.js`, `tests/live/pit_scenarios.js`
 - `docs/fair-play.md`, `docs/perception.md`, `docs/route-planning.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/farming.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,

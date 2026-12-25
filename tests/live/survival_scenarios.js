@@ -535,6 +535,80 @@ try {
         return outcome;
     });
 
+    // ---- What it carries for when it goes badly ----
+    // A totem of undying goes in the off-hand of a bot that is badly hurt, in place of its shield, and the next blow
+    // spends it instead of killing. The shield is back once the bot is whole.
+    await step('totem: badly hurt, it is in the off-hand by itself, and saves the bot', async () => {
+        const Z = 440;
+        await build(4, Z - 6, 16, Z + 6, [`fill 4 ${G - 1} ${Z - 6} 16 ${G - 1} ${Z + 6} stone`]);
+        await ready(10, Z);
+        await cmd(`give ${NAME} shield 1`);
+        await cmd(`give ${NAME} totem_of_undying 1`);
+        await waitFor(() => carried('totem_of_undying') === 1 && carried('shield') === 1, 5000, () => 'the things never came');
+        await bot.equip(bot.inventory.items().find(item => item.name === 'shield'), 'off-hand');
+        const offHand = () => bot.inventory.slots[bot.getEquipmentDestSlot('off-hand')]?.name ?? null;
+        await delay(1500);
+        assert.equal(offHand(), 'shield', 'whole, it keeps its shield');
+        const before = deaths;
+        await stage.hurt(NAME, 14);
+        await waitFor(() => offHand() === 'totem_of_undying', 5000, () => `the off-hand holds ${offHand()} at health ${bot.health}`);
+        await delay(1000);
+        // A blow, on Bedrock: what its console takes with no cause given, no totem stops.
+        if (stage.edition === 'bedrock') await cmd(`damage ${NAME} 40 entity_attack`); else await stage.hurt(NAME, 40);
+        await delay(1500);
+        assert.equal(deaths, before, 'it is alive');
+        assert.equal(carried('totem_of_undying') + (offHand() === 'totem_of_undying' ? 1 : 0), 0, 'the totem is spent');
+        const outcome = { health: round1(bot.health), offHand: offHand() };
+        await after();
+        return outcome;
+    });
+    // A golden apple is kept while there is bread, and eaten when the bot is badly hurt with a mob about.
+    await step('golden apple: bread for hunger, and the apple when badly hurt with a mob about', async () => {
+        const Z = 460;
+        await build(4, Z - 6, 24, Z + 6, [`fill 4 ${G - 1} ${Z - 6} 24 ${G - 1} ${Z + 6} stone`]);
+        await ready(10, Z);
+        bot.autoEat.setOpts({ minHunger: 14 });
+        bot.autoEat.enableAuto();
+        try {
+            await cmd(`give ${NAME} golden_apple 1`);
+            await cmd(`give ${NAME} bread 4`);
+            await stage.giveEffect(NAME, 'hunger', 60, 100);
+            await waitFor(() => carried('bread') < 4, 40000, () => `food ${bot.food}, ${carried('bread')} bread`);
+            await stage.clearEffects(NAME);
+            assert.equal(carried('golden_apple'), 1, 'the apple is kept');
+            await waitFor(() => bot.food >= 14, 15000, () => `food ${bot.food}`);
+            await stage.summonStill('zombie', 20.5, G, Z + 0.5);
+            await faceToward(bot, { x: 20.5, y: G + 1, z: Z + 0.5 });
+            await stage.hurt(NAME, Math.max(1, Math.round(bot.health) - 7));
+            await waitFor(() => carried('golden_apple') === 0, 25000, () => `the apple is kept at health ${bot.health}`);
+            const outcome = { health: round1(bot.health), bread: carried('bread') };
+            await after();
+            return outcome;
+        } finally { bot.autoEat.disableAuto(); }
+    });
+    await step('poor food: rotten flesh is left alone until the bot starves with nothing else', async () => {
+        const Z = 480;
+        await build(4, Z - 6, 16, Z + 6, [`fill 4 ${G - 1} ${Z - 6} 16 ${G - 1} ${Z + 6} stone`]);
+        await ready(10, Z);
+        const eaten = [], consume = bot.consume;
+        bot.consume = (...args) => { eaten.push(`${bot.heldItem?.name} at food ${bot.food}`); return consume.call(bot, ...args); };
+        bot.autoEat.setOpts({ minHunger: 14, bannedFood: ['rotten_flesh', 'spider_eye', 'poisonous_potato', 'pufferfish', 'chicken'] });
+        bot.autoEat.enableAuto();
+        try {
+            await delay(1000); // the bag emptied for the scene, before anything goes in
+            await cmd(`give ${NAME} rotten_flesh 8`);
+            await waitFor(() => carried('rotten_flesh') === 8, 5000, () => 'the flesh never came');
+            await stage.giveEffect(NAME, 'hunger', 60, 100);
+            await waitFor(() => bot.food <= 10, 40000, () => `food ${bot.food}`);
+            assert.equal(carried('rotten_flesh'), 8, `hungry, it leaves it: food ${bot.food}, health ${bot.health}, deaths ${deaths}, in the bag ${bot.inventory.items().map(item => `${item.count} ${item.name}`)}, eaten ${eaten.join(', ')}`);
+            await waitFor(() => carried('rotten_flesh') < 8, 40000, () => `food ${bot.food}, nothing eaten`);
+            await stage.clearEffects(NAME);
+            const outcome = { food: bot.food, left: carried('rotten_flesh') };
+            await after();
+            return outcome;
+        } finally { bot.autoEat.disableAuto(); }
+    });
+
     // ---- A torch where it is dark ----
     // The torch_placing mode sets one down where the bot stands when it is idle, has torches, and sees none
     // within 6 blocks; the torch is placed by hand, within reach, like any other block.
@@ -636,4 +710,5 @@ try {
     running = false;
     bot?.quit();
     await stage.stop();
+    process.exit(process.exitCode ?? 0);
 }

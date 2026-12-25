@@ -198,6 +198,13 @@
       "order": 85
     },
     {
+      "source": "nights-and-deaths.md",
+      "target": "nights-and-deaths.md",
+      "title": "Nights and deaths",
+      "description": "Getting through the night and past a death with nobody watching.",
+      "order": 76
+    },
+    {
       "source": "companions.md",
       "target": "companions.md",
       "title": "Companions and helpers",
