@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { rename } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { needsViewerPackages } from '../helpers/viewer_packages.js';
@@ -56,4 +57,24 @@ test('with no way to make them, the newest prismarine-viewer has are used, and i
     assert.equal(assets.name, '1.21.4');
     assert.ok(existsSync(models(assets)));
     assert.match(assets.problem, /26\.4.*no network.*1\.21\.4/);
+});
+
+/** A rename that is refused as Windows refuses one while another program has a file of the folder open. */
+const refusing = times => { let left = times; return (from, to) => (left-- > 0 ? Promise.reject(Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' })) : rename(from, to)); };
+
+test('a set that can\'t be put in place for a moment is put there after it', options, async () => {
+    const folder = tempDir('assets-');
+    const make = (version, into) => makeAssets(version, into, { fetch: mojang(), rename: refusing(2), retryMs: 1 });
+    const assets = await assetsFor('26.4', { folder, make });
+    assert.equal(assets.problem, undefined);
+    assert.ok(existsSync(models(assets)));
+});
+
+test('a set that can\'t be put in place at all is an error, not a set that is there', options, async () => {
+    const folder = tempDir('assets-');
+    const make = (version, into) => makeAssets(version, into, { fetch: mojang(), rename: refusing(Infinity), retryMs: 1 });
+    const assets = await assetsFor('26.4', { folder, make });
+    assert.equal(assets.name, '1.21.4');
+    assert.match(assets.problem, /EPERM/);
+    assert.deepEqual(readdirSync(folder), [], 'nothing half made is left');
 });
