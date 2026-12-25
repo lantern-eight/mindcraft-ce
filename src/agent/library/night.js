@@ -3,6 +3,8 @@
 // sky; the server sends it to every player.
 
 const DAY = 24000;
+/** Dusk: the sun is going down, and half a minute later it is night. Before this, on the same day, it is day. */
+export const DUSK = 12000;
 /** From here a bed can be slept in, and hostile mobs soon come up in the open; until NIGHT_ENDS. */
 export const NIGHT_FALLS = 12542;
 /** The sun is up again: beds no longer take anyone, and the undead in the open begin to burn. */

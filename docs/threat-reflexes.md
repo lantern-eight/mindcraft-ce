@@ -143,6 +143,9 @@ taken to keep coming while out of view, at 2.5 blocks a second from where it was
 move lasts, as a player running from zombies knows they follow (a zombie measured live on Bedrock went 2.3). Gone by where they
 were last seen, the bot stopped "far enough" with the zombies still coming, under 8 blocks behind it.
 
+A bot that is shut in on every side, as in a [shelter for the night](nights-and-deaths.md#shelter), backs away from nothing
+until something hits it: with fair play off it knows of the mobs outside its walls, and there is nowhere to go.
+
 ## The Fight
 
 With the threat reflexes on, `self_defense` is this fork's: it fights **what has come for the bot, within 8

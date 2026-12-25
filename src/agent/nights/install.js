@@ -16,7 +16,7 @@ import { COMMANDS } from '../commands/points.js';
 import { RESPAWN_BED } from '../death_recovery/points.js';
 import { editionOf } from '../edition/index.js';
 import { isAlive } from '../library/alive.js';
-import { isNight, msToMorning, timeOfDay } from '../library/night.js';
+import { DUSK, isNight, msToMorning, timeOfDay } from '../library/night.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
 import { execute } from '../modes.js';
@@ -28,7 +28,7 @@ import { isHostile } from '../../utils/mcdata.js';
 import { bedNear, carriedBed, pickUp, sleepInCarried } from './bed.js';
 import { closedRoom, closerCount, lampNear, underOpenSky } from './cells.js';
 import { nightCommands } from './commands.js';
-import { createDusk, DUSK, duskNews } from './dusk.js';
+import { createDusk, duskNews } from './dusk.js';
 import { cellOf, createShelter } from './shelter.js';
 
 export const MODE_NAME = 'nights';

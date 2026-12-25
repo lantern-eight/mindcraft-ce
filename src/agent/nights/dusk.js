@@ -6,10 +6,8 @@
 //     itself. Not in the middle of a job a player asked for, and not beside a player or in the light of a lamp, unless it
 //     is in danger there.
 //   - A bot that comes back from a death at night with nothing on it shelters at once, however often that happens.
-import { NIGHT_ENDS, NIGHT_FALLS } from '../library/night.js';
+import { DUSK, NIGHT_ENDS, NIGHT_FALLS } from '../library/night.js';
 
-/** Dusk: the sun is going down, and half a minute later the first mobs come up. */
-export const DUSK = 12000;
 export const DECIDE_MS = 30_000;
 const AGAIN_MS = 45_000; // after a try at safety that came to nothing
 const SOON_MS = 2_000;   // and after one that a mob cut short

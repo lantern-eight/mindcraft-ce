@@ -275,8 +275,11 @@ try {
         told.length = 0;
         bot.output = '';
         await stage.healing(true);
-        await cmd(`time set ${time}`);
+        // A day first: what was decided of the last scene's night is not to count for this one's.
+        await cmd('time set noon');
         await delay(2500);
+        await cmd(`time set ${time}`);
+        await delay(500);
         assert.equal(bot.health, 20, 'the bot is whole');
     }
     /** The bot is shut in, two zombies come up beside it and don't get at it, and in the morning it is out again. */
@@ -343,7 +346,7 @@ try {
     // ---- By itself ----
     await step('by itself: at nightfall in the open, with nobody to decide, it shuts itself in', async () => {
         await nightOn({ x: nextField(), time: 12600 });
-        await until(() => holds(), 75000, () => 'it did nothing about the night');
+        await until(() => holds(), 75000, () => `it did nothing about the night, which it saw as ${JSON.stringify(night.view())}`);
         const inside = spot();
         await cmd('time set 100');
         await until(() => bot.entity.position.y >= G - 0.1, 30000, () => 'it did not come out in the morning');

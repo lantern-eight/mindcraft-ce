@@ -12,14 +12,14 @@
 import pf from 'mineflayer-pathfinder';
 import { assertActionOwner } from '../action_context.js';
 import { isAlive } from '../library/alive.js';
-import { timeOfDay, NIGHT_FALLS } from '../library/night.js';
+import { DUSK, timeOfDay } from '../library/night.js';
 import * as skills from '../library/skills.js';
 import { setTripWay, tripWayOf } from '../library/trip_way.js';
 import * as world from '../library/world.js';
 import { isHostile } from '../../utils/mcdata.js';
 import { cellReader, closerCount } from './cells.js';
 import { centre, digOut, kindAt, lookInto, setDown, stepTo } from './hands.js';
-import { choosePlan, wallsRound } from './plan.js';
+import { choosePlan, DIG_LIMIT_MS, wallsRound } from './plan.js';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const up = (cell, n) => ({ x: cell.x, y: cell.y + n, z: cell.z });
@@ -79,7 +79,7 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
         await lookInto(bot, cell, aim);
         const { kind, free, ms } = at(cell);
         if (kind === 'open') return;
-        if (kind !== 'solid' || !free || !(ms <= 8000)) throw new Unfit(`${words(cell)} is ${kind === 'solid' ? 'not to be dug' : kind}`);
+        if (kind !== 'solid' || !free || !(ms <= DIG_LIMIT_MS)) throw new Unfit(`${words(cell)} is ${kind === 'solid' ? 'not to be dug' : kind}`);
         await digOut(bot, cell);
         await wait(HOLE_SETTLES_MS);
         await lookInto(bot, cell, aim);
@@ -132,8 +132,7 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
         await goTo(plan.stand);
         const mouth = up(plan.seal[0], 1), dx = mouth.x - plan.stand.x, dz = mouth.z - plan.stand.z;
         // From the very edge the bot sees all the way down.
-        const rim = () => stepTo(bot, plan.stand.x + 0.5 + dx * 0.33, plan.stand.z + 0.5 + dz * 0.33, { sneak: true, within: 0.08, maxMs: 1200 });
-        await rim();
+        await stepTo(bot, plan.stand.x + 0.5 + dx * 0.33, plan.stand.z + 0.5 + dz * 0.33, { sneak: true, within: 0.08, maxMs: 1200 });
         for (const cell of plan.dig) {
             // At the far half of the cell's top, which is in view from the rim the longest.
             await dig(cell, { x: 0.5 + dx * 0.25, y: 0.9, z: 0.5 + dz * 0.25 });
@@ -251,7 +250,7 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
                 assertActionOwner(bot);
                 await wait(500);
                 const time = timeOfDay(bot);
-                if (time !== null && time < NIGHT_FALLS) break;
+                if (time !== null && time < DUSK) break;
                 // Hunger takes health as well, and leaving helps against that no more than staying.
                 if (bot.health < health && bot.food > 0) why = 'something hurt you in there';
                 health = bot.health;

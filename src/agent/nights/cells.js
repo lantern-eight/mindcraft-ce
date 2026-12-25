@@ -78,7 +78,7 @@ export function underOpenSky(bot) {
     return true;
 }
 
-const LAMP = /torch$|lantern$|glowstone|shroomlight|redstone_lamp|froglight$|^(lava|jack_o_lantern|campfire|soul_campfire|sea_lantern|beacon|end_rod)$|candle$/;
+const LAMP = /torch$|lantern$|glowstone|shroomlight|redstone_lamp|froglight$|^(jack_o_lantern|campfire|soul_campfire|sea_lantern|beacon|end_rod)$|candle$/;
 const isLamp = block => Boolean(block?.name) && LAMP.test(javaNameOf(block.name)) && !/^redstone_(wall_)?torch$/.test(javaNameOf(block.name));
 
 /** Whether a lamp the bot has seen lights the spot: mobs don't come up near one. */
