@@ -1,0 +1,3 @@
+// SPDX-License-Identifier: CC0-1.0
+// Nights' public face: the module itself, for the agent's list (src/agent/modules.js).
+export { nights as default } from './install.js';

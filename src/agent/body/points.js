@@ -206,10 +206,11 @@ export const WALK_GLANCE = defineSlot({ name: 'walk_glance', about: 'Lifts the w
 
 /**
  * `bot.pathfinder.goto(goal)`: a walk to a goal, to its end.
+ * - `leave`: getting out of where the bot has shut itself in, before the walk is planned (nights' shelter).
  * - `look`: what the bot looks at before and along the walk, and what it does when no way is found.
  */
 export const GOTO = definePipeline({
-    name: 'goto', about: 'Walks to a goal', bands: ['look'],
+    name: 'goto', about: 'Walks to a goal', bands: ['leave', 'look'],
     method: { of: pathfinder, name: 'goto', at: 'firstSpawn' },
 });
 

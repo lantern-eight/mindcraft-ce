@@ -152,7 +152,7 @@ again, of the same model or another.
 | `usage` | `{promptTokens, completionTokens, cachedTokens, cacheWriteTokens, costUsd}`, when the provider reports it |
 | `status` | `ok`, `error`, `timeout` or `cancelled`. `error` then holds the message, and there is no `reply` |
 | `retryOf` | The `callId` of the role's previous call, when this one asked the very same thing |
-| `ctx` | For `task`: `{directiveId, step}`. For `brain`: `{wake}`, what woke it: `player_message`, `task_outcome`, `check_in`, `restart`, `death` (it is back after dying), `goal_waiting` (its goal has no job), `follow_up` (it is acting on its own tools' results), `event` or `system` |
+| `ctx` | For `task`: `{directiveId, step}`. For `brain`: `{wake}`, what woke it: `player_message`, `task_outcome`, `check_in`, `restart`, `death` (it is back after dying), `goal_waiting` (its goal has no job), `dusk` (night is falling and the bot is in the open), `follow_up` (it is acting on its own tools' results), `event` or `system` |
 | `state` | The bot when the call was opened: `{pos, dim, health, food, inventory, timeOfDay}` |
 | `seq` | `{before, after}`: the events numbered above `before`, up to `after`, happened while the call was out |
 

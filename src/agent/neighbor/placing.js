@@ -7,7 +7,9 @@
 // Neither the block nor the model says which a placement is: why it was placed does, and that shows in how it
 // was placed.
 //
-//   - A block placed by an action (a command, model-written code) is kept, wherever it goes. A tower a player
+//   - A block a module said beforehand it will take down again (`markTemporary`: the lid of a night's shelter, a bed
+//     put down to sleep in) is temporary, whoever places it.
+//   - Any other block placed by an action (a command, model-written code) is kept, wherever it goes. A tower a player
 //     asks for goes up just as a pillar to look round does, a block under the bot's feet at each jump, and
 //     nothing tells the two apart; a wrong guess this way round leaves a block standing, never a build broken.
 //   - The pathfinder places only to move the bot (pillars, bridges, steps). It places from its own tick, outside
@@ -27,13 +29,28 @@ const PILLAR_REACH = 2; // how far over a block's bottom the feet can be when th
 const NOTED_MS = 10000; // how long a cell the pathfinder set out to fill stays its own, waiting for the block
 
 const pathfinderCells = new WeakMap(); // bot -> Map(cell key -> when the pathfinder asked for a block there)
+const markedCells = new WeakMap();     // bot -> Map(cell key -> when a module said the next block there is temporary)
 const keyOf = (x, y, z) => `${Math.floor(x)},${Math.floor(y)},${Math.floor(z)}`;
 
-/** Did the pathfinder set out to fill this cell, a moment ago? */
-function pathfinderPlaced(bot, cell) {
-    const cells = pathfinderCells.get(bot);
-    const at = cells?.get(keyOf(cell.x, cell.y, cell.z));
+/** Was this cell noted a moment ago, by the pathfinder setting out to fill it or by a module's word? */
+function notedIn(cellsOf, bot, cell) {
+    const at = cellsOf.get(bot)?.get(keyOf(cell.x, cell.y, cell.z));
     return at !== undefined && Date.now() - at <= NOTED_MS;
+}
+/** Notes a cell, and lets go of the notes whose time is up. */
+function note(cells, x, y, z) {
+    const now = Date.now();
+    for (const [key, at] of cells) if (now - at > NOTED_MS) cells.delete(key);
+    cells.set(keyOf(x, y, z), now);
+}
+
+/**
+ * Says that the next block the bot places in a cell, within a few seconds, is to be taken down again: asked by a module
+ * at the PROTECTOR slot (points.js) just before it places one.
+ */
+export function markTemporary(bot, cell) {
+    if (!markedCells.has(bot)) markedCells.set(bot, new Map());
+    note(markedCells.get(bot), cell.x, cell.y, cell.z);
 }
 
 /**
@@ -47,16 +64,12 @@ export function notePathfinderPlacing(ctx) {
     const cells = new Map();
     pathfinderCells.set(bot, cells);
     ctx.own(() => { if (pathfinderCells.get(bot) === cells) pathfinderCells.delete(bot); });
-    const note = (next, reference, face, ...rest) => {
+    const noteAsked = (next, reference, face, ...rest) => {
         const p = reference?.position;
-        if (p && face && !actionContext(bot) && bot.pathfinder?.isBuilding?.()) {
-            const now = Date.now();
-            for (const [key, at] of cells) if (now - at > NOTED_MS) cells.delete(key);
-            cells.set(keyOf(p.x + face.x, p.y + face.y, p.z + face.z), now);
-        }
+        if (p && face && !actionContext(bot) && bot.pathfinder?.isBuilding?.()) note(cells, p.x + face.x, p.y + face.y, p.z + face.z);
         return next(reference, face, ...rest);
     };
-    for (const point of [PLACE_BLOCK, PLACE_BLOCK_WITH_OPTIONS]) ctx.intercept(point, 'protect', note);
+    for (const point of [PLACE_BLOCK, PLACE_BLOCK_WITH_OPTIONS]) ctx.intercept(point, 'protect', noteAsked);
 }
 
 /**
@@ -67,8 +80,9 @@ export function notePathfinderPlacing(ctx) {
 export function placementKind(bot, block) {
     const cell = block?.position;
     if (!cell) return 'kept';
+    if (notedIn(markedCells, bot, cell)) return 'temporary';
     if (actionContext(bot)) return 'kept';
-    if (bot?.pathfinder?.isBuilding?.() || pathfinderPlaced(bot, cell)) return 'temporary';
+    if (bot?.pathfinder?.isBuilding?.() || notedIn(pathfinderCells, bot, cell)) return 'temporary';
     const feet = bot?.entity?.position;
     if (!feet) return 'kept';
     const x = Math.floor(cell.x), y = Math.floor(cell.y), z = Math.floor(cell.z);

@@ -332,6 +332,10 @@ No code was copied for these. They are credited because the work builds on them.
   wall between them. Ideas only, no code: `src/agent/library/use_on_spot.js` is this fork's own.
   Their reports of a pickaxe that broke part way through a collect and of snow blocks that stopped a walk are
   checked by live scenes in `tests/live/survival_scenarios.js` and `tests/live/legs_scenarios.js`.
+- **Working out in code whether to go back for dropped things, a shelter that counts the blocks its own digging gives,
+  telling the Brain of dusk and acting when it decides nothing, and putting a carried bed down** come from
+  [Mindcraft Unleashed](https://github.com/mindcraft-ce/mindcraft-unleashed) (MIT). Ideas only, no code:
+  `src/agent/death_recovery/` and `src/agent/nights/` are this fork's own.
 
 ## What This Fork Added
 
@@ -353,6 +357,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/recovery/` (all files)
 - `src/agent/toolcare/` (all files)
 - `src/agent/trips/` (all files)
+- `src/agent/nights/` (all files)
 - `src/agent/death_recovery/` (all files)
 - `src/agent/training/` (all files)
 - `src/agent/vision/index.js` and `src/agent/vision/points.js` (the rest of `src/agent/vision/` is MIT, `commands.js` holding Mindcraft-CE's `!lookAtPlayer` and `!lookAtPosition` moved there from `src/agent/commands/actions.js`)
@@ -406,7 +411,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/restrict_to_inventory_setting.test.js`, `tests/run_command_replies.test.js`, `tests/server_refused.test.js`,
   `tests/sessions_set_aside_kept.test.js`, `tests/settings_defaults.test.js`, `tests/skill_docs_internal_helpers.test.js`, `tests/slow_core.test.js`,
   `tests/smelt_furnace_in_use.test.js`, `tests/smelt_furnace_placement.test.js`, `tests/step_repeat.test.js`, `tests/tick_reflexes_keys_away.test.js`,
-  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/death_recovery/` (all files), `tests/walk_limits_lint.test.js`,
+  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/nights/` (all files), `tests/death_recovery/` (all files), `tests/walk_limits_lint.test.js`,
   `tests/window_late_close.test.js`, `tests/window_open_wait.test.js`, `tests/defend_self_chase.test.js`,,,
   `tests/model_prompt_points.test.js`
   `tests/brain_wakes.test.js`

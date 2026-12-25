@@ -482,6 +482,11 @@
         "default": true,
         "description": "After a death, tell the model what was lost and where, and whether to go back for it"
     },
+    "nights": {
+        "type": "boolean",
+        "default": true,
+        "description": "Shelter or sleep at night: the !shelter command, a word to the model at dusk, and doing it by itself when nobody decides"
+    },
     "corridors": {
         "type": "boolean",
         "default": true,

@@ -11,6 +11,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Added
 
+- **The bot gets through the night by itself** (`nights`, on by default). `!shelter` shuts it in until morning: a pocket in
+  a hillside, a pit three deep with a block over it, or walls from its bag, whichever is quickest, and with nothing at
+  all where the ground is soft. It is opened in the morning, or before the bot walks anywhere. At nightfall in the open
+  the Brain is told once, with what the bot has and knows, and when it decides nothing in half a minute the bot sleeps
+  or shelters. Back from a death at night with nothing, it shelters at once.
+- **`!goToBed` puts down a bed the bot carries** when none is near, and picks it up again in the morning.
 - **After a death the bot knows what it lost, and whether to go back for it** (`death_recovery`, on by default). The
   model is told what was in the bag, where it lies and for how long, and to go back or not: not when it would be gone
   first, not at night to the mob that killed it or with empty hands, not into another dimension, and not where it has

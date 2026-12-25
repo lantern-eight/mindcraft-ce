@@ -11,6 +11,12 @@
 //   sealed in: the bot stands in a pit lined with someone's stone bricks on an andesite floor, closes the hole over its
 //     head with dirt, and is told to go to the surface. It has to take its own dirt down again, and nothing of the
 //     bricks; dirt it placed for a player it leaves.
+//   shelter: at night, `!shelter` in flat grass with nothing in the bag, against a hillside where the floor is someone's,
+//     and on such a floor with blocks. The bot has to be shut in soon, keep whole with zombies outside, and open it and be
+//     out in the morning. Told to walk somewhere, it opens it and goes.
+//   a carried bed: put down, slept in, and back in the bag.
+//   by itself: at nightfall with nobody to decide, and back from a death at night with nothing, with mobs coming up as they
+//     do in any world: it has to be alive in the morning.
 //   told after a death: the bot dies with things in its bag, by day of nothing in particular and at night of a zombie, and
 //     in a world that keeps the bag. What it answers about its drops has to fit each.
 import assert from 'node:assert/strict';
@@ -53,7 +59,7 @@ const stage = await openStage({ port });
 let bot, trace, running = true;
 try {
     const config = { ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true, threat_reflexes: true,
-        stuck_recovery: true, death_recovery: true, narrate_behavior: false, chest_sorting: false, training: false,
+        stuck_recovery: true, death_recovery: true, nights: true, narrate_behavior: false, chest_sorting: false, training: false,
         good_neighbor: { protect_builds: true, protect_chests: true, protect_animals: true, protect_players: true, protected_areas: [] } };
     setSettings(config);
     const { initBot } = await import('../../src/utils/mcdata.js');
@@ -85,11 +91,15 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const WANTED = new Set(['tick_reflexes', 'world_memory', 'fair_play', 'routing', 'threat_reflexes', 'good_neighbor', 'stuck_recovery', 'death_recovery']);
+    const WANTED = new Set(['tick_reflexes', 'world_memory', 'fair_play', 'routing', 'threat_reflexes', 'good_neighbor', 'stuck_recovery', 'death_recovery', 'nights']);
     const used = MODULES.filter(module => WANTED.has(module.name));
     assert.equal(used.length, WANTED.size, `the modules asked for are on the list: ${used.map(module => module.name)}`);
-    runTogether(used, agent, { config, memoryDir: tempDir('night-memory-'), ordersDir: tempDir('night-orders-'), areasDir: tempDir('night-areas-'), dir: tempDir('night-deaths-') });
+    const handles = runTogether(used, agent, { config, memoryDir: tempDir('night-memory-'), ordersDir: tempDir('night-orders-'), areasDir: tempDir('night-areas-'), dir: tempDir('night-deaths-') });
+    const night = handles[used.findIndex(module => module.name === 'nights')];
+    const { getCommand } = await import('../../src/agent/commands/index.js');
     bot.on('idle', () => { bot.clearControlStates(); bot.pathfinder.stop(); bot.modes.unPauseAll(); });
+    // What a death does to an agent's action (agent.js).
+    bot.on('death', () => { agent.actions.cancelResume(); agent.actions.stop().catch(() => {}); });
     // The agent's update loop: a round of the modes every 300 ms.
     (async () => {
         while (running) {
@@ -120,7 +130,8 @@ try {
         await agent.actions.stop();
         bot.pathfinder.setGoal(null);
         await cmd(`gamemode survival ${NAME}`);
-        await cmd(`tp ${NAME} ${x + 0.5} ${G + height} ${z + 12.5} 180 0`);
+        // Facing away from it, so that the bot has not seen it as it was before.
+        await cmd(`tp ${NAME} ${x + 0.5} ${G + height} ${z + 12.5} 0 0`);
         await delay(1500);
         await cmd(`fill ${x - 12} ${G} ${z - 12} ${x + 12} ${G + 8} ${z + 12} air`);
         await cmd(`fill ${x - 12} ${G - 3} ${z - 12} ${x + 12} ${G - 2} ${z + 12} dirt`);
@@ -192,8 +203,8 @@ try {
 
     // ---- Told after a death ----
     const SPAWN = { x: 0, z: 0 };
-    /** The bot dies 20 blocks from where it comes back, with a pickaxe and some dirt, and is asked about it. */
-    async function dieAndAsk({ time, zombie = false, keep = false }) {
+    /** The bot dies `away` from where it comes back ([x, z]), with a pickaxe and some dirt, and is asked about it. */
+    async function dieAndAsk({ time, away, zombie = false, keep = false }) {
         await flatLand(SPAWN);
         await cmd(`setworldspawn ${SPAWN.x} ${G} ${SPAWN.z}`);
         await cmd(`gamerule ${stage.edition === 'java' ? 'keep_inventory' : 'keepinventory'} ${keep}`);
@@ -202,7 +213,7 @@ try {
         try {
             await cmd(`give ${NAME} iron_pickaxe 1`);
             await cmd(`give ${NAME} dirt 20`);
-            const at = [SPAWN.x + 20.5, G, SPAWN.z + 0.5];
+            const at = [SPAWN.x + away[0] + 0.5, G, SPAWN.z + away[1] + 0.5];
             await cmd(`tp ${NAME} ${at.join(' ')} 90 0`);
             if (zombie) await stage.summonStill('zombie', at[0] + 5, G, at[2]);
             await waitFor(() => bot.inventory.items().length === 2, 10000, () => `the bot holds ${bot.inventory.items().map(item => item.name)}`);
@@ -224,21 +235,154 @@ try {
         }
     }
     await step('told after a death by day: what was lost and where, and to go back for it', async () => {
-        const text = await dieAndAsk({ time: 'noon' });
+        const text = await dieAndAsk({ time: 'noon', away: [20, 0] });
         assert.match(text, /What you lost: 1 iron_pickaxe, 20 dirt\. It was dropped at 20, -60, 0 \(overworld\)/);
         assert.match(text, /Go back for it now, before anything else: it is \d+ blocks away, and lies there for 4 min \d+ s more/);
         return { text };
     });
     await step('told after a death at night by a zombie: not to go back', async () => {
-        const text = await dieAndAsk({ time: 18000, zombie: true });
-        assert.match(text, /What you lost: 1 iron_pickaxe, 20 dirt/);
+        const text = await dieAndAsk({ time: 18000, away: [-24, 0], zombie: true });
+        assert.match(text, /What you lost: 1 iron_pickaxe, \d+ dirt/);
         assert.match(text, /Do not go back for it: it is night, and the zombie that killed you is still there/);
         return { text };
     });
     await step('told after a death in a world that keeps the bag: nothing to go back for', async () => {
-        const text = await dieAndAsk({ time: 'noon', keep: true });
+        const text = await dieAndAsk({ time: 'noon', away: [0, 30], keep: true });
         assert.match(text, /nothing to go back for: nothing was dropped/);
         return { text };
+    });
+
+    // ---- Shelter ----
+    const JAVA = stage.edition === 'java';
+    const daysPass = on => cmd(`gamerule ${JAVA ? 'advance_time' : 'dodaylightcycle'} ${on}`);
+    const mobsSpawn = on => cmd(`gamerule ${JAVA ? 'spawn_mobs' : 'domobspawning'} ${on}`);
+    const holds = () => skills.isSheltered(bot);
+    const until = async (test, ms, what) => { await waitFor(test, ms, () => `${what()}. It is at ${spot()}, health ${bot.health}. It said: ${bot.output}`); };
+    /** Runs one of the model's commands, as the model would: the promise is of its result. */
+    const command = async name => { const said = await getCommand(name, agent).perform(agent); trace.note(`${name} said: ${said}`); return said; };
+    /** The bot stands at the middle of a field, at night, the clock held. */
+    async function nightOn({ x, z = 0, floor = null, hill = false, time = 18000, items = [] }) {
+        // Built with the bot elsewhere, so that it comes to the place as it is and has watched nobody build it.
+        await agent.actions.stop();
+        await stage.keepLoaded(x - 16, z - 16, x + 16, z + 16);
+        await cmd(`clear ${NAME}`);
+        if (floor) await cmd(`fill ${x - 16} ${G - 1} ${z - 16} ${x + 16} ${G - 1} ${z + 16} ${floor}`);
+        if (hill) await cmd(`fill ${x + 2} ${G} ${z - 4} ${x + 7} ${G + 4} ${z + 4} dirt`);
+        await stage.clearEntities();
+        for (const item of items) await cmd(`give ${NAME} ${item}`);
+        await cmd(`tp ${NAME} ${x + 0.5} ${G} ${z + 0.5} -90 0`);
+        await stage.letGo();
+        told.length = 0;
+        bot.output = '';
+        await stage.healing(true);
+        await cmd(`time set ${time}`);
+        await delay(2500);
+        assert.equal(bot.health, 20, 'the bot is whole');
+    }
+    /** The bot is shut in, two zombies come up beside it and don't get at it, and in the morning it is out again. */
+    async function throughTheNight(kind, making) {
+        const started = Date.now();
+        await until(() => holds() && night.shelter.now?.closed, 45000, () => 'it is not shut in');
+        const seconds = Number(((Date.now() - started) / 1000).toFixed(1));
+        assert.equal(night.shelter.now.kind, kind);
+        const inside = spot();
+        await stage.summon('zombie', inside[0] + 4, G, inside[2] + 1);
+        await stage.summon('zombie', inside[0] - 4, G, inside[2] - 1);
+        await delay(12000);
+        assert.ok(holds(), `it is still shut in, at ${spot()}: ${bot.output}`);
+        assert.ok(bot.health >= 20, `nothing got at it: health ${bot.health}`);
+        await stage.clearEntities();
+        await cmd('time set 23990');
+        await daysPass(true);
+        const result = await Promise.race([making, delay(60000).then(() => { throw new Error(`it is not out in the morning: at ${spot()}, ${bot.output}`); })]);
+        await daysPass(false);
+        await until(() => bot.entity.position.y >= G - 0.1, 5000, () => 'it did not climb out');
+        return { seconds, inside, out: spot(), said: String(result).trim().split('\n').slice(-3) };
+    }
+    let field = 0;
+    const nextField = () => 300 * ++field; // ground the bot has not seen yet, nor can from the last field
+    await step('shelter in flat grass with nothing: a pit with a lid, whole until morning', async () => {
+        await nightOn({ x: nextField() });
+        return throughTheNight('pit', command('!shelter'));
+    });
+    await step('shelter in a hillside, where the floor is not to be dug', async () => {
+        await nightOn({ x: nextField(), floor: 'stone_bricks', hill: true });
+        return throughTheNight('hillside', command('!shelter'));
+    });
+    await step('shelter on a floor that is not to be dug: walls from the bag', async () => {
+        await nightOn({ x: nextField(), floor: 'stone_bricks', items: ['dirt 12'] });
+        return throughTheNight('walls', command('!shelter'));
+    });
+    await step('shelter, and told to go somewhere: it opens it and goes', async () => {
+        const x = nextField();
+        await nightOn({ x });
+        const making = command('!shelter');
+        await until(() => holds() && night.shelter.now?.closed, 45000, () => 'it is not shut in');
+        await delay(2000);
+        const walk = await act('test:walk', () => skills.goToPosition(bot, x + 0.5, G, 8.5, 1), 2);
+        await making;
+        assert.ok(bot.entity.position.distanceTo(new Vec3(x + 0.5, G, 8.5)) < 3, `it is where it was sent: at ${spot()}. It said: ${walk.message}`);
+        return { at: spot() };
+    });
+
+    await step('a carried bed: put down, slept in, and picked up again', async () => {
+        const x = nextField();
+        await nightOn({ x, time: 14000, items: [JAVA ? 'red_bed 1' : 'bed 1'] });
+        await daysPass(true);
+        try {
+            const said = await Promise.race([command('!goToBed'), delay(60000).then(() => { throw new Error(`it never woke: ${bot.output}`); })]);
+            assert.match(String(said), /woken up/);
+            const day = bot.time.timeOfDay;
+            assert.ok(day < 12000 || day > 23000, `the night went by: ${day}`);
+            assert.equal(bot.inventory.items().filter(item => /bed$/.test(item.name)).length, 1, `the bed is back in the bag: ${said}`);
+            assert.deepEqual(cellsWhere(name => /(^|_)bed$/.test(name ?? ''), [x - 5, G, -5], [x + 5, G, 5]), [], 'and none stands');
+            return { said: String(said).trim().split('\n').slice(-3) };
+        } finally { await daysPass(false); }
+    });
+
+    // ---- By itself ----
+    await step('by itself: at nightfall in the open, with nobody to decide, it shuts itself in', async () => {
+        await nightOn({ x: nextField(), time: 12600 });
+        await until(() => holds(), 75000, () => 'it did nothing about the night');
+        const inside = spot();
+        await cmd('time set 100');
+        await until(() => bot.entity.position.y >= G - 0.1, 30000, () => 'it did not come out in the morning');
+        return { inside, out: spot() };
+    });
+    await step('by itself: back from a death at night with nothing, it lives to the morning', async () => {
+        await flatLand({ x: 0, z: 0 });
+        await cmd(`setworldspawn 0 ${G} 0`);
+        await cmd('time set 18000');
+        await daysPass(true);
+        await cmd('difficulty normal');
+        let deaths = 0;
+        const onDeath = () => { deaths++; };
+        bot.on('death', onDeath);
+        try {
+            await cmd(`tp ${NAME} 20.5 ${G} 0.5`);
+            await mobsSpawn(true);
+            await delay(25000); // the mobs of the night come up
+            const before = deaths;
+            await cmd(`kill ${NAME}`);
+            await until(() => deaths > before && bot.health > 0, 15000, () => 'it did not come back');
+            const started = Date.now();
+            await until(() => holds(), 90000, () => 'it is not shut in');
+            const seconds = Number(((Date.now() - started) / 1000).toFixed(1)), inside = spot(), dead = deaths - before - 1;
+            await delay(60000);
+            assert.equal(deaths - before - 1, dead, `it died in its shelter: ${bot.output}`);
+            await cmd('time set 23900');
+            await until(() => bot.time.timeOfDay < 12000, 20000, () => 'morning never came');
+            await until(() => bot.entity.position.y >= G - 0.1 && !holds(), 60000, () => 'it did not come out in the morning');
+            assert.equal(dead, 0, `it died ${dead} times more before it was safe`);
+            return { seconds, inside };
+        } finally {
+            bot.off('death', onDeath);
+            await mobsSpawn(false);
+            await daysPass(false);
+            await cmd('difficulty easy');
+            await cmd('time set noon');
+            await stage.clearEntities();
+        }
     });
 } catch (error) {
     console.error(error);

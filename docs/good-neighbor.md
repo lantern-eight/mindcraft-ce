@@ -119,7 +119,8 @@ nothing there, and walk round it when the way round is short.").
 The bot places blocks for two reasons, and treats them in two ways:
 
 - **To get somewhere** (temporary): the pathfinder's pillars, bridges and steps. The bot may take these down
-  again, so it can climb back down a pillar it built.
+  again, so it can climb back down a pillar it built. So may what a module says beforehand it will take down again:
+  the blocks a [shelter for the night](nights-and-deaths.md#shelter) is closed with, and a bed put down for one sleep.
 - **To stay** (kept): every block an action places (a command, model-written code), wherever it goes. A house,
   a wall, a floor, a chest, a torch, a tower. A tower a player asks for goes up just as a pillar to look round
   does, a block under the bot's feet at each jump, so code pillaring up builds kept blocks too. It leaves these
@@ -130,7 +131,7 @@ The bot places blocks for two reasons, and treats them in two ways:
 
 What a block is made of doesn't decide, and neither does the model: why it was placed does, and that shows in
 how. The pathfinder places only to move the bot, and does it from its own loop, outside every action. Outside
-every action, a block right under the bot is holding it up, and is temporary too. Everything else is kept; a
+every action, a block right under the bot is holding it up, and is temporary too. Everything else is kept, unless it was said to be for a while; a
 wrong guess that way leaves a block standing, never a build broken.
 
 **Whose a kept block is.** With [world memory](world-memory.md#who-changed-a-cell) on, a block built by an

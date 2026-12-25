@@ -212,6 +212,10 @@ const settings = {
     // back for it: not when the drops would be gone before it got there, when a mob killed it there and it is night, or when
     // it died there twice. It also remembers the bed it comes back at. No model calls of its own. See docs/nights-and-deaths.md.
     "death_recovery": true,
+    // Getting through the night. !shelter shuts the bot in until morning (a pocket in a hillside, a pit with a lid, or walls), and
+    // !goToBed also uses a bed it carries. At nightfall in the open the model is told once, and when it decides nothing, or the
+    // bot comes back from a death at night with nothing, the bot sleeps or shelters by itself. See docs/nights-and-deaths.md.
+    "nights": true,
     // Corridors: a walk to somewhere far off is planned twice, as a person crosses country, with fair play on or off.
     // A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it
     // a short leg at a time, going round what failed. It stops and hands the trip back, saying why, when the

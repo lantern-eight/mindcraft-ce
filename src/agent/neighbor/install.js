@@ -45,7 +45,7 @@ import { COMMANDS } from '../commands/points.js';
 import { MODES } from '../tick/points.js';
 import * as mc from '../../utils/mcdata.js';
 import * as world from '../library/world.js';
-import { notePathfinderPlacing, placementKind } from './placing.js';
+import { markTemporary, notePathfinderPlacing, placementKind } from './placing.js';
 import { actionContext } from '../action_context.js';
 import { askerOf } from '../turn/asker.js';
 import { isAlive } from '../library/alive.js';
@@ -334,6 +334,7 @@ function setupBuildRule(ctx, rules, { blockAt, javaName, edition }) {
         refusal: block => protector.refusal(block),
         words: block => { const reason = protector.refusal(block); return reason ? refusalError(block, reason).message : null; },
         whose: ({ x, y, z }) => protector.whose(Math.floor(x), Math.floor(y), Math.floor(z)),
+        temporary: cell => markTemporary(bot, cell),
         permit: fn => protector.permit(fn),
     });
     // What world memory asks of the rules: whether a remembered block in the way is someone's, and whether a
