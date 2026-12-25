@@ -1,4 +1,5 @@
 import { spawn } from 'child_process';
+import { randomUUID } from 'crypto';
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
@@ -8,9 +9,6 @@ const ttsConfigs = {
     openai: async () => (await import('../models/gpt.js')).TTSConfig,
     google: async () => (await import('../models/gemini.js')).TTSConfig,
 };
-
-let speakingQueue = []; // each item: {text, model, audioData, ready}
-let isSpeaking = false;
 
 // Speech/audio players do not need MindServer credentials or provider API keys: strip them from the
 // inherited environment. Windows system TTS adds its own MINDCRAFT_TTS_TEXT through `extra`.
@@ -22,24 +20,6 @@ export function speechEnvironment(extra = {}, source = process.env) {
         env[key] = value;
     }
     return { ...env, ...extra };
-}
-
-export function speak(text, speak_model) {
-    const model = speak_model || 'system';
-
-    const item = { text, model, audioData: null, ready: null };
-
-    if (model === 'system') {
-        item.ready = Promise.resolve();
-    } else {
-        item.ready = Promise.resolve()
-            .then(() => fetchRemoteAudio(text, model))
-            .then(data => { item.audioData = data; })
-            .catch(err => { item.error = err; });
-    }
-
-    speakingQueue.push(item);
-    if (!isSpeaking) void processQueue();
 }
 
 async function fetchRemoteAudio(txt, model) {
@@ -73,11 +53,6 @@ function cleanSystemTtsText(txt) {
         .trim();
 }
 
-function finishQueueItem() {
-    isSpeaking = false;
-    void processQueue();
-}
-
 function spawnSystemTts(txt) {
     const isWin = process.platform === 'win32';
     const isMac = process.platform === 'darwin';
@@ -105,110 +80,151 @@ function spawnSystemTts(txt) {
     return spawn('espeak', ['--', cleanText], { stdio: 'ignore', env: speechEnvironment() });
 }
 
-async function processQueue() {
-    isSpeaking = true;
-    if (speakingQueue.length === 0) {
-        isSpeaking = false;
-        return;
-    }
+/** A sentence's sound, made by the provider; null for the system's own voice, which makes it as it speaks. */
+async function prepareSpeech(text, model) {
+    return model === 'system' ? null : await fetchRemoteAudio(text, model);
+}
 
-    const item = speakingQueue.shift();
-    const { text: txt, model } = item;
-    if (txt.trim() === '') {
-        finishQueueItem();
-        return;
-    }
-
-    const isWin = process.platform === 'win32';
-
-    try {
-        await item.ready;
-        if (item.error) throw item.error;
-    } catch (err) {
-        console.error('[TTS] preprocess error', err);
-        finishQueueItem();
-        return;
-    }
-
-    if (model === 'system') {
-        // Never interpolate model-controlled text into shell source or a command line.
-        let player;
-        try {
-            player = spawnSystemTts(txt);
-        } catch (error) {
-            console.error('TTS error', error);
-            finishQueueItem();
-            return;
-        }
-        let finished = false;
-        const finish = () => {
-            if (finished) return;
-            finished = true;
-            finishQueueItem();
-        };
-        player.on('error', (err) => {
-            console.error('TTS error', err);
-            finish();
-        });
-        player.on('exit', finish);
-        return;
-    }
-
-    const audioData = item.audioData;
-    if (!audioData) {
-        console.error('[TTS] No audio data ready');
-        finishQueueItem();
-        return;
-    }
-
-    try {
-        if (isWin) {
-            const tmpPath = path.join(os.tmpdir(), `tts_${Date.now()}.mp3`);
-            await fs.writeFile(tmpPath, Buffer.from(audioData, 'base64'));
-
-            const player = spawn('ffplay', ['-nodisp', '-autoexit', '-loglevel', 'quiet', tmpPath], {
+/**
+ * Starts the program that says a sentence: the system's own voice, or one that plays the sound the provider made.
+ * @returns {Promise<{kill: () => void, ended: Promise<void>}>} `ended` settles when it has stopped, and rejects
+ *   when it could not be run
+ */
+async function playSpeech(text, model, audio) {
+    let player, input = null, file = null;
+    if (model === 'system') player = spawnSystemTts(text); // model-controlled text never goes into shell source or a command line
+    else {
+        if (!audio) throw new Error('No audio data ready');
+        const data = Buffer.from(audio, 'base64');
+        if (process.platform === 'win32') {
+            file = path.join(os.tmpdir(), `tts_${randomUUID()}.mp3`);
+            await fs.writeFile(file, data);
+            player = spawn('ffplay', ['-nodisp', '-autoexit', '-loglevel', 'quiet', file], {
                 stdio: 'ignore', windowsHide: true, env: speechEnvironment()
             });
-            let finished = false;
-            const finish = async () => {
-                if (finished) return;
-                finished = true;
-                try {
-                    await fs.unlink(tmpPath);
-                } catch {
-                    // Best-effort cleanup after playback.
-                }
-                finishQueueItem();
-            };
-            player.on('error', async (err) => {
-                console.error('[TTS] ffplay error', err);
-                await finish();
-            });
-            player.on('exit', finish);
         } else {
-            const player = spawn('ffplay', ['-nodisp', '-autoexit', 'pipe:0'], {
+            player = spawn('ffplay', ['-nodisp', '-autoexit', 'pipe:0'], {
                 stdio: ['pipe', 'ignore', 'ignore'], env: speechEnvironment()
             });
-            let finished = false;
-            const finish = () => {
-                if (finished) return;
-                finished = true;
-                finishQueueItem();
-            };
-            player.on('error', (err) => {
-                console.error('[TTS] ffplay error', err);
-                finish();
-            });
-            player.on('exit', finish);
-            player.stdin.on('error', (err) => {
-                console.error('[TTS] ffplay input error', err);
-                player.kill();
-                finish();
-            });
-            player.stdin.end(Buffer.from(audioData, 'base64'));
+            input = data;
         }
-    } catch (e) {
-        console.error('[TTS] Audio error', e);
-        finishQueueItem();
+    }
+    const ended = new Promise((resolve, reject) => {
+        player.on('error', reject);
+        player.on('exit', resolve);
+        if (input) {
+            // a player that is stopped closes its input under us
+            player.stdin.on('error', () => player.kill());
+            player.stdin.end(input);
+        }
+    }).finally(async () => {
+        if (file) await fs.unlink(file).catch(() => {}); // best-effort cleanup after playback
+    });
+    return { kill: () => player.kill(), ended };
+}
+
+// A line that is still waiting after this long is about something that has passed.
+const STALE_MS = 10000;
+// How many lines may wait behind the one being said.
+const MAX_WAITING = 3;
+
+const sentenceBreaks = new Intl.Segmenter(undefined, { granularity: 'sentence' });
+const SHORT = 12;
+
+/** A text's sentences, each to be said as one piece. A short one ("Okay!") is said with the next. */
+export function sentencesOf(text) {
+    const sentences = [];
+    let open = '';
+    for (const { segment } of sentenceBreaks.segment(text)) {
+        open += segment;
+        if (open.trim().length < SHORT) continue;
+        sentences.push(open.trim());
+        open = '';
+    }
+    if (open.trim()) sentences.push(open.trim());
+    return sentences;
+}
+
+/**
+ * Says lines one after another. A provider's voice says a line sentence by sentence, with the next one made ready
+ * while one is being said: the first is heard as soon as it is made, and not once the whole line is. Speech keeps
+ * up with the bot: a line that waited too long is dropped, and so are the oldest of too many waiting.
+ * `prepare(text, model)` makes a sentence's sound, and `play(text, model, sound)` says it.
+ */
+export class Speaker {
+    constructor({ prepare = prepareSpeech, play = playSpeech, now = Date.now } = {}) {
+        this.prepare = prepare;
+        this.play = play;
+        this.now = now;
+        this.lines = [];      // waiting: { sentences, model, at }, oldest first
+        this.speaking = null; // the run that is speaking, or null
+        this.player = null;   // what is saying a sentence now
+    }
+
+    /** Has a line said after those before it. */
+    say(text, model = 'system') {
+        text = String(text ?? '').trim();
+        if (!text) return;
+        const sentences = model === 'system' ? [text] : sentencesOf(text); // the system's voice needs no making ready
+        this.lines.push({ sentences, model, at: this.now() });
+        while (this.lines.length > MAX_WAITING) this.lines.shift();
+        if (!this.speaking) void this.run();
+    }
+
+    /** Stops what is being said, and drops what waits. */
+    hush() {
+        this.lines.length = 0;
+        this.speaking = null;
+        const player = this.player;
+        this.player = null;
+        try { player?.kill(); } catch (error) { console.error('[TTS] could not stop', error); }
+    }
+
+    /** The next sentence to say with its sound on the way, or null. The line it is of leaves the waiting ones. */
+    next(run) {
+        while (!run.sentences.length) {
+            const line = this.lines.shift();
+            if (!line) return null;
+            if (this.now() - line.at > STALE_MS) continue;
+            run.sentences = [...line.sentences];
+            run.model = line.model;
+        }
+        const text = run.sentences.shift(), model = run.model;
+        const sound = Promise.resolve().then(() => this.prepare(text, model));
+        sound.catch(() => {}); // told where it is waited for
+        return { text, model, sound };
+    }
+
+    async run() {
+        // a hush ends this run by taking its place, wherever it is waiting
+        const run = this.speaking = { sentences: [], model: null };
+        const mine = () => this.speaking === run;
+        let ready = this.next(run);
+        while (ready && mine()) {
+            const sentence = ready;
+            ready = this.next(run);
+            try {
+                const sound = await sentence.sound;
+                if (!mine()) return;
+                const player = await this.play(sentence.text, sentence.model, sound);
+                if (!mine()) player.kill();
+                else this.player = player;
+                await player.ended;
+            } catch (error) {
+                console.error('[TTS]', error?.message ?? error);
+            }
+            if (!mine()) return;
+            this.player = null;
+            ready ??= this.next(run);
+        }
+        if (mine()) this.speaking = null;
     }
 }
+
+const speaker = new Speaker();
+
+/** Says a line aloud, with a profile's `speak_model` or the system's own voice. */
+export const speak = (text, speak_model) => speaker.say(text, speak_model || 'system');
+
+/** Stops what the bot is saying aloud, and drops what it had yet to say. */
+export const hush = () => speaker.hush();

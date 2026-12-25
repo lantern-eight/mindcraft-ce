@@ -9,6 +9,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Changed
+
+- **The voice (`speak`) keeps up with the bot.** A long answer is heard from its first sentence on, while the next is
+  made. Lines that waited 10 seconds are dropped, no more than three wait, and it stops talking when you speak to it.
+
 ### Fixed
 
 - **A bot in Brain mode goes on after it dies.** A death ended its job and nothing asked it what to do next, so it

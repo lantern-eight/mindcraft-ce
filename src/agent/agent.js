@@ -15,7 +15,7 @@ import { addBrowserViewer } from './vision/browser_viewer.js';
 import { serverProxy, sendOutputToServer } from './mindserver_proxy.js';
 import settings from './settings.js';
 import { isFailureReply } from '../models/failure_replies.js';
-import { speak } from './speak.js';
+import { hush, speak } from './speak.js';
 import { AgentSystem } from './agents/system.js';
 import { DecisionService } from './decisions.js';
 import { log, validateNameFormat, handleDisconnection } from './connection_handler.js';
@@ -291,6 +291,7 @@ export class Agent {
     }
 
     shutUp() {
+        hush();
         this.agentSystem?.hold();
         this.shut_up = true;
         // A paused goal too, and before the conversations end: their end is what starts a paused goal again.
@@ -644,6 +645,7 @@ export class Agent {
      * @returns {Promise<any>} settles once the message is handled; for a command, once it has run.
      */
     async receiveMessage(source, message) {
+        hush(); // the bot stops talking when it is spoken to
         // Translating, and the modules' look at it, can take a while; the chain makes each message wait for the
         // one said before it.
         const offered = this.intake.then(async () => {
