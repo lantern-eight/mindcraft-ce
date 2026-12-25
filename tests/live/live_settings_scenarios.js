@@ -10,9 +10,10 @@
 //   3. Fair play off and on again: a block sealed in stone is known, then not known; the bot walks in between, and
 //      what it remembers by name is still there.
 //   4. Every feature off, a walk, every feature on, a walk.
-//   5. A change with a mistake in it: turned down with the reason, and nothing of it is taken up.
-//   6. The bot follows a player, endlessly: a change does not wait for that, and it follows on.
-//   7. A change that needs a restart, put off, then made: the bot joins the world a second time, and only then.
+//   5. The page of what the bot sees (`render_bot_view`), up and down again.
+//   6. A change with a mistake in it: turned down with the reason, and nothing of it is taken up.
+//   7. The bot follows a player, endlessly: a change does not wait for that, and it follows on.
+//   8. A change that needs a restart, put off, then made: the bot joins the world a second time, and only then.
 import { rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
@@ -150,6 +151,22 @@ try {
         await walkTo(6, -6);
         assert.match(await run('savedPlaces'), /the yard/);
         stillHere();
+    });
+
+    await scenario('the page of what the bot sees goes up and down with its setting', async () => {
+        const port = agent.status().viewerPort;
+        const answers = () => fetch(`http://127.0.0.1:${port}/`).then(response => response.ok, () => false);
+        await taken({ render_bot_view: true });
+        // Its port is the same for every agent that is the first of its MindServer, so another run on this computer may have it.
+        const taken_by_another = () => /EADDRINUSE/.test(agent.status().viewer_error ?? '');
+        await waitFor(() => agent.status().viewer_available === true || taken_by_another(), 120000, () => JSON.stringify(agent.status()));
+        if (taken_by_another()) return { view: 'its port was taken' };
+        assert.equal(await answers(), true);
+        await taken({ render_bot_view: false });
+        await delay(1000);
+        assert.equal(await answers(), false, 'its port is free again');
+        stillHere();
+        return { view: 'up and down' };
     });
 
     await scenario('a change with a mistake in it is turned down whole', async () => {

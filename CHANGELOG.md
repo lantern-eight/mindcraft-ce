@@ -33,6 +33,35 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   ended for good when anything cut in on it, such as picking up an item. Whatever such a call leaves out is now the
   parameter's default, as in a typed command.
 
+## [3.5.0] - 2026-12-25
+
+The page that shows what the bot sees works on the versions this fork plays, on Java and Bedrock Edition. A Bedrock bot
+that goes to the Nether or comes back stands on the ground, a failed craft no longer spoils the ones after it, and a
+Brain on Claude goes on after the bot dies in the middle of what it asked for.
+
+### Fixed
+
+- **The page that shows what the bot sees works on the versions this fork plays,** with `render_bot_view` on: Java 26.4
+  and 26.3, where its frame stayed empty, and Bedrock Edition. It draws every block of the version played, stairs, what
+  lies under y=0, chests and shulker boxes included, and shows the bot at once, not when it first moves. The first time
+  on a version it fetches that version's client from Mojang, about 40 MB, for the blocks' models and textures
+  ([how](docs/browser-view.md)).
+- **A view that can't start no longer ends the agent.** Its port being taken did. The page's eye button says why.
+- **A Brain on Claude is no longer locked out when the bot dies as it carries out the Brain's calls.** The note of the
+  death was written between a call and its result, and Anthropic's API refused every request after that. It goes before
+  the call now.
+- **On Bedrock Edition, one failed craft no longer breaks all crafting.** A craft with a full bag, one stopped partway or
+  one cut short by a death left its ingredients in the crafting grid, and every craft after it failed with "could not
+  place an ingredient into the grid (status 50)" until the bot joined again. The ingredients now come back to the bag, or
+  go on the ground when it is full, and a craft first takes back what an earlier one left. What a craft makes also
+  joins a stack of the same item with space, where each craft took a slot of its own.
+- **On Java Edition, a craft at a table stops at once.** Stopping one held the bot for 20 seconds, and then it said that
+  an event did not fire.
+- **On Java Edition, dying while crafting at a table no longer brings the bot down.** Now and then the craft went on
+  clicking for a table that had closed, without end, until the bot ran out of memory.
+- **On Bedrock Edition, a bot that goes to the Nether or comes back stands on the ground.** It fell through the world
+  there, for good, since the server was never told that the bot had arrived.
+
 ## [3.4.0] - 2026-12-25
 
 In step with Mindcraft-CE through its commit `3870f98f`, which this release is built on. Most of what came in was this
@@ -4476,7 +4505,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.4.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.5.0...HEAD
+[3.5.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.1.0...v3.2.0

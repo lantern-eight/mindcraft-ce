@@ -34,6 +34,7 @@ import { registerEdition } from '../edition/index.js';
 import { javaEdition as java, composterLevel, isShelfBlock, shelfClickAt, shelfSlots } from '../edition/java.js';
 import { moveStack } from './window_moves.js';
 import { bedrockNamesFor } from './names.js';
+import { drawnStatesFor } from './drawn_state.js';
 import { javaProp, javaProps } from './builder_props.js';
 import { foodValues } from './eating.js';
 
@@ -397,6 +398,14 @@ function javaNamesFor(registry) {
     return javaNames.get(version);
 }
 
+// The Java state each block state is drawn as, read once per game version (see drawnState).
+const drawnStates = new Map(); // version -> translation from drawn_state.js
+function drawnStatesOf(registry) {
+    const version = registry?.version?.minecraftVersion;
+    if (!drawnStates.has(version)) drawnStates.set(version, drawnStatesFor(version));
+    return drawnStates.get(version);
+}
+
 // ---- Reach ----
 
 // A survival player's reach on Bedrock (see survivalReach).
@@ -491,6 +500,15 @@ export const bedrockEdition = Object.freeze({
         const keys = Object.keys(states);
         if (!keys.length) return null;
         return Object.fromEntries(keys.map(key => [key, propText(states[key]?.value ?? states[key])]));
+    },
+
+    /**
+     * The Java block state that looks like this one (drawn_state.js), for what draws the world with Java's block
+     * models.
+     */
+    drawnState(registry, stateId) {
+        const block = registry.blockStatesByStateId?.[stateId];
+        return block ? drawnStatesOf(registry)(block.name, bedrockEdition.propsOfState(registry, stateId) ?? {}) : null;
     },
 
     /**

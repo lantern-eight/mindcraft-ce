@@ -11,7 +11,6 @@ import { selfPrompterOf } from './self_prompting/points.js';
 import convoManager from './conversation.js';
 import { handleTranslation, handleEnglishTranslation } from '../utils/translator.js';
 import { keepChatPiecesPlain } from '../utils/text.js';
-import { addBrowserViewer } from './vision/browser_viewer.js';
 import { serverProxy, sendOutputToServer } from './mindserver_proxy.js';
 import settings from './settings.js';
 import { isFailureReply } from '../models/failure_replies.js';
@@ -167,7 +166,6 @@ export class Agent {
                 await this.spawnSettled;
                 // From here on the session's history is worth saving if the connection drops.
                 this.spawned = true;
-                this.openView();
 
                 // wait for a bit so stats are not undefined
                 await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -191,11 +189,6 @@ export class Agent {
         // The commands are read through this list from here on (commands/index.js), so it holds for a command a
         // module adds later as well.
         for (const name of unblockableAmong(this.blocked_actions)) console.warn(`Command ${name} is unblockable`);
-    }
-
-    /** Shows what the bot sees in a browser, when the settings say to (`render_bot_view`). */
-    openView() {
-        addBrowserViewer(this.bot, this.count_id);
     }
 
     /** Feeds the map from now on, by the settings and the modules as they are, in place of the feed there was. */

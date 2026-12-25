@@ -17,7 +17,6 @@ import { DecisionService } from './decisions.js';
 import { kernelOf } from './framework/index.js';
 import { limitToInventory } from './modes.js';
 import { narrationConfig } from './narration.js';
-import { closeBrowserViewer } from './vision/browser_viewer.js';
 import { isBedrock } from './bedrock/connect.js';
 import { checkedBudget } from '../models/usage.js';
 import { prompterFor, takeOver } from '../models/renew_prompter.js';
@@ -40,14 +39,6 @@ const UPDATES = [
     {
         keys: ['decisions'], check: agent => new DecisionService(agent, valueOf('decisions')),
         update: agent => { agent.decisions = new DecisionService(agent, valueOf('decisions')); },
-    },
-    {
-        // Before the bot is in the world there is nothing to show: its spawn starts the view.
-        keys: ['render_bot_view'],
-        update: agent => {
-            closeBrowserViewer(agent.bot);
-            if (agent.spawned && settings.render_bot_view) agent.openView();
-        },
     },
     {
         // Asked of a Java server as the bot logs in (src/utils/mcdata.js), 0 being mineflayer's own; a Bedrock bot asks

@@ -135,21 +135,6 @@ test('the map is fed anew when its feed, or what may be sent to it, changes', as
     end();
 });
 
-test('the browser view goes up and down with its setting, once the bot is in the world', async () => {
-    const { agent, change, end } = await playing();
-    const views = [];
-    agent.openView = () => { views.push('up'); agent.bot.viewer = { close: () => views.push('down') }; };
-    await change({ render_bot_view: true });
-    assert.deepEqual(views, [], 'its spawn starts the view');
-    agent.spawned = true;
-    await change({ render_bot_view: false });
-    await change({ render_bot_view: true });
-    await change({ render_bot_view: false });
-    assert.deepEqual(views, ['up', 'down']);
-    assert.equal(agent.bot.viewer, undefined);
-    end();
-});
-
 test('the server is asked for another view distance, at once or as the bot joins; a Bedrock one is asked for none', async () => {
     const { agent, change, end } = await playing();
     const asked = [];

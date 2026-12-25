@@ -30,11 +30,11 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  * Starts the script's server and says how to join it.
  * @param {object} [options]
  * @param {number} [options.port] - the port a Java server listens on; a Bedrock one picks its own
- * @returns {Promise<object>} the stage: `edition`; `settings`, to lay over the repo's own before a bot is made;
+ * @returns {Promise<object>} the stage: `edition`; `nether`, what the console calls that dimension; `settings`, to lay over the repo's own before a bot is made;
  *   `cmd(line)`, which types a line into the server's console and gives the server a moment; `join(bot)`;
  *   `dropIn(bot, x, y, z)`;
  *   `block(name, states)`;
- *   `keepLoaded`, `letGo`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`, `noRandomTicks`,
+ *   `keepLoaded`, `letGo`, `netherRoom`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`, `noRandomTicks`,
  *   `summonStill`, `summonArcher`, `summonFrostbite`, `wear`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
  *   `summonVillager`, `summonGrown`, `summonOwned`, `door`, `bed`, `sign`, `doubleChest`, `summon`, `summonTogether`, `litCreeper`,
  *   `hitBy`, `hurt`, `healing`, `onBlast`, `onShieldBlock`;
@@ -64,6 +64,18 @@ async function dropIn(cmd, bot, x, y, z) {
     await cmd(`tp ${bot.username} ${x} ${y} ${z} -90 0`, 0);
     await landed;
     await delay(200); // the chunk round the bot, as the server sends it after a teleport
+}
+
+/**
+ * Builds a room of stone in the Nether, 7 by 7 and 5 high, with its floor under the spot given, and keeps it loaded: a
+ * player sent to the Nether as it lies may land in rock or in lava.
+ */
+async function netherRoom(cmd, nether, keepLoaded, x, y, z) {
+    await cmd(`execute in ${nether} run ${keepLoaded}`);
+    await delay(6000); // the land is made first
+    await cmd(`execute in ${nether} run fill ${x - 6} ${y - 4} ${z - 6} ${x + 6} ${y + 6} ${z + 6} stone`);
+    await cmd(`execute in ${nether} run fill ${x - 3} ${y} ${z - 3} ${x + 3} ${y + 4} ${z + 3} air`);
+    await delay(500);
 }
 
 // A block with its states, as each edition's console reads it. Java writes `name[state=value,...]`. Bedrock names
@@ -165,6 +177,7 @@ async function javaStage(port) {
     const chats = new Map(); // and the chat lines it has sent
     return {
         edition: 'java',
+        nether: 'minecraft:the_nether',
         settings: { host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline' },
         cmd,
         /** A block with states, written for this edition's console: `block('ladder', { facing: 'west' })`. */
@@ -192,6 +205,7 @@ async function javaStage(port) {
             await delay(2000);
         },
         async letGo() { await cmd('forceload remove all'); },
+        netherRoom: (x, y, z) => netherRoom(cmd, 'minecraft:the_nether', `forceload add ${x - 8} ${z - 8} ${x + 8} ${z + 8}`, x, y, z),
         /** Removes everything that isn't a player: dropped items, mobs. */
         async clearEntities() { await cmd('kill @e[type=!player]'); },
         async clearEffects(name) { await cmd(`effect clear ${name}`); },
@@ -408,6 +422,7 @@ async function bedrockStage() {
     const noGriefing = async () => { if (griefing) { griefing = false; await cmd('gamerule mobgriefing false'); } };
     return {
         edition: 'bedrock',
+        nether: 'nether',
         settings: bedrockTestSettings(server),
         cmd,
         block: bedrockBlock,
@@ -447,6 +462,7 @@ async function bedrockStage() {
             await delay(3000);
         },
         letGo,
+        netherRoom: (x, y, z) => netherRoom(cmd, 'nether', `tickingarea add circle ${x} ${y} ${z} 2 netherroom`, x, y, z),
         async clearEntities() { await cmd('kill @e[type=!player]'); },
         async clearEffects(name) { await cmd(`effect ${name} clear`); },
         async freezeDay() { await cmd('gamerule dodaylightcycle false'); await cmd('time set noon'); },

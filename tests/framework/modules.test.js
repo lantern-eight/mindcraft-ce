@@ -20,7 +20,7 @@ const ALL_OFF = { fair_play: 'off', world_memory: false, corridors: false, chest
 
 test('the modules are listed in the order they are set up in', () => {
     assert.deepEqual(MODULES.map(module => module.name), ['self_prompting', 'vision', 'tick_reflexes', 'world_memory', 'fair_play', 'routing',
-        'chest_sorting', 'threat_reflexes', 'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'training']);
+        'chest_sorting', 'threat_reflexes', 'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'render_bot_view', 'training']);
     for (const module of MODULES) assert.ok(Object.isFrozen(module) && module.about, `${module.name} is a checked manifest that says what it does`);
 });
 
@@ -32,7 +32,7 @@ test('each of the fork\'s modules is off until its setting turns it on, and Mind
     const always = ['self_prompting', 'tick_reflexes', 'routing'];
     assert.deepEqual(on(ALL_OFF), always);
     assert.deepEqual(on({}), always);
-    for (const key of ['world_memory', 'chest_sorting', 'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips'])
+    for (const key of ['world_memory', 'chest_sorting', 'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'render_bot_view'])
         assert.deepEqual(on({ ...ALL_OFF, [key]: true }), inOrder([...always, key]));
     assert.deepEqual(on({ ...ALL_OFF, fair_play: 'strict' }), inOrder([...always, 'fair_play']));
     // The camera draws dark places lit, so fair play's limit on sight turns it off.

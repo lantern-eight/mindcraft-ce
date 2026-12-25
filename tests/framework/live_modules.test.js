@@ -16,9 +16,10 @@ const withCtx = (manifest, over) => {
     const wrap = ctx => Object.create(ctx, Object.fromEntries(Object.entries(over(ctx)).map(([key, value]) => [key, { value }])));
     return defineModule({ ...manifest, setup: ctx => manifest.setup(wrap(ctx)) });
 };
-// The real camera draws with the graphics card.
-const LIST = MODULES.map(module => (module.name === 'vision'
-    ? withCtx(module, ctx => ({ options: { ...ctx.options, interpreter: () => ({ close() {} }) } })) : module));
+// The real camera draws with the graphics card, and the real view fetches what it draws with.
+const STAND_INS = { vision: { interpreter: () => ({ close() {} }) }, render_bot_view: { open: () => Promise.resolve({ close() {} }), report() {} } };
+const LIST = MODULES.map(module => (STAND_INS[module.name]
+    ? withCtx(module, ctx => ({ options: { ...ctx.options, ...STAND_INS[module.name] } })) : module));
 
 // What a module reads as it is set up and hears of again when it changes (the keys a trace must never hold).
 const HEARD_OF = { training: ['decisions'] };
@@ -82,6 +83,8 @@ const CHANGES = [
     ['memory off with fair play off', { world_memory: false }],
     ['fair play on', { fair_play: 'strict' }],
     ['memory on with fair play on', { world_memory: true }],
+    ['the browser view on', { render_bot_view: true }],
+    ['the browser view off', { render_bot_view: false }],
     ['training off', { training: { capture: false } }],
     ['training on', { training: { capture: true, rules: [] } }],
 ];

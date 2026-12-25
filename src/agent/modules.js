@@ -22,6 +22,7 @@ import farming from './farming/index.js';
 import stuckRecovery from './recovery/index.js';
 import toolCare from './toolcare/index.js';
 import trips from './trips/index.js';
+import browserView from './browser_view/index.js';
 import training from './training/index.js';
 
 /**
@@ -50,6 +51,8 @@ export const MODULES = Object.freeze([
     stuckRecovery,
     toolCare,
     trips,
+    // Shows a person at the web page what the bot sees. It does nothing to the bot.
+    browserView,
     // Last: it records what the others did.
     training,
 ]);

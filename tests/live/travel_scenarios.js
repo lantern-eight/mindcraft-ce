@@ -41,6 +41,8 @@
 // as long as it is left. With it, the bot looks round, backs out and tries again, and then ends the walk, saying
 // where it is stuck and what would help.
 //
+// Last, the bot is sent to the Nether and back, twice: it stands on the ground after each crossing, and walks.
+//
 // No world memory and no fair play here: this is the travel every command ends in, as Mindcraft-CE has it, and
 // stuck recovery on its own.
 import assert from 'node:assert/strict';
@@ -459,6 +461,24 @@ try {
         return walk;
     });
     noStuckRecovery();
+
+    // Each crossing ends with a short walk: a Bedrock server takes up the bot's movement in the new dimension only once
+    // the bot has told it that it is there, and a bot that hasn't falls through the ground.
+    await step('it goes to the Nether and back twice, stands on the ground each time and walks there', async () => {
+        const ROOM = { x: 0, y: 70, z: 0 };
+        await stage.netherRoom(ROOM.x, ROOM.y, ROOM.z);
+        await build();
+        const heights = [];
+        for (const [dimension, name, spot] of [...Array(2)].flatMap(() => [[stage.nether, 'the_nether', ROOM], ['overworld', 'overworld', START]])) {
+            await cmd(`execute in ${dimension} run tp ${NAME} ${spot.x + 0.5} ${spot.y} ${spot.z + 0.5}`);
+            await delay(4000);
+            assert.equal(bot.game.dimension, name);
+            assert.ok(Math.abs(bot.entity.position.y - spot.y) < 0.1, `in ${name} it is at height ${bot.entity.position.y}, over a floor at ${spot.y}`);
+            assert.ok(await skills.goToPosition(bot, spot.x + 3, spot.y, spot.z, 0), `it walks in ${name}`);
+            heights.push(Number(bot.entity.position.y.toFixed(2)));
+        }
+        return { heights };
+    });
 
     console.log(JSON.stringify({ status: 'passed', steps: results.length }));
 } catch (error) {
