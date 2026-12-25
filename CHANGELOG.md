@@ -29,6 +29,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   an event did not fire.
 - **On Java Edition, dying while crafting at a table no longer brings the bot down.** Now and then the craft went on
   clicking for a table that had closed, without end, until the bot ran out of memory.
+- **On Bedrock Edition, a bot that goes to the Nether or comes back stands on the ground.** It fell through the world
+  there, for good, since the server was never told that the bot had arrived.
 
 ## [3.4.0] - 2026-12-25
 
