@@ -182,6 +182,7 @@ try {
         assert.ok(existsSync(dir));
     });
 } catch (error) {
+    process.exitCode = 1;
     console.error(error);
 } finally {
     console.log(JSON.stringify(summary()));

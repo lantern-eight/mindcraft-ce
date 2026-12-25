@@ -75,6 +75,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **A bot turns round for someone behind it.** Told to come, to follow or to hand something over, a bot that sees only what is
+  in front of it said it could not find a person standing at its back. It now looks round first.
 - **A bot in Brain mode goes on after it dies.** A death ended its job and nothing asked it what to do next, so it
   stood where it came back until someone spoke to it. It is now told what happened once it is back, with the job that
   was cut short, and decides. Deaths one after another make one such moment, and work a player stopped stays stopped.

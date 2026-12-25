@@ -19,17 +19,17 @@ export function heedOrders(ctx) {
     const letGo = which => { const go = waiting.filter(which); waiting = waiting.filter(call => !go.includes(call)); for (const call of go) call.go(); };
 
     ctx.intercept(TURN, 'turn', async (next, source, message, ...rest) => {
-        const job = system.currentDirective;
-        const heeds = job && typeof message === 'string' && !message.startsWith('!') && GIVERS.has(originOf(agent, source)) && soundsLikeAnOrder(message, agent.name);
+        const heeds = typeof message === 'string' && !message.startsWith('!') && GIVERS.has(originOf(agent, source)) && soundsLikeAnOrder(message, agent.name);
         if (!heeds) return await next(source, message, ...rest);
         listening++;
-        agent.actions.stop().catch(error => console.warn('Stopping to listen:', error.message));
+        const job = system.currentDirective;
+        if (job) agent.actions.stop().catch(error => console.warn('Stopping to listen:', error.message));
         try {
             return await next(source, message, ...rest);
         } finally {
             listening--;
             if (!listening) {
-                if (system.currentDirective === job)
+                if (job && system.currentDirective === job)
                     system.queue.enqueue({ source: 'system', type: 'context', message: `${source} spoke to you, so what you were doing was halted for a moment. The job is still wanted: go on with it.` });
                 letGo(() => true);
             }

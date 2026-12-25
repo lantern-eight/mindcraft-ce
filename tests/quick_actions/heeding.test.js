@@ -64,6 +64,20 @@ test('a job the answer replaced lets go of its call without a word', async t => 
     assert.deepEqual(system.queue.drain(), []);
 });
 
+test('a job that is given while another order is being thought over does not begin before that is answered', async t => {
+    const { agent, system, made, nextCall, say, answer, pass } = setup(t, { busy: false });
+    const turn = say('no wait, come here');
+    system.setDirective({ id: 'dig', objective: 'Dig a tunnel', source: 'Sam' }); // the answer to what was said before
+    const call = nextCall();
+    await pass(3000);
+    assert.deepEqual(made, []);
+    assert.equal(agent.actions.stopped, 0, 'nothing was under way to halt');
+    await answer();
+    await turn; await call;
+    assert.deepEqual(made, ['collectBlocks']);
+    assert.deepEqual(system.queue.drain(), [], 'and nothing was cut short to go on with');
+});
+
 test('small talk, a command, the bot\'s own prompting and an idle bot halt nothing', async t => {
     const { agent, say, answer } = setup(t);
     for (const [text, who] of [['nice weather'], ['!stats'], ['go on with it', 'system'], ['go on', 'Andy']]) { const turn = say(text, who); await answer(); await turn; }

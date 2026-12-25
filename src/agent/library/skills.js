@@ -8,7 +8,7 @@ import { fillOrder } from './fill_order.js';
 import { walkWith, walkHandlesStuck, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
-import { lookBeforeSearch } from './search_look.js';
+import { findPlayer, lookBeforeSearch } from './search_look.js';
 import { sparedBy } from './mob_rule.js';
 import { chestRefusal } from './chest_rule.js';
 import { leftAloneNote } from './left_alone.js';
@@ -3026,7 +3026,7 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
         log(bot, `You cannot give items to yourself.`);
         return false;
     }
-    let player = world.getPlayerEntity(bot, username);
+    let player = await findPlayer(bot, username);
     if (!player) {
         log(bot, `Could not find ${username}.`);
         return false;
@@ -4740,7 +4740,7 @@ export async function goToPlayer(bot, username, distance=3) {
     pauseMode(bot, 'self_defense');
     pauseMode(bot, 'aggression');
     pauseMode(bot, 'cowardice');
-    let player = world.getPlayerEntity(bot, username);
+    let player = await findPlayer(bot, username);
     if (!player) {
         log(bot, `Could not find ${username}.`);
         return false;
@@ -4785,7 +4785,7 @@ export async function followPlayer(bot, username, distance=4, seconds=-1) {
      * await skills.followPlayer(bot, "player", 3, 60);
      **/
     // Give an online player time to come into the bot's view.
-    let player = world.getPlayerEntity(bot, username);
+    let player = await findPlayer(bot, username);
     for (let waited = 0; !player && world.getPlayerEntry(bot, username) && waited < FOLLOW_WAIT_MS && !bot.interrupt_code; waited += 500) {
         await new Promise(resolve => setTimeout(resolve, 500));
         player = world.getPlayerEntity(bot, username);
