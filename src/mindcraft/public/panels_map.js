@@ -8,6 +8,17 @@ const MAP_EVERY_MS = 3000;
 const mapPictures = Object.create(null); // name -> the last picture, taken apart (readPicture)
 const mapAsked = Object.create(null);    // name -> whether an answer is still to come
 
+/**
+ * What else is drawn on every map, over the ground and the ways the bot walked and under its places and the bot itself:
+ * add a function here. Each is called with `(pen, { n, picture, at, dpr })` as a map is drawn: the canvas's pen, the
+ * agent's name, its picture (readPicture), `at(x, z)` for a spot of the world as canvas pixels, and how many canvas
+ * pixels one of the page's is, for the width of a line. The pen's settings are put back after it.
+ */
+const MAP_LAYERS = [];
+
+/** Turns a spot of the world into pixels of a canvas `side` pixels wide that a picture fills: `at(x, z)` answers [x, y]. */
+const mapSpots = ({ x: x0, z: z0, size }, side) => (x, z) => [(x - x0) * side / size, (z - z0) * side / size];
+
 const mapBox = (n) => `<div class="map-frame" data-part="mapFrame" hidden><canvas data-part="mapCanvas" onmousemove='pointAtMap(${esc(JSON.stringify(n))}, event)' onmouseleave='pointAtMap(${esc(JSON.stringify(n))}, null)'></canvas></div>
     <div class="map-note" data-part="mapNote">loading…</div>
     <div class="map-bar" data-part="mapBar" hidden>
@@ -56,10 +67,10 @@ function drawMap(n) {
     const canvas = agentEl(n, 'mapCanvas'), frame = agentEl(n, 'mapFrame'), picture = mapPictures[n];
     if (!canvas || !picture) return;
     frame.hidden = false;
-    const { size, x: x0, z: z0 } = picture;
+    const { size } = picture;
     const width = frame.clientWidth;
     if (!width) return; // the card is folded: drawn when it is open again
-    const dpr = window.devicePixelRatio || 1, side = Math.round(width * dpr), scale = side / size;
+    const dpr = window.devicePixelRatio || 1, side = Math.round(width * dpr);
     canvas.width = canvas.height = side;
     const pen = canvas.getContext('2d');
     const small = document.createElement('canvas');
@@ -67,7 +78,7 @@ function drawMap(n) {
     small.getContext('2d').putImageData(new ImageData(mapPixels(picture), size, size), 0, 0);
     pen.imageSmoothingEnabled = false;
     pen.drawImage(small, 0, 0, side, side);
-    const at = (x, z) => [(x - x0) * scale, (z - z0) * scale];
+    const at = mapSpots(picture, side);
     // the ways it walked
     pen.lineCap = 'round';
     for (const [style, wide] of [['rgba(0,0,0,0.35)', 3.5], ['rgba(255,255,255,0.85)', 1.5]]) {
@@ -75,6 +86,11 @@ function drawMap(n) {
         pen.beginPath();
         for (const [x1, z1, x2, z2] of picture.trail) { pen.moveTo(...at(x1, z1)); pen.lineTo(...at(x2, z2)); }
         pen.stroke();
+    }
+    for (const layer of MAP_LAYERS) {
+        pen.save();
+        try { layer(pen, { n, picture, at, dpr }); } catch (error) { console.warn('A layer of the map failed:', error); }
+        pen.restore();
     }
     // the places it knows: a ring for one it was only told of
     pen.font = `${11 * dpr}px system-ui, sans-serif`;

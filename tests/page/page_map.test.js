@@ -31,3 +31,19 @@ test('with world memory off the section says so, and asks the bot nothing', () =
     loadMap('Andy');
     assert.match(said[0], /World memory is off/);
 });
+
+test('a spot of the world is found on the canvas, and a layer added to the map is drawn between the trail and the places', () => {
+    const html = pageText('panels_map.js');
+    const mapSpots = new Function(`${html.match(/^const mapSpots = .*;$/m)[0]} return mapSpots;`)();
+    assert.deepEqual(mapSpots({ x: -16, z: -16, size: 32 }, 640)(0, -8), [320, 160]);
+    const drawn = [];
+    const pen = new Proxy({ measureText: () => ({ width: 1 }) }, { get: (of, name) => of[name] ?? ((...args) => { drawn.push([name, ...args]); }), set: () => true });
+    const canvas = { getContext: () => pen };
+    const picture = { x: -16, z: -16, size: 32, trail: [[0, 0, 4, 0]], places: [{ name: 'home', x: 1, z: 1 }], bot: { x: 0, z: 0, yaw: 0 }, blocks: [], heights: [], names: [] };
+    const { drawMap } = pageFunctions(html, ['drawMap'], { mapSpots, mapPictures: { Andy: picture }, mapPixels: () => [], ImageData: class {}, window: {}, document: { createElement: () => canvas },
+        agentEl: (_n, part) => (part === 'mapCanvas' ? canvas : { clientWidth: 340 }), MAP_LAYERS: [(own, { n, at, dpr }) => own.route(n, at(0, 0), dpr), () => { throw new Error('a bad layer'); }], console: { warn() {} } });
+    drawMap('Andy');
+    const order = drawn.map(([name]) => name);
+    assert.deepEqual(drawn.find(([name]) => name === 'route'), ['route', 'Andy', [170, 170], 1]);
+    assert.ok(order.indexOf('route') > order.indexOf('lineTo') && order.indexOf('route') < order.indexOf('fillText'));
+});
