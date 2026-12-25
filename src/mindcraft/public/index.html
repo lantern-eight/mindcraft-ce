@@ -614,6 +614,7 @@
         }
     </style>
     <link rel="stylesheet" href="panels.css">
+    <link rel="stylesheet" href="bot_page.css">
 </head>
 <body>
     <header>
@@ -632,6 +633,7 @@
     </header>
 
     <main>
+        <nav class="bot-bar" id="botBar" aria-label="Bots"></nav>
         <div class="group-bar" id="groupBar">
             <div class="filter-bar" id="filterBar">
                 <button class="filter-toggle" id="filterBtn" onclick="openFilter()"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.5 10 19 14 21 14 12.5 22 3"/></svg>Filter agents</button>
@@ -767,6 +769,7 @@
     <script src="panels_map.js"></script>
     <script src="panels_setup.js"></script>
     <script src="panels.js"></script>
+    <script src="bot_page.js"></script>
     <script>
         // ---- pixel brain ----
         // . empty, o outline, D dark red, m red, s salmon, p pink, l highlight, b bright
@@ -1037,7 +1040,7 @@
                     <div class="agent-head">
                         <span class="grip" draggable="true" title="Drag to move this agent" aria-label="Move"><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><g fill="currentColor"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></g></svg></span>
                         <span class="dot ${state}" title="${agent.in_game ? 'in game' : agent.socket_connected ? 'joining' : 'not connected'}"></span>
-                        <span class="agent-name">${n}</span>
+                        <a class="agent-name" href="${esc(botLink(agent.name))}" title="Open ${n}'s own page">${n}</a>
                         <span class="pill" data-part="action">${agent.in_game ? 'idle' : agent.socket_connected ? 'joining' : 'offline'}</span>
                         <span class="head-biome" data-part="headBiome"></span>
                         <div class="actions">
@@ -1203,7 +1206,7 @@
         // a click on a card's head, anywhere but its grip and its buttons, folds the card or opens it again
         agentsEl.addEventListener('click', (event) => {
             const head = event.target.closest?.('.agent-head');
-            if (!head || event.target.closest('button, input, select, a, .grip')) return;
+            if (!head || pageBot !== null || event.target.closest('button, input, select, a, .grip')) return;
             toggleMinimized(head.closest('.agent').dataset.agent);
         });
         agentsEl.addEventListener('dragend', () => {
@@ -1215,6 +1218,7 @@
         // ---- all the agents at once ----
         // these act on the agents the filter leaves
         function shownAgents() {
+            if (pageBot !== null) return currentAgents.filter(a => a.name === pageBot);
             const text = byId('agentSearch').value.trim().toLowerCase();
             return currentAgents.filter(a => !text || a.name.toLowerCase().includes(text));
         }
@@ -2676,6 +2680,7 @@
         byId('applyOnlyBtn').addEventListener('click', () => applySettings(false));
 
         startPanels();
+        startBotPage();
     </script>
 </body>
 </html>

@@ -27,6 +27,15 @@ the tool, how long it took and what it cost. A model that answers and calls no t
 another, or set `use_function_calling` to false. The requests cost what such requests cost, and are sent only when you
 press the button. Keys are never shown.
 
+## One bot's page
+
+Click a bot's name on its card to see that bot alone, over the whole window: how it is, its inventory, goals and usage on
+the left, its activity beside that, and what was said on the right. On a narrow window these are under one another. It is
+the same card with its sections open, so everything a card does works there. The row over it leads to the other bots and
+back to all of them.
+
+The page has a link of its own (`http://localhost:8080/#bot=Andy`), to keep, or to open one bot in each of two windows.
+
 ## Goals
 
 Every goal the bot has, the most important first: how it stands, and with a target, how much of it is in the bot's
