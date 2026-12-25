@@ -71,6 +71,19 @@ test('a request the provider turned away ran no model, so it costs nothing', asy
     assert.equal(meter.snapshot().calls, 4);
 });
 
+test('a request that never reached the provider costs nothing: with the network down a budget stays as it is', async () => {
+    const meter = new UsageMeter({ usd_per_session: 1, tokens_per_hour: 1000 });
+    const offline = code => Object.assign(new Error('Connection error.'), { cause: Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error(`connect ${code}`), { code }) }) });
+    const provider = model(meter, [reply(0.1), offline('ENOTFOUND'), offline('ECONNREFUSED'), offline('ECONNRESET'), reply(0.1)]);
+    await provider.sendRequest();
+    await failing(provider.sendRequest());
+    await failing(provider.sendRequest());
+    assert.equal(meter.sessionCost, 0.1);
+    await failing(provider.sendRequest());
+    assert.equal(meter.sessionCost, 0.2, 'a connection lost partway may have been paid for');
+    await provider.sendRequest();
+});
+
 test('tokens are estimated the same way, for a cancelled request and for a reply that left them out', async () => {
     const meter = new UsageMeter({ tokens_per_hour: 100 });
     const provider = model(meter, [reply(null, 20, 10), cancelled(), { text: 'no counts' }, reply(null, 20, 10)]);

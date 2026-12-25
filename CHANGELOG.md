@@ -121,8 +121,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A cancelled or failed request no longer locks a budget.** With `usd_per_day` or `usd_per_session` set, one request
   that was cancelled, timed out or failed had no price, and every later one was refused, for a daily limit until
   midnight. `tokens_per_hour` did the same when a reply came without counts. Such a request is now charged like the
-  dearest finished one of its model, and one the provider turned away costs nothing. A model that never gives a price
-  still stops a USD limit.
+  dearest finished one of its model, and one the provider turned away, or that never reached it with the network down,
+  costs nothing. A model that never gives a price still stops a USD limit.
 - **What Gemini spends on thinking is counted.** Its thinking tokens were left out, so its cost read low. So is what a
   provider charges when OpenRouter uses your own key for it, and what OpenRouter's models write to a prompt cache.
 - **One answer without a price no longer stops a USD limit for good** when it was no answer: a router's error in place of

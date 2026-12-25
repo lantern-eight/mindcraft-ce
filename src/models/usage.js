@@ -33,6 +33,10 @@ function turnedAway(error) {
     const status=error?.status??error?.statusCode??error?.response?.status;
     return Number.isInteger(status)&&status>=400&&status<500&&status!==408;
 }
+// What a request fails with when no connection to the provider could be made.
+const NO_CONNECTION=new Set(['ECONNREFUSED','ENOTFOUND','EAI_AGAIN','EHOSTUNREACH','ENETUNREACH','UND_ERR_CONNECT_TIMEOUT']);
+/** Whether a request never got to the provider. A client's error can hold the network's own one as its cause. */
+function neverSent(error,depth=0) {return Boolean(error)&&depth<5&&(NO_CONNECTION.has(error.code)||neverSent(error.cause,depth+1));}
 /**
  * What one model's requests are known to come to: the dearest finished one's cost and tokens, each null until a
  * reply gives it. A request that gave no figures of its own (cancelled, failed, or a reply that left them out) is
@@ -166,7 +170,7 @@ export class UsageMeter {
         this.calls++;
         const u=response.usage||response.usageMetadata||{};
         const counted=[u.input_tokens,u.prompt_tokens,u.promptTokens,u.promptTokenCount,response.prompt_eval_count,u.output_tokens,u.completion_tokens,u.candidatesTokenCount,response.eval_count].some(Number.isFinite);
-        const free=turnedAway(error);
+        const free=turnedAway(error)||neverSent(error);
         const event={at:this.now(),tokens:usage.input+usage.output,unknownTokens:false};this.events.push(event);
         const totals=this.byRole[role]||={calls:0,input:0,output:0,cached:0,written:0,cost:0,latencyMs:0,pricedCalls:0};
         totals.calls++;for(const key of ['input','output','cached','written']) totals[key]+=usage[key];
