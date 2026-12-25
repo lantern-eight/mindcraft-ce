@@ -10,6 +10,16 @@ Every goal the bot has, the most important first: how it stands, and with a targ
 inventory. A goal's steps, its last notes and what it waits for are shown when it has them. The goal set with
 `!goal` is in the list too. The last few finished goals are at the end.
 
+## Map
+
+The ground round the bot as it remembers it, seen from above: the top block it saw in each column, the ways it walked
+(white), the places it knows (a ring for one it was only told of) and the bot, pointing where it looks. It shows only
+what the bot has seen, never what the server knows, and the rest is dark. Point at it to read a block's name and where
+it is. **Below its head only** leaves out what is above the bot, to look into the cave or the house it is in.
+
+It needs [world memory](world-memory.md) (on by default). The bot is asked for a new picture every 3 seconds while the
+section is open, and for none otherwise.
+
 ## Usage
 
 What the bot's models have cost today and in this run, and the tokens of the last hour, each beside its limit when it

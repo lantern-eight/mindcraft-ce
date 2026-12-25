@@ -23,6 +23,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   go on. Off unless you switch it on, or set `pause_before_tools`.
 - **What the models cost today, and the limits on it, on the page.** A bot's Usage section shows the cost of the day and
   of the run and the tokens of the last hour beside their limits, which can be changed there without restarting the bot.
+- **A map of what the bot remembers, on the page.** Its Map section shows the ground round the bot from above, with the
+  ways it walked and the places it knows, drawn from world memory: only what it has seen.
 
 ### Changed
 
