@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: CC0-1.0
+// Where the browser view's block models and textures come from: prismarine-viewer's own for the versions it has,
+// made once from the game's client and kept for the rest.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { needsViewerPackages } from '../helpers/viewer_packages.js';
+import { tempDir } from '../helpers/temp_dir.js';
+
+const options = { skip: needsViewerPackages };
+const { assetsFor } = needsViewerPackages ? {} : await import('../../src/agent/browser_view/assets.js');
+const { makeAssets } = needsViewerPackages ? {} : await import('../../src/agent/browser_view/make_assets.js');
+const { smallClientJar } = needsViewerPackages ? {} : await import('../helpers/small_client.js');
+
+/** Mojang, with a small client for 26.4. */
+function mojang() {
+    const jar = smallClientJar();
+    const answers = [{ versions: [{ id: '26.4', url: 'version' }] }, { downloads: { client: { url: 'jar', sha1: createHash('sha1').update(jar).digest('hex') } } }];
+    return async () => ({ ok: true, json: async () => answers.shift(), arrayBuffer: async () => new Uint8Array(jar).buffer });
+}
+const texture = ({ root, name }) => path.join(root, 'textures', `${name}.png`);
+const models = ({ root, name }) => path.join(root, 'blocksStates', `${name}.json`);
+
+test('a version prismarine-viewer has assets for is drawn with those', options, async () => {
+    const assets = await assetsFor('1.21.4', { folder: tempDir('assets-'), make: () => assert.fail('nothing to make') });
+    assert.equal(assets.name, '1.21.4');
+    assert.ok(existsSync(texture(assets)) && existsSync(models(assets)));
+});
+
+test('another version\'s are made once and kept', options, async () => {
+    const folder = tempDir('assets-');
+    let made = 0;
+    const make = (version, into) => { made++; return makeAssets(version, into, { fetch: mojang() }); };
+    const assets = await assetsFor('26.4', { folder, make });
+    assert.equal(assets.name, '26.4');
+    assert.equal(assets.problem, undefined);
+    assert.ok(JSON.parse(readFileSync(models(assets), 'utf8')).stone);
+    assert.equal(readFileSync(texture(assets)).subarray(1, 4).toString(), 'PNG');
+    assert.deepEqual(await assetsFor('26.4', { folder, make }), assets);
+    assert.equal(made, 1);
+});
+
+test('two agents that make them at once end with one whole set', options, async () => {
+    const folder = tempDir('assets-');
+    const make = (version, into) => makeAssets(version, into, { fetch: mojang() });
+    const [one, other] = await Promise.all([assetsFor('26.4', { folder, make }), assetsFor('26.4', { folder, make })]);
+    assert.deepEqual(one, other);
+    assert.ok(JSON.parse(readFileSync(models(one), 'utf8')).stone);
+    assert.deepEqual(readdirSync(path.dirname(one.root)), ['26.4'], 'nothing half made is left');
+});
+
+test('with no way to make them, the newest prismarine-viewer has are used, and it says why', options, async () => {
+    const assets = await assetsFor('26.4', { folder: tempDir('assets-'), make: async () => { throw new Error('no network'); } });
+    assert.equal(assets.name, '1.21.4');
+    assert.ok(existsSync(models(assets)));
+    assert.match(assets.problem, /26\.4.*no network.*1\.21\.4/);
+});
