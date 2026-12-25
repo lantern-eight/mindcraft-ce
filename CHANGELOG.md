@@ -11,6 +11,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **A tool the model writes gets a real second try.** When the code for `generateAugment` failed, the model was asked
+  again without being told what was wrong. It is told now, and so is the model that asked for the tool.
 - **A bot in Brain mode goes on after it dies.** A death ended its job and nothing asked it what to do next, so it
   stood where it came back until someone spoke to it. It is now told what happened once it is back, with the job that
   was cut short, and decides. Deaths one after another make one such moment, and work a player stopped stays stopped.
