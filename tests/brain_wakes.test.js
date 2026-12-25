@@ -208,3 +208,95 @@ test('a server that tells nobody of a death still has the Brain woken, and its g
     await pass(40);
     assert.equal(asked.length, 2, 'the goal is watched again');
 });
+
+test('what a player has the bot do by command is theirs until it ends, and no goal takes its place', async t => {
+    const { agent, system, asked, pass } = setup(t);
+    system.brain.goals.addGoal('armor', '');
+    await pass(20);
+    Object.assign(agent.actions, { executing: true, currentActionLabel: 'action:stay' });
+    await pass(600);
+    assert.equal(asked.length, 0, 'while it runs');
+    Object.assign(agent.actions, { executing: false, currentActionLabel: '', resume_func: () => {} });
+    await pass(600);
+    assert.equal(asked.length, 0, 'while it waits to be gone on with, as a follow does after a fight');
+    agent.actions.resume_func = null;
+    await pass(20);
+    assert.equal(asked.length, 0, 'the wait begins once it has ended');
+    await pass(12);
+    assert.equal(asked.length, 1);
+});
+
+test('what the bot does by itself puts a goal off no longer than it takes', async t => {
+    const { agent, system, asked, pass } = setup(t);
+    system.brain.goals.addGoal('armor', '');
+    for (let i = 0; i < 3; i++) {
+        await pass(8);
+        Object.assign(agent.actions, { executing: true, currentActionLabel: 'mode:torch_placing' });
+        await pass(2);
+        assert.equal(asked.length, 0, 'not in the middle of it');
+        Object.assign(agent.actions, { executing: false, currentActionLabel: '' });
+    }
+    await pass(2);
+    assert.equal(asked.length, 1);
+});
+
+test('work a usage limit cut short is not taken up over what a player has the bot do by command', async t => {
+    const { agent, system, asked, pass } = setup(t);
+    system.limited = { directive: { objective: 'Mine three diamonds' }, source: 'Player' };
+    agent.actions.resume_func = () => {};
+    await pass(60);
+    assert.equal(asked.length, 0);
+    agent.actions.resume_func = null;
+    await pass(2);
+    assert.equal(asked.length, 1);
+    assert.match(asked[0], /Mine three diamonds/);
+});
+
+test('players talking to each other do not undo a stop, and a word to the bot does', async t => {
+    const { agent, system, asked, pass } = setup(t);
+    let addressed = 0;
+    agent.decisions = { enabled: true, config: { min_probability: 0.8 }, triage: async () => ({ addressed }), snapshot() {} };
+    system.brain.goals.addGoal('armor', '');
+    await system.handleMessage('Steve', 'stop');
+    await system.handleMessage('Alex', 'hey Bob, nice house');
+    await pass(600);
+    assert.equal(asked.length, 0);
+    addressed = 1;
+    await system.handleMessage('Alex', 'go on with the armor');
+    assert.equal(asked.length, 1);
+    await pass(32);
+    assert.equal(asked.length, 2);
+});
+
+test('a restart or a cleared chat ends the work in hand and leaves the goals to be taken up; a stop holds them, over a restart too', async t => {
+    for (const command of ['!restart', '!clearChat']) {
+        let answer;
+        const { agent, system, asked, pass } = setup(t, { task: () => new Promise(resolve => { answer = resolve; }) });
+        system.brain.goals.addGoal('armor', '');
+        await system.startDirective({ objective: 'Mine three diamonds' }, 'Player');
+        await pass(1);
+        await agent.runUserCommand('Player', command, async () => {});
+        answer(['', []]); // the request under way comes back to stopped work
+        assert.equal(system.currentDirective, null, command);
+        await pass(35);
+        assert.equal(asked.length, 1, command);
+        await agent.runUserCommand('Player', '!stop', async () => {});
+        await agent.runUserCommand('Player', command, async () => {});
+        assert.equal(system.held, true, command);
+        await pass(600);
+        assert.equal(asked.length, 1, command);
+        t.mock.timers.reset();
+    }
+});
+
+test('a job a death ended is told as that, not as stopped', async t => {
+    for (const [outcome, end] of [['died', ({ die }) => die()], ['stopped', ({ system }) => system.handleMessage('Player', 'stop')]]) {
+        const work = setup(t), told = [];
+        work.system.events.on('directive', ({ previous, last }) => { if (previous) told.push(last.outcome); });
+        await work.system.startDirective({ objective: 'Mine three diamonds' }, 'Player');
+        await end(work);
+        assert.deepEqual(told, [outcome]);
+        assert.equal(work.system.lastDirective.outcome, outcome);
+        t.mock.timers.reset();
+    }
+});

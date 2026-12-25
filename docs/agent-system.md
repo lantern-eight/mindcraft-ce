@@ -100,13 +100,17 @@ active, and while a goal is. `brain_check_in_seconds: 0` disables timed checks.
 - **A goal with no job.** After half a minute with nothing under way the Brain is asked for the next job toward it,
   then after 1, 2 and every 4 minutes, until a job starts or someone speaks. With no goal, an idle bot asks no model anything, but for
   a companion's [wishes](companions.md#what-it-does-with-free-time).
+  What a player has the bot do by command (`!followPlayer`, `!stay`) counts as something under way until it ends, however
+  long that is.
 - **An event it could not be told.** When the request that told it failed, it is told again after 30 seconds, then after
   60, 120 and 240 more, until one goes through, a player says stop, or those are over.
 - **A usage limit that lifts.** When one cut a job short, or a message found no answer, the Brain is told once there is
   room below the limit again, with the job, whether there is a goal or not. A single agent is asked to go on.
 
 Work a player stopped stays stopped: until someone asks for something again, neither a death, a goal nor a wish wakes
-the Brain, over a restart too (`load_memory`). Nothing is asked while a usage limit is reached; once it lifts,
+the Brain, over a restart too (`load_memory`). With decisions on, players who talk to each other are not asking the bot for
+anything. Only a stop holds the goals: `!restart` and `!clearChat` end the work in hand, and the goals are taken up again.
+Nothing is asked while a usage limit is reached; once it lifts,
 an open goal is taken up again.
 
 ### When a job gets nowhere

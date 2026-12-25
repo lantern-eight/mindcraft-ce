@@ -521,7 +521,9 @@ export class Agent {
 
     async _runUserCommand(source, commandName, perform, message) {
         this.cancelWaitingAnswer();
-        if (['!stop', '!restart', '!clearChat'].includes(commandName)) this.agentSystem?.hold();
+        // A stop holds the goals too. The other two end only the work in hand.
+        if (commandName === '!stop') this.agentSystem?.hold();
+        else if (['!restart', '!clearChat'].includes(commandName)) this.agentSystem?.cancelTask();
         if (commandName === '!stop' && !this.agentSystem) this.legacyStopGeneration++;
         fireAndForget(() => this.routeResponse(source, `*${source} used ${commandName.substring(1)}*`), 'Error routing response');
         // The model does not see a command someone else runs on it unless it is in the recent behaviors log.

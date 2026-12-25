@@ -7,6 +7,8 @@
 let setupHidden = '';  // the problems the user has put away, until there are others
 let setupAskedFor = ''; // the bots and how they stood when the check was last asked for
 let setupTimer = null;
+// Longer than the models of a form can take together. A question with a limit is also given up as soon as the connection is lost.
+const TEST_MS = 15 * 60000;
 
 function setupHTML(problems) {
     return `<div class="setup-head"><strong>${problems.length === 1 ? 'One thing' : `${problems.length} things`} still to set up</strong>
@@ -56,7 +58,7 @@ function testModels(kind, button) {
     if (problems.length) { box.textContent = problems.join('. '); return; }
     button.disabled = true;
     box.textContent = 'Asking…';
-    socket.emit('test-models', settings, res => {
+    socket.timeout(TEST_MS).emit('test-models', settings, (_lost, res) => {
         button.disabled = false;
         box.innerHTML = res?.results ? res.results.map(testedHTML).join('') : `<div class="tested bad">${esc(res?.error || 'No answer.')}</div>`;
     });

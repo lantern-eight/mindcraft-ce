@@ -16,7 +16,7 @@ function setup(t) {
     const asked = [];
     const bot = { players: {}, time: { timeOfDay: 1000 }, inventory: { slots: [] },
         set bag(items) { bot.inventory.slots = [...Array(9), ...items]; } };
-    const agent = { name: 'Andy', blocked_actions: [], bot, actions: { stop: () => Promise.resolve() },
+    const agent = { name: 'Andy', blocked_actions: [], bot, isIdle: () => true, actions: { stop: () => Promise.resolve() },
         history: { add: () => Promise.resolve(), save: () => Promise.resolve() }, routeResponse: () => Promise.resolve(),
         prompter: { use_brain: true, profile: { use_rp_agent: false }, handleRequest: (_role, messages) => { asked.push(messages.at(-1).content); return Promise.resolve(['', [call('wait')]]); } } };
     const system = agent.agentSystem = new AgentSystem(agent);

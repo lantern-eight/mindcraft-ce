@@ -263,7 +263,7 @@ function setup(ctx) {
     ctx.register(PAGE_REQUESTS, { name: 'memory_map', async answer(_agent, { radius, cut = false } = {}) {
         const memory = handle[STORE], here = bot.entity?.position;
         if (!memory || !here) throw new Error('The bot is not in the world yet.');
-        const picture = await fromAbove(memory, here, { radius: Number(radius), top: cut === true ? Math.floor(here.y) + 2 : null,
+        const picture = await fromAbove(memory, here, { radius: Number(radius), top: cut === true ? Math.floor(here.y) + 1 : null,
             minY: bot.game?.minY, height: bot.game?.height });
         return { ...picture, bot: { x: here.x, y: here.y, z: here.z, yaw: bot.entity.yaw ?? 0 }, dimension: bot.game?.dimension ?? null };
     } });

@@ -5,7 +5,7 @@
 // `toggleIcon`) and its socket. The page calls two functions of it: `panelSections`, for the sections' places on a
 // card as it is drawn, and `startPanels`, once, when its own script has run. From then on each section fills itself
 // in from what the MindServer sends.
-/* global esc, pretty, agentEl, toggleIcon, socket, mapBox, loadMap, startMaps, startSetup */
+/* global esc, pretty, agentEl, toggleIcon, socket, mapBox, loadMap, startMaps, startRoutes, startSetup */
 
 // Which sections are open, by section and agent. A card that is drawn again keeps them.
 const panelOpen = Object.create(null);
@@ -349,12 +349,18 @@ function onPanelState(states) {
     }
 }
 
+/** The bots there are now. A card that was drawn again starts from what is known, not from "loading". */
+function onPanelAgents(agents) {
+    onPanelState(window.lastStates);
+    // the last state of a bot that is out of the game may hold a call, and nothing waits any more
+    for (const { name, in_game } of agents) if (!in_game) drawPause(name, null);
+}
+
 /** Called by the page once its own script has run. */
 function startPanels() {
     socket.on('state-update', onPanelState);
-    // a card that was drawn again starts from what is known, not from "loading"
     socket.on('agents-status', agents => {
-        onPanelState(window.lastStates);
+        onPanelAgents(agents);
         for (const { name } of agents) if (isPanelOpen(name, 'map') && agentEl(name, 'mapFrame')?.hidden) loadMap(name);
         for (const { name } of agents) if (isPanelOpen(name, 'log') && !agentEl(name, 'logLines')?.children[1] && !agentEl(name, 'logLines')?.dataset.asked) {
             agentEl(name, 'logLines').dataset.asked = '1';
@@ -363,5 +369,6 @@ function startPanels() {
     });
     socket.on('bot-log', onBotLine);
     startMaps();
+    startRoutes();
     startSetup();
 }

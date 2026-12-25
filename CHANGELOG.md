@@ -11,6 +11,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Added
 
+- **The way a bot means to go, on its map.** The Map section shows the route the bot has planned and where it ends, and
+  says how far that is and what it will dig and place on the way.
+- **A page for each bot.** Click a bot's name on the MindServer page to see it alone over the whole window, with its
+  map, inventory, goals, usage, activity and history open side by side. It has a link of its own to keep or open in a second window.
 - **Notes for your bots.** What you write in `.md` files under `bots/notes/` is part of what the bot goes by: a server's
   rules and commands, or what belongs to whom. A folder can be for one server or one bot. `owner_notes: false` leaves them out.
 - **Goals with steps, notes and patience.** In Brain mode a goal can be planned in steps, keep notes on what was learned,

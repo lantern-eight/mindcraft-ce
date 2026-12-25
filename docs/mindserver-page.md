@@ -27,6 +27,15 @@ the tool, how long it took and what it cost. A model that answers and calls no t
 another, or set `use_function_calling` to false. The requests cost what such requests cost, and are sent only when you
 press the button. Keys are never shown.
 
+## One bot's page
+
+Click a bot's name on its card to see that bot alone, over the whole window: how it is, its map, inventory, goals and usage on
+the left, its activity beside that, and what was said on the right. On a narrow window these are under one another. It is
+the same card with its sections open, so everything a card does works there. The row over it leads to the other bots and
+back to all of them.
+
+The page has a link of its own (`http://localhost:8080/#bot=Andy`), to keep, or to open one bot in each of two windows.
+
 ## Goals
 
 Every goal the bot has, the most important first: how it stands, and with a target, how much of it is in the bot's
@@ -39,6 +48,12 @@ The ground round the bot as it remembers it, seen from above: the top block it s
 (white), the places it knows (a ring for one it was only told of) and the bot, pointing where it looks. It shows only
 what the bot has seen, never what the server knows, and the rest is dark. Point at it to read a block's name and where
 it is. **Below its head only** leaves out what is above the bot, to look into the cave or the house it is in.
+
+The blue line is the way the bot has planned, to the ring where it means to end up, or to the map's edge when that is
+farther off. It is dashed while the bot has found only the first part of the way. Beside the section's title is the same
+in words, with how many blocks it means to dig and place. A bot changes its plan many times a second while it looks for a
+way: the line is the plan as it stands once a second. Under [fair play](fair-play.md) a plan crosses ground the bot has
+never seen as if it were open, so the line may run over the dark.
 
 It needs [world memory](world-memory.md) (on by default). The bot is asked for a new picture every 3 seconds while the
 section is open, and for none otherwise.

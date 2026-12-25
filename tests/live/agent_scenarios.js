@@ -18,9 +18,11 @@
 //   2. A minute of nothing to do: the finished work asks the model nothing more.
 //   3. "Mine the ancient debris", then "stop" a second into the dig: the dig is cancelled and the agent says
 //      so, still in the world as the same player. The job has the short tool list, and its dig is run by useTool.
-//   4. A usage limit: the first job's last reply is said to have cost most of it, and the bot warned once then. A
+//   4. It is sent across the yard from the page, which is told the route it plans, less of it as it goes and none once
+//      it is there, and gets a map of the ground it saw.
+//   5. A usage limit: the first job's last reply is said to have cost most of it, and the bot warned once then. A
 //      reply that uses up the rest has it say once that it is pausing, and nothing more is asked of a model.
-//   5. The MindServer stops the agent: a second player sees it leave the world at once. A Bedrock server that isn't
+//   6. The MindServer stops the agent: a second player sees it leave the world at once. A Bedrock server that isn't
 //      told keeps the player for some 15 s, and turns away an agent started again meanwhile.
 //
 // The agent plays as it is set up to, good-neighbor rules included, so what it is asked to break is what those
@@ -172,6 +174,26 @@ try {
             // One player the whole run: an agent that lost its connection is started again, and says so.
             assert.equal(agent.log.split(`${NAME} spawned.`).length - 1, 1, 'the agent joined the world once');
             assert.equal(agent.log.includes('Agent process exited'), false, 'the agent\'s process never ended');
+        });
+
+        await scenario('the page is told the route of a walk as it is walked, and what the bot remembers of the ground', async () => {
+            await cmd(`tp ${NAME} -9.5 ${G} -9.5 -45 20`);
+            await delay(1500);
+            const routes = [];
+            agent.onState(({ answers }) => routes.push(answers.planned_route));
+            const walked = agent.ask('run-command', { name: 'goToCoordinates', params: { x: 9, y: G, z: 9, closeness: 1 } });
+            await waitFor(() => routes.some(Boolean), 15000, () => agent.log.slice(-1800));
+            const answer = await walked;
+            await waitFor(() => routes.at(-1) === null, 10000, () => JSON.stringify(routes.at(-1)));
+            // It may walk there in more than one stretch, by a way it knows first, and each is a route of its own.
+            const told = routes.filter(Boolean), goalOf = ({ goal }) => `${goal?.x},${goal?.z}`;
+            const away = ({ points, goal }) => Math.hypot(points.at(-1)[0] - goal.x, points.at(-1)[2] - goal.z);
+            assert.equal(goalOf(told.at(-1)), '9,9', JSON.stringify({ told: told.at(-1), answer }));
+            assert.ok(told.every(route => route.status !== 'success' || away(route) <= 2), JSON.stringify(told));
+            assert.ok(told.some((route, i) => i && goalOf(route) === goalOf(told[i - 1]) && route.steps < told[i - 1].steps), `less of it as it goes: ${told.map(route => `${route.steps} to ${goalOf(route)}`)}`);
+            const { result: map, error } = await agent.ask('ask-bot', 'memory_map', { radius: 16 });
+            assert.ok(map?.seen > 100, error ?? `${map?.seen} columns`);
+            return { routes: told.map(route => `${route.steps} to ${goalOf(route)}`), columnsOnMap: map.seen };
         });
 
         await scenario('a usage limit is spoken of once when it is near and once when it is reached', async () => {

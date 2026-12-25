@@ -7,6 +7,7 @@ import { runAlone } from '../../src/agent/framework/index.js';
 import pageControls from '../../src/agent/page/index.js';
 import { answerPage, pageStateOf } from '../../src/agent/page/points.js';
 import { agentAtWork, call, until } from '../helpers/brain_at_work.js';
+import { panels } from '../helpers/panels.js';
 
 function paused(t, options, config = { pause_before_tools: true }) {
     const work = agentAtWork(t, options);
@@ -100,4 +101,38 @@ test('what the bot is told to stop with, and the Brain having nothing to do, nev
     agent.actions.stop = async () => {};
     await agent.handleMessage('Steve', 'look');
     assert.deepEqual(state().waiting, []);
+});
+
+test('the Brain reads what it was told in place of a job, or that one was skipped, and goes on from there', async t => {
+    for (const [answered, read] of [[{ do: 'tell', words: 'Not that hill, the one behind the house.' }, /Not that hill/], [{ do: 'skip' }, /skipped it/]]) {
+        const { agent, asked, answer, waiting, state } = paused(t, { replies: { brain: [['', [call('directTask', { objective: 'Dig into the hill' })]]] } });
+        state();
+        const turn = agent.handleMessage('Steve', 'get me some stone');
+        await answer({ id: (await waiting()).id, ...answered });
+        await turn;
+        const brain = asked.filter(({ role }) => role === 'brain');
+        assert.equal(brain.length, 2, 'it is asked again');
+        assert.ok(brain[1].messages.some(({ content }) => read.test(content)));
+        t.mock.restoreAll();
+    }
+});
+
+test('a Brain that says something and has its job turned down still reads why', async t => {
+    const { agent, asked, answer, waiting, state } = paused(t, { replies: { brain: [['', [call('say', { message: 'On my way.' }, 'a'), call('directTask', { objective: 'Dig' }, 'b')]]] } });
+    state();
+    const turn = agent.handleMessage('Steve', 'get me some stone');
+    await answer({ id: (await waiting()).id, do: 'run' });
+    await until(() => state().waiting[0]?.name === 'directTask');
+    await answer({ id: state().waiting[0].id, do: 'tell', words: 'Wait for me.' });
+    await turn;
+    assert.equal(asked.filter(({ role }) => role === 'brain').length, 2);
+});
+
+test('a call that waited is off the card once its bot is out of the game', () => {
+    const drawn = [];
+    const scope = { drawGoals() {}, drawUsage() {}, drawPause: (n, pause) => drawn.push([n, pause]) };
+    const { onPanelAgents } = panels(['onPanelAgents', 'onPanelState'], { ...scope, window: { lastStates: { Andy: { answers: { tool_pause: 'waits' } }, Bea: { answers: { tool_pause: 'on' } } } }, isPanelOpen: () => false });
+    onPanelAgents([{ name: 'Andy', in_game: false }, { name: 'Bea', in_game: true }]);
+    assert.deepEqual(drawn.filter(([n]) => n === 'Andy').at(-1), ['Andy', null]);
+    assert.deepEqual(drawn.filter(([n]) => n === 'Bea').at(-1), ['Bea', 'on']);
 });
