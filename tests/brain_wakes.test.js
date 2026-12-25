@@ -78,6 +78,24 @@ test('deaths one after another make one wake-up, which tells of each', async t =
     for (const killer of ['Zombie', 'Skeleton', 'Creeper']) assert.match(asked[0], new RegExp(killer));
 });
 
+test('of two jobs that deaths close together cut short, the one given last is told', async t => {
+    let cancel;
+    const task = () => new Promise((_resolve, reject) => { cancel = () => reject(Object.assign(new Error('Request cancelled'), { code: 'cancelled' })); });
+    const { agent, system, asked, die, respawn, pass } = setup(t, { task });
+    agent.prompter.cancelPending = () => cancel?.();
+    await system.startDirective({ objective: 'Mine three diamonds' }, 'Player');
+    await die();
+    await respawn();
+    await pass(2);
+    await system.startDirective({ objective: 'Build a hut' }, 'Player');
+    await die();
+    await respawn();
+    await pass(10);
+    assert.equal(asked.length, 1);
+    assert.match(asked[0], /Build a hut/);
+    assert.doesNotMatch(asked[0], /Mine three diamonds/);
+});
+
 test('a bot that keeps dying is asked about all the same, not put off for good', async t => {
     const { asked, die, respawn, pass } = setup(t);
     for (let i = 0; i < 8; i++) { await die(); await respawn(); await pass(4); }
