@@ -94,3 +94,24 @@
 .held textarea { min-height: 90px; }
 .held input { flex: 1 1 160px; }
 .agent.asks { border-color: var(--amber); }
+
+/* what still has to be set up */
+.setup { margin-bottom: 10px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--amber); border-radius: var(--radius); font-size: 13px; }
+.setup[hidden] { display: none; }
+.setup-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.setup-head strong { margin-right: auto; }
+.setup ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.setup li { display: flex; gap: 8px; padding: 3px 0; line-height: 1.4; align-items: baseline; overflow-wrap: anywhere; }
+.setup-bot { flex: none; padding: 1px 6px; font-weight: 650; color: var(--text); }
+.setup-fix { color: var(--muted); }
+
+/* a model that was tried */
+.create-main .test-model { flex: none; }
+.tested-box { margin-top: 0; }
+.tested { padding: 4px 8px; border-left: 2px solid var(--line); line-height: 1.4; }
+.tested + .tested { margin-top: 4px; }
+.tested b { color: var(--text); }
+.tested.good { border-color: var(--green); }
+.tested.so-so { border-color: var(--amber); }
+.tested.bad { border-color: var(--red); }
+.tested-for { color: var(--faint); }

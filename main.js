@@ -6,6 +6,7 @@ import { hideBin } from 'yargs/helpers';
 import { readFileSync } from 'fs';
 import { parseBooleanEnv, parseIntegerEnv, parseJsonEnv, parseJsonObjectEnv } from './src/utils/env.js';
 import { andyKeyWarning } from './src/models/andy.js';
+import { setupProblems } from './src/mindcraft/mindserver.js';
 
 function parseArguments() {
     return yargs(hideBin(process.argv))
@@ -101,3 +102,6 @@ for (let profile of settings.profiles) {
         console.error(`Failed to create agent ${profile_json.name}: ${result.error}`);
     }
 }
+
+// what still keeps a bot from playing as its settings say, each with what to do. The page shows the same
+for (const { agent, what, fix } of await setupProblems()) console.warn(`[setup] ${agent}: ${what} ${fix}`);

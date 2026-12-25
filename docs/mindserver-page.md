@@ -4,6 +4,29 @@ The MindServer page (`http://localhost:8080` while Mindcraft runs) has a card fo
 sections of a card show and what you can do from them. How to reach the page from another computer is in
 [Online servers, MindServer and Docker](running.md#mindserver).
 
+## What still has to be set up
+
+At the top of the page is what keeps a bot from playing as its settings say, each with what to do about it:
+
+- a key that is missing for a provider one of its models uses
+- a model server of your own (Ollama, LM Studio, vLLM) that doesn't answer
+- a game server that doesn't answer, asked as its edition is asked
+- vision that is on with a model that is sent no pictures, or with fair play, which turns the camera off
+- a limit in USD on a model whose provider doesn't say what a request costs
+- decisions that are on without a key
+
+A bot's name opens its settings. The page looks again when a bot comes, goes, joins or leaves, and when you press
+**Check again**. The same list is in the log as Mindcraft starts, on lines that begin with `[setup]`. Looking costs
+nothing: no model is asked anything.
+
+## Trying a model
+
+**Test**, beside the Model field of a new agent and of a bot's settings, sends one small request to each different model
+the form names, before anything is saved, with one tool offered. It says whether the model answered, whether it called
+the tool, how long it took and what it cost. A model that answers and calls no tool will talk and do nothing: pick
+another, or set `use_function_calling` to false. The requests cost what such requests cost, and are sent only when you
+press the button. Keys are never shown.
+
 ## Goals
 
 Every goal the bot has, the most important first: how it stands, and with a target, how much of it is in the bot's

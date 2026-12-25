@@ -24,6 +24,8 @@ import { enteredIn, settingsAfterChange, specFor, workedOut, worldFor } from './
 import * as sessions from './sessions.js';
 import { historyPage, historyLength } from './bot_history.js';
 import { BotLog, endOf } from './bot_logs.js';
+import { checkSetup } from './setup_check.js';
+import { tryModels } from './try_models.js';
 import { knownSecrets, scrubber } from '../utils/secrets.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -64,6 +66,8 @@ let autosave_timer = null;
 // setRestartMessage and getAgentProcess.
 let agent_control = mindcraft;
 let restore_session = sessions.restoreSession; // a test can inject a restore failure here
+let check_setup = checkSetup, try_models = tryModels; // a test has stand-ins that ask nobody
+let testing_models = false;
 const pending_agent_ops = new Set(); // names with an in-flight create/destroy
 const sessionStatus = () => ({
     name: session.name, saved: session.saved, autosave: session.autosave, autosave_error: session.autosave_error, busy: session.busy,
@@ -103,6 +107,20 @@ export function profileDefaults(base_profile, profile_options = null) {
             overrides[key] = prompt('tools', key);
     }
     return { ...default_profile, ...base, ...overrides };
+}
+
+/** profileDefaults for a bot's settings, or nothing for a base profile that doesn't exist. */
+function defaultsFor(settings) {
+    try { return profileDefaults(settings.base_profile ?? rootSettings.base_profile, settings.profile); } catch { return {}; }
+}
+
+let checking_setup = null; // the check that is running, which whoever asks meanwhile waits for
+/** What keeps each bot from playing as its settings say (setup_check.js), each problem with its bot as `agent`. */
+export function setupProblems() {
+    checking_setup ??= Promise.all(Object.entries(agent_connections).map(async ([agent, conn]) =>
+        (await check_setup(conn.in_use, { defaults: defaultsFor(conn.settings), inGame: conn.in_game })).map(problem => ({ agent, ...problem }))))
+        .then(found => found.flat()).finally(() => { checking_setup = null; });
+    return checking_setup;
 }
 
 function emitToControl(event, ...args) {
@@ -568,6 +586,8 @@ export function createMindServer(host_public = false, port = 8080, options = {})
     sessions.setDirs({ bots: options.bots_dir, sessions: options.sessions_dir });
     agent_control = options.agent_control ?? mindcraft;
     restore_session = options.restoreSession ?? sessions.restoreSession;
+    check_setup = options.checkSetup ?? checkSetup;
+    try_models = options.tryModels ?? tryModels;
     autosave_ms = options.autosave_ms ?? 30000;
     run_command_ms = options.run_command_ms ?? RUN_COMMAND_MS;
     // a MindServer on another port than the usual one keeps a firehose file of its own
@@ -1290,6 +1310,26 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             } catch (error) {
                 callback?.({ error: error.message });
             }
+        });
+
+        // what keeps the bots from playing as their settings say: [{agent, id, what, fix}]
+        socket.on('get-setup', async (callback) => {
+            if (!requireControl(callback)) return;
+            try { callback?.({ problems: await setupProblems() }); }
+            catch (err) { callback?.({ error: err.message }); }
+        });
+
+        // tries the models that settings name, saved or not: one small request each, which costs what it costs. The
+        // page asks when its user presses Test, and nothing else does. One test at a time
+        socket.on('test-models', async (settings, callback) => {
+            if (!requireControl(callback)) return;
+            if (typeof callback !== 'function') return;
+            if (!settings?.profile || typeof settings.profile !== 'object') return callback({ error: 'Settings with a profile are required.' });
+            if (testing_models) return callback({ error: 'Another test is still running.' });
+            testing_models = true;
+            try { callback({ results: await try_models(settings, { defaults: defaultsFor(settings) }) }); }
+            catch (err) { callback({ error: err.message }); }
+            finally { testing_models = false; }
         });
 
         // the records of bot messages: {} without messageBot, kept for API compatibility

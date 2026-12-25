@@ -25,6 +25,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   of the run and the tokens of the last hour beside their limits, which can be changed there without restarting the bot.
 - **A map of what the bot remembers, on the page.** Its Map section shows the ground round the bot from above, with the
   ways it walked and the places it knows, drawn from world memory: only what it has seen.
+- **What still has to be set up, with what to do.** The MindServer page and the start of the log name a missing key, a
+  model server or game server that doesn't answer, and vision, a USD limit or decisions that can't work as they are set.
+- **A Test button for models.** Beside the Model field, for settings saved or not: one small request to each model says
+  whether it answers and calls tools, how long it took and what it cost.
 
 ### Changed
 
