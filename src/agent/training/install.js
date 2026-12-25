@@ -24,6 +24,7 @@ import { MESSAGE, REPLY, TURN } from '../turn/points.js';
 import { ACTION } from '../action/points.js';
 import { modeSayingsOf } from '../modes.js';
 import { originOf } from '../turn/origin.js';
+import { ownDeath } from '../agents/deaths.js';
 import { TraceRecorder } from './recorder.js';
 import { knownSecrets, withoutSecretFields } from '../../utils/secrets.js';
 import { Traces } from './traces.js';
@@ -243,7 +244,7 @@ function watchBot(ctx, traces) {
         if (message) write(); else wait();
     }));
     ctx.listen(bot, 'messagestr', (text, _position, json) => traces.safely(() => {
-        if (!json?.translate?.startsWith?.('death') || !String(text).startsWith(agent.name)) return;
+        if (!ownDeath(agent, String(text), json)) return;
         message = { text: String(text) };
         if (death) write(); else wait();
     }));

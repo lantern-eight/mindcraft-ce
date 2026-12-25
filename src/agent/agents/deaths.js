@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // What the agent system does about a death: once the bot is back in the world, whoever was working is told what
 // happened and what it cut short, and decides what comes next. Deaths that follow close on each other are told together.
+import { nameAtStart } from '../../utils/names.js';
+
 const SETTLE_MS = 5000; // how long the bot has to stay alive before it is asked what to do
 const LONGEST_WAIT_MS = 15000; // from the first respawn, however often it dies meanwhile
 const NOTES_KEPT = 5;
@@ -62,7 +64,10 @@ export class Deaths {
 const LOOK = 'What you carried was dropped where you died, unless this world keeps it. Look at your health, what you have now and the time of day.';
 
 /** What the server said of the bot's own death, or null when a message (`messagestr`'s text and data) is of something else. */
-export const ownDeath = (agent, text, message) => (message?.translate?.startsWith('death') && text.startsWith(agent.name) ? text : null);
+export function ownDeath(agent, text, message) {
+    if (!message?.translate?.startsWith?.('death')) return null;
+    return nameAtStart(text, [agent.name, ...Object.keys(agent.bot?.players ?? {})]) === agent.name ? text : null;
+}
 
 /** A run of deaths in words, for whoever decides what comes next. `advice` says what to do about it, or is null. */
 export function deathNews({ notes, times, cut }, advice = null) {

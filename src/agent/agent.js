@@ -28,6 +28,7 @@ import { savedPlacesOf } from './points.js';
 import { ask } from './framework/index.js';
 import { OPEN_CHAT } from './turn/points.js';
 import { offerMessage, sayReply, takeTurn } from './turn/message.js';
+import { ownDeath } from './agents/deaths.js';
 import { editionOf } from './edition/index.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
@@ -756,7 +757,7 @@ export class Agent {
             }
         });
         this.bot.on('messagestr', async (message, _, jsonMsg) => {
-            if (jsonMsg.translate && jsonMsg.translate.startsWith('death') && message.startsWith(this.name)) {
+            if (ownDeath(this, message, jsonMsg)) {
                 console.log('Agent died: ', message);
                 let death_pos = this.bot.entity.position;
                 savedPlacesOf(this).rememberPlace('last_death_position', death_pos.x, death_pos.y, death_pos.z);

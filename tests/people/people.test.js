@@ -82,6 +82,15 @@ test('being killed by someone is remembered of them', t => {
     assert.equal(people.get('Zombie'), null);
 });
 
+test('a killer with spaces in their name is remembered too, and a mob named like the start of one is not', t => {
+    const { bot, people } = setup(t);
+    bot.players['Cool Guy 77'] = { username: 'Cool Guy 77' };
+    bot.emit('messagestr', 'Andy was slain by Cool Guy 77 using Sword', 'system', { translate: 'death.attack.player.item' });
+    assert.deepEqual(people.get('Cool Guy 77').deeds.map(deed => deed.kind), ['killed']);
+    bot.emit('messagestr', 'Andy was slain by Samurai', 'system', { translate: 'death.attack.mob' });
+    assert.equal(people.get('Sam'), null);
+});
+
 test('the book is saved every so often and at the end, and other modules can ask it', async t => {
     const { agent, people, file, pass } = setup(t);
     assert.equal(ask(agent, PEOPLE), people);

@@ -11,6 +11,7 @@ import { getNearbyPlayers } from '../library/world.js';
 import { INSTRUCTIONS, SITUATION } from '../../models/points.js';
 import { MESSAGE } from '../turn/points.js';
 import { originOf } from '../turn/origin.js';
+import { nameAtStart } from '../../utils/names.js';
 import { createPeople } from './book.js';
 import { watchDeeds } from './deeds.js';
 import { PEOPLE } from './points.js';
@@ -42,8 +43,9 @@ function setup(ctx) {
     ctx.observe(MESSAGE, ({ args: [source] }) => { if (['player', 'bot'].includes(originOf(agent, source))) meet(source); });
     watchDeeds(ctx, (name, kind, what) => book.did(name, kind, what));
     ctx.listen(bot, 'messagestr', (text, _position, message) => {
-        const killer = /\bby (\w+)/.exec(ownDeath(agent, text, message))?.[1];
-        if (killer && killer !== agent.name && bot.players?.[killer]) book.did(killer, 'killed');
+        const others = Object.keys(bot.players ?? {}).filter(name => name !== agent.name);
+        const killer = ownDeath(agent, text, message)?.split(/\bby /).slice(1).map(rest => nameAtStart(rest, others)).find(Boolean);
+        if (killer) book.did(killer, 'killed');
     });
     ctx.every(SAVE_EVERY_MS, book.save);
     ctx.at('end', () => { book.save(); });
