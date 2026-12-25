@@ -9,7 +9,7 @@ import chunkFactory from 'prismarine-chunk';
 import { drawnWorldOf } from '../../src/agent/browser_view/drawn_world.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { needsViewerPackages } from '../helpers/viewer_packages.js';
-import { runWorker } from '../helpers/view_page.js';
+import { asInBrowser, runWorker } from '../helpers/view_page.js';
 
 const options = { skip: needsViewerPackages };
 const { buildPageCode } = needsViewerPackages ? {} : await import('../../src/agent/browser_view/page_code.js');
@@ -24,7 +24,7 @@ async function columnOf(blocks) {
     const column = new (chunkFactory(registry))({ minY: -64, worldHeight: 384 });
     for (const [x, y, z, name] of blocks) column.setBlockStateId(new Vec3(x, y, z), registry.blocksByName[name].defaultState);
     const drawn = drawnWorldOf({ registry, world: { getColumnAt: () => Promise.resolve(column), getBiome: () => 0 } });
-    return { drawn, registry, chunk: (await drawn.getColumnAt(new Vec3(0, 0, 0))).toJson() };
+    return { drawn, registry, chunk: asInBrowser((await drawn.getColumnAt(new Vec3(0, 0, 0))).toJson()) };
 }
 
 const facesOf = answers => answers.filter(({ type }) => type === 'geometry').map(({ geometry }) => geometry.positions.length / 3 / 4);

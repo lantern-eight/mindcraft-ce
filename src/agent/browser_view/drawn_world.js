@@ -44,12 +44,15 @@ export function drawnWorldOf(bot) {
     }
 
     /**
-     * A chunk column to send: the blocks it holds, each once, and for every section that isn't all air the place in
-     * that list of each of its cells. `biomes` has the biome of each column of 4 by 4 cells.
+     * A chunk column to send. `palette` has the blocks it holds, each once, and `cells` each cell's place in it, for
+     * the sections that aren't all air, one after another: one run of numbers, since a socket takes only so many in a
+     * message. `sections` says for each section, from the bottom up, which of those is its own, and the biome of each of
+     * its 4 by 4 columns, or null for air.
      */
     function encode(column, baseX, baseZ) {
         const palette = [AIR], places = new Map([[AIR, 0]]);
         const { minY } = column;
+        const filled = [];
         const sections = Array.from({ length: column.worldHeight >> 4 }, (_, i) => {
             let cells = null;
             scanSection(edition, column, 0, (minY >> 4) + i, 0, minY, stateId => blockOf(stateId) !== AIR, (x, y, z, stateId) => {
@@ -58,9 +61,11 @@ export function drawnWorldOf(bot) {
                 cells ??= new Uint16Array(SECTION_CELLS);
                 cells[cellOf({ x, y, z })] = places.get(block);
             });
-            return cells && { cells, biomes: biomesOf(baseX, minY + i * 16, baseZ) };
+            return cells && { nth: filled.push(cells) - 1, biomes: biomesOf(baseX, minY + i * 16, baseZ) };
         });
-        return { minY, palette, sections };
+        const cells = new Uint16Array(filled.length * SECTION_CELLS);
+        filled.forEach((section, nth) => cells.set(section, nth * SECTION_CELLS));
+        return { minY, palette, cells, sections };
     }
 
     function biomesOf(baseX, baseY, baseZ) {

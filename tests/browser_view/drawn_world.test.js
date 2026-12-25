@@ -11,6 +11,7 @@ import '../../src/agent/bedrock/edition.js';
 import { drawnWorldOf } from '../../src/agent/browser_view/drawn_world.js';
 import { World } from '../../src/agent/browser_view/page/world.js';
 import { BEDROCK_VERSION, GAME_VERSION } from '../helpers/game_version.js';
+import { asInBrowser } from '../helpers/view_page.js';
 
 const BEDROCK_HEIGHT = { minCY: -4, maxCY: 20 };
 const REGISTRIES = {
@@ -31,16 +32,13 @@ function botWith(edition, blocks, biome = 'desert') {
     return { registry, column, world: { getColumnAt: pos => Promise.resolve(pos.x === -16 && pos.z === 32 ? column : null), getBiome: () => biomeId } };
 }
 
-/** What the page has of a column the bot's side sent it. Socket.io hands typed arrays over as their bytes. */
+/** What the page has of a column the bot's side sent it. */
 async function sent(bot) {
     const column = await drawnWorldOf(bot).getColumnAt(new Vec3(-16, 0, 32));
     const world = new World();
-    world.addColumn(-16, 32, overTheWire(column.toJson()));
+    world.addColumn(-16, 32, asInBrowser(column.toJson()));
     return world;
 }
-const overTheWire = value => (ArrayBuffer.isView(value) ? value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength)
-    : Array.isArray(value) ? value.map(overTheWire)
-        : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, each]) => [key, overTheWire(each)])) : value);
 const at = (world, x, y, z) => world.getBlock(new Vec3(x, y, z));
 
 test('a Java column arrives with each block\'s name, state and shape where it stands', async () => {

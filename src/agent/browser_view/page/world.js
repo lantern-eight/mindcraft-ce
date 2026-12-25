@@ -31,12 +31,14 @@ export class World {
         return this.#blocks.get(words);
     }
 
-    addColumn(x, z, { minY, palette, sections }) {
+    addColumn(x, z, { minY, palette, cells, sections }) {
         this.minY = minY;
         this.#columns.set(keyOf(x, z), {
             minY,
             palette: palette.map(block => this.#meshed(block)),
-            sections: sections.map(section => section && { cells: new Uint16Array(section.cells), biomes: section.biomes }),
+            sections: sections.map(section => section && {
+                cells: new Uint16Array(cells, section.nth * SECTION_CELLS * Uint16Array.BYTES_PER_ELEMENT, SECTION_CELLS), biomes: section.biomes,
+            }),
         });
     }
 

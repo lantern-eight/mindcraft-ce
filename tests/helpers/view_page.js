@@ -26,8 +26,8 @@ export function runWorker(code) {
 /** The low corner of the section a position is in. */
 const sectionOf = pos => ({ x: pos.x & ~15, y: pos.y & ~15, z: pos.z & ~15 });
 
-/** A column as a browser is handed it: its cells as an ArrayBuffer, where Node's socket gives a Buffer. */
-const asInBrowser = chunk => ({ ...chunk, sections: chunk.sections.map(section => section && { ...section, cells: new Uint8Array(section.cells).buffer }) });
+/** A column as a browser is handed it: its cells as an ArrayBuffer of their bytes, where Node's socket gives a Buffer. */
+export const asInBrowser = ({ cells, ...chunk }) => ({ ...chunk, cells: new Uint8Array(cells.buffer, cells.byteOffset, cells.byteLength).slice().buffer });
 
 /**
  * Opens the page of a view that is up.

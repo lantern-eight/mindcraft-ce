@@ -12,6 +12,8 @@ import chunkFactory from 'prismarine-chunk';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { needsViewerPackages } from '../helpers/viewer_packages.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { asInBrowser } from '../helpers/view_page.js';
+import { World } from '../../src/agent/browser_view/page/world.js';
 
 const options = { skip: needsViewerPackages };
 const { startViewServer } = needsViewerPackages ? {} : await import('../../src/agent/browser_view/view_server.js');
@@ -81,6 +83,21 @@ test('the page follows the bot: its moves, blocks that change, land that is unlo
     assert.deepEqual([update.pos, update.stateId.name], [{ x: 1, y: 60, z: 1 }, 'glass']);
     bot.emit('chunkColumnUnload', new Vec3(0, 0, 0));
     assert.deepEqual(await heard('unloadChunk'), { x: 0, z: 0 });
+});
+
+test('a column with blocks from the bottom of the world to the top arrives whole', options, async t => {
+    const bot = fakeBot();
+    const column = await bot.world.getColumnAt(new Vec3(0, 0, 0));
+    for (let y = -64; y < 320; y += 16) column.setBlockStateId(new Vec3(2, y, 3), bot.registry.blocksByName.stone.defaultState);
+    const server = await startViewServer(bot, { port: 0, code: CODE, assets: assetsFolder() });
+    const world = new World();
+    const socket = io(`http://127.0.0.1:${server.port}`, { transports: ['websocket'], reconnection: false });
+    t.after(async () => { socket.close(); await server.close(); });
+    await new Promise((resolve, reject) => {
+        socket.on('disconnect', reason => reject(new Error(reason)));
+        socket.on('loadChunk', ({ x, z, chunk }) => { world.addColumn(x, z, asInBrowser(chunk)); resolve(); });
+    });
+    for (let y = -64; y < 320; y += 16) assert.equal(world.getBlock(new Vec3(2, y, 3)).name, 'stone', `at ${y}`);
 });
 
 test('a page closed, or the server, leaves nothing listening to the bot', options, async t => {
