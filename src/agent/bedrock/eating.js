@@ -122,7 +122,10 @@ export function bedrockEater(bot, { log = console.log, now = Date.now, slowMealM
             .sort((a, b) => worth(b) - worth(a))[0] ?? null;
     }
 
-    async function eat(food) {
+    // Handed the food, or `{ food }` as the Java plugin is, or nothing to eat, which is no meal.
+    async function eat(meal) {
+        const food = meal?.food ?? meal;
+        if (!food?.name) return false;
         eating = true;
         mealStartedAt = now();
         const held = bot.heldItem;
@@ -189,6 +192,8 @@ export function bedrockEater(bot, { log = console.log, now = Date.now, slowMealM
             notEating('food', banned.length
                 ? `it holds only food it won't eat (${[...new Set(banned.map(item => item.name))].join(', ')}).`
                 : 'it holds nothing to eat.');
+            // Asked all the same, as the Java plugin does: whoever stands in the call may know of a meal in what is banned.
+            if (banned.length) await eater.eat(null);
             return;
         }
         // Through the object handed out, as the Java plugin calls its own `eat`: whatever wraps that one

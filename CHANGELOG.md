@@ -11,6 +11,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Added
 
+- **A totem and a golden apple are used when they are needed.** Badly hurt, the bot puts a totem of undying it carries in its
+  off-hand, in place of the shield, and takes the shield back when it is whole. A golden apple is kept for when it is
+  badly hurt with mobs about, where it was eaten like bread before.
 - **The bot gets through the night by itself** (`nights`, on by default). `!shelter` shuts it in until morning: a pocket in
   a hillside, a pit three deep with a block over it, or walls from its bag, whichever is quickest, and with nothing at
   all where the ground is soft. It is opened in the morning, or before the bot walks anywhere. At nightfall in the open
@@ -21,6 +24,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   model is told what was in the bag, where it lies and for how long, and to go back or not: not when it would be gone
   first, not at night to the mob that killed it or with empty hands, not into another dimension, and not where it has
   died twice. It is also told when it didn't come back at its bed.
+
+### Changed
+
+- **A bot that starves eats what it has.** Raw chicken and rotten flesh were never eaten by itself, so a bot with nothing
+  else sat at no food. It now eats them when it is down to 6 food with nothing better.
 
 ### Fixed
 

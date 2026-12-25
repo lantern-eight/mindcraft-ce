@@ -17,7 +17,7 @@ import { litIciclesNote } from './icicles.js';
 import { lookFirst, inViewNow, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, climbedOut, lookRoundOutside, pitWayOut } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { ask } from '../framework/index.js';
-import { DIG_DOWN_STAIRS, SMELT_WAY } from './points.js';
+import { DIG_DOWN_STAIRS, MEAL_CHOICE, SMELT_WAY } from './points.js';
 import { standInViewOf } from './use_on_spot.js';
 import { editionOf } from '../edition/index.js';
 import { isNoGround, javaNameOfBlock } from './no_ground.js';
@@ -1677,6 +1677,9 @@ const BAD_FOOD = ['rotten_flesh', 'spider_eye', 'poisonous_potato', 'pufferfish'
 
 /** Something in the inventory that is good to eat, or null. */
 function foodItem(bot) {
+    // Fork hook (docs/core-hooks.md, 112): a module may choose, and keep a golden apple for when it is needed.
+    const choose = ask(bot, MEAL_CHOICE);
+    if (choose) return choose();
     const foods = editionOf(bot.registry).foodsOf(bot.registry); // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
     return (bot.inventory?.items?.() ?? []).find(i => foods[i.name] && !BAD_FOOD.includes(i.name)) ?? null;
 }

@@ -333,9 +333,10 @@ No code was copied for these. They are credited because the work builds on them.
   Their reports of a pickaxe that broke part way through a collect and of snow blocks that stopped a walk are
   checked by live scenes in `tests/live/survival_scenarios.js` and `tests/live/legs_scenarios.js`.
 - **Working out in code whether to go back for dropped things, a shelter that counts the blocks its own digging gives,
-  telling the Brain of dusk and acting when it decides nothing, and putting a carried bed down** come from
+  telling the Brain of dusk and acting when it decides nothing, putting a carried bed down, and keeping a totem, a golden
+  apple and poor food for when they are needed** come from
   [Mindcraft Unleashed](https://github.com/mindcraft-ce/mindcraft-unleashed) (MIT). Ideas only, no code:
-  `src/agent/death_recovery/` and `src/agent/nights/` are this fork's own.
+  `src/agent/death_recovery/`, `src/agent/nights/` and `src/agent/reflexes/emergency.js` are this fork's own.
 
 ## What This Fork Added
 
