@@ -579,6 +579,22 @@ test('settings changed while a run is recorded are part of it, and a key they br
     assert.equal(events.find(each => each.type === 'chat_in').text, 'stop [secret]');
 });
 
+test('a run whose recording is changed or turned off ends then, and the next is a run of its own', t => {
+    const { agent, config, traces } = make(t);
+    const kernel = kernelOf(agent);
+    config.training = { ...config.training, maxRunMb: 50 };
+    kernel.renew(['training']);
+    config.training = { capture: false };
+    kernel.renew(['training']);
+    const runs = listRuns(traces).map(readRun);
+    assert.equal(runs.length, 2);
+    for (const { events, manifest } of runs) {
+        assert.deepEqual([events.at(-1).type, events.at(-1).reason], ['run_end', 'settings changed']);
+        assert.ok(manifest.endedAt);
+        assert.equal(manifest.events, events.length);
+    }
+});
+
 test('left to itself, a bot records under training/<bot>, outside the folder of its own state', t => {
     // bots/<bot>/ is copied, put back and cleared as a whole. A record of what was played is none of that.
     setSettings({ base_profile: 'assistant', num_examples: 0, blocked_actions: [] });

@@ -276,4 +276,9 @@ function watchEnd(ctx, traces) {
         traces.safely(() => traces.flushDeath?.());
         traces.recorder.end(reason ?? (code === null ? 'ended' : `exit:${code}`));
     });
+    // Recording changed or turned off while the agent plays: what comes after is another run's. Ended already, it stays so.
+    ctx.own(() => {
+        traces.safely(() => traces.flushDeath?.());
+        traces.recorder.end('settings changed');
+    });
 }

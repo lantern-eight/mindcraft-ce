@@ -177,7 +177,7 @@ One line per thing that happened: `{seq, ts, type, …}`. `seq` counts from 1.
 
 | `type` | Fields | When |
 |---|---|---|
-| `run_start`, `run_end` | `reason` on the end | `reason` is the shutdown message (a stop from the MindServer, a kick, a lost connection, `Stopped (SIGINT).`), or `exit:<code>` when the process ended another way |
+| `run_start`, `run_end` | `reason` on the end | `reason` is the shutdown message (a stop from the MindServer, a kick, a lost connection, `Stopped (SIGINT).`), `settings changed` when the `training` setting was changed as the bot played, which starts a run of its own, or `exit:<code>` when the process ended another way |
 | `settings_changed` | `changed`, `settings`, `profile` | Settings were changed on the MindServer's page and the bot took them up as it played. `changed` names them; the other two are blobs, as in the manifest, of all of them as they are from here on |
 | `chat_in` | `from`, `text`, `kind`, `taken` | A message that came in for the agent, once, where it came in: a player's chat as soon as it is translated (before the listen cooldown), anything else as it is handled. `kind` is `player`, `bot` or `system`. `taken: true` marks one a module answered itself, which never reached history or the model; its line comes after what that module did |
 | `chat_out` | `text`, `to` | What the bot said. `to` is who it answered, or null for words said in open chat to no one (a mode's, a reflex's). `via: "bot_conversation"` marks a reply sent to another bot's conversation, which the game's chat never shows. With `chat_bot_messages` on, that reply is also shown in open chat as `(To <bot>) …`, a second `chat_out` with no `to` |
