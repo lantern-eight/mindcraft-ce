@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-25
+
+The page that shows what the bot sees works on the versions this fork plays, on Java and Bedrock Edition. A Bedrock bot
+that goes to the Nether or comes back stands on the ground, a failed craft no longer spoils the ones after it, and a
+Brain on Claude goes on after the bot dies in the middle of what it asked for.
+
 ### Fixed
 
 - **The page that shows what the bot sees works on the versions this fork plays,** with `render_bot_view` on: Java 26.4
@@ -4475,7 +4481,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.4.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.5.0...HEAD
+[3.5.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.1.0...v3.2.0
