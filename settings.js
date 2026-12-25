@@ -218,6 +218,9 @@ const settings = {
     // skyline seen from far off) or "hand_back": false (walk on whatever changes). See docs/corridors.md.
     "corridors": true,
     "corridors_custom": {},
+    // Bag changes: under an action's result the model reads what that action changed in the bag, as in
+    // [Bag: +3 raw_iron, -1 coal], or that nothing did. false leaves the line out. See docs/tool-results.md.
+    "bag_changes": true,
     // Good-neighbor rules: protect_builds keeps the bot from breaking what other players built; protected_areas
     // lists places where it breaks nothing, each { name, min, max } or { name, x, z, radius }; players mark more
     // in the game by typing !protectArea <name> <radius>, and routes go round them when that is short. protect_players

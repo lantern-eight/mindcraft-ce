@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **The model reads what each action changed in the bag.** Under an action's result it finds a line such as
+  `[Bag: +3 raw_iron, -1 coal]`, or that nothing changed when the action failed or was meant to bring something.
+  `bag_changes: false` leaves it out ([docs](docs/tool-results.md)).
+
 ### Fixed
 
 - **A tool the model writes gets a real second try.** When the code for `generateAugment` failed, the model was asked

@@ -20,6 +20,8 @@
 //   7. A mushroom stew from one mushroom of each color: its recipe asks for two of a tag.
 //   8. A cake, with leather leggings in the bag: three buckets of milk that don't stack, which come back empty, and
 //      an egg, which a Bedrock server writes as a tag whose word is in "leggings" too.
+//   9. What the model reads of a craft: under its words, what it changed in the bag, and that nothing changed when
+//      it could not be made.
 import assert from 'node:assert/strict';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
@@ -60,6 +62,9 @@ try {
     const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const skills = await import('../../src/agent/library/skills.js');
+    const { getCommand } = await import('../../src/agent/commands/index.js');
+    const { installBagChanges } = await import('../../src/agent/bag_changes/index.js');
+    const { readByModel } = await import('../../src/agent/turn/result.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
@@ -80,6 +85,7 @@ try {
     agent.actions = new ActionManager(agent);
     initModes(agent);
     fairPlayAsAtStart(agent, { memoryDir: tempDir('crafting-live-') });
+    installBagChanges(agent);
 
     const count = name => bot.inventory.items().filter(item => item.name === name).reduce((sum, item) => sum + item.count, 0);
     const bag = () => Object.fromEntries(bot.inventory.items().map(item => [item.name, count(item.name)]));
@@ -193,6 +199,16 @@ try {
         assert.equal(count('bucket'), 3, `the buckets come back; the bag holds ${JSON.stringify(bag())}. The bot said: ${said()}`);
         for (const used of ['milk_bucket', 'sugar', 'egg', 'wheat']) assert.equal(count(used), 0, `${used} used; the bag holds ${JSON.stringify(bag())}`);
         await cmd(`fill -3 -60 -3 3 -57 3 air`);
+    }));
+
+    await step('9: the model reads what a craft changed in the bag', () => roundsOf(async () => {
+        const { perform } = getCommand('!craftRecipe', agent);
+        await startWith({ oak_planks: 2 });
+        const made = readByModel(agent, await perform.structured(agent, 'stick', 1));
+        assert.equal(made.text.split('\n').at(-1), '[Bag: +4 stick, -2 oak_planks]', `the craft as the model reads it: ${made.text}`);
+        await delay(1500);
+        const not = readByModel(agent, await perform.structured(agent, 'iron_pickaxe', 1));
+        assert.match(not.text, /\n\[Bag: no change\]/, `the failed craft as the model reads it: ${not.text}`);
     }));
 
     stage.sentNoCommand(bot);

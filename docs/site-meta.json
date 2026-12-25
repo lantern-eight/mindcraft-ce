@@ -212,6 +212,13 @@
       "order": 89
     },
     {
+      "source": "tool-results.md",
+      "target": "tool-results.md",
+      "title": "Tool results",
+      "description": "What the model is told after each action.",
+      "order": 96
+    },
+    {
       "source": "andy.md",
       "target": "andy-models.md",
       "title": "Andy models",
