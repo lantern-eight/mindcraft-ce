@@ -511,22 +511,46 @@ test('a Bedrock block state is drawn as the Java state it stands for', () => {
     assert.equal(drawn('redstone_wire', { redstone_north: 'side' }).props.north, 'side');
     // Bedrock keeps a chest's pairing outside its state, so the table's half of a double chest is not drawn.
     assert.deepEqual(drawn('chest', { 'minecraft:cardinal_direction': 'west' }), { name: 'chest', props: { facing: 'west', type: 'single', waterlogged: 'false' } });
-    // Blocks newer than the table keep their name, which the two games mostly share, with what can be told of the state.
-    assert.deepEqual(drawn('poplar_stairs', { weirdo_direction: 0 }).props, { facing: 'east', half: 'bottom', shape: 'straight' });
-    assert.deepEqual(drawn('poplar_double_slab'), { name: 'poplar_slab', props: { type: 'double' } });
+    // A block newer than the table is read as the table has its kind.
+    const { facing, half, shape } = drawn('poplar_stairs', { weirdo_direction: 0 }).props;
+    assert.deepEqual([facing, half, shape], ['east', 'bottom', 'straight']);
+    assert.deepEqual([drawn('poplar_double_slab').name, drawn('poplar_double_slab').props.type], ['poplar_slab', 'double']);
+    const wall = drawn('calcite_wall', { wall_connection_type_east: 'short', wall_connection_type_north: 'tall', wall_post_bit: 1 });
+    assert.deepEqual(wall, { name: 'calcite_wall', props: { east: 'low', north: 'tall', south: 'none', west: 'none', up: 'true', waterlogged: 'false' } });
+    for (const kind of ['door', 'trapdoor', 'button', 'fence_gate']) {
+        const states = registry.blockStates.filter(({ name }) => name === `spruce_${kind}`).map(({ states }) => Object.fromEntries(Object.entries(states).map(([key, { value }]) => [key, value])));
+        for (const state of states) assert.deepEqual(drawn(`poplar_${kind}`, state), { ...drawn(`spruce_${kind}`, state), name: `poplar_${kind}` });
+    }
+    assert.equal(drawn('poplar_button', { facing_direction: 1 }).props.face, 'floor');
+    assert.equal(drawn('poplar_standing_sign').name, 'poplar_sign');
+    // One with no kind in the table is read from its own state.
+    assert.deepEqual(drawn('ice_crystal', { 'minecraft:block_face': 'west' }).props, { facing: 'west' });
+    assert.deepEqual(drawn('icicle', { hanging: 1, dripstone_thickness: 'merge', attached_bit: 1 }).props, { vertical_direction: 'down', thickness: 'tip_merge', attached: 'true' });
+    // A state the table leaves out is the nearest one it has: a cover of snow doesn't change how deep it is.
+    assert.equal(drawn('snow_layer', { height: 3, covered_bit: 1 }).props.layers, '4');
+    assert.equal(drawn('cave_vines_body_with_berries', { growing_plant_age: 9 }).props.berries, 'true');
+    assert.equal(drawn('scaffolding', { bottom: 1, stability_check: 1 }).props.bottom, 'true');
     assert.equal(bedrockEdition.drawnState(registry, 12), null, 'a number no state has');
 });
 
-test('every Bedrock state of a block Java has too is drawn as a block Java has', () => {
+test('every Bedrock state of a block Java has is drawn with every property Java has for it, at a value it can take', () => {
     const registry = bedrockRegistry(), java = registryFactory(GAME_VERSION);
-    const strays = new Set();
+    // What a face that no such block can have comes out as, and what changes nothing in how the block looks.
+    const NO_SUCH_STATE = /^(facing=(up|down)|(stonecutter|jukebox|straw_bed) lacks \w+)$/;
+    const wrong = new Set();
     for (const block of registry.blocksArray) {
         for (const stateId of bedrockEdition.stateIdsOf(block)) {
-            const { name } = bedrockEdition.drawnState(registry, stateId);
-            if (java.blocksByName[block.name] && !java.blocksByName[name]) strays.add(`${block.name} -> ${name}`);
+            const { name, props } = bedrockEdition.drawnState(registry, stateId);
+            const drawn = java.blocksByName[name];
+            if (!drawn) { if (java.blocksByName[block.name]) wrong.add(`${block.name} -> ${name}`); continue; }
+            for (const { name: key } of drawn.states ?? []) {
+                if (key === 'waterlogged') continue;
+                if (!(key in props)) { if (!NO_SUCH_STATE.test(`${block.name} lacks ${key}`)) wrong.add(`${block.name} lacks ${key}`); continue; }
+                if (!javaEdition.builderValues(java, name, key).includes(props[key]) && !NO_SUCH_STATE.test(`${key}=${props[key]}`)) wrong.add(`${block.name} ${key}=${props[key]}`);
+            }
         }
     }
-    assert.deepEqual([...strays], []);
+    assert.deepEqual([...wrong], []);
 });
 
 test('a Bedrock mob is a baby by its flags, not by Java\'s numbered entry', () => {
