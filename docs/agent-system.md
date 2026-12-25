@@ -111,8 +111,7 @@ active, and while a goal is. `brain_check_in_seconds: 0` disables timed checks.
 Work a player stopped stays stopped: until someone asks for something again, neither a death nor a goal wakes
 the Brain, over a restart too (`load_memory`). With decisions on, players who talk to each other are not asking the bot for
 anything. Only a stop holds the goals: `!restart` and `!clearChat` end the work in hand, and the goals are taken up again.
-Nothing is asked while a usage limit is reached; once it lifts,
-an open goal is taken up again.
+Nothing is asked while a usage limit is reached; once it lifts, an open goal is taken up again.
 
 ### When a job gets nowhere
 
@@ -295,7 +294,9 @@ out, has `limits` (each with `limit`, `used` and `share`), `state` (`ok`, `pause
 
 Replies without token counts pause further requests the same way when a token cap is enabled.
 Unknown daily costs remain flagged across restarts; restarting does not turn
-unpriced usage into zero-cost usage.
+unpriced usage into zero-cost usage. A model's first price settles its earlier
+replies without one, so a USD limit can be set while the bot runs. A daily limit
+set then starts without the unknown costs from before the last restart.
 
 MindServer's **Agent status** panel shows effective modes, objective, role models,
 goals, usage and decision diagnostics. Settings exposes the corresponding
