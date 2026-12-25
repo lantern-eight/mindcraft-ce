@@ -9,6 +9,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- **The page that shows what the bot sees works on the versions this fork plays,** with `render_bot_view` on: Java 26.4
+  and 26.3, where its frame stayed empty, and Bedrock Edition. It draws every block of the version played, stairs, what
+  lies under y=0, chests and shulker boxes included, and shows the bot at once, not when it first moves. The first time
+  on a version it fetches that version's client from Mojang, about 40 MB, for the blocks' models and textures
+  ([how](docs/browser-view.md)).
+- **A view that can't start no longer ends the agent.** Its port being taken did. The page's eye button says why.
+
 ## [3.4.0] - 2026-12-25
 
 In step with Mindcraft-CE through its commit `3870f98f`, which this release is built on. Most of what came in was this

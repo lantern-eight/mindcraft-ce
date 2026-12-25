@@ -21,6 +21,7 @@ These docs are published at [docs.mindcraft-ce.com/mindcraft-ce/](https://docs.m
 - [Threat reflexes](threat-reflexes.md) and [good-neighbor rules](good-neighbor.md): staying alive, and leaving other players' things alone.
 - [Chest sorting](chest-sorting.md), [smelting](smelting.md) and [farming](farming.md): chores done the way a careful player does them.
 - [Native vision](native-vision.md), [building with block states](block-state-tools.md) and [walking](walking-tool.md): opt-in observation and building tools.
+- [The browser view](browser-view.md): a page that shows you what the bot sees.
 - [Cartography](cartography.md) and [prompt caching](prompt-caching.md): optional map routing and request caching.
 - [Online servers, MindServer and Docker](running.md).
 - [Andy models](andy.md): open models built for Minecraft, to run locally.

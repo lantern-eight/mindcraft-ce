@@ -1,0 +1,56 @@
+# The Browser View
+
+A page in your browser that shows what the bot sees, live, from where its eyes are. It is for you: nothing of it reaches
+the model, which has [its own ways](native-vision.md) of looking.
+
+## Turning It On
+
+In `settings.js`:
+
+```javascript
+"render_bot_view": true,
+```
+
+The view is then in the bot's card on the MindServer page, where the eye button hides and shows it, and by itself at
+`http://localhost:3000` (3001 for a second bot, and so on). A view that could not start says why on the eye button. It
+draws with packages that are an optional install, so `npm install --omit=optional` leaves it out.
+
+It works on Java and Bedrock Edition, with fair play on or off.
+
+## The First Time on a Game Version
+
+The blocks' models and textures belong to Mojang and don't come with this repository. For a version
+prismarine-viewer has none for (every one after 1.21.4, and some before), they are taken from that version's Minecraft client, which is
+downloaded from Mojang once, about 40 MB, and checked against Mojang's checksum. What is made of it is kept in
+`server_data/browser_view/`, and the client is not. Without a network the view opens all the same, with 1.21.4's blocks
+and a "missing" picture for newer ones, and the bot's log says so.
+
+A Bedrock world is drawn with the Java blocks that look like Bedrock's.
+
+## What It Doesn't Show
+
+- **Time of day, weather and darkness.** Everything is lit alike, so a cave is as bright as a meadow.
+- **Things on the ground, and a few newer mobs** (a frostbite, a warden, an armadillo), which are magenta boxes.
+- **Banners, heads, decorated pots, conduits, copper golem statues and the End's portals,** which the game draws in
+  its own code and which have no model to draw. Chests and shulker boxes, drawn the same way there, are shown, always
+  shut.
+- **Water in a block that stands in it,** such as a waterlogged stair or kelp.
+- On Bedrock Edition, a double chest is two single ones, and every bed is the same color.
+- Land more than six chunks away.
+
+## How It Is Built
+
+| File in `src/agent/browser_view/` | What it does |
+|---|---|
+| `index.js` | The module: opens the view when the bot is in the world, and tells the MindServer how that went |
+| `assets.js`, `make_assets.js`, `client_jar.js` | The block models and textures of a version: found, or made in a program of its own |
+| `block_assets.js`, `atlas.js`, `built_in_shapes.js` | What is made of a client's files: one picture of all textures, and each block's model |
+| `drawn_world.js` | The bot's world as the page is told of it: blocks by name and state, in Java's terms on both editions |
+| `view_server.js`, `mob_models.js` | The page's server, and what each open page is sent |
+| `page_code.js`, `page/` | The page and its worker, put together from prismarine-viewer's source when the view opens |
+
+[prismarine-viewer](https://github.com/PrismarineJS/prismarine-viewer) does the drawing. The page needs no game data:
+the bot's side reads the chunks and tells the page what each block looks like. So a new game version needs nothing done
+here.
+
+`tests/live/browser_view_scenarios.js` checks it on a real server; with `--hold` it leaves its scene open to look at.

@@ -18,7 +18,7 @@ Checked against a Bedrock Dedicated Server, version 1.26.71, in survival and off
 |---|---|
 | **Works** | Joining and spawning. Reading the blocks around the bot, and the biome it is in. Chat, both ways. Walking with the pathfinder, at a speed the server accepts. Digging, picking up drops, placing blocks. Chests, crafting, smelting, farming, fighting, sleeping and the rest of Mindcraft's stock skills, listed under [Skills](#skills). Eating by itself when hungry. Fair play, world memory and chest sorting. The whole agent starts, hears a player and answers through a model |
 | **Does not work yet** | See [Known Gaps](#known-gaps). In short: fair play hears less than on Java, and cheat mode writes a block that faces a way in Java's terms |
-| **Not tried** | Signing in to a server in online mode. Realms. Other server software. The Nether and the End. The bot's view in a browser and screenshots |
+| **Not tried** | Signing in to a server in online mode. Realms. Other server software. The Nether and the End, beyond going there. Screenshots |
 
 Treat a Bedrock bot as something to experiment with on a world you can afford to lose.
 

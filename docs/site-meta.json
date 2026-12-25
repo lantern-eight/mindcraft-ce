@@ -102,6 +102,13 @@
       "nav_title": "Agent system"
     },
     {
+      "source": "browser-view.md",
+      "target": "browser-view.md",
+      "title": "The browser view",
+      "description": "A page that shows you what the bot sees, live.",
+      "order": 74
+    },
+    {
       "source": "agent-system-verification.md",
       "target": "agent-system-verification.md",
       "title": "Agent system: verification and limits",
