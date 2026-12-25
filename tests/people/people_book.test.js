@@ -80,6 +80,16 @@ test('notes are kept to the latest, and none twice', () => {
     assert.doesNotMatch(people.about('Sam'), /Fact 9\./);
 });
 
+test('a fact told again in other words takes the place of the first', () => {
+    const { people } = book();
+    people.note('Sam', 'Building a castle down by the river; loves copper. Met at spawn area.');
+    people.note('Sam', 'Is scared of the dark.');
+    people.note('Sam', 'Building a castle down by the river; loves copper.');
+    assert.deepEqual(people.get('Sam').notes.map(note => note.text), ['Is scared of the dark.', 'Building a castle down by the river; loves copper.']);
+    people.note('Sam', 'Loves copper roofs on castles.');
+    assert.equal(people.get('Sam').notes.length, 3, 'something more about the same is a fact of its own');
+});
+
 test('it is all there again after a restart, and a damaged file starts an empty book', () => {
     const dir = tempDir('people-'), file = path.join(dir, 'people.json');
     const { people } = book({ file });

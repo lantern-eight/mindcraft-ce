@@ -170,7 +170,7 @@ try {
         assert.match(written[0], /Killed you/);
         await delay(12000);
         assert.equal(written.length, 1);
-        assert.match(told(), /From your diary:\n- today, with Sam: Sam gave me bread and then a beating\./);
+        assert.match(told(), /From your diary:\n- yesterday, with Sam: Sam gave me bread and then a beating\./);
         assert.match(told(), /Has a temper/);
         return { given: written[0], told: told() };
     });

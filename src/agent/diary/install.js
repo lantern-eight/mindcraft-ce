@@ -97,7 +97,7 @@ function setup(ctx) {
         const people = getNearbyPlayers(bot, PEOPLE_NEAR).map(({ username }) => username);
         const entries = new Set([...book.latest(1), ...book.reminders({ people, at: bot.entity?.position, dimension: bot.game?.dimension })]);
         return [...lines,
-            ...(entries.size ? [`From your diary:\n${[...entries].map(entry => `- ${entryLine(entry)}`).join('\n')}`] : []),
+            ...(entries.size ? [`From your diary:\n${[...entries].map(entry => `- ${entryLine(entry, gameDay())}`).join('\n')}`] : []),
             ...(today.length ? [`Today so far:\n${today.join('\n')}`] : [])];
     });
     offerToDecider(ctx, {
@@ -108,7 +108,7 @@ function setup(ctx) {
         perform(_agent, { about = '' }) {
             const found = book.search(about, READ_AT_ONCE);
             if (!found.length) return about ? `There is nothing about "${about}" in your diary.` : 'Your diary is empty.';
-            return found.map(entry => entryLine(entry, bot)).join('\n');
+            return found.map(entry => entryLine(entry, gameDay(), bot)).join('\n');
         },
     });
 }
@@ -124,9 +124,17 @@ function placeOf(agent, bot) {
 }
 
 /** An entry in a line: when, with whom, where, and what. With `bot`, also exactly where that is from here. */
-function entryLine({ at, text, people, place }, bot = null) {
+function entryLine({ at, gameDay, text, people, place }, dayNow, bot = null) {
     const where = bot && place ? `${placeWords(place) ?? 'at'} (${spotWords(place, bot)})` : placeWords(place);
-    return `${[daysAgo(at), people.length ? `with ${people.join(' and ')}` : null, where].filter(Boolean).join(', ')}: ${text}`;
+    return `${[whenWords(at, gameDay, dayNow), people.length ? `with ${people.join(' and ')}` : null, where].filter(Boolean).join(', ')}: ${text}`;
+}
+
+/** When that was: by the days of the game within one real day, which people in it mean by "yesterday", or else by real ones. */
+function whenWords(at, gameDay, dayNow) {
+    const real = daysAgo(at);
+    if (real !== 'today' || !Number.isFinite(gameDay) || !Number.isFinite(dayNow)) return real;
+    const days = dayNow - gameDay;
+    return days <= 0 ? 'earlier today' : days === 1 ? 'yesterday' : `${days} days of the game ago`;
 }
 
 function spotWords({ x, y, z, dimension }, bot) {

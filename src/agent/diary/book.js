@@ -15,8 +15,9 @@ const LINE_WEIGHT = 0.2;                  // of a line said, beside the facts
 export const ME = 'You';
 
 const wordsOf = text => String(text).toLowerCase().split(/[^\p{L}\p{N}_]+/u).filter(Boolean);
-// `since`: when the day before was closed; `began`: when the first thing of this one happened
-const emptyDay = at => ({ since: at, began: null, gameDay: null, facts: [], talk: [] });
+// `since`: when the day before was closed; `began`: when the first thing of this one happened;
+// `gameDay` and `lastDay`: the game's day of the first thing and of the latest, for a day with little in it runs on
+const emptyDay = at => ({ since: at, began: null, gameDay: null, lastDay: null, facts: [], talk: [] });
 const weightOf = day => day.facts.reduce((sum, fact) => sum + fact.weight, 0) + day.talk.length * LINE_WEIGHT;
 /** Everyone but the bot who said something in a day, one name for each line. */
 export const speakersOf = day => day.talk.map(({ speaker }) => speaker).filter(speaker => speaker !== ME);
@@ -48,7 +49,7 @@ export function createDiary({ world, dir = null, name = 'Bot', most = MOST_ENTRI
     let day = { ...emptyDay(now()), ...saved?.day };
     let dirty = false;
     const change = () => { dirty = true; };
-    const begin = gameDay => { change(); day.began ??= now(); day.gameDay ??= gameDay; };
+    const begin = gameDay => { change(); day.began ??= now(); day.gameDay ??= gameDay; day.lastDay = gameDay ?? day.lastDay; };
 
     const api = {
         world,
@@ -87,7 +88,7 @@ export function createDiary({ world, dir = null, name = 'Bot', most = MOST_ENTRI
         /** Writes a day up. `others`: people who had a part in it that its facts don't tell of. Who and where it was about are taken from the day itself, never from the words. */
         write({ text, salience = 3, idea = null, others = [] }, closed = api.close()) {
             const place = [...closed.facts].sort((a, b) => b.weight - a.weight).find(fact => fact.place)?.place ?? null;
-            const entry = { at: now(), text, salience, people: [...new Set([...closed.facts.flatMap(fact => fact.people), ...speakersOf(closed), ...others])], place };
+            const entry = { at: now(), gameDay: closed.lastDay, text, salience, people: [...new Set([...closed.facts.flatMap(fact => fact.people), ...speakersOf(closed), ...others])], place };
             entries.push(entry);
             while (entries.length > most) {
                 const old = entries.slice(0, -LATEST_KEPT);

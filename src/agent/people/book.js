@@ -7,10 +7,15 @@ import { DAY_MS, dayOf, daysAgo } from '../../utils/days.js';
 import { DEEDS, standingOf } from './standing.js';
 
 const FORMAT_VERSION = 1;
-const DEEDS_KEPT = 40, NOTES_KEPT = 12, NOTE_LENGTH = 160;
+const DEEDS_KEPT = 40, NOTES_KEPT = 12, NOTE_LENGTH = 160, SAME_WORDS = 0.8;
 const TOLD_FOR_DAYS = 7, DEEDS_TOLD = 3, NOTES_TOLD = 5;
 
-const plain = text => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const wordsIn = text => new Set(text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean));
+/** Whether two notes say the same: nearly every word of the shorter one is in the other. */
+function saysTheSame(a, b) {
+    const [shorter, longer] = [wordsIn(a), wordsIn(b)].sort((x, y) => x.size - y.size);
+    return [...shorter].filter(word => longer.has(word)).length >= shorter.size * SAME_WORDS;
+}
 
 /** "3 bread and an iron pickaxe" */
 export function itemWords(items) {
@@ -94,7 +99,7 @@ export function createPeople({ file = null, now = Date.now, warn = console.warn 
             const fact = String(text).replace(/\s+/g, ' ').trim().slice(0, NOTE_LENGTH);
             if (!fact) return;
             const person = change(name);
-            person.notes = [...person.notes.filter(note => plain(note.text) !== plain(fact)), { at: now(), text: fact }].slice(-NOTES_KEPT);
+            person.notes = [...person.notes.filter(note => !saysTheSame(note.text, fact)), { at: now(), text: fact }].slice(-NOTES_KEPT);
         },
         standing: name => { const person = get(name); return person && standingOf(person, now()); },
         /** What the bot knows of someone, in a line, or null for a stranger. */

@@ -95,7 +95,7 @@ test('at the next dawn the day is written up once, with what was said, and peopl
     assert.equal(diary.search('armor')[0].text, 'Sam and I made armor.');
     assert.match(people.about('Sam'), /Likes copper/);
     assert.equal(people.get('Sam').deeds[0].value, 2);
-    assert.match(told(), /From your diary:\n- today, with Sam: Sam and I made armor\./);
+    assert.match(told(), /From your diary:\n- yesterday, with Sam: Sam and I made armor\./, 'by the days of the game, as people in it count');
     assert.doesNotMatch(told(), /Today so far/);
     await dawn();
     assert.equal(asked.length, 1, 'a day with nothing in it costs nothing');
@@ -148,7 +148,7 @@ test('an entry keeps the place by the name the bot knows it by, and the Brain ca
     bot.entity.position = new Vec3(10, 64, 10);
     const tool = brainToolsOf(agent).find(({ function: { name } }) => name === 'readDiary');
     const text = tool.perform(agent, { about: 'armor' });
-    assert.match(text, /today, with Sam, near Sam's mine \(200, 12, 10, 197 blocks east\): Sam and I made armor\./);
+    assert.match(text, /yesterday, with Sam, near Sam's mine \(200, 12, 10, 197 blocks east\): Sam and I made armor\./);
     assert.match(tool.perform(agent, { about: 'dragon' }), /nothing.*dragon/i);
     bot.game.dimension = 'the_nether';
     assert.match(tool.perform(agent, {}), /near Sam's mine \(200, 12, 10 in the overworld\)/);
@@ -190,6 +190,19 @@ test('a day the bot leaves while it is being written up is not lost', async t =>
     await dawn();
     await kernelOf(agent).end();
     assert.equal(setup(t, { dir }).diary.today().length, 3);
+});
+
+test('days are the game\'s while the bot plays on, and real ones once it has been away', async t => {
+    const { bot, end, dawn, told } = setup(t);
+    for (const job of ['a', 'b', 'c']) end('done', job);
+    await dawn();
+    bot.time.day += 3;
+    assert.match(told(), /- 4 days of the game ago, with Sam/);
+    bot.time.day = 0;
+    assert.match(told(), /- earlier today, with Sam/, 'a clock set back says nothing');
+    const later = Date.now() + 5 * 86_400_000;
+    t.mock.method(Date, 'now', () => later);
+    assert.match(told(), /- 5 days ago, with Sam/);
 });
 
 test('a helper keeps no diary', t => assert.equal(setup(t, { mode: 'helper' }).diary, null));
