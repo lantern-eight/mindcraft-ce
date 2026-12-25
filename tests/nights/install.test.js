@@ -80,6 +80,17 @@ test('by day, and by night in the ground, nothing is said', () => {
     assert.equal(woken.length + under.woken.length, 0);
 });
 
+test('a job is left alone whoever gave it, a player or the MindServer page\'s user, and the bot\'s own idea is not', () => {
+    const { agent, nights } = agentIn();
+    agent.isIdle = () => false;
+    const at = source => { agent.taskAgent = { is_running: true, source }; return nights.view().forPlayer; };
+    assert.equal(at('Steve'), true);
+    assert.equal(at('ADMIN'), true, 'who is no player in the game, and asked all the same');
+    assert.equal(at('system'), false);
+    agent.isIdle = () => true;
+    assert.equal(at('Steve'), false, 'with nothing under way there is nothing to leave alone');
+});
+
 test('!shelter by day is turned down', async () => {
     const { agent, bot } = agentIn();
     bot.time.timeOfDay = 6000;

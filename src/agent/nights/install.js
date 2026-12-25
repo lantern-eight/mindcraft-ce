@@ -134,7 +134,8 @@ function setup(ctx) {
             open: underOpenSky(bot) && !skills.isSheltered(bot) && !bot.isSleeping,
             danger: (bot.health <= HURT && about.length > 0) || (about[0]?.blocks ?? Infinity) <= NEAR,
             dire: bot.health <= DIRE && about.length > 0,
-            forPlayer: working && askerOf(agent).behind().asked === true,
+            // Who asked can't always be told: the MindServer page's user is no player. Only the bot's own idea is not a job.
+            forPlayer: working && askerOf(agent).behind().asked !== false,
             atSomething: working && Boolean(agent.actions?.currentActionLabel?.startsWith('mode:')),
             company: playerNear() || lampNear(bot),
         };

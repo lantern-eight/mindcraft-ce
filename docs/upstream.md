@@ -18,6 +18,7 @@ it holds the fix and nothing else.
 | Pull request | Fix |
 |---|---|
 | [#301](https://github.com/mindcraft-ce/mindcraft-ce/pull/301) | A mob the bot saw lying dead counts as killed, whichever way it looked a moment before and after |
+| [#302](https://github.com/mindcraft-ce/mindcraft-ce/pull/302) | A note of a death goes before the Brain's calls that are still open, not between a call and its result, which Anthropic's API refuses for good |
 
 ## Libraries
 

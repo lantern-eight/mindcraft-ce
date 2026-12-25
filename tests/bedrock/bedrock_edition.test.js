@@ -20,7 +20,7 @@ import { scanSection } from '../../src/agent/perception/block_scan.js';
 import { createPerception, soundSubject } from '../../src/agent/perception/perception.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { needsBedrockLibraries } from '../helpers/bedrock_libraries.js';
-import { BEDROCK_VERSION } from '../helpers/game_version.js';
+import { BEDROCK_VERSION, GAME_VERSION } from '../helpers/game_version.js';
 
 // Game data as a bot has it once the server has said hello: the server says whether state numbers are
 // hashes, and current servers say yes.
@@ -492,6 +492,65 @@ test('a Bedrock block is named in Java\'s terms for Mindcraft\'s lists, from the
     assert.equal(asJava('water_bucket'), 'water_bucket', 'an item that is no block keeps its name');
     assert.equal(bedrockEdition.javaNameOf({ version: { type: 'bedrock', minecraftVersion: '0.0.1' } }, 'snow_layer'), 'snow_layer',
         'game data with no table: the name as it is');
+});
+
+test('a Bedrock block state is drawn as the Java state it stands for', () => {
+    const registry = bedrockRegistry();
+    const drawn = (name, props) => bedrockEdition.drawnState(registry, bedrockEdition.stateOfProps(registry, name, props));
+    // The game data's table from Bedrock's states to Java's says it for most blocks, properties and all.
+    assert.deepEqual(drawn('stone'), { name: 'stone', props: {} });
+    assert.deepEqual(drawn('flowing_water', { liquid_depth: 3 }), { name: 'water', props: { level: '3' } });
+    assert.deepEqual(drawn('oak_leaves', { persistent_bit: 1 }).props.persistent, 'true');
+    // What Bedrock's states say that the table is too old to know: a stair's corner, what a fence or a pane joins.
+    const stairs = drawn('oak_stairs', { weirdo_direction: 3, upside_down_bit: 1, 'minecraft:corner': 'outer_left' });
+    assert.equal(stairs.name, 'oak_stairs');
+    assert.deepEqual([stairs.props.facing, stairs.props.half, stairs.props.shape], ['north', 'top', 'outer_left']);
+    assert.equal(drawn('oak_stairs', { 'minecraft:corner': 'none' }).props.shape, 'straight');
+    const fence = drawn('oak_fence', { 'minecraft:connection_east': 1 });
+    assert.deepEqual([fence.props.east, fence.props.west], ['true', 'false']);
+    assert.equal(drawn('redstone_wire', { redstone_north: 'side' }).props.north, 'side');
+    // Bedrock keeps a chest's pairing outside its state, so the table's half of a double chest is not drawn.
+    assert.deepEqual(drawn('chest', { 'minecraft:cardinal_direction': 'west' }), { name: 'chest', props: { facing: 'west', type: 'single', waterlogged: 'false' } });
+    // A block newer than the table is read as the table has its kind.
+    const { facing, half, shape } = drawn('poplar_stairs', { weirdo_direction: 0 }).props;
+    assert.deepEqual([facing, half, shape], ['east', 'bottom', 'straight']);
+    assert.deepEqual([drawn('poplar_double_slab').name, drawn('poplar_double_slab').props.type], ['poplar_slab', 'double']);
+    const wall = drawn('calcite_wall', { wall_connection_type_east: 'short', wall_connection_type_north: 'tall', wall_post_bit: 1 });
+    assert.deepEqual(wall, { name: 'calcite_wall', props: { east: 'low', north: 'tall', south: 'none', west: 'none', up: 'true', waterlogged: 'false' } });
+    for (const kind of ['door', 'trapdoor', 'button', 'fence_gate']) {
+        const states = registry.blockStates.filter(({ name }) => name === `spruce_${kind}`).map(({ states }) => Object.fromEntries(Object.entries(states).map(([key, { value }]) => [key, value])));
+        for (const state of states) assert.deepEqual(drawn(`poplar_${kind}`, state), { ...drawn(`spruce_${kind}`, state), name: `poplar_${kind}` });
+    }
+    assert.equal(drawn('poplar_button', { facing_direction: 1 }).props.face, 'floor');
+    assert.equal(drawn('poplar_standing_sign').name, 'poplar_sign');
+    // One with no kind in the table is read from its own state.
+    assert.deepEqual(drawn('ice_crystal', { 'minecraft:block_face': 'west' }).props, { facing: 'west' });
+    assert.deepEqual(drawn('icicle', { hanging: 1, dripstone_thickness: 'merge', attached_bit: 1 }).props, { vertical_direction: 'down', thickness: 'tip_merge', attached: 'true' });
+    // A state the table leaves out is the nearest one it has: a cover of snow doesn't change how deep it is.
+    assert.equal(drawn('snow_layer', { height: 3, covered_bit: 1 }).props.layers, '4');
+    assert.equal(drawn('cave_vines_body_with_berries', { growing_plant_age: 9 }).props.berries, 'true');
+    assert.equal(drawn('scaffolding', { bottom: 1, stability_check: 1 }).props.bottom, 'true');
+    assert.equal(bedrockEdition.drawnState(registry, 12), null, 'a number no state has');
+});
+
+test('every Bedrock state of a block Java has is drawn with every property Java has for it, at a value it can take', () => {
+    const registry = bedrockRegistry(), java = registryFactory(GAME_VERSION);
+    // What a face that no such block can have comes out as, and what changes nothing in how the block looks.
+    const NO_SUCH_STATE = /^(facing=(up|down)|(stonecutter|jukebox|straw_bed) lacks \w+)$/;
+    const wrong = new Set();
+    for (const block of registry.blocksArray) {
+        for (const stateId of bedrockEdition.stateIdsOf(block)) {
+            const { name, props } = bedrockEdition.drawnState(registry, stateId);
+            const drawn = java.blocksByName[name];
+            if (!drawn) { if (java.blocksByName[block.name]) wrong.add(`${block.name} -> ${name}`); continue; }
+            for (const { name: key } of drawn.states ?? []) {
+                if (key === 'waterlogged') continue;
+                if (!(key in props)) { if (!NO_SUCH_STATE.test(`${block.name} lacks ${key}`)) wrong.add(`${block.name} lacks ${key}`); continue; }
+                if (!javaEdition.builderValues(java, name, key).includes(props[key]) && !NO_SUCH_STATE.test(`${key}=${props[key]}`)) wrong.add(`${block.name} ${key}=${props[key]}`);
+            }
+        }
+    }
+    assert.deepEqual([...wrong], []);
 });
 
 test('a Bedrock mob is a baby by its flags, not by Java\'s numbered entry', () => {

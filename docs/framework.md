@@ -285,7 +285,7 @@ ctx.register(MODES, { name: 'tidying', description: 'Tidies when idle.', interru
 |---|---|---|
 | `COMMANDS` | `src/agent/commands/points.js` | `action: true` for a command that makes the bot do something (`asAction`, `src/agent/action/as_action.js`, makes its `perform` one of the bot's actions, with a `timeout` in minutes if it should have one). `replace: true` to take a name over from the command that has it. `withhold: true` takes the command of that name away from the agent (only its `name` is read); any number of modules may withhold one name, and a withhold wins over a command added over it |
 | `MODES` | `src/agent/tick/points.js` | `before` or `after` names the mode it goes next to; the list's order is the modes' priority, tried from the top at every tick. `replace: true` to take a name over from the mode that has it, and its place when none is given |
-| `PAGE_REQUESTS` | `src/agent/page/points.js` | None. `answer(agent, args)` answers data for the page, or throws why not |
+| `PAGE_REQUESTS` | `src/agent/page/points.js` | None. `answer(agent, args)` answers data for the page, or throws why not; `state(agent)`, when there is one, is small data that goes with the bot's state each second a page is open |
 | `BRAIN_TOOLS` | `src/agent/agents/points.js` | None. An entry with `ends: true` ends the Brain's turn. `perform(agent, args, { source, step })` answers the words the Brain goes on from |
 
 - **A module's entries are its own.** They leave the list when the module is taken off the agent, and what one
@@ -465,6 +465,7 @@ there that you would run yourself.
 | `src/agent/framework/extra_modules.js` | Loads the modules named in `extra_modules` |
 | `src/agent/points.js` | Where the agent's saved places are kept, and `savedPlacesOf`, which asks |
 | `src/agent/body/points.js` | The pipelines over the bot's own methods, and what each band decides |
+| `src/agent/body/planned_route.js` | `followPlannedRoute`: the route the pathfinder is walking, for as long as a module's `ctx` lasts |
 | `src/agent/body/windows.js` | `runWindowMoves`: runs an open container's own withdraw and deposit through their pipelines |
 | `src/agent/action/points.js` | The pipeline every action runs through, and what each band decides; and the slot for what runs the code the model writes |
 | `src/agent/action/as_action.js` | `asAction`: makes a module's command one of the bot's actions |

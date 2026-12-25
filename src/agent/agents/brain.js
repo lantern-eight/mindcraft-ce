@@ -62,15 +62,6 @@ export class BrainAgent {
         if(text?.trim()) return {route:'rp',reply:text};
         throw new Error('Brain returned neither a decision nor a reply');
     }
-    /**
-     * Something that happened, for the Brain to know. It can come while the calls of its last reply are still being
-     * carried out. A provider takes nothing between a call and its result, so the note then goes before that reply.
-     */
-    recordNote(content) {
-        const history=this.message_history,reply=history.findLastIndex(m=>m.role==='assistant');
-        const open=reply>=0&&(history[reply].tool_calls?.length??0)>history.slice(reply).filter(m=>m.role==='tool').length;
-        history.splice(open?reply:history.length,0,{role:'system',content});
-    }
     recordToolResult(call,result) {
         this.message_history.push({role:'tool',name:call.name,tool_call_id:call.id,content:String(result)});
         // Trim only at complete exchanges, never orphan a provider tool-result message.
@@ -78,6 +69,16 @@ export class BrainAgent {
             const next=this.message_history.findIndex((m,i)=>i>10&&m.role==='user');
             if(next>0) this.message_history=this.message_history.slice(next);
         }
+    }
+    /**
+     * Notes something that happened in the world. While the calls of the last reply are still being carried out, the
+     * note goes before that reply: a provider may take the results of calls only straight after them.
+     */
+    recordNote(note) {
+        const history=this.message_history;
+        const last=history.findLastIndex(message=>message.role!=='tool');
+        const open=(history[last]?.tool_calls?.length??0)>history.length-1-last;
+        history.splice(open?last:history.length,0,{role:'system',content:note});
     }
     recordTaskOutcome(result) {this.lastOutcome=JSON.stringify(result);}
     applyGoalCall(call) {

@@ -39,6 +39,7 @@ import diary from './diary/index.js';
 import wishes from './wishes/index.js';
 import quickActions from './quick_actions/index.js';
 import pageControls from './page/index.js';
+import browserView from './browser_view/index.js';
 import liveLog from './live_log/index.js';
 import training from './training/index.js';
 
@@ -89,6 +90,8 @@ export const MODULES = Object.freeze([
     quickActions,
     // What a person can do to the bot from the MindServer page.
     pageControls,
+    // Shows a person at the web page what the bot sees. It does nothing to the bot.
+    browserView,
     // Last: they record what the others did.
     liveLog,
     training,

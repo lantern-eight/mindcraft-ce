@@ -15,7 +15,7 @@ At the top of the page is what keeps a bot from playing as its settings say, eac
 - a limit in USD on a model whose provider doesn't say what a request costs
 - decisions that are on without a key
 
-A bot's name opens its settings. The page looks again when a bot comes, goes, joins or leaves, and when you press
+A bot's name in this list opens its settings. The page looks again when a bot comes, goes, joins or leaves, and when you press
 **Check again**. The same list is in the log as Mindcraft starts, on lines that begin with `[setup]`. Looking costs
 nothing: no model is asked anything.
 
@@ -50,8 +50,9 @@ what the bot has seen, never what the server knows, and the rest is dark. Point 
 it is. **Below its head only** leaves out what is above the bot, to look into the cave or the house it is in.
 
 The blue line is the way the bot has planned, to the ring where it means to end up, or to the map's edge when that is
-farther off. It is dashed while the bot has found only the first part of the way. Beside the section's title is the same
-in words, with how many blocks it means to dig and place. A bot changes its plan many times a second while it looks for a
+farther off. It is dashed while the bot has found only the first part of the way. A long trip is walked a stretch at a
+time, and the ring is then the end of this stretch, not of the trip. Beside the section's title is the same in words,
+with how many blocks it means to dig and place. A bot changes its plan many times a second while it looks for a
 way: the line is the plan as it stands once a second. Under [fair play](fair-play.md) a plan crosses ground the bot has
 never seen as if it were open, so the line may run over the dark.
 
@@ -88,6 +89,8 @@ at the top of the card:
 - **Skip** doesn't, and tells the bot not to try it again.
 - **Change…** lets you edit what the call is given before it runs. The bot is told what you changed.
 - **Tell it…** gives the bot your words in place of a result: "not that hill, the one behind the house".
+
+After a skip or your words, the bot reads them and decides what to do instead.
 
 Only what the models ask for waits, the Brain's jobs and goals included. The bot's reflexes go on, so it still eats,
 fights back and keeps out of lava. A stop, or a new job in the place of the one the call belongs to, ends the wait, and
