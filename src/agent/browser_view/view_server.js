@@ -12,6 +12,7 @@ import { Server } from 'socket.io';
 import { WorldView } from 'prismarine-viewer/viewer/lib/worldView.js';
 import { LIBRARY_FILES } from './assets.js';
 import { drawnWorldOf } from './drawn_world.js';
+import { mobModelOf } from './mob_models.js';
 
 const PAGE = fileURLToPath(new URL('./page/index.html', import.meta.url));
 const VIEW_DISTANCE = 6; // chunks, each way
@@ -64,9 +65,13 @@ function forgiving(drawn) {
 
 /** Keeps one page up to date with the bot, until the function it returns is called. */
 function showTo(page, bot, drawn) {
+    // What the library tells of the bot's world, in the page's terms.
+    const inPageTerms = {
+        blockUpdate: change => ({ ...change, stateId: drawn.blockOf(change.stateId) }), // the block it is now
+        entity: mob => ({ ...mob, name: mobModelOf(mob.name) }),
+    };
     const teller = {
-        // A block that changed is told as the block it is now.
-        emit: (name, data) => page.emit(name, name === 'blockUpdate' ? { ...data, stateId: drawn.blockOf(data.stateId) } : data),
+        emit: (name, data) => page.emit(name, inPageTerms[name]?.(data) ?? data),
         on() {}, // the library would take clicks on the page from here
     };
     const world = new WorldView(drawn, VIEW_DISTANCE, bot.entity.position, teller);

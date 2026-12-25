@@ -30,7 +30,7 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  * Starts the script's server and says how to join it.
  * @param {object} [options]
  * @param {number} [options.port] - the port a Java server listens on; a Bedrock one picks its own
- * @returns {Promise<object>} the stage: `edition`; `settings`, to lay over the repo's own before a bot is made;
+ * @returns {Promise<object>} the stage: `edition`; `nether`, what the console calls that dimension; `settings`, to lay over the repo's own before a bot is made;
  *   `cmd(line)`, which types a line into the server's console and gives the server a moment; `join(bot)`;
  *   `dropIn(bot, x, y, z)`;
  *   `block(name, states)`;
@@ -165,6 +165,7 @@ async function javaStage(port) {
     const chats = new Map(); // and the chat lines it has sent
     return {
         edition: 'java',
+        nether: 'minecraft:the_nether',
         settings: { host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline' },
         cmd,
         /** A block with states, written for this edition's console: `block('ladder', { facing: 'west' })`. */
@@ -408,6 +409,7 @@ async function bedrockStage() {
     const noGriefing = async () => { if (griefing) { griefing = false; await cmd('gamerule mobgriefing false'); } };
     return {
         edition: 'bedrock',
+        nether: 'nether',
         settings: bedrockTestSettings(server),
         cmd,
         block: bedrockBlock,

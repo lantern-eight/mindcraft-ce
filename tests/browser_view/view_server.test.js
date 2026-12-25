@@ -85,6 +85,18 @@ test('the page follows the bot: its moves, blocks that change, land that is unlo
     assert.deepEqual(await heard('unloadChunk'), { x: 0, z: 0 });
 });
 
+test('a mob with no model of its own is drawn as the one it looks like, under either edition\'s name', options, async t => {
+    const bot = fakeBot();
+    const { heard } = await open(t, bot);
+    await heard('entity');
+    for (const [name, drawn] of [['villager_v2', 'villager'], ['trader_llama', 'llama'], ['bogged', 'skeleton'], ['spruce_chest_boat', 'boat'], ['cow', 'cow'], ['item', 'item']]) {
+        bot.emit('entitySpawn', { id: 9, name, position: new Vec3(0, 0, 0) });
+        assert.equal((await heard('entity')).name, drawn);
+    }
+    bot.emit('entityMoved', { id: 9, position: new Vec3(1, 0, 0), yaw: 0, pitch: 0 });
+    assert.equal((await heard('entity')).name, undefined, 'a move names no mob');
+});
+
 test('a column with blocks from the bottom of the world to the top arrives whole', options, async t => {
     const bot = fakeBot();
     const column = await bot.world.getColumnAt(new Vec3(0, 0, 0));

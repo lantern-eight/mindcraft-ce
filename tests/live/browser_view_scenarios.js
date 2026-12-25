@@ -105,6 +105,18 @@ try {
         return { columns: page.columns() };
     });
 
+    await step('in another dimension the page has that one, and nothing of the last', async () => {
+        const chest = SCENE.find(([, , name]) => name === 'chest')[0], floor = new Vec3(0, 0, 0);
+        await cmd(`execute in ${stage.nether} run tp ${NAME} 0.5 70 0.5`);
+        await waitFor(() => page.blockAt(floor)?.name === 'bedrock', 20000, () => 'the floor of the Nether on the page');
+        assert.notEqual(page.blockAt(chest)?.name, 'chest');
+        const { dimension } = bot.game;
+        await cmd(`execute in overworld run tp ${NAME} 0.5 ${GROUND_Y} 0.5 -90 0`);
+        await waitFor(() => page.blockAt(chest)?.name === 'chest', 20000, () => 'the scene back on the page');
+        assert.equal(page.blockAt(floor).name, 'air', 'the floor of the Nether is gone');
+        return { dimension };
+    });
+
     console.log(JSON.stringify(summary()));
     if (process.argv.includes('--hold')) {
         console.log(`The scene is at http://localhost:${view.port} until Ctrl-C`);
