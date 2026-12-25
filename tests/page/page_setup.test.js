@@ -152,3 +152,8 @@ test('the Test button comes back when the connection is lost while it waits', ()
     assert.equal(button.disabled, false);
     assert.match(box.innerHTML, /No answer/);
 });
+
+test('an embedding that can\'t be read is no problem: the bot plays with its chat provider\'s', async () => {
+    assert.deepEqual(modelsOf(bot({ embedding: 'none' })).map(model => model.role), ['chat']);
+    assert.ok(modelsOf(bot({ model: 'none' }))[0].error, 'a chat model that can\'t be is one');
+});
