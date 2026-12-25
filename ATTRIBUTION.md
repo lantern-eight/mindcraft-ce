@@ -193,6 +193,14 @@ No code was copied for these. They are credited because the work builds on them.
   [`luv2crawl/mindcraft-rip`](https://github.com/luv2crawl/mindcraft-rip) fork. The parsing is written afresh.
   Used by `src/agent/memory/waypoints.js`.
 
+- **A bot that is a companion or a helper, a diary written in the background, what each player is to the bot, ideas for
+  its idle time, and short orders the Brain carries out itself** come from
+  [`mindcraft-ce/mindcraft-unleashed`](https://github.com/mindcraft-ce/mindcraft-unleashed) (MIT), as does leaving alone
+  what is said to someone else. **A memory of its own for each inhabitant of a village, written up once a day, and never
+  keeping what others say they did as the bot's own deed** come from the village in the
+  [`ryantw/mindcraft-ce`](https://github.com/ryantw/mindcraft-ce) fork (`experiment/social-village` branch). Ideas only, no
+  code: `src/agent/character/`, `src/agent/addressing/`, `src/agent/people/`, `src/agent/diary/`, `src/agent/wishes/` and
+  `src/agent/quick_actions/` are written afresh.
 - **The furnace's recipes, fuel by kind (coal and charcoal 8 items, planks and logs 1.5, Nether wood never),
   batches of a stack, a furnace in use being one with another item in it, and emptying only the bot's own
   items** come from the smelting pack in the [`akarkin1/mindcraft-fk`](https://github.com/akarkin1/mindcraft-fk)
@@ -440,7 +448,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/live/wiring_trace.js`,
   `tests/live/bedrock-server/` (all files), `tests/live/perception_bench_results/` (all files), `tests/live/round_check.js`,
   `tests/live/route_results/` (all files), `tests/live/gym.js`, `tests/live/gym/` (all files),
-  `tests/live/conversation_scenarios.js`, `tests/live/edge_scenarios.js`, `tests/live/pit_scenarios.js`
+  `tests/live/companion_scenarios.js`, `tests/live/conversation_scenarios.js`, `tests/live/edge_scenarios.js`, `tests/live/pit_scenarios.js`
 - `docs/fair-play.md`, `docs/perception.md`, `docs/route-planning.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/farming.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,
   `docs/upstream.md`, `docs/library-forks.md`, `docs/prompt-caching.md`, `docs/framework.md`, `docs/training-traces.md`, `docs/gym.md`, `docs/brain.md`
 - `README.md`, `CHANGELOG.md`, `CHANGELOG-bedrock.md`, `CHANGELOG-framework.md`, `AGENTS.md`, `CLAUDE.md`, and this file

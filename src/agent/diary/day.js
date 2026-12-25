@@ -36,13 +36,18 @@ export function watchDay(ctx, { add, hear }) {
         });
     }
     // A server can keep deaths quiet: one it has said nothing of after a moment is written down without its words.
-    let untold = null;
-    ctx.listen(bot, 'death', () => { untold ??= ctx.after(TOLD_WITHIN_MS, () => { untold = null; add({ text: 'You died', weight: BIG }); }); });
+    // Java Edition says it after the death, Bedrock Edition before.
+    let untold = null, toldAt = -Infinity;
+    ctx.listen(bot, 'death', () => {
+        if (Date.now() - toldAt < TOLD_WITHIN_MS) return;
+        untold ??= ctx.after(TOLD_WITHIN_MS, () => { untold = null; add({ text: 'You died', weight: BIG }); });
+    });
     ctx.listen(bot, 'messagestr', (text, _position, message) => {
         const words = ownDeath(agent, text, message);
         if (!words) return;
         clearTimeout(untold);
         untold = null;
+        toldAt = Date.now();
         add({ text: `You died: "${words}"`, weight: BIG });
     });
     ctx.observe(MESSAGE, ({ args: [source, text] }) => { if (isSomeone(source)) hear(source, text); });

@@ -15,7 +15,8 @@ const LINE_WEIGHT = 0.2;                  // of a line said, beside the facts
 export const ME = 'You';
 
 const wordsOf = text => String(text).toLowerCase().split(/[^\p{L}\p{N}_]+/u).filter(Boolean);
-const emptyDay = () => ({ began: null, gameDay: null, facts: [], talk: [] });
+// `since`: when the day before was closed; `began`: when the first thing of this one happened
+const emptyDay = at => ({ since: at, began: null, gameDay: null, facts: [], talk: [] });
 const weightOf = day => day.facts.reduce((sum, fact) => sum + fact.weight, 0) + day.talk.length * LINE_WEIGHT;
 /** Everyone but the bot who said something in a day, one name for each line. */
 export const speakersOf = day => day.talk.map(({ speaker }) => speaker).filter(speaker => speaker !== ME);
@@ -44,7 +45,7 @@ export function createDiary({ world, dir = null, name = 'Bot', most = MOST_ENTRI
     const saved = file && readJsonFile(file, { warn, check: data => (Array.isArray(data?.entries) ? null : 'it has no entries') });
     let entries = (saved?.entries ?? []).filter(entry => typeof entry?.text === 'string');
     let ideas = (saved?.ideas ?? []).filter(idea => typeof idea === 'string');
-    let day = { ...emptyDay(), ...saved?.day };
+    let day = { ...emptyDay(now()), ...saved?.day };
     let dirty = false;
     const change = () => { dirty = true; };
     const begin = gameDay => { change(); day.began ??= now(); day.gameDay ??= gameDay; };
@@ -74,7 +75,7 @@ export function createDiary({ world, dir = null, name = 'Bot', most = MOST_ENTRI
         isDue: ({ gameDay = null }) => weightOf(day) >= WORTH_WRITING
             && ((gameDay !== null && day.gameDay !== null && gameDay > day.gameDay) || now() - day.began >= LONGEST_DAY_MS),
         /** Ends the day, so what comes in from here on belongs to the next. Answers it. */
-        close() { const closed = day; day = emptyDay(); change(); return closed; },
+        close() { const closed = day; day = emptyDay(now()); change(); return closed; },
         /** Puts back a day that could not be written up. */
         reopen(closed) {
             day = { ...closed, facts: [...closed.facts, ...day.facts].slice(-FACTS_KEPT), talk: [...closed.talk, ...day.talk].slice(-TALK_KEPT) };
@@ -83,10 +84,10 @@ export function createDiary({ world, dir = null, name = 'Bot', most = MOST_ENTRI
 
         // ---- Entries ----
 
-        /** Writes a day up. Who and where it was about are taken from the day itself, never from the words. */
-        write({ text, salience = 3, idea = null }, closed = api.close()) {
+        /** Writes a day up. `others`: people who had a part in it that its facts don't tell of. Who and where it was about are taken from the day itself, never from the words. */
+        write({ text, salience = 3, idea = null, others = [] }, closed = api.close()) {
             const place = [...closed.facts].sort((a, b) => b.weight - a.weight).find(fact => fact.place)?.place ?? null;
-            const entry = { at: now(), text, salience, people: [...new Set([...closed.facts.flatMap(fact => fact.people), ...speakersOf(closed)])], place };
+            const entry = { at: now(), text, salience, people: [...new Set([...closed.facts.flatMap(fact => fact.people), ...speakersOf(closed), ...others])], place };
             entries.push(entry);
             while (entries.length > most) {
                 const old = entries.slice(0, -LATEST_KEPT);

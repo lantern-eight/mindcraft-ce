@@ -63,12 +63,12 @@ function setup(ctx) {
         const day = open.close();
         writing = { open, day };
         try {
-            const deeds = people?.deedsSince(day.began) ?? [];
-            const met = people?.known().filter(person => person.met >= day.began).map(person => person.name) ?? [];
+            const deeds = people?.deedsSince(day.since) ?? [];
+            const met = people?.known().filter(person => person.met >= day.since).map(person => person.name) ?? [];
             const reply = await agent.prompter.promptAside('diary', WRITING, dayText({ day, deeds, met, latest: open.latest(ENTRIES_GIVEN) }));
             const answer = readAnswer(reply, speakersOf(day));
             if (!answer) { console.warn('[diary] The answer held no entry, so the day goes unwritten.'); return; }
-            open.write(answer, day);
+            open.write({ ...answer, others: deeds.map(({ name }) => name) }, day);
             for (const { name, treated, note } of answer.people) {
                 if (treated) people?.treated(name, treated);
                 if (note) people?.note(name, note);

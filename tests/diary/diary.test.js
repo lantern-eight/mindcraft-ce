@@ -71,6 +71,11 @@ test('a death the server says nothing of is written down too, and one it tells o
     bot.emit('death');
     await pass(10);
     assert.deepEqual(diary.today().map(fact => fact.text).slice(1), ['You died']);
+    diary.close();
+    bot.emit('messagestr', 'Andy drowned', 'system', { translate: 'death.attack.drown' });
+    bot.emit('death');
+    await pass(10);
+    assert.deepEqual(diary.today().map(fact => fact.text), ['You died: "Andy drowned"'], 'told first, as Bedrock Edition does');
 });
 
 test('at the next dawn the day is written up once, with what was said, and people are remembered by it', async t => {
@@ -94,6 +99,20 @@ test('at the next dawn the day is written up once, with what was said, and peopl
     assert.doesNotMatch(told(), /Today so far/);
     await dawn();
     assert.equal(asked.length, 1, 'a day with nothing in it costs nothing');
+});
+
+test('what people did before the first thing worth noting is part of the day too', async t => {
+    const { people, diary, asked, end, dawn, pass } = setup(t);
+    people.did('Sam', 'gift', { what: 'bread', count: 3 });
+    await pass(60);
+    for (const job of ['a', 'b', 'c']) end('done', job, 'system');
+    await dawn();
+    assert.match(asked[0].text, /Sam: Gave you 3 bread/);
+    assert.match(asked[0].text, /You met Sam for the first time/);
+    assert.deepEqual(diary.search('')[0].people, ['Sam'], 'who gave something had a part in it');
+    for (const job of ['d', 'e', 'f']) end('done', job);
+    await dawn();
+    assert.doesNotMatch(asked[1].text, /bread|first time/, 'and of no day after it');
 });
 
 test('a day that could not be written up is tried again later, with what came since', async t => {
