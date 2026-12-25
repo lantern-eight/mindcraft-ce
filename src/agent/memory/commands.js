@@ -12,6 +12,7 @@
 // Change notes are also added to the result of the action during which they were noticed, once each.
 //
 // Everything here is text built from the store. Nothing reads the live world.
+import { whereFrom } from '../library/where.js';
 import { isCrop, isHerdAnimal, kindOf } from './kinds.js';
 import { confirm, parseWhere, seenSpot } from './told.js';
 import { loadPlaces } from './places.js';
@@ -34,21 +35,6 @@ export const ago = ms => {
     if (seconds < 86400) return `${Math.round(seconds / 3600)} hours ago`;
     return seconds < 129600 ? 'a day ago' : `${Math.round(seconds / 86400)} days ago`;
 };
-
-/**
- * "12 blocks north-east", the way a player would say it. 8-way compass, no coordinates. A point whose
- * height isn't known (a told place) is measured across the ground.
- */
-function whereFrom(here, to) {
-    const dx = to.x - here.x, dz = to.z - here.z;
-    const distance = Math.hypot(dx, to.y === null ? 0 : to.y - here.y, dz);
-    if (distance < 1.5) return 'right here';
-    const names = ['south', 'south-west', 'west', 'north-west', 'north', 'north-east', 'east', 'south-east'];
-    const index = ((Math.round(Math.atan2(-dx, dz) / (Math.PI / 4)) % 8) + 8) % 8;
-    const flat = Math.hypot(dx, dz);
-    const direction = flat < 1.5 ? (to.y > here.y ? 'above' : 'below') : names[index];
-    return `${Math.round(distance)} blocks ${direction}`;
-}
 
 // Words the model might use for a kind of thing, beyond exact block names.
 const KIND_WORDS = { container: 'container', containers: 'container', storage: 'container', chests: 'container',

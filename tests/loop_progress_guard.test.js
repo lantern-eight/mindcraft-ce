@@ -75,6 +75,25 @@ test('task loop returns blocked when the model keeps repeating the same call', a
     assert.ok(histories.some(history=>history.some(turn=>/repeated the same tool call/.test(turn.content||''))));
 });
 
+test('a job ended by the guard tells the Brain the last failure in its own words, and the player in plain ones', async t => {
+    let requests=0;
+    const position={x:0.5,y:64,z:0.5};
+    const {agent}=setupAgent(t,'requestTools',()=>{
+        requests++;
+        position.x+=1;
+        return Promise.resolve(['',[{id:`dig-${requests}`,name:'digDown',arguments:{distance:3}}]]);
+    },{bot:{inventory:{items:()=>[]},entity:{position}}});
+    const command=getCommand('!digDown'),original=command.perform;
+    t.after(()=>{command.perform=original;});
+    command.perform=()=>'Error: lava is under this block.';
+    const result=await new TaskAgent(agent).runLoop([{role:'user',content:'Dig down'}],'Use tools.',false,()=>false,10);
+    assert.equal(requests,3);
+    assert.equal(result.blocked,true);
+    assert.equal(result.stallKind,'repeat');
+    assert.match(result.blocker,/^digDown: .*lava is under this block/);
+    assert.match(result.chat_response,/stuck repeating the same step/i);
+});
+
 test('conversation loop detects a repeating call cycle even when results differ', async t => {
     const histories=[];
     let requests=0,status=0;

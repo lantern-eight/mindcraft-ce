@@ -7,7 +7,7 @@
 // fuel comes in pieces: sixty glass take 8 coal in one furnace and 9 in three (3 each, for 20 apiece). So
 // a furnace is added only when the bot's fuel still covers every share, and only when each share is worth
 // a furnace of its own (at least what a piece of coal smelts).
-import { SPEED } from './recipes.js';
+import { SPEED } from '../library/furnace_recipes.js';
 import { countsOf, planFuel } from './fuel.js';
 
 /** A furnace is worth adding only for at least this many items: what one piece of coal smelts. */

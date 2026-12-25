@@ -120,6 +120,11 @@
 // handed out first, so that the short ones fill in at the end instead of leaving machines idle while one
 // long run finishes.
 //
+// A machine that doesn't answer when the round starts is left out, by name, and the round goes on with the others. It is
+// asked again every two minutes (--look-again=, seconds) and taken on once it is back, with the code as it was when the
+// round started. A --slow round and the unit tests go on without it. A machine that stops answering later loses
+// nothing: a run that never began there goes back in the queue.
+//
 // Starts on one machine are spaced out (`stagger`, seconds): a Java server starting takes a lot of CPU for a
 // while, and two starting together on a slower machine ran past the script's wait for them. A round's results
 // are kept here, in a folder of its own (git ignores server_data): server_data/fleet-rounds/<name>/<name>.json
@@ -132,7 +137,7 @@
 // day. The table at the end is summarize()'s (routing_meter.js), by edition, plus deaths and long falls.
 import { spawn, spawnSync } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import os, { tmpdir } from 'node:os';
 import { tempDir } from '../helpers/temp_dir.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
@@ -141,7 +146,7 @@ import { slowAsked, takeCore, countCores, LET_GO } from '../helpers/slow_core.js
 import { RECORD_TRIPS } from '../helpers/route_results.js';
 import { CONTENDERS, ROUTES, routeIsOn, deadlineFor, seedOf, summarize } from './routing_meter.js';
 import { VIEWS, RISKY_RUNS, OLDER_JAVA } from './live_suites.js';
-import { suiteJobs, olderJavaJobs, riskyJobs, riskyLines, triesLines, iceText, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer, landPlan, byRoom, readUnit } from '../helpers/fleet_plan.js';
+import { suiteJobs, olderJavaJobs, riskyJobs, riskyLines, triesLines, iceText, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer, landPlan, byRoom, readUnit, neverBegan } from '../helpers/fleet_plan.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -300,7 +305,21 @@ const jobName = job => (job.scene ? `${job.label} (${[job.view, ...(job.size ===
 const sceneCap = option('scene-cap', null) === null ? Infinity : Number(option('scene-cap'));
 if (!(sceneCap > 0)) throw new Error('--scene-cap= takes a number of scenes, 1 or more');
 
+// A machine that is on the network and lets no connection in keeps ssh trying for two minutes: this is long enough
+// for one that is only slow to let it in.
+const CONNECT = ['-o', 'ConnectTimeout=10'];
+
 const say = line => console.log(`[${new Date().toTimeString().slice(0, 8)}] ${line}`);
+
+// The machines that answer. The others are left out of the round, and asked again as it goes (takeOn).
+const absent = [];
+for (const [machine, { code, out }] of await Promise.all(machines.map(async machine => [machine, machine.local ? { code: 0 } : await onMachine(machine, 'true', 60000)]))) {
+    if (code === 0) continue;
+    absent.push(machine);
+    machines.splice(machines.indexOf(machine), 1);
+    say(`${machine.name} doesn't answer and is left out: ${out.trim().split('\n').at(-1) || `exit ${code ?? 'none, given up'}`}`);
+}
+if (!machines.length) throw new Error('No machine answers');
 
 // --slow: only the machines that can hold a run to a core, each taking as many runs as it has cores to give. A run
 // has its core to itself (and the busy programs), whatever share of a machine its script needs otherwise.
@@ -315,15 +334,11 @@ if (slow) {
 }
 
 // The slots: each machine's runs for each edition, and what each needs set.
-const slots = [];
-for (const machine of machines) {
-    for (const edition of Object.keys(SCRIPTS)) {
-        const side = machine[edition];
-        if (!side) continue;
-        const count = side.slotEnv?.length ?? side.slots ?? 0;
-        for (let n = 1; n <= count; n++) slots.push({ machine, edition, n, side, env: { ...side.env, ...(side.slotEnv?.[n - 1] ?? {}) }, busy: false });
-    }
-}
+const slotsOf = machine => Object.keys(SCRIPTS).filter(edition => machine[edition]).flatMap(edition => {
+    const side = machine[edition];
+    return Array.from({ length: side.slotEnv?.length ?? side.slots ?? 0 }, (_, i) => ({ machine, edition, n: i + 1, side, env: { ...side.env, ...(side.slotEnv?.[i] ?? {}) }, busy: false }));
+});
+const slots = machines.flatMap(slotsOf);
 // Each machine's first slot first, then each one's second, and so on: the first runs go to as many machines as
 // there are, rather than filling one before the next gets any.
 slots.sort((a, b) => a.n - b.n);
@@ -336,6 +351,14 @@ const capacityOf = machine => machine.maxRuns ?? slots.filter(slot => slot.machi
 
 const quote = value => `'${String(value).replace(/'/g, `'\\''`)}'`;
 
+/** Copies files between here and a machine with rsync: its exit code, and what it said went wrong. */
+const rsync = (machine, args) => new Promise(resolve => {
+    const child = spawn('rsync', ['-a', '-e', `ssh ${CONNECT.join(' ')}`, ...(!machine.local && machine.rsyncPath ? [`--rsync-path=${machine.rsyncPath}`] : []), ...args]);
+    let out = '';
+    child.stderr.on('data', data => { out += data; });
+    child.on('close', code => resolve({ code, out }));
+});
+
 /**
  * Runs a shell script on a machine (over ssh, or here) and resolves with its exit code and output. With a time
  * limit, a script still going then is given up: its connection is closed and the code is null. A machine that
@@ -344,12 +367,13 @@ const quote = value => `'${String(value).replace(/'/g, `'\\''`)}'`;
  */
 function onMachine(machine, script, limitMs = 0) {
     return new Promise(resolve => {
-        const child = machine.local ? spawn('bash', ['-s']) : spawn('ssh', ['-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=4', machine.ssh, machine.shell ?? 'bash -s']);
+        const child = machine.local ? spawn('bash', ['-s']) : spawn('ssh', [...CONNECT, '-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=4', machine.ssh, machine.shell ?? 'bash -s']);
         let out = '', timer = null;
         if (limitMs) timer = setTimeout(() => { out += '\n[fleet] gave the run up: past its time limit'; child.kill('SIGKILL'); }, limitMs);
         child.stdout.on('data', data => { out += data; });
         child.stderr.on('data', data => { out += data; });
         child.on('close', code => { clearTimeout(timer); resolve({ code: timer && child.signalCode ? null : code, out }); });
+        child.stdin.on('error', () => {}); // ssh can be gone before it has read the script: its exit code says so
         child.stdin.end(`${script}\n`);
     });
 }
@@ -395,6 +419,9 @@ for (const edition of flagged ? [] : unit ? ['java'] : new Set(jobs.map(job => j
     }
     libraries[edition] = { source, name: libraryName(files), pins: pinsOf(files.get('package-lock.json')), folder };
 }
+
+// A copy of this checkout's code from when the round started, while a machine may still join it.
+let codeAtStart = null;
 
 // Each edition's code, where a Git ref is named for it: written out to a folder here, to copy from.
 const codeSources = {};
@@ -476,21 +503,17 @@ async function sync(machine, dir, edition) {
     ].join('\n')), { repeatable: true });
     if (prepare.code !== 0) return prepare;
     const target = machine.local ? `${dir}/${CODE}/` : `${machine.ssh}:${dir}/${CODE}/`;
-    const extra = !machine.local && machine.rsyncPath ? [`--rsync-path=${machine.rsyncPath}`] : [];
-    const copy = (from, to, more = []) => unlessTurnedAway(machine, () => new Promise(resolve => {
-        const child = spawn('rsync', ['-a', ...extra, ...more, from, to]);
-        let out = '';
-        child.stderr.on('data', data => { out += data; });
-        child.on('close', code => resolve({ code, out }));
-    }), { repeatable: true });
+    const copy = (from, to, more = []) => unlessTurnedAway(machine, () => rsync(machine, [...more, from, to]), { repeatable: true });
+    // The code of this checkout as it was when the round started, once a machine joins later (codeAtStart).
+    const here = codeAtStart ? `${codeAtStart}/` : '';
     // The code named for the edition keeps its own settings_spec.json; this checkout's comes from the machine's.
     const from = codeSources[edition] ? `${codeSources[edition].folder}/` : '';
     const copied = await Promise.all([
-        copy(`${from}src/`, `${target}src/`, from ? [] : ['--exclude', 'mindcraft/public/settings_spec.json']),
-        copy('tests/', `${target}tests/`, ['--exclude', 'live/bedrock-server']),
-        copy(`${from}settings.js`, target),
+        copy(`${from || here}src/`, `${target}src/`, from ? [] : ['--exclude', 'mindcraft/public/settings_spec.json']),
+        copy(`${here}tests/`, `${target}tests/`, ['--exclude', 'live/bedrock-server']),
+        copy(`${from || here}settings.js`, target),
         // Copied, not linked: a link would load the checkout's own src/ beside it, not the round's.
-        copy(`${from}main.js`, target),
+        copy(`${from || here}main.js`, target),
         ...(from ? [copy(`${from}profiles/`, `${target}profiles/`)] : []),
         // The package files and patches only; the libraries themselves are installed there.
         copy(`${set.folder}/`, machine.local ? `${dir}/${LIBS}/` : `${machine.ssh}:${dir}/${LIBS}/`),
@@ -550,9 +573,11 @@ const mapPort = slot => (slot.edition === 'java' ? 8260 : 8360) + slot.n;
 // slot is busy and its run goes back in the queue. A lock whose script has ended without letting go is taken over.
 // The run gets a temp folder of its own with the lock (TMPDIR), where the script's bots keep what they write, and
 // it goes with the lock when the script ends.
+// Where those locks are on each machine: the same for every round, but for the runner's own tests, which play theirs apart.
+const SLOT_LOCKS = process.env.MC_TEST_FLEET_SLOTS ?? '/tmp';
 const SLOT_BUSY = 75;
 const holdSlot = slot => {
-    const dir = `/tmp/mindcraft-fleet-slot-${mapPort(slot)}`;
+    const dir = `${SLOT_LOCKS}/mindcraft-fleet-slot-${mapPort(slot)}`;
     return [
         `lock=${quote(dir)}`,
         'if ! mkdir "$lock" 2>/dev/null; then',
@@ -682,7 +707,7 @@ async function runScene(job, slot) {
         return null;
     }
     const minutes = ((Date.now() - started) / 60000).toFixed(1);
-    if (code === 255 && Date.now() - started < 60000 && !out.includes('exit ')) {
+    if (neverBegan({ code, out, ms: Date.now() - started })) {
         say(`${machine.name}/${edition}${n} ${job.label} (${job.view}) run ${job.run}: couldn't reach ${machine.name}; the run goes back in the queue`);
         return null;
     }
@@ -731,8 +756,7 @@ async function run(job, slot) {
     const log = takeLog(out, tag) ?? `left on ${machine.name}: server_data/fleet-logs/${tag}.log`;
     const minutes = ((Date.now() - started) / 60000).toFixed(1);
     if (!trips.length) {
-        // ssh's own failure (255) in the first minute: the machine couldn't be reached, and the run never began.
-        if (code === 255 && Date.now() - started < 60000) {
+        if (neverBegan({ code, out, ms: Date.now() - started })) {
             say(`${machine.name}/${edition}${n} ${job.route} run ${job.run}: couldn't reach ${machine.name}; the run goes back in the queue`);
             return null;
         }
@@ -776,12 +800,7 @@ async function unitOn(machine, list) {
     const need = ({ code, out }, what) => { if (code !== 0) throw new Error(`${what} ${machine.name} failed: ${out.trim().slice(-600)}`); };
     need(await unlessTurnedAway(machine, () => onMachine(machine, ['set -e', `cd ${quote(dir)}`, `rm -rf ${quote(CODE)}`, `mkdir -p ${quote(CODE)} ${quote(LIBS)}`].join('\n')), { repeatable: true }), 'Making a folder on');
     for (const [from, to, more] of [['./', CODE, ['--from0', `--files-from=${list}`]], [`${set.folder}/`, LIBS, []]]) {
-        need(await unlessTurnedAway(machine, () => new Promise(resolve => {
-            const child = spawn('rsync', ['-a', ...(!machine.local && machine.rsyncPath ? [`--rsync-path=${machine.rsyncPath}`] : []), ...more, from, target(to)]);
-            let out = '';
-            child.stderr.on('data', data => { out += data; });
-            child.on('close', code => resolve({ code, out }));
-        }), { repeatable: true }), 'Copying to');
+        need(await unlessTurnedAway(machine, () => rsync(machine, [...more, from, target(to)]), { repeatable: true }), 'Copying to');
     }
     say(`The unit tests run on ${machine.name}`);
     const started = Date.now();
@@ -832,18 +851,28 @@ if (!lock({ machine: { name: 'round' }, edition: name, n: 0 })) {
     throw new Error(`A round named ${name} is still running here: give this one another --name=`);
 }
 
-// Copy the code and the libraries to every checkout that will be used.
-if (!flagged) {
-    for (const [edition, set] of Object.entries(libraries)) say(`${edition} libraries ${set.name}, from ${set.source}${set.pins.length ? `: ${set.pins.join(', ')}` : ''}`);
+/** Copies the code and the libraries to every checkout these slots use: how many there were. Throws when one fails. */
+async function syncAll(those) {
     const used = new Map();
-    for (const slot of slots.filter(slot => libraries[slot.edition])) used.set(`${slot.machine.name}\n${slot.side.dir}\n${slot.edition}`, [slot.machine, slot.side.dir, slot.edition]);
+    for (const slot of those.filter(slot => libraries[slot.edition])) used.set(`${slot.machine.name}\n${slot.side.dir}\n${slot.edition}`, [slot.machine, slot.side.dir, slot.edition]);
     const results = await Promise.all([...used.values()].map(async ([machine, dir, edition]) => [machine.name, dir, await sync(machine, dir, edition)]));
     for (const [machineName, dir, result] of results) {
         if (result.code !== 0) throw new Error(`Copying the code and libraries to ${machineName}:${dir} failed: ${result.out.trim()}`);
         if (result.out.includes('installing')) say(`Installed new libraries in ${machineName}:${dir}`);
     }
-    for (const set of Object.values(libraries)) rmSync(set.folder, { recursive: true, force: true });
-    say(`Code copied to server_data/fleet-code/${name}/ in ${results.length} checkouts`);
+    return results.length;
+}
+// While a machine is out, this checkout's code is kept as it is now: it may be edited before that machine is back.
+const lookAgainMs = Number(option('look-again', 120)) * 1000;
+if (!(lookAgainMs > 0)) throw new Error('--look-again= takes a number of seconds, more than 0');
+if (absent.length && !flagged && !slow) {
+    const folder = tempDir('fleet-code-at-start-');
+    for (const entry of ['src', 'tests', 'settings.js', 'main.js']) cpSync(entry, path.join(folder, entry), { recursive: true });
+    codeAtStart = folder;
+}
+if (!flagged) {
+    for (const [edition, set] of Object.entries(libraries)) say(`${edition} libraries ${set.name}, from ${set.source}${set.pins.length ? `: ${set.pins.join(', ')}` : ''}`);
+    say(`Code copied to server_data/fleet-code/${name}/ in ${await syncAll(slots)} checkouts`);
 }
 
 // Java's trips cross land each machine keeps a copy of (tests/helpers/seeded_land.js). A machine that made its
@@ -903,12 +932,7 @@ async function evenLand(names) {
         // By way of this machine: the others needn't be able to reach each other.
         const source = holders.get(from), local = source.machine.local ? `${source.side.dir}/server_data/${land}/` : `${tempDir('fleet-land-')}/`;
         const move = async (machine, a, b) => {
-            const { code, out } = await unlessTurnedAway(machine, () => new Promise(resolve => {
-                const child = spawn('rsync', ['-a', ...(!machine.local && machine.rsyncPath ? [`--rsync-path=${machine.rsyncPath}`] : []), a, b]);
-                let said = '';
-                child.stderr.on('data', data => { said += data; });
-                child.on('close', code => resolve({ code, out: said }));
-            }), { repeatable: true });
+            const { code, out } = await unlessTurnedAway(machine, () => rsync(machine, [a, b]), { repeatable: true });
             if (code !== 0) throw new Error(`Copying ${land} to or from ${machine.name} failed: ${out.trim()}`);
         };
         if (!source.machine.local) await move(source.machine, `${source.machine.ssh}:${source.side.dir}/server_data/${land}/`, local);
@@ -946,9 +970,15 @@ say(`${jobs.length} runs over ${slots.length} slots${slow ? `, each on one core 
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const waiting = new Set();
+const inHand = new Map(); // edition -> how many of its runs are handed out and not back
 async function work(slot) {
     for (;;) {
-        if (!queue.some(job => job.edition === slot.edition)) return;
+        // A run still going may come back to the queue, when its machine turns out not to answer.
+        if (!queue.some(job => job.edition === slot.edition)) {
+            if (!inHand.get(slot.edition)) return;
+            await sleep(2000);
+            continue;
+        }
         if (slot.edition === 'bedrock' && dockerDown.has(slot.machine.name)) return;
         // Free: no other round from here holds it, nothing runs on its ports on its machine, and the machine is
         // under its limits (fleet.json's maxRuns, all runs of either edition and any round; --scene-cap).
@@ -966,8 +996,10 @@ async function work(slot) {
         // Taken and counted on its machine at once, before anything else can ask whether the machine has room.
         const [job] = queue.splice(index, 1);
         reservations.delete(job.id);
+        inHand.set(slot.edition, (inHand.get(slot.edition) ?? 0) + 1);
         job.weight = weightOf(job.size ?? 1, capacity);
         activeOn(slot.machine).set(mapPort(slot), { kind: job.scene ? 'scene' : 'route', weight: job.weight, script: job.scene });
+        let returned = false; // whether the run went back to the queue before this slot was let go
         try {
             const stagger = (slot.machine.stagger ?? (slot.edition === 'java' ? 30 : 10)) * 1000;
             for (;;) {
@@ -989,12 +1021,15 @@ async function work(slot) {
             if (!trips) {
                 // Not reached: the run goes back for any slot, and this one waits a minute before trying its machine again.
                 queue.unshift(job);
-                await sleep(60000);
+                inHand.set(slot.edition, inHand.get(slot.edition) - 1);
+                returned = true;
+                await sleep(Math.min(60000, lookAgainMs));
                 continue;
             }
             results.push(...trips);
             save();
         } finally {
+            if (!returned) inHand.set(slot.edition, inHand.get(slot.edition) - 1);
             activeOn(slot.machine).delete(mapPort(slot));
             busyCache.delete(slot.machine.name); // the run has ended there: don't count it from an older answer
             unlock(slot);
@@ -1004,7 +1039,37 @@ async function work(slot) {
 const releaseAll = () => { for (const slot of slots) { try { if (readFileSync(path.join(lockOf(slot), 'pid'), 'utf8') === String(process.pid)) unlock(slot); } catch { /* not ours */ } } };
 process.on('SIGINT', () => { releaseAll(); process.exit(130); });
 process.on('SIGTERM', () => { releaseAll(); process.exit(143); });
-await Promise.all(slots.map(work));
+const working = new Set();
+const start = those => { for (const slot of those) { const one = work(slot).finally(() => working.delete(one)); working.add(one); } };
+/**
+ * Asks the machines that were left out again, for as long as there are runs to hand out, and takes on each one that
+ * answers: it is given the code and the libraries, and the kept land when the round has trips over it, as at the start.
+ */
+async function takeOn() {
+    while (absent.length && queue.length && working.size) {
+        await Promise.race([sleep(lookAgainMs), ...working]);
+        for (const machine of [...absent]) {
+            if (!queue.length || (await onMachine(machine, 'true', 60000)).code !== 0) continue;
+            absent.splice(absent.indexOf(machine), 1);
+            const its = slotsOf(machine).filter(slot => queue.some(job => job.edition === slot.edition));
+            slots.push(...its);
+            try {
+                if (!flagged) await syncAll(its);
+                if (landNames.length && !flag('any-land') && its.some(slot => slot.edition === 'java')) await evenLand(landNames);
+            } catch (error) {
+                for (const slot of its) slots.splice(slots.indexOf(slot), 1);
+                say(`${machine.name} is back, but can't take part: ${error.message}`);
+                continue;
+            }
+            say(`${machine.name} is back, and takes part from here on`);
+            start(its);
+        }
+    }
+}
+start(slots);
+const allDone = async () => { while (working.size) await Promise.race(working); };
+await Promise.all([slow ? null : takeOn(), allDone()]);
+await allDone(); // what a machine taken on last is still running
 
 printTable(results);
 // Runs no slot could take, when every machine for their edition was taken out of the round: a round that

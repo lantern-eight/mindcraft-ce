@@ -15,6 +15,32 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   says how far that is and what it will dig and place on the way.
 - **A page for each bot.** Click a bot's name on the MindServer page to see it alone over the whole window, with its
   map, inventory, goals, usage, activity and history open side by side. It has a link of its own to keep or open in a second window.
+- **Notes for your bots.** What you write in `.md` files under `bots/notes/` is part of what the bot goes by: a server's
+  rules and commands, or what belongs to whom. A folder can be for one server or one bot. `owner_notes: false` leaves them out.
+- **Goals with steps, notes and patience.** In Brain mode a goal can be planned in steps, keep notes on what was learned,
+  and wait for something without costing model calls: a player, an item, day or night, some minutes. One whose items
+  are in the bag is closed by itself. `goal_keeping: false` turns it off.
+- **The Brain can look things up before it hands out a job:** what the bot remembers, its places, chests, furnaces and
+  recipes. `brain_lookups: false` turns it off.
+- **A model is told what is worth acting on:** a bag nearly full, little food, night about to fall, a tool about to break,
+  how far home is. `situation: false` leaves it out.
+- **The model reads what each action changed in the bag.** Under an action's result it finds a line such as
+  `[Bag: +3 raw_iron, -1 coal]`, or that nothing changed when the action failed or was meant to bring something.
+  `bag_changes: false` leaves it out ([docs](docs/tool-results.md)).
+- **See what your bots fail at.** Failures are counted by tool, reason and item in a file on your own disk, and
+  `npm run failures` ranks them over all your bots, what ended the most jobs first. No model is told of it or asked.
+  `failure_log: false` keeps no count ([docs](docs/failure-log.md)).
+- **The bot can look up what an item is good for.** `!getItemUses("coal")` answers what it is crafted into, what a
+  furnace makes of it and how much it smelts as fuel, from the recipes of the game in play.
+
+### Changed
+
+- **A crafting plan goes on through the furnace.** For something of iron, `!getCraftingPlan` said that iron ingots were
+  missing. It now says what to smelt for them, and what the bot has of it.
+- **`!searchWiki` finds the page, and reads out only what was asked.** It needed a page's exact name and handed the model
+  the whole page, however long. It now finds the page named in the question ("creeper drops"), or searches for one, and
+  gives its introduction and the sections on what was asked, at most 2,500 characters. A wiki that does not answer within
+  eight seconds is said to be out of reach.
 - **Goals on the MindServer page.** Each bot's card lists its goals with how they stand and how much of a target it has.
   The new [MindServer page guide](docs/mindserver-page.md) says what a card shows.
 - **A live log of what each bot does.** The Activity section of its card shows every tool its models call, with what
@@ -43,6 +69,37 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **A job stops trying what can't work.** A call that failed in the same words was tried again and again when the bot
+  had moved a step in between. The model is now warned at the second such failure, and at the third the job ends as
+  blocked, with the tool's own words told to the Brain. A walk or a dig that gets further each time goes on.
+- **A tool the model writes gets a real second try.** When the code for `generateAugment` failed, the model was asked
+  again without being told what was wrong. It is told now, and so is the model that asked for the tool.
+- **`generateAugment` no longer says that the tool it makes is saved.** The tool is there until the bot restarts.
+- **Another model when one fails, and a cheaper one for check-ins.** In `model_selection`, `fallback_model` names the
+  roster entry that is asked once when a model fails or doesn't answer in time, and `check_in_model` the one that
+  answers the Brain's routine checks on a running job. Neither is on until set. With scores in the roster, the Brain is
+  also told which models are scored higher once a job has failed twice on one
+  ([how](docs/agent-system.md#role-models-and-task-selection)).
+- **A short tool list, off by default** (`short_tool_list`). On native tools a job is offered about 35 tools, and two more
+  that find and run the others, in place of all 90. That takes the tool list from about 10,800 tokens to 4,000 on every
+  request. Small models may stumble over running a tool they found ([how it works](docs/short-tool-list.md)).
+
+### Changed
+
+- **Claude through OpenRouter reads its prompt from the cache.** It was asked for with no cache markers, so every request
+  paid the full input price. It now gets those a direct request to Claude gets (`prompt_caching`).
+- **A usage limit is spoken of once.** The bot warns at 80% of a limit, says once that it is paused and for how long, and
+  says when it can go on, where it said that it had reached its limit at every request.
+
+### Fixed
+
+- **A job a usage limit cut short is taken up again when the limit lifts,** by the Brain or the single agent. Without a
+  goal it was lost.
+- **One bad reply no longer ends the job.** On native tools, a reply that was empty, cut off at the output limit or had
+  a tool call that could not be read ended the job at once. The model is now told what was wrong and asked again, twice
+  at most.
+- **A single agent on native tools may say nothing.** Its prompt tells it to answer with a tab when it has nothing to
+  say, and that was taken for a failed reply: it said it was having trouble.
 - **A bot in Brain mode goes on after it dies.** A death ended its job and nothing asked it what to do next, so it
   stood where it came back until someone spoke to it. It is now told what happened once it is back, with the job that
   was cut short, and decides. Deaths one after another make one such moment, and work a player stopped stays stopped.
@@ -54,6 +111,23 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   midnight. `tokens_per_hour` did the same when a reply came without counts. Such a request is now charged like the
   dearest finished one of its model, and one the provider turned away costs nothing. A model that never gives a price
   still stops a USD limit.
+- **What Gemini spends on thinking is counted.** Its thinking tokens were left out, so its cost read low. So is what a
+  provider charges when OpenRouter uses your own key for it, and what OpenRouter's models write to a prompt cache.
+- **One answer without a price no longer stops a USD limit for good** when it was no answer: a router's error in place of
+  a reply is a failed request, and says what the host said. OpenAI's and Mistral's text requests, embeddings, and typed
+  decisions that failed or could not be read are counted, which they were not.
+- **A full disk no longer stops the bot's model.** When the usage file could not be written, every reply was lost.
+- **A conversation too long for the model no longer silences a Brain.** On native tools each request after that failed the
+  same way. It is asked with the older half left out, as text requests already were.
+- **One failed request no longer leaves a bot in Brain mode idle.** When the model could not be asked what comes after a
+  job, nothing asked it again. It is now told again, a few times over some minutes.
+- **A Brain whose reply came back to stopped work is not refused from then on.** The reply's tool calls stayed
+  unanswered in its conversation, which providers refuse, at every request.
+- **A routine check that failed is no longer told to the player,** who heard "I'm having trouble" every minute while the
+  model's host was down.
+- **A picture the vision model could not be asked about is told as a failed look.** The provider's "My brain
+  disconnected, try again." was handed to the model as what is in the picture.
+- **`params` of a model on OpenRouter are sent.** A profile's `max_tokens`, `temperature` or `reasoning` was ignored there.
 - **What Gemini spends on thinking is counted.** Its thinking tokens were left out, so its cost read low.
 - **With `speak` on, a bot that talks to named players alone is heard too.** One with `only_chat_with` set never spoke
   aloud.

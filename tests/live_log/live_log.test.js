@@ -3,7 +3,8 @@
 // result comes, and never a key in it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runAlone } from '../../src/agent/framework/index.js';
+import { run, runAlone } from '../../src/agent/framework/index.js';
+import { ACTION } from '../../src/agent/action/points.js';
 import liveLog, { wakeIn } from '../../src/agent/live_log/index.js';
 import { modeSayingsOf } from '../../src/agent/modes.js';
 import { answerPage } from '../../src/agent/page/points.js';
@@ -48,6 +49,13 @@ test('a player\'s wish in Brain mode reads from top to bottom: what was said, de
     assert.equal(modes[1].rate, undefined, 'nothing is recorded, so there is nowhere to rate it');
 });
 
+test('an answer is one line, as it is said, and not a thought before it as well', async t => {
+    const { agent, lines } = logged(t, { mode: 'native', replies: { conversation: [['Hello Steve!', []]] } });
+    await agent.handleMessage('Steve', 'hi');
+    await until(() => lines().some(line => line.type === 'said'));
+    assert.deepEqual(shown(lines()).slice(1), [['heard', 'Steve', 'hi'], ['said', null, 'Hello Steve!']]);
+});
+
 test('a call that failed, one that was refused before it began, and a failed request each say so', async t => {
     const { agent, lines } = logged(t, { mode: 'native', settings: { max_tool_calls_per_response: 1 }, replies: { conversation: [
         ['', [call('goToPlayer', { player_name: 5 }, 'a'), call('modes', {}, 'b')]], new Error('no such model')] } });
@@ -64,12 +72,22 @@ test('keys, passwords in addresses and endless texts never reach the log', async
     const { agent, sent } = logged(t, { mode: 'native', replies: { conversation: [[`the key is ${key}`, [call('searchWiki', { query: `http://me:hunter2@host/${key}` })]]] } },
         { decisions: { api_key: key } });
     const { getCommand } = await import('../../src/agent/commands/index.js');
-    t.mock.method(getCommand('!searchWiki'), 'perform', async () => `${key} `.repeat(1000));
+    t.mock.method(getCommand('!searchWiki').perform, 'structured', () => Promise.resolve(`${key} `.repeat(1000)));
     await agent.handleMessage('Steve', key);
     const all = JSON.stringify(sent);
     assert.ok(sent.some(line => line.type === 'tool' && line.status === 'ok'));
     assert.doesNotMatch(all, /sk-very|hunter2/);
     assert.ok(sent.every(line => (line.text ?? '').length <= 1501));
+});
+
+test('a mode that acts without a word is told of by its name', async t => {
+    const { agent, lines } = logged(t, { mode: 'native' });
+    const act = label => run(agent, ACTION, async () => ({ success: true }), label, async () => {});
+    await act('mode:self_defense');
+    modeSayingsOf(agent.bot.modes).tell('said', { message: 'Eating bread.' });
+    await act('mode:eating');
+    await act('action:dig');
+    assert.deepEqual(shown(lines()).slice(1), [['mode', null, 'self defense'], ['mode', null, 'Eating bread.']]);
 });
 
 test('what a mode says, a goal, a stop and a death are lines too', async t => {

@@ -270,6 +270,11 @@
         "default": true,
         "description": "Use native function calls. Turn off explicitly for legacy text commands."
     },
+    "short_tool_list": {
+        "type": "boolean",
+        "default": false,
+        "description": "Short tool list: on native tools a job is offered about 35 tools, and two more that find and run the others, in place of all of them. More than halves what the tool list costs on every request. Small models may stumble over running a tool they found. A job whose tools the Brain names gets those. See docs/short-tool-list.md."
+    },
     "use_brain_agent": {
         "type": "boolean",
         "default": false,
@@ -359,9 +364,11 @@
         "default": {
             "enabled": false,
             "default_task_model": "",
+            "fallback_model": "",
+            "check_in_model": "",
             "models": []
         },
-        "description": "Optional task model roster; entries contain id, model, optional scores, notes and pricing."
+        "description": "Optional model roster; entries contain id, model, optional scores, notes and pricing. The Brain picks one for each job, or default_task_model is used. fallback_model is asked once when another model fails or doesn't answer in time, and check_in_model answers the Brain's routine checks on a running job; both name an entry, or are empty."
     },
     "live_log": {
         "type": "boolean",
@@ -486,6 +493,36 @@
         "type": "boolean",
         "default": true,
         "description": "Trips: adds !goToXZ (a place on the map by x and z alone, ending on the ground there) and !goToXYZ, which both say how the trip may get there: on foot only, digging but placing nothing, building but digging nothing, or any. Every walk of the trip plans that way. Works with fair play on or off. See docs/trips.md."
+    },
+    "bag_changes": {
+        "type": "boolean",
+        "default": true,
+        "description": "Bag changes: under an action's result the model reads what that action changed in the bag, as in [Bag: +3 raw_iron, -1 coal], or that nothing did. See docs/tool-results.md."
+    },
+    "failure_log": {
+        "type": "boolean",
+        "default": true,
+        "description": "Failure log: counts what the bot fails at (the tool, why, and the item or block), and which failures ended a job, in bots/<name>/failures.json, for you to read with npm run failures. No model is told of it or asked. See docs/failure-log.md."
+    },
+    "owner_notes": {
+        "type": "boolean",
+        "default": true,
+        "description": "Owner's notes: .md files under bots/notes/ are part of what the bot goes by, such as a server's rules and commands, or what belongs to whom. bots/notes/<server>/ is for one server alone, bots/<name>/notes/ for one bot. See docs/brain.md."
+    },
+    "goal_keeping": {
+        "type": "boolean",
+        "default": true,
+        "description": "Goal keeping (Brain mode): the Brain can plan a goal in steps, note what it learned, and set a goal aside until something comes (a player, an item, day, night, some minutes). A goal whose items are in the bag is closed without asking a model. See docs/brain.md."
+    },
+    "brain_lookups": {
+        "type": "boolean",
+        "default": true,
+        "description": "Look-ups for the Brain (Brain mode): it can ask what the bot remembers, its places, chests and recipes before it hands out a job, instead of sending the Task to find out. See docs/brain.md."
+    },
+    "situation": {
+        "type": "boolean",
+        "default": true,
+        "description": "How things stand: with each request on native tools the model is told what is worth acting on, in a line each: a bag nearly full, little food, night about to fall, tools about to break, how far home is. See docs/brain.md."
     },
     "corridors": {
         "type": "boolean",

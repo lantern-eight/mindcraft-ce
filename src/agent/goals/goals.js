@@ -1,15 +1,20 @@
 import { randomUUID } from 'node:crypto';
+import { everythingHad } from '../library/had.js';
 
 export class checklistItem {
     constructor(description) {this.description=description;this.completed=false;}
 }
-// Each goal added, completed or removed is told as a `goal` fact ({ op, name, target, verified, error }) to
+const NOTES_KEPT=10,NOTE_LENGTH=300,DONE_READ_OUT=3;
+/** How many of an item the bot has: in its bag, worn or held in either hand. */
+export const heldCount=(bot,item)=>everythingHad(bot)?.[item]??0;
+// A goal is active, waiting (`waiting_for`, in words, since `waiting_since`) or completed. `log` holds its latest notes,
+// { at, text }. Each goal added, completed or removed is told as a `goal` fact ({ op, name, target, verified, error }) to
 // `events` (src/utils/facts.js), when there is one. A completion checked against the bag says how the check went.
 export class Goals {
     constructor({events=null}={}) {this.goals=[];this.events=events;}
     addGoal(name,goal_description='',priority=1,check_list=[],target=null) {
         const existing=this.getGoal(name);
-        const goal=existing&&existing.status!=='completed'?existing:{id:randomUUID(),name,goal_description,priority,check_list,status:'active',target};
+        const goal=existing&&existing.status!=='completed'?existing:{id:randomUUID(),name,goal_description,priority,check_list,status:'active',target,log:[]};
         if(goal!==existing) this.goals.push(goal);
         this.events?.tell('goal',{op:'add',name,target:goal.target??null});
         return goal;
@@ -27,23 +32,46 @@ export class Goals {
         try {
             if(!goal) throw new Error(`Unknown goal: ${name}`);
             if(goal.target) {
-                const held=bot?.inventory?.items().filter(i=>i.name===goal.target.item).reduce((n,i)=>n+i.count,0)||0;
-                if(held<goal.target.count) throw new Error(`Goal needs ${goal.target.count} ${goal.target.item}; inventory has ${held}`);
+                const held=heldCount(bot,goal.target.item);
+                if(!this.isFulfilled(goal,bot)) throw new Error(`Goal needs ${goal.target.count} ${goal.target.item}; inventory has ${held}`);
             }
         } catch(error) {
             this.events?.tell('goal',{op:'complete',name,target,verified:false,error:String(error?.message||error)});
             throw error;
         }
-        goal.status='completed';
+        goal.status='completed';delete goal.waiting_for;delete goal.waiting_since;
         this.events?.tell('goal',{op:'complete',name:goal.name,target,verified:target?true:null});
         return goal;
     }
+    /** Whether the bot has what a goal with an inventory target asks for. */
+    isFulfilled({target},bot) {return Boolean(target)&&heldCount(bot,target.item)>=target.count;}
+    /** Gives a goal its steps. One that was done already stays done. */
+    plan(name,steps) {
+        const goal=this.getGoal(name),done=new Set(goal.check_list.filter(i=>i.completed).map(i=>i.description));
+        goal.check_list=steps.map(step=>Object.assign(new checklistItem(step),{completed:done.has(step)}));
+    }
+    addNote(name,text) {
+        const goal=this.getGoal(name);
+        goal.log=[...(goal.log??[]),{at:Date.now(),text:String(text).trim().slice(0,NOTE_LENGTH)}].slice(-NOTES_KEPT);
+    }
+    /** Sets a goal aside until something comes. Whoever knows what that is calls resume. */
+    wait(name,waitingFor) {Object.assign(this.getGoal(name),{status:'waiting',waiting_for:waitingFor,waiting_since:Date.now()});}
+    resume(name) {const goal=this.getGoal(name);goal.status='active';delete goal.waiting_for;delete goal.waiting_since;}
+    waiting() {return this.goals.filter(g=>g.status==='waiting');}
     active() {return this.goals.filter(g=>g.status==='active');}
     listFormattedGoal(name) {
         const g=this.getGoal(name);
-        return g?`${g.name} (${g.status}, priority ${g.priority}): ${g.goal_description}\n${g.check_list.map(i=>`[${i.completed?'x':' '}] ${i.description}`).join('\n')}`:`Goal '${name}' not found.`;
+        if(!g) return `Goal '${name}' not found.`;
+        const state=g.status==='waiting'?`waiting for: ${g.waiting_for}`:g.status;
+        return [`${g.name} (${state}, priority ${g.priority}): ${g.goal_description}`,
+            ...(g.status==='completed'?[]:[...g.check_list.map(i=>`[${i.completed?'x':' '}] ${i.description}`),...(g.log??[]).map(note=>`- ${note.text}`)])].join('\n');
     }
-    listFormattedGoals() {return [...this.goals].sort((a,b)=>b.priority-a.priority).map(g=>this.listFormattedGoal(g.id)).join('\n')||'No current goals.';}
+    /** Every goal that is open, the most important first, then the latest few that are done. */
+    listFormattedGoals() {
+        const open=this.goals.filter(g=>g.status!=='completed').sort((a,b)=>b.priority-a.priority);
+        const done=this.goals.filter(g=>g.status==='completed').slice(-DONE_READ_OUT);
+        return [...open,...done].map(g=>this.listFormattedGoal(g.id)).join('\n')||'No current goals.';
+    }
     markChecklistItem(name,description,completed=true) {
         const item=this.getGoal(name)?.check_list.find(i=>i.description===description);
         if(item) {item.completed=completed;return true;}return false;
@@ -51,8 +79,9 @@ export class Goals {
     toJSON() {return structuredClone(this.goals);}
     restore(goals) {
         if(!Array.isArray(goals)) return;
+        const statusOf=g=>g.status==='completed'||(g.status==='waiting'&&typeof g.waiting_for==='string')?g.status:'active';
         this.goals=goals.filter(g=>g&&typeof g.name==='string').slice(-100).map(g=>({...g,id:g.id||randomUUID(),
-            status:g.status==='completed'?'completed':'active',priority:Number.isFinite(g.priority)?g.priority:1,
+            status:statusOf(g),log:Array.isArray(g.log)?g.log.filter(note=>typeof note?.text==='string'):[],priority:Number.isFinite(g.priority)?g.priority:1,
             target:g.target&&typeof g.target.item==='string'&&Number.isSafeInteger(g.target.count)&&g.target.count>0?g.target:null,
             check_list:Array.isArray(g.check_list)?g.check_list.filter(i=>i&&typeof i.description==='string'):[]}));
     }

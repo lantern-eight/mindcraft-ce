@@ -15,9 +15,9 @@ const DIR = 'src/agent/memory/';
 
 // What memory is built on, by folder.
 const BUILT_ON = ['src/agent/memory/', 'src/agent/perception/', 'src/agent/edition/', 'src/agent/scope/', 'src/agent/framework/', 'src/agent/body/', 'src/agent/action/', 'src/agent/turn/',
-    // What the skills ask of the modules, where memory answers for travel; and a helper the modules share: how the
-    // trip in flight may go.
-    'src/agent/library/points.js', 'src/agent/library/trip_way.js',
+    // What the skills ask of the modules, where memory answers for travel; and helpers the modules share: how the
+    // trip in flight may go, and where one place is from another, in words.
+    'src/agent/library/points.js', 'src/agent/library/trip_way.js', 'src/agent/library/where.js',
     // Where the agent asks for its saved places, which memory keeps.
     'src/agent/points.js',
     // Where the map's feed asks for chunks the bot has seen.

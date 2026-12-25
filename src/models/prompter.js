@@ -12,6 +12,8 @@ import { fileURLToPath } from 'url';
 import { selectAPI, createModel } from './_model_map.js';
 import { prepareToolTurns, sendPreparedToolRequest, supportsNativeTools, compactBuildingInspections } from './_tool_request.js';
 import { callModel } from './model_call.js';
+import { askForUsableReply, isRefusal } from './bad_reply.js';
+import { askShorterWhenTooLong } from './too_long.js';
 import { INSTRUCTIONS, SITUATION } from './points.js';
 import { run } from '../agent/framework/index.js';
 import { Facts } from '../utils/facts.js';
@@ -210,6 +212,9 @@ export class Prompter {
             }
             if (this.model_selection.default_task_model && !this.model_selection.models.some(m => m.id === this.model_selection.default_task_model && m.enabled !== false))
                 throw new Error('default_task_model must name an enabled roster entry');
+            for (const key of ['fallback_model', 'check_in_model'])
+                if (this.model_selection[key] && !this.model_selection.models.some(m => m.id === this.model_selection[key] && m.enabled !== false))
+                    throw new Error(`${key} must name an enabled roster entry`);
         }
         this.task_models = new Map();
         // What the prompter tells of its requests (src/utils/facts.js): `reply_dropped` ({ role, reason }) when a
@@ -223,6 +228,8 @@ export class Prompter {
         for (const model of [this.chat_model,this.brain_model,this.task_model,this.rp_model]) {
             this.usage.instrument(model, this.profile.model_pricing ?? settings.model_pricing);
         }
+        // Made now, so that one that can't be used is heard of at the start and not when it is needed.
+        if (this.model_selection.enabled) for (const key of ['fallback_model', 'check_in_model']) this.rosterModel(this.model_selection[key]);
         if (this.use_tools && !supportsNativeTools(this.chat_model))
             throw new Error(`Provider '${this.chat_model.constructor.prefix}' does not support native tools; select a tool-capable provider or set use_function_calling=false.`);
         if (this.use_brain && [this.brain_model,this.task_model,this.rp_model].some(model => !supportsNativeTools(model)))
@@ -264,6 +271,7 @@ export class Prompter {
         else {
             this.embedding_model = createModel({api: chat_model_profile.api});
         }
+        this.usage.instrumentEmbedding(this.embedding_model);
 
         // One chat line per bot session, whichever Andy model hits the anonymous limit.
         let andyLimitAnnounced = false;
@@ -455,12 +463,13 @@ export class Prompter {
 
     // Only experimental callers use the structured contract. Text/vision/memory callers
     // retain develop's string return value and provider behavior.
-    async handleRequest(source, messages = [], tools = [], response_format = null) {
+    // checkIn: the Brain is only asked how a running job stands, which `check_in_model` answers when one is set.
+    async handleRequest(source, messages = [], tools = [], response_format = null, { checkIn = false } = {}) {
         const templates = { brain: 'brain_agent', rp: 'rp_agent', conversation: 'conversing' };
         const key = templates[source];
         if (!key) throw new Error(`Unknown request source: ${source}`);
         const examples = this.use_tools ? {createExampleMessage: () => Promise.resolve('Use the native function interface, not inline !commands.')} : this.convo_examples;
-        const model = source === 'brain' ? this.brain_model : source === 'rp' ? this.rp_model : this.chat_model;
+        const model = source === 'brain' ? (checkIn && this.rosterModel(this.model_selection.check_in_model)) || this.brain_model : source === 'rp' ? this.rp_model : this.chat_model;
         // The tool path's examples line is the same every turn, so it stays in the system prompt.
         const layout = await this.layoutRequest(this.profile[key], messages, examples, { keep: this.use_tools ? ['$EXAMPLES'] : [], role: source });
         let prompt = layout.system;
@@ -477,9 +486,12 @@ export class Prompter {
         return await this.requestTools(messages, prompt, tools, response_format, model, source, { fresh: layout.fresh, examples });
     }
 
-    selectTaskModel(id) {
+    selectTaskModel(id) { return this.rosterModel(id) ?? this.task_model; }
+
+    /** The model of a roster entry (`model_selection`), or null with the roster off or no ID. */
+    rosterModel(id) {
         const selection = this.model_selection;
-        if (!selection.enabled || !id) return this.task_model;
+        if (!selection.enabled || !id) return null;
         const entry = selection.models?.find(m => m.id === id && m.enabled !== false);
         if (!entry) throw new Error(`Unknown or disabled task model '${id}'`);
         if (!this.task_models.has(id)) {
@@ -494,9 +506,28 @@ export class Prompter {
     // with the turn (toolCallMessage).
     // `fresh`: the parts of the prompt's template it sends in the fresh block (layoutRequest), with the stats and
     // inventory; `examples` fills them in.
+    // A model that was offered tools and gives a reply that can't be used is told so and asked again (bad_reply.js). One
+    // that fails for good, or doesn't answer in time, is stood in for once by `fallback_model`, when one is set.
     async requestTools(messages, prompt, tools = [], response_format = null, model = this.chat_model, role = 'task',
         { fresh = [], examples = null } = {}) {
         const epoch = this.cancelEpoch, roleEpoch = this.roleEpochs.get(role) || 0;
+        const cancelled = () => epoch !== this.cancelEpoch || roleEpoch !== (this.roleEpochs.get(role) || 0);
+        const send = (turns, to) => askShorterWhenTooLong(turns, shorter => this.sendToolRequest(shorter, prompt, tools, response_format, to, role,
+            { fresh, examples, cancelled }));
+        try {
+            return tools.length ? await askForUsableReply(corrections => send(corrections.length ? [...messages, ...corrections] : messages, model), cancelled)
+                : await send(messages, model);
+        } catch (error) {
+            const other = this.rosterModel(this.model_selection.fallback_model);
+            const settled = cancelled() || isRefusal(error) || String(error?.code ?? '').startsWith('budget_');
+            if (!other || other === model || settled) throw error;
+            console.warn(`The ${role} model ${model.model_name} failed (${error.message}). Asking ${this.model_selection.fallback_model} once.`);
+            return await send(messages, other);
+        }
+    }
+
+    // One native tool request, sent once.
+    async sendToolRequest(messages, prompt, tools, response_format, model, role, { fresh, examples, cancelled }) {
         await this.checkCooldown();
         // What each part of the fresh block read, for whoever watches the call (MODEL_CALL).
         const filled = {};
@@ -505,7 +536,7 @@ export class Prompter {
         // The conversation as the model is given it, before it is reshaped for one provider's API.
         const prepared = await prepareToolTurns(model, requestMessages, {nativeVision: vision.nativeVision, buildingTools: vision.buildingTools,
             maxContextImages: vision.maxContextImages, maxContextBuildingInspections: vision.maxContextBuildingInspections});
-        if (epoch !== this.cancelEpoch || roleEpoch !== (this.roleEpochs.get(role) || 0)) throw new Error('Request cancelled');
+        if (cancelled()) throw new Error('Request cancelled');
         const seconds = this.profile.request_timeout_seconds ?? settings.request_timeout_seconds ?? 120;
         if (!Number.isFinite(seconds) || seconds <= 0) throw new Error('request_timeout_seconds must be positive');
         const controller = new AbortController();
@@ -587,6 +618,8 @@ export class Prompter {
         }
         if (epoch !== this.cancelEpoch || roleEpoch !== (this.roleEpochs.get(role) || 0))
             throw new Error('Request cancelled');
+        // A provider answers a failed request with a failure reply, which describes no picture.
+        if (isFailureReply(result)) throw new Error(result);
         return withoutThinking(result);
     }
 
@@ -687,7 +720,9 @@ export class Prompter {
         await this.checkCooldown();
         let prompt = this.profile.image_analysis;
         prompt = await this.replaceStrings(prompt, messages);
-        return withoutThinking(await this.usage.run('vision', () => this.vision_model.sendVisionRequest(messages, prompt, imageBuffer)));
+        const description = await this.usage.run('vision', () => this.vision_model.sendVisionRequest(messages, prompt, imageBuffer));
+        if (isFailureReply(description)) throw new Error(description);
+        return withoutThinking(description);
     }
 
     async _saveLog(prompt, messages, generation, tag) {

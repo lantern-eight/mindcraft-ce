@@ -31,7 +31,7 @@ test('off, as it is unless switched on, no call waits', async t => {
 test('a call waits until it is run, skipped, changed or answered with words, and the model reads which', async t => {
     const { agent, state, answer, waiting, results } = paused(t, native(call('modes', {}, 'a'), call('modes', {}, 'b'), call('searchWiki', { query: 'iron' }, 'c'), call('modes', {}, 'd')));
     const { getCommand } = await import('../../src/agent/commands/index.js');
-    t.mock.method(getCommand('!searchWiki'), 'perform', async (_agent, query) => `About ${query}.`);
+    t.mock.method(getCommand('!searchWiki').perform, 'structured', (_agent, query) => Promise.resolve(`About ${query}.`));
     state();
     const turn = agent.handleMessage('Steve', 'look');
     const first = await waiting();

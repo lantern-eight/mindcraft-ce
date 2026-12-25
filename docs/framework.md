@@ -76,8 +76,9 @@ in, and the kernel undoes it, newest first, when the stretch ends.
 
 **Facts, for what a module only needs to hear of.** Some parts of the agent tell what happened in them, where
 it happens, on an emitter of their own (`src/utils/facts.js`), which a module hears through `listen`: the
-agent system's `agent.agentSystem.events` (a directive started or ended, work stopped from outside the Brain, a
-Brain tool's or a Task tool's result, a goal, a model reply not used), the prompter's `agent.prompter.events`
+agent system's `agent.agentSystem.events` (a directive started or ended, work stopped from outside the Brain or
+ended for getting nowhere, a Brain tool's or a Task tool's result, a goal, a model reply not used), the
+prompter's `agent.prompter.events`
 (a conversation reply overtaken by a newer message), the history's `agent.history.events` (the memory summary
 rewritten) and the modes' `modeSayingsOf(bot.modes)` from `src/agent/modes.js` (what a mode says). A fact
 changes nothing, and a listener that throws never reaches the code that told it. Each emitter's comment lists
@@ -285,7 +286,7 @@ ctx.register(MODES, { name: 'tidying', description: 'Tidies when idle.', interru
 | `COMMANDS` | `src/agent/commands/points.js` | `action: true` for a command that makes the bot do something (`asAction`, `src/agent/action/as_action.js`, makes its `perform` one of the bot's actions, with a `timeout` in minutes if it should have one). `replace: true` to take a name over from the command that has it. `withhold: true` takes the command of that name away from the agent (only its `name` is read); any number of modules may withhold one name, and a withhold wins over a command added over it |
 | `MODES` | `src/agent/tick/points.js` | `before` or `after` names the mode it goes next to; the list's order is the modes' priority, tried from the top at every tick. `replace: true` to take a name over from the mode that has it, and its place when none is given |
 | `PAGE_REQUESTS` | `src/agent/page/points.js` | None. `answer(agent, args)` answers data for the page, or throws why not |
-| `BRAIN_TOOLS` | `src/agent/agents/points.js` | None. `perform(agent, args, { source })` answers the words the Brain goes on from |
+| `BRAIN_TOOLS` | `src/agent/agents/points.js` | None. `perform(agent, args, { source, step })` answers the words the Brain goes on from |
 
 - **A module's entries are its own.** They leave the list when the module is taken off the agent, and what one
   had replaced is back.
@@ -315,6 +316,7 @@ THE TURN: a message comes in, and the model answers it
   a message comes in           MESSAGE   answer                agent.receiveMessage, agent.handleMessage
   the agent takes its turn     TURN      turn                  agent.answerMessage, agent.runUserCommand
   the model is asked           COMMANDS, BRAIN_TOOLS           the commands it is told of, and may call
+    of all the tools           TOOL_OFFER                      which ones a job is offered
     what it is told            INSTRUCTIONS, SITUATION         the prompter: standing, and for this request
     the request goes out       MODEL_CALL record               prompter.requestTools, the usage meter
     its answer is counted      MODEL_USAGE count               the usage meter
@@ -356,7 +358,7 @@ THE LIFE: the bot's own moments
 | `src/agent/turn/points.js` | Pipelines `MESSAGE` (band `answer`), `TURN` (`turn`), `REPLY` (`words`) and `RESULT` (`news`, `notes`, `hint`); the slot `ASKER` |
 | `src/agent/points.js` | The slot `SAVED_PLACES`: where the places saved by name are kept (`!rememberHere`, the bot's last death), asked by the commands, the history and the agent system. World memory answers; with no answer, the agent's own bank |
 | `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER`: what runs the code the model writes, with Mindcraft-CE's `compile()` contract |
-| `src/agent/commands/points.js` | The registry `COMMANDS`; the pipeline `TOOL_CALL` (bands `review`, `record`): each call a model makes of a tool, until its result |
+| `src/agent/commands/points.js` | The registry `COMMANDS`; the slot `TOOL_OFFER`: which tools a job is offered on native tools, and what a call to one of the module's own stands for; the pipeline `TOOL_CALL` (bands `review`, `record`): each call a model makes of a tool, until its result |
 | `src/agent/page/points.js` | The registry `PAGE_REQUESTS`: what the MindServer page may ask of the bot |
 | `src/agent/training/points.js` | The slot `RATE_CALL`: rates a tool call in the run being recorded, asked by the live log |
 | `src/agent/agents/points.js` | The registry `BRAIN_TOOLS`: the tools the Brain has; the slot `AFTER_DEATH`: what to do about a death, told to whoever decides what comes next |
@@ -373,6 +375,7 @@ THE LIFE: the bot's own moments
 | `src/agent/memory/points.js` | Slots: `WORLD_MEMORY`, world memory's handle, and what it asks the other modules: `WAY_PRICE`, `GIVEN_UP`, `BLOCK_OWNER`, `PLACEMENT_KIND`, `FIELD_OWNERS`, `CHEST_OWNERS` |
 | `src/agent/neighbor/points.js` | The slot `PROTECTOR`: good-neighbor rules' say over whose blocks the bot may break, and in what words it refuses. Farming asks it and adds to it; collecting asks it why a block was left alone (`library/left_alone.js`) |
 | `src/agent/storage/points.js` | Slots `STORER`, `FETCHER` |
+| `src/agent/budget/points.js` | The slot `BUDGET_VOICE`: who says that a usage limit was reached, asked where a refused request would be told |
 | `src/models/points.js` | What the agent asks of models, each a pipeline: `INSTRUCTIONS` (bands `notes`, `character`), the standing instructions of a request, for each role; `SITUATION` (`memory`, `facts`), lines on how things stand, sent after the conversation for one request alone; `MODEL_CALL` (band `record`), each request a model is sent (the prompter's tool requests and every plain completion), until its answer; `MODEL_USAGE` (`count`), what the usage meter counts of each answer, inside the request it belongs to; `DECISION` (`record`), each typed decision asked of the decision service |
 
 Each point's own file says what it is handed, what it answers, and what each band decides.
