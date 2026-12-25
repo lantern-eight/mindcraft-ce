@@ -14,6 +14,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **The model reads what each action changed in the bag.** Under an action's result it finds a line such as
   `[Bag: +3 raw_iron, -1 coal]`, or that nothing changed when the action failed or was meant to bring something.
   `bag_changes: false` leaves it out ([docs](docs/tool-results.md)).
+- **See what your bots fail at.** Failures are counted by tool, reason and item in a file on your own disk, and
+  `npm run failures` ranks them over all your bots, what ended the most jobs first. No model is told of it or asked.
+  `failure_log: false` keeps no count ([docs](docs/failure-log.md)).
 - **The bot can look up what an item is good for.** `!getItemUses("coal")` answers what it is crafted into, what a
   furnace makes of it and how much it smelts as fuel, from the recipes of the game in play.
 

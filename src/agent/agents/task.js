@@ -20,8 +20,8 @@ const controls = [
 ];
 
 export class TaskAgent {
-    // events: where the Task tells how each tool call ended (`tool_end`) and of a reply it did not use
-    // (`reply_dropped`): the agent system's (system.js).
+    // events: where the Task tells how each tool call ended (`tool_end`), of a reply it did not use
+    // (`reply_dropped`) and of work it ended for getting nowhere (`stalled`): the agent system's (system.js).
     constructor(agent, messageQueue, {events=null}={}) {
         this.agent=agent;this.messageQueue=messageQueue;this.events=events;this.is_running=false;this.cancelJob=false;
         this.currentTaskDescription=null;this.currentStep=0;this.allowedTools=null;this.lastResults=[];
@@ -164,6 +164,7 @@ export class TaskAgent {
                 await this.agent.history?.save();
                 if(handoff) return {...handoff,steps:step,usedTool,progressed:attemptProgressed};
                 if(stalled) {
+                    this.events?.tell('stalled',{kind:stallKind||'stalled',blocker:stallGuard.lastFailure});
                     const message=stallKind==='no_progress'
                         ?"I'm not making progress with this approach. Could you give me a smaller next step?"
                         :"I'm stuck repeating the same step without making progress. Could you give me a smaller next step?";

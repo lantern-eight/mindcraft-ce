@@ -76,8 +76,9 @@ in, and the kernel undoes it, newest first, when the stretch ends.
 
 **Facts, for what a module only needs to hear of.** Some parts of the agent tell what happened in them, where
 it happens, on an emitter of their own (`src/utils/facts.js`), which a module hears through `listen`: the
-agent system's `agent.agentSystem.events` (a directive started or ended, work stopped from outside the Brain, a
-Brain tool's or a Task tool's result, a goal, a model reply not used), the prompter's `agent.prompter.events`
+agent system's `agent.agentSystem.events` (a directive started or ended, work stopped from outside the Brain or
+ended for getting nowhere, a Brain tool's or a Task tool's result, a goal, a model reply not used), the
+prompter's `agent.prompter.events`
 (a conversation reply overtaken by a newer message), the history's `agent.history.events` (the memory summary
 rewritten) and the modes' `modeSayingsOf(bot.modes)` from `src/agent/modes.js` (what a mode says). A fact
 changes nothing, and a listener that throws never reaches the code that told it. Each emitter's comment lists
