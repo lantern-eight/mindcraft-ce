@@ -71,6 +71,21 @@ try {
         return drawn;
     });
 
+    await step('blocks Bedrock\'s table to Java\'s leaves out are drawn as they stand', async () => {
+        // Scaffolding was not drawn there, and a wall of a newer stone had arms on every side.
+        const scaffolding = at(7, 0, -4), old = at(7, 0, 0), newer = at(7, 0, 3);
+        await cmd(`setblock ${xyz(scaffolding)} scaffolding`);
+        await cmd(`setblock ${xyz(old)} cobblestone_wall`);
+        await waitFor(() => page.blockAt(old).name === 'cobblestone_wall', 5000, () => 'the wall on the page');
+        const faces = { scaffolding: page.facesAt(scaffolding), cobblestone_wall: page.facesAt(old) };
+        assert.ok(faces.scaffolding > 0, 'nothing is drawn for scaffolding');
+        if (!bot.registry.blocksByName.calcite_wall) return faces; // a game version before it
+        await cmd(`setblock ${xyz(newer)} calcite_wall`);
+        await waitFor(() => page.blockAt(newer).name === 'calcite_wall', 5000, () => 'the newer wall on the page');
+        assert.equal(page.facesAt(newer), faces.cobblestone_wall, 'a wall that stands alone is a post, whatever it is of');
+        return { ...faces, calcite_wall: page.facesAt(newer) };
+    });
+
     await step('it looks from where the bot stands and turns with it', async () => {
         assert.ok(Math.hypot(page.at().pos.x - bot.entity.position.x, page.at().pos.z - bot.entity.position.z) < 0.1);
         await bot.look(1, 0.3, true);

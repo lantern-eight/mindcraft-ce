@@ -33,7 +33,8 @@ A Bedrock world is drawn with the Java blocks that look like Bedrock's.
 - **Things on the ground, and a few newer mobs** (a frostbite, a warden, an armadillo), which are magenta boxes.
 - **Banners, heads, decorated pots, conduits, copper golem statues and the End's portals,** which the game draws in
   its own code and which have no model to draw. Chests and shulker boxes, drawn the same way there, are shown, always
-  shut.
+  shut. On the versions prismarine-viewer has blocks for itself, such as 1.21.4, they are missing too, and so they are
+  on a newer one drawn with 1.21.4's blocks for want of a network.
 - **Water in a block that stands in it,** such as a waterlogged stair or kelp.
 - On Bedrock Edition, a double chest is two single ones, and every bed is the same color.
 - Land more than six chunks away.
@@ -47,7 +48,7 @@ A Bedrock world is drawn with the Java blocks that look like Bedrock's.
 | `block_assets.js`, `atlas.js`, `built_in_shapes.js` | What is made of a client's files: one picture of all textures, and each block's model |
 | `drawn_world.js` | The bot's world as the page is told of it: blocks by name and state, in Java's terms on both editions |
 | `view_server.js`, `mob_models.js` | The page's server, and what each open page is sent |
-| `page_code.js`, `page/` | The page and its worker, put together from prismarine-viewer's source when the view opens |
+| `page_code.js`, `page/` | The page and its meshing worker, put together from prismarine-viewer's source when the view opens |
 
 [prismarine-viewer](https://github.com/PrismarineJS/prismarine-viewer) does the drawing. The page needs no game data:
 the bot's side reads the chunks and tells the page what each block looks like. So a new game version needs nothing done
