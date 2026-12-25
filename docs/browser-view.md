@@ -20,9 +20,9 @@ It works on Java and Bedrock Edition, with fair play on or off.
 ## The First Time on a Game Version
 
 The blocks' models and textures belong to Mojang and don't come with this repository. For a version
-prismarine-viewer has none for (every one after 1.21.4, and some before), they are taken from that version's Minecraft client, which is
-downloaded from Mojang once, about 40 MB, and checked against Mojang's checksum. What is made of it is kept in
-`server_data/browser_view/`, and the client is not. Without a network the view opens all the same, with 1.21.4's blocks
+prismarine-viewer has none for (every one after 1.21.4, and some before), they are taken from that version's
+Minecraft client, which is downloaded from Mojang once, about 40 MB, and checked against Mojang's checksum. What is
+made of it is kept in `server_data/browser_view/`, and the client is not. Without a network the view opens all the same, with 1.21.4's blocks
 and a "missing" picture for newer ones, and the bot's log says so.
 
 A Bedrock world is drawn with the Java blocks that look like Bedrock's.
