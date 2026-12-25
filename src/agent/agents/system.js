@@ -56,13 +56,14 @@ export class AgentSystem {
         this.failedJobs=new FailedJobs(agent,near);
         this.deaths=new Deaths(what=>{this.wakeAfterDeath(what).catch(error=>console.warn('After a death:',error.message));},{now});
     }
-    cancelTask() {
+    /** Ends the work in hand. `outcome`: what the job that ends is told as, `stopped` or `died`. */
+    cancelTask(outcome='stopped') {
         // What was stopped: the directive, or the conversation the Task was having.
         const what=this.currentDirective?.objective??(this.task?.is_running?'conversation':null);
         if(what) this.events.tell('interrupt',{what});
         this.generation++;this.task.cancelTask();this.queue.clear();clearTimeout(this.wakeTimer);this.wakeTimer=null;
         this.agent.prompter?.cancelPending?.();this.pendingWake=null;
-        if(this.currentDirective) this.lastDirective={...this.currentDirective,outcome:'stopped'};
+        if(this.currentDirective) this.lastDirective={...this.currentDirective,outcome};
         this.setDirective(null);
     }
     /** A player has stopped the work: it ends, and stays stopped until someone asks for something. */
@@ -72,8 +73,7 @@ export class AgentSystem {
         const {currentDirective,task}=this;
         const answering=task?.is_running&&!['system',this.agent.name].includes(task.source);
         const cut=currentDirective??(answering?{source:task.source}:null);
-        this.cancelTask();
-        if(currentDirective) this.lastDirective.outcome='died';
+        this.cancelTask('died');
         this.deaths.died(cut);
     }
     async recordDeath(note) {this.deaths.note(note);await this.recordWorldEvent(note);}

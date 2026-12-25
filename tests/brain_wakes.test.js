@@ -288,3 +288,15 @@ test('a restart or a cleared chat ends the work in hand and leaves the goals to 
         t.mock.timers.reset();
     }
 });
+
+test('a job a death ended is told as that, not as stopped', async t => {
+    for (const [outcome, end] of [['died', ({ die }) => die()], ['stopped', ({ system }) => system.handleMessage('Player', 'stop')]]) {
+        const work = setup(t), told = [];
+        work.system.events.on('directive', ({ previous, last }) => { if (previous) told.push(last.outcome); });
+        await work.system.startDirective({ objective: 'Mine three diamonds' }, 'Player');
+        await end(work);
+        assert.deepEqual(told, [outcome]);
+        assert.equal(work.system.lastDirective.outcome, outcome);
+        t.mock.timers.reset();
+    }
+});
