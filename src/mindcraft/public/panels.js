@@ -5,7 +5,7 @@
 // `toggleIcon`) and its socket. The page calls two functions of it: `panelSections`, for the sections' places on a
 // card as it is drawn, and `startPanels`, once, when its own script has run. From then on each section fills itself
 // in from what the MindServer sends.
-/* global esc, pretty, agentEl, toggleIcon, socket, mapBox, loadMap, startMaps, startSetup */
+/* global esc, pretty, agentEl, toggleIcon, socket, mapBox, loadMap, startMaps, startRoutes, startSetup */
 
 // Which sections are open, by section and agent. A card that is drawn again keeps them.
 const panelOpen = Object.create(null);
@@ -363,5 +363,6 @@ function startPanels() {
     });
     socket.on('bot-log', onBotLine);
     startMaps();
+    startRoutes();
     startSetup();
 }

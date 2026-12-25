@@ -33,6 +33,7 @@ body:not(.one-bot) a.agent-name::after { content: ' ›'; color: var(--faint); f
     .one-bot .agent > .agent-head, .one-bot .agent > .message-row, .one-bot .agent > .held { grid-column: 1 / -1; }
     .one-bot .agent > .held { grid-row: 2; }
     .one-bot .agent > .agent-body { grid-row: var(--first); }
+    .one-bot .section:has(> [data-part="map"]) { grid-row: calc(var(--first) + 1); } /* where it is comes before what it has */
     .one-bot .agent > .message-row { grid-row: 16; position: sticky; bottom: 46px; z-index: 5; background: var(--panel); border-radius: 0 0 var(--radius) var(--radius); }
     .one-bot .section:has(> [data-part="log"]) { grid-column: 2; grid-row: var(--first) / 16; position: sticky; top: 8px; }
     .one-bot .section:has(> [data-part="log"]) .log { max-height: none; height: var(--tall); }

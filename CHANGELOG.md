@@ -11,8 +11,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Added
 
+- **The way a bot means to go, on its map.** The Map section shows the route the bot has planned and where it ends, and
+  says how far that is and what it will dig and place on the way.
 - **A page for each bot.** Click a bot's name on the MindServer page to see it alone over the whole window, with its
-  inventory, goals, usage, activity and history open side by side. It has a link of its own to keep or open in a second window.
+  map, inventory, goals, usage, activity and history open side by side. It has a link of its own to keep or open in a second window.
 - **Goals on the MindServer page.** Each bot's card lists its goals with how they stand and how much of a target it has.
   The new [MindServer page guide](docs/mindserver-page.md) says what a card shows.
 - **A live log of what each bot does.** The Activity section of its card shows every tool its models call, with what

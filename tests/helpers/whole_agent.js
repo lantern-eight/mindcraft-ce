@@ -30,7 +30,8 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
  * @returns {Promise<object>} `name`; `log`, all the two processes have printed (the script's own output
  *   carries it too, each line marked `[agent]`); `heard`, what the agent has said, each trimmed; `state`, the
  *   agent's last state from the MindServer (null before the first); `onState(fn)`, called with each state as
- *   it arrives; `tell(from, message)`, which says something to the agent as that player; `stop()`
+ *   it arrives; `tell(from, message)`, which says something to the agent as that player; `ask(event, ...args)`, a
+ *   question of the page's about it; `stop()`
  */
 export async function startAgent({ profile, ...options }) {
     const [agent] = await startAgents({ profiles: [profile], ...options });
@@ -80,6 +81,8 @@ export async function startAgents({ profiles, settings, dir, spawnMs = 60000 }) 
         onState(fn) { watchers.get(name).push(fn); },
         tell(from, message) { socket.emit('send-message', name, { from, message }); },
         leave() { socket.emit('stop-agent', name); },
+        /** Asks the MindServer about this agent as the page does (`ask-bot`, `run-command`, ...), and resolves with the answer. */
+        ask(event, ...args) { return new Promise(resolve => socket.emit(event, name, ...args, resolve)); },
         /** Asks the MindServer to shut down, which takes the agent out of the world, and ends the processes. */
         async stop() {
             if (socket) {
