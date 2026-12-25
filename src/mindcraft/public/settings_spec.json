@@ -497,6 +497,11 @@
         ],
         "description": "What kind of bot this is. companion = a player with a life of its own, who gets to know people, keeps a diary and has ideas when idle; helper = does what it is asked, at once and in few words, and starts nothing by itself; empty = neither, as in Mindcraft-CE. A profile's agent_mode wins. See docs/companions.md."
     },
+    "addressing": {
+        "type": "boolean",
+        "default": true,
+        "description": "Addressing: whom a line of open chat is for. Talk between other players is overheard and not answered, and with several bots the one that is called, was just talked with or stands nearest answers. Off: every line is taken as said to the bot, and none with other bots about. See docs/companions.md."
+    },
     "corridors": {
         "type": "boolean",
         "default": true,

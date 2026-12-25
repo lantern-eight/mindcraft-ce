@@ -303,6 +303,7 @@ code that runs the point.
 
 ```text
 THE TURN: a message comes in, and the model answers it
+  a line of open chat          OPEN_CHAT                       the agent's chat listener
   a message comes in           MESSAGE   answer                agent.receiveMessage, agent.handleMessage
   the agent takes its turn     TURN      turn                  agent.answerMessage, agent.runUserCommand
   the model is asked           COMMANDS, BRAIN_TOOLS           the commands it is told of, and may call
@@ -343,7 +344,7 @@ THE LIFE: the bot's own moments
 
 | Where | What is there |
 |---|---|
-| `src/agent/turn/points.js` | Pipelines `MESSAGE` (band `answer`), `TURN` (`turn`), `REPLY` (`words`) and `RESULT` (`news`, `notes`, `hint`); the slot `ASKER` |
+| `src/agent/turn/points.js` | Pipelines `MESSAGE` (band `answer`), `TURN` (`turn`), `REPLY` (`words`) and `RESULT` (`news`, `notes`, `hint`); the slots `OPEN_CHAT`, whether a line of open chat is for this bot, and `ASKER` |
 | `src/agent/points.js` | The slot `SAVED_PLACES`: where the places saved by name are kept (`!rememberHere`, the bot's last death), asked by the commands, the history and the agent system. World memory answers; with no answer, the agent's own bank |
 | `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER`: what runs the code the model writes, with Mindcraft-CE's `compile()` contract |
 | `src/agent/commands/points.js` | The registry `COMMANDS` |

@@ -25,6 +25,8 @@ import { pushPositionIfMoved } from './topography/service.js';
 import { Feed } from './topography/feed.js';
 import { chunkSourceFor } from './topography/chunk_source.js';
 import { savedPlacesOf } from './points.js';
+import { ask } from './framework/index.js';
+import { OPEN_CHAT } from './turn/points.js';
 import { offerMessage, sayReply, takeTurn } from './turn/message.js';
 import { editionOf } from './edition/index.js';
 
@@ -227,8 +229,10 @@ export class Agent {
         this.bot.on('chat', (username, message, translate) => {
             // output of another player's command, like "[steve: Set the time to 1000]", looks like chat from them
             if (translate === 'chat.type.admin') return;
-            if (serverProxy.getNumOtherAgents() > 0) return;
-            // only respond to open chat messages when there are no other agents
+            // Fork hook (docs/core-hooks.md, 170): a module may tell whom the line is for. With none to ask, the bot
+            // only responds to open chat when there are no other agents.
+            const isForMe = ask(this, OPEN_CHAT);
+            if (isForMe ? !isForMe(username, message) : serverProxy.getNumOtherAgents() > 0) return;
             void respondFunc(username, message).catch(error => console.error('Error handling message:', error));
         });
 

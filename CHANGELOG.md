@@ -25,6 +25,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - **The Brain's replies are no longer reworded by a second model.** It knows who the bot is and speaks in its voice, so a
   reply takes one request instead of two. `use_rp_agent: true` brings the rewording back.
+- **A bot knows when it is spoken to.** Talk between other players is overheard and left alone, and with several bots open
+  chat works: the bot that is called, was just talked with or stands nearest to you answers. Before, a bot answered every
+  line, and with a second bot about only whispers. `addressing: false` brings that back.
 
 ### Fixed
 
