@@ -77,6 +77,10 @@ license. The ones this fork's additions lean on most:
 | [espree](https://github.com/eslint/js) (ESLint) | Parsing model-written code to put a stop check in its loops (`src/agent/loop_guard.js`). Installed with ESLint, which lints that code | BSD-2-Clause |
 | [node-canvas](https://github.com/Automattic/node-canvas) | Drawing the routing head-to-head's route maps (`tests/live/route_map.js`). Inherited from Mindcraft-CE, which draws its vision camera with it | MIT |
 | [three.js](https://github.com/mrdoob/three.js) | The 3D view of the route maps' pages. Inherited from Mindcraft-CE; each page the route maps write carries a copy of it and of its OrbitControls, with their MIT notice | MIT |
+| [prismarine-viewer](https://github.com/PrismarineJS/prismarine-viewer) (PrismarineJS) | Drawing the browser view of the bot (`src/agent/browser_view/`): its mesher, its mobs and its block models. Inherited from Mindcraft-CE, which draws its vision camera with it. An optional install, as are the next three | MIT |
+| [esbuild](https://github.com/evanw/esbuild) | Putting the browser view's page together from prismarine-viewer's source | MIT |
+| [fflate](https://github.com/101arrowz/fflate) | Reading the block models and textures out of a Minecraft client | MIT |
+| [events](https://github.com/browserify/events) | Node's events in the browser view's page, for prismarine-viewer | MIT |
 
 Until npm releases support the newest game version, mineflayer and some PrismarineJS libraries are installed
 from forks under [`lantern-eight`](https://github.com/lantern-eight), listed in
@@ -390,6 +394,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/death_recovery/` (all files)
 - `src/agent/training/` (all files)
 - `src/agent/vision/index.js` and `src/agent/vision/points.js` (the rest of `src/agent/vision/` is MIT, `commands.js` holding Mindcraft-CE's `!lookAtPlayer` and `!lookAtPosition` moved there from `src/agent/commands/actions.js`)
+- `src/agent/browser_view/` (all files)
 - `src/agent/self_prompting/` (all files but `commands.js`, Mindcraft-CE's `!goal` and `!endGoal` moved there from `src/agent/commands/actions.js`, which is MIT)
 - `src/agent/tick_reflexes/` (all files but `reflexes.js`, Mindcraft-CE's file of that name moved there from `src/agent/`, which is MIT), `src/utils/bot_watches.js`
 - `src/agent/corridor/` (all files)
@@ -440,7 +445,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/restrict_to_inventory_setting.test.js`, `tests/run_command_replies.test.js`, `tests/server_refused.test.js`,
   `tests/sessions_set_aside_kept.test.js`, `tests/settings_defaults.test.js`, `tests/skill_docs_internal_helpers.test.js`, `tests/slow_core.test.js`,
   `tests/smelt_furnace_in_use.test.js`, `tests/smelt_furnace_placement.test.js`, `tests/step_repeat.test.js`, `tests/tick_reflexes_keys_away.test.js`,
-  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/situation/` (all files), `tests/brain_lookups/` (all files), `tests/goal_keeping/` (all files), `tests/owner_notes/` (all files), `tests/nights/` (all files), `tests/death_recovery/` (all files), `tests/walk_limits_lint.test.js`,
+  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/situation/` (all files), `tests/brain_lookups/` (all files), `tests/goal_keeping/` (all files), `tests/owner_notes/` (all files), `tests/nights/` (all files), `tests/death_recovery/` (all files), `tests/browser_view/*.test.js`, `tests/walk_limits_lint.test.js`,
   `tests/speech.test.js`,
   `tests/window_late_close.test.js`, `tests/window_open_wait.test.js`, `tests/defend_self_chase.test.js`, `tests/fleet_absent_machines.test.js`, `tests/item_uses.test.js`,
   `tests/search_wiki.test.js`, `tests/code_agent_retry.test.js`, `tests/model_prompt_points.test.js`,
@@ -453,13 +458,13 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/helpers/seeded_land.js`, `tests/helpers/cartography_service.js`, `tests/helpers/cartography_client.js`,
   `tests/helpers/loaded_feed.js`, `tests/helpers/bedrock_server.js`, `tests/helpers/test_servers.js`, `tests/helpers/fleet_plan.js`, `tests/helpers/cave_routes.js`, `tests/helpers/route_map/` (all files),
   `tests/helpers/round_check.js`, `tests/helpers/route_results.js`, `tests/helpers/release_baseline.js`, `tests/helpers/release_records.js`, `tests/release_records.test.js`, `tests/helpers/command_watch.js`, `tests/helpers/console_questions.js`, `tests/console_questions.test.js`, `tests/helpers/gym_report.js`, `tests/helpers/whole_agent.js`, `tests/helpers/slots.js`, `tests/helpers/modes.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js`, `tests/helpers/wiring_trace_preload.mjs`,
-  `tests/helpers/viewer_packages.js`, `tests/helpers/tick_reflexes.js`, `tests/helpers/turn.js`,
+  `tests/helpers/viewer_packages.js`, `tests/helpers/small_client.js`, `tests/helpers/view_page.js`, `tests/helpers/tick_reflexes.js`, `tests/helpers/turn.js`,
   `tests/helpers/fair_play_at_start.js`, `tests/helpers/ice_watch.js`, `tests/helpers/landed_bot.js`, `tests/helpers/slow_core.js`,
   `tests/helpers/step_repeat.js`, `tests/helpers/legs.js`, `tests/helpers/talking_agents.js`, `tests/helpers/vision.js`,
   `tests/helpers/model_stub.js`,
   `tests/helpers/panels.js`, `tests/helpers/page_server.js`, `tests/helpers/brain_at_work.js`
 - `tests/run.js`
-- `tests/live/fairplay_*.js`, `tests/live/prompt_cache_check.js`, `tests/live/memory_scenarios.js`, `tests/live/navigator_scenarios.js`,
+- `tests/live/fairplay_*.js`, `tests/live/browser_view_scenarios.js`, `tests/live/prompt_cache_check.js`, `tests/live/memory_scenarios.js`, `tests/live/navigator_scenarios.js`,
   `tests/live/storage_scenarios.js`, `tests/live/stow_scenarios.js`, `tests/live/storage_agent_scenarios.js`, `tests/live/farming_scenarios.js`, `tests/live/travel_scenarios.js`, `tests/live/turning_scenarios.js`,
   `tests/live/legs_scenarios.js`, `tests/live/sprint_probe.js`, `tests/live/hazard_scenarios.js`, `tests/live/villager_scenarios.js`, `tests/live/smoke_scenarios.js`, `tests/live/skills_scenarios.js`, `tests/live/look_first_scenarios.js`, `tests/live/crafting_scenarios.js`, `tests/live/neighbor_scenarios.js`, `tests/live/narrow_view_scenarios.js`, `tests/live/threat_scenarios.js`, `tests/live/mob_scenarios.js`, `tests/live/danger_scenarios.js`, `tests/live/combat_scenarios.js`, `tests/live/explore_scenarios.js`, `tests/live/fight_arena.js`, `tests/live/arena_meter.js`, `tests/live/routing_head_to_head.js`, `tests/live/routing_model.js`, `tests/live/routing_meter.js`, `tests/live/routing_scout.js`, `tests/live/cave_scout.js`, `tests/live/fleet.js`, `tests/live/fleet.example.json`, `tests/live/routing_replay.js`, `tests/live/route_map.js`, `tests/live/live_suites.js`, `tests/live/stage.js`, `tests/live/smelting_scenarios.js`, `tests/live/survival_scenarios.js`, `tests/live/bedrock_*.js`,
   `tests/live/wiring_trace.js`,

@@ -25,6 +25,8 @@ These docs are published at [docs.mindcraft-ce.com/mindcraft-ce/](https://docs.m
 - [The failure log](failure-log.md): what your bots fail at most.
 - [Native vision](native-vision.md), [building with block states](block-state-tools.md) and [walking](walking-tool.md): opt-in observation and building tools.
 - [Cartography](cartography.md) and [prompt caching](prompt-caching.md): optional map routing and request caching. [The short tool list](short-tool-list.md) makes each request cheaper.
+- [The browser view](browser-view.md): a page that shows you what the bot sees.
+- [Cartography](cartography.md) and [prompt caching](prompt-caching.md): optional map routing and request caching.
 - [Online servers, MindServer and Docker](running.md), and [the MindServer page](mindserver-page.md): what it shows and what it can do.
 - [Andy models](andy.md): open models built for Minecraft, to run locally.
 - [The framework](framework.md): for contributors, how a module (fair play, world memory, the reflexes, the chores, one of your own) attaches to an agent.

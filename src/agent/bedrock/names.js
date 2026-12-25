@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 
 // "minecraft:wooden_door[open_bit=1,upper_block_bit=0]" -> { name: 'wooden_door', props: { open_bit: '1', ... } }
-function parseState(text) {
+export function parseState(text) {
     const match = /^(?:minecraft:)?([^[]+)(?:\[(.*)\])?$/.exec(text);
     if (!match) return null;
     const props = {};
@@ -34,7 +34,7 @@ function parseState(text) {
 // One way to write a block state, whatever order its properties come in: Bedrock's table lists them
 // sorted by name. Flags are kept as 1 and 0, as Bedrock writes them.
 const valueText = value => (typeof value === 'boolean' ? (value ? '1' : '0') : String(value));
-const stateKey = (name, props) => `${name}[${Object.keys(props).sort().map(key => `${key}=${valueText(props[key])}`).join(',')}]`;
+export const stateKey = (name, props) => `${name}[${Object.keys(props).sort().map(key => `${key}=${valueText(props[key])}`).join(',')}]`;
 
 /**
  * The translation for `translateNamesWith` (edition/java_names.js), built from a table of Bedrock states to
@@ -76,10 +76,20 @@ export function bedrockToJava(table) {
 }
 
 /**
+ * The game data's table from every state of a Bedrock version's blocks to the Java state it stands for, or null when
+ * the installed game data has none. minecraft-data points each Bedrock version at the newest table it has.
+ * @param {string} version
+ * @returns {Object<string, string>|null} Bedrock state -> Java state, both written "minecraft:name[a=1,b=x]"
+ */
+export function blocksInJava(version) {
+    return require('minecraft-data/data.js').bedrock?.[version]?.blocksB2J ?? null;
+}
+
+/**
  * The translation for a Bedrock version's game data, or null when the installed game data has no table
- * for it. The table comes with minecraft-data, which points each Bedrock version at the newest table it has.
+ * for it.
  */
 export function bedrockNamesFor(version) {
-    const table = require('minecraft-data/data.js').bedrock?.[version]?.blocksB2J;
+    const table = blocksInJava(version);
     return table ? bedrockToJava(table) : null;
 }

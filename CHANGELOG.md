@@ -135,8 +135,6 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   job, nothing asked it again. It is now told again, a few times over some minutes.
 - **A Brain whose reply came back to stopped work is not refused from then on.** The reply's tool calls stayed
   unanswered in its conversation, which providers refuse, at every request.
-- **A death while a Brain on Claude is at work no longer silences it.** The note of the death came between a call of the
-  Brain's and its result, which Claude refuses, at every request from then on.
 - **A routine check that failed is no longer told to the player,** who heard "I'm having trouble" every minute while the
   model's host was down.
 - **A picture the vision model could not be asked about is told as a failed look.** The provider's "My brain
@@ -148,6 +146,23 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   `!allowBreak`, and typed on the page it was no command. `!allowBreak`, `!allowHunt` and `!protectedAreas` work there
   now. What belongs to one player (a big box, a block built for someone, marking an area) asks for your name in the
   username box.
+## [3.5.0] - 2026-12-25
+
+The page that shows what the bot sees works on the versions this fork plays, on Java and Bedrock Edition. A Bedrock bot
+that goes to the Nether or comes back stands on the ground, a failed craft no longer spoils the ones after it, and a
+Brain on Claude goes on after the bot dies in the middle of what it asked for.
+
+### Fixed
+
+- **The page that shows what the bot sees works on the versions this fork plays,** with `render_bot_view` on: Java 26.4
+  and 26.3, where its frame stayed empty, and Bedrock Edition. It draws every block of the version played, stairs, what
+  lies under y=0, chests and shulker boxes included, and shows the bot at once, not when it first moves. The first time
+  on a version it fetches that version's client from Mojang, about 40 MB, for the blocks' models and textures
+  ([how](docs/browser-view.md)).
+- **A view that can't start no longer ends the agent.** Its port being taken did. The page's eye button says why.
+- **A Brain on Claude is no longer locked out when the bot dies as it carries out the Brain's calls.** The note of the
+  death was written between a call and its result, and Anthropic's API refused every request after that. It goes before
+  the call now.
 - **On Bedrock Edition, one failed craft no longer breaks all crafting.** A craft with a full bag, one stopped partway or
   one cut short by a death left its ingredients in the crafting grid, and every craft after it failed with "could not
   place an ingredient into the grid (status 50)" until the bot joined again. The ingredients now come back to the bag, or
@@ -160,6 +175,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A craft with a full bag says there is no room for it.** On Java Edition the bot crafted all the same, threw what it
   made on the ground and called it a success. It now uses nothing up and says what to do. The slot the ingredients leave
   empty and a stack of the same item with space count as room.
+- **On Bedrock Edition, a bot that goes to the Nether or comes back stands on the ground.** It fell through the world
+  there, for good, since the server was never told that the bot had arrived.
 
 ## [3.4.0] - 2026-12-25
 
@@ -4604,7 +4621,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.4.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.5.0...HEAD
+[3.5.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.1.0...v3.2.0
