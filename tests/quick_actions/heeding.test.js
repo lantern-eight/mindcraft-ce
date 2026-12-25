@@ -3,6 +3,7 @@
 // of the order. When nothing comes of it, the job goes on.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { AgentSystem } from '../../src/agent/agents/system.js';
 import { carryOut } from '../../src/agent/commands/tool_call.js';
 import { takeTurn } from '../../src/agent/turn/message.js';
@@ -19,15 +20,15 @@ test('an order is told by how it begins, whatever stands before it', () => {
 
 const settle = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
 
-function setup(t, { mode = 'helper', busy = true } = {}) {
+function setup(t, { mode = 'helper', busy = true, job = {}, doing = 'action:collectBlocks' } = {}) {
     t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
     setSettings({ agent_max_steps: 8 });
-    const agent = { name: 'Andy', blocked_actions: [], bot: { inventory: { items: () => [] }, players: {} }, actions: { stopped: 0, stop() { this.stopped++; return Promise.resolve(); }, cancelResume() {} },
+    const agent = { name: 'Andy', isIdle: () => false, blocked_actions: [], bot: Object.assign(new EventEmitter(), { inventory: { items: () => [] }, players: {} }), actions: { stopped: 0, currentActionLabel: doing, stop() { this.stopped++; return Promise.resolve(); }, cancelResume() {} },
         history: { add: () => Promise.resolve(), save: () => Promise.resolve() }, prompter: { use_brain: true, profile: {} } };
     const system = agent.agentSystem = new AgentSystem(agent);
     system.onSpawn();
     installQuickActions(agent, { config: { quick_actions: true, agent_mode: mode } });
-    if (busy) system.setDirective({ id: 'dig', objective: 'Dig a tunnel', source: 'Sam' });
+    if (busy) system.setDirective({ id: 'dig', objective: 'Dig a tunnel', source: 'Sam', ...job });
     const made = [];
     let stopped = false;
     // The Task's next call, made while the Brain thinks.
@@ -76,6 +77,17 @@ test('a job that is given while another order is being thought over does not beg
     await turn; await call;
     assert.deepEqual(made, ['collectBlocks']);
     assert.deepEqual(system.queue.drain(), [], 'and nothing was cut short to go on with');
+});
+
+test('neither a reflex nor a short order in hand is cut off by it', async t => {
+    for (const how of [{ doing: 'mode:self_preservation' }, { job: { steps: [{ action: 'goToPlayer', args: {} }] } }]) {
+        t.mock.timers.reset();
+        const { agent, say, answer } = setup(t, how);
+        const turn = say('look at this');
+        await settle();
+        assert.equal(agent.actions.stopped, 0, JSON.stringify(how));
+        await answer(); await turn;
+    }
 });
 
 test('small talk, a command, the bot\'s own prompting and an idle bot halt nothing', async t => {

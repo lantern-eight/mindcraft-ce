@@ -49,7 +49,7 @@ It can come or go to a person or a known place, follow, stay, move away, go to b
 
 - **A job under way** stops for it. When the order is done, the Brain is asked whether to take the job up again.
 - **When a step fails,** the rest is left and the Brain is told why. When all goes well nothing more is asked.
-- **A helper stops to listen.** When something said to it sounds like an order, it halts what it is doing at once, before the Brain has read a word. If the Brain leaves the job be, the job goes on from there, so a wrong guess costs a moment and not the job. A companion works on while the Brain thinks.
+- **A helper stops to listen.** When something said to it sounds like an order, it halts the job it is on at once, before the Brain has read a word. A fight, a flight from danger and a short order already under way go on. If the Brain leaves the job be, the job goes on from there, so a wrong guess costs a moment and not the job. A companion works on while the Brain thinks.
 - **Following** goes on until something else is asked. Handing you a thing on the way doesn't end it.
 
 ## The people it knows

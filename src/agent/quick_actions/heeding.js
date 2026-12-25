@@ -22,8 +22,9 @@ export function heedOrders(ctx) {
         const heeds = typeof message === 'string' && !message.startsWith('!') && GIVERS.has(originOf(agent, source)) && soundsLikeAnOrder(message, agent.name);
         if (!heeds) return await next(source, message, ...rest);
         listening++;
-        const job = system.currentDirective;
-        if (job) agent.actions.stop().catch(error => console.warn('Stopping to listen:', error.message));
+        // A short order in hand is soon over, and could not be taken up where it was; a reflex keeps the bot alive.
+        const job = system.currentDirective?.steps ? null : system.currentDirective;
+        if (job && !system.ownIdea()) agent.actions.stop().catch(error => console.warn('Stopping to listen:', error.message));
         try {
             return await next(source, message, ...rest);
         } finally {
