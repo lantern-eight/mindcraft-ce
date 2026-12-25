@@ -47,9 +47,9 @@ test('code outside a module imports only its index.js, its points.js, and the fi
         + `and sets nothing up it may name in its manifest's shares:\n${strays.join('\n')}`);
 });
 
-// Mindcraft-CE's camera is a module whose settings and browser view the agent, its roles and the prompter still read
+// Mindcraft-CE's camera is a module whose settings the agent, its roles and the prompter still read
 // by import, as Mindcraft-CE does. Everything else of a module the agent's own code asks for at a point.
-const STILL_IMPORTED = ['src/agent/vision/vision_settings.js', 'src/agent/vision/browser_viewer.js'];
+const STILL_IMPORTED = ['src/agent/vision/vision_settings.js'];
 
 test('code that is no module\'s imports nothing of a module but its points', async () => {
     const modules = await modulesOnTheList();

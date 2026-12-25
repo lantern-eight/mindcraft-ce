@@ -16,10 +16,10 @@ function mojang({ jar = JAR, status = 200, downloads = { client: { sha1, url: 'h
         'https://mojang.test/26.4.json': { downloads },
         'https://mojang.test/client.jar': jar,
     };
-    const fetch = async url => {
+    const fetch = url => {
         asked.push(url);
         const body = answers[url];
-        return { ok: status === 200, status, json: async () => body, arrayBuffer: async () => new Uint8Array(body).buffer };
+        return Promise.resolve({ ok: status === 200, status, json: () => Promise.resolve(body), arrayBuffer: () => Promise.resolve(new Uint8Array(body).buffer) });
     };
     return { fetch, asked };
 }

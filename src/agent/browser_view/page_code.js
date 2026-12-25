@@ -38,7 +38,8 @@ async function bundle(entry, options = {}) {
         bundle: true,
         minify: true,
         platform: 'browser',
-        define: { global: 'globalThis', 'globalThis.isElectron': 'false' },
+        // The library's files run in Node and in Electron as well, and ask where they are.
+        define: { global: 'globalThis', 'globalThis.isElectron': 'false', __dirname: '""' },
         plugins: [forThePage],
         logLevel: 'silent', // what goes wrong is thrown
         ...options,

@@ -18,7 +18,7 @@ const { smallClientJar } = needsViewerPackages ? {} : await import('../helpers/s
 function mojang() {
     const jar = smallClientJar();
     const answers = [{ versions: [{ id: '26.4', url: 'version' }] }, { downloads: { client: { url: 'jar', sha1: createHash('sha1').update(jar).digest('hex') } } }];
-    return async () => ({ ok: true, json: async () => answers.shift(), arrayBuffer: async () => new Uint8Array(jar).buffer });
+    return () => Promise.resolve({ ok: true, json: () => Promise.resolve(answers.shift()), arrayBuffer: () => Promise.resolve(new Uint8Array(jar).buffer) });
 }
 const texture = ({ root, name }) => path.join(root, 'textures', `${name}.png`);
 const models = ({ root, name }) => path.join(root, 'blocksStates', `${name}.json`);
@@ -52,7 +52,7 @@ test('two agents that make them at once end with one whole set', options, async 
 });
 
 test('with no way to make them, the newest prismarine-viewer has are used, and it says why', options, async () => {
-    const assets = await assetsFor('26.4', { folder: tempDir('assets-'), make: async () => { throw new Error('no network'); } });
+    const assets = await assetsFor('26.4', { folder: tempDir('assets-'), make: () => Promise.reject(new Error('no network')) });
     assert.equal(assets.name, '1.21.4');
     assert.ok(existsSync(models(assets)));
     assert.match(assets.problem, /26\.4.*no network.*1\.21\.4/);

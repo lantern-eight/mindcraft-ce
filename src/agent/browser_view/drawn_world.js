@@ -71,7 +71,8 @@ export function drawnWorldOf(bot) {
         blockOf,
         async getColumnAt(pos) {
             const column = await bot.world.getColumnAt(pos);
-            return column ? { toJson: () => encode(column, pos.x, pos.z) } : null;
+            const encoded = column && encode(column, pos.x, pos.z);
+            return encoded ? { toJson: () => encoded } : null;
         },
     };
 }

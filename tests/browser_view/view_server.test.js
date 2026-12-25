@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: CC0-1.0
+// The server a page draws the bot's view from: what it sends a page that opens, and as the bot goes on.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter, once } from 'node:events';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { io } from 'socket.io-client';
+import { Vec3 } from 'vec3';
+import registryFactory from 'prismarine-registry';
+import chunkFactory from 'prismarine-chunk';
+import { GAME_VERSION } from '../helpers/game_version.js';
+import { needsViewerPackages } from '../helpers/viewer_packages.js';
+import { tempDir } from '../helpers/temp_dir.js';
+
+const options = { skip: needsViewerPackages };
+const { startViewServer } = needsViewerPackages ? {} : await import('../../src/agent/browser_view/view_server.js');
+const CODE = { page: 'the page', worker: 'the worker' };
+
+/** A bot on one column of stone, and one pig. */
+function fakeBot() {
+    const registry = registryFactory(GAME_VERSION);
+    const column = new (chunkFactory(registry))({ minY: -64, worldHeight: 384 });
+    column.setBlockStateId(new Vec3(1, 60, 1), registry.blocksByName.stone.defaultState);
+    return Object.assign(new EventEmitter(), {
+        registry, username: 'Andy',
+        world: { getColumnAt: pos => Promise.resolve(pos.x === 0 && pos.z === 0 ? column : null), getBiome: () => 0 },
+        entity: { id: 1, position: new Vec3(1.5, 61, 1.5), yaw: 1, pitch: 0.5 },
+        entities: { 7: { id: 7, name: 'pig', position: new Vec3(3, 61, 3), width: 0.9, height: 0.9 } },
+    });
+}
+
+function assetsFolder() {
+    const root = tempDir('view-');
+    mkdirSync(path.join(root, 'blocksStates'));
+    writeFileSync(path.join(root, 'blocksStates', 'x.json'), '{"stone":{}}');
+    return { root, name: 'x' };
+}
+
+/** A server for the bot and a page's connection to it, both closed when the test ends. `heard(name)` waits for a message. */
+async function open(t, bot) {
+    const server = await startViewServer(bot, { port: 0, code: CODE, assets: assetsFolder() });
+    const socket = io(`http://127.0.0.1:${server.port}`, { transports: ['websocket'], reconnection: false });
+    const kept = {}, waiting = {};
+    socket.onAny((name, data) => { const next = waiting[name]?.shift(); if (next) next(data); else (kept[name] ??= []).push(data); });
+    const heard = name => (kept[name]?.length ? Promise.resolve(kept[name].shift()) : new Promise(resolve => (waiting[name] ??= []).push(resolve)));
+    t.after(async () => { socket.close(); await server.close(); });
+    return { server, socket, heard };
+}
+
+test('a page is served with its code, its assets, and the library\'s textures of mobs', options, async t => {
+    const { server } = await open(t, fakeBot());
+    const get = async file => { const response = await fetch(`http://127.0.0.1:${server.port}/${file}`); return { status: response.status, text: await response.text() }; };
+    assert.match((await get('')).text, /<script src="page\.js">/);
+    assert.equal((await get('page.js')).text, 'the page');
+    assert.equal((await get('worker.js')).text, 'the worker');
+    assert.equal((await get('blocksStates/x.json')).text, '{"stone":{}}');
+    assert.equal((await get('textures/1.16.4/entity/pig/pig.png')).status, 200);
+    assert.equal((await get('../package.json')).status, 404);
+});
+
+test('a page that opens is told at once what to draw with, where the bot looks from, and what is round it', options, async t => {
+    const { heard } = await open(t, fakeBot());
+    assert.deepEqual(await heard('view'), { assets: 'x' });
+    assert.deepEqual(await heard('position'), { pos: { x: 1.5, y: 61, z: 1.5 }, yaw: 1, pitch: 0.5 }, 'also for a bot that stands still');
+    const { x, z, chunk } = await heard('loadChunk');
+    assert.deepEqual([x, z, chunk.palette[1].name], [0, 0, 'stone']);
+    assert.equal((await heard('entity')).name, 'pig');
+});
+
+test('the page follows the bot: its moves, blocks that change, land that is unloaded', options, async t => {
+    const bot = fakeBot();
+    const { heard } = await open(t, bot);
+    await heard('position');
+    await heard('loadChunk');
+    bot.entity.yaw = 2;
+    bot.emit('move');
+    assert.equal((await heard('position')).yaw, 2);
+    bot.emit('blockUpdate', { position: new Vec3(1, 60, 1) }, { stateId: bot.registry.blocksByName.glass.defaultState });
+    const update = await heard('blockUpdate');
+    assert.deepEqual([update.pos, update.stateId.name], [{ x: 1, y: 60, z: 1 }, 'glass']);
+    bot.emit('chunkColumnUnload', new Vec3(0, 0, 0));
+    assert.deepEqual(await heard('unloadChunk'), { x: 0, z: 0 });
+});
+
+test('a page closed, or the server, leaves nothing listening to the bot', options, async t => {
+    const bot = fakeBot();
+    const { server, socket, heard } = await open(t, bot);
+    await heard('entity');
+    assert.ok(bot.eventNames().length > 0);
+    const gone = once(server, 'left');
+    socket.close();
+    await gone;
+    assert.deepEqual(bot.eventNames(), []);
+    await server.close();
+    await assert.rejects(fetch(`http://127.0.0.1:${server.port}/`));
+});
+
+test('nothing a page sends reaches the bot\'s side', options, async t => {
+    const { socket, heard } = await open(t, fakeBot());
+    await heard('view');
+    socket.emit('mouseClick', { origin: { x: 0, y: 0, z: 0 }, direction: { x: 0, y: -1, z: 0 }, button: 0 });
+    await new Promise(resolve => setTimeout(resolve, 50));
+    assert.equal(socket.connected, true); // an error there would end the test's process
+});
+
+test('a port that is taken is an error, not the end of the agent', options, async t => {
+    const { server } = await open(t, fakeBot());
+    await assert.rejects(startViewServer(fakeBot(), { port: server.port, code: CODE, assets: assetsFolder() }), { code: 'EADDRINUSE' });
+});
+
+test('land that cannot be read is left out, and the bot goes on', options, async t => {
+    const warned = t.mock.method(console, 'warn', () => {});
+    const bot = fakeBot();
+    bot.world.getBiome = () => { throw new Error('no biome here'); };
+    const { heard } = await open(t, bot);
+    assert.equal((await heard('entity')).name, 'pig');
+    await new Promise(resolve => setTimeout(resolve, 200)); // a promise nobody caught would end the test's process
+    assert.match(warned.mock.calls[0].arguments.join(' '), /no biome here/);
+    assert.equal(warned.mock.callCount(), 1);
+});

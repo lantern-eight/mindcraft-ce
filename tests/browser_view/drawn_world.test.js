@@ -28,7 +28,7 @@ function botWith(edition, blocks, biome = 'desert') {
     const column = new (chunkFactory(registry))(edition === 'java' ? { minY: -64, worldHeight: 384 } : { x: -1, z: 2, ...BEDROCK_HEIGHT });
     for (const [x, y, z, name, props] of blocks) column.setBlockStateId(new Vec3(x & 15, y, z & 15), editionOf(registry).stateOfProps(registry, name, props));
     const biomeId = registry.biomesArray.find(({ name }) => name === biome).id;
-    return { registry, column, world: { getColumnAt: async pos => (pos.x === -16 && pos.z === 32 ? column : null), getBiome: () => biomeId } };
+    return { registry, column, world: { getColumnAt: pos => Promise.resolve(pos.x === -16 && pos.z === 32 ? column : null), getBiome: () => biomeId } };
 }
 
 /** What the page has of a column the bot's side sent it. Socket.io hands typed arrays over as their bytes. */
