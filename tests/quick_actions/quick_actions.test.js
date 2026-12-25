@@ -240,3 +240,25 @@ test('turned off, or with no Brain, there is no such tool', t => {
     const { agent } = setup(t, { config: { quick_actions: false } });
     assert.equal(brainToolsOf(agent).some(tool => tool.function.name === 'quickAction'), false);
 });
+
+test('a death in a short order, or in the follow it began, brings up the job that waited behind it too', async t => {
+    const { agent, system, asked, pass } = setup(t, { results: {
+        goToPlayer: () => new Promise(resolve => { agent.actions.stop = () => { resolve(toolResult('cancelled', 'Action cancelled', 'interrupted')); return Promise.resolve(); }; }),
+        followPlayer: () => { Object.assign(agent.actions, { resume_name: 'action:followPlayer', resume_func: () => {} }); return new Promise(() => {}); },
+    } });
+    const dieAndReturn = async () => { system.died(); agent.actions.cancelResume(); await agent.actions.stop(); await settle(); system.respawned(); await pass(8000); };
+    await system.startDirective({ objective: 'Dig a tunnel' }, 'Sam');
+    await system.apply(quick(['goToPlayer', { player_name: 'Sam' }]), 'Sam');
+    await settle();
+    await dieAndReturn();
+    assert.equal(asked.length, 1);
+    assert.match(asked[0], /You died[^]*job it cut short: goToPlayer\(Sam[^]*Dig a tunnel/);
+    await system.startDirective({ objective: 'Chop wood' }, 'Sam');
+    await system.apply(quick(['followPlayer', { player_name: 'Sam' }]), 'Sam');
+    await pass(1000);
+    assert.equal(asked.length, 1);
+    await dieAndReturn();
+    assert.equal(asked.length, 2);
+    assert.match(asked[1], /You died[^]*job it cut short: followPlayer\(Sam[^]*Chop wood/);
+    assert.doesNotMatch(asked[1], /Dig a tunnel/);
+});
