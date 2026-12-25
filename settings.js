@@ -226,6 +226,10 @@ const settings = {
     // the one that is called, was just talked with or stands nearest answers. false: every line is taken as said to the bot, and
     // none with other bots about. See docs/companions.md.
     "addressing": true,
+    // People (a companion's): the bot gets to know who it plays with. What someone gave it, or did to it, and how long it has known
+    // them make them a stranger, a friend or someone to be wary of, and it can note facts about them. It shows in how it
+    // talks, never in what it may take or break. Kept in bots/<name>/people.json. See docs/companions.md.
+    "people": true,
     // Corridors: a walk to somewhere far off is planned twice, as a person crosses country, with fair play on or off.
     // A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it
     // a short leg at a time, going round what failed. It stops and hands the trip back, saying why, when the

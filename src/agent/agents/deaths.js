@@ -61,6 +61,9 @@ export class Deaths {
 
 const LOOK = 'What you carried was dropped where you died, unless this world keeps it. Look at your health, what you have now and the time of day.';
 
+/** What the server said of the bot's own death, or null when a message (`messagestr`'s text and data) is of something else. */
+export const ownDeath = (agent, text, message) => (message?.translate?.startsWith('death') && text.startsWith(agent.name) ? text : null);
+
 /** A run of deaths in words, for whoever decides what comes next. `advice` says what to do about it, or is null. */
 export function deathNews({ notes, times, cut }, advice = null) {
     return [

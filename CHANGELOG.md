@@ -28,6 +28,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bot knows when it is spoken to.** Talk between other players is overheard and left alone, and with several bots open
   chat works: the bot that is called, was just talked with or stands nearest to you answers. Before, a bot answered every
   line, and with a second bot about only whispers. `addressing: false` brings that back.
+- **A companion knows people.** It remembers who gave it things, who hit it, how long it has known someone and what it noted
+  about them, and it shows in how it talks to them. It goes by what it saw happen, old blows fade, and nobody gets leave
+  to anything by it. `people: false` turns it off.
 
 ### Fixed
 

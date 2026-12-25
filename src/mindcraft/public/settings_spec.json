@@ -502,6 +502,11 @@
         "default": true,
         "description": "Addressing: whom a line of open chat is for. Talk between other players is overheard and not answered, and with several bots the one that is called, was just talked with or stands nearest answers. Off: every line is taken as said to the bot, and none with other bots about. See docs/companions.md."
     },
+    "people": {
+        "type": "boolean",
+        "default": true,
+        "description": "People (a companion's): the bot gets to know who it plays with. What someone gave it, or did to it, and how long it has known them make them a stranger, a friend or someone to be wary of, and it can note facts about them. It shows in how it talks, never in what it may take or break. See docs/companions.md."
+    },
     "corridors": {
         "type": "boolean",
         "default": true,

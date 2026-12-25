@@ -40,3 +40,17 @@ What is said to others is overheard: the bot knows of it for five minutes, and d
 
 > [!TIP]
 > With several bots you no longer need to whisper to each. Call one by name, or walk up to it.
+
+## The people it knows
+
+A companion gets to know who it plays with (`people`, on by default; a helper keeps no such book). For each person it keeps:
+
+- **What they did**, as it saw it: things they tossed to it that it picked up, blows, and being killed by them.
+- **How long it has known them**, counted in days they met.
+- **What it noted**: a few short facts, such as what they are building.
+
+From the first two it works out what someone is to it, from "someone who treats you badly" to "a close friend". Old deeds weigh less and less: a blow is half forgotten in three days, a gift in two months. Nothing else moves it, so a model can't talk itself into a grudge.
+
+Whoever is near, or spoke with the bot in the last ten minutes, is told to the model with this. It shows in how the bot talks. It never changes what the bot may take, break or enter: that stays with the [good-neighbor rules](good-neighbor.md) and [whose each chest is](chest-sorting.md).
+
+The book is `bots/<name>/people.json`, one for all worlds.
