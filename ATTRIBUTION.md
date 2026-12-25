@@ -434,7 +434,8 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/live/wiring_trace.js`,
   `tests/live/bedrock-server/` (all files), `tests/live/perception_bench_results/` (all files), `tests/live/round_check.js`,
   `tests/live/route_results/` (all files), `tests/live/gym.js`, `tests/live/gym/` (all files),
-  `tests/live/conversation_scenarios.js`, `tests/live/edge_scenarios.js`, `tests/live/pit_scenarios.js`
+  `tests/live/conversation_scenarios.js`, `tests/live/edge_scenarios.js`, `tests/live/pit_scenarios.js`,
+  `tests/live/page_scenarios.js`
 - `docs/fair-play.md`, `docs/perception.md`, `docs/route-planning.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/farming.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,
   `docs/upstream.md`, `docs/library-forks.md`, `docs/prompt-caching.md`, `docs/framework.md`, `docs/training-traces.md`, `docs/gym.md`
 - `README.md`, `CHANGELOG.md`, `CHANGELOG-bedrock.md`, `CHANGELOG-framework.md`, `AGENTS.md`, `CLAUDE.md`, and this file

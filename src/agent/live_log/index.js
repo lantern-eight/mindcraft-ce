@@ -12,6 +12,7 @@ import { MODEL_CALL } from '../../models/points.js';
 import { withoutThinking } from '../../models/thinking.js';
 import { knownSecrets, scrubber, withoutSecretFields } from '../../utils/secrets.js';
 import { chatText } from '../agents/structured.js';
+import { ACTION } from '../action/points.js';
 import { TOOL_CALL } from '../commands/points.js';
 import { serverProxy } from '../mindserver_proxy.js';
 import { PAGE_REQUESTS } from '../page/points.js';
@@ -187,7 +188,15 @@ function watchWords(ctx, lines) {
         if (result === 'chat' || result === 'bot') lines.add('said', { to: result === 'bot' ? to : null, text: lines.text(message) });
     });
     const modes = agent.bot?.modes;
-    if (modes && typeof modes === 'object') ctx.listen(modeSayingsOf(modes), 'said', ({ message }) => lines.add('mode', { text: lines.text(message) }));
+    if (!modes || typeof modes !== 'object') return;
+    // What a mode does unasked: what it says of it, or its name when it acted and said nothing.
+    let said = false;
+    ctx.listen(modeSayingsOf(modes), 'said', ({ message }) => { said = true; lines.add('mode', { text: lines.text(message) }); });
+    ctx.observe(ACTION, ({ args: [label], outcome }) => {
+        if (typeof label !== 'string' || !label.startsWith('mode:') || outcome !== 'done') return;
+        if (!said) lines.add('mode', { text: label.slice(5).replaceAll('_', ' ') });
+        said = false;
+    });
 }
 
 // The work itself: a job that ended, a stop from outside, a goal.

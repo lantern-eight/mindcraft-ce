@@ -4,9 +4,9 @@
 // the log as Mindcraft starts, and shown at the top of the MindServer page (docs/mindserver-page.md).
 //
 // Looking costs nothing: no model is asked anything. Trying a model for real is model_test.js.
-import { createSocket } from 'node:dgram';
 import { readFileSync } from 'node:fs';
 import { selectAPI } from '../models/_model_map.js';
+import { DEFAULT_BEDROCK_PORT, isBedrock } from '../agent/bedrock/connect.js';
 import { hasCamera } from '../agent/vision/vision_settings.js';
 import { serverInfo } from './mcserver.js';
 
@@ -39,21 +39,16 @@ export async function answersHttp(url, ms = 2500) {
     try { await fetch(url, { signal: AbortSignal.timeout(ms), redirect: 'manual' }); return true; } catch { return false; }
 }
 
-const RAKNET_MAGIC = Buffer.from('00ffff00fefefefefdfdfdfd12345678', 'hex');
 /**
- * Whether a Bedrock server answers. It is asked as the game's own server list asks, with a RakNet ping over UDP: a
- * Bedrock server listens on no TCP port.
+ * Whether a Bedrock server answers. There are three ways to reach one, and a server may know only the newest, so it is
+ * asked as the bot asks before it joins (bedrock-protocol). The library is loaded when there is a Bedrock bot to ask for.
  */
-export function answersBedrock(host, port, ms = 2500) {
-    return new Promise(resolve => {
-        const socket = createSocket(String(host).includes(':') ? 'udp6' : 'udp4');
-        const done = answer => { clearTimeout(timer); try { socket.close(); } catch { /* closed already */ } resolve(answer); };
-        const timer = setTimeout(() => done(false), ms);
-        const ping = Buffer.concat([Buffer.from([0x01]), Buffer.alloc(8), RAKNET_MAGIC, Buffer.alloc(8)]);
-        socket.on('error', () => done(false));
-        socket.on('message', message => { if (message[0] === 0x1c) done(true); });
-        socket.send(ping, port, host, error => { if (error) done(false); });
-    });
+export async function answersBedrock(host, port, ms = 3000) {
+    try {
+        const { default: { ping } } = await import('bedrock-protocol');
+        await ping({ host, port, timeout: ms });
+        return true;
+    } catch { return false; }
 }
 
 /** Whether a Java server answers a ping. */
@@ -107,12 +102,13 @@ export async function checkSetup(settings, { defaults = {}, inGame = false, prob
             add(`server:${server}`, `${setting} uses ${api} at ${server}, and nothing answers there.`, `Start ${api}, or give the model an object with the right "url".`);
     }
 
-    if (!inGame && settings.port !== -1) {
-        const bedrock = settings.minecraft_edition === 'bedrock';
-        const { host, port } = settings;
+    const bedrock = isBedrock(settings);
+    // -1 has a Java server's port looked for as the bot starts; on Bedrock it is the usual one.
+    if (!inGame && (bedrock || settings.port !== -1)) {
+        const { host } = settings, port = bedrock && !(settings.port > 0) ? DEFAULT_BEDROCK_PORT : settings.port;
         if (!await (bedrock ? ask.answersBedrock : ask.answersJava)(host, port))
             add('game', `No ${bedrock ? 'Bedrock' : 'Java'} server answers at ${host}:${port}.`, bedrock
-                ? 'Start the server or open the world to the network, check host and port in the settings, and that UDP reaches it.'
+                ? 'Start the server or open the world to the network, and check host and port in the settings. Its port has to be reachable over TCP and UDP.'
                 : 'Start the server, or open your world to LAN and set port to the number the game shows. If it is a Bedrock server, set minecraft_edition to "bedrock".');
     }
 

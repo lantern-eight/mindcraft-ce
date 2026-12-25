@@ -3,7 +3,8 @@
 // result comes, and never a key in it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runAlone } from '../../src/agent/framework/index.js';
+import { run, runAlone } from '../../src/agent/framework/index.js';
+import { ACTION } from '../../src/agent/action/points.js';
 import liveLog, { wakeIn } from '../../src/agent/live_log/index.js';
 import { modeSayingsOf } from '../../src/agent/modes.js';
 import { answerPage } from '../../src/agent/page/points.js';
@@ -70,6 +71,16 @@ test('keys, passwords in addresses and endless texts never reach the log', async
     assert.ok(sent.some(line => line.type === 'tool' && line.status === 'ok'));
     assert.doesNotMatch(all, /sk-very|hunter2/);
     assert.ok(sent.every(line => (line.text ?? '').length <= 1501));
+});
+
+test('a mode that acts without a word is told of by its name', async t => {
+    const { agent, lines } = logged(t, { mode: 'native' });
+    const act = label => run(agent, ACTION, async () => ({ success: true }), label, async () => {});
+    await act('mode:self_defense');
+    modeSayingsOf(agent.bot.modes).tell('said', { message: 'Eating bread.' });
+    await act('mode:eating');
+    await act('action:dig');
+    assert.deepEqual(shown(lines()).slice(1), [['mode', null, 'self defense'], ['mode', null, 'Eating bread.']]);
 });
 
 test('what a mode says, a goal, a stop and a death are lines too', async t => {

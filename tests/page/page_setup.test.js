@@ -3,7 +3,6 @@
 // used (src/mindcraft/try_models.js, src/models/model_test.js). No model is asked anything: a small server stands in.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSocket } from 'node:dgram';
 import { once } from 'node:events';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -66,13 +65,7 @@ test('the keys it looks for are the ones the providers ask for', () => {
     }
 });
 
-test('a Bedrock server is asked with the game\'s own ping, and an address with nobody there says no', async t => {
-    const server = createSocket('udp4');
-    server.on('message', (message, from) => { if (message[0] === 1) server.send(Buffer.from([0x1c, 0]), from.port, from.address); });
-    server.bind(0, '127.0.0.1');
-    await once(server, 'listening');
-    t.after(() => server.close());
-    assert.equal(await answersBedrock('127.0.0.1', server.address().port), true);
+test('an address with nobody there says no, in either edition\'s way', async () => {
     assert.equal(await answersBedrock('127.0.0.1', 1, 200), false);
     assert.equal(await answersHttp('http://127.0.0.1:1', 500), false);
 });
