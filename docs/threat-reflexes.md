@@ -28,6 +28,7 @@ spiders, ignore skeletons), which the reflexes follow at once from then on.
 - [The Shield](#the-shield)
 - [Lava and Water](#lava-and-water)
 - [Freezing](#freezing)
+- [What It Keeps for an Emergency](#what-it-keeps-for-an-emergency)
 - [Standing Orders](#standing-orders)
 - [Never Looking an Enderman in the Eye](#never-looking-an-enderman-in-the-eye)
 - [The Glance](#the-glance)
@@ -142,6 +143,9 @@ it goes by distance, and looks back when it stops (the glance). A mob that chase
 taken to keep coming while out of view, at 2.5 blocks a second from where it was last seen, for as long as the
 move lasts, as a player running from zombies knows they follow (a zombie measured live on Bedrock went 2.3). Gone by where they
 were last seen, the bot stopped "far enough" with the zombies still coming, under 8 blocks behind it.
+
+A bot that is shut in on every side, as in a [shelter for the night](nights-and-deaths.md#shelter), backs away from nothing
+until something hits it: with fair play off it knows of the mobs outside its walls, and there is nowhere to go.
 
 ## The Fight
 
@@ -408,6 +412,21 @@ Bedrock that is not handled: a frozen bot reckons its steps at a thawed player's
 
 On Bedrock it is the same: the frost climbs and thaws at the same pace, in powder snow and under the effect, and a
 piece of leather stops it (watched on a 1.26.71 server), and a freeze costs what it costs on Java.
+
+## What It Keeps for an Emergency
+
+- **A totem of undying** saves only from a hand. At 8 health or less the bot puts one from its bag in the off-hand, in place
+  of the shield, unless the shield is up just then. At 14 again, a carried shield goes back. A bot with no shield keeps
+  the totem there all the time. Anything else a player had the bot hold there stays, until its life is at stake.
+- **A golden apple is no meal.** With other food in the bag it is left alone, however hungry the bot is. At 8 health or
+  less with a hostile mob about, and none within six blocks, it is eaten, hungry or not. It is food only for a bot that
+  starves with nothing else at all.
+- **Poor food** (raw chicken, rotten flesh, a poisonous potato, a spider eye, in that order) is left alone until the bot is
+  down to 6 food, where it can't sprint and doesn't heal, with nothing else to eat. A pufferfish or a suspicious stew it
+  never eats by itself.
+
+This is one choice for every meal the bot takes unasked, the eating plugin's and the ones it takes to heal. When it eats
+is as it was. What the model tells it to eat, it eats.
 
 ## Standing Orders
 
@@ -715,6 +734,7 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 | `mobs.js` | The hostile mobs around, read the fair way, with the tells the seam reads |
 | `claims.js` | One owner per threat. Pure |
 | `moves.js` | `backOffFrom`, `retreatFrom`, `hitAndStepBack` and `takeCover`, the safe first step, the line of sight over cells the bot knows, and the guard that stops a move behind the shield |
+| `emergency.js` | The totem in the off-hand (`offHandWants`, pure), the golden apple, and what is eaten when (`chooseMeal`, pure) |
 | `shield.js` | The shield: put in the off-hand, raised and lowered as one use of the bot's hand (`src/agent/hand.js`), which mob a shot is coming from, and the eating plugin's meals made to wait for the hand |
 | `shot_beat.js` | The beat of an archer's shots heard, for a game that shows no bow drawn: when the next is due |
 | `gaze.js` | The guard on every look, for endermen, and on each step of a paced turn |

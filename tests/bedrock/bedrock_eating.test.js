@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { bedrockEater, foodValues } from '../../src/agent/bedrock/eating.js';
+import { bedrockEater, foodValues, oneMealAtATime } from '../../src/agent/bedrock/eating.js';
 
 // What the bot may hold, with the numbers this pretend server gives the items.
 const ITEMS = { bread: 1, cooked_beef: 2, rotten_flesh: 3, apple: 4, iron_pickaxe: 5, cobblestone: 6 };
@@ -319,4 +319,27 @@ test('the timer that watches for stopped ticks goes with the eater, and with the
     bot.emit('end');
     assert.equal(eater.enabled, false, 'a bot that left stops its eater');
     assert.equal(bot.listenerCount('physicsTick'), 0);
+});
+
+test('one meal at a time, and the use button let go of after each, so the server starts no meal by itself', async () => {
+    const did = [];
+    let swallow;
+    const bot = { consume: () => new Promise(resolve => { did.push('eat'); swallow = resolve; }), deactivateItem: () => did.push('let go') };
+    oneMealAtATime(bot);
+    const first = bot.consume(), second = bot.consume();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(did, ['eat'], 'the second waits for the first');
+    swallow('eaten');
+    assert.equal(await first, 'eaten');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(did, ['eat', 'let go', 'eat']);
+    swallow('eaten too');
+    assert.equal(await second, 'eaten too');
+
+    // One that never completed is let go of by the call itself, and holds up no other.
+    const failing = { calls: 0, consume: async () => { if (failing.calls++ === 0) throw new Error('timed out'); return 'eaten'; } };
+    oneMealAtATime(failing);
+    await assert.rejects(failing.consume(), /timed out/);
+    assert.equal(await failing.consume(), 'eaten');
+    oneMealAtATime({}); // a stand-in with no such call
 });

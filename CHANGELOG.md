@@ -66,6 +66,24 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - **The voice (`speak`) keeps up with the bot.** A long answer is heard from its first sentence on, while the next is
   made. Lines that waited 10 seconds are dropped, no more than three wait, and it stops talking when you speak to it.
+- **A totem and a golden apple are used when they are needed.** Badly hurt, the bot puts a totem of undying it carries in its
+  off-hand, in place of the shield, and takes the shield back when it is whole. A golden apple is kept for when it is
+  badly hurt with mobs about, where it was eaten like bread before.
+- **The bot gets through the night by itself** (`nights`, on by default). `!shelter` shuts it in until morning: a pocket in
+  a hillside, a pit three deep with a block over it, or walls from its bag, whichever is quickest, and with nothing at
+  all where the ground is soft. It is opened in the morning, or before the bot walks anywhere. At nightfall in the open
+  the Brain is told once, with what the bot has and knows, and when it decides nothing in half a minute the bot sleeps
+  or shelters. Back from a death at night with nothing, it shelters at once.
+- **`!goToBed` puts down a bed the bot carries** when none is near, and picks it up again in the morning.
+- **After a death the bot knows what it lost, and whether to go back for it** (`death_recovery`, on by default). The
+  model is told what was in the bag, where it lies and for how long, and to go back or not: not when it would be gone
+  first, not at night to the mob that killed it or with empty hands, not into another dimension, and not where it has
+  died twice. It is also told when it didn't come back at its bed.
+
+### Changed
+
+- **A bot that starves eats what it has.** Raw chicken and rotten flesh were never eaten by itself, so a bot with nothing
+  else sat at no food. It now eats them when it is down to 6 food with nothing better.
 
 ### Fixed
 
@@ -103,6 +121,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bot in Brain mode goes on after it dies.** A death ended its job and nothing asked it what to do next, so it
   stood where it came back until someone spoke to it. It is now told what happened once it is back, with the job that
   was cut short, and decides. Deaths one after another make one such moment, and work a player stopped stays stopped.
+- **A bot sealed in by its own blocks gets out.** Good-neighbor rules keep what the bot built standing, so one that dug in
+  for the night and closed the hole over its head could never leave: every dig was refused, and every walk found it shut
+  in. Shut in, a walk now takes down as much of what the bot built on its own idea as it must, a lid over its head first.
+  What it built for a player still stays.
+- **On Bedrock Edition the bot eats one meal, not the whole stack.** It never let go of the use button after a meal, so the
+  server went on feeding it whatever was in its hand, a meal every two seconds, until it was full.
 - **A goal is not forgotten when its job ends without another.** After half a minute with nothing under way, the Brain
   is asked for the next job toward its goal, less and less often while nothing comes of it. `brain_check_in_seconds: 0`
   turns it off.

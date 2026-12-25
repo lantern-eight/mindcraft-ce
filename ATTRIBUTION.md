@@ -350,6 +350,11 @@ No code was copied for these. They are credited because the work builds on them.
   and a warning before a usage limit is reached** come from
   [Mindcraft Unleashed](https://github.com/mindcraft-ce/mindcraft-unleashed) (MIT). Ideas only, no code:
   `src/agent/short_tools/` and `src/models/bad_reply.js` are this fork's own.
+- **Working out in code whether to go back for dropped things, a shelter that counts the blocks its own digging gives,
+  telling the Brain of dusk and acting when it decides nothing, putting a carried bed down, and keeping a totem, a golden
+  apple and poor food for when they are needed** come from
+  [Mindcraft Unleashed](https://github.com/mindcraft-ce/mindcraft-unleashed) (MIT). Ideas only, no code:
+  `src/agent/death_recovery/`, `src/agent/nights/` and `src/agent/reflexes/emergency.js` are this fork's own.
 
 ## What This Fork Added
 
@@ -381,6 +386,8 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/budget/` (all files)
 - `src/agent/live_log/` (all files), `src/agent/page/` (all files), `src/agent/commands/tool_call.js`, `src/utils/secrets.js`, `src/mindcraft/bot_logs.js`, `src/mindcraft/setup_check.js`,
   `src/mindcraft/try_models.js`, `src/mindcraft/terminal.js`, `src/models/model_test.js`, `src/process/model_test.js`
+- `src/agent/nights/` (all files)
+- `src/agent/death_recovery/` (all files)
 - `src/agent/training/` (all files)
 - `src/agent/vision/index.js` and `src/agent/vision/points.js` (the rest of `src/agent/vision/` is MIT, `commands.js` holding Mindcraft-CE's `!lookAtPlayer` and `!lookAtPosition` moved there from `src/agent/commands/actions.js`)
 - `src/agent/self_prompting/` (all files but `commands.js`, Mindcraft-CE's `!goal` and `!endGoal` moved there from `src/agent/commands/actions.js`, which is MIT)
@@ -433,7 +440,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/restrict_to_inventory_setting.test.js`, `tests/run_command_replies.test.js`, `tests/server_refused.test.js`,
   `tests/sessions_set_aside_kept.test.js`, `tests/settings_defaults.test.js`, `tests/skill_docs_internal_helpers.test.js`, `tests/slow_core.test.js`,
   `tests/smelt_furnace_in_use.test.js`, `tests/smelt_furnace_placement.test.js`, `tests/step_repeat.test.js`, `tests/tick_reflexes_keys_away.test.js`,
-  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/situation/` (all files), `tests/brain_lookups/` (all files), `tests/goal_keeping/` (all files), `tests/owner_notes/` (all files), `tests/walk_limits_lint.test.js`,
+  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/situation/` (all files), `tests/brain_lookups/` (all files), `tests/goal_keeping/` (all files), `tests/owner_notes/` (all files), `tests/nights/` (all files), `tests/death_recovery/` (all files), `tests/walk_limits_lint.test.js`,
   `tests/speech.test.js`,
   `tests/window_late_close.test.js`, `tests/window_open_wait.test.js`, `tests/defend_self_chase.test.js`, `tests/fleet_absent_machines.test.js`, `tests/item_uses.test.js`,
   `tests/search_wiki.test.js`, `tests/code_agent_retry.test.js`, `tests/model_prompt_points.test.js`,
@@ -460,6 +467,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/live/route_results/` (all files), `tests/live/gym.js`, `tests/live/gym/` (all files),
   `tests/live/conversation_scenarios.js`, `tests/live/edge_scenarios.js`, `tests/live/pit_scenarios.js`,
   `tests/live/page_scenarios.js`
+  `tests/live/night_scenarios.js`
 - `docs/fair-play.md`, `docs/perception.md`, `docs/route-planning.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/farming.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,
   `docs/upstream.md`, `docs/library-forks.md`, `docs/prompt-caching.md`, `docs/framework.md`, `docs/training-traces.md`, `docs/gym.md`, `docs/brain.md`
 - `README.md`, `CHANGELOG.md`, `CHANGELOG-bedrock.md`, `CHANGELOG-framework.md`, `AGENTS.md`, `CLAUDE.md`, and this file
