@@ -10,7 +10,8 @@
 // It frees only what the fence protects. An animal with a name tag, a tamed one, one on a lead and a young
 // one stay as they are, pen or no pen, and so does every player.
 //
-// Only a player can give it, by typing it in chat themselves: `!allowHunt cow 2`. It is read from the
+// Only a player can give it, by typing it in chat themselves (or whoever runs the bot, on the MindServer page):
+// `!allowHunt cow 2`. It is read from the
 // player's own message, before any model sees it, and it is not a command the model has.
 import { listenToPlayers } from './player_words.js';
 
@@ -120,7 +121,7 @@ export function createHuntLeave({ now = Date.now, ttlMs = TTL_MS } = {}) {
  * @param {(text: string) => void} [options.say] - how the bot answers
  */
 export function takeHuntLeave(ctx, { leave, origin, say = text => ctx.agent.openChat?.(text) }) {
-    listenToPlayers(ctx, { origin, take(source, message) {
+    listenToPlayers(ctx, { origin, take(source, message, { nameless }) {
         const asked = parseHuntLeave(message, { registry: ctx.bot?.registry ?? null });
         if (!asked) return false;
         if (asked.error) say(asked.error);
@@ -128,7 +129,7 @@ export function takeHuntLeave(ctx, { leave, origin, say = text => ctx.agent.open
             leave.give(asked, source);
             const kind = asked.kind.replace(/_/g, ' ');
             const them = asked.count === 1 || /(s|sh|ch|x|sheep|fish|cod|salmon)$/.test(kind) ? kind : `${kind}s`;
-            say(`Okay, ${source}: I may hunt ${asked.count} fenced-in ${them} in the next 10 minutes. Named, tamed, tied and young ones I still leave alone.`);
+            say(`Okay${nameless ? '' : `, ${source}`}: I may hunt ${asked.count} fenced-in ${them} in the next 10 minutes. Named, tamed, tied and young ones I still leave alone.`);
         }
         return true;
     } });
