@@ -189,6 +189,10 @@ No code was copied for these. They are credited because the work builds on them.
   `[name:..., x:..., y:..., z:..., dim:...]` form** from the JourneyMap import in the
   [`luv2crawl/mindcraft-rip`](https://github.com/luv2crawl/mindcraft-rip) fork. The parsing is written afresh.
   Used by `src/agent/memory/waypoints.js`.
+- **What the MindServer page shows and does beside chat** (goals with their progress, a live log of tool calls with
+  a mark on each, a pause before a call, a test of a model before it is used, a list of what still has to be set up, a
+  map drawn from what the bot remembers, speech that keeps up) follows the web panel and voice of
+  [Mindcraft Unleashed](https://github.com/mindcraft-ce/mindcraft-unleashed) (MIT).
 
 - **The furnace's recipes, fuel by kind (coal and charcoal 8 items, planks and logs 1.5, Nether wood never),
   batches of a stack, a furnace in use being one with another item in it, and emptying only the bot's own
@@ -367,10 +371,10 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `src/agent/library/place_clear.js`, `src/agent/library/place_in_hand.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`, `src/agent/library/use_on_spot.js`, `src/agent/library/fill_order.js`,
   `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`, `src/models/deepinfra.js`, `src/models/thinking.js`,
   `src/agent/library/brittle_ice.js`, `src/agent/library/icicles.js`, `src/agent/library/icicle_falls.js`, `src/agent/library/natural_blocks.js`, `src/agent/library/no_ground.js`, `src/mindcraft/edition_settings.js`,
-  `src/mindcraft/server_version.js`
+  `src/mindcraft/server_version.js`, `src/mindcraft/public/panels.js`, `src/mindcraft/public/panels.css`
 - `.github/release_notes.js`, `.github/workflows/release.yml`, `tests/release_notes.test.js`, `tests/tracked_paths.test.js`, `tests/vllm_key.test.js`, `tests/gym_report.test.js`, `tests/icicle_falls.test.js`, `tests/route_search.test.js`
 - `patches/apply.js`
-- `tests/fairplay/*.test.js`, `tests/perception/*.test.js`, `tests/legs/*.test.js`, `tests/memory/*.test.js`, `tests/scope/*.test.js`, `tests/framework/*.test.js`, `tests/body/*.test.js`, `tests/action/*.test.js`, `tests/turn/*.test.js`, `tests/training/*.test.js`, `tests/storage/*.test.js` (but `tests/storage/storage_keep_plan.test.js`, which is MIT), `tests/reflexes/*.test.js`, `tests/neighbor/*.test.js`, `tests/explore/*.test.js`, `tests/farming/*.test.js`, `tests/recovery/*.test.js`, `tests/toolcare/*.test.js`, `tests/trips/*.test.js`, `tests/corridor/*.test.js`, `tests/self_prompting/*.test.js`, `tests/smelting/*.test.js`, `tests/edition/edition.test.js`, `tests/edition/edition_metadata_lint.test.js`, `tests/edition/edition_food_lint.test.js`,
+- `tests/fairplay/*.test.js`, `tests/perception/*.test.js`, `tests/legs/*.test.js`, `tests/memory/*.test.js`, `tests/scope/*.test.js`, `tests/framework/*.test.js`, `tests/body/*.test.js`, `tests/action/*.test.js`, `tests/turn/*.test.js`, `tests/page/*.test.js`, `tests/training/*.test.js`, `tests/storage/*.test.js` (but `tests/storage/storage_keep_plan.test.js`, which is MIT), `tests/reflexes/*.test.js`, `tests/neighbor/*.test.js`, `tests/explore/*.test.js`, `tests/farming/*.test.js`, `tests/recovery/*.test.js`, `tests/toolcare/*.test.js`, `tests/trips/*.test.js`, `tests/corridor/*.test.js`, `tests/self_prompting/*.test.js`, `tests/smelting/*.test.js`, `tests/edition/edition.test.js`, `tests/edition/edition_metadata_lint.test.js`, `tests/edition/edition_food_lint.test.js`,
   `tests/world_queries.test.js`, `tests/world_free_space.test.js`, `tests/world_unknown_block.test.js`, `tests/model_points.test.js`, `tests/agent_facts.test.js`,
   `tests/skills_missing_player.test.js`, `tests/skills_chest_kinds.test.js`, `tests/skin_command.test.js`, `tests/command_blacklist.test.js`,
   `tests/command_register.test.js`, `tests/live_jar_cache.test.js`, `tests/live_test_worlds.test.js`, `tests/live_seeded_land_lock.test.js`, `tests/bag_room.test.js`, `tests/collect_left_alone.test.js`, `tests/goto_path_search.test.js`, `tests/clear_path_search.test.js`,

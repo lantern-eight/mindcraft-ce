@@ -9,6 +9,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **Goals on the MindServer page.** Each bot's card lists its goals with how they stand and how much of a target it has.
+  The new [MindServer page guide](docs/mindserver-page.md) says what a card shows.
+
 ### Changed
 
 - **The voice (`speak`) keeps up with the bot.** A long answer is heard from its first sentence on, while the next is

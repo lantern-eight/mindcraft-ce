@@ -91,6 +91,8 @@ export function getFullState(agent) {
             directive: agent.agentSystem?.currentDirective || null,
             lastOutcome: agent.agentSystem?.lastDirective?.outcome || null,
             goals: agent.agentSystem?.brain.goals.listGoals() || [],
+            self_prompt: selfPrompterOf(agent).isStopped() ? null
+                : { prompt: selfPrompterOf(agent).prompt, state: selfPrompterOf(agent).isPaused() ? 'paused' : 'active' },
             decisions: agent.decisions?.snapshot(),
             usage: agent.prompter.usage?.snapshot(),
         },

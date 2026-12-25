@@ -613,6 +613,7 @@
             footer { padding: 8px 12px; }
         }
     </style>
+    <link rel="stylesheet" href="panels.css">
 </head>
 <body>
     <header>
@@ -763,6 +764,7 @@
         </div>
     </dialog>
 
+    <script src="panels.js"></script>
     <script>
         // ---- pixel brain ----
         // . empty, o outline, D dark red, m red, s salmon, p pink, l highlight, b bright
@@ -1090,6 +1092,7 @@
                             <pre class="cmd-result" data-part="cmdResult" hidden></pre>
                         </div>
                     </div>
+                    ${panelSections(agent)}
                     <div class="section">
                         <button class="inv-toggle" aria-expanded="${!!historyOpen[agent.name]}" data-part="historyToggle" onclick='toggleHistory(${q})'>
                             <span class="chev">▸</span> ${toggleIcon('writable_book', agent.name)} History <span class="last" data-part="message" title="${esc(lastMessage[agent.name] || '')}">${esc(lastMessage[agent.name] || '')}</span>
@@ -2669,6 +2672,8 @@
         });
         byId('applySettingsBtn').addEventListener('click', () => applySettings(true));
         byId('applyOnlyBtn').addEventListener('click', () => applySettings(false));
+
+        startPanels();
     </script>
 </body>
 </html>
