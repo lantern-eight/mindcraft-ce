@@ -16,6 +16,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **Goals with steps, notes and patience.** In Brain mode a goal can be planned in steps, keep notes on what was learned,
   and wait for something without costing model calls: a player, an item, day or night, some minutes. One whose items
   are in the bag is closed by itself. `goal_keeping: false` turns it off.
+- **Companions and helpers.** `agent_mode` says what kind of bot you have: a `companion` (the default) has a life of its
+  own, a `helper` does what it is asked in few words and starts nothing by itself. A profile can say it for one bot. A
+  profile's new `personality`, `speech_examples` and `chattiness` say who the bot is and how it talks
+  ([docs/companions.md](docs/companions.md)).
+
+### Changed
+
+- **The Brain's replies are no longer reworded by a second model.** It knows who the bot is and speaks in its voice, so a
+  reply takes one request instead of two. `use_rp_agent: true` brings the rewording back.
 
 ### Fixed
 

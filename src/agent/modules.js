@@ -24,6 +24,7 @@ import toolCare from './toolcare/index.js';
 import trips from './trips/index.js';
 import ownerNotes from './owner_notes/index.js';
 import goalKeeping from './goal_keeping/index.js';
+import character from './character/index.js';
 import training from './training/index.js';
 
 /**
@@ -54,6 +55,7 @@ export const MODULES = Object.freeze([
     trips,
     ownerNotes,
     goalKeeping,
+    character,
     // Last: it records what the others did.
     training,
 ]);

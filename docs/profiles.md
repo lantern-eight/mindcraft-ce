@@ -14,6 +14,8 @@ A profile is a JSON file, such as `andy.json`, that defines one bot:
 }
 ```
 
+To say who the bot is and how it talks, see [Companions and helpers](companions.md).
+
 Anything not set in a profile comes from `profiles/defaults/_default.json`. XML prompt templates are under `profiles/defaults/commands/` and `profiles/defaults/tools/`.
 
 > [!IMPORTANT]

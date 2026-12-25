@@ -44,9 +44,10 @@ const settings = {
 
     // Brain mode adds planning, goal tracking and supervision around the Task executor.
     // It still controls one Minecraft bot, but can make more AI requests. Requires native tools.
-    // RP optionally rewrites Brain replies in character; it does not control actions/narration.
+    // The Brain speaks in the bot's own voice (agent_mode). RP has another model reword each of its replies as well, one more
+    // request for each; it does not control actions/narration.
     "use_brain_agent": false,
-    "use_rp_agent": true,
+    "use_rp_agent": false,
 
     // Optional fixed models for Brain/Task/RP. Empty uses the profile's main "model".
     // These role overrides apply in Brain mode; the normal single-agent loop uses "model".
@@ -216,6 +217,11 @@ const settings = {
     // something comes (a player, an item, day, night, some minutes). A goal whose items are in the bag is closed without asking
     // a model. false leaves goals as Mindcraft-CE has them. See docs/brain.md.
     "goal_keeping": true,
+    // What kind of bot this is. "companion": a player with a life of its own, who talks in its own voice, gets to know people,
+    // keeps a diary and has ideas of its own when idle. "helper": does what it is asked, at once and in few words, and starts nothing
+    // by itself. false: neither, as in Mindcraft-CE. A profile's "agent_mode" wins, so one bot can be a helper among companions.
+    // The profile's personality, speech_examples and chattiness say who it is. See docs/companions.md.
+    "agent_mode": "companion",
     // Corridors: a walk to somewhere far off is planned twice, as a person crosses country, with fair play on or off.
     // A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it
     // a short leg at a time, going round what failed. It stops and hands the trip back, saying why, when the

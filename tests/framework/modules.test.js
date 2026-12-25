@@ -16,11 +16,11 @@ import { startTickPhase } from '../../src/utils/tick.js';
 const quiet = { log() {}, warn() {}, error() {} };
 /** Settings with every module off. */
 const ALL_OFF = { fair_play: 'off', world_memory: false, corridors: false, chest_sorting: false, threat_reflexes: false, smelting: false,
-    good_neighbor: { protect_builds: false, protect_players: false, protect_animals: false, protect_chests: false, close_gates: false }, explore: false, farming: false, stuck_recovery: false, tool_care: false, trips: false, goal_keeping: false, owner_notes: false };
+    good_neighbor: { protect_builds: false, protect_players: false, protect_animals: false, protect_chests: false, close_gates: false }, explore: false, farming: false, stuck_recovery: false, tool_care: false, trips: false, goal_keeping: false, owner_notes: false, agent_mode: false };
 
 test('the modules are listed in the order they are set up in', () => {
     assert.deepEqual(MODULES.map(module => module.name), ['self_prompting', 'vision', 'tick_reflexes', 'world_memory', 'fair_play', 'routing',
-        'chest_sorting', 'threat_reflexes', 'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'owner_notes', 'goal_keeping', 'training']);
+        'chest_sorting', 'threat_reflexes', 'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'owner_notes', 'goal_keeping', 'character', 'training']);
     for (const module of MODULES) assert.ok(Object.isFrozen(module) && module.about, `${module.name} is a checked manifest that says what it does`);
 });
 
@@ -35,6 +35,7 @@ test('each of the fork\'s modules is off until its setting turns it on, and Mind
     for (const key of ['world_memory', 'chest_sorting', 'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'owner_notes', 'goal_keeping'])
         assert.deepEqual(on({ ...ALL_OFF, [key]: true }), inOrder([...always, key]));
     assert.deepEqual(on({ ...ALL_OFF, fair_play: 'strict' }), inOrder([...always, 'fair_play']));
+    assert.deepEqual(on({ ...ALL_OFF, agent_mode: 'helper' }), inOrder([...always, 'character']));
     // The camera draws dark places lit, so fair play's limit on sight turns it off.
     assert.deepEqual(on({ ...ALL_OFF, allow_vision: true }), inOrder([...always, 'vision']));
     assert.deepEqual(on({ ...ALL_OFF, allow_vision: true, fair_play: 'strict' }), inOrder([...always, 'fair_play']));

@@ -63,7 +63,7 @@ that is already present succeeds without using another item or retrying it.
 ```json
 {
   "use_brain_agent": true,
-  "use_rp_agent": true,
+  "use_rp_agent": false,
   "brain_check_in_seconds": 60
 }
 ```
@@ -116,8 +116,9 @@ when it stopped the bot. A player's own stop acts at once, without that wait, an
 before it.
 
 Inventory goals are checked against actual held items. A failed check prevents
-the rest of its completion announcement batch. RP can rewrite Brain replies but
-is optional (`use_rp_agent: false`); narration bypasses it. This is supervisory
+the rest of its completion announcement batch. The Brain speaks in
+the bot's own voice ([character](companions.md)); `use_rp_agent: true` has RP reword its
+replies as well, one more request for each, and narration bypasses it. This is supervisory
 Brain plus a separate optional decision service. The Discord Instinct/Deepthink
 description is design context, not an additional implemented layer.
 
