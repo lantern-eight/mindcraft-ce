@@ -135,6 +135,7 @@ function setup(ctx) {
             danger: (bot.health <= HURT && about.length > 0) || (about[0]?.blocks ?? Infinity) <= NEAR,
             dire: bot.health <= DIRE && about.length > 0,
             forPlayer: working && askerOf(agent).behind().asked === true,
+            atSomething: working && Boolean(agent.actions?.currentActionLabel?.startsWith('mode:')),
             company: playerNear() || lampNear(bot),
         };
     }

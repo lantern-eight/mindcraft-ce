@@ -164,6 +164,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   job, nothing asked it again. It is now told again, a few times over some minutes.
 - **A Brain whose reply came back to stopped work is not refused from then on.** The reply's tool calls stayed
   unanswered in its conversation, which providers refuse, at every request.
+- **A death while a Brain on Claude is at work no longer silences it.** The note of the death came between a call of the
+  Brain's and its result, which Claude refuses, at every request from then on.
 - **A routine check that failed is no longer told to the player,** who heard "I'm having trouble" every minute while the
   model's host was down.
 - **A picture the vision model could not be asked about is told as a failed look.** The provider's "My brain

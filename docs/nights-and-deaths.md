@@ -21,7 +21,8 @@ With `nights` on, a bot that is out in the open as the sun goes down has the nig
    it sleeps where it can (a bed near, the bed it comes back at within 48 blocks, a bed it carries), and otherwise
    shuts itself in. A bot without a Brain, or with nothing to do, goes straight to this, and asks no model anything.
 
-It leaves a job a player asked for alone, and doesn't dig itself in beside a player or by a lamp, unless it is in
+It leaves a job a player asked for alone, finishes what it is at by itself (setting a torch), and doesn't dig itself in
+beside a player or by a lamp, unless it is in
 danger there: hurt with a hostile mob in view, or with one within eight blocks.
 
 **Back from a death at night with nothing on it,** the bot shelters at once, whatever was decided, however often it

@@ -62,6 +62,15 @@ export class BrainAgent {
         if(text?.trim()) return {route:'rp',reply:text};
         throw new Error('Brain returned neither a decision nor a reply');
     }
+    /**
+     * Something that happened, for the Brain to know. It can come while the calls of its last reply are still being
+     * carried out. A provider takes nothing between a call and its result, so the note then goes before that reply.
+     */
+    recordNote(content) {
+        const history=this.message_history,reply=history.findLastIndex(m=>m.role==='assistant');
+        const open=reply>=0&&(history[reply].tool_calls?.length??0)>history.slice(reply).filter(m=>m.role==='tool').length;
+        history.splice(open?reply:history.length,0,{role:'system',content});
+    }
     recordToolResult(call,result) {
         this.message_history.push({role:'tool',name:call.name,tool_call_id:call.id,content:String(result)});
         // Trim only at complete exchanges, never orphan a provider tool-result message.
