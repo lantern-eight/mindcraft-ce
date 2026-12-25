@@ -67,9 +67,9 @@ try {
     const people = ask(agent, PEOPLE), told = () => run(agent, SITUATION, () => [], 'conversation').join('\n');
     const deeds = kind => people.get(SAM)?.deeds.find(deed => deed.kind === kind);
     const heard = [];
-    bot.on('chat', (speaker, text) => {
+    bot.on('chat', async (speaker, text) => {
         if (speaker !== SAM) return;
-        const mine = ask(agent, OPEN_CHAT)(speaker, text);
+        const mine = await ask(agent, OPEN_CHAT)(speaker, text);
         heard.push({ text, mine });
         if (mine) void offerMessage(agent, speaker, text); // as the agent's own listener has it come in
     });

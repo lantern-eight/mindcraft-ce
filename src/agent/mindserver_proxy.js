@@ -3,6 +3,8 @@ import { setSettings } from './settings.js';
 import rootSettings from '../../settings.js';
 import { mindServerClientUrl } from '../mindcraft/security.js';
 
+const HOW_NEAR_MS = 800; // twice what the MindServer waits for a slow bot
+
 // agent's individual connection to the mindserver
 // connect to the configured local MindServer address
 
@@ -64,18 +66,20 @@ class MindServerProxy {
         // conversation.js, full_state.js and the commands pull in runtime modules that
         // read settings at module initialization time. Delay their import chains until
         // after the settings handshake has populated the child-process settings objects.
-        const [{ default: convoManager }, { getFullState }, commands, tools, page] = await Promise.all([
+        const [{ default: convoManager }, { getFullState }, commands, tools, page, { nearnessOf }] = await Promise.all([
             import('./conversation.js'),
             import('./library/full_state.js'),
             import('./commands/index.js'),
             import('./commands/tool_registry.js'),
             import('./page/points.js'),
+            import('./addressing/points.js'),
         ]);
         this.convoManager = convoManager;
         this.getFullState = getFullState;
         this.commands = commands;
         this.tools = tools;
         this.page = page;
+        this.nearnessOf = nearnessOf;
 
         this._registerSocketHandlers();
         this.connected = true;
@@ -158,6 +162,9 @@ class MindServerProxy {
                 callback?.({ error: error.message });
             }
         });
+
+        // how near this bot is to a player who said something, for the bots to tell whom it was said to
+        this.socket.on('how-near', (name, callback) => { callback?.(this.nearnessOf(this.agent, name)); });
 
         // a request of the page's that a module answers (PAGE_REQUESTS, src/agent/page/points.js)
         this.socket.on('ask-bot', async (name, args, callback) => { callback?.(await this.page.answerPage(this.agent, name, args)); });
@@ -300,6 +307,15 @@ class MindServerProxy {
     /** Has the MindServer keep a setting that was changed while the bot runs, for its next start. */
     keepSetting(key, value) {
         this.socket?.emit('setting-changed', key, value);
+    }
+
+    /**
+     * How near every bot of this MindServer is to a player, each as it tells of itself (src/mindcraft/how_near.js).
+     * @returns {Promise<Record<string, {spoke: number|null, distance: number|null}|null>|null>} null with no MindServer to ask
+     */
+    howNear(name) {
+        if (!this.connected) return Promise.resolve(null);
+        return new Promise(resolve => { this.socket.timeout(HOW_NEAR_MS).emit('how-near', name, (error, told) => resolve(error ? null : told)); });
     }
 
     /** Tells the MindServer one line of the bot's live log (src/agent/live_log/), new or changed. */

@@ -6,11 +6,13 @@ import { defineModule, runAlone } from '../framework/index.js';
 import { talksLittle } from '../character/mode.js';
 import { getPlayerEntity } from '../library/world.js';
 import { SITUATION } from '../../models/points.js';
-import { MESSAGE, OPEN_CHAT, REPLY } from '../turn/points.js';
-import { originOf } from '../turn/origin.js';
+import { MESSAGE, OPEN_CHAT, REPLY, TURN } from '../turn/points.js';
+import { isOwnPrompting, originOf } from '../turn/origin.js';
+import { serverProxy } from '../mindserver_proxy.js';
 import { createListener } from './listener.js';
+import { NEARNESS } from './points.js';
 
-const OVERHEARD_KEPT = 6, OVERHEARD_FOR_MS = 5 * 60_000, LINE_LENGTH = 200;
+const OVERHEARD_KEPT = 6, OVERHEARD_FOR_MS = 5 * 60_000, LINE_LENGTH = 200, DOUBT_FOR_MS = 60_000;
 const TOLD = new Set(['brain', 'conversation']); // the roles that take part in the talk
 
 /** Who a line of open chat is for, as a module of the agent (docs/framework.md). */
@@ -28,35 +30,52 @@ function setup(ctx) {
     const { agent, bot, config, profile } = ctx;
     const whitelist = config.only_chat_with ?? [];
     const placeOf = name => (name === agent.name ? bot.entity : getPlayerEntity(bot, name))?.position ?? null;
+    const hears = speaker => speaker !== agent.name && (!whitelist.length || whitelist.includes(speaker));
     const listener = createListener({
         me: agent.name,
         online: () => Object.values(bot.players ?? {}).map(player => player.username),
         isBot: name => originOf(agent, name) === 'bot',
         apart: (a, b) => { const [from, to] = [placeOf(a), placeOf(b)]; return from && to ? from.distanceTo(to) : null; },
+        howNear: name => serverProxy.howNear(name),
     });
     let overheard = [];   // { speaker, text, at }, the latest last
-    let doubt = null;     // the last message, when it may be for someone else: { speaker, text, why }
+    let taken = null;     // the last line of open chat that was for the bot: { speaker, text }
+    let doubt = null;     // the last message, when it may be for someone else: { speaker, text, why, at }
+    let before = Promise.resolve(); // the line that came in last: whom the next is for turns on it
 
-    ctx.provide(OPEN_CHAT, (speaker, text) => {
-        if (speaker === agent.name || (whitelist.length && !whitelist.includes(speaker))) return false;
-        const { for: whom, why } = listener.judge(speaker, text);
-        const unsure = whom === 'maybe' && !text.trim().startsWith('!');
-        if (whom === 'other' || (unsure && talksLittle(config, profile))) {
+    async function isForMe(speaker, text) {
+        const { for: whom, why } = await listener.judge(speaker, text);
+        if (whom === 'other' || (whom === 'maybe' && talksLittle(config, profile))) {
             overheard = [...overheard, { speaker, text: text.slice(0, LINE_LENGTH), at: Date.now() }].slice(-OVERHEARD_KEPT);
             return false;
         }
-        doubt = unsure ? { speaker, text, why } : null;
+        taken = { speaker, text };
+        doubt = whom === 'maybe' ? { ...taken, why, at: Date.now() } : null;
         return true;
+    }
+    ctx.provide(OPEN_CHAT, (speaker, text) => {
+        const verdict = before.then(() => hears(speaker) && isForMe(speaker, text));
+        before = verdict.catch(() => {}); // told to whoever asked
+        return verdict;
     });
+    ctx.provide(NEARNESS, speaker => (hears(speaker) ? listener.nearnessOf(speaker) : null));
 
-    // A whisper is for the bot alone, and whoever it answers is talking with it.
+    // What comes in from a player without having been open chat was whispered, for the bot alone.
     ctx.observe(MESSAGE, ({ args: [source, text] }) => {
-        if (originOf(agent, source) === 'player' && doubt?.text !== text) listener.talkedWith(source);
+        if (originOf(agent, source) !== 'player' || (taken?.speaker === source && taken.text === text)) return;
+        listener.talkedWith(source);
+        if (doubt?.speaker === source) doubt = null;
     });
     ctx.observe(REPLY, ({ outcome, args: [to], result }) => {
         if (outcome !== 'done' || result !== 'chat' || originOf(agent, to) !== 'player') return;
-        listener.talkedWith(to);
+        listener.answered(to);
         if (doubt?.speaker === to) doubt = null;
+    });
+    // The doubt is about one message, and is over with the turn that weighed it, whether or not it was answered.
+    ctx.intercept(TURN, 'turn', async (next, source, ...rest) => {
+        const weighed = isOwnPrompting(originOf(agent, source)) ? null : doubt;
+        try { return await next(source, ...rest); }
+        finally { if (weighed && doubt === weighed) doubt = null; }
     });
 
     ctx.intercept(SITUATION, 'memory', (next, role) => {
@@ -65,6 +84,6 @@ function setup(ctx) {
         const recent = overheard.filter(({ at }) => Date.now() - at < OVERHEARD_FOR_MS);
         return [...lines,
             ...(recent.length ? [`Chat you overheard, none of it said to you:\n${recent.map(({ speaker, text }) => `${speaker}: "${text}"`).join('\n')}`] : []),
-            ...(doubt ? [`${doubt.why}, so "${doubt.text}" may not be for you. Answer if it is, or if you have something worth adding; otherwise stay out of it and say nothing.`] : [])];
+            ...(doubt && Date.now() - doubt.at < DOUBT_FOR_MS ? [`${doubt.why}, so "${doubt.text}" may not be for you. Answer if it is, or if you have something worth adding; otherwise stay out of it and say nothing.`] : [])];
     });
 }

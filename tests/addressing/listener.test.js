@@ -24,62 +24,143 @@ test('a name that is only spoken of calls nobody', () => {
 });
 
 test('a line can call everyone', () => {
-    for (const text of ['hi everyone', 'hey guys, look at this', 'anyone got food?', 'everybody come here', 'hello all'])
+    for (const text of ['hi everyone', 'hey guys, look at this', 'anyone got food?', 'anyone got food', 'everybody come here', 'hello all', 'everyone!', 'guys look', 'yall ready',
+        'come here everyone', 'follow me guys', 'good morning everyone', 'thanks guys', 'ok, everyone', 'everyone, dinner is ready', 'everyone ready?', 'stay here, all'])
         assert.equal(calledIn(text, NAMES).everyone, true, text);
-    for (const text of ['kill all the zombies', 'does everyone like it', 'that is all']) assert.equal(calledIn(text, NAMES).everyone, false, text);
+    for (const text of ['kill all the zombies', 'does everyone like it', 'that is all', 'everyone knows that', 'everybody was at the mine', 'so everyone died', 'I like everyone', 'kill everyone',
+        'give bread to everyone', 'anybody can do that', 'eat it all', 'come here all of a sudden'])
+        assert.equal(calledIn(text, NAMES).everyone, false, text);
 });
 
-function listening({ online = [], bots = [], distances = {} } = {}) {
+test('a name of several words is called like any other', () => {
+    const names = ['Andy', 'Cool Guy 77', 'Cool Guy', 'Some-One'];
+    assert.deepEqual(calledIn('Cool Guy 77, come here', names).called, ['Cool Guy 77']);
+    assert.deepEqual(calledIn('cool guy come here', ['Andy', 'Cool Guy 77']).called, ['Cool Guy 77'], 'without the numbers');
+    assert.deepEqual(calledIn('thanks Cool Guy', names).called, ['Cool Guy']);
+    assert.deepEqual(calledIn('hey Some-One!', names).called, ['Some-One']);
+    assert.deepEqual(calledIn('give Cool Guy 77 some iron', names), { called: [], named: ['Cool Guy 77'], everyone: false });
+    assert.deepEqual(calledIn('what a cool guy77', names).named, []);
+    assert.deepEqual(calledIn('andy come here', ['Andy2', 'Andy']).called, ['Andy'], 'the name as written before a longer one');
+});
+
+/**
+ * One bot's listener. `table`: what the bots tell of the speaker, as the MindServer hands it out; without it each goes by
+ * what it sees itself.
+ */
+function listening({ me = 'Andy', online = [], bots = [], distances = {}, table = null } = {}) {
     let now = 1_000_000;
-    const listener = createListener({ me: 'Andy', now: () => now, online: () => online, isBot: name => bots.includes(name),
+    const listener = createListener({ me, now: () => now, online: () => online, isBot: name => bots.includes(name), howNear: speaker => Promise.resolve(table?.(speaker) ?? null),
         apart: (a, b) => distances[`${a}-${b}`] ?? distances[`${b}-${a}`] ?? null });
-    return { listener, hear: (speaker, text) => listener.judge(speaker, text).for, pass: seconds => { now += seconds * 1000; } };
+    return { listener, hear: async (speaker, text) => (await listener.judge(speaker, text)).for, pass: seconds => { now += seconds * 1000; } };
 }
 
-test('alone with one player, everything they say is for the bot', () => {
+test('alone with one player, everything they say is for the bot', async () => {
     const { hear } = listening({ online: ['Sam'] });
-    for (const text of ['come here', 'nice weather', 'give Bob iron', 'Andy?']) assert.equal(hear('Sam', text), 'me', text);
+    for (const text of ['come here', 'nice weather', 'give Bob iron', 'Andy?']) assert.equal(await hear('Sam', text), 'me', text);
 });
 
-test('talk between two players is left alone, until one of them turns to the bot', () => {
+test('talk between two players is left alone, until one of them turns to the bot', async () => {
     const { listener, hear } = listening({ online: ['Sam', 'Bob'] });
-    assert.equal(hear('Sam', 'Bob, did you see the end city?'), 'other');
-    assert.equal(hear('Bob', 'yeah it was huge'), 'maybe', 'most likely an answer to Sam');
-    assert.match(listener.judge('Bob', 'and the ship').why, /Bob and Sam/);
-    assert.equal(hear('Bob', 'andy can you make bread'), 'me');
-    assert.equal(hear('Bob', 'a lot of it'), 'me', 'and goes on with the bot');
-    assert.equal(hear('Sam', 'did Andy make that?'), 'me', 'its name is enough');
+    assert.equal(await hear('Sam', 'Bob, did you see the end city?'), 'other');
+    assert.equal(await hear('Bob', 'yeah it was huge'), 'maybe', 'most likely an answer to Sam');
+    assert.match((await listener.judge('Bob', 'and the ship')).why, /Bob and Sam/);
+    assert.equal(await hear('Bob', 'andy can you make bread'), 'me');
+    assert.equal(await hear('Bob', 'a lot of it'), 'me', 'and goes on with the bot');
+    assert.equal(await hear('Sam', 'did Andy make that?'), 'me', 'its name is enough');
 });
 
-test('talk between others is over after a while', () => {
+test('talk between others is over after a while', async () => {
     const { hear, pass } = listening({ online: ['Sam', 'Bob'] });
-    hear('Sam', 'Bob, over here');
+    await hear('Sam', 'Bob, over here');
     pass(120);
-    assert.equal(hear('Sam', 'come here'), 'me');
+    assert.equal(await hear('Sam', 'come here'), 'me');
 });
 
-test('a player the bot has just answered goes on talking with it', () => {
+test('a command is no talk: neither the name it ends in nor a talk with someone else keeps it from the bot', async () => {
+    const { hear } = listening({ online: ['Sam', 'Bob'] });
+    assert.equal(await hear('Sam', '!goToPlayer Bob'), 'me');
+    await hear('Sam', 'Bob, over here');
+    assert.equal(await hear('Sam', '!followPlayer("Bob", 3)'), 'me');
+    const several = listening({ online: ['Sam', 'Bob', 'Max'], bots: ['Max'], distances: { 'Sam-Andy': 9, 'Sam-Max': 4 } });
+    assert.equal(await several.hear('Sam', '!goToPlayer Andy'), 'other', 'the nearest bot takes it');
+});
+
+test('a player the bot has just answered goes on talking with it', async () => {
     const { listener, hear } = listening({ online: ['Sam', 'Max'], bots: ['Max'], distances: { 'Sam-Andy': 20, 'Sam-Max': 3 } });
-    assert.equal(hear('Sam', 'come here'), 'other', 'Max stands nearer');
+    assert.equal(await hear('Sam', 'come here'), 'other', 'Max stands nearer');
     listener.talkedWith('Sam');
-    assert.equal(hear('Sam', 'and bring the pickaxe'), 'me');
+    assert.equal(await hear('Sam', 'and bring the pickaxe'), 'me');
 });
 
-test('of several bots, the one called answers, or else the one nearest to the player', () => {
+test('of several bots, the one called answers, or else the one nearest to the player', async () => {
     const at = distances => listening({ online: ['Sam', 'Max', 'Eve'], bots: ['Max', 'Eve'], distances });
-    assert.equal(at({}).hear('Sam', 'Max, get wood'), 'other');
-    assert.equal(at({}).hear('Sam', 'Andy, get wood'), 'me');
-    assert.equal(at({}).hear('Sam', 'hello everyone'), 'me');
-    assert.equal(at({ 'Sam-Andy': 4, 'Sam-Max': 9 }).hear('Sam', 'get wood'), 'me', 'Eve is nowhere in sight');
-    assert.equal(at({ 'Sam-Andy': 9, 'Sam-Max': 4 }).hear('Sam', 'get wood'), 'other');
-    assert.equal(at({ 'Sam-Max': 4 }).hear('Sam', 'get wood'), 'other', 'a player out of sight has nobody near but the others');
+    assert.equal(await at({}).hear('Sam', 'Max, get wood'), 'other');
+    assert.equal(await at({}).hear('Sam', 'Andy, get wood'), 'me');
+    assert.equal(await at({}).hear('Sam', 'hello everyone'), 'me');
+    assert.equal(await at({ 'Sam-Andy': 4, 'Sam-Max': 9 }).hear('Sam', 'get wood'), 'me', 'Eve is nowhere in sight');
+    assert.equal(await at({ 'Sam-Andy': 9, 'Sam-Max': 4 }).hear('Sam', 'get wood'), 'other');
+    assert.equal(await at({ 'Sam-Max': 4 }).hear('Sam', 'get wood'), 'other', 'a player out of sight has nobody near but the others');
     const { hear } = at({ 'Sam-Andy': 4, 'Sam-Max': 9 });
-    assert.equal(hear('Sam', 'Max, get wood'), 'other');
-    assert.equal(hear('Sam', 'and stone too'), 'other', 'Sam is talking with Max');
+    assert.equal(await hear('Sam', 'Max, get wood'), 'other');
+    assert.equal(await hear('Sam', 'and stone too'), 'other', 'Sam is talking with Max');
 });
 
-test('what another bot says in chat is for the people it answers', () => {
+/** Three bots that tell each other of the speaker, each with its own distance to them. */
+function together(distances) {
+    const names = Object.keys(distances), all = {};
+    const table = speaker => Object.fromEntries(names.map(name => [name, all[name].listener.nearnessOf(speaker)]));
+    for (const me of names) all[me] = listening({ me, online: ['Sam', 'Bob', ...names], bots: names, table,
+        distances: { [`Sam-${me}`]: distances[me] } });
+    return { all, answering: async text => {
+        // Told to all before any of them has judged, as one line of chat is.
+        const verdicts = await Promise.all(names.map(async name => [name, (await all[name].listener.judge('Sam', text)).for]));
+        return verdicts.filter(([, whom]) => whom !== 'other').map(([name]) => name);
+    } };
+}
+
+test('whatever each of them sees, one bot answers a line that names nobody', async () => {
+    assert.deepEqual(await together({ Andy: null, Max: 12, Eve: 5 }).answering('get wood'), ['Eve']);
+    assert.deepEqual(await together({ Andy: null, Max: null, Eve: null }).answering('get wood'), ['Andy'], 'Sam is out of everyone\'s sight');
+    assert.deepEqual(await together({ Max: 5, Andy: 5 }).answering('get wood'), ['Andy'], 'as near as each other');
+});
+
+test('a player who walks over to another bot goes on with the one they were talking with', async () => {
+    const { all, answering } = together({ Andy: 3, Max: 12, Eve: null });
+    assert.deepEqual(await answering('get wood'), ['Andy']);
+    all.Max.listener.nearnessOf = () => ({ spoke: null, distance: 1 });
+    all.Andy.listener.nearnessOf = (of => speaker => ({ ...of(speaker), distance: 40 }))(all.Andy.listener.nearnessOf);
+    assert.deepEqual(await answering('and stone too'), ['Andy']);
+});
+
+test('of two bots a player spoke with, the later one answers', async () => {
+    const { all, answering } = together({ Andy: 3, Max: 12 });
+    assert.deepEqual(await answering('get wood'), ['Andy']);
+    for (const { pass } of Object.values(all)) pass(10);
+    all.Max.listener.talkedWith('Sam'); // whispered, which Andy never heard
+    assert.deepEqual(await answering('how is it going'), ['Max']);
+});
+
+test('a line to everyone is answered by all, and makes nobody the one that is talked with', async () => {
+    const { all, answering } = together({ Andy: 9, Max: 4 });
+    assert.deepEqual(await answering('hi everyone'), ['Andy', 'Max']);
+    for (const { listener } of Object.values(all)) listener.answered('Sam');
+    assert.deepEqual(await answering('what are you up to'), ['Max']);
+});
+
+test('a line that may be for someone else is weighed by one bot only', async () => {
+    const { all, answering } = together({ Andy: 9, Max: 4 });
+    assert.deepEqual(await answering('Bob, look at this'), []);
+    assert.equal((await all.Max.listener.judge('Sam', 'nice, right')).for, 'maybe');
+    assert.deepEqual(await answering('nice, right'), ['Max']);
+});
+
+test('a bot that does not tell of itself is not waited for', async () => {
+    const table = () => ({ Andy: { spoke: null, distance: 30 }, Max: null });
+    assert.equal(await listening({ online: ['Sam', 'Max'], bots: ['Max'], distances: { 'Sam-Max': 2, 'Sam-Andy': 30 }, table }).hear('Sam', 'get wood'), 'me');
+});
+
+test('what another bot says in chat is for the people it answers', async () => {
     const { hear } = listening({ online: ['Sam', 'Max'], bots: ['Max'] });
-    assert.equal(hear('Max', 'On my way, Sam.'), 'other');
-    assert.equal(hear('Max', 'Andy is slow today'), 'other');
+    assert.equal(await hear('Max', 'On my way, Sam.'), 'other');
+    assert.equal(await hear('Max', 'Andy is slow today'), 'other');
 });

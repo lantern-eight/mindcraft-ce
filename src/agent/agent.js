@@ -225,14 +225,16 @@ export class Agent {
 
         this.bot.on('whisper', respondFunc);
         
-        this.bot.on('chat', (username, message, translate) => {
-            // output of another player's command, like "[steve: Set the time to 1000]", looks like chat from them
-            if (translate === 'chat.type.admin') return;
-            // Fork hook (docs/core-hooks.md, 170): a module may tell whom the line is for. With none to ask, the bot
-            // only responds to open chat when there are no other agents.
-            const isForMe = ask(this, OPEN_CHAT);
-            if (isForMe ? !isForMe(username, message) : serverProxy.getNumOtherAgents() > 0) return;
-            void respondFunc(username, message).catch(error => console.error('Error handling message:', error));
+        this.bot.on('chat', async (username, message, translate) => {
+            try {
+                // output of another player's command, like "[steve: Set the time to 1000]", looks like chat from them
+                if (translate === 'chat.type.admin') return;
+                // Fork hook (docs/core-hooks.md, 170): a module may tell whom the line is for. With none to ask, the bot
+                // only responds to open chat when there are no other agents.
+                const isForMe = ask(this, OPEN_CHAT);
+                if (isForMe ? !await isForMe(username, message) : serverProxy.getNumOtherAgents() > 0) return;
+                await respondFunc(username, message);
+            } catch (error) { console.error('Error handling message:', error); }
         });
 
         // Set up auto-eat

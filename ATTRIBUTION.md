@@ -406,7 +406,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/addressing/` (all files)
 - `src/agent/people/` (all files)
 - `src/agent/agents/mind_tool.js`
-- `src/utils/days.js`
+- `src/utils/days.js`, `src/utils/order_verbs.js`, `src/mindcraft/how_near.js`
 - `src/agent/diary/` (all files)
 - `src/agent/wishes/` (all files)
 - `src/agent/quick_actions/` (all files)

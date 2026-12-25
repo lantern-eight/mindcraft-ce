@@ -32,9 +32,10 @@ Three optional keys of a profile give the bot a character:
 
 In open chat the bot works out whom each line is for, without asking a model (`addressing`, on by default):
 
-1. **A name decides.** "Bob, come here" and "thanks bob" are for Bob. "Give Bob some iron" only speaks of him. "Hi everyone" is for everyone.
+1. **A name decides.** "Bob, come here" and "thanks bob" are for Bob. "Give Bob some iron" only speaks of him. "Hi everyone" and "come here guys" are for everyone; "everyone knows that" is not.
 2. **Then who was talking with whom.** After you two have spoken, what you say next is for the bot. After two players have, it may not be.
-3. **Then who is nearest.** With several bots about, the one nearest to you that it can see answers.
+3. **Then who is nearest.** Several bots tell each other, through the MindServer, how lately each spoke with you and how
+   near it sees you. The one you spoke with last answers, or else the nearest, so you hear one of them and not two or none.
 
 What is said to others is overheard: the bot knows of it for five minutes, and does not answer. Where it can't tell, the bot answers only if it has something to add, and a `quiet` one stays out of it. A whisper (`/msg <bot>`) is always for the bot.
 

@@ -24,6 +24,7 @@ import { enteredIn, settingsAfterChange, specFor, workedOut, worldFor } from './
 import * as sessions from './sessions.js';
 import { historyPage, historyLength } from './bot_history.js';
 import { BotLog, endOf } from './bot_logs.js';
+import { createHowNear } from './how_near.js';
 import { checkSetup } from './setup_check.js';
 import { tryModels } from './try_models.js';
 import { knownSecrets, scrubber } from '../utils/secrets.js';
@@ -37,6 +38,7 @@ const CONTROL_COOKIE = 'mindcraft_control';
 let io;
 let server;
 const agent_connections = Object.create(null);
+const howNear = createHowNear(() => agent_connections);
 const agent_listeners = new Set();
 // The settings a bot's own process may have kept for its next start.
 const KEPT_SETTINGS = new Set(['usage_budget']);
@@ -1416,6 +1418,12 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             } catch (error) {
                 console.error('Firehose write failed:', error);
             }
+        });
+
+        // a bot asks how near every bot is to a player who said something (how_near.js)
+        socket.on('how-near', async (playerName, callback) => {
+            if (!curAgentName || !requireAgent(curAgentName) || typeof callback !== 'function') return;
+            callback(typeof playerName === 'string' ? await howNear(playerName) : null);
         });
 
         // a line of a bot's live log, new or changed: kept, and passed on to the pages as it comes
