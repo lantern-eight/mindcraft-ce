@@ -349,12 +349,18 @@ function onPanelState(states) {
     }
 }
 
+/** The bots there are now. A card that was drawn again starts from what is known, not from "loading". */
+function onPanelAgents(agents) {
+    onPanelState(window.lastStates);
+    // the last state of a bot that is out of the game may hold a call, and nothing waits any more
+    for (const { name, in_game } of agents) if (!in_game) drawPause(name, null);
+}
+
 /** Called by the page once its own script has run. */
 function startPanels() {
     socket.on('state-update', onPanelState);
-    // a card that was drawn again starts from what is known, not from "loading"
     socket.on('agents-status', agents => {
-        onPanelState(window.lastStates);
+        onPanelAgents(agents);
         for (const { name } of agents) if (isPanelOpen(name, 'map') && agentEl(name, 'mapFrame')?.hidden) loadMap(name);
         for (const { name } of agents) if (isPanelOpen(name, 'log') && !agentEl(name, 'logLines')?.children[1] && !agentEl(name, 'logLines')?.dataset.asked) {
             agentEl(name, 'logLines').dataset.asked = '1';

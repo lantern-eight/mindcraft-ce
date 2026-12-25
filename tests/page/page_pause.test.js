@@ -7,6 +7,7 @@ import { runAlone } from '../../src/agent/framework/index.js';
 import pageControls from '../../src/agent/page/index.js';
 import { answerPage, pageStateOf } from '../../src/agent/page/points.js';
 import { agentAtWork, call, until } from '../helpers/brain_at_work.js';
+import { panels } from '../helpers/panels.js';
 
 function paused(t, options, config = { pause_before_tools: true }) {
     const work = agentAtWork(t, options);
@@ -125,4 +126,13 @@ test('a Brain that says something and has its job turned down still reads why', 
     await answer({ id: state().waiting[0].id, do: 'tell', words: 'Wait for me.' });
     await turn;
     assert.equal(asked.filter(({ role }) => role === 'brain').length, 2);
+});
+
+test('a call that waited is off the card once its bot is out of the game', () => {
+    const drawn = [];
+    const scope = { drawGoals() {}, drawUsage() {}, drawPause: (n, pause) => drawn.push([n, pause]) };
+    const { onPanelAgents } = panels(['onPanelAgents', 'onPanelState'], { ...scope, window: { lastStates: { Andy: { answers: { tool_pause: 'waits' } }, Bea: { answers: { tool_pause: 'on' } } } }, isPanelOpen: () => false });
+    onPanelAgents([{ name: 'Andy', in_game: false }, { name: 'Bea', in_game: true }]);
+    assert.deepEqual(drawn.filter(([n]) => n === 'Andy').at(-1), ['Andy', null]);
+    assert.deepEqual(drawn.filter(([n]) => n === 'Bea').at(-1), ['Bea', 'on']);
 });
