@@ -30,6 +30,7 @@ import character from './character/index.js';
 import addressing from './addressing/index.js';
 import people from './people/index.js';
 import diary from './diary/index.js';
+import wishes from './wishes/index.js';
 import training from './training/index.js';
 
 /**
@@ -66,6 +67,7 @@ export const MODULES = Object.freeze([
     addressing,
     people,
     diary,
+    wishes,
     // Last: it records what the others did.
     training,
 ]);

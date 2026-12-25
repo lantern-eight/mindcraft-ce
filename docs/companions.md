@@ -68,3 +68,27 @@ The same request says how each person spoke to the bot that day, and a fact wort
 Only what code saw is told as done by the bot. What someone says they did stays theirs. An entry's people and place are taken from the day itself, never from what the model wrote.
 
 There is a diary for each world, all dimensions together, in `bots/<name>/diary/`: `diary.json`, and `diary.md` for you to read. Delete the folder and the bot has forgotten.
+
+## What it does with free time
+
+A companion in [Brain mode](agent-system.md#brain-task-and-rp) finds something to do when nobody asks anything of it (`wishes`, on by default). After two minutes with no job, no open goal and no talk, its Brain is given a few ideas:
+
+- **People:** someone is here; see what they are up to.
+- **Its diary:** an idea it had, or a job it could not finish.
+- **Its world:** a place it was told of and has never seen, a home it hasn't got, ground it doesn't know.
+- **Other bots** near it, to talk with.
+
+It picks one, makes it a goal, says something, or lets the moment pass. What it needs comes first: food, nightfall and a full bag are [told to it anyway](brain.md). What it does is its own idea, so it leaves alone what [isn't its own to touch](good-neighbor.md) unless you ask.
+
+While nothing comes of it the wait doubles, up to twenty minutes. It starts over when the bot acts or someone speaks. With no player on the server it is half an hour. After you tell it to stop, it has no wishes until someone asks for something again.
+
+A profile's `initiative` sets the pace:
+
+| `initiative` | First after | At most every | With nobody on the server |
+| :--- | :--- | :--- | :--- |
+| `"low"` | 5 minutes | 60 minutes | Never |
+| `"normal"` (default) | 2 minutes | 20 minutes | 30 minutes |
+| `"high"` | 45 seconds | 10 minutes | 10 minutes |
+
+> [!IMPORTANT]
+> Each wish is a request to the Brain's model, and a job it starts takes more. Set a [`usage_budget`](agent-system.md#optional-decisions-and-usage), or `wishes: false`, if you leave a bot alone on a paid model.

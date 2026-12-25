@@ -20,7 +20,7 @@ const ALL_OFF = { fair_play: 'off', world_memory: false, corridors: false, chest
 
 test('the modules are listed in the order they are set up in', () => {
     assert.deepEqual(MODULES.map(module => module.name), ['self_prompting', 'vision', 'tick_reflexes', 'world_memory', 'fair_play', 'routing',
-        'chest_sorting', 'threat_reflexes', 'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'owner_notes', 'goal_keeping', 'brain_lookups', 'situation', 'character', 'addressing', 'people', 'diary', 'training']);
+        'chest_sorting', 'threat_reflexes', 'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'owner_notes', 'goal_keeping', 'brain_lookups', 'situation', 'character', 'addressing', 'people', 'diary', 'wishes', 'training']);
     for (const module of MODULES) assert.ok(Object.isFrozen(module) && module.about, `${module.name} is a checked manifest that says what it does`);
 });
 
@@ -36,8 +36,8 @@ test('each of the fork\'s modules is off until its setting turns it on, and Mind
         assert.deepEqual(on({ ...ALL_OFF, [key]: true }), inOrder([...always, key]));
     assert.deepEqual(on({ ...ALL_OFF, fair_play: 'strict' }), inOrder([...always, 'fair_play']));
     assert.deepEqual(on({ ...ALL_OFF, agent_mode: 'helper' }), inOrder([...always, 'character']));
-    // Only a companion gets to know people and keeps a diary.
-    for (const key of ['people', 'diary']) {
+    // Only a companion gets to know people, keeps a diary and has wishes.
+    for (const key of ['people', 'diary', 'wishes']) {
         assert.deepEqual(on({ ...ALL_OFF, [key]: true, agent_mode: 'helper' }), inOrder([...always, 'character']));
         assert.deepEqual(on({ ...ALL_OFF, [key]: true, agent_mode: 'companion' }), inOrder([...always, 'character', key]));
     }

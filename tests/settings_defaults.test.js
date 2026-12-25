@@ -14,7 +14,7 @@ const changed = spawnSync('git', ['diff', '--quiet', 'HEAD', '--', 'settings.js'
 
 const SAME = [
     'minecraft_edition', 'fair_play', 'fair_play_custom', 'good_neighbor', 'world_memory', 'chest_sorting', 'store_and_fetch',
-    'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'owner_notes', 'agent_mode', 'addressing', 'people', 'diary', 'goal_keeping', 'brain_lookups', 'situation', 'corridors', 'corridors_custom',
+    'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'owner_notes', 'agent_mode', 'addressing', 'people', 'diary', 'goal_keeping', 'brain_lookups', 'situation', 'wishes', 'corridors', 'corridors_custom',
     'prompt_caching', 'training', 'andy_data_sharing', 'restrict_to_inventory', 'allow_insecure_coding',
 ];
 

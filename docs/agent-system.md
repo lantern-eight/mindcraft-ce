@@ -88,9 +88,10 @@ active, and while a goal is. `brain_check_in_seconds: 0` disables timed checks.
   it cut short and its goals. Deaths close together are told at once, no later than 15 seconds after the first
   respawn. A single agent is asked to go on when a death cut its answer short.
 - **A goal with no job.** After half a minute with nothing under way the Brain is asked for the next job toward it,
-  then after 1, 2 and every 4 minutes, until a job starts or someone speaks. With no goal, an idle bot asks no model anything.
+  then after 1, 2 and every 4 minutes, until a job starts or someone speaks. With no goal, an idle bot asks no model anything, but for
+  a companion's [wishes](companions.md#what-it-does-with-free-time).
 
-Work a player stopped stays stopped: until someone asks for something again, neither a death nor a goal wakes
+Work a player stopped stays stopped: until someone asks for something again, neither a death, a goal nor a wish wakes
 the Brain, over a restart too (`load_memory`). Nothing is asked while a usage limit is reached; once it lifts,
 an open goal is taken up again.
 

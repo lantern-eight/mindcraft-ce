@@ -136,6 +136,7 @@ stands where it does in the list; none of them is a line of `agent.js`. See [fra
 | 104 | `src/agent/agents/system.js` (`assess`, `apply`) | A module's Brain tool is told how many replies the Brain gave before in this turn (`step`) | A turn goes on after each answer, so a tool that only answers questions has to be able to say that it is enough |
 | 170 | `src/agent/agent.js` (the `chat` listener) | A line of open chat is taken when `OPEN_CHAT` (`src/agent/turn/points.js`) says it is for this bot. With no answer, as before: every line, and none with other agents about | Whom a line is for is asked where the line comes in. The `addressing` module answers |
 | 171 | `src/models/prompter.js` (`promptAside`) | A new method: a text asked for outside the conversation, in the bot's own voice, of the model that speaks for it | Requests to models, their cooldown, log and meter are the prompter's. The `diary` module uses it |
+| 172 | `src/agent/agents/system.js` (`isFree`, `watchGoals`) | Whether the Brain may be given something to do unasked is a question of its own, which the goals' check asks too | One rule for all that wakes the Brain by itself. The `wishes` module asks it |
 
 ## Replaced Pieces
 

@@ -39,6 +39,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   recipes. `brain_lookups: false` turns it off.
 - **A model is told what is worth acting on:** a bag nearly full, little food, night about to fall, a tool about to break,
   how far home is. `situation: false` leaves it out.
+- **A companion has ideas of its own.** With nothing asked of it and no goal open, its Brain is given a few things it might
+  like to do, from the people near it, its diary, places it was told of and what it could not finish, and picks one or
+  lets it pass. Less and less often while nothing comes of it, rarely with nobody on the server, and never after a
+  player's stop. A profile's `initiative` sets the pace; `wishes: false` has it wait to be asked, as before.
 
 ### Fixed
 

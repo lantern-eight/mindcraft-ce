@@ -344,11 +344,14 @@ export class AgentSystem {
         this.lastCheck=this.now();
         this.wake(this.currentDirective.source,`Periodic status: ${this.agent.actions.currentActionLabel||'awaiting Task response'}. ${this.agent.actions.progress?.message||''}`);
     }
+    /** Whether the Brain may be given something to do unasked: no work is under way or about to be, and nobody stopped the bot. */
+    isFree() {
+        return this.ready&&!this.held&&this.deaths.alive&&!this.deaths.times&&!this.currentDirective&&!this.activeTask&&!this.wakeTimer&&!this.agent.prompting
+            &&!convoManager.inConversation()&&this.agent.prompter.usage?.available?.()!==false;
+    }
     // A goal is worked on through jobs. When none is under way and nothing else will bring one, the Brain is asked.
     watchGoals() {
-        const waiting=!this.held&&this.deaths.alive&&!this.deaths.times&&!this.activeTask&&!this.wakeTimer&&!this.agent.prompting
-            &&this.brain.goals.active().length>0&&!convoManager.inConversation()&&this.agent.prompter.usage?.available?.()!==false;
-        if(!waiting) {this.goalSince=null;return;}
+        if(!this.isFree()||!this.brain.goals.active().length) {this.goalSince=null;return;}
         this.goalSince??=this.now();
         if(this.now()-this.goalSince<Math.min(GOAL_WAIT_MS*2**this.goalChecks,LONGEST_GOAL_WAIT_MS)) return;
         this.goalSince=null;this.goalChecks++;

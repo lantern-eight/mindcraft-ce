@@ -241,6 +241,12 @@ const settings = {
     // model (rp_model) writes the day up, if it was worth it. The entries come to mind where they happened and with whom, and
     // the bot can look in them. One for each world, in bots/<name>/diary/, with a diary.md to read. See docs/companions.md.
     "diary": true,
+    // Wishes (a companion's, in Brain mode): with nothing asked of it for a while and no goal open, the Brain is given a few things
+    // it might like to do, from the people near, its diary, places it was told of, what it could not finish. The first after two
+    // minutes, then less and less often, at most every twenty; with no player on the server every half hour. A profile's
+    // "initiative" ("low", "normal", "high") sets the pace. Never after a player's stop, until someone asks for something again.
+    // Each is a request to the Brain's model. See docs/companions.md.
+    "wishes": true,
     // Corridors: a walk to somewhere far off is planned twice, as a person crosses country, with fair play on or off.
     // A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it
     // a short leg at a time, going round what failed. It stops and hands the trip back, saying why, when the
