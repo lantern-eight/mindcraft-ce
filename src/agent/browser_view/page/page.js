@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { io } from 'socket.io-client';
 import { Viewer } from 'prismarine-viewer/viewer/lib/viewer.js';
+import { keepUpWhileHidden } from './hidden.js';
 
 // Each worker keeps the world and the block models, and two keep up with a walking bot.
 const WORKERS = 2;
@@ -32,6 +33,7 @@ draw();
 
 const socket = io({ path: `${window.location.pathname}socket.io` });
 viewer.listen(socket);
+keepUpWhileHidden(socket, viewer, document);
 // Sent first on every connection, so a page that lost the bot and found it again starts afresh.
 socket.on('view', ({ assets }) => {
     viewer.world.setVersion(assets);
