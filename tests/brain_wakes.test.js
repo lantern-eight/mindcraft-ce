@@ -196,3 +196,15 @@ test('work a player stopped stays stopped over a restart', async t => {
     await pass(600);
     assert.equal(asked.length, 0);
 });
+
+test('a server that tells nobody of a death still has the Brain woken, and its goals taken up again', async t => {
+    const { agent, system, asked, respawn, pass } = setup(t);
+    system.brain.goals.addGoal('armor', '');
+    agent.bot.emit('death');
+    await respawn();
+    await pass(10);
+    assert.equal(asked.length, 1);
+    assert.match(asked[0], /You died, and are back\./);
+    await pass(40);
+    assert.equal(asked.length, 2, 'the goal is watched again');
+});
