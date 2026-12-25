@@ -28,6 +28,7 @@
 //
 // The pathfinder is not changed: the look it asks for is. The tilt is the first thing done to a look (the `aim`
 // band of body/points.js), so what paces the turn and what guards it work with the look that is really made.
+import { followPlannedRoute } from '../body/planned_route.js';
 import { LOOK, WALK_GLANCE } from '../body/points.js';
 
 // 25 degrees down: the bottom of a screen 70 tall then meets the ground about one block ahead of the
@@ -48,15 +49,10 @@ export const DESCENT_PITCH = -50 * Math.PI / 180;
  */
 export function tiltWalkingLook(ctx, { getScreen, now = Date.now }) {
     const bot = ctx.bot;
-    // The route the pathfinder walks: the list it was given, which it drops each step from as it is passed.
-    let route = null;
-    if (typeof bot.on === 'function') {
-        ctx.listen(bot, 'path_update', result => { route = Array.isArray(result?.path) ? result.path : null; });
-        for (const event of ['path_reset', 'path_stop', 'goal_reached']) ctx.listen(bot, event, () => { route = null; });
-    }
+    const route = followPlannedRoute(ctx);
     // How far the next step of the route is above the feet (below, when negative); 0 with no route.
     const rise = () => {
-        const next = route?.[0], feet = bot.entity?.position;
+        const next = route.path?.[0], feet = bot.entity?.position;
         return next && feet ? next.y - feet.y : 0;
     };
     // The pathfinder's walking look is level, never forced: bot.look(yaw, 0). Others pass their own pitch.
