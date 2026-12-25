@@ -4,7 +4,7 @@
 // Mindcraft-CE's commands are one list, the same for every agent (index.js). What a module adds is its agent's
 // own: it is there for that agent alone, leaves with the module, and never takes a name from another by
 // accident.
-import { definePipeline, defineRegistry } from '../framework/index.js';
+import { definePipeline, defineRegistry, defineSlot } from '../framework/index.js';
 import { addCommand } from './index.js';
 import { toolResult } from '../tool_result.js';
 
@@ -25,6 +25,16 @@ export const COMMANDS = defineRegistry({
     name: 'commands', about: 'The commands the model has',
     put: ({ kernel }, command, options = {}) => addCommand(kernel, command, options),
 });
+
+/**
+ * Which tools a job is offered on native tools, asked once when the Task or the single agent starts one:
+ * `(available) => { offered, open }`. `available()` gives the definitions of every tool the agent has now, and
+ * `offered` is what the model is sent, the same at every step of the job. `open(call)` is asked of each call, and
+ * answers `{ text }` for a tool of its own, `{ call }` when the call stands for another, which is then run with every
+ * check a call made directly gets, or null. With no answer a job is offered all of them. A job whose tools the Brain
+ * named is offered those, and this is not asked.
+ */
+export const TOOL_OFFER = defineSlot({ name: 'tool_offer', about: 'Which tools a job is offered' });
 
 /**
  * A call the model made of one of its tools, from when it is about to be carried out to its result: `(call, how)`.

@@ -62,7 +62,8 @@ export const ASKER = defineSlot({ name: 'asker', about: 'Who is behind what the 
  * that is told once waits here until something is read.
  * - `news`: what has happened meanwhile that the model should hear of (a furnace left working is done).
  * - `notes`: what the bot noticed along the way.
- * - `hint`: what the result means, in a sentence, where its own words would mislead (a search that found
- *   nothing, under fair play). Innermost, so it comes right after the result's own words.
+ * - `hint`: what belongs to the result itself: what it means, in a sentence, where its own words would mislead (a
+ *   search that found nothing, under fair play), and what the action changed in the bag. Innermost, so it comes
+ *   right after the result's own words.
  */
 export const RESULT = definePipeline({ name: 'result', about: 'The words of a result the model is about to read', bands: ['news', 'notes', 'hint'], sync: true });

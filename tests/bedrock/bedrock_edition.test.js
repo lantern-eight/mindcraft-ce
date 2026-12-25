@@ -685,3 +685,15 @@ test('Bedrock leaves a player placed are told from grown ones by their persisten
     for (const stateId of placed) assert.equal(bedrockEdition.leavesPersist(registry, stateId), true);
     for (const stateId of grown) assert.equal(bedrockEdition.leavesPersist(registry, stateId), false);
 });
+
+test('Bedrock\'s recipes that take an item are the ones the server sent, by name or by a tag the item is in', () => {
+    const items = { 1: { name: 'torch' }, 2: { name: 'crafting_table' } };
+    const bot = { registry: { items, itemTags: { 'minecraft:planks': ['oak_planks'], 'minecraft:coals': ['coal', 'charcoal'] } }, craftingRecipes: [
+        { result: { type: 1, count: 4 }, ingredients: [{ tag: 'minecraft:coals', count: 1 }, { name: 'stick', count: 1 }] },
+        { result: { type: 2, count: 1 }, ingredients: Array.from({ length: 4 }, () => ({ tag: 'minecraft:planks', count: 1 })) },
+    ] };
+    assert.deepEqual(bedrockEdition.recipesTaking(bot, 'charcoal'), [{ makes: 'torch', count: 4, needs: 1, others: [{ name: 'stick', count: 1 }] }]);
+    assert.deepEqual(bedrockEdition.recipesTaking(bot, 'stick'), [{ makes: 'torch', count: 4, needs: 1, others: [{ name: 'any coals', count: 1 }] }]);
+    assert.deepEqual(bedrockEdition.recipesTaking(bot, 'oak_planks'), [{ makes: 'crafting_table', count: 1, needs: 4, others: [] }]);
+    assert.deepEqual(bedrockEdition.recipesTaking({ registry: {} }, 'stick'), [], 'before the server has sent them');
+});

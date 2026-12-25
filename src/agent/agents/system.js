@@ -1,7 +1,7 @@
 import { selfPrompterOf } from '../self_prompting/points.js';
 import { savedPlacesOf } from '../points.js';
 import { randomUUID } from 'node:crypto';
-import { BrainAgent, brainToolsOf } from './brain.js';
+import { BrainAgent, brainToolsOf, CHECK_IN, SUPERVISION } from './brain.js';
 import { validateArguments } from './structured.js';
 import { RPAgent } from './rp.js';
 import { TaskAgent } from './task.js';
@@ -14,6 +14,8 @@ import { responseProblem } from '../user_messages.js';
 import { Facts } from '../../utils/facts.js';
 import { Deaths, deathNews } from './deaths.js';
 import { AFTER_DEATH } from './points.js';
+import { FailedJobs } from './failed_jobs.js';
+import { BUDGET_VOICE } from '../budget/points.js';
 import { ask } from '../framework/index.js';
 import convoManager from '../conversation.js';
 
@@ -26,13 +28,19 @@ const near = (a,b) => {
     const x=tokens(a),y=tokens(b);
     return x.size&&y.size?[...x].filter(w=>y.has(w)).length/Math.max(x.size,y.size)>=0.8:a===b;
 };
+/** Whether a request was refused because of a usage limit. */
+const overBudget = error => String(error?.code??'').startsWith('budget_');
+// How long after a failed request the Brain is told again what it could not be told, doubled each time, and how often.
+const TELL_AGAIN_MS=30000;
+const TOLD_AGAIN=4;
 // What the agent system tells of its work (`events`, src/utils/facts.js), each where it happens, for whoever
 // listens (the training recorder): `directive` ({ previous, current, last }) whenever the directive being worked
 // on changes; `interrupt` ({ what }) when work is stopped from outside the Brain; `brain_tool` ({ call, result })
 // when a Brain tool's result goes back to the Brain; `goal` ({ op, name, target, verified, error }) from the
-// goals; and from the Task and here, `tool_end` ({ call, result, ms }) when a tool's result goes into the
-// conversation and `reply_dropped` ({ role, reason }) when a model's reply came back to work that was stopped
-// or replaced meanwhile, and is not used.
+// goals; and from the Task and here, `tool_end` ({ call, result, ms, ran }) when a tool's result goes into the
+// conversation (`ran`: the tool that ran, when it is another than the one called), `stalled` ({ kind, blocker }) when the
+// Task ends work that got nowhere, with the last failure's words, and `reply_dropped` ({ role, reason }) when a model's
+// reply came back to work that was stopped or replaced meanwhile, and is not used.
 export class AgentSystem {
     constructor(agent,{now=Date.now}={}) {
         this.events=new Facts();
@@ -43,6 +51,9 @@ export class AgentSystem {
         // Whether a player stopped the work: until someone asks for something again, nothing is started or taken up.
         this.held=false;
         this.goalSince=null;this.goalChecks=0; // since when a goal has had no job, and how often the Brain was asked about it
+        this.limited=null; // work a usage limit cut short, for when it lifts: { directive, source }
+        this.missed=null; // an event the Brain could not be told, since its request failed: { source, message, at, times }
+        this.failedJobs=new FailedJobs(agent,near);
         this.deaths=new Deaths(what=>{this.wakeAfterDeath(what).catch(error=>console.warn('After a death:',error.message));},{now});
     }
     cancelTask() {
@@ -55,7 +66,7 @@ export class AgentSystem {
         this.setDirective(null);
     }
     /** A player has stopped the work: it ends, and stays stopped until someone asks for something. */
-    hold() {this.cancelTask();this.held=true;this.deaths.forget();}
+    hold() {this.cancelTask();this.held=true;this.limited=this.missed=null;this.deaths.forget();}
     /** The bot has died: what it was doing ends, and is kept for when the bot is back. */
     died() {
         const {currentDirective,task}=this;
@@ -84,7 +95,7 @@ export class AgentSystem {
     setDirective(next) {
         const previous=this.currentDirective??null;
         this.currentDirective=next??null;
-        if(this.currentDirective) this.goalChecks=0;
+        if(this.currentDirective) {this.goalChecks=0;this.limited=null;}
         if(previous?.id!==this.currentDirective?.id) this.events.tell('directive',{previous,current:this.currentDirective,last:this.lastDirective});
     }
     /** Halts the bot, and drops the action it would take up again by itself when idle, such as an endless follow. */
@@ -122,7 +133,7 @@ export class AgentSystem {
         const interrupted=()=>generation!==this.generation||shouldInterrupt();
         const operation=this.pending.then(async()=>{
             if(interrupted()) return false;
-            const supervision = message.startsWith('[Supervision event]');
+            const supervision = message.startsWith(SUPERVISION), event = supervision && !message.startsWith(CHECK_IN);
             if (!supervision) {
                 this.retasks = 0;
                 if (source !== 'system') { this.held = false; this.goalChecks = 0; }
@@ -146,6 +157,7 @@ export class AgentSystem {
                 } catch(error) {
                     if(!interrupted()) {
                         console.warn('Native conversation failed:',error.stack||error);
+                        if(overBudget(error)) this.limited={directive:null,source};
                         await this.reportProblem(source,error);
                     }
                     if(typeof onResult==='function') onResult({stalled:false,usedTool:false,progressed:false,failed:true,cancelled:Boolean(interrupted()),error:error?.message||String(error)});
@@ -158,13 +170,18 @@ export class AgentSystem {
             }
             try {
                 const used=await this.assess(source,message,interrupted);
+                this.missed=null;
                 if(typeof onResult==='function') onResult({stalled:false,usedTool:Boolean(used),progressed:Boolean(used),brain:true});
                 return used;
             }
             catch(error) {
                 if(!interrupted()) {
                     console.warn('Brain request failed:',error.stack||error);
-                    await this.reportProblem(source,error);
+                    if(overBudget(error)) this.limited={directive:this.limited?.directive??null,source};
+                    else if(event) this.missed={source,message:this.missed?.message??message.slice(SUPERVISION.length).trim(),at:this.now(),times:(this.missed?.times??0)+1};
+                    // A player who spoke is told, and anyone of an event the first time. What comes after is the bot's own trying,
+                    // and a routine check that failed is made again anyway.
+                    if(!supervision||overBudget(error)||(event&&this.missed.times===1)) await this.reportProblem(source,error);
                 }
                 if(typeof onResult==='function') onResult({stalled:false,usedTool:false,progressed:false,failed:true,cancelled:Boolean(interrupted()),brain:true,error:error?.message||String(error)});
                 return false;
@@ -175,7 +192,11 @@ export class AgentSystem {
     }
     async assess(source,message,interrupted=()=>false,attempt=0,steps=0,told=false) {
         const decision=await this.brain.processRequest(source,message);
-        if(interrupted()&&decision) this.events.tell('reply_dropped',{role:'brain',reason:'interrupted'});
+        if(interrupted()&&decision) {
+            this.events.tell('reply_dropped',{role:'brain',reason:'interrupted'});
+            // The reply is in the conversation, and a provider refuses one with a call that has no result.
+            for(const call of decision.operations??[]) this.toolResult(call,'Cancelled before execution.');
+        }
         if(interrupted()||!decision) return false;
         if(decision.operations) {
             let errorText='',terminal=false;
@@ -323,14 +344,24 @@ export class AgentSystem {
                 if(!result.work_done&&result.chat_response) await this.say(source,result.chat_response);
                 // Fixed steps that went well are what the Brain wanted, and leave it nothing to decide.
                 if(directive.steps&&result.work_done&&!directive.cut) return;
+                if(result.work_done) this.failedJobs.done(directive);
                 const cut=directive.cut?`\nThe job it cut short: ${directive.cut}. Give it again if it is still wanted.`:'';
-                if(this.ready) this.wake(source,`Task ${this.lastDirective.outcome}: ${JSON.stringify(result)}\nRecent tools: ${JSON.stringify(this.task.lastResults)}${cut}`);
+                // Which model had a job says nothing of steps that no model had a part in.
+                const hint=result.work_done||directive.steps?'':this.failedJobs.note(directive);
+                if(this.ready) this.wake(source,`Task ${this.lastDirective.outcome}: ${JSON.stringify(result)}\nRecent tools: ${JSON.stringify(this.task.lastResults)}${cut}${hint}`);
             }).catch(async error=>{
                 if(generation!==this.generation||this.task.cancelJob) return;
-                this.lastDirective={...directive,outcome:'blocked',error:error.message};this.setDirective(null);
                 console.warn('Task failed:',error.stack||error);
+                if(overBudget(error)) {
+                    // The job is no failure, and the Brain can't be asked either: it is told once the limit lifts.
+                    this.lastDirective={...directive,outcome:'paused',result:{chat_response:error.message}};this.setDirective(null);
+                    this.limited={directive,source};
+                    await this.reportProblem(source,error);
+                    return;
+                }
+                this.lastDirective={...directive,outcome:'blocked',error:error.message};this.setDirective(null);
                 await this.reportProblem(source,error);
-                if(this.ready) this.wake(source,`Task error: ${error.message}`);
+                if(this.ready) this.wake(source,`Task error: ${error.message}${this.failedJobs.note(directive)}`);
             }).finally(async()=>{
                 if(this.activeTask===active) this.activeTask=null;
                 await this.agent.history?.save();
@@ -359,10 +390,13 @@ export class AgentSystem {
             if(status==='continue'&&(this.gatedChecks||0)<3) {this.gatedChecks=(this.gatedChecks||0)+1;return;}
             this.gatedChecks=0;
         }
-        await this.handleMessage(event.source,`[Supervision event] ${event.message}`,()=>false,1);
+        await this.handleMessage(event.source,`${SUPERVISION} ${event.message}`,()=>false,1);
     }
     tick() {
-        if(!this.ready||!this.agent.prompter.use_brain) return;
+        if(!this.ready) return;
+        this.resumeAfterLimit();
+        this.tellAgain();
+        if(!this.agent.prompter.use_brain) return;
         const seconds=this.agent.prompter.profile?.brain_check_in_seconds??settings.brain_check_in_seconds??60;
         if(seconds<=0) return;
         if(!this.currentDirective) {this.watchGoals();return;}
@@ -371,6 +405,26 @@ export class AgentSystem {
         if(this.now()-this.lastCheck<seconds*1000) return;
         this.lastCheck=this.now();
         this.wake(this.currentDirective.source,`Periodic status: ${this.agent.actions.currentActionLabel||'awaiting Task response'}. ${this.agent.actions.progress?.message||''}`);
+    }
+    // An event the Brain could not be told is told again after a while: nothing else would wake it, unless it has goals.
+    tellAgain() {
+        const {missed}=this;
+        if(!missed||missed.times>TOLD_AGAIN||this.held||this.wakeTimer||this.agent.prompting||this.now()-missed.at<TELL_AGAIN_MS*2**(missed.times-1)) return;
+        missed.at=Infinity; // until it is known how this one went
+        this.wake(missed.source,`The request that told you this failed, so here it is again. ${missed.message}`);
+    }
+    // Work a usage limit cut short is taken up once there is room below the limit, by whoever was at it, unless a player
+    // has stopped it meanwhile or something else is under way.
+    resumeAfterLimit() {
+        const {limited,agent}=this;
+        if(!limited||this.held||!this.deaths.alive||this.deaths.times||this.activeTask||this.wakeTimer||agent.prompting||agent.prompter.usage?.available?.()===false) return;
+        this.limited=null;
+        const brain=agent.prompter.use_brain,job=limited.directive;
+        const told=`The usage limit that paused you has lifted. ${job
+            ?`It cut this job short: ${job.objective}. If it is still wanted, take it up again with directTask, from how things stand now.`
+            :'Go on from where the conversation stopped, if it still makes sense.'}`;
+        if(brain) this.wake(limited.source,told,{kind:'limit'});
+        else if(!selfPrompterOf(agent).isActive()) agent.handleMessage('system',told).catch(error=>console.warn('After the usage limit:',error.message));
     }
     /**
      * Whether the Brain may be given something to do unasked: no work is under way or about to be, it follows nobody
@@ -419,13 +473,16 @@ export class AgentSystem {
      * once it has waited long enough.
      */
     async reportProblem(source,error) {
+        // A usage limit is told once, not to everyone who asks something of the bot while it lasts.
+        const voice=overBudget(error)?ask(this.agent,BUDGET_VOICE):null;
+        if(voice) {voice();return;}
         const text=responseProblem(error);
         if(this.agent.botListening?.(source)) await this.agent.openChat(text);
         else await this.say(source,text);
     }
     fingerprint() {return JSON.stringify(this.agent.bot?.inventory?.items()?.map(i=>[i.name,i.count])||[]);}
     snapshot() {return {version:1,goals:this.brain.goals.toJSON(),notes:this.rp.playerNotes,locations:savedPlacesOf(this.agent)?.getJson?.(),
-        directive:this.currentDirective,lastDirective:this.lastDirective,held:this.held,scope:this.scope()};}
+        directive:this.currentDirective??this.limited?.directive??null,lastDirective:this.lastDirective,held:this.held,scope:this.scope()};}
     scope() {return `${settings.host}:${settings.port}/${settings.world_id||this.agent.bot?.worldIdentity||'unknown'}/${this.agent.bot?.game?.dimension||'unknown'}`;}
     restore(state, turns = []) {
         if (state?.version === 1) this.saved = state;

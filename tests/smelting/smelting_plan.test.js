@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
-// What smelts into what, and what to burn: the pure half of smelting (recipes.js, fuel.js).
+// What smelts into what, and what to burn: the pure half of smelting (library/furnace_recipes.js, fuel.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inputsFor, isBurningLog, isBurningPlanks, planksOf, productOf } from '../../src/agent/smelting/recipes.js';
+import { inputsFor, isBurningLog, isBurningPlanks, planksOf, productOf } from '../../src/agent/library/furnace_recipes.js';
 import { fuelPer, itemsFrom, nextFuel, planFuel, unitsFor } from '../../src/agent/smelting/fuel.js';
 
 test('a furnace makes glass of sand and red sand, ingots of raw metal, charcoal of any log', () => {

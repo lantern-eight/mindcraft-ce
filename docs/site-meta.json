@@ -5,7 +5,7 @@
       "target": "index.md",
       "title": "Mindcraft CE",
       "description": "Minecraft agents powered by language models and Mineflayer, maintained by the Mindcraft CE community.",
-      "order": 0,
+      "order": 1,
       "nav_title": "Overview"
     },
     {
@@ -49,6 +49,13 @@
       "title": "Bot profiles",
       "description": "Name, models, prompts and examples for each bot.",
       "order": 40
+    },
+    {
+      "source": "brain.md",
+      "target": "brain.md",
+      "title": "Notes and goals",
+      "description": "What a bot's owner tells it once and for all, and what it works toward.",
+      "order": 46
     },
     {
       "source": "running.md",
@@ -198,13 +205,6 @@
       "order": 45
     },
     {
-      "source": "brain.md",
-      "target": "brain.md",
-      "title": "Notes and goals",
-      "description": "What a bot's owner tells it once and for all, and what it works toward.",
-      "order": 46
-    },
-    {
       "source": "trips.md",
       "target": "trips.md",
       "title": "Trips",
@@ -233,18 +233,25 @@
       "order": 89
     },
     {
+      "source": "short-tool-list.md",
+      "target": "short-tool-list.md",
+      "title": "The short tool list",
+      "description": "Offering a job a few tools and a way to find the rest, to make each request cheaper.",
+      "order": 90
+    },
+    {
       "source": "andy.md",
       "target": "andy-models.md",
       "title": "Andy models",
       "description": "Open models built for Minecraft, to run locally.",
-      "order": 90
+      "order": 91
     },
     {
       "source": "framework.md",
       "target": "framework.md",
       "title": "The framework: how modules attach to an agent",
       "description": "For contributors: the kernel, a module's manifest, and the points a module attaches at.",
-      "order": 91,
+      "order": 92,
       "nav_title": "Framework"
     },
     {
@@ -252,7 +259,7 @@
       "target": "edition-seam.md",
       "title": "The edition seam",
       "description": "The one place the code asks what differs between Java and Bedrock.",
-      "order": 92,
+      "order": 93,
       "nav_title": "Edition seam"
     },
     {
@@ -260,14 +267,14 @@
       "target": "training-traces.md",
       "title": "Training traces",
       "description": "Recording a bot's runs in a form a model can be trained from.",
-      "order": 93
+      "order": 94
     },
     {
       "source": "gym.md",
       "target": "gym.md",
       "title": "The gym",
       "description": "Measuring a model as the whole agent on small scenarios a program checks.",
-      "order": 94,
+      "order": 95,
       "nav_title": "Gym"
     },
     {
@@ -275,7 +282,21 @@
       "target": "model-notes.md",
       "title": "Model notes",
       "description": "Which models have played in the gym, and how each one went.",
-      "order": 95
+      "order": 96
+    },
+    {
+      "source": "tool-results.md",
+      "target": "tool-results.md",
+      "title": "Tool results",
+      "description": "What the model is told after each action.",
+      "order": 97
+    },
+    {
+      "source": "failure-log.md",
+      "target": "failure-log.md",
+      "title": "Failure log",
+      "description": "What your bots fail at most, counted and ranked.",
+      "order": 98
     },
     {
       "source": "FAQ.md",

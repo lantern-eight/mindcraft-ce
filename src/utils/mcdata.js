@@ -12,6 +12,7 @@ import { loader as autoEat } from 'mineflayer-auto-eat';
 import plugin from 'mineflayer-armor-manager';
 import { editionOf } from '../agent/edition/index.js';
 import { placeClear } from '../agent/library/place_clear.js';
+import { madeBySmelting, smeltsInto } from '../agent/library/furnace_recipes.js';
 import { startBotWatches } from './bot_watches.js';
 // Which mobs are enemies depends on what they have done to the bot, which is kept in mobs.js. The names stay here
 // for the many callers of mc.isHostile.
@@ -842,13 +843,27 @@ export function getDetailedCraftingPlan(targetItem, count = 1, current_inventory
     if (isBaseItem(targetItem)) {
         const available = current_inventory[targetItem] || 0;
         if (available >= count) return "You have all required items already in your inventory!";
+        const smelt = smeltedFrom(targetItem, current_inventory); // Fork hook (docs/core-hooks.md)
+        if (smelt) return `${targetItem} comes out of a furnace. For ${count - available} more, ${smelt}.`;
         return `${targetItem} is a base item, you need to find ${count - available} more in the world`;
     }
 
     const inventory = { ...current_inventory };
     const leftovers = {};
     const plan = craftItem(targetItem, count, inventory, leftovers);
-    return formatPlan(targetItem, plan);
+    return formatPlan(targetItem, plan, inventory);
+}
+
+// Fork hook (docs/core-hooks.md): how a base item is had from a furnace, as the end of a sentence, with what the bot has
+// of it to smelt; '' for one no furnace makes. What goes in is one for one.
+function smeltedFrom(item, inventory) {
+    const inputs = madeBySmelting(item);
+    if (!inputs.length) return '';
+    const either = names => (names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0]);
+    const had = Object.entries(inventory).filter(([name, count]) => count > 0 && smeltsInto(name, item)).map(([name, count]) => `${count} ${name}`);
+    const before = had.length || inputs.length > 1 ? [] : madeBySmelting(inputs[0]);
+    return `smelt ${item === 'charcoal' ? 'any log' : either(inputs)}, one for each`
+        + (had.length ? ` (you have ${had.join(', ')})` : before.length ? ` (${inputs[0]} is had by smelting ${either(before)})` : '');
 }
 
 function isBaseItem(item) {
@@ -914,13 +929,15 @@ function craftItem(item, count, inventory, leftovers, crafted = { required: {}, 
     return crafted;
 }
 
-function formatPlan(targetItem, { required, steps, leftovers }) {
+function formatPlan(targetItem, { required, steps, leftovers }, inventory = {}) {
     const lines = [];
 
     if (Object.keys(required).length > 0) {
         lines.push('You are missing the following items:');
-        Object.entries(required).forEach(([item, count]) => 
-            lines.push(`- ${count} ${item}`));
+        Object.entries(required).forEach(([item, count]) => {
+            const smelt = smeltedFrom(item, inventory);
+            lines.push(`- ${count} ${item}${smelt ? `: ${smelt}` : ''}`);
+        });
         lines.push('\nOnce you have these items, here\'s your crafting plan:');
     } else {
         lines.push('You have all items required to craft this item!');

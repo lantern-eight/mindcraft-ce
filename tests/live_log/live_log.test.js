@@ -72,7 +72,7 @@ test('keys, passwords in addresses and endless texts never reach the log', async
     const { agent, sent } = logged(t, { mode: 'native', replies: { conversation: [[`the key is ${key}`, [call('searchWiki', { query: `http://me:hunter2@host/${key}` })]]] } },
         { decisions: { api_key: key } });
     const { getCommand } = await import('../../src/agent/commands/index.js');
-    t.mock.method(getCommand('!searchWiki'), 'perform', async () => `${key} `.repeat(1000));
+    t.mock.method(getCommand('!searchWiki').perform, 'structured', () => Promise.resolve(`${key} `.repeat(1000)));
     await agent.handleMessage('Steve', key);
     const all = JSON.stringify(sent);
     assert.ok(sent.some(line => line.type === 'tool' && line.status === 'ok'));

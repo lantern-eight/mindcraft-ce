@@ -26,6 +26,10 @@ import ownerNotes from './owner_notes/index.js';
 import goalKeeping from './goal_keeping/index.js';
 import brainLookups from './brain_lookups/index.js';
 import situation from './situation/index.js';
+import bagChanges from './bag_changes/index.js';
+import failureLog from './failure_log/index.js';
+import shortTools from './short_tools/index.js';
+import budget from './budget/index.js';
 import character from './character/index.js';
 import addressing from './addressing/index.js';
 import people from './people/index.js';
@@ -66,6 +70,13 @@ export const MODULES = Object.freeze([
     goalKeeping,
     brainLookups,
     situation,
+    bagChanges,
+    failureLog,
+    // What a job is offered of all the tools there are.
+    shortTools,
+    // Says how its usage limits stand (`usage_budget`), when one is set.
+    budget,
+    // What makes the bot a companion or a helper.
     character,
     addressing,
     people,

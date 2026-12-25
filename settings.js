@@ -41,6 +41,10 @@ const settings = {
     // Native tools let the model mine, craft and build through predefined actions.
     // Set false for the legacy !command response format; player-entered !commands still work.
     "use_function_calling": true,
+    // true offers a job about 35 tools and a way to find and run the rest, in place of all of them (90 or so), which
+    // more than halves what the tool list costs on every request. Small models may stumble over running a tool they
+    // found. A job whose tools the Brain names gets those. See docs/short-tool-list.md.
+    "short_tool_list": false,
 
     // Brain mode adds planning, goal tracking and supervision around the Task executor.
     // It still controls one Minecraft bot, but can make more AI requests. Requires native tools.
@@ -77,9 +81,14 @@ const settings = {
     // Entries: {"id":"worker", "model":"ollama/your-model", "notes":"Routine gathering"}
     // Optional scores are your hints about capabilities, not measured benchmarks.
     // default_task_model is an entry ID used when Brain makes no selection; empty uses task_model.
+    // Two more entry IDs, each empty for none, on native tools. fallback_model is asked once, with or without Brain
+    // mode, when the model a request went to failed or didn't answer in time (not when it refused, or a usage limit is
+    // reached). check_in_model answers the Brain's routine checks on a running job, for which a cheaper one will do.
     "model_selection": {
         "enabled": false,
         "default_task_model": "",
+        "fallback_model": "",
+        "check_in_model": "",
         "models": []
     },
 
@@ -124,6 +133,8 @@ const settings = {
 
     // Shared usage limits across model roles and decisions. null means no limit.
     // Daily/hourly usage survives restart; session usage resets. In-flight requests can cross a cap.
+    // The bot says once when 80% of a limit is used, when one is reached and when it can go on, and then takes up the
+    // work the limit cut short.
     // If a configured limit cannot be measured, further requests pause rather than assuming zero usage.
     "usage_budget": {
         "usd_per_session": null,
@@ -139,7 +150,8 @@ const settings = {
     // Claude reads the part of a request that repeats (tools, instructions, the conversation so far) from
     // its prompt cache, at a tenth of the input price or less. "5m" keeps a cached start 5 minutes from its
     // last use, "1h" an hour (twice the price to write, for a bot spoken to with long pauses), "off" sends no
-    // cache markers. Other providers cache a repeated start by themselves. See docs/prompt-caching.md.
+    // cache markers. It goes for Claude through OpenRouter too. Other providers cache a repeated start by themselves.
+    // See docs/prompt-caching.md.
     "prompt_caching": "5m",
 
     // Bounds for one native conversation/task loop, preventing endless attempts.
@@ -270,6 +282,13 @@ const settings = {
     // skyline seen from far off) or "hand_back": false (walk on whatever changes). See docs/corridors.md.
     "corridors": true,
     "corridors_custom": {},
+    // Bag changes: under an action's result the model reads what that action changed in the bag, as in
+    // [Bag: +3 raw_iron, -1 coal], or that nothing did. false leaves the line out. See docs/tool-results.md.
+    "bag_changes": true,
+    // Failure log: counts what the bot fails at (the tool, why, and the item or block), and which failures ended a job, in
+    // bots/<name>/failures.json, for you to read: `npm run failures`. No model is told of it or asked. false keeps no
+    // count. See docs/failure-log.md.
+    "failure_log": true,
     // Good-neighbor rules: protect_builds keeps the bot from breaking what other players built; protected_areas
     // lists places where it breaks nothing, each { name, min, max } or { name, x, z, radius }; players mark more
     // in the game by typing !protectArea <name> <radius>, and routes go round them when that is short. protect_players

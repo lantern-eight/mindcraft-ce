@@ -22,8 +22,10 @@ These docs are published at [docs.mindcraft-ce.com/mindcraft-ce/](https://docs.m
 - [Route planning](route-planning.md), [corridors](corridors.md), [trips](trips.md), [exploring](explore.md), [stuck recovery](stuck-recovery.md) and [tool care](tool-care.md): how the bot finds its way.
 - [Threat reflexes](threat-reflexes.md) and [good-neighbor rules](good-neighbor.md): staying alive, and leaving other players' things alone.
 - [Chest sorting](chest-sorting.md), [smelting](smelting.md) and [farming](farming.md): chores done the way a careful player does them.
+- [Tool results](tool-results.md): what the model is told after each action, and what it can look up.
+- [The failure log](failure-log.md): what your bots fail at most.
 - [Native vision](native-vision.md), [building with block states](block-state-tools.md) and [walking](walking-tool.md): opt-in observation and building tools.
-- [Cartography](cartography.md) and [prompt caching](prompt-caching.md): optional map routing and request caching.
+- [Cartography](cartography.md) and [prompt caching](prompt-caching.md): optional map routing and request caching. [The short tool list](short-tool-list.md) makes each request cheaper.
 - [Online servers, MindServer and Docker](running.md), and [the MindServer page](mindserver-page.md): what it shows and what it can do.
 - [Andy models](andy.md): open models built for Minecraft, to run locally.
 - [The framework](framework.md): for contributors, how a module (fair play, world memory, the reflexes, the chores, one of your own) attaches to an agent.
