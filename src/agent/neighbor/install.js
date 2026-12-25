@@ -47,6 +47,7 @@ import * as mc from '../../utils/mcdata.js';
 import * as world from '../library/world.js';
 import { notePathfinderPlacing, placementKind } from './placing.js';
 import { actionContext } from '../action_context.js';
+import { askerOf } from '../turn/asker.js';
 import { isAlive } from '../library/alive.js';
 
 const SIGHT_RANGE = 32; // how far a cell is checked for being in view right now; farther ones come from memory
@@ -266,18 +267,21 @@ function setupBuildRule(ctx, rules, { blockAt, javaName, edition }) {
     };
 
     // What the bot placed this session, for when world memory is off (or hasn't caught up yet): the cell, what
-    // it put there, whether to keep it (placing.js), and the action that placed it, which may rework it while
-    // it runs. A block it placed is its own only while that block is still there; once the cell holds
+    // it put there, whether to keep it (placing.js), the player it built it for, when that is plain, and the action
+    // that placed it, which may rework it while it runs. A block it placed is its own only while that block is still there; once the cell holds
     // something else, someone else put it there, and it isn't the bot's to break.
     const placed = new Map();
+    askerOf(agent); // who is being answered is kept from the first ask on
     const cellKey = p => `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}`;
     const onPlaced = (oldBlock, newBlock) => {
         const p = (newBlock ?? oldBlock)?.position;
         if (!p) return;
+        const asker = askerOf(agent).soleAsker();
         placed.set(cellKey(p), {
             name: newBlock?.name ? javaName(newBlock.name) : null,
             kind: placementKind(bot, newBlock ?? oldBlock),
             action: actionContext(bot)?.id ?? null,
+            owner: asker.asked ? asker.by : null,
         });
     };
     // Blocks a player let the bot break (grants.js): a grant is used up once its block is broken.
@@ -329,6 +333,7 @@ function setupBuildRule(ctx, rules, { blockAt, javaName, edition }) {
     ctx.provide(PROTECTOR, {
         refusal: block => protector.refusal(block),
         words: block => { const reason = protector.refusal(block); return reason ? refusalError(block, reason).message : null; },
+        whose: ({ x, y, z }) => protector.whose(Math.floor(x), Math.floor(y), Math.floor(z)),
         permit: fn => protector.permit(fn),
     });
     // What world memory asks of the rules: whether a remembered block in the way is someone's, and whether a

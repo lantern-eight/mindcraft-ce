@@ -7,7 +7,7 @@
 // a little and try another way, and when nothing else is left they dig, and then they say they are stuck.
 //
 //   stuck:    look round  ->  back out and go round  ->  dig rock by hand  ->  say so
-//   shut in:  dig rock by hand  ->  say so
+//   shut in:  dig rock by hand, and take down what the bot built by itself, a lid over its head first  ->  say so
 //
 // Each rung is taken once at a place. The ladder remembers the place and its rungs for a few minutes, so a
 // later walk that sticks there carries on up the ladder instead of starting at the bottom again. Where every
@@ -30,7 +30,9 @@ const TRAIL_STEP = 2;               // blocks between two points of the trail
 const TRAIL_MAX = 256;              // points kept
 const JUMP = 16;                    // a move this long between two looks at the bot is no walk: the trail starts over
 
-export const RUNGS = { stuck: ['look', 'backOut', 'dig'], shutIn: ['dig'] };
+export const RUNGS = { stuck: ['look', 'backOut', 'dig'], shutIn: ['digOut'] };
+// The rungs that dig, and how far each goes: out of a place that shuts it in, the bot also takes down its own blocks.
+const DIGS = { dig: 1, digOut: 2 };
 
 const near = (a, b, within) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= within;
 const spotOf = p => ({ x: p.x, y: p.y, z: p.z });
@@ -61,6 +63,9 @@ async function turnRound(bot) {
  * @param {object} options
  * @param {{allowFor: Function, stop: Function}} options.handDig - digging rock by hand (hand_dig.js)
  * @param {(bot: object) => Promise<void>} [options.lookRound] - looks all round from where the bot stands
+ * @param {(bot: object) => Promise<void>} [options.openLid] - digs the block right over the bot's head, when the bot
+ *   set it there by itself: no route goes straight up through a block, since what is over it is out of sight, and
+ *   this the bot saw before it closed the hole
  * @param {(bot: object, spot: {x: number, y: number, z: number}) => void} [options.shun] - has later routes go
  *   round a spot, where the bot's legs can
  * @param {(bot: object) => boolean} [options.mayDig] - whether the trip in flight may dig its way
@@ -70,7 +75,7 @@ async function turnRound(bot) {
  * @param {number} [options.sampleMs] - how often the trail looks where the bot is
  * @returns {{walk: Function, placeOf: Function}}
  */
-export function createLadder({ handDig, lookRound = turnRound, shun = () => {}, mayDig = tripMayDig, holdStuck = () => () => {}, now = Date.now, sampleMs = 250 }) {
+export function createLadder({ handDig, lookRound = turnRound, openLid = async () => {}, shun = () => {}, mayDig = tripMayDig, holdStuck = () => () => {}, now = Date.now, sampleMs = 250 }) {
     const places = new WeakMap();   // bot -> { spot, taken: Set of rungs, spent, at }: the place it last stuck at, and whether a walk digging there got nowhere
     const trails = new WeakMap();   // bot -> the spots it walked over lately, oldest first
 
@@ -159,7 +164,7 @@ export function createLadder({ handDig, lookRound = turnRound, shun = () => {}, 
      * anything else, and with a reason a reader can act on when no rung is left.
      */
     async function walk(bot, goal, log, go) {
-        let digging = false;    // rock is dug by hand for the rest of this walk
+        let digging = 0;        // how far this walk digs from here on (DIGS)
         try {
             for (;;) {
                 const why = await attempt(bot, go);
@@ -173,9 +178,10 @@ export function createLadder({ handDig, lookRound = turnRound, shun = () => {}, 
                 while (!moved) {
                     // Some walks leave rock alone, whatever the trip may do: a look for a way out on foot, before one is dug.
                     const canDig = mayDig(bot) && goal?.onFoot !== true;
-                    let rung = RUNGS[why].find(name => !place.taken.has(name) && (name !== 'dig' || canDig));
+                    let rung = RUNGS[why].find(name => !place.taken.has(name) && (!DIGS[name] || canDig));
                     // Every rung was taken here by a walk before this one: this one digs, as that one was doing.
-                    if (!rung && !digging && !place.spent && canDig) rung = 'dig';
+                    const last = RUNGS[why].at(-1);
+                    if (!rung && digging < DIGS[last] && !place.spent && canDig) rung = last;
                     if (!rung && !canDig) {
                         throw new Error(why === 'shutIn'
                             ? `shut in at ${cellText(here)}: nothing leads out on foot, and this ${goal?.onFoot ? 'walk digs no rock' : 'trip was told not to dig'}`
@@ -185,7 +191,7 @@ export function createLadder({ handDig, lookRound = turnRound, shun = () => {}, 
                         if (!place.spent) Object.assign(place, { spent: true, up: goal?.climbsOut === true, at: now() });
                         const needs = wanting(bot);
                         throw new Error(why === 'shutIn'
-                            ? `shut in at ${cellText(here)}: nothing leads out, and digging rock by hand found no way either. ${needs ? `${needs[0].toUpperCase()}${needs.slice(1)} would get out, or another place to go` : 'Its pickaxe and blocks found no way: it needs another place to go'}`
+                            ? `shut in at ${cellText(here)}: nothing leads out, and digging rock by hand and taking down what I built found no way either. ${needs ? `${needs[0].toUpperCase()}${needs.slice(1)} would get out, or another place to go` : 'Its pickaxe and blocks found no way: it needs another place to go'}`
                             : `stuck at ${cellText(here)}: looked round, backed out and tried another way, and dug by hand where that was possible. It needs ${needs ? `${needs}, or ` : ''}another place to go`);
                     }
                     place.taken.add(rung);
@@ -199,11 +205,12 @@ export function createLadder({ handDig, lookRound = turnRound, shun = () => {}, 
                             moved = await backOut(bot, here);
                             if (moved) log(bot, 'Stuck: backed out to try another way.');
                         } else {
-                            handDig.allowFor(bot, goal);
-                            digging = true;
+                            handDig.allowFor(bot, goal, { ownBlocks: rung === 'digOut' });
+                            digging = DIGS[rung];
                             log(bot, why === 'shutIn'
-                                ? 'No way out of here on foot: digging rock by hand where nothing else leads out.'
+                                ? 'No way out of here on foot: digging rock by hand, or taking down what I built, where nothing else leads out.'
                                 : 'Still stuck: digging rock by hand where nothing else gets on.');
+                            if (rung === 'digOut') await openLid(bot);
                             moved = true;
                         }
                     } finally {

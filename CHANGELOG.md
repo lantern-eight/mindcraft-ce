@@ -14,6 +14,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bot in Brain mode goes on after it dies.** A death ended its job and nothing asked it what to do next, so it
   stood where it came back until someone spoke to it. It is now told what happened once it is back, with the job that
   was cut short, and decides. Deaths one after another make one such moment, and work a player stopped stays stopped.
+- **A bot sealed in by its own blocks gets out.** Good-neighbor rules keep what the bot built standing, so one that dug in
+  for the night and closed the hole over its head could never leave: every dig was refused, and every walk found it shut
+  in. Shut in, a walk now takes down as much of what the bot built on its own idea as it must, a lid over its head first.
+  What it built for a player still stays.
 - **A goal is not forgotten when its job ends without another.** After half a minute with nothing under way, the Brain
   is asked for the next job toward its goal, less and less often while nothing comes of it. `brain_check_in_seconds: 0`
   turns it off.

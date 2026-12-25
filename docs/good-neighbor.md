@@ -28,7 +28,7 @@ A block is someone's unless something says it is free to break. In this order:
 |---|---|
 | One a player let it break ([below](#letting-the-bot-break-a-block)) | Yes, once (one built for a player: only by that player) |
 | One the bot placed only to get somewhere: a pillar, a bridge, a step ([below](#the-bots-own-blocks)) | Yes |
-| One the bot built to stay: a wall, a floor, a chest | Only in the action that placed it, while it runs. After that, no: it is the bot's own build, or the build of the player who asked for it |
+| One the bot built to stay: a wall, a floor, a chest | Only in the action that placed it, while it runs. After that, no: it is the bot's own build, or the build of the player who asked for it. A bot shut in by its own build takes down what it must ([stuck recovery](stuck-recovery.md#taking-down-its-own-blocks)) |
 | Inside a protected area, from the settings or marked by a player ([below](#protected-areas)) | No, whatever it is |
 | One the bot saw turn up where there had been empty space, or in place of another block, with nobody but a person to have put it there ([world memory](world-memory.md#who-changed-a-cell)) | No, even dirt or stone |
 | A log | Only as part of a natural tree ([below](#trees)) |
@@ -394,8 +394,8 @@ Each switch works by itself: `protect_animals`, `protect_players` and `close_gat
   builds kept blocks, as a tower is: the bot may climb back down in that same action, but not in a later one
   unless a player lets it. And an action that builds and then collects in one go can take back what it built
   in that same action.
-- **Without world memory, whose a kept block is isn't recorded,** and the bot only knows its own blocks from
-  this session. After a restart, a wall it built is judged as anyone's would be: by what it is made of.
+- **Without world memory, the bot only knows its own blocks from this session,** and whom it built them for.
+  After a restart, a wall it built is judged as anyone's would be: by what it is made of.
 - **A goal a player set with the self-prompter** counts as the bot's own idea: what it builds for that goal is
   the bot's own build, not the player's.
 - **Leaves the bot only remembers count as grown.** Memory keeps blocks by name, not by state, so leaves out of
@@ -429,7 +429,7 @@ The code is in `src/agent/neighbor/`:
 | `src/agent/library/natural_blocks.js` | Natural ground by name, what a trunk and a canopy are, what grows beside a trunk |
 | `placing.js` | Whether a block the bot just placed is to stay (kept) or only got it somewhere (temporary) |
 | `trees.js` | The natural-tree test, over a reader of what the bot knows |
-| `protect.js` | The rule: why a block may not be broken, or nothing. Other modules may add a permit for blocks they know more about (farming, for crops): it can free a block (the bot's own kept blocks too) or add advice to its refusal, never protect one, and protected areas come first |
+| `protect.js` | The rule: why a block may not be broken, or nothing. Other modules may add a permit for blocks they know more about (farming, for crops; stuck recovery, for the bot's own blocks when they shut it in): it can free a block (the bot's own kept blocks too) or add advice to its refusal, never protect one, and protected areas come first |
 | `grants.js` | Blocks a player let the bot break: reading `!allowBreak` from a player's own chat message, keeping each grant for one break and ten minutes |
 | `mobs.js` | The rule for players and mobs: why one may not be attacked, or nothing. It is handed everything it reads of a mob |
 | `pens.js` | Whether an animal is fenced in, over a reader of what the bot knows |
