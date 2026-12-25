@@ -22,8 +22,8 @@ const BUILT_ON = ['src/agent/memory/', 'src/agent/perception/', 'src/agent/editi
     'src/agent/points.js',
     // Where the map's feed asks for chunks the bot has seen.
     'src/agent/topography/points.js',
-    // The registry its commands go in.
-    'src/agent/commands/points.js'];
+    // The registries its commands, and what the MindServer page asks of it, go in.
+    'src/agent/commands/points.js', 'src/agent/page/points.js'];
 // Mindcraft-CE's own files it plugs into: the settings, the command list, Cartography's commands,
 // the skills, the action context, and the game data.
 const CE_FILES = ['src/agent/settings.js', 'src/agent/commands/index.js', 'src/agent/commands/topography.js',

@@ -5,6 +5,7 @@ import { initModes } from './modes.js';
 import { initBot } from '../utils/mcdata.js';
 import { escapeSpawnWater } from '../utils/spawn_safety.js';
 import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction, unblockableAmong } from './commands/index.js';
+import { carryOutCommand } from './commands/tool_call.js';
 import { ActionManager } from './action_manager.js';
 import { MemoryBank } from './memory_bank.js';
 import { selfPrompterOf } from './self_prompting/points.js';
@@ -15,7 +16,7 @@ import { addBrowserViewer } from './vision/browser_viewer.js';
 import { serverProxy, sendOutputToServer } from './mindserver_proxy.js';
 import settings from './settings.js';
 import { isFailureReply } from '../models/failure_replies.js';
-import { speak } from './speak.js';
+import { hush, speak } from './speak.js';
 import { AgentSystem } from './agents/system.js';
 import { DecisionService } from './decisions.js';
 import { log, validateNameFormat, handleDisconnection } from './connection_handler.js';
@@ -295,6 +296,7 @@ export class Agent {
     }
 
     shutUp() {
+        hush();
         this.agentSystem?.hold();
         this.shut_up = true;
         // A paused goal too, and before the conversations end: their end is what starts a paused goal again.
@@ -473,7 +475,7 @@ export class Agent {
                     this.legacyStoppedBefore = Math.max(this.legacyStoppedBefore, turn);
                 }
                 just_stopped = command_name === '!stop';
-                let execute_res = await executeCommand(this, res);
+                let execute_res = await carryOutCommand(this, command_name, res, ended);
 
                 console.log('Agent executed:', command_name, 'and got:', execute_res);
                 used_command = true;
@@ -622,6 +624,7 @@ export class Agent {
         const inGameMessage = message.length > limit && limit > 0
             ? message.substring(0, limit - 3) + '...' : message;
 
+        if (settings.speak) speak(to_translate, this.prompter.profile.speak_model);
         if (settings.only_chat_with.length > 0) {
             for (let username of settings.only_chat_with) {
                 this.bot.whisper(username, inGameMessage);
@@ -629,9 +632,6 @@ export class Agent {
             sendOutputToServer(this.name, message);
         }
         else {
-            if (settings.speak) {
-                speak(to_translate, this.prompter.profile.speak_model);
-            }
             if (settings.chat_ingame) {this.bot.chat(inGameMessage);}
             sendOutputToServer(this.name, message);
         }
@@ -650,6 +650,7 @@ export class Agent {
      * @returns {Promise<any>} settles once the message is handled; for a command, once it has run.
      */
     async receiveMessage(source, message) {
+        hush(); // the bot stops talking when it is spoken to
         // Translating, and the modules' look at it, can take a while; the chain makes each message wait for the
         // one said before it.
         const offered = this.intake.then(async () => {

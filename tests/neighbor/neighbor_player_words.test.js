@@ -11,7 +11,7 @@ import { handling } from '../helpers/turn.js';
 function chatAgent(take) {
     const reached = [];
     const agent = { name: 'Bot', bot: new EventEmitter(), handleMessage: handling(async (source, message) => { reached.push([source, message]); return 'model'; }) };
-    attach(agent, ctx => listenToPlayers(ctx, { take, origin: source => (source === 'system' ? 'system' : 'player') }));
+    attach(agent, ctx => listenToPlayers(ctx, { take, origin: source => ({ system: 'system', ADMIN: 'admin' })[source] ?? 'player' }));
     return { agent, reached };
 }
 
@@ -27,4 +27,14 @@ test('a message that the taking throws on still reaches the model', async (t) =>
     const { agent, reached } = chatAgent(() => { throw new Error('parser fault'); });
     assert.equal(await agent.handleMessage('Steve', 'can you build a house?'), 'model');
     assert.deepEqual(reached, [['Steve', 'can you build a house?']]);
+});
+
+test('the MindServer page\'s user is heard as well, and told apart while they have given no name', async () => {
+    const heard = [];
+    const { agent, reached } = chatAgent((source, message, { nameless }) => { heard.push([source, message, nameless]); return true; });
+    await agent.handleMessage('ADMIN', '!allowHunt cow 1');
+    await agent.handleMessage('Steve', '!allowHunt cow 1');
+    await agent.handleMessage('system', '!allowHunt cow 1');
+    assert.deepEqual(heard, [['ADMIN', '!allowHunt cow 1', true], ['Steve', '!allowHunt cow 1', false]]);
+    assert.deepEqual(reached, [['system', '!allowHunt cow 1']], 'the bot\'s own prompting still grants nothing');
 });
