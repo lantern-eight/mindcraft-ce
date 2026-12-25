@@ -166,9 +166,18 @@ function hasRoomForCraft(bot, recipe) {
     }
     const kept = stacks.filter(stack => stack.count > 0);
     if (kept.length < slots) return true;
+    const spaceIn = stacks => stacks.reduce((sum, stack) => sum + stack.stackSize - stack.count, 0);
+    // On Java Edition the last ingredient placed is still in hand when the grid is full, and what is left of it goes back
+    // into its other stacks. That leaves a slot empty when they have space for all of it. On Bedrock Edition (which has no
+    // window to sync) each ingredient is taken by itself, and what is left stays where it was.
+    if (bot._syncWindow) {
+        const grid = [...(recipe.inShape?.flat() ?? []), ...(recipe.ingredients ?? [])].filter(({ id }) => id !== -1);
+        const last = mc.getItemName(grid.at(-1).id);
+        const [inHand, ...others] = kept.filter(stack => stack.name === last);
+        if (inHand && spaceIn(others) >= inHand.count) return true;
+    }
     const made = mc.getItemName(recipe.result.id);
-    const space = kept.filter(stack => stack.name === made).reduce((sum, stack) => sum + stack.stackSize - stack.count, 0);
-    return space >= recipe.result.count;
+    return spaceIn(kept.filter(stack => stack.name === made)) >= recipe.result.count;
 }
 
 /**

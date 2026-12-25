@@ -320,7 +320,8 @@ try {
         const { perform } = getCommand('!craftRecipe', agent);
         await startWith({ oak_planks: 2 });
         const made = readByModel(agent, await perform.structured(agent, 'stick', 1));
-        assert.equal(made.text.split('\n').at(-1), '[Bag: +4 stick, -2 oak_planks]', `the craft as the model reads it: ${made.text}`);
+        // World memory may have something to tell under it, such as a table seen in a scene before.
+        assert.ok(made.text.split('\n').includes('[Bag: +4 stick, -2 oak_planks]'), `the craft as the model reads it: ${made.text}`);
         await delay(1500);
         const not = readByModel(agent, await perform.structured(agent, 'iron_pickaxe', 1));
         assert.match(not.text, /\n\[Bag: no change\]/, `the failed craft as the model reads it: ${not.text}`);

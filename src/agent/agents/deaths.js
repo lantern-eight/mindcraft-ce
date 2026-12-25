@@ -26,13 +26,13 @@ export class Deaths {
         this.backSince = null;
     }
 
-    /** The bot has died. `cut` is the work that was in hand, or null. */
+    /** The bot has died. `cut` is the work that was in hand, or null: of several, the last is what is told. */
     died(cut) {
         clearTimeout(this.timer);
         this.timer = null;
         this.alive = false;
         this.times++;
-        this.cut ??= cut;
+        this.cut = cut ?? this.cut;
     }
 
     /** What the server said of the death. It can come before the respawn or after it, or never: a server can keep deaths quiet. */

@@ -128,7 +128,8 @@ try {
     });
 
     await scenario('the map holds what the bot saw: the grass, the torch, the way it walked, and itself', async () => {
-        const { result, error } = await ask('ask-bot', NAME, 'memory_map', { radius: 16 });
+        // wide enough for the torch wherever the fight ended: the bot follows a zombie ten blocks and more
+        const { result, error } = await ask('ask-bot', NAME, 'memory_map', { radius: 32 });
         assert.equal(error, undefined);
         assert.ok(result.names.includes('grass_block') && result.names.includes('torch'), result.names.join());
         assert.ok(result.seen > 40, `${result.seen} columns`);

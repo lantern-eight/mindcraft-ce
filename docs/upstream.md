@@ -19,6 +19,20 @@ it holds the fix and nothing else.
 |---|---|
 | [#301](https://github.com/mindcraft-ce/mindcraft-ce/pull/301) | A mob the bot saw lying dead counts as killed, whichever way it looked a moment before and after |
 | [#302](https://github.com/mindcraft-ce/mindcraft-ce/pull/302) | A note of a death goes before the Brain's calls that are still open, not between a call and its result, which Anthropic's API refuses for good |
+| [#303](https://github.com/mindcraft-ce/mindcraft-ce/pull/303) | With `speak` on, a bot that has `only_chat_with` set speaks aloud too |
+| [#304](https://github.com/mindcraft-ce/mindcraft-ce/pull/304) | A retry of a tool made by `generateAugment` is told what was wrong with the try before |
+| [#305](https://github.com/mindcraft-ce/mindcraft-ce/pull/305) | `generateAugment` says that its tool lasts until the bot restarts, not that it is saved |
+| [#306](https://github.com/mindcraft-ce/mindcraft-ce/pull/306) | A craft whose result has no room in the bag fails and says so, instead of throwing the result on the ground |
+| [#307](https://github.com/mindcraft-ce/mindcraft-ce/pull/307) | In Brain mode the bot is asked what to do next after a death |
+| [#308](https://github.com/mindcraft-ce/mindcraft-ce/pull/308) | A call that keeps failing in the same words ends the job, also when the bot moved a step in between |
+| [#309](https://github.com/mindcraft-ce/mindcraft-ce/pull/309) | A Brain that could not be asked after a job is asked again, a few times over some minutes |
+| [#310](https://github.com/mindcraft-ce/mindcraft-ce/pull/310) | The calls of a Brain's reply that is dropped get a result, so that later requests are not refused |
+| [#311](https://github.com/mindcraft-ce/mindcraft-ce/pull/311) | A request that gave no usage figures no longer makes a budget refuse every later one |
+| [#312](https://github.com/mindcraft-ce/mindcraft-ce/pull/312) | A usage file that can't be written no longer loses the model's reply |
+| [#313](https://github.com/mindcraft-ce/mindcraft-ce/pull/313) | On native tools the model is asked again after an empty, cut off or unreadable reply |
+| [#314](https://github.com/mindcraft-ce/mindcraft-ce/pull/314) | On native tools a conversation too long for the model is sent without its older half |
+| [#315](https://github.com/mindcraft-ce/mindcraft-ce/pull/315) | A picture request that failed is told as a failed look, not as what is in the picture |
+| [#316](https://github.com/mindcraft-ce/mindcraft-ce/pull/316) | A profile's `params` are sent on OpenRouter |
 
 ## Libraries
 

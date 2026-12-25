@@ -282,7 +282,7 @@ answer can't be read. When the usage file can't be written, the bot plays on, an
 decisions accept their own `pricing`. Use accurate rates for configured models.
 A request that was cancelled or failed, or a reply that left its figures out, is charged as much
 as the dearest finished request of its model; one the provider turned away (a rate limit, a bad
-request) ran no model and costs nothing. With a USD cap, a finished response from a model that has
+request) or that never reached it (no network) ran no model and costs nothing. With a USD cap, a finished response from a model that has
 never given a price blocks subsequent inference rather than pretending it was free. Limits are checked before requests; a completed or
 concurrently in-flight request can cross a cap. They are not a billing guarantee.
 Prefer token limits when reliable cost data is unavailable.

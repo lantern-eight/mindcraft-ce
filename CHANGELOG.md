@@ -11,15 +11,6 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Added
 
-- **The way a bot means to go, on its map.** The Map section shows the route the bot has planned and where it ends, and
-  says how far that is and what it will dig and place on the way.
-- **A page for each bot.** Click a bot's name on the MindServer page to see it alone over the whole window, with its
-  map, inventory, goals, usage, activity and history open side by side. It has a link of its own to keep or open in a second window.
-- **Notes for your bots.** What you write in `.md` files under `bots/notes/` is part of what the bot goes by: a server's
-  rules and commands, or what belongs to whom. A folder can be for one server or one bot. `owner_notes: false` leaves them out.
-- **Goals with steps, notes and patience.** In Brain mode a goal can be planned in steps, keep notes on what was learned,
-  and wait for something without costing model calls: a player, an item, day or night, some minutes. One whose items
-  are in the bag is closed by itself. `goal_keeping: false` turns it off.
 - **Companions and helpers.** `agent_mode` says what kind of bot you have: a `companion` (the default) has a life of its
   own, a `helper` does what it is asked in few words and starts nothing by itself. A profile can say it for one bot. A
   profile's new `personality`, `speech_examples` and `chattiness` say who the bot is and how it talks
@@ -34,10 +25,6 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   model writes the day up in the bot's own voice: at most one request in twenty minutes, and none for a dull day. An entry
   keeps who and where, so it comes to mind there and with them, and the bot can look it up. You can read it too, in
   `bots/<name>/diary/`. `diary: false` turns it off.
-- **The Brain can look things up before it hands out a job:** what the bot remembers, its places, chests, furnaces and
-  recipes. `brain_lookups: false` turns it off.
-- **A model is told what is worth acting on:** a bag nearly full, little food, night about to fall, a tool about to break,
-  how far home is. `situation: false` leaves it out.
 - **A companion has ideas of its own.** With nothing asked of it and no goal open, its Brain is given a few things it might
   like to do, from the people near it, its diary, places it was told of and what it could not finish, and picks one or
   lets it pass. Less and less often while nothing comes of it, rarely with nobody on the server, and never after a
@@ -46,6 +33,39 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   as up to four of the bot's commands in a row, with one model request where it took three or four. A job it cuts
   short is brought up again after. A helper halts what it is doing the moment it hears an order, and goes on with it if
   nothing comes of it. `quick_actions: false` has the Task do everything, as before.
+
+### Changed
+
+- **The Brain's replies are no longer reworded by a second model.** It knows who the bot is and speaks in its voice, so a
+  reply takes one request instead of two. `use_rp_agent: true` brings the rewording back.
+
+### Fixed
+
+- **A bot turns round for someone behind it.** Told to come, to follow or to hand something over, a bot that sees only what is
+  in front of it said it could not find a person standing at its back. It now looks round first.
+
+## [3.6.0] - 2026-12-25
+
+A bot left alone keeps going. It is asked what to do next after a death, gets through the night, plans its goals and
+waits for things, and no single failed request stops it or its budget any more. Models are told more of what they need
+to know, and each bot has a page of its own to watch and steer it on. Built on Mindcraft-CE's commit `3870f98f`, as
+3.5.0 is.
+
+### Added
+
+- **The way a bot means to go, on its map.** The Map section shows the route the bot has planned and where it ends, and
+  says how far that is and what it will dig and place on the way.
+- **A page for each bot.** Click a bot's name on the MindServer page to see it alone over the whole window, with its
+  map, inventory, goals, usage, activity and history open side by side. It has a link of its own to keep or open in a second window.
+- **Notes for your bots.** What you write in `.md` files under `bots/notes/` is part of what the bot goes by: a server's
+  rules and commands, or what belongs to whom. A folder can be for one server or one bot. `owner_notes: false` leaves them out.
+- **Goals with steps, notes and patience.** In Brain mode a goal can be planned in steps, keep notes on what was learned,
+  and wait for something without costing model calls: a player, an item, day or night, some minutes. One whose items
+  are in the bag is closed by itself. `goal_keeping: false` turns it off.
+- **The Brain can look things up before it hands out a job:** what the bot remembers, its places, chests, furnaces and
+  recipes. `brain_lookups: false` turns it off.
+- **A model is told what is worth acting on:** a bag nearly full, little food, night about to fall, a tool about to break,
+  how far home is. `situation: false` leaves it out.
 - **The model reads what each action changed in the bag.** Under an action's result it finds a line such as
   `[Bag: +3 raw_iron, -1 coal]`, or that nothing changed when the action failed or was meant to bring something.
   `bag_changes: false` leaves it out ([docs](docs/tool-results.md)).
@@ -95,8 +115,6 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
-- **The Brain's replies are no longer reworded by a second model.** It knows who the bot is and speaks in its voice, so a
-  reply takes one request instead of two. `use_rp_agent: true` brings the rewording back.
 - **A crafting plan goes on through the furnace.** For something of iron, `!getCraftingPlan` said that iron ingots were
   missing. It now says what to smelt for them, and what the bot has of it.
 - **`!searchWiki` finds the page, and reads out only what was asked.** It needed a page's exact name and handed the model
@@ -117,8 +135,6 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
-- **A bot turns round for someone behind it.** Told to come, to follow or to hand something over, a bot that sees only what is
-  in front of it said it could not find a person standing at its back. It now looks round first.
 - **A job stops trying what can't work.** A call that failed in the same words was tried again and again when the bot
   had moved a step in between. The model is now warned at the second such failure, and at the third the job ends as
   blocked, with the tool's own words told to the Brain. A walk or a dig that gets further each time goes on.
@@ -147,8 +163,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A cancelled or failed request no longer locks a budget.** With `usd_per_day` or `usd_per_session` set, one request
   that was cancelled, timed out or failed had no price, and every later one was refused, for a daily limit until
   midnight. `tokens_per_hour` did the same when a reply came without counts. Such a request is now charged like the
-  dearest finished one of its model, and one the provider turned away costs nothing. A model that never gives a price
-  still stops a USD limit.
+  dearest finished one of its model, and one the provider turned away, or that never reached it with the network down,
+  costs nothing. A model that never gives a price still stops a USD limit.
 - **What Gemini spends on thinking is counted.** Its thinking tokens were left out, so its cost read low. So is what a
   provider charges when OpenRouter uses your own key for it, and what OpenRouter's models write to a prompt cache.
 - **One answer without a price no longer stops a USD limit for good** when it was no answer: a router's error in place of
@@ -165,6 +181,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   model's host was down.
 - **A picture the vision model could not be asked about is told as a failed look.** The provider's "My brain
   disconnected, try again." was handed to the model as what is in the picture.
+- **On Java Edition, a craft that fits is no longer refused with a full bag.** With an ingredient in two stacks, what is left
+  of one goes into the other and leaves a slot free, which the bot did not count as room.
 - **`params` of a model on OpenRouter are sent.** A profile's `max_tokens`, `temperature` or `reasoning` was ignored there.
 - **With `speak` on, a bot that talks to named players alone is heard too.** One with `only_chat_with` set never spoke
   aloud.
@@ -172,6 +190,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   `!allowBreak`, and typed on the page it was no command. `!allowBreak`, `!allowHunt` and `!protectedAreas` work there
   now. What belongs to one player (a big box, a block built for someone, marking an area) asks for your name in the
   username box.
+
 ## [3.5.0] - 2026-12-25
 
 The page that shows what the bot sees works on the versions this fork plays, on Java and Bedrock Edition. A Bedrock bot
@@ -4647,7 +4666,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.5.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.6.0...HEAD
+[3.6.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.2.0...v3.3.0
