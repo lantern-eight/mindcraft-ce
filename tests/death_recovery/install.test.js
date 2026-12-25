@@ -76,6 +76,20 @@ test('a death by day: what was lost, where, and to go back for it', async () => 
     assert.match(told(), /Do not go back for it: you had been told to go back for it and died before you got there/);
 });
 
+test('a bot that went off elsewhere and dies there has not died on its way back', () => {
+    const { bot, carry, die, back, told } = standIn();
+    carry({ dirt: 20 });
+    bot.entity.position = new Vec3(20.5, 64, 0.5);
+    die();
+    back();
+    assert.match(told(), /Go back for it now/);
+    bot.entity.position = new Vec3(-30.5, 64, 0.5);
+    carry({ iron_axe: 1 });
+    die();
+    back();
+    assert.match(told(), /What you lost: 1 iron_axe.*\nGo back for it now/);
+});
+
 test('a bot that got back to its drops and dies later is not taken for one on its way', async () => {
     const { bot, carry, die, back, told, clock } = standIn();
     carry({ dirt: 20 });

@@ -30,6 +30,7 @@ export const installDeathRecovery = (agent, options) => runAlone(deathRecovery, 
 const BAG_MS = 250;     // how often the bag is looked at while the bot lives
 const KEPT = 12;        // deaths remembered
 const AT_DROPS = 8;     // blocks from where it died: near enough to have picked the drops up, or seen them gone
+const ASIDE = 8;        // blocks farther from its drops than it was when it was told of them: still on its way
 const NEAR_BED = 6;     // blocks from its bed a player comes back at, at most
 const BED_REACH = 6;    // blocks from which a bed is slept in or clicked
 const LANDED_MS = 1000; // how long after a respawn the bot is where the server put it
@@ -56,7 +57,7 @@ function setup(ctx) {
     const deaths = [];      // newest last
     let dying = null;       // the death whose bot is not back yet
     let open = [];          // the deaths nobody has been told of yet
-    let back = null;        // where the bot was told to go back to, until it got there: { spot, until }
+    let back = null;        // where the bot was told to go back to, until it got there: { spot, blocks, until }
     let diedGoingBack = false;
     let said = null;        // the last death message: { mob, at }
     let missed = null;      // the bed a respawn missed, until it is told
@@ -78,7 +79,8 @@ function setup(ctx) {
         const bag = [carried(), ...bags].reduce((best, items) => (total(items) > total(best) ? items : best), {});
         bags = [];
         dying = { at: now(), spot: { x: p.x, y: p.y, z: p.z }, dimension: dimensionOf(bot.game?.dimension), mob: null, bag, lost: null };
-        if (back && now() < back.until) diedGoingBack = true;
+        // One that went off somewhere else did not die on its way.
+        if (back && now() < back.until && Math.hypot(p.x - back.spot.x, p.y - back.spot.y, p.z - back.spot.z) <= back.blocks + ASIDE) diedGoingBack = true;
         back = null;
         deaths.push(dying);
         if (deaths.length > KEPT) deaths.shift();
@@ -159,7 +161,7 @@ function setup(ctx) {
             here: bot.entity.position, dimension: dimensionOf(bot.game?.dimension),
             emptyHanded: !Object.keys(carried()).some(name => WEAPON.test(name)),
         });
-        back = answer.go ? { spot: death.spot, until: now() + answer.leftMs } : null;
+        back = answer.go ? { spot: death.spot, blocks: answer.blocks, until: now() + answer.leftMs } : null;
         diedGoingBack = false;
         const text = advice(death, answer, { missedBed: missed, now: standing(night) });
         missed = null;
