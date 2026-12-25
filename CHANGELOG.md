@@ -139,6 +139,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   model's host was down.
 - **A picture the vision model could not be asked about is told as a failed look.** The provider's "My brain
   disconnected, try again." was handed to the model as what is in the picture.
+- **On Java Edition, a craft that fits is no longer refused with a full bag.** With an ingredient in two stacks, what is left
+  of one goes into the other and leaves a slot free, which the bot did not count as room.
 - **`params` of a model on OpenRouter are sent.** A profile's `max_tokens`, `temperature` or `reasoning` was ignored there.
 - **With `speak` on, a bot that talks to named players alone is heard too.** One with `only_chat_with` set never spoke
   aloud.
@@ -146,6 +148,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   `!allowBreak`, and typed on the page it was no command. `!allowBreak`, `!allowHunt` and `!protectedAreas` work there
   now. What belongs to one player (a big box, a block built for someone, marking an area) asks for your name in the
   username box.
+
 ## [3.5.0] - 2026-12-25
 
 The page that shows what the bot sees works on the versions this fork plays, on Java and Bedrock Edition. A Bedrock bot
