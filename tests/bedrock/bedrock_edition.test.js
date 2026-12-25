@@ -20,7 +20,7 @@ import { scanSection } from '../../src/agent/perception/block_scan.js';
 import { createPerception, soundSubject } from '../../src/agent/perception/perception.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { needsBedrockLibraries } from '../helpers/bedrock_libraries.js';
-import { BEDROCK_VERSION } from '../helpers/game_version.js';
+import { BEDROCK_VERSION, GAME_VERSION } from '../helpers/game_version.js';
 
 // Game data as a bot has it once the server has said hello: the server says whether state numbers are
 // hashes, and current servers say yes.
@@ -492,6 +492,41 @@ test('a Bedrock block is named in Java\'s terms for Mindcraft\'s lists, from the
     assert.equal(asJava('water_bucket'), 'water_bucket', 'an item that is no block keeps its name');
     assert.equal(bedrockEdition.javaNameOf({ version: { type: 'bedrock', minecraftVersion: '0.0.1' } }, 'snow_layer'), 'snow_layer',
         'game data with no table: the name as it is');
+});
+
+test('a Bedrock block state is drawn as the Java state it stands for', () => {
+    const registry = bedrockRegistry();
+    const drawn = (name, props) => bedrockEdition.drawnState(registry, bedrockEdition.stateOfProps(registry, name, props));
+    // The game data's table from Bedrock's states to Java's says it for most blocks, properties and all.
+    assert.deepEqual(drawn('stone'), { name: 'stone', props: {} });
+    assert.deepEqual(drawn('flowing_water', { liquid_depth: 3 }), { name: 'water', props: { level: '3' } });
+    assert.deepEqual(drawn('oak_leaves', { persistent_bit: 1 }).props.persistent, 'true');
+    // What Bedrock's states say that the table is too old to know: a stair's corner, what a fence or a pane joins.
+    const stairs = drawn('oak_stairs', { weirdo_direction: 3, upside_down_bit: 1, 'minecraft:corner': 'outer_left' });
+    assert.equal(stairs.name, 'oak_stairs');
+    assert.deepEqual([stairs.props.facing, stairs.props.half, stairs.props.shape], ['north', 'top', 'outer_left']);
+    assert.equal(drawn('oak_stairs', { 'minecraft:corner': 'none' }).props.shape, 'straight');
+    const fence = drawn('oak_fence', { 'minecraft:connection_east': 1 });
+    assert.deepEqual([fence.props.east, fence.props.west], ['true', 'false']);
+    assert.equal(drawn('redstone_wire', { redstone_north: 'side' }).props.north, 'side');
+    // Bedrock keeps a chest's pairing outside its state, so the table's half of a double chest is not drawn.
+    assert.deepEqual(drawn('chest', { 'minecraft:cardinal_direction': 'west' }), { name: 'chest', props: { facing: 'west', type: 'single', waterlogged: 'false' } });
+    // Blocks newer than the table keep their name, which the two games mostly share, with what can be told of the state.
+    assert.deepEqual(drawn('poplar_stairs', { weirdo_direction: 0 }).props, { facing: 'east', half: 'bottom', shape: 'straight' });
+    assert.deepEqual(drawn('poplar_double_slab'), { name: 'poplar_slab', props: { type: 'double' } });
+    assert.equal(bedrockEdition.drawnState(registry, 12), null, 'a number no state has');
+});
+
+test('every Bedrock state of a block Java has too is drawn as a block Java has', () => {
+    const registry = bedrockRegistry(), java = registryFactory(GAME_VERSION);
+    const strays = new Set();
+    for (const block of registry.blocksArray) {
+        for (const stateId of bedrockEdition.stateIdsOf(block)) {
+            const { name } = bedrockEdition.drawnState(registry, stateId);
+            if (java.blocksByName[block.name] && !java.blocksByName[name]) strays.add(`${block.name} -> ${name}`);
+        }
+    }
+    assert.deepEqual([...strays], []);
 });
 
 test('a Bedrock mob is a baby by its flags, not by Java\'s numbered entry', () => {

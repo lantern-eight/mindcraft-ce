@@ -321,6 +321,19 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * The Java block state that looks like this one, for what draws the world with Java's block models: a Java
+     * state is drawn as itself.
+     *
+     * @param {object} registry - the bot's game data
+     * @param {number} stateId
+     * @returns {{name: string, props: Object<string, string>}|null} null for a number no state has
+     */
+    drawnState(registry, stateId) {
+        const block = registry.blocksByStateId[stateId];
+        return block ? { name: block.name, props: javaEdition.propsOfState(registry, stateId) ?? {} } : null;
+    },
+
+    /**
      * A block's state as the building tools show it and are asked for it: its properties by the names a
      * builder uses, which are Java's own, as the block gives them.
      */

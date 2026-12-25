@@ -606,6 +606,15 @@ test('a Java block\'s name in Java\'s terms is its own', () => {
     for (const name of ['snow', 'water', 'powered_rail', 'not_a_block']) assert.equal(javaEdition.javaNameOf(registry, name), name);
 });
 
+test('a Java block state is drawn as itself: its name and every property', () => {
+    const registry = minecraftData(GAME_VERSION);
+    const stairs = javaEdition.stateOfProps(registry, 'oak_stairs', { facing: 'west', half: 'top', shape: 'inner_left' });
+    assert.deepEqual(javaEdition.drawnState(registry, stairs),
+        { name: 'oak_stairs', props: { facing: 'west', half: 'top', shape: 'inner_left', waterlogged: 'false' } });
+    assert.deepEqual(javaEdition.drawnState(registry, registry.blocksByName.stone.defaultState), { name: 'stone', props: {} });
+    assert.equal(javaEdition.drawnState(registry, 1e9), null, 'a number no state has');
+});
+
 test('leaves a player placed are told from grown ones by their state', () => {
     const registry = minecraftData(GAME_VERSION);
     const leaves = registry.blocksByName.oak_leaves;
