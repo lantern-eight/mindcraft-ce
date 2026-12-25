@@ -43,6 +43,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   like to do, from the people near it, its diary, places it was told of and what it could not finish, and picks one or
   lets it pass. Less and less often while nothing comes of it, rarely with nobody on the server, and never after a
   player's stop. A profile's `initiative` sets the pace; `wishes: false` has it wait to be asked, as before.
+- **Short orders are done at once.** "Come here", "give me some bread" or "follow me" is carried out by the Brain itself,
+  as up to four of the bot's commands in a row, with one model request where it took three or four. A job it cuts
+  short is brought up again after. `quick_actions: false` has the Task do everything, as before.
 
 ### Fixed
 

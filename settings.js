@@ -247,6 +247,10 @@ const settings = {
     // "initiative" ("low", "normal", "high") sets the pace. Never after a player's stop, until someone asks for something again.
     // Each is a request to the Brain's model. See docs/companions.md.
     "wishes": true,
+    // Quick actions (Brain mode): the Brain carries out a short order itself ("come here", "give me some bread", "go to bed"), as
+    // one to four of the bot's own commands, instead of handing it to the Task. Such an order takes one request. false has the
+    // Task do everything. See docs/companions.md.
+    "quick_actions": true,
     // Corridors: a walk to somewhere far off is planned twice, as a person crosses country, with fair play on or off.
     // A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it
     // a short leg at a time, going round what failed. It stops and hands the trip back, saying why, when the

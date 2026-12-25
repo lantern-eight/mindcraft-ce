@@ -41,6 +41,16 @@ What is said to others is overheard: the bot knows of it for five minutes, and d
 > [!TIP]
 > With several bots you no longer need to whisper to each. Call one by name, or walk up to it.
 
+## Short orders
+
+In [Brain mode](agent-system.md#brain-task-and-rp) the Brain plans and a Task model does the work. For "come here" that is three or four requests and a wait. With `quick_actions` (on by default) the Brain carries out a short order itself, in the same reply it answers with: one to four of the bot's own commands, in order.
+
+It can come or go to a person or a known place, follow, stay, move away, go to bed, eat, equip, drop, hand over or bring an item, and put its things away. Anything that takes looking, choosing or gathering still goes to the Task.
+
+- **A job under way** stops for it. When the order is done, the Brain is asked whether to take the job up again.
+- **When a step fails,** the rest is left and the Brain is told why. When all goes well nothing more is asked.
+- **Following** goes on until something else is asked. Handing you a thing on the way doesn't end it.
+
 ## The people it knows
 
 A companion gets to know who it plays with (`people`, on by default; a helper keeps no such book). For each person it keeps:

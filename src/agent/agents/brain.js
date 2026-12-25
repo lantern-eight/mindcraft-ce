@@ -21,11 +21,11 @@ export const brainTools=[
 const added = new WeakMap(); // kernel -> the tools its modules added, in order
 
 /** Adds a module's tool to its agent's Brain (BRAIN_TOOLS, points.js), and returns what takes it out again. */
-export function addBrainTool(kernel, { name, description, properties = {}, required, perform }) {
+export function addBrainTool(kernel, { name, description, properties = {}, required, ends = false, perform }) {
     if (typeof perform !== 'function') throw new TypeError(`The Brain tool ${name} needs a perform function`);
     const tools = added.get(kernel) ?? [];
     if ([...brainTools, ...tools].some(tool => tool.function.name === name)) throw new Error(`The Brain has a tool named ${name} already`);
-    const tool = { ...functionTool(name, description, properties, required), perform };
+    const tool = { ...functionTool(name, description, properties, required), ends, perform };
     added.set(kernel, [...tools, tool]);
     return () => added.set(kernel, added.get(kernel).filter(other => other !== tool));
 }

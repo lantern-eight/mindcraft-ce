@@ -137,6 +137,7 @@ stands where it does in the list; none of them is a line of `agent.js`. See [fra
 | 170 | `src/agent/agent.js` (the `chat` listener) | A line of open chat is taken when `OPEN_CHAT` (`src/agent/turn/points.js`) says it is for this bot. With no answer, as before: every line, and none with other agents about | Whom a line is for is asked where the line comes in. The `addressing` module answers |
 | 171 | `src/models/prompter.js` (`promptAside`) | A new method: a text asked for outside the conversation, in the bot's own voice, of the model that speaks for it | Requests to models, their cooldown, log and meter are the prompter's. The `diary` module uses it |
 | 172 | `src/agent/agents/system.js` (`isFree`, `watchGoals`) | Whether the Brain may be given something to do unasked is a question of its own, which the goals' check asks too | One rule for all that wakes the Brain by itself. The `wishes` module asks it |
+| 173 | `src/agent/agents/system.js` (`assess`, `startDirective`, `startSteps`, `launch`, `tick`, `isFree`), `src/agent/agents/task.js` (`performSteps`), `src/agent/agents/brain.js` (`addBrainTool`) | A job can be a few fixed commands, carried out with no model behind them. What follows a job's end is one method for both kinds. A module's Brain tool can end the Brain's turn (`ends`). While the bot follows someone endlessly neither goals nor wishes wake the Brain | Jobs, their stops and what comes after are the agent system's. Which commands, and the tool for them, are the `quick_actions` module's |
 
 ## Replaced Pieces
 

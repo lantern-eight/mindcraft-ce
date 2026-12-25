@@ -527,6 +527,11 @@
         "default": true,
         "description": "Wishes (a companion's, in Brain mode): with nothing asked of it for a while and no goal open, the Brain is given a few things it might like to do. The first after two minutes, then less and less often, at most every twenty; with no player on the server every half hour. A profile's initiative (low, normal, high) sets the pace. Never after a player's stop. Each is a request to the Brain's model. See docs/companions.md."
     },
+    "quick_actions": {
+        "type": "boolean",
+        "default": true,
+        "description": "Quick actions (Brain mode): the Brain carries out a short order itself (\"come here\", \"give me some bread\", \"go to bed\"), as one to four of the bot's own commands, instead of handing it to the Task. Such an order takes one request. Off: the Task does everything. See docs/companions.md."
+    },
     "corridors": {
         "type": "boolean",
         "default": true,
