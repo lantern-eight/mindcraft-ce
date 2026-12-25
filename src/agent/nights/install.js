@@ -14,8 +14,8 @@ import { holdActions } from '../action_hold.js';
 import { GOTO } from '../body/points.js';
 import { COMMANDS } from '../commands/points.js';
 import { RESPAWN_BED } from '../death_recovery/points.js';
-import { editionOf } from '../edition/index.js';
 import { isAlive } from '../library/alive.js';
+import { foodCarried } from '../library/had.js';
 import { DUSK, isNight, msToMorning, timeOfDay } from '../library/night.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
@@ -142,11 +142,10 @@ function setup(ctx) {
     function facts() {
         const known = place => (Array.isArray(place) ? { x: place[0], y: place[1], z: place[2] } : null);
         const away = place => place && { x: place.x, y: place.y, z: place.z, blocks: blocksTo(place) };
-        const foods = editionOf(bot.registry).foodsOf(bot.registry);
         return {
             carriesBed: Boolean(carriedBed(bot)), bed: away(bedNear(bot, BED_NEAR)?.position ?? ctx.ask(RESPAWN_BED)?.()),
             home: away(known(savedPlacesOf(agent)?.recallPlace?.('home'))), blocks: closerCount(bot),
-            food: bot.inventory.items().filter(item => foods[item.name]).reduce((sum, item) => sum + item.count, 0),
+            food: foodCarried(bot),
             hostiles: hostiles(ABOUT), player: playerNear(), byItself: mode.on,
         };
     }

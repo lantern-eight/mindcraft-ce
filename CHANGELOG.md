@@ -32,15 +32,6 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   `failure_log: false` keeps no count ([docs](docs/failure-log.md)).
 - **The bot can look up what an item is good for.** `!getItemUses("coal")` answers what it is crafted into, what a
   furnace makes of it and how much it smelts as fuel, from the recipes of the game in play.
-
-### Changed
-
-- **A crafting plan goes on through the furnace.** For something of iron, `!getCraftingPlan` said that iron ingots were
-  missing. It now says what to smelt for them, and what the bot has of it.
-- **`!searchWiki` finds the page, and reads out only what was asked.** It needed a page's exact name and handed the model
-  the whole page, however long. It now finds the page named in the question ("creeper drops"), or searches for one, and
-  gives its introduction and the sections on what was asked, at most 2,500 characters. A wiki that does not answer within
-  eight seconds is said to be out of reach.
 - **Goals on the MindServer page.** Each bot's card lists its goals with how they stand and how much of a target it has.
   The new [MindServer page guide](docs/mindserver-page.md) says what a card shows.
 - **A live log of what each bot does.** The Activity section of its card shows every tool its models call, with what
@@ -61,14 +52,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   whether it answers and calls tools, how long it took and what it cost.
 - **The bots from a terminal.** `node main.js status`, `logs <bot>` (`-f` to follow), `start <bot>` and `stop <bot>` ask
   the Mindcraft that is running. `node main.js` with its other arguments works as before.
-
-### Changed
-
-- **The voice (`speak`) keeps up with the bot.** A long answer is heard from its first sentence on, while the next is
-  made. Lines that waited 10 seconds are dropped, no more than three wait, and it stops talking when you speak to it.
-- **A totem and a golden apple are used when they are needed.** Badly hurt, the bot puts a totem of undying it carries in its
-  off-hand, in place of the shield, and takes the shield back when it is whole. A golden apple is kept for when it is
-  badly hurt with mobs about, where it was eaten like bread before.
+- **Another model when one fails, and a cheaper one for check-ins.** In `model_selection`, `fallback_model` names the
+  roster entry that is asked once when a model fails or doesn't answer in time, and `check_in_model` the one that
+  answers the Brain's routine checks on a running job. Neither is on until set. With scores in the roster, the Brain is
+  also told which models are scored higher once a job has failed twice on one
+  ([how](docs/agent-system.md#role-models-and-task-selection)).
+- **A short tool list, off by default** (`short_tool_list`). On native tools a job is offered about 35 tools, and two more
+  that find and run the others, in place of all 90. That takes the tool list from about 10,800 tokens to 4,000 on every
+  request. Small models may stumble over running a tool they found ([how it works](docs/short-tool-list.md)).
 - **The bot gets through the night by itself** (`nights`, on by default). `!shelter` shuts it in until morning: a pocket in
   a hillside, a pit three deep with a block over it, or walls from its bag, whichever is quickest, and with nothing at
   all where the ground is soft. It is opened in the morning, or before the bot walks anywhere. At nightfall in the open
@@ -82,8 +73,23 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
+- **A crafting plan goes on through the furnace.** For something of iron, `!getCraftingPlan` said that iron ingots were
+  missing. It now says what to smelt for them, and what the bot has of it.
+- **`!searchWiki` finds the page, and reads out only what was asked.** It needed a page's exact name and handed the model
+  the whole page, however long. It now finds the page named in the question ("creeper drops"), or searches for one, and
+  gives its introduction and the sections on what was asked, at most 2,500 characters. A wiki that does not answer within
+  eight seconds is said to be out of reach.
+- **The voice (`speak`) keeps up with the bot.** A long answer is heard from its first sentence on, while the next is
+  made. Lines that waited 10 seconds are dropped, no more than three wait, and it stops talking when you speak to it.
+- **A totem and a golden apple are used when they are needed.** Badly hurt, the bot puts a totem of undying it carries in its
+  off-hand, in place of the shield, and takes the shield back when it is whole. A golden apple is kept for when it is
+  badly hurt with mobs about, where it was eaten like bread before.
 - **A bot that starves eats what it has.** Raw chicken and rotten flesh were never eaten by itself, so a bot with nothing
   else sat at no food. It now eats them when it is down to 6 food with nothing better.
+- **Claude through OpenRouter reads its prompt from the cache.** It was asked for with no cache markers, so every request
+  paid the full input price. It now gets those a direct request to Claude gets (`prompt_caching`).
+- **A usage limit is spoken of once.** The bot warns at 80% of a limit, says once that it is paused and for how long, and
+  says when it can go on, where it said that it had reached its limit at every request.
 
 ### Fixed
 
@@ -93,24 +99,6 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A tool the model writes gets a real second try.** When the code for `generateAugment` failed, the model was asked
   again without being told what was wrong. It is told now, and so is the model that asked for the tool.
 - **`generateAugment` no longer says that the tool it makes is saved.** The tool is there until the bot restarts.
-- **Another model when one fails, and a cheaper one for check-ins.** In `model_selection`, `fallback_model` names the
-  roster entry that is asked once when a model fails or doesn't answer in time, and `check_in_model` the one that
-  answers the Brain's routine checks on a running job. Neither is on until set. With scores in the roster, the Brain is
-  also told which models are scored higher once a job has failed twice on one
-  ([how](docs/agent-system.md#role-models-and-task-selection)).
-- **A short tool list, off by default** (`short_tool_list`). On native tools a job is offered about 35 tools, and two more
-  that find and run the others, in place of all 90. That takes the tool list from about 10,800 tokens to 4,000 on every
-  request. Small models may stumble over running a tool they found ([how it works](docs/short-tool-list.md)).
-
-### Changed
-
-- **Claude through OpenRouter reads its prompt from the cache.** It was asked for with no cache markers, so every request
-  paid the full input price. It now gets those a direct request to Claude gets (`prompt_caching`).
-- **A usage limit is spoken of once.** The bot warns at 80% of a limit, says once that it is paused and for how long, and
-  says when it can go on, where it said that it had reached its limit at every request.
-
-### Fixed
-
 - **A job a usage limit cut short is taken up again when the limit lifts,** by the Brain or the single agent. Without a
   goal it was lost.
 - **One bad reply no longer ends the job.** On native tools, a reply that was empty, cut off at the output limit or had
@@ -152,7 +140,6 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A picture the vision model could not be asked about is told as a failed look.** The provider's "My brain
   disconnected, try again." was handed to the model as what is in the picture.
 - **`params` of a model on OpenRouter are sent.** A profile's `max_tokens`, `temperature` or `reasoning` was ignored there.
-- **What Gemini spends on thinking is counted.** Its thinking tokens were left out, so its cost read low.
 - **With `speak` on, a bot that talks to named players alone is heard too.** One with `only_chat_with` set never spoke
   aloud.
 - **Whoever runs the bot can let it break a block from the MindServer page.** The bot's refusal says a player can type
