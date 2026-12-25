@@ -27,6 +27,8 @@ import { originOf } from '../turn/origin.js';
 import { TraceRecorder } from './recorder.js';
 import { knownSecrets, withoutSecretFields } from '../../utils/secrets.js';
 import { Traces } from './traces.js';
+import { appendLabel } from './annotate.js';
+import { RATE_CALL } from './points.js';
 
 const REPOSITORY = fileURLToPath(new URL('../../../', import.meta.url));
 
@@ -97,6 +99,10 @@ function setup(ctx) {
     // Each watcher is attached on its own, so one that does not fit this agent leaves the others in place.
     for (const watch of [watchModels, watchChat, watchAgentSystem, watchModes, watchMemory, watchBot, watchEnd])
         traces.safely(() => watch(ctx, traces, inbound));
+    ctx.provide(RATE_CALL, (toolCallId, rating) => {
+        if (!traces.toolCalls.has(toolCallId)) throw new Error('That call is not in the run being recorded now.');
+        appendLabel(recorder.dir, { target: { toolCallId }, rating });
+    });
     return { traces };
 }
 

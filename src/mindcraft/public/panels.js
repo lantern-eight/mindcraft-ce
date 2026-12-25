@@ -107,6 +107,7 @@ function drawGoals(n, state) {
 
 const botLines = Object.create(null); // name -> its lines by id, once they were asked for
 const MAX_BOT_LINES = 400;
+const botRuns = Object.create(null); // name -> what the ids of the lines since its last start begin with
 
 const logBox = () => `<div class="log" data-part="logLines"><span class="none">loading…</span></div>
     <details class="log-output"><summary>What its process printed last (output.log)</summary><pre data-part="logOutput"></pre></details>`;
@@ -131,8 +132,26 @@ function lineParts(line) {
     }
 }
 
+const THUMB = '<path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM7 10l4-8a3 3 0 0 1 3 3v4h5.5a2 2 0 0 1 2 2.3l-1.3 8a2 2 0 0 1-2 1.7H7"/>';
+const thumb = (down) => `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" ${down ? 'style="transform:rotate(180deg)"' : ''}>${THUMB}</svg>`;
+
+/** The thumbs beside a call that can be rated: one in a run that is recorded, since the bot last started. */
+function thumbsHTML(n, line) {
+    if (!line.rate || !line.id.startsWith(`${botRuns[n]}.`)) return '';
+    const button = (rating, title) => `<button class="quiet thumb ${line.rating === rating ? 'on' : ''}" title="${title}" aria-label="${title}" aria-pressed="${line.rating === rating}"
+        onclick='event.stopPropagation(); rateLine(${esc(JSON.stringify(n))}, ${esc(JSON.stringify(line.id))}, "${rating}")'>${thumb(rating === 'down')}</button>`;
+    return `<span class="thumbs">${button('up', 'A good call')}${button('down', 'A bad call')}</span>`;
+}
+
+function rateLine(n, id, rating) {
+    socket.emit('ask-bot', n, 'rate_call', { line: id, rating }, res => {
+        const beside = agentEl(n, 'logMeta');
+        if (res?.error && beside) beside.textContent = beside.title = res.error; // rated, the line comes again with its mark
+    });
+}
+
 /** One line of the log. A long text is cut to a few rows until it is clicked. */
-function lineHTML(line) {
+function lineHTML(n, line) {
     const { label, text } = lineParts(line);
     const at = new Date(line.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
     const state = line.type === 'tool' ? line.status : line.type === 'error' || line.status === 'error' || line.status === 'blocked' ? 'failed' : '';
@@ -142,7 +161,7 @@ function lineHTML(line) {
         <span class="line-at">${esc(at)}</span>
         <span class="line-main"><span class="line-head">${label ? `<b>${esc(label)}</b> ` : ''}${args ? `<span class="line-args">${esc(args)}</span> ` : ''}${
     line.type === 'tool' ? `<span class="line-state">${esc(line.status === 'running' ? 'running…' : [line.status === 'ok' ? '' : line.status, took].filter(Boolean).join(' · '))}</span>` : ''}</span>${
-    text ? `<span class="line-text">${esc(text)}</span>` : ''}</span>
+    text ? `<span class="line-text">${esc(text)}</span>` : ''}</span>${thumbsHTML(n, line)}
     </div>`;
 }
 
@@ -154,11 +173,11 @@ function showLine(n, line) {
     const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
     if (old) {
         const whole = old.classList.contains('whole');
-        old.outerHTML = lineHTML(line);
+        old.outerHTML = lineHTML(n, line);
         if (whole) box.querySelector(`[data-line="${CSS.escape(line.id)}"]`).classList.add('whole');
     } else {
         box.querySelector('.none')?.remove();
-        box.insertAdjacentHTML('beforeend', lineHTML(line));
+        box.insertAdjacentHTML('beforeend', lineHTML(n, line));
         while (box.children.length > MAX_BOT_LINES) box.firstElementChild.remove();
     }
     if (atEnd) box.scrollTop = box.scrollHeight; // stays on the newest, unless scrolled up to read
@@ -176,6 +195,7 @@ function onBotLine(n, line) {
     const lines = botLines[n];
     if (!lines) return;
     lines.set(line.id, line);
+    if (line.type === 'start') botRuns[n] = line.id.split('.')[0];
     while (lines.size > MAX_BOT_LINES) lines.delete(lines.keys().next().value);
     if (isPanelOpen(n, 'log')) showLine(n, line);
 }
@@ -186,7 +206,8 @@ function loadLog(n) {
         if (!box) return;
         const lines = res?.lines ?? [];
         botLines[n] = new Map(lines.map(line => [line.id, line]));
-        box.innerHTML = lines.map(lineHTML).join('')
+        botRuns[n] = lines.at(-1)?.id.split('.')[0];
+        box.innerHTML = lines.map(line => lineHTML(n, line)).join('')
             || `<span class="none">${esc(res?.error || (res?.on === false ? 'The live log is off: turn on live_log in this bot\'s settings.' : 'nothing yet'))}</span>`;
         box.scrollTop = box.scrollHeight;
         if (output) { output.textContent = res?.output || 'nothing yet'; output.scrollTop = output.scrollHeight; }

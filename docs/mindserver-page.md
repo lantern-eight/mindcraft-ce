@@ -20,4 +20,7 @@ The MindServer keeps the last 400 lines of each bot in memory, so they are there
 after the bot has stopped. They go when Mindcraft is closed. API keys never show in them. The setting `live_log`
 (on by default) turns it off for a bot.
 
+While the run is recorded ([training traces](training-traces.md), on by default) each call has a thumb up and a thumb
+down. What you give is written beside the trace, for teaching or scoring a model later. The bot is not told.
+
 Under the lines is the end of the bot's `output.log`, everything its process has printed (`bots/<name>/output.log`).

@@ -49,7 +49,13 @@
 .line-heard .line-text, .line-said .line-text, .line-thought .line-text { color: var(--text); }
 .line-wake b, .line-mode b { color: var(--amber); }
 .line-start, .line-end, .line-death { color: var(--faint); }
+/* thumbs: faint until the pointer is on the line, or one is set */
+.thumbs { flex: none; display: flex; gap: 0; align-self: flex-start; }
+.thumb { padding: 2px 4px; display: flex; opacity: 0.35; }
+.line:hover .thumb, .thumb:focus-visible, .thumb.on { opacity: 1; }
+.thumb.on[aria-label="A good call"] { color: var(--green); }
+.thumb.on[aria-label="A bad call"] { color: var(--red); }
 .log-output { margin-top: 6px; }
 .log-output summary { color: var(--muted); cursor: pointer; font-size: 12px; }
 .log-output pre { margin: 4px 0 0; padding: 6px 8px; max-height: 260px; overflow: auto; background: var(--bg); border-radius: 6px; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
-@media (max-width: 640px) { .line { flex-direction: column; gap: 0; } .line-at { width: auto; line-height: 14px; } }
+@media (max-width: 640px) { .line { flex-wrap: wrap; gap: 0 8px; } .line-at { width: 100%; line-height: 14px; } .thumb { opacity: 0.7; padding: 4px 6px; } }

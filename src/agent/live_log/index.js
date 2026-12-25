@@ -14,6 +14,8 @@ import { knownSecrets, scrubber, withoutSecretFields } from '../../utils/secrets
 import { chatText } from '../agents/structured.js';
 import { TOOL_CALL } from '../commands/points.js';
 import { serverProxy } from '../mindserver_proxy.js';
+import { PAGE_REQUESTS } from '../page/points.js';
+import { RATE_CALL } from '../training/points.js';
 import { modeSayingsOf } from '../modes.js';
 import { asToolResult } from '../tool_result.js';
 import { originOf } from '../turn/origin.js';
@@ -22,6 +24,8 @@ import { MESSAGE, REPLY, TURN } from '../turn/points.js';
 // The most of any one text that a line holds. The whole of it is in the history and the bot's output.
 const MAX_TEXT = 1500;
 const MAX_ARGUMENT = 400;
+// How many calls back one can still be rated.
+const CALLS_KEPT = 400;
 
 // The roles whose words are part of what the bot is doing. The others' (a summary, a picture) are told only when they fail.
 const THINKERS = new Set(['brain', 'task', 'conversation']);
@@ -93,12 +97,27 @@ function setup(ctx) {
 function watchTools(ctx, lines) {
     const { agent } = ctx;
     const carried = new Set(); // the ids of calls told here whose result is still to go to the model
+    // The calls that can be rated, by their line: those of a run that is recorded, where the rating goes.
+    const calls = new Map();
+    const rateable = (call, line) => {
+        if (!call.id || !ctx.ask(RATE_CALL)) return {};
+        calls.set(line.id, { call: call.id, line });
+        if (calls.size > CALLS_KEPT) calls.delete(calls.keys().next().value);
+        return { rate: true };
+    };
+    ctx.register(PAGE_REQUESTS, { name: 'rate_call', answer(_agent, { line: id, rating }) {
+        const found = calls.get(id), rate = ctx.ask(RATE_CALL);
+        if (!found || !rate) throw new Error('That call can\'t be rated: it is from before the bot last started, or this run is not recorded.');
+        rate(found.call, rating);
+        lines.again(Object.assign(found.line, { rating }));
+        return { rating };
+    } });
     ctx.intercept(TOOL_CALL, 'record', async (next, call, how) => {
-        const line = lines.add('tool', { by: how.by, name: call.name, args: lines.arguments(call.arguments), status: 'running', ...(call.id ? { call: call.id } : {}) });
+        const line = lines.add('tool', { by: how.by, name: call.name, args: lines.arguments(call.arguments), status: 'running' });
         if (call.id) carried.add(call.id);
         const ended = result => {
             const { status, text } = asToolResult(result);
-            lines.again(Object.assign(line, { status, text: lines.text(text), ms: lines.now() - line.at }));
+            lines.again(Object.assign(line, { status, text: lines.text(text), ms: lines.now() - line.at, ...rateable(call, line) }));
         };
         try {
             const result = await next(call, how);
@@ -113,7 +132,7 @@ function watchTools(ctx, lines) {
     // tools a job is ended with.
     const ended = (call, status, text, by) => {
         if (carried.delete(call.id)) return;
-        lines.add('tool', { by, name: call.name, args: lines.arguments(call.arguments), status, text: lines.text(text), call: call.id });
+        lines.add('tool', { by, name: call.name, args: lines.arguments(call.arguments), status, text: lines.text(text) });
     };
     const events = agent.agentSystem?.events;
     if (!events) return;

@@ -6,6 +6,9 @@ import assert from 'node:assert/strict';
 import { runAlone } from '../../src/agent/framework/index.js';
 import liveLog, { wakeIn } from '../../src/agent/live_log/index.js';
 import { modeSayingsOf } from '../../src/agent/modes.js';
+import { answerPage } from '../../src/agent/page/points.js';
+import { installTrainingTraces, listRuns, readRun } from '../../src/agent/training/index.js';
+import { tempDir } from '../helpers/temp_dir.js';
 import { agentAtWork, call, until } from '../helpers/brain_at_work.js';
 
 /** An agent at work with its live log on. `lines` are as the MindServer would keep them; `sent` is each time one was sent. */
@@ -42,7 +45,7 @@ test('a player\'s wish in Brain mode reads from top to bottom: what was said, de
     const modes = sent.filter(line => line.name === 'modes');
     assert.deepEqual(modes.map(line => line.status), ['running', 'ok'], 'the line is there before the result is');
     assert.equal(modes[0].id, modes[1].id);
-    assert.equal(modes[1].call, 'modes-call');
+    assert.equal(modes[1].rate, undefined, 'nothing is recorded, so there is nowhere to rate it');
 });
 
 test('a call that failed, one that was refused before it began, and a failed request each say so', async t => {
@@ -79,6 +82,22 @@ test('what a mode says, a goal, a stop and a death are lines too', async t => {
     await agent.agentSystem.apply(call('say', { message: 'hi' }), 'Steve');
     assert.deepEqual(shown(lines()).slice(1), [['mode', null, 'Picking up item!'], ['goal', null, 'New goal: Iron'], ['death', null, 'The bot died.'],
         ['stop', null, 'Dig'], ['job', 'stopped', 'Dig'], ['said', null, 'hi']]);
+});
+
+test('a call of a run that is recorded can be rated from its line, and the rating is in the trace', async t => {
+    const root = tempDir('live-log-rating-');
+    const { agent, lines } = logged(t, { mode: 'native', replies: { conversation: [['', [call('modes', {}, 'x7')]]] } });
+    installTrainingTraces(agent, { root, config: { training: { capture: true } } });
+    await agent.handleMessage('Steve', 'look');
+    const line = lines().find(each => each.type === 'tool');
+    assert.equal(line.rate, true);
+    assert.deepEqual(await answerPage(agent, 'rate_call', { line: line.id, rating: 'down' }), { result: { rating: 'down' } });
+    assert.equal(lines().find(each => each.type === 'tool').rating, 'down', 'the line comes again with its mark');
+    const run = readRun(listRuns(root)[0]);
+    assert.deepEqual(run.labels.map(({ target, rating, by }) => ({ target, rating, by })), [{ target: { toolCallId: 'x7' }, rating: 'down', by: 'human' }]);
+    assert.match((await answerPage(agent, 'rate_call', { line: 'old.3', rating: 'up' })).error, /before the bot last started/);
+    assert.match((await answerPage(agent, 'rate_call', { line: line.id, rating: 'great' })).error, /A rating is/);
+    assert.equal(run.labels.length, 1);
 });
 
 test('what woke the Brain is read from its turn, and a player\'s message is no waking', () => {

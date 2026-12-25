@@ -16,6 +16,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A live log of what each bot does.** The Activity section of its card shows every tool its models call, with what
   came of it, what the Brain decided and what woke it, as it happens, with what came before when the page is opened.
   `live_log: false` turns it off.
+- **Thumbs up or down on a tool call.** In the Activity section, while the run is recorded, a call can be marked good or
+  bad. The mark goes into the run's training trace.
 
 ### Changed
 

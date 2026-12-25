@@ -1195,6 +1195,17 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             });
         });
 
+        // asks a bot something a module of its answers (src/agent/page/points.js): {result} or {error}
+        socket.on('ask-bot', (agentName, name, args, callback) => {
+            if (!requireControl(callback)) return;
+            if (typeof callback !== 'function') return;
+            const agent = agentConnection(agentName);
+            if (!agent?.socket || !agent.in_game) return callback({ error: `${typeof agentName === 'string' ? agentName : 'The bot'} is not in game.` });
+            agent.socket.timeout(10000).emit('ask-bot', name, args ?? {}, (err, res) => {
+                callback(err ? { error: `${agentName} did not answer.` } : res);
+            });
+        });
+
         // an agent's conversation as the model sees it now: {turns: [{role, content}], memory}, and with the option
         // {system_prompt: true} also system_prompt, the one its last conversation request was sent with
         socket.on('get-history', (agentName, options, callback) => {

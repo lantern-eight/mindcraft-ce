@@ -268,8 +268,9 @@ and asks at the points of the bot the search is for, and no module puts anything
 
 ## Registries
 
-A registry is a list the agent keeps that modules add entries to. There are three: the commands the model has,
-the modes, which are what the bot does unasked, and the tools of the Brain, which supervises in Brain mode.
+A registry is a list the agent keeps that modules add entries to. There are four: the commands the model has,
+the modes, which are what the bot does unasked, the tools of the Brain, which supervises in Brain mode, and what the
+MindServer page may ask of the bot.
 
 ```js
 import { COMMANDS } from '../commands/points.js';
@@ -283,6 +284,7 @@ ctx.register(MODES, { name: 'tidying', description: 'Tidies when idle.', interru
 |---|---|---|
 | `COMMANDS` | `src/agent/commands/points.js` | `action: true` for a command that makes the bot do something (`asAction`, `src/agent/action/as_action.js`, makes its `perform` one of the bot's actions, with a `timeout` in minutes if it should have one). `replace: true` to take a name over from the command that has it. `withhold: true` takes the command of that name away from the agent (only its `name` is read); any number of modules may withhold one name, and a withhold wins over a command added over it |
 | `MODES` | `src/agent/tick/points.js` | `before` or `after` names the mode it goes next to; the list's order is the modes' priority, tried from the top at every tick. `replace: true` to take a name over from the mode that has it, and its place when none is given |
+| `PAGE_REQUESTS` | `src/agent/page/points.js` | None. `answer(agent, args)` answers data for the page, or throws why not |
 | `BRAIN_TOOLS` | `src/agent/agents/points.js` | None. `perform(agent, args, { source })` answers the words the Brain goes on from |
 
 - **A module's entries are its own.** They leave the list when the module is taken off the agent, and what one
@@ -355,6 +357,8 @@ THE LIFE: the bot's own moments
 | `src/agent/points.js` | The slot `SAVED_PLACES`: where the places saved by name are kept (`!rememberHere`, the bot's last death), asked by the commands, the history and the agent system. World memory answers; with no answer, the agent's own bank |
 | `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER`: what runs the code the model writes, with Mindcraft-CE's `compile()` contract |
 | `src/agent/commands/points.js` | The registry `COMMANDS`; the pipeline `TOOL_CALL` (bands `review`, `record`): each call a model makes of a tool, until its result |
+| `src/agent/page/points.js` | The registry `PAGE_REQUESTS`: what the MindServer page may ask of the bot |
+| `src/agent/training/points.js` | The slot `RATE_CALL`: rates a tool call in the run being recorded, asked by the live log |
 | `src/agent/agents/points.js` | The registry `BRAIN_TOOLS`: the tools the Brain has; the slot `AFTER_DEATH`: what to do about a death, told to whoever decides what comes next |
 | `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, asked by the look commands and native vision's tools |
 | `src/agent/self_prompting/points.js` | The slot `SELF_PROMPTER`: the agent's own goal (`!goal`), asked by the turn, the conversations and the history |

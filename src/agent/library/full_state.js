@@ -10,6 +10,7 @@ import {
 import convoManager from '../conversation.js';
 import { narrationConfig } from '../narration.js';
 import { selfPrompterOf } from '../self_prompting/points.js';
+import { pageRequestsOf } from '../page/points.js';
 
 // Every mode as data for the MindServer page, keeping the order the mode controller reports.
 export function modesList(modes) {
@@ -82,6 +83,7 @@ export function getFullState(agent) {
 
     const state = {
         name: agent.name,
+        answers: pageRequestsOf(agent), // what the page can ask of this bot (page/points.js)
         agentSystem: {
             nativeTools: agent.prompter.use_tools,
             brainEnabled: agent.prompter.use_brain,
