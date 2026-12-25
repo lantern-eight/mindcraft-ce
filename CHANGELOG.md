@@ -11,6 +11,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Added
 
+- **Another model when one fails, and a cheaper one for check-ins.** In `model_selection`, `fallback_model` names the
+  roster entry that is asked once when a model fails or doesn't answer in time, and `check_in_model` the one that
+  answers the Brain's routine checks on a running job. Neither is on until set. With scores in the roster, the Brain is
+  also told which models are scored higher once a job has failed twice on one
+  ([how](docs/agent-system.md#role-models-and-task-selection)).
 - **A short tool list, off by default** (`short_tool_list`). On native tools a job is offered about 35 tools, and two more
   that find and run the others, in place of all 90. That takes the tool list from about 10,800 tokens to 4,000 on every
   request. Small models may stumble over running a tool they found ([how it works](docs/short-tool-list.md)).

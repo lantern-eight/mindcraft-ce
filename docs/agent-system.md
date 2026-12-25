@@ -190,6 +190,21 @@ roster IDs can be selected. Entries require unique IDs and configured models.
 Notes/scores are user hints, not benchmark guarantees. One endpoint is retained
 for each directive.
 
+Three more uses of the roster, all on native tools and none of them on until set:
+
+- **`fallback_model`: another model when one fails.** An entry's ID. When a request fails for good (after the retries of
+  its client, and after the model was asked again for a reply that could not be used) or runs out of
+  `request_timeout_seconds`, this one is asked the same thing once. The next request goes to the model of its role
+  again. It stands in for every role, also with Brain mode off. A refusal, a usage limit and a cancelled request are
+  not handed on. Give the entry its `pricing` when a USD limit is set and its provider reports no cost.
+- **`check_in_model`: a cheaper look at a running job.** An entry's ID. It answers the Brain's routine checks
+  (`brain_check_in_seconds`). Whatever follows from its answer, and everything else, is the Brain model's.
+- **A stronger model after failures.** When a job with nearly the same objective failed twice on one model, the Brain is
+  told so, with the entries whose `scores` are higher on average, and may name one for the next try.
+
+A conversation then holds turns of more than one model. What only the model's own provider can read (signed content,
+thinking) is sent to that provider alone, and the others get the text and the tool calls.
+
 ## Optional decisions and usage
 
 `decisions.enabled` defaults to false and makes no calls when disabled.

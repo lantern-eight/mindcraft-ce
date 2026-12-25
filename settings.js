@@ -80,9 +80,14 @@ const settings = {
     // Entries: {"id":"worker", "model":"ollama/your-model", "notes":"Routine gathering"}
     // Optional scores are your hints about capabilities, not measured benchmarks.
     // default_task_model is an entry ID used when Brain makes no selection; empty uses task_model.
+    // Two more entry IDs, each empty for none, on native tools. fallback_model is asked once, with or without Brain
+    // mode, when the model a request went to failed or didn't answer in time (not when it refused, or a usage limit is
+    // reached). check_in_model answers the Brain's routine checks on a running job, for which a cheaper one will do.
     "model_selection": {
         "enabled": false,
         "default_task_model": "",
+        "fallback_model": "",
+        "check_in_model": "",
         "models": []
     },
 

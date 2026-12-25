@@ -5,7 +5,7 @@ import { defaultClaudeMaxTokens } from './claude_limits.js';
 import { readFile, stat } from 'node:fs/promises';
 import { parseBuildingSnapshot, buildingSnapshotSummary } from '../agent/building_inspections.js';
 import { extractQwenFinalAnswer } from './gpt_utils.js';
-import { cutOffReply, emptyReply, unreadableCall } from './bad_reply.js';
+import { cutOffReply, emptyReply, refusal, unreadableCall } from './bad_reply.js';
 import { withoutThinking } from './thinking.js';
 
 const defaults = {
@@ -100,6 +100,21 @@ export function supportsToolImages(provider) {
     return provider.capabilities?.tool_image_input === true;
 }
 
+// A turn as this provider can read it. A conversation can hold turns that another provider's model wrote (a fallback, or
+// the one for check-ins: `model_selection`), with that provider's own form of the turn, or its thinking, beside the text
+// and the tool calls. Those are left out where they mean nothing: Claude's blocks have a `type`, Gemini's parts don't.
+function asReadBy(provider, turn, nativeVision) {
+    const { provider_content: own, reasoning_content: thoughts } = turn;
+    if (own === undefined && thoughts === undefined) return turn;
+    const claudes = Array.isArray(own) && own.every(block => typeof block?.type === 'string');
+    if (own !== undefined && !(provider.anthropic ? claudes : provider.genAI ? !claudes : false)) delete turn.provider_content;
+    const keepsThoughts = !provider.anthropic && !provider.genAI && (nativeVision || ['deepseek', 'qwen'].includes(provider.constructor.prefix));
+    if (thoughts !== undefined && !keepsThoughts) delete turn.reasoning_content;
+    return turn;
+}
+// DeepSeek, thinking, refuses a request with tools whose assistant turns don't all say what it thought there.
+const wantsThoughts = (provider, params) => provider.constructor.prefix === 'deepseek' && params.thinking?.type !== 'disabled';
+
 // Old saved system messages are historical: never reload their full grid into a new task.
 // summaries also shortens detail:'summary' results, for what is kept after the loop.
 export function compactBuildingInspections(history, limit = 2, {summaries = false} = {}) {
@@ -141,7 +156,7 @@ export async function prepareToolTurns(provider, turns, {nativeVision = false, b
     const params = { ...(provider.params || {}) };
     // The experimental path owns its tools, structured messages and non-streaming response.
     for (const key of ['tools', 'tool_choice', 'messages', 'stream', 'response_format', 'stop']) delete params[key];
-    const history = structuredClone(turns);
+    const history = structuredClone(turns).map(turn => asReadBy(provider, turn, nativeVision));
     if (buildingTools) compactBuildingInspections(history, maxContextBuildingInspections);
     // Only the explicitly configured Qwen tool-image format is supported. References
     // remain on the in-memory history; base64 exists only in this request copy.
@@ -205,17 +220,20 @@ export async function sendPreparedToolRequest(provider, { model, params, history
         const response = await provider.anthropic.messages.create(markForCache(body, { uncachedTail: closed ? 1 : 0 }), {signal});
         if (response.stop_reason === 'max_tokens') throw cutOffReply();
         if (response.stop_reason === 'refusal')
-            throw new Error(`Provider declined completion${response.stop_details?.category ? `: ${response.stop_details.category}` : ''}`);
+            throw refusal(`Provider declined completion${response.stop_details?.category ? `: ${response.stop_details.category}` : ''}`);
         if (!Array.isArray(response.content)) throw new Error('Provider returned no completion');
         return read(response.content.filter(c => c.type === 'text').map(c => c.text).join('\n'),
             response.content.filter(c => c.type === 'tool_use').map(c => ({ id: c.id, name: c.name, arguments: c.input, provider_content: response.content })));
     }
     if (provider.genAI) {
+        // Gemini refuses a call of the current turn without its signature. One that another model made has none, and
+        // says so with the words Google's documentation gives for it; of several calls, only the first carries it.
         const contents = history.map(systemNoteInPlace).map(turn => ({
             role: turn.role === 'assistant' ? 'model' : 'user',
             parts: turn.provider_content || (turn.role === 'tool'
                 ? [{ functionResponse: { name: turn.name, response: { result: turn.content } } }]
-                : [...(turn.content ? [{ text: turn.content }] : []), ...(turn.tool_calls || []).map(call => ({ functionCall: { name: call.function.name, args: JSON.parse(call.function.arguments) } }))]),
+                : [...(turn.content ? [{ text: turn.content }] : []), ...(turn.tool_calls || []).map((call, i) => ({
+                    functionCall: { name: call.function.name, args: JSON.parse(call.function.arguments) }, ...(i ? {} : { thoughtSignature: 'skip_thought_signature_validator' }) }))]),
         }));
         const response = await provider.genAI.models.generateContent({ model, contents, config: {
             ...(provider.safetySettings ? { safetySettings: provider.safetySettings } : {}),
@@ -228,13 +246,12 @@ export async function sendPreparedToolRequest(provider, { model, params, history
         if (['MALFORMED_FUNCTION_CALL', 'UNEXPECTED_TOOL_CALL'].includes(reason))
             throw unreadableCall(response.candidates[0].finishMessage || 'a tool call was malformed, or named a tool that is not offered');
         if (response.promptFeedback?.blockReason || (reason && !['STOP','FINISH_REASON_UNSPECIFIED'].includes(reason)))
-            throw new Error(`Provider blocked completion: ${response.promptFeedback?.blockReason || reason}`);
+            throw refusal(`Provider blocked completion: ${response.promptFeedback?.blockReason || reason}`);
         return read(response.text, (response.functionCalls || []).map(call => ({ ...call, provider_content: response.candidates?.[0]?.content?.parts })));
     }
-    // DeepSeek, thinking, refuses a request with tools whose assistant turns don't all say what it thought there. One
-    // kept without that (the bot's own history keeps a turn's text alone) says it was nothing.
-    const wantsThoughts = provider.constructor.prefix === 'deepseek' && params.thinking?.type !== 'disabled';
-    const turns = wantsThoughts ? history.map(turn => (turn.role === 'assistant' ? { reasoning_content: '', ...turn } : turn)) : history;
+    // A turn kept without its thinking (the bot's own history keeps a turn's text alone) says it was nothing.
+    const thinks = wantsThoughts(provider, params);
+    const turns = thinks ? history.map(turn => (turn.role === 'assistant' ? { reasoning_content: '', ...turn } : turn)) : history;
     const messages = [...(systemMessage ? [{ role: 'system', content: systemMessage }] : []), ...turns];
     const pack = { ...params, model, messages, stream: false, ...(tools.length ? { tools } : {}),
         ...(responseFormat ? { response_format: { ...responseFormat, json_schema: { ...responseFormat.json_schema, strict: false } } } : {}),
@@ -261,7 +278,8 @@ export async function sendPreparedToolRequest(provider, { model, params, history
     const choice = response.choices?.[0];
     if (!choice?.message) throw new Error('Provider returned no completion');
     if (choice.finish_reason === 'length') throw cutOffReply();
-    if (choice.message.refusal) throw new Error(`Provider declined completion: ${choice.message.refusal}`);
+    if (choice.message.refusal) throw refusal(`Provider declined completion: ${choice.message.refusal}`);
+    if (choice.finish_reason === 'content_filter') throw refusal('Provider blocked completion: content_filter');
     // Qwen can leave its reasoning in <think> tags inside the content. Those tags are not an answer and
     // must not reach the command parser, so the content is reduced to the final answer first. The separate
     // reasoning_content field comes back beside the reply where the provider needs it with the turn. It is never
@@ -271,5 +289,5 @@ export async function sendPreparedToolRequest(provider, { model, params, history
         : choice.message.content;
     const normalized = read(content, choice.message.tool_calls);
     const reasoning = choice.message.reasoning_content;
-    return reasoning != null && (wantsThoughts || (nativeVision && normalized[1].length)) ? [...normalized, reasoning] : normalized;
+    return reasoning != null && (thinks || (nativeVision && normalized[1].length)) ? [...normalized, reasoning] : normalized;
 }

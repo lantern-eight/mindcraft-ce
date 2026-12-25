@@ -173,6 +173,9 @@ Some things to know when reading calls:
   output limit, or one whose tool call could not be read. `error` says which, and `usage` what it cost. The model is
   then asked again, at most twice, and that is a call of its own: its `messages` are the failed call's with one more
   user turn, `[Reply not used] …`, which says what was wrong. The calls after it carry neither.
+- **Which model answered is on the call,** `provider` and `model`, whatever the settings name for its role. A model that
+  failed and the one asked in its place (`fallback_model`) are two calls, the second with the first as its `retryOf`,
+  and both are endpoints of the run. A `check_in` of the Brain can be another model's than its other calls.
 - Embedding requests and speech are not recorded.
 
 ## `events.jsonl`

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // Replies of a model that can't be used: an empty one, one cut off at the output limit, and one whose tool call
 // can't be read. Each is an error that carries a line for the model on what was wrong, so that it can be asked again
-// (prompter.js, `requestTools`). An answer the provider refused to give, or a request it turned away, is none of these.
+// (prompter.js, `requestTools`). An answer the provider or the model refused to give is none of these (`refusal`), nor is a
+// request the provider turned away.
 
 const MARK = '[Reply not used]';
 // How often in a row a model is asked again before the request fails.
@@ -26,6 +27,10 @@ export const cutOffReply = () => new BadReply('Tool response was truncated; incr
 /** @param {string} what - which call can't be read, and why */
 export const unreadableCall = what => new BadReply(`Provider returned a malformed tool call: ${what}`,
     `Your last reply could not be used: ${what}. Send the tool call again, with its arguments as one JSON object.`);
+
+/** An answer that was refused: another model isn't asked for it either. */
+export const refusal = message => Object.assign(new Error(message), { code: 'refused' });
+export const isRefusal = error => ['refused', 'content_filter', 'content_policy_violation'].includes(error?.code);
 
 // Some hosts read the model's tool call themselves, and answer one they can't read with an error: Groq by its code,
 // Ollama in words.

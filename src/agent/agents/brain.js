@@ -3,6 +3,9 @@ import { toolCallMessage } from '../../models/_tool_request.js';
 import { parseObject, functionTool } from './structured.js';
 import { kernelOf } from '../framework/index.js';
 
+/** How a routine check on a running job begins, as the Brain is told of it. */
+export const CHECK_IN='[Supervision event] Periodic status:';
+
 export const brainTools=[
     functionTool('directTask','Assign the Task one concrete objective, briefing and constraints. Do not replace healthy work just to repeat it.',{
         objective:{type:'string'},briefing:{type:'string'},constraints:{type:'string'},tools:{type:'array',items:{type:'string'}},model:{type:'string'},replace:{type:'boolean'},
@@ -39,6 +42,7 @@ export class BrainAgent {
     // events: where the goals tell of their changes (the agent system's, system.js).
     constructor(agent,queue,{events=null}={}) {this.agent=agent;this.messageQueue=queue;this.goals=new Goals({events});this.message_history=[];this.active_goal=null;}
     async processRequest(source,message) {
+        const checkIn=message.startsWith(CHECK_IN);
         const task=this.agent.agentSystem?.currentDirective;
         this.message_history.push({role:'user',content:`${source}: ${message}\nGoals:\n${this.goals.listFormattedGoals()}\nCurrent task: ${task?.objective||'none'}\nRecent outcome: ${this.lastOutcome||'none'}`});
         if(this.message_history.length>80) {
@@ -46,7 +50,7 @@ export class BrainAgent {
             if(next>0) this.message_history=this.message_history.slice(next);
         }
         const [text,calls,reasoning]=await this.agent.prompter.handleRequest('brain',this.message_history,
-            brainToolsOf(this.agent).map(({type,function:definition})=>({type,function:definition})));
+            brainToolsOf(this.agent).map(({type,function:definition})=>({type,function:definition})),null,{checkIn});
         this.message_history.push(toolCallMessage(text,calls,reasoning));
         if(calls.length) return {route:'control',operations:calls,text};
         const parsed=parseObject(text);

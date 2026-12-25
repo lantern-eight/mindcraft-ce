@@ -364,9 +364,11 @@
         "default": {
             "enabled": false,
             "default_task_model": "",
+            "fallback_model": "",
+            "check_in_model": "",
             "models": []
         },
-        "description": "Optional task model roster; entries contain id, model, optional scores, notes and pricing."
+        "description": "Optional model roster; entries contain id, model, optional scores, notes and pricing. The Brain picks one for each job, or default_task_model is used. fallback_model is asked once when another model fails or doesn't answer in time, and check_in_model answers the Brain's routine checks on a running job; both name an entry, or are empty."
     },
     "training": {
         "type": "object",

@@ -12,6 +12,7 @@ import { responseProblem } from '../user_messages.js';
 import { Facts } from '../../utils/facts.js';
 import { Deaths, deathNews } from './deaths.js';
 import { AFTER_DEATH } from './points.js';
+import { FailedJobs } from './failed_jobs.js';
 import { ask } from '../framework/index.js';
 import convoManager from '../conversation.js';
 
@@ -41,6 +42,7 @@ export class AgentSystem {
         // Whether a player stopped the work: until someone asks for something again, nothing is started or taken up.
         this.held=false;
         this.goalSince=null;this.goalChecks=0; // since when a goal has had no job, and how often the Brain was asked about it
+        this.failedJobs=new FailedJobs(agent,near);
         this.deaths=new Deaths(what=>{this.wakeAfterDeath(what).catch(error=>console.warn('After a death:',error.message));},{now});
     }
     cancelTask() {
@@ -296,13 +298,15 @@ export class AgentSystem {
                 }
                 if(generation!==this.generation||this.task.cancelJob) return;
                 if(!result.work_done&&result.chat_response) await this.say(source,result.chat_response);
-                if(this.ready) this.wake(source,`Task ${this.lastDirective.outcome}: ${JSON.stringify(result)}\nRecent tools: ${JSON.stringify(this.task.lastResults)}`);
+                if(result.work_done) this.failedJobs.done(directive);
+                const hint=result.work_done?'':this.failedJobs.note(directive);
+                if(this.ready) this.wake(source,`Task ${this.lastDirective.outcome}: ${JSON.stringify(result)}\nRecent tools: ${JSON.stringify(this.task.lastResults)}${hint}`);
             }).catch(async error=>{
                 if(generation!==this.generation||this.task.cancelJob) return;
                 this.lastDirective={...directive,outcome:'blocked',error:error.message};this.setDirective(null);
                 console.warn('Task failed:',error.stack||error);
                 await this.reportProblem(source,error);
-                if(this.ready) this.wake(source,`Task error: ${error.message}`);
+                if(this.ready) this.wake(source,`Task error: ${error.message}${this.failedJobs.note(directive)}`);
             }).finally(async()=>{
                 if(this.activeTask===active) this.activeTask=null;
                 await this.agent.history?.save();
