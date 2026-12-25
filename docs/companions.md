@@ -54,3 +54,17 @@ From the first two it works out what someone is to it, from "someone who treats 
 Whoever is near, or spoke with the bot in the last ten minutes, is told to the model with this. It shows in how the bot talks. It never changes what the bot may take, break or enter: that stays with the [good-neighbor rules](good-neighbor.md) and [whose each chest is](chest-sorting.md).
 
 The book is `bots/<name>/people.json`, one for all worlds.
+
+## Its diary
+
+A companion remembers its days (`diary`, on by default; a helper keeps none):
+
+1. **As it happens,** code notes what the bot did: jobs finished or given up, goals reached, deaths, and what was said. This costs no model calls.
+2. **At the next dawn** of the game's day, one request to a model (`rp_model`, or the main one) writes the day up in the bot's voice, in one to three sentences. A day with little in it is left to go on into the next. Where the clock stands still, 40 minutes do for a day.
+3. **From then on** the entry comes to mind when the bot is near where it happened, or with someone it happened with. The bot can also look in it ("have we been here before?") and is told where that was, by the name it knows the place by.
+
+The same request says how each person spoke to the bot that day, and a fact worth keeping about them, which goes to [the people it knows](#the-people-it-knows). It may also leave an idea for something to do some day.
+
+Only what code saw is told as done by the bot. What someone says they did stays theirs. An entry's people and place are taken from the day itself, never from what the model wrote.
+
+There is a diary for each world, all dimensions together, in `bots/<name>/diary/`: `diary.json`, and `diary.md` for you to read. Delete the folder and the bot has forgotten.

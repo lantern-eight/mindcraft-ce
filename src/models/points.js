@@ -34,7 +34,7 @@ export const SITUATION = definePipeline({ name: 'situation', about: 'How things 
  * as a third where its provider wants that back (_tool_request.js).
  *
  * `request` is `{ role, kind, model, system, tools, responseFormat, messages, sent, fresh, prepared, image, signal }`:
- * - `role`: who asks (`brain`, `task`, `rp`, `conversation`, `coding`, `vision`, `summary`, `classifier`, or
+ * - `role`: who asks (`brain`, `task`, `rp`, `conversation`, `coding`, `vision`, `summary`, `diary`, `classifier`, or
  *   `text` for none); `kind`: `tools` for the native tool path, `text` for a plain completion.
  * - `model`: the model object. `system`: the system prompt as sent. `tools`: the tool list offered, in order.
  *   `responseFormat`: the JSON schema asked for, or null.

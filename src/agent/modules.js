@@ -27,6 +27,7 @@ import goalKeeping from './goal_keeping/index.js';
 import character from './character/index.js';
 import addressing from './addressing/index.js';
 import people from './people/index.js';
+import diary from './diary/index.js';
 import training from './training/index.js';
 
 /**
@@ -60,6 +61,7 @@ export const MODULES = Object.freeze([
     character,
     addressing,
     people,
+    diary,
     // Last: it records what the others did.
     training,
 ]);

@@ -507,6 +507,11 @@
         "default": true,
         "description": "People (a companion's): the bot gets to know who it plays with. What someone gave it, or did to it, and how long it has known them make them a stranger, a friend or someone to be wary of, and it can note facts about them. It shows in how it talks, never in what it may take or break. See docs/companions.md."
     },
+    "diary": {
+        "type": "boolean",
+        "default": true,
+        "description": "Diary (a companion's): what happened is written down as it happens, and at dawn of the game's next day one request to a model (rp_model) writes the day up, if it was worth it. The entries come to mind where they happened and with whom, and the bot can look in them. One for each world, in bots/<name>/diary/, with a diary.md to read. See docs/companions.md."
+    },
     "corridors": {
         "type": "boolean",
         "default": true,

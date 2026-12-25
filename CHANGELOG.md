@@ -31,6 +31,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A companion knows people.** It remembers who gave it things, who hit it, how long it has known someone and what it noted
   about them, and it shows in how it talks to them. It goes by what it saw happen, old blows fade, and nobody gets leave
   to anything by it. `people: false` turns it off.
+- **A companion keeps a diary.** Jobs done, goals reached, deaths and talk are noted by code, and once a day of the game a
+  model writes the day up in the bot's own voice: at most one request in twenty minutes, and none for a dull day. An entry
+  keeps who and where, so it comes to mind there and with them, and the bot can look it up. You can read it too, in
+  `bots/<name>/diary/`. `diary: false` turns it off.
 
 ### Fixed
 

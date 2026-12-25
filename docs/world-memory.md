@@ -467,6 +467,8 @@ holds nothing else:
 | `contentsAt(x, y, z)` | What a container held when the bot last looked in |
 | `thingsWithin(min, max, {kinds, names})`, `findItem(query, from)`, `fieldsNear(from)` | Things in a box, containers holding an item, and fields of crops |
 | `placeNamed(name)` | A place the bot knows by name, with its bounds once it has seen it |
+| `placeAt(point)` | The place a point is in; never one the bot was only told of |
+| `placesNear(point, options)` | Places the bot knows of, nearest first; one it was only told of has the kind `told` |
 | `viewTakenIn` | Whether memory has taken in all that is in view where the bot stands |
 | `perception`, `navigator`, `scope` | Memory's perception, the navigator (null without the pathfinder), and the world and dimension |
 | `rules` | The rules of sight memory records under |

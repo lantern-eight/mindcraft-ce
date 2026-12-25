@@ -67,6 +67,10 @@ export function memoryQuestions(handle) {
         findItem: (query, from, options = {}) => things()?.findItem(query, from, options) ?? NONE,
         /** A place the bot knows by name (found, named or told), with its `min` and `max` once it has seen it; or null. */
         placeNamed: name => handle[STORE]?.places?.byName(name) ?? null,
+        /** The place a point is in, the smallest if several fit, or null. One the bot was only told of is never it. */
+        placeAt: pos => handle[STORE]?.places?.at(pos) ?? null,
+        /** Places the bot knows of near a point, nearest first, each with its `distance`. One it was only told of has the `kind` 'told'. */
+        placesNear: (from, options = {}) => handle[STORE]?.places?.near(from, options) ?? NONE,
         /** Fields of crops remembered near a point, nearest first. */
         fieldsNear: (from, options = {}) => things()?.fieldsNear(from, options) ?? NONE,
 

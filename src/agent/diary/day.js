@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: CC0-1.0
+// What goes into a day of the diary, told where it happens: the jobs that ended, the goals reached, the bot's deaths, and
+// what was said between it and others. Only what code saw is written down as having happened.
+import { ownDeath } from '../agents/deaths.js';
+import { MESSAGE, REPLY } from '../turn/points.js';
+import { ME } from './book.js';
+import { originOf } from '../turn/origin.js';
+
+const SMALL = 1, BIG = 3;
+const SPEAKERS = ['player', 'bot'];
+
+/**
+ * @param {object} ctx - the module's context
+ * @param {{add: (fact: {text: string, weight: number, people?: string[]}) => void, hear: (speaker: string, text: string) => void}} day
+ */
+export function watchDay(ctx, { add, hear }) {
+    const { agent, bot } = ctx;
+    const isSomeone = source => SPEAKERS.includes(originOf(agent, source));
+
+    const events = agent.agentSystem?.events;
+    if (events) {
+        ctx.listen(events, 'directive', ({ previous, last }) => {
+            if (!previous || last?.id !== previous.id) return;
+            const asker = isSomeone(last.source) ? last.source : null;
+            const about = { weight: SMALL, people: asker ? [asker] : [] };
+            const forWhom = asker ? ` for ${asker}` : '';
+            if (last.outcome === 'done') add({ ...about, text: `You finished${forWhom}: ${last.objective}` });
+            if (last.outcome === 'blocked') {
+                const why = last.result?.chat_response ?? last.error;
+                add({ ...about, text: `You could not finish${forWhom}: ${last.objective}${why ? ` (${why})` : ''}` });
+            }
+        });
+        ctx.listen(events, 'goal', ({ op, name, verified }) => {
+            if (op === 'complete' && verified !== false) add({ text: `You reached your goal: ${name}`, weight: BIG });
+        });
+    }
+    ctx.listen(bot, 'messagestr', (text, _position, message) => {
+        const words = ownDeath(agent, text, message);
+        if (words) add({ text: `You died: "${words}"`, weight: BIG });
+    });
+    ctx.observe(MESSAGE, ({ args: [source, text] }) => { if (isSomeone(source)) hear(source, text); });
+    ctx.observe(REPLY, ({ outcome, args: [to, text], result }) => { if (outcome === 'done' && result && isSomeone(to)) hear(ME, text); });
+}

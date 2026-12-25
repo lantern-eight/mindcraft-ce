@@ -673,6 +673,21 @@ export class Prompter {
         return withoutThinking(resp);
     }
 
+    /**
+     * Asks for a text outside the conversation, in the bot's own voice: `instructions`, with who it is (INSTRUCTIONS,
+     * points.js), and `text`, what it is about. The model is the one that speaks for the bot (`rp_model`); `role` is
+     * what the request is counted as. Throws when it failed.
+     */
+    async promptAside(role, instructions, text) {
+        await this.checkCooldown();
+        const system = run(this.agent, INSTRUCTIONS, asWritten, instructions, 'rp');
+        const messages = [{ role: 'user', content: text }];
+        const reply = await this.usage.run(role, () => this.rp_model.sendRequest(messages, system));
+        await this._saveLog(system, messages, reply, role);
+        if (isFailureReply(reply)) throw new Error(`The ${role} request failed: ${reply}`);
+        return withoutThinking(reply);
+    }
+
     async promptShouldRespondToBot(new_message) {
         await this.checkCooldown();
         let prompt = this.profile.bot_responder;

@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: CC0-1.0
+// The diary on an agent: what is written down of its day, when a model is asked to write it up, and what of it is told
+// to whoever talks or decides.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { Vec3 } from 'vec3';
+import { ask, kernelOf, run } from '../../src/agent/framework/index.js';
+import { SITUATION } from '../../src/models/points.js';
+import { AgentSystem } from '../../src/agent/agents/system.js';
+import { brainToolsOf } from '../../src/agent/agents/brain.js';
+import { offerMessage, sayReply } from '../../src/agent/turn/message.js';
+import { WORLD_MEMORY } from '../../src/agent/memory/points.js';
+import { PEOPLE } from '../../src/agent/people/points.js';
+import { createPeople } from '../../src/agent/people/book.js';
+import { DIARY } from '../../src/agent/diary/points.js';
+import { installDiary } from '../../src/agent/diary/install.js';
+import { setSettings } from '../../src/agent/settings.js';
+import { answer } from '../helpers/slots.js';
+import { tempDir } from '../helpers/temp_dir.js';
+
+const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+const written = more => JSON.stringify({ entry: 'Sam and I made armor.', salience: 4, people: [{ name: 'Sam', treated: 2, note: 'Likes copper.' }], idea: 'Build an armor stand.', ...more });
+
+function setup(t, { reply = () => Promise.resolve(written()), dir = tempDir('diary-'), mode = 'companion', world = '77' } = {}) {
+    t.mock.timers.reset();
+    t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.UTC(2026, 0, 5, 12) });
+    t.mock.method(console, 'warn', () => {});
+    setSettings({ agent_max_steps: 8 });
+    const bot = Object.assign(new EventEmitter(), { username: 'Andy', worldIdentity: world, entity: { type: 'player', username: 'Andy', position: new Vec3(10, 64, 10) }, entities: {},
+        players: { Sam: { username: 'Sam' } }, game: { dimension: 'overworld' }, time: { day: 3, timeOfDay: 1000 }, inventory: { items: () => [] } });
+    const asked = [];
+    const agent = { name: 'Andy', bot, blocked_actions: [], actions: { stop: () => Promise.resolve() }, history: { add: () => Promise.resolve(), save: () => Promise.resolve() },
+        prompter: { use_brain: true, profile: {}, promptAside: (role, instructions, text) => { asked.push({ role, text }); return reply(); } } };
+    const system = agent.agentSystem = new AgentSystem(agent);
+    const people = createPeople();
+    answer(agent, PEOPLE, people);
+    installDiary(agent, { dir, config: { diary: true, agent_mode: mode } });
+    const diary = ask(agent, DIARY);
+    const end = (outcome, objective, source = 'Sam', result = {}) => { system.setDirective({ id: objective, objective, source }); system.lastDirective = { id: objective, objective, source, outcome, result }; system.setDirective(null); };
+    return { agent, bot, system, people, diary, asked, dir, end, told: (role = 'brain') => run(agent, SITUATION, () => [], role).join('\n'),
+        pass: async seconds => { t.mock.timers.tick(seconds * 1000); await settle(); }, dawn: async () => { bot.time.day++; t.mock.timers.tick(10_000); await settle(); } };
+}
+
+test('jobs, goals and deaths of the day are written down as they happen, and told', async t => {
+    const { agent, bot, system, end, told } = setup(t);
+    end('done', 'Get 10 logs');
+    end('blocked', 'Find a saddle', 'system', { chat_response: 'I found no dungeon.' });
+    end('stopped', 'Dig a hole');
+    system.brain.goals.addGoal('armor');
+    system.brain.goals.complete('armor', bot);
+    bot.emit('messagestr', 'Andy was slain by Zombie', 'system', { translate: 'death.attack.mob' });
+    const text = told();
+    assert.match(text, /Today so far:/);
+    assert.match(text, /- You finished for Sam: Get 10 logs/);
+    assert.match(text, /- You could not finish: Find a saddle \(I found no dungeon\.\)/);
+    assert.match(text, /- You reached your goal: armor/);
+    assert.match(text, /- You died: "Andy was slain by Zombie"/);
+    assert.doesNotMatch(text, /Dig a hole/);
+    assert.equal(told('task'), '');
+    await offerMessage(agent, 'Sam', 'hi');
+    assert.doesNotMatch(told(), /"hi"/, 'talk is in the conversation already');
+});
+
+test('at the next dawn the day is written up once, with what was said, and people are remembered by it', async t => {
+    const { agent, diary, people, asked, end, told, dawn } = setup(t);
+    people.met('Sam');
+    end('done', 'Make armor');
+    end('done', 'Get coal');
+    await offerMessage(agent, 'Sam', 'you are the best');
+    await sayReply(agent, () => Promise.resolve('chat'), 'Sam', 'Thanks!');
+    await dawn();
+    assert.equal(asked.length, 0, 'two small jobs make no entry');
+    end('done', 'Give Sam the armor');
+    await dawn();
+    assert.equal(asked.length, 1);
+    assert.equal(asked[0].role, 'diary');
+    assert.match(asked[0].text, /Make armor[^]*Sam: "you are the best"[^]*You: "Thanks!"/);
+    assert.equal(diary.search('armor')[0].text, 'Sam and I made armor.');
+    assert.match(people.about('Sam'), /Likes copper/);
+    assert.equal(people.get('Sam').deeds[0].value, 2);
+    assert.match(told(), /From your diary:\n- today, with Sam: Sam and I made armor\./);
+    assert.doesNotMatch(told(), /Today so far/);
+    await dawn();
+    assert.equal(asked.length, 1, 'a day with nothing in it costs nothing');
+});
+
+test('a day that could not be written up is tried again later, with what came since', async t => {
+    let fail = true;
+    const { asked, diary, end, dawn, pass } = setup(t, { reply: () => (fail ? Promise.reject(new Error('timeout')) : Promise.resolve(written())) });
+    for (const job of ['a', 'b', 'c']) end('done', job);
+    await dawn();
+    await pass(60);
+    assert.equal(asked.length, 1, 'not at once');
+    fail = false;
+    end('done', 'd');
+    await pass(10 * 60);
+    assert.equal(asked.length, 2);
+    assert.match(asked[1].text, /finished for Sam: a[^]*finished for Sam: d/);
+    assert.equal(diary.search('').length, 1);
+});
+
+test('an answer that is no entry is let go of', async t => {
+    const { asked, diary, end, dawn, pass } = setup(t, { reply: () => Promise.resolve('I would rather not.') });
+    for (const job of ['a', 'b', 'c']) end('done', job);
+    await dawn();
+    await pass(3600);
+    assert.equal(asked.length, 1);
+    assert.deepEqual(diary.search(''), []);
+});
+
+test('an entry keeps the place by the name the bot knows it by, and the Brain can look it up', async t => {
+    const { agent, bot, end, dawn } = setup(t);
+    answer(agent, WORLD_MEMORY, { placeAt: pos => (pos.x === 10 ? { name: 'home' } : null), placesNear: () => [{ name: 'Sam\'s mine', distance: 12, kind: 'named' }, { name: 'fort', distance: 1, kind: 'told' }] });
+    bot.entity.position = new Vec3(200, 12, 10);
+    for (const job of ['a', 'b', 'c']) end('done', job);
+    await dawn();
+    bot.entity.position = new Vec3(10, 64, 10);
+    const tool = brainToolsOf(agent).find(({ function: { name } }) => name === 'readDiary');
+    const text = tool.perform(agent, { about: 'armor' });
+    assert.match(text, /today, with Sam, near Sam's mine \(200, 12, 10, about 197 blocks from here\): Sam and I made armor\./);
+    assert.match(tool.perform(agent, { about: 'dragon' }), /nothing.*dragon/i);
+    bot.game.dimension = 'the_nether';
+    assert.match(tool.perform(agent, {}), /near Sam's mine \(200, 12, 10 in the overworld\)/);
+});
+
+test('being where something happened, or with someone it happened with, brings it to mind', async t => {
+    const { bot, end, dawn, told, diary } = setup(t, { reply: () => Promise.resolve(written({ entry: 'Fell into the ravine.', people: [] })) });
+    bot.entity.position = new Vec3(500, 30, 500);
+    for (const job of ['a', 'b', 'c']) end('done', job, 'system');
+    await dawn();
+    bot.entity.position = new Vec3(10, 64, 10);
+    for (let i = 0; i < 3; i++) { for (const job of ['d', 'e', 'f']) diary.add({ text: job, weight: 1 }); diary.write({ text: `Quiet day ${i}.` }); }
+    assert.doesNotMatch(told(), /ravine/);
+    bot.entity.position = new Vec3(490, 31, 505);
+    assert.match(told(), /Fell into the ravine/);
+});
+
+test('each world has a diary of its own, and the Nether is in the same one', async t => {
+    const dir = tempDir('diary-');
+    const { agent, bot, diary } = setup(t, { dir });
+    diary.add({ text: 'x', weight: 3 });
+    diary.write({ text: 'In the first world.' });
+    bot.game.dimension = 'the_nether';
+    bot.emit('spawn');
+    assert.equal(ask(agent, DIARY).search('first').length, 1);
+    bot.worldIdentity = '88';
+    bot.game.dimension = 'overworld';
+    bot.emit('spawn');
+    assert.equal(ask(agent, DIARY).search('first').length, 0);
+    await kernelOf(agent).end();
+    bot.worldIdentity = '77';
+    assert.equal(setup(t, { dir }).diary.search('first').length, 1, 'saved as the bot left that world');
+});
+
+test('a day the bot leaves while it is being written up is not lost', async t => {
+    const dir = tempDir('diary-');
+    const { agent, end, dawn } = setup(t, { dir, reply: () => new Promise(() => {}) });
+    for (const job of ['a', 'b', 'c']) end('done', job);
+    await dawn();
+    await kernelOf(agent).end();
+    assert.equal(setup(t, { dir }).diary.today().length, 3);
+});
+
+test('a helper keeps no diary', t => assert.equal(setup(t, { mode: 'helper' }).diary, null));

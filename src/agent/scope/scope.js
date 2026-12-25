@@ -21,6 +21,9 @@ export function scopeOf(bot, config = settings) {
     return world ? `world:${world}/${dimension}` : `${config.host}:${config.port}/unknown/${dimension}`;
 }
 
+/** The world a scope is in, whatever dimension of it: for what is one in all of them. */
+export const worldOf = scope => scope.replace(/\/[^/]*$/, '');
+
 /**
  * Whether `old` is how `scope` used to be written, before scopes left out the address:
  * `host:port/<world>/<dimension>` for the same world and dimension, at any address.

@@ -230,6 +230,10 @@ const settings = {
     // them make them a stranger, a friend or someone to be wary of, and it can note facts about them. It shows in how it
     // talks, never in what it may take or break. Kept in bots/<name>/people.json. See docs/companions.md.
     "people": true,
+    // Diary (a companion's): what happened is written down as it happens, and at dawn of the game's next day one request to a
+    // model (rp_model) writes the day up, if it was worth it. The entries come to mind where they happened and with whom, and
+    // the bot can look in them. One for each world, in bots/<name>/diary/, with a diary.md to read. See docs/companions.md.
+    "diary": true,
     // Corridors: a walk to somewhere far off is planned twice, as a person crosses country, with fair play on or off.
     // A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it
     // a short leg at a time, going round what failed. It stops and hands the trip back, saying why, when the
