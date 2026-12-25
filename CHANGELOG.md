@@ -14,9 +14,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **The model reads what each action changed in the bag.** Under an action's result it finds a line such as
   `[Bag: +3 raw_iron, -1 coal]`, or that nothing changed when the action failed or was meant to bring something.
   `bag_changes: false` leaves it out ([docs](docs/tool-results.md)).
+- **The bot can look up what an item is good for.** `!getItemUses("coal")` answers what it is crafted into, what a
+  furnace makes of it and how much it smelts as fuel, from the recipes of the game in play.
 
 ### Changed
 
+- **A crafting plan goes on through the furnace.** For something of iron, `!getCraftingPlan` said that iron ingots were
+  missing. It now says what to smelt for them, and what the bot has of it.
 - **`!searchWiki` finds the page, and reads out only what was asked.** It needed a page's exact name and handed the model
   the whole page, however long. It now finds the page named in the question ("creeper drops"), or searches for one, and
   gives its introduction and the sections on what was asked, at most 2,500 characters. A wiki that does not answer within

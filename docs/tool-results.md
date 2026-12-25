@@ -27,6 +27,26 @@ It is **on by default**. To leave the line out, in `settings.js`:
 
 It is the same for text commands and native tools, on both editions.
 
+## What an Item Is Good For
+
+`!getItemUses("coal")` answers from the game's own recipes, in a few lines:
+
+```text
+USES OF coal
+- Crafted into:
+  - 4 torch from 1 coal + 1 stick
+  - ...
+- As fuel: one smelts 8 items.
+```
+
+It tells what an item is crafted into, what a furnace makes of it and in which kinds of furnace, and how much it
+smelts as fuel. An item that goes into more than eight things has them named only. On Bedrock Edition the recipes are
+the ones the server sent. Only the fuels the bot itself burns are known, so an item with no line on fuel may still burn.
+
+`!getCraftingPlan` goes on through a furnace. For an iron pickaxe it says "3 iron_ingot: smelt raw_iron, iron_ore or
+deepslate_iron_ore, one for each", and what the bot has of those, where it said only that iron was missing. What is
+better mined than smelted (coal, diamonds, redstone) is still told as something to find.
+
 ## The Minecraft Wiki
 
 `!searchWiki("creeper drops")` looks something up on the [Minecraft Wiki](https://minecraft.wiki):
@@ -47,11 +67,14 @@ It is the same for text commands and native tools, on both editions.
 |---|---|
 | `src/agent/bag_changes/index.js` | The module: counts round an action (`ACTION`), and adds the line where its result is read (`RESULT`) |
 | `src/agent/bag_changes/changes.js` | The counts, the difference and the line's words. Plain code |
+| `src/agent/library/item_uses.js` | `usesOf`: what an item is good for, in words. The recipes come from the [edition seam](edition-seam.md), and smelting and fuel from `src/agent/library/furnace_recipes.js` |
 | `src/agent/library/wiki.js` | `lookUpOnWiki`: finds the page, reads it and cuts it to what was asked |
 
 ## Tests
 
 - `tests/bag_changes/bag_changes.test.js`: the line on the real action runner, for text commands and native tools.
+- `tests/item_uses.test.js`: what an item is good for on both editions, and plans that go through a furnace.
 - `tests/search_wiki.test.js`: which page is read, how much of it, and what is said when there is none, with a
   stand-in for the wiki.
-- Live, on both editions: `tests/live/crafting_scenarios.js`, a craft and a failed craft as the model reads them.
+- Live, on both editions: `tests/live/crafting_scenarios.js`, a craft and a failed craft as the model reads them, and an
+  item's uses and a plan by the recipes of a real server.

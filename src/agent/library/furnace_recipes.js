@@ -161,3 +161,17 @@ export function inputsFor(product) {
     if (n === 'charcoal') return ['oak_log'];
     return Object.keys(SMELTS).filter(input => SMELTS[input] === n);
 }
+
+/**
+ * What to smelt to make an item, for a plan: as `inputsFor`, less what a player would never put in a furnace. An ore
+ * that gives its coal, diamond or redstone when it is mined is not smelted for it.
+ * @param {string} product - in either edition's names
+ * @returns {string[]}
+ */
+export function madeBySmelting(product) {
+    const inputs = inputsFor(product);
+    return inputs.every(input => input.endsWith('_ore')) ? [] : inputs;
+}
+
+/** Whether smelting an item gives this product, the product in either edition's names. */
+export const smeltsInto = (item, product) => [productOf(item), productOf(item, { edition: 'bedrock' })].includes(cleanName(product));

@@ -22,6 +22,8 @@
 //      an egg, which a Bedrock server writes as a tag whose word is in "leggings" too.
 //   9. What the model reads of a craft: under its words, what it changed in the bag, and that nothing changed when
 //      it could not be made.
+//  10. What the model is told of an item: what it is good for, by the recipes of the server in play, and a plan
+//      that says what to smelt.
 import assert from 'node:assert/strict';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
@@ -209,6 +211,19 @@ try {
         await delay(1500);
         const not = readByModel(agent, await perform.structured(agent, 'iron_pickaxe', 1));
         assert.match(not.text, /\n\[Bag: no change\]/, `the failed craft as the model reads it: ${not.text}`);
+    }));
+
+    await step('10: what an item is good for, and a plan that goes on through a furnace', () => roundsOf(async () => {
+        const answer = (name, ...args) => getCommand(name, agent).perform(agent, ...args);
+        const coal = answer('!getItemUses', 'coal'), planks = answer('!getItemUses', 'birch_planks'), iron = answer('!getItemUses', 'raw_iron');
+        assert.match(coal, /4 torch from 1 coal \+ 1 stick/, coal);
+        assert.match(coal, /As fuel: one smelts 8 items/, coal);
+        assert.match(planks, /crafting_table/, planks);
+        assert.match(iron, /Smelted into: iron_ingot, one for each, in a blast furnace or a furnace/, iron);
+        for (const text of [coal, planks, iron]) assert.ok(text.length < 1500, `${text.length} characters: ${text}`);
+        await startWith({ stick: 2, raw_iron: 2 });
+        const plan = answer('!getCraftingPlan', 'iron_pickaxe', 1);
+        assert.match(plan, /- 3 iron_ingot: smelt raw_iron, iron_ore or deepslate_iron_ore, one for each \(you have 2 raw_iron\)/, plan);
     }));
 
     stage.sentNoCommand(bot);

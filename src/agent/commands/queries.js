@@ -7,6 +7,7 @@ import { HEARING } from '../perception/points.js';
 import { savedPlacesOf } from '../points.js';
 import { Vec3 } from 'vec3';
 import { worldQueries } from '../library/world_queries.js';
+import { usesOf } from '../library/item_uses.js';
 import { lookUpOnWiki } from '../library/wiki.js';
 import { toolResult } from '../tool_result.js';
 
@@ -320,6 +321,15 @@ export const queryList = [
             
             
         },
+    },
+    {
+        // Fork hook (docs/core-hooks.md): the answer is library/item_uses.js.
+        name: '!getItemUses',
+        description: 'What an item is good for, from the game\'s own recipes: what it is crafted into, what a furnace makes of it, and how far it goes as fuel.',
+        params: {
+            'item_name': { type: 'ItemName', description: 'The item to look up.' }
+        },
+        perform: (agent, itemName) => pad(usesOf(agent.bot, itemName))
     },
     {
         name: '!searchWiki',
