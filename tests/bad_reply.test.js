@@ -124,11 +124,15 @@ test('Claude\'s and Gemini\'s own words for a cut off or malformed reply are rea
 });
 
 test('a lone tab is a single agent\'s way to say nothing, as its prompt tells it: it is left at that', async () => {
-    const model = openaiModel('m', [completion('\t')]);
-    const agent = agentOn({ chat: model });
-    assert.equal(await agent.agentSystem.handleMessage('Player', 'ok'), false);
-    assert.equal(model.sent.length, 1);
-    assert.deepEqual([agent.said, agent.turns], [[], []], 'nothing is said, and no blank turn is kept');
+    class Qwen { static prefix = 'qwen'; }
+    for (const [reply, qwen] of [['\t'], ['<think>Nobody asked me.</think>\n\t'], ['\t', true]]) {
+        const model = openaiModel('m', [completion(reply)]);
+        if (qwen) Object.setPrototypeOf(model, Qwen.prototype);
+        const agent = agentOn({ chat: model });
+        assert.equal(await agent.agentSystem.handleMessage('Player', 'ok'), false);
+        assert.equal(model.sent.length, 1);
+        assert.deepEqual([agent.said, agent.turns], [[], []], 'nothing is said, and no blank turn is kept');
+    }
     const task = openaiModel('m', [completion('\t'), good()]);
     await ask(agentOn({ chat: task }));
     assert.equal(task.sent.length, 2, 'the Task has a job, and is asked to go on');

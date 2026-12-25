@@ -32,8 +32,9 @@ function readArguments(name, given) {
  * A reply as [text, tool calls]. One that can't be used throws a BadReply (bad_reply.js).
  * @param {object} [options]
  * @param {boolean} [options.maySayNothing] - a lone tab is an answer: that there is nothing to say (conversing.xml)
+ * @param {string} [options.raw] - the text as the model wrote it, where `text` was already cut to its answer
  */
-export function normalizeToolResponse(text, calls = [], { maySayNothing = false } = {}) {
+export function normalizeToolResponse(text, calls = [], { maySayNothing = false, raw = text } = {}) {
     if (text != null && typeof text !== 'string') throw new Error('Provider returned non-text completion content');
     // OpenAI-compatible providers may send "tool_calls": null for a plain text answer.
     calls ??= [];
@@ -49,13 +50,10 @@ export function normalizeToolResponse(text, calls = [], { maySayNothing = false 
         if (ids.has(call.id)) throw unreadableCall('two tool calls had the same ID');
         ids.add(call.id);
     }
-    if (!normalized.length) {
-        // A model that only thought has not answered.
-        const answer = withoutThinking(text ?? '');
-        if (!answer.trim()) {
-            if (maySayNothing && answer.includes('\t')) return ['', []];
-            throw emptyReply();
-        }
+    // A model that only thought has not answered.
+    if (!normalized.length && !withoutThinking(text ?? '').trim()) {
+        if (maySayNothing && /\t\s*$/.test(raw ?? '')) return ['', []];
+        throw emptyReply();
     }
     return [text || '', normalized];
 }
@@ -193,7 +191,7 @@ export async function prepareToolTurns(provider, turns, {nativeVision = false, b
  * @returns {Promise<[string, object[], string?]>} as sendToolRequest
  */
 export async function sendPreparedToolRequest(provider, { model, params, history }, systemMessage, tools = [], responseFormat = null, {signal, role, nativeVision = false} = {}) {
-    const read = (text, calls) => normalizeToolResponse(text, calls, { maySayNothing: role === 'conversation' });
+    const read = (text, calls, raw = text) => normalizeToolResponse(text, calls, { maySayNothing: role === 'conversation', raw });
     if (provider.anthropic) {
         const messages = history.map(systemNoteInPlace).map(turn => {
             if (turn.role === 'tool') return { role: 'user', content: [{ type: 'tool_result', tool_use_id: turn.tool_call_id, content: turn.content }] };
@@ -292,7 +290,7 @@ export async function sendPreparedToolRequest(provider, { model, params, history
     const content = provider.constructor.prefix === 'qwen'
         ? extractQwenFinalAnswer(choice.message)
         : choice.message.content;
-    const normalized = read(content, choice.message.tool_calls);
+    const normalized = read(content, choice.message.tool_calls, choice.message.content);
     const reasoning = choice.message.reasoning_content;
     return reasoning != null && (thinks || (nativeVision && normalized[1].length)) ? [...normalized, reasoning] : normalized;
 }
