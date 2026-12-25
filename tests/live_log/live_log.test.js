@@ -49,6 +49,13 @@ test('a player\'s wish in Brain mode reads from top to bottom: what was said, de
     assert.equal(modes[1].rate, undefined, 'nothing is recorded, so there is nowhere to rate it');
 });
 
+test('an answer is one line, as it is said, and not a thought before it as well', async t => {
+    const { agent, lines } = logged(t, { mode: 'native', replies: { conversation: [['Hello Steve!', []]] } });
+    await agent.handleMessage('Steve', 'hi');
+    await until(() => lines().some(line => line.type === 'said'));
+    assert.deepEqual(shown(lines()).slice(1), [['heard', 'Steve', 'hi'], ['said', null, 'Hello Steve!']]);
+});
+
 test('a call that failed, one that was refused before it began, and a failed request each say so', async t => {
     const { agent, lines } = logged(t, { mode: 'native', settings: { max_tool_calls_per_response: 1 }, replies: { conversation: [
         ['', [call('goToPlayer', { player_name: 5 }, 'a'), call('modes', {}, 'b')]], new Error('no such model')] } });

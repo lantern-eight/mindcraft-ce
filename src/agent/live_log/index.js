@@ -159,8 +159,11 @@ function watchModels(ctx, lines) {
         const began = lines.now();
         try {
             const reply = await next(request, send);
-            const said = Array.isArray(reply) ? reply[0] : reply;
-            const text = THINKERS.has(role) && typeof said === 'string' ? chatText(withoutThinking(said)) : '';
+            // Words beside a call are what it was thinking. Words alone are its answer, which has a line of its own once
+            // it is said; only the Task's go to nobody.
+            const [said, calls] = Array.isArray(reply) ? reply : [reply, []];
+            const thought = THINKERS.has(role) && typeof said === 'string' && (role === 'task' || calls?.length > 0);
+            const text = thought ? chatText(withoutThinking(said)) : '';
             if (text) lines.add('thought', { by: role, text: lines.text(text), ms: lines.now() - began });
             return reply;
         } catch (error) {
