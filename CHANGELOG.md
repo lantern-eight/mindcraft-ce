@@ -25,6 +25,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   which Mindcraft reads from `settings.js` as it starts.
 - **A training trace says when settings changed during the run,** and to what.
 
+### Fixed
+
+- **"Follow me" goes on after an interruption.** A model on native tools that gave no number of seconds got a follow that
+  ended for good when anything cut in on it, such as picking up an item. Whatever such a call leaves out is now the
+  parameter's default, as in a typed command.
+
 ## [3.4.0] - 2026-12-25
 
 In step with Mindcraft-CE through its commit `3870f98f`, which this release is built on. Most of what came in was this
