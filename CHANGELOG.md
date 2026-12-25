@@ -9,6 +9,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A cancelled or failed request no longer locks a budget.** With `usd_per_day` or `usd_per_session` set, one request
+  that was cancelled, timed out or failed had no price, and every later one was refused, for a daily limit until
+  midnight. `tokens_per_hour` did the same when a reply came without counts. Such a request is now charged like the
+  dearest finished one of its model, and one the provider turned away costs nothing. A model that never gives a price
+  still stops a USD limit.
+- **What Gemini spends on thinking is counted.** Its thinking tokens were left out, so its cost read low.
+
 ## [3.4.0] - 2026-12-25
 
 In step with Mindcraft-CE through its commit `3870f98f`, which this release is built on. Most of what came in was this
