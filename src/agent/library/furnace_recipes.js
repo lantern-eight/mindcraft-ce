@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// What a furnace makes of what. Pure: no game, no bot.
+// What a furnace makes of what, and how far each fuel goes. Pure: no game, no bot.
 //
 // The game data (minecraft-data) has no furnace recipes, only the crafting table's, so the common ones are
 // listed here. Names are matched exactly, never by a part of the name: Mindcraft's own test took anything
@@ -110,6 +110,27 @@ export function planksOf(log) {
     const n = cleanName(log);
     if (!isBurningLog(n)) return null;
     return `${n.replace(/^stripped_/, '').replace(/_(log|wood)$/, '')}_planks`;
+}
+
+/** Fuel worth burning before planks and logs, best first, with how many items a piece smelts. */
+export const RICH_FUEL = Object.freeze({ coal: 8, charcoal: 8 });
+/** Fuel to burn only when nothing else covers the smelt. */
+export const LAST_FUEL = Object.freeze({ blaze_rod: 12, dried_kelp_block: 20, coal_block: 80, lava_bucket: 100 });
+/** How many items a plank or a log smelts. */
+export const WOOD_PER = 1.5;
+
+/**
+ * How many items one piece of a fuel smelts; 0 for anything not listed here.
+ * @param {string} name
+ * @returns {number}
+ */
+export function fuelPer(name) {
+    const n = cleanName(name);
+    if (n === null) return 0;
+    if (Object.hasOwn(RICH_FUEL, n)) return RICH_FUEL[n];
+    if (isBurningPlanks(n) || isBurningLog(n)) return WOOD_PER;
+    if (Object.hasOwn(LAST_FUEL, n)) return LAST_FUEL[n];
+    return 0;
 }
 
 /**

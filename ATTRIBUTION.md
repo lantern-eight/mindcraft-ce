@@ -366,7 +366,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/farming/` (all files but `visit_order.js`, which is MIT: see "Code Ported From Other Forks")
 - `src/agent/library/points.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
   `src/agent/library/look_first.js`, `src/agent/library/path_verdicts.js`,
-  `src/agent/library/route_search.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/left_alone.js`, `src/agent/library/mob_rule.js`, `src/agent/library/wiki.js`, `src/agent/library/chest_rule.js`,
+  `src/agent/library/route_search.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/left_alone.js`, `src/agent/library/mob_rule.js`, `src/agent/library/wiki.js`, `src/agent/library/furnace_recipes.js`, `src/agent/library/chest_rule.js`,
   `src/agent/library/drop_look.js`,
   `src/agent/library/place_clear.js`, `src/agent/library/place_in_hand.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`, `src/agent/library/use_on_spot.js`, `src/agent/library/fill_order.js`,
   `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`, `src/models/deepinfra.js`, `src/models/thinking.js`,

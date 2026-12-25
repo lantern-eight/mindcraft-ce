@@ -8,7 +8,7 @@
 // output holds one stack, and a furnace is lit while its last piece of fuel still burns. A blast furnace
 // and a smoker (`kind`) take half the ticks for an item and burn their fuel twice as fast.
 import { Vec3 } from 'vec3';
-import { productOf } from '../../src/agent/smelting/recipes.js';
+import { productOf } from '../../src/agent/library/furnace_recipes.js';
 
 const BURN_TICKS = { coal: 1600, charcoal: 1600, oak_planks: 300, spruce_planks: 300, oak_log: 300, coal_block: 16000, lava_bucket: 20000 };
 const TICK_MS = 50;

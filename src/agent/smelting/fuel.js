@@ -15,7 +15,9 @@
 // blocks and lava buckets go only where nothing else covers it: a coal block burned for three items wastes
 // the rest of it. Except lava from a lava farm: a full lava cauldron is filled again by the dripstone over
 // it, so lava from it costs nothing, and with `lavaFirst` it goes before everything else.
-import { cleanName, isBurningLog, isBurningPlanks, planksOf } from './recipes.js';
+import { LAST_FUEL, RICH_FUEL, WOOD_PER, cleanName, fuelPer, isBurningLog, isBurningPlanks, planksOf } from '../library/furnace_recipes.js';
+
+export { fuelPer };
 
 /** How long a furnace takes to smelt one item, in ms. */
 export const SMELT_MS = 10000;
@@ -23,27 +25,8 @@ export const SMELT_MS = 10000;
 /** A bucket of lava: one at a time in the fuel slot, and it leaves the empty bucket there when it catches. */
 export const LAVA = 'lava_bucket';
 
-// Fuel that is used before planks and logs, best first.
-const RICH = Object.freeze({ coal: 8, charcoal: 8 });
-// Fuel that is used only when nothing above covers the smelt.
-const LAST_RESORT = Object.freeze({ blaze_rod: 12, dried_kelp_block: 20, coal_block: 80, lava_bucket: 100 });
-const WOOD_PER = 1.5;
 // A log crafted into planks gives this many.
 const PLANKS_PER_LOG = 4;
-
-/**
- * How many items one piece of a fuel smelts; 0 for anything this module doesn't burn.
- * @param {string} name
- * @returns {number}
- */
-export function fuelPer(name) {
-    const n = cleanName(name);
-    if (n === null) return 0;
-    if (Object.hasOwn(RICH, n)) return RICH[n];
-    if (isBurningPlanks(n) || isBurningLog(n)) return WOOD_PER;
-    if (Object.hasOwn(LAST_RESORT, n)) return LAST_RESORT[n];
-    return 0;
-}
 
 /** The pieces of a fuel that smelt `count` items (a fraction of a piece still takes a whole one). */
 export function unitsFor(per, count) {
@@ -109,8 +92,8 @@ export function planFuel(inventory, count, { input = null, product = null, craft
         left -= covers;
     };
 
-    if (lavaFirst) burn(LAVA, LAST_RESORT[LAVA], have[LAVA]);
-    for (const name of Object.keys(RICH)) burn(name, RICH[name], have[name]);
+    if (lavaFirst) burn(LAVA, LAST_FUEL[LAVA], have[LAVA]);
+    for (const name of Object.keys(RICH_FUEL)) burn(name, RICH_FUEL[name], have[name]);
     for (const name of namesWhere(have, isBurningPlanks)) burn(name, WOOD_PER, have[name]);
     for (const log of namesWhere(have, isBurningLog)) {
         if (left <= 0) break;
@@ -123,7 +106,7 @@ export function planFuel(inventory, count, { input = null, product = null, craft
         have[log] -= times;
         burn(planks, WOOD_PER, times * PLANKS_PER_LOG);
     }
-    for (const name of Object.keys(LAST_RESORT)) burn(name, LAST_RESORT[name], have[name]);
+    for (const name of Object.keys(LAST_FUEL)) burn(name, LAST_FUEL[name], have[name]);
 
     return { stages, crafts, covers: wanted - left };
 }

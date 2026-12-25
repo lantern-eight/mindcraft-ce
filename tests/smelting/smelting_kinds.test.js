@@ -4,7 +4,7 @@
 // whose library works only a furnace's window, leaves them alone. Against the pretend furnace world.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SPEED, kindName, kindsFor } from '../../src/agent/smelting/recipes.js';
+import { SPEED, kindName, kindsFor } from '../../src/agent/library/furnace_recipes.js';
 import { smeltingSkills } from '../../src/agent/smelting/smelt.js';
 import { createJobs } from '../../src/agent/smelting/jobs.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
