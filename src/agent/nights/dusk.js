@@ -20,7 +20,7 @@ const SOON_MS = 2_000;   // and after one that a mob cut short
  * @property {boolean} open - nothing over the bot, and nothing round it
  * @property {boolean} danger - hurt with a hostile in view, or one close
  * @property {boolean} [dire] - badly hurt with a hostile in view: no fight and no job is worth it any more
- * @property {boolean} forPlayer - at work on what a player asked for
+ * @property {boolean} forPlayer - at work on what someone asked for
  * @property {boolean} [atSomething] - a mode of the bot's own is at something, which is done in a moment
  * @property {boolean} company - a player near, or a lamp
  * @property {boolean} asks - whether there is a Brain to tell
