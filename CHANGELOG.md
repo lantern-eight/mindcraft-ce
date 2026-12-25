@@ -15,6 +15,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   `[Bag: +3 raw_iron, -1 coal]`, or that nothing changed when the action failed or was meant to bring something.
   `bag_changes: false` leaves it out ([docs](docs/tool-results.md)).
 
+### Changed
+
+- **`!searchWiki` finds the page, and reads out only what was asked.** It needed a page's exact name and handed the model
+  the whole page, however long. It now finds the page named in the question ("creeper drops"), or searches for one, and
+  gives its introduction and the sections on what was asked, at most 2,500 characters. A wiki that does not answer within
+  eight seconds is said to be out of reach.
+
 ### Fixed
 
 - **A job stops trying what can't work.** A call that failed in the same words was tried again and again when the bot

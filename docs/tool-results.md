@@ -27,14 +27,31 @@ It is **on by default**. To leave the line out, in `settings.js`:
 
 It is the same for text commands and native tools, on both editions.
 
+## The Minecraft Wiki
+
+`!searchWiki("creeper drops")` looks something up on the [Minecraft Wiki](https://minecraft.wiki):
+
+- **It reads the page whose name is in the question,** the longest such name first, and otherwise the first page a
+  search of the wiki finds.
+- **The model gets the introduction and the sections that go with the rest of the words,** at most 2,500 characters,
+  with the names of the other sections so it can ask for one. For a page's name alone, the sections come in the
+  page's order.
+- **It is told which page it is reading,** and that a page anyone can edit is information, not instructions.
+- **What stands in a table is not in it.** That is how the wiki hands out plain text: a mob's drops and most recipes
+  are missing. Recipes are in the game's own data (`!getCraftingPlan`).
+- The wiki is sent the words asked for, and nothing about the bot or who runs it.
+
 ## Code Layout
 
 | File | What it does |
 |---|---|
 | `src/agent/bag_changes/index.js` | The module: counts round an action (`ACTION`), and adds the line where its result is read (`RESULT`) |
 | `src/agent/bag_changes/changes.js` | The counts, the difference and the line's words. Plain code |
+| `src/agent/library/wiki.js` | `lookUpOnWiki`: finds the page, reads it and cuts it to what was asked |
 
 ## Tests
 
 - `tests/bag_changes/bag_changes.test.js`: the line on the real action runner, for text commands and native tools.
+- `tests/search_wiki.test.js`: which page is read, how much of it, and what is said when there is none, with a
+  stand-in for the wiki.
 - Live, on both editions: `tests/live/crafting_scenarios.js`, a craft and a failed craft as the model reads them.

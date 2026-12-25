@@ -277,7 +277,7 @@ and generated augments require it. Generated code has host access; names are
 validated and registrations are bot-scoped. Each loop in generated code checks
 for a stop at the top of its body, so the code ends when its action is stopped,
 and at its action's time limit even when it never awaits. `searchSkills` retains the skill
-library; `searchWiki` retains develop's wiki lookup. No LanceDB memory tables or
+library; `searchWiki` reads the Minecraft Wiki ([tool results](tool-results.md#the-minecraft-wiki)). No LanceDB memory tables or
 `searchMemory` tool are required.
 
 ## Verification
