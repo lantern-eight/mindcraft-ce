@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: CC0-1.0
+// A running agent takes up settings that changed: every one the spec calls `live`, all of a change or none of it, and
+// with what the bot is doing left alone.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import shipped from '../settings.js';
+import settings, { setSettings } from '../src/agent/settings.js';
+import { DecisionService } from '../src/agent/decisions.js';
+import { History } from '../src/agent/history.js';
+import { LiveSettings, HANDLED } from '../src/agent/live_settings.js';
+import { Prompter } from '../src/models/prompter.js';
+import { Agent } from '../src/agent/agent.js';
+import { getCommand } from '../src/agent/commands/index.js';
+import { modeNamed } from '../src/agent/modes.js';
+import { wholeModuleAgent, moduleListing } from './helpers/whole_module_agent.js';
+import { tempDir } from './helpers/temp_dir.js';
+
+const repository = process.cwd();
+const spec = JSON.parse(readFileSync('src/mindcraft/public/settings_spec.json', 'utf8'));
+const committed = structuredClone(shipped); // the agent's process lays an agent's settings over settings.js's own
+for (const method of ['log', 'warn', 'error']) console[method] = () => {};
+process.chdir(tempDir('live-settings-'));
+
+const PROFILE = { name: 'Fairy', model: 'ollama/first', embedding: false };
+/** An agent playing under these settings, as `Agent.start` puts one together, on a stand-in bot. */
+async function playing(changes = {}, profile = {}) {
+    const given = { ...structuredClone(committed), world_id: 'home', num_examples: 1, training: { capture: false }, ...changes, profile: { ...PROFILE, ...profile } };
+    setSettings(structuredClone(given));
+    const agent = wholeModuleAgent({ modules: [] });
+    agent.kernel.dispose();
+    agent.liveSettings = new LiveSettings(agent);
+    agent.prompter = new Prompter(agent, settings.profile);
+    await agent.prompter.initExamples();
+    agent.history = new History(agent);
+    agent.decisions = new DecisionService(agent, settings.decisions);
+    agent.takeBlockedActions = Agent.prototype.takeBlockedActions;
+    agent.takeBlockedActions();
+    agent.feeds = 0;
+    agent.startFeed = () => { agent.feeds++; };
+    agent.count_id = 0;
+    const { startModules, MODULES } = await import('../src/agent/modules.js');
+    agent.kernel = startModules(agent, MODULES);
+    const now = () => ({ ...structuredClone(given), profile: structuredClone(given.profile) });
+    /** Changes settings (and keys of the profile), as the MindServer sends a change. */
+    const change = (values, profileValues = {}) => {
+        const next = { ...now(), ...values };
+        Object.assign(next.profile, profileValues);
+        return agent.liveSettings.apply(next, [...Object.keys(values), ...Object.keys(profileValues)]).then(() => { Object.assign(given, next); });
+    };
+    return { agent, change, end: () => agent.kernel.dispose() };
+}
+
+test('a setting read when it is needed is the new one everywhere, settings.js\'s own object included', async () => {
+    const { agent, change, end } = await playing();
+    await change({ max_commands: 7, block_place_delay: 5, narrate_behavior: false });
+    assert.equal(settings.max_commands, 7);
+    assert.equal(shipped.block_place_delay, 5);
+    assert.equal(settings.profile, agent.prompter.profile, 'the profile stays the one object its holders have');
+    assert.equal(agent.feeds, 0, 'what the change does not touch is left alone');
+    end();
+});
+
+test('what the agent copied at its start is taken again', async () => {
+    const { agent, change, end } = await playing();
+    await change({ max_messages: 40, max_memory_chars: 900, blocked_actions: ['!explore'], restrict_to_inventory: true,
+        decisions: { ...committed.decisions, enabled: true, timeout_ms: 1234 }, usage_budget: { usd_per_day: 2 } });
+    assert.deepEqual([agent.history.max_messages, agent.history.summary_chunk_size, agent.history.max_memory_chars], [40, 30, 900]);
+    assert.equal(getCommand('!explore', agent), undefined);
+    assert.equal(agent.bot.restrict_to_inventory, true);
+    assert.deepEqual([agent.decisions.enabled, agent.decisions.config.timeout_ms], [true, 1234]);
+    assert.equal(agent.prompter.usage.config.usd_per_day, 2);
+    end();
+});
+
+test('models and prompts change on the prompter in use, with its running state and what was spent kept', async () => {
+    const { agent, change, end } = await playing();
+    const { prompter } = agent;
+    const { usage, events, pendingControllers } = prompter;
+    usage.sessionCost = 3;
+    const first = prompter.chat_model;
+    await change({ brain_model: 'ollama/brain', num_examples: 3 }, { model: 'ollama/second', conversing: 'You are $NAME.' });
+    assert.equal(agent.prompter, prompter);
+    assert.notEqual(prompter.chat_model, first);
+    assert.equal(prompter.chat_model.model_name, 'second');
+    assert.equal(prompter.brain_model.model_name, 'brain');
+    assert.equal(prompter.task_model, prompter.chat_model);
+    assert.equal(prompter.convo_examples.select_num, 3);
+    assert.equal(prompter.profile.conversing, 'You are $NAME.');
+    assert.ok(prompter.profile.saving_memory, 'a prompt the profile leaves out is the base profile\'s');
+    assert.deepEqual([prompter.usage, prompter.events, prompter.pendingControllers], [usage, events, pendingControllers]);
+    assert.equal(prompter.usage.sessionCost, 3);
+    assert.ok(usage.instrumented.has(prompter.chat_model), 'the new model is counted by the same meter');
+    end();
+});
+
+test('a prompt or an override taken out of the profile gives way to what stands behind it', async () => {
+    const { agent, change, end } = await playing({}, { conversing: 'Mine.', use_rp_agent: false });
+    await change({}, { conversing: undefined, use_rp_agent: undefined });
+    assert.notEqual(agent.prompter.profile.conversing, 'Mine.');
+    assert.equal(agent.prompter.profile.use_rp_agent, true);
+    end();
+});
+
+test('a feature switches on and off with its commands and modes, and the switches a player flipped stay as they were', async () => {
+    const { agent, change, end } = await playing();
+    agent.bot.modes.setOn('self_defense', false);
+    agent.bot.modes.setOn('hunting', false);
+    await change({ farming: false, threat_reflexes: false });
+    assert.equal(getCommand('!tendField', agent), undefined);
+    assert.equal(agent.bot.modes.isOn('self_defense'), false);
+    await change({ farming: true, threat_reflexes: true });
+    assert.ok(getCommand('!tendField', agent));
+    assert.deepEqual([agent.bot.modes.isOn('self_defense'), agent.bot.modes.isOn('hunting')], [false, false]);
+    end();
+});
+
+test('another base profile brings its prompts and its modes', async () => {
+    const { agent, change, end } = await playing({ base_profile: 'survival' });
+    assert.equal(agent.bot.modes.isOn('hunting'), true);
+    await change({ base_profile: 'assistant' });
+    const { modes } = JSON.parse(readFileSync(path.join(repository, 'profiles/defaults/assistant.json'), 'utf8'));
+    for (const [name, on] of Object.entries(modes)) if (modeNamed(agent.bot.modes, name)) assert.equal(agent.bot.modes.isOn(name), on, name);
+    end();
+});
+
+test('the map is fed anew when its feed, or what may be sent to it, changes', async () => {
+    const { agent, change, end } = await playing();
+    await change({ cartography_enabled: true });
+    await change({ fair_play: 'off' });
+    await change({ topography_max_chars: 500 });
+    assert.equal(agent.feeds, 2);
+    end();
+});
+
+test('the browser view goes up and down with its setting, once the bot is in the world', async () => {
+    const { agent, change, end } = await playing();
+    const views = [];
+    agent.openView = () => { views.push('up'); agent.bot.viewer = { close: () => views.push('down') }; };
+    await change({ render_bot_view: true });
+    assert.deepEqual(views, [], 'its spawn starts the view');
+    agent.spawned = true;
+    await change({ render_bot_view: false });
+    await change({ render_bot_view: true });
+    await change({ render_bot_view: false });
+    assert.deepEqual(views, ['up', 'down']);
+    assert.equal(agent.bot.viewer, undefined);
+    end();
+});
+
+test('the server is asked for another view distance, at once or as the bot joins; a Bedrock one is asked for none', async () => {
+    const { agent, change, end } = await playing();
+    const asked = [];
+    Object.assign(agent.bot, { settings: { viewDistance: 8 }, setSettings: given => asked.push(given) });
+    await change({ bot_view_distance: 4 });
+    assert.deepEqual([asked, agent.bot.settings.viewDistance], [[], 4], 'the settings are sent as it logs in');
+    agent.spawned = true;
+    await change({ bot_view_distance: 0 });
+    assert.deepEqual(asked, [{ viewDistance: 'far' }]);
+    end();
+    const bedrock = await playing({ minecraft_edition: 'bedrock' });
+    Object.assign(bedrock.agent, { spawned: true });
+    bedrock.agent.bot.setSettings = () => { throw new Error('no such packet'); };
+    await bedrock.change({ bot_view_distance: 4 });
+    bedrock.end();
+});
+
+test('a change that is wrong changes nothing, and says what is wrong', async () => {
+    const { agent, change, end } = await playing();
+    const before = [moduleListing(agent), JSON.stringify(settings)];
+    const model = agent.prompter.chat_model;
+    const wrong = [
+        [{ max_messages: 40, fair_play: 'custom', fair_play_custom: { fly: true } }, {}, /Unknown fair_play_custom rule: fly/],
+        [{ max_messages: 40, usage_budget: { usd_per_day: -1 } }, {}, /Invalid usage_budget\.usd_per_day/],
+        [{ max_messages: 40, tool_narration_every: 0 }, {}, /positive integer cadence/],
+        [{ max_messages: 40, decisions: { enabled: true, provider: 'nobody' } }, {}, /decisions\.provider/],
+        [{ max_messages: 40, prompt_format: 'yaml' }, {}, /prompt_format must be/],
+        [{ max_messages: 40, farming: false }, { model: 'nosuchprovider/x/y' }, /./],
+    ];
+    for (const [values, profile, reason] of wrong) {
+        await assert.rejects(change(values, profile), reason, JSON.stringify(values));
+        assert.deepEqual([moduleListing(agent), JSON.stringify(settings)], before);
+        assert.equal(agent.history.max_messages, committed.max_messages);
+        assert.equal(agent.prompter.chat_model, model);
+    }
+    end();
+});
+
+test('when a module can\'t be set up under the new settings, the old ones are back in force', async () => {
+    const { agent, change, end } = await playing();
+    const { kernel } = agent;
+    kernel.add({ name: 'fussy', settings: ['smelting'], setup: ctx => { if (!ctx.config.smelting) throw new Error('needs a furnace'); } });
+    const before = moduleListing(agent);
+    await assert.rejects(change({ smelting: false, max_messages: 40 }, { model: 'ollama/second' }), /needs a furnace/);
+    assert.equal(settings.smelting, true);
+    assert.equal(moduleListing(agent), before);
+    assert.equal(agent.prompter.chat_model.model_name, 'first');
+    assert.equal(agent.history.max_messages, committed.max_messages);
+    end();
+});
+
+test('a feature waits for the action under way; what no action depends on does not', async () => {
+    const { agent, change, end } = await playing();
+    let finish;
+    const action = agent.actions.runAction('action:dig', () => new Promise(resolve => { finish = resolve; }));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    await change({ max_messages: 40 });
+    assert.equal(agent.history.max_messages, 40);
+    let done = false;
+    const change_ = change({ farming: false }).then(() => { done = true; });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(done, false);
+    assert.ok(getCommand('!tendField', agent));
+    finish();
+    assert.equal((await action).status, 'ok', 'the action ends as it would have');
+    await change_;
+    assert.equal(getCommand('!tendField', agent), undefined);
+    end();
+});
+
+test('whoever listens is told what changed, once it has', async () => {
+    const { agent, change, end } = await playing();
+    const told = [];
+    agent.liveSettings.events.on('changed', ({ changed }) => told.push([changed, settings.max_messages]));
+    await change({ max_messages: 40 });
+    await assert.rejects(change({ prompt_format: 'yaml' }));
+    assert.deepEqual(told, [[['max_messages'], 40]]);
+    end();
+});
+
+// ---- What the spec says against what the code does ----
+
+const sources = ['src/agent', 'src/models', 'src/utils'].flatMap(dir => readdirSync(path.join(repository, dir), { recursive: true })
+    .filter(name => name.endsWith('.js')).map(name => path.join(dir, name)));
+const linesOf = file => readFileSync(path.join(repository, file), 'utf8').split('\n');
+
+test('no file keeps a live setting from the moment it was loaded', () => {
+    const kept = sources.flatMap(file => linesOf(file).filter(line => /^(export )?(const|let|var) .*\bsettings\.\w+/.test(line) && !/=>/.test(line))
+        .flatMap(line => [...line.matchAll(/\bsettings\.(\w+)/g)].map(([, key]) => key))
+        .filter(key => spec[key]?.applies === 'live').map(key => `${file}: ${key}`));
+    assert.deepEqual(kept, [], 'read it when it is needed');
+});
+
+test('a live setting an object keeps is taken again when it changes', () => {
+    const kept = sources.flatMap(file => linesOf(file).filter(line => /\b(this|agent)(\.\w+)+ = .*\bsettings\b/.test(line))
+        .flatMap(line => [...line.matchAll(/\bsettings\.(\w+)/g)].map(([, key]) => key))
+        .filter(key => spec[key]?.applies === 'live' && !HANDLED.has(key)).map(key => `${file}: ${key}`));
+    assert.deepEqual(kept, [], 'take it up in src/agent/live_settings.js, or read it when it is needed');
+});
+
+test('every setting that is handled is one the spec calls live', () => {
+    assert.deepEqual([...HANDLED].filter(key => spec[key] && spec[key].applies !== 'live'), []);
+});

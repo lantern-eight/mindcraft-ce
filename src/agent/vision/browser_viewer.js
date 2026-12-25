@@ -22,3 +22,9 @@ export function addBrowserViewer(bot, count_id, { loadViewer = (name) => require
         return { available: false, error: failure };
     }
 }
+
+/** Takes the browser view down, if it is up: its page gets nothing more, and its port is free again. */
+export function closeBrowserViewer(bot) {
+    bot?.viewer?.close();
+    if (bot) delete bot.viewer;
+}

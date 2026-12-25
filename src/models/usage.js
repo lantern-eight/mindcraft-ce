@@ -19,19 +19,25 @@ export function normalizeUsage(response={}) {
     return {input:valid(input),output:valid(output),cached:Math.min(valid(input),valid(cached)),
         written:Math.min(Math.max(valid(input)-valid(cached),0),valid(write)),cost:Number.isFinite(u.cost)&&u.cost>=0?u.cost:null};
 }
+/** A `usage_budget` setting, once each limit in it is a number or left out. */
+export function checkedBudget(config) {
+    for(const key of ['usd_per_session','usd_per_day','tokens_per_hour'])
+        if(config?.[key]!=null&&(!Number.isFinite(config[key])||config[key]<0)) throw new Error(`Invalid usage_budget.${key}`);
+    return config||{};
+}
 export class UsageMeter {
     // agent: the agent whose models are metered, whose modules stand round each request and each count
     // (MODEL_CALL, MODEL_USAGE, points.js). Without one nothing stands round them.
     constructor(config={}, {now=Date.now,file=null,agent=null}={}) {
-        this.config=config||{};this.now=now;this.file=file;this.agent=agent;this.sessionCost=0;this.calls=0;this.events=[];this.byRole={};this.instrumented=new WeakSet();
+        this.setBudget(config);this.now=now;this.file=file;this.agent=agent;this.sessionCost=0;this.calls=0;this.events=[];this.byRole={};this.instrumented=new WeakSet();
         this.day=this.dayKey();this.dayCost=0;this.dayUnpriced=0;this.unpricedCalls=0;
-        for(const key of ['usd_per_session','usd_per_day','tokens_per_hour'])
-            if(this.config[key]!=null&&(!Number.isFinite(this.config[key])||this.config[key]<0)) throw new Error(`Invalid usage_budget.${key}`);
         if(file&&existsSync(file)) {
             try {const saved=JSON.parse(readFileSync(file,'utf8'));if(saved.day===this.day) {this.dayCost=saved.dayCost||0;this.dayUnpriced=saved.dayUnpriced||0;}this.events=(saved.events||[]).filter(e=>now()-e.at<3600000);}
             catch(error) {console.warn('Usage state could not be restored:',error.message);}
         }
     }
+    /** Takes these limits, or throws and keeps the ones it has when one of them is wrong. */
+    setBudget(config) {this.config=checkedBudget(config);}
     dayKey() {return new Date(this.now()).toLocaleDateString('en-CA');}
     refresh() {
         if(this.day!==this.dayKey()) {this.day=this.dayKey();this.dayCost=0;this.dayUnpriced=0;}

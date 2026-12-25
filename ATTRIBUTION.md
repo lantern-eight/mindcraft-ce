@@ -365,7 +365,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `src/agent/library/route_search.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/left_alone.js`, `src/agent/library/mob_rule.js`, `src/agent/library/chest_rule.js`,
   `src/agent/library/drop_look.js`,
   `src/agent/library/place_clear.js`, `src/agent/library/place_in_hand.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`, `src/agent/library/use_on_spot.js`, `src/agent/library/fill_order.js`,
-  `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`, `src/models/deepinfra.js`, `src/models/thinking.js`,
+  `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/live_settings.js`, `src/models/renew_prompter.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`, `src/models/deepinfra.js`, `src/models/thinking.js`,
   `src/agent/library/brittle_ice.js`, `src/agent/library/icicles.js`, `src/agent/library/icicle_falls.js`, `src/agent/library/natural_blocks.js`, `src/agent/library/no_ground.js`, `src/mindcraft/edition_settings.js`,
   `src/mindcraft/server_version.js`, `src/mindcraft/settings_change.js`
 - `.github/release_notes.js`, `.github/workflows/release.yml`, `tests/release_notes.test.js`, `tests/tracked_paths.test.js`, `tests/vllm_key.test.js`, `tests/gym_report.test.js`, `tests/icicle_falls.test.js`, `tests/route_search.test.js`
@@ -398,7 +398,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`, `tests/modes_per_agent.test.js`,
   `tests/agent_watchdog.test.js`, `tests/attribution.test.js`, `tests/brittle_ice.test.js`, `tests/collect_liquid.test.js`,
   `tests/conversation_between_bots.test.js`, `tests/craft_interrupt_result.test.js`, `tests/craft_table_out_of_reach.test.js`,
-  `tests/disconnection_reason.test.js`, `tests/edition_settings.test.js`, `tests/settings_change.test.js`, `tests/give_to_player.test.js`, `tests/goto_position_teleport.test.js`,
+  `tests/disconnection_reason.test.js`, `tests/edition_settings.test.js`, `tests/settings_change.test.js`, `tests/live_settings.test.js`, `tests/action_between.test.js`, `tests/give_to_player.test.js`, `tests/goto_position_teleport.test.js`,
   `tests/gpt_stop_sequence.test.js`, `tests/hostile_mobs.test.js`, `tests/ice_watch.test.js`, `tests/keep_movements.test.js`,
   `tests/mode_narration.test.js`, `tests/mode_timeout_reprompt.test.js`, `tests/modes_while_dead.test.js`, `tests/no_ground.test.js`,
   `tests/ollama_thinking.test.js`, `tests/pickup_unreachable_items.test.js`, `tests/place_block_reach.test.js`, `tests/place_clear.test.js`,

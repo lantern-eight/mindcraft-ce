@@ -32,6 +32,8 @@ export class ActionManager {
         this.waitingOn = null;
         // Mode starts under way that cut in ahead of a waiting command.
         this.cuttingIn = 0;
+        // What waits for a moment with no action running (betweenActions).
+        this.between = [];
     }
     /**
      * True while an action has asked to start and has not taken over yet, or a stop is under way. The bot is
@@ -94,6 +96,30 @@ export class ActionManager {
         };
         bot.on('skill_progress', listener);
         return () => bot.off?.('skill_progress', listener);
+    }
+    /**
+     * Fork hook (docs/core-hooks.md, 110): does `work` at a moment when no action is running and none is about to start:
+     * now, or as soon as the action under way has ended, before anyone hears that the bot is idle. An action that is
+     * taken up again by itself, such as an endless follow, may never end, so that one is stopped for it, as a mode
+     * stops one, and goes on after it.
+     * @param {() => any} work - done at once, not async
+     * @returns {Promise<any>} what it returned
+     */
+    async betweenActions(work) {
+        if (!this.executing && !this.waitingToStart) return work();
+        const done = new Promise((resolve, reject) => {
+            this.between.push(() => { try { resolve(work()); } catch (error) { reject(error); } });
+        });
+        if (this.executing && !this.waitingToStart && this.resume_func && this.resume_func === this.currentActionFn) {
+            await this._stopCurrent();
+            this.agent.bot.emit('idle');
+        }
+        return done;
+    }
+    /** Does what waits for a moment between actions, when this is one. */
+    _makeRoom() {
+        if (this.executing || this.waitingToStart) return;
+        for (const work of this.between.splice(0)) work();
     }
     resumeAction() {
         if (!this.resume_func || this.executing || selfPrompterOf(this.agent).isActive()) return Promise.resolve({success: false});
@@ -164,6 +190,7 @@ export class ActionManager {
         } finally {
             this.waiting--;
             if (cuts_in) this.cuttingIn--;
+            this._makeRoom();
         }
         const timeUp = () => {
             if (this.owner === owner && !owner.signal.aborted) {
@@ -217,6 +244,7 @@ export class ActionManager {
                 // what the action paused was paused for the action: modes must come back even when it was
                 // cancelled or threw (an aborted action does not emit idle)
                 this.agent.bot?.modes?.unPauseAll?.();
+                this._makeRoom(); // fork hook (docs/core-hooks.md, 110)
                 if (!owner.signal.aborted) this.agent.bot.emit('idle');
             }
         }
@@ -242,6 +270,7 @@ export class ActionManager {
             await this._stopCurrent();
         } finally {
             this.waiting--;
+            this._makeRoom();
         }
     }
     async _stopCurrent() {
