@@ -78,8 +78,21 @@ Similar corrections become context for healthy work. Explicit replacement
 cancels the old action/request before starting another. Plain `stop` (optionally
 addressed to the bot by name) cancels without inference. Stale model replies and
 cancelled action continuations cannot start work. Repeated unchanged tasks are
-bounded. Completion wakes Brain once; timed checks run only with an active
-directive. `brain_check_in_seconds: 0` disables timed checks.
+bounded. Completion wakes Brain once; timed checks run while a directive is
+active, and while a goal is. `brain_check_in_seconds: 0` disables timed checks.
+
+### What wakes the Brain unasked
+
+- **The end of a job,** and a check on one that is running, every `brain_check_in_seconds`.
+- **A death.** Once the bot is back and has stayed alive five seconds, the Brain is told what happened, which job
+  it cut short and its goals. Deaths close together are told at once, no later than 15 seconds after the first
+  respawn. A single agent is asked to go on when a death cut its answer short.
+- **A goal with no job.** After half a minute with nothing under way the Brain is asked for the next job toward it,
+  then after 1, 2 and every 4 minutes, until a job starts or someone speaks. With no goal, an idle bot asks no model anything.
+
+Work a player stopped stays stopped: until someone asks for something again, neither a death nor a goal wakes
+the Brain, over a restart too (`load_memory`). Nothing is asked while a usage limit is reached; once it lifts,
+an open goal is taken up again.
 
 ### What a stop ends
 

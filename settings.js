@@ -65,7 +65,8 @@ const settings = {
     "tool_narration_every": 3,
     "tool_narration_max_silence_seconds": 30,
 
-    // Brain checks active work at this interval; it does not poll when idle. 0 disables timed checks.
+    // Brain checks active work at this interval, and takes up a goal that no job is working on. With no goal it does not
+    // poll when idle. 0 disables timed checks.
     "brain_check_in_seconds": 60,
     // Maximum wait for a native model response before the request is stopped.
     "request_timeout_seconds": 120,

@@ -241,6 +241,8 @@ export class Traces {
         if (message.startsWith('[Supervision event] Periodic status:')) wake = 'check_in';
         else if (message.startsWith('[Supervision event] Task ')) wake = 'task_outcome';
         else if (message.startsWith('[Supervision event] Restarted.')) wake = 'restart';
+        else if (message.startsWith('[Supervision event] You died')) wake = 'death';
+        else if (message.startsWith('[Supervision event] No job is under way')) wake = 'goal_waiting';
         else if (message.startsWith('[Supervision event]')) wake = 'event';
         else if (/^(Correct the reported supervision-tool errors|Continue from these supervision-tool results)/.test(message)) wake = 'follow_up';
         return { wake };

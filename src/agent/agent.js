@@ -291,7 +291,7 @@ export class Agent {
     }
 
     shutUp() {
-        this.agentSystem?.cancelTask();
+        this.agentSystem?.hold();
         this.shut_up = true;
         // A paused goal too, and before the conversations end: their end is what starts a paused goal again.
         if (!selfPrompterOf(this).isStopped()) {
@@ -515,7 +515,7 @@ export class Agent {
 
     async _runUserCommand(source, commandName, perform, message) {
         this.cancelWaitingAnswer();
-        if (['!stop', '!restart', '!clearChat'].includes(commandName)) this.agentSystem?.cancelTask();
+        if (['!stop', '!restart', '!clearChat'].includes(commandName)) this.agentSystem?.hold();
         if (commandName === '!stop' && !this.agentSystem) this.legacyStopGeneration++;
         fireAndForget(() => this.routeResponse(source, `*${source} used ${commandName.substring(1)}*`), 'Error routing response');
         // The model does not see a command someone else runs on it unless it is in the recent behaviors log.
@@ -737,10 +737,11 @@ export class Agent {
             // reads these to tell that the bot is dying.
             this.bot.lastDamageTime = 0;
             this.bot.lastDamageTaken = 0;
-            this.agentSystem?.cancelTask();
+            this.agentSystem?.died();
             this.actions.cancelResume();
             this.actions.stop().catch(error => console.error('Error stopping after death:', error));
         });
+        this.bot.on('spawn', () => this.agentSystem?.respawned());
         this.bot.on('kicked', (reason) => {
             if (!this._disconnectHandled) {
                 const { msg } = handleDisconnection(this.name, reason);
@@ -760,9 +761,11 @@ export class Agent {
                     death_pos_text = `x: ${death_pos.x.toFixed(2)}, y: ${death_pos.y.toFixed(2)}, z: ${death_pos.z.toFixed(2)}`;
                 }
                 const dimension = this.bot.game.dimension;
-                const note = `You died at position ${death_pos_text || "unknown"} in the ${dimension} dimension with the final message: '${message}'. Your place of death is saved as 'last_death_position'. Previous actions were stopped.`;
+                // Bedrock Edition names what killed the bot by its translation key: "%entity.creeper.name".
+                const words = message.replace(/%entity\.(?:minecraft:)?(\w+)\.name/g, (_, name) => name.replaceAll('_', ' '));
+                const note = `You died at position ${death_pos_text || "unknown"} in the ${dimension} dimension with the final message: '${words}'. Your place of death is saved as 'last_death_position'. Previous actions were stopped.`;
                 try {
-                    if (this.agentSystem) await this.agentSystem.recordWorldEvent(note);
+                    if (this.agentSystem) await this.agentSystem.recordDeath(note);
                     else await this.handleMessage('system', `${note} You have respawned and can return if needed.`);
                 } catch (error) {
                     console.error('Error handling death message:', error);

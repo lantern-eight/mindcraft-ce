@@ -70,6 +70,10 @@ export class UsageMeter {
             (c.tokens_per_hour!=null&&this.events.reduce((n,e)=>n+e.tokens,0)>=c.tokens_per_hour);
         if(exceeded) throw Object.assign(new Error('Model usage budget reached; raise the configured limit or wait for its window to reset.'),{code:'budget_exhausted'});
     }
+    /** Whether a request would go out now: false while a limit is reached, or can't be measured. */
+    available() {
+        try {this.assertAvailable();return true;} catch {return false;}
+    }
     // Counts one provider answer, through MODEL_USAGE: what is counted of it is what the modules standing there
     // are told, inside the request it belongs to. `ended` says how the request ended: `model`, whose it was (its
     // role, when left out), and `error`, what it failed with, when it gave no reply.

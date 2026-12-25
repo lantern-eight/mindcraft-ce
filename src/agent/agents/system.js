@@ -10,6 +10,12 @@ import settings from '../settings.js';
 import { getToolDefinitions } from '../commands/tool_registry.js';
 import { responseProblem } from '../user_messages.js';
 import { Facts } from '../../utils/facts.js';
+import { Deaths, deathNews } from './deaths.js';
+import convoManager from '../conversation.js';
+
+// How long a goal goes without a job before the Brain is asked about it, doubled each time nothing comes of it.
+const GOAL_WAIT_MS = 30000;
+const LONGEST_GOAL_WAIT_MS = 240000;
 
 const near = (a,b) => {
     const tokens=s=>new Set(String(s).toLowerCase().split(/\W+/).filter(w=>w.length>2));
@@ -30,6 +36,10 @@ export class AgentSystem {
         this.rp=new RPAgent(agent);this.task=new TaskAgent(agent,this.queue,{events:this.events});agent.taskAgent=this.task;
         this.pending=Promise.resolve();this.activeTask=null;this.generation=0;this.currentDirective=null;this.lastDirective=null;
         this.ready=false;this.lastCheck=now();this.retasks=0;this.lastFingerprint='';this.lastSaid=null;
+        // Whether a player stopped the work: until someone asks for something again, nothing is started or taken up.
+        this.held=false;
+        this.goalSince=null;this.goalChecks=0; // since when a goal has had no job, and how often the Brain was asked about it
+        this.deaths=new Deaths(what=>this.wakeAfterDeath(what),{now});
     }
     cancelTask() {
         // What was stopped: the directive, or the conversation the Task was having.
@@ -40,10 +50,33 @@ export class AgentSystem {
         if(this.currentDirective) this.lastDirective={...this.currentDirective,outcome:'stopped'};
         this.setDirective(null);
     }
+    /** A player has stopped the work: it ends, and stays stopped until someone asks for something. */
+    hold() {this.cancelTask();this.held=true;this.deaths.forget();}
+    /** The bot has died: what it was doing ends, and is kept for when the bot is back. */
+    died() {
+        const {currentDirective,task}=this;
+        const answering=task?.is_running&&!['system',this.agent.name].includes(task.source);
+        const cut=currentDirective??(answering?{source:task.source}:null);
+        this.cancelTask();
+        if(currentDirective) this.lastDirective.outcome='died';
+        this.deaths.died(cut);
+    }
+    async recordDeath(note) {this.deaths.note(note);await this.recordWorldEvent(note);}
+    respawned() {this.deaths.respawned();}
+    // Tells whoever was working that the bot died and is back. A Brain is always asked, since it has goals to go on
+    // with; a single agent only when a death cut its answer short. A job begun meanwhile goes on undisturbed.
+    wakeAfterDeath(what) {
+        if(this.held||this.currentDirective) return;
+        const news=deathNews(what);
+        if(this.agent.prompter.use_brain) this.wake(what.cut?.source??'system',news,{kind:'death'});
+        else if(what.cut&&!selfPrompterOf(this.agent).isActive())
+            this.agent.handleMessage('system',`${news}\nGo on with what you were asked, if it still makes sense.`).catch(error=>console.warn('After the death:',error.message));
+    }
     // The directive being worked on. Every change goes through here, so the change is told.
     setDirective(next) {
         const previous=this.currentDirective??null;
         this.currentDirective=next??null;
+        if(this.currentDirective) this.goalChecks=0;
         if(previous?.id!==this.currentDirective?.id) this.events.tell('directive',{previous,current:this.currentDirective,last:this.lastDirective});
     }
     /** Halts the bot, and drops the action it would take up again by itself when idle, such as an endless follow. */
@@ -58,7 +91,7 @@ export class AgentSystem {
     }
     /** A player's stop: ends the work in hand, what waits behind it and a goal the bot prompts itself with. */
     async stopEverything(source) {
-        this.cancelTask();
+        this.hold();
         const goal=selfPrompterOf(this.agent);
         // Not waited for: the goal's loop ends once the turn it is in has seen that it is cancelled.
         if(!goal.isStopped()) goal.stop(false).catch(error=>console.warn('Goal stop:',error.message));
@@ -84,6 +117,7 @@ export class AgentSystem {
             const supervision = message.startsWith('[Supervision event]');
             if (!supervision) {
                 this.retasks = 0;
+                if (source !== 'system') { this.held = false; this.goalChecks = 0; }
                 // A reply to an earlier request must not silence the current one.
                 if (this.lastSaid?.source === source) this.lastSaid = null;
             }
@@ -271,10 +305,12 @@ export class AgentSystem {
         this.activeTask=active;
         return 'Task assigned.';
     }
-    wake(source,message) {
+    // Asks the Brain what comes next. Events that come close together make one request: of each `kind` the latest
+    // is told, and different kinds are told together.
+    wake(source,message,{kind='work'}={}) {
         if(!this.ready||!this.agent.prompter.use_brain) return;
-        // Coalesce event bursts; the latest status is read when the wake actually runs.
-        this.pendingWake={source,message};
+        const kinds=this.pendingWake?.kinds??new Map();kinds.set(kind,message);
+        this.pendingWake={source,kinds,message:[...kinds.values()].join('\n')};
         if(this.wakeTimer) return;
         this.wakeTimer=setTimeout(()=>{this.wakeTimer=null;this.flushWake().catch(error=>console.warn('Brain wake:',error.message));},250);
         this.wakeTimer.unref?.();
@@ -292,11 +328,24 @@ export class AgentSystem {
         await this.handleMessage(event.source,`[Supervision event] ${event.message}`,()=>false,1);
     }
     tick() {
-        if(!this.ready||!this.agent.prompter.use_brain||!this.currentDirective) return;
+        if(!this.ready||!this.agent.prompter.use_brain) return;
         const seconds=this.agent.prompter.profile?.brain_check_in_seconds??settings.brain_check_in_seconds??60;
-        if(seconds<=0||this.now()-this.lastCheck<seconds*1000) return;
+        if(seconds<=0) return;
+        if(!this.currentDirective) {this.watchGoals();return;}
+        this.goalSince=null;
+        if(this.now()-this.lastCheck<seconds*1000) return;
         this.lastCheck=this.now();
         this.wake(this.currentDirective.source,`Periodic status: ${this.agent.actions.currentActionLabel||'awaiting Task response'}. ${this.agent.actions.progress?.message||''}`);
+    }
+    // A goal is worked on through jobs. When none is under way and nothing else will bring one, the Brain is asked.
+    watchGoals() {
+        const waiting=!this.held&&this.deaths.alive&&!this.deaths.times&&!this.activeTask&&!this.wakeTimer&&!this.agent.prompting
+            &&this.brain.goals.active().length>0&&!convoManager.inConversation()&&this.agent.prompter.usage?.available?.()!==false;
+        if(!waiting) {this.goalSince=null;return;}
+        this.goalSince??=this.now();
+        if(this.now()-this.goalSince<Math.min(GOAL_WAIT_MS*2**this.goalChecks,LONGEST_GOAL_WAIT_MS)) return;
+        this.goalSince=null;this.goalChecks++;
+        this.wake('system','No job is under way, and your goals are not done. Give the next job toward one with directTask, taking another way if the last one failed. If a goal is done, complete it; if it is no longer wanted, remove it.',{kind:'goals'});
     }
     async reply(source,message,decision,interrupted) {
         const reply=decision.reply||await this.rp.respond(source,message,decision);
@@ -335,7 +384,7 @@ export class AgentSystem {
     }
     fingerprint() {return JSON.stringify(this.agent.bot?.inventory?.items()?.map(i=>[i.name,i.count])||[]);}
     snapshot() {return {version:1,goals:this.brain.goals.toJSON(),notes:this.rp.playerNotes,locations:savedPlacesOf(this.agent)?.getJson?.(),
-        directive:this.currentDirective,lastDirective:this.lastDirective,scope:this.scope()};}
+        directive:this.currentDirective,lastDirective:this.lastDirective,held:this.held,scope:this.scope()};}
     scope() {return `${settings.host}:${settings.port}/${settings.world_id||this.agent.bot?.worldIdentity||'unknown'}/${this.agent.bot?.game?.dimension||'unknown'}`;}
     restore(state, turns = []) {
         if (state?.version === 1) this.saved = state;
@@ -350,6 +399,7 @@ export class AgentSystem {
         this.ready=true;
         if(this.saved) {
             this.brain.goals.restore(this.saved.goals);
+            this.held=this.saved.held===true;
             this.rp.playerNotes=Object.assign(Object.create(null),this.saved.notes||{});
             if(this.saved.scope===this.scope()&&this.saved.locations) savedPlacesOf(this.agent)?.loadJson?.(this.saved.locations);
             if(this.saved.scope===this.scope()&&this.saved.directive) {

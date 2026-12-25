@@ -11,6 +11,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **A bot in Brain mode goes on after it dies.** A death ended its job and nothing asked it what to do next, so it
+  stood where it came back until someone spoke to it. It is now told what happened once it is back, with the job that
+  was cut short, and decides. Deaths one after another make one such moment, and work a player stopped stays stopped.
+- **A goal is not forgotten when its job ends without another.** After half a minute with nothing under way, the Brain
+  is asked for the next job toward its goal, less and less often while nothing comes of it. `brain_check_in_seconds: 0`
+  turns it off.
 - **A cancelled or failed request no longer locks a budget.** With `usd_per_day` or `usd_per_session` set, one request
   that was cancelled, timed out or failed had no price, and every later one was refused, for a daily limit until
   midnight. `tokens_per_hour` did the same when a reply came without counts. Such a request is now charged like the
