@@ -48,3 +48,9 @@ test('the model that asked for the tool is told the last failure', async () => {
     assert.equal(agent.asked.length, 3);
     assert.match(said, /^Failed to generate augment "probe".*no skill opens a barrel/);
 });
+
+test('the tool says that what it makes is gone at a restart', () => {
+    const { description } = new GenerateAugment();
+    assert.doesNotMatch(description, /saved/i);
+    assert.match(description, /restart/);
+});
