@@ -62,6 +62,17 @@ test('jobs, goals and deaths of the day are written down as they happen, and tol
     assert.doesNotMatch(told(), /"hi"/, 'talk is in the conversation already');
 });
 
+test('a death the server says nothing of is written down too, and one it tells of only once', async t => {
+    const { bot, diary, pass } = setup(t);
+    bot.emit('death');
+    bot.emit('messagestr', 'Andy fell from a high place', 'system', { translate: 'death.fell.accident.generic' });
+    await pass(10);
+    assert.deepEqual(diary.today().map(fact => fact.text), ['You died: "Andy fell from a high place"']);
+    bot.emit('death');
+    await pass(10);
+    assert.deepEqual(diary.today().map(fact => fact.text).slice(1), ['You died']);
+});
+
 test('at the next dawn the day is written up once, with what was said, and people are remembered by it', async t => {
     const { agent, diary, people, asked, end, told, dawn } = setup(t);
     people.met('Sam');
@@ -118,7 +129,7 @@ test('an entry keeps the place by the name the bot knows it by, and the Brain ca
     bot.entity.position = new Vec3(10, 64, 10);
     const tool = brainToolsOf(agent).find(({ function: { name } }) => name === 'readDiary');
     const text = tool.perform(agent, { about: 'armor' });
-    assert.match(text, /today, with Sam, near Sam's mine \(200, 12, 10, about 197 blocks from here\): Sam and I made armor\./);
+    assert.match(text, /today, with Sam, near Sam's mine \(200, 12, 10, 197 blocks east\): Sam and I made armor\./);
     assert.match(tool.perform(agent, { about: 'dragon' }), /nothing.*dragon/i);
     bot.game.dimension = 'the_nether';
     assert.match(tool.perform(agent, {}), /near Sam's mine \(200, 12, 10 in the overworld\)/);

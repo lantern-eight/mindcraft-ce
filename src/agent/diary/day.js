@@ -7,6 +7,7 @@ import { ME } from './book.js';
 import { originOf } from '../turn/origin.js';
 
 const SMALL = 1, BIG = 3;
+const TOLD_WITHIN_MS = 3000;
 const SPEAKERS = ['player', 'bot'];
 
 /**
@@ -34,9 +35,15 @@ export function watchDay(ctx, { add, hear }) {
             if (op === 'complete' && verified !== false) add({ text: `You reached your goal: ${name}`, weight: BIG });
         });
     }
+    // A server can keep deaths quiet: one it has said nothing of after a moment is written down without its words.
+    let untold = null;
+    ctx.listen(bot, 'death', () => { untold ??= ctx.after(TOLD_WITHIN_MS, () => { untold = null; add({ text: 'You died', weight: BIG }); }); });
     ctx.listen(bot, 'messagestr', (text, _position, message) => {
         const words = ownDeath(agent, text, message);
-        if (words) add({ text: `You died: "${words}"`, weight: BIG });
+        if (!words) return;
+        clearTimeout(untold);
+        untold = null;
+        add({ text: `You died: "${words}"`, weight: BIG });
     });
     ctx.observe(MESSAGE, ({ args: [source, text] }) => { if (isSomeone(source)) hear(source, text); });
     ctx.observe(REPLY, ({ outcome, args: [to, text], result }) => { if (outcome === 'done' && result && isSomeone(to)) hear(ME, text); });

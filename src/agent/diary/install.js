@@ -7,6 +7,7 @@ import path from 'node:path';
 import { ask, defineModule, runAlone } from '../framework/index.js';
 import { offerToDecider } from '../agents/mind_tool.js';
 import { isCompanion } from '../character/mode.js';
+import { whereFrom } from '../library/where.js';
 import { getNearbyPlayers } from '../library/world.js';
 import { SITUATION } from '../../models/points.js';
 import { WORLD_MEMORY } from '../memory/points.js';
@@ -130,6 +131,5 @@ function entryLine({ at, text, people, place }, bot = null) {
 
 function spotWords({ x, y, z, dimension }, bot) {
     if (dimension !== bot.game?.dimension) return `${x}, ${y}, ${z} in the ${dimension}`;
-    const here = bot.entity.position;
-    return `${x}, ${y}, ${z}, about ${Math.round(Math.hypot(x - here.x, y - here.y, z - here.z))} blocks from here`;
+    return `${x}, ${y}, ${z}, ${whereFrom(bot.entity.position, { x, y, z })}`;
 }
