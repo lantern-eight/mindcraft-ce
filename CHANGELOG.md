@@ -56,6 +56,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A full disk no longer stops the bot's model.** When the usage file could not be written, every reply was lost.
 - **A conversation too long for the model no longer silences a Brain.** On native tools each request after that failed the
   same way. It is asked with the older half left out, as text requests already were.
+- **One failed request no longer leaves a bot in Brain mode idle.** When the model could not be asked what comes after a
+  job, nothing asked it again. It is now told again, a few times over some minutes.
+- **A Brain whose reply came back to stopped work is not refused from then on.** The reply's tool calls stayed
+  unanswered in its conversation, which providers refuse, at every request.
+- **A routine check that failed is no longer told to the player,** who heard "I'm having trouble" every minute while the
+  model's host was down.
 
 ## [3.4.0] - 2026-12-25
 

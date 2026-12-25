@@ -104,6 +104,8 @@ Work a player stopped stays stopped: until someone asks for something again, nei
 the Brain, over a restart too (`load_memory`). Nothing is asked while a usage limit is reached; once it lifts,
 an open goal is taken up again.
 
+- **An event it could not be told.** When the request that told it failed, it is told again after 30 seconds, then after
+  60, 120 and 240 more, until one goes through, a player says stop, or those are over.
 - **A usage limit that lifts.** When one cut a job short, or a message found no answer, the Brain is told once there is
   room below the limit again, with the job, whether there is a goal or not. A single agent is asked to go on.
 

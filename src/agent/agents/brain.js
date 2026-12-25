@@ -3,8 +3,9 @@ import { toolCallMessage } from '../../models/_tool_request.js';
 import { parseObject, functionTool } from './structured.js';
 import { kernelOf } from '../framework/index.js';
 
-/** How a routine check on a running job begins, as the Brain is told of it. */
-export const CHECK_IN='[Supervision event] Periodic status:';
+/** How what the Brain is told unasked begins, and a routine check on a running job. */
+export const SUPERVISION='[Supervision event]';
+export const CHECK_IN=`${SUPERVISION} Periodic status:`;
 
 export const brainTools=[
     functionTool('directTask','Assign the Task one concrete objective, briefing and constraints. Do not replace healthy work just to repeat it.',{
