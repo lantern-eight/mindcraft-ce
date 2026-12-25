@@ -615,6 +615,16 @@ test('a Java block state is drawn as itself: its name and every property', () =>
     assert.equal(javaEdition.drawnState(registry, 1e9), null, 'a number no state has');
 });
 
+test('a block state of a Java version that numbers states by block and data value is drawn with its properties too', () => {
+    const registry = registryFactory('1.12.2');
+    const drawn = (name, data) => javaEdition.drawnState(registry, (registry.blocksByName[name].id << 4) | data);
+    assert.deepEqual(drawn('log', 4), { name: 'log', props: { axis: 'x' } });
+    assert.equal(drawn('water', 5).props.level, '5');
+    // Those versions don't send how a stair turns its corner: the client works it out.
+    assert.deepEqual(drawn('oak_stairs', 7).props, { facing: 'north', half: 'top', shape: 'straight' });
+    assert.deepEqual(drawn('stone', 0), { name: 'stone', props: {} });
+});
+
 test('leaves a player placed are told from grown ones by their state', () => {
     const registry = minecraftData(GAME_VERSION);
     const leaves = registry.blocksByName.oak_leaves;
