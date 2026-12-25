@@ -9,7 +9,8 @@ import { ACTION } from '../action/points.js';
 import { defineModule, runAlone } from '../framework/index.js';
 import { RESULT } from '../turn/points.js';
 import { withLines } from '../turn/result.js';
-import { bagLine, changesBetween, everythingHad, saysAll } from './changes.js';
+import { everythingHad } from '../library/had.js';
+import { bagLine, changesBetween, saysAll } from './changes.js';
 
 /** The actions that are done to have something after them. Done without a change, that is worth telling. */
 const BRINGS = new Set(['collectBlocks', 'craftRecipe', 'smeltItem', 'clearFurnace', 'collectFurnace', 'takeFromChest',

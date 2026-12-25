@@ -1,14 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import { everythingHad } from '../library/had.js';
 
 export class checklistItem {
     constructor(description) {this.description=description;this.completed=false;}
 }
 const NOTES_KEPT=10,NOTE_LENGTH=300,DONE_READ_OUT=3;
 /** How many of an item the bot has: in its bag, worn or held in either hand. */
-export function heldCount(bot,item) {
-    const slots=bot?.inventory?.slots??[];
-    return [...(bot?.inventory?.items()??[]),...slots.slice(5,9),slots[45]].filter(i=>i?.name===item).reduce((n,i)=>n+i.count,0);
-}
+export const heldCount=(bot,item)=>everythingHad(bot)?.[item]??0;
 // A goal is active, waiting (`waiting_for`, in words, since `waiting_since`) or completed. `log` holds its latest notes,
 // { at, text }. Each goal added, completed or removed is told as a `goal` fact ({ op, name, target, verified, error }) to
 // `events` (src/utils/facts.js), when there is one. A completion checked against the bag says how the check went.

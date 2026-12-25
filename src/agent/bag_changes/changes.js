@@ -1,25 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // What an action changed in the bag, and the line that says so. Plain code: it is handed counts and words.
-import { getInventoryCounts } from '../library/world.js';
 
 /** The most kinds of item one line names. */
 const MOST = 10;
-/** Where the inventory window keeps the armor the bot wears. */
-const WORN = [5, 6, 7, 8];
-
-/**
- * Everything the bot has, by name: what it carries, what it holds in either hand, and what it wears. Armor put on is
- * still had, so putting it on changes nothing here.
- * @param {object} bot
- * @returns {Record<string, number>|null} null while the bot has no inventory to read
- */
-export function everythingHad(bot) {
-    const slots = bot?.inventory?.slots;
-    if (!Array.isArray(slots)) return null;
-    const counts = getInventoryCounts(bot);
-    for (const slot of WORN) if (slots[slot]?.name) counts[slots[slot].name] = (counts[slots[slot].name] ?? 0) + slots[slot].count;
-    return counts;
-}
 
 /**
  * What changed between two counts: what was gained first, then what is gone.
