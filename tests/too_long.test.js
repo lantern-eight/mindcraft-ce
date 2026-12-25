@@ -34,6 +34,18 @@ test('a conversation too long for the model is asked about with its older half l
     }
 });
 
+test('a word said to the model at the end is not all that is left of the conversation', async () => {
+    const steps = (count, from) => Array.from({ length: count }, (_, i) => `c${from + i}`).flatMap(id => [
+        { role: 'assistant', content: '', tool_calls: [{ id, type: 'function', function: { name: 'stats', arguments: '{}' } }] }, { role: 'tool', name: 'stats', tool_call_id: id, content: `result of ${id}` }]);
+    const history = [{ role: 'user', content: 'Collect logs' }, ...steps(3, 0), { role: 'user', content: 'Now build a hut' }, ...steps(6, 3), { role: 'user', content: 'Hurry' }];
+    const model = openaiModel('m', [failed('maximum context length', { status: 400 }), completion('', [['stats']])]);
+    await agentOn({ chat: model }).prompter.requestTools(history, 'System.', [tool('stats')], null, model, 'task');
+    const said = model.sent[1].messages.filter(turn => turn.role === 'user').map(turn => turn.content);
+    assert.deepEqual(said.slice(0, 2), ['Now build a hut', 'Hurry'], 'what the work left in it was asked with, and the last word');
+    assert.ok(model.sent[1].messages.filter(turn => turn.role === 'tool').length > 2);
+    assert.deepEqual(unanswered(model.sent[1]), []);
+});
+
 test('one that can\'t be made shorter fails, and a rate limit that speaks of tokens is not taken for length', async () => {
     const long = () => failed('maximum context length', { status: 400 });
     const model = openaiModel('m', [long(), long()]);
