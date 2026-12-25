@@ -51,22 +51,26 @@ export class DecisionService {
     }
     async send(purpose,state,questions) {
         const c=this.config,p=providers[c.provider];
+        // Every request that went out is counted: one whose answer can't be read was paid for like any other.
+        let started=null,counted=false;
+        const count=(data,error=null)=>{counted=true;this.agent.prompter?.usage?.record(data,'decisions',c.pricing,Date.now()-started,{error});};
         try {
             this.agent.prompter?.usage?.assertAvailable();
             const key=c.api_key?.startsWith('env:')?getKey(c.api_key.slice(4)):c.api_key||getKey(p.key);
             const url=new URL(c.url||p.url);
             if(!['http:','https:'].includes(url.protocol)) throw new Error('Invalid decision endpoint protocol');
-            const started=Date.now();
+            started=Date.now();
             const response=await this.fetcher(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${key}`},
                 body:JSON.stringify(encodeDecision(c.provider,c.model||p.model,state,questions)),signal:AbortSignal.timeout(c.timeout_ms)});
-            if(!response.ok) throw new Error(`Decision endpoint returned HTTP ${response.status}`);
+            if(!response.ok) throw Object.assign(new Error(`Decision endpoint returned HTTP ${response.status}`),{status:response.status});
             const data=await response.json();
+            count(data??{});
             const answers=decodeDecision(c.provider,data,questions);
             this.calls++;this.lastError=null;
-            this.agent.prompter?.usage?.record(data,'decisions',c.pricing,Date.now()-started);
             this.agent.bot?.emit?.('decision',{purpose,answers,latency_ms:Date.now()-started});
             return answers;
         } catch(error) {
+            if(started!==null&&!counted) count({},error);
             this.lastError=error.message;
             console.warn(`Decision ${purpose} unavailable; using normal agent behavior: ${error.message}`);
             return null;

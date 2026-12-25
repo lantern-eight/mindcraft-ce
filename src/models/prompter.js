@@ -270,6 +270,7 @@ export class Prompter {
         else {
             this.embedding_model = createModel({api: chat_model_profile.api});
         }
+        this.usage.instrumentEmbedding(this.embedding_model);
 
         // One chat line per bot session, whichever Andy model hits the anonymous limit.
         let andyLimitAnnounced = false;
@@ -510,16 +511,16 @@ export class Prompter {
         { fresh = [], examples = null } = {}) {
         const epoch = this.cancelEpoch, roleEpoch = this.roleEpochs.get(role) || 0;
         const cancelled = () => epoch !== this.cancelEpoch || roleEpoch !== (this.roleEpochs.get(role) || 0);
-        const send = (corrections, to = model) => this.sendToolRequest(corrections.length ? [...messages, ...corrections] : messages,
-            prompt, tools, response_format, to, role, { fresh, examples, cancelled });
+        const send = (turns, to) => this.sendToolRequest(turns, prompt, tools, response_format, to, role, { fresh, examples, cancelled });
         try {
-            return tools.length ? await askForUsableReply(send, cancelled) : await send([]);
+            return tools.length ? await askForUsableReply(corrections => send(corrections.length ? [...messages, ...corrections] : messages, model), cancelled)
+                : await send(messages, model);
         } catch (error) {
             const other = this.rosterModel(this.model_selection.fallback_model);
             const settled = cancelled() || isRefusal(error) || String(error?.code ?? '').startsWith('budget_');
             if (!other || other === model || settled) throw error;
             console.warn(`The ${role} model ${model.model_name} failed (${error.message}). Asking ${this.model_selection.fallback_model} once.`);
-            return await send([], other);
+            return await send(messages, other);
         }
     }
 

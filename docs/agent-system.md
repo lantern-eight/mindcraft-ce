@@ -244,7 +244,9 @@ references: [TypeSafe OpenAPI](https://api.typesafe.ai/openapi.json) and
 summaries, code/vision requests and decisions share the meter. Daily/hourly
 windows persist in `bots/<name>/usage.json`; session totals reset. Calls, tokens,
 cached input, latency and available costs are exposed through MindServer.
-Provider errors may omit usage. Unknown prices stay unknown.
+Provider errors may omit usage. Unknown prices stay unknown. Embedding requests count too, as the role `embedding`; one
+that gives no price or counts holds no limit up. A typed decision counts once it was sent, also when it failed or its
+answer can't be read. When the usage file can't be written, the bot plays on, and a restart forgets what it did not hold.
 
 `model_pricing` supplies `input_per_million`, `output_per_million` and optional
 `cached_input_per_million` in USD for default role models. Roster entries and

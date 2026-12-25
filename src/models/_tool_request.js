@@ -5,7 +5,7 @@ import { defaultClaudeMaxTokens } from './claude_limits.js';
 import { readFile, stat } from 'node:fs/promises';
 import { parseBuildingSnapshot, buildingSnapshotSummary } from '../agent/building_inspections.js';
 import { extractQwenFinalAnswer } from './gpt_utils.js';
-import { cutOffReply, emptyReply, refusal, unreadableCall } from './bad_reply.js';
+import { cutOffReply, emptyReply, refusal, reportedError, unreadableCall } from './bad_reply.js';
 import { withoutThinking } from './thinking.js';
 
 const defaults = {
@@ -278,6 +278,8 @@ export async function sendPreparedToolRequest(provider, { model, params, history
         return read(text,calls);
     }
     else throw new Error(`Native tool calling is not supported for provider '${provider.constructor.prefix}'. Disable use_function_calling or select a supported provider.`);
+    const failed = reportedError(response);
+    if (failed) throw failed;
     const choice = response.choices?.[0];
     if (!choice?.message) throw new Error('Provider returned no completion');
     if (choice.finish_reason === 'length') throw cutOffReply();

@@ -32,14 +32,24 @@ export const unreadableCall = what => new BadReply(`Provider returned a malforme
 export const refusal = message => Object.assign(new Error(message), { code: 'refused' });
 export const isRefusal = error => ['refused', 'content_filter', 'content_policy_violation'].includes(error?.code);
 
-// Some hosts read the model's tool call themselves, and answer one they can't read with an error: Groq by its code,
-// Ollama in words.
+/**
+ * Whether a failed request is a tool call the host could not read. Some hosts read the model's call themselves, and
+ * answer one they can't read with an error: Groq by its code, Ollama in words.
+ */
+export const isUnreadCall = error => [error?.error?.error?.code, error?.error?.code, error?.code].includes('tool_use_failed')
+    || /error parsing tool call/i.test(error?.message ?? '');
+
+/** The error a provider's answer holds in place of a reply, as an Error with its `status`, or null. OpenRouter answers so when the host it asked fails. */
+export function reportedError(response) {
+    const told = response?.error ?? response?.choices?.[0]?.error;
+    if (!told) return null;
+    const reason = typeof told === 'string' ? told : told.message ?? told.code ?? 'no reason given';
+    return Object.assign(new Error(`Provider returned an error: ${reason}`), { status: Number(told.code) || undefined });
+}
+
 function readAsBadReply(error) {
     if (error instanceof BadReply) return error;
-    const said = String(error?.message ?? '');
-    const code = error?.error?.error?.code ?? error?.error?.code ?? error?.code;
-    return code === 'tool_use_failed' || /error parsing tool call/i.test(said)
-        ? unreadableCall('its tool call was not in the form the host can read') : null;
+    return isUnreadCall(error) ? unreadableCall('its tool call was not in the form the host can read') : null;
 }
 
 /** Whether a turn is one that tells the model what was wrong with its last reply. */

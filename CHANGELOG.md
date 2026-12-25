@@ -50,6 +50,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   still stops a USD limit.
 - **What Gemini spends on thinking is counted.** Its thinking tokens were left out, so its cost read low. So is what a
   provider charges when OpenRouter uses your own key for it, and what OpenRouter's models write to a prompt cache.
+- **One answer without a price no longer stops a USD limit for good** when it was no answer: a router's error in place of
+  a reply is a failed request, and says what the host said. OpenAI's and Mistral's text requests, embeddings, and typed
+  decisions that failed or could not be read are counted, which they were not.
+- **A full disk no longer stops the bot's model.** When the usage file could not be written, every reply was lost.
 
 ## [3.4.0] - 2026-12-25
 
