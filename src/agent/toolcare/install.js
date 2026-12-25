@@ -15,6 +15,7 @@ export const toolCare = defineModule({
     about: 'A walk digs with a plain tool before an enchanted one, and never with the last uses of a tool',
     // Only an outright `true` turns it on, so settings that leave the key out get stock behavior.
     enabled: config => config.tool_care === true,
+    shares: ['choose.js'],
     setup,
 });
 

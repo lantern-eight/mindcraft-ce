@@ -217,6 +217,13 @@ const settings = {
     // something comes (a player, an item, day, night, some minutes). A goal whose items are in the bag is closed without asking
     // a model. false leaves goals as Mindcraft-CE has them. See docs/brain.md.
     "goal_keeping": true,
+    // Look-ups for the Brain (Brain mode): it can ask what the bot remembers, its places, chests and recipes before it hands
+    // out a job, instead of sending the Task to find out. false leaves it with its supervision tools. See docs/brain.md.
+    "brain_lookups": true,
+    // How things stand: with each request on native tools the model is told what is worth acting on, in a line each: a bag
+    // nearly full, little food, night about to fall, tools about to break, how far home is. Nothing when nothing is.
+    // false leaves it out. See docs/brain.md.
+    "situation": true,
     // What kind of bot this is. "companion": a player with a life of its own, who talks in its own voice, gets to know people,
     // keeps a diary and has ideas of its own when idle. "helper": does what it is asked, at once and in few words, and starts nothing
     // by itself. false: neither, as in Mindcraft-CE. A profile's "agent_mode" wins, so one bot can be a helper among companions.

@@ -33,7 +33,7 @@ export class Deaths {
         this.cut ??= cut;
     }
 
-    /** What the server said of the death. It can come before the respawn or after it. */
+    /** What the server said of the death. It can come before the respawn or after it, or never: a server can keep deaths quiet. */
     note(text) {
         this.notes = [...this.notes, text].slice(-NOTES_KEPT);
         this.schedule();
@@ -48,7 +48,7 @@ export class Deaths {
     }
 
     schedule() {
-        if (!this.alive || !this.times || this.timer || !this.notes.length) return;
+        if (!this.alive || !this.times || this.timer) return;
         const wait = Math.max(0, Math.min(SETTLE_MS, this.backSince + LONGEST_WAIT_MS - this.now()));
         this.timer = setTimeout(() => {
             const { notes, times, cut } = this;
@@ -67,7 +67,7 @@ export const ownDeath = (agent, text, message) => (message?.translate?.startsWit
 /** A run of deaths in words, for whoever decides what comes next. `advice` says what to do about it, or is null. */
 export function deathNews({ notes, times, cut }, advice = null) {
     return [
-        times > 1 ? `You died ${times} times in a row, and are back:` : 'You died, and are back:',
+        `You died${times > 1 ? ` ${times} times in a row` : ''}, and are back${notes.length ? ':' : '.'}`,
         ...notes.map(note => `- ${note}`),
         cut?.objective ? `The job it cut short: ${cut.objective}` : null,
         advice || LOOK,

@@ -35,6 +35,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   model writes the day up in the bot's own voice: at most one request in twenty minutes, and none for a dull day. An entry
   keeps who and where, so it comes to mind there and with them, and the bot can look it up. You can read it too, in
   `bots/<name>/diary/`. `diary: false` turns it off.
+- **The Brain can look things up before it hands out a job:** what the bot remembers, its places, chests, furnaces and
+  recipes. `brain_lookups: false` turns it off.
+- **A model is told what is worth acting on:** a bag nearly full, little food, night about to fall, a tool about to break,
+  how far home is. `situation: false` leaves it out.
 
 ### Fixed
 

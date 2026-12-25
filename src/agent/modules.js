@@ -24,6 +24,8 @@ import toolCare from './toolcare/index.js';
 import trips from './trips/index.js';
 import ownerNotes from './owner_notes/index.js';
 import goalKeeping from './goal_keeping/index.js';
+import brainLookups from './brain_lookups/index.js';
+import situation from './situation/index.js';
 import character from './character/index.js';
 import addressing from './addressing/index.js';
 import people from './people/index.js';
@@ -58,6 +60,8 @@ export const MODULES = Object.freeze([
     trips,
     ownerNotes,
     goalKeeping,
+    brainLookups,
+    situation,
     character,
     addressing,
     people,
