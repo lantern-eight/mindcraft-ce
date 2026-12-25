@@ -6,8 +6,8 @@ import { addBrainTool } from './brain.js';
 
 /**
  * The tools the Brain has: `ctx.register(BRAIN_TOOLS, { name, description, properties, required, perform })`.
- * `properties` and `required` are the arguments' JSON schema, checked before `perform(agent, args, { source })`
- * is called; `source` is whom the Brain is answering. What it answers, a string, is handed back to the Brain, which
+ * `properties` and `required` are the arguments' JSON schema, checked before `perform(agent, args, { source, step })`
+ * is called; `source` is whom the Brain is answering, and `step` how many replies it gave before in this turn. What it answers, a string, is handed back to the Brain, which
  * goes on from it, and what it throws is told to the Brain as an error. The built-in ones (directTask, say, wait and
  * the rest) are the agent system's own and can't be replaced.
  * Read them with `brainToolsOf(agent)` (brain.js).

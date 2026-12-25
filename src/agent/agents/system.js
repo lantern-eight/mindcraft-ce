@@ -187,7 +187,7 @@ export class AgentSystem {
                 if(errorText) {this.toolResult(call,'NOT executed: an earlier supervision tool failed. Reassess its error first.');continue;}
                 let result;
                 try {
-                    result=await this.apply(call,source,interrupted);
+                    result=await this.apply(call,source,interrupted,steps);
                     // stopTask alone does not end the turn: a Brain that stops the work and then waits to be told it
                     // stopped has not yet given the job that takes its place.
                     if(call.name==='wait'&&unheard&&(!this.currentDirective||named('stopTask'))) {
@@ -218,12 +218,12 @@ export class AgentSystem {
         }
         throw new Error(`Unknown Brain route: ${decision.route}`);
     }
-    async apply(call,source,interrupted=()=>false) {
+    async apply(call,source,interrupted=()=>false,step=0) {
         const a=call.arguments||{};
         const definition=brainToolsOf(this.agent).find(t=>t.function.name===call.name);
         if(!definition) throw new Error(`Unknown Brain tool '${call.name}'`);
         validateArguments(definition,a);
-        if(definition.perform) return String(await definition.perform(this.agent,a,{source})??'Done.');
+        if(definition.perform) return String(await definition.perform(this.agent,a,{source,step})??'Done.');
         if(['addGoal','completeGoal','removeGoal'].includes(call.name)) return this.brain.applyGoalCall(call);
         if(call.name==='say') {
             if(typeof a.message!=='string') throw new Error('say requires message');

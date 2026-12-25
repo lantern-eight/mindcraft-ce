@@ -16,6 +16,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **Goals with steps, notes and patience.** In Brain mode a goal can be planned in steps, keep notes on what was learned,
   and wait for something without costing model calls: a player, an item, day or night, some minutes. One whose items
   are in the bag is closed by itself. `goal_keeping: false` turns it off.
+- **The Brain can look things up before it hands out a job:** what the bot remembers, its places, chests, furnaces and
+  recipes. `brain_lookups: false` turns it off.
+- **A model is told what is worth acting on:** a bag nearly full, little food, night about to fall, a tool about to break,
+  how far home is. `situation: false` leaves it out.
 
 ### Fixed
 

@@ -216,6 +216,13 @@ const settings = {
     // something comes (a player, an item, day, night, some minutes). A goal whose items are in the bag is closed without asking
     // a model. false leaves goals as Mindcraft-CE has them. See docs/brain.md.
     "goal_keeping": true,
+    // Look-ups for the Brain (Brain mode): it can ask what the bot remembers, its places, chests and recipes before it hands
+    // out a job, instead of sending the Task to find out. false leaves it with its supervision tools. See docs/brain.md.
+    "brain_lookups": true,
+    // How things stand: with each request on native tools the model is told what is worth acting on, in a line each: a bag
+    // nearly full, little food, night about to fall, tools about to break, how far home is. Nothing when nothing is.
+    // false leaves it out. See docs/brain.md.
+    "situation": true,
     // Corridors: a walk to somewhere far off is planned twice, as a person crosses country, with fair play on or off.
     // A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it
     // a short leg at a time, going round what failed. It stops and hands the trip back, saying why, when the

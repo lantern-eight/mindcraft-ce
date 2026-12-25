@@ -151,7 +151,8 @@ No code was copied for these. They are credited because the work builds on them.
   [`mindcraft-ce/mindcraft-unleashed`](https://github.com/mindcraft-ce/mindcraft-unleashed) (MIT), and some
   field names (`callId`, `latencyMs`, `endpoints`, `reply`) are its. Ideas and names only, no
   code: `src/agent/training/` is this fork's own, and its format is its own (docs/training-traces.md).
-- **The owner's notes in the Brain's prompt, tools with which it looks things up, goals with steps that can wait for something, and telling it how things stand in judged words** come from
+- **The owner's notes in the Brain's prompt, tools with which it looks things up, goals with steps that can wait for
+  something, and telling it how things stand in judged words** come from
   [`mindcraft-ce/mindcraft-unleashed`](https://github.com/mindcraft-ce/mindcraft-unleashed) (MIT). Ideas only, no code.
 - **Telling a sound by which side of the bot it came from** (front, behind, left, right) comes from
   [`benpham3206/Agent37`](https://github.com/benpham3206/Agent37) (`bridge/sounds.js`). Used by perception's
@@ -355,6 +356,8 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/recovery/` (all files)
 - `src/agent/toolcare/` (all files)
 - `src/agent/trips/` (all files)
+- `src/agent/situation/` (all files)
+- `src/agent/brain_lookups/` (all files)
 - `src/agent/goal_keeping/` (all files)
 - `src/agent/owner_notes/` (all files)
 - `src/agent/training/` (all files)
@@ -364,7 +367,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/corridor/` (all files)
 - `src/agent/framework/` (all files), `src/agent/modules.js`, `src/agent/points.js`, `src/agent/agents/deaths.js`, `src/agent/agents/points.js`, `src/agent/topography/points.js`, `src/agent/topography/chunk_source.js`, `src/agent/body/` (all files), `src/agent/action/` (all files), `src/agent/turn/` (all files), `src/agent/tick/` (all files), `src/agent/commands/points.js`, `src/models/points.js`, `src/models/model_call.js`, `src/utils/facts.js`
 - `src/agent/farming/` (all files but `visit_order.js`, which is MIT: see "Code Ported From Other Forks")
-- `src/agent/library/points.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
+- `src/agent/library/points.js`, `src/agent/library/where.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
   `src/agent/library/look_first.js`, `src/agent/library/path_verdicts.js`,
   `src/agent/library/route_search.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/left_alone.js`, `src/agent/library/mob_rule.js`, `src/agent/library/chest_rule.js`,
   `src/agent/library/drop_look.js`,
@@ -409,7 +412,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/restrict_to_inventory_setting.test.js`, `tests/run_command_replies.test.js`, `tests/server_refused.test.js`,
   `tests/sessions_set_aside_kept.test.js`, `tests/settings_defaults.test.js`, `tests/skill_docs_internal_helpers.test.js`, `tests/slow_core.test.js`,
   `tests/smelt_furnace_in_use.test.js`, `tests/smelt_furnace_placement.test.js`, `tests/step_repeat.test.js`, `tests/tick_reflexes_keys_away.test.js`,
-  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/goal_keeping/` (all files), `tests/owner_notes/` (all files), `tests/walk_limits_lint.test.js`,
+  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/situation/` (all files), `tests/brain_lookups/` (all files), `tests/goal_keeping/` (all files), `tests/owner_notes/` (all files), `tests/walk_limits_lint.test.js`,
   `tests/window_late_close.test.js`, `tests/window_open_wait.test.js`, `tests/defend_self_chase.test.js`,,,
   `tests/model_prompt_points.test.js`
   `tests/brain_wakes.test.js`

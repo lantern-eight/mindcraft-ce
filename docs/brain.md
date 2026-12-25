@@ -33,3 +33,19 @@ In [Brain mode](agent-system.md#brain-task-and-rp) a bot works toward goals, one
 - **Closing.** A goal for a number of items is closed once the bot has them and no job is under way. What it wears counts.
 
 A goal that is neither done nor waiting is brought up again when no job works on it; see [what wakes the Brain unasked](agent-system.md#what-wakes-the-brain-unasked). Goals are saved, and restored with `load_memory`.
+
+## Looking things up
+
+The Brain hands out jobs, and a job is as good as its briefing. With `brain_lookups` (on by default) it can ask first what the bot remembers (`recall`), its places, chests and furnaces, what an item takes to craft, and the wiki. These are the bot's own [commands](commands.md), with the same answers and the same limits, and one that `blocked_actions` names is left out. After six replies in one turn it has to decide.
+
+## How things stand
+
+With `situation` (on by default) each request on native tools ends with what is worth acting on, in a line each:
+
+- the bag is full or nearly full,
+- there is little or no food left,
+- night falls within three minutes, or how long it still lasts,
+- tools that are about to break,
+- how far home is, once a place named `home` or `base` is saved (`!rememberHere`, `!namePlace`).
+
+When none of it is so, nothing is said. The lines are sent for that request alone and are never kept in the conversation.
