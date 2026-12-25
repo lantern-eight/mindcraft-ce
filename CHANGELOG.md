@@ -23,6 +23,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   dearest finished one of its model, and one the provider turned away costs nothing. A model that never gives a price
   still stops a USD limit.
 - **What Gemini spends on thinking is counted.** Its thinking tokens were left out, so its cost read low.
+- **A craft with a full bag says there is no room for it.** On Java Edition the bot crafted all the same, threw what it
+  made on the ground and called it a success. It now uses nothing up and says what to do. The slot the ingredients leave
+  empty and a stack of the same item with space count as room.
 
 ## [3.4.0] - 2026-12-25
 

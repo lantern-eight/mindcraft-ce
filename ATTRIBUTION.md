@@ -397,7 +397,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/follow_player_missing.test.js`, `tests/player_name_case.test.js`,
   `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`, `tests/modes_per_agent.test.js`,
   `tests/agent_watchdog.test.js`, `tests/attribution.test.js`, `tests/brittle_ice.test.js`, `tests/collect_liquid.test.js`,
-  `tests/conversation_between_bots.test.js`, `tests/craft_interrupt_result.test.js`, `tests/craft_table_out_of_reach.test.js`,
+  `tests/conversation_between_bots.test.js`, `tests/craft_interrupt_result.test.js`, `tests/craft_table_out_of_reach.test.js`, `tests/craft_full_inventory.test.js`,
   `tests/disconnection_reason.test.js`, `tests/edition_settings.test.js`, `tests/give_to_player.test.js`, `tests/goto_position_teleport.test.js`,
   `tests/gpt_stop_sequence.test.js`, `tests/hostile_mobs.test.js`, `tests/ice_watch.test.js`, `tests/keep_movements.test.js`,
   `tests/mode_narration.test.js`, `tests/mode_timeout_reprompt.test.js`, `tests/modes_while_dead.test.js`, `tests/no_ground.test.js`,
