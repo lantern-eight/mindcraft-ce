@@ -208,6 +208,10 @@ const settings = {
     // nothing, or any. Every walk of the trip plans that way. Works with fair play on or off; false leaves the
     // commands out. See docs/trips.md.
     "trips": true,
+    // What to do about a death. Once the bot is back, it works out what it lost and where, and tells the model whether to go
+    // back for it: not when the drops would be gone before it got there, when a mob killed it there and it is night, or when
+    // it died there twice. It also remembers the bed it comes back at. No model calls of its own. See docs/nights-and-deaths.md.
+    "death_recovery": true,
     // Corridors: a walk to somewhere far off is planned twice, as a person crosses country, with fair play on or off.
     // A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it
     // a short leg at a time, going round what failed. It stops and hands the trip back, saying why, when the

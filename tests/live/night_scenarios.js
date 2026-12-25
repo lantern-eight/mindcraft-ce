@@ -11,6 +11,8 @@
 //   sealed in: the bot stands in a pit lined with someone's stone bricks on an andesite floor, closes the hole over its
 //     head with dirt, and is told to go to the surface. It has to take its own dirt down again, and nothing of the
 //     bricks; dirt it placed for a player it leaves.
+//   told after a death: the bot dies with things in its bag, by day of nothing in particular and at night of a zombie, and
+//     in a world that keeps the bag. What it answers about its drops has to fit each.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import Vec3 from 'vec3';
@@ -51,15 +53,16 @@ const stage = await openStage({ port });
 let bot, trace, running = true;
 try {
     const config = { ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true, threat_reflexes: true,
-        stuck_recovery: true, narrate_behavior: false, chest_sorting: false, training: false,
+        stuck_recovery: true, death_recovery: true, narrate_behavior: false, chest_sorting: false, training: false,
         good_neighbor: { protect_builds: true, protect_chests: true, protect_animals: true, protect_players: true, protected_areas: [] } };
     setSettings(config);
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
-    const { runTogether } = await import('../../src/agent/framework/index.js');
+    const { ask, runTogether } = await import('../../src/agent/framework/index.js');
     const { MODULES } = await import('../../src/agent/modules.js');
+    const { AFTER_DEATH } = await import('../../src/agent/agents/points.js');
     const skills = await import('../../src/agent/library/skills.js');
 
     bot = initBot(NAME);
@@ -82,10 +85,10 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const WANTED = new Set(['tick_reflexes', 'world_memory', 'fair_play', 'routing', 'threat_reflexes', 'good_neighbor', 'stuck_recovery']);
+    const WANTED = new Set(['tick_reflexes', 'world_memory', 'fair_play', 'routing', 'threat_reflexes', 'good_neighbor', 'stuck_recovery', 'death_recovery']);
     const used = MODULES.filter(module => WANTED.has(module.name));
     assert.equal(used.length, WANTED.size, `the modules asked for are on the list: ${used.map(module => module.name)}`);
-    runTogether(used, agent, { config, memoryDir: tempDir('night-memory-'), ordersDir: tempDir('night-orders-'), areasDir: tempDir('night-areas-') });
+    runTogether(used, agent, { config, memoryDir: tempDir('night-memory-'), ordersDir: tempDir('night-orders-'), areasDir: tempDir('night-areas-'), dir: tempDir('night-deaths-') });
     bot.on('idle', () => { bot.clearControlStates(); bot.pathfinder.stop(); bot.modes.unPauseAll(); });
     // The agent's update loop: a round of the modes every 300 ms.
     (async () => {
@@ -185,6 +188,57 @@ try {
         assert.ok(/dirt|grass/.test(rawName(x, y, z)), `the lid stands. It said: ${walk.message}`);
         assert.match(walk.message, /shut in at/);
         return { said: walk.message.trim().split('\n').slice(-3) };
+    });
+
+    // ---- Told after a death ----
+    const SPAWN = { x: 0, z: 0 };
+    /** The bot dies 20 blocks from where it comes back, with a pickaxe and some dirt, and is asked about it. */
+    async function dieAndAsk({ time, zombie = false, keep = false }) {
+        await flatLand(SPAWN);
+        await cmd(`setworldspawn ${SPAWN.x} ${G} ${SPAWN.z}`);
+        await cmd(`gamerule ${stage.edition === 'java' ? 'keep_inventory' : 'keepinventory'} ${keep}`);
+        await cmd(`time set ${time}`);
+        await stage.healing(false);
+        try {
+            await cmd(`give ${NAME} iron_pickaxe 1`);
+            await cmd(`give ${NAME} dirt 20`);
+            const at = [SPAWN.x + 20.5, G, SPAWN.z + 0.5];
+            await cmd(`tp ${NAME} ${at.join(' ')} 90 0`);
+            if (zombie) await stage.summonStill('zombie', at[0] + 5, G, at[2]);
+            await waitFor(() => bot.inventory.items().length === 2, 10000, () => `the bot holds ${bot.inventory.items().map(item => item.name)}`);
+            await delay(1000);
+            const back = new Promise(resolve => { bot.once('death', () => bot.once('spawn', resolve)); });
+            // For half a second after a hit, a Java player takes no lesser one.
+            if (zombie) { await stage.hurt(NAME, 19); await delay(1000); await stage.hitBy(NAME, 'zombie'); } else await stage.hurt(NAME, 100);
+            await Promise.race([back, delay(20000).then(() => { throw new Error('the bot did not die and come back'); })]);
+            await delay(5000);
+            const text = await ask(bot, AFTER_DEATH)({ notes: [], times: 1, cut: null });
+            trace.note(`told ${text}`);
+            assert.ok(text, 'it says something of the death');
+            return text;
+        } finally {
+            await cmd(`gamerule ${stage.edition === 'java' ? 'keep_inventory' : 'keepinventory'} false`);
+            await stage.healing(true);
+            await cmd('time set noon');
+            await stage.clearEntities();
+        }
+    }
+    await step('told after a death by day: what was lost and where, and to go back for it', async () => {
+        const text = await dieAndAsk({ time: 'noon' });
+        assert.match(text, /What you lost: 1 iron_pickaxe, 20 dirt\. It was dropped at 20, -60, 0 \(overworld\)/);
+        assert.match(text, /Go back for it now, before anything else: it is \d+ blocks away, and lies there for 4 min \d+ s more/);
+        return { text };
+    });
+    await step('told after a death at night by a zombie: not to go back', async () => {
+        const text = await dieAndAsk({ time: 18000, zombie: true });
+        assert.match(text, /What you lost: 1 iron_pickaxe, 20 dirt/);
+        assert.match(text, /Do not go back for it: it is night, and the zombie that killed you is still there/);
+        return { text };
+    });
+    await step('told after a death in a world that keeps the bag: nothing to go back for', async () => {
+        const text = await dieAndAsk({ time: 'noon', keep: true });
+        assert.match(text, /nothing to go back for: nothing was dropped/);
+        return { text };
     });
 } catch (error) {
     console.error(error);

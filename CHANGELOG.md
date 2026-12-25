@@ -9,6 +9,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **After a death the bot knows what it lost, and whether to go back for it** (`death_recovery`, on by default). The
+  model is told what was in the bag, where it lies and for how long, and to go back or not: not when it would be gone
+  first, not at night to the mob that killed it or with empty hands, not into another dimension, and not where it has
+  died twice. It is also told when it didn't come back at its bed.
+
 ### Fixed
 
 - **A bot in Brain mode goes on after it dies.** A death ended its job and nothing asked it what to do next, so it
