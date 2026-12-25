@@ -12,11 +12,12 @@
 //
 //   1. "Collect three oak logs and craft one crafting table": the Brain sets a goal and directs a task; the
 //      task tries the table first and is told what it lacks, gathers the logs from an oak it has to look
-//      round for, crafts planks and the table, and the agent says so in chat. With a real model this is the
-//      whole run: the model has to get there by itself.
+//      round for, crafts planks and the table, and the agent says so in chat. Two of the Task's recorded replies
+//      can't be used, one empty and one with a tool call cut short, and it is asked again. With a real model
+//      this is the whole run: the model has to get there by itself.
 //   2. A minute of nothing to do: the finished work asks the model nothing more.
 //   3. "Mine the ancient debris", then "stop" a second into the dig: the dig is cancelled and the agent says
-//      so, still in the world as the same player.
+//      so, still in the world as the same player. The job has the short tool list, and its dig is run by useTool.
 //   4. The MindServer stops the agent: a second player sees it leave the world at once. A Bedrock server that isn't
 //      told keeps the player for some 15 s, and turns away an agent started again meanwhile.
 //
@@ -61,6 +62,8 @@ const scenario = async (name, fn) => {
 const call = (name, args = {}) => ({ id: `call-${Math.random().toString(16).slice(2)}`, name, arguments: args });
 const RECORDED = [
     { role: 'brain', calls: [call('addGoal', { name: 'crafting table', item: 'crafting_table', count: 1 }), call('directTask', { objective: 'Collect three oak logs and craft one crafting table; keep it in inventory.', model: 'worker', tools: ['collectBlocks', 'craftRecipe'] })] },
+    { role: 'task' },
+    { role: 'task', calls: [call('craftRecipe', '{"recipe_name": "crafting_')] },
     { role: 'task', calls: [call('craftRecipe', { recipe_name: 'crafting_table', num: 1 })] },
     { role: 'task', text: 'I am gathering the wood first.', calls: [call('collectBlocks', { type: 'oak_log', num: 3 })] },
     { role: 'task', calls: [call('craftRecipe', { recipe_name: 'oak_planks', num: 1 })] },
@@ -68,8 +71,9 @@ const RECORDED = [
     { role: 'task', calls: [call('taskDone', { summary: 'Gathered logs and crafted a table.' })] },
     { role: 'brain', calls: [call('completeGoal', { name: 'crafting table' }), call('say', { message: 'Got the logs and crafted your table.' }), call('wait')] },
     { role: 'rp', text: 'Got the logs and crafted your table.' },
-    { role: 'brain', calls: [call('directTask', { objective: 'Mine the ancient debris.', tools: ['collectBlocks'] })] },
-    { role: 'task', calls: [call('collectBlocks', { type: 'ancient_debris', num: 1 })] },
+    { role: 'brain', calls: [call('directTask', { objective: 'Mine the ancient debris.' })] },
+    { role: 'task', calls: [call('findTools', { query: 'dig a block' })] },
+    { role: 'task', calls: [call('useTool', { name: 'collectBlocks', args: { type: 'ancient_debris', num: 1 } })] },
 ];
 
 const stage = await openStage({ port: Number(arg('port') || 55918) });
@@ -98,7 +102,7 @@ try {
     const transcript = path.join(dir, 'replies.json');
     writeFileSync(transcript, JSON.stringify(RECORDED));
     const replay = { api: 'replay', model: transcript };
-    const roles = { embedding: false, use_brain_agent: true, use_rp_agent: true, tool_narration: 'all' };
+    const roles = { embedding: false, short_tool_list: !live, use_brain_agent: true, use_rp_agent: true, tool_narration: 'all' };
     const profile = live
         ? { ...(model ? { model } : JSON.parse(readFileSync('andy.json', 'utf8'))), name: NAME, ...roles }
         : { name: NAME, model: replay, use_function_calling: true, ...roles,
@@ -129,6 +133,7 @@ try {
             const saved = read();
             assert.ok(saved.turns.some(t => t.content.includes('craftRecipe: [failed]')), 'Missing crafting ingredients must return a typed failure');
             assert.equal(saved.agent_system.lastDirective.model, 'worker');
+            assert.equal(agent.log.split('Asking again,').length - 1, 2, 'Each reply that could not be used must be asked for again');
             assert.ok(agent.heard.some(m => m.includes('gathering the wood')), 'Content accompanying a native call must reach chat');
         }
         return { inventory: state().inventory.counts };
@@ -157,6 +162,8 @@ try {
             await delay(1000);
             agent.tell('ADMIN', 'stop');
             await waitFor(() => agent.heard.some(m => m === 'Stopped.'), 10000, () => agent.log.slice(-1800));
+            const { turns } = JSON.parse(readFileSync(`bots/${NAME}/memory.json`, 'utf8'));
+            assert.ok(turns.some(turn => /findTools: [\s\S]*collectBlocks/.test(turn.content)), 'the search for a tool is answered');
             assert.ok(agent.log.includes('Cancelled action output'), 'the dig was under way when the agent was told to stop');
             assert.ok(!(state().inventory.counts.ancient_debris > 0), 'the block was not mined');
             // One player the whole run: an agent that lost its connection is started again, and says so.

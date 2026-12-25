@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **A short tool list, off by default** (`short_tool_list`). On native tools a job is offered about 35 tools, and two more
+  that find and run the others, in place of all 90. That takes the tool list from about 10,800 tokens to 4,000 on every
+  request. Small models may stumble over running a tool they found ([how it works](docs/short-tool-list.md)).
+
 ### Fixed
 
 - **One bad reply no longer ends the job.** On native tools, a reply that was empty, cut off at the output limit or had

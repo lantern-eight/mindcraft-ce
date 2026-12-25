@@ -270,6 +270,11 @@
         "default": true,
         "description": "Use native function calls. Turn off explicitly for legacy text commands."
     },
+    "short_tool_list": {
+        "type": "boolean",
+        "default": false,
+        "description": "Short tool list: on native tools a job is offered about 35 tools, and two more that find and run the others, in place of all of them. More than halves what the tool list costs on every request. Small models may stumble over running a tool they found. A job whose tools the Brain names gets those. See docs/short-tool-list.md."
+    },
     "use_brain_agent": {
         "type": "boolean",
         "default": false,

@@ -99,11 +99,12 @@ export class Traces {
      * @param {{id: string, name: string}} call - the model's tool call
      * @param {{status: string, text: string, code?: string, attachments?: object[]}} result
      * @param {number} [durationMs]
+     * @param {string|null} [ran] - the tool that ran, when it is another than the one called
      */
-    toolEnd(call, result, durationMs = null) {
+    toolEnd(call, result, durationMs = null, ran = null) {
         if (!this.recording) return;
         this.safely(() => this.recorder.event('tool_end', {
-            callId: this.toolCalls.get(call.id) ?? null, toolCallId: call.id, name: call.name,
+            callId: this.toolCalls.get(call.id) ?? null, toolCallId: call.id, name: call.name, ...(ran ? { ran } : {}),
             status: result.status, ...(result.code ? { code: result.code } : {}), text: result.text ?? '',
             ...(durationMs == null ? {} : { durationMs }),
             ...(result.attachments?.length ? { attachments: result.attachments } : {}),

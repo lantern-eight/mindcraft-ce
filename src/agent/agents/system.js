@@ -28,8 +28,8 @@ const near = (a,b) => {
 // listens (the training recorder): `directive` ({ previous, current, last }) whenever the directive being worked
 // on changes; `interrupt` ({ what }) when work is stopped from outside the Brain; `brain_tool` ({ call, result })
 // when a Brain tool's result goes back to the Brain; `goal` ({ op, name, target, verified, error }) from the
-// goals; and from the Task and here, `tool_end` ({ call, result, ms }) when a tool's result goes into the
-// conversation and `reply_dropped` ({ role, reason }) when a model's reply came back to work that was stopped
+// goals; and from the Task and here, `tool_end` ({ call, result, ms, ran }) when a tool's result goes into
+// the conversation (`ran`: the tool that ran, when it is another than the one called) and `reply_dropped` ({ role, reason }) when a model's reply came back to work that was stopped
 // or replaced meanwhile, and is not used.
 export class AgentSystem {
     constructor(agent,{now=Date.now}={}) {

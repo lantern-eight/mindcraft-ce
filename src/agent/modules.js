@@ -22,6 +22,7 @@ import farming from './farming/index.js';
 import stuckRecovery from './recovery/index.js';
 import toolCare from './toolcare/index.js';
 import trips from './trips/index.js';
+import shortTools from './short_tools/index.js';
 import training from './training/index.js';
 
 /**
@@ -50,6 +51,8 @@ export const MODULES = Object.freeze([
     stuckRecovery,
     toolCare,
     trips,
+    // What a job is offered of all the tools there are.
+    shortTools,
     // Last: it records what the others did.
     training,
 ]);

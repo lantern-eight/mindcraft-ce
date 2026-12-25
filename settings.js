@@ -41,6 +41,10 @@ const settings = {
     // Native tools let the model mine, craft and build through predefined actions.
     // Set false for the legacy !command response format; player-entered !commands still work.
     "use_function_calling": true,
+    // true offers a job about 35 tools and a way to find and run the rest, in place of all of them (90 or so), which
+    // more than halves what the tool list costs on every request. Small models may stumble over running a tool they
+    // found. A job whose tools the Brain names gets those. See docs/short-tool-list.md.
+    "short_tool_list": false,
 
     // Brain mode adds planning, goal tracking and supervision around the Task executor.
     // It still controls one Minecraft bot, but can make more AI requests. Requires native tools.
