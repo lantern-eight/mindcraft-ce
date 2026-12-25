@@ -30,17 +30,19 @@ export class BotLog {
  * The end of a file of text, from the start of a line.
  * @param {string} file
  * @param {number} [bytes] - the most of it to read
+ * @param {number|null} [since] - how long the file was before: only what was added after that is read
  * @returns {{text: string, size: number}} the text, and how long the file is; empty for one that is not there
  */
-export function endOf(file, bytes = 16000) {
+export function endOf(file, bytes = 16000, since = null) {
     let handle;
     try { handle = openSync(file, 'r'); } catch { return { text: '', size: 0 }; }
     try {
         const { size } = fstatSync(handle);
-        const from = Math.max(0, size - bytes);
+        const added = Number.isInteger(since) && since >= 0 && since <= size && size - since <= bytes;
+        const from = added ? since : Math.max(0, size - bytes);
         const buffer = Buffer.alloc(size - from);
         const read = readSync(handle, buffer, 0, buffer.length, from);
         const text = buffer.toString('utf8', 0, read);
-        return { text: from > 0 ? text.slice(text.indexOf('\n') + 1) : text, size };
+        return { text: from > 0 && !added ? text.slice(text.indexOf('\n') + 1) : text, size };
     } finally { closeSync(handle); }
 }

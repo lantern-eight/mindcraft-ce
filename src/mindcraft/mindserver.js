@@ -1424,12 +1424,14 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             if (agent_connections[curAgentName]?.log.put(line)) emitToControl('bot-log', curAgentName, line);
         });
 
-        // the live log so far, with the end of what the bot's process has printed (its output.log)
-        socket.on('get-bot-log', (agentName, callback) => {
+        // the live log so far, with the end of what the bot's process has printed (its output.log), or with {since},
+        // how long that was before, what it has printed after that
+        socket.on('get-bot-log', (agentName, options, callback) => {
+            if (typeof options === 'function') [options, callback] = [{}, options];
             if (!requireControl(callback)) return;
             const agent = agentConnection(agentName);
             if (!agent) return callback?.({ error: `Agent '${typeof agentName === 'string' ? agentName : '?'}' not found.` });
-            const { text, size } = endOf(path.join(sessions.dirs.bots, agentName, 'output.log'));
+            const { text, size } = endOf(path.join(sessions.dirs.bots, agentName, 'output.log'), undefined, options?.since);
             callback?.({
                 on: agent.settings?.live_log === true, lines: agent.log.list(),
                 output: scrubber(knownSecrets(rootSettings, agent.settings))(text), output_size: size,

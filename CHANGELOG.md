@@ -29,6 +29,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   model server or game server that doesn't answer, and vision, a USD limit or decisions that can't work as they are set.
 - **A Test button for models.** Beside the Model field, for settings saved or not: one small request to each model says
   whether it answers and calls tools, how long it took and what it cost.
+- **The bots from a terminal.** `node main.js status`, `logs <bot>` (`-f` to follow), `start <bot>` and `stop <bot>` ask
+  the Mindcraft that is running. `node main.js` with its other arguments works as before.
 
 ### Changed
 

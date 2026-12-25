@@ -358,7 +358,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/toolcare/` (all files)
 - `src/agent/trips/` (all files)
 - `src/agent/live_log/` (all files), `src/agent/page/` (all files), `src/agent/commands/tool_call.js`, `src/utils/secrets.js`, `src/mindcraft/bot_logs.js`, `src/mindcraft/setup_check.js`,
-  `src/mindcraft/try_models.js`, `src/models/model_test.js`, `src/process/model_test.js`
+  `src/mindcraft/try_models.js`, `src/mindcraft/terminal.js`, `src/models/model_test.js`, `src/process/model_test.js`
 - `src/agent/training/` (all files)
 - `src/agent/vision/index.js` and `src/agent/vision/points.js` (the rest of `src/agent/vision/` is MIT, `commands.js` holding Mindcraft-CE's `!lookAtPlayer` and `!lookAtPosition` moved there from `src/agent/commands/actions.js`)
 - `src/agent/self_prompting/` (all files but `commands.js`, Mindcraft-CE's `!goal` and `!endGoal` moved there from `src/agent/commands/actions.js`, which is MIT)

@@ -83,3 +83,20 @@ goes back to `pause_before_tools` in the bot's settings (off by default) when th
 
 While the run is recorded ([training traces](training-traces.md), on by default) each call has a thumb up and a thumb
 down. What you give is written beside the trace, for teaching or scoring a model later. The bot is not told.
+
+## From a terminal
+
+The same, from a terminal on the computer Mindcraft runs on, in its folder:
+
+```bash
+node main.js status              # each bot and what it is doing
+node main.js logs Andy           # the end of its output.log, and its activity
+node main.js logs Andy -f        # and on, as it happens, until Ctrl-C
+node main.js logs Andy --output  # only output.log; with -f as it grows
+node main.js start Andy
+node main.js stop Andy
+```
+
+These ask the Mindcraft that is running, and start none of their own: `node main.js` alone does that. They use
+`mindserver_port` from `settings.js`, and `MINDCRAFT_CONTROL_TOKEN` when Mindcraft was started with one. They end with
+code 0, or 1 when something was refused or nothing answered, for use in a script.

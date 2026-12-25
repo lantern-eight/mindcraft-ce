@@ -7,6 +7,8 @@ import { readFileSync } from 'fs';
 import { parseBooleanEnv, parseIntegerEnv, parseJsonEnv, parseJsonObjectEnv } from './src/utils/env.js';
 import { andyKeyWarning } from './src/models/andy.js';
 import { setupProblems } from './src/mindcraft/mindserver.js';
+import { mindServerClientUrl, resolveControlToken } from './src/mindcraft/security.js';
+import { COMMANDS, runCommand } from './src/mindcraft/terminal.js';
 
 function parseArguments() {
     return yargs(hideBin(process.argv))
@@ -14,6 +16,12 @@ function parseArguments() {
             type: 'array',
             describe: 'List of agent profile paths',
         })
+        .command('status', 'The bots of the Mindcraft that is running, and what each is doing')
+        .command('logs <bot>', 'What a bot did and what its process printed last', command => command
+            .option('follow', { alias: 'f', type: 'boolean', describe: 'Go on as the bot does, until Ctrl-C' })
+            .option('output', { type: 'boolean', describe: 'Only what its process printed (output.log)' }))
+        .command('start <bot>', 'Start a bot that is stopped')
+        .command('stop <bot>', 'Stop a bot')
         .help()
         .alias('help', 'h')
         .parse();
@@ -78,6 +86,12 @@ if (process.env.SETTINGS_JSON !== undefined) {
         // report it, then continue with the individually parsed environment values.
         console.error('Failed to parse environment variable for SETTINGS_JSON:', err);
     }
+}
+
+// `node main.js status` and the like ask the Mindcraft that is running, and start nothing.
+if (COMMANDS.includes(args._[0])) {
+    process.exit(await runCommand(args._[0], { url: mindServerClientUrl(settings.mindserver_port), token: resolveControlToken(false),
+        bot: args.bot === undefined ? null : String(args.bot), follow: args.follow, output: args.output }));
 }
 
 const loadedProfiles = [];
