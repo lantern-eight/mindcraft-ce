@@ -5,10 +5,12 @@
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker (stage.js).
 //
-//   1. Of two bots, the one Sam calls by name in open chat answers, and comes to Sam with one request to its model.
-//   2. At work, the helper halts as it hears an order, seconds before its Brain has answered it; it does what was asked,
+//   1. A line that names nobody, said behind the back of the bot that stands nearest, is answered by exactly one of them,
+//      and the other answers once it is called.
+//   2. Of two bots, the one Sam calls by name in open chat answers, and comes to Sam with one request to its model.
+//   3. At work, the helper halts as it hears an order, seconds before its Brain has answered it; it does what was asked,
 //      and is asked about the job that was cut short.
-//   3. The companion, left alone, is asked what it would like to do, and says so; the helper is not.
+//   4. The companion, left alone, is asked what it would like to do, and says so; the helper is not.
 import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -26,9 +28,11 @@ const THINKING_MS = 6000; // how long the helper's Brain takes over the order th
 const { step, summary } = createReport();
 
 const call = (name, args = {}) => ({ id: `${name}-${Math.random().toString(16).slice(2)}`, name, arguments: args });
+const ANSWER = 'It is a fine day.';
 const come = call('quickAction', { steps: [{ action: 'goToPlayer', args: { player_name: SAM } }] });
 const RECORDED = {
     [HELPER]: [
+        { role: 'brain', calls: [call('say', { message: ANSWER }), call('wait')] },
         { role: 'brain', calls: [call('say', { message: 'Coming.' }), come] },
         { role: 'brain', calls: [call('directTask', { objective: 'Mine the ancient debris' })] },
         { role: 'task', calls: [call('collectBlocks', { type: 'ancient_debris', num: 1 })] },
@@ -36,7 +40,7 @@ const RECORDED = {
         { role: 'task', delay_ms: 60000, text: 'Never needed.' },
         { role: 'brain', calls: [call('say', { message: 'I left the debris for now.' })] },
     ],
-    [COMPANION]: [{ role: 'brain', calls: [call('say', { message: 'I might build a little dock.' })] }, { role: 'brain', calls: [call('wait')] }],
+    [COMPANION]: [{ role: 'brain', calls: [call('say', { message: ANSWER }), call('wait')] }, { role: 'brain', calls: [call('say', { message: 'I might build a little dock.' })] }, { role: 'brain', calls: [call('wait')] }],
 };
 const KIND = { [HELPER]: { agent_mode: 'helper' }, [COMPANION]: { agent_mode: 'companion', initiative: 'high' } };
 
@@ -79,17 +83,34 @@ try {
     await waitFor(() => toSam(HELPER) > 8 && toSam(COMPANION) < 5, 15000, () => `the bots are ${toSam(HELPER)} and ${toSam(COMPANION)} blocks from Sam`);
     await delay(2000);
 
+    await step('a line that names nobody is answered by one of them, though the nearest has its back to Sam', async () => {
+        await cmd(`tp ${COMPANION} 0.5 ${G} 3.5 0 0`);
+        await delay(1000);
+        const answered = () => agents.filter(agent => agent.heard.includes(ANSWER));
+        sam.bot.chat('what a nice place this is');
+        await waitFor(() => answered().length, 15000, () => `nobody answered\n${log()}`);
+        await delay(4000);
+        assert.equal(answered().length, 1, 'both answered');
+        const [first] = answered(), other = agents.find(agent => agent !== first);
+        sam.bot.chat(`${other.name}, do you like it?`);
+        await waitFor(() => other.heard.includes(ANSWER), 15000, log);
+        // The state that counts them comes once a second.
+        await waitFor(() => calls(other) === 1, 5000, log);
+        assert.equal(calls(first), 1);
+        return { first: first.name };
+    });
+
     await step('the bot called by name comes, with one request, and the one standing nearer keeps out of it', async () => {
-        const before = calls(companion);
+        const before = calls(companion), asked = calls(helper), said = companion.heard.length;
         sam.bot.chat(`${HELPER}, come here`);
         await waitFor(() => toSam(HELPER) < 4.5, 30000, () => `${HELPER} is ${toSam(HELPER)} blocks off\n${log()}`);
         await waitFor(() => helper.heard.includes('Coming.'), 5000, log);
         await waitFor(() => !helper.state.agentSystem.directive, 10000, log);
         await delay(3000);
-        assert.equal(calls(helper), 1);
+        assert.equal(calls(helper), asked + 1);
         assert.equal(calls(helper, 'task'), 0);
         assert.equal(calls(companion), before, 'nobody spoke to it');
-        assert.deepEqual(companion.heard.filter(text => !text.startsWith('Hello world')), []);
+        assert.equal(companion.heard.length, said);
     });
 
     await step('at work it halts as it hears an order, long before its Brain has answered', async () => {
