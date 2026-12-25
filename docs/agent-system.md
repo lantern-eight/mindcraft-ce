@@ -107,7 +107,9 @@ active, and while a goal is. `brain_check_in_seconds: 0` disables timed checks.
   room below the limit again, with the job, whether there is a goal or not. A single agent is asked to go on.
 
 Work a player stopped stays stopped: until someone asks for something again, neither a death nor a goal wakes
-the Brain, over a restart too (`load_memory`). Nothing is asked while a usage limit is reached; once it lifts,
+the Brain, over a restart too (`load_memory`). With decisions on, players who talk to each other are not asking the bot for
+anything. Only a stop holds the goals: `!restart` and `!clearChat` end the work in hand, and the goals are taken up again.
+Nothing is asked while a usage limit is reached; once it lifts,
 an open goal is taken up again.
 
 ### When a job gets nowhere

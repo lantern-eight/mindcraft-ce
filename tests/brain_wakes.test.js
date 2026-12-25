@@ -267,3 +267,24 @@ test('players talking to each other do not undo a stop, and a word to the bot do
     await pass(32);
     assert.equal(asked.length, 2);
 });
+
+test('a restart or a cleared chat ends the work in hand and leaves the goals to be taken up; a stop holds them, over a restart too', async t => {
+    for (const command of ['!restart', '!clearChat']) {
+        let answer;
+        const { agent, system, asked, pass } = setup(t, { task: () => new Promise(resolve => { answer = resolve; }) });
+        system.brain.goals.addGoal('armor', '');
+        await system.startDirective({ objective: 'Mine three diamonds' }, 'Player');
+        await pass(1);
+        await agent.runUserCommand('Player', command, async () => {});
+        answer(['', []]); // the request under way comes back to stopped work
+        assert.equal(system.currentDirective, null, command);
+        await pass(35);
+        assert.equal(asked.length, 1, command);
+        await agent.runUserCommand('Player', '!stop', async () => {});
+        await agent.runUserCommand('Player', command, async () => {});
+        assert.equal(system.held, true, command);
+        await pass(600);
+        assert.equal(asked.length, 1, command);
+        t.mock.timers.reset();
+    }
+});
