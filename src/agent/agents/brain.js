@@ -1,6 +1,7 @@
 import { Goals, checklistItem } from '../goals/goals.js';
 import { toolCallMessage } from '../../models/_tool_request.js';
 import { parseObject, functionTool } from './structured.js';
+import { kernelOf } from '../framework/index.js';
 
 export const brainTools=[
     functionTool('directTask','Assign the Task one concrete objective, briefing and constraints. Do not replace healthy work just to repeat it.',{
@@ -17,6 +18,23 @@ export const brainTools=[
     functionTool('removeGoal','Remove a goal no longer wanted.',{name:{type:'string'}}),
 ];
 
+const added = new WeakMap(); // kernel -> the tools its modules added, in order
+
+/** Adds a module's tool to its agent's Brain (BRAIN_TOOLS, points.js), and returns what takes it out again. */
+export function addBrainTool(kernel, { name, description, properties = {}, required, perform }) {
+    if (typeof perform !== 'function') throw new TypeError(`The Brain tool ${name} needs a perform function`);
+    const tools = added.get(kernel) ?? [];
+    if ([...brainTools, ...tools].some(tool => tool.function.name === name)) throw new Error(`The Brain has a tool named ${name} already`);
+    const tool = { ...functionTool(name, description, properties, required), perform };
+    added.set(kernel, [...tools, tool]);
+    return () => added.set(kernel, added.get(kernel).filter(other => other !== tool));
+}
+/** The tools an agent's Brain has: the built-in ones, then its modules'. A module's has a `perform` beside its definition. */
+export function brainToolsOf(agent) {
+    const own = added.get(kernelOf(agent));
+    return own?.length ? [...brainTools, ...own] : brainTools;
+}
+
 export class BrainAgent {
     // events: where the goals tell of their changes (the agent system's, system.js).
     constructor(agent,queue,{events=null}={}) {this.agent=agent;this.messageQueue=queue;this.goals=new Goals({events});this.message_history=[];this.active_goal=null;}
@@ -27,7 +45,8 @@ export class BrainAgent {
             const next=this.message_history.findIndex((m,i)=>i>=this.message_history.length-40&&m.role==='user');
             if(next>0) this.message_history=this.message_history.slice(next);
         }
-        const [text,calls,reasoning]=await this.agent.prompter.handleRequest('brain',this.message_history,brainTools);
+        const [text,calls,reasoning]=await this.agent.prompter.handleRequest('brain',this.message_history,
+            brainToolsOf(this.agent).map(({type,function:definition})=>({type,function:definition})));
         this.message_history.push(toolCallMessage(text,calls,reasoning));
         if(calls.length) return {route:'control',operations:calls,text};
         const parsed=parseObject(text);

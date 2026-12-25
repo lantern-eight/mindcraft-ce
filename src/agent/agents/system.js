@@ -1,7 +1,7 @@
 import { selfPrompterOf } from '../self_prompting/points.js';
 import { savedPlacesOf } from '../points.js';
 import { randomUUID } from 'node:crypto';
-import { BrainAgent, brainTools } from './brain.js';
+import { BrainAgent, brainToolsOf } from './brain.js';
 import { validateArguments } from './structured.js';
 import { RPAgent } from './rp.js';
 import { TaskAgent } from './task.js';
@@ -11,6 +11,8 @@ import { getToolDefinitions } from '../commands/tool_registry.js';
 import { responseProblem } from '../user_messages.js';
 import { Facts } from '../../utils/facts.js';
 import { Deaths, deathNews } from './deaths.js';
+import { AFTER_DEATH } from './points.js';
+import { ask } from '../framework/index.js';
 import convoManager from '../conversation.js';
 
 // How long a goal goes without a job before the Brain is asked about it, doubled each time nothing comes of it.
@@ -39,7 +41,7 @@ export class AgentSystem {
         // Whether a player stopped the work: until someone asks for something again, nothing is started or taken up.
         this.held=false;
         this.goalSince=null;this.goalChecks=0; // since when a goal has had no job, and how often the Brain was asked about it
-        this.deaths=new Deaths(what=>this.wakeAfterDeath(what),{now});
+        this.deaths=new Deaths(what=>{this.wakeAfterDeath(what).catch(error=>console.warn('After a death:',error.message));},{now});
     }
     cancelTask() {
         // What was stopped: the directive, or the conversation the Task was having.
@@ -65,9 +67,13 @@ export class AgentSystem {
     respawned() {this.deaths.respawned();}
     // Tells whoever was working that the bot died and is back. A Brain is always asked, since it has goals to go on
     // with; a single agent only when a death cut its answer short. A job begun meanwhile goes on undisturbed.
-    wakeAfterDeath(what) {
+    async wakeAfterDeath(what) {
         if(this.held||this.currentDirective) return;
-        const news=deathNews(what);
+        const generation=this.generation;
+        let advice=null;
+        try {advice=await ask(this.agent,AFTER_DEATH)?.(what);} catch(error) {console.warn('Advice after a death:',error.message);}
+        if(generation!==this.generation||this.currentDirective) return;
+        const news=deathNews(what,advice);
         if(this.agent.prompter.use_brain) this.wake(what.cut?.source??'system',news,{kind:'death'});
         else if(what.cut&&!selfPrompterOf(this.agent).isActive())
             this.agent.handleMessage('system',`${news}\nGo on with what you were asked, if it still makes sense.`).catch(error=>console.warn('After the death:',error.message));
@@ -214,9 +220,10 @@ export class AgentSystem {
     }
     async apply(call,source,interrupted=()=>false) {
         const a=call.arguments||{};
-        const definition=brainTools.find(t=>t.function.name===call.name);
+        const definition=brainToolsOf(this.agent).find(t=>t.function.name===call.name);
         if(!definition) throw new Error(`Unknown Brain tool '${call.name}'`);
         validateArguments(definition,a);
+        if(definition.perform) return String(await definition.perform(this.agent,a,{source})??'Done.');
         if(['addGoal','completeGoal','removeGoal'].includes(call.name)) return this.brain.applyGoalCall(call);
         if(call.name==='say') {
             if(typeof a.message!=='string') throw new Error('say requires message');

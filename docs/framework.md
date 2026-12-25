@@ -261,8 +261,8 @@ and asks at the points of the bot the search is for, and no module puts anything
 
 ## Registries
 
-A registry is a list the agent keeps that modules add entries to. There are two: the commands the model has,
-and the modes, which are what the bot does unasked.
+A registry is a list the agent keeps that modules add entries to. There are three: the commands the model has,
+the modes, which are what the bot does unasked, and the tools of the Brain, which supervises in Brain mode.
 
 ```js
 import { COMMANDS } from '../commands/points.js';
@@ -276,6 +276,7 @@ ctx.register(MODES, { name: 'tidying', description: 'Tidies when idle.', interru
 |---|---|---|
 | `COMMANDS` | `src/agent/commands/points.js` | `action: true` for a command that makes the bot do something (`asAction`, `src/agent/action/as_action.js`, makes its `perform` one of the bot's actions, with a `timeout` in minutes if it should have one). `replace: true` to take a name over from the command that has it. `withhold: true` takes the command of that name away from the agent (only its `name` is read); any number of modules may withhold one name, and a withhold wins over a command added over it |
 | `MODES` | `src/agent/tick/points.js` | `before` or `after` names the mode it goes next to; the list's order is the modes' priority, tried from the top at every tick. `replace: true` to take a name over from the mode that has it, and its place when none is given |
+| `BRAIN_TOOLS` | `src/agent/agents/points.js` | None. `perform(agent, args, { source })` answers the words the Brain goes on from |
 
 - **A module's entries are its own.** They leave the list when the module is taken off the agent, and what one
   had replaced is back.
@@ -304,7 +305,8 @@ code that runs the point.
 THE TURN: a message comes in, and the model answers it
   a message comes in           MESSAGE   answer                agent.receiveMessage, agent.handleMessage
   the agent takes its turn     TURN      turn                  agent.answerMessage, agent.runUserCommand
-  the model is asked           COMMANDS                        the commands it is told of, and may call
+  the model is asked           COMMANDS, BRAIN_TOOLS           the commands it is told of, and may call
+    what it is told            INSTRUCTIONS, SITUATION         the prompter: standing, and for this request
     the request goes out       MODEL_CALL record               prompter.requestTools, the usage meter
     its answer is counted      MODEL_USAGE count               the usage meter
   it calls a command           ACTION    guard                 agent.actions.runAction
@@ -345,6 +347,7 @@ THE LIFE: the bot's own moments
 | `src/agent/points.js` | The slot `SAVED_PLACES`: where the places saved by name are kept (`!rememberHere`, the bot's last death), asked by the commands, the history and the agent system. World memory answers; with no answer, the agent's own bank |
 | `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER`: what runs the code the model writes, with Mindcraft-CE's `compile()` contract |
 | `src/agent/commands/points.js` | The registry `COMMANDS` |
+| `src/agent/agents/points.js` | The registry `BRAIN_TOOLS`: the tools the Brain has; the slot `AFTER_DEATH`: what to do about a death, told to whoever decides what comes next |
 | `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, asked by the look commands and native vision's tools |
 | `src/agent/self_prompting/points.js` | The slot `SELF_PROMPTER`: the agent's own goal (`!goal`), asked by the turn, the conversations and the history |
 | `src/agent/tick/points.js` | The registry `MODES`; slots `COMBAT_TAKEN`, which parts of Mindcraft-CE's combat decision a module answers itself, `SHIELD_BEARER`, whether a module raises the bot's shield, so the tick reflexes' arrow watch stands aside, and `EDGE_HOLDER`, whether one holds the bot at an edge, so their edge guard does |
@@ -358,7 +361,7 @@ THE LIFE: the bot's own moments
 | `src/agent/memory/points.js` | Slots: `WORLD_MEMORY`, world memory's handle, and what it asks the other modules: `WAY_PRICE`, `GIVEN_UP`, `BLOCK_OWNER`, `PLACEMENT_KIND`, `FIELD_OWNERS`, `CHEST_OWNERS` |
 | `src/agent/neighbor/points.js` | The slot `PROTECTOR`: good-neighbor rules' say over whose blocks the bot may break, and in what words it refuses. Farming asks it and adds to it; collecting asks it why a block was left alone (`library/left_alone.js`) |
 | `src/agent/storage/points.js` | Slots `STORER`, `FETCHER` |
-| `src/models/points.js` | What the agent asks of models, each a pipeline: `MODEL_CALL` (band `record`), each request a model is sent (the prompter's tool requests and every plain completion), until its answer; `MODEL_USAGE` (`count`), what the usage meter counts of each answer, inside the request it belongs to; `DECISION` (`record`), each typed decision asked of the decision service |
+| `src/models/points.js` | What the agent asks of models, each a pipeline: `INSTRUCTIONS` (bands `notes`, `character`), the standing instructions of a request, for each role; `SITUATION` (`memory`, `facts`), lines on how things stand, sent after the conversation for one request alone; `MODEL_CALL` (band `record`), each request a model is sent (the prompter's tool requests and every plain completion), until its answer; `MODEL_USAGE` (`count`), what the usage meter counts of each answer, inside the request it belongs to; `DECISION` (`record`), each typed decision asked of the decision service |
 
 Each point's own file says what it is handed, what it answers, and what each band decides.
 `tests/framework/points_catalog.test.js` keeps this table whole: a point that is defined and not listed here
@@ -447,7 +450,7 @@ there that you would run yourself.
 | `src/agent/action/points.js` | The pipeline every action runs through, and what each band decides; and the slot for what runs the code the model writes |
 | `src/agent/action/as_action.js` | `asAction`: makes a module's command one of the bot's actions |
 | `src/agent/action/stuck_hold.js` | `stuckHolder`: holds the agent's stuck handling while a module's walk gets the bot unstuck by itself |
-| `src/agent/commands/points.js`, `src/agent/tick/points.js` | The registries: the commands the model has, and the modes |
+| `src/agent/commands/points.js`, `src/agent/tick/points.js`, `src/agent/agents/points.js` | The registries: the commands the model has, the modes, and the Brain's tools |
 | `src/agent/turn/points.js` | The pipelines of a turn: a message that comes in, the agent's turn at it, what the bot says, and a result as the model reads it |
 | `src/agent/turn/message.js`, `src/agent/turn/result.js`, `src/agent/turn/origin.js`, `src/agent/turn/asker.js` | `offerMessage`, `takeTurn` and `sayReply`, which run the message's, the turn's and the reply's pipelines; `readByModel`, which runs the result's; who a message is from; who is behind what the bot is doing |
 | `src/agent/turn/interruption.js` | `tellOfInterruption`: whether the model is told that a mode or a reflex cut its action short, and in what words |

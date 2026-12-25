@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: CC0-1.0
+// Where a module stands round the Brain (docs/framework.md): the tools it has, and what it is told when the bot is
+// back from a death. What the Brain is told with every request is in src/models/points.js.
+import { defineRegistry, defineSlot } from '../framework/index.js';
+import { addBrainTool } from './brain.js';
+
+/**
+ * The tools the Brain has: `ctx.register(BRAIN_TOOLS, { name, description, properties, required, perform })`.
+ * `properties` and `required` are the arguments' JSON schema, checked before `perform(agent, args, { source })`
+ * is called; `source` is whom the Brain is answering. What it answers, a string, is handed back to the Brain, which
+ * goes on from it, and what it throws is told to the Brain as an error. The built-in ones (directTask, say, wait and
+ * the rest) are the agent system's own and can't be replaced.
+ * Read them with `brainToolsOf(agent)` (brain.js).
+ */
+export const BRAIN_TOOLS = defineRegistry({
+    name: 'brain_tools', about: 'The tools the Brain has',
+    put: ({ kernel }, tool) => addBrainTool(kernel, tool),
+});
+
+/**
+ * What to do about a death, asked once the bot is back and has stayed alive a moment: `(death) => string|null`, or a
+ * promise of it. `death` is `{ notes, times, cut }`: what the server said of each death, how many there were in a row,
+ * and the work they cut short (deaths.js). The words are told to whoever decides what comes next.
+ */
+export const AFTER_DEATH = defineSlot({ name: 'after_death', about: 'What to do about a death, once the bot is back' });

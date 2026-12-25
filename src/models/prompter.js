@@ -12,6 +12,8 @@ import { fileURLToPath } from 'url';
 import { selectAPI, createModel } from './_model_map.js';
 import { prepareToolTurns, sendPreparedToolRequest, supportsNativeTools, compactBuildingInspections } from './_tool_request.js';
 import { callModel } from './model_call.js';
+import { INSTRUCTIONS, SITUATION } from './points.js';
+import { run } from '../agent/framework/index.js';
 import { Facts } from '../utils/facts.js';
 import { getToolDefinitions, needsGeneratedCode } from '../agent/commands/tool_registry.js';
 import { responseFormatSchema } from './_response_format.js';
@@ -27,9 +29,11 @@ import { withoutThinking } from './thinking.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const asWritten = text => text;
+
 // Every native tool request gets the bot's stats and inventory in its fresh block, whatever its template
-// names, as on Mindcraft-CE.
-const TOOL_STATE = ['$STATS', '$INVENTORY'];
+// names, as on Mindcraft-CE, and what the agent's modules say of how things stand.
+const TOOL_STATE = ['$STATS', '$INVENTORY', '$SITUATION'];
 
 // Messages can carry plain text or structured content blocks. Only text is searched for a code task.
 function messageText(content) {
@@ -423,17 +427,19 @@ export class Prompter {
 
     // Lays out a request from a template (prompt_layout.js): the system prompt, filled in, and the parts it
     // sends in the fresh block after the conversation. `keep` leaves changing parts in the system prompt.
-    async layoutRequest(template, messages, examples = null, { keep = [] } = {}) {
+    // `role`: who asks, for what the modules add to the system prompt (INSTRUCTIONS, points.js).
+    async layoutRequest(template, messages, examples = null, { keep = [], role = 'conversation' } = {}) {
         const { system, fresh } = layoutPrompt(template, { keep });
-        return { system: await this.replaceStrings(system, messages, examples), fresh };
+        const filled = await this.replaceStrings(system, messages, examples);
+        return { system: run(this.agent, INSTRUCTIONS, asWritten, filled, role), fresh };
     }
 
     // The messages with the fresh block of `parts` after them, filled in now. The bot's state is read only once
     // it is in the world. `filled`, when given, is handed what each part read, by its placeholder.
-    withFresh(messages, parts, examples = null, filled = null) {
+    withFresh(messages, parts, examples = null, filled = null, role = 'conversation') {
         const inWorld = Boolean(this.agent.bot?.entity?.position && this.agent.bot?.inventory);
         return appendFresh(messages, parts, async part => {
-            const text = await this.replaceStrings(part, messages, examples);
+            const text = part === '$SITUATION' ? run(this.agent, SITUATION, () => [], role).join('\n') : await this.replaceStrings(part, messages, examples);
             if (filled) filled[part] = text;
             return text;
         }, { inWorld });
@@ -456,7 +462,7 @@ export class Prompter {
         const examples = this.use_tools ? {createExampleMessage: () => Promise.resolve('Use the native function interface, not inline !commands.')} : this.convo_examples;
         const model = source === 'brain' ? this.brain_model : source === 'rp' ? this.rp_model : this.chat_model;
         // The tool path's examples line is the same every turn, so it stays in the system prompt.
-        const layout = await this.layoutRequest(this.profile[key], messages, examples, { keep: this.use_tools ? ['$EXAMPLES'] : [] });
+        const layout = await this.layoutRequest(this.profile[key], messages, examples, { keep: this.use_tools ? ['$EXAMPLES'] : [], role: source });
         let prompt = layout.system;
         if (source === 'brain') {
             const taskTools = getToolDefinitions(this.agent);
@@ -494,7 +500,7 @@ export class Prompter {
         await this.checkCooldown();
         // What each part of the fresh block read, for whoever watches the call (MODEL_CALL).
         const filled = {};
-        const requestMessages = await this.withFresh(messages, freshParts(fresh, TOOL_STATE), examples, filled);
+        const requestMessages = await this.withFresh(messages, freshParts(fresh, TOOL_STATE), examples, filled, role);
         const vision = visionSettings(this.profile, settings);
         // The conversation as the model is given it, before it is reshaped for one provider's API.
         const prepared = await prepareToolTurns(model, requestMessages, {nativeVision: vision.nativeVision, buildingTools: vision.buildingTools,
@@ -645,7 +651,7 @@ export class Prompter {
         await this.checkCooldown();
         let system, request, resp;
         try {
-            const layout = await this.layoutRequest(this.profile.coding, messages, this.coding_examples);
+            const layout = await this.layoutRequest(this.profile.coding, messages, this.coding_examples, { role: 'coding' });
             system = layout.system;
             request = await this.withFresh(messages, layout.fresh, this.coding_examples);
             resp = await this.usage.run('coding', () => this.code_model.sendRequest(request, system));

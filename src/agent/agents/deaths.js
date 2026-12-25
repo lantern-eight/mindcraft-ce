@@ -59,12 +59,15 @@ export class Deaths {
     }
 }
 
-/** A run of deaths in words, for whoever decides what comes next. */
-export function deathNews({ notes, times, cut }) {
+const LOOK = 'What you carried was dropped where you died, unless this world keeps it. Look at your health, what you have now and the time of day.';
+
+/** A run of deaths in words, for whoever decides what comes next. `advice` says what to do about it, or is null. */
+export function deathNews({ notes, times, cut }, advice = null) {
     return [
         times > 1 ? `You died ${times} times in a row, and are back:` : 'You died, and are back:',
         ...notes.map(note => `- ${note}`),
         cut?.objective ? `The job it cut short: ${cut.objective}` : null,
-        'What you carried was dropped where you died, unless this world keeps it. Look at your health, what you have now and the time of day, then decide what comes next.',
+        advice || LOOK,
+        'Decide what comes next.',
     ].filter(Boolean).join('\n');
 }
