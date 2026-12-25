@@ -118,3 +118,21 @@ test('a card\'s restart button says what waits for it', () => {
     assert.equal(button.title, 'Restart');
     assert.equal(button.classList.contains('waiting'), false);
 });
+
+test('a profile field sent back untouched is what it was, and false typed in one is no text', () => {
+    const profile = { name: 'andy', embedding: false, model: 'one', cooldown: 5, code_model: { api: 'x', model: 'y' } };
+    const fields = [{ key: 'embedding', type: 'model' }, { key: 'code_model', type: 'model' }, { key: 'vision_model', type: 'model' }, { key: 'cooldown', type: 'number' }];
+    const inputs = Object.fromEntries(fields.map(({ key }) => ['profile-' + key, { value: '' }]));
+    const scope = { originalSettings: { profile }, PROFILE_FIELDS: fields, PROFILE_PROMPTS: [], profileDefaults: {}, byId: id => inputs[id] ?? null,
+        asText: value => (value === undefined || value === null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value)) };
+    const { readProfileForm } = pageFunctions(html, ['readProfileForm'], scope);
+    for (const { key } of fields) inputs['profile-' + key].value = scope.asText(profile[key]);
+    assert.deepEqual(readProfileForm(), profile);
+    inputs['profile-embedding'].value = 'openai';
+    inputs['profile-vision_model'].value = 'two';
+    inputs['profile-code_model'].value = '';
+    assert.deepEqual(readProfileForm(), { name: 'andy', embedding: 'openai', model: 'one', cooldown: 5, vision_model: 'two' });
+    profile.embedding = 'openai';
+    inputs['profile-embedding'].value = 'false';
+    assert.equal(readProfileForm().embedding, false);
+});

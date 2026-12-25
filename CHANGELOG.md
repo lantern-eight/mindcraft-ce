@@ -27,6 +27,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **A profile with no embedding model keeps none when its settings are applied.** The page sent `false` back as text, which
+  had the bot ask its chat provider for embeddings.
 - **"Follow me" goes on after an interruption.** A model on native tools that gave no number of seconds got a follow that
   ended for good when anything cut in on it, such as picking up an item. Whatever such a call leaves out is now the
   parameter's default, as in a typed command.

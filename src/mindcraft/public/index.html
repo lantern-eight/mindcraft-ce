@@ -2596,7 +2596,9 @@
                 const input = byId('profile-' + f.key);
                 if (f.locked || !input) continue;
                 const text = input.value.trim();
+                if (text === asText(profile[f.key]).trim()) continue; // untouched: it stays what it was, which is not always text
                 if (text === '') { delete profile[f.key]; continue; }
+                if (text === 'false') { profile[f.key] = false; continue; } // embedding: none
                 if (f.type === 'number') profile[f.key] = Number(text);
                 else if (text.startsWith('{')) { try { profile[f.key] = JSON.parse(text); } catch { profile[f.key] = text; } }
                 else profile[f.key] = text;
