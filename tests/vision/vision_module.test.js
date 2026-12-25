@@ -9,14 +9,18 @@ import { executeCommand, getCommand, getCommandDocs, getCommands, isAction } fro
 import { vision } from '../../src/agent/vision/index.js';
 import { visionOf } from '../../src/agent/vision/points.js';
 import { VisionInterpreter } from '../../src/agent/vision/vision_interpreter.js';
+import { visionSettings } from '../../src/agent/vision/vision_settings.js';
 
 const LOOKS = ['!lookAtPlayer', '!lookAtPosition'];
 const ON = { allow_vision: true, fair_play: 'off' };
 
+/** How the action runner ends an action that gave this result. */
+const ended = result => ({ ...result, message: result.text, interrupted: false });
+
 /** An agent whose bot has yet to spawn: `spawn(agent)` puts it in the world. */
 const agentAtLogin = (profile = {}) => ({
     name: 'Andy', bot: new EventEmitter(), prompter: { profile }, blocked_actions: [],
-    actions: { runAction: async (_label, fn) => { await fn(); } },
+    actions: { runAction: async (_label, fn) => ended(await fn()) },
 });
 const spawn = agent => {
     agent.bot.entity = { position: { x: 0, y: 64, z: 0 } };
@@ -50,6 +54,14 @@ test('vision is on with allow_vision, unless fair play limits what the bot sees'
     assert.equal(on({ allow_vision: true, fair_play: 'custom', fair_play_custom: { sight: 'all' } }), true, 'sight all holds nothing back');
     assert.equal(on({ allow_vision: true, fair_play: 'custom', fair_play_custom: { fov_degrees: 360 } }), false);
     assert.equal(on({ allow_vision: true, fair_play: 'nonsense' }), false);
+});
+
+test('the module and native vision\'s tools read allow_vision the same way', () => {
+    for (const allow_vision of [true, 'true', 1, false, 0, '', null, undefined]) {
+        const config = { allow_vision, native_vision: true, fair_play: 'off' };
+        assert.equal(vision.enabled(config, {}), visionSettings({}, config).nativeVision, String(allow_vision));
+        assert.equal(vision.enabled(config, {}), Boolean(allow_vision));
+    }
 });
 
 test('an agent without vision has no camera and no look commands', async () => {
@@ -90,10 +102,40 @@ test('with vision the look commands are the agent\'s from the start, and the cam
     assert.equal(made.length, 1, 'one camera for the agent\'s whole life, not one a respawn');
 });
 
+test('the camera waits until the agent has got the bot out of water it spawned in', async t => {
+    const agent = agentAtLogin();
+    let out;
+    agent.spawnSettled = new Promise(resolve => { out = resolve; });
+    const { made, interpreter } = standIn();
+    runAlone(vision, agent, { config: ON, interpreter });
+    t.after(() => kernelOf(agent)?.dispose());
+    spawn(agent);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(made.length, 0, 'loading what it draws with would hold the bot under');
+    assert.equal(visionOf(agent), null);
+    out();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(visionOf(agent), made[0]);
+});
+
+test('taken off the agent while the camera waits, none is made', async () => {
+    const agent = agentAtLogin();
+    let out;
+    agent.spawnSettled = new Promise(resolve => { out = resolve; });
+    const { made, interpreter } = standIn();
+    runAlone(vision, agent, { config: ON, interpreter });
+    spawn(agent);
+    kernelOf(agent).remove('vision');
+    out();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(made.length, 0);
+    kernelOf(agent).dispose();
+});
+
 test('the look commands run as actions, through the agent\'s interpreter', async t => {
     const agent = agentAtLogin();
     const labels = [];
-    agent.actions.runAction = async (label, fn) => { labels.push(label); await fn(); };
+    agent.actions.runAction = async (label, fn) => { labels.push(label); return ended(await fn()); };
     runAlone(vision, agent, { config: ON, ...standIn() });
     t.after(() => kernelOf(agent)?.dispose());
     spawn(agent);

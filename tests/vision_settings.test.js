@@ -15,6 +15,16 @@ test('vision settings use global defaults and allow per-bot overrides including 
     assert.equal(visionSettings({native_vision:true}, {allow_vision:false}).nativeVision, false);
 });
 
+test('vision settings check every limit once, for the camera and model requests', () => {
+    const high = visionSettings({max_context_images:20, vision_image_width:4000, vision_image_height:4000, vision_image_quality:150, max_context_building_inspections:7}, {});
+    assert.deepEqual([high.maxContextImages, high.width, high.height, high.quality, high.maxContextBuildingInspections], [8, 1600, 1024, 100, 7]);
+    const low = visionSettings({max_context_images:-1, vision_image_width:10, vision_image_height:10, vision_image_quality:0}, {});
+    assert.deepEqual([low.maxContextImages, low.width, low.height, low.quality], [0, 128, 128, 1]);
+    const invalid = visionSettings({max_context_images:2.5, vision_image_width:'wide', vision_image_quality:NaN, max_context_building_inspections:21}, {max_context_building_inspections:5});
+    assert.deepEqual([invalid.maxContextImages, invalid.width, invalid.quality, invalid.maxContextBuildingInspections], [4, 800, 85, 2]);
+    assert.equal(visionSettings({}, {max_context_building_inspections:0}).maxContextBuildingInspections, 0);
+});
+
 test('native vision is off while fair play limits sight: its camera draws dark places lit', () => {
     const on = {allow_vision:true, native_vision:true};
     assert.equal(visionSettings({}, {...on, fair_play:'strict'}).nativeVision, false);
@@ -24,39 +34,4 @@ test('native vision is off while fair play limits sight: its camera draws dark p
     assert.equal(visionSettings({}, {...on, fair_play:'custom', fair_play_custom:{fov_degrees:360}}).nativeVision, false);
     assert.equal(visionSettings({}, {...on, fair_play:'nonsense'}).nativeVision, false);
     assert.equal(visionSettings({}, {...on, fair_play:'strict', building_tools:true}).buildingTools, true, 'building tools are not the camera');
-});
-
-test('the vision module, and with it the older camera\'s commands, is off while fair play limits sight', async () => {
-    const { vision } = await import('../src/agent/vision/index.js');
-    const { kernelOf, runAlone } = await import('../src/agent/framework/index.js');
-    const { getCommand, getCommandDocs } = await import('../src/agent/commands/index.js');
-    const on = (config, profile = {}) => vision.enabled(config, profile);
-    assert.equal(on({ allow_vision: false, fair_play: 'off' }), false, 'off unless allow_vision');
-    assert.equal(on({ allow_vision: true, fair_play: 'off' }), true);
-    assert.equal(on({ allow_vision: true, fair_play: 'strict' }), false);
-    assert.equal(on({ allow_vision: true, fair_play: 'strict' }, { fair_play: 'off' }), true, 'a profile turning fair play off');
-    assert.equal(on({ allow_vision: true, fair_play: 'off' }, { fair_play: 'strict' }), false, 'a profile turning it on');
-    assert.equal(on({ allow_vision: true, fair_play: 'custom', fair_play_custom: { sight: 'all' } }), true, 'sight all holds nothing back');
-
-    const agent = () => ({ prompter: { profile: {} }, blocked_actions: [] });
-    const fair = agent();
-    assert.equal(runAlone(vision, fair, { config: { allow_vision: true, fair_play: 'strict' } }), null);
-    assert.equal(getCommand('!lookAtPlayer', fair), undefined);
-    assert.doesNotMatch(getCommandDocs(fair), /lookAtPlayer|lookAtPosition/);
-    const free = agent();
-    runAlone(vision, free, { config: { allow_vision: true, fair_play: 'off' } });
-    assert.ok(getCommand('!lookAtPlayer', free));
-    assert.match(getCommandDocs(free), /lookAtPosition/);
-    kernelOf(fair)?.dispose();
-    kernelOf(free).dispose();
-});
-
-test('vision settings check every limit once, for the camera and model requests', () => {
-    const high = visionSettings({max_context_images:20, vision_image_width:4000, vision_image_height:4000, vision_image_quality:150, max_context_building_inspections:7}, {});
-    assert.deepEqual([high.maxContextImages, high.width, high.height, high.quality, high.maxContextBuildingInspections], [8, 1600, 1024, 100, 7]);
-    const low = visionSettings({max_context_images:-1, vision_image_width:10, vision_image_height:10, vision_image_quality:0}, {});
-    assert.deepEqual([low.maxContextImages, low.width, low.height, low.quality], [0, 128, 128, 1]);
-    const invalid = visionSettings({max_context_images:2.5, vision_image_width:'wide', vision_image_quality:NaN, max_context_building_inspections:21}, {max_context_building_inspections:5});
-    assert.deepEqual([invalid.maxContextImages, invalid.width, invalid.quality, invalid.maxContextBuildingInspections], [4, 800, 85, 2]);
-    assert.equal(visionSettings({}, {max_context_building_inspections:0}).maxContextBuildingInspections, 0);
 });

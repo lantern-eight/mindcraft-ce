@@ -166,6 +166,34 @@ try {
         return { text: result.text.trim() };
     });
 
+    await step('told to hit a pig behind it once, the bot turns and hits it, and swings at nothing where a pig no longer is', async () => {
+        const told = {};
+        for (const stays of [true, false]) {
+            await reset();
+            await cmd('fill 8 62 8 8 63 8 air'); // a hole under the floor, out of view from everywhere
+            await stage.summonStill('pig', 0.5, 70, 3);
+            await waitFor(() => raw('pig').length === 1, 5000);
+            const [pig] = raw('pig');
+            await bot.look(SOUTH, -0.2, true);
+            await waitFor(() => knowsMob('pig'), 5000, () => 'the pig was never seen');
+            await bot.look(NORTH, 0, true);
+            const known = world.getNearbyEntities(bot, 24).find(e => e.name === 'pig');
+            assert.ok(known && known !== pig, 'known by where it was last seen');
+            if (!stays) await cmd('tp @e[type=pig] 8.5 62 8.5');
+            let hurt = 0;
+            const onHurt = entity => { if (entity.id === pig.id) hurt++; };
+            bot.on('entityHurt', onHurt);
+            try {
+                const result = await act('test:hit', () => skills.attackEntity(bot, known, false));
+                await delay(700);
+                told[stays ? 'stayed' : 'left'] = result.text.trim();
+                assert.equal(hurt, stays ? 1 : 0, result.text);
+                if (!stays) assert.match(result.text, /Lost sight of pig before it could be hit/);
+            } finally { bot.off('entityHurt', onHurt); }
+        }
+        return told;
+    });
+
     await step('a search with nothing in view looks round first, and finds the log behind the bot', async () => {
         await reset();
         // Somewhere the bot has not looked round from lately: the scenes before turned it every way at the middle.

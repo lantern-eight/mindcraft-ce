@@ -44,7 +44,8 @@ Some commands belong to a feature and are there only while its setting is on. Th
 `!area_composition`, `!bridgeSpan`, `!mapRecall`) need the
 [Cartography](cartography.md) service, and the building and block-state tools
 need [building tools](block-state-tools.md) enabled. `!recall`, `!places` and
-`!namePlace` need [world memory](world-memory.md), and `!tendField`, `!explore`,
+`!namePlace` need [world memory](world-memory.md), `!lookAtPlayer` and
+`!lookAtPosition` need `allow_vision`, and `!tendField`, `!explore`,
 `!goToXZ` and the like need [farming](farming.md), [exploring](explore.md) and
 [trips](trips.md): each feature's page lists its own. `!help` only shows what
 this bot can actually use.

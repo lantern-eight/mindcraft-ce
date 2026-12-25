@@ -6,7 +6,7 @@ brings a change this fork already has, and goes in cleanly. Each pull request sa
 
 How a fix is made and offered is in [AGENTS.md](../AGENTS.md), "Fixes to Inherited Code".
 
-*On Mindcraft-CE's `develop` through `d47d7429`.* A line is removed once its fix is merged
+*On Mindcraft-CE's `develop` through `3870f98f`.* A line is removed once its fix is merged
 upstream. A fix that is declined stays on `main`, and its line says so.
 
 ## Mindcraft-CE

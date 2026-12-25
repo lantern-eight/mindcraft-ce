@@ -35,6 +35,9 @@ test('each of the fork\'s modules is off until its setting turns it on, and Mind
     for (const key of ['world_memory', 'chest_sorting', 'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips'])
         assert.deepEqual(on({ ...ALL_OFF, [key]: true }), inOrder([...always, key]));
     assert.deepEqual(on({ ...ALL_OFF, fair_play: 'strict' }), inOrder([...always, 'fair_play']));
+    // The camera draws dark places lit, so fair play's limit on sight turns it off.
+    assert.deepEqual(on({ ...ALL_OFF, allow_vision: true }), inOrder([...always, 'vision']));
+    assert.deepEqual(on({ ...ALL_OFF, allow_vision: true, fair_play: 'strict' }), inOrder([...always, 'fair_play']));
     // Training traces record unless capture is turned off, as settings.js has it; with no training block, nothing.
     assert.deepEqual(on({ ...ALL_OFF, training: { capture: true } }), inOrder([...always, 'training']));
     assert.deepEqual(on({ ...ALL_OFF, training: {} }), inOrder([...always, 'training']));

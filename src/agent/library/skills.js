@@ -1881,21 +1881,48 @@ export async function attackEntity(bot, entity, kill=true) {
     let pos = entity.position;
     await equipHighestAttack(bot);
 
+    // The mob as the bot knows it now, by id: a provider may hand out a stand-in for one out of view, which stays
+    // where the mob was last seen.
+    const asKnown = () => world.getNearbyEntities(bot, attackRange(bot)).find(e => e.id === entity.id);
+    // Whether the bot knows of the mob (null when it doesn't), and if so whether it is the live mob in view
+    // (true) or a stand-in for one that just slipped out of view (false).
+    const inView = () => {
+        const known = asKnown();
+        return known === undefined ? null : known === bot.entities[entity.id];
+    };
+
     if (!kill) {
+        const known = asKnown();
+        const from_record = known !== undefined && (known !== entity || !inView());
+        const last_seen = headPoint(known ?? entity);
         if (!withinAttackReach(bot, entity)) {
             console.log('moving to mob...');
             await goToPosition(bot, pos.x, pos.y, pos.z);
             if (bot.interrupt_code) return false;
-            // Judged by the reach, not by how the walk ended: the mob moves too, nearer or away. A swing from out of
-            // reach does nothing.
-            if (!withinAttackReach(bot, entity)) {
-                log(bot, `Could not get close enough to the ${entity.name} to hit it.`);
+        }
+        let mob = entity;
+        if (from_record) {
+            // The bot knows only where the mob was. It looks there, and hits the mob itself once that is in view.
+            if (!inView()) {
+                const now = asKnown();
+                await bot.lookAt(now ? headPoint(now) : last_seen, true);
+                if (bot.interrupt_code) return false;
+            }
+            if (!inView()) {
+                log(bot, `Lost sight of ${entity.username || entity.name} before it could be hit.`);
                 return false;
             }
+            mob = asKnown();
+        }
+        // Judged by the reach, not by how the walk ended: the mob moves too, nearer or away. A swing from out of
+        // reach does nothing.
+        if (!withinAttackReach(bot, mob)) {
+            log(bot, `Could not get close enough to the ${entity.name} to hit it.`);
+            return false;
         }
         console.log('attacking mob...');
-        await faceBeforeHit(bot, entity);
-        await bot.attack(entity);
+        await faceBeforeHit(bot, mob);
+        await bot.attack(mob);
         return true;
     }
 
@@ -1947,14 +1974,6 @@ export async function attackEntity(bot, entity, kill=true) {
         await equipHighestAttack(bot);
     }
 
-    // Whether the bot knows of the mob (null when it doesn't), and if so whether it is the live mob in view
-    // (true) or a stand-in for one that just slipped out of view (false). By id: a provider may hand out a
-    // stand-in.
-    const asKnown = () => world.getNearbyEntities(bot, attackRange(bot)).find(e => e.id === entity.id);
-    const inView = () => {
-        const known = asKnown();
-        return known === undefined ? null : known === bot.entities[entity.id];
-    };
     let seen = inView() === true;
     // A fallen mob lies there about a second before the server takes it away. The bot saw it die if it had it in view at
     // any moment of that, wherever it was looking at either end.
@@ -3884,8 +3903,7 @@ export function startDoorInterval(bot) {
     const doorCheckInterval = setInterval(() => {
         if (bot.interrupt_code) return;
         const now = Date.now();
-        // A walk that stands to click a gate, dig or place is at work, not stuck: turning round to shut the gate behind
-        // it takes a paced head a second or more, and this opened that gate again.
+        // A walk that stands to dig, place or click a gate is at work, not stuck, however long it takes.
         const at_work = bot.pathfinder?.isBuilding?.() || bot.pathfinder?.isMining?.();
         if (at_work || bot.entity.position.distanceTo(prev_pos) >= 0.1) {
             stuck_time = 0;
@@ -5908,7 +5926,8 @@ export async function goToSurface(bot) {
             spot = out;
             pit = true;
         }
-        // the same place again after a try that got no higher, or no higher for two tries: the way there is not getting anywhere
+        // the same place again after a try that got no higher, or no higher for two tries: the way there is not getting
+        // anywhere
         if ((stalled && last_spot?.equals(spot)) || stalled >= 2) {
             log(bot, `Could not reach the surface at ${spot}.`);
             return false;

@@ -9,6 +9,30 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-25
+
+In step with Mindcraft-CE through its commit `3870f98f`, which this release is built on. Most of what came in was this
+fork's own, taken there since 3.2.0, and its vision module is the one both use now. A goal that was ended stays ended
+after a crash, a look that failed is told to the model as failed, and a bot told to hit a mob that has left says so.
+
+### Changed
+
+- **The camera is made once the bot is out of water it spawned in,** since loading what it draws with holds everything
+  else up for a moment.
+- **A look that failed is told to a model on native tools as failed,** with why, where it read as a look that worked.
+  A camera that stops working a moment after it started is let go too, and the look commands say so.
+- **A text model's example chats show no `!newAction` while code writing is off.** The bot's log says once which examples
+  were left out, and for which command.
+
+### Fixed
+
+- **A goal that was ended stays ended after a crash.** What "stop", `!endGoal`, `!stfu`, `!goal` or `!clearChat` changed
+  was not saved until the bot next said or did something, so a bot that crashed before then went back to how it was.
+- **Told to hit a mob that has left, the bot says that it lost sight of it.** For a mob behind the bot, which it knows
+  only by where it saw it, it said it couldn't get close enough, standing right there. It now turns to the spot, and
+  hits the mob if it is there.
+- **The default examples call commands that exist.** One showed `!collectBlock` and `!craftItem`, which no bot has.
+
 ## [3.3.0] - 2026-12-24
 
 A release of fixes. The bot falls and gets stuck less: it keeps to its way while it plans a new one, looks at the ground
@@ -4428,7 +4452,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.3.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.4.0...HEAD
+[3.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.0.0...v3.1.0

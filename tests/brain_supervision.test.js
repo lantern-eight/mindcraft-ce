@@ -10,9 +10,8 @@ import {Goals} from '../src/agent/goals/goals.js';
 import {getCommand} from '../src/agent/commands/index.js';
 import {setSettings} from '../src/agent/settings.js';
 import {ActionManager} from '../src/agent/action_manager.js';
-import {SelfPrompter} from '../src/agent/self_prompter.js';
-import {SELF_PROMPTER} from '../src/agent/self_prompting/points.js';
-import {answer} from './helpers/slots.js';
+import {kernelOf,runAlone} from '../src/agent/framework/index.js';
+import {selfPrompting} from '../src/agent/self_prompting/index.js';
 import {Replay} from '../src/models/replay.js';
 import {writeFileSync} from 'node:fs';
 
@@ -89,17 +88,26 @@ test('nothing that was stopped starts again by itself: a follow to pick up when 
         if(way!=='a new job') assert.deepEqual(said.map(s=>s[1]),['Stopped.']);
     }
 });
-test('a plain stop ends a goal the bot prompts itself with, active or paused',async t=>{
-    for(const pause of [false,true]) {
+test('a plain stop ends a goal the bot prompts itself with, active or waiting',async t=>{
+    for(const waits of [false,true]) {
         const {system,agent,counts}=setup(t);agent.prompter.use_brain=false;
         agent.prompter.promptTools=()=>new Promise(()=>{});
         agent.handleMessage=(source,message,max,onResult)=>system.handleMessage(source,message,()=>false,8,onResult);
-        const goal=new SelfPrompter(agent);answer(agent,SELF_PROMPTER,goal);goal.handleUserPromptedCmd=()=>{};
-        if(pause) goal.setPromptPaused('build a house');else goal.start('build a house');
-        await settle();
+        const goal=runAlone(selfPrompting,agent);t.after(()=>kernelOf(agent)?.dispose());
+        if(waits) goal.setPromptPaused('build a house');else goal.start('build a house');
+        await settle();assert.equal(goal.isStopped(),false);
+        // What a restart would find: the goal as it is when the history is saved.
+        const saved=[];agent.history.save=()=>{saved.push({goalStopped:goal.isStopped(),halted:counts().stops});return Promise.resolve();};
         await system.handleMessage('Player','stop');
         assert.equal(goal.isStopped(),true);assert.equal(counts().stops,1);
+        assert.deepEqual(saved,[{goalStopped:true,halted:0}],'saved as ended, before the halt, which can take a while');
     }
+});
+test('a stop that cannot be saved still halts the bot and is answered',async t=>{
+    const {system,agent,said,counts}=setup(t);t.mock.method(console,'warn',()=>{});
+    agent.history.save=()=>Promise.reject(new Error('disk full'));
+    await system.handleMessage('Player','stop');
+    assert.equal(counts().stops,1);assert.deepEqual(said.map(s=>s[1]),['Stopped.']);
 });
 test('after the Brain stops a task, a note does not bring back an older one, and the next starts without the old notes',async t=>{
     const {system}=setup(t);const started=[];let finish;

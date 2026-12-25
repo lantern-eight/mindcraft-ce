@@ -1,9 +1,9 @@
 import { readFileSync, mkdirSync, writeFileSync} from 'fs';
 import { Examples } from '../utils/examples.js';
-import { getCommandDocs } from '../agent/commands/index.js';
+import { commandExists, containsCommand, getCommandDocs, isCommandHidden } from '../agent/commands/index.js';
 import { SkillLibrary } from "../agent/library/skill_library.js";
 import { stringifyTurns } from '../utils/text.js';
-import { getCommand, containsCommand, commandExists } from '../agent/commands/index.js';
+import { getCommand } from '../agent/commands/index.js';
 import settings from '../agent/settings.js';
 import { visionSettings } from '../agent/vision/vision_settings.js';
 import { promises as fs } from 'fs';
@@ -13,7 +13,7 @@ import { selectAPI, createModel } from './_model_map.js';
 import { prepareToolTurns, sendPreparedToolRequest, supportsNativeTools, compactBuildingInspections } from './_tool_request.js';
 import { callModel } from './model_call.js';
 import { Facts } from '../utils/facts.js';
-import { getToolDefinitions } from '../agent/commands/tool_registry.js';
+import { getToolDefinitions, needsGeneratedCode } from '../agent/commands/tool_registry.js';
 import { responseFormatSchema } from './_response_format.js';
 import { narrationInstructions, narrationConfig } from '../agent/narration.js';
 import { UsageMeter } from './usage.js';
@@ -293,14 +293,19 @@ export class Prompter {
         return this.profile.modes;
     }
 
+    /** The first command an example chat shows that the agent can't use, or null: the example would teach the model to call it. */
+    missingCommand(example) {
+        for (const turn of example ?? []) {
+            const command = turn?.role === 'assistant' && typeof turn.content === 'string' ? containsCommand(turn.content) : null;
+            if (command && (!commandExists(command, this.agent) || isCommandHidden(this.agent, command) || needsGeneratedCode(command)))
+                return command;
+        }
+        return null;
+    }
+
     async initExamples() {
         try {
-            // An example whose reply uses a command the agent hasn't got (blocked, withheld, or a module's that is
-            // off, like vision's look commands) would teach the model to call it: it is left out. Asked each
-            // time, as modules add and take commands while the agent runs.
-            const ownCommandsOnly = example => example.every(turn => turn.role !== 'assistant' || typeof turn.content !== 'string'
-                || !containsCommand(turn.content) || commandExists(containsCommand(turn.content), this.agent));
-            this.convo_examples = new Examples(this.embedding_model, settings.num_examples, ownCommandsOnly);
+            this.convo_examples = new Examples(this.embedding_model, settings.num_examples, example => this.missingCommand(example));
             this.coding_examples = new Examples(this.embedding_model, settings.num_examples);
             
             // Wait for both examples to load before proceeding
@@ -528,7 +533,8 @@ export class Prompter {
             ? (vision.buildingTools ? compactBuildingInspections(structuredClone(messages), 0, {summaries:true}) : messages)
             : messages;
         await this._saveLog(prompt, loggedMessages, JSON.stringify({ text, calls }), 'tools');
-        return reasoning == null ? [withoutThinking(text), calls] : [withoutThinking(text), calls, reasoning];
+        const answer = withoutThinking(text);
+        return reasoning == null ? [answer, calls] : [answer, calls, reasoning];
     }
 
     async promptTools(messages, tools) {

@@ -31,7 +31,7 @@ import training from './training/index.js';
 export const MODULES = Object.freeze([
     // Mindcraft-CE's goal (!goal): the agent prompts itself toward it while idle.
     selfPrompting,
-    // Mindcraft-CE's camera, with allow_vision, while fair play does not limit sight.
+    // Mindcraft-CE's camera (`allow_vision`), while fair play does not limit sight.
     vision,
     // Mindcraft-CE's reflexes on the physics tick, and its record of what the hand is busy with.
     tickReflexes,

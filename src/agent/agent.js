@@ -161,10 +161,12 @@ export class Agent {
                 return { recovered: false, error };
             });
         });
+        // Settles once the bot has spawned and is out of the water: what holds everything up waits for it (the camera).
+        this.spawnSettled = new Promise(resolve => { this.bot.once('spawn', () => resolve(spawnRecovery)); });
         this.bot.once('spawn', async () => {
             try {
                 clearTimeout(spawnTimeout);
-                await spawnRecovery;
+                await this.spawnSettled;
                 // From here on the session's history is worth saving if the connection drops.
                 this.spawned = true;
                 addBrowserViewer(this.bot, count_id);
@@ -474,8 +476,11 @@ export class Agent {
 
                 if (execute_res)
                     await this.history.add('system', readByModel(this, execute_res));
-                else
+                else {
+                    // One with nothing to report can have changed what is saved all the same: !stfu ends the goal.
+                    fireAndForget(() => this.history.save(), 'Failed to save history');
                     break;
+                }
             }
             else { // conversation response
                 await this.history.add(this.name, res);
@@ -525,7 +530,15 @@ export class Agent {
                 ? message : `!newAction(${JSON.stringify(typeof message === 'string' ? message : '')})`;
             await this.history.add(source, text);
         }
-        const result = await perform();
+        let result;
+        try {
+            result = await perform();
+        } finally {
+            // The command can have changed what is saved: a goal set or ended, the work stopped, the chat cleared. A bot
+            // that crashed before its next save would go back to how it was. Before the spawn there is nothing to save
+            // yet: what was saved last time is still to be taken up, and would be written over.
+            if (this.spawned) fireAndForget(() => this.history.save(), 'Failed to save history');
+        }
         if (result)
             fireAndForget(() => this.routeResponse(source, result), 'Error routing response');
         return result;

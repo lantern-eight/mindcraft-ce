@@ -2,8 +2,8 @@
 
 Every feature this fork adds is a **module**: a folder under `src/agent/` with a manifest. So are three parts
 every agent came with, which stock code reaches only through points: the goal (`self_prompting`), the camera
-(`vision`) and the reflexes on the physics tick (`tick_reflexes`). Mindcraft-CE has the same framework, with the goal,
-world memory and fair play as its modules; the points and modules beyond those are this fork's. An agent sets its modules up through a
+(`vision`) and the reflexes on the physics tick (`tick_reflexes`). Mindcraft-CE has the same framework, with the goal, the
+camera, world memory and fair play as its modules; the points and modules beyond those are this fork's. An agent sets its modules up through a
 **kernel**, which also tells them when the moments of the bot's life come and undoes what they attached. This
 page is the contract between the two.
 
@@ -274,7 +274,7 @@ ctx.register(MODES, { name: 'tidying', description: 'Tidies when idle.', interru
 
 | Registry | Where | An entry's options |
 |---|---|---|
-| `COMMANDS` | `src/agent/commands/points.js` | `action: true` for a command that makes the bot do something (`asAction`, `src/agent/action/as_action.js`, makes its `perform` one of the bot's actions). `replace: true` to take a name over from the command that has it. `withhold: true` takes the command of that name away from the agent (only its `name` is read); any number of modules may withhold one name, and a withhold wins over a command added over it |
+| `COMMANDS` | `src/agent/commands/points.js` | `action: true` for a command that makes the bot do something (`asAction`, `src/agent/action/as_action.js`, makes its `perform` one of the bot's actions, with a `timeout` in minutes if it should have one). `replace: true` to take a name over from the command that has it. `withhold: true` takes the command of that name away from the agent (only its `name` is read); any number of modules may withhold one name, and a withhold wins over a command added over it |
 | `MODES` | `src/agent/tick/points.js` | `before` or `after` names the mode it goes next to; the list's order is the modes' priority, tried from the top at every tick. `replace: true` to take a name over from the mode that has it, and its place when none is given |
 
 - **A module's entries are its own.** They leave the list when the module is taken off the agent, and what one
@@ -345,7 +345,7 @@ THE LIFE: the bot's own moments
 | `src/agent/points.js` | The slot `SAVED_PLACES`: where the places saved by name are kept (`!rememberHere`, the bot's last death), asked by the commands, the history and the agent system. World memory answers; with no answer, the agent's own bank |
 | `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER`: what runs the code the model writes, with Mindcraft-CE's `compile()` contract |
 | `src/agent/commands/points.js` | The registry `COMMANDS` |
-| `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, which native vision's tools ask for |
+| `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, asked by the look commands and native vision's tools |
 | `src/agent/self_prompting/points.js` | The slot `SELF_PROMPTER`: the agent's own goal (`!goal`), asked by the turn, the conversations and the history |
 | `src/agent/tick/points.js` | The registry `MODES`; slots `COMBAT_TAKEN`, which parts of Mindcraft-CE's combat decision a module answers itself, `SHIELD_BEARER`, whether a module raises the bot's shield, so the tick reflexes' arrow watch stands aside, and `EDGE_HOLDER`, whether one holds the bot at an edge, so their edge guard does |
 | `src/agent/topography/points.js` | The slot `MAP_SOURCE`: where the map's chunks come from when the ones the server sent may not be sent on, under rules of sight, or can't be read, on Bedrock. World memory answers; with no answer the map is sent nothing then |
