@@ -47,3 +47,18 @@ test('a spot of the world is found on the canvas, and a layer added to the map i
     assert.deepEqual(drawn.find(([name]) => name === 'route'), ['route', 'Andy', [170, 170], 1]);
     assert.ok(order.indexOf('route') > order.indexOf('lineTo') && order.indexOf('route') < order.indexOf('fillText'));
 });
+
+test('a picture that was lost with the connection is asked for again, and the one there is stays', () => {
+    const answers = [], said = [], scope = { window: {}, mapAsked: {}, mapPictures: {}, ASK_MS: 1, mapMessage: (_n, text) => said.push(text), mapNote: () => '', readPicture: picture => picture, drawMap() {}, agentEl: () => null,
+        socket: { timeout: () => ({ emit: (...args) => answers.push(args.at(-1)) }) } };
+    const { loadMap } = pageFunctions(pageText('panels_map.js'), ['loadMap'], scope);
+    loadMap('Andy');
+    loadMap('Andy');
+    assert.equal(answers.length, 1, 'one at a time');
+    answers[0](null, { result: { seen: 1 } });
+    loadMap('Andy');
+    answers[1](new Error('timed out'));
+    assert.deepEqual([said, scope.mapPictures.Andy], [[], { seen: 1 }]);
+    loadMap('Andy');
+    assert.equal(answers.length, 3);
+});

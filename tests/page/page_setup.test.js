@@ -140,3 +140,15 @@ test('what a test came to is said in words: fit to play, only talking, or not wo
     assert.match(testedHTML({ ...result, answered: false, tool: null, error: 'No key.' }), /tested bad/);
     assert.match(text(testedHTML({ ...result, tool: null })), /use_function_calling to false/);
 });
+
+test('the Test button comes back when the connection is lost while it waits', () => {
+    let answer;
+    const box = {}, button = {};
+    const { testModels } = panels(['testModels'], { byId: () => box, readForm: () => ({}), readProfileForm: () => ({}), TEST_MS: 1,
+        socket: { timeout: () => ({ emit: (_event, _settings, then) => { answer = then; } }) }, testedHTML: () => '' }, 'panels_setup.js');
+    testModels('agent', button);
+    assert.equal(button.disabled, true);
+    answer(new Error('timed out'));
+    assert.equal(button.disabled, false);
+    assert.match(box.innerHTML, /No answer/);
+});
