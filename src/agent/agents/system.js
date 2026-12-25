@@ -56,13 +56,14 @@ export class AgentSystem {
         this.failedJobs=new FailedJobs(agent,near);
         this.deaths=new Deaths(what=>{this.wakeAfterDeath(what).catch(error=>console.warn('After a death:',error.message));},{now});
     }
-    cancelTask() {
+    /** Ends the work in hand. `outcome`: what the job that ends is told as, `stopped` or `died`. */
+    cancelTask(outcome='stopped') {
         // What was stopped: the directive, or the conversation the Task was having.
         const what=this.currentDirective?.objective??(this.task?.is_running?'conversation':null);
         if(what) this.events.tell('interrupt',{what});
         this.generation++;this.task.cancelTask();this.queue.clear();clearTimeout(this.wakeTimer);this.wakeTimer=null;
         this.agent.prompter?.cancelPending?.();this.pendingWake=null;
-        if(this.currentDirective) this.lastDirective={...this.currentDirective,outcome:'stopped'};
+        if(this.currentDirective) this.lastDirective={...this.currentDirective,outcome};
         this.setDirective(null);
     }
     /** A player has stopped the work: it ends, and stays stopped until someone asks for something. */
@@ -72,8 +73,7 @@ export class AgentSystem {
         const {currentDirective,task}=this;
         const answering=task?.is_running&&!['system',this.agent.name].includes(task.source);
         const cut=currentDirective??(answering?{source:task.source}:null);
-        this.cancelTask();
-        if(currentDirective) this.lastDirective.outcome='died';
+        this.cancelTask('died');
         this.deaths.died(cut);
     }
     async recordDeath(note) {this.deaths.note(note);await this.recordWorldEvent(note);}
@@ -136,7 +136,6 @@ export class AgentSystem {
             const supervision = message.startsWith(SUPERVISION), event = supervision && !message.startsWith(CHECK_IN);
             if (!supervision) {
                 this.retasks = 0;
-                if (source !== 'system') { this.held = false; this.goalChecks = 0; }
                 // A reply to an earlier request must not silence the current one.
                 if (this.lastSaid?.source === source) this.lastSaid = null;
             }
@@ -147,6 +146,8 @@ export class AgentSystem {
                 if(!named&&triage?.addressed<=1-this.agent.decisions.config.min_probability) return false;
                 if(triage?.intent==='stop'&&triage.addressed>=this.agent.decisions.config.min_probability) return await this.stopEverything(source);
             }
+            // Someone asks the bot for something, so what a stop held back may go on. Words meant for another do not.
+            if(!supervision&&source!=='system') {this.held=false;this.goalChecks=0;}
             if(!this.agent.prompter.use_brain) {
                 const runner=new TaskAgent(this.agent,undefined,{events:this.events});
                 this.task=runner;this.agent.taskAgent=runner;runner.source=source;
@@ -199,7 +200,7 @@ export class AgentSystem {
         }
         if(interrupted()||!decision) return false;
         if(decision.operations) {
-            let errorText='',terminal=false;
+            let errorText='',terminal=false,turnedDown=false;
             // What a Brain writes beside a wait goes to nobody. With no job under way that loses the answer to a
             // finished job, or leaves one it only said it would start ("I'll look around first"), and no event will
             // come. It is told so, once a turn. A job this same reply stops is no longer under way.
@@ -208,13 +209,15 @@ export class AgentSystem {
             for(const call of decision.operations) {
                 if(interrupted()) {this.toolResult(call,'Cancelled before execution.');continue;}
                 if(errorText) {this.toolResult(call,'NOT executed: an earlier supervision tool failed. Reassess its error first.');continue;}
-                let result;
+                let result,made=false;
                 try {
-                    result=await carryOut(this.agent,call,{by:'brain',stopped:()=>Boolean(interrupted()),perform:call=>this.apply(call,source,interrupted,steps)});
+                    result=await carryOut(this.agent,call,{by:'brain',stopped:()=>Boolean(interrupted()),perform:call=>{made=true;return this.apply(call,source,interrupted,steps);}});
                     if(result&&typeof result==='object') result=toolResultText(result); // from a module, in the call's place
                     // stopTask alone does not end the turn: a Brain that stops the work and then waits to be told it
                     // stopped has not yet given the job that takes its place.
-                    if(call.name==='wait'&&unheard&&(!this.currentDirective||named('stopTask'))) {
+                    // A call that something else answered in its place was not made: the Brain has that answer to go on from.
+                    if(!made) turnedDown=true;
+                    else if(call.name==='wait'&&unheard&&(!this.currentDirective||named('stopTask'))) {
                         told=true;result='No job is under way, so nothing will wake you, and what you wrote was not sent to the player.';
                     }
                     else if(['directTask','injectNote','say','wait'].includes(call.name)) terminal=true;
@@ -227,7 +230,7 @@ export class AgentSystem {
                 console.warn('Brain could not proceed:',errorText);
                 await this.say(source,"I couldn't work out how to do that. Could you give me a smaller next step?");
             }
-            if(!errorText&&!terminal&&!interrupted()) {
+            if(!errorText&&(!terminal||turnedDown)&&!interrupted()) {
                 if(steps+1<(settings.agent_max_steps??50))
                     return await this.assess(source,'Continue from these supervision-tool results. Assign concrete work, answer the player, or wait if no work remains.',interrupted,attempt,steps+1,told);
                 await this.say(source,"I'm having trouble finishing this. Could you give me a smaller next step?");
@@ -387,11 +390,18 @@ export class AgentSystem {
         missed.at=Infinity; // until it is known how this one went
         this.wake(missed.source,`The request that told you this failed, so here it is again. ${missed.message}`);
     }
+    // Whether the bot does what a command told it to, now or as soon as it is idle again (an endless follow). It is then at
+    // work with no job of the Brain's, and what a mode does of itself is not that.
+    commanded() {
+        const {actions}=this.agent;
+        return Boolean(actions?.resume_func)||(!this.agent.isIdle()&&!this.ownIdea());
+    }
+    ownIdea() {return Boolean(this.agent.actions?.currentActionLabel?.startsWith('mode:'));}
     // Work a usage limit cut short is taken up once there is room below the limit, by whoever was at it, unless a player
     // has stopped it meanwhile or something else is under way.
     resumeAfterLimit() {
         const {limited,agent}=this;
-        if(!limited||this.held||!this.deaths.alive||this.deaths.times||this.activeTask||this.wakeTimer||agent.prompting||agent.prompter.usage?.available?.()===false) return;
+        if(!limited||this.held||!this.deaths.alive||this.deaths.times||this.activeTask||this.commanded()||this.wakeTimer||agent.prompting||agent.prompter.usage?.available?.()===false) return;
         this.limited=null;
         const brain=agent.prompter.use_brain,job=limited.directive;
         const told=`The usage limit that paused you has lifted. ${job
@@ -402,11 +412,12 @@ export class AgentSystem {
     }
     // A goal is worked on through jobs. When none is under way and nothing else will bring one, the Brain is asked.
     watchGoals() {
-        const waiting=!this.held&&this.deaths.alive&&!this.deaths.times&&!this.activeTask&&!this.wakeTimer&&!this.agent.prompting
+        const waiting=!this.held&&this.deaths.alive&&!this.deaths.times&&!this.activeTask&&!this.commanded()&&!this.wakeTimer&&!this.agent.prompting
             &&this.brain.goals.active().length>0&&!convoManager.inConversation()&&this.agent.prompter.usage?.available?.()!==false;
         if(!waiting) {this.goalSince=null;return;}
         this.goalSince??=this.now();
         if(this.now()-this.goalSince<Math.min(GOAL_WAIT_MS*2**this.goalChecks,LONGEST_GOAL_WAIT_MS)) return;
+        if(!this.agent.isIdle()) return; // a mode is at something: as soon as it is done
         this.goalSince=null;this.goalChecks++;
         this.wake('system','No job is under way, and your goals are not done. Give the next job toward one with directTask, taking another way if the last one failed. If a goal is done, complete it; if it is no longer wanted, remove it.',{kind:'goals'});
     }

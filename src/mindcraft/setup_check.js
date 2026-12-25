@@ -74,7 +74,8 @@ export function modelsOf(settings, defaults = {}) {
             const { api, model, url } = selectAPI(typeof given === 'object' ? structuredClone(given) : String(given));
             return { role, setting, given, api, model, url };
         } catch (error) { return { role, setting, given, error: error.message }; }
-    });
+    // The bot goes on with its chat provider's embeddings when it can't read this one (src/models/prompter.js).
+    }).filter(({ role, error }) => !(error && role === 'embedding'));
 }
 
 /**

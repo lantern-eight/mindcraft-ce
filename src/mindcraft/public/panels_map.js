@@ -5,6 +5,7 @@
 /* global esc, pretty, agentEl, socket, currentAgents, minimized, isPanelOpen */
 
 const MAP_EVERY_MS = 3000;
+const ASK_MS = 15000; // longer than the MindServer waits for the bot: after that, or as soon as the connection is lost, no answer comes
 const mapPictures = Object.create(null); // name -> the last picture, taken apart (readPicture)
 const mapAsked = Object.create(null);    // name -> whether an answer is still to come
 
@@ -143,8 +144,9 @@ function loadMap(n) {
     if (mapAsked[n]) return;
     mapAsked[n] = true;
     const asked = { radius: Number(agentEl(n, 'mapReach')?.value) || 48, cut: !!agentEl(n, 'mapCut')?.checked };
-    socket.emit('ask-bot', n, 'memory_map', asked, res => {
+    socket.timeout(ASK_MS).emit('ask-bot', n, 'memory_map', asked, (lost, res) => {
         mapAsked[n] = false;
+        if (lost) return; // the picture there is stays until the next is asked for
         if (!res?.result) return mapMessage(n, res?.error || 'No map.');
         const first = !mapPictures[n];
         mapPictures[n] = readPicture(res.result);

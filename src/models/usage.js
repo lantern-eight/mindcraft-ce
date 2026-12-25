@@ -40,9 +40,11 @@ function turnedAway(error) {
  * charged when a reply says.
  */
 class KnownRates {
-    constructor() {this.cost=null;this.tokens=null;this.open=[];}
+    // `unpriced`: its replies that gave no price while none was known, of this run and of today. They are counted apart
+    // from `open`, which forgets a reply no limit measures: one may be set later. A price settles them all.
+    constructor() {this.cost=null;this.tokens=null;this.open=[];this.unpriced={run:0,day:0};}
     learn({cost,tokens}) {
-        if(cost!=null) this.cost=Math.max(this.cost??0,cost);
+        if(cost!=null) {this.cost=Math.max(this.cost??0,cost);this.unpriced={run:0,day:0};}
         if(tokens!=null) this.tokens=Math.max(this.tokens??0,tokens);
     }
 }
@@ -56,18 +58,25 @@ export class UsageMeter {
     constructor(config={}, {now=Date.now,file=null,agent=null}={}) {
         this.config=config||{};this.now=now;this.file=file;this.agent=agent;this.sessionCost=0;this.calls=0;this.events=[];this.byRole={};this.instrumented=new WeakSet();
         this.rates=new Map();this.estimatedCalls=0;this.unsaved=false;
-        this.day=this.dayKey();this.dayCost=0;this.dayUnpriced=0;this.unpricedCalls=0;
+        this.day=this.dayKey();this.dayCost=0;
+        this.earlierUnpriced=0; // today's replies without a price from before the bot was started, whoever's they were
         this.paused=new Set(); // the limits that were reached, each until there is room below it again (available)
         for(const key of LIMITS)
             if(this.config[key]!=null&&(!Number.isFinite(this.config[key])||this.config[key]<0)) throw new Error(`Invalid usage_budget.${key}`);
         if(file&&existsSync(file)) {
-            try {const saved=JSON.parse(readFileSync(file,'utf8'));if(saved.day===this.day) {this.dayCost=saved.dayCost||0;this.dayUnpriced=saved.dayUnpriced||0;}this.events=(saved.events||[]).filter(e=>now()-e.at<3600000);}
+            try {const saved=JSON.parse(readFileSync(file,'utf8'));if(saved.day===this.day) {this.dayCost=saved.dayCost||0;this.earlierUnpriced=saved.dayUnpriced||0;}this.events=(saved.events||[]).filter(e=>now()-e.at<3600000);}
             catch(error) {console.warn('Usage state could not be restored:',error.message);}
         }
     }
+    /** The replies whose cost is not known, because their model has never given a price: in this run, and today. */
+    get unpricedCalls() {return [...this.rates.values()].reduce((n,rates)=>n+rates.unpriced.run,0);}
+    get dayUnpriced() {return [...this.rates.values()].reduce((n,rates)=>n+rates.unpriced.day,this.earlierUnpriced);}
     dayKey() {return new Date(this.now()).toLocaleDateString('en-CA');}
     refresh() {
-        if(this.day!==this.dayKey()) {this.day=this.dayKey();this.dayCost=0;this.dayUnpriced=0;}
+        if(this.day!==this.dayKey()) {
+            this.day=this.dayKey();this.dayCost=0;this.earlierUnpriced=0;
+            for(const rates of this.rates.values()) rates.unpriced.day=0;
+        }
         this.events=this.events.filter(e=>this.now()-e.at<3600000);
     }
     /** The limits that are set: `name`, `limit`, what is `used` of it, and that as a `share` of it (1 is all). */
@@ -93,6 +102,9 @@ export class UsageMeter {
     }
     /** Changes limits while the bot runs: what is given replaces what is set, and null takes a limit away. */
     setLimits(limits) {
+        // No reply to come can settle what was left unpriced before the bot was started, so a day's limit that is new
+        // starts without it.
+        if(this.config.usd_per_day==null&&limits.usd_per_day!=null) {this.earlierUnpriced=0;this.save();}
         this.config={...this.config,...limits};
         // Whoever sets a limit by hand wants the bot to go on below it, however little room there is.
         for(const name of Object.keys(limits)) this.paused.delete(name);
@@ -187,14 +199,11 @@ export class UsageMeter {
         const owes={call,cost:cost==null,tokens:tokens==null};
         if(owes.cost||owes.tokens) {
             this.estimatedCalls++;rates.open.push(owes);
-            if(owes.cost&&call.replied) {this.unpricedCalls++;this.dayUnpriced++;}
+            if(owes.cost&&call.replied&&rates.cost==null) {rates.unpriced.run++;rates.unpriced.day++;}
             if(owes.tokens) call.event.unknownTokens=call.replied;
         }
         for(const open of rates.open) {
-            if(open.cost&&rates.cost!=null) {
-                open.cost=false;this.addCost(open.call,rates.cost);
-                if(open.call.replied) {this.unpricedCalls--;if(open.call.day===this.day) this.dayUnpriced--;}
-            }
+            if(open.cost&&rates.cost!=null) {open.cost=false;this.addCost(open.call,rates.cost);}
             if(open.tokens&&rates.tokens!=null) {open.tokens=false;open.call.event.tokens=rates.tokens;open.call.event.unknownTokens=false;}
         }
         // Only what a limit measures is worth waiting for: a model that never gives a price would fill the list.
