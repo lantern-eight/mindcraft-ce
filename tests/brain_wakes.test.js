@@ -251,3 +251,19 @@ test('work a usage limit cut short is not taken up over what a player has the bo
     assert.equal(asked.length, 1);
     assert.match(asked[0], /Mine three diamonds/);
 });
+
+test('players talking to each other do not undo a stop, and a word to the bot does', async t => {
+    const { agent, system, asked, pass } = setup(t);
+    let addressed = 0;
+    agent.decisions = { enabled: true, config: { min_probability: 0.8 }, triage: async () => ({ addressed }), snapshot() {} };
+    system.brain.goals.addGoal('armor', '');
+    await system.handleMessage('Steve', 'stop');
+    await system.handleMessage('Alex', 'hey Bob, nice house');
+    await pass(600);
+    assert.equal(asked.length, 0);
+    addressed = 1;
+    await system.handleMessage('Alex', 'go on with the armor');
+    assert.equal(asked.length, 1);
+    await pass(32);
+    assert.equal(asked.length, 2);
+});

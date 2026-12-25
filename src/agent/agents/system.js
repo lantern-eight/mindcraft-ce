@@ -136,7 +136,6 @@ export class AgentSystem {
             const supervision = message.startsWith(SUPERVISION), event = supervision && !message.startsWith(CHECK_IN);
             if (!supervision) {
                 this.retasks = 0;
-                if (source !== 'system') { this.held = false; this.goalChecks = 0; }
                 // A reply to an earlier request must not silence the current one.
                 if (this.lastSaid?.source === source) this.lastSaid = null;
             }
@@ -147,6 +146,8 @@ export class AgentSystem {
                 if(!named&&triage?.addressed<=1-this.agent.decisions.config.min_probability) return false;
                 if(triage?.intent==='stop'&&triage.addressed>=this.agent.decisions.config.min_probability) return await this.stopEverything(source);
             }
+            // Someone asks the bot for something, so what a stop held back may go on. Words meant for another do not.
+            if(!supervision&&source!=='system') {this.held=false;this.goalChecks=0;}
             if(!this.agent.prompter.use_brain) {
                 const runner=new TaskAgent(this.agent,undefined,{events:this.events});
                 this.task=runner;this.agent.taskAgent=runner;runner.source=source;
