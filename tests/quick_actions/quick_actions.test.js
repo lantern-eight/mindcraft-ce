@@ -2,9 +2,11 @@
 // Simple things the Brain does itself: a job of a few fixed commands, with no Task model, that ends its turn.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { AgentSystem } from '../../src/agent/agents/system.js';
 import { brainToolsOf } from '../../src/agent/agents/brain.js';
 import { COMMANDS } from '../../src/agent/commands/points.js';
+import { RESULT } from '../../src/agent/turn/points.js';
 import { askerOf } from '../../src/agent/turn/asker.js';
 import { installQuickActions } from '../../src/agent/quick_actions/install.js';
 import { toolResult } from '../../src/agent/tool_result.js';
@@ -21,7 +23,7 @@ function setup(t, { replies = [], results = {}, config = {}, blocked = [] } = {}
     t.mock.method(console, 'warn', () => {});
     setSettings({ agent_max_steps: 8, agent_max_tool_calls: 10, max_messages: 100, tool_narration: 'none' });
     const asked = [], ran = [], said = [];
-    const agent = { name: 'Andy', blocked_actions: blocked, bot: { inventory: { items: () => [] } },
+    const agent = { name: 'Andy', blocked_actions: blocked, bot: Object.assign(new EventEmitter(), { inventory: { items: () => [] } }),
         actions: { stopped: 0, stop() { this.stopped++; return Promise.resolve(); }, cancelResume() { this.resume_func = null; } }, isIdle: () => true,
         history: { add: () => Promise.resolve(), save: () => Promise.resolve() }, routeResponse: (_to, text) => { said.push(text); return Promise.resolve(); },
         prompter: { use_brain: true, profile: { use_rp_agent: false }, selectTaskModel: () => null,
@@ -119,6 +121,83 @@ test('a stay it gives no time for ends by itself, so the bot does not stand ther
     await system.apply(quick(['stay', { type: -1 }]), 'Sam');
     await pass(500);
     assert.deepEqual(ran, [['stay', 300], ['stay', -1]]);
+});
+
+test('a stop while the job before it winds down is not walked over', async t => {
+    const { agent, system, ran, said, pass } = setup(t);
+    await system.startDirective({ objective: 'Dig a tunnel' }, 'Sam');
+    let halted;
+    agent.actions.stop = () => new Promise(resolve => { halted = resolve; });
+    const generation = system.generation;
+    const applied = system.apply(quick(['goToPlayer', { player_name: 'Sam' }]), 'Sam', () => generation !== system.generation);
+    await settle();
+    const stopping = halted;
+    agent.actions.stop = () => Promise.resolve();
+    await system.handleMessage('Sam', 'stop');
+    stopping();
+    assert.match(await applied, /not begun/);
+    await pass(1000);
+    assert.deepEqual(ran, []);
+    assert.equal(system.currentDirective, null);
+    assert.ok(said.includes('Stopped.'));
+});
+
+test('a job cut short is not forgotten when one short order follows another', async t => {
+    // A walk that lasts until it is stopped.
+    const { agent, system, asked, pass } = setup(t, { results: { goToPlayer: () => new Promise(resolve => {
+        agent.actions.stop = () => { resolve(toolResult('cancelled', 'Action cancelled', 'interrupted')); return Promise.resolve(); };
+    }) } });
+    await system.startDirective({ objective: 'Dig a tunnel' }, 'Sam');
+    await system.apply(quick(['goToPlayer', { player_name: 'Sam' }]), 'Sam');
+    assert.match(await system.apply(quick(['givePlayer', { player_name: 'Bob', item_name: 'bread', num: 1 }]), 'Sam'), /Dig a tunnel/);
+    await pass(1000);
+    assert.match(asked[0], /cut short: Dig a tunnel/);
+    await system.apply(quick(['goToPlayer', { player_name: 'Sam' }]), 'Sam');
+    await system.startDirective({ objective: 'Chop wood', replace: true }, 'Sam');
+    assert.equal(system.currentDirective.cut, null, 'nothing was cut short this time');
+});
+
+test('what each step came to is told to those who listen, and read by the Brain at its next turn', async t => {
+    const { agent, system, asked, pass } = setup(t);
+    const told = [];
+    system.events.on('tool_end', ({ call, result, ms }) => told.push([call.name, call.arguments, result.status, typeof ms]));
+    attach(agent, ctx => ctx.intercept(RESULT, 'notes', (next, text) => `${next(text)} [The chest here is gone.]`));
+    await system.apply(quick(['givePlayer', { num: 2, item_name: 'bread', player_name: 'Sam' }]), 'Sam');
+    assert.equal(system.currentDirective.objective, 'givePlayer(Sam, bread, 2)', 'in the command\'s own order');
+    await pass(1000);
+    assert.deepEqual(told, [['givePlayer', { player_name: 'Sam', item_name: 'bread', num: 2 }, 'ok', 'number']]);
+    assert.equal(asked.length, 0);
+    await system.handleMessage('Sam', 'thanks');
+    assert.match(asked[0], /The chest here is gone/);
+});
+
+test('a follow that never finds its person, or loses them later, is told to the Brain', async t => {
+    const { agent, system, asked, pass } = setup(t, { results: { followPlayer: () => { Object.assign(agent.actions, { resume_name: 'action:followPlayer', resume_func: () => {} }); return new Promise(() => {}); } } });
+    const ends = (id, status, text) => { agent.bot.emit('action_start', { action: 'action:followPlayer', id }); agent.bot.emit('action_complete', { id, result: { status, text } }); };
+    await system.startDirective({ objective: 'Dig a tunnel' }, 'Sam');
+    await system.apply(quick(['followPlayer', { player_name: 'Sam' }]), 'Sam');
+    await pass(1000);
+    assert.equal(asked.length, 0, 'while it follows, the job it cut short is not brought up');
+    ends(1, 'cancelled', 'interrupted');
+    await pass(1000);
+    assert.equal(asked.length, 0, 'a reflex cut in, and the follow takes itself up again');
+    ends(2, 'failed', 'Lost sight of player Sam 20 seconds ago.');
+    await pass(1000);
+    assert.equal(asked.length, 1);
+    assert.match(asked[0], /Lost sight of player Sam[^]*cut short: Dig a tunnel/);
+    assert.equal(system.lastDirective.outcome, 'blocked');
+    ends(3, 'failed', 'x');
+    await pass(1000);
+    assert.equal(asked.length, 1, 'a follow a player typed is no business of the Brain\'s');
+});
+
+test('ending a follow says which job it had cut short', async t => {
+    const { agent, system, pass } = setup(t, { results: { followPlayer: () => { Object.assign(agent.actions, { resume_name: 'action:followPlayer', resume_func: () => {} }); return new Promise(() => {}); } } });
+    await system.startDirective({ objective: 'Dig a tunnel' }, 'Sam');
+    await system.apply(quick(['followPlayer', { player_name: 'Sam' }]), 'Sam');
+    await pass(1000);
+    assert.match(await system.apply(call('stopTask'), 'Sam'), /cut short: Dig a tunnel/);
+    assert.equal(await system.apply(call('stopTask'), 'Sam'), 'Task stopped.');
 });
 
 test('following someone goes on by itself: the job is done once it has begun, and nothing is asked meanwhile', async t => {

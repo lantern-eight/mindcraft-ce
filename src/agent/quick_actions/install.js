@@ -35,6 +35,7 @@ function setup(ctx) {
     const { agent } = ctx;
     if (!agent.agentSystem || !agent.prompter?.use_brain) return;
     if (isHelper(ctx.config, ctx.profile)) heedOrders(ctx);
+    watchWhatGoesOn(ctx);
     const known = new Map(getToolDefinitions(agent).filter(tool => ACTIONS.includes(tool.function.name)).map(tool => [tool.function.name, tool]));
     const words = ACTIONS.filter(name => known.has(name)).map(name => signature(known.get(name).function));
     ctx.register(BRAIN_TOOLS, {
@@ -46,11 +47,24 @@ function setup(ctx) {
         properties: { steps: { type: 'array', items: { type: 'object', properties: { action: { type: 'string', enum: [...known.keys()] }, args: { type: 'object' } }, required: ['action'] } } },
         required: ['steps'],
         ends: true,
-        async perform(_agent, { steps }, { source }) {
+        async perform(_agent, { steps }, { source, interrupted }) {
             const checked = readSteps(steps, known);
-            const cut = await agent.agentSystem.startSteps(checked, source, { staysWith: checked.every(({ action }) => BESIDE.has(action)) });
+            const { begun, cut } = await agent.agentSystem.startSteps(checked, source, { interrupted, staysWith: checked.every(({ action }) => BESIDE.has(action)) });
+            if (!begun) return 'Stopped, so it was not begun.';
             return `Under way.${cut ? ` The job it stopped: ${cut}. You are asked about it once this is done.` : ''}`;
         },
+    });
+}
+
+/** Tells the Brain when what a short order had going on by itself (an endless follow) fails, at its start or later. */
+function watchWhatGoesOn(ctx) {
+    const running = new Map(); // action id -> its command
+    ctx.listen(ctx.bot, 'action_start', ({ action, id }) => { if (action?.startsWith('action:')) running.set(id, action.slice('action:'.length)); });
+    ctx.listen(ctx.bot, 'action_complete', ({ id, result }) => {
+        const command = running.get(id);
+        running.delete(id);
+        // One that was interrupted takes itself up again.
+        if (command && result?.status === 'failed') ctx.agent.agentSystem.endedByItself(command, result.text);
     });
 }
 
@@ -70,6 +84,8 @@ function readSteps(steps, known) {
         if (!tool) throw new Error(`You can't do ${action} yourself. Give it to the Task with directTask. You can do: ${[...known.keys()].join(', ')}`);
         const given = { ...USUAL[action], ...args };
         try { validateArguments(tool, given); } catch (error) { throw new Error(`${action}: ${error.message}`, { cause: error }); }
-        return { action, args: given };
+        // In the command's own order, as it is read out: "givePlayer(Sam, bread, 2)".
+        const inOrder = Object.keys(tool.function.parameters.properties).filter(key => key in given).map(key => [key, given[key]]);
+        return { action, args: Object.fromEntries(inOrder) };
     });
 }
