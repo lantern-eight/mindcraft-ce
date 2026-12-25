@@ -17,6 +17,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   on a version it fetches that version's client from Mojang, about 40 MB, for the blocks' models and textures
   ([how](docs/browser-view.md)).
 - **A view that can't start no longer ends the agent.** Its port being taken did. The page's eye button says why.
+- **A Brain on Claude is no longer locked out when the bot dies as it carries out the Brain's calls.** The note of the
+  death was written between a call and its result, and Anthropic's API refused every request after that. It goes before
+  the call now.
 
 ## [3.4.0] - 2026-12-25
 
