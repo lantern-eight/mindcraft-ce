@@ -208,6 +208,10 @@ const settings = {
     // nothing, or any. Every walk of the trip plans that way. Works with fair play on or off; false leaves the
     // commands out. See docs/trips.md.
     "trips": true,
+    // Owner's notes: what you write in .md files under bots/notes/ is part of what the bot goes by, such as a server's
+    // rules and commands, or what belongs to whom. bots/notes/<server>/ is for one server alone, bots/<name>/notes/ for one
+    // bot. Changes are read while the bot runs. false leaves them out. See docs/brain.md.
+    "owner_notes": true,
     // Corridors: a walk to somewhere far off is planned twice, as a person crosses country, with fair play on or off.
     // A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it
     // a short leg at a time, going round what failed. It stops and hands the trip back, saying why, when the

@@ -151,6 +151,8 @@ No code was copied for these. They are credited because the work builds on them.
   [`mindcraft-ce/mindcraft-unleashed`](https://github.com/mindcraft-ce/mindcraft-unleashed) (MIT), and some
   field names (`callId`, `latencyMs`, `endpoints`, `reply`) are its. Ideas and names only, no
   code: `src/agent/training/` is this fork's own, and its format is its own (docs/training-traces.md).
+- **The owner's notes in the Brain's prompt, tools with which it looks things up, goals with steps that can wait for something, and telling it how things stand in judged words** come from
+  [`mindcraft-ce/mindcraft-unleashed`](https://github.com/mindcraft-ce/mindcraft-unleashed) (MIT). Ideas only, no code.
 - **Telling a sound by which side of the bot it came from** (front, behind, left, right) comes from
   [`benpham3206/Agent37`](https://github.com/benpham3206/Agent37) (`bridge/sounds.js`). Used by perception's
   heard lines in `src/agent/perception/perception.js`, through a player's screen.
@@ -353,6 +355,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/recovery/` (all files)
 - `src/agent/toolcare/` (all files)
 - `src/agent/trips/` (all files)
+- `src/agent/owner_notes/` (all files)
 - `src/agent/training/` (all files)
 - `src/agent/vision/index.js` and `src/agent/vision/points.js` (the rest of `src/agent/vision/` is MIT, `commands.js` holding Mindcraft-CE's `!lookAtPlayer` and `!lookAtPosition` moved there from `src/agent/commands/actions.js`)
 - `src/agent/self_prompting/` (all files but `commands.js`, Mindcraft-CE's `!goal` and `!endGoal` moved there from `src/agent/commands/actions.js`, which is MIT)
@@ -405,7 +408,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/restrict_to_inventory_setting.test.js`, `tests/run_command_replies.test.js`, `tests/server_refused.test.js`,
   `tests/sessions_set_aside_kept.test.js`, `tests/settings_defaults.test.js`, `tests/skill_docs_internal_helpers.test.js`, `tests/slow_core.test.js`,
   `tests/smelt_furnace_in_use.test.js`, `tests/smelt_furnace_placement.test.js`, `tests/step_repeat.test.js`, `tests/tick_reflexes_keys_away.test.js`,
-  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/walk_limits_lint.test.js`,
+  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/owner_notes/` (all files), `tests/walk_limits_lint.test.js`,
   `tests/window_late_close.test.js`, `tests/window_open_wait.test.js`, `tests/defend_self_chase.test.js`,,,
   `tests/model_prompt_points.test.js`
   `tests/brain_wakes.test.js`
@@ -428,7 +431,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/live/route_results/` (all files), `tests/live/gym.js`, `tests/live/gym/` (all files),
   `tests/live/conversation_scenarios.js`, `tests/live/edge_scenarios.js`, `tests/live/pit_scenarios.js`
 - `docs/fair-play.md`, `docs/perception.md`, `docs/route-planning.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/farming.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,
-  `docs/upstream.md`, `docs/library-forks.md`, `docs/prompt-caching.md`, `docs/framework.md`, `docs/training-traces.md`, `docs/gym.md`
+  `docs/upstream.md`, `docs/library-forks.md`, `docs/prompt-caching.md`, `docs/framework.md`, `docs/training-traces.md`, `docs/gym.md`, `docs/brain.md`
 - `README.md`, `CHANGELOG.md`, `CHANGELOG-bedrock.md`, `CHANGELOG-framework.md`, `AGENTS.md`, `CLAUDE.md`, and this file
 
 Mindcraft-CE's guides in `docs/` (listed in `docs/README.md`) stay under MIT; `docs/getting-started.md`,

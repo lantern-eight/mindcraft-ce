@@ -15,6 +15,7 @@ These docs are published at [docs.mindcraft-ce.com/mindcraft-ce/](https://docs.m
 
 - [Commands](commands.md): how to call `!commands` in chat — arguments, quoting and where to find the list.
 - [The agent system](agent-system.md): native tools, a supervising Brain, task models and decisions.
+- [Notes and goals](brain.md): what you tell the bot once and for all, and what it works toward.
 - [Fair play](fair-play.md) and [perception](perception.md): limit the bot to what a survival player could see.
 - [World memory](world-memory.md): remember seen blocks, chests, places and changes.
 - [Route planning](route-planning.md), [corridors](corridors.md), [trips](trips.md), [exploring](explore.md), [stuck recovery](stuck-recovery.md) and [tool care](tool-care.md): how the bot finds its way.

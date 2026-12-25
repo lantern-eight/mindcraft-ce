@@ -9,6 +9,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **Notes for your bots.** What you write in `.md` files under `bots/notes/` is part of what the bot goes by: a server's
+  rules and commands, or what belongs to whom. A folder can be for one server or one bot. `owner_notes: false` leaves them out.
+
 ### Fixed
 
 - **A bot in Brain mode goes on after it dies.** A death ended its job and nothing asked it what to do next, so it

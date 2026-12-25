@@ -477,6 +477,11 @@
         "default": true,
         "description": "Trips: adds !goToXZ (a place on the map by x and z alone, ending on the ground there) and !goToXYZ, which both say how the trip may get there: on foot only, digging but placing nothing, building but digging nothing, or any. Every walk of the trip plans that way. Works with fair play on or off. See docs/trips.md."
     },
+    "owner_notes": {
+        "type": "boolean",
+        "default": true,
+        "description": "Owner's notes: .md files under bots/notes/ are part of what the bot goes by, such as a server's rules and commands, or what belongs to whom. bots/notes/<server>/ is for one server alone, bots/<name>/notes/ for one bot. See docs/brain.md."
+    },
     "corridors": {
         "type": "boolean",
         "default": true,

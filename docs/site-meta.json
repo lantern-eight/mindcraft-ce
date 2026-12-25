@@ -184,6 +184,13 @@
       "order": 85
     },
     {
+      "source": "brain.md",
+      "target": "brain.md",
+      "title": "Notes and goals",
+      "description": "What a bot's owner tells it once and for all, and what it works toward.",
+      "order": 46
+    },
+    {
       "source": "trips.md",
       "target": "trips.md",
       "title": "Trips",
