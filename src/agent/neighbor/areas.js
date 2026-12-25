@@ -16,7 +16,7 @@
 // Routes pay a small price to go into a protected area (library/route_search.js): the bot walks round a garden
 // when the way round is short, and still crosses it when there is no other way or its goal is inside.
 import path from 'node:path';
-import { listenToPlayers } from './player_words.js';
+import { listenToPlayers, WHO_ARE_YOU } from './player_words.js';
 import { compileArea } from './protect.js';
 import { addPlaceCosts } from '../library/route_search.js';
 import { readJsonFile, scopeDir, writeJsonFile } from '../scope/files.js';
@@ -168,13 +168,15 @@ const whereText = area => (area.min
  */
 export function areaListener(ctx, { book, fixed = [], standing = () => null, origin, say = text => ctx.agent.openChat?.(text) }) {
     const fixedNamed = name => fixed.find(area => same(area.name, name)) ?? null;
-    const reply = (source, asked) => {
+    const reply = (source, asked, nameless) => {
         if (asked.error) return asked.error;
         const areas = book();
         if (asked.list) {
             const all = [...fixed.map(area => `"${area.name}" (from my settings)`), ...areas.list().map(area => `"${area.name}" (${area.by ?? 'a player'})`)];
             return all.length ? `Protected areas: ${all.join(', ')}.` : 'No protected areas here. Mark one with !protectArea <name> <radius>, standing in the middle of it.';
         }
+        // An area is its marker's to change, so one is marked and taken away under a name.
+        if (nameless) return `Only who marked an area can change it, and ${WHO_ARE_YOU}`;
         const name = asked.remove ?? asked.add.name;
         const inSettings = fixedNamed(name);
         if (inSettings) return `"${inSettings.name}" is set in my settings, so it can't be changed from the chat.`;
@@ -199,10 +201,10 @@ export function areaListener(ctx, { book, fixed = [], standing = () => null, ori
         return `Okay, ${source}: "${area.name}" is protected${area.min ? ' ' : ''}${whereText(area)}${here}. I break nothing there, and walk round it when the way round is short.`
             + (added.replaced ? ' That takes the place of the area of that name from before.' : '');
     };
-    listenToPlayers(ctx, { origin, take(source, message) {
+    listenToPlayers(ctx, { origin, take(source, message, { nameless }) {
         const asked = parseAreaWord(message);
         if (!asked) return false;
-        say(reply(source, asked));
+        say(reply(source, asked, nameless));
         return true;
     } });
 }

@@ -66,6 +66,13 @@
       "nav_title": "Servers and Docker"
     },
     {
+      "source": "mindserver-page.md",
+      "target": "mindserver-page.md",
+      "title": "The MindServer page",
+      "description": "What the page shows of each bot, and what you can do from it or from a terminal.",
+      "order": 61
+    },
+    {
       "source": "fair-play.md",
       "target": "fair-play.md",
       "title": "Fair play",

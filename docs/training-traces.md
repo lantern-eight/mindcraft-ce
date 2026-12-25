@@ -218,7 +218,8 @@ and bots that played it together share it. A run whose manifest names a scenario
 `scenario.json` was never judged (the harness was stopped): treat it as an `error`.
 
 **`labels.jsonl`** takes ratings, during play or long after: `{ts, target, rating, note, by}`. `target` is one
-of `{callId}`, `{toolCallId}`, `{directiveId}` or `{run: true}`; `rating` is `up`, `down` or 1 to 5; `by`
+of `{callId}`, `{toolCallId}`, `{directiveId}` or `{run: true}` (the thumbs beside a tool call in the MindServer page's
+Activity section write a `{toolCallId}`, and the last one counts); `rating` is `up`, `down` or 1 to 5; `by`
 is `human`, `judge:<model>` or `rule:<name>`.
 
 ## What a Trace Answers

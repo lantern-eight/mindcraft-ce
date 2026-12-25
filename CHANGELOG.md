@@ -37,6 +37,31 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   the whole page, however long. It now finds the page named in the question ("creeper drops"), or searches for one, and
   gives its introduction and the sections on what was asked, at most 2,500 characters. A wiki that does not answer within
   eight seconds is said to be out of reach.
+- **Goals on the MindServer page.** Each bot's card lists its goals with how they stand and how much of a target it has.
+  The new [MindServer page guide](docs/mindserver-page.md) says what a card shows.
+- **A live log of what each bot does.** The Activity section of its card shows every tool its models call, with what
+  came of it, what the Brain decided and what woke it, as it happens, with what came before when the page is opened.
+  `live_log: false` turns it off.
+- **Thumbs up or down on a tool call.** In the Activity section, while the run is recorded, a call can be marked good or
+  bad. The mark goes into the run's training trace.
+- **A pause before each tool call.** With "Ask me before each tool call" on in a bot's Activity section, each call its
+  models make waits for you to run it, skip it, change what it is given, or tell the bot something instead. Its reflexes
+  go on. Off unless you switch it on, or set `pause_before_tools`.
+- **What the models cost today, and the limits on it, on the page.** A bot's Usage section shows the cost of the day and
+  of the run and the tokens of the last hour beside their limits, which can be changed there without restarting the bot.
+- **A map of what the bot remembers, on the page.** Its Map section shows the ground round the bot from above, with the
+  ways it walked and the places it knows, drawn from world memory: only what it has seen.
+- **What still has to be set up, with what to do.** The MindServer page and the start of the log name a missing key, a
+  model server or game server that doesn't answer, and vision, a USD limit or decisions that can't work as they are set.
+- **A Test button for models.** Beside the Model field, for settings saved or not: one small request to each model says
+  whether it answers and calls tools, how long it took and what it cost.
+- **The bots from a terminal.** `node main.js status`, `logs <bot>` (`-f` to follow), `start <bot>` and `stop <bot>` ask
+  the Mindcraft that is running. `node main.js` with its other arguments works as before.
+
+### Changed
+
+- **The voice (`speak`) keeps up with the bot.** A long answer is heard from its first sentence on, while the next is
+  made. Lines that waited 10 seconds are dropped, no more than three wait, and it stops talking when you speak to it.
 
 ### Fixed
 
@@ -99,6 +124,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A picture the vision model could not be asked about is told as a failed look.** The provider's "My brain
   disconnected, try again." was handed to the model as what is in the picture.
 - **`params` of a model on OpenRouter are sent.** A profile's `max_tokens`, `temperature` or `reasoning` was ignored there.
+- **What Gemini spends on thinking is counted.** Its thinking tokens were left out, so its cost read low.
+- **With `speak` on, a bot that talks to named players alone is heard too.** One with `only_chat_with` set never spoke
+  aloud.
+- **Whoever runs the bot can let it break a block from the MindServer page.** The bot's refusal says a player can type
+  `!allowBreak`, and typed on the page it was no command. `!allowBreak`, `!allowHunt` and `!protectedAreas` work there
+  now. What belongs to one player (a big box, a block built for someone, marking an area) asks for your name in the
+  username box.
 
 ## [3.4.0] - 2026-12-25
 

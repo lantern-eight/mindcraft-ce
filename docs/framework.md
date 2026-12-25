@@ -83,7 +83,8 @@ prompter's `agent.prompter.events`
 rewritten) and the modes' `modeSayingsOf(bot.modes)` from `src/agent/modes.js` (what a mode says). A fact
 changes nothing, and a listener that throws never reaches the code that told it. Each emitter's comment lists
 its facts. Where a module has to stand in the way of something, or keep context while it is done, it is a
-pipeline instead. The training recorder (`src/agent/training/`) hears them all.
+pipeline instead. The training recorder (`src/agent/training/`) hears them all, and the live log
+(`src/agent/live_log/`) most of them.
 
 ## Lifetimes
 
@@ -222,6 +223,12 @@ round each action, whoever starts it (a command, a mode, a reflex, an action res
 refuse the bot's acting stands in its `guard` band, and a refused action answers a `blocked` result with the
 reason.
 
+**Every call a model makes of a tool is a pipeline round that:** `TOOL_CALL` in `src/agent/commands/points.js`, run by
+`carryOut` (`src/agent/commands/tool_call.js`) for the Task's tools, a single agent's and the Brain's, and by
+`carryOutCommand` for a text model's commands. A module in its `review` band may give the call other arguments, answer
+in its place, or keep it waiting; one that waits asks `how.stopped()` as it does, since a stop has nothing else to end
+then. A query passes it too, which starts no action. A mode or a reflex never does, and goes on while a call waits.
+
 **What a module tells the model in passing goes in the result the model reads:** `RESULT` in
 `src/agent/turn/points.js`, run by `readByModel` (`src/agent/turn/result.js`) where a command's result goes
 into the conversation and where a tool's result becomes the model's message. Its bands are `news`, `notes` and
@@ -262,8 +269,9 @@ and asks at the points of the bot the search is for, and no module puts anything
 
 ## Registries
 
-A registry is a list the agent keeps that modules add entries to. There are three: the commands the model has,
-the modes, which are what the bot does unasked, and the tools of the Brain, which supervises in Brain mode.
+A registry is a list the agent keeps that modules add entries to. There are four: the commands the model has,
+the modes, which are what the bot does unasked, the tools of the Brain, which supervises in Brain mode, and what the
+MindServer page may ask of the bot.
 
 ```js
 import { COMMANDS } from '../commands/points.js';
@@ -277,6 +285,7 @@ ctx.register(MODES, { name: 'tidying', description: 'Tidies when idle.', interru
 |---|---|---|
 | `COMMANDS` | `src/agent/commands/points.js` | `action: true` for a command that makes the bot do something (`asAction`, `src/agent/action/as_action.js`, makes its `perform` one of the bot's actions, with a `timeout` in minutes if it should have one). `replace: true` to take a name over from the command that has it. `withhold: true` takes the command of that name away from the agent (only its `name` is read); any number of modules may withhold one name, and a withhold wins over a command added over it |
 | `MODES` | `src/agent/tick/points.js` | `before` or `after` names the mode it goes next to; the list's order is the modes' priority, tried from the top at every tick. `replace: true` to take a name over from the mode that has it, and its place when none is given |
+| `PAGE_REQUESTS` | `src/agent/page/points.js` | None. `answer(agent, args)` answers data for the page, or throws why not |
 | `BRAIN_TOOLS` | `src/agent/agents/points.js` | None. `perform(agent, args, { source, step })` answers the words the Brain goes on from |
 
 - **A module's entries are its own.** They leave the list when the module is taken off the agent, and what one
@@ -311,7 +320,8 @@ THE TURN: a message comes in, and the model answers it
     what it is told            INSTRUCTIONS, SITUATION         the prompter: standing, and for this request
     the request goes out       MODEL_CALL record               prompter.requestTools, the usage meter
     its answer is counted      MODEL_USAGE count               the usage meter
-  it calls a command           ACTION    guard                 agent.actions.runAction
+  it calls a tool              TOOL_CALL review > record       carryOut, carryOutCommand
+    the bot acts               ACTION    guard                 agent.actions.runAction
     the bot's body moves       LOOK, DIG, GOTO, CHAT, ...      mineflayer's own methods
     a stock skill asks         SMELT_WAY, WORLD_QUERIES, ...   "is there another way to do this?"
   the result is read           RESULT    news > notes > hint   readByModel
@@ -348,7 +358,9 @@ THE LIFE: the bot's own moments
 | `src/agent/turn/points.js` | Pipelines `MESSAGE` (band `answer`), `TURN` (`turn`), `REPLY` (`words`) and `RESULT` (`news`, `notes`, `hint`); the slot `ASKER` |
 | `src/agent/points.js` | The slot `SAVED_PLACES`: where the places saved by name are kept (`!rememberHere`, the bot's last death), asked by the commands, the history and the agent system. World memory answers; with no answer, the agent's own bank |
 | `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER`: what runs the code the model writes, with Mindcraft-CE's `compile()` contract |
-| `src/agent/commands/points.js` | The registry `COMMANDS`; the slot `TOOL_OFFER`: which tools a job is offered on native tools, and what a call to one of the module's own stands for |
+| `src/agent/commands/points.js` | The registry `COMMANDS`; the slot `TOOL_OFFER`: which tools a job is offered on native tools, and what a call to one of the module's own stands for; the pipeline `TOOL_CALL` (bands `review`, `record`): each call a model makes of a tool, until its result |
+| `src/agent/page/points.js` | The registry `PAGE_REQUESTS`: what the MindServer page may ask of the bot |
+| `src/agent/training/points.js` | The slot `RATE_CALL`: rates a tool call in the run being recorded, asked by the live log |
 | `src/agent/agents/points.js` | The registry `BRAIN_TOOLS`: the tools the Brain has; the slot `AFTER_DEATH`: what to do about a death, told to whoever decides what comes next |
 | `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, asked by the look commands and native vision's tools |
 | `src/agent/self_prompting/points.js` | The slot `SELF_PROMPTER`: the agent's own goal (`!goal`), asked by the turn, the conversations and the history |
@@ -461,6 +473,7 @@ there that you would run yourself.
 | `src/agent/topography/points.js`, `src/agent/topography/chunk_source.js` | The map feed's question to the modules, and `chunkSourceFor`, which settles which chunks an agent's map is fed |
 | `src/agent/memory/points.js` | World memory's handle, for the modules that ask what the bot remembers |
 | `src/models/points.js`, `src/models/model_call.js` | The pipelines round what the agent asks of models, and `callModel` and `askDecision`, which the prompter, the usage meter and the decision service run them with |
+| `src/agent/commands/tool_call.js` | `carryOut` and `carryOutCommand`, which run a model's tool calls and text commands through `TOOL_CALL` |
 | `src/utils/facts.js` | `Facts`: an emitter on which a part of the agent tells what happened in it, for modules that listen |
 | `tests/framework/` | The tests of all of the above, the guard on what is imported of a module, the list of every point kept whole, and one module of every kind of point on an agent (`a_module_of_ones_own.test.js`) |
 | `tests/body/`, `tests/action/`, `tests/turn/` | The order of the modules' pieces in the body's pipelines, together on one bot; the action pipeline on the real runner; the turn's pipelines, and who is being answered |

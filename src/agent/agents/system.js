@@ -8,6 +8,8 @@ import { TaskAgent } from './task.js';
 import { MessageQueue } from '../message_queue.js';
 import settings from '../settings.js';
 import { getToolDefinitions } from '../commands/tool_registry.js';
+import { carryOut } from '../commands/tool_call.js';
+import { toolResultText } from '../tool_result.js';
 import { responseProblem } from '../user_messages.js';
 import { Facts } from '../../utils/facts.js';
 import { Deaths, deathNews } from './deaths.js';
@@ -208,7 +210,8 @@ export class AgentSystem {
                 if(errorText) {this.toolResult(call,'NOT executed: an earlier supervision tool failed. Reassess its error first.');continue;}
                 let result;
                 try {
-                    result=await this.apply(call,source,interrupted,steps);
+                    result=await carryOut(this.agent,call,{by:'brain',stopped:()=>Boolean(interrupted()),perform:call=>this.apply(call,source,interrupted,steps)});
+                    if(result&&typeof result==='object') result=toolResultText(result); // from a module, in the call's place
                     // stopTask alone does not end the turn: a Brain that stops the work and then waits to be told it
                     // stopped has not yet given the job that takes its place.
                     if(call.name==='wait'&&unheard&&(!this.currentDirective||named('stopTask'))) {

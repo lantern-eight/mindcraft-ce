@@ -573,9 +573,11 @@ const mapPort = slot => (slot.edition === 'java' ? 8260 : 8360) + slot.n;
 // slot is busy and its run goes back in the queue. A lock whose script has ended without letting go is taken over.
 // The run gets a temp folder of its own with the lock (TMPDIR), where the script's bots keep what they write, and
 // it goes with the lock when the script ends.
+// Where those locks are on each machine: the same for every round, but for the runner's own tests, which play theirs apart.
+const SLOT_LOCKS = process.env.MC_TEST_FLEET_SLOTS ?? '/tmp';
 const SLOT_BUSY = 75;
 const holdSlot = slot => {
-    const dir = `/tmp/mindcraft-fleet-slot-${mapPort(slot)}`;
+    const dir = `${SLOT_LOCKS}/mindcraft-fleet-slot-${mapPort(slot)}`;
     return [
         `lock=${quote(dir)}`,
         'if ! mkdir "$lock" 2>/dev/null; then',

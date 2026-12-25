@@ -1,4 +1,5 @@
 import { executeTool, getToolDefinitions, isToolAction } from '../commands/tool_registry.js';
+import { carryOut } from '../commands/tool_call.js';
 import { toolCallMessage, supportsToolImages } from '../../models/_tool_request.js';
 import settings from '../settings.js';
 import { asToolResult, toolResult, toolResultText } from '../tool_result.js';
@@ -123,10 +124,13 @@ export class TaskAgent {
                             result=toolResult('ok',`Available: ${requested.join(', ')}. Unavailable: ${call.arguments.names.filter(n=>!allowed.has(n)).join(', ')||'none'}.`);
                         } else {
                             if(!offer&&!definitions.some(t=>t.function.name===call.name)) throw new Error(`Tool ${call.name} is not granted; use requestTools`);
-                            await narrator.beforeTool(call);
-                            selfPrompterOf(this.agent).handleUserPromptedCmd(this.source==='system'||this.source===this.agent.name,isToolAction(this.agent,call.name));
-                            console.log(`[TaskAgent] Calling tool ${call.name}`,call.arguments);
-                            result=asToolResult(await executeTool(this.agent,call.name,call.arguments,{ownJob:true}));usedTool=true;
+                            result=asToolResult(await carryOut(this.agent,call,{by:this.requestRole,stopped:()=>Boolean(this.cancelJob||shouldInterrupt()),perform:async call=>{
+                                await narrator.beforeTool(call);
+                                selfPrompterOf(this.agent).handleUserPromptedCmd(this.source==='system'||this.source===this.agent.name,isToolAction(this.agent,call.name));
+                                console.log(`[TaskAgent] Calling tool ${call.name}`,call.arguments);
+                                return await executeTool(this.agent,call.name,call.arguments,{ownJob:true});
+                            }}));
+                            usedTool=true;
                         }
                     } catch(error) {result=toolResult('failed',error.message,error.code||'error');}
                     if(this.cancelJob||shouldInterrupt()) break;

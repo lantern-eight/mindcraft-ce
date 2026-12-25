@@ -81,6 +81,9 @@ may then break those blocks, whatever protects them, a protected area included. 
 - **From a player only.** The grant is read from the player's own chat message, before any model sees it.
   It is not a command the model has, so the model can't let the bot break someone's build on its own say-so,
   whatever a player asks it, and neither can another bot.
+- **From the MindServer page too.** Whoever runs the bot can type it to the bot there. Under the page's own name,
+  `ADMIN`, it lets go of any protected block but those the bot built for a player. For those, and for a big box, put
+  your name in the game in the username box at the top of the page first.
 
 ## Protected Areas
 
@@ -108,7 +111,7 @@ nothing there, and walk round it when the way round is short.").
   bot. Areas from the settings are not changed from the chat.
 - **From a player only.** Like a grant, these are read from the player's own chat message before any model
   sees it. The model has no such command, so it can neither mark an area nor take one away, and neither can
-  another bot.
+  another bot. On the MindServer page they take a name in the username box, since an area belongs to who marked it.
 - **Walked round.** Every route the bot plans pays a small price to step into a protected area, so it goes
   round a garden when the way round is short (some 16 blocks longer at most) and still crosses it when there
   is no other way, or when where it is going lies inside. Nothing is walled off.

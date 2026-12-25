@@ -24,12 +24,12 @@ function setup({ seconds = 0, only = ['near', 'far'], nearRuns = 90 } = {}) {
     // Nothing else runs on either machine: a round asks ps, and would count the real scenes going on this computer.
     writeFileSync(path.join(dir, 'bin/ps'), '#!/bin/bash\n');
     for (const name of ['ssh', 'ps']) chmodSync(path.join(dir, 'bin', name), 0o755);
-    // Many slots and no wait between starts: a slot that a real round holds on this computer doesn't hold this one up.
+    // Many slots and no wait between starts. The two are one computer, so a slot can be the other's.
     const java = { slots: 90, dir }, machine = { path: path.dirname(process.execPath), stagger: 0, java };
     const machines = [{ ...machine, name: `near-${id}`, local: true, maxRuns: nearRuns }, { ...machine, name: `far-${id}`, ssh: 'far' }].filter(({ name }) => only.includes(name.split('-')[0]));
     writeFileSync(path.join(dir, 'fleet.json'), JSON.stringify({ machines }));
     const round = async (args, onLine = () => {}) => {
-        const child = spawn(process.execPath, [FLEET, '--no-sync', '--name=r', ...args], { cwd: dir, env: { ...process.env, PATH: `${dir}/bin:${process.env.PATH}` } });
+        const child = spawn(process.execPath, [FLEET, '--no-sync', '--name=r', ...args], { cwd: dir, env: { ...process.env, PATH: `${dir}/bin:${process.env.PATH}`, MC_TEST_FLEET_SLOTS: dir } });
         let out = '';
         for (const stream of [child.stdout, child.stderr]) stream.on('data', data => { out += data; onLine(out); });
         const code = await new Promise(resolve => { child.on('close', resolve); });

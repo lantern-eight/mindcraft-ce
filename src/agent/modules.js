@@ -30,6 +30,8 @@ import bagChanges from './bag_changes/index.js';
 import failureLog from './failure_log/index.js';
 import shortTools from './short_tools/index.js';
 import budget from './budget/index.js';
+import pageControls from './page/index.js';
+import liveLog from './live_log/index.js';
 import training from './training/index.js';
 
 /**
@@ -69,6 +71,10 @@ export const MODULES = Object.freeze([
     // Says how its usage limits stand (`usage_budget`), when one is set.
     budget,
     // Last: it records what the others did.
+    // What a person can do to the bot from the MindServer page.
+    pageControls,
+    // Last: they record what the others did.
+    liveLog,
     training,
 ]);
 
