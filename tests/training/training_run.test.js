@@ -108,7 +108,7 @@ function make(t, script = {}, { profile = {}, training: own = {}, decisions = nu
     const openReply = replying(async (_to, message) => { said.push(message); return 'chat'; });
     const agent = {
         name: 'TestBot', bot, blocked_actions: [], task: { task_id: null }, shut_up: false,
-        self_prompter: { isStopped: () => true, handleUserPromptedCmd() {} },
+        self_prompter: { isStopped: () => true, handleUserPromptedCmd() {} }, liveSettings: { events: new Facts() },
         actions: { currentActionLabel: '', stop: () => Promise.resolve(), ...actionsOver(() => agent, finish) },
         history: {
             memory: '', events: new Facts(), getHistory: () => structuredClone(turns), save: () => Promise.resolve(),
@@ -141,12 +141,11 @@ function make(t, script = {}, { profile = {}, training: own = {}, decisions = nu
     agent.decisions = decisions ? new DecisionService(agent, decisions.config, { fetcher: decisions.fetcher }) : { enabled: false };
     if (prompter.use_tools) agent.agentSystem = new AgentSystem(agent);
     const traces = path.join(tempDir('training-traces-'), 'traces');
-    const installed = runAlone(training, agent, {
-        config: { training: { capture: true, rules: ALLOW_SCRIPTED, ...own }, decisions: decisions?.config, host: 'local' }, root: traces,
-    });
+    const config = { training: { capture: true, rules: ALLOW_SCRIPTED, ...own }, decisions: decisions?.config, host: 'local' };
+    const installed = runAlone(training, agent, { config, root: traces });
     t.after(() => agent.agentSystem?.cancelTask());
     const run = () => readRun(listRuns(traces)[0]);
-    return { agent, prompter, model, bot, said, traces, installed, run, system: agent.agentSystem };
+    return { agent, prompter, model, bot, said, traces, installed, config, run, system: agent.agentSystem };
 }
 
 test('a Brain run is recorded call by call, with the events that tie the calls together', async t => {
@@ -562,6 +561,22 @@ test('no API key is written, wherever it turns up', async t => {
     assert.equal(calls[0].messages[0].content, 'Player: my key is [secret]');
     assert.equal(text(calls[0].system), 'Key: [secret]');
     assert.equal(events.find(e => e.type === 'chat_in').text, 'stop [secret]');
+});
+
+test('settings changed while a run is recorded are part of it, and a key they bring is never written', async t => {
+    const { agent, config, run } = make(t);
+    const KEY = 'decision-key-brought-later';
+    Object.assign(config, { max_messages: 30, decisions: { enabled: true, api_key: KEY } });
+    agent.liveSettings.events.tell('changed', { changed: ['max_messages', 'decisions'] });
+    await agent.handleMessage('Player', `stop ${KEY}`);
+    const { manifest, events, json } = run();
+    const event = events.find(each => each.type === 'settings_changed');
+    assert.deepEqual(event.changed, ['max_messages', 'decisions']);
+    assert.equal(json(event.settings).max_messages, 30);
+    assert.equal(json(event.settings).decisions.api_key, '[secret]');
+    assert.equal(json(event.profile).name, 'TestBot');
+    assert.equal(json(manifest.settings).max_messages, undefined, 'the manifest holds those it started with');
+    assert.equal(events.find(each => each.type === 'chat_in').text, 'stop [secret]');
 });
 
 test('left to itself, a bot records under training/<bot>, outside the folder of its own state', t => {

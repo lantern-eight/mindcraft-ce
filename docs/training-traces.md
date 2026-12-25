@@ -119,7 +119,7 @@ Small, and rewritten whole as the run goes.
 | `fork` | `{version, line, commit, dirty}`: this code's version, the release line it is from (`main`; a run of the framework line, from before 3.0.0, says `framework`), its git commit, and whether files differed from it |
 | `edition`, `minecraftVersion` | `java` or `bedrock`, and the game's version. Set when the bot spawns |
 | `mode` | `{brain, rp, functionCalling}`, each true or false |
-| `settings`, `profile` | Blobs: the settings and the profile as the run ran, without credentials |
+| `settings`, `profile` | Blobs: the settings and the profile the run started with, without credentials. One changed while it ran is in a `settings_changed` event |
 | `endpoints` | Each model endpoint that made a call: `{role, provider, model, host, trainingUse, rule}`, with `served: true` when `model` is the one a provider answered with in place of the one asked for. `host` is a known provider's hostname, `local`, or `custom` for any other address |
 | `trainingUse` | `allowed` only while every endpoint listed is `allowed`; otherwise `not_allowed` |
 | `scenario` | `{id, playId, seed}`, when a harness started the run with `training.scenario` set |
@@ -178,6 +178,7 @@ One line per thing that happened: `{seq, ts, type, …}`. `seq` counts from 1.
 | `type` | Fields | When |
 |---|---|---|
 | `run_start`, `run_end` | `reason` on the end | `reason` is the shutdown message (a stop from the MindServer, a kick, a lost connection, `Stopped (SIGINT).`), or `exit:<code>` when the process ended another way |
+| `settings_changed` | `changed`, `settings`, `profile` | Settings were changed on the MindServer's page and the bot took them up as it played. `changed` names them; the other two are blobs, as in the manifest, of all of them as they are from here on |
 | `chat_in` | `from`, `text`, `kind`, `taken` | A message that came in for the agent, once, where it came in: a player's chat as soon as it is translated (before the listen cooldown), anything else as it is handled. `kind` is `player`, `bot` or `system`. `taken: true` marks one a module answered itself, which never reached history or the model; its line comes after what that module did |
 | `chat_out` | `text`, `to` | What the bot said. `to` is who it answered, or null for words said in open chat to no one (a mode's, a reflex's). `via: "bot_conversation"` marks a reply sent to another bot's conversation, which the game's chat never shows. With `chat_bot_messages` on, that reply is also shown in open chat as `(To <bot>) …`, a second `chat_out` with no `to` |
 | `tool_end` | `callId`, `toolCallId`, `name`, `status`, `code`, `text`, `durationMs`, `attachments` | A tool call ended and its result went into the conversation: the Task's tools, and the Brain's own (`directTask`, `say`, goals). `callId` is the model call that asked. `status` is one of `ok`, `partial`, `failed`, `blocked`, `cancelled` |

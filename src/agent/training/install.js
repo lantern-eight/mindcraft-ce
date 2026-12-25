@@ -101,10 +101,17 @@ function setup(ctx) {
         mode: { brain: Boolean(prompter?.use_brain), rp: prompter?.profile?.use_rp_agent !== false, functionCalling: Boolean(prompter?.use_tools) },
         ...(settings.scenario && typeof settings.scenario === 'object' ? { scenario: settings.scenario } : {}),
     })) return null;
-    recorder.update({
+    // The settings and the profile as they are now, as blobs.
+    const snapshot = () => ({
         settings: recorder.blob(withoutSecretFields({ ...config, profile: undefined })),
         profile: recorder.blob(withoutSecretFields(prompter?.profile ?? {})),
     });
+    recorder.update(snapshot());
+    // Settings the agent takes up while it plays (live_settings.js) are the run's from there on. They may bring a key.
+    if (agent.liveSettings) ctx.listen(agent.liveSettings.events, 'changed', ({ changed }) => traces.safely(() => {
+        recorder.hide(knownSecrets(config));
+        traces.event('settings_changed', { changed, ...snapshot() });
+    }));
     traces.event('run_start');
 
     // The message being answered: who it came from, and whether a model has been asked about it yet. Work stopped
