@@ -54,6 +54,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   a reply is a failed request, and says what the host said. OpenAI's and Mistral's text requests, embeddings, and typed
   decisions that failed or could not be read are counted, which they were not.
 - **A full disk no longer stops the bot's model.** When the usage file could not be written, every reply was lost.
+- **A conversation too long for the model no longer silences a Brain.** On native tools each request after that failed the
+  same way. It is asked with the older half left out, as text requests already were.
 
 ## [3.4.0] - 2026-12-25
 

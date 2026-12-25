@@ -13,6 +13,7 @@ import { selectAPI, createModel } from './_model_map.js';
 import { prepareToolTurns, sendPreparedToolRequest, supportsNativeTools, compactBuildingInspections } from './_tool_request.js';
 import { callModel } from './model_call.js';
 import { askForUsableReply, isRefusal } from './bad_reply.js';
+import { askShorterWhenTooLong } from './too_long.js';
 import { INSTRUCTIONS, SITUATION } from './points.js';
 import { run } from '../agent/framework/index.js';
 import { Facts } from '../utils/facts.js';
@@ -511,7 +512,8 @@ export class Prompter {
         { fresh = [], examples = null } = {}) {
         const epoch = this.cancelEpoch, roleEpoch = this.roleEpochs.get(role) || 0;
         const cancelled = () => epoch !== this.cancelEpoch || roleEpoch !== (this.roleEpochs.get(role) || 0);
-        const send = (turns, to) => this.sendToolRequest(turns, prompt, tools, response_format, to, role, { fresh, examples, cancelled });
+        const send = (turns, to) => askShorterWhenTooLong(turns, shorter => this.sendToolRequest(shorter, prompt, tools, response_format, to, role,
+            { fresh, examples, cancelled }));
         try {
             return tools.length ? await askForUsableReply(corrections => send(corrections.length ? [...messages, ...corrections] : messages, model), cancelled)
                 : await send(messages, model);

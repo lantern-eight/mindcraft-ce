@@ -25,6 +25,9 @@ usage limit and a cancelled request are not asked again. A lone tab from the sin
 prompt has it say nothing. A bad argument in a call that can be read is no failed reply:
 the tool answers with what is wrong.
 
+**A conversation that is too long for the model** is asked about with its older half left out, again if need be, for that
+request alone. The conversation itself keeps all of it.
+
 Tools use the existing command registry and implementations. Types, required
 arguments, numeric ranges, block/item names, blocked actions and coding flags
 are checked before execution. Outcomes distinguish success, partial progress,
