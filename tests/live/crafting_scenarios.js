@@ -20,10 +20,16 @@
 //   7. A mushroom stew from one mushroom of each color: its recipe asks for two of a tag.
 //   8. A cake, with leather leggings in the bag: three buckets of milk that don't stack, which come back empty, and
 //      an egg, which a Bedrock server writes as a tag whose word is in "leggings" too.
+//   9. Planks with a full bag, in the bot's own grid: with a log to spare there is no room for them, which the bot
+//      says, and nothing is used, thrown away or left in the grid. With one log its slot is the room.
+//  10. The same with a chest at a crafting table.
+//  11. A craft at a table, and one in the bot's own grid, stopped partway as the agent stops an action: every
+//      ingredient is back in the bag, and the next craft goes through.
+//  12. A death partway through a craft at a table, and in the bot's own grid: the crafts after it go through.
 import assert from 'node:assert/strict';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { openStage, delay, EDITION } from './stage.js';
+import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
@@ -84,10 +90,20 @@ try {
     const count = name => bot.inventory.items().filter(item => item.name === name).reduce((sum, item) => sum + item.count, 0);
     const bag = () => Object.fromEntries(bot.inventory.items().map(item => [item.name, count(item.name)]));
     const said = () => (bot.output ?? '').trim().split('\n').slice(-6).join(' | ');
-    /** What is left in the bot's own crafting grid and on its cursor, on Java (Bedrock keeps no grid of its own). */
-    const leftInGrid = () => EDITION === 'java'
-        ? [1, 2, 3, 4].map(slot => bot.inventory.slots[slot]?.name).filter(Boolean).concat(bot.inventory.selectedItem ? ['cursor:' + bot.inventory.selectedItem.name] : [])
-        : [];
+    // What a Bedrock server says is in the crafting grids, the bot's own and the table's: they are slots 28 to 40 of
+    // its `ui` container, sent along with the bag whenever the console changes what is in the bag.
+    let uiSlots = [];
+    if (EDITION === 'bedrock') bot._client.on('inventory_content', packet => { if (packet.window_id === 'ui') uiSlots = packet.input; });
+    /** What is left in a crafting grid, and on Java on the cursor. A table's grid is only kept on Bedrock. */
+    const leftInGrid = async () => {
+        if (EDITION === 'java') return [1, 2, 3, 4].map(slot => bot.inventory.slots[slot]?.name).filter(Boolean).concat(bot.inventory.selectedItem ? ['cursor:' + bot.inventory.selectedItem.name] : []);
+        uiSlots = null;
+        await cmd(`give ${NAME} wooden_hoe 1`);
+        await cmd(`clear ${NAME} wooden_hoe`);
+        await cmd('kill @e[type=item]'); // the hoe, when the bag had no room for it
+        await waitFor(() => uiSlots, 5000);
+        return uiSlots.slice(28, 41).filter(item => item?.network_id).map(item => `${bot._bedrockItemFromNotch(item).name} x${item.count}`);
+    };
     const withinTime = (promise, ms, what) => Promise.race([promise,
         delay(ms).then(() => { throw new Error(`${what} took more than ${ms / 1000} s. The bot said: ${said()}`); })]);
     /** Empties the bag, gives it what a round starts with, and waits for the server's slots to arrive. */
@@ -104,17 +120,17 @@ try {
         await delay(1500);
         return ok;
     };
-    const roundsOf = async fn => {
+    const roundsOf = async (fn, rounds = ROUNDS) => {
         const times = [];
-        for (let round = 1; round <= ROUNDS; round++) {
+        for (let round = 1; round <= rounds; round++) {
             const started = Date.now();
             try { await fn(round); } catch (error) {
                 const p = bot.entity.position;
-                throw new Error(`round ${round} of ${ROUNDS}: ${error.message} (the bot at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}, holding ${JSON.stringify(bag())}; it said: ${said()})`, { cause: error });
+                throw new Error(`round ${round} of ${rounds}: ${error.message} (the bot at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}, holding ${JSON.stringify(bag())}; it said: ${said()})`, { cause: error });
             }
             times.push(Date.now() - started);
         }
-        return { rounds: ROUNDS, slowestMs: Math.max(...times) };
+        return { rounds, slowestMs: Math.max(...times) };
     };
 
     await cmd(`tp ${NAME} 0.5 -60 0.5 -90 0`);
@@ -126,7 +142,7 @@ try {
         assert.ok(ok, said());
         assert.equal(count('oak_planks'), 16, `planks made; the bag holds ${JSON.stringify(bag())}. The bot said: ${said()}`);
         assert.equal(count('oak_log'), 0, `logs used; the bag holds ${JSON.stringify(bag())}`);
-        assert.deepEqual(leftInGrid(), [], 'nothing left in the grid or on the cursor');
+        assert.deepEqual(await leftInGrid(), [], 'nothing left in the grid or on the cursor');
     }));
 
     await step('2: sticks straight after planks, each a craft of its own', () => roundsOf(async () => {
@@ -137,7 +153,7 @@ try {
         assert.ok(Date.now() - started < 10000, `the sticks took ${Date.now() - started} ms`);
         assert.equal(count('stick'), 4, `sticks made; the bag holds ${JSON.stringify(bag())}. The bot said: ${said()}`);
         assert.equal(count('oak_planks'), 2, `planks left; the bag holds ${JSON.stringify(bag())}`);
-        assert.deepEqual(leftInGrid(), [], 'nothing left in the grid or on the cursor');
+        assert.deepEqual(await leftInGrid(), [], 'nothing left in the grid or on the cursor');
     }));
 
     await step('3: sixteen sticks from eight planks, in the bot\'s own grid', () => roundsOf(async () => {
@@ -145,7 +161,7 @@ try {
         assert.ok(await craft('stick', 4), said());
         assert.equal(count('stick'), 16, `sticks made; the bag holds ${JSON.stringify(bag())}. The bot said: ${said()}`);
         assert.equal(count('oak_planks'), 0, `planks used; the bag holds ${JSON.stringify(bag())}`);
-        assert.deepEqual(leftInGrid(), [], 'nothing left in the grid or on the cursor');
+        assert.deepEqual(await leftInGrid(), [], 'nothing left in the grid or on the cursor');
     }));
 
     await step('4: sticks twice over, from the planks rather than the bamboo', () => roundsOf(async () => {
@@ -194,6 +210,103 @@ try {
         for (const used of ['milk_bucket', 'sugar', 'egg', 'wheat']) assert.equal(count(used), 0, `${used} used; the bag holds ${JSON.stringify(bag())}`);
         await cmd(`fill -3 -60 -3 3 -57 3 air`);
     }));
+
+    const FEWER = Math.ceil(ROUNDS / 2); // each round of these is several crafts
+    // Wooden swords fill a slot each. The first thing given is in the first slot, and the swords take the rest.
+    const clearSwords = n => cmd(EDITION === 'java' ? `clear ${NAME} wooden_sword ${n}` : `clear ${NAME} wooden_sword 0 ${n}`);
+    const noRoomThenRoom = async ({ material, spare, needs, product, makes }) => {
+        await startWith({ [material]: spare, wooden_sword: 35 });
+        const full = bag();
+        assert.equal(bot.inventory.items().length, 36, `a full bag to begin with: ${JSON.stringify(full)}`);
+        for (let i = 0; i < 2; i++) {
+            assert.equal(await craft(product, 1, 60000), false, `no room for it, and yet: ${said()}`);
+            assert.match(said(), /no (free inventory slot|room)/, 'the bot says why');
+            assert.deepEqual(bag(), full, `nothing used and nothing thrown away. The bot said: ${said()}`);
+        }
+        assert.deepEqual(await leftInGrid(), [], 'nothing left in a grid or on the cursor');
+        await clearSwords(3);
+        await delay(800);
+        bot.output = '';
+        assert.ok(await craft(product, 1, 60000), said());
+        assert.equal(count(product), makes, `made once there is room; the bag holds ${JSON.stringify(bag())}`);
+        assert.equal(count(material), spare - needs, `used for it; the bag holds ${JSON.stringify(bag())}`);
+        // With just what the craft takes, the slot it leaves empty is the room.
+        await startWith({ [material]: needs, wooden_sword: 35 });
+        assert.ok(await craft(product, 1, 60000), said());
+        assert.equal(count(product), makes, `made in the slot its ingredients left; the bag holds ${JSON.stringify(bag())}`);
+        assert.deepEqual(await leftInGrid(), [], 'nothing left in a grid or on the cursor');
+    };
+    const freshTable = async () => {
+        await cmd(`fill -3 -60 -3 3 -57 3 air`);
+        await cmd('setblock 2 -60 0 crafting_table');
+        await cmd(`tp ${NAME} 0.5 -60 0.5 -90 0`);
+        await delay(1500);
+    };
+
+    await step('9: planks with a full bag, in the bot\'s own grid', () => roundsOf(() =>
+        noRoomThenRoom({ material: 'oak_log', spare: 2, needs: 1, product: 'oak_planks', makes: 4 }), FEWER));
+
+    await step('10: a chest with a full bag, at a crafting table', () => roundsOf(async () => {
+        await freshTable();
+        await noRoomThenRoom({ material: 'oak_planks', spare: 10, needs: 8, product: 'chest', makes: 1 });
+        await cmd(`fill -3 -60 -3 3 -57 3 air`);
+    }, FEWER));
+
+    /** Starts a craft and calls `partway` once it has taken something out of the bag. Resolves when the craft has ended, with how long that took. */
+    const cutShort = async (item, material, partway) => {
+        const held = count(material);
+        const done = skills.craftRecipe(bot, item, 1).catch(error => error);
+        await waitFor(() => count(material) < held - 1 || bot.currentWindow?.selectedItem || bot.inventory.selectedItem, 15000);
+        await partway();
+        const cut = Date.now();
+        await withinTime(done, 30000, `craftRecipe ${item}, cut short`);
+        const ms = Date.now() - cut;
+        await delay(1500);
+        return ms;
+    };
+    // As the agent stops an action: the word to stop, and the window that is open closed.
+    const stop = () => {
+        bot.interrupt_code = true;
+        if (bot.currentWindow) Promise.resolve(bot.closeWindow(bot.currentWindow)).catch(error => console.warn('Closing the window:', error.message));
+    };
+
+    await step('11: a craft stopped partway', () => roundsOf(async () => {
+        await freshTable();
+        for (const [product, material] of [['chest', 'oak_planks'], ['crafting_table', 'oak_planks']]) {
+            await startWith({ [material]: 16 });
+            const ms = await cutShort(product, material, stop);
+            assert.ok(ms < 5000, `the craft ended ${ms} ms after it was stopped. The bot said: ${said()}`);
+            const made = count(product);
+            assert.equal(count(material), 16 - made * (product === 'chest' ? 8 : 4), `the ingredients are back in the bag: ${JSON.stringify(bag())}. The bot said: ${said()}`);
+            assert.deepEqual(await leftInGrid(), [], 'nothing left in a grid or on the cursor');
+            bot.output = '';
+            bot.interrupt_code = false;
+            assert.ok(await craft(product, 1, 60000), said());
+            assert.equal(count(product), made + 1, `the next craft goes through; the bag holds ${JSON.stringify(bag())}`);
+        }
+        await cmd(`fill -3 -60 -3 3 -57 3 air`);
+    }, FEWER));
+
+    await step('12: a death partway through a craft', () => roundsOf(async () => {
+        await freshTable();
+        for (const product of ['chest', 'crafting_table']) {
+            await startWith({ oak_planks: 16 });
+            const back = new Promise(resolve => { bot.once('death', () => bot.once('spawn', resolve)); });
+            await cutShort(product, 'oak_planks', () => cmd(`kill ${NAME}`, 0));
+            await withinTime(back, 20000, 'coming back to life');
+            await delay(1500);
+            await cmd('kill @e[type=item]');
+            await cmd(`tp ${NAME} 0.5 -60 0.5 -90 0`);
+            await delay(1500);
+            for (let i = 0; i < 2; i++) {
+                await startWith({ oak_planks: 8 });
+                assert.ok(await craft(product, 1, 60000), said());
+                assert.equal(count(product), 1, `made after coming back; the bag holds ${JSON.stringify(bag())}`);
+            }
+            assert.deepEqual(await leftInGrid(), [], 'nothing left in a grid or on the cursor');
+        }
+        await cmd(`fill -3 -60 -3 3 -57 3 air`);
+    }, FEWER));
 
     stage.sentNoCommand(bot);
 } catch (error) {

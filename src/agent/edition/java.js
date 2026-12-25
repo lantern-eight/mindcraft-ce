@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // The edition seam's answers for Java Edition (see index.js).
 import Vec3 from 'vec3';
+import blockFactory from 'prismarine-block';
 //
 // Java's game data numbers the states of all blocks in one run from 0, and each block type owns the
 // numbers from its minStateId to its maxStateId. So a table with one entry per block state can be a typed
@@ -283,6 +284,18 @@ function skyLightAt(world, column, pos) {
     return 15;
 }
 
+const oldBlocks = new WeakMap(); // registry -> prismarine-block's Block for it
+/**
+ * The properties of a block state before Java 1.13, whose game data doesn't list them: a state was a block and a
+ * number of its own meaning for each, which prismarine-block knows. Every value a string.
+ */
+function propsOfDataValue(registry, { name }, stateId) {
+    if (!oldBlocks.has(registry)) oldBlocks.set(registry, blockFactory(registry));
+    const props = Object.fromEntries(Object.entries(oldBlocks.get(registry).fromStateId(stateId, 0).getProperties()).map(([key, value]) => [key, String(value)]));
+    // The server doesn't say how a stair turns its corner there, and prismarine-block gives them all the same one.
+    return name.endsWith('_stairs') ? { ...props, shape: 'straight' } : props;
+}
+
 export const javaEdition = Object.freeze({
     name: 'java',
 
@@ -318,6 +331,20 @@ export const javaEdition = Object.freeze({
             rest = Math.floor(rest / property.num_values);
         }
         return props;
+    },
+
+    /**
+     * The Java block state that looks like this one, for what draws the world with Java's block models: a Java
+     * state is drawn as itself.
+     *
+     * @param {object} registry - the bot's game data
+     * @param {number} stateId
+     * @returns {{name: string, props: Object<string, string>}|null} null for a number no state has
+     */
+    drawnState(registry, stateId) {
+        const block = registry.blocksByStateId[stateId];
+        if (!block) return null;
+        return { name: block.name, props: javaEdition.propsOfState(registry, stateId) ?? propsOfDataValue(registry, block, stateId) };
     },
 
     /**
