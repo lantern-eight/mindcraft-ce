@@ -15,6 +15,7 @@
 // AsyncLocalStorage), and what the meter reports while that request is out is added to its call.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { isFreshTurn } from '../../models/prompt_layout.js';
+import { isCorrection } from '../../models/bad_reply.js';
 import { codeAgentResponseFormat, executorCodeAgentResponseFormat } from '../agents/responseFormat.js';
 import { DECISION_ADDRESS, hostOf, labelAddress, trainingUseOf } from './provider_rules.js';
 
@@ -98,11 +99,12 @@ export class Traces {
      * @param {{id: string, name: string}} call - the model's tool call
      * @param {{status: string, text: string, code?: string, attachments?: object[]}} result
      * @param {number} [durationMs]
+     * @param {string|null} [ran] - the tool that ran, when it is another than the one called
      */
-    toolEnd(call, result, durationMs = null) {
+    toolEnd(call, result, durationMs = null, ran = null) {
         if (!this.recording) return;
         this.safely(() => this.recorder.event('tool_end', {
-            callId: this.toolCalls.get(call.id) ?? null, toolCallId: call.id, name: call.name,
+            callId: this.toolCalls.get(call.id) ?? null, toolCallId: call.id, name: call.name, ...(ran ? { ran } : {}),
             status: result.status, ...(result.code ? { code: result.code } : {}), text: result.text ?? '',
             ...(durationMs == null ? {} : { durationMs }),
             ...(result.attachments?.length ? { attachments: result.attachments } : {}),
@@ -232,7 +234,7 @@ export class Traces {
         if (role === 'conversation') return task?.currentStep ? { step: task.currentStep } : null;
         if (role !== 'brain') return null;
         // The Brain's own last turn says what woke it: `<source>: <message>`, then its goals and task.
-        const last = [...(messages || [])].reverse().find(turn => turn.role === 'user' && typeof turn.content === 'string');
+        const last = [...(messages || [])].reverse().find(turn => turn.role === 'user' && typeof turn.content === 'string' && !isCorrection(turn));
         if (!last) return null;
         const colon = last.content.indexOf(': ');
         const source = colon === -1 ? '' : last.content.slice(0, colon);
@@ -241,6 +243,10 @@ export class Traces {
         if (message.startsWith('[Supervision event] Periodic status:')) wake = 'check_in';
         else if (message.startsWith('[Supervision event] Task ')) wake = 'task_outcome';
         else if (message.startsWith('[Supervision event] Restarted.')) wake = 'restart';
+        else if (message.startsWith('[Supervision event] You died')) wake = 'death';
+        else if (message.startsWith('[Supervision event] No job is under way')) wake = 'goal_waiting';
+        else if (message.startsWith('[Supervision event] The usage limit')) wake = 'limit_lifted';
+        else if (message.startsWith('[Supervision event] Night is falling')) wake = 'dusk';
         else if (message.startsWith('[Supervision event]')) wake = 'event';
         else if (/^(Correct the reported supervision-tool errors|Continue from these supervision-tool results)/.test(message)) wake = 'follow_up';
         return { wake };

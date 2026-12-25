@@ -146,6 +146,36 @@ test('every plain rock is a block of the game that a hand can\'t harvest', () =>
     for (const name of ['sulfur', 'potent_sulfur', 'cinnabar']) assert.ok(PLAIN_ROCK.has(name), `the sulfur caves' ${name}`);
 });
 
+test('what the bot built by itself is taken down only on a walk that may, and nothing of anyone else\'s ever', () => {
+    const handDig = createHandDig();
+    const goal = {}, bot = { pathfinder: { goal } };
+    const cell = more => ({ x: 0, y: 66, z: 0, name: 'dirt', own: 'kept', owner: null, ...more });
+    assert.equal(handDig.takesDown(bot, cell()), false, 'not before it is allowed');
+    handDig.allowFor(bot, goal);
+    assert.equal(handDig.takesDown(bot, cell()), false, 'nor on a walk that may only dig rock');
+    handDig.allowFor(bot, goal, { ownBlocks: true });
+    assert.equal(handDig.takesDown(bot, cell()), true);
+    assert.equal(handDig.takesDown(bot, cell({ owner: 'Steve' })), false, 'what it built for a player stays');
+    assert.equal(handDig.takesDown(bot, cell({ own: null })), false, 'and what it didn\'t build');
+    bot.pathfinder.goal = {};
+    assert.equal(handDig.takesDown(bot, cell()), false, 'another walk');
+    bot.pathfinder.goal = goal;
+    handDig.stop(bot);
+    assert.equal(handDig.takesDown(bot, cell()), false, 'once the walk is over');
+});
+
+test('a block the bot set down itself goes by hand on a walk that may take its own down, whatever it is made of', () => {
+    const mine = new Vec3(0, 66, 0);
+    const handDig = createHandDig({ whose: (bot, at) => (at.equals(mine) ? { own: 'temporary', owner: null } : { own: null, owner: null }) });
+    const goal = {}, bot = { pathfinder: { goal } };
+    const cobble = at => ({ name: 'cobblestone', position: at });
+    handDig.allowFor(bot, goal);
+    assert.equal(handDig.price(bot, cobble(mine)), NEVER_DUG);
+    handDig.allowFor(bot, goal, { ownBlocks: true });
+    assert.equal(handDig.price(bot, cobble(mine)), HAND_DIG_PRICE);
+    assert.equal(handDig.price(bot, cobble(new Vec3(1, 66, 0))), NEVER_DUG, 'not cobblestone it didn\'t place');
+});
+
 test('the other edition\'s names are read as Java\'s', () => {
     const handDig = createHandDig({ javaNameOf: name => (name === 'hardened_clay' ? 'terracotta' : name) });
     const goal = {}, bot = { pathfinder: { goal } };

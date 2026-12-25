@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 
 // Local, opt-in deterministic provider for controller/gameplay regressions. Records are
-// JSON or JSONL objects {role, text, calls}; no network access or API credentials.
+// JSON or JSONL objects {role, text, calls}, with `usage` for what a reply is said to have cost (nothing, without it);
+// no network access or API credentials.
 export class Replay {
     static prefix='replay';
     constructor(model_name) {
@@ -21,7 +22,7 @@ export class Replay {
     sendToolRequest(_history,_system,_tools,_format,{role='task',signal}={}) {
         const entry=this.next(role);
         const response=[entry.text||'',entry.calls||[]];
-        response.usage={input_tokens:0,output_tokens:0,cost:0};
+        response.usage=entry.usage||{input_tokens:0,output_tokens:0,cost:0};
         const delay=entry.delay_ms||0;
         if(!Number.isFinite(delay)||delay<0) throw new Error('Replay delay_ms must be nonnegative');
         if(!delay) return Promise.resolve(response);

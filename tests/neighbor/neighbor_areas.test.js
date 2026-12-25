@@ -161,6 +161,13 @@ test('a player marks an area in chat: nothing is broken in it, routes go round i
         assert.match(said.at(-1), /^"Spawn" is set in my settings/);
         await agent.handleMessage('Bob', '!unprotectArea Nowhere');
         assert.match(said.at(-1), /^I know no protected area called "Nowhere"/);
+        // The MindServer page's user, with no name given there, can list them; whose an area is turns on a name.
+        await agent.handleMessage('ADMIN', '!protectedAreas');
+        assert.match(said.at(-1), /^Protected areas: "Spawn"/);
+        for (const word of ['!protectArea Lawn 3', '!unprotectArea Garden']) {
+            await agent.handleMessage('ADMIN', word);
+            assert.match(said.at(-1), /^Only who marked an area can change it, and I can't tell who you are: put your name/);
+        }
         // The bot can't say these words for a player: its own messages and the system's pass through.
         assert.equal(await agent.handleMessage('system', '!unprotectArea Garden'), false);
         assert.equal(await agent.handleMessage('Bot', '!unprotectArea Garden'), false);

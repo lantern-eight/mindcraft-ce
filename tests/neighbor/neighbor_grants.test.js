@@ -180,3 +180,16 @@ test('without world memory a big box is turned down, said plainly: whom the bot 
     await agent.handleMessage('Alice', '!allowBreak 0 64 0 3 64 3');
     assert.match(said[1], /^Okay, Alice: I may break the 16 blocks/, 'a small box is as it was');
 });
+
+test('the MindServer page\'s user lets the bot break blocks too; what turns on who they are asks for their name', async () => {
+    const { agent, reached, said } = chatAgent();
+    const grants = createGrants();
+    attach(agent, ctx => takeGrants(ctx, { grants, say: text => said.push(text) }));
+    await agent.handleMessage('ADMIN', '!allowBreak 3 70 -2');
+    assert.deepEqual(grants.grantsAt(3, 70, -2), [{ by: 'ADMIN', ownOnly: false }]);
+    assert.match(said[0], /^Okay: I may break the block at 3, 70, -2, once each, in the next 10 minutes\. What I built for a player only they can let go: if one of these is yours, I can't tell who you are/);
+    await agent.handleMessage('ADMIN', '!allowBreak 0 64 0 9 69 9');
+    assert.match(said[1], /covers only what I built for you, and I can't tell who you are: put your name in the game in the username box at the top of the MindServer page/);
+    assert.deepEqual(grants.grantsAt(4, 66, 4), [], 'a big box of nobody\'s lets go of nothing');
+    assert.deepEqual(reached, []);
+});

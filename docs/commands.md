@@ -59,6 +59,7 @@ this bot can actually use.
 !blockAt(10, 64, 12)           the block at those coordinates
 !searchForBlock("oak_log", 64) find and walk to the nearest oak log
 !getCraftingPlan("stick")      how to make sticks from what you have
+!getItemUses("coal")           what coal is crafted into, and how far it goes as fuel
 !goToPlayer("Steve", 3)        walk to within 3 blocks of a player
 !newAction("build a hut")      write and run code for a task (needs allow_insecure_coding)
 ```

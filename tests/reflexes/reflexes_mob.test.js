@@ -129,6 +129,19 @@ test('two zombies coming: the hold goes up first, then the bot backs away from b
     bot.stopWalking();
 });
 
+test('shut in on every side, mobs outside are nothing to back away from, until something hits it', () => {
+    const { agent, bot, installed } = makeAgent();
+    const open = new Set(['0,64,0', '0,65,0']);
+    bot.blockAt = pos => (open.has(`${Math.floor(pos.x)},${Math.floor(pos.y)},${Math.floor(pos.z)}`) ? { name: 'air', boundingBox: 'empty' } : { name: 'stone', boundingBox: 'block' });
+    put(bot, zombie(-1.5, 0.5), zombie(0.5, -1.5));
+    installed.mob.round(agent);
+    assert.equal(installed.mob.mode.active, false);
+    installed.mob.hits.push({ at: Date.now(), direction: { x: -1, z: 0 }, explained: true });
+    installed.mob.round(agent);
+    assert.equal(installed.mob.mode.active, true);
+    bot.stopWalking();
+});
+
 test('hits from something unseen send the bot away once: the same hits do not send it away again', async () => {
     const { agent, bot, installed } = makeAgent();
     const west = { x: -1, z: 0 };

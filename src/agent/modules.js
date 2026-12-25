@@ -22,7 +22,19 @@ import farming from './farming/index.js';
 import stuckRecovery from './recovery/index.js';
 import toolCare from './toolcare/index.js';
 import trips from './trips/index.js';
+import ownerNotes from './owner_notes/index.js';
+import goalKeeping from './goal_keeping/index.js';
+import brainLookups from './brain_lookups/index.js';
+import situation from './situation/index.js';
+import bagChanges from './bag_changes/index.js';
+import failureLog from './failure_log/index.js';
+import shortTools from './short_tools/index.js';
+import budget from './budget/index.js';
+import deathRecovery from './death_recovery/index.js';
+import nights from './nights/index.js';
+import pageControls from './page/index.js';
 import browserView from './browser_view/index.js';
+import liveLog from './live_log/index.js';
 import training from './training/index.js';
 
 /**
@@ -51,9 +63,24 @@ export const MODULES = Object.freeze([
     stuckRecovery,
     toolCare,
     trips,
+    ownerNotes,
+    goalKeeping,
+    brainLookups,
+    situation,
+    bagChanges,
+    failureLog,
+    // What a job is offered of all the tools there are.
+    shortTools,
+    // Says how its usage limits stand (`usage_budget`), when one is set.
+    budget,
+    deathRecovery,
+    nights,
+    // What a person can do to the bot from the MindServer page.
+    pageControls,
     // Shows a person at the web page what the bot sees. It does nothing to the bot.
     browserView,
-    // Last: it records what the others did.
+    // Last: they record what the others did.
+    liveLog,
     training,
 ]);
 

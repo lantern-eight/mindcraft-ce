@@ -152,7 +152,7 @@ again, of the same model or another.
 | `usage` | `{promptTokens, completionTokens, cachedTokens, cacheWriteTokens, costUsd}`, when the provider reports it |
 | `status` | `ok`, `error`, `timeout` or `cancelled`. `error` then holds the message, and there is no `reply` |
 | `retryOf` | The `callId` of the role's previous call, when this one asked the very same thing |
-| `ctx` | For `task`: `{directiveId, step}`. For `brain`: `{wake}`, what woke it: `player_message`, `task_outcome`, `check_in`, `restart`, `follow_up` (it is acting on its own tools' results), `event` or `system` |
+| `ctx` | For `task`: `{directiveId, step}`. For `brain`: `{wake}`, what woke it: `player_message`, `task_outcome`, `check_in`, `restart`, `death` (it is back after dying), `goal_waiting` (its goal has no job), `dusk` (night is falling and the bot is in the open), `limit_lifted` (a usage limit no longer holds it), `follow_up` (it is acting on its own tools' results), `event` or `system` |
 | `state` | The bot when the call was opened: `{pos, dim, health, food, inventory, timeOfDay}` |
 | `seq` | `{before, after}`: the events numbered above `before`, up to `after`, happened while the call was out |
 
@@ -169,6 +169,13 @@ Some things to know when reading calls:
   the Task's own requests.
 - A plain completion whose provider failed inside its own code may come back as an apology in the reply text
   rather than as an error. Such a call says `ok`.
+- **A reply that could not be used is a call with `status: "error"` and no `reply`:** an empty one, one cut off at the
+  output limit, or one whose tool call could not be read. `error` says which, and `usage` what it cost. The model is
+  then asked again, at most twice, and that is a call of its own: its `messages` are the failed call's with one more
+  user turn, `[Reply not used] …`, which says what was wrong. The calls after it carry neither.
+- **Which model answered is on the call,** `provider` and `model`, whatever the settings name for its role. A model that
+  failed and the one asked in its place (`fallback_model`) are two calls, the second with the first as its `retryOf`,
+  and both are endpoints of the run. A `check_in` of the Brain can be another model's than its other calls.
 - Embedding requests and speech are not recorded.
 
 ## `events.jsonl`
@@ -180,7 +187,7 @@ One line per thing that happened: `{seq, ts, type, …}`. `seq` counts from 1.
 | `run_start`, `run_end` | `reason` on the end | `reason` is the shutdown message (a stop from the MindServer, a kick, a lost connection, `Stopped (SIGINT).`), or `exit:<code>` when the process ended another way |
 | `chat_in` | `from`, `text`, `kind`, `taken` | A message that came in for the agent, once, where it came in: a player's chat as soon as it is translated (before the listen cooldown), anything else as it is handled. `kind` is `player`, `bot` or `system`. `taken: true` marks one a module answered itself, which never reached history or the model; its line comes after what that module did |
 | `chat_out` | `text`, `to` | What the bot said. `to` is who it answered, or null for words said in open chat to no one (a mode's, a reflex's). `via: "bot_conversation"` marks a reply sent to another bot's conversation, which the game's chat never shows. With `chat_bot_messages` on, that reply is also shown in open chat as `(To <bot>) …`, a second `chat_out` with no `to` |
-| `tool_end` | `callId`, `toolCallId`, `name`, `status`, `code`, `text`, `durationMs`, `attachments` | A tool call ended and its result went into the conversation: the Task's tools, and the Brain's own (`directTask`, `say`, goals). `callId` is the model call that asked. `status` is one of `ok`, `partial`, `failed`, `blocked`, `cancelled` |
+| `tool_end` | `callId`, `toolCallId`, `name`, `ran`, `status`, `code`, `text`, `durationMs`, `attachments` | A tool call ended and its result went into the conversation: the Task's tools, and the Brain's own (`directTask`, `say`, goals). `callId` is the model call that asked. `ran` is the tool that ran, when the model called another to run it (`useTool`, [short-tool-list.md](short-tool-list.md)). `status` is one of `ok`, `partial`, `failed`, `blocked`, `cancelled` |
 | `reply_dropped` | `callId`, `reason` | The reply came back and the game did not use it. `interrupted`: the work was cancelled or replaced while the model was answering. `superseded`: a newer message came in first |
 | `directive_start` | `directiveId`, `objective`, `briefing`, `constraints`, `tools`, `model`, `source`, `byCall` | The Brain gave the Task work. `byCall` is the Brain call that did |
 | `directive_end` | `directiveId`, `outcome`, `steps`, `summary`, `state` | `outcome` is `done`, `blocked`, `paused`, `stopped` or `error`. `done` is what the Task said of its own work: nothing checked it |
@@ -211,7 +218,8 @@ and bots that played it together share it. A run whose manifest names a scenario
 `scenario.json` was never judged (the harness was stopped): treat it as an `error`.
 
 **`labels.jsonl`** takes ratings, during play or long after: `{ts, target, rating, note, by}`. `target` is one
-of `{callId}`, `{toolCallId}`, `{directiveId}` or `{run: true}`; `rating` is `up`, `down` or 1 to 5; `by`
+of `{callId}`, `{toolCallId}`, `{directiveId}` or `{run: true}` (the thumbs beside a tool call in the MindServer page's
+Activity section write a `{toolCallId}`, and the last one counts); `rating` is `up`, `down` or 1 to 5; `by`
 is `human`, `judge:<model>` or `rule:<name>`.
 
 ## What a Trace Answers

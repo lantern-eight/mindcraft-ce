@@ -23,6 +23,10 @@ import {
 import { enteredIn, settingsAfterChange, specFor, workedOut, worldFor } from './edition_settings.js';
 import * as sessions from './sessions.js';
 import { historyPage, historyLength } from './bot_history.js';
+import { BotLog, endOf } from './bot_logs.js';
+import { checkSetup } from './setup_check.js';
+import { tryModels } from './try_models.js';
+import { knownSecrets, scrubber } from '../utils/secrets.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -34,6 +38,8 @@ let io;
 let server;
 const agent_connections = Object.create(null);
 const agent_listeners = new Set();
+// The settings a bot's own process may have kept for its next start.
+const KEPT_SETTINGS = new Set(['usage_budget']);
 
 const settings_spec = JSON.parse(readFileSync(path.join(__dirname, 'public/settings_spec.json'), 'utf8'));
 const settingsSpec = () => specFor(settings_spec, rootSettings); // main.js changes settings.js's values as it starts
@@ -60,6 +66,8 @@ let autosave_timer = null;
 // setRestartMessage and getAgentProcess.
 let agent_control = mindcraft;
 let restore_session = sessions.restoreSession; // a test can inject a restore failure here
+let check_setup = checkSetup, try_models = tryModels; // a test has stand-ins that ask nobody
+let testing_models = false;
 const pending_agent_ops = new Set(); // names with an in-flight create/destroy
 const sessionStatus = () => ({
     name: session.name, saved: session.saved, autosave: session.autosave, autosave_error: session.autosave_error, busy: session.busy,
@@ -99,6 +107,20 @@ export function profileDefaults(base_profile, profile_options = null) {
             overrides[key] = prompt('tools', key);
     }
     return { ...default_profile, ...base, ...overrides };
+}
+
+/** profileDefaults for a bot's settings, or nothing for a base profile that doesn't exist. */
+function defaultsFor(settings) {
+    try { return profileDefaults(settings.base_profile ?? rootSettings.base_profile, settings.profile); } catch { return {}; }
+}
+
+let checking_setup = null; // the check that is running, which whoever asks meanwhile waits for
+/** What keeps each bot from playing as its settings say (setup_check.js), each problem with its bot as `agent`. */
+export function setupProblems() {
+    checking_setup ??= Promise.all(Object.entries(agent_connections).map(async ([agent, conn]) =>
+        (await check_setup(conn.in_use, { defaults: defaultsFor(conn.settings), inGame: conn.in_game })).map(problem => ({ agent, ...problem }))))
+        .then(found => found.flat()).finally(() => { checking_setup = null; });
+    return checking_setup;
 }
 
 function emitToControl(event, ...args) {
@@ -421,6 +443,7 @@ class AgentConnection {
         // whether the optional prismarine-viewer actually started for this agent (null until it reports)
         this.viewer_available = null;
         this.viewer_error = null;
+        this.log = new BotLog(); // what it does, line by line (bot_logs.js)
     }
     setSettings(settings) {
         this.settings = settings;
@@ -563,6 +586,8 @@ export function createMindServer(host_public = false, port = 8080, options = {})
     sessions.setDirs({ bots: options.bots_dir, sessions: options.sessions_dir });
     agent_control = options.agent_control ?? mindcraft;
     restore_session = options.restoreSession ?? sessions.restoreSession;
+    check_setup = options.checkSetup ?? checkSetup;
+    try_models = options.tryModels ?? tryModels;
     autosave_ms = options.autosave_ms ?? 30000;
     run_command_ms = options.run_command_ms ?? RUN_COMMAND_MS;
     // a MindServer on another port than the usual one keeps a firehose file of its own
@@ -1192,6 +1217,17 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             });
         });
 
+        // asks a bot something a module of its answers (src/agent/page/points.js): {result} or {error}
+        socket.on('ask-bot', (agentName, name, args, callback) => {
+            if (!requireControl(callback)) return;
+            if (typeof callback !== 'function') return;
+            const agent = agentConnection(agentName);
+            if (!agent?.socket || !agent.in_game) return callback({ error: `${typeof agentName === 'string' ? agentName : 'The bot'} is not in game.` });
+            agent.socket.timeout(10000).emit('ask-bot', name, args ?? {}, (err, res) => {
+                callback(err ? { error: `${agentName} did not answer.` } : res);
+            });
+        });
+
         // an agent's conversation as the model sees it now: {turns: [{role, content}], memory}, and with the option
         // {system_prompt: true} also system_prompt, the one its last conversation request was sent with
         socket.on('get-history', (agentName, options, callback) => {
@@ -1255,6 +1291,16 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             profile.modes = Object.fromEntries(modes.filter(mode => typeof mode?.name === 'string').map(mode => [mode.name, !!mode.on]));
         });
 
+        // a setting of a bot's was changed on the page while it runs. Kept here as a mode is, so that a restart or a
+        // loaded session does not undo it: in its profile when that sets it, which is what comes first for the bot
+        socket.on('setting-changed', (key, value) => {
+            if (!curAgentName || !requireAgent(curAgentName)) return;
+            const settings = agent_connections[curAgentName]?.settings;
+            if (!settings || !KEPT_SETTINGS.has(key) || !value || typeof value !== 'object' || Array.isArray(value)) return;
+            const holder = settings.profile && Object.hasOwn(settings.profile, key) ? settings.profile : settings;
+            holder[key] = value;
+        });
+
         // what a profile gets for the keys it leaves out, under a base profile: the page shows these where a profile sets nothing
         socket.on('get-profile-defaults', (base_profile, profile_options, callback) => {
             if (typeof profile_options === 'function') [profile_options, callback] = [null, profile_options];
@@ -1264,6 +1310,26 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             } catch (error) {
                 callback?.({ error: error.message });
             }
+        });
+
+        // what keeps the bots from playing as their settings say: [{agent, id, what, fix}]
+        socket.on('get-setup', async (callback) => {
+            if (!requireControl(callback)) return;
+            try { callback?.({ problems: await setupProblems() }); }
+            catch (err) { callback?.({ error: err.message }); }
+        });
+
+        // tries the models that settings name, saved or not: one small request each, which costs what it costs. The
+        // page asks when its user presses Test, and nothing else does. One test at a time
+        socket.on('test-models', async (settings, callback) => {
+            if (!requireControl(callback)) return;
+            if (typeof callback !== 'function') return;
+            if (!settings?.profile || typeof settings.profile !== 'object') return callback({ error: 'Settings with a profile are required.' });
+            if (testing_models) return callback({ error: 'Another test is still running.' });
+            testing_models = true;
+            try { callback({ results: await try_models(settings, { defaults: defaultsFor(settings) }) }); }
+            catch (err) { callback({ error: err.message }); }
+            finally { testing_models = false; }
         });
 
         // the records of bot messages: {} without messageBot, kept for API compatibility
@@ -1350,6 +1416,26 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             } catch (error) {
                 console.error('Firehose write failed:', error);
             }
+        });
+
+        // a line of a bot's live log, new or changed: kept, and passed on to the pages as it comes
+        socket.on('bot-log', (line) => {
+            if (!curAgentName || !requireAgent(curAgentName)) return;
+            if (agent_connections[curAgentName]?.log.put(line)) emitToControl('bot-log', curAgentName, line);
+        });
+
+        // the live log so far, with the end of what the bot's process has printed (its output.log), or with {since},
+        // how long that was before, what it has printed after that
+        socket.on('get-bot-log', (agentName, options, callback) => {
+            if (typeof options === 'function') [options, callback] = [{}, options];
+            if (!requireControl(callback)) return;
+            const agent = agentConnection(agentName);
+            if (!agent) return callback?.({ error: `Agent '${typeof agentName === 'string' ? agentName : '?'}' not found.` });
+            const { text, size } = endOf(path.join(sessions.dirs.bots, agentName, 'output.log'), undefined, options?.since);
+            callback?.({
+                on: agent.settings?.live_log === true, lines: agent.log.list(),
+                output: scrubber(knownSecrets(rootSettings, agent.settings))(text), output_size: size,
+            });
         });
 
         // the browser viewer is optional: the agent process reports whether it started so the page does not

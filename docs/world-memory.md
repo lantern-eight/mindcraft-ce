@@ -385,6 +385,7 @@ All of it lives in `src/agent/memory/`:
 | `handle.js` | **What code outside the folder may ask at run time:** the questions on world memory's handle |
 | `points.js` | The slot the handle is answered at (`WORLD_MEMORY`), for the other modules to ask, and the slots where memory asks them |
 | `install.js` | Starts it for one agent, fair play on or off, and keeps the agent's saved places as places of its own |
+| `from_above.js` | What the bot remembers round it seen from above: the map on the [MindServer page](mindserver-page.md#map) |
 | `map_feed.js` | Memory as a chunk source for the map's feed: what Cartography is sent under fair play ([The Map](#the-map)) |
 | `route_memory.js` | What a walk routed over the map asks of memory: places on the way, bridges, how it ended ([The Map](#the-map)) |
 

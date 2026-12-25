@@ -1121,6 +1121,27 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * The crafting recipes that take an item, each as `{ makes, count, needs, others }`: what it makes and how many,
+     * how many of the item go in, and what else does (`[{ name, count }]`). Java's game data has every recipe, a
+     * recipe for each kind of plank.
+     */
+    recipesTaking(bot, itemName) {
+        const { items = {}, itemsByName = {}, recipes = {} } = bot?.registry ?? {};
+        const id = itemsByName[itemName]?.id;
+        if (id === undefined) return [];
+        const taking = [];
+        for (const recipe of Object.values(recipes).flat()) {
+            const ids = (recipe.ingredients ?? recipe.inShape?.flat() ?? []).filter(each => each !== null);
+            if (!ids.includes(id)) continue;
+            const counts = new Map();
+            for (const each of ids) counts.set(each, (counts.get(each) ?? 0) + 1);
+            taking.push({ makes: items[recipe.result.id]?.name, count: recipe.result.count ?? 1, needs: counts.get(id),
+                others: [...counts].filter(([each]) => each !== id).map(([each, count]) => ({ name: items[each]?.name, count })) });
+        }
+        return taking.filter(recipe => recipe.makes);
+    },
+
+    /**
      * Moves the stack in one slot of an open window onto another slot, the way a player does it with the
      * mouse: pick it up, click the other slot, and put back whatever came off. Onto an empty slot it is
      * put down; onto the same kind of item it is poured in, and what doesn't fit goes back; onto

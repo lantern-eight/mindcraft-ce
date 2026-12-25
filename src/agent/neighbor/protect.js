@@ -54,8 +54,9 @@ export function compileArea(area) {
  *   'placed', 'kept', 'dug', 'built' or null. Without world memory, nothing is known built
  * @param {(x: number, y: number, z: number) => string|null} [options.ownerOf] - world memory's owner of a kept
  *   cell: the player it was built for, or null
- * @param {(x: number, y: number, z: number) => ({kind: 'kept'|'temporary', action?: *}|null)} [options.placedNow] -
- *   a block the bot placed this session that still stands: whether it was to keep, and the action that placed it
+ * @param {(x: number, y: number, z: number) => ({kind: 'kept'|'temporary', action?: *, owner?: string|null}|null)} [options.placedNow] -
+ *   a block the bot placed this session that still stands: whether it was to keep, the action that placed it, and the
+ *   player it was built for
  * @param {() => *} [options.currentAction] - the action running now, as placedNow names them, or null
  * @param {(stateId: number) => boolean} [options.leavesPersist] - were these leaves placed by hand (the edition seam)
  * @param {object[]|(() => object[])} [options.areas] - protected areas, from compileArea: a list, or what gives
@@ -67,7 +68,8 @@ export function compileArea(area) {
  *   block built for a player only by their grant; and a grant of a big box (`ownOnly`) frees only what was built
  *   for its player
  * @returns {{refusal: (block: object) => ({why: string, text: string, hint?: string}|null), isTree: function,
- *   permit: (fn: function) => () => void}} `permit` adds another module's say (see `refusal`), and returns its removal
+ *   whose: (x: number, y: number, z: number) => {own: 'kept'|'temporary'|null, owner: string|null},
+ *   permit: (fn: function) => () => void}} `whose` is what the bot itself placed at a cell and for whom. `permit` adds another module's say (see `refusal`), and returns its removal
  */
 export function createProtector({ read, javaName = name => name, tagOf = () => null, ownerOf = () => null,
     placedNow = () => null, currentAction = () => null, leavesPersist = () => false, areas = [],
@@ -80,10 +82,16 @@ export function createProtector({ read, javaName = name => name, tagOf = () => n
         const tag = tagOf(x, y, z);
         return tag === 'placed' ? 'temporary' : tag === 'kept' ? 'kept' : null;
     };
+    // The same, with the player a block it built to stay was built for, or null when that was its own idea.
+    const whose = (x, y, z) => {
+        const own = ownKind(x, y, z);
+        return { own, owner: own === 'kept' ? ownerOf(x, y, z) ?? placedNow(x, y, z)?.owner ?? null : null };
+    };
     // The bot's own doing, whichever kind: its table beside a trunk doesn't make the tree a cabin.
     const trees = createTreeJudge({ read, own: (x, y, z) => ownKind(x, y, z) !== null, now });
     // Other modules' say over blocks they know more about (farming, over the crops of fields the bot may tend).
-    // Each is asked `{x, y, z, name}` and answers `{ok: true}` to let the bot break it, `{hint}` to add advice to
+    // Each is asked `{x, y, z, name, own, owner}`, where `own` is how the bot placed it (`'kept'`, or null when it is
+    // not the bot's) and `owner` the player it was built for, and answers `{ok: true}` to let the bot break it, `{hint}` to add advice to
     // a refusal, or null. A permit can only free a block: it is asked after protected areas, which stay absolute.
     const permits = new Set();
     const areasNow = typeof areas === 'function' ? areas : () => areas;
@@ -97,8 +105,7 @@ export function createProtector({ read, javaName = name => name, tagOf = () => n
         const name = javaName(block.name);
         if (isEmpty(name) || FLUIDS.has(name)) return null;
         const x = Math.floor(block.position.x), y = Math.floor(block.position.y), z = Math.floor(block.position.z);
-        const own = ownKind(x, y, z);
-        const owner = own === 'kept' ? ownerOf(x, y, z) : null;
+        const { own, owner } = whose(x, y, z);
         // A player let the bot break this very block: that comes before every other rule, protected areas too.
         // A block built for a player is theirs to let go, and a big box lets go of nothing else.
         if (grantsAt(x, y, z).some(grant => (owner ? grant.by === owner : !grant.ownOnly))) return null;
@@ -112,7 +119,7 @@ export function createProtector({ read, javaName = name => name, tagOf = () => n
         if (area) return { why: 'area', text: `it is inside the protected area "${area.name}"` };
         let hint = null;
         for (const permit of permits) {
-            const say = permit({ x, y, z, name });
+            const say = permit({ x, y, z, name, own, owner });
             if (say?.ok) return null;
             if (say?.hint) hint ??= say.hint;
         }
@@ -137,7 +144,7 @@ export function createProtector({ read, javaName = name => name, tagOf = () => n
     }
 
     return {
-        refusal,
+        refusal, whose,
         isTree: (x, y, z, name) => trees.isTree(x, y, z, javaName(name)),
         permit(fn) { permits.add(fn); return () => permits.delete(fn); },
     };

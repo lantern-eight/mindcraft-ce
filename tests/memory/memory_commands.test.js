@@ -24,6 +24,7 @@ import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { actionsOver } from '../helpers/actions.js';
 import { readByModel } from '../../src/agent/turn/result.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { answerPage } from '../../src/agent/page/points.js';
 
 // The handle's public keys: its parts, and the questions code outside memory asks (docs/world-memory.md).
 const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'withNotes', 'save',
@@ -263,6 +264,11 @@ test('with fair play off, world_memory still records only what was in view, and 
         assert.equal(storeOf(agent).cells.read(3, 1, 3), 'chest');
         assert.equal(storeOf(agent).cells.read(-3, 1, -3), 'chest');
         assert.equal(storeOf(agent).cells.read(8, 1, 0), null, 'the sand behind the wall was not seen');
+        // The page's map cut "below its head": what is right over the head is left out, what is beside the head is not.
+        for (const [x, y, name] of [[0, 3, 'stone'], [1, 2, 'gravel']]) storeOf(agent).cells.write(x, y, 0, name);
+        const { result: map } = await answerPage(agent, 'memory_map', { radius: 16, cut: true });
+        const heights = Buffer.from(map.heights, 'base64'), heightAt = (x, z) => heights.readInt16LE(2 * ((z - map.z) * map.size + x - map.x));
+        assert.deepEqual([heightAt(0, 0) < 3, heightAt(1, 0)], [true, 2]);
         assert.match(getCommand('!recall', agent).perform(agent, 'chest'), /^REMEMBERED chest \(nearest first\)/);
         // Whatever opens a container, memory hears of it and notes what is inside.
         await bot.openBlock(bot.blockAt(new Vec3(3, 1, 3)));

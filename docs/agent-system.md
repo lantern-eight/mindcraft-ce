@@ -14,9 +14,19 @@ Player-entered `!commands(...)` work in either mode.
 
 Native requests support OpenAI-compatible chat-completion clients, Claude,
 Gemini, Ollama/Cloud, Andy and Hugging Face chat completion. The model must
-support tools. Unsupported providers, empty/truncated replies and invalid
-arguments fail explicitly. Model prose is never executed as a native call.
+support tools. A provider that can't fails explicitly. Model prose is never executed as a native call.
 Signed Claude/Gemini content and tool-call IDs survive subsequent turns.
+
+**A reply that can't be used does not end the job.** When one is empty, cut off at the output limit, or has a tool
+call that can't be read (no name, arguments that are not JSON), the model is told so in one line and asked again, at
+most twice in a row; after that the request fails. The line is sent after the conversation for that request alone, and
+neither it nor the unusable reply is kept in the conversation. A refusal, a wrong key, a model that doesn't exist, a
+usage limit and a cancelled request are not asked again. A lone tab from the single agent is no empty reply: it is how its
+prompt has it say nothing. A bad argument in a call that can be read is no failed reply: the tool answers with what is
+wrong.
+
+**A conversation that is too long for the model** is asked about with its older half left out, again if need be, for that
+request alone. The conversation itself keeps all of it.
 
 Tools use the existing command registry and implementations. Types, required
 arguments, numeric ranges, block/item names, blocked actions and coding flags
@@ -78,8 +88,47 @@ Similar corrections become context for healthy work. Explicit replacement
 cancels the old action/request before starting another. Plain `stop` (optionally
 addressed to the bot by name) cancels without inference. Stale model replies and
 cancelled action continuations cannot start work. Repeated unchanged tasks are
-bounded. Completion wakes Brain once; timed checks run only with an active
-directive. `brain_check_in_seconds: 0` disables timed checks.
+bounded. Completion wakes Brain once; timed checks run while a directive is
+active, and while a goal is. `brain_check_in_seconds: 0` disables timed checks.
+
+### What wakes the Brain unasked
+
+- **The end of a job,** and a check on one that is running, every `brain_check_in_seconds`.
+- **A death.** Once the bot is back and has stayed alive five seconds, the Brain is told what happened, which job
+  it cut short and its goals. Deaths close together are told at once, no later than 15 seconds after the first
+  respawn. A single agent is asked to go on when a death cut its answer short.
+- **A goal with no job.** After half a minute with nothing under way the Brain is asked for the next job toward it,
+  then after 1, 2 and every 4 minutes, until a job starts or someone speaks. With no goal, an idle bot asks no model anything.
+  What a player has the bot do by command (`!followPlayer`, `!stay`) counts as something under way until it ends, however
+  long that is.
+- **An event it could not be told.** When the request that told it failed, it is told again after 30 seconds, then after
+  60, 120 and 240 more, until one goes through, a player says stop, or those are over.
+- **A usage limit that lifts.** When one cut a job short, or a message found no answer, the Brain is told once there is
+  room below the limit again, with the job, whether there is a goal or not. A single agent is asked to go on.
+- **Nightfall,** once a night, when the bot is out in the open with a job or a goal
+  ([nights-and-deaths.md](nights-and-deaths.md#at-nightfall)).
+
+Work a player stopped stays stopped: until someone asks for something again, neither a death nor a goal wakes
+the Brain, over a restart too (`load_memory`). With decisions on, players who talk to each other are not asking the bot for
+anything. Only a stop holds the goals: `!restart` and `!clearChat` end the work in hand, and the goals are taken up again.
+Nothing is asked while a usage limit is reached; once it lifts, an open goal is taken up again.
+
+### When a job gets nowhere
+
+A job ends as blocked by itself, without waiting for the model to give up:
+
+| What happens | Warned at | Ended at |
+|---|---|---|
+| The same call fails in the same words | the 2nd time | the 3rd |
+| The same call gives the same result, and nothing changes | the 3rd | the 5th |
+| The same few calls go round, and nothing changes | the 3rd round | the 4th |
+| Calls of any kind, and nothing changes | the 12th | the 20th |
+
+A change is something new in the bag, a block broken, or ground the bot had not just stood on. For a call that fails,
+a step or two is no change: only ground gained by a walk or a dig, something new in the bag, or another action done
+in between starts its count again. So a walk that gets a little further each time goes on, and a craft that can't be
+made is tried three times wherever the bot stands. The Brain is told the last failure in the tool's own words
+(`blocker`); the player hears it in plain ones.
 
 ### What a stop ends
 
@@ -170,6 +219,21 @@ roster IDs can be selected. Entries require unique IDs and configured models.
 Notes/scores are user hints, not benchmark guarantees. One endpoint is retained
 for each directive.
 
+Three more uses of the roster, all on native tools and none of them on until set:
+
+- **`fallback_model`: another model when one fails.** An entry's ID. When a request fails for good (after the retries of
+  its client, and after the model was asked again for a reply that could not be used) or runs out of
+  `request_timeout_seconds`, this one is asked the same thing once. The next request goes to the model of its role
+  again. It stands in for every role, also with Brain mode off. A refusal, a usage limit and a cancelled request are
+  not handed on. Give the entry its `pricing` when a USD limit is set and its provider reports no cost.
+- **`check_in_model`: a cheaper look at a running job.** An entry's ID. It answers the Brain's routine checks
+  (`brain_check_in_seconds`). Whatever follows from its answer, and everything else, is the Brain model's.
+- **A stronger model after failures.** When a job with nearly the same objective failed twice on one model, the Brain is
+  told so, with the entries whose `scores` are higher on average, and may name one for the next try.
+
+A conversation then holds turns of more than one model. What only the model's own provider can read (signed content,
+thinking) is sent to that provider alone, and the others get the text and the tool calls.
+
 ## Optional decisions and usage
 
 `decisions.enabled` defaults to false and makes no calls when disabled.
@@ -205,20 +269,34 @@ references: [TypeSafe OpenAPI](https://api.typesafe.ai/openapi.json) and
 `tokens_per_hour`; `null` disables a limit. Instrumented Brain, Task, RP,
 summaries, code/vision requests and decisions share the meter. Daily/hourly
 windows persist in `bots/<name>/usage.json`; session totals reset. Calls, tokens,
-cached input, latency and available costs are exposed through MindServer.
-Provider errors may omit usage. Unknown prices stay unknown.
+cached input, latency and available costs are exposed through MindServer, and its
+page can change the limits while the bot runs ([Usage](mindserver-page.md#usage)).
+Provider errors may omit usage. Unknown prices stay unknown. Embedding requests count too, as the role `embedding`; one
+that gives no price or counts holds no limit up. A typed decision counts once it was sent, also when it failed or its
+answer can't be read. When the usage file can't be written, the bot plays on, and a restart forgets what it did not hold.
 
 `model_pricing` supplies `input_per_million`, `output_per_million` and optional
 `cached_input_per_million` in USD for default role models. Roster entries and
 decisions accept their own `pricing`. Use accurate rates for configured models.
-With a USD cap, an unpriced response blocks subsequent inference rather than
-pretending it was free. Limits are checked before requests; a completed or
+A request that was cancelled or failed, or a reply that left its figures out, is charged as much
+as the dearest finished request of its model; one the provider turned away (a rate limit, a bad
+request) or that never reached it (no network) ran no model and costs nothing. With a USD cap, a finished response from a model that has
+never given a price blocks subsequent inference rather than pretending it was free. Limits are checked before requests; a completed or
 concurrently in-flight request can cross a cap. They are not a billing guarantee.
 Prefer token limits when reliable cost data is unavailable.
 
-Missing token counts also pause further requests when a token cap is enabled.
+**The bot speaks of a limit once.** At 80% of one it warns, when one is reached it says so with how long it lasts, and
+once it can go on it says that: a line each, in open chat. Someone who was not there to hear that it is paused is told
+when they speak to it. A job the limit cut short is `paused`, not failed. After a limit was reached, work nobody is
+asking for (a goal, that job) starts again only when less than 80% of it is used, since tokens leave the hour a request
+at a time; what a player asks goes out as soon as the limit allows it. The meter's snapshot, which the MindServer hands
+out, has `limits` (each with `limit`, `used` and `share`), `state` (`ok`, `paused` or `unmeasured`) and `resumes_at`.
+
+Replies without token counts pause further requests the same way when a token cap is enabled.
 Unknown daily costs remain flagged across restarts; restarting does not turn
-unpriced usage into zero-cost usage.
+unpriced usage into zero-cost usage. A model's first price settles its earlier
+replies without one, so a USD limit can be set while the bot runs. A daily limit
+set then starts without the unknown costs from before the last restart.
 
 MindServer's **Agent status** panel shows effective modes, objective, role models,
 goals, usage and decision diagnostics. Settings exposes the corresponding
@@ -245,7 +323,7 @@ and generated augments require it. Generated code has host access; names are
 validated and registrations are bot-scoped. Each loop in generated code checks
 for a stop at the top of its body, so the code ends when its action is stopped,
 and at its action's time limit even when it never awaits. `searchSkills` retains the skill
-library; `searchWiki` retains develop's wiki lookup. No LanceDB memory tables or
+library; `searchWiki` reads the Minecraft Wiki ([tool results](tool-results.md#the-minecraft-wiki)). No LanceDB memory tables or
 `searchMemory` tool are required.
 
 ## Verification

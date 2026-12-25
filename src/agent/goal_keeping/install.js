@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: CC0-1.0
+// Goal keeping: the Brain's goals get steps, notes and things to wait for, and a goal whose items are in the bag is
+// closed without asking a model. The goals themselves are the agent system's (src/agent/goals/goals.js), which saves
+// them; this module gives the Brain a tool to work on them and watches what they wait for.
+import { defineModule, runAlone } from '../framework/index.js';
+import { BRAIN_TOOLS } from '../agents/points.js';
+import { FORMS, LONGEST_WAIT_MS, readWait } from './waits.js';
+
+const LOOK_EVERY_MS = 5000;
+
+/** Goal keeping, as a module of the agent (docs/framework.md). */
+export const goalKeeping = defineModule({
+    name: 'goal_keeping',
+    about: 'Steps, notes and waiting for the Brain\'s goals, and closing the ones the bag fulfils',
+    enabled: config => config.goal_keeping === true,
+    setup,
+});
+
+/** Sets it up on an agent by hand: a test, a live scene. */
+export const installGoalKeeping = (agent, options) => runAlone(goalKeeping, agent, options);
+
+function setup(ctx) {
+    const system = ctx.agent.agentSystem;
+    if (!system) return; // goals are the Brain's, which works on native tools
+    const { goals } = system.brain;
+    ctx.register(BRAIN_TOOLS, updateGoalTool(goals));
+
+    const closeFulfilled = () => {
+        if (system.currentDirective) return; // a job under way may still use up what it gathered
+        for (const goal of goals.active()) if (goal.target && goals.isFulfilled(goal, ctx.bot)) goals.complete(goal.id, ctx.bot);
+    };
+    ctx.listen(system.events, 'directive', ({ current }) => { if (!current) closeFulfilled(); });
+    ctx.every(LOOK_EVERY_MS, () => {
+        closeFulfilled();
+        const news = goals.waiting().map(goal => resumed(goals, goal, ctx.bot)).filter(Boolean);
+        // With a job under way the goal is on again, and is read with everything else when that job ends.
+        if (news.length && !system.currentDirective && !system.held) system.wake('system', news.join('\n'), { kind: 'goal_ready' });
+    });
+}
+
+/** Takes a goal up again when what it waits for has come, or has not for too long. Answers the words for it, or null. */
+function resumed(goals, goal, bot) {
+    const wait = readWait(goal.waiting_for);
+    const waited = Date.now() - goal.waiting_since;
+    const come = wait?.met(bot, waited);
+    if (!come && (wait?.patient || waited < LONGEST_WAIT_MS)) return null;
+    const news = come ? wait.news : `"${goal.waiting_for}" did not come within an hour`;
+    goals.resume(goal.id);
+    goals.addNote(goal.id, `Waited for "${goal.waiting_for}": ${news}.`);
+    return `The goal "${goal.name}" was waiting, and ${news}. Go on with it, or say what else it waits for.`;
+}
+
+const updateGoalTool = goals => ({
+    name: 'updateGoal',
+    description: 'Work on a goal you have: plan it in steps, tick steps off, note what is worth knowing for later, or set it aside until something happens.',
+    properties: {
+        name: { type: 'string', description: 'The goal\'s name.' },
+        steps: { type: 'array', items: { type: 'string' }, description: 'The whole plan, in order. Steps already done stay done.' },
+        done: { type: 'array', items: { type: 'string' }, description: 'Steps that are finished, in the plan\'s own words.' },
+        note: { type: 'string', description: 'One thing to remember for this goal: what failed and why, or where something is.' },
+        wait_for: { type: 'string', description: `Set the goal aside until this comes: ${FORMS}. You are told when it does.` },
+    },
+    required: ['name'],
+    perform(_agent, { name, steps, done = [], note, wait_for: waitFor }) {
+        const goal = goals.getGoal(name);
+        if (!goal) throw new Error(`Unknown goal: ${name}`);
+        if (waitFor !== undefined && !readWait(waitFor)) throw new Error(`A goal can wait for ${FORMS}, not "${waitFor}"`);
+        if (steps) goals.plan(name, steps);
+        for (const step of done) {
+            if (!goals.markChecklistItem(name, step)) throw new Error(`The goal has no step "${step}". Its steps: ${goal.check_list.map(item => item.description).join('; ') || 'none'}`);
+        }
+        if (note?.trim()) goals.addNote(name, note);
+        if (waitFor !== undefined) goals.wait(name, waitFor);
+        return goals.listFormattedGoal(name);
+    },
+});

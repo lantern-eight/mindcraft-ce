@@ -35,7 +35,6 @@
     "kit": "none",
     "night": false,
     "trips_per_route": 2,
-    "machines": 5,
     "editions": {
       "java": {
         "all": {

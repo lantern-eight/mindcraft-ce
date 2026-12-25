@@ -273,6 +273,8 @@ test('a player\'s leave to hunt in chat is taken and answered, and never reaches
     assert.match(said.at(-1), /I may hunt 1 fenced-in sheep in/);
     await agent.handleMessage('Steve', '!allowHunt');
     assert.match(said.at(-1), /Which animal/);
+    await agent.handleMessage('ADMIN', '!allowHunt cow');
+    assert.match(said.at(-1), /^Okay: I may hunt 1 fenced-in cow in/, 'the MindServer page\'s user can give it as well');
     // The bot itself, the system and another bot can't give leave.
     for (const source of ['Bot', 'system', 'OtherBot']) await agent.handleMessage(source, '!allowHunt pig 5');
     assert.equal(leave.left('pig'), 0);

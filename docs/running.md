@@ -23,6 +23,8 @@ With a token set, open `http://localhost:8080/?token=<your-token>` once; MindSer
 
 ![The MindServer page in a browser, listing the running agents](https://docs.mindcraft-ce.com/img/screenshots/mindserver.png)
 
+What the page shows of a bot, and the same from a terminal (`node main.js status`), is in [The MindServer page](mindserver-page.md).
+
 ## Docker
 
 If you enable `allow_insecure_coding`, run Mindcraft CE in a container to limit what generated code can reach. This is strongly recommended before connecting to remote servers, though it is not a complete guarantee.

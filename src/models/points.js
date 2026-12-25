@@ -1,9 +1,28 @@
 // SPDX-License-Identifier: CC0-1.0
-// What the agent asks of models (docs/framework.md): each request a model is sent, what the usage meter counts
-// of each answer, and each typed decision, as pipelines a module can stand round. Nothing here changes what is
-// asked: the request is decided before it reaches these points, and they are for keeping a call's context (a
-// recorder, say) while it is out.
+// What the agent asks of models (docs/framework.md), as pipelines a module can stand in. Two add to what a model is
+// told: its standing instructions, and how things stand now. The others stand round a request once it is decided: each
+// one a model is sent, what the usage meter counts of each answer, and each typed decision. Those change nothing that
+// is asked, and are for keeping a call's context (a recorder, say) while it is out.
 import { definePipeline } from '../agent/framework/index.js';
+
+/**
+ * The standing instructions of a request: `(text, role)` answers the system prompt, with what a module adds to it.
+ * Run by the prompter (`layoutRequest`) once the template is filled in. `role` is who asks: `brain`, `task`, `rp`,
+ * `conversation` or `coding`.
+ *
+ * Providers keep the unchanged start of a request for the next one, so what is added here must read the same from
+ * one request to the next. What changes goes in `SITUATION`.
+ * - `character`: who the bot is. `notes`: what its owner wants it to know.
+ */
+export const INSTRUCTIONS = definePipeline({ name: 'instructions', about: 'The standing instructions of a model\'s request', bands: ['notes', 'character'], sync: true });
+
+/**
+ * How things stand as a request goes out: `(role)` answers lines of text, which are sent after the conversation with
+ * the bot's stats and inventory, for this request alone, and never kept. A module puts its lines after those of
+ * `next(role)`, and says nothing for a role that has no use for them. Run by the prompter for the native tool path.
+ * - `facts`: what the bot can tell of itself and its place in the world. `memory`: what it keeps in mind.
+ */
+export const SITUATION = definePipeline({ name: 'situation', about: 'How things stand, told with a model\'s request', bands: ['memory', 'facts'], sync: true });
 
 /**
  * One request to a model, from the moment it is put together to its answer. Run by `callModel`

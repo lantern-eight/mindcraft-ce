@@ -752,3 +752,13 @@ test('Java reads the bot\'s own air from its own entity, and fills it again', ()
     assert.equal(air.read(), 20);
     assert.equal(javaEdition.airOf({ registry, entity: { metadata: {} } }).read(), 20, 'nothing sent: full');
 });
+
+test('Java\'s recipes that take an item come from its game data, with what else goes in', () => {
+    const bot = { registry: registryFactory(GAME_VERSION) };
+    const taking = javaEdition.recipesTaking(bot, 'coal');
+    assert.deepEqual(taking.find(recipe => recipe.makes === 'torch'), { makes: 'torch', count: 4, needs: 1, others: [{ name: 'stick', count: 1 }] });
+    assert.deepEqual(taking.find(recipe => recipe.makes === 'coal_block'), { makes: 'coal_block', count: 1, needs: 9, others: [] });
+    assert.ok(javaEdition.recipesTaking(bot, 'birch_planks').some(recipe => recipe.makes === 'crafting_table' && recipe.needs === 4), 'every kind of plank');
+    assert.deepEqual(javaEdition.recipesTaking(bot, 'no_such_item'), []);
+    assert.deepEqual(javaEdition.recipesTaking({ registry: {} }, 'coal'), []);
+});

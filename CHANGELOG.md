@@ -9,6 +9,153 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-25
+
+A bot left alone keeps going. It is asked what to do next after a death, gets through the night, plans its goals and
+waits for things, and no single failed request stops it or its budget any more. Models are told more of what they need
+to know, and each bot has a page of its own to watch and steer it on. Built on Mindcraft-CE's commit `3870f98f`, as
+3.5.0 is.
+
+### Added
+
+- **The way a bot means to go, on its map.** The Map section shows the route the bot has planned and where it ends, and
+  says how far that is and what it will dig and place on the way.
+- **A page for each bot.** Click a bot's name on the MindServer page to see it alone over the whole window, with its
+  map, inventory, goals, usage, activity and history open side by side. It has a link of its own to keep or open in a second window.
+- **Notes for your bots.** What you write in `.md` files under `bots/notes/` is part of what the bot goes by: a server's
+  rules and commands, or what belongs to whom. A folder can be for one server or one bot. `owner_notes: false` leaves them out.
+- **Goals with steps, notes and patience.** In Brain mode a goal can be planned in steps, keep notes on what was learned,
+  and wait for something without costing model calls: a player, an item, day or night, some minutes. One whose items
+  are in the bag is closed by itself. `goal_keeping: false` turns it off.
+- **The Brain can look things up before it hands out a job:** what the bot remembers, its places, chests, furnaces and
+  recipes. `brain_lookups: false` turns it off.
+- **A model is told what is worth acting on:** a bag nearly full, little food, night about to fall, a tool about to break,
+  how far home is. `situation: false` leaves it out.
+- **The model reads what each action changed in the bag.** Under an action's result it finds a line such as
+  `[Bag: +3 raw_iron, -1 coal]`, or that nothing changed when the action failed or was meant to bring something.
+  `bag_changes: false` leaves it out ([docs](docs/tool-results.md)).
+- **See what your bots fail at.** Failures are counted by tool, reason and item in a file on your own disk, and
+  `npm run failures` ranks them over all your bots, what ended the most jobs first. No model is told of it or asked.
+  `failure_log: false` keeps no count ([docs](docs/failure-log.md)).
+- **The bot can look up what an item is good for.** `!getItemUses("coal")` answers what it is crafted into, what a
+  furnace makes of it and how much it smelts as fuel, from the recipes of the game in play.
+- **Goals on the MindServer page.** Each bot's card lists its goals with how they stand and how much of a target it has.
+  The new [MindServer page guide](docs/mindserver-page.md) says what a card shows.
+- **A live log of what each bot does.** The Activity section of its card shows every tool its models call, with what
+  came of it, what the Brain decided and what woke it, as it happens, with what came before when the page is opened.
+  `live_log: false` turns it off.
+- **Thumbs up or down on a tool call.** In the Activity section, while the run is recorded, a call can be marked good or
+  bad. The mark goes into the run's training trace.
+- **A pause before each tool call.** With "Ask me before each tool call" on in a bot's Activity section, each call its
+  models make waits for you to run it, skip it, change what it is given, or tell the bot something instead. Its reflexes
+  go on. Off unless you switch it on, or set `pause_before_tools`.
+- **What the models cost today, and the limits on it, on the page.** A bot's Usage section shows the cost of the day and
+  of the run and the tokens of the last hour beside their limits, which can be changed there without restarting the bot.
+- **A map of what the bot remembers, on the page.** Its Map section shows the ground round the bot from above, with the
+  ways it walked and the places it knows, drawn from world memory: only what it has seen.
+- **What still has to be set up, with what to do.** The MindServer page and the start of the log name a missing key, a
+  model server or game server that doesn't answer, and vision, a USD limit or decisions that can't work as they are set.
+- **A Test button for models.** Beside the Model field, for settings saved or not: one small request to each model says
+  whether it answers and calls tools, how long it took and what it cost.
+- **The bots from a terminal.** `node main.js status`, `logs <bot>` (`-f` to follow), `start <bot>` and `stop <bot>` ask
+  the Mindcraft that is running. `node main.js` with its other arguments works as before.
+- **Another model when one fails, and a cheaper one for check-ins.** In `model_selection`, `fallback_model` names the
+  roster entry that is asked once when a model fails or doesn't answer in time, and `check_in_model` the one that
+  answers the Brain's routine checks on a running job. Neither is on until set. With scores in the roster, the Brain is
+  also told which models are scored higher once a job has failed twice on one
+  ([how](docs/agent-system.md#role-models-and-task-selection)).
+- **A short tool list, off by default** (`short_tool_list`). On native tools a job is offered about 35 tools, and two more
+  that find and run the others, in place of all 90. That takes the tool list from about 10,800 tokens to 4,000 on every
+  request. Small models may stumble over running a tool they found ([how it works](docs/short-tool-list.md)).
+- **The bot gets through the night by itself** (`nights`, on by default). `!shelter` shuts it in until morning: a pocket in
+  a hillside, a pit three deep with a block over it, or walls from its bag, whichever is quickest, and with nothing at
+  all where the ground is soft. It is opened in the morning, or before the bot walks anywhere. At nightfall in the open
+  the Brain is told once, with what the bot has and knows, and when it decides nothing in half a minute the bot sleeps
+  or shelters. Back from a death at night with nothing, it shelters at once.
+- **`!goToBed` puts down a bed the bot carries** when none is near, and picks it up again in the morning.
+- **After a death the bot knows what it lost, and whether to go back for it** (`death_recovery`, on by default). The
+  model is told what was in the bag, where it lies and for how long, and to go back or not: not when it would be gone
+  first, not at night to the mob that killed it or with empty hands, not into another dimension, and not where it has
+  died twice. It is also told when it didn't come back at its bed.
+
+### Changed
+
+- **A crafting plan goes on through the furnace.** For something of iron, `!getCraftingPlan` said that iron ingots were
+  missing. It now says what to smelt for them, and what the bot has of it.
+- **`!searchWiki` finds the page, and reads out only what was asked.** It needed a page's exact name and handed the model
+  the whole page, however long. It now finds the page named in the question ("creeper drops"), or searches for one, and
+  gives its introduction and the sections on what was asked, at most 2,500 characters. A wiki that does not answer within
+  eight seconds is said to be out of reach.
+- **The voice (`speak`) keeps up with the bot.** A long answer is heard from its first sentence on, while the next is
+  made. Lines that waited 10 seconds are dropped, no more than three wait, and it stops talking when you speak to it.
+- **A totem and a golden apple are used when they are needed.** Badly hurt, the bot puts a totem of undying it carries in its
+  off-hand, in place of the shield, and takes the shield back when it is whole. A golden apple is kept for when it is
+  badly hurt with mobs about, where it was eaten like bread before.
+- **A bot that starves eats what it has.** Raw chicken and rotten flesh were never eaten by itself, so a bot with nothing
+  else sat at no food. It now eats them when it is down to 6 food with nothing better.
+- **Claude through OpenRouter reads its prompt from the cache.** It was asked for with no cache markers, so every request
+  paid the full input price. It now gets those a direct request to Claude gets (`prompt_caching`).
+- **A usage limit is spoken of once.** The bot warns at 80% of a limit, says once that it is paused and for how long, and
+  says when it can go on, where it said that it had reached its limit at every request.
+
+### Fixed
+
+- **A job stops trying what can't work.** A call that failed in the same words was tried again and again when the bot
+  had moved a step in between. The model is now warned at the second such failure, and at the third the job ends as
+  blocked, with the tool's own words told to the Brain. A walk or a dig that gets further each time goes on.
+- **A tool the model writes gets a real second try.** When the code for `generateAugment` failed, the model was asked
+  again without being told what was wrong. It is told now, and so is the model that asked for the tool.
+- **`generateAugment` no longer says that the tool it makes is saved.** The tool is there until the bot restarts.
+- **A job a usage limit cut short is taken up again when the limit lifts,** by the Brain or the single agent. Without a
+  goal it was lost.
+- **One bad reply no longer ends the job.** On native tools, a reply that was empty, cut off at the output limit or had
+  a tool call that could not be read ended the job at once. The model is now told what was wrong and asked again, twice
+  at most.
+- **A single agent on native tools may say nothing.** Its prompt tells it to answer with a tab when it has nothing to
+  say, and that was taken for a failed reply: it said it was having trouble.
+- **A bot in Brain mode goes on after it dies.** A death ended its job and nothing asked it what to do next, so it
+  stood where it came back until someone spoke to it. It is now told what happened once it is back, with the job that
+  was cut short, and decides. Deaths one after another make one such moment, and work a player stopped stays stopped.
+- **A bot sealed in by its own blocks gets out.** Good-neighbor rules keep what the bot built standing, so one that dug in
+  for the night and closed the hole over its head could never leave: every dig was refused, and every walk found it shut
+  in. Shut in, a walk now takes down as much of what the bot built on its own idea as it must, a lid over its head first.
+  What it built for a player still stays.
+- **On Bedrock Edition the bot eats one meal, not the whole stack.** It never let go of the use button after a meal, so the
+  server went on feeding it whatever was in its hand, a meal every two seconds, until it was full.
+- **A goal is not forgotten when its job ends without another.** After half a minute with nothing under way, the Brain
+  is asked for the next job toward its goal, less and less often while nothing comes of it. `brain_check_in_seconds: 0`
+  turns it off.
+- **A cancelled or failed request no longer locks a budget.** With `usd_per_day` or `usd_per_session` set, one request
+  that was cancelled, timed out or failed had no price, and every later one was refused, for a daily limit until
+  midnight. `tokens_per_hour` did the same when a reply came without counts. Such a request is now charged like the
+  dearest finished one of its model, and one the provider turned away, or that never reached it with the network down,
+  costs nothing. A model that never gives a price still stops a USD limit.
+- **What Gemini spends on thinking is counted.** Its thinking tokens were left out, so its cost read low. So is what a
+  provider charges when OpenRouter uses your own key for it, and what OpenRouter's models write to a prompt cache.
+- **One answer without a price no longer stops a USD limit for good** when it was no answer: a router's error in place of
+  a reply is a failed request, and says what the host said. OpenAI's and Mistral's text requests, embeddings, and typed
+  decisions that failed or could not be read are counted, which they were not.
+- **A full disk no longer stops the bot's model.** When the usage file could not be written, every reply was lost.
+- **A conversation too long for the model no longer silences a Brain.** On native tools each request after that failed the
+  same way. It is asked with the older half left out, as text requests already were.
+- **One failed request no longer leaves a bot in Brain mode idle.** When the model could not be asked what comes after a
+  job, nothing asked it again. It is now told again, a few times over some minutes.
+- **A Brain whose reply came back to stopped work is not refused from then on.** The reply's tool calls stayed
+  unanswered in its conversation, which providers refuse, at every request.
+- **A routine check that failed is no longer told to the player,** who heard "I'm having trouble" every minute while the
+  model's host was down.
+- **A picture the vision model could not be asked about is told as a failed look.** The provider's "My brain
+  disconnected, try again." was handed to the model as what is in the picture.
+- **On Java Edition, a craft that fits is no longer refused with a full bag.** With an ingredient in two stacks, what is left
+  of one goes into the other and leaves a slot free, which the bot did not count as room.
+- **`params` of a model on OpenRouter are sent.** A profile's `max_tokens`, `temperature` or `reasoning` was ignored there.
+- **With `speak` on, a bot that talks to named players alone is heard too.** One with `only_chat_with` set never spoke
+  aloud.
+- **Whoever runs the bot can let it break a block from the MindServer page.** The bot's refusal says a player can type
+  `!allowBreak`, and typed on the page it was no command. `!allowBreak`, `!allowHunt` and `!protectedAreas` work there
+  now. What belongs to one player (a big box, a block built for someone, marking an area) asks for your name in the
+  username box.
+
 ## [3.5.0] - 2026-12-25
 
 The page that shows what the bot sees works on the versions this fork plays, on Java and Bedrock Edition. A Bedrock bot
@@ -35,6 +182,9 @@ Brain on Claude goes on after the bot dies in the middle of what it asked for.
   an event did not fire.
 - **On Java Edition, dying while crafting at a table no longer brings the bot down.** Now and then the craft went on
   clicking for a table that had closed, without end, until the bot ran out of memory.
+- **A craft with a full bag says there is no room for it.** On Java Edition the bot crafted all the same, threw what it
+  made on the ground and called it a success. It now uses nothing up and says what to do. The slot the ingredients leave
+  empty and a stack of the same item with space count as room.
 - **On Bedrock Edition, a bot that goes to the Nether or comes back stands on the ground.** It fell through the world
   there, for good, since the server was never told that the bot had arrived.
 
@@ -4481,7 +4631,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.5.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.6.0...HEAD
+[3.6.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.2.0...v3.3.0

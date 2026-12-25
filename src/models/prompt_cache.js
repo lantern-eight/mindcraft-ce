@@ -26,6 +26,8 @@
 // what is never read. A marker on less than a model's minimum (512 tokens on the
 // newest models, more on some older ones) is ignored by the API without an error.
 //
+// Claude reached through OpenRouter is marked the same way, in the shape OpenRouter takes markers in (markChatForCache).
+//
 // The tools marker follows appendix0/pincercraft; see ATTRIBUTION.md.
 import settings from '../agent/settings.js';
 import { isFreshTurn } from './prompt_layout.js';
@@ -93,6 +95,19 @@ export function markForCache(body, { uncachedTail = 0, setting } = {}) {
             if (markMessage(body.messages[i], marker)) break;
     }
     return body;
+}
+
+/** Whether a model behind OpenRouter is Claude, which caches only what is marked. The rest are sent no markers. */
+export const isRoutedClaude = provider => provider?.constructor?.prefix === 'openrouter' && /^~?anthropic\//i.test(provider.model_name ?? '');
+
+/**
+ * markForCache for a chat completions request, where the system prompt is the first message: a marker goes on a text
+ * block of a message, and on a tool beside its `function`, as OpenRouter hands them on to Claude. Returns the request.
+ */
+export function markChatForCache(pack, options) {
+    const [system, ...conversation] = pack.messages;
+    const body = markForCache({ system: system.content, messages: conversation, ...(pack.tools ? { tools: pack.tools } : {}) }, options);
+    return { ...pack, ...(pack.tools ? { tools: body.tools } : {}), messages: [{ ...system, content: body.system }, ...body.messages] };
 }
 
 // A turn of a text request as content blocks, a system note as the user's turn it becomes. The text path

@@ -5,6 +5,7 @@ import { initModes } from './modes.js';
 import { initBot } from '../utils/mcdata.js';
 import { escapeSpawnWater } from '../utils/spawn_safety.js';
 import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction, unblockableAmong } from './commands/index.js';
+import { carryOutCommand } from './commands/tool_call.js';
 import { ActionManager } from './action_manager.js';
 import { MemoryBank } from './memory_bank.js';
 import { selfPrompterOf } from './self_prompting/points.js';
@@ -14,7 +15,7 @@ import { keepChatPiecesPlain } from '../utils/text.js';
 import { serverProxy, sendOutputToServer } from './mindserver_proxy.js';
 import settings from './settings.js';
 import { isFailureReply } from '../models/failure_replies.js';
-import { speak } from './speak.js';
+import { hush, speak } from './speak.js';
 import { AgentSystem } from './agents/system.js';
 import { DecisionService } from './decisions.js';
 import { log, validateNameFormat, handleDisconnection } from './connection_handler.js';
@@ -289,7 +290,8 @@ export class Agent {
     }
 
     shutUp() {
-        this.agentSystem?.cancelTask();
+        hush();
+        this.agentSystem?.hold();
         this.shut_up = true;
         // A paused goal too, and before the conversations end: their end is what starts a paused goal again.
         if (!selfPrompterOf(this).isStopped()) {
@@ -467,7 +469,7 @@ export class Agent {
                     this.legacyStoppedBefore = Math.max(this.legacyStoppedBefore, turn);
                 }
                 just_stopped = command_name === '!stop';
-                let execute_res = await executeCommand(this, res);
+                let execute_res = await carryOutCommand(this, command_name, res, ended);
 
                 console.log('Agent executed:', command_name, 'and got:', execute_res);
                 used_command = true;
@@ -513,7 +515,9 @@ export class Agent {
 
     async _runUserCommand(source, commandName, perform, message) {
         this.cancelWaitingAnswer();
-        if (['!stop', '!restart', '!clearChat'].includes(commandName)) this.agentSystem?.cancelTask();
+        // A stop holds the goals too. The other two end only the work in hand.
+        if (commandName === '!stop') this.agentSystem?.hold();
+        else if (['!restart', '!clearChat'].includes(commandName)) this.agentSystem?.cancelTask();
         if (commandName === '!stop' && !this.agentSystem) this.legacyStopGeneration++;
         fireAndForget(() => this.routeResponse(source, `*${source} used ${commandName.substring(1)}*`), 'Error routing response');
         // The model does not see a command someone else runs on it unless it is in the recent behaviors log.
@@ -616,6 +620,7 @@ export class Agent {
         const inGameMessage = message.length > limit && limit > 0
             ? message.substring(0, limit - 3) + '...' : message;
 
+        if (settings.speak) speak(to_translate, this.prompter.profile.speak_model);
         if (settings.only_chat_with.length > 0) {
             for (let username of settings.only_chat_with) {
                 this.bot.whisper(username, inGameMessage);
@@ -623,9 +628,6 @@ export class Agent {
             sendOutputToServer(this.name, message);
         }
         else {
-            if (settings.speak) {
-                speak(to_translate, this.prompter.profile.speak_model);
-            }
             if (settings.chat_ingame) {this.bot.chat(inGameMessage);}
             sendOutputToServer(this.name, message);
         }
@@ -644,6 +646,7 @@ export class Agent {
      * @returns {Promise<any>} settles once the message is handled; for a command, once it has run.
      */
     async receiveMessage(source, message) {
+        hush(); // the bot stops talking when it is spoken to
         // Translating, and the modules' look at it, can take a while; the chain makes each message wait for the
         // one said before it.
         const offered = this.intake.then(async () => {
@@ -735,10 +738,11 @@ export class Agent {
             // reads these to tell that the bot is dying.
             this.bot.lastDamageTime = 0;
             this.bot.lastDamageTaken = 0;
-            this.agentSystem?.cancelTask();
+            this.agentSystem?.died();
             this.actions.cancelResume();
             this.actions.stop().catch(error => console.error('Error stopping after death:', error));
         });
+        this.bot.on('spawn', () => this.agentSystem?.respawned());
         this.bot.on('kicked', (reason) => {
             if (!this._disconnectHandled) {
                 const { msg } = handleDisconnection(this.name, reason);
@@ -758,9 +762,11 @@ export class Agent {
                     death_pos_text = `x: ${death_pos.x.toFixed(2)}, y: ${death_pos.y.toFixed(2)}, z: ${death_pos.z.toFixed(2)}`;
                 }
                 const dimension = this.bot.game.dimension;
-                const note = `You died at position ${death_pos_text || "unknown"} in the ${dimension} dimension with the final message: '${message}'. Your place of death is saved as 'last_death_position'. Previous actions were stopped.`;
+                // Bedrock Edition names what killed the bot by its translation key: "%entity.creeper.name".
+                const words = message.replace(/%entity\.(?:minecraft:)?(\w+)\.name/g, (_, name) => name.replaceAll('_', ' '));
+                const note = `You died at position ${death_pos_text || "unknown"} in the ${dimension} dimension with the final message: '${words}'. Your place of death is saved as 'last_death_position'. Previous actions were stopped.`;
                 try {
-                    if (this.agentSystem) await this.agentSystem.recordWorldEvent(note);
+                    if (this.agentSystem) await this.agentSystem.recordDeath(note);
                     else await this.handleMessage('system', `${note} You have respawned and can return if needed.`);
                 } catch (error) {
                     console.error('Error handling death message:', error);

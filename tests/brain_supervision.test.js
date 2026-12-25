@@ -25,7 +25,7 @@ function setup(t,brain=[],task=[]) {
     const said=[],saved=[],history=[];
     const agent={name:'TestBot',bot:Object.assign(new EventEmitter(),{worldIdentity:'world-a',game:{dimension:'overworld'},inventory:{items:()=>[]}}),
         blocked_actions:[],
-        actions:{stop:()=>{stops++;return Promise.resolve();},currentActionLabel:''},
+        isIdle: () => true, actions:{stop:()=>{stops++;return Promise.resolve();},currentActionLabel:''},
         history:{getHistory:()=>structuredClone(history),add:(name,content)=>{history.push({role:name==='system'?'system':'assistant',content});return Promise.resolve();},save:()=>{saved.push(1);return Promise.resolve();}},
         routeResponse:(source,text)=>{said.push([source,text]);return Promise.resolve();},
         prompter:{use_brain:true,profile:{use_rp_agent:false,tool_narration:'none'},replaceStrings:prompt=>Promise.resolve(prompt),

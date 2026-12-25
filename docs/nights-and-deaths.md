@@ -1,0 +1,132 @@
+# Nights and Deaths
+
+A bot that plays for hours on its own dies now and then, and has a night to get through every twenty minutes. This page
+is about what helps it past both without a person watching.
+
+- [At Nightfall](#at-nightfall)
+- [Shelter](#shelter)
+- [A Bed It Carries](#a-bed-it-carries)
+- [After a Death](#after-a-death)
+- [Settings](#settings)
+- [Is It Fair?](#is-it-fair)
+- [For Developers](#for-developers)
+
+## At Nightfall
+
+With `nights` on, a bot that is out in the open as the sun goes down has the night brought up:
+
+1. **The Brain is told, once a night,** when it has a job or a goal to decide about: the nearest bed, the one it carries,
+   its home, its blocks and food, the hostile mobs in view, and what it can do about it.
+2. **When it has decided nothing half a minute later,** and the bot is still in the open, the bot sees to it by itself:
+   it sleeps where it can (a bed near, the bed it comes back at within 48 blocks, a bed it carries), and otherwise
+   shuts itself in. A bot without a Brain, or with nothing to do, goes straight to this, and asks no model anything.
+
+It leaves a job a player asked for alone, finishes what it is at by itself (setting a torch), and doesn't dig itself in
+beside a player or by a lamp, unless it is in
+danger there: hurt with a hostile mob in view, or with one within eight blocks.
+
+**Back from a death at night with nothing on it,** the bot shelters at once, whatever was decided, however often it
+happens: running from a mob that is close first, and starting again when a fight cuts it short. So does a bot that is
+badly hurt (health 7 or less) with hostile mobs in view.
+
+Not in creative, on a peaceful world, or in the Nether and the End. Leaves are no roof: under a tree is in the open. The
+mode `nights` in a profile's `modes` turns the part it does by itself off for one bot.
+
+## Shelter
+
+`!shelter` shuts the bot in where it is, and it waits inside until morning. It takes the quickest way there is within six
+blocks:
+
+| Way | What it does | What it needs |
+|---|---|---|
+| A pocket in a hillside | Digs two cells into a wall two high, steps in, and closes the two it stood in | Ground it can dig, and two blocks: soft ground gives them |
+| A pit | Digs three down beside it, steps in, and closes it over its head | Ground it can dig, and one block: soft ground gives it |
+| Walls | Sets blocks round itself and over its head | Ten blocks in the open, fewer against a wall or under a ledge |
+
+A hole it stands in already, such as its own pit after a fight, only needs the block over it.
+
+So a bot with nothing at all can shelter wherever the ground is dirt. On bare stone with no pickaxe it needs a block of
+its own for the lid, since stone dug by hand gives none.
+
+- **Each cell is looked at before it is dug.** What lies inside a hill or under the ground the bot can't know, so a plan
+  only says where to begin. A pit is dug from its rim, and its floor is in view before the bot steps in. A cave, water,
+  lava or someone's block there ends that plan, and another place is tried, up to four.
+- **Not with a mob on it.** The bot runs from a hostile within eight blocks first, and says so when it can't get away
+  from one. A pit it is driven off from is gone on with when it is back at it. While the last blocks go in, a fight waits,
+  unless the bot is hit.
+- **A mob that drops in with it is fought** where they stand.
+- **It is opened again:** in the morning, when something the bot can't see hurts it in there, when such a fight goes badly,
+  and before any walk the bot is sent on. The blocks it closes itself in with are its own to take down
+  ([good-neighbor.md](good-neighbor.md#the-bots-own-blocks)). Whatever stops it part way, it is not locked in.
+- **A closed room will do.** Behind shut doors, with a lamp, the bot stays as it is.
+
+While it is shut in, a request to the Brain says so, with how long the night still lasts, so that it isn't sent out for
+want of knowing.
+
+## A Bed It Carries
+
+`!goToBed` goes to the nearest bed within 32 blocks, as it always has. With none there, it puts down the bed the bot
+carries, sleeps, and picks it up again. A bed holds the respawn point only while it stands, so after that the bot comes
+back at the world's spawn when it dies, and is told so.
+
+## After a Death
+
+Once the bot is back in the world, whoever decides what comes next (the Brain, or the one model of a bot without a
+Brain) is told what happened ([agent-system.md](agent-system.md#what-wakes-the-brain-unasked)). With `death_recovery`
+on, that message says what the bot lost, where it lies, and whether to go back for it:
+
+> What you lost: 1 iron_pickaxe, 34 cobblestone, 3 bread. It was dropped at 40, 60, 0 (overworld).
+> Go back for it now, before anything else: it is 41 blocks away, and lies there for 4 min 50 s more.
+> You have nothing on you. Health 20, food 20. It is day.
+
+Whether to go is worked out in code, so a weak model doesn't walk an empty-handed bot back to the zombies that killed it.
+It says **do not go back**, and which of these it was, when:
+
+| Why not | Told from |
+|---|---|
+| Nothing was dropped: the bag was empty, or the world keeps it | The bag just before the death, against the one the bot came back with |
+| The bot was told to go back for its things before, and died before it got there | Its last death |
+| They lie in another dimension | Where it died, and where it is |
+| They will be gone before it could be there with 30 seconds to spare. Drops last 5 minutes | The clock, and the way at a slow walk |
+| It is night, and a mob killed it there | The death message, and the time of day |
+| It is night, and it holds nothing to fight with, whatever killed it | Its bag |
+| It died twice within 16 blocks of there in 10 minutes | Its last deaths |
+
+Of several deaths in a row, the one that took the most is the one told of. The words are all it does: it starts no walk
+by itself, and the model may decide otherwise.
+
+**The bed it comes back at.** The bot remembers the last bed it slept in, or set its respawn point with, for each world,
+over restarts. When it comes back somewhere else after a death, it is told so: the bed is gone or something is in the
+way, and it needs to sleep in one again.
+
+## Settings
+
+| Setting | Default | What it does |
+|---|---|---|
+| `nights` | `true` | `!shelter`, a carried bed for `!goToBed`, and what happens [at nightfall](#at-nightfall). With a Brain that has a job or a goal, one request a night |
+| `death_recovery` | `true` | Says after a death what was lost, and whether to go back for it. No request of its own |
+
+## Is It Fair?
+
+Everything here is what a player would know: what was in the bag, where they stood, what the death screen said, the time
+of day and where they sleep. A shelter is dug through what the bot has looked at, and the light a mob needs to come up is
+judged by the sky and the lamps it has seen, not by light levels. The drops themselves are never looked up: that they are
+still there is worked out from the clock.
+
+## For Developers
+
+| File | What it holds |
+|---|---|
+| `src/agent/nights/install.js` | The commands, the mode, the word at dusk, and the way out before a walk |
+| `src/agent/nights/dusk.js` | When the night is told of and when the bot acts, and the words: plain code, no game |
+| `src/agent/nights/plan.js` | The three ways to shelter, over what is known of the cells around: plain code, no game |
+| `src/agent/nights/shelter.js` | Making a shelter, staying in it, and getting out |
+| `src/agent/nights/hands.js` | The small moves: standing at an edge, one block dug, one set down right beside the bot |
+| `src/agent/nights/cells.js` | What a block is to a shelter, what one is closed with, and what a closed room is |
+| `src/agent/nights/bed.js` | A carried bed put down and picked up |
+| `src/agent/death_recovery/install.js` | Watches the bag, the deaths and the bed, and answers `AFTER_DEATH` and `RESPAWN_BED` |
+| `src/agent/death_recovery/decide.js` | Whether to go back, and the words: plain code, no game |
+| `src/agent/death_recovery/killer.js` | Which mob a death message names, on either edition |
+| `src/agent/library/night.js` | Whether it is night, and for how long |
+
+Tests: `tests/nights/*.test.js`, `tests/death_recovery/*.test.js`, and live on both editions `tests/live/night_scenarios.js`.

@@ -9,6 +9,7 @@ are stuck. Stuck recovery makes every walk the bot's skills make do the same, on
 - [The Two Ways a Walk Stops](#the-two-ways-a-walk-stops)
 - [The Ladder](#the-ladder)
 - [Digging Rock by Hand](#digging-rock-by-hand)
+- [Taking Down Its Own Blocks](#taking-down-its-own-blocks)
 - [What the Model Is Told](#what-the-model-is-told)
 - [Limits](#limits)
 - [Code Layout](#code-layout)
@@ -44,7 +45,7 @@ Each rung is tried once, and then the walk is made again.
 |---|---|---|
 | 1 | **Look round.** One full turn on the spot, a quarter at a time. With fair play on, the bot now knows what is beside and behind it | |
 | 2 | **Back out and go round.** The bot walks back ten blocks the way it came, and with fair play on, its legs take the spot for a dead end for three minutes: the next route goes round it where it can | |
-| 3 | **Dig rock by hand.** For the rest of this walk, a route may dig plain rock without a pickaxe | **Dig rock by hand** |
+| 3 | **Dig rock by hand.** For the rest of this walk, a route may dig plain rock without a pickaxe | **Dig rock by hand, and take down what the bot built by itself** ([below](#taking-down-its-own-blocks)) |
 | 4 | **Say so.** The walk ends, with a message that says where the bot is stuck, what it tried, and what would help | **Say so** |
 
 The bot remembers the place it stuck at and the rungs it took there for five minutes. A later walk that
@@ -81,7 +82,11 @@ punches out. The bot does that, and only that:
   price of their time alone, those of stone would come to 71 and those of deepslate to 138, and a bot at the
   bottom of a hole would have no stair out.
 
-The good-neighbor rules still hold: a block they protect is never dug, by hand or with a tool.
+The good-neighbor rules still hold: a block they protect is never dug, by hand or with a tool, save the bot's own
+([next](#taking-down-its-own-blocks)).
+
+Routes dig up and along, never straight down, and never lower than where they lead: the floor of a pit is no way to the
+surface, so a bot in one digs its walls.
 
 A climb out of a hollow on a long walk ([corridors.md](corridors.md#down-in-a-hollow)) looks for a way on foot from
 several spots before it digs: those walks have no digging rung either. A place where walks to a goal dug and found no
@@ -90,16 +95,33 @@ way is new to such a climb, which digs up.
 A trip the model sent on foot only, or building but not digging ([trips.md](trips.md)), has no digging rung:
 it looks round and backs out, and then says so.
 
+## Taking Down Its Own Blocks
+
+A bot that digs in for the night and closes the hole over its head has built something, and the
+[good-neighbor rules](good-neighbor.md#the-bots-own-blocks) keep what it built standing. So a bot that is **shut in** may
+take its own blocks down again, on the walk the ladder digs on and no other:
+
+- **Only what it placed on its own idea.** A block it built for a player stays, and so does everything a player built and
+  everything in a protected area. Without good-neighbor rules there is nothing to ask, and nothing changes.
+- **A lid over its head first.** A route never goes straight up through a block, since what is over it is out of sight.
+  A lid the bot put there itself it dug under, so it is opened before the walk is made again, and what it drops falls
+  to the bot, which may need it to climb on.
+- **As few as get it out.** Each block costs the route the time it takes to dig, so the way out goes through one wall and
+  not two. A block of its own that its tools can't harvest (cobblestone, with no pickaxe) goes by hand, at rock's price.
+
+Told by a dig that is refused, the model hears of it too: `Leave what you built standing: ... If it shuts you in, just
+walk out (!goToSurface, or !goToCoordinates to a place outside): a walk that finds no other way takes down what it must.`
+
 ## What the Model Is Told
 
 The walk's own messages, in the action's output:
 
 - `Stuck: backed out to try another way.`
-- `No way out of here on foot: digging rock by hand where nothing else leads out.` or `Still stuck: digging
-  rock by hand where nothing else gets on.`
+- `No way out of here on foot: digging rock by hand, or taking down what I built, where nothing else leads out.` or
+  `Still stuck: digging rock by hand where nothing else gets on.`
 - When no rung is left, the walk fails with one of:
-  - `shut in at x, y, z: nothing leads out, and digging rock by hand found no way either. A pickaxe or blocks
-    to build with would get out, or another place to go`
+  - `shut in at x, y, z: nothing leads out, and digging rock by hand and taking down what I built found no way
+    either. A pickaxe or blocks to build with would get out, or another place to go`
   - `stuck at x, y, z: looked round, backed out and tried another way, and dug by hand where that was
     possible. It needs a pickaxe or blocks to build with, or another place to go`
 
@@ -126,9 +148,9 @@ The walk's own messages, in the action's output:
 
 | File | What it holds |
 |---|---|
-| `src/agent/recovery/install.js` | Turns it on for an agent, by its setting: the ladder as the walk's last resorts, holding `handlesStuck` (`src/agent/action/stuck_hold.js`) while a rung runs |
+| `src/agent/recovery/install.js` | Turns it on for an agent, by its setting: the ladder as the walk's last resorts, its say over the bot's own blocks at the `PROTECTOR` slot, opening a lid over the bot's head, holding `handlesStuck` (`src/agent/action/stuck_hold.js`) while a rung runs |
 | `src/agent/recovery/ladder.js` | The ladder: watches a walk, tells stuck from shut in, takes the next rung, remembers the place |
-| `src/agent/recovery/hand_dig.js` | Which rock may be dug by hand, at what price, and for which walk |
+| `src/agent/recovery/hand_dig.js` | Which rock may be dug by hand, at what price, and for which walk, and whether that walk may take down the bot's own blocks |
 | `src/agent/library/last_resort.js` | The seam beside `skills.js`: `walkWith`, which every walk is made through, and `wastedDigPrice`, the price of digging a block the tools can't harvest. With nothing installed both leave stock behavior as it is |
 
 It is a module on the agent's list (`src/agent/modules.js`, [framework.md](framework.md)). The edits in
@@ -142,4 +164,5 @@ It is a module on the agent's list (`src/agent/modules.js`, [framework.md](frame
   out and one that doesn't.
 - Live, on both editions: `tests/live/travel_scenarios.js` (shut in by stone with and without stuck recovery,
   cobblestone left standing, and stuck against deep snow up to "says it is stuck") and
-  `tests/live/legs_scenarios.js`, scene 10 (a stone pit with empty hands, fair play on).
+  `tests/live/legs_scenarios.js`, scene 10 (a stone pit with empty hands, fair play on), and
+  `tests/live/night_scenarios.js` (sealed in by dirt the bot placed itself, and by dirt it placed for a player).

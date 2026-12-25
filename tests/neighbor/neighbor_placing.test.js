@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import Vec3 from 'vec3';
 import { withAction } from '../../src/agent/action_context.js';
-import { notePathfinderPlacing, placementKind } from '../../src/agent/neighbor/placing.js';
+import { markTemporary, notePathfinderPlacing, placementKind } from '../../src/agent/neighbor/placing.js';
 import { attach } from '../helpers/attach.js';
 
 /** A stand-in bot at `feet`, whose pathfinder is or isn't placing a block of its own. */
@@ -25,6 +25,15 @@ test('a block placed by an action, beside the bot, is kept', async () => {
         assert.equal(placementKind(bot, block(1, 63, 0, 'oak_planks')), 'kept', 'a floor block beside its feet');
     });
     assert.equal(placementKind(bot, block(3, 64, 0, 'torch')), 'kept', 'one placed outside any action (a mode) too');
+});
+
+test('a block a module said it will take down again is temporary, though an action places it', async () => {
+    const bot = botAt([0.5, 64, 0.5]);
+    markTemporary(bot, { x: 1, y: 65, z: 0 });
+    await inAction(bot, async () => {
+        assert.equal(placementKind(bot, block(1, 65, 0, 'dirt')), 'temporary', 'the lid of a shelter');
+        assert.equal(placementKind(bot, block(1, 64, 0, 'dirt')), 'kept', 'and no other cell');
+    });
 });
 
 test('a block the pathfinder places to move the bot is temporary', () => {
