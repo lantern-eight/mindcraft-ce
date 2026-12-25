@@ -53,7 +53,7 @@ export class TaskAgent {
         if(!Number.isSafeInteger(callLimit)||callLimit<1||!Number.isSafeInteger(batchLimit)||batchLimit<1) throw new Error('Tool call limits must be positive integers');
         const wasRunning=this.is_running;
         this.is_running=true;
-        const stallGuard=new ToolStallGuard(this.agent);
+        const stallGuard=new ToolStallGuard(this.agent,{isAction:name=>isToolAction(this.agent,name)});
         let attemptProgressed=false;
         let narrator;
         try {
@@ -148,7 +148,7 @@ export class TaskAgent {
                     if(!control) {
                         const verdict=stallGuard.record(call,result,ownContent);
                         if(verdict.progressed) {attemptProgressed=true;loopWarning=null;}
-                        else if(verdict.warning&&!loopWarning) loopWarning=verdict.warning;
+                        if(verdict.warning&&!loopWarning) loopWarning=verdict.warning;
                         if(verdict.stalled) {stalled=true;stallKind=stallKind||verdict.stallKind;}
                     }
                     history.push({role:'tool',name:call.name,tool_call_id:call.id,content,
@@ -167,7 +167,9 @@ export class TaskAgent {
                     const message=stallKind==='no_progress'
                         ?"I'm not making progress with this approach. Could you give me a smaller next step?"
                         :"I'm stuck repeating the same step without making progress. Could you give me a smaller next step?";
-                    return {chat_response:message,steps:step,work_done:false,blocked:true,stalled:true,stallKind:stallKind||'stalled',progressed:attemptProgressed,usedTool};
+                    return {chat_response:message,steps:step,work_done:false,blocked:true,stalled:true,stallKind:stallKind||'stalled',
+                        // Why, in the last failure's own words: for the Brain. The player is told in plain ones.
+                        ...(stallGuard.lastFailure?{blocker:stallGuard.lastFailure}:{}),progressed:attemptProgressed,usedTool};
                 }
                 if(executed>=callLimit) return {chat_response:"I'm having trouble finishing this. Could you give me a smaller next step?",steps:step,work_done:false,usedTool,progressed:attemptProgressed};
                 if(!calls.length) {

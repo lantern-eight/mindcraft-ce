@@ -94,6 +94,23 @@ Work a player stopped stays stopped: until someone asks for something again, nei
 the Brain, over a restart too (`load_memory`). Nothing is asked while a usage limit is reached; once it lifts,
 an open goal is taken up again.
 
+### When a job gets nowhere
+
+A job ends as blocked by itself, without waiting for the model to give up:
+
+| What happens | Warned at | Ended at |
+|---|---|---|
+| The same call fails in the same words | the 2nd time | the 3rd |
+| The same call gives the same result, and nothing changes | the 3rd | the 5th |
+| The same few calls go round, and nothing changes | the 3rd round | the 4th |
+| Calls of any kind, and nothing changes | the 12th | the 20th |
+
+A change is something new in the bag, a block broken, or ground the bot had not just stood on. For a call that fails,
+a step or two is no change: only ground gained by a walk or a dig, something new in the bag, or another action done
+in between starts its count again. So a walk that gets a little further each time goes on, and a craft that can't be
+made is tried three times wherever the bot stands. The Brain is told the last failure in the tool's own words
+(`blocker`); the player hears it in plain ones.
+
 ### What a stop ends
 
 Who asks decides how much a stop ends. A model halts the bot; it doesn't throw away what a player asked for.

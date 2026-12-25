@@ -17,6 +17,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **A job stops trying what can't work.** A call that failed in the same words was tried again and again when the bot
+  had moved a step in between. The model is now warned at the second such failure, and at the third the job ends as
+  blocked, with the tool's own words told to the Brain. A walk or a dig that gets further each time goes on.
 - **A tool the model writes gets a real second try.** When the code for `generateAugment` failed, the model was asked
   again without being told what was wrong. It is told now, and so is the model that asked for the tool.
 - **`generateAugment` no longer says that the tool it makes is saved.** The tool is there until the bot restarts.
