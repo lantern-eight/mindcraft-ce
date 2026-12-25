@@ -11,6 +11,8 @@ import { readFile } from 'node:fs/promises';
 import { parseBuildingSnapshot, buildingSnapshotSummary } from '../building_inspections.js';
 import { visionSettings } from '../vision/vision_settings.js';
 import { selfPrompterOf } from '../self_prompting/points.js';
+import { ask } from '../framework/index.js';
+import { TOOL_OFFER } from '../commands/points.js';
 import { ToolStallGuard } from './tool_stall_guard.js';
 
 const controls = [
@@ -57,6 +59,8 @@ export class TaskAgent {
         let attemptProgressed=false;
         let narrator;
         try {
+            // A module may offer the job fewer tools than there are, and answer or pass on the calls to its own (TOOL_OFFER).
+            const offer=this.allowedTools?null:ask(this.agent,TOOL_OFFER)?.(()=>getToolDefinitions(this.agent))??null;
             narrator=new ToolNarrator(this.agent,this.source);
             this.narrator=narrator;
             this.requestRole=conversation?'conversation':'task';
@@ -68,8 +72,8 @@ export class TaskAgent {
                 }
                 if(this.cancelJob||shouldInterrupt()) break;
                 const available=getToolDefinitions(this.agent);
-                const definitions=available.filter(t=>!this.allowedTools||this.allowedTools.has(t.function.name)||!isToolAction(this.agent,t.function.name));
-                if(!conversation) definitions.push(...controls);
+                const definitions=offer?[...offer.offered]:available.filter(t=>!this.allowedTools||this.allowedTools.has(t.function.name)||!isToolAction(this.agent,t.function.name));
+                if(!conversation) definitions.push(...controls.filter(t=>!offer||t.function.name!=='requestTools'));
                 narrator.startThinking();
                 const [text,calls,reasoning]=conversation
                     ?await this.agent.prompter.promptTools(history,definitions)
@@ -85,9 +89,11 @@ export class TaskAgent {
                 let handoff=null;
                 let batchExecuted=0;
                 let loopWarning=null,stalled=false,stallKind=null;
-                for(const call of calls) {
+                for(const asked of calls) {
                     if(this.cancelJob||shouldInterrupt()) break;
-                    const control=!conversation&&controls.find(t=>t.function.name===call.name);
+                    // What is run: the model's own call, or the one it stands for when a module's tool passes it on.
+                    let call=asked;
+                    let control=!conversation&&controls.find(t=>t.function.name===call.name);
                     let result;
                     const started=Date.now();
                     try {
@@ -97,9 +103,12 @@ export class TaskAgent {
                             this.events?.tell('tool_end',{call,result,ms:0});
                             continue;
                         }
+                        const opened=offer?.open(asked);
+                        if(opened?.call) {call=opened.call;control=!conversation&&controls.find(t=>t.function.name===call.name);}
                         if(control) validateArguments(control,call.arguments);
                         executed++;batchExecuted++;
-                        if(!conversation&&call.name==='taskDone') {
+                        if(opened?.text!==undefined) result=toolResult('ok',opened.text);
+                        else if(!conversation&&call.name==='taskDone') {
                             handoff={work_done:true,chat_response:call.arguments.summary||visible};
                             result=toolResult('ok','Task completion handed to Brain.');
                         } else if(!conversation&&call.name==='taskBlocked') {
@@ -113,7 +122,7 @@ export class TaskAgent {
                             for(const name of requested) this.allowedTools?.add(name);
                             result=toolResult('ok',`Available: ${requested.join(', ')}. Unavailable: ${call.arguments.names.filter(n=>!allowed.has(n)).join(', ')||'none'}.`);
                         } else {
-                            if(!definitions.some(t=>t.function.name===call.name)) throw new Error(`Tool ${call.name} is not granted; use requestTools`);
+                            if(!offer&&!definitions.some(t=>t.function.name===call.name)) throw new Error(`Tool ${call.name} is not granted; use requestTools`);
                             await narrator.beforeTool(call);
                             selfPrompterOf(this.agent).handleUserPromptedCmd(this.source==='system'||this.source===this.agent.name,isToolAction(this.agent,call.name));
                             console.log(`[TaskAgent] Calling tool ${call.name}`,call.arguments);
@@ -151,9 +160,9 @@ export class TaskAgent {
                         if(verdict.warning&&!loopWarning) loopWarning=verdict.warning;
                         if(verdict.stalled) {stalled=true;stallKind=stallKind||verdict.stallKind;}
                     }
-                    history.push({role:'tool',name:call.name,tool_call_id:call.id,content,
+                    history.push({role:'tool',name:asked.name,tool_call_id:call.id,content,
                         ...(visionSettings(this.agent.prompter.profile, settings).nativeVision && result.attachments?.length ? {attachments:result.attachments} : {})});
-                    this.events?.tell('tool_end',{call,result,ms:Date.now()-started});
+                    this.events?.tell('tool_end',{call:asked,result,ms:Date.now()-started,...(call===asked?{}:{ran:call.name})});
                     await this.agent.history?.add('system',`${call.name}: ${recordedContent}`);
                     if(this.cancelJob||shouldInterrupt()) break;
                     this.lastResults.push({name:call.name,...result,...(snapshot ? {text:recordedContent} : {})});this.lastResults=this.lastResults.slice(-8);

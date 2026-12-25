@@ -57,6 +57,8 @@ export class ToolNarrator {
     async afterTool(result, call=this.activeCall) {
         this.count++;this.activeCall=null;
         const key=`${call?.name || 'step'}:${call?.arguments?.type || ''}:${result.code || result.status}`;
+        // A tool a usage limit stopped: the job's own next request is refused too, and that is what is told.
+        if(String(result.code||'').startsWith('budget_')) return;
         if(['failed','blocked'].includes(result.status)) {
             const attempts=(this.failures.get(key)||0)+1;this.failures.set(key,attempts);
             const important=result.status==='blocked'||attempts>=2;

@@ -189,7 +189,7 @@ function watchAgentSystem(ctx, traces, inbound) {
                 : text.startsWith('Cancelled') ? 'cancelled' : 'ok';
             traces.toolEnd(call, { status, text });
         });
-        ctx.listen(system.events, 'tool_end', ({ call, result, ms }) => traces.toolEnd(call, result, ms));
+        ctx.listen(system.events, 'tool_end', ({ call, result, ms, ran }) => traces.toolEnd(call, result, ms, ran));
         ctx.listen(system.events, 'goal', fact => traces.event('goal', { ...fact }));
         ctx.listen(system.events, 'reply_dropped', ({ role, reason }) => traces.replyDropped(role, reason));
     }

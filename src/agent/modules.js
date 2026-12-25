@@ -28,6 +28,8 @@ import brainLookups from './brain_lookups/index.js';
 import situation from './situation/index.js';
 import bagChanges from './bag_changes/index.js';
 import failureLog from './failure_log/index.js';
+import shortTools from './short_tools/index.js';
+import budget from './budget/index.js';
 import training from './training/index.js';
 
 /**
@@ -62,6 +64,10 @@ export const MODULES = Object.freeze([
     situation,
     bagChanges,
     failureLog,
+    // What a job is offered of all the tools there are.
+    shortTools,
+    // Says how its usage limits stand (`usage_budget`), when one is set.
+    budget,
     // Last: it records what the others did.
     training,
 ]);

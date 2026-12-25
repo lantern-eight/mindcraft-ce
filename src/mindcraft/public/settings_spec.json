@@ -270,6 +270,11 @@
         "default": true,
         "description": "Use native function calls. Turn off explicitly for legacy text commands."
     },
+    "short_tool_list": {
+        "type": "boolean",
+        "default": false,
+        "description": "Short tool list: on native tools a job is offered about 35 tools, and two more that find and run the others, in place of all of them. More than halves what the tool list costs on every request. Small models may stumble over running a tool they found. A job whose tools the Brain names gets those. See docs/short-tool-list.md."
+    },
     "use_brain_agent": {
         "type": "boolean",
         "default": false,
@@ -359,9 +364,11 @@
         "default": {
             "enabled": false,
             "default_task_model": "",
+            "fallback_model": "",
+            "check_in_model": "",
             "models": []
         },
-        "description": "Optional task model roster; entries contain id, model, optional scores, notes and pricing."
+        "description": "Optional model roster; entries contain id, model, optional scores, notes and pricing. The Brain picks one for each job, or default_task_model is used. fallback_model is asked once when another model fails or doesn't answer in time, and check_in_model answers the Brain's routine checks on a running job; both name an entry, or are empty."
     },
     "training": {
         "type": "object",

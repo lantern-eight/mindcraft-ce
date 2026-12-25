@@ -307,6 +307,7 @@ THE TURN: a message comes in, and the model answers it
   a message comes in           MESSAGE   answer                agent.receiveMessage, agent.handleMessage
   the agent takes its turn     TURN      turn                  agent.answerMessage, agent.runUserCommand
   the model is asked           COMMANDS, BRAIN_TOOLS           the commands it is told of, and may call
+    of all the tools           TOOL_OFFER                      which ones a job is offered
     what it is told            INSTRUCTIONS, SITUATION         the prompter: standing, and for this request
     the request goes out       MODEL_CALL record               prompter.requestTools, the usage meter
     its answer is counted      MODEL_USAGE count               the usage meter
@@ -347,7 +348,7 @@ THE LIFE: the bot's own moments
 | `src/agent/turn/points.js` | Pipelines `MESSAGE` (band `answer`), `TURN` (`turn`), `REPLY` (`words`) and `RESULT` (`news`, `notes`, `hint`); the slot `ASKER` |
 | `src/agent/points.js` | The slot `SAVED_PLACES`: where the places saved by name are kept (`!rememberHere`, the bot's last death), asked by the commands, the history and the agent system. World memory answers; with no answer, the agent's own bank |
 | `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER`: what runs the code the model writes, with Mindcraft-CE's `compile()` contract |
-| `src/agent/commands/points.js` | The registry `COMMANDS` |
+| `src/agent/commands/points.js` | The registry `COMMANDS`; the slot `TOOL_OFFER`: which tools a job is offered on native tools, and what a call to one of the module's own stands for |
 | `src/agent/agents/points.js` | The registry `BRAIN_TOOLS`: the tools the Brain has; the slot `AFTER_DEATH`: what to do about a death, told to whoever decides what comes next |
 | `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, asked by the look commands and native vision's tools |
 | `src/agent/self_prompting/points.js` | The slot `SELF_PROMPTER`: the agent's own goal (`!goal`), asked by the turn, the conversations and the history |
@@ -362,6 +363,7 @@ THE LIFE: the bot's own moments
 | `src/agent/memory/points.js` | Slots: `WORLD_MEMORY`, world memory's handle, and what it asks the other modules: `WAY_PRICE`, `GIVEN_UP`, `BLOCK_OWNER`, `PLACEMENT_KIND`, `FIELD_OWNERS`, `CHEST_OWNERS` |
 | `src/agent/neighbor/points.js` | The slot `PROTECTOR`: good-neighbor rules' say over whose blocks the bot may break, and in what words it refuses. Farming asks it and adds to it; collecting asks it why a block was left alone (`library/left_alone.js`) |
 | `src/agent/storage/points.js` | Slots `STORER`, `FETCHER` |
+| `src/agent/budget/points.js` | The slot `BUDGET_VOICE`: who says that a usage limit was reached, asked where a refused request would be told |
 | `src/models/points.js` | What the agent asks of models, each a pipeline: `INSTRUCTIONS` (bands `notes`, `character`), the standing instructions of a request, for each role; `SITUATION` (`memory`, `facts`), lines on how things stand, sent after the conversation for one request alone; `MODEL_CALL` (band `record`), each request a model is sent (the prompter's tool requests and every plain completion), until its answer; `MODEL_USAGE` (`count`), what the usage meter counts of each answer, inside the request it belongs to; `DECISION` (`record`), each typed decision asked of the decision service |
 
 Each point's own file says what it is handed, what it answers, and what each band decides.

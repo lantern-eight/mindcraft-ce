@@ -46,6 +46,31 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A tool the model writes gets a real second try.** When the code for `generateAugment` failed, the model was asked
   again without being told what was wrong. It is told now, and so is the model that asked for the tool.
 - **`generateAugment` no longer says that the tool it makes is saved.** The tool is there until the bot restarts.
+- **Another model when one fails, and a cheaper one for check-ins.** In `model_selection`, `fallback_model` names the
+  roster entry that is asked once when a model fails or doesn't answer in time, and `check_in_model` the one that
+  answers the Brain's routine checks on a running job. Neither is on until set. With scores in the roster, the Brain is
+  also told which models are scored higher once a job has failed twice on one
+  ([how](docs/agent-system.md#role-models-and-task-selection)).
+- **A short tool list, off by default** (`short_tool_list`). On native tools a job is offered about 35 tools, and two more
+  that find and run the others, in place of all 90. That takes the tool list from about 10,800 tokens to 4,000 on every
+  request. Small models may stumble over running a tool they found ([how it works](docs/short-tool-list.md)).
+
+### Changed
+
+- **Claude through OpenRouter reads its prompt from the cache.** It was asked for with no cache markers, so every request
+  paid the full input price. It now gets those a direct request to Claude gets (`prompt_caching`).
+- **A usage limit is spoken of once.** The bot warns at 80% of a limit, says once that it is paused and for how long, and
+  says when it can go on, where it said that it had reached its limit at every request.
+
+### Fixed
+
+- **A job a usage limit cut short is taken up again when the limit lifts,** by the Brain or the single agent. Without a
+  goal it was lost.
+- **One bad reply no longer ends the job.** On native tools, a reply that was empty, cut off at the output limit or had
+  a tool call that could not be read ended the job at once. The model is now told what was wrong and asked again, twice
+  at most.
+- **A single agent on native tools may say nothing.** Its prompt tells it to answer with a tab when it has nothing to
+  say, and that was taken for a failed reply: it said it was having trouble.
 - **A bot in Brain mode goes on after it dies.** A death ended its job and nothing asked it what to do next, so it
   stood where it came back until someone spoke to it. It is now told what happened once it is back, with the job that
   was cut short, and decides. Deaths one after another make one such moment, and work a player stopped stays stopped.
@@ -57,7 +82,23 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   midnight. `tokens_per_hour` did the same when a reply came without counts. Such a request is now charged like the
   dearest finished one of its model, and one the provider turned away costs nothing. A model that never gives a price
   still stops a USD limit.
-- **What Gemini spends on thinking is counted.** Its thinking tokens were left out, so its cost read low.
+- **What Gemini spends on thinking is counted.** Its thinking tokens were left out, so its cost read low. So is what a
+  provider charges when OpenRouter uses your own key for it, and what OpenRouter's models write to a prompt cache.
+- **One answer without a price no longer stops a USD limit for good** when it was no answer: a router's error in place of
+  a reply is a failed request, and says what the host said. OpenAI's and Mistral's text requests, embeddings, and typed
+  decisions that failed or could not be read are counted, which they were not.
+- **A full disk no longer stops the bot's model.** When the usage file could not be written, every reply was lost.
+- **A conversation too long for the model no longer silences a Brain.** On native tools each request after that failed the
+  same way. It is asked with the older half left out, as text requests already were.
+- **One failed request no longer leaves a bot in Brain mode idle.** When the model could not be asked what comes after a
+  job, nothing asked it again. It is now told again, a few times over some minutes.
+- **A Brain whose reply came back to stopped work is not refused from then on.** The reply's tool calls stayed
+  unanswered in its conversation, which providers refuse, at every request.
+- **A routine check that failed is no longer told to the player,** who heard "I'm having trouble" every minute while the
+  model's host was down.
+- **A picture the vision model could not be asked about is told as a failed look.** The provider's "My brain
+  disconnected, try again." was handed to the model as what is in the picture.
+- **`params` of a model on OpenRouter are sent.** A profile's `max_tokens`, `temperature` or `reasoning` was ignored there.
 
 ## [3.4.0] - 2026-12-25
 

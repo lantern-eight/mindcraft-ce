@@ -48,7 +48,7 @@ same machine; a profile can set it in its model's `params`, which are passed thr
 ## Claude
 
 Claude caches only what a request marks. Marking is the Claude client's business, not the prompter's:
-`src/models/prompt_cache.js`, called by `claude.js` and by the Claude branch of `_tool_request.js`, puts the
+`src/models/prompt_cache.js`, called by `claude.js`, `openrouter.js` and `_tool_request.js`, puts the
 four markers allowed on every native tool request to Claude:
 
 1. the last tool, so a changed goal still finds the tools in the cache;
@@ -66,6 +66,15 @@ from a player: the first call wrote its 7,600-token start to the cache, and the 
 their prompts from it. Without markers, Claude read nothing from its cache. Writing costs a quarter more than
 plain input (twice as much with the one-hour lifetime), and a read a tenth or less, so a cached start pays for
 itself on the second call.
+
+### Through OpenRouter
+
+Claude asked for through OpenRouter (`openrouter/anthropic/...`) gets the same markers at the same places, on native
+tools and on text commands. [OpenRouter takes them](https://openrouter.ai/docs/guides/best-practices/prompt-caching) as
+`cache_control` on a message's text block and on a tool, and hands them on, whichever host of Claude it picks. It keeps
+sending a conversation to the host that has its cache. No other model there is sent markers: OpenAI's, DeepSeek's, Grok's
+and Gemini's cache a repeated start by themselves. OpenRouter reports what was read and written, and the cost, with every
+answer, so a USD limit needs no rates of your own for it.
 
 ### The Legacy `!command` Mode
 
