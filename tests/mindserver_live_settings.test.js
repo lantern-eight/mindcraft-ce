@@ -55,6 +55,12 @@ async function running(more = {}) {
         await new Promise(resolve => setTimeout(resolve, 20));
     };
     agent.change = (changes, options = {}) => ask('set-agent-settings', name, { ...structuredClone(mindserver.getAgentSettings(name)), ...changes }, options);
+    /** The same from the page's dialog: opened now, every setting it shows sent back with these changed. */
+    agent.fromPage = async (changes, options = {}) => {
+        const { settings, entered } = await ask('get-settings', name);
+        const { modes: _, ...profile } = settings.profile;
+        return () => ask('set-agent-settings', name, { ...settings, ...entered, profile, ...changes }, options);
+    };
     agent.held = () => mindserver.getAgentSettings(name);
     await agent.join();
     calls.length = 0;
@@ -188,13 +194,76 @@ test('one change at a time: a second is turned down while the first waits, unles
     const first = agent.change({ farming: false });
     await later();
     assert.match((await agent.change({ max_messages: 30 })).error, /still taking up an earlier change/);
-    assert.deepEqual(await agent.change({ max_messages: 31 }, { restart: true }), { success: true });
+    const restart = await agent.fromPage({ max_messages: 31 }, { restart: true });
+    assert.deepEqual(await restart(), { success: true });
     agent.socket.close();
     assert.deepEqual(await first, { success: true });
-    assert.equal(agent.held().max_messages, 31, 'the settings it restarts with are the later ones');
+    assert.deepEqual([agent.held().max_messages, agent.held().farming], [31, false], 'it restarts with both');
     await agent.join();
     assert.deepEqual(await Promise.race([agent.change({ max_messages: 32 }), later().then(() => 'waits as the first did')]), 'waits as the first did');
     agent.socket.close();
+});
+
+test('a dialog opened while a change waits shows it, and does not undo it later', async () => {
+    const agent = await busy();
+    const first = agent.change({ farming: false });
+    await later();
+    assert.equal((await ask('get-settings', agent.name)).settings.farming, false);
+    const apply = await agent.fromPage({ max_messages: 30 });
+    agent.finish();
+    await first;
+    const second = apply();
+    await later();
+    assert.deepEqual(agent.heard.at(-1).changed, ['max_messages']);
+    agent.finish();
+    await second;
+    assert.deepEqual([agent.held().farming, agent.held().max_messages], [false, 30]);
+});
+
+test('a waiting change the agent turns down is no longer shown', async () => {
+    const agent = await busy();
+    agent.socket.off('apply-settings');
+    let refuse;
+    agent.socket.on('apply-settings', (_next, _changed, callback) => { refuse = () => callback({ success: false, error: 'no' }); });
+    const first = agent.change({ farming: false });
+    await later();
+    refuse();
+    assert.equal((await first).error, 'no');
+    assert.notEqual((await ask('get-settings', agent.name)).settings.farming, false);
+});
+
+test('whoever asked for a change is told when a later one took its place', async () => {
+    const agent = await busy();
+    const first = agent.change({ farming: false });
+    await later();
+    assert.deepEqual(await agent.change({ farming: true }, { restart: true }), { success: true });
+    agent.socket.close();
+    assert.match((await first).error, /a later change took its place/);
+});
+
+test('a first message changed as the agent plays is what its next start says', async () => {
+    const agent = await running({ init_message: 'Hello' });
+    await agent.change({ init_message: 'Build a house' });
+    assert.deepEqual(calls, [['message', 'Build a house']]);
+    calls.length = 0;
+    await agent.change({ init_message: '  ', host: 'there' }, { restart: false });
+    assert.deepEqual(calls, [['message', null]], 'an emptied one has it start without a word');
+    calls.length = 0;
+    await agent.change({ max_messages: 30 });
+    assert.deepEqual(calls, []);
+});
+
+test('while a change of server waits for a restart, the agent is known by the one it plays on', async () => {
+    const agent = await running({ port: -1 });
+    await agent.change({ host: 'there' }, { restart: false });
+    const shown = await statusOf(agent.name);
+    assert.deepEqual([shown.host, shown.port, shown.minecraft_version], ['here', 25565, '26.4']);
+    await agent.change({ max_messages: 30 });
+    assert.deepEqual([agent.heard.at(-1).next.host, agent.heard.at(-1).next.port], ['here', 25565]);
+    assert.equal(mindserver.serverIsUnknown(agent.name), true, 'the new one is still to be looked for');
+    await agent.change({ host: 'here' });
+    assert.equal(mindserver.serverIsUnknown(agent.name), false, 'put back, it is the one that was found');
+    assert.equal((await ask('get-settings', agent.name)).settings.port, 25565);
 });
 
 test('the agent\'s process takes a change up through its live settings, and answers how it went', async () => {

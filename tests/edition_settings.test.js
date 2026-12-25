@@ -10,7 +10,7 @@ import { io } from 'socket.io-client';
 import rootSettings from '../settings.js';
 import { DEFAULT_BEDROCK_PORT, EDITION_SERVER } from '../src/agent/bedrock/connect.js';
 import { enteredIn, settingsAfterChange, specFor, workedOut, worldFor } from '../src/mindcraft/edition_settings.js';
-import { closeMindServer, getAgentSettings, getServer as getMindServer, registerAgent } from '../src/mindcraft/mindserver.js';
+import { closeMindServer, getAgentSettings, getServer as getMindServer, registerAgent, serverIsUnknown } from '../src/mindcraft/mindserver.js';
 import { createAgent, destroyAgent, getAgentProcess, init } from '../src/mindcraft/mindcraft.js';
 import { AgentProcess } from '../src/process/agent_process.js';
 import { pageText, pageFunctions } from './helpers/page_script.js';
@@ -44,6 +44,15 @@ async function stopped(name, settings) {
     const result = await createAgent({ host: '127.0.0.1', ...settings, profile: { name, model: 'a' } }, { start: false });
     assert.equal(result.success, true, result.error);
 }
+
+test('an automatic restart looks for the server when settings that waited for it named another, and only then', async () => {
+    await stopped('put_off', { minecraft_edition: 'bedrock', minecraft_version: null, port: null });
+    const { beforeRestart } = getAgentProcess('put_off');
+    assert.equal(serverIsUnknown('put_off'), true);
+    await beforeRestart();
+    assert.equal(serverIsUnknown('put_off'), false);
+    assert.equal(beforeRestart(), null);
+});
 
 test('an agent keeps a version and port left to the edition as such, and its bot gets that edition\'s', async () => {
     for (const [minecraft_edition, expected] of [['java', JAVA], ['bedrock', BEDROCK]]) {

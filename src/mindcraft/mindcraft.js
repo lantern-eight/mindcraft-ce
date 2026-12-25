@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { createMindServer, registerAgent, numStateListeners, getAgentSettings, setAgentServer } from './mindserver.js';
+import { createMindServer, registerAgent, numStateListeners, getAgentSettings, serverIsUnknown, setAgentServer } from './mindserver.js';
 import { AgentProcess } from '../process/agent_process.js';
 import { getServer } from './mcserver.js';
 import { isBedrock, bedrockServer } from '../agent/bedrock/connect.js';
@@ -155,6 +155,8 @@ export async function createAgent(settings, options = {}) {
         const agentProcess = new AgentProcess(agent_name, mindserver_port, process_token);
         agentProcess.count_id = agentIndex;
         agentProcess.setInitialOptions(initial_options);
+        // Fork hook (docs/core-hooks.md, 112): settings that waited for a restart may name another server.
+        agentProcess.beforeRestart = () => (serverIsUnknown(agent_name) ? findAgentServer(agent_name) : null);
         return agentProcess;
     };
 

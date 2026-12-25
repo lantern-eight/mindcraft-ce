@@ -409,10 +409,11 @@ class AgentConnection {
         this.socket = null;
         // as they were set: a version or port left to the edition is null in them
         this.settings = settings;
-        // the settings its process asked for as it started, or null before the first has
+        // what its process started with, or null before the first has: the `settings` as they were set, and the `server`
+        // found for them. A change that waits for a restart leaves it as it is
         this.running = null;
-        // whether its process is taking up a change of them
-        this.changing = false;
+        // settings its process has been handed and has not taken up yet, or null
+        this.changing = null;
         // the port and version found for them when the server was last looked for, or null (setAgentServer)
         this.server = server;
         this.in_game = false;
@@ -433,19 +434,30 @@ class AgentConnection {
         this.view_on = !!settings.render_bot_view;
     }
     /**
-     * Keeps settings changed while the agent runs. The server found for it stays, unless another is named now, and so
-     * do its modes, which it may have switched meanwhile, and whether the page shows its view, unless that is what changed.
+     * Keeps settings changed while the agent runs. The server it plays on stays the one found for it, unless they name
+     * another, which is looked for before its next start. Its modes stay, which it may have switched meanwhile, and so does
+     * whether the page shows its view, unless that is what changed.
      */
     keepSettings(settings, changed) {
-        const { server, view_on, settings: { profile } } = this;
+        const { view_on, settings: { profile } } = this;
+        const { settings: started, server } = this.running ?? this;
         if (profile?.modes && !changed.live.includes('modes')) settings = { ...settings, profile: { ...settings.profile, modes: profile.modes } };
         this.setSettings(settings);
-        if (!['host', 'port', 'minecraft_version', 'minecraft_edition'].some(key => changed.restart.includes(key))) this.server = server;
+        const { restart } = changedSettings(settingsSpec(), started, settings);
+        if (!['host', 'port', 'minecraft_version', 'minecraft_edition'].some(key => restart.includes(key))) this.server = server;
         if (!changed.live.includes('render_bot_view')) this.view_on = view_on;
     }
     /** The names of the settings that wait for a restart: its process runs with others. */
     get restart_for() {
-        return this.socket && this.running ? changedSettings(settingsSpec(), this.running, this.settings).restart : [];
+        return this.socket && this.running ? changedSettings(settingsSpec(), this.running.settings, this.settings).restart : [];
+    }
+    /** The settings asked for last: those its process is taking up now, or the ones it has. */
+    get latest() {
+        return this.changing ?? this.settings;
+    }
+    /** The settings of the server the agent plays on, or will. */
+    get playing() {
+        return this.socket && this.running ? workedOut(this.running.settings, this.running.server) : this.in_use;
     }
     /** The settings as the bot has them: with the port and version it connects with. */
     get in_use() {
@@ -491,6 +503,11 @@ export function setAgentServer(agentName, settings, server) {
     if (getAgentSettings(agentName) !== settings) return;
     agent_connections[agentName].server = server;
     agentsStatusUpdate();
+}
+
+/** Whether an agent's settings name a server nobody has looked for yet, as after a change that waits for a restart. */
+export function serverIsUnknown(agentName) {
+    return getAgentSettings(agentName) !== null && agent_connections[agentName].server === null;
 }
 
 export function registerAgent(settings, viewer_port, process_token, server = null) {
@@ -978,10 +995,11 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             if (!controlAuthorized() && !requireAgent(agentName, callback)) return;
             const conn = agentConnection(agentName);
             if (conn) {
-                if (!controlAuthorized()) conn.running = conn.settings; // the agent's own process, as it starts
+                if (!controlAuthorized()) conn.running = { settings: conn.latest, server: conn.server }; // the agent's own process, as it starts
+                // a change on its way to the agent is shown as made, so that a form opened meanwhile doesn't send it back undone.
                 // `settings` is what the bot connects with, `entered` the version and port as they were set, null
                 // for one left to the edition: a form shows and sends back those
-                callback?.({ settings: conn.in_use, entered: enteredIn(conn.settings) });
+                callback?.({ settings: workedOut(conn.latest, conn.server), entered: enteredIn(conn.latest) });
             } else {
                 callback?.({ error: typeof agentName === 'string' ? `Agent '${agentName}' not found.` : 'Agent not found.' });
             }
@@ -1063,38 +1081,43 @@ export function createMindServer(host_public = false, port = 8080, options = {})
                 rejectError(callback, `Invalid agent name: ${String(settings.profile.name)}`);
                 return;
             }
-            try { settings = settingsAfterChange(agent.settings, settings, agent.in_use); }
+            try { settings = settingsAfterChange(agent.latest, settings, workedOut(agent.latest, agent.server)); }
             catch (error) { return rejectError(callback, error.message); }
             // the agent changes its modes itself as it plays, so a form that says nothing of them means those it has now
             if (settings.profile.modes === undefined && agent.settings.profile?.modes)
                 settings = { ...settings, profile: { ...settings.profile, modes: agent.settings.profile.modes } };
+            const first = typeof settings.init_message === 'string' && settings.init_message.trim() ? settings.init_message : null;
             if (agent.socket) {
                 const spec = settingsSpec();
-                const running = agent.running ?? agent.settings;
-                const changed = changedSettings(spec, agent.settings, settings);
+                const running = agent.running ?? agent;
+                const changed = changedSettings(spec, agent.latest, settings);
                 // one put back to what the agent runs with needs no restart any more
-                const waiting = changedSettings(spec, running, settings).restart;
+                const waiting = changedSettings(spec, running.settings, settings).restart;
                 if (!(options?.restart ?? changed.restart.some(key => waiting.includes(key)))) {
                     if (agent.changing) return rejectError(callback, `${agentName} is still taking up an earlier change.`);
                     if (changed.live.length) {
                         // a feature waits for the action under way, so the answer can take a while. An agent that goes
                         // first gets them at its next start, unless it was restarted with others meanwhile
                         const before = agent.settings;
-                        const now = workedOut(settingsForNow(spec, running, settings), agent.server);
-                        agent.changing = true;
+                        const now = workedOut(settingsForNow(spec, running.settings, settings), running.server);
+                        agent.changing = settings;
                         const answer = await answerOf(agent.socket, 'apply-settings', now, changed.live);
-                        agent.changing = false;
+                        agent.changing = null;
                         if (answer?.success === false) return rejectError(callback, answer.error);
                         if (agentConnection(agentName) !== agent) return rejectError(callback, `Agent '${agentName}' not found.`);
-                        if (agent.settings !== before) return callback?.({ success: true });
+                        if (agent.settings !== before) {
+                            const undone = changedSettings(spec, settings, agent.settings).live.filter(key => changed.live.includes(key));
+                            return undone.length ? rejectError(callback, `Not applied: a later change took its place (${undone.join(', ')}).`)
+                                : callback?.({ success: true });
+                        }
                     }
                     agent.keepSettings(settings, changed);
+                    if (changed.start.includes('init_message')) agent_control.setRestartMessage(agentName, first);
                     agentsStatusUpdate();
                     return callback?.({ success: true });
                 }
             }
             agent.setSettings(settings);
-            const first = typeof settings.init_message === 'string' && settings.init_message.trim() ? settings.init_message : null;
             const agentProcess = agent_control.getAgentProcess(agentName);
             if (!agent.socket && agentProcess?.setInitialOptions) {
                 // Apply only to a stopped agent: keep the edited first message for its first start.
@@ -1446,9 +1469,9 @@ function agentsStatusUpdate(socket) {
             socket_connected: !!conn.socket,
             view_on: conn.view_on,
             // what the page draws a card with, so it keeps no copy of the agent's settings that can go stale
-            host: conn.settings?.host,
-            port: conn.in_use.port,
-            minecraft_version: conn.in_use.minecraft_version,
+            host: conn.playing.host,
+            port: conn.playing.port,
+            minecraft_version: conn.playing.minecraft_version,
             render_bot_view: conn.settings?.render_bot_view === true,
             // the settings that wait for its restart, said by its restart button
             restart_for: conn.restart_for,
