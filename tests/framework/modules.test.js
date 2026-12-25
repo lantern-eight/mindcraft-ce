@@ -20,7 +20,7 @@ const ALL_OFF = { fair_play: 'off', world_memory: false, corridors: false, chest
 
 test('the modules are listed in the order they are set up in', () => {
     assert.deepEqual(MODULES.map(module => module.name), ['self_prompting', 'vision', 'tick_reflexes', 'world_memory', 'fair_play', 'routing',
-        'chest_sorting', 'threat_reflexes', 'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'short_tool_list', 'training']);
+        'chest_sorting', 'threat_reflexes', 'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'short_tool_list', 'usage_budget', 'training']);
     for (const module of MODULES) assert.ok(Object.isFrozen(module) && module.about, `${module.name} is a checked manifest that says what it does`);
 });
 
@@ -38,6 +38,9 @@ test('each of the fork\'s modules is off until its setting turns it on, and Mind
     // The camera draws dark places lit, so fair play's limit on sight turns it off.
     assert.deepEqual(on({ ...ALL_OFF, allow_vision: true }), inOrder([...always, 'vision']));
     assert.deepEqual(on({ ...ALL_OFF, allow_vision: true, fair_play: 'strict' }), inOrder([...always, 'fair_play']));
+    // The usage limits are spoken of when there are any.
+    assert.deepEqual(on({ ...ALL_OFF, usage_budget: { usd_per_day: null, tokens_per_hour: null } }), always);
+    assert.deepEqual(on({ ...ALL_OFF, usage_budget: { usd_per_day: 2, tokens_per_hour: null } }), inOrder([...always, 'usage_budget']));
     // Training traces record unless capture is turned off, as settings.js has it; with no training block, nothing.
     assert.deepEqual(on({ ...ALL_OFF, training: { capture: true } }), inOrder([...always, 'training']));
     assert.deepEqual(on({ ...ALL_OFF, training: {} }), inOrder([...always, 'training']));

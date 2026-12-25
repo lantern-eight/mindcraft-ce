@@ -123,6 +123,8 @@ const settings = {
 
     // Shared usage limits across model roles and decisions. null means no limit.
     // Daily/hourly usage survives restart; session usage resets. In-flight requests can cross a cap.
+    // The bot says once when 80% of a limit is used, when one is reached and when it can go on, and then takes up the
+    // work the limit cut short.
     // If a configured limit cannot be measured, further requests pause rather than assuming zero usage.
     "usage_budget": {
         "usd_per_session": null,

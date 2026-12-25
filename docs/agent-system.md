@@ -101,6 +101,9 @@ Work a player stopped stays stopped: until someone asks for something again, nei
 the Brain, over a restart too (`load_memory`). Nothing is asked while a usage limit is reached; once it lifts,
 an open goal is taken up again.
 
+- **A usage limit that lifts.** When one cut a job short, or a message found no answer, the Brain is told once there is
+  room below the limit again, with the job, whether there is a goal or not. A single agent is asked to go on.
+
 ### What a stop ends
 
 Who asks decides how much a stop ends. A model halts the bot; it doesn't throw away what a player asked for.
@@ -252,6 +255,13 @@ request) ran no model and costs nothing. With a USD cap, a finished response fro
 never given a price blocks subsequent inference rather than pretending it was free. Limits are checked before requests; a completed or
 concurrently in-flight request can cross a cap. They are not a billing guarantee.
 Prefer token limits when reliable cost data is unavailable.
+
+**The bot speaks of a limit once.** At 80% of one it warns, when one is reached it says so with how long it lasts, and
+once it can go on it says that: a line each, in open chat. Someone who was not there to hear that it is paused is told
+when they speak to it. A job the limit cut short is `paused`, not failed. After a limit was reached, work nobody is
+asking for (a goal, that job) starts again only when less than 80% of it is used, since tokens leave the hour a request
+at a time; what a player asks goes out as soon as the limit allows it. The meter's snapshot, which the MindServer hands
+out, has `limits` (each with `limit`, `used` and `share`), `state` (`ok`, `paused` or `unmeasured`) and `resumes_at`.
 
 Replies without token counts pause further requests the same way when a token cap is enabled.
 Unknown daily costs remain flagged across restarts; restarting does not turn

@@ -23,6 +23,7 @@ import stuckRecovery from './recovery/index.js';
 import toolCare from './toolcare/index.js';
 import trips from './trips/index.js';
 import shortTools from './short_tools/index.js';
+import budget from './budget/index.js';
 import training from './training/index.js';
 
 /**
@@ -53,6 +54,8 @@ export const MODULES = Object.freeze([
     trips,
     // What a job is offered of all the tools there are.
     shortTools,
+    // Says how its usage limits stand (`usage_budget`), when one is set.
+    budget,
     // Last: it records what the others did.
     training,
 ]);

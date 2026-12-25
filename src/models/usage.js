@@ -41,6 +41,10 @@ class KnownRates {
         if(tokens!=null) this.tokens=Math.max(this.tokens??0,tokens);
     }
 }
+const LIMITS=['usd_per_session','usd_per_day','tokens_per_hour'];
+// Work nobody asked for goes on once a limit that was reached is this far down again. Tokens leave the hour a request at a
+// time, so without room below the limit it would stop again at once.
+const RESUME_SHARE=0.8;
 export class UsageMeter {
     // agent: the agent whose models are metered, whose modules stand round each request and each count
     // (MODEL_CALL, MODEL_USAGE, points.js). Without one nothing stands round them.
@@ -48,7 +52,8 @@ export class UsageMeter {
         this.config=config||{};this.now=now;this.file=file;this.agent=agent;this.sessionCost=0;this.calls=0;this.events=[];this.byRole={};this.instrumented=new WeakSet();
         this.rates=new Map();this.estimatedCalls=0;
         this.day=this.dayKey();this.dayCost=0;this.dayUnpriced=0;this.unpricedCalls=0;
-        for(const key of ['usd_per_session','usd_per_day','tokens_per_hour'])
+        this.paused=new Set(); // the limits that were reached, each until there is room below it again (available)
+        for(const key of LIMITS)
             if(this.config[key]!=null&&(!Number.isFinite(this.config[key])||this.config[key]<0)) throw new Error(`Invalid usage_budget.${key}`);
         if(file&&existsSync(file)) {
             try {const saved=JSON.parse(readFileSync(file,'utf8'));if(saved.day===this.day) {this.dayCost=saved.dayCost||0;this.dayUnpriced=saved.dayUnpriced||0;}this.events=(saved.events||[]).filter(e=>now()-e.at<3600000);}
@@ -60,21 +65,58 @@ export class UsageMeter {
         if(this.day!==this.dayKey()) {this.day=this.dayKey();this.dayCost=0;this.dayUnpriced=0;}
         this.events=this.events.filter(e=>this.now()-e.at<3600000);
     }
+    /** The limits that are set: `name`, `limit`, what is `used` of it, and that as a `share` of it (1 is all). */
+    limits() {
+        this.refresh();
+        const used={usd_per_session:this.sessionCost,usd_per_day:this.dayCost,tokens_per_hour:this.events.reduce((n,e)=>n+e.tokens,0)};
+        return LIMITS.filter(name=>this.config[name]!=null).map(name=>({name,limit:this.config[name],used:used[name],share:this.config[name]>0?used[name]/this.config[name]:1}));
+    }
     assertAvailable() {
+        try {this.checkLimits();} catch(error) {
+            for(const {name,share} of this.limits()) if(share>=1) this.paused.add(name);
+            throw error;
+        }
+    }
+    checkLimits() {
         this.refresh();
         const c=this.config;
         if((this.unpricedCalls&&c.usd_per_session!=null)||(this.dayUnpriced&&c.usd_per_day!=null))
             throw Object.assign(new Error('USD budget cannot be enforced: configure model pricing or use a token budget.'),{code:'budget_unpriced'});
         if(c.tokens_per_hour!=null&&this.events.some(e=>e.unknownTokens))
             throw Object.assign(new Error('Token budget cannot be enforced because a provider did not report token counts.'),{code:'budget_unmetered'});
-        const exceeded=(c.usd_per_session!=null&&this.sessionCost>=c.usd_per_session)||
-            (c.usd_per_day!=null&&this.dayCost>=c.usd_per_day)||
-            (c.tokens_per_hour!=null&&this.events.reduce((n,e)=>n+e.tokens,0)>=c.tokens_per_hour);
-        if(exceeded) throw Object.assign(new Error('Model usage budget reached; raise the configured limit or wait for its window to reset.'),{code:'budget_exhausted'});
+        if(this.limits().some(({share})=>share>=1)) throw Object.assign(new Error('Model usage budget reached; raise the configured limit or wait for its window to reset.'),{code:'budget_exhausted'});
     }
-    /** Whether a request would go out now: false while a limit is reached, or can't be measured. */
+    /**
+     * Whether work nobody asked for may go on: false while a limit is reached or can't be measured, and after that until
+     * there is room below it again. What a player asks for goes out as soon as it is under the limit (assertAvailable).
+     */
     available() {
-        try {this.assertAvailable();return true;} catch {return false;}
+        try {this.assertAvailable();} catch {return false;}
+        for(const {name,share} of this.limits()) if(share<RESUME_SHARE) this.paused.delete(name);
+        return !this.paused.size;
+    }
+    /**
+     * How things stand with the limits: `ok`; `paused`, when one was reached and there is no room below it yet; or
+     * `unmeasured`, when one can't be kept, because a model gave no price or no counts. `until`: when that is over, in
+     * milliseconds since 1970, or null when nothing is held back or only a restart ends it.
+     */
+    standing() {
+        let state='ok';
+        try {this.assertAvailable();} catch(error) {state=error.code==='budget_exhausted'?'paused':'unmeasured';}
+        if(state==='ok'&&!this.available()) state='paused';
+        const {usd_per_session,usd_per_day}=this.config,ends=[];
+        if(this.paused.has('usd_per_session')||(usd_per_session!=null&&this.unpricedCalls)) return {state,until:null};
+        if(this.paused.has('usd_per_day')||(usd_per_day!=null&&this.dayUnpriced)) ends.push(new Date(this.now()).setHours(24,0,0,0));
+        if(this.config.tokens_per_hour!=null) {
+            const uncounted=this.events.findLast(e=>e.unknownTokens);
+            if(uncounted) ends.push(uncounted.at+3600000);
+            let left=this.paused.has('tokens_per_hour')?this.events.reduce((n,e)=>n+e.tokens,0):0;
+            for(const e of this.events) {
+                if(left<RESUME_SHARE*this.config.tokens_per_hour) break;
+                left-=e.tokens;ends.push(e.at+3600000);
+            }
+        }
+        return {state,until:ends.length?Math.max(...ends):null};
     }
     // Counts one provider answer, through MODEL_USAGE: what is counted of it is what the modules standing there
     // are told, inside the request it belongs to. `ended` says how the request ended: `model`, whose it was (its
@@ -148,9 +190,11 @@ export class UsageMeter {
             messages:Array.isArray(turns)?turns:[],sent:Array.isArray(turns)?turns:[],fresh:null,prepared:null,
             image:vision?image:null,signal:vision&&signal instanceof AbortSignal?signal:null},send);
     }
-    snapshot() {this.refresh();return {calls:this.calls,session_cost_usd:this.sessionCost,day_cost_usd:this.dayCost,
+    // `limits`, `state` and `resumes_at` say how things stand with the limits that are set (limits, standing).
+    snapshot() {const {state,until}=this.standing();return {calls:this.calls,session_cost_usd:this.sessionCost,day_cost_usd:this.dayCost,
         tokens_last_hour:this.events.reduce((n,e)=>n+e.tokens,0),unmetered_calls:this.events.filter(e=>e.unknownTokens).length,
-        unpriced_calls:this.unpricedCalls,estimated_calls:this.estimatedCalls,roles:structuredClone(this.byRole)};}
+        unpriced_calls:this.unpricedCalls,estimated_calls:this.estimatedCalls,roles:structuredClone(this.byRole),
+        limits:this.limits(),state,resumes_at:until};}
     instrument(model,pricing=null) {
         if(!model||this.instrumented.has(model)) return model;
         this.instrumented.add(model);

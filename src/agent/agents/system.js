@@ -13,6 +13,7 @@ import { Facts } from '../../utils/facts.js';
 import { Deaths, deathNews } from './deaths.js';
 import { AFTER_DEATH } from './points.js';
 import { FailedJobs } from './failed_jobs.js';
+import { BUDGET_VOICE } from '../budget/points.js';
 import { ask } from '../framework/index.js';
 import convoManager from '../conversation.js';
 
@@ -25,6 +26,8 @@ const near = (a,b) => {
     const x=tokens(a),y=tokens(b);
     return x.size&&y.size?[...x].filter(w=>y.has(w)).length/Math.max(x.size,y.size)>=0.8:a===b;
 };
+/** Whether a request was refused because of a usage limit. */
+const overBudget = error => String(error?.code??'').startsWith('budget_');
 // What the agent system tells of its work (`events`, src/utils/facts.js), each where it happens, for whoever
 // listens (the training recorder): `directive` ({ previous, current, last }) whenever the directive being worked
 // on changes; `interrupt` ({ what }) when work is stopped from outside the Brain; `brain_tool` ({ call, result })
@@ -42,6 +45,7 @@ export class AgentSystem {
         // Whether a player stopped the work: until someone asks for something again, nothing is started or taken up.
         this.held=false;
         this.goalSince=null;this.goalChecks=0; // since when a goal has had no job, and how often the Brain was asked about it
+        this.limited=null; // work a usage limit cut short, for when it lifts: { directive, source }
         this.failedJobs=new FailedJobs(agent,near);
         this.deaths=new Deaths(what=>{this.wakeAfterDeath(what).catch(error=>console.warn('After a death:',error.message));},{now});
     }
@@ -55,7 +59,7 @@ export class AgentSystem {
         this.setDirective(null);
     }
     /** A player has stopped the work: it ends, and stays stopped until someone asks for something. */
-    hold() {this.cancelTask();this.held=true;this.deaths.forget();}
+    hold() {this.cancelTask();this.held=true;this.limited=null;this.deaths.forget();}
     /** The bot has died: what it was doing ends, and is kept for when the bot is back. */
     died() {
         const {currentDirective,task}=this;
@@ -84,7 +88,7 @@ export class AgentSystem {
     setDirective(next) {
         const previous=this.currentDirective??null;
         this.currentDirective=next??null;
-        if(this.currentDirective) this.goalChecks=0;
+        if(this.currentDirective) {this.goalChecks=0;this.limited=null;}
         if(previous?.id!==this.currentDirective?.id) this.events.tell('directive',{previous,current:this.currentDirective,last:this.lastDirective});
     }
     /** Halts the bot, and drops the action it would take up again by itself when idle, such as an endless follow. */
@@ -146,6 +150,7 @@ export class AgentSystem {
                 } catch(error) {
                     if(!interrupted()) {
                         console.warn('Native conversation failed:',error.stack||error);
+                        if(overBudget(error)) this.limited={directive:null,source};
                         await this.reportProblem(source,error);
                     }
                     if(typeof onResult==='function') onResult({stalled:false,usedTool:false,progressed:false,failed:true,cancelled:Boolean(interrupted()),error:error?.message||String(error)});
@@ -164,6 +169,7 @@ export class AgentSystem {
             catch(error) {
                 if(!interrupted()) {
                     console.warn('Brain request failed:',error.stack||error);
+                    if(overBudget(error)) this.limited={directive:this.limited?.directive??null,source};
                     await this.reportProblem(source,error);
                 }
                 if(typeof onResult==='function') onResult({stalled:false,usedTool:false,progressed:false,failed:true,cancelled:Boolean(interrupted()),brain:true,error:error?.message||String(error)});
@@ -303,8 +309,15 @@ export class AgentSystem {
                 if(this.ready) this.wake(source,`Task ${this.lastDirective.outcome}: ${JSON.stringify(result)}\nRecent tools: ${JSON.stringify(this.task.lastResults)}${hint}`);
             }).catch(async error=>{
                 if(generation!==this.generation||this.task.cancelJob) return;
-                this.lastDirective={...directive,outcome:'blocked',error:error.message};this.setDirective(null);
                 console.warn('Task failed:',error.stack||error);
+                if(overBudget(error)) {
+                    // The job is no failure, and the Brain can't be asked either: it is told once the limit lifts.
+                    this.lastDirective={...directive,outcome:'paused',result:{chat_response:error.message}};this.setDirective(null);
+                    this.limited={directive,source};
+                    await this.reportProblem(source,error);
+                    return;
+                }
+                this.lastDirective={...directive,outcome:'blocked',error:error.message};this.setDirective(null);
                 await this.reportProblem(source,error);
                 if(this.ready) this.wake(source,`Task error: ${error.message}${this.failedJobs.note(directive)}`);
             }).finally(async()=>{
@@ -339,7 +352,9 @@ export class AgentSystem {
         await this.handleMessage(event.source,`[Supervision event] ${event.message}`,()=>false,1);
     }
     tick() {
-        if(!this.ready||!this.agent.prompter.use_brain) return;
+        if(!this.ready) return;
+        this.resumeAfterLimit();
+        if(!this.agent.prompter.use_brain) return;
         const seconds=this.agent.prompter.profile?.brain_check_in_seconds??settings.brain_check_in_seconds??60;
         if(seconds<=0) return;
         if(!this.currentDirective) {this.watchGoals();return;}
@@ -347,6 +362,19 @@ export class AgentSystem {
         if(this.now()-this.lastCheck<seconds*1000) return;
         this.lastCheck=this.now();
         this.wake(this.currentDirective.source,`Periodic status: ${this.agent.actions.currentActionLabel||'awaiting Task response'}. ${this.agent.actions.progress?.message||''}`);
+    }
+    // Work a usage limit cut short is taken up once there is room below the limit, by whoever was at it, unless a player
+    // has stopped it meanwhile or something else is under way.
+    resumeAfterLimit() {
+        const {limited,agent}=this;
+        if(!limited||this.held||!this.deaths.alive||this.deaths.times||this.activeTask||this.wakeTimer||agent.prompting||agent.prompter.usage?.available?.()===false) return;
+        this.limited=null;
+        const brain=agent.prompter.use_brain,job=limited.directive;
+        const told=`The usage limit that paused you has lifted. ${job
+            ?`It cut this job short: ${job.objective}. If it is still wanted, take it up again with directTask, from how things stand now.`
+            :'Go on from where the conversation stopped, if it still makes sense.'}`;
+        if(brain) this.wake(limited.source,told,{kind:'limit'});
+        else if(!selfPrompterOf(agent).isActive()) agent.handleMessage('system',told).catch(error=>console.warn('After the usage limit:',error.message));
     }
     // A goal is worked on through jobs. When none is under way and nothing else will bring one, the Brain is asked.
     watchGoals() {
@@ -389,13 +417,16 @@ export class AgentSystem {
      * once it has waited long enough.
      */
     async reportProblem(source,error) {
+        // A usage limit is told once, not to everyone who asks something of the bot while it lasts.
+        const voice=overBudget(error)?ask(this.agent,BUDGET_VOICE):null;
+        if(voice) {voice();return;}
         const text=responseProblem(error);
         if(this.agent.botListening?.(source)) await this.agent.openChat(text);
         else await this.say(source,text);
     }
     fingerprint() {return JSON.stringify(this.agent.bot?.inventory?.items()?.map(i=>[i.name,i.count])||[]);}
     snapshot() {return {version:1,goals:this.brain.goals.toJSON(),notes:this.rp.playerNotes,locations:savedPlacesOf(this.agent)?.getJson?.(),
-        directive:this.currentDirective,lastDirective:this.lastDirective,held:this.held,scope:this.scope()};}
+        directive:this.currentDirective??this.limited?.directive??null,lastDirective:this.lastDirective,held:this.held,scope:this.scope()};}
     scope() {return `${settings.host}:${settings.port}/${settings.world_id||this.agent.bot?.worldIdentity||'unknown'}/${this.agent.bot?.game?.dimension||'unknown'}`;}
     restore(state, turns = []) {
         if (state?.version === 1) this.saved = state;
