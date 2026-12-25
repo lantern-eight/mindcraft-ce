@@ -8,11 +8,12 @@ import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { strFromU8, unzipSync } from 'fflate';
 import { packTextures } from './atlas.js';
+import { addBuiltInShapes } from './built_in_shapes.js';
 
 const require = createRequire(import.meta.url);
 const { prepareBlocksStates } = require('prismarine-viewer/viewer/lib/modelsBuilder.js');
 
-const WANTED = /^assets\/minecraft\/(blockstates|models\/block|textures\/block)\/([^/]+)\.(json|png)$/;
+const WANTED = /^assets\/minecraft\/(blockstates|models\/block|textures\/block|textures\/entity\/(?:chest|shulker))\/([^/]+)\.(json|png)$/;
 const MISSING = 'missing_texture';
 
 /**
@@ -21,7 +22,9 @@ const MISSING = 'missing_texture';
  *   prismarine-viewer's mesher reads them
  */
 export async function buildBlockAssets(jar) {
-    const { blockstates, models, textures } = readClient(jar);
+    const client = readClient(jar);
+    addBuiltInShapes(client);
+    const { blockstates, models, textures } = client;
     textures[MISSING] = await readFile(require.resolve('prismarine-viewer/viewer/lib/missing_texture.png'));
     const { image, places } = await packTextures(textures);
     // A texture the client doesn't have is drawn as the missing one, as the game does.
@@ -30,14 +33,17 @@ export async function buildBlockAssets(jar) {
     return { atlas: image, blocks };
 }
 
+/** A client's block states, block models and textures, by name. A chest's pictures go by `chest/normal` and the like. */
 function readClient(jar) {
-    const found = { blockstates: {}, 'models/block': {}, 'textures/block': {} };
+    const blockstates = {}, models = {}, textures = {};
     for (const [path, bytes] of Object.entries(unzipSync(jar, { filter: ({ name }) => WANTED.test(name) }))) {
-        const [, folder, name, kind] = WANTED.exec(path);
-        found[folder][name] = kind === 'png' ? Buffer.from(bytes) : JSON.parse(strFromU8(bytes));
+        const [, folder, name] = WANTED.exec(path);
+        const json = () => JSON.parse(strFromU8(bytes));
+        if (folder === 'blockstates') blockstates[name] = json();
+        else if (folder === 'models/block') models[name] = inOlderTerms(json());
+        else if (path.endsWith('.png')) textures[folder === 'textures/block' ? name : `${folder.split('/').at(-1)}/${name}`] = Buffer.from(bytes);
     }
-    const models = Object.fromEntries(Object.entries(found['models/block']).map(([name, model]) => [name, inOlderTerms(model)]));
-    return { blockstates: found.blockstates, models, textures: found['textures/block'] };
+    return { blockstates, models, textures };
 }
 
 /** A block model as the game's older versions wrote them. */

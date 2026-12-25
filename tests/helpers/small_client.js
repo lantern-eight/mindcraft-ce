@@ -26,6 +26,8 @@ export const SMALL_CLIENT = {
     'blockstates/glass.json': { variants: { '': { model: 'minecraft:block/glass' } } },
     'blockstates/lamp.json': { variants: { 'lit=true': { model: 'minecraft:block/lamp' }, 'lit=false': { model: 'minecraft:block/stone' } } },
     'blockstates/chest.json': { variants: { '': { model: 'minecraft:block/chest' } } },
+    'blockstates/ender_chest.json': { variants: { '': { model: 'minecraft:block/chest' } } },
+    'blockstates/red_shulker_box.json': { variants: { '': { model: 'minecraft:block/chest' } } },
     'models/block/air.json': {},
     'models/block/block.json': {},
     'models/block/cube_all.json': cube,
@@ -39,6 +41,10 @@ export const SMALL_CLIENT = {
     'textures/block/glass.png': png(16, 16, '#ffffff'),
     'textures/block/lamp.png': png(32, 96, '#ffff00'), // three frames of 32 by 32
     'textures/entity/chest/normal.png': png(64, 64, '#aa7722'),
+    'textures/entity/chest/normal_left.png': png(64, 64, '#bb7722'),
+    'textures/entity/chest/normal_right.png': png(64, 64, '#cc7722'),
+    'textures/entity/chest/ender.png': png(64, 64, '#224444'),
+    'textures/entity/shulker/shulker_red.png': png(64, 64, '#dd0000'),
     'textures/item/apple.png': png(16, 16, '#00ff00'),
 };
 
