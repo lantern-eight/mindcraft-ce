@@ -31,6 +31,7 @@ test('the MindServer keeps a changed limit where the bot will read it, and no ot
         const bot = await server.bot(name, { profile });
         bot.emit('setting-changed', 'usage_budget', { usd_per_day: 3 });
         bot.emit('setting-changed', 'host', { evil: true });
+        await bot.ask('get-settings', name); // what the bot sent before this has been taken in
         const { settings } = await page.ask('get-settings', name);
         assert.deepEqual((name === 'Bea' ? settings.profile : settings).usage_budget, { usd_per_day: 3 });
         assert.equal(typeof settings.host, 'string');

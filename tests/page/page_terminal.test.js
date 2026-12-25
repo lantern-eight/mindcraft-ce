@@ -25,10 +25,9 @@ test('status says what each bot is doing', async t => {
     andy.on('get-status', callback => callback({ status: 'acting', action: 'collectBlocks' }));
     const bea = await server.bot('Beatrice', { port: 1234, minecraft_version: '26.4' });
     bea.disconnect();
-    const page = await server.page();
-    await until(() => false, 50);
-    void page;
-    const { code, rows } = await run(t, server.url, 'status');
+    // its going is seen by the MindServer in its own time
+    let code, rows;
+    for (let i = 0; i < 40 && !rows?.at(-1).includes('stopped'); i++) ({ code, rows } = await run(t, server.url, 'status'));
     assert.equal(code, 0);
     assert.deepEqual(rows, ['Andy      acting: collectBlocks  (localhost:1234, 26.4)', 'Beatrice  stopped  (localhost:1234, 26.4)']);
 });
