@@ -10,6 +10,15 @@ Every goal the bot has, the most important first: how it stands, and with a targ
 inventory. A goal's steps, its last notes and what it waits for are shown when it has them. The goal set with
 `!goal` is in the list too. The last few finished goals are at the end.
 
+## Usage
+
+What the bot's models have cost today and in this run, and the tokens of the last hour, each beside its limit when it
+has one. The costs are those the provider gives, or worked out from `model_pricing`.
+
+The limits (`usage_budget` in the settings) can be changed here while the bot runs, and hold from its next request on: a
+bot that stopped at a limit goes on once it is raised. Leave a field empty for no limit. What you set is kept when the
+bot restarts, and with a saved session; `settings.js` itself is not changed.
+
 ## Activity
 
 What the bot does, line by line as it happens: each tool its models call with what it was given, how long it took and
@@ -19,6 +28,8 @@ said. A line is cut to two rows; click it to read the rest. The words beside the
 The MindServer keeps the last 400 lines of each bot in memory, so they are there when you open the page later, and
 after the bot has stopped. They go when Mindcraft is closed. API keys never show in them. The setting `live_log`
 (on by default) turns it off for a bot.
+
+Under the lines is the end of the bot's `output.log`, everything its process has printed (`bots/<name>/output.log`).
 
 ### Looking at each tool call before it is made
 
@@ -39,5 +50,3 @@ goes back to `pause_before_tools` in the bot's settings (off by default) when th
 
 While the run is recorded ([training traces](training-traces.md), on by default) each call has a thumb up and a thumb
 down. What you give is written beside the trace, for teaching or scoring a model later. The bot is not told.
-
-Under the lines is the end of the bot's `output.log`, everything its process has printed (`bots/<name>/output.log`).

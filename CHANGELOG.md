@@ -21,6 +21,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A pause before each tool call.** With "Ask me before each tool call" on in a bot's Activity section, each call its
   models make waits for you to run it, skip it, change what it is given, or tell the bot something instead. Its reflexes
   go on. Off unless you switch it on, or set `pause_before_tools`.
+- **What the models cost today, and the limits on it, on the page.** A bot's Usage section shows the cost of the day and
+  of the run and the tokens of the last hour beside their limits, which can be changed there without restarting the bot.
 
 ### Changed
 

@@ -36,6 +36,8 @@ let io;
 let server;
 const agent_connections = Object.create(null);
 const agent_listeners = new Set();
+// The settings a bot's own process may have kept for its next start.
+const KEPT_SETTINGS = new Set(['usage_budget']);
 
 const settings_spec = JSON.parse(readFileSync(path.join(__dirname, 'public/settings_spec.json'), 'utf8'));
 const settingsSpec = () => specFor(settings_spec, rootSettings); // main.js changes settings.js's values as it starts
@@ -1267,6 +1269,16 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             if (!agent || !Array.isArray(modes)) return;
             const profile = agent.settings.profile ??= {};
             profile.modes = Object.fromEntries(modes.filter(mode => typeof mode?.name === 'string').map(mode => [mode.name, !!mode.on]));
+        });
+
+        // a setting of a bot's was changed on the page while it runs. Kept here as a mode is, so that a restart or a
+        // loaded session does not undo it: in its profile when that sets it, which is what comes first for the bot
+        socket.on('setting-changed', (key, value) => {
+            if (!curAgentName || !requireAgent(curAgentName)) return;
+            const settings = agent_connections[curAgentName]?.settings;
+            if (!settings || !KEPT_SETTINGS.has(key) || !value || typeof value !== 'object' || Array.isArray(value)) return;
+            const holder = settings.profile && Object.hasOwn(settings.profile, key) ? settings.profile : settings;
+            holder[key] = value;
         });
 
         // what a profile gets for the keys it leaves out, under a base profile: the page shows these where a profile sets nothing

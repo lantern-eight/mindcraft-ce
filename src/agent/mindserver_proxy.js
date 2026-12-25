@@ -297,6 +297,11 @@ class MindServerProxy {
         });
     }
 
+    /** Has the MindServer keep a setting that was changed while the bot runs, for its next start. */
+    keepSetting(key, value) {
+        this.socket?.emit('setting-changed', key, value);
+    }
+
     /** Tells the MindServer one line of the bot's live log (src/agent/live_log/), new or changed. */
     tellLog(line) {
         this.socket?.emit('bot-log', line);

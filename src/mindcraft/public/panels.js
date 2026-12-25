@@ -14,6 +14,7 @@ const isPanelOpen = (n, key) => panelOpen[key]?.[n] === true;
 /** The sections, in the order they are on a card: what each holds at first (`html`), and what opening it does (`open`). */
 const PANELS = {
     goals: { title: 'Goals', icon: 'target' },
+    usage: { title: 'Usage', icon: 'gold_nugget', html: n => usageBox(n) },
     log: { title: 'Activity', icon: 'clock', html: n => logBox(n), open: n => loadLog(n) },
 };
 
@@ -99,6 +100,60 @@ function drawGoals(n, state) {
     const goals = [...own, ...(system.goals || [])].filter(goal => goal?.name);
     const active = goals.filter(goal => goal.status !== 'completed').length;
     fillPanel(n, 'goals', goalsHTML(goals, state.inventory?.counts), goals.length ? `${active} active${goals.length > active ? ` · ${goals.length - active} done` : ''}` : 'none');
+}
+
+// ---- usage ----
+// What the bot's models have cost, today and since it started, beside the limits there are, which can be changed here.
+
+const LIMIT_FIELDS = [
+    { key: 'usd_per_day', label: 'Today', limit: 'Per day', unit: '$', used: usage => usage.day_cost_usd },
+    { key: 'usd_per_session', label: 'This run', limit: 'Per run', unit: '$', used: usage => usage.session_cost_usd },
+    { key: 'tokens_per_hour', label: 'Tokens, last hour', limit: 'Tokens per hour', unit: '', used: usage => usage.tokens_last_hour },
+];
+const amount = (value, unit) => unit ? `${unit}${(value ?? 0).toFixed(value > 0 && value < 1 ? 4 : 2)}` : Math.round(value ?? 0).toLocaleString();
+
+const usageBox = (n) => `<div data-part="usageNow"><span class="none">loading…</span></div>
+    <form class="limits" onsubmit='event.preventDefault(); setLimits(${esc(JSON.stringify(n))}, this)'>
+        ${LIMIT_FIELDS.map(f => `<label>${f.limit}, at most <input type="number" name="${f.key}" min="0" step="any" placeholder="no limit"></label>`).join('')}
+        <button>Set limits</button><span class="limits-note" data-part="limitsNote"></span>
+    </form>`;
+
+function usageHTML(usage, limits) {
+    const rows = LIMIT_FIELDS.map(({ key, label, unit, used }) => {
+        const now = used(usage) ?? 0, limit = limits?.[key] ?? null;
+        const part = limit === null ? null : limit > 0 ? Math.min(100, Math.round(100 * now / limit)) : 100;
+        return `<div class="usage-row"><span>${label}</span><span class="usage-amount">${amount(now, unit)}${limit === null ? '' : ` of ${unit}${limit.toLocaleString()}`}</span></div>`
+            + (part === null ? '' : `<div class="bar ${part >= 100 ? 'full' : part >= 80 ? 'near' : ''}"><i style="width:${part}%"></i></div>`);
+    });
+    const roles = Object.entries(usage.roles || {}).sort((a, b) => (b[1].cost ?? 0) - (a[1].cost ?? 0) || b[1].calls - a[1].calls)
+        .map(([role, sums]) => `${esc(role)}: ${sums.calls} request${sums.calls === 1 ? '' : 's'}${sums.cost ? `, ${amount(sums.cost, '$')}` : ''}`);
+    const unpriced = usage.unpriced_calls ? `<p class="warn">${usage.unpriced_calls} request${usage.unpriced_calls === 1 ? '' : 's'} came with no price, so the cost is too low, and a limit in USD stops the bot. Set model_pricing, or limit tokens instead.</p>` : '';
+    return rows.join('') + (roles.length ? `<div class="usage-roles">${roles.join(' · ')}</div>` : '') + unpriced;
+}
+
+function drawUsage(n, state) {
+    const usage = state.agentSystem?.usage, limits = state.answers?.usage_limits ?? null;
+    const box = agentEl(n, 'usageNow'), beside = agentEl(n, 'usageMeta');
+    if (!box || !usage) return;
+    const html = usageHTML(usage, limits);
+    if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
+    if (beside) beside.textContent = `${amount(usage.day_cost_usd, '$')} today · ${amount(usage.session_cost_usd, '$')} this run`;
+    // a field holds the limit in force until it is edited, and again once it is set
+    const form = box.nextElementSibling;
+    form.hidden = !limits;
+    for (const { key } of limits ? LIMIT_FIELDS : []) {
+        const input = form.elements.namedItem(key), value = limits[key] === null ? '' : String(limits[key]);
+        if (input.value === (input.dataset.set ?? '') && document.activeElement !== input) input.value = value;
+        input.dataset.set = value;
+    }
+}
+
+function setLimits(n, form) {
+    const limits = Object.fromEntries(LIMIT_FIELDS.map(({ key }) => [key, form.elements.namedItem(key).value.trim() === '' ? null : Number(form.elements.namedItem(key).value)]));
+    socket.emit('ask-bot', n, 'usage_limits', limits, res => {
+        const note = agentEl(n, 'limitsNote');
+        if (note) { note.textContent = res?.error || 'Set, from the next request on.'; note.classList.toggle('error', !!res?.error); }
+    });
 }
 
 // ---- activity ----
@@ -288,6 +343,7 @@ function onPanelState(states) {
     for (const [n, state] of Object.entries(states || {})) {
         if (!state || state.error) continue;
         drawGoals(n, state);
+        drawUsage(n, state);
         drawPause(n, state.answers?.tool_pause);
     }
 }
