@@ -4,7 +4,8 @@
 // Three ways, each of them closed all round when it is done, one cell wide and two high:
 //   - a pocket in a hillside: two cells dug into a wall the bot stands before, and the two it stood in filled;
 //   - a pit: three cells dug down beside the bot, seen from its rim one after another, and a block over it once the bot is
-//     in. Three, so that the block over it lies level with the ground, between blocks to hold it;
+//     in. Three, so that the block over it lies level with the ground, between blocks to hold it. A hole the bot stands
+//     in already needs only the block;
 //   - walls: blocks from the bag round and over the spot where the bot stands, where the ground can't be dug.
 // What it seals with it takes from its bag and from its own digging, so a bot with nothing can make the first two.
 //
@@ -75,6 +76,15 @@ export function pit(at, stand, d, have, bottom = -Infinity) {
     return { kind: 'pit', stand, dig, inside: hole[2], seal: [hole[0]], ms: ms + PLACE_MS + CLIMB_IN_MS };
 }
 
+/** A hole the bot stands in already, open only over its head: its own pit, after a fight in it. Out of it is up on its rim. */
+export function nook(at, here, have) {
+    const over = up(here, 2);
+    if (have < 1 || !standsAt(at, here) || at(over).kind !== 'open') return null;
+    const rim = sidesOf(over).find(cell => at(cell).kind === 'solid');
+    if (!rim || !wallsRound(here).every(cell => isWall(at(cell).kind))) return null;
+    return { kind: 'nook', stand: here, out: up(rim, 1), dig: [], inside: here, seal: [over], ms: PLACE_MS };
+}
+
 /** Walls and a roof round the spot itself, in the order they go up, or null when the bag doesn't hold enough. */
 export function walls(at, stand, have) {
     if (!standsAt(at, stand)) return null;
@@ -118,6 +128,8 @@ export function choosePlan(at, here, { have, bottom, tried = () => false }) {
         if (!known.has(key)) known.set(key, at(cell));
         return known.get(key);
     };
+    const there = nook(read, here, have);
+    if (there && !tried(there)) return there;
     let best = null;
     const weigh = (plan, away) => {
         if (!plan || tried(plan)) return;

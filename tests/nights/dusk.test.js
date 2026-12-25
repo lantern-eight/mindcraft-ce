@@ -79,6 +79,16 @@ test('back from a death at night with nothing it acts at once, each time, until 
     assert.equal(dusk.due(view({ time: 19000 })), 'act', 'and the next time');
 });
 
+test('badly hurt with mobs about, it digs in whatever was decided', () => {
+    const { clock, dusk } = clocked();
+    dusk.due(view());
+    dusk.decided();
+    clock.t += 60_000;
+    assert.equal(dusk.due(view({ time: 15000, danger: true })), null);
+    assert.equal(dusk.due(view({ time: 15000, danger: true, dire: true, forPlayer: true })), 'act');
+    assert.equal(dusk.due(view({ time: 12100, danger: true, dire: true })), null, 'not before dark');
+});
+
 test('what the Brain is told: bed, home, blocks, food and mobs, and what it can do', () => {
     const facts = { carriesBed: false, bed: { x: 10.2, y: 64, z: -3.5, blocks: 14.2 }, home: null, blocks: 12, food: 3, hostiles: [{ name: 'cave_spider', blocks: 9.4 }], player: false, byItself: true };
     const text = duskNews(facts);

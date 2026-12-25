@@ -5,7 +5,8 @@
 //   - When it has decided nothing half a minute later and the bot is still in the open, the bot sleeps or shelters by
 //     itself. Not in the middle of a job a player asked for, and not beside a player or in the light of a lamp, unless it
 //     is in danger there.
-//   - A bot that comes back from a death at night with nothing on it shelters at once, however often that happens.
+//   - A bot that comes back from a death at night with nothing on it shelters at once, however often that happens, and so
+//     does one that is badly hurt with mobs about, whatever was decided.
 import { DUSK, NIGHT_ENDS, NIGHT_FALLS } from '../library/night.js';
 
 export const DECIDE_MS = 30_000;
@@ -18,6 +19,7 @@ const SOON_MS = 2_000;   // and after one that a mob cut short
  * @property {boolean} plays - survival, in the overworld, with mobs about (not peaceful)
  * @property {boolean} open - nothing over the bot, and nothing round it
  * @property {boolean} danger - hurt with a hostile in view, or one close
+ * @property {boolean} [dire] - badly hurt with a hostile in view: no fight and no job is worth it any more
  * @property {boolean} forPlayer - at work on what a player asked for
  * @property {boolean} company - a player near, or a lamp
  * @property {boolean} asks - whether there is a Brain to tell
@@ -37,12 +39,12 @@ export function createDusk({ now = Date.now } = {}) {
         tried({ safe = false, cutShort = false } = {}) { triedAt = cutShort ? now() - AGAIN_MS + SOON_MS : now(); if (safe) bare = false; },
         forget() { toldAt = null; bare = false; },
         /** @param {View} view @returns {'tell'|'act'|null} what is due now */
-        due({ time, plays, open, danger, forPlayer, company, asks }) {
+        due({ time, plays, open, danger, dire = false, forPlayer, company, asks }) {
             if (time === null) return null;
             if (time < DUSK || time >= NIGHT_ENDS) { toldAt = null; bare = false; return null; }
             if (!plays || !open) return null;
             const dark = time >= NIGHT_FALLS, again = now() - triedAt >= AGAIN_MS;
-            if (bare && dark) return again ? 'act' : null;
+            if ((bare || dire) && dark) return again ? 'act' : null;
             if (toldAt === null) { toldAt = now(); if (asks) return 'tell'; }
             if (!dark || !again || now() - toldAt < DECIDE_MS || decidedAt >= toldAt) return null;
             return (forPlayer || company) && !danger ? null : 'act';

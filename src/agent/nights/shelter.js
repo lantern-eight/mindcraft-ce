@@ -66,7 +66,8 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
     // On foot alone, unless told otherwise: a spot a few blocks off that takes digging to get to is not where it looked.
     const goTo = async (cell, way = 'walk') => {
         const before = tripWayOf(bot);
-        setTripWay(bot, way);
+        // Down in a hole, one it had begun, it has to climb out first.
+        setTripWay(bot, cellOf(bot).y < cell.y ? 'any' : way);
         // A walk with its goal taken away ends as one that found no way.
         const late = setTimeout(() => bot.pathfinder.setGoal(null), WALK_LIMIT_MS);
         try { await skills.goToGoal(bot, new pf.goals.GoalBlock(cell.x, cell.y, cell.z)); }
@@ -132,19 +133,22 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
         await goTo(plan.stand);
         const mouth = up(plan.seal[0], 1), dx = mouth.x - plan.stand.x, dz = mouth.z - plan.stand.z;
         // From the very edge the bot sees all the way down.
-        await stepTo(bot, plan.stand.x + 0.5 + dx * 0.33, plan.stand.z + 0.5 + dz * 0.33, { sneak: true, within: 0.08, maxMs: 1200 });
+        const toRim = () => stepTo(bot, plan.stand.x + 0.5 + dx * 0.33, plan.stand.z + 0.5 + dz * 0.33, { sneak: true, within: 0.08, maxMs: 1200 });
         for (const cell of plan.dig) {
+            await toRim();
             // At the far half of the cell's top, which is in view from the rim the longest.
             await dig(cell, { x: 0.5 + dx * 0.25, y: 0.9, z: 0.5 + dz * 0.25 });
             noFluidBeside(wallsRound(plan.inside));
         }
+        await toRim();
         await seesFloor(up(plan.inside, -1), { x: 0.5 + dx * 0.25, y: 1, z: 0.5 + dz * 0.25 });
         const down = () => bot.entity.position.y < plan.inside.y + 0.2;
         // From here to the block over its head is a matter of seconds, and a fight in the hole would be a bad one.
         const release = hold();
         try {
-            await stepTo(bot, mouth.x + 0.5, mouth.z + 0.5, { within: 0.05, maxMs: 3000, done: down });
-            for (let i = 0; i < 20 && !down(); i++) await wait(50);
+            await stepTo(bot, mouth.x + 0.5, mouth.z + 0.5, { over: true, within: 0.05, maxMs: 2000, done: down });
+            // The server can hold the bot up at each block it has just dug.
+            for (let i = 0; i < 60 && !down(); i++) await wait(50);
             if (!down()) throw new Unfit('the bot could not get into the pit');
             await wait(300);
             await closeUp(plan);
@@ -161,8 +165,14 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
         if (!skills.isSheltered(bot)) throw new Unfit('it is not closed all round');
     }
 
-    const BUILD = { hillside, pit, walls };
-    const DONE = { hillside: 'in a pocket you dug into the hillside', pit: 'in a pit you dug, with a block over you', walls: 'behind walls you put up' };
+    /** A hostile in the shelter with the bot, as it sees it. */
+    function guest() {
+        const mob = nearestHostile(bot, 2);
+        return mob && Math.abs(mob.position.y - bot.entity.position.y) < 1.2 ? mob : null;
+    }
+
+    const BUILD = { hillside, pit, walls, nook: closeUp };
+    const DONE = { hillside: 'in a pocket you dug into the hillside', pit: 'in a pit you dug, with a block over you', walls: 'behind walls you put up', nook: 'in the hole you stood in, with a block over you' };
 
     /** Takes down what closes the shelter, far enough to get out, and all of it with `all`. */
     async function takeDown({ all = false } = {}) {
@@ -179,6 +189,13 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
             catch (error) { assertActionOwner(bot); if (round) console.warn(`[nights] ${words(cell)} would not open: ${error.message}`); }
         }
         if (state === mine) state = null;
+    }
+
+    /** Out of the shelter, with all of it taken down. */
+    async function getOut() {
+        const out = state?.out;
+        await takeDown({ all: true });
+        if (out) await goTo(out, 'any').catch(error => { assertActionOwner(bot); console.warn(`[nights] ${error.message}`); });
     }
 
     return {
@@ -218,19 +235,19 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
                     if (!plan) { await lookAbout(bot, 0.6); await bot.look(bot.entity.yaw, 1.4, true); await wait(60); plan = choose(); }
                     if (!plan) break;
                     tried.add(`${plan.kind} ${words(plan.inside)}`);
-                    state = { kind: plan.kind, placed: [], closed: false, inside: plan.inside, out: plan.stand };
+                    state = { kind: plan.kind, placed: [], closed: false, inside: plan.inside, out: plan.out ?? plan.stand };
                     console.log(`[nights] Making a shelter: ${plan.kind} at ${words(plan.inside)}, from ${words(plan.stand)}, with ${closerCount(bot)} blocks in the bag.`);
-                    try {
-                        await BUILD[plan.kind](plan);
+                    let unfit = null;
+                    try { await BUILD[plan.kind](plan); }
+                    catch (error) { assertActionOwner(bot); unfit = error; }
+                    if (!unfit) {
                         state.closed = true;
-                        say(`You are shut in ${DONE[plan.kind]}, at ${words(plan.inside)}.`);
+                        say(`You have shut yourself in, ${DONE[plan.kind]}, at ${words(plan.inside)}.`);
                         return true;
-                    } catch (error) {
-                        assertActionOwner(bot);
-                        console.log(`[nights] That one came to nothing: ${error.message}`);
-                        why = error.message;
-                        await takeDown({ all: true });
                     }
+                    console.log(`[nights] That one came to nothing: ${unfit.message}`);
+                    why = unfit.message;
+                    await takeDown({ all: true });
                 }
                 state = null;
                 say(`Found no place here to shut yourself in${why ? ` (the last one: ${why})` : ''}. It takes ground you can dig, or 10 blocks to wall yourself in with: you have ${closerCount(bot)}.`);
@@ -239,7 +256,8 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
         },
 
         /**
-         * Stays shut in until morning, and gets out. Ends early when something hurts the bot in there, or gets in.
+         * Stays shut in until morning, and gets out. A mob that got in is fought. Ends early when something else hurts the
+         * bot in there, or the fight goes badly.
          * @returns {Promise<boolean>} whether it was morning
          */
         async stay() {
@@ -248,14 +266,21 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
             let health = bot.health, looked = Date.now(), why = null;
             while (!why) {
                 assertActionOwner(bot);
-                await wait(500);
+                await wait(300);
                 const time = timeOfDay(bot);
                 if (time !== null && time < DUSK) break;
-                // Hunger takes health as well, and leaving helps against that no more than staying.
-                if (bot.health < health && bot.food > 0) why = 'something hurt you in there';
+                // Hunger takes health as well, and nothing in here is to blame for it.
+                const hurt = bot.health < health && bot.food > 0;
                 health = bot.health;
-                const guest = nearestHostile(bot, 1.6);
-                if (guest && Math.abs(guest.position.y - bot.entity.position.y) < 1.5) why = `a ${guest.name} got in`;
+                if (hurt || guest()) {
+                    if (!guest()) await lookAbout(bot, 0);
+                    // What came in with the bot is in there with it, and there is no way round a fight.
+                    const mob = guest();
+                    if (!mob) why = 'something hurt you in there';
+                    else if (!await skills.attackEntity(bot, mob, true) && guest()) why = `a ${mob.name} got in`;
+                    health = bot.health;
+                    continue;
+                }
                 if (Date.now() - looked < LOOK_AGAIN_MS) continue;
                 looked = Date.now();
                 if (skills.isSheltered(bot)) continue;
@@ -265,13 +290,17 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
             }
             working = true;
             try {
-                const out = state?.out;
-                await takeDown({ all: !why });
-                if (why) { say(`You opened the shelter: ${why}. It is still night.`); return false; }
-                if (out) await goTo(out, 'any').catch(error => { assertActionOwner(bot); console.warn(`[nights] ${error.message}`); });
+                if (why) { await takeDown(); say(`You opened the shelter: ${why}. It is still night.`); return false; }
+                await getOut();
                 say('It is morning, and you are out again.');
                 return true;
             } finally { working = false; }
+        },
+
+        /** Opens the shelter and gets out of it: for a bot left shut in with nothing else to do. */
+        async leave() {
+            working = true;
+            try { await getOut(); } finally { working = false; }
         },
 
         /** Opens the way out, once however many ask, for something else the bot is to do. */

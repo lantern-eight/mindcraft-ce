@@ -37,7 +37,7 @@ const BED_FAR = 48;         // how far it walks to one it knows, at night
 const LOOK_MS = 1000;       // how often the night is looked at
 const SETTLED_MS = 1000;    // after a respawn, before anything is done about it
 const CLOSING_MS = 7000;    // the longest a shelter being closed holds off the fight
-const HURT = 10;            // health
+const HURT = 10, DIRE = 7;  // health
 const NEAR = 8, ABOUT = 16; // blocks to a hostile: close, and about
 
 /** Nights, as a module of the agent (docs/framework.md). */
@@ -58,7 +58,12 @@ function setup(ctx) {
     // What still cuts in on a shelter being closed: what kills in there too.
     const URGENT = new Set(['mode:lava_safety', 'mode:drowning_safety', 'mode:self_preservation', 'mode:creeper_safety']);
     const hold = () => {
-        const held = holdActions(agent, { lets: label => URGENT.has(label), reason: 'the bot is closing its shelter', maxMs: CLOSING_MS });
+        const whole = bot.health;
+        const held = holdActions(agent, {
+            // Hit in there, something has come in with it, and is fought.
+            lets: label => URGENT.has(label) || label.startsWith('action:') || bot.health < whole,
+            reason: 'the bot is closing its shelter', maxMs: CLOSING_MS,
+        });
         return () => held.release();
     };
     const shelter = createShelter(bot, { mark, say, hold });
@@ -128,6 +133,7 @@ function setup(ctx) {
             time, plays: true, asks: Boolean(brain()),
             open: underOpenSky(bot) && !skills.isSheltered(bot) && !bot.isSleeping,
             danger: (bot.health <= HURT && about.length > 0) || (about[0]?.blocks ?? Infinity) <= NEAR,
+            dire: bot.health <= DIRE && about.length > 0,
             forPlayer: working && askerOf(agent).behind().asked === true,
             company: playerNear() || lampNear(bot),
         };
@@ -161,7 +167,7 @@ function setup(ctx) {
             const morning = timeOfDay(bot) !== null && timeOfDay(bot) < DUSK;
             if (morning && agent.isIdle?.()) {
                 // Left shut in, or with its bed still standing, by something that has ended since.
-                if (shelter.holds) return void run(() => shelter.open());
+                if (shelter.holds) return void run(() => shelter.leave());
                 if (standing && blocksTo(standing) <= ABOUT) return void run(() => pickUp(bot, standing, bedOptions));
             }
             // At something for the night already.

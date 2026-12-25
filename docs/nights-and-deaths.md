@@ -25,7 +25,8 @@ It leaves a job a player asked for alone, and doesn't dig itself in beside a pla
 danger there: hurt with a hostile mob in view, or with one within eight blocks.
 
 **Back from a death at night with nothing on it,** the bot shelters at once, whatever was decided, however often it
-happens: running from a mob that is close first, and starting again when a fight cuts it short.
+happens: running from a mob that is close first, and starting again when a fight cuts it short. So does a bot that is
+badly hurt (health 7 or less) with hostile mobs in view.
 
 Not in creative, on a peaceful world, or in the Nether and the End. Leaves are no roof: under a tree is in the open. The
 mode `nights` in a profile's `modes` turns the part it does by itself off for one bot.
@@ -41,6 +42,8 @@ blocks:
 | A pit | Digs three down beside it, steps in, and closes it over its head | Ground it can dig, and one block: soft ground gives it |
 | Walls | Sets blocks round itself and over its head | Ten blocks in the open, fewer against a wall or under a ledge |
 
+A hole it stands in already, such as its own pit after a fight, only needs the block over it.
+
 So a bot with nothing at all can shelter wherever the ground is dirt. On bare stone with no pickaxe it needs a block of
 its own for the lid, since stone dug by hand gives none.
 
@@ -48,9 +51,11 @@ its own for the lid, since stone dug by hand gives none.
   only says where to begin. A pit is dug from its rim, and its floor is in view before the bot steps in. A cave, water,
   lava or someone's block there ends that plan, and another place is tried, up to four.
 - **Not with a mob on it.** The bot runs from a hostile within eight blocks first, and says so when it can't get away
-  from one. A pit it is driven off from is gone on with when it is back at it. While the last blocks go in, a fight waits.
-- **It is opened again:** in the morning, when something hurts the bot in there or gets in, and before any walk the bot is
-  sent on. The blocks it closes itself in with are its own to take down
+  from one. A pit it is driven off from is gone on with when it is back at it. While the last blocks go in, a fight waits,
+  unless the bot is hit.
+- **A mob that drops in with it is fought** where they stand.
+- **It is opened again:** in the morning, when something the bot can't see hurts it in there, when such a fight goes badly,
+  and before any walk the bot is sent on. The blocks it closes itself in with are its own to take down
   ([good-neighbor.md](good-neighbor.md#the-bots-own-blocks)). Whatever stops it part way, it is not locked in.
 - **A closed room will do.** Behind shut doors, with a lamp, the bot stays as it is.
 
@@ -104,8 +109,8 @@ way, and it needs to sleep in one again.
 
 Everything here is what a player would know: what was in the bag, where they stood, what the death screen said, the time
 of day and where they sleep. A shelter is dug through what the bot has looked at, and the light a mob needs to come up is
-judged by the sky and the lamps it has seen, not by light levels. The drops themselves are never looked up: that they are still there is worked out from the
-clock.
+judged by the sky and the lamps it has seen, not by light levels. The drops themselves are never looked up: that they are
+still there is worked out from the clock.
 
 ## For Developers
 

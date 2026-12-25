@@ -141,7 +141,7 @@ function setup(ctx) {
     function standing(night) {
         const items = carried();
         return [
-            total(items) ? `You have ${total(items)} things on you.` : 'You have nothing on you.',
+            total(items) ? `You have ${total(items)} ${total(items) === 1 ? 'thing' : 'things'} on you.` : 'You have nothing on you.',
             `Health ${Math.round(bot.health)}, food ${Math.round(bot.food)}.`,
             night ? `It is night for ${inWords(msToMorning(bot))} more.` : 'It is day.',
         ].join(' ');

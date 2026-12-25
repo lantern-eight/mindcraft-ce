@@ -23,10 +23,10 @@ export const kindAt = (bot, cell) => kindOf(known(bot, cell));
 
 /**
  * Walks to a point close by on the keys, whichever way the bot faces: to the middle of its cell, or up to an edge, which
- * it does sneaking so as not to go over it.
+ * it does sneaking so as not to go over it. `over` is for a step down into a hole, where sneaking would hold it back.
  * @returns {Promise<boolean>} whether it got there
  */
-export async function stepTo(bot, x, z, { within = 0.12, sneak = false, maxMs = 1500, done = () => false } = {}) {
+export async function stepTo(bot, x, z, { within = 0.12, sneak = false, over = false, maxMs = 1500, done = () => false } = {}) {
     const walkToward = ask(bot, KEY_WALK), started = Date.now();
     const off = () => Math.hypot(x - bot.entity.position.x, z - bot.entity.position.z);
     try {
@@ -35,7 +35,7 @@ export async function stepTo(bot, x, z, { within = 0.12, sneak = false, maxMs = 
             const yaw = Math.atan2(-(x - bot.entity.position.x), -(z - bot.entity.position.z));
             if (walkToward) walkToward(yaw); else await bot.look(yaw, bot.entity.pitch, true);
             // Slowly at the end, so as not to run past.
-            bot.setControlState('sneak', sneak || off() < 0.6);
+            bot.setControlState('sneak', sneak || (!over && off() < 0.6));
             bot.setControlState('forward', true);
             await wait(50);
         }

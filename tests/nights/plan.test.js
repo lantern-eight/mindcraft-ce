@@ -46,6 +46,18 @@ test('a pit it was driven off from is gone on with', () => {
     assert.equal(pit(done, HERE, EAST, 0), null, 'with nothing to close it');
 });
 
+test('in a hole already, it only closes it over its head', () => {
+    const hole = cell => (cell.x === 0 && cell.z === 0 && cell.y >= -3 ? OPEN : cell.y >= 0 ? OPEN : DIRT);
+    const down = { x: 0, y: -3, z: 0 };
+    const plan = choosePlan(hole, down, { have: 1 });
+    assert.equal(plan.kind, 'nook');
+    assert.deepEqual(plan.seal, [{ x: 0, y: -1, z: 0 }]);
+    assert.equal(plan.out.y, 0, 'and gets out on its rim');
+    assert.notEqual(choosePlan(hole, down, { have: 0 })?.kind, 'nook', 'with nothing to close it');
+    const deep = { x: 0, y: -2, z: 0 };
+    assert.notEqual(choosePlan(cell => (cell.y === -3 ? DIRT : hole(cell)), deep, { have: 1 })?.kind, 'nook', 'nothing to hang the block from');
+});
+
 // A hill two high and more, one step east of the bot.
 const hill = (changes = {}) => { const ground = flat(changes); return cell => (cell.x >= 1 && cell.y >= 0 && !changes[`${cell.x},${cell.y},${cell.z}`] ? (cell.x === 1 ? DIRT : { kind: 'unknown' }) : ground(cell)); };
 

@@ -24,7 +24,7 @@ function agentIn({ brain = false, goals = 1, held = false, build = () => {} } = 
     build(world);
     const bot = walkerBot(world, { position: [0.5, 0, 0.5] });
     Object.assign(bot, { health: 20, food: 20, username: 'Bob', time: { timeOfDay: 12100 }, game: { ...bot.game, gameMode: 'survival', difficulty: 'normal', dimension: 'overworld' }, output: '' });
-    bot.pathfinder.goto = async () => { bot.emit('walk'); };
+    bot.pathfinder.goto = () => { bot.emit('walk'); return Promise.resolve(); };
     const woken = [];
     const agent = {
         name: 'Bob', bot, blocked_actions: [], shut_up: true, last_sender: null, prompter: { use_brain: brain, profile: {} },
@@ -93,13 +93,24 @@ test('a walk opens a shelter first, and only the bot\'s own', async () => {
     };
     const { bot, nights } = agentIn({ build: walled });
     const order = [];
-    nights.shelter.open = async () => { order.push('open'); };
+    nights.shelter.open = () => { order.push('open'); return Promise.resolve(); };
     bot.on('walk', () => order.push('walk'));
     await bot.pathfinder.goto({});
     assert.deepEqual(order, ['walk'], 'a hole it did not close is not its to open');
     Object.defineProperty(nights.shelter, 'holds', { get: () => true });
     await bot.pathfinder.goto({});
     assert.deepEqual(order, ['walk', 'open', 'walk']);
+});
+
+test('left shut in by a fight that ended its wait, it gets out in the morning', async () => {
+    const { bot, nights } = agentIn();
+    let left = 0;
+    nights.shelter.leave = () => { left++; return Promise.resolve(); };
+    Object.defineProperty(nights.shelter, 'holds', { get: () => true });
+    bot.time.timeOfDay = 1000;
+    nights.mode.update();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(left, 1);
 });
 
 test('a request to a model says so while the bot is making itself safe, and nothing otherwise', () => {
