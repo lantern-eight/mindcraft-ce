@@ -6,9 +6,10 @@
 // ids straight from the chunk columns instead (about 10 ms for the same volume) and leaves it to the
 // caller to decide, cell by cell, what deserves a closer look.
 //
-// What comes out of here is raw: cells the bot may have no way of seeing. So nothing else may call it:
+// What comes out of here is raw: cells the bot may have no way of seeing. So nothing the bot goes by may call it:
 // perception puts every cell through the rules of sight before returning anything, and the recorder keeps
-// only the cells perception says are in view.
+// only the cells perception says are in view. The browser view calls it too, to draw the world for the person at the
+// page: nothing it reads comes back to the bot.
 import { editionOf } from '../edition/index.js';
 
 // Distance along one axis from a point to a row of 16 cells starting at `low` (0 when the point is

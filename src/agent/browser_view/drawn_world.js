@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: CC0-1.0
+// The bot's world as the page draws it: each block as the Java block it looks like, with what the mesher asks of it.
+//
+// The page is told of blocks, never of state numbers, so it needs no game data of its own and is the same for every
+// game version and for both editions (src/agent/edition/). page/world.js reads back what is made here.
+import blockFactory from 'prismarine-block';
+import { editionOf } from '../edition/index.js';
+import { scanSection } from '../perception/block_scan.js';
+import { AIR, SECTION_CELLS, cellOf } from './page/world.js';
+
+const FULL_CUBE = [0, 0, 0, 1, 1, 1];
+const AIRS = new Set(['air', 'cave_air', 'void_air']);
+
+/**
+ * @typedef {object} DrawnBlock
+ * @property {string} name - as Java calls it
+ * @property {Object<string, string>} props - its state, in Java's terms
+ * @property {boolean} cube - whether it fills its cell
+ * @property {boolean} clear - whether what is behind it shows
+ */
+
+/**
+ * What prismarine-viewer's WorldView reads of a bot's world, answering with drawn blocks.
+ * @param {object} bot - `bot.world` is read at each call, since a change of dimension puts another there
+ */
+export function drawnWorldOf(bot) {
+    const { registry } = bot;
+    const edition = editionOf(registry);
+    const Block = blockFactory(registry);
+    const blocks = new Map(); // state number -> DrawnBlock
+
+    /** @returns {DrawnBlock} */
+    function blockOf(stateId) {
+        let block = blocks.get(stateId);
+        if (!block) blocks.set(stateId, block = describe(stateId));
+        return block;
+    }
+
+    function describe(stateId) {
+        const drawn = edition.drawnState(registry, stateId);
+        if (!drawn || AIRS.has(drawn.name)) return AIR;
+        const { shapes, transparent } = Block.fromStateId(stateId, 0);
+        return { ...drawn, cube: shapes?.length === 1 && FULL_CUBE.every((side, i) => shapes[0][i] === side), clear: Boolean(transparent) };
+    }
+
+    /**
+     * A chunk column to send: the blocks it holds, each once, and for every section that isn't all air the place in
+     * that list of each of its cells. `biomes` has the biome of each column of 4 by 4 cells.
+     */
+    function encode(column, baseX, baseZ) {
+        const palette = [AIR], places = new Map([[AIR, 0]]);
+        const { minY } = column;
+        const sections = Array.from({ length: column.worldHeight >> 4 }, (_, i) => {
+            let cells = null;
+            scanSection(edition, column, 0, (minY >> 4) + i, 0, minY, stateId => blockOf(stateId) !== AIR, (x, y, z, stateId) => {
+                const block = blockOf(stateId);
+                if (!places.has(block)) places.set(block, palette.push(block) - 1);
+                cells ??= new Uint16Array(SECTION_CELLS);
+                cells[cellOf({ x, y, z })] = places.get(block);
+            });
+            return cells && { cells, biomes: biomesOf(baseX, minY + i * 16, baseZ) };
+        });
+        return { minY, palette, sections };
+    }
+
+    function biomesOf(baseX, baseY, baseZ) {
+        return Array.from({ length: 16 }, (_, i) => registry.biomes[bot.world.getBiome({ x: baseX + (i & 3) * 4, y: baseY + 8, z: baseZ + (i >> 2) * 4 })]?.name);
+    }
+
+    return {
+        blockOf,
+        async getColumnAt(pos) {
+            const column = await bot.world.getColumnAt(pos);
+            return column ? { toJson: () => encode(column, pos.x, pos.z) } : null;
+        },
+    };
+}
