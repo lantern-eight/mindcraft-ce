@@ -138,7 +138,8 @@ const settings = {
     // Claude reads the part of a request that repeats (tools, instructions, the conversation so far) from
     // its prompt cache, at a tenth of the input price or less. "5m" keeps a cached start 5 minutes from its
     // last use, "1h" an hour (twice the price to write, for a bot spoken to with long pauses), "off" sends no
-    // cache markers. Other providers cache a repeated start by themselves. See docs/prompt-caching.md.
+    // cache markers. It goes for Claude through OpenRouter too. Other providers cache a repeated start by themselves.
+    // See docs/prompt-caching.md.
     "prompt_caching": "5m",
 
     // Bounds for one native conversation/task loop, preventing endless attempts.

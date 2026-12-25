@@ -20,6 +20,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   that find and run the others, in place of all 90. That takes the tool list from about 10,800 tokens to 4,000 on every
   request. Small models may stumble over running a tool they found ([how it works](docs/short-tool-list.md)).
 
+### Changed
+
+- **Claude through OpenRouter reads its prompt from the cache.** It was asked for with no cache markers, so every request
+  paid the full input price. It now gets those a direct request to Claude gets (`prompt_caching`).
+
 ### Fixed
 
 - **One bad reply no longer ends the job.** On native tools, a reply that was empty, cut off at the output limit or had
@@ -38,7 +43,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   midnight. `tokens_per_hour` did the same when a reply came without counts. Such a request is now charged like the
   dearest finished one of its model, and one the provider turned away costs nothing. A model that never gives a price
   still stops a USD limit.
-- **What Gemini spends on thinking is counted.** Its thinking tokens were left out, so its cost read low.
+- **What Gemini spends on thinking is counted.** Its thinking tokens were left out, so its cost read low. So is what a
+  provider charges when OpenRouter uses your own key for it, and what OpenRouter's models write to a prompt cache.
 
 ## [3.4.0] - 2026-12-25
 

@@ -1,6 +1,6 @@
 // Separate from sendRequest: develop's text, vision and embedding contracts stay intact.
 import { randomUUID } from 'node:crypto';
-import { markForCache } from './prompt_cache.js';
+import { isRoutedClaude, markChatForCache, markForCache } from './prompt_cache.js';
 import { defaultClaudeMaxTokens } from './claude_limits.js';
 import { readFile, stat } from 'node:fs/promises';
 import { parseBuildingSnapshot, buildingSnapshotSummary } from '../agent/building_inspections.js';
@@ -252,10 +252,13 @@ export async function sendPreparedToolRequest(provider, { model, params, history
     // A turn kept without its thinking (the bot's own history keeps a turn's text alone) says it was nothing.
     const thinks = wantsThoughts(provider, params);
     const turns = thinks ? history.map(turn => (turn.role === 'assistant' ? { reasoning_content: '', ...turn } : turn)) : history;
-    const messages = [...(systemMessage ? [{ role: 'system', content: systemMessage }] : []), ...turns];
-    const pack = { ...params, model, messages, stream: false, ...(tools.length ? { tools } : {}),
+    // Claude behind OpenRouter takes a system note where it happened, and cache markers, as Claude itself does.
+    const routedClaude = isRoutedClaude(provider);
+    const messages = [...(systemMessage ? [{ role: 'system', content: systemMessage }] : []), ...(routedClaude ? turns.map(systemNoteInPlace) : turns)];
+    let pack = { ...params, model, messages, stream: false, ...(tools.length ? { tools } : {}),
         ...(responseFormat ? { response_format: { ...responseFormat, json_schema: { ...responseFormat.json_schema, strict: false } } } : {}),
     };
+    if (routedClaude && systemMessage) pack = markChatForCache(pack);
     if (provider.constructor.prefix === 'ollama' || provider.constructor.prefix === 'ollama_cloud') {
         const response = await provider.send(provider.chat_endpoint, { ...pack, messages: messages.map(turn => {
             if (!turn.tool_calls) return turn;

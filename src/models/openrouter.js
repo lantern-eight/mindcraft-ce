@@ -2,6 +2,8 @@ import OpenAIApi from 'openai';
 import { getKey, hasKey } from '../utils/keys.js';
 import { strictFormat } from '../utils/text.js';
 import { BRAIN_DISCONNECTED, NO_OPENROUTER_RESPONSE } from './failure_replies.js';
+import { asBlocks, isRoutedClaude, markTextRequest } from './prompt_cache.js';
+import { isFreshTurn } from './prompt_layout.js';
 
 export class OpenRouter {
     static prefix = 'openrouter';
@@ -23,8 +25,14 @@ export class OpenRouter {
     }
 
     async sendRequest(turns, systemMessage, stop_seq='***') {
-        let messages = [{ role: 'system', content: systemMessage }, ...turns];
-        messages = strictFormat(messages);
+        let messages;
+        if (isRoutedClaude(this) && isFreshTurn(turns.at(-1))) {
+            // A turn of a conversation with Claude is laid out and marked for its prompt cache as claude.js does it.
+            const prior = turns.slice(0, -1);
+            const request = markTextRequest({ system: systemMessage, messages: prior.length ? strictFormat(prior.map(asBlocks)) : [] }, { fresh: turns.at(-1).content });
+            messages = [{ role: 'system', content: request.system }, ...request.messages];
+        }
+        else messages = strictFormat([{ role: 'system', content: systemMessage }, ...turns]);
 
         // Choose a valid model from openrouter.ai (for example, "openai/gpt-4o")
         const pack = {

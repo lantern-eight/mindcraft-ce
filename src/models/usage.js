@@ -10,16 +10,18 @@ const requests=new AsyncLocalStorage();
 export function normalizeUsage(response={}) {
     const u=response.usage||response.usageMetadata||{};
     const cached=u.prompt_tokens_details?.cached_tokens??u.input_tokens_details?.cached_tokens??u.cache_read_input_tokens??u.cachedContentTokenCount??0;
-    const write=u.cache_creation_input_tokens??u.input_tokens_details?.cache_write_tokens??0;
+    const write=u.cache_creation_input_tokens??u.input_tokens_details?.cache_write_tokens??u.prompt_tokens_details?.cache_write_tokens??0;
     const input=(u.prompt_tokens??u.input_tokens??u.promptTokenCount??response.prompt_eval_count??0)+
         (u.cache_read_input_tokens!==undefined||u.cache_creation_input_tokens!==undefined?cached+write:0);
     // Gemini counts what the model thought apart from its reply, and bills both as output.
     const output=u.completion_tokens??u.output_tokens??(u.candidatesTokenCount===undefined&&u.thoughtsTokenCount===undefined
         ?undefined:(u.candidatesTokenCount??0)+(u.thoughtsTokenCount??0))??response.eval_count??0;
     const valid=n=>Number.isFinite(n)&&n>=0?n:0;
+    // OpenRouter's own cost of a request made with the user's key of a provider leaves out what that provider charges.
+    const upstream=u.is_byok===true?valid(u.cost_details?.upstream_inference_cost):0;
     // written: input tokens written to a prompt cache (Claude), which cost more than plain input.
     return {input:valid(input),output:valid(output),cached:Math.min(valid(input),valid(cached)),
-        written:Math.min(Math.max(valid(input)-valid(cached),0),valid(write)),cost:Number.isFinite(u.cost)&&u.cost>=0?u.cost:null};
+        written:Math.min(Math.max(valid(input)-valid(cached),0),valid(write)),cost:Number.isFinite(u.cost)&&u.cost>=0?u.cost+upstream:null};
 }
 /** Whether the provider turned a request away before any model ran (a rate limit, a bad request, a wrong key). */
 function turnedAway(error) {
