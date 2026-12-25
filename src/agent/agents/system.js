@@ -200,7 +200,7 @@ export class AgentSystem {
         }
         if(interrupted()||!decision) return false;
         if(decision.operations) {
-            let errorText='',terminal=false;
+            let errorText='',terminal=false,turnedDown=false;
             // What a Brain writes beside a wait goes to nobody. With no job under way that loses the answer to a
             // finished job, or leaves one it only said it would start ("I'll look around first"), and no event will
             // come. It is told so, once a turn. A job this same reply stops is no longer under way.
@@ -209,13 +209,15 @@ export class AgentSystem {
             for(const call of decision.operations) {
                 if(interrupted()) {this.toolResult(call,'Cancelled before execution.');continue;}
                 if(errorText) {this.toolResult(call,'NOT executed: an earlier supervision tool failed. Reassess its error first.');continue;}
-                let result;
+                let result,made=false;
                 try {
-                    result=await carryOut(this.agent,call,{by:'brain',stopped:()=>Boolean(interrupted()),perform:call=>this.apply(call,source,interrupted,steps)});
+                    result=await carryOut(this.agent,call,{by:'brain',stopped:()=>Boolean(interrupted()),perform:call=>{made=true;return this.apply(call,source,interrupted,steps);}});
                     if(result&&typeof result==='object') result=toolResultText(result); // from a module, in the call's place
                     // stopTask alone does not end the turn: a Brain that stops the work and then waits to be told it
                     // stopped has not yet given the job that takes its place.
-                    if(call.name==='wait'&&unheard&&(!this.currentDirective||named('stopTask'))) {
+                    // A call that something else answered in its place was not made: the Brain has that answer to go on from.
+                    if(!made) turnedDown=true;
+                    else if(call.name==='wait'&&unheard&&(!this.currentDirective||named('stopTask'))) {
                         told=true;result='No job is under way, so nothing will wake you, and what you wrote was not sent to the player.';
                     }
                     else if(['directTask','injectNote','say','wait'].includes(call.name)) terminal=true;
@@ -228,7 +230,7 @@ export class AgentSystem {
                 console.warn('Brain could not proceed:',errorText);
                 await this.say(source,"I couldn't work out how to do that. Could you give me a smaller next step?");
             }
-            if(!errorText&&!terminal&&!interrupted()) {
+            if(!errorText&&(!terminal||turnedDown)&&!interrupted()) {
                 if(steps+1<(settings.agent_max_steps??50))
                     return await this.assess(source,'Continue from these supervision-tool results. Assign concrete work, answer the player, or wait if no work remains.',interrupted,attempt,steps+1,told);
                 await this.say(source,"I'm having trouble finishing this. Could you give me a smaller next step?");

@@ -101,3 +101,28 @@ test('what the bot is told to stop with, and the Brain having nothing to do, nev
     await agent.handleMessage('Steve', 'look');
     assert.deepEqual(state().waiting, []);
 });
+
+test('the Brain reads what it was told in place of a job, or that one was skipped, and goes on from there', async t => {
+    for (const [answered, read] of [[{ do: 'tell', words: 'Not that hill, the one behind the house.' }, /Not that hill/], [{ do: 'skip' }, /skipped it/]]) {
+        const { agent, asked, answer, waiting, state } = paused(t, { replies: { brain: [['', [call('directTask', { objective: 'Dig into the hill' })]]] } });
+        state();
+        const turn = agent.handleMessage('Steve', 'get me some stone');
+        await answer({ id: (await waiting()).id, ...answered });
+        await turn;
+        const brain = asked.filter(({ role }) => role === 'brain');
+        assert.equal(brain.length, 2, 'it is asked again');
+        assert.ok(brain[1].messages.some(({ content }) => read.test(content)));
+        t.mock.restoreAll();
+    }
+});
+
+test('a Brain that says something and has its job turned down still reads why', async t => {
+    const { agent, asked, answer, waiting, state } = paused(t, { replies: { brain: [['', [call('say', { message: 'On my way.' }, 'a'), call('directTask', { objective: 'Dig' }, 'b')]]] } });
+    state();
+    const turn = agent.handleMessage('Steve', 'get me some stone');
+    await answer({ id: (await waiting()).id, do: 'run' });
+    await until(() => state().waiting[0]?.name === 'directTask');
+    await answer({ id: state().waiting[0].id, do: 'tell', words: 'Wait for me.' });
+    await turn;
+    assert.equal(asked.filter(({ role }) => role === 'brain').length, 2);
+});
