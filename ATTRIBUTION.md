@@ -449,7 +449,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/helpers/viewer_packages.js`, `tests/helpers/tick_reflexes.js`, `tests/helpers/turn.js`,
   `tests/helpers/fair_play_at_start.js`, `tests/helpers/ice_watch.js`, `tests/helpers/landed_bot.js`, `tests/helpers/slow_core.js`,
   `tests/helpers/step_repeat.js`, `tests/helpers/legs.js`, `tests/helpers/talking_agents.js`, `tests/helpers/vision.js`,
-  `tests/helpers/model_stub.js`
+  `tests/helpers/model_stub.js`,
   `tests/helpers/panels.js`, `tests/helpers/page_server.js`, `tests/helpers/brain_at_work.js`
 - `tests/run.js`
 - `tests/live/fairplay_*.js`, `tests/live/prompt_cache_check.js`, `tests/live/memory_scenarios.js`, `tests/live/navigator_scenarios.js`,
