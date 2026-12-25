@@ -47,6 +47,7 @@ try {
     await cmd(`tp ${NAME} 0.5 ${GROUND_Y} 0.5 -90 0`);
     await delay(2500); // the chunks round the bot arrive after the teleport
     await stage.freezeDay();
+    await stage.noRandomTicks(); // leaves with no log by them would fall away
     await cmd(`fill ${xyz(at(-2, 0, -5))} ${xyz(at(14, 6, 5))} air`);
     for (const [spot, name] of SCENE) await cmd(`setblock ${xyz(spot)} ${name}`);
     await delay(800);
