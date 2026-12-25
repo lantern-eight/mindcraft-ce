@@ -24,7 +24,6 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - **Claude through OpenRouter reads its prompt from the cache.** It was asked for with no cache markers, so every request
   paid the full input price. It now gets those a direct request to Claude gets (`prompt_caching`).
-
 - **A usage limit is spoken of once.** The bot warns at 80% of a limit, says once that it is paused and for how long, and
   says when it can go on, where it said that it had reached its limit at every request.
 

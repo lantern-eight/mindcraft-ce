@@ -18,7 +18,9 @@
 //   2. A minute of nothing to do: the finished work asks the model nothing more.
 //   3. "Mine the ancient debris", then "stop" a second into the dig: the dig is cancelled and the agent says
 //      so, still in the world as the same player. The job has the short tool list, and its dig is run by useTool.
-//   4. The MindServer stops the agent: a second player sees it leave the world at once. A Bedrock server that isn't
+//   4. A usage limit: the first job's last reply is said to have cost most of it, and the bot warned once then. A
+//      reply that uses up the rest has it say once that it is pausing, and nothing more is asked of a model.
+//   5. The MindServer stops the agent: a second player sees it leave the world at once. A Bedrock server that isn't
 //      told keeps the player for some 15 s, and turns away an agent started again meanwhile.
 //
 // The agent plays as it is set up to, good-neighbor rules included, so what it is asked to break is what those
@@ -69,11 +71,12 @@ const RECORDED = [
     { role: 'task', calls: [call('craftRecipe', { recipe_name: 'oak_planks', num: 1 })] },
     { role: 'task', calls: [call('craftRecipe', { recipe_name: 'crafting_table', num: 1 })] },
     { role: 'task', calls: [call('taskDone', { summary: 'Gathered logs and crafted a table.' })] },
-    { role: 'brain', calls: [call('completeGoal', { name: 'crafting table' }), call('say', { message: 'Got the logs and crafted your table.' }), call('wait')] },
+    { role: 'brain', calls: [call('completeGoal', { name: 'crafting table' }), call('say', { message: 'Got the logs and crafted your table.' }), call('wait')], usage: { input_tokens: 1000, output_tokens: 100, cost: 0.85 } },
     { role: 'rp', text: 'Got the logs and crafted your table.' },
     { role: 'brain', calls: [call('directTask', { objective: 'Mine the ancient debris.' })] },
     { role: 'task', calls: [call('findTools', { query: 'dig a block' })] },
     { role: 'task', calls: [call('useTool', { name: 'collectBlocks', args: { type: 'ancient_debris', num: 1 } })] },
+    { role: 'brain', calls: [call('wait')], usage: { input_tokens: 1000, output_tokens: 100, cost: 0.2 } },
 ];
 
 const stage = await openStage({ port: Number(arg('port') || 55918) });
@@ -105,7 +108,7 @@ try {
     const roles = { embedding: false, short_tool_list: !live, use_brain_agent: true, use_rp_agent: true, tool_narration: 'all' };
     const profile = live
         ? { ...(model ? { model } : JSON.parse(readFileSync('andy.json', 'utf8'))), name: NAME, ...roles }
-        : { name: NAME, model: replay, use_function_calling: true, ...roles,
+        : { name: NAME, model: replay, use_function_calling: true, ...roles, usage_budget: { usd_per_session: 1 },
             model_selection: { enabled: true, default_task_model: 'worker', models: [{ id: 'worker', model: replay, notes: 'Recorded Task endpoint' }] } };
     rmSync(`bots/${NAME}`, { recursive: true, force: true }); // this script's own bot: nothing kept from its last run
     agent = await startAgent({ profile, dir, settings: {
@@ -169,6 +172,21 @@ try {
             // One player the whole run: an agent that lost its connection is started again, and says so.
             assert.equal(agent.log.split(`${NAME} spawned.`).length - 1, 1, 'the agent joined the world once');
             assert.equal(agent.log.includes('Agent process exited'), false, 'the agent\'s process never ended');
+        });
+
+        await scenario('a usage limit is spoken of once when it is near and once when it is reached', async () => {
+            const said = words => agent.heard.filter(m => m.includes(words)).length;
+            assert.equal(said("I've used 85% of my usage limit for this session."), 1);
+            agent.tell('ADMIN', 'Thanks, wait here for me.');
+            await waitFor(() => said("I've reached my usage limit for this session"), 15000, () => agent.log.slice(-1800));
+            // The state the MindServer hands out comes a moment after.
+            await waitFor(() => state().agentSystem.usage.state === 'paused', 5000);
+            const calls = state().agentSystem.usage.calls;
+            agent.tell('ADMIN', 'Are you there?');
+            await delay(5000);
+            assert.equal(said('usage limit for this session'), 2, 'it is not said to each who asks');
+            const { usage } = state().agentSystem;
+            assert.deepEqual([usage.calls, usage.state, usage.resumes_at], [calls, 'paused', null]);
         });
 
         await scenario('a stopped agent is out of the world as its process ends', async () => {
