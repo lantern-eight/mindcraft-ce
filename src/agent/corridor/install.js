@@ -82,6 +82,9 @@ export function corridorWalk(bot, { config = settings, profile = null, getMemory
 export const routing = defineModule({
     name: 'routing',
     about: 'Long walks routed over the map; legs that plan over what the bot may know, and corridors for long walks on them',
+    settings: ['corridors', 'corridors_custom', 'topography_handback'],
+    // The legs plan under the rules of sight in force when the bot's plugins are loaded.
+    follows: ['fair_play'],
     setup,
 });
 

@@ -66,6 +66,9 @@ export const threatReflexes = defineModule({
     name: 'threat_reflexes',
     about: 'Reflexes for what kills fast: creepers, lava, drowning and freezing, and the shield',
     enabled: config => config.threat_reflexes === true,
+    settings: ['threat_reflexes', 'threat_rules'],
+    // The reflexes listen to what fair play has the bot hear.
+    follows: ['fair_play'],
     setup,
 });
 

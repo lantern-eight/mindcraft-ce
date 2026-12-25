@@ -35,6 +35,7 @@ export const training = defineModule({
     about: 'Records each run\'s model calls and what came of them, for teaching or scoring a model',
     // On whenever the settings have a `training` block that does not turn capture off, as settings.js's does.
     enabled: config => Boolean(config.training) && config.training.capture !== false,
+    settings: ['training'],
     setup,
 });
 

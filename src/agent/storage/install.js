@@ -35,6 +35,7 @@ export const chestSorting = defineModule({
     name: 'chest_sorting',
     about: 'Puts things away in chests by kind, and remembers whose each chest is',
     enabled: config => config.chest_sorting === true,
+    settings: ['chest_sorting', 'store_and_fetch', 'good_neighbor', 'fair_play'],
     setup,
 });
 

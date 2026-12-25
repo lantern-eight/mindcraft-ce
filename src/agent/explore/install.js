@@ -16,6 +16,7 @@ export const explore = defineModule({
     name: 'explore',
     about: 'Walks out to find what the bot has not seen',
     enabled: config => config.explore === true,
+    settings: ['explore'],
     setup,
 });
 
