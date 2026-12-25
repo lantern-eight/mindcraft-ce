@@ -9,8 +9,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
-Mindcraft-CE's changes through its commit `3870f98f`. Most of them were this fork's own, taken there since 3.2.0. Its
-vision module is the one both use now.
+## [3.4.0] - 2026-12-25
+
+In step with Mindcraft-CE through its commit `3870f98f`, which this release is built on. Most of what came in was this
+fork's own, taken there since 3.2.0, and its vision module is the one both use now. A goal that was ended stays ended
+after a crash, a look that failed is told to the model as failed, and a bot told to hit a mob that has left says so.
 
 ### Changed
 
@@ -4449,7 +4452,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.3.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.4.0...HEAD
+[3.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.0.0...v3.1.0
