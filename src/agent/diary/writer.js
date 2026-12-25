@@ -2,6 +2,7 @@
 // Writing a day up: the words the model is given, and what is taken of its answer. The facts are code's, so the model
 // only tells them; whom and where an entry is about is never read from what it wrote.
 import { parseObject } from '../agents/structured.js';
+import { deedWords } from '../people/deed_words.js';
 import { placeWords } from './book.js';
 
 const ENTRY_LENGTH = 500, NOTE_LENGTH = 160, IDEA_LENGTH = 160;
@@ -23,14 +24,13 @@ const factAndPlace = fact => [factLine(fact), placeWords(fact.place)].filter(Boo
 /**
  * The day as the model is given it.
  * @param {object} options
- * @param {{facts: object[], talk: object[]}} options.day - from the diary (book.js `close`)
- * @param {{name: string, text: string}[]} [options.deeds] - what people did for the bot or to it
+ * @param {{facts: object[], deeds: object[], talk: object[]}} options.day - from the diary (book.js `close`)
  * @param {string[]} [options.met] - whom it met for the first time
  * @param {object[]} [options.latest] - the latest entries
  */
-export function dayText({ day, deeds = [], met = [], latest = [] }) {
+export function dayText({ day, met = [], latest = [] }) {
     return [
-        list('What happened today:', [...day.facts.map(factAndPlace), ...met.map(name => `You met ${name} for the first time`), ...deeds.map(({ name, text }) => `${name}: ${text}`)]),
+        list('What happened today:', [...day.facts.map(factAndPlace), ...met.map(name => `You met ${name} for the first time`), ...day.deeds.map(deed => `${deed.name}: ${deedWords(deed)}`)]),
         day.talk.length ? `What was said:\n${day.talk.map(({ speaker, text }) => `${speaker}: "${text}"`).join('\n')}` : null,
         list('In the diary already:', latest.map(entry => entry.text)),
     ].filter(Boolean).join('\n\n');

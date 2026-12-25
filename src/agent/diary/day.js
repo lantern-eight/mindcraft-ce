@@ -6,7 +6,7 @@ import { MESSAGE, REPLY } from '../turn/points.js';
 import { ME } from './book.js';
 import { originOf } from '../turn/origin.js';
 
-const SMALL = 1, BIG = 3;
+const TRIFLE = 0.2, SMALL = 1, BIG = 3;
 const TOLD_WITHIN_MS = 3000;
 const SPEAKERS = ['player', 'bot'];
 
@@ -23,11 +23,13 @@ export function watchDay(ctx, { add, hear }) {
         ctx.listen(events, 'directive', ({ previous, last }) => {
             if (!previous || last?.id !== previous.id) return;
             const asker = isSomeone(last.source) ? last.source : null;
-            const about = { weight: SMALL, people: asker ? [asker] : [] };
+            // A short order carried out ("come here") is nothing to remember; one that failed hardly is.
+            const isShort = !!last.steps;
+            const about = { weight: isShort ? TRIFLE : SMALL, people: asker ? [asker] : [] };
             const forWhom = asker ? ` for ${asker}` : '';
-            if (last.outcome === 'done') add({ ...about, text: `You finished${forWhom}: ${last.objective}` });
+            if (last.outcome === 'done' && !isShort) add({ ...about, text: `You finished${forWhom}: ${last.objective}` });
             if (last.outcome === 'blocked') {
-                const why = last.result?.chat_response ?? last.error;
+                const why = last.result?.chat_response ?? last.result?.reason ?? last.error;
                 add({ ...about, text: `You could not finish${forWhom}: ${last.objective}${why ? ` (${why})` : ''}` });
             }
         });

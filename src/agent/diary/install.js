@@ -53,29 +53,27 @@ function setup(ctx) {
 
     const gameDay = () => bot.time?.day ?? null;
 
-    // What people had to do with the time since a moment: what they did, and who was met for the first time.
-    const peopleSince = since => {
-        const people = ask(agent, PEOPLE);
-        return { deeds: people?.deedsSince(since) ?? [], met: people?.known().filter(person => person.met >= since).map(person => person.name) ?? [] };
-    };
-    const isDue = () => { const { deeds, met } = peopleSince(book.since()); return book.isDue({ gameDay: gameDay(), besides: deeds.length + met.length }); };
+    const metSince = since => ask(agent, PEOPLE)?.known().filter(person => person.met >= since).map(person => person.name) ?? [];
+    const isDue = () => book.isDue({ gameDay: gameDay(), besides: metSince(book.since()).length });
 
     let writing = null, notBefore = 0; // the day a model is at work on: { open, day }
+    let ended = false;                 // the diary is closed for good: an answer that comes now is too late
     async function writeUp() {
         const open = book, people = ask(agent, PEOPLE);
         const day = open.close();
         writing = { open, day };
         try {
-            const { deeds, met } = peopleSince(day.since);
-            const reply = await agent.prompter.promptAside('diary', WRITING, dayText({ day, deeds, met, latest: open.latest(ENTRIES_GIVEN) }));
+            const reply = await agent.prompter.promptAside('diary', WRITING, dayText({ day, met: metSince(day.since), latest: open.latest(ENTRIES_GIVEN) }));
+            if (ended) return;
             const answer = readAnswer(reply, speakersOf(day));
             if (!answer) { console.warn('[diary] The answer held no entry, so the day goes unwritten.'); return; }
-            open.write({ ...answer, others: deeds.map(({ name }) => name) }, day);
+            open.write(answer, day);
             for (const { name, treated, note } of answer.people) {
                 if (treated) people?.treated(name, treated);
                 if (note) people?.note(name, note);
             }
         } catch (error) {
+            if (ended) return;
             open.reopen(day);
             notBefore = Date.now() + TRY_AGAIN_MS;
             console.warn('[diary] The day could not be written up, and is kept for later:', error.message);
@@ -85,14 +83,20 @@ function setup(ctx) {
         }
     }
     // Looked at before anything new is written down as well: what comes after dawn is of the new day.
-    const turnPage = () => { if (!writing && Date.now() >= notBefore && isDue()) void writeUp(); };
+    const turnPage = () => { if (!ended && !writing && Date.now() >= notBefore && isDue()) void writeUp(); };
     ctx.every(LOOK_EVERY_MS, turnPage);
     watchDay(ctx, {
         add: fact => { turnPage(); book.add({ ...fact, place: placeOf(agent, bot) }, { gameDay: gameDay() }); },
         hear: (speaker, text) => { turnPage(); book.hear(speaker, text, { gameDay: gameDay() }); },
     });
+    // The people's book is there once every module is set up.
+    ctx.at('plugins', life => {
+        const { events } = ask(agent, PEOPLE) ?? {};
+        if (events) life.listen(events, 'deed', deed => { turnPage(); book.deed(deed, { gameDay: gameDay() }); });
+    });
     ctx.every(SAVE_EVERY_MS, () => book.save());
     ctx.at('end', () => {
+        ended = true;
         // The answer won't come any more: the day is kept as it was.
         if (writing) { writing.open.reopen(writing.day); writing.open.save(); }
         book.save();

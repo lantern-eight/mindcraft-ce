@@ -90,6 +90,15 @@ test('a fact told again in other words takes the place of the first', () => {
     assert.equal(people.get('Sam').notes.length, 3, 'something more about the same is a fact of its own');
 });
 
+test('what someone did is told to whoever listens', () => {
+    const { people } = book(), told = [];
+    people.events.on('deed', deed => told.push(deed));
+    people.did('Sam', 'gift', { what: 'bread', count: 3 });
+    people.did('sam', 'hit');
+    people.treated('Sam', 1);
+    assert.deepEqual(told, [{ name: 'Sam', kind: 'gift', what: { what: 'bread', count: 3 } }, { name: 'Sam', kind: 'hit', what: {} }]);
+});
+
 test('it is all there again after a restart, and a damaged file starts an empty book', () => {
     const dir = tempDir('people-'), file = path.join(dir, 'people.json');
     const { people } = book({ file });

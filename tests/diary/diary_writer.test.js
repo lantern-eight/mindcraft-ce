@@ -5,13 +5,14 @@ import assert from 'node:assert/strict';
 import { WRITING, dayText, readAnswer } from '../../src/agent/diary/writer.js';
 
 const day = { facts: [{ text: 'You reached your goal: armor', times: 1, place: { name: 'the mine' } }, { text: 'You finished: get wood', times: 3 }],
+    deeds: [{ name: 'Sam', kind: 'gift', times: 1, items: { bread: 3 } }],
     talk: [{ speaker: 'Sam', text: 'I killed the dragon today' }, { speaker: 'You', text: 'Well done.' }] };
 
 test('the model is given what happened, what was said and by whom, and what is in the diary already', () => {
-    const text = dayText({ day, deeds: [{ name: 'Sam', text: 'Gave you 3 bread today' }], met: ['Rosa'], latest: [{ text: 'I built a hut.' }] });
+    const text = dayText({ day, met: ['Rosa'], latest: [{ text: 'I built a hut.' }] });
     assert.match(text, /- You reached your goal: armor, at the mine/);
     assert.match(text, /- You finished: get wood \(3 times\)/);
-    assert.match(text, /- Sam: Gave you 3 bread today/);
+    assert.match(text, /- Sam: Gave you 3 bread/);
     assert.match(text, /- You met Rosa for the first time/);
     assert.match(text, /Sam: "I killed the dragon today"/);
     assert.match(text, /I built a hut\./);

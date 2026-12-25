@@ -4,6 +4,8 @@
 // worked out from this each time (standing.js), never written down.
 import { readJsonFile, writeJsonFile } from '../scope/files.js';
 import { DAY_MS, dayOf, daysAgo } from '../../utils/days.js';
+import { Facts } from '../../utils/facts.js';
+import { countDeed, deedWords } from './deed_words.js';
 import { DEEDS, standingOf } from './standing.js';
 
 const FORMAT_VERSION = 1;
@@ -17,24 +19,6 @@ function saysTheSame(a, b) {
     return [...shorter].filter(word => longer.has(word)).length >= shorter.size * SAME_WORDS;
 }
 
-/** "3 bread and an iron pickaxe" */
-export function itemWords(items) {
-    const each = Object.entries(items).map(([name, count]) => {
-        const words = name.replaceAll('_', ' ');
-        return count > 1 ? `${count} ${words}` : `${/^[aeiou]/.test(words) ? 'an' : 'a'} ${words}`;
-    });
-    return each.length > 1 ? `${each.slice(0, -1).join(', ')} and ${each.at(-1)}` : each[0] ?? 'something';
-}
-
-const times = (count, verb) => (count > 1 ? `${verb} ${count} times` : verb);
-const IN_WORDS = {
-    gift: deed => `Gave you ${itemWords(deed.items ?? {})}`,
-    hit: deed => times(deed.times, 'Hit you'),
-    killed: deed => times(deed.times, 'Killed you'),
-};
-/** A deed in words, or null for one that is not told by itself. */
-export const deedWords = (deed, now) => (IN_WORDS[deed.kind] ? `${IN_WORDS[deed.kind](deed)} ${daysAgo(deed.at, now)}` : null);
-
 /**
  * @param {object} [options]
  * @param {string|null} [options.file] - where it is kept; null keeps it in memory alone
@@ -43,6 +27,7 @@ export const deedWords = (deed, now) => (IN_WORDS[deed.kind] ? `${IN_WORDS[deed.
  */
 export function createPeople({ file = null, now = Date.now, warn = console.warn } = {}) {
     const people = new Map(); // name in lower case -> person
+    const events = new Facts();
     let dirty = false;
 
     const saved = file && readJsonFile(file, { warn, check: data => (Array.isArray(data?.people) ? null : 'it lists no people') });
@@ -75,6 +60,8 @@ export function createPeople({ file = null, now = Date.now, warn = console.warn 
     }
 
     const api = {
+        /** Tells each `deed` as it is done: `{ name, kind, what }`, as given to `did`. */
+        events,
         get,
         /** Everyone the bot knows, whom it saw last first. */
         known: () => [...people.values()].sort((a, b) => b.seen - a.seen),
@@ -86,11 +73,11 @@ export function createPeople({ file = null, now = Date.now, warn = console.warn 
             person.seen = at;
         },
         /** Someone did something for the bot or to it: a `gift` ({ what, count }), a `hit`, or `killed`. */
-        did(name, kind, { what = null, count = 1 } = {}) {
+        did(name, kind, what = {}) {
+            // Told first: whoever keeps days of their own ends the last one before a new face is counted to it.
+            events.tell('deed', { name: get(name)?.name ?? name, kind, what });
             api.met(name);
-            const deed = deedToday(get(name), kind);
-            deed.times++;
-            if (what) deed.items = { ...deed.items, [what]: (deed.items?.[what] ?? 0) + count };
+            countDeed(deedToday(get(name), kind), what);
         },
         /** How someone treated the bot today, from -2 (badly) to 2 (very well). The last word for a day stands. */
         treated(name, value) { Object.assign(deedToday(change(name), 'treated'), { value: Math.max(-2, Math.min(2, value)) }); },
@@ -107,14 +94,11 @@ export function createPeople({ file = null, now = Date.now, warn = console.warn 
             const person = get(name);
             if (!person) return null;
             const at = now();
-            const lately = person.deeds.filter(deed => at - deed.at < TOLD_FOR_DAYS * DAY_MS).map(deed => deedWords(deed, at)).filter(Boolean).slice(-DEEDS_TOLD);
+            const lately = person.deeds.filter(deed => at - deed.at < TOLD_FOR_DAYS * DAY_MS).filter(deedWords).map(deed => `${deedWords(deed)} ${daysAgo(deed.at, at)}`).slice(-DEEDS_TOLD);
             const notes = person.notes.slice(-NOTES_TOLD).map(note => note.text);
             return [`${person.name}: ${standingOf(person, at)}`, `You met ${daysAgo(person.met, at)}`, ...lately, ...(notes.length ? [`You noted: ${notes.join(' ')}`] : [])]
                 .map(part => part.replace(/\.?$/, '.')).join(' ');
         },
-        /** What people did since a moment: [{ name, text }]. */
-        deedsSince: since => [...people.values()].flatMap(person => person.deeds.filter(deed => deed.at >= since)
-            .map(deed => ({ name: person.name, text: deedWords(deed, now()) })).filter(({ text }) => text)),
         /** Writes the book when something in it changed. Returns whether it did. */
         save() {
             if (!dirty || !file) return false;

@@ -114,6 +114,31 @@ test('what people did before the first thing worth noting is part of the day too
     assert.doesNotMatch(asked[1].text, /bread|first time/, 'and of no day after it');
 });
 
+test('a gift is of the day it was given on, however many of them one day of the calendar holds', async t => {
+    const { people, asked, end, dawn } = setup(t);
+    people.did('Sam', 'gift', { what: 'bread', count: 3 });
+    for (const job of ['a', 'b']) end('done', job);
+    await dawn();
+    people.did('Sam', 'gift', { what: 'apple', count: 1 });
+    people.did('Sam', 'gift', { what: 'apple', count: 1 });
+    for (const job of ['c', 'd']) end('done', job);
+    await dawn();
+    assert.match(asked[0].text, /- Sam: Gave you 3 bread$/m);
+    assert.match(asked[1].text, /- Sam: Gave you 2 apple$/m);
+});
+
+test('short orders carried out are no part of the day, and one that failed is told with its reason', async t => {
+    const { diary, end, asked, dawn, system } = setup(t);
+    const short = (outcome, objective, result = {}) => { system.setDirective({ id: objective, objective, source: 'Sam', steps: [] }); system.lastDirective = { id: objective, objective, source: 'Sam', steps: [], outcome, result }; system.setDirective(null); };
+    for (let i = 0; i < 5; i++) short('done', `Go to Sam ${i}`);
+    assert.deepEqual(diary.today(), []);
+    short('blocked', 'Follow Sam', { reason: 'Sam is nowhere to be seen.' });
+    assert.equal(diary.today()[0].text, 'You could not finish for Sam: Follow Sam (Sam is nowhere to be seen.)');
+    end('done', 'a'); end('done', 'b');
+    await dawn();
+    assert.equal(asked.length, 0, 'it hardly counts');
+});
+
 test('what happens just after dawn belongs to the new day, also before the bot has looked at the clock', async t => {
     const { bot, asked, end, told, pass } = setup(t);
     for (const job of ['a', 'b', 'c']) end('done', job);
@@ -214,6 +239,21 @@ test('a day the bot leaves while it is being written up is not lost', async t =>
     await dawn();
     await kernelOf(agent).end();
     assert.equal(setup(t, { dir }).diary.today().length, 3);
+});
+
+test('an answer that comes after the bot has left changes nothing any more', async t => {
+    const dir = tempDir('diary-');
+    let answerLate;
+    const { agent, diary, people, end, dawn } = setup(t, { dir, reply: () => new Promise((resolve, reject) => { answerLate = { resolve, reject }; }) });
+    for (const job of ['a', 'b', 'c']) end('done', job);
+    await dawn();
+    await kernelOf(agent).end();
+    answerLate.resolve(written());
+    await settle();
+    diary.save();
+    const again = setup(t, { dir }).diary;
+    assert.deepEqual([again.today().length, again.search('').length], [3, 0], 'the day is there once, still to be written up');
+    assert.equal(people.get('Sam')?.notes.length ?? 0, 0);
 });
 
 test('days are the game\'s while the bot plays on, and real ones once it has been away', async t => {

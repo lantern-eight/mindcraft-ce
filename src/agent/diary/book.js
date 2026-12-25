@@ -2,6 +2,8 @@
 // One world's diary: the facts of the day under way, as they come in, and an entry for each day worth one. Beside them,
 // what the bot thought it would like to do some time. Beside the file the bot reads, a copy a person can (diary.md).
 import path from 'node:path';
+import { dateOf } from '../../utils/days.js';
+import { countDeed } from '../people/deed_words.js';
 import { readJsonFile, writeFileAtomic, writeJsonFile } from '../scope/files.js';
 
 const FORMAT_VERSION = 1;
@@ -17,8 +19,8 @@ export const ME = 'You';
 const wordsOf = text => String(text).toLowerCase().split(/[^\p{L}\p{N}_]+/u).filter(Boolean);
 // `since`: when the day before was closed; `began`: when the first thing of this one happened;
 // `gameDay` and `lastDay`: the game's day of the first thing and of the latest, for a day with little in it runs on
-const emptyDay = at => ({ since: at, began: null, gameDay: null, lastDay: null, facts: [], talk: [] });
-const weightOf = day => day.facts.reduce((sum, fact) => sum + fact.weight, 0) + day.talk.length * LINE_WEIGHT;
+const emptyDay = at => ({ since: at, began: null, gameDay: null, lastDay: null, facts: [], deeds: [], talk: [] });
+const weightOf = day => day.facts.reduce((sum, fact) => sum + fact.weight, 0) + day.deeds.length + day.talk.length * LINE_WEIGHT;
 /** Everyone but the bot who said something in a day, one name for each line. */
 export const speakersOf = day => day.talk.map(({ speaker }) => speaker).filter(speaker => speaker !== ME);
 /** Where something was, by a name: "at home", "near Sam's mine", or null when the bot has none for it. */
@@ -65,6 +67,13 @@ export function createDiary({ world, dir = null, name = 'Bot', most = MOST_ENTRI
             const lightest = day.facts.reduce((least, fact) => (fact.weight < least.weight ? fact : least));
             day.facts = day.facts.filter(fact => fact !== lightest);
         },
+        /** Someone did something for the bot or to it, as the people's book tells it (`deed`, src/agent/people/book.js). */
+        deed({ name, kind, what }, { gameDay = null } = {}) {
+            begin(gameDay);
+            let deed = day.deeds.find(each => each.name === name && each.kind === kind);
+            if (!deed) day.deeds.push(deed = { name, kind, times: 0 });
+            countDeed(deed, what);
+        },
         /** Words said between the bot and someone, for the writing up alone. */
         hear(speaker, text, { gameDay = null } = {}) {
             begin(gameDay);
@@ -80,16 +89,16 @@ export function createDiary({ world, dir = null, name = 'Bot', most = MOST_ENTRI
         close() { const closed = day; day = emptyDay(now()); change(); return closed; },
         /** Puts back a day that could not be written up. */
         reopen(closed) {
-            day = { ...closed, facts: [...closed.facts, ...day.facts].slice(-FACTS_KEPT), talk: [...closed.talk, ...day.talk].slice(-TALK_KEPT) };
+            day = { ...closed, facts: [...closed.facts, ...day.facts].slice(-FACTS_KEPT), deeds: [...closed.deeds, ...day.deeds], talk: [...closed.talk, ...day.talk].slice(-TALK_KEPT) };
             change();
         },
 
         // ---- Entries ----
 
-        /** Writes a day up. `others`: people who had a part in it that its facts don't tell of. Who and where it was about are taken from the day itself, never from the words. */
-        write({ text, salience = 3, idea = null, others = [] }, closed = api.close()) {
+        /** Writes a day up. Who and where it was about are taken from the day itself, never from the words. */
+        write({ text, salience = 3, idea = null }, closed = api.close()) {
             const place = [...closed.facts].sort((a, b) => b.weight - a.weight).find(fact => fact.place)?.place ?? null;
-            const entry = { at: now(), gameDay: closed.lastDay, text, salience, people: [...new Set([...closed.facts.flatMap(fact => fact.people), ...speakersOf(closed), ...others])], place };
+            const entry = { at: now(), gameDay: closed.lastDay, text, salience, people: [...new Set([...closed.facts.flatMap(fact => fact.people), ...speakersOf(closed), ...closed.deeds.map(({ name: doer }) => doer)])], place };
             entries.push(entry);
             while (entries.length > most) {
                 const old = entries.slice(0, -LATEST_KEPT);
@@ -140,6 +149,6 @@ export function createDiary({ world, dir = null, name = 'Bot', most = MOST_ENTRI
 
 /** The diary as a person reads it. */
 function pages(name, entries) {
-    const dated = Map.groupBy(entries, entry => new Date(entry.at).toISOString().slice(0, 10));
+    const dated = Map.groupBy(entries, entry => dateOf(entry.at));
     return `# The diary of ${name}\n\n${[...dated].map(([date, days]) => `## ${date}\n\n${days.map(entry => entry.text).join('\n\n')}\n`).join('\n')}`;
 }
