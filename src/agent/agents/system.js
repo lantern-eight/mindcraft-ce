@@ -122,7 +122,7 @@ export class AgentSystem {
         return true;
     }
     async recordWorldEvent(note) {
-        if (this.agent.prompter.use_brain) this.brain.message_history.push({ role: 'system', content: note });
+        if (this.agent.prompter.use_brain) this.brain.recordNote(note);
         await this.agent.history.add('system', note);
         await this.agent.history.save();
     }

@@ -300,3 +300,23 @@ test('a job a death ended is told as that, not as stopped', async t => {
         t.mock.timers.reset();
     }
 });
+
+test('a note that comes while the Brain\'s calls are carried out never parts a call from its result', async t => {
+    const { agent, system, turns, settle } = setup(t, { brain: [['', [call('stopTask'), call('wait')]]] });
+    let halted;
+    agent.actions.stop = () => new Promise(resolve => { halted = resolve; });
+    const turn = system.handleMessage('Player', 'What now?');
+    await settle();
+    await system.recordWorldEvent('You died.');
+    await system.recordWorldEvent('It is raining.');
+    halted();
+    await turn;
+    const history = system.brain.message_history;
+    const asked = history.findIndex(each => each.tool_calls);
+    assert.deepEqual(history.slice(asked + 1, asked + 3).map(each => [each.role, each.name]), [['tool', 'stopTask'], ['tool', 'wait']], 'a provider refuses anything in between, at every request from then on');
+    const notes = history.filter(each => each.role === 'system').map(each => each.content);
+    assert.deepEqual(notes, ['You died.', 'It is raining.'], 'both are told, in order');
+    assert.equal(turns.filter(each => each.role === 'system').length >= 2, true);
+    await system.recordWorldEvent('It is day.');
+    assert.equal(history.at(-1).content, 'It is day.', 'with no call open a note goes at the end');
+});
