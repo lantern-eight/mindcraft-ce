@@ -483,10 +483,9 @@ async function sync(machine, dir, edition) {
         child.stderr.on('data', data => { out += data; });
         child.on('close', code => resolve({ code, out }));
     }), { repeatable: true });
-    // The code named for the edition keeps its own settings_spec.json; this checkout's comes from the machine's.
     const from = codeSources[edition] ? `${codeSources[edition].folder}/` : '';
     const copied = await Promise.all([
-        copy(`${from}src/`, `${target}src/`, from ? [] : ['--exclude', 'mindcraft/public/settings_spec.json']),
+        copy(`${from}src/`, `${target}src/`),
         copy('tests/', `${target}tests/`, ['--exclude', 'live/bedrock-server']),
         copy(`${from}settings.js`, target),
         // Copied, not linked: a link would load the checkout's own src/ beside it, not the round's.
@@ -496,12 +495,10 @@ async function sync(machine, dir, edition) {
         copy(`${set.folder}/`, machine.local ? `${dir}/${LIBS}/` : `${machine.ssh}:${dir}/${LIBS}/`),
     ]).then(results => results.find(r => r.code !== 0) ?? { code: 0, out: '' });
     if (copied.code !== 0) return copied;
-    // The checkout's own settings_spec.json (it differs between the branches), and links to its other folders.
-    // Then the libraries.
+    // Links to the checkout's other folders, then the libraries.
     return unlessTurnedAway(machine, () => onMachine(machine, [
         'set -e', `cd ${quote(dir)}`,
         ...(machine.path ? [`export PATH=${quote(machine.path)}:$HOME/mindcraft-tests/bin:$PATH`] : []),
-        ...(from ? [] : [`cp src/mindcraft/public/settings_spec.json ${quote(`${CODE}/src/mindcraft/public/`)}`]),
         'for entry in *; do',
         `  case "$entry" in src|tests|settings.js|main.js|node_modules${from ? '|profiles' : ''}) continue ;; esac`,
         `  ln -sfn "$PWD/$entry" ${quote(`${CODE}/`)}"$entry"`,
