@@ -12,12 +12,11 @@ const FORMAT_VERSION = 1;
 const DEEDS_KEPT = 40, NOTES_KEPT = 12, NOTE_LENGTH = 160, SAME_WORDS = 0.8;
 const TOLD_FOR_DAYS = 7, DEEDS_TOLD = 3, NOTES_TOLD = 5;
 
-const wordsIn = text => new Set(text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean));
-/** Whether two notes say the same: nearly every word of the shorter one is in the other. */
-function saysTheSame(a, b) {
-    const [shorter, longer] = [wordsIn(a), wordsIn(b)].sort((x, y) => x.size - y.size);
-    return [...shorter].filter(word => longer.has(word)).length >= shorter.size * SAME_WORDS;
-}
+const DENYING = new Set('not no never none nothing nobody without dont doesnt didnt isnt arent wasnt werent cant couldnt wont wouldnt hasnt havent hadnt shouldnt'.split(' '));
+const wordsIn = text => new Set(text.toLowerCase().replace(/['’]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean));
+/** Whether the second of two sets of words has nearly every word of the first, and denies what the first denies. */
+const covers = (words, longer) => [...words].filter(word => longer.has(word)).length >= words.size * SAME_WORDS
+    && [...DENYING].every(word => words.has(word) === longer.has(word));
 
 /**
  * @param {object} [options]
@@ -81,12 +80,13 @@ export function createPeople({ file = null, now = Date.now, warn = console.warn 
         },
         /** How someone treated the bot today, from -2 (badly) to 2 (very well). The last word for a day stands. */
         treated(name, value) { Object.assign(deedToday(change(name), 'treated'), { value: Math.max(-2, Math.min(2, value)) }); },
-        /** Keeps a fact about someone. */
+        /** Keeps a fact about someone. Of two that say the same, the one that says more is kept. */
         note(name, text) {
             const fact = String(text).replace(/\s+/g, ' ').trim().slice(0, NOTE_LENGTH);
             if (!fact) return;
             const person = change(name);
-            person.notes = [...person.notes.filter(note => !saysTheSame(note.text, fact)), { at: now(), text: fact }].slice(-NOTES_KEPT);
+            const words = wordsIn(fact), fuller = person.notes.find(note => { const known = wordsIn(note.text); return known.size > words.size && covers(words, known); });
+            person.notes = [...person.notes.filter(note => note !== fuller && !covers(wordsIn(note.text), words)), { at: now(), text: fuller?.text ?? fact }].slice(-NOTES_KEPT);
         },
         standing: name => { const person = get(name); return person && standingOf(person, now()); },
         /** What the bot knows of someone, in a line, or null for a stranger. */
