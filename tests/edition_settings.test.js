@@ -165,7 +165,7 @@ function form(settings, root = { minecraft_edition: 'java' }) {
     const field = () => ({ value: '', placeholder: '', listeners: [], addEventListener(_event, heard) { this.listeners.push(heard); } });
     const fields = { 'f-minecraft_edition': field(), 'f-minecraft_version': field(), 'f-port': field(), 'f-host': field() };
     const scope = { settingsSpec: spec, byId: id => fields[id] ?? null, originalSettings: settings, readProfileForm: () => settings?.profile ?? {} };
-    const made_here = pageFunctions(html, ['settingValue', 'followEdition', 'readForm', 'settingsChanged'], scope);
+    const made_here = pageFunctions(html, ['settingValue', 'followEdition', 'readForm', 'changedSettings'], scope);
     for (const [id, input] of Object.entries(fields)) input.value = String(made_here.settingValue(settings, id.slice(2)) ?? '');
     made_here.followEdition('f-');
     return {

@@ -398,7 +398,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`, `tests/modes_per_agent.test.js`,
   `tests/agent_watchdog.test.js`, `tests/attribution.test.js`, `tests/brittle_ice.test.js`, `tests/collect_liquid.test.js`,
   `tests/conversation_between_bots.test.js`, `tests/craft_interrupt_result.test.js`, `tests/craft_table_out_of_reach.test.js`,
-  `tests/disconnection_reason.test.js`, `tests/edition_settings.test.js`, `tests/settings_change.test.js`, `tests/live_settings.test.js`, `tests/action_between.test.js`, `tests/give_to_player.test.js`, `tests/goto_position_teleport.test.js`,
+  `tests/disconnection_reason.test.js`, `tests/edition_settings.test.js`, `tests/settings_change.test.js`, `tests/live_settings.test.js`, `tests/mindserver_live_settings.test.js`, `tests/settings_dialog_apply.test.js`, `tests/action_between.test.js`, `tests/give_to_player.test.js`, `tests/goto_position_teleport.test.js`,
   `tests/gpt_stop_sequence.test.js`, `tests/hostile_mobs.test.js`, `tests/ice_watch.test.js`, `tests/keep_movements.test.js`,
   `tests/mode_narration.test.js`, `tests/mode_timeout_reprompt.test.js`, `tests/modes_while_dead.test.js`, `tests/no_ground.test.js`,
   `tests/ollama_thinking.test.js`, `tests/pickup_unreachable_items.test.js`, `tests/place_block_reach.test.js`, `tests/place_clear.test.js`,

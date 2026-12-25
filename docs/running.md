@@ -23,6 +23,16 @@ With a token set, open `http://localhost:8080/?token=<your-token>` once; MindSer
 
 ![The MindServer page in a browser, listing the running agents](https://docs.mindcraft-ce.com/img/screenshots/mindserver.png)
 
+### Changing settings while a bot plays
+
+The gear on a bot's card opens its settings. **Apply** hands a change to the bot as it plays: it stays in the world, and goes on with what it is doing. A feature that is switched on or off, fair play included, waits for the action under way to end.
+
+A few settings need a restart, and are marked with a circling arrow: the server and how the bot joins it (`host`, `port`, `auth`, `minecraft_version`, `minecraft_edition`, `world_id`), what drives it (`use_function_calling`, `use_brain_agent`) and `extra_modules`. When you change one, the button reads **Apply and restart**. **Restart later** takes up the rest now and keeps these for the bot's next restart; its restart button turns amber until then.
+
+`init_message` and `spawn_timeout` are only read as a bot starts. A change with a mistake in it, such as a rule or a model that doesn't exist, is turned down with the reason, and the bot plays on as it was.
+
+Changes made here last as long as MindServer runs, or as the session you save them in. `settings.js` and the profile files are not rewritten.
+
 ## Docker
 
 If you enable `allow_insecure_coding`, run Mindcraft CE in a container to limit what generated code can reach. This is strongly recommended before connecting to remote servers, though it is not a complete guarantee.

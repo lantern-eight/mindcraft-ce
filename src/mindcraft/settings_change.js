@@ -58,3 +58,16 @@ export function settingsForNow(spec, running, after) {
     }
     return now;
 }
+
+/**
+ * Asks something of an agent's process, and waits for as long as it takes to answer.
+ * @param {object} socket - the agent's
+ * @returns {Promise<any>} its answer, or null when it disconnects first
+ */
+export function answerOf(socket, event, ...args) {
+    return new Promise(resolve => {
+        const gone = () => resolve(null);
+        socket.once('disconnect', gone);
+        socket.emit(event, ...args, answer => { socket.off('disconnect', gone); resolve(answer); });
+    });
+}

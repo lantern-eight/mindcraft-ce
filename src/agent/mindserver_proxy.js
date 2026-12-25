@@ -109,6 +109,19 @@ class MindServerProxy {
             this.agent?.cleanKill();
         });
 
+        // settings changed on the page, to be taken up without a restart (live_settings.js): all of them as they are to
+        // be, and the names of those that changed. Answered once they are, or with why they can't be
+        this.socket.on('apply-settings', async (settings, changed, callback) => {
+            try {
+                const live = this.agent?.liveSettings;
+                if (!live?.ready) throw new Error(`${this.name} is still starting. Try again in a moment.`);
+                await live.apply(settings, changed);
+                callback?.({ success: true });
+            } catch (error) {
+                callback?.({ success: false, error: error.message });
+            }
+        });
+
         this.socket.on('send-message', (data) => {
             try {
                 this.agent?.respondFunc(data.from, data.message);

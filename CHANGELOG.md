@@ -9,6 +9,22 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **Settings change while a bot plays.** Apply, in a bot's settings on the MindServer's page, no longer restarts it: models,
+  prompts, limits, chat, fair play and every feature are taken up as it plays, and it stays in the world and at its work.
+  A feature is switched between two of its actions. Only the server it joins and how, native tools, the Brain and
+  modules of your own still need a restart. They are marked, the button says so, and the restart can be put off
+  ([how](docs/running.md#changing-settings-while-a-bot-plays)).
+
+### Changed
+
+- **A mistake in the settings no longer stops a running bot.** A rule, a budget or a model that is wrong is turned down with
+  the reason, and the bot plays on with what it had.
+- **The page's settings leave out the three that did nothing for a bot:** `profiles`, `mindserver_port` and `auto_open_ui`,
+  which Mindcraft reads from `settings.js` as it starts.
+- **A training trace says when settings changed during the run,** and to what.
+
 ## [3.4.0] - 2026-12-25
 
 In step with Mindcraft-CE through its commit `3870f98f`, which this release is built on. Most of what came in was this

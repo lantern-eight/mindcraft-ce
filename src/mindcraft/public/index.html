@@ -456,7 +456,7 @@
         .dialog-head { border-bottom: 1px solid var(--line); }
         .dialog-head h2 { margin: 0; font-size: 17px; font-weight: 650; }
         .dialog-head button { margin-left: auto; }
-        .dialog-foot { border-top: 1px solid var(--line); justify-content: flex-end; }
+        .dialog-foot { border-top: 1px solid var(--line); justify-content: flex-end; flex-wrap: wrap; }
         .dialog-foot .status { margin-right: auto; color: var(--muted); font-size: 13px; }
         .dialog-foot .status.error { color: var(--red); }
         .dialog-body { overflow: auto; padding: 14px 16px; }
@@ -484,6 +484,17 @@
         }
         .setting input[type="text"], .setting input[type="number"], .setting select { flex: 1 1 50%; padding: 4px 7px; min-width: 0; }
         .setting.has-description { flex-wrap: wrap; }
+        /* when a change is taken up, by the fields where that is not at once. Only for a bot that is running */
+        .when { display: none; flex: none; color: var(--faint); font-size: 11px; cursor: help; }
+        .when svg { width: 12px; height: 12px; display: block; }
+        .when.changed { color: var(--amber); }
+        #settingsDialog.running .when { display: inline-block; }
+        .form-rows label .when { margin-left: 5px; vertical-align: -1px; }
+        #settingsDialog:not(.running) .live-note { display: none; }
+        .live-note svg { width: 12px; height: 12px; vertical-align: -2px; }
+        #settingsWhen { color: var(--amber); font-size: 13px; }
+        #settingsWhen:empty { display: none; }
+        button.icon.waiting { color: var(--amber); }
         .setting .setting-description { flex-basis: 100%; color: var(--muted); font-size: 12px; }
         .setting .target-field { flex: 1 1 auto; display: flex; gap: 4px; min-width: 0; }
         .setting:has(.target-field) label { flex: 0 0 auto; } /* two controls: the label keeps only its own width */
@@ -752,14 +763,16 @@
             <button class="quiet" onclick="settingsDialog.close()">Close</button>
         </div>
         <div class="dialog-body">
+            <p class="pane-note live-note">Changes are taken up while the bot plays. <span id="restartMark"></span> marks what needs a restart.</p>
             <div id="settingsFields"></div>
         </div>
         <div class="dialog-foot">
             <button id="saveProfileBtn" title="Download file with agent's name, model, and prompts">Save profile</button>
+            <span id="settingsWhen"></span>
             <span class="status" id="settingsStatus"></span>
             <button id="discardSettingsBtn">Discard changes</button>
-            <button id="applyOnlyBtn" disabled hidden title="Keep the changes for when it is next connected">Apply</button>
-            <button class="primary" id="applySettingsBtn" disabled>Apply and restart</button>
+            <button id="applyOnlyBtn" disabled hidden>Apply</button>
+            <button class="primary" id="applySettingsBtn" disabled>Apply</button>
         </div>
     </dialog>
 
@@ -1039,7 +1052,7 @@
                         <div class="actions">
                             <button class="quiet icon" title="Stop and stay quiet until spoken to. Clears goals and timers." aria-label="Stay" ${disabled} onclick='stayAgent(${q})'>${ICON.hand}</button>
                             <button class="quiet icon" title="Settings" aria-label="Settings" onclick='openAgentSettings(${q})'>${ICON.gear}</button>
-                            <button class="quiet icon" title="Restart" aria-label="Restart" ${disabled} onclick='restartAgent(${q})'>${ICON.restart}</button>
+                            <button class="quiet icon" data-part="restartBtn" title="Restart" aria-label="Restart" ${disabled} onclick='restartAgent(${q})'>${ICON.restart}</button>
                             ${connectBtn}
                             <button class="quiet icon danger" title="Remove" aria-label="Remove" onclick='removeAgent(${q})'>${ICON.x}</button>
                             <button class="quiet icon" data-part="minBtn" title="${min ? 'Maximize' : 'Minimize'}" onclick='toggleMinimized(${q})'>${min ? ICON.maximize : ICON.minimize}</button>
@@ -1313,7 +1326,17 @@
                     delete views[name];
                 }
             }
+            for (const agent of agents) drawRestart(agent);
             layoutColumns();
+        }
+
+        // the restart button says which settings wait for it: ones that need it, changed with the restart put off
+        function drawRestart(agent) {
+            const btn = agentEl(agent.name, 'restartBtn');
+            if (!btn) return;
+            const waiting = agent.restart_for ?? [];
+            btn.title = waiting.length ? `Restart to use the new ${waiting.join(', ')}` : 'Restart';
+            btn.classList.toggle('waiting', waiting.length > 0);
         }
 
         // drawn as it comes, with nothing to wait for, so each update is drawn in the order it was sent
@@ -2149,11 +2172,26 @@
             hint();
         }
 
+        // the mark by a setting's field that says when a change of it is taken up, where that is not at once, as the spec
+        // has it (`applies`). Null for the rest, which is most. The port stands beside the host, under its name
+        const whenTags = {};
+        const FIELD_OF = { port: 'host' };
+        function whenTag(key) {
+            const { applies } = settingsSpec[key];
+            if (applies !== 'restart' && applies !== 'start') return null;
+            const tag = whenTags[key] ??= document.createElement('span');
+            tag.className = 'when';
+            tag.innerHTML = applies === 'restart' ? ICON.restart : 'next start';
+            tag.title = applies === 'restart' ? 'A change needs a restart' : 'Read when the bot next starts';
+            return tag;
+        }
+
         // builds one field per setting. values: current values, or the defaults
         function buildForm(form, values, prefix, onChange, skip = null) {
             form.innerHTML = '';
             for (const [key, cfg] of Object.entries(settingsSpec)) {
-                if (key === 'profile' || skip?.has(key)) continue;
+                // one that Mindcraft itself reads as it starts does nothing for an agent
+                if (key === 'profile' || cfg.applies === 'app' || skip?.has(key)) continue;
                 const value = settingValue(values, key);
                 const row = document.createElement('div');
                 row.className = 'setting';
@@ -2162,6 +2200,8 @@
                 label.title = cfg.description || '';
                 label.htmlFor = prefix + key;
                 row.appendChild(label);
+                const tag = prefix === 'agent-' ? whenTag(key) : null;
+                if (tag) row.appendChild(tag);
                 const input = document.createElement(cfg.options ? 'select' : 'input');
                 input.id = prefix + key;
                 input.title = cfg.description || '';
@@ -2474,12 +2514,15 @@
         const settingsDialog = byId('settingsDialog');
         let settingsAgent = null;
         let originalSettings = null;
-        function settingsChanged() {
-            if (!originalSettings) return false;
+        // the names of the settings that differ in the form, with `profile` for anything in the profile
+        function changedSettings() {
+            if (!originalSettings) return [];
             const edited = readForm('agent-');
-            return Object.keys(edited).some(k => JSON.stringify(edited[k]) !== JSON.stringify(settingValue(originalSettings, k)))
-                || JSON.stringify(readProfileForm()) !== JSON.stringify(originalSettings.profile || {});
+            const changed = Object.keys(edited).filter(k => JSON.stringify(edited[k]) !== JSON.stringify(settingValue(originalSettings, k)));
+            if (JSON.stringify(readProfileForm()) !== JSON.stringify(originalSettings.profile || {})) changed.push('profile');
+            return changed;
         }
+        byId('restartMark').innerHTML = ICON.restart;
 
         // the profile: its models and prompts. a field left as its default is not written into the profile,
         // so the profile keeps following the defaults for it
@@ -2584,8 +2627,26 @@
                 status.classList.remove('error');
                 delete status.dataset.form;
             }
-            byId('applySettingsBtn').disabled = byId('applyOnlyBtn').disabled = no_model || problems.length > 0 || !settingsChanged();
+            byId('applySettingsBtn').disabled = byId('applyOnlyBtn').disabled = no_model || problems.length > 0 || !changedSettings().length;
             byId('applySettingsBtn').title = no_model ? 'The profile needs a model' : '';
+            drawApply();
+        }
+        // the buttons say what Apply does with what is changed in the form: a running bot takes most of it up as it
+        // plays. What needs a restart is named, and the restart can be put off
+        function drawApply() {
+            const offline = settingsAgentOffline();
+            settingsDialog.classList.toggle('running', !offline);
+            const changed = changedSettings();
+            const needs = offline ? [] : changed.filter(key => settingsSpec[key]?.applies === 'restart');
+            const waiting = offline ? [] : currentAgents.find(a => a.name === settingsAgent)?.restart_for ?? [];
+            byId('settingsWhen').textContent = needs.length ? `Needs a restart: ${needs.join(', ')}`
+                : waiting.length ? `Waiting for a restart: ${waiting.join(', ')}` : '';
+            for (const [key, tag] of Object.entries(whenTags)) tag.classList.toggle('changed', changed.some(each => (FIELD_OF[each] ?? each) === key));
+            byId('applySettingsBtn').textContent = offline ? 'Apply and start' : needs.length ? 'Apply and restart' : 'Apply';
+            const later = byId('applyOnlyBtn');
+            later.hidden = !offline && !needs.length;
+            later.textContent = offline ? 'Apply' : 'Restart later';
+            later.title = offline ? 'Keep the changes for when it is next connected' : 'The bot takes the rest up now, and these when it next restarts';
         }
         // an agent that is not connected has no process to restart: its changes can be kept for later, or it can be started with them
         function settingsAgentOffline() {
@@ -2608,6 +2669,8 @@
             for (const key of CREATE_MAIN) {
                 const input = byId('agent-' + key);
                 input.oninput = input.onchange = onSettingsInput;
+                const tag = FIELD_OF[key] ? null : whenTag(key);
+                if (tag) document.querySelector(`label[for="agent-${key}"]`).append(tag);
             }
             followEdition('agent-', onSettingsInput);
             buildProfileForm();
@@ -2631,27 +2694,36 @@
             byId('settingsStatus').classList.remove('error');
             delete byId('settingsStatus').dataset.form;
             onSettingsInput();
-            const offline = settingsAgentOffline();
-            byId('applyOnlyBtn').hidden = !offline;
-            byId('applySettingsBtn').textContent = offline ? 'Apply and start' : 'Apply and restart';
             settingsDialog.showModal();
         }
         byId('discardSettingsBtn').addEventListener('click', () => {
             buildSettingsForm();
             onSettingsInput();
         });
-        function applySettings(start) {
+        // start: whether one that is not running is started with them. {restart: false} puts a restart off
+        function applySettings(start, options = {}) {
             if (!settingsAgent) return;
+            const name = settingsAgent, opened = originalSettings; // the settings are asked for anew each time the dialog opens
             const problems = [];
             const settings = readForm('agent-', problems);
             const status = byId('settingsStatus');
             if (problems.length) { status.textContent = problems.join('. '); status.classList.add('error'); return; }
-            const edited = { profile: readProfileForm(), load_memory: originalSettings?.load_memory ?? settingsSpec.load_memory.default, ...settings };
+            // what has no field here stays as the agent has it. Its modes are left out: it switches them itself meanwhile
+            const { modes: _, ...profile } = readProfileForm();
+            const edited = { ...originalSettings, ...settings, profile };
             status.textContent = 'Applying…';
             status.classList.remove('error');
             byId('applySettingsBtn').disabled = byId('applyOnlyBtn').disabled = true;
-            // closed only once the MindServer has taken the settings. Turned down, the dialog stays as it was, with why
-            socket.emit('set-agent-settings', settingsAgent, edited, { start }, (res) => {
+            // a feature is switched between two of the bot's actions, so an answer can wait for a long one
+            const slow = setTimeout(() => { status.textContent = `Waiting for ${name} to finish what it is doing…`; }, 1500);
+            // closed only once the MindServer has taken the settings. Turned down, the dialog stays as it was, with why.
+            // One closed or gone on to another agent meanwhile is left alone, and the card says what went wrong
+            socket.emit('set-agent-settings', name, edited, { start, ...options }, (res) => {
+                clearTimeout(slow);
+                if (originalSettings !== opened || settingsDialog.open === false) {
+                    if (!res?.success) showRefusal(name, res?.error);
+                    return;
+                }
                 if (res?.success) { status.textContent = ''; settingsDialog.close(); return; }
                 status.textContent = res?.error || 'Not applied.';
                 status.classList.add('error');
@@ -2668,7 +2740,7 @@
             setTimeout(() => URL.revokeObjectURL(link.href), 1000);
         });
         byId('applySettingsBtn').addEventListener('click', () => applySettings(true));
-        byId('applyOnlyBtn').addEventListener('click', () => applySettings(false));
+        byId('applyOnlyBtn').addEventListener('click', () => applySettings(false, { restart: false }));
     </script>
 </body>
 </html>
