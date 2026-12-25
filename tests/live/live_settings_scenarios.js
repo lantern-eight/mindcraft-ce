@@ -25,7 +25,8 @@ const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=
 const NAME = 'CELiveSet';
 const G = GROUND_Y;
 const DEBRIS = { x: -4, y: G, z: 0 };
-const FEATURES = ['world_memory', 'chest_sorting', 'store_and_fetch', 'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'corridors'];
+const FEATURES = ['world_memory', 'chest_sorting', 'store_and_fetch', 'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'corridors',
+    'owner_notes', 'situation', 'bag_changes', 'failure_log', 'live_log', 'death_recovery', 'nights'];
 const NEIGHBOR = ['protect_builds', 'protect_chests', 'protect_animals', 'protect_players', 'close_gates'];
 
 const results = [];
@@ -74,12 +75,12 @@ try {
 
     /** Changes settings as the page does: all of them sent back, with these in them. Answers what the page is told. */
     const change = async (changes, profile = {}, options = {}) => {
-        const { settings, entered } = await agent.ask('get-settings', NAME);
-        return agent.ask('set-agent-settings', NAME, { ...settings, ...entered, ...changes, profile: { ...settings.profile, ...profile } }, options);
+        const { settings, entered } = await agent.ask('get-settings');
+        return agent.ask('set-agent-settings', { ...settings, ...entered, ...changes, profile: { ...settings.profile, ...profile } }, options);
     };
     const taken = async (...args) => assert.deepEqual(await change(...args), { success: true });
-    const run = async (name, params = {}) => { const { result, error } = await agent.ask('run-command', NAME, { name, params }); assert.equal(error, null, `${name}: ${error}`); return String(result); };
-    const commands = async () => (await agent.ask('get-commands', NAME)).commands.map(command => command.name);
+    const run = async (name, params = {}) => { const { result, error } = await agent.ask('run-command', { name, params }); assert.equal(error, null, `${name}: ${error}`); return String(result); };
+    const commands = async () => (await agent.ask('get-commands')).commands.map(command => command.name);
     const spawns = () => agent.log.split(`${NAME} spawned.`).length - 1;
     const at = () => agent.state.gameplay.position;
     const walkTo = async (x, z) => {
@@ -143,11 +144,11 @@ try {
         const all = on => ({ ...Object.fromEntries(FEATURES.map(key => [key, on])), good_neighbor: { ...Object.fromEntries(NEIGHBOR.map(key => [key, on])), protected_areas: [] } });
         await taken(all(false));
         const left = await commands();
-        for (const name of ['tendField', 'sortChests', 'explore', 'goToXZ', 'recall', 'loadFurnace']) assert.equal(left.includes(name), false, name);
+        for (const name of ['tendField', 'sortChests', 'explore', 'goToXZ', 'recall', 'loadFurnace', 'shelter']) assert.equal(left.includes(name), false, name);
         await walkTo(-6, -6);
         await taken(all(true));
         const back = await commands();
-        for (const name of ['tendField', 'sortChests', 'explore', 'goToXZ', 'recall', 'loadFurnace']) assert.ok(back.includes(name), name);
+        for (const name of ['tendField', 'sortChests', 'explore', 'goToXZ', 'recall', 'loadFurnace', 'shelter']) assert.ok(back.includes(name), name);
         await walkTo(6, -6);
         assert.match(await run('savedPlaces'), /the yard/);
         stillHere();
@@ -174,7 +175,7 @@ try {
         assert.equal(res.success, false);
         assert.match(res.error, /Unknown fair_play_custom rule: fly/);
         assert.ok((await commands()).includes('tendField'));
-        assert.equal((await agent.ask('get-settings', NAME)).settings.farming, true, 'nor is it kept');
+        assert.equal((await agent.ask('get-settings')).settings.farming, true, 'nor is it kept');
         await walkTo(0, 0);
         stillHere();
     });
@@ -184,7 +185,7 @@ try {
         await delay(1500);
         if (LIVE_VIEW === 'narrow') await run('lookAround'); // through a player's screen it knows of the player once it has seen them
         let ended = null;
-        void agent.ask('run-command', NAME, { name: 'followPlayer', params: { player_name: witness.name, follow_dist: 2 } }).then(({ result, error }) => { ended = error ?? result; }, () => {});
+        void agent.ask('run-command', { name: 'followPlayer', params: { player_name: witness.name, follow_dist: 2 } }).then(({ result, error }) => { ended = error ?? result; }, () => {});
         await waitFor(() => Math.hypot(at().x - 8.5, at().z - 0.5) < 4, 20000, () => `it is at ${JSON.stringify(at())}, and the follow says ${ended}`);
         const started = Date.now();
         await taken({ smelting: false });
@@ -205,7 +206,7 @@ try {
         await delay(500);
         stillHere();
         assert.deepEqual(agent.status().restart_for, ['world_id']);
-        assert.deepEqual(await agent.ask('restart-agent', NAME), { success: true });
+        assert.deepEqual(await agent.ask('restart-agent'), { success: true });
         await waitFor(() => spawns() === 2, 60000, () => agent.log.slice(-2000));
         await waitFor(() => agent.status().restart_for.length === 0, 10000, 'the restart did not bring the setting in');
     });

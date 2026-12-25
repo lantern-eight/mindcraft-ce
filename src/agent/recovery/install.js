@@ -5,13 +5,43 @@
 // walk's last resorts (the LAST_RESORTS slot, library/points.js), which every walk in skills.js is made through.
 // With fair play on, the routes they open are planned by fair legs like any other, and a place the bot backed out of is one
 // its legs go round for a while.
-import { defineModule, runAlone } from '../framework/index.js';
+import { ask, defineModule, runAlone } from '../framework/index.js';
 import { javaNameOf } from '../../utils/mcdata.js';
+import { knownBlockAt } from '../library/look_first.js';
+import { timedDig } from '../library/mining.js';
 import { LAST_RESORTS } from '../library/points.js';
 import { fairLegsOf } from '../legs/points.js';
+import { PROTECTOR } from '../neighbor/points.js';
 import { createHandDig } from './hand_dig.js';
 import { createLadder } from './ladder.js';
 import { stuckHolder } from '../action/stuck_hold.js';
+
+// What the model is told of a block it built itself and may not break: a player's leave, and how a bot shut in gets out.
+const OWN_HINT = ({ x, y, z }) => `Leave what you built standing: a player can let you break it by typing !allowBreak ${x}, ${y}, ${z}, `
+    + 'or go another way. If it shuts you in, just walk out (!goToSurface, or !goToCoordinates to a place outside): a walk that finds no other way takes down what it must.';
+
+const DROP_MS = 800; // how long what the lid drops takes to fall into the bot's hands
+
+/**
+ * Digs the block right over the bot's head, when the bot set it there on nobody's asking and the walk may take it down.
+ * What it drops comes down on the bot, which may need it to climb on. A dig refused or cut short leaves the rest to the
+ * walk.
+ */
+async function openLid(bot, handDig) {
+    const whose = cell => ask(bot, PROTECTOR)?.whose?.(cell) ?? {};
+    await handDig.digFor(bot, async () => {
+        const lid = knownBlockAt(bot, bot.entity.position.offset(0, 2, 0));
+        if (lid?.boundingBox !== 'block' || !handDig.takesDown(bot, whose(lid.position))) return;
+        try {
+            await bot.tool?.equipForBlock?.(lid);
+            await timedDig(bot, lid, true);
+            await new Promise(resolve => setTimeout(resolve, DROP_MS));
+        } catch (error) {
+            if (bot.interrupt_code) return;
+            console.warn('[stuck recovery] The lid over the bot would not open:', error.message);
+        }
+    });
+}
 
 /** Stuck recovery, as a module of the agent (docs/framework.md). */
 export const stuckRecovery = defineModule({
@@ -19,6 +49,7 @@ export const stuckRecovery = defineModule({
     about: 'What a walk tries when it is stuck or shut in',
     enabled: config => config.stuck_recovery === true,
     settings: ['stuck_recovery'],
+    follows: ['good_neighbor'],
     setup,
 });
 
@@ -35,11 +66,19 @@ export const installStuckRecovery = (agent, options) => runAlone(stuckRecovery, 
  * @returns {{handDig: object, ladder: object}} what was set up
  */
 function setup(ctx) {
-    const handDig = createHandDig({ javaNameOf });
-    const ladder = createLadder({ handDig, shun: (bot, spot) => fairLegsOf(bot)?.shun?.(spot.x, spot.y, spot.z), holdStuck: stuckHolder(ctx.agent) });
+    const handDig = createHandDig({ javaNameOf, whose: (bot, cell) => ask(bot, PROTECTOR)?.whose?.(cell) ?? null });
+    const ladder = createLadder({ handDig, openLid: bot => openLid(bot, handDig), shun: (bot, spot) => fairLegsOf(bot)?.shun?.(spot.x, spot.y, spot.z), holdStuck: stuckHolder(ctx.agent) });
     ctx.provide(LAST_RESORTS, {
         walk: (bot, goal, log, go) => ladder.walk(bot, goal, log, go),
         digPrice: (bot, block) => handDig.price(bot, block),
+    });
+    // Good-neighbor rules keep what the bot built standing. On a walk out of a place it is shut in by, its own may go.
+    ctx.at('plugins', life => {
+        const protector = ctx.ask(PROTECTOR);
+        if (protector) life.own(protector.permit(cell => {
+            if (handDig.takesDown(ctx.bot, cell)) return { ok: true };
+            return cell.own === 'kept' && !cell.owner ? { hint: OWN_HINT(cell) } : null;
+        }));
     });
     return { handDig, ladder };
 }

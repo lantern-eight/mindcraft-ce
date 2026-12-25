@@ -30,8 +30,8 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
  * @returns {Promise<object>} `name`; `log`, all the two processes have printed (the script's own output
  *   carries it too, each line marked `[agent]`); `heard`, what the agent has said, each trimmed; `state`, the
  *   agent's last state from the MindServer (null before the first); `onState(fn)`, called with each state as
- *   it arrives; `tell(from, message)`, which says something to the agent as that player; `ask(event, ...args)` and
- *   `status()`, what the MindServer answers and tells its page; `stop()`
+ *   it arrives; `tell(from, message)`, which says something to the agent as that player; `ask(event, ...args)`, a
+ *   question of the page's about it; `status()`, what the MindServer tells its page of it; `stop()`
  */
 export async function startAgent({ profile, ...options }) {
     const [agent] = await startAgents({ profiles: [profile], ...options });
@@ -81,9 +81,9 @@ export async function startAgents({ profiles, settings, dir, spawnMs = 60000 }) 
         onState(fn) { watchers.get(name).push(fn); },
         tell(from, message) { socket.emit('send-message', name, { from, message }); },
         leave() { socket.emit('stop-agent', name); },
-        /** Asks the MindServer something, as its page does, and gives its answer; rejects when none comes in 90 s. */
+        /** Asks the MindServer about this agent as the page does (`ask-bot`, `run-command`, ...), and gives its answer; rejects when none comes in 90 s. */
         ask: (event, ...args) => new Promise((resolve, reject) => socket.timeout(90000)
-            .emit(event, ...args, (late, answer) => (late ? reject(new Error(`no answer to ${event}`)) : resolve(answer)))),
+            .emit(event, name, ...args, (late, answer) => (late ? reject(new Error(`no answer to ${event}`)) : resolve(answer)))),
         /** What the MindServer last told its page of the agent. */
         status: () => status.find(each => each.name === name) ?? null,
         /** Asks the MindServer to shut down, which takes the agent out of the world, and ends the processes. */

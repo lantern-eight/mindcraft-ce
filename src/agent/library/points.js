@@ -167,3 +167,12 @@ export const MAP_ROUTE = defineSlot({ name: 'map_route', about: 'Routes a long w
  * World memory answers from its places and trail. With no answer no place hands a trip back and no bridge is kept.
  */
 export const ROUTE_MEMORY = defineSlot({ name: 'route_memory', about: 'What a trip routed over the map asks of what the bot remembers' });
+
+/**
+ * What to eat of what the bot carries: `() => item|null`, null for nothing now.
+ *
+ * The skills that eat to heal (`foodItem` in skills.js) take the first good food in the bag, a golden apple as soon as
+ * bread. The threat reflexes answer with one choice for every meal: plain food first, a golden apple in an emergency,
+ * and poor food only for a bot that starves. With no answer the first food that does no harm is eaten, as in Mindcraft.
+ */
+export const MEAL_CHOICE = defineSlot({ name: 'meal_choice', about: 'What to eat of what the bot carries' });

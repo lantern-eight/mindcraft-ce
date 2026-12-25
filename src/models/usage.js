@@ -4,24 +4,62 @@ import path from 'node:path';
 import { run } from '../agent/framework/index.js';
 import { callModel } from './model_call.js';
 import { MODEL_USAGE } from './points.js';
+import { isUnreadCall, reportedError } from './bad_reply.js';
 
 const roles=new AsyncLocalStorage();
 const requests=new AsyncLocalStorage();
 export function normalizeUsage(response={}) {
     const u=response.usage||response.usageMetadata||{};
     const cached=u.prompt_tokens_details?.cached_tokens??u.input_tokens_details?.cached_tokens??u.cache_read_input_tokens??u.cachedContentTokenCount??0;
-    const write=u.cache_creation_input_tokens??u.input_tokens_details?.cache_write_tokens??0;
-    const input=(u.prompt_tokens??u.input_tokens??u.promptTokenCount??response.prompt_eval_count??0)+
+    const write=u.cache_creation_input_tokens??u.input_tokens_details?.cache_write_tokens??u.prompt_tokens_details?.cache_write_tokens??0;
+    const input=(u.prompt_tokens??u.input_tokens??u.promptTokens??u.promptTokenCount??response.prompt_eval_count??0)+
         (u.cache_read_input_tokens!==undefined||u.cache_creation_input_tokens!==undefined?cached+write:0);
-    const output=u.completion_tokens??u.output_tokens??u.candidatesTokenCount??response.eval_count??0;
+    // Gemini counts what the model thought apart from its reply, and bills both as output.
+    const output=u.completion_tokens??u.output_tokens??u.completionTokens??(u.candidatesTokenCount===undefined&&u.thoughtsTokenCount===undefined
+        ?undefined:(u.candidatesTokenCount??0)+(u.thoughtsTokenCount??0))??response.eval_count??0;
     const valid=n=>Number.isFinite(n)&&n>=0?n:0;
+    // OpenRouter's own cost of a request made with the user's key of a provider leaves out what that provider charges.
+    const upstream=u.is_byok===true?valid(u.cost_details?.upstream_inference_cost):0;
     // written: input tokens written to a prompt cache (Claude), which cost more than plain input.
     return {input:valid(input),output:valid(output),cached:Math.min(valid(input),valid(cached)),
-        written:Math.min(Math.max(valid(input)-valid(cached),0),valid(write)),cost:Number.isFinite(u.cost)&&u.cost>=0?u.cost:null};
+        written:Math.min(Math.max(valid(input)-valid(cached),0),valid(write)),cost:Number.isFinite(u.cost)&&u.cost>=0?u.cost+upstream:null};
 }
+/**
+ * Whether the provider turned a request away before any model ran (a rate limit, a bad request, a wrong key). A tool call
+ * that the host could not read (Groq) was written by the model first.
+ */
+function turnedAway(error) {
+    if(isUnreadCall(error)) return false;
+    const status=error?.status??error?.statusCode??error?.response?.status;
+    return Number.isInteger(status)&&status>=400&&status<500&&status!==408;
+}
+// What a request fails with when no connection to the provider could be made.
+const NO_CONNECTION=new Set(['ECONNREFUSED','ENOTFOUND','EAI_AGAIN','EHOSTUNREACH','ENETUNREACH','UND_ERR_CONNECT_TIMEOUT']);
+/** Whether a request never got to the provider. A client's error can hold the network's own one as its cause. */
+function neverSent(error,depth=0) {return Boolean(error)&&depth<5&&(NO_CONNECTION.has(error.code)||neverSent(error.cause,depth+1));}
+/**
+ * What one model's requests are known to come to: the dearest finished one's cost and tokens, each null until a
+ * reply gives it. A request that gave no figures of its own (cancelled, failed, or a reply that left them out) is
+ * charged that much, which is on the careful side. One that comes before anything is known waits in `open`, and is
+ * charged when a reply says.
+ */
+class KnownRates {
+    // `unpriced`: its replies that gave no price while none was known, of this run and of today. They are counted apart
+    // from `open`, which forgets a reply no limit measures: one may be set later. A price settles them all.
+    constructor() {this.cost=null;this.tokens=null;this.open=[];this.unpriced={run:0,day:0};}
+    learn({cost,tokens}) {
+        if(cost!=null) {this.cost=Math.max(this.cost??0,cost);this.unpriced={run:0,day:0};}
+        if(tokens!=null) this.tokens=Math.max(this.tokens??0,tokens);
+    }
+}
+/** What can be limited, as in the setting `usage_budget`. */
+export const LIMITS=['usd_per_session','usd_per_day','tokens_per_hour'];
+// Work nobody asked for goes on once a limit that was reached is this far down again. Tokens leave the hour a request at a
+// time, so without room below the limit it would stop again at once.
+const RESUME_SHARE=0.8;
 /** A `usage_budget` setting, once each limit in it is a number or left out. */
 export function checkedBudget(config) {
-    for(const key of ['usd_per_session','usd_per_day','tokens_per_hour'])
+    for(const key of LIMITS)
         if(config?.[key]!=null&&(!Number.isFinite(config[key])||config[key]<0)) throw new Error(`Invalid usage_budget.${key}`);
     return config||{};
 }
@@ -29,40 +67,115 @@ export class UsageMeter {
     // agent: the agent whose models are metered, whose modules stand round each request and each count
     // (MODEL_CALL, MODEL_USAGE, points.js). Without one nothing stands round them.
     constructor(config={}, {now=Date.now,file=null,agent=null}={}) {
-        this.setBudget(config);this.now=now;this.file=file;this.agent=agent;this.sessionCost=0;this.calls=0;this.events=[];this.byRole={};this.instrumented=new WeakSet();
-        this.day=this.dayKey();this.dayCost=0;this.dayUnpriced=0;this.unpricedCalls=0;
+        this.config=checkedBudget(config);this.now=now;this.file=file;this.agent=agent;this.sessionCost=0;this.calls=0;this.events=[];this.byRole={};this.instrumented=new WeakSet();
+        this.rates=new Map();this.estimatedCalls=0;this.unsaved=false;
+        this.day=this.dayKey();this.dayCost=0;
+        this.earlierUnpriced=0; // today's replies without a price from before the bot was started, whoever's they were
+        this.paused=new Set(); // the limits that were reached, each until there is room below it again (available)
         if(file&&existsSync(file)) {
-            try {const saved=JSON.parse(readFileSync(file,'utf8'));if(saved.day===this.day) {this.dayCost=saved.dayCost||0;this.dayUnpriced=saved.dayUnpriced||0;}this.events=(saved.events||[]).filter(e=>now()-e.at<3600000);}
+            try {const saved=JSON.parse(readFileSync(file,'utf8'));if(saved.day===this.day) {this.dayCost=saved.dayCost||0;this.earlierUnpriced=saved.dayUnpriced||0;}this.events=(saved.events||[]).filter(e=>now()-e.at<3600000);}
             catch(error) {console.warn('Usage state could not be restored:',error.message);}
         }
     }
-    /** Takes these limits, or throws and keeps the ones it has when one of them is wrong. */
-    setBudget(config) {this.config=checkedBudget(config);}
+    /** The replies whose cost is not known, because their model has never given a price: in this run, and today. */
+    get unpricedCalls() {return [...this.rates.values()].reduce((n,rates)=>n+rates.unpriced.run,0);}
+    get dayUnpriced() {return [...this.rates.values()].reduce((n,rates)=>n+rates.unpriced.day,this.earlierUnpriced);}
     dayKey() {return new Date(this.now()).toLocaleDateString('en-CA');}
     refresh() {
-        if(this.day!==this.dayKey()) {this.day=this.dayKey();this.dayCost=0;this.dayUnpriced=0;}
+        if(this.day!==this.dayKey()) {
+            this.day=this.dayKey();this.dayCost=0;this.earlierUnpriced=0;
+            for(const rates of this.rates.values()) rates.unpriced.day=0;
+        }
         this.events=this.events.filter(e=>this.now()-e.at<3600000);
     }
+    /** The limits that are set: `name`, `limit`, what is `used` of it, and that as a `share` of it (1 is all). */
+    limits() {
+        this.refresh();
+        const used={usd_per_session:this.sessionCost,usd_per_day:this.dayCost,tokens_per_hour:this.events.reduce((n,e)=>n+e.tokens,0)};
+        return LIMITS.filter(name=>this.config[name]!=null).map(name=>({name,limit:this.config[name],used:used[name],share:this.config[name]>0?used[name]/this.config[name]:1}));
+    }
     assertAvailable() {
+        try {this.checkLimits();} catch(error) {
+            for(const {name,share} of this.limits()) if(share>=1) this.paused.add(name);
+            throw error;
+        }
+    }
+    checkLimits() {
         this.refresh();
         const c=this.config;
         if((this.unpricedCalls&&c.usd_per_session!=null)||(this.dayUnpriced&&c.usd_per_day!=null))
             throw Object.assign(new Error('USD budget cannot be enforced: configure model pricing or use a token budget.'),{code:'budget_unpriced'});
         if(c.tokens_per_hour!=null&&this.events.some(e=>e.unknownTokens))
             throw Object.assign(new Error('Token budget cannot be enforced because a provider did not report token counts.'),{code:'budget_unmetered'});
-        const exceeded=(c.usd_per_session!=null&&this.sessionCost>=c.usd_per_session)||
-            (c.usd_per_day!=null&&this.dayCost>=c.usd_per_day)||
-            (c.tokens_per_hour!=null&&this.events.reduce((n,e)=>n+e.tokens,0)>=c.tokens_per_hour);
-        if(exceeded) throw Object.assign(new Error('Model usage budget reached; raise the configured limit or wait for its window to reset.'),{code:'budget_exhausted'});
+        if(this.limits().some(({share})=>share>=1)) throw Object.assign(new Error('Model usage budget reached; raise the configured limit or wait for its window to reset.'),{code:'budget_exhausted'});
+    }
+    /** Takes a whole `usage_budget` setting while the bot runs. A limit it leaves as it was goes on holding the bot back. */
+    setBudget(config) {
+        const next=checkedBudget(config);
+        this.setLimits(Object.fromEntries(LIMITS.map(key=>[key,next[key]??null]).filter(([key,limit])=>limit!==(this.config[key]??null))));
+    }
+    /**
+     * Leaves behind what earlier models never gave a price for, once the models or their prices are others: no reply to
+     * come can settle it. As a restart does, it clears the run's limit and keeps the day's.
+     */
+    leaveUnpriced() {
+        this.earlierUnpriced=this.dayUnpriced;
+        for(const rates of this.rates.values()) rates.unpriced={run:0,day:0};
+    }
+    /** Changes limits while the bot runs: what is given replaces what is set, and null takes a limit away. */
+    setLimits(limits) {
+        // No reply to come can settle what was left unpriced before the bot was started, so a day's limit that is new
+        // starts without it.
+        if(this.config.usd_per_day==null&&limits.usd_per_day!=null) {this.earlierUnpriced=0;this.save();}
+        this.config={...this.config,...limits};
+        // Whoever sets a limit by hand wants the bot to go on below it, however little room there is.
+        for(const name of Object.keys(limits)) this.paused.delete(name);
+        this.available();
+    }
+    /**
+     * Whether work nobody asked for may go on: false while a limit is reached or can't be measured, and after that until
+     * there is room below it again. What a player asks for goes out as soon as it is under the limit (assertAvailable).
+     */
+    available() {
+        try {this.assertAvailable();} catch {return false;}
+        for(const {name,share} of this.limits()) if(share<RESUME_SHARE) this.paused.delete(name);
+        return !this.paused.size;
+    }
+    /**
+     * How things stand with the limits: `ok`; `paused`, when one was reached and there is no room below it yet; or
+     * `unmeasured`, when one can't be kept, because a model gave no price or no counts. `until`: when that is over, in
+     * milliseconds since 1970, or null when nothing is held back or only a restart ends it.
+     */
+    standing() {
+        let state='ok';
+        try {this.assertAvailable();} catch(error) {state=error.code==='budget_exhausted'?'paused':'unmeasured';}
+        if(state==='ok'&&!this.available()) state='paused';
+        const {usd_per_session,usd_per_day}=this.config,ends=[];
+        if(this.paused.has('usd_per_session')||(usd_per_session!=null&&this.unpricedCalls)) return {state,until:null};
+        if(this.paused.has('usd_per_day')||(usd_per_day!=null&&this.dayUnpriced)) ends.push(new Date(this.now()).setHours(24,0,0,0));
+        if(this.config.tokens_per_hour!=null) {
+            const uncounted=this.events.findLast(e=>e.unknownTokens);
+            if(uncounted) ends.push(uncounted.at+3600000);
+            let left=this.paused.has('tokens_per_hour')?this.events.reduce((n,e)=>n+e.tokens,0):0;
+            for(const e of this.events) {
+                if(left<RESUME_SHARE*this.config.tokens_per_hour) break;
+                left-=e.tokens;ends.push(e.at+3600000);
+            }
+        }
+        return {state,until:ends.length?Math.max(...ends):null};
     }
     // Counts one provider answer, through MODEL_USAGE: what is counted of it is what the modules standing there
-    // are told, inside the request it belongs to.
-    record(response,role='text',pricing=null,latencyMs=0) {
+    // are told, inside the request it belongs to. `ended` says how the request ended: `model`, whose it was (its
+    // role, when left out), and `error`, what it failed with, when it gave no reply.
+    record(response,role='text',pricing=null,latencyMs=0,ended={}) {
         this._count??=(...args)=>this.count(...args);
-        return run(this.agent,MODEL_USAGE,this._count,response,role,pricing,latencyMs);
+        return run(this.agent,MODEL_USAGE,this._count,response,role,pricing,latencyMs,ended);
     }
-    count(response,role='text',pricing=null,latencyMs=0) {
+    // `optional`: a request whose price or counts nobody is owed (an embedding), so leaving them out holds nothing up.
+    count(response,role='text',pricing=null,latencyMs=0,{model=role,error=null,optional=false}={}) {
         this.refresh();
+        // A router can answer with an error in place of a reply.
+        error??=response.usage?null:reportedError(response);
         const usage=normalizeUsage(response);
         const reported=Boolean(response.usage||response.usageMetadata||response.prompt_eval_count!==undefined||response.eval_count!==undefined);
         if(usage.cost==null&&pricing&&reported) {
@@ -72,39 +185,74 @@ export class UsageMeter {
             if([input,output,cached,written].every(n=>Number.isFinite(n)&&n>=0))
                 usage.cost=((usage.input-usage.cached-usage.written)*input+usage.cached*cached+usage.written*written+usage.output*output)/1000000;
         }
-        if(usage.cost==null) {this.unpricedCalls++;this.dayUnpriced++;}
-        this.calls++;this.sessionCost+=usage.cost||0;this.dayCost+=usage.cost||0;
+        this.calls++;
         const u=response.usage||response.usageMetadata||{};
-        const unknownTokens=![u.input_tokens,u.prompt_tokens,u.promptTokenCount,response.prompt_eval_count,u.output_tokens,u.completion_tokens,u.candidatesTokenCount,response.eval_count].some(Number.isFinite);
-        this.events.push({at:this.now(),tokens:usage.input+usage.output,unknownTokens});
+        const counted=[u.input_tokens,u.prompt_tokens,u.promptTokens,u.promptTokenCount,response.prompt_eval_count,u.output_tokens,u.completion_tokens,u.candidatesTokenCount,response.eval_count].some(Number.isFinite);
+        const free=turnedAway(error)||neverSent(error);
+        const event={at:this.now(),tokens:usage.input+usage.output,unknownTokens:false};this.events.push(event);
         const totals=this.byRole[role]||={calls:0,input:0,output:0,cached:0,written:0,cost:0,latencyMs:0,pricedCalls:0};
         totals.calls++;for(const key of ['input','output','cached','written']) totals[key]+=usage[key];
-        totals.cost+=usage.cost||0;totals.pricedCalls+=Number(usage.cost!=null);totals.latencyMs+=latencyMs;
-        if(this.file) {
+        totals.pricedCalls+=Number(usage.cost!=null);totals.latencyMs+=latencyMs;
+        this.charge({event,totals,day:this.day,replied:!error&&!optional},{cost:usage.cost??(free?0:null),tokens:counted||free?event.tokens:null},model);
+        this.save();
+        return usage;
+    }
+    // Keeps the day's and the hour's use for a restart. A disk that takes no more costs that record and nothing else.
+    save() {
+        if(!this.file) return;
+        try {
             mkdirSync(path.dirname(this.file),{recursive:true});
             const tmp=`${this.file}.${process.pid}.tmp`;
             writeFileSync(tmp,JSON.stringify({day:this.day,dayCost:this.dayCost,dayUnpriced:this.dayUnpriced,events:this.events}));renameSync(tmp,this.file);
+            this.unsaved=false;
+        } catch(error) {
+            if(!this.unsaved) console.warn('Usage could not be saved, so a restart would forget it:',error.message);
+            this.unsaved=true;
         }
-        return usage;
     }
+    // Puts what a request came to on the books, and settles what its model's earlier requests left open. What it
+    // didn't say is estimated (KnownRates). Only a reply can leave a budget unmeasurable, while its model has never
+    // given the figure: a request that was given up on says nothing about whether the model has a price.
+    charge(call,{cost,tokens},model) {
+        if(!this.rates.has(model)) this.rates.set(model,new KnownRates());
+        const rates=this.rates.get(model);
+        if(call.replied) rates.learn({cost,tokens});
+        if(cost!=null) this.addCost(call,cost);
+        const owes={call,cost:cost==null,tokens:tokens==null};
+        if(owes.cost||owes.tokens) {
+            this.estimatedCalls++;rates.open.push(owes);
+            if(owes.cost&&call.replied&&rates.cost==null) {rates.unpriced.run++;rates.unpriced.day++;}
+            if(owes.tokens) call.event.unknownTokens=call.replied;
+        }
+        for(const open of rates.open) {
+            if(open.cost&&rates.cost!=null) {open.cost=false;this.addCost(open.call,rates.cost);}
+            if(open.tokens&&rates.tokens!=null) {open.tokens=false;open.call.event.tokens=rates.tokens;open.call.event.unknownTokens=false;}
+        }
+        // Only what a limit measures is worth waiting for: a model that never gives a price would fill the list.
+        const {usd_per_session,usd_per_day,tokens_per_hour}=this.config;
+        const usd=usd_per_session!=null||usd_per_day!=null;
+        rates.open=rates.open.filter(open=>(open.cost&&usd)||(open.tokens&&tokens_per_hour!=null));
+    }
+    addCost({totals,day},cost) {this.sessionCost+=cost;totals.cost+=cost;if(day===this.day) this.dayCost+=cost;}
     run(role,fn) {return roles.run(role,fn);}
     // A plain completion or a picture request goes out through MODEL_CALL (points.js), as a request of the role it
-    // runs under; an embedding is sent as it is.
+    // runs under.
     send(model,key,send,args) {
-        if(key!=='sendRequest'&&key!=='sendVisionRequest') return send();
         const [turns,system,image=null,signal=null]=args;
         const vision=key==='sendVisionRequest';
         return callModel(this.agent,{role:roles.getStore()||'text',kind:'text',model,system:system??'',tools:[],responseFormat:null,
             messages:Array.isArray(turns)?turns:[],sent:Array.isArray(turns)?turns:[],fresh:null,prepared:null,
             image:vision?image:null,signal:vision&&signal instanceof AbortSignal?signal:null},send);
     }
-    snapshot() {this.refresh();return {calls:this.calls,session_cost_usd:this.sessionCost,day_cost_usd:this.dayCost,
+    // `limits`, `state` and `resumes_at` say how things stand with the limits that are set (limits, standing).
+    snapshot() {const {state,until}=this.standing();return {calls:this.calls,session_cost_usd:this.sessionCost,day_cost_usd:this.dayCost,
         tokens_last_hour:this.events.reduce((n,e)=>n+e.tokens,0),unmetered_calls:this.events.filter(e=>e.unknownTokens).length,
-        unpriced_calls:this.unpricedCalls,roles:structuredClone(this.byRole)};}
+        unpriced_calls:this.unpricedCalls,estimated_calls:this.estimatedCalls,roles:structuredClone(this.byRole),
+        limits:this.limits(),state,resumes_at:until};}
     instrument(model,pricing=null) {
         if(!model||this.instrumented.has(model)) return model;
         this.instrumented.add(model);
-        for(const key of ['sendRequest','sendVisionRequest','embed','embedMany']) {
+        for(const key of ['sendRequest','sendVisionRequest']) {
             const original=model[key];if(typeof original!=='function') continue;
             const meter=this;
             model[key]=async function(...args) {
@@ -122,10 +270,10 @@ export class UsageMeter {
                     const start=meter.now();
                     try {
                         const result=await original.apply(this,args);
-                        if(!request.recorded) meter.record(result&&typeof result==='object'?result:{},roles.getStore()||'text',pricing,meter.now()-start);
+                        if(!request.recorded) meter.record(result&&typeof result==='object'?result:{},roles.getStore()||'text',pricing,meter.now()-start,{model});
                         return result;
                     } catch(error) {
-                        if(!request.recorded&&!String(error?.code||'').startsWith('budget_')) meter.record({},roles.getStore()||'text',pricing,meter.now()-start);
+                        if(!request.recorded&&!String(error?.code||'').startsWith('budget_')) meter.record({},roles.getStore()||'text',pricing,meter.now()-start,{model,error});
                         throw error;
                     } finally {
                         request.running=false;
@@ -135,7 +283,20 @@ export class UsageMeter {
         }
         const targets=[[model,'send'],[model,'sendToolRequest'],[model.openai?.chat?.completions,'create'],[model.groq?.chat?.completions,'create'],
             [model.client?.chat?.completions,'create'],[model.vllm?.chat?.completions,'create'],
-            [model.anthropic?.messages,'create'],[model.genAI?.models,'generateContent'],[model.huggingface,'chatCompletion']];
+            [model.anthropic?.messages,'create'],[model.genAI?.models,'generateContent'],[model.huggingface,'chatCompletion'],
+            [model.openai?.responses,'create'],[model.client?.chat,'complete']];
+        this.watch(model,targets,pricing);
+        return model;
+    }
+    /** Meters an embedding model where its requests go out, as the role `embedding`. */
+    instrumentEmbedding(model) {
+        if(!model||this.instrumented.has(model)) return model;
+        this.instrumented.add(model);
+        this.watch(model,[[model,'send'],[model.openai?.embeddings,'create'],[model.genAI?.models,'embedContent'],[model.client?.embeddings,'create']],null,{role:'embedding',optional:true});
+        return model;
+    }
+    // Counts each call of a provider's client: `targets` are [object, method name].
+    watch(model,targets,pricing,{role=null,optional=false}={}) {
         for(const [target,key] of targets) {
             const original=target?.[key];if(typeof original!=='function') continue;
             const meter=this;
@@ -143,8 +304,8 @@ export class UsageMeter {
                 meter.assertAvailable();const start=meter.now();
                 // A call recorded here is the call of this model's running request, if there is one, so that
                 // request does not record it again.
-                const record=response=>{
-                    meter.record(response,roles.getStore()||'text',pricing,meter.now()-start);
+                const record=(response,error=null)=>{
+                    meter.record(response,role||roles.getStore()||'text',pricing,meter.now()-start,{model,error,optional});
                     const request=requests.getStore();
                     if(request?.model===model&&request.running) request.recorded=true;
                 };
@@ -152,12 +313,11 @@ export class UsageMeter {
                 try {
                     response=await original.apply(this,args);
                 } catch(error) {
-                    if(!String(error?.code||'').startsWith('budget_')) record({});
+                    if(!String(error?.code||'').startsWith('budget_')) record({},error);
                     throw error;
                 }
                 record(response);return response;
             };
         }
-        return model;
     }
 }

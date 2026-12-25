@@ -41,6 +41,10 @@ const settings = {
     // Native tools let the model mine, craft and build through predefined actions.
     // Set false for the legacy !command response format; player-entered !commands still work.
     "use_function_calling": true,
+    // true offers a job about 35 tools and a way to find and run the rest, in place of all of them (90 or so), which
+    // more than halves what the tool list costs on every request. Small models may stumble over running a tool they
+    // found. A job whose tools the Brain names gets those. See docs/short-tool-list.md.
+    "short_tool_list": false,
 
     // Brain mode adds planning, goal tracking and supervision around the Task executor.
     // It still controls one Minecraft bot, but can make more AI requests. Requires native tools.
@@ -65,7 +69,8 @@ const settings = {
     "tool_narration_every": 3,
     "tool_narration_max_silence_seconds": 30,
 
-    // Brain checks active work at this interval; it does not poll when idle. 0 disables timed checks.
+    // Brain checks active work at this interval, and takes up a goal that no job is working on. With no goal it does not
+    // poll when idle. 0 disables timed checks.
     "brain_check_in_seconds": 60,
     // Maximum wait for a native model response before the request is stopped.
     "request_timeout_seconds": 120,
@@ -75,9 +80,14 @@ const settings = {
     // Entries: {"id":"worker", "model":"ollama/your-model", "notes":"Routine gathering"}
     // Optional scores are your hints about capabilities, not measured benchmarks.
     // default_task_model is an entry ID used when Brain makes no selection; empty uses task_model.
+    // Two more entry IDs, each empty for none, on native tools. fallback_model is asked once, with or without Brain
+    // mode, when the model a request went to failed or didn't answer in time (not when it refused, or a usage limit is
+    // reached). check_in_model answers the Brain's routine checks on a running job, for which a cheaper one will do.
     "model_selection": {
         "enabled": false,
         "default_task_model": "",
+        "fallback_model": "",
+        "check_in_model": "",
         "models": []
     },
 
@@ -99,6 +109,15 @@ const settings = {
         "goal_check": true // evidence-based goal checks; used with Brain mode
     },
 
+    // Live log: each bot's card on the MindServer page shows what the bot does as it happens: the tools its models
+    // call and what came of them, what the Brain decided, what woke it, what was said to it and what it said. The last
+    // few hundred lines are kept, in memory alone. API keys never show in it. See docs/mindserver-page.md.
+    "live_log": true,
+    // Pause before each tool call: the bot's models wait for you to look at each call on the MindServer page, where you
+    // run it, skip it, change it, or tell the bot something instead. Reflexes go on. It is a switch on the bot's card;
+    // this is how it starts. Calls wait only while the page is open. See docs/mindserver-page.md.
+    "pause_before_tools": false,
+
     // Training traces: every model request and reply, and what happened in the game around them, recorded under
     // training/<name>/ so that a run of the bot can later teach or score a model. Nothing is sent anywhere,
     // and API keys are never written; chat and names are recorded as they were. See docs/training-traces.md.
@@ -113,6 +132,8 @@ const settings = {
 
     // Shared usage limits across model roles and decisions. null means no limit.
     // Daily/hourly usage survives restart; session usage resets. In-flight requests can cross a cap.
+    // The bot says once when 80% of a limit is used, when one is reached and when it can go on, and then takes up the
+    // work the limit cut short.
     // If a configured limit cannot be measured, further requests pause rather than assuming zero usage.
     "usage_budget": {
         "usd_per_session": null,
@@ -128,7 +149,8 @@ const settings = {
     // Claude reads the part of a request that repeats (tools, instructions, the conversation so far) from
     // its prompt cache, at a tenth of the input price or less. "5m" keeps a cached start 5 minutes from its
     // last use, "1h" an hour (twice the price to write, for a bot spoken to with long pauses), "off" sends no
-    // cache markers. Other providers cache a repeated start by themselves. See docs/prompt-caching.md.
+    // cache markers. It goes for Claude through OpenRouter too. Other providers cache a repeated start by themselves.
+    // See docs/prompt-caching.md.
     "prompt_caching": "5m",
 
     // Bounds for one native conversation/task loop, preventing endless attempts.
@@ -207,6 +229,29 @@ const settings = {
     // nothing, or any. Every walk of the trip plans that way. Works with fair play on or off; false leaves the
     // commands out. See docs/trips.md.
     "trips": true,
+    // Owner's notes: what you write in .md files under bots/notes/ is part of what the bot goes by, such as a server's
+    // rules and commands, or what belongs to whom. bots/notes/<server>/ is for one server alone, bots/<name>/notes/ for one
+    // bot. Changes are read while the bot runs. false leaves them out. See docs/brain.md.
+    "owner_notes": true,
+    // Goal keeping (Brain mode): the Brain can plan a goal in steps, note what it learned, and set a goal aside until
+    // something comes (a player, an item, day, night, some minutes). A goal whose items are in the bag is closed without asking
+    // a model. false leaves goals as Mindcraft-CE has them. See docs/brain.md.
+    "goal_keeping": true,
+    // Look-ups for the Brain (Brain mode): it can ask what the bot remembers, its places, chests and recipes before it hands
+    // out a job, instead of sending the Task to find out. false leaves it with its supervision tools. See docs/brain.md.
+    "brain_lookups": true,
+    // How things stand: with each request on native tools the model is told what is worth acting on, in a line each: a bag
+    // nearly full, little food, night about to fall, tools about to break, how far home is. Nothing when nothing is.
+    // false leaves it out. See docs/brain.md.
+    "situation": true,
+    // What to do about a death. Once the bot is back, it works out what it lost and where, and tells the model whether to go
+    // back for it: not when the drops would be gone before it got there, when a mob killed it there and it is night, or when
+    // it died there twice. It also remembers the bed it comes back at. No model calls of its own. See docs/nights-and-deaths.md.
+    "death_recovery": true,
+    // Getting through the night. !shelter shuts the bot in until morning (a pocket in a hillside, a pit with a lid, or walls), and
+    // !goToBed also uses a bed it carries. At nightfall in the open the model is told once, and when it decides nothing, or the
+    // bot comes back from a death at night with nothing, the bot sleeps or shelters by itself. See docs/nights-and-deaths.md.
+    "nights": true,
     // Corridors: a walk to somewhere far off is planned twice, as a person crosses country, with fair play on or off.
     // A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it
     // a short leg at a time, going round what failed. It stops and hands the trip back, saying why, when the
@@ -217,6 +262,13 @@ const settings = {
     // skyline seen from far off) or "hand_back": false (walk on whatever changes). See docs/corridors.md.
     "corridors": true,
     "corridors_custom": {},
+    // Bag changes: under an action's result the model reads what that action changed in the bag, as in
+    // [Bag: +3 raw_iron, -1 coal], or that nothing did. false leaves the line out. See docs/tool-results.md.
+    "bag_changes": true,
+    // Failure log: counts what the bot fails at (the tool, why, and the item or block), and which failures ended a job, in
+    // bots/<name>/failures.json, for you to read: `npm run failures`. No model is told of it or asked. false keeps no
+    // count. See docs/failure-log.md.
+    "failure_log": true,
     // Good-neighbor rules: protect_builds keeps the bot from breaking what other players built; protected_areas
     // lists places where it breaks nothing, each { name, min, max } or { name, x, z, radius }; players mark more
     // in the game by typing !protectArea <name> <radius>, and routes go round them when that is short. protect_players

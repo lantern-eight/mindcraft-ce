@@ -18,6 +18,7 @@
 // what memory does when nobody answers.
 import { routeMemory } from './route_memory.js';
 import { MemoryColumns } from './map_feed.js';
+import { fromAbove } from './from_above.js';
 import { ask, defineModule, runAlone } from '../framework/index.js';
 import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { BLOCK_OWNER, GIVEN_UP, PLACEMENT_KIND, WAY_PRICE, WORLD_MEMORY } from './points.js';
@@ -31,6 +32,7 @@ import { MAP_SOURCE } from '../topography/points.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
 import { COMMANDS } from '../commands/points.js';
+import { PAGE_REQUESTS } from '../page/points.js';
 import * as skills from '../library/skills.js';
 import pf from 'mineflayer-pathfinder';
 import { takeWaypoints } from './waypoints.js';
@@ -259,6 +261,15 @@ function setup(ctx) {
     ctx.provide(ROUTE_MEMORY, routeMemory(() => handle[STORE]));
     // What Cartography's map is fed where the server's own chunks may not be sent: what the bot has seen.
     ctx.provide(MAP_SOURCE, new MemoryColumns({ getMemory: () => handle[STORE] }));
+
+    // What it remembers round the bot, drawn on the MindServer page while its map is open there.
+    ctx.register(PAGE_REQUESTS, { name: 'memory_map', async answer(_agent, { radius, cut = false } = {}) {
+        const memory = handle[STORE], here = bot.entity?.position;
+        if (!memory || !here) throw new Error('The bot is not in the world yet.');
+        const picture = await fromAbove(memory, here, { radius: Number(radius), top: cut === true ? Math.floor(here.y) + 1 : null,
+            minY: bot.game?.minY, height: bot.game?.height });
+        return { ...picture, bot: { x: here.x, y: here.y, z: here.z, yaw: bot.entity.yaw ?? 0 }, dimension: bot.game?.dimension ?? null };
+    } });
 
     agent.worldMemory = handle;
     ctx.own(() => { if (agent.worldMemory === handle) delete agent.worldMemory; });

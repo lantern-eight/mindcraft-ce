@@ -16,7 +16,7 @@
 // On both editions the window offers the same calls (`putInput`, `putFuel`, `takeInput`, `takeFuel`,
 // `takeOutput`): on Bedrock the library makes them item stack requests, so nothing here depends on the
 // edition.
-import { cleanName } from './recipes.js';
+import { cleanName } from '../library/furnace_recipes.js';
 
 const SLOT = Object.freeze({ input: 0, fuel: 1, output: 2 });
 const TAKE = Object.freeze({ input: 'takeInput', fuel: 'takeFuel', output: 'takeOutput' });

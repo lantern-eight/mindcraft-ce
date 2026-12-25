@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: CC0-1.0
+// Whether the bot should go back for what it dropped when it died: plain code over what the bot itself knows.
+//
+// Drops lie where the bot died for five minutes, and then they are gone. Going back is worth it only when they are
+// there to get and the way back doesn't cost the bot its next life too. In this order it is not:
+//   - when nothing was dropped (an empty bag, or a world that keeps it);
+//   - when the bot died again before it had got back to them: two lives are enough;
+//   - when they lie in another dimension;
+//   - when they would be gone before it could be there with half a minute to spare;
+//   - at night, when a mob killed it there, or when it has nothing in its hands to fight with, whatever killed it;
+//   - when it died near there not long before: the place itself is the danger.
+export const DESPAWN_MS = 300_000;
+export const SPARE_MS = 30_000;
+/** Blocks a second on the way: slower than a walk, since the way is longer than the straight line it is measured by. */
+export const PACE = 3;
+export const SAME_PLACE = 16;
+export const REPEAT_MS = 600_000;
+
+const apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const cell = p => `${Math.floor(p.x)}, ${Math.floor(p.y)}, ${Math.floor(p.z)}`;
+const count = lost => Object.values(lost).reduce((sum, n) => sum + n, 0);
+
+/** Time in words, for the model: "2 min 40 s". */
+export function inWords(ms) {
+    const seconds = Math.max(0, Math.round(ms / 1000));
+    return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min${seconds % 60 ? ` ${seconds % 60} s` : ''}`;
+}
+
+/**
+ * What a death took: what was in the bag before it and isn't after.
+ * @param {Record<string, number>} before - items by name
+ * @param {Record<string, number>} after
+ * @returns {Record<string, number>}
+ */
+export function lostItems(before, after) {
+    const lost = {};
+    for (const [name, had] of Object.entries(before)) if (had > (after[name] ?? 0)) lost[name] = had - (after[name] ?? 0);
+    return lost;
+}
+
+/**
+ * @typedef {object} Death
+ * @property {number} at - when, in milliseconds
+ * @property {{x: number, y: number, z: number}} spot
+ * @property {string} dimension
+ * @property {string|null} mob - the mob that had a hand in it, in words ("zombie"), or null
+ * @property {Record<string, number>} lost - what it dropped, by name
+ */
+
+/**
+ * @param {object} options
+ * @param {Death} options.death - the death to go back for
+ * @param {Death[]} [options.others] - the bot's other deaths, before it and after
+ * @param {boolean} [options.diedGoingBack] - whether the bot was told to go back for drops and died before it got there
+ * @param {number} options.now
+ * @param {{x: number, y: number, z: number}} options.here - where the bot is
+ * @param {string} options.dimension - and in which dimension
+ * @param {boolean} options.night
+ * @param {boolean} options.emptyHanded - whether it holds nothing to fight with
+ * @returns {{go: boolean, why: string, leftMs: number, blocks: number}} `why` as a sentence for whoever decides
+ */
+export function decide({ death, others = [], diedGoingBack = false, now, here, dimension, night, emptyHanded }) {
+    const leftMs = death.at + DESPAWN_MS - now, blocks = Math.round(apart(here, death.spot));
+    const no = why => ({ go: false, why, leftMs, blocks });
+    if (!count(death.lost)) return no('nothing was dropped: your bag was empty, or this world keeps what you carry.');
+    if (diedGoingBack) return no('you had been told to go back for it and died before you got there. Let it go.');
+    if (death.dimension !== dimension) return no(`it lies in another dimension (${death.dimension}), and you are in ${dimension}.`);
+    const wayMs = blocks / PACE * 1000;
+    if (leftMs <= 0) return no('it has been gone for a while: what is dropped lies there for 5 minutes.');
+    if (wayMs + SPARE_MS > leftMs) return no(`it is ${blocks} blocks away and will be gone in ${inWords(leftMs)}, before you could be there.`);
+    if (night && death.mob) return no(`it is night, and the ${death.mob} that killed you is still there.`);
+    if (night && emptyHanded) return no('it is night, and you have nothing in your hands to fight with.');
+    const again = others.find(other => other !== death && other.dimension === death.dimension
+        && Math.abs(other.at - death.at) <= REPEAT_MS && apart(other.spot, death.spot) <= SAME_PLACE);
+    if (again) return no('you have died there twice within 10 minutes: the place is not safe.');
+    return { go: true, why: `it is ${blocks} blocks away, and lies there for ${inWords(leftMs)} more.`, leftMs, blocks };
+}
+
+// What a list of lost items names, the rest counted: a full bag is thirty kinds of things.
+const NAMED = 12;
+const WORTH = [/netherite/, /diamond/, /totem|elytra|trident|enchanted/, /iron|gold/, /_(pickaxe|sword|axe|helmet|chestplate|leggings|boots)$|bow$|shield/, /bed$|bucket/];
+const worth = name => { const at = WORTH.findIndex(rule => rule.test(name)); return at < 0 ? WORTH.length : at; };
+
+/** Lost items in words, the ones hardest to get again first. */
+export function itemsInWords(lost) {
+    const sorted = Object.entries(lost).sort(([a, n], [b, m]) => worth(a) - worth(b) || m - n);
+    const named = sorted.slice(0, NAMED).map(([name, n]) => `${n} ${name}`);
+    const rest = sorted.length - named.length;
+    return named.join(', ') + (rest > 0 ? ` and ${rest} more kinds of things` : '');
+}
+
+/**
+ * What the Brain is told about a run of deaths.
+ * @param {Death} death - the one that took the most
+ * @param {{go: boolean, why: string}} answer - from `decide`
+ * @param {object} [options]
+ * @param {{bed: object, at: object}|null} [options.missedBed] - the bed the bot should have come back at and didn't,
+ *   and where it did
+ * @param {string} [options.now] - how the bot stands now, in words
+ * @returns {string}
+ */
+export function advice(death, { go, why }, { missedBed = null, now = '' } = {}) {
+    const dropped = count(death.lost) > 0;
+    return [
+        dropped ? `What you lost: ${itemsInWords(death.lost)}. It was dropped at ${cell(death.spot)} (${death.dimension}).` : null,
+        go ? `Go back for it now, before anything else: ${why}` : dropped ? `Do not go back for it: ${why}` : `There is nothing to go back for: ${why}`,
+        missedBed ? `You did not come back at your bed at ${cell(missedBed.bed)}, but at ${cell(missedBed.at)}: the bed is gone, or something is in the way there. `
+            + 'You come back here each time now, until you sleep in a bed again.' : null,
+        now || null,
+    ].filter(Boolean).join('\n');
+}

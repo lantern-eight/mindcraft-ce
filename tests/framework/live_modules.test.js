@@ -3,6 +3,7 @@
 // the agent as a start with those settings would.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { MODULES } from '../../src/agent/modules.js';
 import { defineModule, kernelOf } from '../../src/agent/framework/index.js';
 import { moduleListing, wholeModuleAgent } from '../helpers/whole_module_agent.js';
@@ -23,8 +24,9 @@ const LIST = MODULES.map(module => (STAND_INS[module.name]
 
 // What a module reads as it is set up and hears of again when it changes (the keys a trace must never hold).
 const HEARD_OF = { training: ['decisions'] };
-// What a world is named by, which a running bot does not change.
-const OF_THE_WORLD = ['world_id', 'host', 'port', 'minecraft_edition', 'minecraft_version', 'task'];
+// What a running bot does not change: what waits for a restart or is read at a start, and the task it is given.
+const spec = JSON.parse(readFileSync(new URL('../../src/mindcraft/public/settings_spec.json', import.meta.url), 'utf8'));
+const STAYS = [...Object.keys(spec).filter(key => key !== 'profile' && spec[key].applies !== 'live'), 'task'];
 
 test('a module names every setting it reads as it is set up, and follows every module whose answer it asks for then', () => {
     const missing = [];
@@ -34,7 +36,7 @@ test('a module names every setting it reads as it is set up, and follows every m
     // Reading them all at once (a copy of the settings under the profile's) names none, and passes here: the test of what
     // a change leaves behind is the one that finds a setting missing then.
     const watched = (config, module) => new Proxy(config, { get(target, key) {
-        if (typeof key === 'string' && settingUp === module.name && !copying && !OF_THE_WORLD.includes(key) && !module.settings?.includes(key) && !HEARD_OF[module.name]?.includes(key)) missing.push(`${module.name} reads ${key}`);
+        if (typeof key === 'string' && settingUp === module.name && !copying && !STAYS.includes(key) && !module.settings?.includes(key) && !HEARD_OF[module.name]?.includes(key)) missing.push(`${module.name} reads ${key}`);
         return target[key];
     }, ownKeys(target) { copying = true; queueMicrotask(() => { copying = false; }); return Reflect.ownKeys(target); } });
     let copying = false;
@@ -70,7 +72,8 @@ test('a module names every setting it reads as it is set up, and follows every m
 const NEIGHBOR = { protect_builds: true, protect_chests: true, protect_animals: true, protect_players: true, close_gates: true, protected_areas: [] };
 /** Changes of settings, each from the settings before it: a name for each, and what it sets. */
 const CHANGES = [
-    ...['farming', 'chest_sorting', 'store_and_fetch', 'smelting', 'explore', 'trips', 'tool_care', 'stuck_recovery', 'threat_reflexes', 'world_memory', 'corridors']
+    ...['farming', 'chest_sorting', 'store_and_fetch', 'smelting', 'explore', 'trips', 'tool_care', 'stuck_recovery', 'threat_reflexes', 'world_memory', 'corridors',
+        'owner_notes', 'goal_keeping', 'brain_lookups', 'situation', 'bag_changes', 'failure_log', 'short_tool_list', 'death_recovery', 'nights', 'live_log']
         .flatMap(key => [[`${key} off`, { [key]: false }], [`${key} on`, { [key]: true }]]),
     ['one good-neighbor rule off', { good_neighbor: { ...NEIGHBOR, protect_chests: false, protect_players: false } }],
     ['every good-neighbor rule off', { good_neighbor: { protect_builds: false, protect_chests: false, protect_animals: false, protect_players: false, close_gates: false } }],

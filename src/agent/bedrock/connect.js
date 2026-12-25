@@ -18,7 +18,7 @@ import { plugin as collectblock } from 'mineflayer-collectblock';
 import armorManager from 'mineflayer-armor-manager';
 import { guardBotActions } from '../action_context.js';
 import { javaShapes, keepOpensHeard, recipesLikeGameData } from './java_shapes.js';
-import { bedrockEater } from './eating.js';
+import { bedrockEater, oneMealAtATime } from './eating.js';
 import { itemTagsFor } from './item_tags.js';
 import { placeClearWith } from '../library/place_clear.js';
 import './edition.js'; // fair play, world memory and chest sorting read Bedrock's game data through it
@@ -282,6 +282,7 @@ export function initBedrockBot(username, settings, useGameData, { createBot = cr
     // after its look before the click goes out: about three game ticks. It turns to the face clicked first, as
     // before: Java's click at the crosshair, with no turn, hasn't been tried on the Bedrock adapter's placing.
     bot.loadPlugin(placeClearWith({ clickLagTicks: 3, clickAtCrosshair: false }));
+    bot.loadPlugin(oneMealAtATime); // before anything eats: the eater, the skills and the model all go through it
     bot.autoEat = bedrockEater(bot);
 
     bot.once('spawn', () => {

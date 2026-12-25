@@ -34,6 +34,7 @@ import { registerEdition } from '../edition/index.js';
 import { javaEdition as java, composterLevel, isShelfBlock, shelfClickAt, shelfSlots } from '../edition/java.js';
 import { moveStack } from './window_moves.js';
 import { bedrockNamesFor } from './names.js';
+import { fitsTag } from './item_tags.js';
 import { drawnStatesFor } from './drawn_state.js';
 import { javaProp, javaProps } from './builder_props.js';
 import { foodValues } from './eating.js';
@@ -1181,6 +1182,30 @@ export const bedrockEdition = Object.freeze({
         if (!registry) return {};
         if (!FOODS.has(registry)) FOODS.set(registry, foodValues(registry.itemsByName));
         return FOODS.get(registry);
+    },
+
+    /**
+     * The crafting recipes that take an item (java.js says what each holds). A Bedrock server sends its recipes when
+     * the bot joins, and the adapter keeps them (`bot.craftingRecipes`). Some name a kind of thing by a tag, which
+     * is said as "any planks".
+     */
+    recipesTaking(bot, itemName) {
+        const nameOf = (item = {}) => bot.registry?.items?.[item.type ?? item.id]?.name ?? item.name;
+        const taking = [];
+        for (const recipe of bot?.craftingRecipes ?? []) {
+            let needs = 0;
+            const others = new Map();
+            for (const { tag, name, count = 1 } of recipe.ingredients ?? []) {
+                if (tag ? fitsTag(bot.registry, tag)(itemName) : name === itemName) needs += count;
+                else {
+                    const words = tag ? `any ${tag.replace(/^minecraft:/, '')}` : name;
+                    others.set(words, (others.get(words) ?? 0) + count);
+                }
+            }
+            const makes = nameOf(recipe.result);
+            if (needs && makes) taking.push({ makes, count: recipe.result.count ?? 1, needs, others: [...others].map(([name, count]) => ({ name, count })) });
+        }
+        return taking;
     },
 
     moveStack,

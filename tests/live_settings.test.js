@@ -96,6 +96,28 @@ test('models and prompts change on the prompter in use, with its running state a
     end();
 });
 
+test('a limit that was reached holds the bot back no longer once it is raised, whatever else it was told', async () => {
+    const { agent, change, end } = await playing({ usage_budget: { usd_per_session: 1 } });
+    const { usage } = agent.prompter;
+    usage.record({ usage: { cost: 1, prompt_tokens: 10 } });
+    assert.equal(usage.available(), false);
+    await change({ max_messages: 40 });
+    assert.equal(usage.available(), false);
+    await change({ usage_budget: { usd_per_session: 2, usd_per_day: null, tokens_per_hour: null } });
+    assert.equal(usage.available(), true);
+    end();
+});
+
+test('replies without a price stop a limit in USD no longer once the prices are set', async () => {
+    const { agent, change, end } = await playing({ usage_budget: { usd_per_session: 1 } });
+    const { usage } = agent.prompter;
+    usage.record({ usage: { prompt_tokens: 10 } });
+    assert.equal(usage.available(), false);
+    await change({ model_pricing: { input_per_million: 1, output_per_million: 1 } });
+    assert.equal(usage.available(), true);
+    end();
+});
+
 test('a prompt or an override taken out of the profile gives way to what stands behind it', async () => {
     const { agent, change, end } = await playing({}, { conversing: 'Mine.', use_rp_agent: false });
     await change({}, { conversing: undefined, use_rp_agent: undefined });

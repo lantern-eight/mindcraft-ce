@@ -20,7 +20,7 @@ test('only what the bot connects as, who drives it and its own modules\' code ne
     const at = when => Object.keys(spec).filter(key => spec[key].applies === when).sort();
     assert.deepEqual(at('restart'), ['auth', 'extra_modules', 'host', 'minecraft_edition', 'minecraft_version', 'port',
         'use_brain_agent', 'use_function_calling', 'world_id']);
-    assert.deepEqual(at('start'), ['init_message', 'load_memory', 'spawn_timeout']);
+    assert.deepEqual(at('start'), ['init_message', 'load_memory', 'pause_before_tools', 'spawn_timeout']);
     assert.deepEqual(at('app'), ['auto_open_ui', 'mindserver_port', 'profiles']);
 });
 

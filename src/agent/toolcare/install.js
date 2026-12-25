@@ -16,6 +16,7 @@ export const toolCare = defineModule({
     // Only an outright `true` turns it on, so settings that leave the key out get stock behavior.
     enabled: config => config.tool_care === true,
     settings: ['tool_care'],
+    shares: ['choose.js'],
     setup,
 });
 

@@ -10,11 +10,12 @@
 // A bigger box, up to 32 blocks a side, is how a player takes down a whole build the bot made for them: it lets
 // go only of the blocks the bot built for that player (protect.js), and leaves everything else in it as it was.
 //
-// Only a player can grant, by typing it in chat themselves: `!allowBreak x y z`, or two corners for a box.
+// Only a player can grant, by typing it in chat themselves (or whoever runs the bot, on the MindServer page):
+// `!allowBreak x y z`, or two corners for a box.
 // It is read here, from the player's own message, before any model sees it, and it is not a command the
 // model has. So the model can never let the bot break someone's build on its own say-so, whatever a player
 // asks it. (The shape is nengoxx's grant, one cell at a time, and luv2crawl's `allow_dig_once`.)
-import { listenToPlayers } from './player_words.js';
+import { listenToPlayers, WHO_ARE_YOU } from './player_words.js';
 
 const TTL_MS = 10 * 60 * 1000;
 const MAX_CELLS = 64;      // a box of any protected blocks
@@ -147,10 +148,11 @@ export function createGrants({ now = Date.now, ttlMs = TTL_MS } = {}) {
  *   memory is on). Without that a big box would free nothing, so it is turned down, said plainly
  */
 export function takeGrants(ctx, { grants, origin, say = text => ctx.agent.openChat?.(text), ownersKnown = () => true }) {
-    listenToPlayers(ctx, { origin, take(source, message) {
+    listenToPlayers(ctx, { origin, take(source, message, { nameless }) {
         const asked = parseGrant(message);
         if (!asked) return false;
         if (asked.error) say(asked.error);
+        else if (asked.ownOnly && nameless) say(`A box over ${MAX_CELLS} blocks covers only what I built for you, and ${WHO_ARE_YOU}`);
         else if (asked.ownOnly && !ownersKnown()) say(`I can't tell what I built for whom without my world memory, so a box over ${MAX_CELLS} blocks would let go of nothing: give a smaller box.`);
         else {
             grants.grant(asked, source);
@@ -158,7 +160,9 @@ export function takeGrants(ctx, { grants, origin, say = text => ctx.agent.openCh
             const where = count === 1 ? `the block at ${min.x}, ${min.y}, ${min.z}`
                 : asked.ownOnly ? `what I built for you from ${min.x}, ${min.y}, ${min.z} to ${max.x}, ${max.y}, ${max.z}`
                 : `the ${count} blocks from ${min.x}, ${min.y}, ${min.z} to ${max.x}, ${max.y}, ${max.z}`;
-            say(`Okay, ${source}: I may break ${where}, once each, in the next 10 minutes.`);
+            // A block built for a player opens to that player's grant alone (protect.js), so one with no name can't let go of it.
+            say(`Okay${nameless ? '' : `, ${source}`}: I may break ${where}, once each, in the next 10 minutes.`
+                + (nameless ? ` What I built for a player only they can let go: if one of these is yours, ${WHO_ARE_YOU}` : ''));
         }
         return true;
     } });

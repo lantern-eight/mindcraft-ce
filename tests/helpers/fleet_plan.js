@@ -395,3 +395,13 @@ export function readUnit(code, out) {
     const failed = [...out.matchAll(/^\s*(?:not ok \d+ - |✖ )(.+)$/gm)].map(([, test]) => test.replace(/ \([\d.]+ms\)$/, '')).filter(test => test !== 'failing tests:');
     return { passed: code === 0 && fail === '0', counts: pass === undefined ? '' : `${pass} passed, ${fail} failed`, failed: [...new Set(failed)] };
 }
+
+// What ssh says when it never got through to a machine.
+const NOT_REACHED = /^ssh: (?:connect to host|Could not resolve hostname)|kex_exchange_identification|banner exchange/m;
+
+/**
+ * Whether a run never began because its machine couldn't be reached, so that it can go to another. ssh ends with 255
+ * then, and mostly says why; when it doesn't, only a run that ended within its first minute is taken for one.
+ * @param {{code: number|null, out: string, ms: number}} run - how it ended, what came back, and how long it took
+ */
+export const neverBegan = ({ code, out, ms }) => code === 255 && !/^exit \d/m.test(out) && (NOT_REACHED.test(out) || ms < 60000);

@@ -3,7 +3,7 @@
 // (fleet.js, --slow): what a bot has on a home computer that is full of other things, without filling the machine.
 //
 // It is the company on the core that brings such bugs out, not the one core. A Bedrock scene that failed 7 times
-// in 14 with two machines kept wholly busy passed 11 of 11 with a core to itself, and failed 9 of 9 with two busy
+// in 14 on machines kept wholly busy passed 11 of 11 with a core to itself, and failed 9 of 9 with two busy
 // programs or more on that core, on a machine with the rest of its cores idle.
 //
 // Linux only (WSL too): it takes `taskset` and `lscpu`, and macOS has no way to hold a program to a core.

@@ -45,7 +45,6 @@
     "night": false,
     "reflexes": true,
     "trips_per_route": 2,
-    "machines": 5,
     "editions": {
       "java": {
         "all": {

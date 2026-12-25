@@ -55,6 +55,27 @@ export function foodValues(itemsByName) {
 }
 
 /**
+ * Has the bot take one meal at a time and let go of the use button after each, as a player does, whoever starts it: the
+ * eater, a skill that eats to heal, the model. A Bedrock server takes a button still held as the start of the next meal,
+ * and feeds the player the rest of the stack, one every two seconds, for as long as there is room for it. Two meals begun
+ * together leave the button held for good. A plugin, loaded once the bot has its methods.
+ */
+export function oneMealAtATime(bot) {
+    const consume = bot.consume;
+    if (typeof consume !== 'function') return;
+    let last = Promise.resolve();
+    bot.consume = (...args) => {
+        const meal = last.then(async () => {
+            const eaten = await consume.apply(bot, args);
+            bot.deactivateItem?.();
+            return eaten;
+        });
+        last = meal.catch(() => {});
+        return meal;
+    };
+}
+
+/**
  * The thing the agent finds at `bot.autoEat` on Bedrock. Nothing happens until `enableAuto()` is called.
  *
  * `log`, `now`, `slowMealMs` and `noLookMs` are only parameters so that a test can watch what it says, and when.
@@ -101,7 +122,10 @@ export function bedrockEater(bot, { log = console.log, now = Date.now, slowMealM
             .sort((a, b) => worth(b) - worth(a))[0] ?? null;
     }
 
-    async function eat(food) {
+    // Handed the food, or `{ food }` as the Java plugin is, or nothing to eat, which is no meal.
+    async function eat(meal) {
+        const food = meal?.food ?? meal;
+        if (!food?.name) return false;
         eating = true;
         mealStartedAt = now();
         const held = bot.heldItem;
@@ -168,6 +192,8 @@ export function bedrockEater(bot, { log = console.log, now = Date.now, slowMealM
             notEating('food', banned.length
                 ? `it holds only food it won't eat (${[...new Set(banned.map(item => item.name))].join(', ')}).`
                 : 'it holds nothing to eat.');
+            // Asked all the same, as the Java plugin does: whoever stands in the call may know of a meal in what is banned.
+            if (banned.length) await eater.eat(null);
             return;
         }
         // Through the object handed out, as the Java plugin calls its own `eat`: whatever wraps that one

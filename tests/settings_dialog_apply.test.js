@@ -26,7 +26,7 @@ function dialog({ changed = [], running = true, waiting = [], profile = {} } = {
         readForm: () => ({ host: 'there' }), readProfileForm: () => ({ name: 'andy', modes: { hunting: true }, ...profile }),
         socket: { emit: (...args) => sent.push(args) },
         onSettingsInput() {}, refused: [], showRefusal: (...args) => scope.refused.push(args),
-        waits: [], setTimeout: fn => scope.waits.push(fn), clearTimeout() {},
+        asked: 0, askSetup() { scope.asked++; }, waits: [], setTimeout: fn => scope.waits.push(fn), clearTimeout() {},
     };
     pageFunctions(html, ['settingsAgentOffline', 'drawApply', 'applySettings'], scope);
     scope.drawApply();
@@ -79,6 +79,7 @@ test('while a change waits for what the bot is doing, the dialog says so', () =>
     assert.match(page.els.settingsStatus.textContent, /finish what it is doing/);
     page.sent[0].at(-1)({ success: true });
     assert.equal(page.settingsDialog.open, false);
+    assert.equal(page.asked, 1, 'what still has to be set up is looked at again');
 });
 
 test('an answer that comes after the dialog went on to another agent does not touch it', () => {

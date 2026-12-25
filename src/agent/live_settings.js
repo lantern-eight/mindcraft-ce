@@ -126,6 +126,7 @@ export class LiveSettings {
             const takeBack = this._change(next, fresh, touches(['modes']));
             this._renewModules(modules, takeBack, touches(['base_profile', 'modes']));
             for (const { update } of updates) update?.(agent);
+            if (fresh) agent.prompter.usage.leaveUnpriced();
             this.given = structuredClone(next.profile);
         };
         if (modules.length) await agent.actions.betweenActions(takeUp);

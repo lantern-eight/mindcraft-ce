@@ -172,6 +172,27 @@ test('a block built for a player is let go only by that player; the bot\'s own b
     assert.equal(refusal(2, 1, 0), null, 'Steve may');
 });
 
+test('another module\'s say hears whose a block of the bot\'s own is, and frees only what no area protects', () => {
+    const world = fixtureWorld();
+    world.fill('stone', [-8, 0, -8], [8, 0, 8]);
+    for (const x of [2, 3, 4, 5]) world.set('dirt', x, 1, 0);
+    const tags = new Map([['2,1,0', 'kept'], ['3,1,0', 'kept'], ['4,1,0', 'kept']]);
+    const owners = new Map([['3,1,0', 'Steve']]);
+    // Without world memory, whom a block of this session was built for is kept with it.
+    const session = new Map([['5,1,0', { kind: 'kept', owner: 'Alex' }]]);
+    const area = compileArea({ name: 'Garden', min: { x: 4, y: 0, z: 0 }, max: { x: 4, y: 4, z: 0 } });
+    const { protector, refusal } = protectorFor(world, { tags, owners, session, areas: [area] });
+    const asked = [];
+    const take = protector.permit(cell => { asked.push([cell.x, cell.own, cell.owner]); return cell.own === 'kept' && !cell.owner ? { ok: true } : null; });
+    assert.equal(refusal(2, 1, 0), null, 'its own, built on its own idea');
+    assert.equal(refusal(3, 1, 0)?.owner, 'Steve');
+    assert.equal(refusal(4, 1, 0)?.why, 'area');
+    assert.equal(refusal(5, 1, 0)?.owner, 'Alex');
+    assert.deepEqual(asked, [[2, 'kept', null], [3, 'kept', 'Steve'], [5, 'kept', 'Alex']]);
+    take();
+    assert.equal(refusal(2, 1, 0)?.why, 'kept');
+});
+
 test('logs the bot built to keep are no tree; its own block beside a tree doesn\'t make the tree a cabin', () => {
     const world = fixtureWorld();
     world.fill('stone', [-8, -1, -8], [8, -1, 8]);
