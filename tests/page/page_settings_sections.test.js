@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pageFunctions, pageText } from '../helpers/page_script.js';
+import { visionSettings } from '../../src/agent/vision/vision_settings.js';
 
 const spec = JSON.parse(readFileSync(new URL('../../src/mindcraft/public/settings_spec.json', import.meta.url), 'utf8'));
 const defaults = () => structuredClone(Object.fromEntries(Object.entries(spec).map(([key, cfg]) => [key, cfg.default])));
@@ -47,7 +48,8 @@ test('a section has one kind of switch, and its settings change without a restar
 test('what a setting needs is a setting, with a value it can have', () => {
     const { SETTING_NEEDS, SETTING_SECTIONS, PROFILE_DECIDES } = sections();
     const needs = [...Object.values(SETTING_NEEDS).flat(), ...SETTING_SECTIONS.filter(({ parent }) => parent).map(({ parent, value }) => ({ key: parent, is: value }))];
-    for (const { key, is, not } of needs) {
+    for (const { key, is, not, met, why } of needs) {
+        if (met) { assert.ok(spec[key] && why, key); continue; }
         const value = is ?? not;
         assert.ok(spec[key]?.options ? spec[key].options.includes(value) : spec[key]?.type === 'boolean' && value === true, key);
     }
@@ -71,8 +73,36 @@ test('a setting that does nothing says what it needs, while it is on', () => {
     assert.equal(idle('fair_play_custom', { fair_play_custom: { ores_through_walls: true } }), 'Does nothing unless fair_play is custom');
     assert.equal(idle('fair_play_custom', { fair_play: 'custom', fair_play_custom: { ores_through_walls: true } }), '');
     assert.equal(idle('native_vision', { native_vision: true, allow_vision: true }), 'Does nothing while fair_play is strict');
+    assert.equal(idle('vision_image_width', { vision_image_width: 400 }), 'Does nothing while native_vision is off');
+    assert.equal(idle('vision_image_width', { vision_image_width: 400, native_vision: true }), '');
+    for (const key of ['topography_far_line', 'topography_max_chars', 'topography_render_chunks', 'topography_perception_materials', 'topography_perception_timeout_ms']) {
+        const map = { cartography_enabled: true, [key]: spec[key].type === 'boolean' ? true : 7 };
+        assert.equal(idle(key, { ...map, topography_perception: false }, {}, 'map'), 'Does nothing while topography_perception is off', key);
+        assert.equal(idle(key, map, {}, 'map'), '', key);
+        assert.equal(idle(key, { ...map, topography_perception: false }, { topography_perception: true }, 'map'), '', key);
+    }
     assert.equal(idle('people', { agent_mode: 'helper' }, {}, 'companion'), 'Does nothing unless agent_mode is companion');
     assert.match(idle('use_brain_agent', { use_brain_agent: true, use_function_calling: false }), /can't start/);
+});
+
+test('the model\'s own camera is there under custom fair play only when that lets the bot see all, as the bot has it', () => {
+    const { settingIdle } = sections();
+    const camera = { native_vision: true, allow_vision: true };
+    const cases = [[{ fair_play: 'off' }], [{ fair_play: 'strict' }], [{ fair_play: 'custom' }], [{ fair_play: 'custom', fair_play_custom: { sight: 'all' } }],
+        [{ fair_play: 'custom', fair_play_custom: { sight: 'rays' } }], [{ fair_play: 'strict', fair_play_custom: { sight: 'all' } }],
+        [{ fair_play: 'custom' }, { fair_play_custom: { sight: 'all' } }], [{ fair_play: 'custom', fair_play_custom: { sight: 'all' } }, { fair_play_custom: {} }],
+        [{ fair_play: 'off', fair_play_custom: { ores_through_walls: true } }]];
+    for (const [given, profile = {}] of cases) {
+        const values = { ...defaults(), ...camera, ...given };
+        assert.equal(settingIdle(values, profile, 'native_vision') === '', visionSettings(profile, values).nativeVision, JSON.stringify([given, profile]));
+    }
+});
+
+test('what a profile says of narration counts for the settings of it', () => {
+    const { settingIdle } = sections();
+    const values = { ...defaults(), tool_narration: 'none', tool_narration_every: 9 };
+    assert.equal(settingIdle(values, {}, 'tool_narration_every'), 'Does nothing unless tool_narration is periodic');
+    assert.equal(settingIdle(values, { tool_narration: 'periodic' }, 'tool_narration_every'), '');
 });
 
 test('where the profile decides, its value is the one that counts', () => {

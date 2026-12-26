@@ -50,7 +50,8 @@ const SETTING_SECTIONS = [
 ];
 
 // What a setting does nothing without: another setting, with the value it has to have (`is`) or must not have (`not`).
-// `why` is said in place of that, where it is worse than nothing. A section's parent goes for all in it, besides these.
+// `met` is for what no one value says: it is handed what gives each setting's value. `why` is said in place of the usual
+// words, where it is worse than nothing or where those don't fit. A section's parent goes for all in it, besides these.
 const SETTING_NEEDS = {
     use_brain_agent: [{ key: 'use_function_calling', is: true, why: 'The bot can\'t start with use_brain_agent on while use_function_calling is off' }],
     fair_play_custom: [{ key: 'fair_play', is: 'custom' }],
@@ -59,17 +60,29 @@ const SETTING_NEEDS = {
     situation: [{ key: 'use_function_calling', is: true }],
     short_tool_list: [{ key: 'use_function_calling', is: true }],
     wishes: [{ key: 'use_brain_agent', is: true }],
-    native_vision: [{ key: 'allow_vision', is: true }, { key: 'fair_play', not: 'strict' }],
+    native_vision: [{ key: 'allow_vision', is: true }, { key: 'fair_play', not: 'strict' },
+        // the camera's rule (src/agent/fairplay/vision_rule.js)
+        { key: 'fair_play_custom', met: valueOf => valueOf('fair_play') !== 'custom' || valueOf('fair_play_custom')?.sight === 'all',
+            why: 'Does nothing under custom fair play unless fair_play_custom has "sight": "all"' }],
     max_context_images: [{ key: 'native_vision', is: true }],
+    vision_image_width: [{ key: 'native_vision', is: true }],
+    vision_image_height: [{ key: 'native_vision', is: true }],
+    vision_image_quality: [{ key: 'native_vision', is: true }],
     max_context_building_inspections: [{ key: 'building_tools', is: true }],
     relevant_docs_count: [{ key: 'allow_insecure_coding', is: true }],
     code_timeout_mins: [{ key: 'allow_insecure_coding', is: true }],
+    topography_far_line: [{ key: 'topography_perception', is: true }],
+    topography_max_chars: [{ key: 'topography_perception', is: true }],
+    topography_render_chunks: [{ key: 'topography_perception', is: true }],
+    topography_perception_materials: [{ key: 'topography_perception', is: true }],
+    topography_perception_timeout_ms: [{ key: 'topography_perception', is: true }],
     tool_narration_every: [{ key: 'tool_narration', is: 'periodic' }],
     tool_narration_max_silence_seconds: [{ key: 'tool_narration', is: 'periodic' }],
 };
 
 // Settings that decide over others here, and that a bot's profile can set too: the profile's value is the one that counts.
-const PROFILE_DECIDES = ['fair_play', 'use_function_calling', 'use_brain_agent', 'agent_mode', 'cartography_enabled', 'native_vision', 'building_tools'];
+const PROFILE_DECIDES = ['fair_play', 'fair_play_custom', 'use_function_calling', 'use_brain_agent', 'agent_mode', 'cartography_enabled',
+    'topography_perception', 'native_vision', 'building_tools', 'tool_narration'];
 
 // ---- what holds, worked out from the values in a form ----
 
@@ -106,6 +119,7 @@ function settingIdle(values, profile, key, section = null) {
     if (settingsSpec[key].type === 'boolean' ? held[key] !== true : !settingChanged(held, key)) return '';
     const needs = [...(section?.parent ? [{ key: section.parent, is: section.value }] : []), ...(SETTING_NEEDS[key] ?? [])];
     const missing = needs.find(need => {
+        if (need.met) return !need.met(name => settingInForce(values, profile, name));
         const value = settingInForce(values, profile, need.key);
         return Object.hasOwn(need, 'not') ? value === need.not : value !== need.is;
     });
