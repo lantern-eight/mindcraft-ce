@@ -2709,10 +2709,19 @@
             onSettingsInput();
             settingsDialog.showModal();
         }
-        byId('discardSettingsBtn').addEventListener('click', () => {
+        // drops what is changed in the form, and calls off a change that was applied and still waits for the bot
+        let waitingChange = null;
+        function discardSettings() {
+            if (waitingChange?.opened === originalSettings) { // not one of another agent, or of an earlier dialog
+                waitingChange.calledOff = true;
+                socket.emit('call-off-agent-settings', waitingChange.name);
+                waitingChange = null;
+                byId('settingsStatus').textContent = '';
+            }
             buildSettingsForm();
             onSettingsInput();
-        });
+        }
+        byId('discardSettingsBtn').addEventListener('click', discardSettings);
         // start: whether one that is not running is started with them. {restart: false} puts a restart off
         function applySettings(start, options = {}) {
             if (!settingsAgent) return;
@@ -2728,12 +2737,19 @@
             status.classList.remove('error');
             byId('applySettingsBtn').disabled = byId('applyOnlyBtn').disabled = true;
             // a feature is switched between two of the bot's actions, so an answer can wait for a long one
-            const slow = setTimeout(() => { status.textContent = `Waiting for ${name} to finish what it is doing…`; }, 1500);
+            const slow = setTimeout(() => { status.textContent = `Waiting for ${name} to finish what it is doing. Discard changes calls it off.`; }, 1500);
+            const change = waitingChange = { name, opened, calledOff: false };
             // closed only once the MindServer has taken the settings. Turned down, the dialog stays as it was, with why.
             // One closed or gone on to another agent meanwhile is left alone, and the card says what went wrong
             socket.emit('set-agent-settings', name, edited, { start, ...options }, (res) => {
                 clearTimeout(slow);
+                if (waitingChange === change) waitingChange = null;
                 if (res?.success) askSetup();
+                if (change.calledOff) {
+                    // too late: the bot had taken it up already, and a dialog still open shows how things are now
+                    if (res?.success && settingsDialog.open && settingsAgent === name) openAgentSettings(name);
+                    return;
+                }
                 if (originalSettings !== opened || settingsDialog.open === false) {
                     if (!res?.success) showRefusal(name, res?.error);
                     return;

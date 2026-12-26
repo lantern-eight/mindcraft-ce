@@ -129,6 +129,9 @@ class MindServerProxy {
             }
         });
 
+        // whoever asked for a change has thought better of it. One that is waiting is then answered as turned down
+        this.socket.on('call-off-settings', () => this.agent?.liveSettings?.callOff());
+
         this.socket.on('send-message', (data) => {
             try {
                 this.agent?.respondFunc(data.from, data.message);

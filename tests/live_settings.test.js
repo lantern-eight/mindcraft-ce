@@ -230,6 +230,37 @@ test('a feature waits for the action under way; what no action depends on does n
     end();
 });
 
+test('a change that waits can be called off, and the next one is taken up as ever', async () => {
+    const { agent, change, end } = await playing();
+    let finish;
+    const action = agent.actions.runAction('action:dig', () => new Promise(resolve => { finish = resolve; }));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const waiting = assert.rejects(change({ farming: false, max_messages: 40 }), /Called off/);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    agent.liveSettings.callOff();
+    await waiting;
+    assert.deepEqual([settings.farming, agent.history.max_messages], [true, 15]);
+    finish();
+    assert.equal((await action).status, 'ok');
+    assert.ok(getCommand('!tendField', agent), 'nothing of it is done when the action ends');
+    await change({ farming: false });
+    assert.equal(getCommand('!tendField', agent), undefined);
+    end();
+});
+
+test('the browser view, which only watches, is switched in the middle of an action', async () => {
+    const { agent, change, end } = await playing();
+    let finish;
+    const action = agent.actions.runAction('action:dig', () => new Promise(resolve => { finish = resolve; }));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    await change({ render_bot_view: true });
+    assert.equal(settings.render_bot_view, true);
+    await change({ render_bot_view: false });
+    finish();
+    assert.equal((await action).status, 'ok');
+    end();
+});
+
 test('an agent that is leaving takes nothing up, and its process leaves the change for the next start', async () => {
     const { agent, change, end } = await playing();
     const killed = [];

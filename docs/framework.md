@@ -41,6 +41,7 @@ export default defineModule({
 | `shares` | No | Files of the module's folder that code outside it may import, besides `index.js` and `points.js` |
 | `settings` | No | The settings (and keys of the profile) the module goes by for as long as it is set up. When one changes while the agent plays, the module is set up afresh: see "Settings That Change" |
 | `follows` | No | The modules whose answer at a slot this one asks for once and keeps. When one of them is set up afresh, so is this one |
+| `onlyWatches` | No | `true` for a module that has no part in anything the bot does, such as the browser view. A change of its settings is taken up in the middle of an action, where another module's waits for the end of it |
 | `setup(ctx)` | Yes | Attaches the module. Runs when the agent starts, and again when a setting the module goes by changes (see "Settings That Change"). What it returns is kept as the module's handle |
 
 The rules:

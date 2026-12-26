@@ -27,7 +27,7 @@ What the page shows of a bot, and the same from a terminal (`node main.js status
 
 ### Changing settings while a bot plays
 
-The gear on a bot's card opens its settings. **Apply** hands a change to the bot as it plays: it stays in the world, and goes on with what it is doing. A feature that is switched on or off, fair play included, waits for the action under way to end, for a minute at most.
+The gear on a bot's card opens its settings. **Apply** hands a change to the bot as it plays: it stays in the world, and goes on with what it is doing. A feature that is switched on or off, fair play included, waits for the action under way to end, for a minute at most. **Discard changes** calls off one that is still waiting.
 
 A few settings need a restart, and are marked with a circling arrow: the server and how the bot joins it (`host`, `port`, `auth`, `minecraft_version`, `minecraft_edition`, `world_id`), what drives it (`use_function_calling`, `use_brain_agent`) and `extra_modules`. When you change one, the button reads **Apply and restart**. **Restart later** takes up the rest now and keeps these for the bot's next restart; its restart button turns amber until then.
 

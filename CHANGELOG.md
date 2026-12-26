@@ -18,6 +18,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 ### Fixed
 
 - **The full view fills the window.** On a bot's own page it left the picture in its narrow column.
+- **The browser view is switched on at once.** It waited for the bot to finish what it was doing, for up to a minute, though
+  it only watches.
+- **Discard changes calls off a change that still waits for the bot.** It put the form back, and the change was made all the same.
 
 ## [3.9.0] - 2026-12-26
 

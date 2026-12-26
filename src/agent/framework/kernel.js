@@ -422,6 +422,9 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
             return records.map(record => record.name).filter(name => reached.has(name));
         },
 
+        /** Whether none of these modules has a part in what the bot does, so that they can be set up afresh at any moment. */
+        onlyWatch: names => names.every(name => records.find(record => record.name === name)?.manifest.onlyWatches),
+
         /**
          * Sets modules up afresh under the settings as they are now, each in its own place in the order: everything
          * they attached is undone, and those that are enabled are set up together, as `load` does. A module that was

@@ -15,6 +15,7 @@ export const browserView = defineModule({
     about: 'A page that shows a person what the bot sees',
     enabled: config => Boolean(config.render_bot_view),
     settings: ['render_bot_view'],
+    onlyWatches: true,
     setup,
 });
 
