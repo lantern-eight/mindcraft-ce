@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.10.1] - 2026-12-26
+
+Bug fixes. Most are in what came with 3.5.0 to 3.9.0: orders and goals, the scorecard, settings changed while a bot
+plays, and the page. Smelting loses nothing any more when something goes wrong at a furnace. Built on Mindcraft-CE's commit
+`3870f98f`, as 3.10.0 is.
+
 ### Fixed
 
 - **A bot in its shelter at night keeps its walls up while it fights what got in.** The fight itself used to take a wall
@@ -4855,7 +4861,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.1...HEAD
+[3.10.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.0...v3.10.1
 [3.10.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.9.0...v3.10.0
 [3.9.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.7.0...v3.8.0
