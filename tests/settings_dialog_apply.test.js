@@ -119,3 +119,13 @@ test('a card\'s restart button says what waits for it', () => {
     assert.equal(button.title, 'Restart');
     assert.equal(button.classList.contains('waiting'), false);
 });
+
+test('an agent with a choice turned off shows it as the empty one, and Apply has nothing to change', () => {
+    const field = { value: 'companion' };
+    const scope = { settingsSpec: { agent_mode: spec.agent_mode }, byId: () => field, originalSettings: { agent_mode: false, profile: {} }, readProfileForm: () => ({}) };
+    const page = pageFunctions(html, ['settingValue', 'readForm', 'changedSettings'], scope);
+    field.value = page.settingValue(scope.originalSettings, 'agent_mode');
+    assert.equal(field.value, '');
+    assert.deepEqual(page.changedSettings(), []);
+    assert.equal(page.settingValue({}, 'agent_mode'), 'companion', 'one that was never given is at its default');
+});

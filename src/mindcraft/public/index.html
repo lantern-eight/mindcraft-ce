@@ -2160,6 +2160,7 @@
             const cfg = settingsSpec[key];
             const value = values?.[key];
             if (cfg?.follows_edition) return value === undefined ? cfg.default ?? null : value;
+            if (value === false && cfg?.options?.includes('')) return ''; // a list's empty choice is what settings.js writes as false
             return value ?? cfg?.default;
         }
 

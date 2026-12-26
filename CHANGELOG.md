@@ -17,6 +17,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   companion's and the map's settings are put away while those are off, and a setting that does nothing without another
   one says so ([how](docs/mindserver-page.md#a-bots-settings)).
 
+### Fixed
+
+- **A bot with `agent_mode: false` stays that way.** Its settings on the MindServer page showed it as a companion, and pressing
+  Apply for anything else made it one.
+
 ## [3.9.0] - 2026-12-26
 
 You can leave a bot playing for hours and see afterwards what happened. It writes down how the run goes, what the time went
