@@ -61,7 +61,7 @@ Stock Mindcraft has two reflexes for hostile mobs, and they handle danger badly:
   for a bot that works at night.
 - **`self_defense` fought anything hostile within 8 blocks**, whatever the bot's health: two zombies at once,
   a passing enderman, a skeleton it then chased into the open, a creeper (it walked the bot into the blast).
-- **Actions pause both until the bot is idle.** Walking to a player pauses them, and so does a fight; `!stay`
+- **Actions pause both until the bot is idle.** Walking to a player pauses them, and so does a fight; a strict `!stay`
   pauses almost everything. A lit creeper or a skeleton's arrows were ignored all that time.
 - **Nothing knows the tells a player reads:** a creeper swelling, a bow raised, arms out at a target.
 
@@ -201,8 +201,8 @@ ledge) is hidden from, as by an unarmed bot, and asked about again a few seconds
 - While the weapon recharges, with a second mob close or the target right on it, it steps back, so the mobs
   reach it one at a time. Never backwards into lava, fire or off a drop.
 - It sprints straight at a mob on its own level when the ground between is open, safe and seen, and lets
-  the pathfinder find the way otherwise. It doesn't follow a mob more than 12 blocks from where the fight
-  began.
+  the pathfinder find the way otherwise. It doesn't follow a
+  mob more than 12 blocks from where the fight began, or 24 for one that shoots or throws, which backs away as it does.
 - It lets go of a mob it hasn't got closer to in 6 s, and of one its swings in reach don't make flinch (the
   red flash a player sees) for 4 s; either is left alone for a minute.
 - With a shield, it stops behind it while an archer draws and the mob it fights is out of reach, and goes on
@@ -261,7 +261,7 @@ a bot with a sword alone still backs away from two skeletons in the walled pen; 
 fights them (the gear table above).
 
 It is registered under the same name and in the same place as Mindcraft's, so its switch, the profiles and the
-actions that pause it by name (`goToPlayer`, `defendSelf`, `stay`) keep their meaning.
+actions that pause it by name (`goToPlayer`, `defendSelf`, a strict `stay`) keep their meaning.
 
 That is the bot's own judgment. A [standing order](#standing-orders) to fight a kind of mob widens it for
 that kind: and with no orders in the profile, a bot armed with a sword or an axe fights zombies and spiders
@@ -353,11 +353,9 @@ that in time stood still (the mixed round, six runs each: 8.5 damage with it, 6.
 
 ## Lava and Water
 
-Mindcraft's `self_preservation` puts the bot out with a water bucket when it has one, and otherwise walks to
-water or away. Neither walk can start in lava: the pathfinder never plans a step through it, so a bot that falls
-into a pool finds no route and burns where it stands. And under water it only holds jump, which brings the bot
-up in open water but not from under a ceiling, a lid of ice or along a flooded tunnel, where it drowns waiting
-for the model. Two modes sit just before `self_preservation` and do what a player does:
+Mindcraft's `self_preservation` puts a burning bot out with a water bucket when it has one, climbs out of lava, and swims
+for air, but under water with an action running it waits until the air is low. Two modes sit just before it, act first,
+and do what a player does:
 
 | Mode | When | What the bot does |
 |---|---|---|
@@ -681,7 +679,7 @@ instead of 100, and spent half a second on their rounds instead of four and a ha
 - **An order is about a kind of mob, not a place or a mob.** "Fight the zombie by the door" or "leave the
   pillagers at the outpost alone" can't be said as an order.
 - **A fight under orders is still paused by the actions that pause `self_defense`** (`goToPlayer`,
-  `defendSelf`, `stay`), as the bot's own fight is.
+  `defendSelf`, a strict `stay`), as the bot's own fight is.
 - **The bow is for archers that have come for the bot, ghasts, blazes and phantoms only,** and only from where
   the bot stands: a mob that comes on foot is met with the sword or backed away from, however many arrows the bot
   carries, and the bot doesn't move to get a clear shot.

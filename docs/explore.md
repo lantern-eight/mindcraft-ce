@@ -56,7 +56,7 @@ You remember sand 180 blocks west, at -40, 63, 2. Go there, or explore another w
   last dry ground it stood on and tries another way, and a walk never ends with the bot in the water.
 - **It gives up a spot whose way round grows long.** A stretch whose end turns out to be in a lake, or across a
   ravine, has no dry way there, and the pathfinder would walk all the way round looking for one. Once a
-  stretch has walked two and a half times its length, it ends there and the bot tries another way.
+  stretch has walked two and a half times its length and 16 blocks more, it ends there and the bot tries another way.
 - **It doesn't set out for what it remembers is in the way.** With world memory on, before each stretch it
   checks what it remembers on the stretch's far half (halfway, three quarters, the end): water or lava where
   the ground should be, or a drop of more than 8 blocks over open air. Memory reaches about as far as a look

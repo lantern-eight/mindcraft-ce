@@ -20,9 +20,9 @@ are stuck. Stuck recovery makes every walk the bot's skills make do the same, on
 `stuck_recovery` in `settings.js`, on by default. `false` leaves walks as Mindcraft-CE has them: a walk the
 pathfinder can't make fails, and one it can't finish keeps trying.
 
-It works with fair play on or off, and needs nothing else from this fork. With fair play on, the routes it
-opens are planned by fair legs like any other, and a place the bot backed out of is one its legs go round for
-a few minutes.
+It works with fair play on or off, and needs nothing else from this fork. With fair play on, or `corridors` on
+without it, the routes it opens are planned by fair legs like any other, and a place the bot backed out of is one
+its legs go round for a few minutes.
 
 ## The Two Ways a Walk Stops
 
@@ -44,7 +44,7 @@ Each rung is tried once, and then the walk is made again.
 | | Stuck | Shut in |
 |---|---|---|
 | 1 | **Look round.** One full turn on the spot, a quarter at a time. With fair play on, the bot now knows what is beside and behind it | |
-| 2 | **Back out and go round.** The bot walks back ten blocks the way it came, and with fair play on, its legs take the spot for a dead end for three minutes: the next route goes round it where it can | |
+| 2 | **Back out and go round.** The bot walks back ten blocks the way it came, and where it walks on fair legs (fair play, or `corridors` without it), they take the spot for a dead end for three minutes: the next route goes round it where it can | |
 | 3 | **Dig rock by hand.** For the rest of this walk, a route may dig plain rock without a pickaxe | **Dig rock by hand, and take down what the bot built by itself** ([below](#taking-down-its-own-blocks)) |
 | 4 | **Say so.** The walk ends, with a message that says where the bot is stuck, what it tried, and what would help | **Say so** |
 
@@ -72,7 +72,7 @@ punches out. The bot does that, and only that:
 - **Only as a last resort**, for the one walk the ladder allows it on. Every other walk digs only what the
   bot's tools can harvest.
 - **Only the rock the land is made of:** stone, deepslate, granite, diorite, andesite, tuff, calcite,
-  dripstone, sandstone, red sandstone, terracotta, netherrack, basalt, smooth basalt, blackstone and end
+  dripstone, sandstone, red sandstone, terracotta, sulfur, potent sulfur, cinnabar, netherrack, basalt, smooth basalt, blackstone and end
   stone. Never ore, which would be wasted, and never cobblestone, bricks or anything else more likely to be
   part of something built.
 - **As little as it can.** Each block dug by hand costs a route its digging time and five blocks of walking
@@ -136,8 +136,8 @@ The walk's own messages, in the action's output:
 - Digging out by hand is slow: stone takes seven and a half seconds a block, deepslate twice that. A bot a
   long way under the ground digs for a long time.
 - The route out is the pathfinder's: it digs toward the goal, not toward the nearest daylight.
-- With fair play off, nothing makes the next route go round the place the bot backed out of, so backing out
-  helps only when the world has changed meanwhile.
+- With fair play and `corridors` both off, or with fair play's `route_planning: "all"`, nothing makes the next route
+  go round the place the bot backed out of, so backing out helps only when the world has changed meanwhile.
 - A walk that isn't stuck by the pathfinder's own measure, but wanders without getting nearer, is not this
   module's business: fair legs take a place the bot goes round and round in for a dead end
   ([fair-play.md](fair-play.md)).

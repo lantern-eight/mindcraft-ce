@@ -92,7 +92,7 @@ IN CONTAINERS YOU LOOKED INTO
 - chest at 4, 70, 0: iron_ingot 30 (looked 10 minutes ago), 18 blocks east, about 4 seconds on foot by a way you know
 ```
 
-Searches such as `!searchForBlock` use the same memory, for every kind of block.
+With fair play on, searches such as `!searchForBlock` use the same memory, for every kind of block.
 
 ### Places a Player Told It Of
 

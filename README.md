@@ -50,7 +50,7 @@ says what works, what doesn't and how to try it.
 | **Corridors** | On by default, with fair play on or off. A walk to somewhere far off is planned twice, as a person crosses country: a rough map of what the bot has seen, walked and tried picks the way, and the bot walks it a short leg at a time, going round what failed. `corridors: false` walks it a stretch at a time toward the goal |
 | **Cartography's map** | Off by default, as in Mindcraft-CE (`cartography_enabled`): an optional map service beside the bot, with a terrain block in the prompt and map commands ([settings and routing](docs/cartography.md)). Under fair play it is fed from world memory, what the bot has seen, never the chunks the server sent ([how](docs/world-memory.md#the-map)), and on Bedrock Edition always. With the map on, it also routes every far walk, and corridors walk on where its map ends ([with the map](docs/corridors.md#with-the-map)); with it off, far walks are planned by corridors alone |
 | **Exploring** | On by default. `!explore` walks into new ground on a heading it keeps from one call to the next, round water and steep ground and never through them; `!exploreFor` stops as soon as what it looks for is in view. `explore: false` turns it off |
-| **The page** | Each bot's card on the MindServer page shows its goals, what it does as it happens, what it costs beside the limits, and a map of what it remembers; you can look at each tool call before it is made, and try a model before you use it ([how](docs/mindserver-page.md)). The same from a terminal: `node main.js status` |
+| **The page** | Each bot's card on the MindServer page shows its goals, what it does as it happens, what it costs beside the limits, and a map of what it remembers; you can look at each tool call before it is made, try a model before you use it, and change nearly every setting while the bot plays ([how](docs/mindserver-page.md)). The same from a terminal: `node main.js status` |
 | **Browser view** | Off by default. A page that shows you what the bot sees, live, on Java and Bedrock, in the bot's card on the MindServer page ([how](docs/browser-view.md)). `render_bot_view: true` turns it on |
 | **Modules of your own** | Put one in an `extra_modules/` folder and name it in the `extra_modules` setting; it is set up with the built-in ones ([how](docs/framework.md)) |
 | **Minecraft** | **Java Edition 26.4**, through libraries pinned to unreleased branches until their releases support it ([list](docs/core-hooks.md#dependencies-pinned-to-a-branch)). 26.3 is played too, when `minecraft_version` names it; 26.4.1 is not yet (it speaks another protocol than 26.4). Older versions may work with `minecraft_version: "auto"`, untested |
@@ -99,7 +99,7 @@ Compared with Mindcraft-CE's `develop` branch, which it is built on:
 | Hearing | Not used | Sounds from sources the bot can't see are reported with a direction, never coordinates. A creeper's hiss sets off the creeper reflex at once |
 | Creepers | A creeper is one more hostile: nothing knows when it is lit, other actions pause the reflexes that would flee or fight it, and fighting follows it into melee range | A creeper reflex that no action pauses backs off from one about to explode, and finishes one that keeps following, by a hit and a step back or by leaving it behind. Where the bot met illagers, an archer or an explosion, its walks go round for a while. See [docs/threat-reflexes.md](docs/threat-reflexes.md) |
 | "Not found" | Means there is none nearby | Means the bot hasn't seen any, and the model is told so |
-| Tests | About 1,400 offline tests | About 4,000 offline tests, plus live scenarios on a real server that make no model calls |
+| Tests | About 1,900 offline tests | About 4,600 offline tests, plus live scenarios on a real server that make no model calls |
 | Game editions | Java Edition only, its data and packets read where they are needed | One copy of fair play, world memory and chest sorting for Java and Bedrock: what differs by edition is asked of an edition seam. See [Built for Two Editions](#built-for-two-editions) |
 | Seeing what the bot sees | A page drawn with the blocks of Java 1.21.4 and before; on a newer version it stays empty | A page that draws the version played, on Java and Bedrock, with what it draws with taken from that version's own client. See [docs/browser-view.md](docs/browser-view.md) |
 | Fixes | | Fixes to inherited code, each listed in the [changelog](CHANGELOG.md) |
@@ -197,6 +197,7 @@ node tests/live/fairplay_scenarios.js
 | `turning_scenarios.js` | Work that turns a lot, timed at the bot's turning speed: gathering from a tree ahead, one behind and a boulder beside, a bridge one block wide, a ladder, a gap to jump, and vines up a tree trunk; a fall or a stall fails it |
 | `edge_scenarios.js` | A bot at an edge stays on its block, on either edition: sneaking against it every way, every key let go at a sprint or on landing on the last bit of a strip, a jump up to the side next, lava or a spike under it, a chest clicked and a block built against it there. `--guard=off` takes the bot's own sneak away, to show the slide is real |
 | `mining_scenarios.js` | Mining and digging through `collectBlocks`' own skill on a real server, on either edition: a trunk four logs high, a log overhead, iron ore in view and buried in stone, obsidian, a dig stopped part way and asked again, an enchanted pickaxe's speed, sugar cane cut above its bottom block, and smelting the iron |
+| `night_scenarios.js` | Nights and deaths, on either edition: a bot shut in by its own blocks gets out without breaking someone else's; `!shelter` on flat ground, against a hillside and where the floor is someone's, whole with zombies outside and open again in the morning; a carried bed put down, slept in and picked up; nightfall, and a death at night, with nobody to decide; and what the model is told about what a death cost |
 | `villager_scenarios.js` | Villagers, on either edition: a villager's job, level and age, as a real server sends them; `!entities` naming each job, a villager with none, and a child apart; a child not traded with; a cleric's trades shown and one made, the goods counted |
 | `skills_scenarios.js` | Mindcraft's stock skills one at a time, on either edition, with fair play off, each in a small scene of its own: `placeBlock` (also over a thin layer of snow, and not over a block of it), `fillBlocks` (by hand, and with cheat mode one `/fill`), `breakBlockAt`, `equip` (a tool, armor), the chest skills, `discard`, `consume`, `attackNearest`, `goToPosition`, `goToNearestBlock`, `goToBed`, `useDoor` (a shut door, and one already open), `digDown` (also straight after a walk), `wait`, `stay`, `moveAway`, `activateNearestBlock`, `goToNearestEntity`, `useToolOn` (shears on a sheep, a bucket on water), `goToSurface`, `defendSelf`, eating when hungry, and, with a second bot, `goToPlayer`, `giveToPlayer` and `followPlayer` (`--only=useDoor,goToBed` runs the scenes whose names start so) |
 | `threat_scenarios.js` | The creeper reflex: a lit fuse read off a real server, how fast it steps away from a creeper seen lit or only heard, how far off it is at the blast, a following creeper finished or left behind, standing orders to fight or flee creepers, a bot cornered by a lit creeper with a shield and without, and no false alarms among other mobs or at a lightning strike (`--runs=` sets the timing runs, 5 by default) |
@@ -227,39 +228,39 @@ node tests/live/fairplay_scenarios.js
 | `conversation_scenarios.js` | Bots that talk to each other, on recorded replies, on either edition: two pairs of whole agents at once (native tools with native tools, text commands with a Brain), one of each asking the other something and ending the conversation. Both know it is over and no model is asked in the 45 seconds after. Then a partner that leaves the game in the middle, which the other is told once |
 | `page_scenarios.js` | What the MindServer page does with a bot, on recorded replies, on either edition: its tool calls held, run, changed and skipped from the page while a zombie comes, then the live log, the map from its memory, a mark on a call, a changed limit, a model tried, and the same from a terminal |
 
-The scripts that run fair play use strict's view, a player's screen. `MC_TEST_VIEW=all` (or `--view=all`)
-runs them seeing all around instead, which tells a failure that comes from the view apart from one in what
-the scene is about; a release runs them both ways. `narrow_view_scenarios.js` is about the view itself and
-always uses the screen. `fleet.js --suite=java` runs every script here both ways, each in the next free slot,
-with a line for each and its whole log kept (`--views=narrow` or `--views=all` for one way). It spreads them
-over the machines in `fleet.json`, or, without one, side by side on the machine it is started on, so the suite
-takes about as long as its longest script.
-`MC_TEST_TURN=instant` (or `--turn=instant`) has the bot turn its head at once, as mineflayer does, instead of
-at strict's speed, to measure what a player's turning costs a scene; the fight arena takes both switches too.
-`MC_TEST_FAIR=off` (or `--fair=off`) runs a scene with fair play off, for what works without it: the world
-memory script (`memory_scenarios.js`) then checks that memory still records only what was in view. The suite
-runs the fighting and staying-alive scripts (`combat_scenarios.js`, `mob_scenarios.js`,
-`survival_scenarios.js`) once more with fair play off, as a server with it off plays them; a scene that needs
-fair play, such as a hit from something unseen, is skipped there and says why.
-`MC_TEST_VERSION=26.3` plays a script, or a fleet round's Java runs, on Java 26.3, with that version's server jar
-beside the other. The Java suite plays five of its scripts on 26.3 as well, about six minutes for one machine.
-`--repeat=10` with `--only=` makes one step of a script ten times on its one server, for a failure that comes and
-goes (`legs_scenarios.js`, `neighbor_scenarios.js`, `turning_scenarios.js`, `farming_scenarios.js`, `combat_scenarios.js`,
-`look_first_scenarios.js`, `travel_scenarios.js`, `threat_scenarios.js`, `mob_scenarios.js`, `explore_scenarios.js` and `fairplay_scenarios.js` take it).
-`fleet.js --slow` is for a failure that shows only on a busy computer: each run, bot and server, is held to one
-core with two busy programs beside it (`--slow=4` for four), while the rest of the machine stays free. It finds
-bugs and is no part of a release, since everything in it takes longer. It needs Linux or WSL; other machines sit
-the round out.
+The scripts that run fair play use strict's view, a player's screen. `MC_TEST_VIEW=all` (or `--view=all`) runs them
+seeing all around instead, which tells a failure that comes from the view apart from one in what the scene is
+about; a release runs them both ways. `narrow_view_scenarios.js` is about the view itself and always uses the
+screen. `fleet.js --suite=java` runs every script here both ways, each in the next free slot, with a line for each
+and its whole log kept (`--views=narrow` or `--views=all` for one way). It spreads them over the machines in
+`fleet.json`, or, without one, side by side on the machine it is started on, so the suite takes about as long as
+its longest script. `MC_TEST_TURN=instant` (or `--turn=instant`) has the bot turn its head at once, as mineflayer
+does, instead of at strict's speed, to measure what a player's turning costs a scene; the fight arena takes both
+switches too. `MC_TEST_FAIR=off` (or `--fair=off`) runs a scene with fair play off, for what works without it: the
+world memory script (`memory_scenarios.js`) then checks that memory still records only what was in view. The suite
+runs the fighting and staying-alive scripts (`combat_scenarios.js`, `mob_scenarios.js`, `survival_scenarios.js`)
+once more with fair play off, as a server with it off plays them; a scene that needs fair play, such as a hit from
+something unseen, is skipped there and says why. `MC_TEST_VERSION=26.3` plays a script, or a fleet round's Java
+runs, on Java 26.3, with that version's server jar beside the other. The Java suite plays five of its scripts on
+26.3 as well, about six minutes for one machine. `--repeat=10` with `--only=` makes one step of a script ten times
+on its one server, for a failure that comes and goes (`legs_scenarios.js`, `neighbor_scenarios.js`,
+`turning_scenarios.js`, `farming_scenarios.js`, `combat_scenarios.js`, `look_first_scenarios.js`,
+`travel_scenarios.js`, `threat_scenarios.js`, `mob_scenarios.js`, `explore_scenarios.js`, `night_scenarios.js` and
+`fairplay_scenarios.js` take it). `fleet.js --slow` is for a failure that shows only on a busy computer: each run,
+bot and server, is held to one core with two busy programs beside it (`--slow=4` for four), while the rest of the
+machine stays free. It finds bugs and is no part of a release, since everything in it takes longer. It needs Linux
+or WSL; other machines sit the round out.
 
 Every script in the suite is one set of scenes for both editions. `--edition=bedrock` (or
 `MC_TEST_EDITION=bedrock`) runs one on a throwaway Bedrock server instead (see
 [docs/bedrock.md](docs/bedrock.md)), and `fleet.js --suite=java,bedrock` runs them all on both.
 `tests/live/stage.js` holds what differs between the two consoles, so a scene is written once.
 
-The last three replay recorded model replies, so they cost nothing; `--live-model` makes them call the
-configured model instead. Each run leaves its server's folder under `server_data/`, which can be deleted.
+The scripts that run the whole agent replay recorded model replies, so they cost nothing. `--live-model` has
+`agent_scenarios.js` and `storage_agent_scenarios.js` call a real model instead. Each run leaves its server's
+folder under `server_data/`, which can be deleted.
 
-`prompt_cache_check.js` is the one paid script, and needs no server: with `--paid` it plays a short task on
+`prompt_cache_check.js` is only for a paid model, and needs no server: with `--paid` it plays a short task on
 Claude and checks that the requests are read from Claude's prompt cache (see
 [docs/prompt-caching.md](docs/prompt-caching.md)). The suite leaves it out.
 
@@ -296,8 +297,15 @@ server that doesn't start is stopped at once and its folder removed, and the err
 | [docs/threat-reflexes.md](docs/threat-reflexes.md) | The threat reflexes: when the bot backs off from a creeper or other mobs, when it fights, what it knows, how it holds other work, and the danger zones its walks go round |
 | [docs/nights-and-deaths.md](docs/nights-and-deaths.md) | What helps the bot through a night and past a death with nobody watching: a shelter, a bed, what was lost and whether to go back for it |
 | [docs/stuck-recovery.md](docs/stuck-recovery.md) | Stuck recovery: what a walk tries when it is stuck or shut in, digging rock by hand, and what the model is told |
+| [docs/good-neighbor.md](docs/good-neighbor.md) | Good-neighbor rules: what the bot leaves alone, how a player allows it, and places where it breaks nothing |
+| [docs/tool-care.md](docs/tool-care.md) | Which tool a walk digs with, and when it spares one |
+| [docs/trips.md](docs/trips.md) | Going to a place by its coordinates, and saying how the trip may get there |
 | [docs/corridors.md](docs/corridors.md) | Corridors: the map a long walk is planned on, what a crossing costs, how a leg is walked and what a failed one marks, the far view, and why it is fair |
 | [docs/explore.md](docs/explore.md) | Exploring: the two commands, how the bot keeps its heading and gets round what is in the way, and why it is fair |
+| [docs/brain.md](docs/brain.md) | The owner's notes, goals with steps, what the Brain can look up, and what a model is told is worth acting on |
+| [docs/tool-results.md](docs/tool-results.md) | What the model is told after each action, and what it can look up |
+| [docs/failure-log.md](docs/failure-log.md) | What your bots fail at most, counted on your own disk |
+| [docs/short-tool-list.md](docs/short-tool-list.md) | A shorter tool list on each request, with a way to the other tools |
 | [docs/browser-view.md](docs/browser-view.md) | The page that shows what the bot sees: turning it on, what the first time on a game version fetches, and what it doesn't show |
 | [docs/framework.md](docs/framework.md) | How a feature attaches to an agent: modules and their manifests, the kernel, lifetimes, the order everything runs in, and modules of your own |
 | [docs/prompt-caching.md](docs/prompt-caching.md) | How a model request is laid out so its start repeats, and the cache markers Claude gets |
@@ -305,11 +313,13 @@ server that doesn't start is stopped at once and its folder removed, and the err
 | [docs/mindserver-page.md](docs/mindserver-page.md) | What the MindServer page shows of a bot, what can be done from it, and the commands for a terminal |
 | [docs/training-traces.md](docs/training-traces.md) | What a run of the bot records for training: every model request and reply, what happened around them, where the files go and how to turn it off |
 | [docs/gym.md](docs/gym.md) | Measuring a model as the whole agent: small scenarios a program checks, the table a round gives, and its recorded examples |
+| [docs/model-notes.md](docs/model-notes.md) | How models have played in the gym |
 | [docs/README.md](docs/README.md) | Mindcraft-CE's guides: getting started, models and providers, profiles, running on servers and in Docker, configuration (inherited) |
 | [docs/agent-system.md](docs/agent-system.md) | Native tools and the Brain, Task and RP agents (inherited) |
 | [docs/bedrock.md](docs/bedrock.md) | Bedrock Edition: what works, what doesn't, how to try it and how to test it |
 | [docs/core-hooks.md](docs/core-hooks.md) | Every edit this fork makes to an inherited file, and why |
 | [docs/library-forks.md](docs/library-forks.md) | The forks of the Minecraft libraries this fork runs on, and how they are kept |
+| [docs/upstream.md](docs/upstream.md) | The fixes offered back to Mindcraft-CE and the libraries |
 | [docs/FAQ.md](docs/FAQ.md) | Common problems (inherited) |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version, for both editions |
 | [CHANGELOG-bedrock.md](CHANGELOG-bedrock.md) | A closed record from before 2.0.0, when a `bedrock` branch pinned Bedrock Edition's libraries apart from `main`: what changed in those pins |
@@ -332,10 +342,12 @@ This fork stands on other people's work, and most of the code here is theirs.
   Its **`develop`** branch, the base of this fork, includes its agent system: native tool calling, the
   Brain, Task and RP agents, tool narration and model routing.
 - **[Mineflayer](https://github.com/PrismarineJS/mineflayer)** and the PrismarineJS libraries speak the
-  Minecraft protocol. This fork does not patch them.
+  Minecraft protocol. This fork runs on forks of them that carry game versions and fixes not released yet
+  ([docs/library-forks.md](docs/library-forks.md)).
 
-What this fork adds on top is fair play (`src/agent/fairplay/`), perception (`src/agent/perception/`), world memory (`src/agent/memory/`), their
-tests, and the fixes in the changelog.
+What this fork adds on top is fair play (`src/agent/fairplay/`), perception (`src/agent/perception/`), world memory
+(`src/agent/memory/`), most of the other modules listed in `src/agent/modules.js`, Bedrock Edition (`src/agent/bedrock/`),
+their tests, and the fixes in the changelog.
 
 If you use Mindcraft in research, please cite the original paper:
 

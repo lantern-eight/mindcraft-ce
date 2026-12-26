@@ -1,6 +1,5 @@
 # Agent system
 
-This branch integrates the earlier agent-system work with current `develop`.
 Native function calling defaults to **on**. Brain/Task/RP, decision endpoints and
 per-task model selection remain optional. Existing text commands, profiles,
 vision, embeddings, Docker and MindServer remain available. ACP is deferred;
@@ -108,10 +107,11 @@ active, and while a goal is. `brain_check_in_seconds: 0` disables timed checks.
 - **Nightfall,** once a night, when the bot is out in the open with a job or a goal
   ([nights-and-deaths.md](nights-and-deaths.md#at-nightfall)).
 
-Work a player stopped stays stopped: until someone asks for something again, neither a death nor a goal wakes
-the Brain, over a restart too (`load_memory`). With decisions on, players who talk to each other are not asking the bot for
-anything. Only a stop holds the goals: `!restart` and `!clearChat` end the work in hand, and the goals are taken up again.
-Nothing is asked while a usage limit is reached; once it lifts, an open goal is taken up again.
+Work a player stopped stays stopped: until someone asks for something again, neither a death nor a goal wakes the
+Brain, over a restart too (`load_memory`). With decisions on, players who talk to each other are not asking the bot
+for anything. Only a stop or `!stfu` holds the goals: `!restart` and `!clearChat` end the work in hand, and the
+goals are taken up again. Nothing is asked while a usage limit is reached; once it lifts, an open goal is taken up
+again.
 
 ### When a job gets nowhere
 

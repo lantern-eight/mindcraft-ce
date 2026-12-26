@@ -1,5 +1,7 @@
 # Agent system verification — 2026-11-01
 
+A record of that day's tests, kept as history. How to test now is in [agent-system.md](agent-system.md#verification).
+
 Tested with Node 22.23.3, Java 21, Minecraft Java 1.21.11, Mineflayer 4.39.0
 and the pinned dependency patches. Gameplay tests used separate vanilla worlds
 and test accounts.

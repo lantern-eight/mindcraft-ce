@@ -41,8 +41,9 @@ The line under each is what the tool said the last time.
 - **On text commands** (`use_function_calling: false`) only the bot's actions are seen, by name and without what they
   were about, and no jobs.
 
-The counts are in `bots/<name>/failures.json`, at most 300 lines a bot; what ended no job and was seen longest ago goes
-first. The words a tool said are kept with them, and may name a player or a place. Delete the file to start again.
+The counts are in `bots/<name>/failures.json`, at most 300 lines a bot; what ended the fewest jobs goes first, then
+what happened least, then what was seen longest ago. The words a tool said are kept with them, and may name a
+player or a place. Delete the file to start again.
 
 ## Code Layout
 
