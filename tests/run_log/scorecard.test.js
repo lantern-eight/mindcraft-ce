@@ -121,6 +121,13 @@ test('what a bot died of is read from either edition\'s words', () => {
     };
     for (const [message, cause] of Object.entries(causes)) assert.equal(causeOf(message), cause, message);
     assert.equal(causeOf(null), 'not said');
+    // Neither a name nor a weapon is what it died of.
+    const named = {
+        'Firefly was slain by Zombie': 'zombie', 'Firefly burned to death': 'fire', 'Firefly fell from a high place': 'fall', 'Firefly was slain by Zombie using Fire Sword': 'zombie',
+        'Firefly was fireballed by Ghast': 'ghast', 'Firefly was slain by Fallen Knight': 'fallen knight', 'Firefly walked into fire while fighting Zombie': 'fire',
+        'Firefly was doomed to fall by Skeleton using Bow of Lava': 'fall', 'Firefly was squashed by a falling anvil': 'suffocation',
+    };
+    for (const [message, cause] of Object.entries(named)) assert.equal(causeOf(message, 'Firefly'), cause, message);
 });
 
 test('one play fills a page, and several stand side by side', async () => {

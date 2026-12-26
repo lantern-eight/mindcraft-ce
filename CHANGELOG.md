@@ -46,6 +46,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   list showed what that check had found, until you pressed **Check again**.
 - **A bot's own page keeps its sections open** when the bot goes and comes back, as when a session is loaded. Inventory and
   History came back folded.
+- **The scorecard names the right cause of death** for a bot, a killer or a weapon with a word like "fire" or "fall" in its name.
+  Each death of a bot named Firefly was counted as fire.
 
 ## [3.9.0] - 2026-12-26
 
