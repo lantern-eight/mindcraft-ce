@@ -42,6 +42,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **`node main.js logs` says which lines are alarms,** and which say that one is over.
 - **`node main.js logs --output -f` prints everything, line by line.** It skipped what a bot printed beyond 16,000 bytes in a
   second, and could break a line or a letter in two.
+- **A problem you just fixed leaves the page's list at once.** When settings were changed while the page was still checking, the
+  list showed what that check had found, until you pressed **Check again**.
 
 ## [3.9.0] - 2026-12-26
 

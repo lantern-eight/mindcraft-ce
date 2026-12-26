@@ -9,6 +9,7 @@ import { createServer } from 'node:http';
 import rootSettings from '../../settings.js';
 import { PROVIDER_KEYS, answersBedrock, answersHttp, checkSetup, modelsOf } from '../../src/mindcraft/setup_check.js';
 import { tryModels } from '../../src/mindcraft/try_models.js';
+import { until } from '../helpers/brain_at_work.js';
 import { pageServer } from '../helpers/page_server.js';
 import { panels, text } from '../helpers/panels.js';
 
@@ -126,6 +127,25 @@ test('the MindServer asks no model until the page does, and tells whose problem 
     assert.match((await page.ask('test-models', {})).error, /profile/);
     assert.match((await socket.ask('test-models', bot())).error, /Unauthorized/);
     assert.equal(tests, 1);
+});
+
+test('who asks while a check is running gets the answer of one begun after that', async t => {
+    let key = 'missing';
+    const open = [];
+    const server = await pageServer(t, { checkSetup: () => { const id = key; return new Promise(resolve => open.push(() => resolve([{ id, what: '', fix: '' }]))); } });
+    const page = await server.page();
+    await server.bot('Andy');
+    const before = page.ask('get-setup');
+    await until(() => open.length === 1);
+    key = 'there';
+    const after = page.ask('get-setup'), again = page.ask('get-setup');
+    await page.ask('get-settings', 'Andy'); // both have been heard
+    open[0]();
+    await until(() => open.length === 2);
+    open[1]();
+    const ids = await Promise.all([before, after, again].map(async asked => (await asked).problems.map(problem => problem.id)));
+    assert.deepEqual(ids, [['missing'], ['there'], ['there']]);
+    assert.equal(open.length, 2, 'one more check for all that asked meanwhile');
 });
 
 test('every model a bot makes as it starts is looked at, those for what is off too, and only what is asked costs', async () => {
