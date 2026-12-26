@@ -88,4 +88,4 @@ A `model` can be an object with an `api`, and optionally `model`, `url` and `par
 | `embedding` | Picking relevant examples (`andy`, `openai`, `azure`, `google`, `replicate`, `ollama`, `lmstudio`, `qwen`, `mistral`, `deepinfra`); `false` turns it off |
 | `speak_model` | Voice, written `"{api}/{model}/{voice}"` or an object with `api`, `model`, `voice` and optional `url` (`openai` and `google`, or `"system"`) |
 
-Name a model for `azure`, `deepinfra`, `huggingface`, `openrouter` and `xai`; the other APIs have a default one. Every API but `azure` has a default URL, so `url` is optional. Unsupported embedding models fall back to simple word overlap, which works less well.
+Name a model for `azure`, `deepinfra`, `huggingface` and `openrouter`; the other APIs have a default one. Every API but `azure` has a default URL, so `url` is optional. Unsupported embedding models fall back to simple word overlap, which works less well.

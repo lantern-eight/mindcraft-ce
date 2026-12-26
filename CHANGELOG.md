@@ -15,6 +15,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   text, which had the bot ask its chat provider for embeddings. 3.7.0 put this right in the settings dialog alone.
 - **`profiles/mistral.json` starts.** Mistral's models are sent no native tools here, and with those on by default the bot stopped
   as it started. The profile now uses text commands.
+- **`xai` with no model named plays on native tools.** Its default model was listed under another name, so every request failed.
 
 ## [3.7.0] - 2026-12-26
 
