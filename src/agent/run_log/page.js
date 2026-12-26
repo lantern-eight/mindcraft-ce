@@ -8,7 +8,8 @@ const NOT_RECORDED = 'not recorded';
 const MOST_ROWS = 10; // of a list, so that the page stays one
 const TIME_NAMES = { working: 'Working', walking: 'Walking', thinking: 'Thinking', hiding: 'Hiding (nights)', danger: 'Fighting or fleeing', stuck: 'Stuck', idle: 'Idle', dead: 'Dead' };
 
-const cell = text => String(text).replaceAll('|', '\\|').replace(/\s+/g, ' ').trim();
+const inLine = text => String(text).replace(/\s+/g, ' ').trim();
+const cell = text => inLine(text).replaceAll('|', '\\|');
 const cut = (text, most) => (text.length > most ? `${text.slice(0, most - 1)}…` : text);
 const number = n => Math.round(n).toLocaleString('en-US');
 const seconds = ms => (ms === null ? NONE : `${(ms / 1000).toFixed(1)} s`);
@@ -72,7 +73,7 @@ function details(card) {
         parts.push(`## Deaths\n\n${table(['#', 'When', 'Cause', 'Where', 'Lost'], rows)}${more}`);
     }
     if (card.actions.longest.length) parts.push(`## Where Actions Took Longest\n\n${table(['Tool', 'In all', 'Calls'], card.actions.longest.map(tool => [tool.name, tool.ms < 60000 ? seconds(tool.ms) : span(tool.ms / 60000), number(tool.count)]))}`);
-    if (card.actions.failing.length) parts.push(`## What Failed Most\n\n${table(['Tool', 'Failed', 'The last time'], card.actions.failing.map(tool => [tool.name, `${tool.failed} of ${tool.count}`, cut(cell(tool.words), 140)]))}`);
+    if (card.actions.failing.length) parts.push(`## What Failed Most\n\n${table(['Tool', 'Failed', 'The last time'], card.actions.failing.map(tool => [tool.name, `${tool.failed} of ${tool.count}`, cut(inLine(tool.words), 140)]))}`);
     if (card.game?.advancements.length) parts.push(`## Advancements\n\n${card.game.advancements.join(', ')}`);
     return parts;
 }

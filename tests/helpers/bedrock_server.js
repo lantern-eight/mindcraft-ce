@@ -295,8 +295,8 @@ export async function prepareBedrockServers(env = process.env) {
  *     distance of 8 if left out. `from` is the folder of a saved world to go on from
  * @param {number} [options.port] - the game port to use, if free; one is picked if left out
  * @returns {Promise<{name: string, port: number, command: function, log: function, saveWorld: function, stopAndSave: function, remove: function, removeSync: function}>}
- *     `saveWorld(dir)` copies the world out as the server plays on, as it was some fifteen seconds before: the server
- *     writes what happens to it that much later. `stopAndSave(dir)` stops the server first, and misses nothing
+ *     `saveWorld(dir)` copies the world out as the server plays on, as it was up to a minute before: the server
+ *     writes what happens to it, and to a player's bag last, that much later. `stopAndSave(dir)` stops the server first, and misses nothing
  */
 export async function startContainer({ world = {}, port: wanted = null, env = process.env } = {}) {
     const program = dockerProgram(env);

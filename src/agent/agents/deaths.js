@@ -6,6 +6,7 @@ import { nameAtStart } from '../../utils/names.js';
 const SETTLE_MS = 5000; // how long the bot has to stay alive before it is asked what to do
 const LONGEST_WAIT_MS = 15000; // from the first respawn, however often it dies meanwhile
 const NOTES_KEPT = 5;
+const SAME_DEATH_MS = 5000; // how long before a death what the server says can be of it
 
 export class Deaths {
     /** @param {(what: {notes: string[], times: number, cut: object|null}) => void} tell - called once per run of deaths */
@@ -20,6 +21,7 @@ export class Deaths {
         clearTimeout(this.timer);
         this.timer = null;
         this.notes = [];
+        this.notedAt = null;
         this.times = 0;
         this.cut = null;
         this.alive = true;
@@ -30,6 +32,7 @@ export class Deaths {
     died(cut) {
         clearTimeout(this.timer);
         this.timer = null;
+        if (!this.times && this.now() - this.notedAt > SAME_DEATH_MS) this.notes = []; // of one before it, told already
         this.alive = false;
         this.times++;
         this.cut = cut ?? this.cut;
@@ -37,7 +40,8 @@ export class Deaths {
 
     /** What the server said of the death. It can come before the respawn or after it, or never: a server can keep deaths quiet. */
     note(text) {
-        this.notes = [...this.notes, text].slice(-NOTES_KEPT);
+        this.notes = [...(this.times ? this.notes : []), text].slice(-NOTES_KEPT);
+        this.notedAt = this.now();
         this.schedule();
     }
 

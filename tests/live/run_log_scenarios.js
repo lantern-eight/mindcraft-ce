@@ -53,7 +53,7 @@ try {
     const before = new Set(listRuns(traces)), startedAt = Date.now();
     agent = await startAgent({ dir, spawnMs: 180000, profile: { name: NAME, model: { api: 'replay', model: transcript }, embedding: false, cooldown: 0, tool_narration: 'none',
         use_function_calling: true, use_brain_agent: true, use_rp_agent: false, agent_mode: 'helper',
-        modes: { torch_placing: false, item_collecting: false, hunting: false, elbow_room: false, idle_staring: false, self_defense: false, cowardice: false } }, settings: {
+        modes: { torch_placing: false, item_collecting: false, hunting: false, elbow_room: false, idle_staring: false, self_defense: false, cowardice: false, self_preservation: false } }, settings: {
         ...stage.settings, ...fairPlaySettings(), mindserver_port: Number(arg('mind-port') || 8089), init_message: '', num_examples: 0, max_messages: 200, load_memory: false,
         brain_check_in_seconds: 0, threat_reflexes: false, death_recovery: false, nights: false, run_log: true, training: { capture: true, includeImages: false, maxRunMb: 500, rules: [] },
     } });
@@ -127,8 +127,10 @@ try {
         await delay(3000);
         const card = scorecard(await read());
         assert.equal(card.deaths.count, 3);
-        // The last blow was the console's. Java names the zombie that had fought it too, and Bedrock says only that it died.
-        assert.equal(card.deaths.list[0].cause, stage.edition === 'java' ? 'zombie' : 'other');
+        // The last blow was the console's or the zombie's. Java names the zombie either way. Bedrock says only that the bot
+        // died when it was the console's.
+        const [first] = await events('death');
+        assert.equal(card.deaths.list[0].cause, stage.edition === 'java' || /zombie/.test(first.message) ? 'zombie' : 'other', first.message);
         assert.equal(card.deaths.list.filter(({ seconds }) => seconds).length, 3, 'a black box for each');
         assert.deepEqual([card.jobs.done, card.alarms.length], [1, 1]);
         console.log(asPage([card]));

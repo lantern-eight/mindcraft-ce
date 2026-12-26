@@ -211,6 +211,16 @@ test('when a module can\'t be set up under the new settings, the old ones are ba
     end();
 });
 
+test('the map is fed from the memory put back after a change that could not be taken up', async () => {
+    const { agent, change, end } = await playing({ cartography_enabled: true });
+    agent.kernel.add({ name: 'fussy', settings: ['smelting'], setup: ctx => { if (!ctx.config.smelting) throw new Error('needs a furnace'); } });
+    await assert.rejects(change({ smelting: false }), /needs a furnace/);
+    assert.equal(agent.feeds, 0, 'the memory is the one it was');
+    await assert.rejects(change({ smelting: false, world_memory: false }), /needs a furnace/);
+    assert.equal(agent.feeds, 1);
+    end();
+});
+
 test('a feature waits for the action under way; what no action depends on does not', async () => {
     const { agent, change, end } = await playing();
     let finish;

@@ -16,6 +16,7 @@ export class Goals {
         const existing=this.getGoal(name);
         const goal=existing&&existing.status!=='completed'?existing:{id:randomUUID(),name,goal_description,priority,check_list,status:'active',target,log:[]};
         if(goal!==existing) this.goals.push(goal);
+        else if(goal.status==='waiting') this.resume(goal.id); // whoever sets it again wants it now
         this.events?.tell('goal',{op:'add',name,target:goal.target??null});
         return goal;
     }
@@ -25,7 +26,11 @@ export class Goals {
         this.goals=this.goals.filter(g=>g.name!==name&&g.id!==name);
     }
     listGoals() {return this.goals;}
-    getGoal(name) {return this.goals.find(g=>g.name===name||g.id===name);}
+    /** The goal with this id or name. A name can be given again once its goal is done: then the open one is meant, or else the latest. */
+    getGoal(name) {
+        const named=this.goals.filter(g=>g.name===name);
+        return this.goals.find(g=>g.id===name)??named.findLast(g=>g.status!=='completed')??named.at(-1);
+    }
     complete(name,bot) {
         const goal=this.getGoal(name);
         const target=goal?.target??null;

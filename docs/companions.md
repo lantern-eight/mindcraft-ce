@@ -37,7 +37,7 @@ In open chat the bot works out whom each line is for, without asking a model (`a
 1. **A name decides.** "Bob, come here" and "thanks bob" are for Bob. "Give Bob some iron" only speaks of him. "Hi everyone" and "come here guys" are for everyone; "everyone knows that" is not.
 2. **Then who was talking with whom.** After you two have spoken, what you say next is for the bot. After two players have, it may not be.
 3. **Then who is nearest.** Several bots tell each other, through the MindServer, how lately each spoke with you and how
-   near it sees you. The one you spoke with last answers, or else the nearest, so you hear one of them and not two or none.
+   near it sees you. The one you spoke with last answers, or else the nearest, so you hear one of them and not two or none. "Andy" with an `Andy_1` and an `Andy_2` about is settled between those two the same way.
 
 What is said to others is overheard: the bot knows of it for five minutes, and does not answer. Where it can't tell, the bot answers only if it has something to add, and a `quiet` one stays out of it. A whisper (`/msg <bot>`) is always for the bot.
 
@@ -53,7 +53,7 @@ It can come or go to a person or a known place, follow, stay, move away, go to b
 - **A job under way** stops for it. When the order is done, the Brain is asked whether to take the job up again.
 - **When a step fails,** the rest is left and the Brain is told why. When all goes well nothing more is asked.
 - **A helper stops to listen.** When something said to it sounds like an order, it halts the job it is on at once, before the Brain has read a word. A fight, a flight from danger and a short order already under way go on. If the Brain leaves the job be, the job goes on from there, so a wrong guess costs a moment and not the job. A companion works on while the Brain thinks.
-- **Following** goes on until something else is asked. Handing you a thing on the way doesn't end it.
+- **Following** goes on until something else is asked. Handing you a thing on the way doesn't end it, also when both are asked for at once. An order that takes the bot elsewhere, such as going to bed, does.
 
 ## The people it knows
 
@@ -94,7 +94,7 @@ A companion in [Brain mode](agent-system.md#brain-task-and-rp) finds something t
 
 It picks one, makes it a goal, says something, or lets the moment pass. What it needs comes first: food, nightfall and a full bag are [told to it anyway](brain.md). What it does is its own idea, so it leaves alone what [isn't its own to touch](good-neighbor.md) unless you ask.
 
-While nothing comes of it the wait doubles, up to twenty minutes. It starts over when the bot acts or someone speaks. With no player on the server it is half an hour. After you tell it to stop, it has no wishes until someone asks for something again.
+While nothing comes of it the wait doubles, up to twenty minutes. It starts over when the bot is given a job or someone speaks, and not for a fight or an item it picks up. With no player on the server it is half an hour. After you tell it to stop, it has no wishes until someone asks for something again.
 
 A profile's `initiative` sets the pace:
 

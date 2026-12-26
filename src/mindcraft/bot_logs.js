@@ -27,22 +27,36 @@ export class BotLog {
 }
 
 /**
- * The end of a file of text, from the start of a line.
+ * A file of text, from the start of a line: the end of it, or with `since` what was added to it, by whole lines.
  * @param {string} file
  * @param {number} [bytes] - the most of it to read
- * @param {number|null} [since] - how long the file was before: only what was added after that is read
- * @returns {{text: string, size: number}} the text, and how long the file is; empty for one that is not there
+ * @param {number|null} [since] - the `size` of the answer before. More than `bytes` added since comes a part at a time
+ * @returns {{text: string, size: number}} the text, and where to read on from: after the last whole line of it. Empty for a
+ *   file that is not there
  */
 export function endOf(file, bytes = 16000, since = null) {
     let handle;
     try { handle = openSync(file, 'r'); } catch { return { text: '', size: 0 }; }
     try {
-        const { size } = fstatSync(handle);
-        const added = Number.isInteger(since) && since >= 0 && since <= size && size - since <= bytes;
-        const from = added ? since : Math.max(0, size - bytes);
-        const buffer = Buffer.alloc(size - from);
-        const read = readSync(handle, buffer, 0, buffer.length, from);
-        const text = buffer.toString('utf8', 0, read);
-        return { text: from > 0 && !added ? text.slice(text.indexOf('\n') + 1) : text, size };
+        const { size } = fstatSync(handle), on = Number.isInteger(since) && since >= 0;
+        // A file shorter than it was has been started over.
+        const from = on ? (since <= size ? since : 0) : Math.max(0, size - bytes);
+        const buffer = Buffer.alloc(Math.min(bytes, size - from));
+        const part = buffer.subarray(0, readSync(handle, buffer, 0, buffer.length, from));
+        const lines = part.lastIndexOf('\n') + 1;
+        if (!on) {
+            const text = part.toString('utf8');
+            return { text: from > 0 ? text.slice(text.indexOf('\n') + 1) : text, size: lines || !from ? from + lines : size };
+        }
+        // A line longer than one read is handed on in pieces.
+        const end = lines || (part.length === bytes ? lastCharacter(part) : 0);
+        return { text: part.toString('utf8', 0, end), size: from + end };
     } finally { closeSync(handle); }
+}
+
+/** Where the last character of some UTF-8 begins: what comes before it is whole. */
+function lastCharacter(part) {
+    let at = part.length - 1;
+    while (at > 0 && (part[at] & 0xC0) === 0x80) at--;
+    return at || part.length;
 }

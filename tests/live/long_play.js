@@ -26,6 +26,8 @@ const NUDGE = 'You have nothing under way. Nobody is here to ask, so choose what
 // The MindServer's own name for a message sent from its page.
 const ASKER = 'ADMIN';
 const MINUTE = 60_000;
+// A bot out of the game for this long is not coming back: its process is given five restarts, which take less.
+const GONE_MS = 10 * MINUTE;
 
 const option = (name, fallback = null) => process.argv.find(arg => arg.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const number = (name, fallback, least = 0) => {
@@ -80,15 +82,16 @@ try {
     started = Date.now();
     if (goal) agent.tell(ASKER, goal);
 
-    const spending = new Spending(), idle = new Idle(nudgeAfter * 1000);
+    const spending = new Spending(), idle = new Idle(nudgeAfter * 1000), away = new Idle(GONE_MS);
     let job = '', printed = agent.log.length, savedAt = started, writtenAt = started;
     for (;;) {
         await delay(1000);
-        const now = Date.now(), system = agent.state?.agentSystem;
+        const now = Date.now(), system = agent.state?.agentSystem, inGame = agent.status()?.in_game !== false;
         spent = spending.count(system?.usage);
         if (stopping) why = stopping;
         else if (existsSync(path.join(folder.dir, 'stop'))) why = 'it was stopped (the file `stop`)';
         else if (!agent.running) why = 'the agent\'s process ended';
+        else if (away.look(inGame, now)) why = 'the bot left the game and did not come back';
         else if (spent >= usd) why = `it had spent $${usd}`;
         else if (now - started < minutes * MINUTE) why = null;
         else why = 'the time was up';
@@ -101,7 +104,7 @@ try {
         const end = agent.log.lastIndexOf('\n') + 1;
         for (const line of agent.log.slice(printed, end).split('\n')) if (line.includes('[alarm] ')) say(line.slice(line.indexOf('[alarm] ')));
         printed = Math.max(printed, end);
-        if (idle.look(Boolean(job) || !system, now)) {
+        if (idle.look(Boolean(job) || !system || !inGame, now)) {
             agent.tell(ASKER, NUDGE);
             play.nudges.push(now);
             say('nothing under way for a while: told to go on');

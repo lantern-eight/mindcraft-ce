@@ -6,10 +6,12 @@
 // With fair play on, the routes they open are planned by fair legs like any other, and a place the bot backed out of is one
 // its legs go round for a while.
 import { ask, defineModule, runAlone } from '../framework/index.js';
+import { editionOf } from '../edition/index.js';
 import { javaNameOf } from '../../utils/mcdata.js';
 import { knownBlockAt } from '../library/look_first.js';
 import { timedDig } from '../library/mining.js';
 import { LAST_RESORTS } from '../library/points.js';
+import { isWaterBlock } from '../library/skills.js';
 import { fairLegsOf } from '../legs/points.js';
 import { PROTECTOR } from '../neighbor/points.js';
 import { createHandDig } from './hand_dig.js';
@@ -22,8 +24,38 @@ const OWN_HINT = ({ x, y, z }) => `Leave what you built standing: a player can l
 
 const DROP_MS = 800; // how long what the lid drops takes to fall into the bot's hands
 
+// Where what a lid holds back would come in from: over it, and from beside it.
+const ROUND_A_LID = [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
+/** Whether water or lava, as far as the bot knows, would run in where a lid is opened, or something fall in from over it. */
+function holdsBack(bot, lid) {
+    return ROUND_A_LID.some(([x, y, z]) => {
+        const block = knownBlockAt(bot, lid.position.offset(x, y, z));
+        if (!block) return false;
+        return isWaterBlock(block) || ['water', 'lava'].includes(javaNameOf(block.name)) || (y > 0 && editionOf(bot.registry).fallsUnheld(block));
+    });
+}
+
+// The most open cells of a hole that is only a hole: a pit dug down by a few steps, and less than the smallest room to walk about in.
+const HOLE_CELLS = 6;
+const NEXT_TO = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+/** Whether the bot is in a small hole with solid blocks all round it, as far as it knows. */
+function isInHole(bot) {
+    const feet = bot.entity.position.offset(0, 0.01, 0).floored();
+    const open = [feet, feet.offset(0, 1, 0)], seen = new Set(open.map(String));
+    for (const cell of open) for (const [x, y, z] of NEXT_TO) {
+        const next = cell.offset(x, y, z);
+        if (seen.has(String(next)) || knownBlockAt(bot, next)?.boundingBox === 'block') continue;
+        if (open.length === HOLE_CELLS) return false;
+        seen.add(String(next));
+        open.push(next);
+    }
+    return true;
+}
+
 /**
- * Digs the block right over the bot's head, when the bot set it there on nobody's asking and the walk may take it down.
+ * Digs the block right over the head of a bot in a closed hole, when the bot set it there on nobody's asking
+ * and the walk may take it down. A bot with room about it is not held in by its roof, and what holds water, lava or sand
+ * back stays.
  * What it drops comes down on the bot, which may need it to climb on. A dig refused or cut short leaves the rest to the
  * walk.
  */
@@ -31,7 +63,7 @@ async function openLid(bot, handDig) {
     const whose = cell => ask(bot, PROTECTOR)?.whose?.(cell) ?? {};
     await handDig.digFor(bot, async () => {
         const lid = knownBlockAt(bot, bot.entity.position.offset(0, 2, 0));
-        if (lid?.boundingBox !== 'block' || !handDig.takesDown(bot, whose(lid.position))) return;
+        if (lid?.boundingBox !== 'block' || !isInHole(bot) || holdsBack(bot, lid) || !handDig.takesDown(bot, whose(lid.position))) return;
         try {
             await bot.tool?.equipForBlock?.(lid);
             await timedDig(bot, lid, true);

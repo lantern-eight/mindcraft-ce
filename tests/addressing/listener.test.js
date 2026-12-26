@@ -38,7 +38,7 @@ test('a name of several words is called like any other', () => {
     assert.deepEqual(calledIn('cool guy come here', ['Andy', 'Cool Guy 77']).called, ['Cool Guy 77'], 'without the numbers');
     assert.deepEqual(calledIn('thanks Cool Guy', names).called, ['Cool Guy']);
     assert.deepEqual(calledIn('hey Some-One!', names).called, ['Some-One']);
-    assert.deepEqual(calledIn('give Cool Guy 77 some iron', names), { called: [], named: ['Cool Guy 77'], everyone: false });
+    assert.deepEqual(calledIn('give Cool Guy 77 some iron', names), { called: [], named: ['Cool Guy 77'], everyone: false, shared: null });
     assert.deepEqual(calledIn('what a cool guy77', names).named, []);
     assert.deepEqual(calledIn('andy come here', ['Andy2', 'Andy']).called, ['Andy'], 'the name as written before a longer one');
 });
@@ -53,6 +53,27 @@ function listening({ me = 'Andy', online = [], bots = [], distances = {}, table 
         apart: (a, b) => distances[`${a}-${b}`] ?? distances[`${b}-${a}`] ?? null });
     return { listener, hear: async (speaker, text) => (await listener.judge(speaker, text)).for, pass: seconds => { now += seconds * 1000; } };
 }
+
+test('a short form that fits several names calls none of them for sure', () => {
+    const names = ['Andy_1', 'Andy_2', 'Cool Guy 7', 'Cool Guy 77'];
+    assert.deepEqual(calledIn('andy come here', names), { called: [], named: [], everyone: false, shared: { names: ['Andy_1', 'Andy_2'], called: true } });
+    assert.deepEqual(calledIn('hey cool guy!', names).shared, { names: ['Cool Guy 7', 'Cool Guy 77'], called: true });
+    assert.equal(calledIn('give andy some iron', names).shared.called, false);
+    assert.deepEqual(calledIn('Andy_2, come here', names), { called: ['Andy_2'], named: ['Andy_2'], everyone: false, shared: null });
+    assert.deepEqual(calledIn('andy come here', ['Andy_1', 'Andy']).called, ['Andy']);
+});
+
+test('of two bots that go by the same short name one answers, the nearest', async () => {
+    const table = () => ({ Andy_1: { spoke: null, distance: 20 }, Andy_2: { spoke: null, distance: 6 }, Max: { spoke: null, distance: 2 } });
+    const names = ['Andy_1', 'Andy_2', 'Max'];
+    for (const [me, whom] of [['Andy_1', 'other'], ['Andy_2', 'me'], ['Max', 'other']]) {
+        const { hear } = listening({ me, online: ['Sam', ...names.filter(name => name !== me)], bots: names, table });
+        assert.equal(await hear('Sam', 'andy come here'), whom, me);
+        assert.equal(await hear('Sam', 'get andy some iron'), whom, me);
+    }
+    const { hear } = listening({ me: 'Max', online: ['Sam', 'Bob_1', 'Bob_2'], bots: ['Max'] });
+    assert.equal(await hear('Sam', 'bob come here'), 'other', 'one of two players');
+});
 
 test('alone with one player, everything they say is for the bot', async () => {
     const { hear } = listening({ online: ['Sam'] });

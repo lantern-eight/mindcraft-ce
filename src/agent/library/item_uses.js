@@ -31,7 +31,7 @@ export function usesOf(bot, item) {
         lines.push(`- Crafted into ${names.length} things: ${names.slice(0, MOST).join(', ')}${more > 0 ? `, and ${more} more` : ''}. !getCraftingPlan tells what each takes.`);
     }
     const product = productOf(item, { edition: edition.name });
-    if (product) lines.push(`- Smelted into: ${product}, one for each, in a ${kindsFor(item).map(kindName).join(' or a ')}.`);
+    if (product) lines.push(`- Smelted into: ${product}, one for each, in a ${kindsFor(item, { edition: edition.name }).map(kindName).join(' or a ')}.`);
     const fuel = fuelPer(item);
     if (fuel) lines.push(`- As fuel: one smelts ${fuel} item${fuel === 1 ? '' : 's'}.`);
     if (!lines.length) return `No crafting recipe takes ${item}, and nothing is known here of smelting or burning it.`;

@@ -55,25 +55,34 @@ export async function answersBedrock(host, port, ms = 3000) {
 const answersJava = async (host, port, ms = 5000) => Boolean(await serverInfo(host, port, ms));
 
 /**
- * The models a bot's settings have it ask, each once for every role: `{ role, setting, api, model, url }`. One that
- * can't be told apart has `error` in place of the rest.
+ * The models a bot's settings name, each once for every role: `{ role, setting, given, asked, api, model, url, pricing }`.
+ * One that can't be told apart has `error` in place of what follows `asked`. The bot makes them all as it starts
+ * (src/models/prompter.js), and doesn't start when one can't be made. `asked`: whether it also sends that one requests,
+ * which it doesn't when what the model is for is off.
  * @param {object} settings - the bot's, with its profile
  * @param {object} [defaults] - what the profile gets for the keys it leaves out
  */
 export function modelsOf(settings, defaults = {}) {
     const profile = settings.profile ?? {};
     const own = key => profile[key] ?? defaults[key];
-    const roles = [['chat', 'model', own('model')]];
-    if (own('use_brain_agent') ?? settings.use_brain_agent)
-        for (const role of ['brain', 'task', 'rp']) roles.push([role, `${role}_model`, own(`${role}_model`) || settings[`${role}_model`]]);
-    if (settings.allow_insecure_coding) roles.push(['code', 'code_model', own('code_model')]);
-    if (settings.allow_vision) roles.push(['vision', 'vision_model', own('vision_model')]);
-    if (own('embedding')) roles.push(['embedding', 'embedding', own('embedding')]);
-    return roles.filter(([, , given]) => given).map(([role, setting, given]) => {
+    const brain = Boolean(own('use_brain_agent') ?? settings.use_brain_agent);
+    const roles = [
+        ['chat', 'model', own('model'), true],
+        ...['brain', 'task', 'rp'].map(role => [role, `${role}_model`, own(`${role}_model`) || settings[`${role}_model`], brain]),
+        ['code', 'code_model', own('code_model'), Boolean(settings.allow_insecure_coding)],
+        ['vision', 'vision_model', own('vision_model'), Boolean(settings.allow_vision)],
+        ['embedding', 'embedding', own('embedding'), true],
+    ];
+    const roster = own('model_selection') ?? settings.model_selection;
+    if (roster?.enabled) for (const key of ['default_task_model', 'fallback_model', 'check_in_model']) {
+        const entry = roster.models?.find(each => each?.id === roster[key] && each.enabled !== false);
+        if (entry) roles.push([key, `model_selection.${key}`, entry.model, true, entry.pricing]);
+    }
+    return roles.filter(([, , given]) => given).map(([role, setting, given, asked, pricing]) => {
         try {
             const { api, model, url } = selectAPI(typeof given === 'object' ? structuredClone(given) : String(given));
-            return { role, setting, given, api, model, url };
-        } catch (error) { return { role, setting, given, error: error.message }; }
+            return { role, setting, given, asked, api, model, url, pricing };
+        } catch (error) { return { role, setting, given, asked, error: error.message }; }
     // The bot goes on with its chat provider's embeddings when it can't read this one (src/models/prompter.js).
     }).filter(({ role, error }) => !(error && role === 'embedding'));
 }
@@ -93,12 +102,12 @@ export async function checkSetup(settings, { defaults = {}, inGame = false, prob
     const add = (id, what, fix) => { if (!problems.some(problem => problem.id === id)) problems.push({ id, what, fix }); };
     const models = modelsOf(settings, defaults);
 
-    for (const { setting, error, api, url } of models) {
+    for (const { setting, asked, error, api, url } of models) {
         if (error) { add(`model:${setting}`, `${setting}: ${error}.`, 'Write it as provider/model, like "openai/gpt-4o", or as an object with an "api".'); continue; }
         const key = PROVIDER_KEYS[api];
         if (key && !ask.haveKey(key) && !(OR_KEY[api] && ask.haveKey(OR_KEY[api])))
-            add(`key:${key}`, `${setting} uses ${api}, and there is no ${key}.`, `Put ${key} in keys.json (copy keys.example.json), or in the environment, or pick a model of another provider.`);
-        const server = OWN_SERVERS[api] && (url || OWN_SERVERS[api]);
+            add(`key:${key}`, `${setting} uses ${api}, and there is no ${key}.${asked ? '' : ' The bot can\'t start without it, though that model is not in use.'}`, `Put ${key} in keys.json (copy keys.example.json), or in the environment, or pick a model of another provider.`);
+        const server = asked && OWN_SERVERS[api] && (url || OWN_SERVERS[api]);
         if (server && !await ask.answersHttp(server))
             add(`server:${server}`, `${setting} uses ${api} at ${server}, and nothing answers there.`, `Start ${api}, or give the model an object with the right "url".`);
     }
@@ -123,7 +132,7 @@ export async function checkSetup(settings, { defaults = {}, inGame = false, prob
 
     const budget = settings.profile?.usage_budget ?? settings.usage_budget ?? {};
     if (budget.usd_per_session != null || budget.usd_per_day != null) {
-        const unpriced = (settings.profile?.model_pricing ?? settings.model_pricing) ? [] : models.filter(model => model.api && model.role !== 'embedding' && !TELL_THEIR_PRICE.has(model.api));
+        const unpriced = (settings.profile?.model_pricing ?? settings.model_pricing) ? [] : models.filter(model => model.api && model.asked && !model.pricing && model.role !== 'embedding' && !TELL_THEIR_PRICE.has(model.api));
         if (unpriced.length)
             add('price', `There is a limit in USD, and ${unpriced[0].api} does not say what a request costs: the bot stops after its first.`, 'Set model_pricing to the model\'s rates, or limit tokens_per_hour instead.');
     }

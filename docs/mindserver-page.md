@@ -9,7 +9,8 @@ reach the page from another computer is in
 
 At the top of the page is what keeps a bot from playing as its settings say, each with what to do about it:
 
-- a key that is missing for a provider one of its models uses
+- a key that is missing for a provider one of its models uses. A model for something that is switched off counts too: the bot
+  makes all of them as it starts
 - a model server of your own (Ollama, LM Studio, vLLM) that doesn't answer
 - a game server that doesn't answer, asked as its edition is asked
 - vision that is on with a model that is sent no pictures, or with fair play, which turns the camera off
@@ -135,9 +136,11 @@ node main.js status              # each bot and what it is doing
 node main.js logs Andy           # the end of its output.log, and its activity
 node main.js logs Andy -f        # and on, as it happens, until Ctrl-C
 node main.js logs Andy --output  # only output.log; with -f as it grows
-node main.js start Andy
+node main.js start Andy          # leaves a bot that is running as it is
 node main.js stop Andy
 ```
+
+`logs` marks the [alarms](run-reports.md) among what the bot did, and says when one is over.
 
 These ask the Mindcraft that is running, and start none of their own: `node main.js` alone does that. They use
 `mindserver_port` from `settings.js`, and `MINDCRAFT_CONTROL_TOKEN` when Mindcraft was started with one. They end with

@@ -24,10 +24,10 @@ export class Spending {
     }
 }
 
-/** Says when a bot has had nothing to do for long enough to be told to go on. */
+/** Says when a bot has had nothing to do for long enough to be told to go on, or has been away for long enough to be given up. */
 export class Idle {
     constructor(waitMs) { this.waitMs = waitMs; this.since = null; }
-    /** @param {boolean} busy - whether it has a job, or can't be told yet. @returns {boolean} whether to tell it now */
+    /** @param {boolean} busy - whether it has a job, or is there, or can't be told yet. @returns {boolean} whether to tell it now */
     look(busy, now) {
         if (busy || !this.waitMs) { this.since = null; return false; }
         this.since ??= now;
@@ -75,11 +75,13 @@ export class PlayFolder {
     /** Gives the bot the folder it starts with, and puts away one that is there: a play begins with nothing from outside it. */
     lend(saved = null) {
         if (existsSync(this.bot)) this.move(this.bot, this.before);
+        this.lent = true;
         if (saved) cpSync(saved, this.bot, { recursive: true });
     }
 
-    /** Takes the bot's folder into the play, and puts back the one that was there before. */
+    /** Takes the bot's folder into the play, and puts back the one that was there before. A play that never lent one leaves what is there alone. */
     takeBack() {
+        if (!this.lent) return;
         if (existsSync(this.bot)) this.move(this.bot, path.join(this.dir, 'bot'));
         if (existsSync(this.before)) this.move(this.before, this.bot);
     }

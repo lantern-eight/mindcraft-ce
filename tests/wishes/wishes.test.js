@@ -77,6 +77,19 @@ test('a wish acted on makes the next one come as soon as the first', async t => 
     assert.equal(asked.filter(text => text.includes('Nobody has asked')).length, 3);
 });
 
+test('what the bot does by itself puts a wish off no longer than it takes', async t => {
+    const { agent, asked, pass } = setup(t);
+    await pass(100);
+    Object.assign(agent, { idle: false });
+    agent.actions.currentActionLabel = 'mode:self_defense';
+    await pass(60);
+    assert.equal(asked.length, 0, 'in the middle of a fight');
+    Object.assign(agent, { idle: true });
+    agent.actions.currentActionLabel = '';
+    await pass(10);
+    assert.equal(asked.length, 1);
+});
+
 test('nothing is wished for while the bot is stopped, busy, after a goal, or talking', async t => {
     const { agent, system, asked, pass } = setup(t);
     system.hold();

@@ -60,6 +60,22 @@ test('a sample every ten seconds says how the bot stands and what the time went 
     assert.equal(samples[1].day, 2);
 });
 
+test('a walk is stuck once it has got nowhere for ten seconds, however long the bot stood before it', t => {
+    const { bot, pass, of, act, log } = make(t);
+    let moving = false;
+    bot.pathfinder = { isMoving: () => moving };
+    act('action:craftRecipe');
+    pass(15);
+    moving = true;
+    pass(5);
+    log.finish();
+    assert.equal(of('sample').some(sample => sample.time.stuck), false);
+    pass(10, i => { moving = i % 3 > 0; }); // it looks for another way now and then
+    pass(6, () => { moving = true; });
+    log.finish();
+    assert.ok(of('sample').some(sample => sample.time.stuck));
+});
+
 test('all of the time is in the samples, a slow look\'s too', t => {
     const { pass, of, log } = make(t);
     pass(37);
@@ -92,12 +108,26 @@ test('a death leaves the half minute before it, second by second, and what it to
     assert.ok(of('black_box')[1].seconds.length < 10, 'the next life starts a new one');
 });
 
-test('a world that keeps the bag took nothing', t => {
+test('a world that keeps the bag took nothing', async t => {
+    const { bot, pass, of } = make(t);
+    pass(2);
+    bot.emit('death');
+    bot.emit('spawn');
+    await new Promise(resolve => setTimeout(resolve, 1100));
+    assert.deepEqual(of('black_box')[0].lost, {});
+});
+
+test('what a death took is not known of a bot that did not come back, unless its bag was seen to empty', t => {
     const { bot, pass, of, log } = make(t);
     pass(2);
     bot.emit('death');
     log.finish();
-    assert.deepEqual(of('black_box')[0].lost, {});
+    assert.equal(of('black_box')[0].lost, null);
+    pass(2);
+    bot.inventory.slots = slots([]);
+    bot.emit('death');
+    log.finish();
+    assert.deepEqual(of('black_box')[1].lost, { oak_log: 4 });
 });
 
 test('an alarm goes to the trace, the live log and the console', t => {

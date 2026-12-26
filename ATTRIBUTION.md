@@ -378,6 +378,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/legs/` (all files)
 - `src/agent/memory/` (all files)
 - `src/agent/scope/` (all files)
+- `src/agent/told_once/` (all files)
 - `src/agent/storage/` (all files but `keep_plan.js`, which is MIT: see above)
 - `src/agent/edition/` (all files)
 - `src/agent/bedrock/` (all files)
@@ -468,7 +469,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/brain_wakes.test.js`, `tests/usage_unfinished_requests.test.js`, `tests/vision_failed_reply.test.js`,
   `tests/a_failed_request.test.js`, `tests/too_long.test.js`, `tests/usage_of_every_request.test.js`,
   `tests/openrouter_claude_cache.test.js`, `tests/other_models.test.js`, `tests/bad_reply.test.js`, `tests/own_death.test.js`,
-  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/browser_view/*.test.js`, `tests/nights/` (all files), `tests/death_recovery/` (all files), `tests/player_out_of_view.test.js`, `tests/quick_actions/` (all files), `tests/wishes/` (all files), `tests/days.test.js`, `tests/prompt_aside.test.js`, `tests/diary/` (all files), `tests/people/` (all files), `tests/addressing/` (all files), `tests/character/` (all files), `tests/situation/` (all files), `tests/brain_lookups/` (all files), `tests/goal_keeping/` (all files), `tests/owner_notes/` (all files), `tests/walk_limits_lint.test.js`,
+  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/browser_view/*.test.js`, `tests/nights/` (all files), `tests/told_once/` (all files), `tests/death_recovery/` (all files), `tests/player_out_of_view.test.js`, `tests/quick_actions/` (all files), `tests/wishes/` (all files), `tests/days.test.js`, `tests/prompt_aside.test.js`, `tests/diary/` (all files), `tests/people/` (all files), `tests/addressing/` (all files), `tests/character/` (all files), `tests/situation/` (all files), `tests/brain_lookups/` (all files), `tests/goal_keeping/` (all files), `tests/owner_notes/` (all files), `tests/walk_limits_lint.test.js`,
 - `tests/live/live_settings_scenarios.js`, `tests/helpers/fixture_world.js`, `tests/helpers/temp_dir.js`, `tests/helpers/first_texts.js`, `tests/helpers/fake_chest_bot.js`, `tests/helpers/local_imports.js`, `tests/helpers/server_jar_cache.js`,
   `tests/helpers/walker_bot.js`, `tests/helpers/whole_module_agent.js`, `tests/helpers/game_version.js`, `tests/helpers/game_data.js`, `tests/helpers/bedrock_libraries.js`,
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,

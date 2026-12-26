@@ -9,7 +9,8 @@
    historyOpen, toggleHistory, minimized */
 
 let pageBot = null;    // the bot whose page this is, or null on the page of all of them
-let openedHere = null; // the sections its page opened, to be folded again when it is left; null until its card is there
+let openedHere = null; // the sections its page opened, to be folded again when it is left
+let areOpen = false;   // whether they were opened on the card that is there
 
 const cardOf = name => agentsEl.querySelector(`[data-agent="${CSS.escape(name)}"]`);
 
@@ -31,16 +32,21 @@ function botInLink(hash) {
     try { return decodeURIComponent(name); } catch { return null; }
 }
 
-/** Opens the sections of the page's bot that are folded, once: its card may come later than its page. */
+/** Opens the sections of the page's bot that are folded, once for its card: that may come later than its page, or go and come back. */
 function openSections() {
-    if (pageBot === null || openedHere || !cardOf(pageBot)) return;
-    openedHere = SECTIONS.filter(section => !section.isOpen(pageBot));
-    for (const section of openedHere) section.toggle(pageBot);
+    if (pageBot === null) return;
+    if (!cardOf(pageBot)) { areOpen = false; return; }
+    if (areOpen) return;
+    areOpen = true;
+    const folded = SECTIONS.filter(section => !section.isOpen(pageBot));
+    openedHere = [...new Set([...(openedHere ?? []), ...folded])];
+    for (const section of folded) section.toggle(pageBot);
 }
 
 function closeSections() {
     for (const section of openedHere ?? []) if (section.isOpen(pageBot)) section.toggle(pageBot);
     openedHere = null;
+    areOpen = false;
 }
 
 function showBot(name) {

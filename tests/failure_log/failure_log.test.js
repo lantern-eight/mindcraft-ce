@@ -70,6 +70,33 @@ test('a job that ends blocked, or runs out of steps, counts for the last failure
     assert.ok(saved().slice(2).every(group => group.jobs === 0), 'the others ended none');
 });
 
+test('a tool run through another counts as itself', t => {
+    const { events, log } = withLog(t);
+    const args = { recipe_name: 'shield', num: 1 };
+    events.tell('tool_end', { call: { name: 'useTool', arguments: { name: 'craftRecipe', args } }, ran: 'craftRecipe', args, result: failed('No iron.'), ms: 1 });
+    assert.deepEqual(plain(log.groups()), [['craftRecipe', 'failed', 'shield', 1, 0]]);
+});
+
+test('neither a call its owner turned away nor a usage limit is a failure', t => {
+    const { end, job, log } = withLog(t);
+    for (const code of ['skipped', 'told']) end('equip', { item_name: 'shield' }, { status: 'blocked', text: 'NOT carried out.', code });
+    assert.deepEqual(log.groups(), []);
+    end('equip', { item_name: 'shield' }, failed('None.'));
+    job('paused', { result: { chat_response: 'Model usage budget reached', limited: true } });
+    assert.deepEqual(plain(log.groups()), [['equip', 'failed', 'shield', 1, 0]]);
+});
+
+test('work that stalled with no failure behind it is not blamed on an old one', t => {
+    const { end, events, job, log } = withLog(t);
+    end('equip', { item_name: 'shield' }, failed('None.'));
+    events.tell('stalled', { kind: 'cycle', blocker: null });
+    end('equip', { item_name: 'shield' }, failed('None.'));
+    job('blocked', { result: { stalled: true, chat_response: 'I am stuck.' } });
+    const groups = plain(log.groups());
+    assert.deepEqual(groups.find(([tool]) => tool === 'equip'), ['equip', 'failed', 'shield', 2, 0]);
+    assert.equal(groups.filter(([tool]) => tool === 'job').reduce((sum, group) => sum + group[4], 0), 2);
+});
+
 test('a single agent\'s work that got nowhere counts, told by the Task itself', async t => {
     setSettings({ agent_max_steps: 9, agent_max_tool_calls: 80, max_tool_calls_per_response: 12, tool_narration: 'none', blocked_actions: [] });
     const { agent, events, log } = withLog(t);

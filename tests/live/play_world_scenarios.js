@@ -16,9 +16,9 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 
 const NAME = 'CESaved', { step, summary } = createReport();
-// A Bedrock server writes what happens to its world, and to a bag, some seconds later: 8 to 13 of them on a quiet machine
-// and more on a busy one. A save made as it runs is that much behind.
-const BEHIND_MS = 30_000;
+// A Bedrock server writes what happens to its world some seconds later, and what is in a bag later still: often more than
+// half a minute. A save made as it runs is that much behind.
+const BEHIND_MS = 60_000;
 const dir = tempDir('play-world-'), halfway = path.join(dir, 'halfway'), ended = path.join(dir, 'ended');
 
 async function join(world) {

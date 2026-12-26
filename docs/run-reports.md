@@ -47,7 +47,7 @@ Each of the last 30 seconds has the bot's place, health, food and air, what it w
 and [fair play](fair-play.md) had not let the bot see or hear it. That tells an ambush from a fight it chose.
 
 What it lost is its bag just before the death less its bag a second after the respawn, so in a world that keeps the bag
-it is empty.
+it is empty. A run that ends before the bot is back can't tell, and says that it was not recorded.
 
 ### Alarms
 
@@ -93,7 +93,7 @@ Below that are each alarm, each death with its cause, its place and what it took
 failed most.
 
 - **Every start counts.** A bot that crashed or was restarted has a run for each start. With `--since` they are one play,
-  and all times are from the first start.
+  and all times are from the first start. A run that was under way at that time is counted whole.
 - **A milestone** is reached when the bot is first seen carrying the thing, so one that it was given counts too.
 - **Cost** is what the provider said each request cost. Requests with no price are named beside it.
 - **Older traces work too.** What only the run log writes, such as where the time went, is said to be missing.
@@ -132,7 +132,8 @@ Bedrock ([AGENTS.md](../AGENTS.md), "Testing"). The bot is given a goal, a full 
 is there to ask. When it has had no job for a minute it is told to go on. The scorecard counts those as nudges.
 
 **A hosted model is paid for, and a few hours add up.** The play ends once the bot has spent what `--usd=` says ($2 when not
-given).
+given). It also ends when the bot has been out of the game for ten minutes, because its process failed too often to be
+started again.
 
 ### What It Leaves
 
@@ -169,7 +170,7 @@ That is a play of its own, and the save stays as it is, so a fix can be tried on
 `--from=` a play's folder goes on from its end.
 
 A save is made without stopping the game. On Java it is the moment itself. A Bedrock server writes what happens some
-seconds later, so there a save is about fifteen seconds old.
+seconds later, so there a save can be up to a minute old.
 
 | Option | What it does |
 |---|---|

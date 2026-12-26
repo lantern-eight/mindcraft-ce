@@ -7,6 +7,7 @@
 import settings from './settings.js';
 import { createKernel, followBot, kernelOf, loadExtraModules } from './framework/index.js';
 import { scopeOf } from './scope/scope.js';
+import toldOnce from './told_once/index.js';
 import selfPrompting from './self_prompting/index.js';
 import vision from './vision/index.js';
 import tickReflexes from './tick_reflexes/index.js';
@@ -49,6 +50,8 @@ import training from './training/index.js';
  * off unless its setting turns it on.
  */
 export const MODULES = Object.freeze([
+    // What the server says only once, kept for the modules that go by it.
+    toldOnce,
     // Mindcraft-CE's goal (!goal): the agent prompts itself toward it while idle.
     selfPrompting,
     // Mindcraft-CE's camera (`allow_vision`), while fair play does not limit sight.
