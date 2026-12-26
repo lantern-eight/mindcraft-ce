@@ -53,7 +53,7 @@ try {
     const before = new Set(listRuns(traces)), startedAt = Date.now();
     agent = await startAgent({ dir, spawnMs: 180000, profile: { name: NAME, model: { api: 'replay', model: transcript }, embedding: false, cooldown: 0, tool_narration: 'none',
         use_function_calling: true, use_brain_agent: true, use_rp_agent: false, agent_mode: 'helper',
-        modes: { torch_placing: false, item_collecting: false, hunting: false, elbow_room: false, idle_staring: false, self_defense: false, cowardice: false } }, settings: {
+        modes: { torch_placing: false, item_collecting: false, hunting: false, elbow_room: false, idle_staring: false, self_defense: false, cowardice: false, self_preservation: false } }, settings: {
         ...stage.settings, ...fairPlaySettings(), mindserver_port: Number(arg('mind-port') || 8089), init_message: '', num_examples: 0, max_messages: 200, load_memory: false,
         brain_check_in_seconds: 0, threat_reflexes: false, death_recovery: false, nights: false, run_log: true, training: { capture: true, includeImages: false, maxRunMb: 500, rules: [] },
     } });
