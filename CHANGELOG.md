@@ -88,6 +88,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **`npm run failures` counts each failure against what failed.** With `short_tool_list` on, everything run through
   `useTool` counted as that tool. A job paused by a usage limit, a call you skipped or answered on the page, and work
   that stalled with no failure behind it no longer count against a tool that had failed earlier.
+- **What killed the bot before is not told as what killed it now.** When the server's words came late, after the bot had been told of
+  the death, they were kept for its next one.
 
 ## [3.9.0] - 2026-12-26
 
