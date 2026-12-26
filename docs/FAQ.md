@@ -33,7 +33,11 @@
   - Possible reason 2: If you use VS Code to edit, you need to `ctrl+s` to save the file for the changes to take effect.
   - Possible reason 3: Not setting the profile path correctly in `settings.js`; the default profile is `andy.json`.
 
+- **The bot doesn't answer in chat**: It answers what is said to it and only overhears the rest. Start with its name (`andy, come here`), or whisper to it (`/msg andy`). With `only_chat_with` set, it hears nobody else. `addressing: false` has it take every line as said to it. See [Whom it listens to](companions.md#whom-it-listens-to).
+
 ## Common Questions
+- **Why does the bot do things nobody asked for?** By default it is a companion, which in Brain mode finds something to do when it is left alone. Set `agent_mode` to `"helper"`, or `wishes` to `false`, to have it wait for you. See [Companions and helpers](companions.md#what-it-does-with-free-time).
+
 - **Do I need a paid API key?** No. The default profile uses the free Andy API (anonymous, or with a free account key), and local Ollama and LM Studio need no key. Other providers require their own credentials; see [Models and providers](models.md#supported-apis).
 
 - **Mod Support?** Mindcraft CE is a headless Mineflayer bot and does not load Fabric/NeoForge mods, so mods that change Minecraft mechanics are not supported. Client-side visual mods like OptiFine and Sodium do not change that. For an AI player that runs inside the real game client and supports mods and mod packs, see [Mindcraft Unleashed](https://docs.mindcraft-ce.com/unleashed/).

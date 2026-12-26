@@ -24,3 +24,5 @@ Anything not set in a profile comes from the base profile that `base_profile` in
 ## Several bots
 
 List several profiles in `settings.js`, or pass them with `--profiles`. Each profile becomes one bot. Give each a different `name` and, on online servers, its own account.
+
+In open chat the bot you call by name answers, or else the one you just talked with or that stands nearest ([whom it listens to](companions.md#whom-it-listens-to)). `addressing: false` leaves only whispers (`/msg <bot>`).

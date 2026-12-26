@@ -81,7 +81,7 @@ A `model` can be an object with an `api`, and optionally `model`, `url` and `par
 | Field | Used for |
 | :--- | :--- |
 | `model` | Chat, and the default for every other role |
-| `brain_model`, `task_model`, `rp_model` | The roles of [Brain mode](agent-system.md#role-models-and-task-selection) |
+| `brain_model`, `task_model`, `rp_model` | The roles of [Brain mode](agent-system.md#role-models-and-task-selection). `rp_model` also writes a companion's [diary](companions.md#its-diary), with or without Brain mode |
 | `model_selection` | A roster the Brain picks a Task model from, with a model to ask when another fails (`fallback_model`) and one for routine check-ins (`check_in_model`) |
 | `code_model` | Writing code for `newAction` |
 | `vision_model` | Interpreting images |

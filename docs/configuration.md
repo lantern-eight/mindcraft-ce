@@ -56,6 +56,7 @@ The agent system adds a few global switches; individual profiles can override th
 | :--- | :--- | :--- |
 | `use_function_calling` | `true` | Native tool calling; `false` uses the legacy text-command agent |
 | `use_brain_agent` | `false` | A supervising Brain, a Task executor and optional RP replies |
+| `use_rp_agent` | `false` | In Brain mode, have a second model reword each reply. The Brain speaks in the bot's own voice without it |
 | `decisions.enabled` | `false` | A fast classifier for chat triage and progress checks |
 | `model_selection.enabled` | `false` | Let the Brain pick a Task model per task |
 | `tool_narration` | `periodic` | How often the bot narrates its work: `all`, `periodic` or `none` |
@@ -68,6 +69,10 @@ Most of these can be overridden per profile in a bot profile.
 
 | Setting | Default | Purpose |
 | :--- | :--- | :--- |
+| `agent_mode` | `"companion"` | What kind of bot it is: `companion`, with a life of its own, `helper`, which only does what it is asked, or `false`. See [Companions and helpers](companions.md) |
+| `addressing` | `true` | Answer what is said to the bot and only overhear the rest. See [Whom it listens to](companions.md#whom-it-listens-to) |
+| `people`, `diary`, `wishes` | `true` | What a companion remembers of people and of its days, and does with free time. The diary and the wishes ask a model now and then. See [Companions and helpers](companions.md) |
+| `quick_actions` | `true` | In Brain mode, the Brain carries out short orders itself. See [Short orders](companions.md#short-orders) |
 | `fair_play` | `"strict"` | Restrict searches to what the bot can see: `strict`, `custom` or `off`. See [Fair play](fair-play.md) and [Perception](perception.md) |
 | `world_memory` | `true` | Remember seen blocks, chests, places and changes. See [World memory](world-memory.md) |
 | `allow_vision` | `false` | Give the agent a camera: `!lookAtPlayer` and `!lookAtPosition`, whose screenshots the vision model interprets. Off, the agent has neither command. Off too while fair play limits sight |

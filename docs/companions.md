@@ -8,7 +8,7 @@ What makes a bot more than its last instruction: who it is, whom it listens to, 
 | :--- | :--- |
 | `"companion"` (default) | A player with a life of its own. It talks in its own voice and does what you ask first |
 | `"helper"` | Does what it is asked, at once and in few words, and starts nothing by itself |
-| `false` | Neither, as in Mindcraft-CE |
+| `false` (empty on the MindServer page) | Neither, as in Mindcraft-CE |
 
 A [profile](profiles.md) can name its own `agent_mode`, so one bot can be a helper among companions.
 
