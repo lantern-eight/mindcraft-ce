@@ -64,6 +64,7 @@ test('a goal that waits for a player is left alone until they join, then the Bra
     assert.match(asked[0], /gift/);
     assert.match(asked[0], /Sam/);
     assert.equal(goals.active().length, 1);
+    assert.equal(goals.getGoal('gift').log[0].text, 'Waited for "player Sam": Sam is on the server.');
 });
 
 test('it can wait for something in the bag, for day or night, for some minutes, or to be asked', async t => {
