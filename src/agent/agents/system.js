@@ -337,8 +337,13 @@ export class AgentSystem {
      */
     async startSteps(steps,source,{staysWith=false,interrupted=()=>false}={}) {
         const now=this.currentDirective,cut=now&&!now.steps?now.objective:this.cutByQuickOrder();
-        const goesOn=staysWith?this.goingOn():null;
-        if(this.activeTask) {this.task.cancelTask();await this.halt();await this.activeTask;this.queue.clear();}
+        const goesOn=staysWith?this.task.goesOn??this.goingOn():null;
+        if(this.activeTask) {
+            this.task.cancelTask();
+            // What goes on is taken up again once these steps are done.
+            await (goesOn?this.agent.actions?.stop():this.halt());
+            await this.activeTask;this.queue.clear();
+        }
         if(interrupted()) return {begun:false,cut};
         const objective=steps.map(({action,args})=>`${action}(${Object.values(args).join(', ')})`).join(', then ');
         const directive={id:randomUUID(),objective,briefing:'',constraints:'',source,startedAt:this.now(),steps,cut,goesOn};

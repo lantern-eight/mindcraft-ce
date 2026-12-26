@@ -65,6 +65,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **"Follow me and give me some bread" is one order, and the bot knows that it still follows you.** The step after the follow
   made it forget, so the next job was cut into by the walk back to you, again and again. A follow with something after it
   that takes the bot elsewhere, such as going to bed, ends there.
+- **Asking a bot that follows you for a second thing, before it has handed over the first, no longer ends the follow.** It
+  stopped without a word, and the job it had put aside was never brought up again.
 
 ## [3.9.0] - 2026-12-26
 
