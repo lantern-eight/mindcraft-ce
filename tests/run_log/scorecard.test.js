@@ -183,4 +183,8 @@ test('the command finds the bot that played last, a bot by name, and all runs si
     assert.match(print(...runsSince(root, 'Bot', at(0))), /\| {2}\| Bot \| Bot \|/, 'run folders by themselves stand side by side');
     assert.match(wrong.stderr, /No runs of Nobody .* There are runs of: Bot, Earlier/);
     assert.equal(runsSince(root, 'Bot', at(30)).length, 1);
+    assert.equal(runsSince(root, 'Bot', at(29)).length, 2, 'one that began before and was still going then');
+    assert.equal(runsSince(root, 'Bot', at(61)).length, 0);
+    writeRun(root, { bot: 'Quiet', events: [] });
+    assert.equal(runsSince(root, 'Quiet', at(1)).length, 0, 'one that wrote nothing');
 });

@@ -49,6 +49,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **The scorecard names the right cause of death** for a bot, a killer or a weapon with a word like "fire" or "fall" in its name.
   Each death of a bot named Firefly was counted as fire.
 - **A `|` in what a tool said no longer breaks the scorecard's table** of what failed most.
+- **`npm run scorecard -- --since=5h` finds a bot that has been playing for longer than that.** It looked only at runs begun since,
+  and said there were none.
 
 ## [3.9.0] - 2026-12-26
 

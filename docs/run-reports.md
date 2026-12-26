@@ -93,7 +93,7 @@ Below that are each alarm, each death with its cause, its place and what it took
 failed most.
 
 - **Every start counts.** A bot that crashed or was restarted has a run for each start. With `--since` they are one play,
-  and all times are from the first start.
+  and all times are from the first start. A run that was under way at that time is counted whole.
 - **A milestone** is reached when the bot is first seen carrying the thing, so one that it was given counts too.
 - **Cost** is what the provider said each request cost. Requests with no price are named beside it.
 - **Older traces work too.** What only the run log writes, such as where the time went, is said to be missing.
