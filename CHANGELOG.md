@@ -15,6 +15,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   them side by side on one scorecard. `--page=` puts the play's page on a port you know, so you can watch it
   ([docs/run-reports.md](docs/run-reports.md#several-bots-in-one-world)).
 
+### Fixed
+
+- **The full view fills the window.** On a bot's own page it left the picture in its narrow column.
+
 ## [3.9.0] - 2026-12-26
 
 You can leave a bot playing for hours and see afterwards what happened. It writes down how the run goes, what the time went
