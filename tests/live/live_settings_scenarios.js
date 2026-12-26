@@ -26,7 +26,7 @@ const NAME = 'CELiveSet';
 const G = GROUND_Y;
 const DEBRIS = { x: -4, y: G, z: 0 };
 const FEATURES = ['world_memory', 'chest_sorting', 'store_and_fetch', 'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'corridors',
-    'owner_notes', 'situation', 'bag_changes', 'failure_log', 'run_log', 'live_log', 'death_recovery', 'nights', 'addressing', 'people', 'diary', 'wishes', 'quick_actions'];
+    'owner_notes', 'situation', 'bag_changes', 'failure_log', 'run_log', 'live_log', 'death_recovery', 'nights', 'safety_back', 'addressing', 'people', 'diary', 'wishes', 'quick_actions'];
 const NEIGHBOR = ['protect_builds', 'protect_chests', 'protect_animals', 'protect_players', 'close_gates'];
 
 const results = [];

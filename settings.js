@@ -253,6 +253,10 @@ const settings = {
     // !goToBed also uses a bed it carries. At nightfall in the open the model is told once, and when it decides nothing, or the
     // bot comes back from a death at night with nothing, the bot sleeps or shelters by itself. See docs/nights-and-deaths.md.
     "nights": true,
+    // Safety the model switches off comes back on. When the model turns off a mode that keeps the bot alive (mobs, creepers, lava,
+    // drowning, nights and the like), it is on again once that job is done, once the bot dies, or after 5 minutes. What a player
+    // switches stays as they set it. false leaves a mode off until someone turns it on. See docs/threat-reflexes.md.
+    "safety_back": true,
     // What kind of bot this is. "companion": a player with a life of its own, who talks in its own voice, gets to know people,
     // keeps a diary and has ideas of its own when idle. "helper": does what it is asked, at once and in few words, and starts nothing
     // by itself. false: neither, as in Mindcraft-CE. A profile's "agent_mode" wins, so one bot can be a helper among companions.

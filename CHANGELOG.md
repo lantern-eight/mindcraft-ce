@@ -14,6 +14,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **Leave several bots together in one world.** `long_play.js` takes a profile for each, tells them of one another, and sets
   them side by side on one scorecard. `--page=` puts the play's page on a port you know, so you can watch it
   ([docs/run-reports.md](docs/run-reports.md#several-bots-in-one-world)).
+- **Safety the model switches off comes back on.** A bot turned off its mob and creeper reflexes for one job, never turned
+  them on again, and died over and over. Now they are on again when the job is done, when the bot dies, or after 5 minutes.
+  What you switch yourself stays. `safety_back: false` turns this off
+  ([docs/threat-reflexes.md](docs/threat-reflexes.md#when-the-model-turns-one-off)).
 
 ### Fixed
 

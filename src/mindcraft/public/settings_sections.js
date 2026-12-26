@@ -19,7 +19,7 @@ const SETTING_SECTIONS = [
     { id: 'work', title: 'Chests and work', about: 'Sorting, putting away, smelting and fields', flips: true,
         keys: ['chest_sorting', 'store_and_fetch', 'smelting', 'farming'] },
     { id: 'alive', title: 'Staying alive', about: 'Creepers and other mobs, nights, and after a death', flips: true,
-        keys: ['threat_reflexes', 'nights', 'death_recovery'] },
+        keys: ['threat_reflexes', 'safety_back', 'nights', 'death_recovery'] },
     { id: 'told', title: 'What the model is told', about: 'Lines added to what its models read', flips: true,
         keys: ['situation', 'bag_changes', 'owner_notes'] },
     { id: 'companion', title: 'Companion', about: 'A life of its own: people, a diary and wishes', parent: 'agent_mode', value: 'companion',
