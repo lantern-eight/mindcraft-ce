@@ -170,6 +170,8 @@ export class LiveSettings {
             try { kernel.renew(names); }
             catch (again) { agent.cleanKill(`Settings could not be put back: ${again.message}`, 1); throw error; }
             modes.loadJson(switches);
+            // The map reads from the world memory there is now, which is not the one it had.
+            if (names.includes('world_memory')) agent.startFeed();
             throw error;
         }
         modes.loadJson(fromProfile ? { ...switches, ...agent.prompter.getInitModes() } : switches);
