@@ -2727,6 +2727,7 @@
             // what has no field here stays as the agent has it. Its modes are left out: it switches them itself meanwhile
             const { modes: _, ...profile } = readProfileForm();
             const edited = { ...originalSettings, ...settings, profile };
+            const picks = picksToKeep('agent-', settings);
             status.textContent = 'Applying…';
             status.classList.remove('error');
             byId('applySettingsBtn').disabled = byId('applyOnlyBtn').disabled = true;
@@ -2736,7 +2737,7 @@
             // One closed or gone on to another agent meanwhile is left alone, and the card says what went wrong
             socket.emit('set-agent-settings', name, edited, { start, ...options }, (res) => {
                 clearTimeout(slow);
-                if (res?.success) askSetup();
+                if (res?.success) { askSetup(); keepPicks(name, picks); }
                 if (originalSettings !== opened || settingsDialog.open === false) {
                     if (!res?.success) showRefusal(name, res?.error);
                     return;

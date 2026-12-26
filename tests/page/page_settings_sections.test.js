@@ -11,7 +11,7 @@ const defaults = () => structuredClone(Object.fromEntries(Object.entries(spec).m
 
 // The script is only declarations until the page starts it, so all of it can be made here, with stand-ins for the page's own.
 const NAMES = ['SETTING_SECTIONS', 'SETTING_NEEDS', 'PROFILE_DECIDES', 'settingInForce', 'sectionInUse', 'settingChanged', 'settingIdle', 'flippedBy', 'flipState',
-    'nextFlip', 'picksOf', 'keepPicks', 'settingFound', 'flipSection', 'onSectionField', 'drawSections', 'SECTION_FORMS'];
+    'nextFlip', 'openPicks', 'picksToKeep', 'keepPicks', 'settingFound', 'flipSection', 'onSectionField', 'drawSections', 'SECTION_FORMS'];
 function sections({ stored = {}, blocked = false, ...page } = {}) {
     const localStorage = {
         getItem(key) { if (blocked) throw new Error('blocked'); return stored[key] ?? null; },
@@ -95,14 +95,18 @@ test('changed is what is not at its default, in whatever order it was written', 
     assert.equal(settingChanged({}, 'decisions'), true, 'a text that can\'t be read has no value');
 });
 
-/** A form of these settings, whose switch for a section can be pressed, and whose settings can be flicked by hand. */
+/** A form of these settings, whose switch for a section can be pressed, and whose settings can be flicked by hand. It can be
+ * filled afresh with what it opened with (`discard`), or applied. */
 function form(id, given, options = {}) {
-    const values = { ...defaults(), ...given }, heard = [];
+    const opened = { ...defaults(), ...given }, values = { ...opened }, heard = [];
     const field = key => ({ id: `agent-${key}`, get checked() { return values[key]; }, set checked(on) { values[key] = on; }, dispatchEvent(event) { heard.push(key); made.onSectionField('agent-', this); } });
     const made = sections({ byId: elId => field(elId.replace('agent-', '')), readForm: () => ({ ...values }), originalSettings: { profile: { name: 'andy' } }, ...options });
     const keys = made.flippedBy(made.section(id));
+    made.openPicks('agent-', values);
     return { ...made, values, heard, on: () => keys.filter(key => values[key]), press: () => made.flipSection('agent-', made.section(id)),
-        flick(key) { values[key] = !values[key]; made.onSectionField('agent-', field(key)); } };
+        flick(key) { values[key] = !values[key]; made.onSectionField('agent-', field(key)); },
+        discard() { Object.assign(values, opened); made.openPicks('agent-', values); },
+        apply() { made.keepPicks('andy', made.picksToKeep('agent-', values)); } };
 }
 
 test('the switch turns a section off and on, and the form hears of it', () => {
@@ -127,18 +131,63 @@ test('a mixed section goes on, off, and back to what the user had picked', () =>
     assert.deepEqual(page.values.corridors_custom, { heights: false }, 'what is no switch keeps its value');
 });
 
+const allOff = ({ flippedBy, section }, id) => Object.fromEntries(flippedBy(section(id)).map(key => [key, false]));
+
 test('the picks are there the next time the page is opened, for that bot alone', () => {
     const stored = {};
     const first = form('travel', { trips: false }, { stored });
     first.press();
     first.press();
-    const off = Object.fromEntries(first.flippedBy(first.section('travel')).map(key => [key, false]));
+    first.apply();
+    const off = allOff(first, 'travel');
     const again = form('travel', off, { stored });
     again.press();
     assert.deepEqual(again.on(), ['corridors', 'explore', 'stuck_recovery', 'tool_care']);
     const other = form('travel', off, { stored, originalSettings: { profile: { name: 'other' } } });
     other.press();
     assert.equal(other.on().length, 5);
+});
+
+test('what was not applied leaves the picks as they were', () => {
+    const stored = {};
+    const first = form('alive', { nights: false }, { stored });
+    first.press();
+    first.press();
+    assert.deepEqual(stored, {}, 'nothing is kept before Apply');
+    first.apply();
+    const page = form('alive', allOff(first, 'alive'), { stored });
+    page.flick('nights');
+    page.discard();
+    page.press();
+    assert.deepEqual(page.on(), ['threat_reflexes', 'death_recovery']);
+    page.flick('nights'); // and closed like that
+    const again = form('alive', allOff(first, 'alive'), { stored });
+    again.press();
+    assert.deepEqual(again.on(), ['threat_reflexes', 'death_recovery']);
+});
+
+test('picks are forgotten once the section is applied with any of it on', () => {
+    const stored = {};
+    const first = form('alive', { nights: false }, { stored });
+    first.press();
+    first.apply();
+    const page = form('alive', {}, { stored });
+    page.press();
+    page.press();
+    assert.equal(page.on().length, 3);
+    page.press();
+    page.apply();
+    const again = form('alive', allOff(first, 'alive'), { stored });
+    again.press();
+    assert.equal(again.on().length, 3);
+});
+
+test('picks kept from before do not come back in a section that has been all on since', () => {
+    const stored = { mindcraft_section_picks: JSON.stringify({ andy: { alive: ['nights'] } }) };
+    const page = form('alive', {}, { stored });
+    page.press();
+    page.press();
+    assert.equal(page.on().length, 3);
 });
 
 test('a setting flicked by hand is a new pick, and the old ones are forgotten', () => {
@@ -153,7 +202,11 @@ test('a setting flicked by hand is a new pick, and the old ones are forgotten', 
 
 test('without the browser\'s storage the picks last as long as the page', () => {
     const page = form('alive', { nights: false }, { blocked: true });
-    for (let i = 0; i < 3; i++) page.press();
+    page.press();
+    page.press();
+    page.apply();
+    page.openPicks('agent-', page.values); // the dialog, opened again
+    page.press();
     assert.deepEqual(page.on(), ['threat_reflexes', 'death_recovery']);
 });
 

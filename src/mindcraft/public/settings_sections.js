@@ -135,21 +135,30 @@ function nextFlip(values, keys, picks) {
 }
 
 // The picks of each bot's sections, kept in this browser, so that a section turned off today comes back tomorrow as it was.
+// A form works on its own copy (`picks` in SECTION_FORMS), which is kept when its settings are applied, as they are.
 const PICKS_KEY = 'mindcraft_section_picks';
-let sectionPicks = null;
-function picksOf(bot) {
-    if (!sectionPicks) {
-        try { sectionPicks = JSON.parse(localStorage.getItem(PICKS_KEY) || '{}'); } catch { /* storage blocked */ }
-        if (!sectionPicks || typeof sectionPicks !== 'object' || Array.isArray(sectionPicks)) sectionPicks = {};
-    }
-    return sectionPicks[bot] ?? {};
+let keptPicks = {}; // as last read or written, for a browser that keeps nothing
+function readPicks() {
+    try { keptPicks = JSON.parse(localStorage.getItem(PICKS_KEY) || '{}'); } catch { /* storage blocked */ }
+    if (!keptPicks || typeof keptPicks !== 'object' || Array.isArray(keptPicks)) keptPicks = {};
+    return keptPicks;
 }
-function keepPicks(bot, id, picks) {
-    const kept = { ...picksOf(bot) };
-    if (picks) kept[id] = picks; else delete kept[id];
-    if (Object.keys(kept).length) sectionPicks[bot] = kept; else delete sectionPicks[bot];
-    if (!bot) return; // a new agent's are for as long as its form is open
-    try { localStorage.setItem(PICKS_KEY, JSON.stringify(sectionPicks)); } catch { /* storage blocked */ }
+/** What of these picks still holds with these settings: that of the sections that are all off. */
+function picksOfOff(picks, values) {
+    const off = SETTING_SECTIONS.filter(section => section.flips && picks?.[section.id] && flipState(values, flippedBy(section)) === 'off');
+    return Object.fromEntries(off.map(({ id }) => [id, picks[id]]));
+}
+/** Gives a form that has been filled the picks its sections come back to. A new agent has none. */
+function openPicks(prefix, values) {
+    const made = SECTION_FORMS[prefix], bot = made.bot();
+    made.picks = bot ? picksOfOff(readPicks()[bot], values) : {};
+}
+/** What keepPicks is to be given once these settings of the form are applied. */
+const picksToKeep = (prefix, values) => picksOfOff(SECTION_FORMS[prefix].picks, values);
+function keepPicks(bot, picks) {
+    const all = readPicks();
+    if (Object.keys(picks).length) all[bot] = picks; else delete all[bot];
+    try { localStorage.setItem(PICKS_KEY, JSON.stringify(all)); } catch { /* storage blocked */ }
 }
 
 // ---- finding a setting ----
@@ -165,11 +174,12 @@ function settingFound(typed, ...texts) {
 
 // By the prefix of its fields. `box` holds the fields, `open` the sections the user has open, `drawn` the sections as they
 // are in the form, each with its element and its rows. `found` is what the search or the filter has shown since it was
-// last changed: that stays in view, or a field would be gone from under the cursor once what is in it is the default
+// last changed: that stays in view, or a field would be gone from under the cursor once what is in it is the default.
+// `picks` is what its sections' switches come back to, by the section's id
 const SECTION_FORMS = {
-    'create-': { box: 'createFields', form: 'createForm', fields: 'createProfileFields', open: new Set(), found: new Set(), drawn: [],
+    'create-': { box: 'createFields', form: 'createForm', fields: 'createProfileFields', open: new Set(), found: new Set(), picks: {}, drawn: [],
         bot: () => '', profile: () => createProfile },
-    'agent-': { box: 'settingsFields', form: 'agentSettingsForm', fields: 'profileFields', open: new Set(), found: new Set(), drawn: [],
+    'agent-': { box: 'settingsFields', form: 'agentSettingsForm', fields: 'profileFields', open: new Set(), found: new Set(), picks: {}, drawn: [],
         bot: () => originalSettings?.profile?.name ?? '', profile: () => originalSettings?.profile },
 };
 const PROFILE_SECTION = { id: 'profile', title: 'Its profile\'s models', about: 'Models for other uses, and how requests are made', keys: [] };
@@ -225,15 +235,16 @@ function intoSections(form, prefix) {
         return { section, el, rows: own.map(key => ({ key, row: rows.get(key) })) };
     });
     form.replaceChildren(...made.drawn.map(({ el }) => el));
+    openPicks(prefix, readForm(prefix));
     drawSections(prefix);
 }
 
 let flipping = false;
 function flipSection(prefix, section) {
-    const bot = SECTION_FORMS[prefix].bot();
+    const { picks } = SECTION_FORMS[prefix];
     const values = readForm(prefix), keys = flippedBy(section);
-    if (flipState(values, keys) === 'mixed') keepPicks(bot, section.id, keys.filter(key => values[key] === true));
-    const on = nextFlip(values, keys, picksOf(bot)[section.id]);
+    if (flipState(values, keys) === 'mixed') picks[section.id] = keys.filter(key => values[key] === true);
+    const on = nextFlip(values, keys, picks[section.id]);
     flipping = true;
     for (const key of keys) byId(prefix + key).checked = on.includes(key);
     // the form hears of it as of a setting the user has changed
@@ -246,7 +257,7 @@ function onSectionField(prefix, target) {
     if (target === made.search || target === made.only) made.found.clear();
     if (!flipping) {
         const section = SETTING_SECTIONS.find(each => flippedBy(each).some(key => prefix + key === target.id));
-        if (section) keepPicks(made.bot(), section.id, null); // picked anew
+        if (section) delete made.picks[section.id]; // picked anew
     }
     drawSections(prefix);
 }
@@ -302,7 +313,7 @@ function drawSections(prefix) {
         const flip = byId(`${prefix}flip-${section.id}`), state = flipState(values, flipped);
         flip.checked = state === 'on';
         flip.indeterminate = state === 'mixed';
-        const back = state === 'off' && picksOf(made.bot())[section.id];
+        const back = state === 'off' && made.picks[section.id];
         flip.title = back ? 'All off. Turns on the ones that were on before' : FLIP_TITLE[state];
         flip.setAttribute('aria-label', `${section.title}: ${flip.title}`);
     };
@@ -353,13 +364,13 @@ function startSettingsSections() {
         made.profile_el.querySelector('.section-body').append(fields);
         // a field of the few on top counts too: some settings do nothing without one of those
         for (const event of ['input', 'change']) box.addEventListener(event, ({ target }) => onSectionField(prefix, target));
-        // a form that is opened again starts with all of its sections in view and shut, and a new agent with no picks
+        // a form that is opened again starts with all of its sections in view and shut
         box.closest('dialog').addEventListener('close', () => {
             made.search.value = '';
             made.only.checked = false;
             made.open.clear();
             made.found.clear();
-            if (prefix === 'create-' && sectionPicks) delete sectionPicks[''];
+            made.picks = {};
         });
     }
 }

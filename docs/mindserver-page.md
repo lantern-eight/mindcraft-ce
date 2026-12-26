@@ -117,9 +117,9 @@ what **Apply** does with a change.
   those at any time. What either has found stays in view while you change it.
 - **A switch for a set of features.** Getting around, Chests and work, Staying alive and What the model is told have a switch that
   turns all of their features off or on together. With only some on it stands in the middle, and goes on, off, and back
-  to the ones you had on. Those are remembered for each bot in your browser, so a section you turn off today comes back as
-  it was, unless you flick one of its settings by hand in between. The switch only flicks the settings for you: nothing
-  changes until you press Apply, and `settings.js` has no setting for it.
+  to the ones you had on. When you apply a section all off, those are remembered for that bot in your browser, so it comes
+  back later as it was. They are forgotten once you apply it with any of it on, or flick one of its settings by hand. The
+  switch only flicks the settings for you: nothing changes until you press Apply, and `settings.js` has no setting for it.
 - **A switch the section depends on.** Companion (`agent_mode`), Brain (`use_brain_agent`) and Map service
   (`cartography_enabled`) have that setting itself in their head. While it is off, the settings that would do nothing are put
   away; a search still finds them.
