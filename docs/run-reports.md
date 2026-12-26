@@ -144,7 +144,8 @@ node tests/live/long_play.js --profile=cora.json,bram.json,juno.json --minutes=2
 ```
 
 They are told of each other and that what one builds or stores is for all of them, and the goal is a set of diamond armor
-each. `--usd=` is for all of them together, and the scorecard sets them side by side. A profile's
+each. `--usd=` is for all of them together, and the scorecard sets them side by side. When one has left the game for good the
+others play on, and the play ends when all of them have. A profile's
 [character](companions.md#who-the-bot-is) makes them different people.
 
 With [good-neighbor rules](good-neighbor.md) on, a bot leaves a chest shut on its own idea until someone says whose it is. For a

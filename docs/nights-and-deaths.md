@@ -125,7 +125,7 @@ way, and it needs to sleep in one again.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `nights` | `true` | `!shelter`, a carried bed for `!goToBed`, and what happens [at nightfall](#at-nightfall). With a Brain that has a job or a goal, one request a night |
+| `nights` | `true` | `!shelter`, a carried bed for `!goToBed`, the bot's own bed taken along in the morning, and what happens [at nightfall](#at-nightfall). With a Brain that has a job or a goal, one request a night |
 | `death_recovery` | `true` | Says after a death what was lost, and whether to go back for it. No request of its own |
 
 ## Is It Fair?
@@ -139,13 +139,13 @@ still there is worked out from the clock.
 
 | File | What it holds |
 |---|---|
-| `src/agent/nights/install.js` | The commands, the mode, the word at dusk, and the way out before a walk |
+| `src/agent/nights/install.js` | The commands, the mode, the word at dusk and the one about a bed, and the way out before a walk |
 | `src/agent/nights/dusk.js` | When the night is told of and when the bot acts, and the words: plain code, no game |
 | `src/agent/nights/plan.js` | The three ways to shelter, over what is known of the cells around: plain code, no game |
 | `src/agent/nights/shelter.js` | Making a shelter, staying in it, and getting out |
 | `src/agent/nights/hands.js` | The small moves: standing at an edge, one block dug, one set down right beside the bot |
 | `src/agent/nights/cells.js` | What a block is to a shelter, what one is closed with, and what a closed room is |
-| `src/agent/nights/bed.js` | A carried bed put down and picked up |
+| `src/agent/nights/bed.js` | A carried bed put down and picked up, and the bed it slept in taken along |
 | `src/agent/death_recovery/install.js` | Watches the bag, the deaths and the bed, and answers `AFTER_DEATH` and `RESPAWN_BED` |
 | `src/agent/death_recovery/decide.js` | Whether to go back, and the words: plain code, no game |
 | `src/agent/death_recovery/killer.js` | Which mob a death message names, on either edition |
