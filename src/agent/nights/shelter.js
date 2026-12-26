@@ -19,7 +19,7 @@ import * as world from '../library/world.js';
 import { isHostile } from '../../utils/mcdata.js';
 import { cellReader, closerCount } from './cells.js';
 import { centre, digOut, kindAt, lookInto, setDown, stepTo } from './hands.js';
-import { choosePlan, DIG_LIMIT_MS, wallsRound } from './plan.js';
+import { choosePlan, DIG_LIMIT_MS, nook as fillIn, wallsRound } from './plan.js';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const up = (cell, n) => ({ x: cell.x, y: cell.y + n, z: cell.z });
@@ -167,6 +167,12 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
         if (!skills.isSheltered(bot)) throw new Unfit('it is not closed all round');
     }
 
+    /** What is open of the place it stands in already is a matter of seconds, and a fight in there a bad one. */
+    async function nook(plan) {
+        const release = hold();
+        try { await closeUp(plan); } finally { release(); }
+    }
+
     /** A hostile in the shelter with the bot, as it sees it. */
     function guest() {
         const mob = nearestHostile(bot, 2);
@@ -179,8 +185,8 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
         try { return await skills.attackEntity(bot, mob, true); } finally { working = false; }
     }
 
-    const BUILD = { hillside, pit, walls, nook: closeUp };
-    const DONE = { hillside: 'in a pocket you dug into the hillside', pit: 'in a pit you dug, with a block over you', walls: 'behind walls you put up', nook: 'in the hole you stood in, with a block over you' };
+    const BUILD = { hillside, pit, walls, nook };
+    const DONE = { hillside: 'in a pocket you dug into the hillside', pit: 'in a pit you dug, with a block over you', walls: 'behind walls you put up', nook: 'in the hole you stood in, with what was open of it filled' };
 
     /** Takes down what closes the shelter, far enough to get out, and all of it with `all`. */
     async function takeDown({ all = false } = {}) {
@@ -228,10 +234,11 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
         forget() { state = null; working = false; },
 
         /**
-         * Makes the spot safe, or finds that it is. Tries another place when one turns out unfit.
+         * Makes the spot safe, or finds that it is. Tries another place when one turns out unfit. With `here`, only what
+         * is open of the pocket the bot stands in is filled: it goes nowhere for it, not even away from a mob.
          * @returns {Promise<boolean>} whether the bot is shut in
          */
-        async make() {
+        async make({ here = false } = {}) {
             if (skills.isSheltered(bot)) {
                 // One it has left without opening it is not the one it is in now.
                 if (!state || words(state.inside) !== words(cellOf(bot))) state = { kind: 'found', placed: [], closed: true, inside: cellOf(bot), out: cellOf(bot) };
@@ -240,7 +247,7 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
             }
             working = true;
             try {
-                const near = nearestHostile(bot, RUN_FROM);
+                const near = here ? null : nearestHostile(bot, RUN_FROM);
                 if (near) {
                     say(`A ${near.name} is close: getting away from it first.`);
                     await skills.avoidEnemies(bot, RUN_TO, RUN_S);
@@ -249,13 +256,13 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
                 }
                 const tried = new Set();
                 let why = '';
-                for (let i = 0; i < PLACES; i++) {
-                    const choose = () => choosePlan(at, cellOf(bot), { have: closerCount(bot), bottom: bot.game?.minY ?? -64, tried: one => tried.has(`${one.kind} ${words(one.inside)}`) });
+                for (let i = 0; i < (here ? 1 : PLACES); i++) {
+                    const choose = () => here ? fillIn(at, cellOf(bot), closerCount(bot)) : choosePlan(at, cellOf(bot), { have: closerCount(bot), bottom: bot.game?.minY ?? -64, tried: one => tried.has(`${one.kind} ${words(one.inside)}`) });
                     // With mobs about there is no time for a look at every place there is: what it knows of will do.
                     let plan = choose();
-                    if (!plan) { await lookAbout(bot, -0.55); plan = choose(); }
+                    if (!plan && !here) { await lookAbout(bot, -0.55); plan = choose(); }
                     // Walls go up over the bot's head, where it has not looked yet.
-                    if (!plan) { await lookAbout(bot, 0.6); await bot.look(bot.entity.yaw, 1.4, true); await wait(60); plan = choose(); }
+                    if (!plan && !here) { await lookAbout(bot, 0.6); await bot.look(bot.entity.yaw, 1.4, true); await wait(60); plan = choose(); }
                     if (!plan) break;
                     tried.add(`${plan.kind} ${words(plan.inside)}`);
                     state = { kind: plan.kind, placed: [], closed: false, inside: plan.inside, out: plan.out ?? plan.stand };
@@ -273,6 +280,7 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
                     await takeDown({ all: true });
                 }
                 state = null;
+                if (here) return false;
                 say(`Found no place here to shut yourself in${why ? ` (the last one: ${why})` : ''}. It takes ground you can dig, or 10 blocks to wall yourself in with: you have ${closerCount(bot)}.`);
                 return false;
             } finally { working = false; }

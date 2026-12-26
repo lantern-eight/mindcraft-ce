@@ -33,7 +33,11 @@ badly hurt (health 7 or less) with hostile mobs in view.
 What it does about it is for the model to say. Only a bot that decides for itself is told: a companion, a Brain with goals
 of its own as it chooses what comes next, or a bot that prompts itself. A helper never is, nor a bot at what a player asked for.
 
-Not in creative, on a peaceful world, or in the Nether and the End. Leaves are no roof: under a tree is in the open. The
+**What counts as the open:** a spot with no roof, and one with a roof that a mob can walk into from outside, such as a pocket
+in a hillside with one side open. Leaves are no roof: under a tree is in the open. A hut with its door shut, a roofed spot
+with a lamp near and a tunnel deep in the ground are not.
+
+Not in creative, on a peaceful world, or in the Nether and the End. The
 mode `nights` in a profile's `modes` turns the part it does by itself off for one bot.
 
 ## Shelter
@@ -51,7 +55,12 @@ blocks:
 | A pit | Digs three down beside it, steps in, and closes it over its head | Ground it can dig, and one block: soft ground gives it |
 | Walls | Sets blocks round itself and over its head | Ten blocks in the open, fewer against a wall or under a ledge |
 
-A hole it stands in already, such as its own pit after a fight, only needs the block over it.
+A pocket or a hole it stands in already, one body wide, is used as it is: the bot fills what is open of it, a side or the
+top. Its own pit after a fight only needs the block over it, and last night's pocket the two it came out by.
+
+**`!stay` at night closes such a pocket first,** when the bot carries the blocks for it. In any other open spot it stays as
+it was asked, and its result says which ways the spot is open and to use `!shelter`. By day, for less than half a
+minute, beside a player, or where a player sent it to stay out in the open, `!stay` is as it always was.
 
 So a bot with nothing at all can shelter wherever the ground is dirt. On bare stone with no pickaxe it needs a block of
 its own for the lid, since stone dug by hand gives none.

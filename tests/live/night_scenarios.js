@@ -14,6 +14,7 @@
 //   shelter: at night, `!shelter` in flat grass with nothing in the bag, against a hillside where the floor is someone's,
 //     and on such a floor with blocks. The bot has to be shut in soon, keep whole with zombies outside, and open it and be
 //     out in the morning. Told to walk somewhere, it opens it and goes.
+//   stay: at night in a pocket with one side open, the bot closes that side before it stays.
 //   a carried bed: put down, slept in, and back in the bag. One the bot had set up to stay comes along as well, and one
 //     that somebody else set up doesn't.
 //   shelter by day: from a zombie, for a minute, and not with nothing about.
@@ -319,6 +320,25 @@ try {
     await step('shelter on a floor that is not to be dug: walls from the bag', async () => {
         await nightOn({ x: nextField(), floor: 'stone_bricks', items: ['dirt 12'] });
         return throughTheNight('walls', command('!shelter'));
+    });
+    await step('told to stay at night in a pocket with one side open: it closes that side first, and nothing gets in', async () => {
+        const x = nextField();
+        await nightOn({ x, floor: 'stone_bricks', items: ['dirt 10'] });
+        // The hill comes up round it, with the pocket it stands in open to the west alone.
+        await cmd(`fill ${x} ${G} -4 ${x + 7} ${G + 4} 4 dirt`);
+        await cmd(`fill ${x} ${G} 0 ${x} ${G + 1} 0 air`);
+        await cmd(`tp ${NAME} ${x + 0.5} ${G} 0.5 90 0`);
+        await delay(1500);
+        assert.equal(night.view().open, true, 'an open side is open');
+        const staying = getCommand('!stay', agent).perform(agent, -1, false);
+        await until(holds, 15000, () => 'the side is not closed');
+        await stage.summon('zombie', x - 3, G, 0);
+        await delay(10000);
+        assert.ok(holds() && bot.health >= 20, `nothing got at it: health ${bot.health}`);
+        await stage.clearEntities();
+        await agent.actions.stop();
+        await staying;
+        return { at: spot() };
     });
     await step('shelter, and told to go somewhere: it opens it and goes', async () => {
         const x = nextField();

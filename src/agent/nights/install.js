@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // Nights as a module of the agent: what gets the bot through one with nobody watching.
 //
-//   - Two commands (commands.js): `!shelter`, and `!goToBed` that also uses a bed the bot carries.
+//   - Commands (commands.js): `!shelter`, `!goToBed` that also uses a bed the bot carries, and `!stay` that at night
+//     closes the pocket the bot stands in first.
 //   - The mode `nights`: at nightfall in the open the Brain is told once, and when it decides nothing, or the bot has
 //     come back from a death at night with nothing, the bot sleeps or shelters by itself (dusk.js).
 //   - A shelter (shelter.js) the bot is shut in is opened before it walks anywhere, whoever sends it.
@@ -29,7 +30,7 @@ import { MODES } from '../tick/points.js';
 import { askerOf } from '../turn/asker.js';
 import { isHostile } from '../../utils/mcdata.js';
 import { bedNear, carriedBed, pickUp, sleepInCarried, takeAlong } from './bed.js';
-import { closedRoom, closerCount, lampNear, underOpenSky } from './cells.js';
+import { closedRoom, closerCount, gapsOf, inTheOpen, lampNear, openWays, underOpenSky } from './cells.js';
 import { nightCommands } from './commands.js';
 import { createDusk, duskNews } from './dusk.js';
 import { SHUT_IN } from './points.js';
@@ -42,6 +43,7 @@ const LOOK_MS = 1000;       // how often the night is looked at
 const BED_WORD_MS = 60_000; // how long the word that it has no bed stands, once a day
 const SETTLED_MS = 1000;    // after a respawn, before anything is done about it
 const CLOSING_MS = 7000;    // the longest a shelter being closed holds off the fight
+const LONG_STAY_S = 30;    // a stay shorter than this is a wait for something, and no place to spend the night
 const HURT = 10, DIRE = 7;  // health
 const NEAR = 8, ABOUT = 16; // blocks to a hostile: close, and about
 
@@ -130,7 +132,28 @@ function setup(ctx) {
         opened = !await shelter.stay({ hiding: byDay });
         return !opened;
     }
-    for (const { command, options } of nightCommands({ shelter: takeShelter, sleep })) ctx.register(COMMANDS, command, options);
+
+    /**
+     * A stay at night in a spot that is open: a pocket the bot stands in is closed first, and of anything else it is said
+     * which ways it is open. Where a player sent it to stay out in the open, or is with it, it stays as it was told.
+     */
+    async function closeFirst(seconds) {
+        const time = timeOfDay(bot);
+        if ((seconds >= 0 && seconds < LONG_STAY_S) || time === null || time < DUSK || time >= NIGHT_ENDS || !plays()) return;
+        if (bot.isSleeping || skills.isSheltered(bot) || !inTheOpen(bot)) return;
+        const gaps = gapsOf(bot), have = closerCount(bot), outside = underOpenSky(bot) && !gaps;
+        if (askerOf(agent).behind().asked === true && (outside || playerNear())) return;
+        if (gaps && have >= gaps.length && await shelter.make({ here: true })) return;
+        const few = gaps && have < gaps.length ? ` Closing it takes ${gaps.length} ${gaps.length === 1 ? 'block' : 'blocks'}, and you have ${have}.` : '';
+        say(`${outside ? 'You are out in the open' : `This spot is open (${openWays(bot).join(', ') || 'a few steps away'})`}, and it is night: mobs can get at you here.${few} To be safe until morning, use shelter instead of stay.`);
+    }
+    async function stay(_bot, seconds = 30, strict = false) {
+        await closeFirst(seconds);
+        if (bot.interrupt_code) return false;
+        return await skills.stay(bot, seconds, strict);
+    }
+
+    for (const { command, options } of nightCommands({ shelter: takeShelter, sleep, stay })) ctx.register(COMMANDS, command, options);
 
     /** What the bot does by itself: a bed when one will take it, a shelter otherwise. Whether it got through. */
     async function getThrough() {
@@ -172,7 +195,7 @@ function setup(ctx) {
         const working = !agent.isIdle?.();
         return {
             time, plays: true, asks: Boolean(brain()),
-            open: underOpenSky(bot) && !skills.isSheltered(bot) && !bot.isSleeping,
+            open: !skills.isSheltered(bot) && !bot.isSleeping && inTheOpen(bot),
             danger: (bot.health <= HURT && about.length > 0) || (about[0]?.blocks ?? Infinity) <= NEAR,
             dire: bot.health <= DIRE && about.length > 0,
             // Who asked can't always be told: the MindServer page's user is no player. Only the bot's own idea is not a job.
@@ -190,6 +213,7 @@ function setup(ctx) {
             home: away(known(savedPlacesOf(agent)?.recallPlace?.('home'))), blocks: closerCount(bot),
             food: foodCarried(bot),
             hostiles: hostiles(ABOUT), player: playerNear(), byItself: mode.on,
+            openTo: underOpenSky(bot) ? [] : openWays(bot),
         };
     }
 

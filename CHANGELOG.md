@@ -9,6 +9,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A shelter with one side open is no longer taken for a safe one.** The bot looked only for a roof. So one that went back at
+  night into the pocket it had opened that morning, and stayed there with ten dirt in its bag, was killed from behind. An
+  open side now counts at nightfall, `!shelter` fills such a pocket rather than dig a new one, and `!stay` at night closes it
+  first, or says which way it is open ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#shelter)).
+
 ## [3.11.0] - 2026-12-26
 
 Staying alive when nobody is looking. A bot that turns its own safety off for a job gets it back, keeps a bed with it, and

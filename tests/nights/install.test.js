@@ -75,7 +75,7 @@ test('by day, and by night in the ground, nothing is said', () => {
     const { bot, nights, woken } = agentIn({ brain: true });
     bot.time.timeOfDay = 6000;
     nights.mode.update();
-    const under = agentIn({ brain: true, build: world => world.fill('stone', [-2, 4, -2], [2, 4, 2]) });
+    const under = agentIn({ brain: true, build: world => { world.fill('stone', [-2, 0, -2], [2, 4, 2]); world.fill('air', [-1, 0, -1], [1, 3, 1]); } });
     under.nights.mode.update();
     assert.equal(woken.length + under.woken.length, 0);
 });
