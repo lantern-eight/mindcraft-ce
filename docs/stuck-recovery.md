@@ -105,7 +105,8 @@ take its own blocks down again, on the walk the ladder digs on and no other:
   everything in a protected area. Without good-neighbor rules there is nothing to ask, and nothing changes.
 - **A lid over its head first.** A route never goes straight up through a block, since what is over it is out of sight.
   A lid the bot put there itself it dug under, so it is opened before the walk is made again, and what it drops falls
-  to the bot, which may need it to climb on.
+  to the bot, which may need it to climb on. That is for a bot closed in all round: with room about it, its roof is not
+  what holds it in. A lid with water or lava over it or beside it, or sand over it, stays shut.
 - **As few as get it out.** Each block costs the route the time it takes to dig, so the way out goes through one wall and
   not two. A block of its own that its tools can't harvest (cobblestone, with no pickaxe) goes by hand, at rock's price.
 
