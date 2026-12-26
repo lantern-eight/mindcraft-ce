@@ -135,7 +135,7 @@ test('one play fills a page, and several stand side by side', async () => {
     const card = scorecard(play), page = asPage([card]);
     for (const line of ['# Scorecard: Bot', '| Played | 1 h 00, 2 starts |', '| First: Stone tools | 5 min |', '| First: Diamond | - |', '| Deaths | 1 (zombie 1) |', '| Time: Stuck | 17% |',
         '| Alarms | trapped 1, stalled 1 |', '| 10 min | trapped | 15 min | It has tried to get away. |', '| 40 min | stalled | to the end | Nothing. |', '| 1 | 8 min | zombie | 10, 60, -4 | stone_axe 1 |',
-        '| collectBlocks | 1 of 1 | No \\\\| way. |']) assert.ok(page.includes(line) || page.includes(line.replaceAll('\\\\', '\\')), `${line}\n\n${page}`);
+        '| collectBlocks | 1 of 1 | No \\| way. |']) assert.ok(page.includes(line), `${line}\n\n${page}`);
     assert.doesNotMatch(page, /Nudges|game's count/, 'what there is nothing of is left out');
     const both = asPage([card, { ...card, label: 'Other', game: { movedBlocks: 1234, mined: 5, minedMost: [['stone', 5]], crafted: 0, killed: 0, killedMost: [], slept: 1, advancements: [] } }]);
     assert.match(both, /\| {2}\| Bot \| Other \|/);
