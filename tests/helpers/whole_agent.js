@@ -115,7 +115,8 @@ export async function startAgents({ profiles, settings, dir, spawnMs = 60000 }) 
         socket.on('agents-status', agents => { status = agents; });
         socket.on('state-update', states => {
             for (const agent of agents) {
-                if (!states?.[agent.name]) continue;
+                // One the agent didn't answer for in time says only that (`error`): the next comes in a second.
+                if (!states?.[agent.name] || states[agent.name].error) continue;
                 agent.state = states[agent.name];
                 for (const fn of watchers.get(agent.name)) fn(agent.state);
             }
