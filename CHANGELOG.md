@@ -67,6 +67,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   that takes the bot elsewhere, such as going to bed, ends there.
 - **Asking a bot that follows you for a second thing, before it has handed over the first, no longer ends the follow.** It
   stopped without a word, and the job it had put aside was never brought up again.
+- **A follow you type yourself is not mistaken for one the bot began before.** The next short order then brought up a job that
+  had long been over.
 
 ## [3.9.0] - 2026-12-26
 

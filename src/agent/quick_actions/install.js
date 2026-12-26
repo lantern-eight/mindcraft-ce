@@ -62,13 +62,13 @@ function quickAction(agent) {
 
 /** Tells the Brain when what a short order had going on by itself (an endless follow) fails, at its start or later. */
 function watchWhatGoesOn(ctx) {
-    const running = new Map(); // action id -> its command
-    ctx.listen(ctx.bot, 'action_start', ({ action, id }) => { if (action?.startsWith('action:')) running.set(id, action.slice('action:'.length)); });
+    const running = new Map(); // action id -> its command, and what was to be taken up again as it began
+    ctx.listen(ctx.bot, 'action_start', ({ action, id }) => { if (action?.startsWith('action:')) running.set(id, { command: action.slice('action:'.length), resumed: ctx.agent.actions?.resume_func }); });
     ctx.listen(ctx.bot, 'action_complete', ({ id, result }) => {
-        const command = running.get(id);
+        const began = running.get(id);
         running.delete(id);
         // One that was interrupted takes itself up again.
-        if (command && result?.status === 'failed') ctx.agent.agentSystem.endedByItself(command, result.text);
+        if (began && result?.status === 'failed') ctx.agent.agentSystem.endedByItself(began.command, result.text, began.resumed);
     });
 }
 

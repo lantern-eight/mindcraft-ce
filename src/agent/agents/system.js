@@ -53,6 +53,7 @@ export class AgentSystem {
         this.held=false;
         this.goalSince=null;this.goalChecks=0; // since when a goal has had no job, and how often the Brain was asked about it
         this.limited=null; // work a usage limit cut short, for when it lifts: { directive, source }
+        this.resumed=null; // the action taken up again for what the last directive has going on (`goesOn`)
         this.missed=null; // an event the Brain could not be told, since its request failed: { source, message, at, times }
         this.failedJobs=new FailedJobs(agent,near);
         this.deaths=new Deaths(what=>{this.wakeAfterDeath(what).catch(error=>console.warn('After a death:',error.message));},{now});
@@ -323,8 +324,8 @@ export class AgentSystem {
         if(now) return now.steps?now.cut:null;
         return this.goingOn()?last.cut:null;
     }
-    /** What a short order has going on by itself (an endless follow), by its command's name, or null. */
-    goingOn() {return this.lastDirective?.goesOn&&this.agent.actions?.resume_func?this.lastDirective.goesOn:null;}
+    /** What a short order has going on by itself (an endless follow), by its command's name, or null. One a player typed since is not it. */
+    goingOn() {return this.lastDirective?.goesOn&&this.resumed&&this.agent.actions?.resume_func===this.resumed?this.lastDirective.goesOn:null;}
     /**
      * Has a few commands carried out in order, as a job with no Task model behind it, in place of any job under way.
      * @param {{action: string, args: object, beside?: boolean}[]} steps - checked already. `beside`: what goes on by itself
@@ -350,10 +351,13 @@ export class AgentSystem {
         this.launch(directive,()=>this.task.performSteps(directive));
         return {begun:true,cut};
     }
-    /** What a short order had going on by itself has failed: the Brain is told why, with the job that waited for it. */
-    endedByItself(action,why) {
+    /**
+     * An action that is taken up again by itself has failed. When it is what a short order had going on, the Brain is told
+     * why, with the job that waited for it. `resumed`: what the bot was to take up again as that action began.
+     */
+    endedByItself(action,why,resumed) {
         const last=this.lastDirective;
-        if(last?.goesOn!==action||this.currentDirective||this.held) return;
+        if(last?.goesOn!==action||!resumed||resumed!==this.resumed||this.currentDirective||this.held) return;
         this.lastDirective={...last,goesOn:null,outcome:'blocked',result:{work_done:false,blocked:true,reason:why}};
         this.wake(last.source,`Task blocked: ${last.objective}: ${why}${last.cut?`\n${cutWords(last.cut)}`:''}`);
     }
@@ -361,13 +365,14 @@ export class AgentSystem {
     launch(directive,work) {
         const {source}=directive;
         // A follow the Brain began is over once it gives the bot something else to do.
-        if(this.lastDirective?.goesOn&&!directive.goesOn) this.agent.actions?.cancelResume?.();
+        if(this.goingOn()&&!directive.goesOn) this.agent.actions?.cancelResume?.();
         this.setDirective(directive);this.lastCheck=this.now();
         const generation=this.generation;
         this.task.source=source;
         const active=work().then(async result=>{
                 if(generation!==this.generation||this.task.cancelJob||this.currentDirective?.id!==directive.id) return;
-                this.lastDirective={...directive,outcome:result.work_done?'done':result.blocked?'blocked':'paused',result,goesOn:result.goesOn??directive.goesOn??null};
+                this.resumed=this.agent.actions?.resume_func??null;
+                this.lastDirective={...directive,outcome:result.work_done?'done':result.blocked?'blocked':'paused',result,goesOn:this.resumed?result.goesOn??directive.goesOn??null:null};
                 this.setDirective(null);this.brain.recordTaskOutcome(result);
                 if(this.agent.decisions?.enabled&&result.work_done) {
                     const goals=this.brain.goals.active().filter(g=>!g.target);

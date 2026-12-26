@@ -236,6 +236,22 @@ test('while it follows someone, handing them a thing leaves the follow on, and g
     assert.equal(ran.length, 4);
 });
 
+test('a follow a player types after the Brain\'s own has ended is not taken for it', async t => {
+    const { agent, system, asked, pass } = setup(t, { results: { followPlayer: () => { Object.assign(agent.actions, { resume_name: 'action:followPlayer', resume_func: () => {} }); return new Promise(() => {}); } } });
+    await system.startDirective({ objective: 'Dig a tunnel' }, 'Sam');
+    await system.apply(quick(['followPlayer', { player_name: 'Sam' }]), 'Sam');
+    await pass(1000);
+    agent.actions.cancelResume(); // !stop
+    Object.assign(agent.actions, { resume_name: 'action:followPlayer', resume_func: () => {} }); // !followPlayer
+    agent.bot.emit('action_start', { action: 'action:followPlayer', id: 7 });
+    assert.equal(system.goingOn(), null);
+    agent.actions.cancelResume();
+    agent.bot.emit('action_complete', { id: 7, result: { status: 'failed', text: 'Lost sight of player Sam.' } });
+    await pass(1000);
+    assert.equal(asked.length, 0);
+    assert.doesNotMatch(await system.apply(quick(['goToPlayer', { player_name: 'Sam' }]), 'Sam'), /Dig a tunnel/);
+});
+
 test('a follow with a hand-over after it goes on, and is known to: the next job ends it', async t => {
     const { agent, system, asked, pass } = setup(t, { results: {
         followPlayer: () => { Object.assign(agent.actions, { resume_name: 'action:followPlayer', resume_func: () => {} }); return new Promise(() => {}); },
