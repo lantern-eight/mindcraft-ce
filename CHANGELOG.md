@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-26
+
+A bot can be somebody. By default it is now a companion: it talks in its own voice, knows when it is spoken to, remembers
+the people it plays with and its days, and finds something to do when it is left alone. Or it is a helper, which does
+what it is asked and starts nothing by itself. Built on Mindcraft-CE's commit `3870f98f`, as 3.7.0 is.
+
 ### Added
 
 - **Companions and helpers.** `agent_mode` says what kind of bot you have: a `companion` (the default) has a life of its
@@ -4705,7 +4711,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.7.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.8.0...HEAD
+[3.8.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.7.0...v3.8.0
 [3.7.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.4.0...v3.5.0
