@@ -76,6 +76,11 @@ export async function runCommand(command, { url, token = null, bot = null, follo
         const names = agents.map(({ name }) => name);
         const name = names.find(each => each === bot) ?? names.find(each => each.toLowerCase() === String(bot).toLowerCase());
         if (!name) throw new Error(`There is no bot named ${bot}. ${names.length ? `There ${names.length === 1 ? 'is' : 'are'} ${names.join(', ')}.` : 'There are none.'}`);
+        // The MindServer starts a bot that is running over again.
+        if (command === 'start' && agents.find(agent => agent.name === name).socket_connected) {
+            print(`${name} is running already.`);
+            return 0;
+        }
         if (command === 'start' || command === 'stop') {
             await server.ask(`${command}-agent`, name);
             print(command === 'start' ? `${name} is starting.` : `${name} is stopping.`);

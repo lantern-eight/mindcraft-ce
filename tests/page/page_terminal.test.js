@@ -36,8 +36,13 @@ test('start and stop go to the MindServer, by the bot\'s name in any case, and a
     const asked = [];
     const server = await pageServer(t, { agent_control: { getAgentProcess() {}, stopAgent: name => asked.push(['stop', name]),
         startAgent: async name => { asked.push(['start', name]); return asked.length > 2 ? { success: false, error: 'No such version.' } : { success: true }; } } });
-    await server.bot('Andy');
+    const andy = await server.bot('Andy');
+    assert.deepEqual(await run(t, server.url, 'start', { bot: 'Andy' }), { code: 0, rows: ['Andy is running already.'] });
     assert.deepEqual(await run(t, server.url, 'stop', { bot: 'andy' }), { code: 0, rows: ['Andy is stopping.'] });
+    let connected = true;
+    (await server.page()).on('agents-status', ([status]) => { connected = status.socket_connected; });
+    andy.disconnect();
+    await until(() => !connected);
     assert.deepEqual(await run(t, server.url, 'start', { bot: 'Andy' }), { code: 0, rows: ['Andy is starting.'] });
     assert.deepEqual(await run(t, server.url, 'start', { bot: 'Andy' }), { code: 1, rows: ['!No such version.'] });
     assert.deepEqual(await run(t, server.url, 'stop', { bot: 'Bo' }), { code: 1, rows: ['!There is no bot named Bo. There is Andy.'] });

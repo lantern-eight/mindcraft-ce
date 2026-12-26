@@ -35,6 +35,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **The page says which key keeps a bot from starting.** A `code_model`, `vision_model` or Brain model that is switched off, and
   the roster's `fallback_model` and `check_in_model`, need their keys too, but were left out of "still to set up". **Test**
   tries them now as well.
+- **`node main.js start Andy` leaves a bot that is playing alone.** It started such a bot over again, and the bot dropped what it
+  was at.
 
 ## [3.9.0] - 2026-12-26
 
