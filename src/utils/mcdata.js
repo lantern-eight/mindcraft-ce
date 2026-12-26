@@ -857,11 +857,12 @@ export function getDetailedCraftingPlan(targetItem, count = 1, current_inventory
 // Fork hook (docs/core-hooks.md): how a base item is had from a furnace, as the end of a sentence, with what the bot has
 // of it to smelt; '' for one no furnace makes. What goes in is one for one.
 function smeltedFrom(item, inventory) {
-    const inputs = madeBySmelting(item);
+    const names = { edition: mcdata?.version?.type === 'bedrock' ? 'bedrock' : 'java' };
+    const inputs = madeBySmelting(item, names);
     if (!inputs.length) return '';
     const either = names => (names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0]);
-    const had = Object.entries(inventory).filter(([name, count]) => count > 0 && smeltsInto(name, item)).map(([name, count]) => `${count} ${name}`);
-    const before = had.length || inputs.length > 1 ? [] : madeBySmelting(inputs[0]);
+    const had = Object.entries(inventory).filter(([name, count]) => count > 0 && smeltsInto(name, item, names)).map(([name, count]) => `${count} ${name}`);
+    const before = had.length || inputs.length > 1 ? [] : madeBySmelting(inputs[0], names);
     return `smelt ${item === 'charcoal' ? 'any log' : either(inputs)}, one for each`
         + (had.length ? ` (you have ${had.join(', ')})` : before.length ? ` (${inputs[0]} is had by smelting ${either(before)})` : '');
 }

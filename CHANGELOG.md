@@ -104,6 +104,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A furnace the bot placed that won't open, or that it was stopped at, is picked back up,** or the bot says where it stands.
 - **What the bot says it smelted is what came out of the furnace.** Food it ate meanwhile was missing from the count, and what
   a hopper took was put down to having no more to smelt.
+- **On Bedrock the bot can smelt quartz ore and nether bricks,** which go by other names there: it said that they don't smelt.
 
 ## [3.10.0] - 2026-12-26
 

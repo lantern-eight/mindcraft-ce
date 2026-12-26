@@ -69,7 +69,8 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
     const { smeltMs = SMELT_MS, slackMs = 2000, limitPerItemMs = 12000, limitExtraMs = 30000, watchMs = 1000,
         hands: handOptions = {} } = timing;
 
-    const isBedrock = bot => bot.registry?.version?.type === 'bedrock';
+    /** Whose names the bot's items go by. */
+    const namesOf = bot => ({ edition: bot.registry?.version?.type === 'bedrock' ? 'bedrock' : 'java' });
     const countOf = (bot, name) => world.getInventoryCounts(bot)[name] ?? 0;
     const lava = lavaSource({ world, skills, blockAt, editionOf, knownBuckets, fetchItem, sleep,
         openFurnace: (bot, block) => reach(bot, block.position, furnaceHands(bot, { wait: sleep, ...handOptions }), block) });
@@ -86,7 +87,7 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
      */
     const usableKinds = (bot, input) => {
         const usable = editionOf(bot.registry).usableFurnaceKinds?.() ?? ['furnace'];
-        return kindsFor(input).filter(kind => usable.includes(kind));
+        return kindsFor(input, namesOf(bot)).filter(kind => usable.includes(kind));
     };
     /** Furnace blocks as found, the faster kinds first and then the nearest (the list comes nearest first). */
     const fastestFirst = (bot, blocks) => {
@@ -364,9 +365,9 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
     async function begin(bot, itemName, num, { load = false } = {}) {
         const say = text => skills.log(bot, text);
         const input = cleanName(itemName);
-        const product = productOf(input, { edition: isBedrock(bot) ? 'bedrock' : 'java' });
+        const product = productOf(input, namesOf(bot));
         if (!product) {
-            const from = inputsFor(input);
+            const from = inputsFor(input, namesOf(bot));
             say(from.length > 0
                 ? `${input} isn't smelted, it is made: smelt ${listOf(from)} to get it.`
                 : `I don't know a furnace recipe for ${input ?? itemName}. Raw ores, sand, cobblestone, logs and raw food smelt, for example.`);

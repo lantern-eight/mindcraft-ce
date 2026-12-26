@@ -2,7 +2,9 @@
 // What smelts into what, and what to burn: the pure half of smelting (library/furnace_recipes.js, fuel.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inputsFor, isBurningLog, isBurningPlanks, planksOf, productOf } from '../../src/agent/library/furnace_recipes.js';
+import minecraftData from 'minecraft-data';
+import { BEDROCK_VERSION, GAME_VERSION } from '../helpers/game_version.js';
+import { SMELTS, inputsFor, isBurningLog, isBurningPlanks, kindsFor, planksOf, productOf } from '../../src/agent/library/furnace_recipes.js';
 import { fuelPer, itemsFrom, nextFuel, planFuel, unitsFor } from '../../src/agent/smelting/fuel.js';
 
 test('a furnace makes glass of sand and red sand, ingots of raw metal, charcoal of any log', () => {
@@ -20,10 +22,22 @@ test('names are matched whole: no part of a name makes something smeltable', () 
         assert.equal(productOf(name), null, String(name));
 });
 
-test('Bedrock calls two products something else', () => {
-    assert.equal(productOf('netherrack', { edition: 'bedrock' }), 'netherbrick');
-    assert.equal(productOf('clay', { edition: 'bedrock' }), 'hardened_clay');
-    assert.equal(productOf('sand', { edition: 'bedrock' }), 'glass');
+test('what Bedrock calls something else smelts by its own name', () => {
+    const bedrock = { edition: 'bedrock' };
+    for (const [item, product] of [['netherrack', 'netherbrick'], ['clay', 'hardened_clay'], ['light_gray_terracotta', 'silver_glazed_terracotta'], ['sand', 'glass'],
+        ['quartz_ore', 'quartz'], ['nether_brick', 'cracked_nether_bricks'], ['azalea_leaves_flowered', 'leaf_litter']])
+        assert.equal(productOf(item, bedrock), product, item);
+    assert.deepEqual(kindsFor('quartz_ore', bedrock), ['blast_furnace', 'furnace']);
+    assert.deepEqual(inputsFor('cracked_nether_bricks', bedrock), ['nether_brick']);
+    assert.equal(productOf('nether_brick'), null, 'on Java that is the brick, which nothing smelts');
+});
+
+test('every name in the table is one of the game\'s, on both editions', () => {
+    for (const [edition, version] of [['java', GAME_VERSION], ['bedrock', `bedrock_${BEDROCK_VERSION}`]]) {
+        const { itemsByName } = minecraftData(version);
+        const names = new Set(Object.values(SMELTS).flatMap(product => inputsFor(product, { edition }).flatMap(input => [input, productOf(input, { edition })])));
+        assert.deepEqual([...names].filter(name => !itemsByName[name]), [], edition);
+    }
 });
 
 test('resin, dyed terracotta, leaves, and metal gear down to a nugget', () => {

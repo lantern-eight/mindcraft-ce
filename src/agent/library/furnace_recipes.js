@@ -6,8 +6,7 @@
 // with "raw" or "log" in it, so `raw_iron_block` passed as something to smelt, while `red_sand`, `clay`
 // and `netherrack` didn't.
 //
-// Names are Java Edition's. Bedrock calls two of the products something else, and says so below; every
-// input here has the same name on both.
+// Names are Java Edition's. What Bedrock calls something else is listed below (BEDROCK_INPUTS, BEDROCK_PRODUCTS).
 
 const COLORS = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue',
     'brown', 'green', 'red', 'black'];
@@ -80,10 +79,11 @@ export const SPEED = Object.freeze({ furnace: 1, blast_furnace: 2, smoker: 2 });
  * The furnace blocks that smelt an item, fastest first: a blast furnace for ores, a smoker for food, and a
  * furnace for everything. Empty for an item no furnace changes.
  * @param {string} item
+ * @param {{edition?: 'java'|'bedrock'}} [options] - whose name the item goes by
  * @returns {('furnace'|'blast_furnace'|'smoker')[]}
  */
-export function kindsFor(item) {
-    const n = cleanName(item);
+export function kindsFor(item, { edition = 'java' } = {}) {
+    const n = javaInput(cleanName(item), edition);
     if (!productOf(n)) return [];
     if (BLASTS.has(n)) return ['blast_furnace', 'furnace'];
     if (SMOKES.has(n)) return ['smoker', 'furnace'];
@@ -93,8 +93,14 @@ export function kindsFor(item) {
 /** A furnace block's name as a player says it: "furnace", "blast furnace", "smoker". */
 export const kindName = kind => String(kind ?? 'furnace').replace(/_/g, ' ');
 
-// Bedrock's names for the products it names differently.
-const BEDROCK_PRODUCTS = Object.freeze({ nether_brick: 'netherbrick', terracotta: 'hardened_clay' });
+// Bedrock's names for the products and for the inputs it names differently. Its `nether_brick` is the block that Java
+// calls `nether_bricks`, so an input is read by the edition it comes from.
+const BEDROCK_PRODUCTS = Object.freeze({ nether_brick: 'netherbrick', terracotta: 'hardened_clay', light_gray_glazed_terracotta: 'silver_glazed_terracotta' });
+const BEDROCK_INPUTS = Object.freeze({ nether_quartz_ore: 'quartz_ore', nether_bricks: 'nether_brick', flowering_azalea_leaves: 'azalea_leaves_flowered' });
+
+/** An input's name on Java, given its name on `edition`. */
+const javaInput = (name, edition) =>
+    (edition === 'bedrock' && Object.keys(BEDROCK_INPUTS).find(java => BEDROCK_INPUTS[java] === name)) || name;
 
 // Wood of the Nether (crimson and warped stems and planks) doesn't burn and doesn't make charcoal.
 const NETHER_WOOD = /^(stripped_)?(crimson|warped)_/;
@@ -153,11 +159,11 @@ export function fuelPer(name) {
  * What a furnace makes of an item: `sand` gives `glass`, `oak_log` gives `charcoal`; null for an item a
  * furnace doesn't change.
  * @param {string} item
- * @param {{edition?: 'java'|'bedrock'}} [options] - whose names to give the product in
+ * @param {{edition?: 'java'|'bedrock'}} [options] - whose names the item and the product go by
  * @returns {string|null}
  */
 export function productOf(item, { edition = 'java' } = {}) {
-    const n = cleanName(item);
+    const n = javaInput(cleanName(item), edition);
     if (n === null) return null;
     const product = Object.hasOwn(SMELTS, n) ? SMELTS[n] : Object.hasOwn(MELTS, n) ? MELTS[n] : isBurningLog(n) ? 'charcoal' : null;
     if (product && edition === 'bedrock') return BEDROCK_PRODUCTS[product] ?? product;
@@ -168,26 +174,29 @@ export function productOf(item, { edition = 'java' } = {}) {
  * What to smelt to make an item: `glass` comes from `sand` or `red_sand`. Empty for something no furnace
  * makes. Charcoal comes from any log, so only `oak_log` is named for it, as an example.
  * @param {string} product - in either edition's names
+ * @param {{edition?: 'java'|'bedrock'}} [options] - whose names to give what is smelted in
  * @returns {string[]}
  */
-export function inputsFor(product) {
+export function inputsFor(product, { edition = 'java' } = {}) {
     let n = cleanName(product);
     if (n === null) return [];
     for (const [java, bedrock] of Object.entries(BEDROCK_PRODUCTS)) if (n === bedrock) n = java;
     if (n === 'charcoal') return ['oak_log'];
-    return Object.keys(SMELTS).filter(input => SMELTS[input] === n);
+    return Object.keys(SMELTS).filter(input => SMELTS[input] === n)
+        .map(input => (edition === 'bedrock' && BEDROCK_INPUTS[input]) || input);
 }
 
 /**
  * What to smelt to make an item, for a plan: as `inputsFor`, less what a player would never put in a furnace. An ore
  * that gives its coal, diamond or redstone when it is mined is not smelted for it.
  * @param {string} product - in either edition's names
+ * @param {{edition?: 'java'|'bedrock'}} [options] - whose names to give what is smelted in
  * @returns {string[]}
  */
-export function madeBySmelting(product) {
-    const inputs = inputsFor(product);
+export function madeBySmelting(product, options = {}) {
+    const inputs = inputsFor(product, options);
     return inputs.every(input => input.endsWith('_ore')) ? [] : inputs;
 }
 
-/** Whether smelting an item gives this product, the product in either edition's names. */
-export const smeltsInto = (item, product) => [productOf(item), productOf(item, { edition: 'bedrock' })].includes(cleanName(product));
+/** Whether smelting an item gives this product, both in the names of one edition (`edition`, Java's unless given). */
+export const smeltsInto = (item, product, options = {}) => productOf(item, options) === cleanName(product);
