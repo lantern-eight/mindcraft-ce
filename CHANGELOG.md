@@ -9,6 +9,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- **An agent created from a profile with no embedding model has none.** The page's create dialog sent `"embedding": false` as
+  text, which had the bot ask its chat provider for embeddings. 3.7.0 put this right in the settings dialog alone.
+
 ## [3.7.0] - 2026-12-26
 
 A bot's settings change while it plays. Apply on the MindServer page used to restart it for anything; now it stays in
