@@ -702,6 +702,14 @@ class ModeController {
     }
 }
 
+/**
+ * In cheat or creative mode the bot can place blocks it doesn't have. With restrict_to_inventory it places
+ * only what it carries, as in survival. A profile can set it for one bot.
+ */
+export function limitToInventory(agent) {
+    agent.bot.restrict_to_inventory = Boolean(agent.prompter.profile?.restrict_to_inventory ?? settings.restrict_to_inventory ?? false);
+}
+
 export function initModes(agent) {
     // the mode controller is added to the bot object so it is accessible from anywhere the bot is used
     const modes = new ModeController();
@@ -709,9 +717,7 @@ export function initModes(agent) {
     const list = modes_list.map(mode => ({ ...mode }));
     states.set(modes, { agent, list, byName: new Map(list.map(mode => [mode.name, mode])), replaced: new WeakMap(), loaded: {} });
     agent.bot.modes = modes;
-    // In cheat or creative mode the bot can place blocks it doesn't have. With restrict_to_inventory it places
-    // only what it carries, as in survival. A profile can set it for one bot.
-    agent.bot.restrict_to_inventory = Boolean(agent.prompter.profile?.restrict_to_inventory ?? settings.restrict_to_inventory ?? false);
+    limitToInventory(agent);
     let modes_json = agent.prompter.getInitModes();
     if (modes_json) {
         agent.bot.modes.loadJson(modes_json);

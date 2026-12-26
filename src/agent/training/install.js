@@ -38,6 +38,7 @@ export const training = defineModule({
     about: 'Records each run\'s model calls and what came of them, for teaching or scoring a model',
     // On whenever the settings have a `training` block that does not turn capture off, as settings.js's does.
     enabled: config => Boolean(config.training) && config.training.capture !== false,
+    settings: ['training'],
     setup,
 });
 
@@ -86,10 +87,17 @@ function setup(ctx) {
         mode: { brain: Boolean(prompter?.use_brain), rp: prompter?.profile?.use_rp_agent !== false, functionCalling: Boolean(prompter?.use_tools) },
         ...(settings.scenario && typeof settings.scenario === 'object' ? { scenario: settings.scenario } : {}),
     })) return null;
-    recorder.update({
+    // The settings and the profile as they are now, as blobs.
+    const snapshot = () => ({
         settings: recorder.blob(withoutSecretFields({ ...config, profile: undefined })),
         profile: recorder.blob(withoutSecretFields(prompter?.profile ?? {})),
     });
+    recorder.update(snapshot());
+    // Settings the agent takes up while it plays (live_settings.js) are the run's from there on. They may bring a key.
+    if (agent.liveSettings) ctx.listen(agent.liveSettings.events, 'changed', ({ changed }) => traces.safely(() => {
+        recorder.hide(knownSecrets(config));
+        traces.event('settings_changed', { changed, ...snapshot() });
+    }));
     traces.event('run_start');
 
     // The message being answered: who it came from, and whether a model has been asked about it yet. Work stopped
@@ -257,5 +265,10 @@ function watchEnd(ctx, traces) {
     ctx.at('end', (_ctx, { reason = null, code = null } = {}) => {
         traces.safely(() => traces.flushDeath?.());
         traces.recorder.end(reason ?? (code === null ? 'ended' : `exit:${code}`));
+    });
+    // Recording changed or turned off while the agent plays: what comes after is another run's. Ended already, it stays so.
+    ctx.own(() => {
+        traces.safely(() => traces.flushDeath?.());
+        traces.recorder.end('settings changed');
     });
 }

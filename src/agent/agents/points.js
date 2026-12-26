@@ -10,6 +10,7 @@ import { addBrainTool } from './brain.js';
  * is called; `source` is whom the Brain is answering, and `step` how many replies it gave before in this turn. What it answers, a string, is handed back to the Brain, which
  * goes on from it, and what it throws is told to the Brain as an error. The built-in ones (directTask, say, wait and
  * the rest) are the agent system's own and can't be replaced.
+ * Tools that come and go while the bot plays are one entry, `{ name, tools }`: `tools(agent)` answers them at each request.
  * Read them with `brainToolsOf(agent)` (brain.js).
  */
 export const BRAIN_TOOLS = defineRegistry({

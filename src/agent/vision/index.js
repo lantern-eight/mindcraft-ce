@@ -21,6 +21,7 @@ export const vision = defineModule({
     // prompt are shaped by, and the check of the optional packages that the browser view (src/agent/browser_view/)
     // draws with too.
     shares: ['vision_settings.js', 'viewer_packages.js'],
+    settings: ['allow_vision', 'fair_play', 'fair_play_custom', 'native_vision', 'vision_image_width', 'vision_image_height', 'vision_image_quality'],
     setup,
 });
 

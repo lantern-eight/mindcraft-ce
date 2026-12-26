@@ -24,6 +24,7 @@ import { readByModel } from './turn/result.js';
 import { pushPositionIfMoved } from './topography/service.js';
 import { Feed } from './topography/feed.js';
 import { chunkSourceFor } from './topography/chunk_source.js';
+import { LiveSettings } from './live_settings.js';
 import { savedPlacesOf } from './points.js';
 import { offerMessage, sayReply, takeTurn } from './turn/message.js';
 import { editionOf } from './edition/index.js';
@@ -73,6 +74,7 @@ export class Agent {
 
         // Initialize components
         this.actions = new ActionManager(this);
+        this.liveSettings = new LiveSettings(this); // before the prompter fills the profile in with its defaults
         this.prompter = new Prompter(this, settings.profile);
         this.name = (this.prompter.getName() || '').trim();
         console.log(`Initializing agent ${this.name}...`);
@@ -99,10 +101,7 @@ export class Agent {
         if (load_mem) {
             save_data = this.history.load();
         }
-        this.blocked_actions = settings.blocked_actions || [];
-        // The commands are read through this list from here on (commands/index.js), so it holds for a command a
-        // module adds later as well.
-        for (const name of unblockableAmong(this.blocked_actions)) console.warn(`Command ${name} is unblockable`);
+        this.takeBlockedActions();
 
         // The modules are read before the bot is made: they are set up in the same tick as it, before its plugins load.
         const modules = await listModules();
@@ -132,12 +131,11 @@ export class Agent {
         // The feed owns the chunk events and the seen ledger (see topography/feed.js). It is made once the modules
         // are set up, since they say which chunks the map may be sent, and in the same tick, so it misses none.
         // Fork hook (docs/core-hooks.md, 46).
-        this.feed = new Feed(this, { source: chunkSourceFor(this) });
-        this.seen = this.feed.seen;
-        try { this.feed.attach(this.bot); } catch (e) { console.warn('[topography] chunk feed:', e?.message || e); }
+        this.startFeed();
 
         this.bot.on('login', () => {
             console.log(this.name, 'logged in!');
+            this.joined = true; // the server takes the bot's client settings from here on (live_settings.js)
             serverProxy.login();
             
             // Set skin for profile, requires Fabric Tailor. (https://modrinth.com/mod/fabrictailor)
@@ -184,6 +182,22 @@ export class Agent {
                 this.exit(0, `Error in spawn event: ${error?.message || error}`);
             }
         });
+    }
+
+    /** The commands the agent is not to have, as the settings say now. */
+    takeBlockedActions() {
+        this.blocked_actions = settings.blocked_actions || [];
+        // The commands are read through this list from here on (commands/index.js), so it holds for a command a
+        // module adds later as well.
+        for (const name of unblockableAmong(this.blocked_actions)) console.warn(`Command ${name} is unblockable`);
+    }
+
+    /** Feeds the map from now on, by the settings and the modules as they are, in place of the feed there was. */
+    startFeed() {
+        this.feed?.stop();
+        this.feed = new Feed(this, { source: chunkSourceFor(this) });
+        this.seen = this.feed.seen;
+        try { this.feed.attach(this.bot); } catch (e) { console.warn('[topography] chunk feed:', e?.message || e); }
     }
 
     async _setupEventHandlers(save_data, init_message, note=null) {

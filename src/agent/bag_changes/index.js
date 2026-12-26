@@ -24,6 +24,7 @@ export const bagChanges = defineModule({
     name: 'bag_changes',
     about: 'Under an action\'s result the model reads what changed in the bag',
     enabled: config => config.bag_changes === true,
+    settings: ['bag_changes'],
     setup,
 });
 

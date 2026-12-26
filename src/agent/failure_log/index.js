@@ -21,6 +21,7 @@ export const failureLog = defineModule({
     name: 'failure_log',
     about: 'Counts what the bot fails at, for whoever runs it',
     enabled: config => config.failure_log === true,
+    settings: ['failure_log'],
     setup,
 });
 
@@ -78,6 +79,7 @@ function setup(ctx) {
     }
     ctx.every(SAVE_MS, save);
     ctx.at('end', save);
+    ctx.own(save); // switched off while the bot plays
     return { groups: failures.groups, save };
 }
 

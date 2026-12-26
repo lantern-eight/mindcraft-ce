@@ -2,8 +2,6 @@
 // The Brain's look-ups: questions the agent can answer from what it knows (places, remembered blocks, chests,
 // recipes), offered to the Brain as tools of its own, so that a job it hands out names the right place and the right
 // amounts. They are the agent's commands, with their checks and their answers, whatever module added them.
-//
-// This module comes after the ones whose questions it offers in src/agent/modules.js.
 import { defineModule, runAlone } from '../framework/index.js';
 import { BRAIN_TOOLS } from '../agents/points.js';
 import { executeTool, getToolDefinitions } from '../commands/tool_registry.js';
@@ -19,6 +17,7 @@ export const brainLookups = defineModule({
     name: 'brain_lookups',
     about: 'Lets the Brain ask what the bot knows before it hands out a job',
     enabled: config => config.brain_lookups === true,
+    settings: ['brain_lookups'],
     setup,
 });
 
@@ -27,14 +26,17 @@ export const installBrainLookups = (agent, options) => runAlone(brainLookups, ag
 
 function setup(ctx) {
     if (!ctx.agent.agentSystem) return;
-    const definitions = new Map(getToolDefinitions(ctx.agent).map(tool => [tool.function.name, tool.function]));
-    for (const { name, description, parameters } of QUESTIONS.map(question => definitions.get(question)).filter(Boolean)) {
-        ctx.register(BRAIN_TOOLS, {
-            name, description, properties: parameters.properties, required: parameters.required,
-            async perform(agent, args, { step }) {
-                if (step >= LOOKUPS_PER_TURN) throw new Error('That is enough looking up for now. Decide with what you know: hand out a job, answer the player, or wait.');
-                return toolResultText(await executeTool(agent, name, args, { ownJob: true }));
-            },
-        });
-    }
+    // Read at each request: a command comes and goes with its module and with `blocked_actions`, while the bot plays.
+    ctx.register(BRAIN_TOOLS, { name: 'lookups', tools(agent) {
+        const definitions = new Map(getToolDefinitions(agent).map(tool => [tool.function.name, tool.function]));
+        return QUESTIONS.map(question => definitions.get(question)).filter(Boolean).map(lookup);
+    } });
 }
+
+const lookup = ({ name, description, parameters }) => ({
+    name, description, properties: parameters.properties, required: parameters.required,
+    async perform(agent, args, { step }) {
+        if (step >= LOOKUPS_PER_TURN) throw new Error('That is enough looking up for now. Decide with what you know: hand out a job, answer the player, or wait.');
+        return toolResultText(await executeTool(agent, name, args, { ownJob: true }));
+    },
+});

@@ -31,7 +31,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
  *   carries it too, each line marked `[agent]`); `heard`, what the agent has said, each trimmed; `state`, the
  *   agent's last state from the MindServer (null before the first); `onState(fn)`, called with each state as
  *   it arrives; `tell(from, message)`, which says something to the agent as that player; `ask(event, ...args)`, a
- *   question of the page's about it; `stop()`
+ *   question of the page's about it; `status()`, what the MindServer tells its page of it; `stop()`
  */
 export async function startAgent({ profile, ...options }) {
     const [agent] = await startAgents({ profiles: [profile], ...options });
@@ -52,7 +52,7 @@ export async function startAgents({ profiles, settings, dir, spawnMs = 60000 }) 
         return file;
     });
 
-    let log = '', socket = null, exited = false;
+    let log = '', socket = null, exited = false, status = [];
     const child = spawn(process.execPath, ['main.js', '--profiles', ...profilePaths], {
         env: { ...process.env, SETTINGS_JSON: JSON.stringify(settings) }, stdio: ['pipe', 'pipe', 'pipe'],
     });
@@ -81,8 +81,11 @@ export async function startAgents({ profiles, settings, dir, spawnMs = 60000 }) 
         onState(fn) { watchers.get(name).push(fn); },
         tell(from, message) { socket.emit('send-message', name, { from, message }); },
         leave() { socket.emit('stop-agent', name); },
-        /** Asks the MindServer about this agent as the page does (`ask-bot`, `run-command`, ...), and resolves with the answer. */
-        ask(event, ...args) { return new Promise(resolve => socket.emit(event, name, ...args, resolve)); },
+        /** Asks the MindServer about this agent as the page does (`ask-bot`, `run-command`, ...), and gives its answer; rejects when none comes in 90 s. */
+        ask: (event, ...args) => new Promise((resolve, reject) => socket.timeout(90000)
+            .emit(event, name, ...args, (late, answer) => (late ? reject(new Error(`no answer to ${event}`)) : resolve(answer)))),
+        /** What the MindServer last told its page of the agent. */
+        status: () => status.find(each => each.name === name) ?? null,
         /** Asks the MindServer to shut down, which takes the agent out of the world, and ends the processes. */
         async stop() {
             if (socket) {
@@ -108,6 +111,7 @@ export async function startAgents({ profiles, settings, dir, spawnMs = 60000 }) 
         }
         socket = io(`http://127.0.0.1:${settings.mindserver_port}`, { reconnection: false, auth: { controlToken: process.env.MINDCRAFT_CONTROL_TOKEN } });
         socket.on('bot-output', (from, message) => { agents.find(agent => agent.name === from)?.heard.push(String(message).trim()); });
+        socket.on('agents-status', agents => { status = agents; });
         socket.on('state-update', states => {
             for (const agent of agents) {
                 if (!states?.[agent.name]) continue;

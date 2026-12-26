@@ -15,8 +15,8 @@ At the top of the page is what keeps a bot from playing as its settings say, eac
 - a limit in USD on a model whose provider doesn't say what a request costs
 - decisions that are on without a key
 
-A bot's name in this list opens its settings. The page looks again when a bot comes, goes, joins or leaves, and when you press
-**Check again**. The same list is in the log as Mindcraft starts, on lines that begin with `[setup]`. Looking costs
+A bot's name in this list opens its settings. The page looks again when a bot comes, goes, joins or leaves, when you change
+its settings, and when you press **Check again**. The same list is in the log as Mindcraft starts, on lines that begin with `[setup]`. Looking costs
 nothing: no model is asked anything.
 
 ## Trying a model

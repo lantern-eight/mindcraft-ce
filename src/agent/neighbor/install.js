@@ -62,6 +62,7 @@ export const goodNeighbor = defineModule({
     },
     // What the settings mean as rules, which fair play's policy reads too.
     shares: ['rules.js'],
+    settings: ['good_neighbor', 'fair_play'],
     setup,
 });
 

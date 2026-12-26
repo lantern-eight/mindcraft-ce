@@ -71,7 +71,7 @@ export const MODULES = Object.freeze([
     failureLog,
     // What a job is offered of all the tools there are.
     shortTools,
-    // Says how its usage limits stand (`usage_budget`), when one is set.
+    // Says how its usage limits stand (`usage_budget`), once one is set.
     budget,
     deathRecovery,
     nights,

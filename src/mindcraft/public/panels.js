@@ -5,7 +5,7 @@
 // `toggleIcon`) and its socket. The page calls two functions of it: `panelSections`, for the sections' places on a
 // card as it is drawn, and `startPanels`, once, when its own script has run. From then on each section fills itself
 // in from what the MindServer sends.
-/* global esc, pretty, agentEl, toggleIcon, socket, mapBox, loadMap, startMaps, startRoutes, startSetup */
+/* global esc, pretty, agentEl, toggleIcon, socket, mapBox, loadMap, startMaps, startRoutes, startSetup, askSetup */
 
 // Which sections are open, by section and agent. A card that is drawn again keeps them.
 const panelOpen = Object.create(null);
@@ -149,11 +149,20 @@ function drawUsage(n, state) {
     }
 }
 
+/** Sets the limits, which are the setting `usage_budget`: in the bot's profile when that has them, which comes first. */
 function setLimits(n, form) {
-    const limits = Object.fromEntries(LIMIT_FIELDS.map(({ key }) => [key, form.elements.namedItem(key).value.trim() === '' ? null : Number(form.elements.namedItem(key).value)]));
-    socket.emit('ask-bot', n, 'usage_limits', limits, res => {
+    const usage_budget = Object.fromEntries(LIMIT_FIELDS.map(({ key }) => [key, form.elements.namedItem(key).value.trim() === '' ? null : Number(form.elements.namedItem(key).value)]));
+    const told = res => {
         const note = agentEl(n, 'limitsNote');
         if (note) { note.textContent = res?.error || 'Set, from the next request on.'; note.classList.toggle('error', !!res?.error); }
+        if (!res?.error) askSetup();
+    };
+    socket.emit('get-settings', n, res => {
+        if (!res?.settings) return told({ error: res?.error || 'No answer.' });
+        const settings = { ...res.settings, ...res.entered };
+        if (Object.hasOwn(settings.profile, 'usage_budget')) settings.profile = { ...settings.profile, usage_budget };
+        else settings.usage_budget = usage_budget;
+        socket.emit('set-agent-settings', n, settings, { restart: false }, told);
     });
 }
 

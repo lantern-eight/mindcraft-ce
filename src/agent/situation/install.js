@@ -17,6 +17,7 @@ export const situation = defineModule({
     name: 'situation',
     about: 'Tells the models what is worth acting on: a full bag, little food, nightfall, worn tools, the way home',
     enabled: config => config.situation === true,
+    settings: ['situation'],
     setup,
 });
 

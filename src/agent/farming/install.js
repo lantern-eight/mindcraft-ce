@@ -38,6 +38,9 @@ export const farming = defineModule({
     name: 'farming',
     about: 'Tends fields: tills, plants, waters and harvests',
     enabled: config => config.farming === true,
+    settings: ['farming'],
+    // The field book has a say in good neighbor's rule over crops.
+    follows: ['good_neighbor'],
     setup,
 });
 
