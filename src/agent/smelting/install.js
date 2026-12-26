@@ -29,6 +29,7 @@ export const smelting = defineModule({
     name: 'smelting',
     about: 'Loads a furnace, leaves, and comes back when it is done',
     enabled: config => config.smelting === true,
+    settings: ['smelting'],
     setup,
 });
 

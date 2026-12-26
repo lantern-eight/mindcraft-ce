@@ -6,8 +6,8 @@
 // still eats, fights and gets out of the water while a call is looked at. Three things let go of a waiting call: its
 // work being stopped or replaced, the pause being switched off, and nobody having the page open any more. A page asks
 // for the bot's state every second, so a while without that means that nobody is there to answer.
-import { knownSecrets, scrubber } from '../../utils/secrets.js';
 import { TOOL_CALL } from '../commands/points.js';
+import { scrubberFor } from '../live_secrets.js';
 import { asToolResult, toolResult } from '../tool_result.js';
 import { PAGE_REQUESTS } from './points.js';
 
@@ -25,7 +25,7 @@ const FREE = new Set(['wait', 'stop']);
  */
 export function pauseBeforeTools(ctx) {
     const now = ctx.options.now ?? Date.now;
-    const scrub = scrubber(knownSecrets(ctx.config, ctx.profile));
+    const scrub = scrubberFor(ctx);
     let on = ctx.config.pause_before_tools === true;
     let seenAt = -Infinity, count = 0;
     const run = now().toString(36); // so that a call of the process before a restart is told from this one's

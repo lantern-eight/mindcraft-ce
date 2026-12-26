@@ -46,6 +46,38 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bot at its usage limit no longer crashes when another bot speaks to it.** A busy bot asks its model whether to answer,
   and when that request was refused the whole bot went down. It now leaves the message for later.
 
+## [3.7.0] - 2026-12-26
+
+A bot's settings change while it plays. Apply on the MindServer page used to restart it for anything; now it stays in
+the world and goes on with its work, and the page says which few settings still need a restart. Built on Mindcraft-CE's
+commit `3870f98f`, as 3.6.0 is.
+
+### Added
+
+- **Settings change while a bot plays.** Apply, in a bot's settings on the MindServer's page, no longer restarts it: models,
+  prompts, limits, chat, fair play and every feature are taken up as it plays, and it stays in the world and at its work.
+  A feature is switched between two of its actions. Only the server it joins and how, native tools, the Brain and
+  modules of your own still need a restart. They are marked, the button says so, and the restart can be put off
+  ([how](docs/running.md#changing-settings-while-a-bot-plays)).
+
+### Changed
+
+- **A mistake in the settings no longer stops a running bot.** A rule, a budget or a model that is wrong is turned down with
+  the reason, and the bot plays on with what it had.
+- **The page's settings leave out the three that did nothing for a bot:** `profiles`, `mindserver_port` and `auto_open_ui`,
+  which Mindcraft reads from `settings.js` as it starts.
+- **A training trace says when settings changed during the run,** and to what.
+
+### Fixed
+
+- **A profile with no embedding model keeps none when its settings are applied.** The page sent `false` back as text, which
+  had the bot ask its chat provider for embeddings.
+- **"Follow me" goes on after an interruption.** A model on native tools that gave no number of seconds got a follow that
+  ended for good when anything cut in on it, such as picking up an item. Whatever such a call leaves out is now the
+  parameter's default, as in a typed command.
+- **A usage limit set while the bot plays is warned of too.** A bot started without a limit said nothing when it came near
+  one set later on the page, or reached it.
+
 ## [3.6.0] - 2026-12-25
 
 A bot left alone keeps going. It is asked what to do next after a death, gets through the night, plans its goals and
@@ -4668,7 +4700,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.6.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.7.0...HEAD
+[3.7.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.3.0...v3.4.0

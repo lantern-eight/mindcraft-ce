@@ -38,6 +38,15 @@ test('a question that is blocked for the agent is not offered', () => {
     assert.ok(!setup([], { blocked_actions: ['!recall'] }).names.includes('recall'));
 });
 
+test('what is blocked while the bot plays is no longer offered, and is again once it may be used', () => {
+    const { agent } = setup();
+    const offered = () => brainToolsOf(agent).some(tool => tool.function.name === 'recall');
+    agent.blocked_actions = ['!recall'];
+    assert.equal(offered(), false);
+    agent.blocked_actions = [];
+    assert.equal(offered(), true);
+});
+
 test('the Brain asks, reads the answer and goes on', async () => {
     const { system } = setup([call('recall', { what: 'iron_ore' })]);
     await system.handleMessage('Player', 'Get iron');

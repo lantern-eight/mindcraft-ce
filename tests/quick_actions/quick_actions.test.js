@@ -262,3 +262,14 @@ test('a death in a short order, or in the follow it began, brings up the job tha
     assert.match(asked[1], /You died[^]*job it cut short: followPlayer\(Sam[^]*Chop wood/);
     assert.doesNotMatch(asked[1], /Dig a tunnel/);
 });
+
+test('it can do what the bot has the commands for now, not only those there when it started', async t => {
+    const { agent, system, ran, pass } = setup(t, { blocked: ['!shelter'], replies: [[quick(['shelter'])]] });
+    const words = () => brainToolsOf(agent).find(tool => tool.function.name === 'quickAction').function.description;
+    assert.doesNotMatch(words(), /shelter\(/);
+    agent.blocked_actions = [];
+    assert.match(words(), /shelter\(\): Does shelter\./);
+    await system.handleMessage('Sam', 'take shelter');
+    await pass(1000);
+    assert.deepEqual(ran.map(([name]) => name), ['shelter']);
+});

@@ -21,6 +21,7 @@ export const deathRecovery = defineModule({
     name: 'death_recovery',
     about: 'What a death took, and whether to go back for it',
     enabled: config => config.death_recovery === true,
+    settings: ['death_recovery'],
     setup,
 });
 

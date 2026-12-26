@@ -93,6 +93,9 @@ upstream authors and fork owners is fine and needed where their licenses ask for
   to Mindcraft-CE's own code gets its own commit, with nothing from this fork mixed in.
 - **New features are modules behind a setting**, working without the rest of this fork's code. A module is a
   folder with a manifest, on the list in `src/agent/modules.js` (`docs/framework.md`).
+- **A setting says when a change of it is taken up:** `applies` in `settings_spec.json`, `live` wherever it can be. Read it
+  when it is needed, or name it in the module's `settings` (`docs/framework.md`, "Settings That Change"); one that is
+  copied at the start is taken up again in `src/agent/live_settings.js`.
 - **A module stands at points, and adds no hook of its own.** What it does to the agent it does through its
   `ctx`: it answers a slot, stands in a pipeline's band, adds a command or a mode to a registry, attaches at a
   lifetime. It never replaces a method of the bot or the agent, and never edits an inherited file to call

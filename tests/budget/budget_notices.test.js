@@ -155,8 +155,13 @@ test('someone who comes while it is paused is told when they speak to it, on tex
     assert.equal(agent.opened.length, 2);
 });
 
-test('without a limit nothing is said and the module is not set up', () => {
-    assert.equal(budget.enabled({}, {}), false);
-    assert.equal(budget.enabled({ usage_budget: { usd_per_day: null } }, {}), false);
-    assert.equal(budget.enabled({ usage_budget: { usd_per_day: null } }, { usage_budget: { usd_per_day: 1 } }), true);
+test('without a limit nothing is said, and one that is set while the bot plays is spoken of', () => {
+    const usage = new UsageMeter({}), said = [];
+    const notices = new BudgetNotices(usage, text => said.push(text), () => []);
+    usage.record({ usage: { cost: 0.9, prompt_tokens: 10 } });
+    notices.check();
+    assert.deepEqual(said, []);
+    usage.setBudget({ usd_per_session: 1 });
+    notices.check();
+    assert.deepEqual(said, ["I've used 90% of my usage limit for this session."]);
 });

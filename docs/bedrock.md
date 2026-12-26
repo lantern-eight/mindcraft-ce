@@ -249,7 +249,7 @@ to Bedrock in each:
   again, a pickaxe enchanted from the console, and sugar cane, then the iron smelted. Bedrock's sugar cane
   block is `reeds`, and collecting takes the edition's own block names, so that is what the scene asks for
   there.
-- **`agent_scenarios.js`, `narration_scenarios.js`, `conversation_scenarios.js` (four agents) and `storage_agent_scenarios.js`** start the whole agent
+- **`agent_scenarios.js`, `live_settings_scenarios.js`, `narration_scenarios.js`, `conversation_scenarios.js` (four agents) and `storage_agent_scenarios.js`** start the whole agent
   on the server, on either edition: the MindServer and an agent's own process (`node main.js`), answered from
   recorded model replies, so they make no model calls (`--live-model`, on `agent_scenarios.js` and `storage_agent_scenarios.js`, asks a real
   model, which is paid for). The agent's player belongs to another program, so the scene is built from the

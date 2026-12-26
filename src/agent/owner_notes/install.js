@@ -18,6 +18,7 @@ export const ownerNotes = defineModule({
     name: 'owner_notes',
     about: 'Notes from the owner of the bots, in every model\'s instructions',
     enabled: config => config.owner_notes === true,
+    settings: ['owner_notes'],
     setup,
 });
 

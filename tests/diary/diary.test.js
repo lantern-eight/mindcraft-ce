@@ -270,3 +270,28 @@ test('days are the game\'s while the bot plays on, and real ones once it has bee
 });
 
 test('a helper keeps no diary', t => assert.equal(setup(t, { mode: 'helper' }).diary, null));
+
+test('a diary that is closed while the bot plays goes on with the same day when it is opened again', t => {
+    const { agent, dir, end, told } = setup(t);
+    end('done', 'Get 10 logs');
+    kernelOf(agent).remove('diary');
+    assert.equal(told(), '');
+    installDiary(agent, { dir, config: { diary: true, agent_mode: 'companion' } });
+    assert.match(told(), /You finished for Sam: Get 10 logs/);
+});
+
+test('an answer that comes after the diary was closed changes nothing, and the day is still to be written', async t => {
+    let answer;
+    const { agent, dir, asked, dawn, end } = setup(t, { reply: () => new Promise(resolve => { answer = resolve; }) });
+    end('done', 'Get 10 logs');
+    end('done', 'Make armor');
+    end('done', 'Build a wall');
+    await dawn();
+    assert.equal(asked.length, 1);
+    kernelOf(agent).remove('diary');
+    answer(written());
+    await settle();
+    installDiary(agent, { dir, config: { diary: true, agent_mode: 'companion' } });
+    assert.deepEqual(ask(agent, DIARY).latest(1), []);
+    assert.deepEqual(ask(agent, DIARY).today().map(fact => fact.text), ['You finished for Sam: Get 10 logs', 'You finished for Sam: Make armor', 'You finished for Sam: Build a wall']);
+});

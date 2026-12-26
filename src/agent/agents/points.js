@@ -13,6 +13,7 @@ import { addBrainTool } from './brain.js';
  * throws is told to the Brain as an error. The built-in ones (directTask, say, wait and the rest) are the agent
  * system's own and can't be replaced.
  * With `ends: true` a call of it is what the Brain's turn came to, as `directTask` is: it is not asked to go on.
+ * Tools that come and go while the bot plays are one entry, `{ name, tools }`: `tools(agent)` answers them at each request.
  * Read them with `brainToolsOf(agent)` (brain.js).
  */
 export const BRAIN_TOOLS = defineRegistry({

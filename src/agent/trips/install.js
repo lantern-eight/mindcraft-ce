@@ -14,6 +14,7 @@ export const trips = defineModule({
     about: 'Commands that say how a trip may get there: on foot, digging, building',
     // Only an outright `true` turns it on, so a config that leaves the key out gets stock behavior.
     enabled: config => config.trips === true,
+    settings: ['trips'],
     setup,
 });
 

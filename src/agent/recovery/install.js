@@ -48,6 +48,8 @@ export const stuckRecovery = defineModule({
     name: 'stuck_recovery',
     about: 'What a walk tries when it is stuck or shut in',
     enabled: config => config.stuck_recovery === true,
+    settings: ['stuck_recovery'],
+    follows: ['good_neighbor'],
     setup,
 });
 

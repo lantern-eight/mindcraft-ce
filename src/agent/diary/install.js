@@ -30,6 +30,9 @@ export const diary = defineModule({
     name: 'diary',
     about: 'What a companion remembers of its days, written up by a model once a day of the game',
     enabled: (config, profile) => config.diary === true && isCompanion(config, profile),
+    settings: ['diary'],
+    // The people's deeds are the day's too: it listens to the book once every module is set up.
+    follows: ['people'],
     setup,
 });
 
@@ -95,12 +98,15 @@ function setup(ctx) {
         if (events) life.listen(events, 'deed', deed => { turnPage(); book.deed(deed, { gameDay: gameDay() }); });
     });
     ctx.every(SAVE_EVERY_MS, () => book.save());
-    ctx.at('end', () => {
+    const close = () => {
+        if (ended) return;
         ended = true;
         // The answer won't come any more: the day is kept as it was.
         if (writing) { writing.open.reopen(writing.day); writing.open.save(); }
         book.save();
-    });
+    };
+    ctx.at('end', close);
+    ctx.own(close); // switched off while the bot plays
 
     ctx.intercept(SITUATION, 'memory', (next, role) => {
         const lines = next(role);

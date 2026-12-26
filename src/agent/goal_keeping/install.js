@@ -13,6 +13,7 @@ export const goalKeeping = defineModule({
     name: 'goal_keeping',
     about: 'Steps, notes and waiting for the Brain\'s goals, and closing the ones the bag fulfils',
     enabled: config => config.goal_keeping === true,
+    settings: ['goal_keeping'],
     setup,
 });
 

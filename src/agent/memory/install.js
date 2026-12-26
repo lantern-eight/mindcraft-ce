@@ -131,6 +131,9 @@ export const worldMemory = defineModule({
     enabled: (config, profile) => ({ ...config, ...profile }).world_memory === true,
     // The two files that only know about blocks: what a chest, a door or a crop is, and block states by name.
     shares: ['kinds.js', 'block_state.js'],
+    settings: ['world_memory'],
+    // Memory records under fair play's rules of sight, which it asks for as it opens a world.
+    follows: ['fair_play'],
     setup,
 });
 

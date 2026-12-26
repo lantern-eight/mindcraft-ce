@@ -22,21 +22,25 @@ export const brainTools=[
     functionTool('removeGoal','Remove a goal no longer wanted.',{name:{type:'string'}}),
 ];
 
-const added = new WeakMap(); // kernel -> the tools its modules added, in order
+const added = new WeakMap(); // kernel -> what its modules added, in order: a tool, or { name, tools }
 
-/** Adds a module's tool to its agent's Brain (BRAIN_TOOLS, points.js), and returns what takes it out again. */
-export function addBrainTool(kernel, { name, description, properties = {}, required, ends = false, perform }) {
+const moduleTool = ({ name, description, properties = {}, required, ends = false, perform }) => {
     if (typeof perform !== 'function') throw new TypeError(`The Brain tool ${name} needs a perform function`);
-    const tools = added.get(kernel) ?? [];
-    if ([...brainTools, ...tools].some(tool => tool.function.name === name)) throw new Error(`The Brain has a tool named ${name} already`);
-    const tool = { ...functionTool(name, description, properties, required), ends, perform };
-    added.set(kernel, [...tools, tool]);
-    return () => added.set(kernel, added.get(kernel).filter(other => other !== tool));
+    return { ...functionTool(name, description, properties, required), ends, perform };
+};
+
+/** Adds a module's tool, or its tools, to its agent's Brain (BRAIN_TOOLS, points.js), and returns what takes it out again. */
+export function addBrainTool(kernel, given) {
+    const entries = added.get(kernel) ?? [];
+    const entry = given.tools ? given : moduleTool(given);
+    if (!given.tools && [...brainTools, ...entries].some(tool => tool.function?.name === given.name)) throw new Error(`The Brain has a tool named ${given.name} already`);
+    added.set(kernel, [...entries, entry]);
+    return () => added.set(kernel, added.get(kernel).filter(other => other !== entry));
 }
 /** The tools an agent's Brain has: the built-in ones, then its modules'. A module's has a `perform` beside its definition. */
 export function brainToolsOf(agent) {
-    const own = added.get(kernelOf(agent));
-    return own?.length ? [...brainTools, ...own] : brainTools;
+    const entries = added.get(kernelOf(agent));
+    return entries?.length ? [...brainTools, ...entries.flatMap(entry => (entry.tools ? entry.tools(agent).map(moduleTool) : [entry]))] : brainTools;
 }
 
 export class BrainAgent {

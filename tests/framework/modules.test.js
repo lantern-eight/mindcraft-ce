@@ -28,8 +28,9 @@ test('each of the fork\'s modules is off until its setting turns it on, and Mind
     const on = config => MODULES.filter(module => !module.enabled || module.enabled(config, {})).map(module => module.name);
     const inOrder = names => names.sort((a, b) => MODULES.findIndex(m => m.name === a) - MODULES.findIndex(m => m.name === b));
     // Self-prompting and the tick reflexes are Mindcraft-CE's own, on as they always were. Routing is always set
-    // up: it routes long walks over the map whenever the map is on.
-    const always = ['self_prompting', 'tick_reflexes', 'routing', 'page_controls'];
+    // up: it routes long walks over the map whenever the map is on. So is what speaks of the usage limits, since one can be
+    // set while the bot plays.
+    const always = ['self_prompting', 'tick_reflexes', 'routing', 'usage_budget', 'page_controls'];
     assert.deepEqual(on(ALL_OFF), always);
     assert.deepEqual(on({}), always);
     for (const key of ['world_memory', 'chest_sorting', 'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'owner_notes', 'goal_keeping', 'addressing', 'brain_lookups', 'situation', 'quick_actions', 'bag_changes', 'failure_log', 'short_tool_list', 'live_log', 'death_recovery', 'nights', 'render_bot_view'])
@@ -44,9 +45,6 @@ test('each of the fork\'s modules is off until its setting turns it on, and Mind
     // The camera draws dark places lit, so fair play's limit on sight turns it off.
     assert.deepEqual(on({ ...ALL_OFF, allow_vision: true }), inOrder([...always, 'vision']));
     assert.deepEqual(on({ ...ALL_OFF, allow_vision: true, fair_play: 'strict' }), inOrder([...always, 'fair_play']));
-    // The usage limits are spoken of when there are any.
-    assert.deepEqual(on({ ...ALL_OFF, usage_budget: { usd_per_day: null, tokens_per_hour: null } }), always);
-    assert.deepEqual(on({ ...ALL_OFF, usage_budget: { usd_per_day: 2, tokens_per_hour: null } }), inOrder([...always, 'usage_budget']));
     // Training traces record unless capture is turned off, as settings.js has it; with no training block, nothing.
     assert.deepEqual(on({ ...ALL_OFF, training: { capture: true } }), inOrder([...always, 'training']));
     assert.deepEqual(on({ ...ALL_OFF, training: {} }), inOrder([...always, 'training']));
@@ -76,7 +74,7 @@ test('starting the modules gives the agent a kernel, found from the agent and it
     } }], { config: { ...ALL_OFF, world_id: 'home' } });
     assert.equal(kernelOf(agent), kernel);
     assert.equal(kernelOf(bot), kernel);
-    assert.deepEqual(kernel.modules.filter(module => module.on).map(module => module.name), ['self_prompting', 'tick_reflexes', 'routing', 'page_controls', 'watch']);
+    assert.deepEqual(kernel.modules.filter(module => module.on).map(module => module.name), ['self_prompting', 'tick_reflexes', 'routing', 'usage_budget', 'page_controls', 'watch']);
     bot.emit('inject_allowed');
     bot.emit('spawn');
     assert.deepEqual(seen, [['setup', 'andy'], 'plugins', 'world:home/overworld']);

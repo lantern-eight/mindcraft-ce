@@ -2,6 +2,8 @@
 // What the bot says of its usage limits, as a module of the agent (docs/framework.md): a warning when most of one is used,
 // one line when one is reached, and one when it can go on. A person who was not there to hear that it is paused is told
 // when they speak to it. The limits themselves are the usage meter's (src/models/usage.js).
+//
+// It is always set up, since a limit can be set while the bot plays, and says nothing while there is none.
 import { defineModule } from '../framework/index.js';
 import { MESSAGE } from '../turn/points.js';
 import { originOf } from '../turn/origin.js';
@@ -76,9 +78,9 @@ export class BudgetNotices {
 export default defineModule({
     name: 'usage_budget',
     about: 'Says once when a usage limit is near, reached and free again',
-    enabled: (config, profile) => Object.values(profile?.usage_budget ?? config.usage_budget ?? {}).some(limit => limit != null),
     setup(ctx) {
         const { agent } = ctx;
+        if (!agent.prompter?.usage) return null;
         const notices = new BudgetNotices(agent.prompter.usage, text => { agent.openChat(text); },
             // The MindServer page shows what is said in open chat, so its user has heard it too.
             () => [...Object.keys(agent.bot.players ?? {}), 'ADMIN']);

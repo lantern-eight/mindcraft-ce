@@ -9,5 +9,6 @@ export default defineModule({
     name: 'short_tool_list',
     about: 'A job is offered a few tools and a way to find the others',
     enabled: (config, profile) => (profile?.short_tool_list ?? config.short_tool_list) === true,
+    settings: ['short_tool_list'],
     setup(ctx) { ctx.provide(TOOL_OFFER, available => new ShortToolList(available)); },
 });

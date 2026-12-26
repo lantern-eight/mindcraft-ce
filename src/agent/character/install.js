@@ -26,6 +26,7 @@ export const character = defineModule({
     about: 'Whether the bot is a companion or a helper, who it is and how it talks',
     shares: ['mode.js'],
     enabled: (config, profile) => Boolean(modeOf(config, profile) || profile?.personality || profile?.speech_examples || profile?.chattiness),
+    settings: ['agent_mode', 'personality', 'speech_examples', 'chattiness'],
     setup,
 });
 

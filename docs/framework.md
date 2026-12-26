@@ -39,6 +39,8 @@ export default defineModule({
 | `about` | No | One line on what the module does, for the listing |
 | `enabled(config, profile)` | No | Whether the module runs for this agent. Left out, it always runs |
 | `shares` | No | Files of the module's folder that code outside it may import, besides `index.js` and `points.js` |
+| `settings` | No | The settings (and keys of the profile) the module goes by for as long as it is set up. When one changes while the agent plays, the module is set up afresh: see "Settings That Change" |
+| `follows` | No | The modules whose answer at a slot this one asks for once and keeps. When one of them is set up afresh, so is this one |
 | `setup(ctx)` | Yes | Attaches the module. Runs once, when the agent starts. What it returns is kept as the module's handle |
 
 The rules:
@@ -286,7 +288,7 @@ ctx.register(MODES, { name: 'tidying', description: 'Tidies when idle.', interru
 | `COMMANDS` | `src/agent/commands/points.js` | `action: true` for a command that makes the bot do something (`asAction`, `src/agent/action/as_action.js`, makes its `perform` one of the bot's actions, with a `timeout` in minutes if it should have one). `replace: true` to take a name over from the command that has it. `withhold: true` takes the command of that name away from the agent (only its `name` is read); any number of modules may withhold one name, and a withhold wins over a command added over it |
 | `MODES` | `src/agent/tick/points.js` | `before` or `after` names the mode it goes next to; the list's order is the modes' priority, tried from the top at every tick. `replace: true` to take a name over from the mode that has it, and its place when none is given |
 | `PAGE_REQUESTS` | `src/agent/page/points.js` | None. `answer(agent, args)` answers data for the page, or throws why not; `state(agent)`, when there is one, is small data that goes with the bot's state each second a page is open |
-| `BRAIN_TOOLS` | `src/agent/agents/points.js` | None. An entry with `ends: true` ends the Brain's turn. `perform(agent, args, { source, step, interrupted })` answers the words the Brain goes on from |
+| `BRAIN_TOOLS` | `src/agent/agents/points.js` | None. An entry with `ends: true` ends the Brain's turn. `perform(agent, args, { source, step, interrupted })` answers the words the Brain goes on from. Tools that come and go while the bot plays are one entry, `{ name, tools }` |
 
 - **A module's entries are its own.** They leave the list when the module is taken off the agent, and what one
   had replaced is back.
@@ -397,6 +399,33 @@ In a pipeline the band comes first, and the list orders the modules inside a ban
 
 Modules named in `extra_modules` come after the built-in ones, in the order named.
 
+## Settings That Change
+
+A setting can change while the agent plays (from the MindServer's page). `ctx.config` is always the settings as they
+are, so what a module reads each time it needs it needs nothing more. What it reads once, as it is set up, it names:
+
+```js
+export default defineModule({
+    name: 'farming',
+    enabled: config => config.farming === true,
+    settings: ['farming'],         // read at setup: a change of one sets the module up afresh
+    follows: ['good_neighbor'],    // it asks good neighbor's slot once, at `plugins`, and keeps the answer
+    setup,
+});
+```
+
+- **`kernel.affectedBy(keys)`** names the modules a change reaches: those that name one of the keys, those whose
+  `enabled` answers otherwise now, and those that follow one of these.
+- **`kernel.renew(names)`** takes those off and sets them up again together, each in its own place in the order, as a
+  start does. The agent ends up as a start with those settings would have it. When one fails, none of them is on, and
+  whoever asked puts the settings back and asks again.
+- **What a module holds goes with it,** as when it is taken off at the end: so it saves what is worth keeping in what
+  it gives `ctx.own`. The others are left alone, and so is a goal under way, since self-prompting names no settings.
+- A module that names nothing is set up afresh only when its `enabled` answers otherwise.
+
+`tests/framework/live_modules.test.js` checks both: that a module names what it reads as it is set up, and that a
+change leaves what a start would.
+
 ## Finding the Kernel
 
 Code that is handed only the agent or the bot finds the kernel with `kernelOf(agentOrBot)`
@@ -457,7 +486,7 @@ there that you would run yourself.
 | `src/agent/framework/index.js` | The framework's public face: what modules and hosts import |
 | `src/agent/framework/module.js` | `defineModule`: the manifest and its checks |
 | `src/agent/framework/points.js` | `defineSlot`, `definePipeline`, `defineRegistry`, `Refusal`: the kinds of point modules meet at |
-| `src/agent/framework/kernel.js` | The kernel: setup, lifetimes, slots, pipelines, the end, the listing, `kernelOf`, `ask`, `run` |
+| `src/agent/framework/kernel.js` | The kernel: setup, setting up afresh, lifetimes, slots, pipelines, the end, the listing, `kernelOf`, `ask`, `run` |
 | `src/agent/framework/pipeline.js` | One pipeline's interceptors put together into one function |
 | `src/agent/framework/alone.js` | `runAlone` and `runTogether`: one module, or several together, set up by hand on an agent, for a test or a live scene |
 | `src/agent/framework/listeners.js` | Listeners the kernel holds, and room for them on their emitter |

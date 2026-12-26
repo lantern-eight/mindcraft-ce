@@ -10,10 +10,11 @@
 import { defineModule } from '../framework/index.js';
 import { MODEL_CALL } from '../../models/points.js';
 import { withoutThinking } from '../../models/thinking.js';
-import { knownSecrets, scrubber, withoutSecretFields } from '../../utils/secrets.js';
+import { withoutSecretFields } from '../../utils/secrets.js';
 import { chatText } from '../agents/structured.js';
 import { ACTION } from '../action/points.js';
 import { TOOL_CALL } from '../commands/points.js';
+import { scrubberFor } from '../live_secrets.js';
 import { serverProxy } from '../mindserver_proxy.js';
 import { PAGE_REQUESTS } from '../page/points.js';
 import { RATE_CALL } from '../training/points.js';
@@ -35,6 +36,7 @@ export default defineModule({
     name: 'live_log',
     about: 'Tells the MindServer page what the bot does, as it happens',
     enabled: config => config.live_log === true,
+    settings: ['live_log'],
     setup,
 });
 
@@ -78,13 +80,13 @@ export class Lines {
 }
 
 function setup(ctx) {
-    const { agent, config, profile } = ctx;
-    const scrub = scrubber(knownSecrets(config, profile));
+    const { agent } = ctx;
+    const scrub = scrubberFor(ctx);
     const lines = new Lines({
         send: ctx.options.send ?? (line => serverProxy.tellLog(line)),
         clean: text => withoutSecretFields(scrub(text)),
     });
-    lines.add('start', { text: 'The bot started.' });
+    lines.add('start', { text: agent.joined ? 'The live log was switched on.' : 'The bot started.' });
     watchTools(ctx, lines);
     watchModels(ctx, lines);
     watchWords(ctx, lines);

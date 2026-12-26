@@ -25,7 +25,7 @@ function setup(t, { brain = true, mode = 'companion', dir = tempDir('people-') }
         players: { Andy: { username: 'Andy' }, Sam: { username: 'Sam' }, Rosa: { username: 'Rosa' } }, game: { dimension: 'overworld' } });
     const agent = { name: 'Andy', bot, blocked_actions: [], prompter: { use_brain: brain, profile: {} } };
     const people = installPeople(agent, { dir, config: { people: true, agent_mode: mode } });
-    return { agent, bot, sam, people, file: path.join(dir, 'people.json'),
+    return { agent, bot, sam, people, dir, file: path.join(dir, 'people.json'),
         told: (role = 'brain') => run(agent, SITUATION, () => [], role).join('\n'), pass: seconds => t.mock.timers.tick(seconds * 1000) };
 }
 
@@ -102,3 +102,12 @@ test('the book is saved every so often and at the end, and other modules can ask
 });
 
 test('a helper keeps no book of people', t => assert.equal(setup(t, { mode: 'helper' }).people, null));
+
+test('a bot that stops keeping its book while it plays has all of it when it starts again', async t => {
+    const { agent, people, dir } = setup(t);
+    await offerMessage(agent, 'Sam', 'hi');
+    people.note('Sam', 'Builds a lighthouse.');
+    kernelOf(agent).remove('people');
+    const again = installPeople(agent, { dir, config: { people: true, agent_mode: 'companion' } });
+    assert.match(again.about('Sam'), /Builds a lighthouse/);
+});

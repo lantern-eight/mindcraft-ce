@@ -25,7 +25,7 @@ function withLog(t, { native = true, file = path.join(tempDir('failures-'), 'Bot
     const events = new Facts();
     const agent = { name: 'Bot', bot: Object.assign(new EventEmitter(), { output: '' }), ...(native ? { agentSystem: { events, currentDirective: null } } : {}) };
     const log = installFailureLog(agent, { config: { failure_log: true }, file });
-    t.after(() => kernelOf(agent).dispose());
+    t.after(() => kernelOf(agent)?.dispose());
     const end = (name, args, result) => events.tell('tool_end', { call: { name, arguments: args }, result, ms: 1 });
     const job = (outcome, extra = {}) => {
         agent.agentSystem.currentDirective = null;
@@ -107,6 +107,13 @@ test('the count goes on from one run to the next, and a file that cannot be read
     t.after(() => { console.warn = warn; });
     assert.deepEqual(withLog(t, { file: first.file }).log.groups(), []);
     assert.ok(existsSync(`${first.file}.broken`));
+});
+
+test('switched off while the bot plays, what it counted is kept', t => {
+    const { agent, end, saved } = withLog(t);
+    end('equip', { item_name: 'shield' }, failed('None.'));
+    kernelOf(agent).dispose();
+    assert.deepEqual(plain(saved()), [['equip', 'failed', 'shield', 1, 0]]);
 });
 
 test('off, nothing is heard and nothing is written', () => {

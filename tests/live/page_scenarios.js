@@ -140,7 +140,8 @@ try {
     });
 
     await scenario('a changed limit holds at once and is kept, and a terminal tells the same', async () => {
-        assert.deepEqual((await ask('ask-bot', NAME, 'usage_limits', { usd_per_day: 7 })).result.usd_per_day, 7);
+        const { settings: held } = await ask('get-settings', NAME);
+        assert.deepEqual(await ask('set-agent-settings', NAME, { ...held, usage_budget: { usd_per_day: 7 } }, { restart: false }), { success: true });
         await waitFor(() => agent.state.answers.usage_limits.usd_per_day === 7, 5000, () => JSON.stringify(agent.state.answers));
         assert.equal((await ask('get-settings', NAME)).settings.usage_budget.usd_per_day, 7);
         const rows = [], options = { url: `http://127.0.0.1:${MIND_PORT}`, token, print: text => rows.push(text) };

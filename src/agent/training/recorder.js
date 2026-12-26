@@ -56,7 +56,8 @@ export class TraceRecorder {
         this.id = id || runId(now());
         this.dir = path.join(root, this.id);
         this.blobDir = path.join(this.dir, 'blobs');
-        this.scrub = scrubber(secrets);
+        this.secrets = new Set();
+        this.hide(secrets);
         this.maxBytes = (Number.isFinite(maxRunMb) && maxRunMb > 0 ? maxRunMb : 500) * 1024 * 1024;
         this.warn = warn;
         // True once nothing more is recorded: the run ended, hit its size cap, or a write failed.
@@ -75,6 +76,12 @@ export class TraceRecorder {
             endpoints: [], trainingUse: 'not_allowed', players: [],
             calls: 0, decisions: 0, events: 0, bytes: 0, truncated: false,
         };
+    }
+
+    /** Has these values left out of everything written from now on, with those left out already. */
+    hide(secrets) {
+        for (const secret of secrets) this.secrets.add(secret);
+        this.scrub = scrubber([...this.secrets]);
     }
 
     /**

@@ -26,6 +26,7 @@ export const people = defineModule({
     name: 'people',
     about: 'Whom a companion knows, what they did for it or to it, and what they are to it',
     enabled: (config, profile) => config.people === true && isCompanion(config, profile),
+    settings: ['people'],
     shares: ['deed_words.js'], // how the diary counts and tells the same deeds
     setup,
 });
@@ -50,6 +51,7 @@ function setup(ctx) {
     });
     ctx.every(SAVE_EVERY_MS, book.save);
     ctx.at('end', () => { book.save(); });
+    ctx.own(book.save); // switched off while the bot plays
 
     ctx.intercept(INSTRUCTIONS, 'character', (next, text, role) => next(SPEAKERS.has(role) ? `${text}\n${RULE}` : text, role));
     ctx.intercept(SITUATION, 'memory', (next, role) => {

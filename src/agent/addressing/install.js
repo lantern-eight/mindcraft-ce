@@ -20,6 +20,7 @@ export const addressing = defineModule({
     name: 'addressing',
     about: 'Tells what in open chat is for the bot, with several players or bots about',
     enabled: config => config.addressing === true,
+    settings: ['addressing'],
     setup,
 });
 
@@ -28,9 +29,8 @@ export const installAddressing = (agent, options) => runAlone(addressing, agent,
 
 function setup(ctx) {
     const { agent, bot, config, profile } = ctx;
-    const whitelist = config.only_chat_with ?? [];
     const placeOf = name => (name === agent.name ? bot.entity : getPlayerEntity(bot, name))?.position ?? null;
-    const hears = speaker => speaker !== agent.name && (!whitelist.length || whitelist.includes(speaker));
+    const hears = speaker => speaker !== agent.name && (!config.only_chat_with?.length || config.only_chat_with.includes(speaker));
     const listener = createListener({
         me: agent.name,
         online: () => Object.values(bot.players ?? {}).map(player => player.username),

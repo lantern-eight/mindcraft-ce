@@ -12,6 +12,8 @@ What makes a bot more than its last instruction: who it is, whom it listens to, 
 
 A [profile](profiles.md) can name its own `agent_mode`, so one bot can be a helper among companions.
 
+This, the character below and every feature on this page can be [changed while the bot plays](running.md#changing-settings-while-a-bot-plays). A book or a diary that is switched off is kept, and goes on when it is switched on again.
+
 ## Who the bot is
 
 Three optional keys of a profile give the bot a character:

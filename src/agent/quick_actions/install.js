@@ -2,8 +2,6 @@
 // Simple things the Brain does itself: "come here", "give me some bread", "go to bed". It names one to four commands, and
 // they are carried out in order as a job with no Task model behind it (TaskAgent.performSteps), so such an order takes
 // one request instead of three or four. A helper also stops to listen when it is given one (heeding.js). The commands are the agent's own, with their checks and whatever stands round them.
-//
-// This module comes after the ones whose commands it offers in src/agent/modules.js.
 import { defineModule, runAlone } from '../framework/index.js';
 import { BRAIN_TOOLS } from '../agents/points.js';
 import { validateArguments } from '../agents/structured.js';
@@ -25,6 +23,7 @@ export const quickActions = defineModule({
     name: 'quick_actions',
     about: 'Lets the Brain carry out simple orders itself, without the Task',
     enabled: config => config.quick_actions === true,
+    settings: ['quick_actions', 'agent_mode'],
     setup,
 });
 
@@ -36,9 +35,14 @@ function setup(ctx) {
     if (!agent.agentSystem || !agent.prompter?.use_brain) return;
     if (isHelper(ctx.config, ctx.profile)) heedOrders(ctx);
     watchWhatGoesOn(ctx);
+    // Read at each request: a command comes and goes with its module and with `blocked_actions`, while the bot plays.
+    ctx.register(BRAIN_TOOLS, { name: 'quick_actions', tools: () => [quickAction(agent)] });
+}
+
+function quickAction(agent) {
     const known = new Map(getToolDefinitions(agent).filter(tool => ACTIONS.includes(tool.function.name)).map(tool => [tool.function.name, tool]));
     const words = ACTIONS.filter(name => known.has(name)).map(name => signature(known.get(name).function));
-    ctx.register(BRAIN_TOOLS, {
+    return {
         name: 'quickAction',
         description: `Do something simple yourself, at once, without the Task: one to ${count(MOST_STEPS)} steps, each an action and its args, done in order until one fails. `
             + 'Use it for a short order such as "come here"; use directTask for anything that takes looking, choosing or gathering. It takes the place of a job under way. '
@@ -53,7 +57,7 @@ function setup(ctx) {
             if (!begun) return 'Stopped, so it was not begun.';
             return `Under way.${cut ? ` The job it stopped: ${cut}. You are asked about it once this is done.` : ''}`;
         },
-    });
+    };
 }
 
 /** Tells the Brain when what a short order had going on by itself (an endless follow) fails, at its start or later. */

@@ -298,11 +298,14 @@ Replies without token counts pause further requests the same way when a token ca
 Unknown daily costs remain flagged across restarts; restarting does not turn
 unpriced usage into zero-cost usage. A model's first price settles its earlier
 replies without one, so a USD limit can be set while the bot runs. A daily limit
-set then starts without the unknown costs from before the last restart.
+set then starts without the unknown costs from before the last restart. When the
+models or their prices change while the bot plays, `usd_per_session` starts without
+the unknown costs from before, as after a restart, and `usd_per_day` keeps them.
 
 MindServer's **Agent status** panel shows effective modes, objective, role models,
 goals, usage and decision diagnostics. Settings exposes the corresponding
-controls; restart to apply changes.
+controls, and most changes are taken up as the bot plays
+([how](running.md#changing-settings-while-a-bot-plays)).
 
 ## Mining and recovery
 

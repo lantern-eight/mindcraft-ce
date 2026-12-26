@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
-// The usage limits from the MindServer page: shown beside what was used, changed while the bot runs
-// (src/agent/page/limits.js), and kept by the MindServer for the bot's next start.
+// The usage limits on the MindServer page: shown beside what was used (src/agent/page/limits.js), and changed as any
+// setting is.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runAlone } from '../../src/agent/framework/index.js';
@@ -10,31 +10,38 @@ import { UsageMeter } from '../../src/models/usage.js';
 import { pageServer } from '../helpers/page_server.js';
 import { panels, text } from '../helpers/panels.js';
 
-test('a raised limit lets the bot\'s next request out, and is handed on to be kept', async () => {
+test('the card is told the limits in force, which are the meter\'s', async () => {
     const usage = new UsageMeter({ usd_per_day: 1, usd_per_session: null });
-    usage.record({ usage: { cost: 1.5, prompt_tokens: 10 } });
-    assert.equal(usage.available(), false);
-    const agent = { name: 'Andy', bot: {}, prompter: { usage, profile: {} } }, kept = [];
-    runAlone(pageControls, agent, { config: {}, keep: (...args) => kept.push(args) });
+    const agent = { name: 'Andy', bot: {}, prompter: { usage, profile: {} } };
+    runAlone(pageControls, agent, { config: {} });
     assert.deepEqual(pageStateOf(agent).usage_limits, { usd_per_session: null, usd_per_day: 1, tokens_per_hour: null });
-    assert.deepEqual(await answerPage(agent, 'usage_limits', { usd_per_day: 5, tokens_per_hour: null }), { result: { usd_per_session: null, usd_per_day: 5, tokens_per_hour: null } });
-    assert.equal(usage.available(), true);
-    assert.deepEqual(kept, [['usage_budget', { usd_per_day: 5, usd_per_session: null, tokens_per_hour: null }]]);
-    for (const wrong of [-1, '5', NaN]) assert.match((await answerPage(agent, 'usage_limits', { usd_per_day: wrong })).error, /a number from 0 up/);
-    assert.equal(usage.config.usd_per_day, 5);
+    usage.setBudget({ usd_per_day: 5 });
+    assert.deepEqual(await answerPage(agent, 'usage_limits', {}), { result: { usd_per_session: null, usd_per_day: 5, tokens_per_hour: null } });
 });
 
-test('the MindServer keeps a changed limit where the bot will read it, and no other setting', async t => {
+test('a limit set on the card is a change of settings like any other: handed to the bot, and kept where it will read it', async t => {
     const server = await pageServer(t);
     const page = await server.page();
     for (const [name, profile] of [['Andy', {}], ['Bea', { usage_budget: { usd_per_day: 1 } }]]) {
         const bot = await server.bot(name, { profile });
-        bot.emit('setting-changed', 'usage_budget', { usd_per_day: 3 });
-        bot.emit('setting-changed', 'host', { evil: true });
-        await bot.ask('get-settings', name); // what the bot sent before this has been taken in
-        const { settings } = await page.ask('get-settings', name);
-        assert.deepEqual((name === 'Bea' ? settings.profile : settings).usage_budget, { usd_per_day: 3 });
-        assert.equal(typeof settings.host, 'string');
+        const handed = [];
+        let answer = { success: false, error: 'Invalid usage_budget.usd_per_day' };
+        bot.on('apply-settings', (settings, changed, callback) => { handed.push(changed); callback(answer); });
+        const note = { classList: { toggle() {} } };
+        const { setLimits } = panels(['setLimits'], { LIMIT_FIELDS: [{ key: 'usd_per_day' }, { key: 'tokens_per_hour' }], socket: page, agentEl: () => note, askSetup() {} });
+        const set = async value => {
+            note.textContent = null;
+            setLimits(name, { elements: { namedItem: key => ({ value: key === 'usd_per_day' ? value : '' }) } });
+            while (note.textContent === null) await new Promise(resolve => setTimeout(resolve, 5));
+            const { settings } = await page.ask('get-settings', name);
+            return (name === 'Bea' ? settings.profile : settings).usage_budget?.usd_per_day ?? null;
+        };
+        assert.equal(await set('-1'), name === 'Bea' ? 1 : null, 'one that is turned down is not kept');
+        assert.match(note.textContent, /Invalid usage_budget/);
+        answer = { success: true };
+        assert.equal(await set('3'), 3);
+        assert.deepEqual(handed, [['usage_budget'], ['usage_budget']]);
+        assert.match(note.textContent, /^Set/);
     }
 });
 

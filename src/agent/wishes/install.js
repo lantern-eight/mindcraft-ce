@@ -23,6 +23,7 @@ export const wishes = defineModule({
     name: 'wishes',
     about: 'Gives a companion ideas for its free time',
     enabled: (config, profile) => config.wishes === true && isCompanion(config, profile),
+    settings: ['wishes', 'initiative'],
     setup,
 });
 

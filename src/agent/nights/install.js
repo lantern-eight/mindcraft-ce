@@ -45,6 +45,7 @@ export const nights = defineModule({
     name: 'nights',
     about: 'Gets the bot through the night: a bed, a shelter, and a word to the Brain at dusk',
     enabled: config => config.nights === true,
+    settings: ['nights'],
     setup,
 });
 

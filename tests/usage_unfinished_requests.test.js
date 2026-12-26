@@ -189,3 +189,27 @@ test('a day\'s replies without a price are forgotten with the day', async () => 
     await provider.sendRequest();
     assert.equal(meter.snapshot().state, 'ok');
 });
+
+test('a changed budget lets go of the limit that changed, and of no other', async () => {
+    const meter = new UsageMeter({ usd_per_session: 1, tokens_per_hour: 1 });
+    await model(meter, [reply(1)]).sendRequest();
+    assert.equal(meter.available(), false);
+    meter.setBudget({ usd_per_session: 2, tokens_per_hour: 1 });
+    assert.deepEqual([...meter.paused], ['tokens_per_hour']);
+    meter.setBudget({ usd_per_session: 2 });
+    assert.equal(meter.available(), true, 'one left out is no limit');
+    assert.throws(() => meter.setBudget({ usd_per_session: -1 }), /Invalid usage_budget\.usd_per_session/);
+    assert.equal(meter.config.usd_per_session, 2);
+});
+
+test('replies without a price stop the run\'s limit no longer once the models or prices are others, as after a restart', async () => {
+    const meter = new UsageMeter({ usd_per_session: 5 });
+    const provider = model(meter, [reply(null), reply(null)]);
+    await provider.sendRequest();
+    await assert.rejects(provider.sendRequest(), { code: 'budget_unpriced' });
+    meter.leaveUnpriced();
+    assert.equal(meter.available(), true);
+    assert.deepEqual([meter.unpricedCalls, meter.dayUnpriced], [0, 1], 'the day still has one');
+    await provider.sendRequest();
+    assert.equal(meter.available(), false, 'a model that goes on giving none stops it again');
+});

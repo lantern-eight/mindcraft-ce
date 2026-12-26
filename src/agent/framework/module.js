@@ -11,11 +11,16 @@
  * @property {string[]} [shares] - files of the module's folder that code outside it may import, besides its
  *   `index.js` and its `points.js`: ones that keep nothing and set nothing up (what a setting means, what a
  *   block is). Everything else in the folder is the module's own
+ * @property {string[]} [settings] - the settings, and keys of the profile, the module goes by for as long as it is set
+ *   up: when one changes while the agent runs, the module is set up afresh (the kernel's `renew`). One it reads
+ *   each time it needs it, from `ctx.config` or the settings, is not listed
+ * @property {string[]} [follows] - the modules whose answer at a slot this one asks for once and keeps: when one of
+ *   them is set up afresh, so is this one
  * @property {(ctx: object) => any} setup - attaches the module through `ctx`. Not async: an agent's modules are
  *   all set up before its bot's first tick. What it returns is kept as the module's handle
  */
 
-const KEYS = new Set(['name', 'about', 'enabled', 'shares', 'setup']);
+const KEYS = new Set(['name', 'about', 'enabled', 'shares', 'settings', 'follows', 'setup']);
 const checked = new WeakSet();
 
 /**
@@ -37,7 +42,11 @@ export function defineModule(manifest) {
     const { shares } = manifest;
     if (shares !== undefined && (!Array.isArray(shares) || shares.some(file => typeof file !== 'string' || !/^[\w./-]+\.js$/.test(file) || file.includes('..'))))
         throw new TypeError(`module "${name}": shares is a list of files in the module's folder, by name`);
-    const frozen = Object.freeze({ ...manifest, ...(shares ? { shares: Object.freeze([...shares]) } : {}) });
+    for (const key of ['settings', 'follows'])
+        if (manifest[key] !== undefined && (!Array.isArray(manifest[key]) || manifest[key].some(each => typeof each !== 'string')))
+            throw new TypeError(`module "${name}": ${key} is a list of names`);
+    const frozen = Object.freeze({ ...manifest });
+    for (const key of ['shares', 'settings', 'follows']) if (frozen[key]) Object.freeze(frozen[key]);
     checked.add(frozen);
     return frozen;
 }

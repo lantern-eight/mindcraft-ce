@@ -52,21 +52,26 @@ class KnownRates {
         if(tokens!=null) this.tokens=Math.max(this.tokens??0,tokens);
     }
 }
-const LIMITS=['usd_per_session','usd_per_day','tokens_per_hour'];
+/** What can be limited, as in the setting `usage_budget`. */
+export const LIMITS=['usd_per_session','usd_per_day','tokens_per_hour'];
 // Work nobody asked for goes on once a limit that was reached is this far down again. Tokens leave the hour a request at a
 // time, so without room below the limit it would stop again at once.
 const RESUME_SHARE=0.8;
+/** A `usage_budget` setting, once each limit in it is a number or left out. */
+export function checkedBudget(config) {
+    for(const key of LIMITS)
+        if(config?.[key]!=null&&(!Number.isFinite(config[key])||config[key]<0)) throw new Error(`Invalid usage_budget.${key}`);
+    return config||{};
+}
 export class UsageMeter {
     // agent: the agent whose models are metered, whose modules stand round each request and each count
     // (MODEL_CALL, MODEL_USAGE, points.js). Without one nothing stands round them.
     constructor(config={}, {now=Date.now,file=null,agent=null}={}) {
-        this.config=config||{};this.now=now;this.file=file;this.agent=agent;this.sessionCost=0;this.calls=0;this.events=[];this.byRole={};this.instrumented=new WeakSet();
+        this.config=checkedBudget(config);this.now=now;this.file=file;this.agent=agent;this.sessionCost=0;this.calls=0;this.events=[];this.byRole={};this.instrumented=new WeakSet();
         this.rates=new Map();this.estimatedCalls=0;this.unsaved=false;
         this.day=this.dayKey();this.dayCost=0;
         this.earlierUnpriced=0; // today's replies without a price from before the bot was started, whoever's they were
         this.paused=new Set(); // the limits that were reached, each until there is room below it again (available)
-        for(const key of LIMITS)
-            if(this.config[key]!=null&&(!Number.isFinite(this.config[key])||this.config[key]<0)) throw new Error(`Invalid usage_budget.${key}`);
         if(file&&existsSync(file)) {
             try {const saved=JSON.parse(readFileSync(file,'utf8'));if(saved.day===this.day) {this.dayCost=saved.dayCost||0;this.earlierUnpriced=saved.dayUnpriced||0;}this.events=(saved.events||[]).filter(e=>now()-e.at<3600000);}
             catch(error) {console.warn('Usage state could not be restored:',error.message);}
@@ -103,6 +108,19 @@ export class UsageMeter {
         if(c.tokens_per_hour!=null&&this.events.some(e=>e.unknownTokens))
             throw Object.assign(new Error('Token budget cannot be enforced because a provider did not report token counts.'),{code:'budget_unmetered'});
         if(this.limits().some(({share})=>share>=1)) throw Object.assign(new Error('Model usage budget reached; raise the configured limit or wait for its window to reset.'),{code:'budget_exhausted'});
+    }
+    /** Takes a whole `usage_budget` setting while the bot runs. A limit it leaves as it was goes on holding the bot back. */
+    setBudget(config) {
+        const next=checkedBudget(config);
+        this.setLimits(Object.fromEntries(LIMITS.map(key=>[key,next[key]??null]).filter(([key,limit])=>limit!==(this.config[key]??null))));
+    }
+    /**
+     * Leaves behind what earlier models never gave a price for, once the models or their prices are others: no reply to
+     * come can settle it. As a restart does, it clears the run's limit and keeps the day's.
+     */
+    leaveUnpriced() {
+        this.earlierUnpriced=this.dayUnpriced;
+        for(const rates of this.rates.values()) rates.unpriced={run:0,day:0};
     }
     /** Changes limits while the bot runs: what is given replaces what is set, and null takes a limit away. */
     setLimits(limits) {
