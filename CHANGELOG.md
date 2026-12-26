@@ -16,6 +16,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   minute before it, second by second, with what was near and whether the bot knew of it, and what it lost. And an alarm in
   the console and on the page says when a bot is trapped, keeps dying, can't reach its models or has stopped doing
   anything ([docs/run-reports.md](docs/run-reports.md)). `run_log: false` turns it off.
+- **A run on one page.** `npm run scorecard` says how far a bot got and when (stone tools, a bed, iron, diamonds), what it
+  died of, how its jobs ended, what failed most, what it cost and where its time went. It works on runs you already
+  have, sets several bots side by side, and `--death=2` tells a death second by second
+  ([docs/run-reports.md](docs/run-reports.md#the-scorecard)).
 
 ## [3.8.0] - 2026-12-26
 

@@ -71,6 +71,7 @@
         "reinstall": "npm run clean:modules && npm ci",
         "clean:modules": "node -e \"const fs=require('fs');if(fs.existsSync('node_modules'))fs.rmSync('node_modules',{recursive:true,force:true});\"",
         "failures": "node src/agent/failure_log/print.js",
+        "scorecard": "node src/agent/run_log/print.js",
         "test": "node tests/run.js",
         "test:live:mining": "node tests/live/mining_scenarios.js"
     },
