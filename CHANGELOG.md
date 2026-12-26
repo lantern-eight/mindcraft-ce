@@ -9,6 +9,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.9.0] - 2026-12-26
+
+You can leave a bot playing for hours and see afterwards what happened. It writes down how the run goes, what the time went
+on and the half minute before each death, says when it is in trouble, and a scorecard puts it all on one page. Long
+plays save the world as they go, so you can start again from just before something broke. Built on Mindcraft-CE's commit
+`3870f98f`, as 3.8.0 is.
+
 ### Added
 
 - **You can see what happened in a run you didn't watch.** Its trace now says every ten seconds how the bot stands and what
@@ -4733,7 +4740,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.8.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.9.0...HEAD
+[3.9.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.7.0...v3.8.0
 [3.7.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.5.0...v3.6.0
