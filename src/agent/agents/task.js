@@ -215,7 +215,7 @@ export class TaskAgent {
                     }
                     history.push({role:'tool',name:asked.name,tool_call_id:call.id,content,
                         ...(visionSettings(this.agent.prompter.profile, settings).nativeVision && result.attachments?.length ? {attachments:result.attachments} : {})});
-                    this.events?.tell('tool_end',{call:asked,result,ms:Date.now()-started,...(call===asked?{}:{ran:call.name})});
+                    this.events?.tell('tool_end',{call:asked,result,ms:Date.now()-started,...(call===asked?{}:{ran:call.name,args:call.arguments})});
                     await this.agent.history?.add('system',`${call.name}: ${recordedContent}`);
                     if(this.cancelJob||shouldInterrupt()) break;
                     this.lastResults.push({name:call.name,...result,...(snapshot ? {text:recordedContent} : {})});this.lastResults=this.lastResults.slice(-8);

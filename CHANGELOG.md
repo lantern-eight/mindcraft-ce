@@ -85,6 +85,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   so the bot gave no reason, or said that it was interrupted.
 - **A job that got nowhere is no longer blamed on a failure it had got over.** The Brain was told of the last tool that failed
   at any time in the job, also one that had worked since.
+- **`npm run failures` counts each failure against what failed.** With `short_tool_list` on, everything run through
+  `useTool` counted as that tool. A job paused by a usage limit, a call you skipped or answered on the page, and work
+  that stalled with no failure behind it no longer count against a tool that had failed earlier.
 
 ## [3.9.0] - 2026-12-26
 

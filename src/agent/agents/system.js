@@ -38,8 +38,8 @@ const TOLD_AGAIN=4;
 // listens (the training recorder): `directive` ({ previous, current, last }) whenever the directive being worked
 // on changes; `interrupt` ({ what }) when work is stopped from outside the Brain; `brain_tool` ({ call, result })
 // when a Brain tool's result goes back to the Brain; `goal` ({ op, name, target, verified, error }) from the
-// goals; and from the Task and here, `tool_end` ({ call, result, ms, ran }) when a tool's result goes into the
-// conversation (`ran`: the tool that ran, when it is another than the one called), `stalled` ({ kind, blocker }) when the
+// goals; and from the Task and here, `tool_end` ({ call, result, ms, ran, args }) when a tool's result goes into the
+// conversation (`ran` and `args`: the tool that ran and what it was given, when it is another than the one called), `stalled` ({ kind, blocker }) when the
 // Task ends work that got nowhere, with the last failure's words, and `reply_dropped` ({ role, reason }) when a model's
 // reply came back to work that was stopped or replaced meanwhile, and is not used.
 export class AgentSystem {
@@ -395,7 +395,7 @@ export class AgentSystem {
                 console.warn('Task failed:',error.stack||error);
                 if(overBudget(error)) {
                     // The job is no failure, and the Brain can't be asked either: it is told once the limit lifts.
-                    this.lastDirective={...directive,outcome:'paused',result:{chat_response:error.message}};this.setDirective(null);
+                    this.lastDirective={...directive,outcome:'paused',result:{chat_response:error.message,limited:true}};this.setDirective(null);
                     this.limited={directive,source};
                     await this.reportProblem(source,error);
                     return;

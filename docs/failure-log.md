@@ -37,7 +37,9 @@ The line under each is what the tool said the last time.
 - **A job that ended blocked or ran out of steps** counts for the last failure in it. A single agent has no jobs: there
   it is work it ended itself for getting nowhere ([when that is](agent-system.md#when-a-job-gets-nowhere)). A job that
   ended with no failed tool behind it is counted under `job`.
-- **Not counted:** calls that were cancelled, and calls turned away for a full tool budget.
+- **Not counted:** calls that were cancelled, that were turned away for a full tool budget, or that you skipped or answered
+  yourself with [a pause before each tool](mindserver-page.md#looking-at-each-tool-call-before-it-is-made). Nor is a
+  job that a usage limit paused.
 - **On text commands** (`use_function_calling: false`) only the bot's actions are seen, by name and without what they
   were about, and no jobs.
 

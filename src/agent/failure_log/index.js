@@ -13,8 +13,10 @@ import { defineModule, runAlone } from '../framework/index.js';
 import { createFailures, subjectOf } from './failures.js';
 
 const SAVE_MS = 30000;
-/** The Task's own controls, which do nothing in the game, and what a full budget turns away. */
-const NOT_TRIED = new Set(['taskDone', 'taskBlocked', 'requestTools']);
+/** The Task's own controls, which do nothing in the game. */
+const CONTROLS = new Set(['taskDone', 'taskBlocked', 'requestTools']);
+/** Codes of a call that was never carried out: a full tool budget, or the person at the page (page/pause.js). */
+const NOT_TRIED = new Set(['tool_budget', 'skipped', 'told']);
 const FAILED = new Set(['failed', 'blocked']);
 
 export const failureLog = defineModule({
@@ -61,17 +63,20 @@ function setup(ctx) {
 
     const events = agent.agentSystem?.events;
     if (events) {
-        ctx.listen(events, 'tool_end', ({ call, result }) => {
-            if (FAILED.has(result?.status) && result.code !== 'tool_budget' && !NOT_TRIED.has(call?.name)) failed(call.name, call.arguments, result);
+        ctx.listen(events, 'tool_end', ({ call, result, ran = call?.name, args = call?.arguments }) => {
+            if (FAILED.has(result?.status) && !NOT_TRIED.has(result.code) && !CONTROLS.has(ran)) failed(ran, args, result);
         });
         ctx.listen(events, 'directive', ({ previous, current, last: ended }) => {
-            if (previous && !current && ended?.id === previous.id && ['blocked', 'paused'].includes(ended.outcome))
-                jobEnded(ended.error ?? ended.result?.blocker ?? ended.result?.chat_response ?? '', ended.outcome,
-                    ended.error ? null : last); // an error is the model's request failing, not a tool
+            // One that a usage limit paused has failed at nothing.
+            if (previous && !current && ended?.id === previous.id && ['blocked', 'paused'].includes(ended.outcome) && !ended.result?.limited) {
+                const { error, result } = ended;
+                // An error is the model's request failing, not a tool, and work that stalled names the failure it ended on.
+                jobEnded(error ?? result?.blocker ?? result?.chat_response ?? '', ended.outcome, error || (result?.stalled && !result.blocker) ? null : last);
+            }
             last = null;
         });
         // An answer of a single agent is no job with an outcome; one that got nowhere is told by itself.
-        ctx.listen(events, 'stalled', ({ kind, blocker }) => { if (!agent.agentSystem.currentDirective) jobEnded(blocker ?? '', kind); });
+        ctx.listen(events, 'stalled', ({ kind, blocker }) => { if (!agent.agentSystem.currentDirective) jobEnded(blocker ?? '', kind, blocker ? last : null); });
     } else {
         ctx.observe(ACTION, ({ args: [label], result }) => {
             if (label?.startsWith?.('action:') && FAILED.has(result?.status)) failed(label.slice('action:'.length), {}, result);
