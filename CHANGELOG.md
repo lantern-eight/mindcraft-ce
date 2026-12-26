@@ -77,6 +77,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   translated, was taken for a whisper to it, and so was never doubted.
 - **Of two bots that go by the same short name, one answers.** "Andy come here" had both `Andy_1` and `Andy_2` come. Now it is
   the one you spoke with last, or else the nearest.
+- **A companion alone gets round to its own ideas.** Every fight and every item it picked up started its wait for free time
+  over, half an hour of it with nobody on the server.
 
 ## [3.9.0] - 2026-12-26
 
