@@ -15,6 +15,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   down, and the bot then stood in the open hole until morning. One that has to open its shelter before morning now looks
   for safety again at once and no longer takes the night for got through, takes down one whole side to get out by, and is
   told that it is shut in and safe only while it is.
+- **A bot that carries its bed no longer walks back at night to where that bed stood.** It puts it down where it is.
 
 ## [3.9.0] - 2026-12-26
 

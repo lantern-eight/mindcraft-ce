@@ -100,7 +100,8 @@ function setup(ctx) {
     /** What the bot does by itself: a bed when one will take it, a shelter otherwise. Whether it got through. */
     async function getThrough() {
         const bed = ctx.ask(RESPAWN_BED)?.() ?? null;
-        const far = bed && blocksTo(bed) <= BED_FAR && blocksTo(bed) > 3 ? bed : null;
+        // A bed it carries is no longer where it woke up.
+        const far = bed && !carriedBed(bot) && blocksTo(bed) <= BED_FAR && blocksTo(bed) > 3 ? bed : null;
         if ((far || carriedBed(bot) || bedNear(bot, BED_NEAR)) && isNight(bot) && !hostiles(NEAR).length) {
             try {
                 if (far && !bedNear(bot, BED_NEAR)) await skills.goToPosition(bot, far.x, far.y, far.z, 2);

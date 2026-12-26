@@ -110,3 +110,14 @@ test('of walls, one whole side is taken down to get out by', async () => {
     assert.deepEqual([head[1], feet[1]], [1, 0]);
     assert.equal(world.getStateId(...head), 0);
 });
+
+test('with a bed in its bag it does not walk to where that bed stood', async () => {
+    const { agent, bot, nights } = inAHole();
+    runAlone(defineModule({ name: 'a_bed_far_off', setup: ctx => ctx.provide(RESPAWN_BED, () => ({ x: 30, y: 0, z: 0 })) }), agent, { config: {} });
+    const walks = [];
+    bot.pathfinder.goto = async goal => { walks.push(goal.x); };
+    bot.inventory = { items: () => [{ name: 'red_bed', count: 1 }, { name: 'dirt', count: 64 }], slots: [] };
+    setTimeout(() => { bot.time.timeOfDay = MORNING; }, 1500);
+    await nights.getThrough();
+    assert.equal(walks.includes(30), false);
+});
