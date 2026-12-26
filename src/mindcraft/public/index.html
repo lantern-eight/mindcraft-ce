@@ -626,6 +626,7 @@
     </style>
     <link rel="stylesheet" href="panels.css">
     <link rel="stylesheet" href="bot_page.css">
+    <link rel="stylesheet" href="settings_sections.css">
 </head>
 <body>
     <header>
@@ -784,6 +785,7 @@
     <script src="panels_setup.js"></script>
     <script src="panels.js"></script>
     <script src="bot_page.js"></script>
+    <script src="settings_sections.js"></script>
     <script>
         // ---- pixel brain ----
         // . empty, o outline, D dark red, m red, s salmon, p pink, l highlight, b bright
@@ -2240,6 +2242,7 @@
                 if (onChange) input.addEventListener(input.type === 'checkbox' || cfg.options ? 'change' : 'input', onChange);
                 form.appendChild(row);
             }
+            intoSections(form, prefix);
         }
 
         // the settings as the form has them, each read by its type in the spec. A number, object or array field
@@ -2390,6 +2393,7 @@
             el.classList.toggle('error', error);
         }
         function onCreateInput() {
+            drawSections('create-');
             markCoding('create-');
             for (const p of PROFILE_PROMPTS) {
                 const custom = byId('new-' + p.key).value !== asText(createDefaults[p.key]);
@@ -2620,6 +2624,7 @@
             return profile;
         }
         function onSettingsInput() {
+            drawSections('agent-');
             markPrompts();
             markCoding('agent-');
             const model = byId('profile-model');
@@ -2755,6 +2760,7 @@
 
         startPanels();
         startBotPage();
+        startSettingsSections();
     </script>
 </body>
 </html>

@@ -1,7 +1,8 @@
 # The MindServer page
 
 The MindServer page (`http://localhost:8080` while Mindcraft runs) has a card for each bot. This page says what the
-sections of a card show and what you can do from them. How to reach the page from another computer is in
+sections of a card show and what you can do from them, and how [a bot's settings](#a-bots-settings) are laid out. How to
+reach the page from another computer is in
 [Online servers, MindServer and Docker](running.md#mindserver).
 
 ## What still has to be set up
@@ -104,6 +105,26 @@ goes back to `pause_before_tools` in the bot's settings (off by default) when th
 
 While the run is recorded ([training traces](training-traces.md), on by default) each call has a thumb up and a thumb
 down. What you give is written beside the trace, for teaching or scoring a model later. The bot is not told.
+
+## A bot's settings
+
+The gear on a card opens the bot's settings, and **New agent** has the same form. The few that matter most are on top; the rest
+are under **Advanced**, in sections. [Changing settings while a bot plays](running.md#changing-settings-while-a-bot-plays) says
+what **Apply** does with a change.
+
+- **Find a setting** searches names and descriptions in every section. **Only changed** leaves the settings that are not at
+  their default, whether you changed them here or in `settings.js`, and the models the profile names. A blue edge marks
+  those at any time.
+- **A switch for a set of features.** Getting around, Chests and work, Staying alive and What the model is told have a switch that
+  turns all of their features off or on together. With only some on it stands in the middle, and goes on, off, and back
+  to the ones you had on. Those are remembered for each bot in your browser, so a section you turn off today comes back as
+  it was, unless you flick one of its settings by hand in between. The switch only flicks the settings for you: nothing
+  changes until you press Apply, and `settings.js` has no setting for it.
+- **A switch the section depends on.** Companion (`agent_mode`), Brain (`use_brain_agent`) and Map service
+  (`cartography_enabled`) have that setting itself in their head. While it is off, the settings that would do nothing are put
+  away; a search still finds them.
+- **A setting that does nothing says why,** such as `store_and_fetch` while `chest_sorting` is off. Where a bot's profile sets
+  the setting in a section's head, the section says so, since the profile's value is the one that counts.
 
 ## From a terminal
 

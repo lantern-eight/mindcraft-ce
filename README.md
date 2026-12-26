@@ -57,7 +57,7 @@ says what works, what doesn't and how to try it.
 | **Corridors** | On by default, with fair play on or off. A walk to somewhere far off is planned twice, as a person crosses country: a rough map of what the bot has seen, walked and tried picks the way, and the bot walks it a short leg at a time, going round what failed. `corridors: false` walks it a stretch at a time toward the goal |
 | **Cartography's map** | Off by default, as in Mindcraft-CE (`cartography_enabled`): an optional map service beside the bot, with a terrain block in the prompt and map commands ([settings and routing](docs/cartography.md)). Under fair play it is fed from world memory, what the bot has seen, never the chunks the server sent ([how](docs/world-memory.md#the-map)), and on Bedrock Edition always. With the map on, it also routes every far walk, and corridors walk on where its map ends ([with the map](docs/corridors.md#with-the-map)); with it off, far walks are planned by corridors alone |
 | **Exploring** | On by default. `!explore` walks into new ground on a heading it keeps from one call to the next, round water and steep ground and never through them; `!exploreFor` stops as soon as what it looks for is in view. `explore: false` turns it off |
-| **The page** | Each bot's card on the MindServer page shows its goals, what it does as it happens, what it costs beside the limits, and a map of what it remembers; you can look at each tool call before it is made, try a model before you use it, and change nearly every setting while the bot plays ([how](docs/mindserver-page.md)). The same from a terminal: `node main.js status` |
+| **The page** | Each bot's card on the MindServer page shows its goals, what it does as it happens, what it costs beside the limits, and a map of what it remembers; you can look at each tool call before it is made, try a model before you use it, and change nearly every setting while the bot plays, whole sets of features with one switch ([how](docs/mindserver-page.md)). The same from a terminal: `node main.js status` |
 | **Browser view** | Off by default. A page that shows you what the bot sees, live, on Java and Bedrock, in the bot's card on the MindServer page ([how](docs/browser-view.md)). `render_bot_view: true` turns it on |
 | **Modules of your own** | Put one in an `extra_modules/` folder and name it in the `extra_modules` setting; it is set up with the built-in ones ([how](docs/framework.md)) |
 | **Minecraft** | **Java Edition 26.4**, through libraries pinned to unreleased branches until their releases support it ([list](docs/core-hooks.md#dependencies-pinned-to-a-branch)). 26.3 is played too, when `minecraft_version` names it; 26.4.1 is not yet (it speaks another protocol than 26.4). Older versions may work with `minecraft_version: "auto"`, untested |
@@ -324,7 +324,7 @@ server that doesn't start is stopped at once and its folder removed, and the err
 | [docs/framework.md](docs/framework.md) | How a feature attaches to an agent: modules and their manifests, the kernel, lifetimes, the order everything runs in, and modules of your own |
 | [docs/prompt-caching.md](docs/prompt-caching.md) | How a model request is laid out so its start repeats, and the cache markers Claude gets |
 | [docs/edition-seam.md](docs/edition-seam.md) | What differs between Java and Bedrock below mineflayer, the one place this fork asks about it, and how to add a question |
-| [docs/mindserver-page.md](docs/mindserver-page.md) | What the MindServer page shows of a bot, what can be done from it, and the commands for a terminal |
+| [docs/mindserver-page.md](docs/mindserver-page.md) | What the MindServer page shows of a bot, how its settings are laid out, what can be done from it, and the commands for a terminal |
 | [docs/run-reports.md](docs/run-reports.md) | How a run went: where the time went, each death second by second, the alarms, the one-page scorecard, and leaving a bot alone for hours |
 | [docs/training-traces.md](docs/training-traces.md) | What a run of the bot records for training: every model request and reply, what happened around them, where the files go and how to turn it off |
 | [docs/gym.md](docs/gym.md) | Measuring a model as the whole agent: small scenarios a program checks, the table a round gives, and its recorded examples |
@@ -394,6 +394,7 @@ The merge is the easy part. What to expect, and what to do after it:
 | `README.md` | A conflict every time, because this fork's is rewritten | Keep this one. Setup and configuration live in Mindcraft-CE's guides under `docs/` ([docs/README.md](docs/README.md)), which merge as they are |
 | A file this fork hooks | Usually merges by itself. Now and then, a conflict at the hook | Fix it by hand. [docs/core-hooks.md](docs/core-hooks.md) lists every hook and why it is there |
 | New code that searches the bot directly | Merges cleanly | A lint test fails and names the line. Send the search through `world.js` |
+| A new setting | Merges cleanly | Tests name it: say when a change of it is taken up (`applies` in `settings_spec.json`), and give it a section in `src/mindcraft/public/settings_sections.js`. Until then a change of it restarts the bot, and it stands under Other |
 | A change next to one of this fork's own edits | Merges cleanly but can come out wrong: a function both sides added, now there twice, or this fork's condition left in front of their new branch so it never runs | Read `git diff HEAD` of every inherited file that merged by itself |
 | Code this fork has replaced | Merges cleanly, the tests pass, and **their change does nothing here** | Read their change and carry it over by hand. The same page lists the replaced pieces |
 
@@ -402,7 +403,7 @@ Where this fork's was better, take theirs in the merge and put this fork's behav
 own afterwards, with a test. Keep this fork's side in the merge itself only where it already holds their
 change and differs just by asking the edition seam or fair play's world queries.
 
-The first three rows announce themselves. The last two are silent, so the list of replaced pieces is worth
+The first four rows announce themselves. The last two are silent, so the list of replaced pieces is worth
 reading against upstream's changes after every merge. This fork keeps that list short by putting its own
 version of something in its own module and leaving a small hook in the inherited file.
 

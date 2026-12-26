@@ -9,6 +9,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **A bot's settings are in sections on the MindServer page.** What was one list of over a hundred is sorted by what it is
+  about, with a search and a filter for what isn't at its default. One switch turns getting around, chests and work,
+  staying alive, or what the model is told off and on as a whole, and brings back the ones you had picked. The Brain's, a
+  companion's and the map's settings are put away while those are off, and a setting that does nothing without another
+  one says so ([how](docs/mindserver-page.md#a-bots-settings)).
+
 ## [3.9.0] - 2026-12-26
 
 You can leave a bot playing for hours and see afterwards what happened. It writes down how the run goes, what the time went

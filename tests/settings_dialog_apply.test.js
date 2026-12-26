@@ -100,7 +100,7 @@ test('a setting an agent has no use for has no field', () => {
     const scope = {
         settingsSpec: spec, settingValue: () => null, Option: class {},
         document: { createElement: tag => { const el = node(); if (tag !== 'div') made.push(el); return el; } },
-        whenTag: () => null, whenTags: {},
+        whenTag: () => null, whenTags: {}, intoSections() {},
     };
     pageFunctions(html, ['buildForm'], scope).buildForm(node(), {}, 'agent-', null);
     const ids = made.map(el => el.id).filter(Boolean);
