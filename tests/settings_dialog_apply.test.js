@@ -27,7 +27,7 @@ function dialog({ changed = [], running = true, waiting = [], profile = {} } = {
         socket: { emit: (...args) => sent.push(args) },
         waitingChange: null, built: 0, buildSettingsForm: () => { scope.built++; }, opened: [], openAgentSettings: name => scope.opened.push(name),
         onSettingsInput() {}, refused: [], showRefusal: (...args) => scope.refused.push(args),
-        asked: 0, askSetup() { scope.asked++; }, waits: [], setTimeout: fn => scope.waits.push(fn), clearTimeout() {},
+        asked: 0, askSetup() { scope.asked++; }, kept: [], picksToKeep: (prefix, settings) => [prefix, settings.host], keepPicks: (...args) => scope.kept.push(args), waits: [], setTimeout: fn => scope.waits.push(fn), clearTimeout() {},
     };
     pageFunctions(html, ['settingsAgentOffline', 'drawApply', 'applySettings', 'discardSettings'], scope);
     scope.drawApply();
@@ -113,6 +113,18 @@ test('Discard in another agent\'s dialog leaves a waiting change alone', () => {
     assert.equal(page.sent.length, 1);
 });
 
+test('what a section\'s switch comes back to is kept once the settings are taken, for the bot they were of', () => {
+    const page = dialog({ changed: ['farming'] });
+    page.applySettings(true);
+    assert.deepEqual(page.kept, []);
+    page.sent[0].at(-1)({ success: false, error: 'no' });
+    assert.deepEqual(page.kept, []);
+    page.applySettings(true);
+    page.settingsAgent = 'other';
+    page.sent[1].at(-1)({ success: true });
+    assert.deepEqual(page.kept, [['andy', ['agent-', 'there']]]);
+});
+
 test('an answer that comes after the dialog went on to another agent does not touch it', () => {
     const page = dialog({ changed: ['farming'] });
     page.applySettings(true);
@@ -131,7 +143,7 @@ test('a setting an agent has no use for has no field', () => {
     const scope = {
         settingsSpec: spec, settingValue: () => null, Option: class {},
         document: { createElement: tag => { const el = node(); if (tag !== 'div') made.push(el); return el; } },
-        whenTag: () => null, whenTags: {},
+        whenTag: () => null, whenTags: {}, intoSections() {},
     };
     pageFunctions(html, ['buildForm'], scope).buildForm(node(), {}, 'agent-', null);
     const ids = made.map(el => el.id).filter(Boolean);
@@ -149,4 +161,14 @@ test('a card\'s restart button says what waits for it', () => {
     drawRestart({ name: 'andy', restart_for: [] });
     assert.equal(button.title, 'Restart');
     assert.equal(button.classList.contains('waiting'), false);
+});
+
+test('an agent with a choice turned off shows it as the empty one, and Apply has nothing to change', () => {
+    const field = { value: 'companion' };
+    const scope = { settingsSpec: { agent_mode: spec.agent_mode }, byId: () => field, originalSettings: { agent_mode: false, profile: {} }, readProfileForm: () => ({}) };
+    const page = pageFunctions(html, ['settingValue', 'readForm', 'changedSettings'], scope);
+    field.value = page.settingValue(scope.originalSettings, 'agent_mode');
+    assert.equal(field.value, '');
+    assert.deepEqual(page.changedSettings(), []);
+    assert.equal(page.settingValue({}, 'agent_mode'), 'companion', 'one that was never given is at its default');
 });

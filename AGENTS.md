@@ -97,6 +97,8 @@ upstream authors and fork owners is fine and needed where their licenses ask for
 - **A setting says when a change of it is taken up:** `applies` in `settings_spec.json`, `live` wherever it can be. Read it
   when it is needed, or name it in the module's `settings` (`docs/framework.md`, "Settings That Change"); one that is
   copied at the start is taken up again in `src/agent/live_settings.js`.
+- **A setting has a place on the MindServer page:** one section in `src/mindcraft/public/settings_sections.js`, and a line in
+  `SETTING_NEEDS` there when it does nothing without another setting.
 - **A module stands at points, and adds no hook of its own.** What it does to the agent it does through its
   `ctx`: it answers a slot, stands in a pipeline's band, adds a command or a mode to a registry, attaches at a
   lifetime. It never replaces a method of the bot or the agent, and never edits an inherited file to call

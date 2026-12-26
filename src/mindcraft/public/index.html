@@ -629,6 +629,7 @@
     </style>
     <link rel="stylesheet" href="panels.css">
     <link rel="stylesheet" href="bot_page.css">
+    <link rel="stylesheet" href="settings_sections.css">
 </head>
 <body>
     <header>
@@ -787,6 +788,7 @@
     <script src="panels_setup.js"></script>
     <script src="panels.js"></script>
     <script src="bot_page.js"></script>
+    <script src="settings_sections.js"></script>
     <script>
         // ---- pixel brain ----
         // . empty, o outline, D dark red, m red, s salmon, p pink, l highlight, b bright
@@ -2161,6 +2163,7 @@
             const cfg = settingsSpec[key];
             const value = values?.[key];
             if (cfg?.follows_edition) return value === undefined ? cfg.default ?? null : value;
+            if (value === false && cfg?.options?.includes('')) return ''; // a list's empty choice is what settings.js writes as false
             return value ?? cfg?.default;
         }
 
@@ -2243,6 +2246,7 @@
                 if (onChange) input.addEventListener(input.type === 'checkbox' || cfg.options ? 'change' : 'input', onChange);
                 form.appendChild(row);
             }
+            intoSections(form, prefix);
         }
 
         // the settings as the form has them, each read by its type in the spec. A number, object or array field
@@ -2393,6 +2397,7 @@
             el.classList.toggle('error', error);
         }
         function onCreateInput() {
+            drawSections('create-');
             markCoding('create-');
             for (const p of PROFILE_PROMPTS) {
                 const custom = byId('new-' + p.key).value !== asText(createDefaults[p.key]);
@@ -2623,6 +2628,7 @@
             return profile;
         }
         function onSettingsInput() {
+            drawSections('agent-');
             markPrompts();
             markCoding('agent-');
             const model = byId('profile-model');
@@ -2733,6 +2739,7 @@
             // what has no field here stays as the agent has it. Its modes are left out: it switches them itself meanwhile
             const { modes: _, ...profile } = readProfileForm();
             const edited = { ...originalSettings, ...settings, profile };
+            const picks = picksToKeep('agent-', settings);
             status.textContent = 'Applying…';
             status.classList.remove('error');
             byId('applySettingsBtn').disabled = byId('applyOnlyBtn').disabled = true;
@@ -2744,7 +2751,7 @@
             socket.emit('set-agent-settings', name, edited, { start, ...options }, (res) => {
                 clearTimeout(slow);
                 if (waitingChange === change) waitingChange = null;
-                if (res?.success) askSetup();
+                if (res?.success) { askSetup(); keepPicks(name, picks); }
                 if (change.calledOff) {
                     // too late: the bot had taken it up already, and a dialog still open shows how things are now
                     if (res?.success && settingsDialog.open && settingsAgent === name) openAgentSettings(name);
@@ -2774,6 +2781,7 @@
 
         startPanels();
         startBotPage();
+        startSettingsSections();
     </script>
 </body>
 </html>

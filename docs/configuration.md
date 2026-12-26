@@ -65,7 +65,7 @@ The agent system adds a few global switches; individual profiles can override th
 
 ## Feature settings
 
-Most of these can be overridden per profile in a bot profile.
+Most of these can be overridden per profile in a bot profile. On the MindServer page they are [in sections](mindserver-page.md#a-bots-settings), some with one switch for a whole set of features.
 
 | Setting | Default | Purpose |
 | :--- | :--- | :--- |

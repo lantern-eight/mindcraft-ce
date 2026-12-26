@@ -430,6 +430,9 @@ export default defineModule({
 `tests/framework/live_modules.test.js` checks both: that a module names what it reads as it is set up, and that a
 change leaves what a start would.
 
+A built-in module's setting also has a place in the forms of the MindServer's page: a section in
+`src/mindcraft/public/settings_sections.js`, and an entry in `SETTING_NEEDS` there when it does nothing without another setting.
+
 ## Finding the Kernel
 
 Code that is handed only the agent or the bot finds the kernel with `kernelOf(agentOrBot)`
