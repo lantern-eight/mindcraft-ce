@@ -79,6 +79,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   the one you spoke with last, or else the nearest.
 - **A companion alone gets round to its own ideas.** Every fight and every item it picked up started its wait for free time
   over, half an hour of it with nobody on the server.
+- **A bot started with its usage limit used up picks examples and skill docs by meaning again once the limit lifts.** The
+  refused request counted as a broken embedding model, and the bot went by shared words until its next start.
 
 ## [3.9.0] - 2026-12-26
 
