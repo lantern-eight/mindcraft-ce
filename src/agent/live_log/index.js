@@ -22,6 +22,7 @@ import { modeSayingsOf } from '../modes.js';
 import { asToolResult } from '../tool_result.js';
 import { originOf } from '../turn/origin.js';
 import { MESSAGE, REPLY, TURN } from '../turn/points.js';
+import { LOG_LINE } from './points.js';
 
 // The most of any one text that a line holds. The whole of it is in the history and the bot's output.
 const MAX_TEXT = 1500;
@@ -87,6 +88,7 @@ function setup(ctx) {
         clean: text => withoutSecretFields(scrub(text)),
     });
     lines.add('start', { text: agent.joined ? 'The live log was switched on.' : 'The bot started.' });
+    ctx.provide(LOG_LINE, (type, { text, ...fields }) => { lines.add(type, { ...fields, text: lines.text(text) }); });
     watchTools(ctx, lines);
     watchModels(ctx, lines);
     watchWords(ctx, lines);

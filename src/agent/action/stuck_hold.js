@@ -7,6 +7,11 @@
 // hold it here, one inside another when they meet.
 import { actionContext } from '../action_context.js';
 
+const BY = 'a walk';
+
+/** Whether a walk of the agent's is getting itself unstuck now. A routed trip, which holds the flag all the way, is not. */
+export const gettingUnstuck = agent => agent?.actions?.handlesStuck?.by === BY;
+
 /**
  * Says that the action running now handles being stuck itself, for as long as it is held. What held the flag before
  * gets it back after, unless the action has been stopped meanwhile: then nobody holds it. A flag something else has
@@ -18,7 +23,7 @@ export function stuckHolder(agent) {
     return bot => {
         const actions = agent.actions;
         if (!actions || bot !== agent.bot) return () => {};
-        const hold = { by: 'a walk' }, before = actions.handlesStuck, owner = actionContext(bot);
+        const hold = { by: BY }, before = actions.handlesStuck, owner = actionContext(bot);
         actions.handlesStuck = hold;
         return () => {
             if (actions.handlesStuck !== hold) return;

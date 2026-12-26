@@ -601,6 +601,12 @@
         "default": true,
         "description": "Failure log: counts what the bot fails at (the tool, why, and the item or block), and which failures ended a job, in bots/<name>/failures.json, for you to read with npm run failures. No model is told of it or asked. See docs/failure-log.md."
     },
+    "run_log": {
+        "type": "boolean",
+        "applies": "live",
+        "default": true,
+        "description": "Run log: writes into the run's training trace how the bot stands every ten seconds, what its time went on, the last half minute before each death and what it took, and raises an alarm when it is trapped, keeps dying, can't ask its models or has stopped doing anything. npm run scorecard makes a page of it. No model is told of it or asked. See docs/run-reports.md."
+    },
     "owner_notes": {
         "type": "boolean",
         "applies": "live",

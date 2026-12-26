@@ -40,6 +40,7 @@ import wishes from './wishes/index.js';
 import quickActions from './quick_actions/index.js';
 import pageControls from './page/index.js';
 import browserView from './browser_view/index.js';
+import runLog from './run_log/index.js';
 import liveLog from './live_log/index.js';
 import training from './training/index.js';
 
@@ -93,6 +94,7 @@ export const MODULES = Object.freeze([
     // Shows a person at the web page what the bot sees. It does nothing to the bot.
     browserView,
     // Last: they record what the others did.
+    runLog,
     liveLog,
     training,
 ]);

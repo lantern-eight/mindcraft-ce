@@ -29,7 +29,7 @@ import { TraceRecorder } from './recorder.js';
 import { knownSecrets, withoutSecretFields } from '../../utils/secrets.js';
 import { Traces } from './traces.js';
 import { appendLabel } from './annotate.js';
-import { RATE_CALL } from './points.js';
+import { RATE_CALL, RUN_RECORD } from './points.js';
 
 const REPOSITORY = fileURLToPath(new URL('../../../', import.meta.url));
 
@@ -40,6 +40,7 @@ export const training = defineModule({
     // On whenever the settings have a `training` block that does not turn capture off, as settings.js's does.
     enabled: config => Boolean(config.training) && config.training.capture !== false,
     settings: ['training'],
+    shares: ['read.js'], // reads a run back, for a script that needs nothing else of the agent
     setup,
 });
 
@@ -108,6 +109,7 @@ function setup(ctx) {
     // Each watcher is attached on its own, so one that does not fit this agent leaves the others in place.
     for (const watch of [watchModels, watchChat, watchAgentSystem, watchModes, watchMemory, watchBot, watchEnd])
         traces.safely(() => watch(ctx, traces, inbound));
+    ctx.provide(RUN_RECORD, (type, fields) => traces.event(type, fields));
     ctx.provide(RATE_CALL, (toolCallId, rating) => {
         if (!traces.toolCalls.has(toolCallId)) throw new Error('That call is not in the run being recorded now.');
         appendLabel(recorder.dir, { target: { toolCallId }, rating });

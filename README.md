@@ -45,6 +45,7 @@ says what works, what doesn't and how to try it.
 | **Owner's notes** | On by default. What you write in `bots/notes/` is part of what the bot goes by, for every server or one ([how](docs/brain.md)). `owner_notes: false` leaves the notes out |
 | **Bag changes** | On by default. Under an action's result the model reads what it changed in the bag, such as `[Bag: +3 raw_iron, -1 coal]` ([how](docs/tool-results.md)). `bag_changes: false` leaves the line out |
 | **Failure log** | On by default. What the bot fails at is counted in a file on your own disk, and `npm run failures` ranks it over all your bots, what ended the most jobs first ([how](docs/failure-log.md)). No model is told of it or asked. `failure_log: false` keeps no count |
+| **Run log** | On by default. As a bot plays, its trace gets a sample every ten seconds, what its time went on, and the half minute before each death with what it lost. An alarm in the console and on the page says when it is trapped, keeps dying, can't reach its models or has stopped doing anything ([how](docs/run-reports.md)). No model is told of it or asked. `run_log: false` writes none of it |
 | **Short tool list** | Off by default. `short_tool_list: true` offers a job some 35 tools and a way to find the rest, which takes more than half off what the tool list costs on every request ([how](docs/short-tool-list.md)) |
 | **Companion or helper** | `agent_mode` is `"companion"` by default: a bot with a life and a voice of its own. `"helper"` does what it is asked, in few words, and starts nothing by itself. A profile gives it a personality ([how](docs/companions.md)) |
 | **Addressing** | On by default. The bot answers what is said to it, overhears the rest, and with several bots the right one answers ([how](docs/companions.md#whom-it-listens-to)). `addressing: false` takes every line as said to it |
@@ -321,6 +322,7 @@ server that doesn't start is stopped at once and its folder removed, and the err
 | [docs/prompt-caching.md](docs/prompt-caching.md) | How a model request is laid out so its start repeats, and the cache markers Claude gets |
 | [docs/edition-seam.md](docs/edition-seam.md) | What differs between Java and Bedrock below mineflayer, the one place this fork asks about it, and how to add a question |
 | [docs/mindserver-page.md](docs/mindserver-page.md) | What the MindServer page shows of a bot, what can be done from it, and the commands for a terminal |
+| [docs/run-reports.md](docs/run-reports.md) | How a run went: where the time went, each death second by second, and the alarms |
 | [docs/training-traces.md](docs/training-traces.md) | What a run of the bot records for training: every model request and reply, what happened around them, where the files go and how to turn it off |
 | [docs/gym.md](docs/gym.md) | Measuring a model as the whole agent: small scenarios a program checks, the table a round gives, and its recorded examples |
 | [docs/model-notes.md](docs/model-notes.md) | How models have played in the gym |

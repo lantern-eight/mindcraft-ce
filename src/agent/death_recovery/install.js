@@ -22,6 +22,7 @@ export const deathRecovery = defineModule({
     about: 'What a death took, and whether to go back for it',
     enabled: config => config.death_recovery === true,
     settings: ['death_recovery'],
+    shares: ['decide.js'], // what a death took, worked out the same way for the run log
     setup,
 });
 

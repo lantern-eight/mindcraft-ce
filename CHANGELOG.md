@@ -9,6 +9,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **You can see what happened in a run you didn't watch.** Its trace now says every ten seconds how the bot stands and what
+  the time went on: working, walking, thinking, hiding, in danger, stuck or idle. Each death has a black box: the half
+  minute before it, second by second, with what was near and whether the bot knew of it, and what it lost. And an alarm in
+  the console and on the page says when a bot is trapped, keeps dying, can't reach its models or has stopped doing
+  anything ([docs/run-reports.md](docs/run-reports.md)). `run_log: false` turns it off.
+
 ## [3.8.0] - 2026-12-26
 
 A bot can be somebody. By default it is now a companion: it talks in its own voice, knows when it is spoken to, remembers

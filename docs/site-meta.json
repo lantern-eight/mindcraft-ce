@@ -313,6 +313,13 @@
       "order": 98
     },
     {
+      "source": "run-reports.md",
+      "target": "run-reports.md",
+      "title": "Run reports",
+      "description": "How a run went: where its time went, each death second by second, and alarms.",
+      "order": 99
+    },
+    {
       "source": "FAQ.md",
       "target": "faq.md",
       "title": "FAQ and common issues",
