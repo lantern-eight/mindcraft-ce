@@ -531,7 +531,7 @@ export class AgentSystem {
     }
     fingerprint() {return JSON.stringify(this.agent.bot?.inventory?.items()?.map(i=>[i.name,i.count])||[]);}
     snapshot() {return {version:1,goals:this.brain.goals.toJSON(),notes:this.rp.playerNotes,locations:savedPlacesOf(this.agent)?.getJson?.(),
-        directive:this.currentDirective??this.limited?.directive??null,lastDirective:this.lastDirective,held:this.held,scope:this.scope()};}
+        directive:this.currentDirective??this.limited?.directive??null,lastDirective:this.lastDirective,cut:this.held?null:this.cutByQuickOrder(),held:this.held,scope:this.scope()};}
     scope() {return `${settings.host}:${settings.port}/${settings.world_id||this.agent.bot?.worldIdentity||'unknown'}/${this.agent.bot?.game?.dimension||'unknown'}`;}
     restore(state, turns = []) {
         if (state?.version === 1) this.saved = state;
@@ -549,9 +549,12 @@ export class AgentSystem {
             this.held=this.saved.held===true;
             this.rp.playerNotes=Object.assign(Object.create(null),this.saved.notes||{});
             if(this.saved.scope===this.scope()&&this.saved.locations) savedPlacesOf(this.agent)?.loadJson?.(this.saved.locations);
-            if(this.saved.scope===this.scope()&&this.saved.directive) {
-                this.lastDirective={...this.saved.directive,outcome:'paused'};
-                this.wake(this.saved.directive.source,`Restarted. Reassess this saved objective against fresh world state before resuming: ${this.saved.directive.objective}`);
+            // A follow that went on by itself is over with the process, and the job that waited behind it is not.
+            const {directive,lastDirective}=this.saved,cut=directive?.cut??this.saved.cut;
+            if(this.saved.scope===this.scope()&&(directive||cut)) {
+                if(directive) this.lastDirective={...directive,outcome:'paused'};
+                this.wake((directive??lastDirective)?.source??'system',[directive?`Restarted. Reassess this saved objective against fresh world state before resuming: ${directive.objective}`
+                    :`Restarted, which ended this: ${lastDirective?.objective}.`,...(cut?[cutWords(cut)]:[])].join('\n'));
             }
             this.saved=null;
         }

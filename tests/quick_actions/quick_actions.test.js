@@ -337,6 +337,27 @@ test('a death in a short order, or in the follow it began, brings up the job tha
     assert.doesNotMatch(asked[1], /Dig a tunnel/);
 });
 
+test('a restart in a short order, or in the follow it began, brings up the job that waited behind it', async t => {
+    for (const [step, told] of [[['goToPlayer', { player_name: 'Sam' }], /saved objective[^]*goToPlayer\(Sam[^]*cut short: Dig a tunnel/], [['followPlayer', { player_name: 'Sam' }], /ended this: followPlayer\(Sam[^]*cut short: Dig a tunnel/]]) {
+        t.mock.timers.reset();
+        const goesOn = agent => { Object.assign(agent.actions, { resume_name: 'action:followPlayer', resume_func: () => {} }); return new Promise(() => {}); };
+        const before = setup(t, { results: { goToPlayer: () => new Promise(() => {}), followPlayer: () => goesOn(before.agent) } });
+        await before.system.startDirective({ objective: 'Dig a tunnel' }, 'Sam');
+        await before.system.apply(quick(step), 'Sam');
+        await before.pass(1000);
+        const saved = JSON.parse(JSON.stringify(before.system.snapshot()));
+        before.system.held = true;
+        assert.equal(before.system.snapshot().cut, null, 'what a player stopped is not brought up');
+        t.mock.timers.reset();
+        const { system, asked, pass } = setup(t);
+        system.restore(saved);
+        system.onSpawn();
+        await pass(1000);
+        assert.equal(asked.length, 1);
+        assert.match(asked[0], told);
+    }
+});
+
 test('it can do what the bot has the commands for now, not only those there when it started', async t => {
     const { agent, system, ran, pass } = setup(t, { blocked: ['!shelter'], replies: [[quick(['shelter'])]] });
     const words = () => brainToolsOf(agent).find(tool => tool.function.name === 'quickAction').function.description;

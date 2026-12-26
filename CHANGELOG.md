@@ -69,6 +69,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   stopped without a word, and the job it had put aside was never brought up again.
 - **A follow you type yourself is not mistaken for one the bot began before.** The next short order then brought up a job that
   had long been over.
+- **A restart no longer loses the job that waited behind a short order.** A bot told to follow you while it built something
+  knew nothing of the building when its process started again.
 
 ## [3.9.0] - 2026-12-26
 
