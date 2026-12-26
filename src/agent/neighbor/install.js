@@ -181,6 +181,15 @@ export function gateCloser(bot, { blockAt, javaName, edition }) {
     return createGateCloser({ read, readBlock: stateOf, occupied });
 }
 
+// What a bot was given and has placed, for as long as it is in the game: a player's leave stands when the rules are set up
+// afresh because a setting changed. `grants`: the blocks a player let it break (grants.js). `leave`: the animals a player
+// let it hunt (hunt_leave.js). `placed`: the blocks it set down itself.
+const given = new WeakMap();
+function givenTo(bot) {
+    if (!given.has(bot)) given.set(bot, { grants: createGrants(), leave: createHuntLeave(), placed: new Map() });
+    return given.get(bot);
+}
+
 /**
  * The rule for players and mobs: every attack of the bot's goes through it, the skills that pick a target can
  * ask it, and a player can give leave to hunt in a pen.
@@ -204,7 +213,7 @@ function setupMobRule(ctx, rules, { blockAt, javaName, edition }) {
         try { return String(entity.getCustomName?.() ?? '').trim() || null; }
         catch { return null; }
     };
-    const leave = createHuntLeave();
+    const { leave } = givenTo(bot);
     const rule = createMobRule({
         rules: { players: rules.protect_players === true, animals: rules.protect_animals === true },
         // Hostile by what it is (a zombie), or a neutral mob showing its own anger: not an animal the bot went for.
@@ -271,7 +280,7 @@ function setupBuildRule(ctx, rules, { blockAt, javaName, edition }) {
     // it put there, whether to keep it (placing.js), the player it built it for, when that is plain, and the action
     // that placed it, which may rework it while it runs. A block it placed is its own only while that block is still there; once the cell holds
     // something else, someone else put it there, and it isn't the bot's to break.
-    const placed = new Map();
+    const { placed, grants } = givenTo(bot);
     askerOf(agent); // who is being answered is kept from the first ask on
     const cellKey = p => `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}`;
     const onPlaced = (oldBlock, newBlock) => {
@@ -285,8 +294,12 @@ function setupBuildRule(ctx, rules, { blockAt, javaName, edition }) {
             owner: asker.asked ? asker.by : null,
         });
     };
-    // Blocks a player let the bot break (grants.js): a grant is used up once its block is broken.
-    const grants = createGrants();
+    // Of what it placed before the rule was last off, only what still stands is its own.
+    for (const [key, { name }] of placed) {
+        const there = read(...key.split(',').map(Number))?.name;
+        if (there && there !== name) placed.delete(key);
+    }
+    // A grant is used up once its block is broken.
     const onDug = block => {
         if (!block?.position) return;
         placed.delete(cellKey(block.position));

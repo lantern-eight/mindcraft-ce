@@ -18,6 +18,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **Fair play still knows that the server made the bot an operator after its settings change.** Switched on or changed while
   the bot played, it took the bot for no operator and let it act. Good-neighbor rules likewise still know which animals
   are on a lead.
+- **What you let a bot do holds when its settings change.** A block or an animal you allowed it (`!allowBreak`, `!allowHunt`)
+  was forgotten when fair play, world memory or the good-neighbor rules were changed while it played, and with world
+  memory off so were the blocks it had placed itself.
 - **A bot that carries its bed no longer walks back at night to where that bed stood.** It puts it down where it is.
 
 ## [3.9.0] - 2026-12-26
