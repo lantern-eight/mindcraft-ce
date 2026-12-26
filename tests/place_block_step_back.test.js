@@ -109,7 +109,7 @@ test('with no room to step aside, it says so and leaves the walls standing', asy
 });
 
 // Stone up to y 69 with one cell of it, at 0,69,0, dug out, and the bot about to drop into that hole.
-function botOverHole(t, at) {
+function botOverHole(t, at, onGround) {
     const bot = pathfinderBot({
         blocks: (x, y, z) => (y <= 69 && !(x === 0 && y === 69 && z === 0) ? 'stone' : 'air'),
         position: at, items: [{ name: 'chest', count: 1 }],
@@ -119,7 +119,7 @@ function botOverHole(t, at) {
         output: '', modes: { isOn: () => false }, waitForTicks: ticks => bot.tick(ticks),
         placeBlock: async (block, face) => { placed.push({ cell: block.position.plus(face), from: bot.entity.position.clone() }); },
     });
-    bot.entity.onGround = false;
+    bot.entity.onGround = onGround;
     bot.inventory.findInventoryItem = name => bot.inventory.items().find(item => item.name === name) ?? null;
     let running = true;
     t.after(() => { running = false; bot.end(); });
@@ -127,9 +127,11 @@ function botOverHole(t, at) {
     return { bot, placed };
 }
 
-for (const [where, x, z] of [['the middle', 0.5, 0.5], ['the far corner', 0.69, 0.69]]) {
-    test(`a bot dropping into ${where} of the cell a block goes in steps out of it first`, async t => {
-        const { bot, placed } = botOverHole(t, new Vec3(x, 70, z));
+for (const [which, x, z, onGround] of [
+    ['dropping into the middle', 0.5, 0.5, false], ['dropping into the far corner', 0.69, 0.69, false], ['that has just dug the floor', 0.69, 0.69, true],
+]) {
+    test(`a bot ${which} of the cell a block goes in steps out of it first`, async t => {
+        const { bot, placed } = botOverHole(t, new Vec3(x, 70, z), onGround);
         assert.equal(await placeBlock(bot, 'chest', 0, 69, 0), true, bot.output);
         assert.equal(placed.length, 1);
         const { cell, from } = placed[0];
