@@ -3,6 +3,7 @@
 // waits until the Brain has answered. The job itself is kept: when the answer leaves it be, it goes on from there, so
 // taking small talk for an order costs a moment and never the job.
 import { TOOL_CALL } from '../commands/points.js';
+import { toolResult } from '../tool_result.js';
 import { TURN } from '../turn/points.js';
 import { originOf } from '../turn/origin.js';
 import { soundsLikeAnOrder } from './orders.js';
@@ -37,7 +38,10 @@ export function heedOrders(ctx) {
         }
     });
     ctx.intercept(TOOL_CALL, 'review', async (next, call, how) => {
-        if (listening && how.by === 'task') await new Promise(go => { waiting.push({ stopped: how.stopped, go }); });
+        if (listening && how.by === 'task') {
+            await new Promise(go => { waiting.push({ stopped: how.stopped, go }); });
+            if (how.stopped()) return toolResult('cancelled', 'The work was stopped before this call was carried out.', 'stopped');
+        }
         return await next(call, how);
     });
     // A job that was stopped or replaced meanwhile has nothing left to wait for.
