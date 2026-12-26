@@ -244,7 +244,8 @@ to Bedrock in each:
   free one; one sealed in stone not known; the bot's own furnace placed and picked back up; a furnace
   cleared; a smelt stopped half way and gone on with; a furnace loaded and left, and collected; and lava from
   a lava cauldron (Bedrock's one cauldron block, read through its states), with the empty bucket for it in the
-  bag, in the bot's own chest, or on its shelf; sand shared between a row of three furnaces; raw iron taken
+  bag, in the bot's own chest, or on its shelf; fuel that is only in the furnace; a bag too full for what is done; a stop just as the furnace
+  opens; iron swords melted down; sand shared between a row of three furnaces; raw iron taken
   to a blast furnace over a nearer furnace, and raw beef to a smoker, each in half a furnace's time.
 
 - **`mining_scenarios.js`** runs `collectBlocks`' own skill, run as an action, on a trunk four
