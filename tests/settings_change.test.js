@@ -40,6 +40,13 @@ test('nothing is changed by a form that sends every setting back, each left out 
     assert.deepEqual(changed({ ...form, profile: { ...held.profile } }), { live: [], restart: [], start: [], app: [] });
 });
 
+test('a list\'s empty choice is the same whether it is written as false, as settings.js does, or as the form sends it', () => {
+    assert.deepEqual(changed({ ...held, agent_mode: '' }, { ...held, agent_mode: false }).live, []);
+    assert.deepEqual(changed({ ...held, agent_mode: false }, { ...held, agent_mode: 'companion' }).live, ['agent_mode']);
+    assert.deepEqual(changed({ ...held, profile: { ...held.profile, agent_mode: '' } }, { ...held, profile: { ...held.profile, agent_mode: false } }).live, []);
+    assert.deepEqual(changed({ ...held, profile: { ...held.profile, agent_mode: false } }).live, ['agent_mode'], 'a profile that says so counts over the setting');
+});
+
 test('objects are compared by what they hold', () => {
     assert.deepEqual(changed({ ...held, good_neighbor: { ...held.good_neighbor } }).live, []);
     assert.deepEqual(changed({ ...held, good_neighbor: { ...held.good_neighbor, close_gates: false } }).live, ['good_neighbor']);

@@ -69,7 +69,7 @@
       "source": "mindserver-page.md",
       "target": "mindserver-page.md",
       "title": "The MindServer page",
-      "description": "What the page shows of each bot, and what you can do from it or from a terminal.",
+      "description": "What the page shows of each bot, how its settings are laid out, and what you can do from it or from a terminal.",
       "order": 61
     },
     {
