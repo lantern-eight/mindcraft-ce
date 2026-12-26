@@ -73,6 +73,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   knew nothing of the building when its process started again.
 - **What the bot answers you when a job is done is not lost because night falls in the same moment.** Events that come together
   are told together, and took the last one's sender, so an answer that reached nobody was not noticed.
+- **With a `language` set, the bot no longer joins in on what players say to each other.** Every line of open chat came in
+  translated, was taken for a whisper to it, and so was never doubted.
 
 ## [3.9.0] - 2026-12-26
 

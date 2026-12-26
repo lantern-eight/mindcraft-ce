@@ -8,9 +8,10 @@ import { Vec3 } from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { Agent } from '../../src/agent/agent.js';
-import { run } from '../../src/agent/framework/index.js';
+import { ask, run } from '../../src/agent/framework/index.js';
 import { SITUATION } from '../../src/models/points.js';
-import { sayReply, takeTurn } from '../../src/agent/turn/message.js';
+import { offerMessage, sayReply, takeTurn } from '../../src/agent/turn/message.js';
+import { OPEN_CHAT } from '../../src/agent/turn/points.js';
 import { nearnessOf } from '../../src/agent/addressing/points.js';
 import convoManager from '../../src/agent/conversation.js';
 import { serverProxy } from '../../src/agent/mindserver_proxy.js';
@@ -60,6 +61,18 @@ test('what may be for someone else is answered with that told, until it is clear
     assert.deepEqual(answered, ['Bob: wow, how long did it take']);
     assert.match(told(), /Bob and Sam were talking with each other/);
     await chat('Bob', 'andy, how about you');
+    assert.doesNotMatch(told(), /were talking with each other/);
+});
+
+test('a line that comes in translated is still open chat, and a whisper after it is not', async t => {
+    const { agent, told, chat } = await chatWith(t);
+    await chat('Sam', 'Bob, look at this');
+    const isForMe = ask(agent, OPEN_CHAT);
+    for (const line of ['wow, wie lange hat das gedauert', 'und wo ist das']) assert.equal(await isForMe('Bob', line), true);
+    for (const line of ['wow, how long did that take', 'and where is that']) await offerMessage(agent, 'Bob', line);
+    assert.match(told(), /Bob and Sam were talking with each other/);
+    assert.equal(nearnessOf(agent, 'Bob').spoke, null);
+    await offerMessage(agent, 'Bob', 'can you dig?');
     assert.doesNotMatch(told(), /were talking with each other/);
 });
 
