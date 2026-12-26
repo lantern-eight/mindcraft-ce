@@ -198,7 +198,7 @@ or growing a field does:
   remembers it turns to look at first, as a player glances at the pond before tilling beside it, and when
   that water is gone it plans again from what is there. With no water in view, it looks round once, then
   says to go near water.
-- **Free soil only:** grass, dirt, coarse dirt (two strokes) or rooted dirt, with room above it. Wild grass
+- **Free soil only:** grass, dirt, and coarse or rooted dirt (two strokes each), with room above it. Wild grass
   and ferns on top are cut first. Never a path, never a block it saw someone put there, nor one it laid
   itself to keep, and, with [good-neighbor rules](good-neighbor.md) on, nothing they protect. Dirt it laid for
   the player now asking for the field is the exception: they asked for the dirt, and now for a field on it.
@@ -295,9 +295,8 @@ Everything farming knows comes through the same senses as the rest of [fair play
   field is the farm's; a player says so (`!chestFor`, or a sign). The walk to the chest is ordinary travel.
 - **A village's field** counts as nobody's: the bot leaves it alone on its own idea, keeps a new field clear
   of it, and tends it when a player asks. Telling a village's field by the farmer working it is not built.
-- **With good-neighbor rules on, `!collectBlocks` of a stranger's crop says it found none,** not that the
-  crop is someone's: the search leaves out what the bot may not break before it looks. `!tendField` says whose
-  the field is.
+- **With good-neighbor rules on, `!collectBlocks` takes nothing of a stranger's crop.** It says that the crop may not
+  be broken and why; `!tendField` says whose the field is.
 
 ## For Developers
 
@@ -311,7 +310,7 @@ All of it lives in `src/agent/farming/`:
 | `field_book.js` | Whose each field is, and the rule for tending it unasked. A plain store, one file per world |
 | `tend.js` | The round itself: the walking, looking, cutting and planting |
 | `ground.js` | Where to make a field: wet, free soil, grown from a field's edge and kept clear of others. Pure |
-| `sow.js` | Making a field: tilling (two strokes for coarse dirt), cutting wild grass, sowing, noting the owner |
+| `sow.js` | Making a field: tilling (two strokes for coarse and rooted dirt), cutting wild grass, sowing, noting the owner |
 | `harvest_plan.js` | What of the harvest goes into the field's chest, and the seed and food kept. Pure |
 | `compost.js` | Filling a composter and taking out its bone meal; the game's table of what fills it |
 | `bone_meal.js` | Bone meal on a field's young crops, a plant at a time |

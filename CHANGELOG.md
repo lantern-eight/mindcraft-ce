@@ -45,6 +45,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   in front of it said it could not find a person standing at its back. It now looks round first.
 - **A bot at its usage limit no longer crashes when another bot speaks to it.** A busy bot asks its model whether to answer,
   and when that request was refused the whole bot went down. It now leaves the message for later.
+- **An agent created from a profile with no embedding model has none.** The page's create dialog sent `"embedding": false` as
+  text, which had the bot ask its chat provider for embeddings. 3.7.0 put this right in the settings dialog alone.
+- **`profiles/mistral.json` starts.** Mistral's models are sent no native tools here, and with those on by default the bot stopped
+  as it started. The profile now uses text commands.
+- **`xai` with no model named plays on native tools.** Its default model was listed under another name, so every request failed.
 
 ## [3.7.0] - 2026-12-26
 

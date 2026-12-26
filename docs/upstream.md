@@ -33,6 +33,8 @@ it holds the fix and nothing else.
 | [#314](https://github.com/mindcraft-ce/mindcraft-ce/pull/314) | On native tools a conversation too long for the model is sent without its older half |
 | [#315](https://github.com/mindcraft-ce/mindcraft-ce/pull/315) | A picture request that failed is told as a failed look, not as what is in the picture |
 | [#316](https://github.com/mindcraft-ce/mindcraft-ce/pull/316) | A profile's `params` are sent on OpenRouter |
+| [#319](https://github.com/mindcraft-ce/mindcraft-ce/pull/319) | A parameter left out of a native tool call is its default, so that "follow me" goes on after an interruption |
+| [#320](https://github.com/mindcraft-ce/mindcraft-ce/pull/320) | `"embedding": false` in a profile stays false in the page's create and settings dialogs |
 
 ## Libraries
 

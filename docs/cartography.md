@@ -53,8 +53,9 @@ A routed trip stops and reports to the model when something needs a decision:
 A route that comes to the edge of the map, or can't be walked, hands the rest of the trip to the bot's own
 long walk instead of to the model.
 
-To change these limits, set `topography_handback` to an object with keys from `HANDBACK` in
-`src/agent/library/route_travel.js`. A number replaces the default, and `null` or `false` turns that check
+To change these limits, set `topography_handback` to an object with keys from `LIMITS` in
+`src/agent/corridor/hand_back.js`, or, for the checks only a route makes (`damageDrop`, `placeRadius` and the like), from
+`HANDBACK` in `src/agent/library/route_travel.js`. A number replaces the default, and `null` or `false` turns that check
 off. The same list is used by a long walk along corridors, so one setting covers both:
 
 ```json

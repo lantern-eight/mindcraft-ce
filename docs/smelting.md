@@ -4,10 +4,9 @@ The bot smelts the way a player does: it finds a furnace that isn't in use (or p
 the items and the fuel they need, shuts it, and comes back for what is done. For a long smelt it can load
 a furnace and go and do something else, and it remembers what it left smelting where.
 
-Mindcraft-CE's `smeltItem` stands at an open furnace for the whole smelt (ten minutes for sixty glass),
-waits for ever on a furnace that never opens, adds fuel only to an empty fuel slot and only of one kind,
-takes whatever is in the output as its own, and afterwards digs up "the nearest furnace", which may be
-someone else's. This feature replaces it.
+Mindcraft-CE's `smeltItem` stands at an open furnace for the whole smelt (ten minutes for sixty glass), adds fuel
+only to an empty fuel slot and only of one kind, takes out what someone else left in the output, and afterwards
+digs up "the nearest furnace", which may be someone else's. This feature replaces it.
 
 ## Turning It On
 
@@ -165,8 +164,8 @@ searching skills do, when it knows of no furnace near. It walks with the pathfin
 reach rule (in reach and in view), and places its own furnace on a spot it can see. Seeing a furnace go out
 is seeing its glow stop: only while the furnace is in view.
 
-Which furnaces and chests are whose is the good-neighbor work still to come. Today "in use" is read from the
-furnace itself: anything in its input or output.
+Whose a chest is comes from the chest book ([chest sorting](chest-sorting.md)). Nothing keeps whose a furnace is yet:
+"in use" is read from the furnace itself, anything in its input or output.
 
 ## Known Limits
 

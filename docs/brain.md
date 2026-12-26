@@ -4,7 +4,7 @@ What a bot goes by beyond its last instruction: what you want it to know, and wh
 
 ## Your notes for the bot
 
-Write what the bot should always know in `.md` files, and it is part of every model's instructions:
+Write what the bot should always know in `.md` files, and it is part of the instructions of every model that decides or acts:
 
 | Folder | Who reads it |
 | :--- | :--- |
@@ -46,6 +46,7 @@ With `situation` (on by default) each request on native tools ends with what is 
 - there is little or no food left,
 - night falls within three minutes, or how long it still lasts,
 - tools that are about to break,
-- how far home is, once a place named `home` or `base` is saved (`!rememberHere`, `!namePlace`).
+- how far home is, when it is more than 32 blocks off in the Overworld and a place named `home` or `base` is saved
+  (`!rememberHere`, `!namePlace`).
 
 When none of it is so, nothing is said. The lines are sent for that request alone and are never kept in the conversation.

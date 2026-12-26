@@ -585,7 +585,7 @@ The code is in `src/agent/storage/`.
 | `../turn/asker.js` | Who is behind what the bot is doing: a player who asked, or the bot's own idea. Kept once for the agent, for chest sorting, farming and world memory |
 | `made_chests.js` | Whose a chest is when the bot placed it itself, and forgetting one it dug up |
 | `purposes.js` | What a chest is for: reads a player's words or a sign's text, says which wins, and how well a chest suits an item. A pure function |
-| `commands.js` | The nine commands and the text of their results |
+| `commands.js` | The ten commands and the text of their results |
 | `keep_plan.js` | What the bot keeps on itself when it puts things away. A pure function, ported from the akarkin1/mindcraft-fk fork under the MIT License (see `ATTRIBUTION.md`) |
 | `take_put.js` | Which chests putting away and fetching may use, and why the others are left. A pure function |
 | `stow_plan.js` | Which chest each thing goes in, and which chests to fetch from, from what the bot believes is in them. A pure function |

@@ -1,5 +1,7 @@
 {
     "name": "Mistral",
 
-    "model": "mistral/mistral-large-latest"
+    "model": "mistral/mistral-large-latest",
+
+    "use_function_calling": false
 }

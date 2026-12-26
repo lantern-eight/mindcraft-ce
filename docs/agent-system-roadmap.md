@@ -1,5 +1,8 @@
 # Agent system implementation roadmap
 
+This is the plan as it stood on 2026-11-01, kept as history. The work is done; what the bot does now is in
+[agent-system.md](agent-system.md).
+
 Updated 2026-11-01 after reviewing MrElmida's newly supplied Mindcraft Unleashed source.
 This document preserves the agreed implementation scope and source provenance. Runtime
 configuration is documented in [agent-system.md](agent-system.md); actual results and

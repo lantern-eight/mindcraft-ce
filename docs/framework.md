@@ -41,7 +41,7 @@ export default defineModule({
 | `shares` | No | Files of the module's folder that code outside it may import, besides `index.js` and `points.js` |
 | `settings` | No | The settings (and keys of the profile) the module goes by for as long as it is set up. When one changes while the agent plays, the module is set up afresh: see "Settings That Change" |
 | `follows` | No | The modules whose answer at a slot this one asks for once and keeps. When one of them is set up afresh, so is this one |
-| `setup(ctx)` | Yes | Attaches the module. Runs once, when the agent starts. What it returns is kept as the module's handle |
+| `setup(ctx)` | Yes | Attaches the module. Runs when the agent starts, and again when a setting the module goes by changes (see "Settings That Change"). What it returns is kept as the module's handle |
 
 The rules:
 
@@ -82,11 +82,12 @@ agent system's `agent.agentSystem.events` (a directive started or ended, work st
 ended for getting nowhere, a Brain tool's or a Task tool's result, a goal, a model reply not used), the
 prompter's `agent.prompter.events`
 (a conversation reply overtaken by a newer message), the history's `agent.history.events` (the memory summary
-rewritten) and the modes' `modeSayingsOf(bot.modes)` from `src/agent/modes.js` (what a mode says). A fact
+rewritten), the live settings' `agent.liveSettings.events` (settings that changed while the bot plays) and the modes' `modeSayingsOf(bot.modes)` from `src/agent/modes.js` (what a mode says). A fact
 changes nothing, and a listener that throws never reaches the code that told it. Each emitter's comment lists
 its facts. Where a module has to stand in the way of something, or keep context while it is done, it is a
-pipeline instead. The training recorder (`src/agent/training/`) hears them all, and the live log
-(`src/agent/live_log/`) most of them.
+pipeline instead. The training recorder (`src/agent/training/`) hears
+all of them but a Task's `stalled` (work ended for getting nowhere), which the failure log (`src/agent/failure_log/`)
+hears, and the live log (`src/agent/live_log/`) hears most of them.
 
 ## Lifetimes
 
@@ -95,7 +96,7 @@ own: what it attaches through that one lasts until the lifetime comes again.
 
 | Lifetime | When | Comes |
 |---|---|---|
-| (setup) | The agent starts. The bot is made, its plugins are not loaded | Once |
+| (setup) | The agent starts. The bot is made, its plugins are not loaded | Once, and again when the module is set up afresh |
 | `plugins` | mineflayer has loaded its plugins, so the bot's methods exist | Once |
 | `firstSpawn` | The bot first stands in the world | Once |
 | `scope` | The bot is in another world or dimension than at the spawn before. Handed the scope's name | Each change |
@@ -171,8 +172,8 @@ words are told to the model before any model call. Fair play answers with its ow
 
 A slot belongs in the `points.js` of whoever owns the question. `src/agent/library/points.js` holds the
 ones the inherited skills ask ("is there another way to smelt?"); a module's own `points.js` holds what it
-offers the others ("how do I put things away?"). `points.js` and `index.js` are the two files of a module
-that code outside it may import.
+offers the others ("how do I put things away?"). Code outside a module may import its
+`points.js`, its `index.js` and the files it names in `shares`.
 
 ## Pipelines
 
@@ -500,7 +501,7 @@ there that you would run yourself.
 | `src/agent/action/points.js` | The pipeline every action runs through, and what each band decides; and the slot for what runs the code the model writes |
 | `src/agent/action/as_action.js` | `asAction`: makes a module's command one of the bot's actions |
 | `src/agent/action/stuck_hold.js` | `stuckHolder`: holds the agent's stuck handling while a module's walk gets the bot unstuck by itself |
-| `src/agent/commands/points.js`, `src/agent/tick/points.js`, `src/agent/agents/points.js` | The registries: the commands the model has, the modes, and the Brain's tools |
+| `src/agent/commands/points.js`, `src/agent/tick/points.js`, `src/agent/agents/points.js`, `src/agent/page/points.js` | The registries: the commands the model has, the modes, the Brain's tools, and what the MindServer page may ask |
 | `src/agent/turn/points.js` | The pipelines of a turn: a message that comes in, the agent's turn at it, what the bot says, and a result as the model reads it |
 | `src/agent/turn/message.js`, `src/agent/turn/result.js`, `src/agent/turn/origin.js`, `src/agent/turn/asker.js` | `offerMessage`, `takeTurn` and `sayReply`, which run the message's, the turn's and the reply's pipelines; `readByModel`, which runs the result's; who a message is from; who is behind what the bot is doing |
 | `src/agent/turn/interruption.js` | `tellOfInterruption`: whether the model is told that a mode or a reflex cut its action short, and in what words |

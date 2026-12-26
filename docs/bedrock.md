@@ -30,7 +30,7 @@ afterwards:
 
 | | |
 |---|---|
-| **Gathering and building** | `collectBlock` (logs by hand and overhead, ore in view and buried in stone, obsidian, stopped partway and asked again, with an enchanted pickaxe), `breakBlockAt`, `placeBlock` (over a thin layer of snow, and not over a block of it), `digDown` (also straight after a walk), `pickupNearbyItems`, `tillAndSow` |
+| **Gathering and building** | `collectBlock` (logs by hand and overhead, ore in view and buried in stone, obsidian, stopped partway and asked again, with an enchanted pickaxe), `breakBlockAt`, `placeBlock` (over a thin layer of snow, and not over a block of it), `fillBlocks` (by hand, and with cheat mode one `/fill`), `digDown` (also straight after a walk), `pickupNearbyItems`, `tillAndSow` |
 | **Making things** | `craftRecipe` (in the bot's own grid, and at a crafting table), `smeltItem`, `clearNearestFurnace` |
 | **Items** | `equip` (a tool, armor), `discard`, `consume`, `putInChest`, `takeFromChest`, `viewChest`, `useToolOn` (shears on a sheep, a bucket on water) |
 | **Getting around** | `goToPosition`, `goToNearestBlock`, `goToNearestEntity`, `goToSurface`, `moveAway`, `stay`, `wait`, `useDoor`, `activateNearestBlock`, `goToBed` |
@@ -89,12 +89,12 @@ version some days after it is released. What that means in practice:
 
 ## How the Connection Works
 
-A Bedrock bot is started by its own module, `src/agent/bedrock/connect.js`. Inherited start-up code hands
-over to it in three small places, and two more hooks give skills Bedrock's names for a bed and a door
-([Hooks for Bedrock Edition](core-hooks.md#hooks-for-bedrock-edition)).
-Under it, mineflayer's Bedrock edition adapter turns Bedrock's packets into the same `bot` the Java code
-uses. None of those libraries are released with Bedrock support yet; `package.json` pins this fork's own forks of
-them, and [core-hooks.md](core-hooks.md#dependencies-pinned-to-a-branch) lists where each comes from.
+A Bedrock bot is started by its own module, `src/agent/bedrock/connect.js`. Inherited start-up code hands over to
+it in three small places, and four more hooks have the skills know Bedrock's bed, door and zombified piglin, and
+its item numbers below 0 ([Hooks for Bedrock Edition](core-hooks.md#hooks-for-bedrock-edition)). Under it,
+mineflayer's Bedrock edition adapter turns Bedrock's packets into the same `bot` the Java code uses. None of those
+libraries are released with Bedrock support yet; `package.json` pins this fork's own forks of them, and
+[core-hooks.md](core-hooks.md#dependencies-pinned-to-a-branch) lists where each comes from.
 
 - **Finding the server.** The bot asks the address in three ways: the older transport, the newer one as
   it is announced on a local network, and the newer one over HTTP on the game port. A current dedicated
@@ -396,7 +396,8 @@ tests: run the script again.
 | `src/agent/bedrock/window_moves.js` | Moving a stack in an open chest, one item stack request a move, for chest sorting |
 | `src/agent/library/place_clear.js` | Loaded by `initBedrockBot` too, with Bedrock's click lag: a block the bot places under itself in mid-jump (building a pillar) waits until the jump will have carried its feet clear of that cell by the time the click goes out, which on Bedrock is about three ticks after the placing is asked for (it looks at the point it clicks and pauses first). A server won't put a block inside a player, and the pathfinder places while the bot's body still fills the cell. A bot standing beside the cell with its side in it steps back out of it first |
 | `src/agent/bedrock/lockdown_ready.js` | Loads a library the connection uses before the connection does, so that the sandbox for model-written code can still be set up afterwards |
-| `src/agent/bedrock/java_shapes.js` | Where the adapter hands back something of another shape than mineflayer does on Java, the Java shape is put back, once, on the bot. Today: an opened chest, recipes, a click on a block, a villager's trade window, and letting go of every key (through `setControlState`, as on Java, so that an action the agent stopped can't let go of the keys of the one after it). A plain mistake in the adapter is fixed in the adapter and offered upstream; it is put right here only until the pinned adapter has the fix |
+| `src/agent/bedrock/drawn_state.js` | Which Java block state a Bedrock state is drawn as, for the browser view |
+| `src/agent/bedrock/java_shapes.js` | Where the adapter hands back something of another shape than mineflayer does on Java, the Java shape is put back, once, on the bot. Today: a biome read as its number, an opened chest, recipes, a click on a block, a villager's trade window, a step to the middle before digging straight down, and letting go of every key (through `setControlState`, as on Java, so that an action the agent stopped can't let go of the keys of the one after it). A plain mistake in the adapter is fixed in the adapter and offered upstream; it is put right here only until the pinned adapter has the fix |
 | `tests/bedrock/*.test.js` | Unit tests, no server |
 | `tests/live/bedrock_fixture.js` | Where the live tests find their server, and how they report |
 | `tests/helpers/bedrock_server.js` | The throwaway server each script starts, in Docker |

@@ -112,6 +112,16 @@ test('OpenAI-compatible tools preserve call ids and structured results across a 
     assert.equal(packs[1].messages[3].tool_call_id, 'call-1');
 });
 
+test('xAI is asked for its default model when the profile names none', async () => {
+    let sent;
+    const provider = { constructor: {prefix: 'xai'}, model_name: null, openai: {chat: {completions: {create: pack => {
+        sent = pack;
+        return Promise.resolve(completion('Hello.'));
+    }}}}};
+    await sendToolRequest(provider, [{role: 'user', content: 'hi'}], 'system', []);
+    assert.equal(sent.model, 'grok-4.1-fast-non-reasoning');
+});
+
 test('Anthropic retains signed thinking and returns matching tool_result blocks', async () => {
     const content = [{type: 'thinking', thinking: 'plan', signature: 'signature'}, {type: 'tool_use', id: 'tool-1', name: 'stats', input: {}}];
     const packs = [];

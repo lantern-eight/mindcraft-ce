@@ -98,7 +98,7 @@ export class ActionManager {
         return () => bot.off?.('skill_progress', listener);
     }
     /**
-     * Fork hook (docs/core-hooks.md, 110): does `work` at a moment when no action is running and none is about to start:
+     * Fork hook (docs/core-hooks.md, 191): does `work` at a moment when no action is running and none is about to start:
      * now, or as soon as the action under way has ended, before anyone hears that the bot is idle. An action that is
      * taken up again by itself, such as an endless follow, may never end, so that one is stopped for it, as a mode
      * stops one, and goes on after it. Another that goes on and on is waited for `within` milliseconds: the work is
@@ -254,7 +254,7 @@ export class ActionManager {
                 // what the action paused was paused for the action: modes must come back even when it was
                 // cancelled or threw (an aborted action does not emit idle)
                 this.agent.bot?.modes?.unPauseAll?.();
-                this._makeRoom(); // fork hook (docs/core-hooks.md, 110)
+                this._makeRoom(); // fork hook (docs/core-hooks.md, 191)
                 if (!owner.signal.aborted) this.agent.bot.emit('idle');
             }
         }

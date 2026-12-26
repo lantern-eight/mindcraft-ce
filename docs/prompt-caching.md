@@ -16,11 +16,11 @@ least to what changes most:
 | The tools (native tool requests only) | The tool set changes (a blocked action, a new augment), or another role asks (the Brain's tools differ from the Task's) |
 | The system prompt: the profile's instructions, the command docs, the current goal | A goal is set or dropped |
 | The conversation so far: player messages, the bot's replies and tool calls, tool results, and system notes (deaths, mode changes) where they happened | It only grows during a task; summarizing cuts its start |
-| The fresh block: the examples, the code docs, the memory summary, and last the live state (the stats, nearby entities and blocks, the map's terrain block, the inventory), as far as the template names them | Every call. It is sent once and never kept |
+| The fresh block: the examples, the code docs, the memory summary, and last the live state (the stats, nearby entities and blocks, the map's terrain block, the inventory, [how things stand](brain.md#how-things-stand)), as far as the template names them | Every call. It is sent once and never kept |
 
 The template decides what is in the fresh block: a part it doesn't name is not sent (except on the native tool
-path, which always gets the stats and the inventory). Its changing parts (`$STATS`,
-`$TOPOGRAPHY`, `$INVENTORY`, `$MEMORY`, `$EXAMPLES`, `$CODE_DOCS`, `$ACTION`) are taken out of the system
+path, which always gets the stats, the inventory and how things stand). Its changing parts (`$STATS`,
+`$TOPOGRAPHY`, `$INVENTORY`, `$SITUATION`, `$MEMORY`, `$EXAMPLES`, `$CODE_DOCS`, `$ACTION`) are taken out of the system
 prompt: a line that held only those (or an element they filled, such as `<stats>$STATS</stats>`) goes, and one
 note takes the first one's place, saying that what changes, when there is any, comes after the conversation.
 This works for any template, a profile's own included; nothing has to be marked in it. Before the bot is in
@@ -32,8 +32,8 @@ they are made up and not part of the conversation. The live state comes last, so
 example's answer.
 
 The changing parts that aren't the bot's state belong there too. The memory summary is rewritten whenever the
-stored history passes `max_messages` turns (15 by default): it cuts the oldest five and summarizes them, and
-during a task that is every two or three steps, since each step stores two turns. In the system prompt, each
+stored history reaches `max_messages` turns (15 by default): it cuts the oldest three quarters (eleven) and summarizes
+them, and during a task that is every five or six steps, since each step stores two turns. In the system prompt, each
 rewrite would hide the whole conversation after it from the cache. A task keeps every turn the new summary
 covers in its own history, so the model loses nothing by reading it at the end. The examples of the legacy
 `!command` mode are picked for each message.
@@ -101,9 +101,10 @@ Any other value caches as `"5m"`, with a warning.
 
 ## Checking That It Works
 
-Usage is counted per role (conversation, task, brain, and so on) and shown with the bot's state on the
-MindServer: `cached` is the input tokens read from the cache, `written` those written to it. In a task of
-several steps, `cached` should soon be most of `input`. If it stays at zero:
+Usage is counted per role (conversation, task, brain, and so on) and the MindServer's page shows each
+role's requests and cost. The cache's part is in the bot's [training trace](training-traces.md): in each call's `usage`,
+`cachedTokens` is the input read from the cache and `cacheWriteTokens` what was written to it. In a task of several
+steps, `cachedTokens` should soon be most of `promptTokens`. If it stays at zero:
 
 - The request may be shorter than the model's minimum for caching (512 tokens on the newest Claude models,
   up to 4,096 on some older ones). The API ignores the markers then, with no error.

@@ -20,6 +20,6 @@ seen is walked to rather than refused as unloaded, and the nearby blocks on a fa
 with a spot it hasn't seen given as `"seen": false`. Native vision's `observeFrom` walks to its viewpoint the
 same way (`walkOnFoot` in `src/agent/commands/tools/walk_to_coordinates.js`).
 
-The action is disabled if either `walkToCoordinates` or the existing `goToCoordinates` action is blocked. Restart the application to load new tools.
+The action is disabled if either `walkToCoordinates` or the existing `goToCoordinates` action is blocked. Switched on in a bot's settings on the MindServer page, `building_tools` gives the bot its tools from the next request on; a change in `settings.js` or a profile file is read when Mindcraft starts.
 
 If the bot makes no meaningful progress for 12 seconds, the action stops and returns a `stuck` result with its last position and nearby blocks. This prevents the general unstuck mode from replacing a failed walking test with its own movement, which can teleport in cheat mode.

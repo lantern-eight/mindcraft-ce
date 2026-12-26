@@ -167,7 +167,7 @@ A leg that brought the bot no nearer, by the plan's own reckoning, marks the map
 
 | What happened | Marked |
 |---|---|
-| The walk found no way and the bot didn't move | Every crossing out of the bot's tile that the plan would take, at the highest price |
+| The walk found no way and the bot didn't move | Every crossing out of the bot's tile that the plan would take, at a high price |
 | The bot walked and got no nearer | The same crossings, at a lower price |
 | The way led underground | The tile it turned back in, from every side |
 
@@ -260,11 +260,13 @@ made. Where the map can't help, that walk takes over:
 | No route from where the bot stands, before it got anywhere | The corridor walk |
 | Handed back (hurt, hungry, night, a player near, a much longer way), or stopped on the way | The trip ends where the bot stands, saying why |
 
-A route hands back by the same list of limits as a corridor walk (`topography_handback`, [Handing the Trip Back](#handing-the-trip-back)):
-the route is given the whole merged list, so a key set in a profile doesn't drop the others. As with a corridor
-walk, what was already so when the trip set out doesn't hand it back. With `stuck_recovery` on, a stuck bot on a
-route is the recovery ladder's (`docs/stuck-recovery.md`): the route stands aside while a rung runs, and its
-time limit on a leg counts only time with no new block reached.
+A route hands back by the same list of limits as a corridor walk (`topography_handback`, [Handing the Trip
+Back](#handing-the-trip-back)): the route is given the whole merged list, so a key set in a profile doesn't drop
+the others. It has checks of its own besides: it also hands back when the bot loses 2 health at once, comes to a
+known place or settlement, or is spoken to. As with a corridor walk, what was already so when the trip set out
+doesn't hand it back. With `stuck_recovery` on, a stuck bot on a route is the recovery ladder's
+(`docs/stuck-recovery.md`): the route stands aside while a rung runs, and its time limit on a leg counts only time
+with no new block reached.
 
 Under fair play the map knows only what world memory holds (`docs/world-memory.md`, "The Map"), so it never
 tells the model of land the bot hasn't seen, and a route ends at the edge of what the bot has seen. The

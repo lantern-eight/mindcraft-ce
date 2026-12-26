@@ -32,6 +32,8 @@ Set a model in a [profile](profiles.md) with a provider and model name, such as 
 
 Use the exact model name your provider or local server lists, for example `openrouter/google/gemini-2.5-pro`. The `azure` provider needs a model object with your deployment name, endpoint `url` and `params.apiVersion`; see `profiles/azure.json`.
 
+`claude-code`, `mistral`, `replicate` and `hyperbolic` work with text commands only: set `"use_function_calling": false` in the profile, or the bot stops as it starts. They can't be used in [Brain mode](agent-system.md).
+
 ## The Andy API
 
 The default profile can use the [Andy API](https://docs.mindcraft-ce.com/andy/) with no key at all: `andy/auto/mindcraft` prefers models tagged for Mindcraft and falls back to the rest of the pool. Add `ANDY_API_KEY` to `keys.json` for your account's limits. See [Use it from Mindcraft CE](https://docs.mindcraft-ce.com/andy/mindcraft/) and [Limits and usage](https://docs.mindcraft-ce.com/andy/limits/).
@@ -86,4 +88,4 @@ A `model` can be an object with an `api`, and optionally `model`, `url` and `par
 | `embedding` | Picking relevant examples (`andy`, `openai`, `azure`, `google`, `replicate`, `ollama`, `lmstudio`, `qwen`, `mistral`, `deepinfra`); `false` turns it off |
 | `speak_model` | Voice, written `"{api}/{model}/{voice}"` or an object with `api`, `model`, `voice` and optional `url` (`openai` and `google`, or `"system"`) |
 
-Every API but `deepinfra` has a default model, and every API a default URL, so those fields are optional. Unsupported embedding models fall back to simple word overlap, which works less well.
+Name a model for `azure`, `deepinfra`, `huggingface` and `openrouter`; the other APIs have a default one. Every API but `azure` has a default URL, so `url` is optional. Unsupported embedding models fall back to simple word overlap, which works less well.
