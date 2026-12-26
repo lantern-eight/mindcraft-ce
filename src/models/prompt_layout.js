@@ -38,7 +38,7 @@ const CHANGING = [
     { placeholder: '$EXAMPLES', section: 'examples' },
     // Picked for each coding request.
     { placeholder: '$CODE_DOCS', section: 'docs' },
-    // Rewritten whenever the stored history passes max_messages: during a task, every two or three steps. A task
+    // Rewritten whenever the stored history passes max_messages: during a task, every five or six steps. A task
     // keeps every turn the new summary covers in its own history, so nothing is lost by reading it at the end.
     { placeholder: '$MEMORY', section: 'memory' },
     { placeholder: '$STATS', section: 'state', world: true },

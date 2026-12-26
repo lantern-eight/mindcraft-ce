@@ -155,7 +155,7 @@ export class AgentProcess {
                 // A manual stop/restart may have superseded this timer while the agent was down.
                 const superseded = () => this.stopping || this.restartRequested || this.running;
                 if (superseded()) return;
-                // Fork hook (docs/core-hooks.md, 112): what must be found first is waited for. Not found, it is tried all the same.
+                // Fork hook (docs/core-hooks.md, 193): what must be found first is waited for. Not found, it is tried all the same.
                 const finding = this.beforeRestart?.();
                 if (!finding) return this._restart(true);
                 finding.catch(error => console.warn(`Before restarting ${this.name}: ${error.message}`))

@@ -155,7 +155,7 @@ export async function createAgent(settings, options = {}) {
         const agentProcess = new AgentProcess(agent_name, mindserver_port, process_token);
         agentProcess.count_id = agentIndex;
         agentProcess.setInitialOptions(initial_options);
-        // Fork hook (docs/core-hooks.md, 112): settings that waited for a restart may name another server.
+        // Fork hook (docs/core-hooks.md, 193): settings that waited for a restart may name another server.
         agentProcess.beforeRestart = () => (serverIsUnknown(agent_name) ? findAgentServer(agent_name) : null);
         return agentProcess;
     };

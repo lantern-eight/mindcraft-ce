@@ -30,7 +30,7 @@ export class History {
         this.takeSettings();
     }
 
-    /** How much is kept, as the settings have it now (fork hook, docs/core-hooks.md, 111). */
+    /** How much is kept, as the settings have it now (fork hook, docs/core-hooks.md, 192). */
     takeSettings() {
         // Maximum number of messages to keep in context before saving chunk to memory
         this.max_messages = settings.max_messages ?? 15;

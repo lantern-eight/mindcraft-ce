@@ -17,8 +17,8 @@
 // process records the run as a training trace (docs/training-traces.md); the gym writes the verdict into that
 // run's folder as scenario.json, so a trace says by itself whether what it holds worked. A run the gym
 // itself broke (the server, the agent's process), or the model's host left unanswered, gets the verdict `error`
-// and counts for nothing. A run of a
-// model that a training rule says may never be trained on leaves its numbers and no trace.
+// and counts for nothing. The trace of a
+// model that a training rule says may never be trained on is kept apart, under server_data/debug-traces/.
 //
 // What it prints: a line of JSON per run, a table of the round (docs/gym.md), and a last line of JSON that sums
 // the round up. The round is also saved to a file under server_data/, or where --out= says.
