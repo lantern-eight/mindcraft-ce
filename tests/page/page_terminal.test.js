@@ -111,6 +111,8 @@ test('with nothing running, or without the token it wants, it says so', async t 
 
 test('a line of the log reads as a row, and what was added to a file since is read alone', () => {
     assert.match(rowOf({ at: 0, type: 'job', status: 'done', text: 'Get wood\nten logs' }), /^\d\d:\d\d:\d\d {2}job done: Get wood\n {10}ten logs$/);
+    assert.match(rowOf({ at: 0, type: 'alarm', status: 'raised', text: 'It is trapped.' }), / {2}alarm: It is trapped\.$/);
+    assert.match(rowOf({ at: 0, type: 'alarm', status: 'cleared', text: 'It got away.' }), / {2}alarm over: It got away\.$/);
     const file = path.join(tempDir('end-of-'), 'log');
     writeFileSync(file, 'one\ntwo\n');
     assert.deepEqual(endOf(file, 100, 4), { text: 'two\n', size: 8 });

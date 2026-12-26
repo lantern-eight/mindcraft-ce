@@ -17,7 +17,8 @@ const argumentsText = args => Object.entries(args ?? {}).map(([name, value]) => 
 /** One line of a bot's live log as a row of text, and more rows for a text of several. */
 export function rowOf(line) {
     const who = { heard: `${line.from ?? 'system'}:`, ran: `${line.from} ran`, said: line.to ? `said to ${line.to}:` : 'said:', thought: `${line.by} thought:`, wake: 'Brain woken:',
-        mode: 'by itself:', job: `job ${line.status}:`, stop: 'stopped:', error: 'error:' }[line.type] ?? '';
+        mode: 'by itself:', job: `job ${line.status}:`, stop: 'stopped:', error: 'error:',
+        alarm: line.status === 'cleared' ? 'alarm over:' : 'alarm:' }[line.type] ?? '';
     const words = line.type === 'tool' ? `${line.name}(${argumentsText(line.args)}) ${line.status}${line.ms >= 100 ? ` in ${(line.ms / 1000).toFixed(1)} s` : ''}${line.text ? `: ${line.text}` : ''}`
         : [who, line.text].filter(Boolean).join(' ');
     return `${time(line.at)}  ${words.replaceAll('\n', '\n          ')}`;
