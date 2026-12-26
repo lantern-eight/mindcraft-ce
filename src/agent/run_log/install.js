@@ -109,11 +109,13 @@ function setup(ctx) {
     // ---- Deaths ----
 
     let death = null; // the last one, until it is known what it took
-    const settle = () => safely(() => {
+    const settle = ({ back = false } = {}) => safely(() => {
         if (!death) return;
         const { at, bag, pos, dim, seconds } = death;
         death = null;
-        record('black_box', { diedAt: at, pos, dim, lost: lostItems(bag, carried(bot)), seconds });
+        // Until it is back, a full bag can be one that nobody has emptied yet.
+        const lost = lostItems(bag, carried(bot)), known = back || total(lost) > 0;
+        record('black_box', { diedAt: at, pos, dim, lost: known ? lost : null, seconds });
     });
     ctx.listen(bot, 'death', () => safely(() => {
         settle(); // it died again before it had its bag back
@@ -125,7 +127,7 @@ function setup(ctx) {
         before = place = null;
         alarms.died();
     }));
-    ctx.at('spawn', life => { if (death) life.after(SETTLED_MS, settle); });
+    ctx.at('spawn', life => { if (death) life.after(SETTLED_MS, () => settle({ back: true })); });
 
     // ---- The end ----
 

@@ -53,6 +53,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   and said there were none.
 - **Fewer seconds count as `stuck` that are not.** A walk begun after the bot had stood at a craft or a furnace for ten seconds
   was taken for stuck until it had gone a block and a half.
+- **A death right before a run ends is no longer said to have taken nothing.** The scorecard says "not recorded" when the bot was
+  not back in time to see what it had left.
 
 ## [3.9.0] - 2026-12-26
 

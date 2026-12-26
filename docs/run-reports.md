@@ -47,7 +47,7 @@ Each of the last 30 seconds has the bot's place, health, food and air, what it w
 and [fair play](fair-play.md) had not let the bot see or hear it. That tells an ambush from a fight it chose.
 
 What it lost is its bag just before the death less its bag a second after the respawn, so in a world that keeps the bag
-it is empty.
+it is empty. A run that ends before the bot is back can't tell, and says that it was not recorded.
 
 ### Alarms
 
