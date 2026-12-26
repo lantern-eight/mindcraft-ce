@@ -44,6 +44,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   second, and could break a line or a letter in two.
 - **A problem you just fixed leaves the page's list at once.** When settings were changed while the page was still checking, the
   list showed what that check had found, until you pressed **Check again**.
+- **A bot's own page keeps its sections open** when the bot goes and comes back, as when a session is loaded. Inventory and
+  History came back folded.
 
 ## [3.9.0] - 2026-12-26
 

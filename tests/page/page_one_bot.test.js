@@ -16,7 +16,7 @@ test('a bot\'s link says which bot, whatever its name, and any other link says n
 /** The page's script with stand-ins for its sections: what is open, by `<section>` of the one bot, Andy. */
 function onPage(open, { agents = ['Andy', 'Bea'], card = {}, filter = '' } = {}) {
     const scope = {
-        pageBot: null, openedHere: null, currentAgents: agents.map(name => ({ name })), byId: () => ({ value: filter }),
+        pageBot: null, openedHere: null, areOpen: false, currentAgents: agents.map(name => ({ name })), byId: () => ({ value: filter }),
         SECTIONS: Object.keys(open).map(key => ({ isOpen: () => open[key], toggle: () => { open[key] = !open[key]; } })),
         cardOf: () => scope.card, card,
         drawBotBar() {}, layoutColumns() {}, window: { scrollTo() {} }, location: { hash: '' },
@@ -61,6 +61,20 @@ test('a link opened before the bots are known shows the bot once they are', () =
     openSections();
     openSections();
     assert.equal(open.goals, true, 'opened once, not closed by the second time');
+});
+
+test('a bot whose card went and came back has its sections open again, and they are folded when its page is left', () => {
+    const open = { goals: false, inventory: false, log: true };
+    const { go, scope, openSections } = onPage(open);
+    go('Andy');
+    scope.card = null; // a session is being loaded
+    open.inventory = false; // what the page forgets with a card
+    openSections();
+    scope.card = {};
+    openSections();
+    assert.deepEqual(open, { goals: true, inventory: true, log: true });
+    go(null);
+    assert.deepEqual(open, { goals: false, inventory: false, log: true });
 });
 
 test('a section folded by hand stays folded as the bots\' states come in', () => {
