@@ -9,6 +9,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.10.0] - 2026-12-26
+
+A bot's settings are easier to find and quicker to change. They are in sections on the MindServer page, with a search, and
+one switch turns a whole set of features off and on. Built on Mindcraft-CE's commit `3870f98f`, as 3.9.0 is.
+
 ### Added
 
 - **A bot's settings are in sections on the MindServer page.** What was one list of over a hundred is sorted by what it is
@@ -4753,7 +4758,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.9.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.0...HEAD
+[3.10.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.9.0...v3.10.0
 [3.9.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.7.0...v3.8.0
 [3.7.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.6.0...v3.7.0
