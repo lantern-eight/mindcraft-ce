@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.11.0] - 2026-12-26
+
+Staying alive when nobody is looking. A bot that turns its own safety off for a job gets it back, keeps a bed with it, and
+can take shelter before it is dark. Several bots can be left together in one world for hours, to see how far they get. Most
+of this comes from watching such plays. Built on Mindcraft-CE's commit `3870f98f`, as 3.10.0 is.
+
 ### Added
 
 - **Leave several bots together in one world.** `long_play.js` takes a profile for each, tells them of one another, and sets
@@ -4889,7 +4895,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.11.0...HEAD
+[3.11.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.1...v3.11.0
 [3.10.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.0...v3.10.1
 [3.10.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.9.0...v3.10.0
 [3.9.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.8.0...v3.9.0
