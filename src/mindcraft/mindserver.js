@@ -1500,7 +1500,7 @@ export function createMindServer(host_public = false, port = 8080, options = {})
         });
 
         // the live log so far, with the end of what the bot's process has printed (its output.log), or with {since},
-        // how long that was before, what it has printed after that
+        // the `output_size` of the answer before, what it has printed after that, as much as one answer holds
         socket.on('get-bot-log', (agentName, options, callback) => {
             if (typeof options === 'function') [options, callback] = [{}, options];
             if (!requireControl(callback)) return;

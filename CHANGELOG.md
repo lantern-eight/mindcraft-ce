@@ -40,6 +40,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **`node main.js start` no longer says that nothing answered while the bot starts.** With `port: -1` and a host that is slow to
   refuse, the search for its server takes longer than the command waited.
 - **`node main.js logs` says which lines are alarms,** and which say that one is over.
+- **`node main.js logs --output -f` prints everything, line by line.** It skipped what a bot printed beyond 16,000 bytes in a
+  second, and could break a line or a letter in two.
 
 ## [3.9.0] - 2026-12-26
 

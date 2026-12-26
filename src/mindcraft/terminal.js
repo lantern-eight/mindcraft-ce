@@ -114,7 +114,11 @@ async function logs({ socket, ask }, name, { follow, output, print, until }) {
     if (follow && !output) socket.on('bot-log', (from, line) => { if (from === name) live(line); });
 
     const so_far = await ask('get-bot-log', name);
-    if (output) print(so_far.output.trimEnd());
+    if (output) {
+        // Followed, a line that is still being written comes once it is whole.
+        const text = follow ? so_far.output.slice(0, so_far.output.lastIndexOf('\n') + 1) : so_far.output;
+        if (text || !follow) print(text.trimEnd());
+    }
     else {
         const last = so_far.output.trimEnd().split('\n').slice(-LAST_PRINTED).join('\n');
         if (last) print(`What its process printed last (all of it: bots/${name}/output.log):\n${last}\n`);
@@ -128,9 +132,12 @@ async function logs({ socket, ask }, name, { follow, output, print, until }) {
     if (!output) { await over; return 0; }
     for (let from = so_far.output_size, ended = false; !ended;) {
         ended = await Promise.race([over.then(() => true), new Promise(resolve => setTimeout(resolve, 1000, false))]);
-        const more = await ask('get-bot-log', name, { since: from });
-        if (more.output) print(more.output.trimEnd());
-        from = more.output_size;
+        // Each answer holds only so much of what was printed since.
+        for (let more; more?.output !== '';) {
+            more = await ask('get-bot-log', name, { since: from });
+            if (more.output) print(more.output.trimEnd());
+            from = more.output_size;
+        }
     }
     return 0;
 }

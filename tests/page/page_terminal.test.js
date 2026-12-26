@@ -100,6 +100,24 @@ test('logs shows the end of the output and what the bot did, and follows it, eac
     }
 });
 
+test('all that a bot prints is followed, however much comes at once', async t => {
+    const server = await pageServer(t), followed = [];
+    await server.bot('Andy');
+    mkdirSync(path.join(server.dir, 'Andy'), { recursive: true });
+    const file = path.join(server.dir, 'Andy', 'output.log');
+    writeFileSync(file, 'first\nhalf a ');
+    let end;
+    const following = runCommand('logs', { url: server.url, bot: 'Andy', follow: true, output: true, print: text => followed.push(...text.split('\n')), until: new Promise(resolve => { end = resolve; }) });
+    await until(() => followed.length);
+    assert.deepEqual(followed, ['first']);
+    const rows = Array.from({ length: 3000 }, (_, i) => `row ${i} of many`);
+    appendFileSync(file, `row\n${rows.join('\n')}\n`);
+    await until(() => followed.at(-1) === rows.at(-1), 5000);
+    end();
+    assert.equal(await following, 0);
+    assert.deepEqual(followed, ['first', 'half a row', ...rows]);
+});
+
 test('with nothing running, or without the token it wants, it says so', async t => {
     assert.match((await run(t, 'http://127.0.0.1:1', 'status')).rows[0], /^!No MindServer answers at .* Is Mindcraft running\?/);
     process.env.MINDCRAFT_CONTROL_TOKEN = 'a-token-for-the-test';
@@ -117,5 +135,12 @@ test('a line of the log reads as a row, and what was added to a file since is re
     writeFileSync(file, 'one\ntwo\n');
     assert.deepEqual(endOf(file, 100, 4), { text: 'two\n', size: 8 });
     assert.deepEqual(endOf(file, 100, 90), { text: 'one\ntwo\n', size: 8 }, 'a file that was started over');
-    assert.deepEqual(endOf(file, 5, 0), { text: 'two\n', size: 8 }, 'more than fits: its end');
+    assert.deepEqual(endOf(file, 5), { text: 'two\n', size: 8 }, 'its end alone');
+    writeFileSync(file, 'one\ntwo\nthr');
+    assert.deepEqual(endOf(file, 5, 0), { text: 'one\n', size: 4 }, 'more than fits: the first of it, and where to go on');
+    assert.deepEqual(endOf(file, 100, 4), { text: 'two\n', size: 8 }, 'a line that is still being written waits for its end');
+    assert.deepEqual(endOf(file, 100, 8), { text: '', size: 8 });
+    assert.deepEqual(endOf(file, 100), { text: 'one\ntwo\nthr', size: 8 }, 'the end of it shows that line, and goes on from its start');
+    writeFileSync(file, 'ééééé');
+    assert.deepEqual(endOf(file, 5, 0), { text: 'éé', size: 4 }, 'a line longer than one read comes in pieces, of whole characters');
 });
