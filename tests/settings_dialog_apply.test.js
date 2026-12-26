@@ -25,10 +25,11 @@ function dialog({ changed = [], running = true, waiting = [], profile = {} } = {
         changedSettings: () => changed, whenTags: tags, FIELD_OF: { port: 'host' },
         readForm: () => ({ host: 'there' }), readProfileForm: () => ({ name: 'andy', modes: { hunting: true }, ...profile }),
         socket: { emit: (...args) => sent.push(args) },
+        waitingChange: null, built: 0, buildSettingsForm: () => { scope.built++; }, opened: [], openAgentSettings: name => scope.opened.push(name),
         onSettingsInput() {}, refused: [], showRefusal: (...args) => scope.refused.push(args),
         asked: 0, askSetup() { scope.asked++; }, kept: [], picksToKeep: (prefix, settings) => [prefix, settings.host], keepPicks: (...args) => scope.kept.push(args), waits: [], setTimeout: fn => scope.waits.push(fn), clearTimeout() {},
     };
-    pageFunctions(html, ['settingsAgentOffline', 'drawApply', 'applySettings'], scope);
+    pageFunctions(html, ['settingsAgentOffline', 'drawApply', 'applySettings', 'discardSettings'], scope);
     scope.drawApply();
     return scope;
 }
@@ -80,6 +81,36 @@ test('while a change waits for what the bot is doing, the dialog says so', () =>
     page.sent[0].at(-1)({ success: true });
     assert.equal(page.settingsDialog.open, false);
     assert.equal(page.asked, 1, 'what still has to be set up is looked at again');
+});
+
+test('Discard calls off a change that waits for the bot, at once', () => {
+    const page = dialog({ changed: ['farming'] });
+    page.applySettings(true);
+    page.waits[0]();
+    page.discardSettings();
+    assert.deepEqual(page.sent[1], ['call-off-agent-settings', 'andy']);
+    assert.equal(page.els.settingsStatus.textContent, '');
+    assert.equal(page.built, 1, 'the form is as it was');
+    page.sent[0].at(-1)({ success: false, error: 'Called off.' });
+    assert.deepEqual([page.els.settingsStatus.textContent, page.refused, page.settingsDialog.open], ['', [], true]);
+    page.discardSettings();
+    assert.equal(page.sent.length, 2, 'nothing waits any more');
+});
+
+test('Discard that came too late shows the settings as they are now', () => {
+    const page = dialog({ changed: ['farming'] });
+    page.applySettings(true);
+    page.discardSettings();
+    page.sent[0].at(-1)({ success: true });
+    assert.deepEqual(page.opened, ['andy']);
+});
+
+test('Discard in another agent\'s dialog leaves a waiting change alone', () => {
+    const page = dialog({ changed: ['farming'] });
+    page.applySettings(true);
+    page.originalSettings = { profile: { name: 'other' } };
+    page.discardSettings();
+    assert.equal(page.sent.length, 1);
 });
 
 test('what a section\'s switch comes back to is kept once the settings are taken, for the bot they were of', () => {

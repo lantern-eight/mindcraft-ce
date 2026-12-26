@@ -29,12 +29,20 @@ danger there: hurt with a hostile mob in view, or with one within eight blocks.
 happens: running from a mob that is close first, and starting again when a fight cuts it short. So does a bot that is
 badly hurt (health 7 or less) with hostile mobs in view.
 
+**By day it is told that it has no bed,** once a day, while there is time to get one: `You have no bed in your inventory.`
+What it does about it is for the model to say. Only a bot that decides for itself is told: a companion, a Brain with goals
+of its own as it chooses what comes next, or a bot that prompts itself. A helper never is, nor a bot at what a player asked for.
+
 Not in creative, on a peaceful world, or in the Nether and the End. Leaves are no roof: under a tree is in the open. The
 mode `nights` in a profile's `modes` turns the part it does by itself off for one bot.
 
 ## Shelter
 
-`!shelter` shuts the bot in where it is, and it waits inside until morning. It takes the quickest way there is within six
+`!shelter` shuts the bot in where it is, and it waits inside until morning. It can be asked for from two minutes before
+dusk. Earlier than that, only with a hostile mob in view within 16 blocks, as in rain, when zombies don't burn: then it
+waits a minute and comes out again. With none about it says how long it is until dusk.
+
+It takes the quickest way there is within six
 blocks:
 
 | Way | What it does | What it needs |
@@ -67,8 +75,21 @@ want of knowing.
 ## A Bed It Carries
 
 `!goToBed` goes to the nearest bed within 32 blocks, as it always has. With none there, it puts down the bed the bot
-carries, sleeps, and picks it up again. A bed holds the respawn point only while it stands, so after that the bot comes
-back at the world's spawn when it dies, and is told so.
+carries, sleeps, and picks it up again.
+
+A bed takes nobody before nightfall. Asked for in the last two minutes before dusk, `!goToBed` walks to the bed and waits
+there for the night. Earlier it says how long it is until dusk.
+
+**The bed it slept in comes along.** Once it is morning the bot takes down the bed it got out of and puts it in its bag, so
+that it has one wherever the next night finds it. It doesn't when:
+
+- it carries a bed already, so a bot with two can leave one where it lives,
+- the bed is somebody else's, or the bot put it there for a player: with `protect_builds` on, only a bed the bot put down
+  itself, and for itself, comes along. With that rule off, any bed it slept in does,
+- its bag is full, or the bed is in a protected area.
+
+A bed holds the respawn point only while it stands, so after that the bot comes back at the world's spawn when it dies,
+and is told so.
 
 ## After a Death
 
@@ -104,7 +125,7 @@ way, and it needs to sleep in one again.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `nights` | `true` | `!shelter`, a carried bed for `!goToBed`, and what happens [at nightfall](#at-nightfall). With a Brain that has a job or a goal, one request a night |
+| `nights` | `true` | `!shelter`, a carried bed for `!goToBed`, the bot's own bed taken along in the morning, and what happens [at nightfall](#at-nightfall). With a Brain that has a job or a goal, one request a night |
 | `death_recovery` | `true` | Says after a death what was lost, and whether to go back for it. No request of its own |
 
 ## Is It Fair?
@@ -118,13 +139,13 @@ still there is worked out from the clock.
 
 | File | What it holds |
 |---|---|
-| `src/agent/nights/install.js` | The commands, the mode, the word at dusk, and the way out before a walk |
+| `src/agent/nights/install.js` | The commands, the mode, the word at dusk and the one about a bed, and the way out before a walk |
 | `src/agent/nights/dusk.js` | When the night is told of and when the bot acts, and the words: plain code, no game |
 | `src/agent/nights/plan.js` | The three ways to shelter, over what is known of the cells around: plain code, no game |
 | `src/agent/nights/shelter.js` | Making a shelter, staying in it, and getting out |
 | `src/agent/nights/hands.js` | The small moves: standing at an edge, one block dug, one set down right beside the bot |
 | `src/agent/nights/cells.js` | What a block is to a shelter, what one is closed with, and what a closed room is |
-| `src/agent/nights/bed.js` | A carried bed put down and picked up |
+| `src/agent/nights/bed.js` | A carried bed put down and picked up, and the bed it slept in taken along |
 | `src/agent/death_recovery/install.js` | Watches the bag, the deaths and the bed, and answers `AFTER_DEATH` and `RESPAWN_BED` |
 | `src/agent/death_recovery/decide.js` | Whether to go back, and the words: plain code, no game |
 | `src/agent/death_recovery/killer.js` | Which mob a death message names, on either edition |

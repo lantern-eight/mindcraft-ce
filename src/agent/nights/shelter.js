@@ -12,7 +12,7 @@
 import pf from 'mineflayer-pathfinder';
 import { assertActionOwner } from '../action_context.js';
 import { isAlive } from '../library/alive.js';
-import { DUSK, timeOfDay } from '../library/night.js';
+import { EVENING, timeOfDay } from '../library/night.js';
 import * as skills from '../library/skills.js';
 import { setTripWay, tripWayOf } from '../library/trip_way.js';
 import * as world from '../library/world.js';
@@ -34,6 +34,7 @@ const RUN_S = 8;
 const PLACES = 4;              // plans tried before giving up
 const LOOK_AGAIN_MS = 5000;    // how often the bot looks whether its shelter still stands
 const WALK_LIMIT_MS = 12000;   // a walk of a few blocks takes no longer
+const HIDE_MS = 60_000;        // how long the bot stays shut in from a mob by day
 const HOLE_SETTLES_MS = 200;   // what lies behind a block dug out has run in, or is in view, by then
 
 /** What is thrown where a plan can't be gone on with, in words: another is tried. */
@@ -57,6 +58,7 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
     let opening = null;
 
     const at = cellReader(bot);
+    const isDay = () => { const time = timeOfDay(bot); return time !== null && time < EVENING; };
     const place = async (cell, options = {}) => {
         const was = kindAt(bot, cell);
         const done = await setDown(bot, cell, { ...options, mark });
@@ -277,19 +279,22 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
         },
 
         /**
-         * Stays shut in until morning, and gets out. A mob that got in is fought. Ends early when something else hurts the
+         * Stays shut in until morning, and gets out. `hiding` from a mob by day it stays a minute, or until morning when
+         * the evening has come by then. A mob that got in is fought. Ends early when something else hurts the
          * bot in there, or the fight goes badly.
-         * @returns {Promise<boolean>} whether it was morning
+         * @returns {Promise<boolean>} whether it stayed as long as it meant to
          */
-        async stay() {
+        async stay({ hiding = false } = {}) {
             for (const mode of ['unstuck', 'hunting', 'torch_placing', 'item_collecting', 'elbow_room']) bot.modes?.pause?.(mode);
             const inside = state?.inside ?? cellOf(bot);
-            let health = bot.health, looked = Date.now(), why = null;
+            const started = Date.now();
+            let health = bot.health, looked = started, why = null, night = !hiding;
             while (!why) {
                 assertActionOwner(bot);
                 await wait(300);
-                const time = timeOfDay(bot);
-                if (time !== null && time < DUSK) break;
+                // Hiding by day into the evening, it stays for the night.
+                if (!isDay()) night = true;
+                else if (night || Date.now() - started >= HIDE_MS) break;
                 // Hunger takes health as well, and nothing in here is to blame for it.
                 const hurt = bot.health < health && bot.food > 0;
                 health = bot.health;
@@ -311,9 +316,9 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
             }
             working = true;
             try {
-                if (why) { await takeDown(); say(`You opened the shelter: ${why}. It is still night.`); return false; }
+                if (why) { await takeDown(); say(`You opened the shelter: ${why}.${isDay() ? '' : ' It is still night.'}`); return false; }
                 await getOut();
-                say('It is morning, and you are out again.');
+                say(night ? 'It is morning, and you are out again.' : 'You hid for a minute, and are out again. Look what is about.');
                 return true;
             } finally { working = false; }
         },

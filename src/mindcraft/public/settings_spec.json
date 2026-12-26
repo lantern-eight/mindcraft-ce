@@ -589,6 +589,12 @@
         "default": true,
         "description": "Shelter or sleep at night: the !shelter command, a word to the model at dusk, and doing it by itself when nobody decides"
     },
+    "safety_back": {
+        "type": "boolean",
+        "applies": "live",
+        "default": true,
+        "description": "Safety comes back: a mode that keeps the bot alive, switched off by the model, is on again when its job is done, when the bot dies, or after 5 minutes. What a player switches stays. See docs/threat-reflexes.md."
+    },
     "bag_changes": {
         "type": "boolean",
         "applies": "live",

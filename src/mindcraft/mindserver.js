@@ -1090,6 +1090,13 @@ export function createMindServer(host_public = false, port = 8080, options = {})
         // with {start: true}. A start that comes of this prompts the agent with its first message, if it has one,
         // in place of the word that it was restarted. The agent's server is asked before either, and one it can't
         // speak to leaves it as it is, with the new settings kept and the reason in the answer
+        // calls off a change of settings that still waits for what the agent is doing. Whoever sent it gets the answer
+        socket.on('call-off-agent-settings', (agentName) => {
+            if (!requireControl()) return;
+            const agent = agentConnection(agentName);
+            if (agent?.changing) agent.socket?.emit('call-off-settings');
+        });
+
         socket.on('set-agent-settings', async (agentName, settings, options, callback) => {
             if (typeof options === 'function') [options, callback] = [{}, options];
             if (!requireControl(callback)) return;

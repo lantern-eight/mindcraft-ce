@@ -104,20 +104,23 @@ export class ActionManager {
      * stops one, and goes on after it. Another that goes on and on is waited for `within` milliseconds: the work is
      * done in the middle of it then.
      * @param {() => any} work - done at once, not async
-     * @param {{within?: number}} [options]
+     * @param {{within?: number, signal?: AbortSignal}} [options] - `signal` gives the wait up: the work is not done, and
+     *   the promise rejects with the signal's reason
      * @returns {Promise<any>} what it returned
      */
-    async betweenActions(work, { within = 60000 } = {}) {
+    async betweenActions(work, { within = 60000, signal } = {}) {
+        signal?.throwIfAborted();
         if (!this.executing && !this.waitingToStart) return work();
         const done = new Promise((resolve, reject) => {
+            const leave = () => { this.between = this.between.filter(other => other !== due); };
+            const giveUp = () => { clearTimeout(timer); leave(); reject(signal.reason); };
             const due = () => {
                 clearTimeout(timer);
+                signal?.removeEventListener('abort', giveUp);
                 try { resolve(work()); } catch (error) { reject(error); }
             };
-            const timer = setTimeout(() => {
-                this.between = this.between.filter(other => other !== due);
-                due();
-            }, within);
+            const timer = setTimeout(() => { leave(); due(); }, within);
+            signal?.addEventListener('abort', giveUp, { once: true });
             this.between.push(due);
         });
         if (this.executing && !this.waitingToStart && this.resume_func && this.resume_func === this.currentActionFn) {

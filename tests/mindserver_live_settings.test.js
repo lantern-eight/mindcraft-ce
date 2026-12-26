@@ -172,7 +172,7 @@ async function busy(more) {
     const agent = await running(more);
     agent.answer = () => null;
     agent.socket.off('apply-settings');
-    agent.socket.on('apply-settings', (next, changed, callback) => { agent.heard.push({ next, changed }); agent.finish = () => callback({ success: true }); });
+    agent.socket.on('apply-settings', (next, changed, callback) => { agent.heard.push({ next, changed }); agent.finish = (answer = { success: true }) => callback(answer); });
     return agent;
 }
 const later = () => new Promise(resolve => setTimeout(resolve, 20));
@@ -201,6 +201,23 @@ test('one change at a time: a second is turned down while the first waits, unles
     assert.deepEqual([agent.held().max_messages, agent.held().farming], [31, false], 'it restarts with both');
     await agent.join();
     assert.deepEqual(await Promise.race([agent.change({ max_messages: 32 }), later().then(() => 'waits as the first did')]), 'waits as the first did');
+    agent.socket.close();
+});
+
+test('a change that waits is called off from the page, and nothing of it is kept', async () => {
+    const agent = await busy();
+    agent.socket.on('call-off-settings', () => agent.finish({ success: false, error: 'Called off.' }));
+    const waiting = agent.change({ farming: false });
+    await later();
+    page.emit('call-off-agent-settings', agent.name);
+    assert.deepEqual(await waiting, { success: false, error: 'Called off.' });
+    assert.notEqual(agent.held().farming, false);
+    let asked = 0;
+    agent.socket.on('call-off-settings', () => { asked++; });
+    page.emit('call-off-agent-settings', agent.name);
+    page.emit('call-off-agent-settings', 'nobody');
+    await later();
+    assert.equal(asked, 0, 'with nothing waiting there is nothing to call off');
     agent.socket.close();
 });
 

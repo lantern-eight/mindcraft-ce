@@ -53,6 +53,25 @@ Each reflex is a mode like Mindcraft's own, so it can also be switched for one b
 false)`, `!setMode("mob_safety", false)`, `!setMode("self_defense", false)`, `!setMode("lava_safety", false)`,
 `!setMode("drowning_safety", false)`, `!setMode("freezing_safety", false)`, or the same names in a profile's `modes`. They work with fair play on or off. Danger zones come with them and have no switch of their own.
 
+### When the Model Turns One Off
+
+A model turns a reflex off for a reason of the moment, such as a mob that keeps driving it off a hole it digs, and doesn't
+think of it again. In a four-hour play one did that to its mob reflex, its creeper reflex and its nights, and died 18 times
+after it, against 3 before. So a mode the model itself turns off is on again:
+
+- when the job it was at is done, stopped or replaced. With no Brain, that is when it has answered the message, or left
+  the goal it set itself,
+- when the bot dies,
+- after 5 minutes, if neither came first. The model then reads `[On again after 5 minutes: mob_safety]` under its next
+  result, and may turn it off again.
+
+The answer to `!setMode` tells it so. This covers `self_preservation`, `creeper_safety`, `mob_safety`, `self_defense`,
+`lava_safety`, `drowning_safety`, `freezing_safety` and `nights`. What a player turns off stays off, with `!setMode` typed in
+chat, on the MindServer page or in a profile, and a restarted bot starts with the mode on.
+
+`"safety_back": false` in `settings.js` leaves a mode off until someone turns it on, as before
+(`src/agent/safety_back/`).
+
 ## Why Reflexes of Their Own
 
 Stock Mindcraft has two reflexes for hostile mobs, and they handle danger badly:

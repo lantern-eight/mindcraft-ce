@@ -14,7 +14,9 @@
 //   shelter: at night, `!shelter` in flat grass with nothing in the bag, against a hillside where the floor is someone's,
 //     and on such a floor with blocks. The bot has to be shut in soon, keep whole with zombies outside, and open it and be
 //     out in the morning. Told to walk somewhere, it opens it and goes.
-//   a carried bed: put down, slept in, and back in the bag.
+//   a carried bed: put down, slept in, and back in the bag. One the bot had set up to stay comes along as well, and one
+//     that somebody else set up doesn't.
+//   shelter by day: from a zombie, for a minute, and not with nothing about.
 //   by itself: at nightfall with nobody to decide, and back from a death at night with nothing, with mobs coming up as they
 //     do in any world: it has to be alive in the morning.
 //   told after a death: the bot dies with things in its bag, by day of nothing in particular and at night of a zombie, and
@@ -343,6 +345,49 @@ try {
             assert.deepEqual(cellsWhere(name => /(^|_)bed$/.test(name ?? ''), [x - 5, G, -5], [x + 5, G, 5]), [], 'and none stands');
             return { said: String(said).trim().split('\n').slice(-3) };
         } finally { await daysPass(false); }
+    });
+
+    for (const own of [true, false]) {
+        await step(`a bed ${own ? 'it set up itself comes along' : 'somebody else set up stays'} after the night`, async () => {
+            const x = nextField(), item = JAVA ? 'red_bed' : 'bed';
+            await nightOn({ x, time: 14000, items: own ? [`${item} 1`] : [] });
+            const beds = () => cellsWhere(name => /(^|_)bed$/.test(name ?? ''), [x - 5, G, -5], [x + 5, G, 5]);
+            if (own) {
+                agent.taskAgent = { is_running: true, source: 'system' };
+                try { await act('action:placeHere', () => skills.placeBlock(bot, item, x + 2, G, 0, 'bottom')); } finally { agent.taskAgent = null; }
+            } else await stage.bed(x + 2, G, 0);
+            await delay(1000);
+            assert.equal(beds().length, 2, `the bed is set up: ${bot.output}`);
+            // The bot comes by, and looks away again: from here on it knows the bed from memory.
+            await bot.lookAt(new Vec3(x + 2.8, G, 0.8), true);
+            await delay(1500);
+            await bot.look(Math.PI / 2, 0, true);
+            await delay(500);
+            await daysPass(true);
+            try {
+                const said = await Promise.race([command('!goToBed'), delay(60000).then(() => { throw new Error(`it never woke: ${bot.output}`); })]);
+                assert.match(String(said), /woken up/);
+                assert.deepEqual([beds().length, bot.inventory.items().filter(each => /bed$/.test(each.name)).length], own ? [0, 1] : [2, 0], `where the bed is: ${said}`);
+                return { said: String(said).trim().split('\n').slice(-3) };
+            } finally {
+                await daysPass(false);
+                await cmd(`fill ${x} ${G} -3 ${x + 5} ${G} 3 air`); // or the bot comes back here from its next death
+            }
+        });
+    }
+    await step('shelter by day: not with nothing about, and from a zombie for a minute', async () => {
+        const x = nextField();
+        await nightOn({ x, time: 'noon' });
+        assert.match(String(await command('!shelter')), /no hostile mob is near/);
+        await stage.summonStill('zombie', x + 12, G, 0);
+        await bot.lookAt(new Vec3(x + 12, G + 1, 0), true);
+        await delay(1000);
+        await bot.lookAt(new Vec3(x + 12, G + 1, 0), true);
+        const started = Date.now();
+        const said = await Promise.race([command('!shelter'), delay(150000).then(() => { throw new Error(`it is still in there: ${bot.output}`); })]);
+        assert.match(String(said), /shut yourself in.*hid for a minute/s);
+        await until(() => bot.entity.position.y >= G - 0.1, 5000, () => 'it did not climb out');
+        return { seconds: Math.round((Date.now() - started) / 1000), said: String(said).trim().split('\n').slice(-3) };
     });
 
     // ---- By itself ----

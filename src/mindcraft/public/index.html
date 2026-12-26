@@ -243,7 +243,6 @@
            under it. The stage is made narrower for that, not the view shorter, so the picture keeps its shape and what
            is drawn over it stays on it */
         .stage.with-view { --view-room: 240px; align-self: flex-start; width: 100%; user-select: none; -webkit-user-select: none; max-width: max(240px, calc((100vh - var(--view-room)) * 800 / 512)); }
-        .agent.full .stage.with-view { --view-room: 120px; }
         .view { aspect-ratio: 800 / 512; background: #0c0d0e; border-radius: 6px; overflow: hidden; }
         .view[hidden] { display: none; }
         .view img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; pointer-events: none; }
@@ -277,12 +276,16 @@
         .stage.with-view .facts dt { color: #d0d3d8; }
         .stage.with-view .icons { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
         .stage.with-view .view-ctl { top: 8px; right: 8px; bottom: auto; }
-        /* full view: under its top row the card is only its view, with what is drawn over it. it needs the view to be showing */
+        /* full view: the card covers the window, and under its top row it is only its view, with what is drawn over it. it
+           needs the view to be showing. The view takes the shape of the window: the picture in it is drawn to fit */
         .view-ctl .full-btn { display: none; }
         .stage.with-view .view-ctl .full-btn { display: flex; }
         .agent.full:has(.stage.with-view) > :not(.agent-head, .agent-body) { display: none; }
-        .agent.full:has(.stage.with-view) .agent-body { padding: 0; }
-        .agent.full:has(.stage.with-view) .view { border-radius: 0; }
+        .agent.full:has(.stage.with-view) { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: stretch; width: auto; max-width: none; margin: 0; border-radius: 0; }
+        .agent.full:has(.stage.with-view) .agent-body { flex: 1; min-height: 0; padding: 0; }
+        .agent.full .stage.with-view { flex: 1; min-height: 0; max-width: none; }
+        .agent.full .stage.with-view .view { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+        .agent.full .stage.with-view .view img { object-fit: contain; }
         /* what it holds and wears: one row under the facts, or on the view the hands above the hearts and food and the armor under the eye */
         .gear { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
         .stage.with-view .gear { display: contents; }
@@ -2712,10 +2715,19 @@
             onSettingsInput();
             settingsDialog.showModal();
         }
-        byId('discardSettingsBtn').addEventListener('click', () => {
+        // drops what is changed in the form, and calls off a change that was applied and still waits for the bot
+        let waitingChange = null;
+        function discardSettings() {
+            if (waitingChange?.opened === originalSettings) { // not one of another agent, or of an earlier dialog
+                waitingChange.calledOff = true;
+                socket.emit('call-off-agent-settings', waitingChange.name);
+                waitingChange = null;
+                byId('settingsStatus').textContent = '';
+            }
             buildSettingsForm();
             onSettingsInput();
-        });
+        }
+        byId('discardSettingsBtn').addEventListener('click', discardSettings);
         // start: whether one that is not running is started with them. {restart: false} puts a restart off
         function applySettings(start, options = {}) {
             if (!settingsAgent) return;
@@ -2732,12 +2744,19 @@
             status.classList.remove('error');
             byId('applySettingsBtn').disabled = byId('applyOnlyBtn').disabled = true;
             // a feature is switched between two of the bot's actions, so an answer can wait for a long one
-            const slow = setTimeout(() => { status.textContent = `Waiting for ${name} to finish what it is doing…`; }, 1500);
+            const slow = setTimeout(() => { status.textContent = `Waiting for ${name} to finish what it is doing. Discard changes calls it off.`; }, 1500);
+            const change = waitingChange = { name, opened, calledOff: false };
             // closed only once the MindServer has taken the settings. Turned down, the dialog stays as it was, with why.
             // One closed or gone on to another agent meanwhile is left alone, and the card says what went wrong
             socket.emit('set-agent-settings', name, edited, { start, ...options }, (res) => {
                 clearTimeout(slow);
+                if (waitingChange === change) waitingChange = null;
                 if (res?.success) { askSetup(); keepPicks(name, picks); }
+                if (change.calledOff) {
+                    // too late: the bot had taken it up already, and a dialog still open shows how things are now
+                    if (res?.success && settingsDialog.open && settingsAgent === name) openAgentSettings(name);
+                    return;
+                }
                 if (originalSettings !== opened || settingsDialog.open === false) {
                     if (!res?.success) showRefusal(name, res?.error);
                     return;

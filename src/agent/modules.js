@@ -33,6 +33,7 @@ import shortTools from './short_tools/index.js';
 import budget from './budget/index.js';
 import deathRecovery from './death_recovery/index.js';
 import nights from './nights/index.js';
+import safetyBack from './safety_back/index.js';
 import character from './character/index.js';
 import addressing from './addressing/index.js';
 import people from './people/index.js';
@@ -85,6 +86,8 @@ export const MODULES = Object.freeze([
     budget,
     deathRecovery,
     nights,
+    // After the modules whose modes it gives back.
+    safetyBack,
     // What makes the bot a companion or a helper.
     character,
     addressing,

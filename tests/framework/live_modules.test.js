@@ -73,7 +73,7 @@ const NEIGHBOR = { protect_builds: true, protect_chests: true, protect_animals: 
 /** Changes of settings, each from the settings before it: a name for each, and what it sets. */
 const CHANGES = [
     ...['farming', 'chest_sorting', 'store_and_fetch', 'smelting', 'explore', 'trips', 'tool_care', 'stuck_recovery', 'threat_reflexes', 'world_memory', 'corridors',
-        'owner_notes', 'goal_keeping', 'brain_lookups', 'situation', 'bag_changes', 'failure_log', 'short_tool_list', 'death_recovery', 'nights', 'run_log', 'live_log',
+        'owner_notes', 'goal_keeping', 'brain_lookups', 'situation', 'bag_changes', 'failure_log', 'short_tool_list', 'death_recovery', 'nights', 'safety_back', 'run_log', 'live_log',
         'addressing', 'people', 'diary', 'wishes', 'quick_actions']
         .flatMap(key => [[`${key} off`, { [key]: false }], [`${key} on`, { [key]: true }]]),
     ['a helper', { agent_mode: 'helper' }],

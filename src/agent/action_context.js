@@ -43,12 +43,23 @@ export function releaseAction(owner) {
     owner.cleanups?.clear();
 }
 
+const OPENS_WINDOW = new Set(['openFurnace', 'openChest', 'openContainer', 'activateBlock', 'craft']);
+
+// What a stopped action is told that asks for more. It is a rejection nobody has to catch: mineflayer and the skills
+// call some of these without waiting for them, and one that went unhandled would end the whole process.
+function refused(reason) {
+    const refusal = Promise.reject(reason || new Error('Action cancelled'));
+    refusal.catch(() => {});
+    return refusal;
+}
+
 // A cancelled action may finish an awaited operation later. It must never start
 // another operation after a newer action has taken ownership of the bot.
 // An action past its deadline reads as interrupted too, so code that never waits, and
 // so never lets the action's timer fire, still sees that its time is up.
 export function guardBotActions(bot) {
     let interrupt = Boolean(bot.interrupt_code);
+    let opener = null; // the action that last asked for a window, or null for one asked for outside any
     Object.defineProperty(bot, 'interrupt_code', {configurable:true,
         get() {
             const owner = actionContext(bot);
@@ -57,15 +68,34 @@ export function guardBotActions(bot) {
         set(value) { if (!actionContext(bot)?.signal.aborted) interrupt = Boolean(value); },
     });
     for (const name of ['dig', 'equip', 'placeBlock', '_placeBlockWithOptions', 'activateBlock', 'look', 'lookAt', 'toss', 'tossStack',
-        'craft','openFurnace','openChest','openContainer','clickWindow','closeWindow','transfer','consume','fish','sleep']) {
+        'craft','openFurnace','openChest','openContainer','clickWindow','transfer','consume','fish','sleep']) {
         const original = bot[name];
         if (typeof original !== 'function') continue;
-        bot[name] = async function (...args) {
-            assertActionOwner(bot);
+        const guarded = async function (...args) {
+            if (OPENS_WINDOW.has(name)) opener = actionContext(bot);
             if (name === 'dig') bot.emit('action_dig_target', args[0]);
             return await original.apply(this, args);
         };
+        bot[name] = function (...args) {
+            const owner = actionContext(bot);
+            return owner?.signal.aborted ? refused(owner.signal.reason) : guarded.apply(this, args);
+        };
     }
+    // Closing a window is tidying up, and a stopped action may still do it to the one it opened: on Bedrock a change
+    // of what is in hand opens the inventory, which can come up after the stop, and left open it keeps the bot from
+    // eating. Not once a newer action has opened one. It stays a plain call, as the callers that don't wait expect.
+    const closeWindow = bot.closeWindow, openInventory = bot.openInventory;
+    if (typeof closeWindow === 'function') bot.closeWindow = function (...args) {
+        const owner = actionContext(bot);
+        if (owner?.signal.aborted && opener !== owner) return;
+        return closeWindow.apply(this, args);
+    };
+    if (typeof openInventory === 'function') bot.openInventory = function (...args) {
+        const owner = actionContext(bot);
+        if (owner?.signal.aborted) return;
+        opener = owner;
+        return openInventory.apply(this, args);
+    };
     for (const [object, name] of [[bot, 'setControlState'], [bot.pathfinder, 'setGoal'], [bot.pathfinder, 'setMovements'],
         ...['chat','attack','activateItem','activateEntity','setQuickBarSlot'].map(name => [bot,name])]) {
         const original = object?.[name];
@@ -76,9 +106,9 @@ export function guardBotActions(bot) {
         };
     }
     const goto = bot.pathfinder?.goto;
-    if (goto) bot.pathfinder.goto = async function (...args) {
-        assertActionOwner(bot);
-        return await goto.apply(this, args);
+    if (goto) bot.pathfinder.goto = function (...args) {
+        const owner = actionContext(bot);
+        return owner?.signal.aborted ? refused(owner.signal.reason) : (async () => await goto.apply(this, args))();
     };
 }
 

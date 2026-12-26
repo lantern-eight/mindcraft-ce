@@ -86,4 +86,6 @@ Most of these can be overridden per profile in a bot profile. On the MindServer 
 | `restrict_to_inventory` | `false` | In cheat or creative mode, place only blocks the bot carries, as in survival, instead of making them out of nothing |
 | `extra_modules` | `[]` | Modules of your own to set up after the built-in ones, by name, from the uncommitted `extra_modules/` folder. Not per profile. See [The framework](framework.md) |
 
+What keeps a bot alive and gets its chores done is on by default, one setting each: threat reflexes, nights, deaths, stuck recovery, tool care, chests, smelting, farming, exploring and more. The table [in the README](../README.md) says what each does and what turns it off.
+
 Talking to a bot with `!commands`? See [Commands](commands.md) for how to call them.

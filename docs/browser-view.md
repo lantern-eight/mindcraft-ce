@@ -15,6 +15,9 @@ The view is then in the bot's card on the MindServer page, where the eye button 
 `http://localhost:3000` (3001 for a second bot, and so on). A view that could not start says why on the eye button. It
 draws with packages that are an optional install, so `npm install --omit=optional` leaves it out.
 
+It can be switched while the bot plays, in its [settings](running.md#changing-settings-while-a-bot-plays), and comes on at once: it only
+watches, so it doesn't wait for what the bot is doing. The button with the arrows, on the view, has it fill the window.
+
 It works on Java and Bedrock Edition, with fair play on or off.
 
 ## The First Time on a Game Version

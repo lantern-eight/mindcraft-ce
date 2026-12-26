@@ -9,7 +9,8 @@
 //
 // A change is taken up whole or not at all. The new settings are tried on first: whoever checks one does so then, and
 // what is wrong is thrown before anything has changed. What the bot is doing goes on. Only a change of its modules
-// waits, for the action under way to end.
+// waits, for the action under way to end, and it can be called off until then. One of modules that only watch (the
+// browser view) does not wait.
 import { isDeepStrictEqual } from 'node:util';
 import rootSettings from '../../settings.js';
 import settings, { setSettings } from './settings.js';
@@ -89,6 +90,7 @@ export class LiveSettings {
         this.events = new Facts();
         this.given = structuredClone(settings.profile ?? {});
         this.last = Promise.resolve();
+        this.calledOff = new AbortController(); // for the changes asked for and not taken up yet
     }
 
     /** Whether the agent is far enough in its start to take a change up. */
@@ -101,12 +103,19 @@ export class LiveSettings {
      * @returns {Promise<void>} once it is taken up. Rejects, with everything as it was, when it can't be
      */
     apply(next, changed) {
-        const turn = this.last.then(() => this._apply(next, changed));
+        const { signal } = this.calledOff;
+        const turn = this.last.then(() => this._apply(next, changed, signal));
         this.last = turn.catch(() => {});
         return turn;
     }
 
-    async _apply(next, changed) {
+    /** Calls off every change that has not been taken up yet: each rejects, with everything as it was. */
+    callOff() {
+        this.calledOff.abort(new Error('Called off.'));
+        this.calledOff = new AbortController();
+    }
+
+    async _apply(next, changed, signal) {
         const { agent } = this;
         const touches = keys => keys.some(key => changed.includes(key));
         const updates = UPDATES.filter(({ keys }) => touches(keys));
@@ -123,14 +132,15 @@ export class LiveSettings {
         const takeUp = () => {
             // the action it waited for may have been stopped because the agent is leaving, its modules with it
             if (agent._exiting) throw new Error(`${agent.name} is leaving`);
+            signal.throwIfAborted();
             const takeBack = this._change(next, fresh, touches(['modes']));
             this._renewModules(modules, takeBack, touches(['base_profile', 'modes']));
             for (const { update } of updates) update?.(agent);
             if (fresh) agent.prompter.usage.leaveUnpriced();
             this.given = structuredClone(next.profile);
         };
-        if (modules.length) await agent.actions.betweenActions(takeUp);
-        else takeUp();
+        if (kernelOf(agent).onlyWatch(modules)) takeUp();
+        else await agent.actions.betweenActions(takeUp, { signal });
         console.log(`Settings changed: ${changed.join(', ')}.`);
         this.events.tell('changed', { changed });
     }

@@ -92,7 +92,7 @@ A companion in [Brain mode](agent-system.md#brain-task-and-rp) finds something t
 - **Its world:** a place it was told of and has never seen, a home it hasn't got, ground it doesn't know.
 - **Other bots** near it, to talk with.
 
-It picks one, makes it a goal, says something, or lets the moment pass. What it needs comes first: food, nightfall and a full bag are [told to it anyway](brain.md). What it does is its own idea, so it leaves alone what [isn't its own to touch](good-neighbor.md) unless you ask.
+It picks one, makes it a goal, says something, or lets the moment pass. What it needs comes first: food, a bed, nightfall and a full bag are [told to it anyway](brain.md). What it does is its own idea, so it leaves alone what [isn't its own to touch](good-neighbor.md) unless you ask.
 
 While nothing comes of it the wait doubles, up to twenty minutes. It starts over when the bot is given a job or someone speaks, and not for a fight or an item it picks up. With no player on the server it is half an hour. After you tell it to stop, it has no wishes until someone asks for something again.
 

@@ -36,6 +36,62 @@ for (const name of ['look', '_placeBlockWithOptions']) {
     });
 }
 
+// A bot that changes what it holds the way the Bedrock adapter does: the inventory is opened for it, comes up once
+// the server has answered, and is closed again without waiting for the close.
+function bedrockHands() {
+    const closed = [];
+    let answer;
+    const bot = Object.assign(new EventEmitter(), {
+        currentWindow: null,
+        openInventory() { answer = () => { bot.currentWindow = 'inventory'; }; },
+        openContainer: async () => { bot.currentWindow = 'chest'; },
+        closeWindow(window) { closed.push(window); bot.currentWindow = null; },
+        equip: async () => {
+            bot.openInventory();
+            await new Promise(resolve => setTimeout(resolve, 20));
+            if (bot.currentWindow) bot.closeWindow(bot.currentWindow);
+        },
+    });
+    guardBotActions(bot);
+    const settled = () => new Promise(resolve => setTimeout(resolve, 40));
+    return { bot, closed, settled, serverAnswers: () => answer(), actions: new ActionManager({ bot, clearBotLogs() {}, requestInterrupt() {} }) };
+}
+
+test('an inventory that comes up after the action that opened it was stopped is closed, and nothing goes unhandled', async () => {
+    const { bot, closed, settled, serverAnswers, actions } = bedrockHands();
+    const pending = actions.runAction('old', () => bot.equip());
+    await new Promise(resolve => setImmediate(resolve));
+    await actions.stop();
+    serverAnswers();
+    assert.equal((await pending).status, 'cancelled');
+    await settled(); // an unhandled rejection here fails the test, as it ends the bot's process
+    assert.deepEqual(closed, ['inventory']);
+    assert.equal(bot.currentWindow, null);
+});
+
+test('a stopped action does not close the window a newer one opened', async () => {
+    const { bot, closed, settled, actions } = bedrockHands();
+    actions.runAction('old', () => bot.equip());
+    await new Promise(resolve => setImmediate(resolve));
+    await actions.runAction('new', () => bot.openContainer());
+    await settled();
+    assert.deepEqual(closed, []);
+    assert.equal(bot.currentWindow, 'chest');
+});
+
+test('a late call of a stopped action that nobody waits for does not go unhandled', async () => {
+    let release, calls = 0;
+    const bot = Object.assign(new EventEmitter(), { activateBlock: async () => { calls++; } });
+    guardBotActions(bot);
+    const actions = new ActionManager({ bot, clearBotLogs() {}, requestInterrupt() {} });
+    actions.runAction('old', async () => { await new Promise(resolve => { release = resolve; }); bot.activateBlock(); });
+    while (!release) await new Promise(resolve => setImmediate(resolve));
+    await actions.stop();
+    release();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(calls, 0);
+});
+
 test('a stop while a new action is stopping the old one cancels the new one too', async () => {
     const actions = manager();
     const old = actions.runAction('old', forever);

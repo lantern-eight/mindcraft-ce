@@ -9,6 +9,40 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.11.0] - 2026-12-26
+
+Staying alive when nobody is looking. A bot that turns its own safety off for a job gets it back, keeps a bed with it, and
+can take shelter before it is dark. Several bots can be left together in one world for hours, to see how far they get. Most
+of this comes from watching such plays. Built on Mindcraft-CE's commit `3870f98f`, as 3.10.0 is.
+
+### Added
+
+- **Leave several bots together in one world.** `long_play.js` takes a profile for each, tells them of one another, and sets
+  them side by side on one scorecard. `--page=` puts the play's page on a port you know, so you can watch it
+  ([docs/run-reports.md](docs/run-reports.md#several-bots-in-one-world)).
+- **Safety the model switches off comes back on.** A bot turned off its mob and creeper reflexes for one job, never turned
+  them on again, and died over and over. Now they are on again when the job is done, when the bot dies, or after 5 minutes.
+  What you switch yourself stays. `safety_back: false` turns this off
+  ([docs/threat-reflexes.md](docs/threat-reflexes.md#when-the-model-turns-one-off)).
+- **A bot keeps its bed with it.** In the morning it picks up the bed it slept in, if it is its own and it carries no other.
+  A bot that decides for itself is told once a day when it has no bed, early enough to get one
+  ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#a-bed-it-carries)).
+- **`!shelter` works before dark, and by day from a mob.** It was refused until dusk, when mobs are a moment away, and in rain
+  with zombies about. It can be asked for from two minutes before dusk, and earlier with a hostile mob near, for a minute.
+
+### Fixed
+
+- **A bot finds the bed it remembers.** Coming from the bed's foot, it said there was none to sleep in: it looked at the
+  nearest half only, which is no place to lie down. The same held for anything looked for by the state it is in.
+- **`!goToBed` just before nightfall waits for the night.** It walked to the bed and gave up.
+- **The full view fills the window.** On a bot's own page it left the picture in its narrow column.
+- **The browser view is switched on at once.** It waited for the bot to finish what it was doing, for up to a minute, though
+  it only watches.
+- **Discard changes calls off a change that still waits for the bot.** It put the form back, and the change was made all the same.
+- **A Bedrock bot no longer goes down when it is interrupted while it changes what it holds.** Closing the inventory it had
+  opened for that was refused, which ended its process, and it was out of the world until it had been let back in. The
+  inventory is now closed, so it doesn't stay open and keep the bot from eating either.
+
 ## [3.10.1] - 2026-12-26
 
 Bug fixes. Most are in what came with 3.5.0 to 3.9.0: orders and goals, the scorecard, settings changed while a bot
@@ -4861,7 +4895,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.11.0...HEAD
+[3.11.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.1...v3.11.0
 [3.10.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.0...v3.10.1
 [3.10.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.9.0...v3.10.0
 [3.9.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.8.0...v3.9.0

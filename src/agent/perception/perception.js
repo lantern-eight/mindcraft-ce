@@ -165,6 +165,7 @@ function couldPass(block, test) {
 
 // How many matching cells a block search looks at between readings of the clock for its time budget.
 const CELLS_PER_CLOCK_READ = 16;
+const MOST_RECALLED = 512; // remembered blocks one search is shown, at most, while those it is shown are in the wrong state
 // The sections within this many blocks of the search's centre are always looked over in full, whatever the time
 // budget: it is a safety net for huge searches, and a busy machine must not leave the bot blind to what is beside it.
 const ALWAYS_SEARCHED = 8;
@@ -481,23 +482,35 @@ export function createPerception({ bot, rules, memory = null, getStateId = null,
                 if (couldPass(block, accepts)) return true;
                 return Boolean(memory.keepsState?.(name)) && edition.stateIdsOf(bot.registry.blocksByName[name]).some(mayMatch);
             };
-            const entries = memory.recall({ names, point: { x: ox, y: oy, z: oz }, maxDistance, count: count + found.length,
-                accepts: couldMatch });
-            const have = entries.length ? new Set(found.map(f => `${f.x},${f.y},${f.z}`)) : null;
-            for (const entry of entries) {
-                const d2 = (entry.x - ox) ** 2 + (entry.y - oy) ** 2 + (entry.z - oz) ** 2;
-                if (d2 > r2 || have.has(`${entry.x},${entry.y},${entry.z}`)) continue;
-                let block;
-                if (perceivable(entry.x, entry.y, entry.z)) {
-                    // In view right now, so the live world is the truth and memory gets corrected.
-                    block = bot.blockAt(new Vec3(entry.x, entry.y, entry.z));
-                    if (!block) continue;
-                    if (block.name !== entry.name) { memory.observeCell(entry, block.name); continue; }
-                } else {
-                    block = standIn(entry);
+            const have = new Set(found.map(f => `${f.x},${f.y},${f.z}`));
+            // The nearest ones by name may all be turned away for the state they are in: of a bed the foot, which is no
+            // place to lie down, can be nearer than the head. So more are asked for until enough match or no more come.
+            const shown = new Set();
+            let most = count + found.length, taken = 0;
+            for (;;) {
+                const entries = memory.recall({ names, point: { x: ox, y: oy, z: oz }, maxDistance, count: most, accepts: couldMatch });
+                const before = shown.size;
+                for (const entry of entries) {
+                    const key = `${entry.x},${entry.y},${entry.z}`;
+                    if (shown.has(key)) continue;
+                    shown.add(key);
+                    const d2 = (entry.x - ox) ** 2 + (entry.y - oy) ** 2 + (entry.z - oz) ** 2;
+                    if (d2 > r2 || have.has(key)) continue;
+                    let block;
+                    if (perceivable(entry.x, entry.y, entry.z)) {
+                        // In view right now, so the live world is the truth and memory gets corrected.
+                        block = bot.blockAt(new Vec3(entry.x, entry.y, entry.z));
+                        if (!block) continue;
+                        if (block.name !== entry.name) { memory.observeCell(entry, block.name); continue; }
+                    } else {
+                        block = standIn(entry);
+                    }
+                    if (!block || (byType && !ids.includes(block.type)) || (needsBlock && !accepts(block))) continue;
+                    found.push({ x: entry.x, y: entry.y, z: entry.z, d2 });
+                    taken++;
                 }
-                if (!block || (byType && !ids.includes(block.type)) || (needsBlock && !accepts(block))) continue;
-                found.push({ x: entry.x, y: entry.y, z: entry.z, d2 });
+                if (!needsBlock || taken >= count || shown.size === before || most >= MOST_RECALLED) break;
+                most *= 8;
             }
         }
         found.sort(nearestFirst);

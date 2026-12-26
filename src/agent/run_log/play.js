@@ -41,15 +41,22 @@ export async function readPlay(dirs, { label = null, nudges = null, world = null
     return { runs, ...(label ? { label } : {}), nudges, game: world && bot ? gameStats(world, bot) : null };
 }
 
-/** A play as the long-play runner leaves it: a folder with `play.json`. The folder of one run is a play of its own. */
+/** The bots of a long play's `play.json`. A play of 3.9.0 has one, written straight into it. */
+export const playersOf = play => play.players ?? [{ name: play.name, label: play.label, runs: play.runs, nudges: play.nudges, spentUsd: play.spentUsd }];
+
+/**
+ * What a folder has to make scorecards of: what the long-play runner left, a folder with `play.json`, or the folder of one run.
+ * @returns {{runs: string[], label?: string|null, nudges?: number[]|null, world?: string|null}[]} one for each bot that played
+ */
 export function playFolder(dir) {
-    if (existsSync(path.join(dir, 'manifest.json'))) return { runs: [dir] };
+    if (existsSync(path.join(dir, 'manifest.json'))) return [{ runs: [dir] }];
     const play = json(path.join(dir, 'play.json'));
     if (!play) throw new Error(`${dir} holds neither a long play (play.json) nor the trace of a run (manifest.json)`);
-    const runs = (play.runs ?? []).filter(run => existsSync(run));
-    if (!runs.length) throw new Error(`None of the traces ${dir} names are here: ${(play.runs ?? []).join(', ') || 'it names none'}`);
-    const world = path.join(dir, 'world');
-    return { runs, label: play.label ?? null, nudges: play.nudges ?? null, world: existsSync(world) ? world : null };
+    const world = path.join(dir, 'world'), players = playersOf(play);
+    const here = players.map(({ runs, label, nudges }) => ({ runs: (runs ?? []).filter(run => existsSync(run)), label: label ?? null, nudges: nudges ?? null, world: existsSync(world) ? world : null }))
+        .filter(({ runs }) => runs.length);
+    if (!here.length) throw new Error(`None of the traces ${dir} names are here: ${players.flatMap(({ runs }) => runs ?? []).join(', ') || 'it names none'}`);
+    return here;
 }
 
 /** The bots that have traces under a folder. */

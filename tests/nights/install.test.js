@@ -135,3 +135,72 @@ test('a request to a model says so while the bot is making itself safe, and noth
     bot.time.timeOfDay = 6000;
     assert.deepEqual(lines(), ['before']);
 });
+
+// ---- Shelter before dusk, and from a mob by day ----
+
+test('!shelter is taken up two minutes before dusk, and by day with a hostile mob near', async () => {
+    const { agent, bot, nights } = agentIn();
+    const said = async () => { bot.output = ''; return await getCommand('!shelter', agent).perform(agent); };
+    let made = 0;
+    nights.shelter.make = () => { made++; return Promise.resolve(false); };
+    bot.time.timeOfDay = 6000;
+    assert.match(await said(), /no hostile mob is near\. Dusk is in about 5 minutes/);
+    assert.equal(made, 0);
+    bot.time.timeOfDay = 9700;
+    await said();
+    assert.equal(made, 1);
+    bot.time.timeOfDay = 6000;
+    bot.entities[77] = { id: 77, name: 'zombie', type: 'hostile', position: bot.entity.position.offset(5, 0, 0), height: 1.95, width: 0.6, isValid: true, metadata: [] };
+    await said();
+    assert.equal(made, 2);
+});
+
+test('!goToBed by day says when night comes, and just before it waits', async () => {
+    const { agent, bot } = agentIn();
+    bot.time.timeOfDay = 6000;
+    assert.match(await getCommand('!goToBed', agent).perform(agent), /only at night.*Dusk is in about 5 minutes/);
+    bot.time.timeOfDay = 12500;
+    setTimeout(() => { bot.time.timeOfDay = 12600; }, 300);
+    assert.match(await getCommand('!goToBed', agent).perform(agent), /Could not find a bed/);
+    bot.game.dimension = 'the_nether';
+    assert.match(await getCommand('!goToBed', agent).perform(agent), /blows up/);
+});
+
+// ---- No bed ----
+
+const factsOf = (agent, role = 'brain') => run(agent, SITUATION, () => [], role);
+const NO_BED = 'You have no bed in your inventory.';
+
+test('once a day a Brain with goals of its own reads that it has no bed, as it chooses what comes next', t => {
+    const { agent, bot } = agentIn({ brain: true });
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    Object.assign(bot.time, { timeOfDay: 3000, day: 4 });
+    agent.agentSystem.currentDirective = { id: 'dig' };
+    assert.deepEqual(factsOf(agent), [], 'not in the middle of a job');
+    agent.agentSystem.currentDirective = null;
+    assert.deepEqual(factsOf(agent, 'task'), []);
+    assert.deepEqual(factsOf(agent), [NO_BED]);
+    t.mock.timers.tick(61_000);
+    assert.deepEqual(factsOf(agent), [], 'once a day');
+    bot.time.day = 5;
+    bot.time.timeOfDay = 11000;
+    assert.deepEqual(factsOf(agent), [], 'too late to go looking');
+    bot.time.timeOfDay = 100;
+    const items = bot.inventory.items;
+    bot.inventory.items = () => [{ name: 'white_bed', count: 1 }];
+    assert.deepEqual(factsOf(agent), []);
+    bot.inventory.items = items;
+    assert.deepEqual(factsOf(agent), [NO_BED]);
+});
+
+test('a bot that only does what players ask never reads it', async () => {
+    const idle = agentIn({ brain: true, goals: 0 });
+    idle.bot.time.timeOfDay = 3000;
+    assert.deepEqual(factsOf(idle.agent), []);
+    const alone = agentIn();
+    alone.bot.time.timeOfDay = 3000;
+    assert.deepEqual(factsOf(alone.agent, 'conversation'), []);
+    const { takeTurn } = await import('../../src/agent/turn/message.js');
+    await takeTurn(alone.agent, () => Promise.resolve(assert.deepEqual(factsOf(alone.agent, 'conversation'), [])), 'Steve', 'hi');
+    await takeTurn(alone.agent, () => Promise.resolve(assert.deepEqual(factsOf(alone.agent, 'conversation'), [NO_BED])), 'system', 'go on');
+});
