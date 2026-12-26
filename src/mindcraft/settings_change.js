@@ -17,9 +17,12 @@ export const appliesWhen = (spec, key) => spec[key]?.applies ?? 'restart';
 // takes up. Its skin is put on at login.
 const profileAppliesWhen = (spec, key) => (key === 'skin' ? 'start' : Object.hasOwn(spec, key) ? appliesWhen(spec, key) : 'live');
 
+// The empty choice of a list is written as false in settings.js and in a profile, and sent as '' by the page's forms.
+const choiceOf = (spec, key, value) => (value === false && spec[key]?.options?.includes('') ? '' : value);
+
 // A setting that was never given stands for its default; one that can be left to the edition is null then.
 function valueOf(spec, settings, key) {
-    const value = settings?.[key];
+    const value = choiceOf(spec, key, settings?.[key]);
     if (spec[key]?.follows_edition) return value ?? null;
     return value ?? spec[key]?.default ?? null;
 }
@@ -39,8 +42,9 @@ export function changedSettings(spec, before, after) {
         if (key === 'profile' || isDeepStrictEqual(valueOf(spec, before, key), valueOf(spec, after, key))) continue;
         note(appliesWhen(spec, key), key);
     }
+    const inProfile = (settings, key) => choiceOf(spec, key, settings?.profile?.[key]) ?? null;
     for (const key of keysOf(before?.profile, after?.profile)) {
-        if (!isDeepStrictEqual(before?.profile?.[key] ?? null, after?.profile?.[key] ?? null)) note(profileAppliesWhen(spec, key), key);
+        if (!isDeepStrictEqual(inProfile(before, key), inProfile(after, key))) note(profileAppliesWhen(spec, key), key);
     }
     return changed;
 }

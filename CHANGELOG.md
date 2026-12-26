@@ -90,6 +90,23 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   that stalled with no failure behind it no longer count against a tool that had failed earlier.
 - **What killed the bot before is not told as what killed it now.** When the server's words came late, after the bot had been told of
   the death, they were kept for its next one.
+## [3.10.0] - 2026-12-26
+
+A bot's settings are easier to find and quicker to change. They are in sections on the MindServer page, with a search, and
+one switch turns a whole set of features off and on. Built on Mindcraft-CE's commit `3870f98f`, as 3.9.0 is.
+
+### Added
+
+- **A bot's settings are in sections on the MindServer page.** What was one list of over a hundred is sorted by what it is
+  about, with a search and a filter for what isn't at its default. One switch turns getting around, chests and work,
+  staying alive, or what the model is told off and on as a whole, and brings back the ones you had picked. The Brain's, a
+  companion's and the map's settings are put away while those are off, and a setting that does nothing without another
+  one says so ([how](docs/mindserver-page.md#a-bots-settings)).
+
+### Fixed
+
+- **A bot with `agent_mode: false` stays that way.** Its settings on the MindServer page showed it as a companion, and pressing
+  Apply for anything else made it one.
 
 ## [3.9.0] - 2026-12-26
 
@@ -4822,7 +4839,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.9.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.0...HEAD
+[3.10.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.9.0...v3.10.0
 [3.9.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.7.0...v3.8.0
 [3.7.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.6.0...v3.7.0

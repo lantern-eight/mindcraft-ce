@@ -18,7 +18,9 @@ memory instead: only what the bot has seen ([docs/world-memory.md](world-memory.
 ## Settings
 
 `settings.js` lists every Cartography setting with a comment. A profile can override any of them except
-the few marked `settings.js only`.
+the few marked `settings.js only`. On the MindServer page they are in the section [Map service](mindserver-page.md#a-bots-settings),
+which shows them once `cartography_enabled` is on. `topography_handback`, which walks along corridors go by too, is under
+Getting around.
 
 Each bot uses the first service URL it finds: its profile's `cartography_service_url`, the
 `CARTOGRAPHY_SERVICE_URL` environment variable, `settings.js`, then `http://127.0.0.1:8090`. Give bots
