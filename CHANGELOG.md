@@ -9,6 +9,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A bot in its shelter at night keeps its walls up while it fights what got in.** The fight itself used to take a wall
+  down, and the bot then stood in the open hole until morning. One that has to open its shelter before morning now looks
+  for safety again at once and no longer takes the night for got through, takes down one whole side to get out by, and is
+  told that it is shut in and safe only while it is.
+
 ## [3.9.0] - 2026-12-26
 
 You can leave a bot playing for hours and see afterwards what happened. It writes down how the run goes, what the time went

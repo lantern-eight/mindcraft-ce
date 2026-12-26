@@ -34,8 +34,8 @@ export function createDusk({ now = Date.now } = {}) {
         /** The bot is back from a death with nothing on it. */
         cameBackBare() { bare = true; triedAt = -Infinity; },
         /**
-         * The bot has tried to make itself safe. Cut short (a fight, a run), it tries again as soon as that is over; a
-         * place that offers nothing it leaves alone for a while.
+         * The bot has tried to make itself safe. Cut short (a fight, a run, a shelter it had to open again), it tries again
+         * as soon as that is over; a place that offers nothing it leaves alone for a while.
          */
         tried({ safe = false, cutShort = false } = {}) { triedAt = cutShort ? now() - AGAIN_MS + SOON_MS : now(); if (safe) bare = false; },
         forget() { toldAt = null; bare = false; },

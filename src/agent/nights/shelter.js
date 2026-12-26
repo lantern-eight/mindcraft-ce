@@ -53,7 +53,7 @@ export const nearestHostile = (bot, within) => world.getNearestEntityWhere(bot, 
 export function createShelter(bot, { mark, say, hold = () => () => {} }) {
     // The shelter the bot is in or is making: how, the cells it set blocks in, and the way out. Null when there is none.
     let state = null;
-    let working = false;    // the shelter's own walks are under way
+    let working = false;    // the shelter's own walks and fights are under way
     let opening = null;
 
     const at = cellReader(bot);
@@ -171,6 +171,12 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
         return mob && Math.abs(mob.position.y - bot.entity.position.y) < 1.2 ? mob : null;
     }
 
+    /** Fights a guest. The fight walks after it, and no walk of the shelter's own opens it. */
+    async function fight(mob) {
+        working = true;
+        try { return await skills.attackEntity(bot, mob, true); } finally { working = false; }
+    }
+
     const BUILD = { hillside, pit, walls, nook: closeUp };
     const DONE = { hillside: 'in a pocket you dug into the hillside', pit: 'in a pit you dug, with a block over you', walls: 'behind walls you put up', nook: 'in the hole you stood in, with a block over you' };
 
@@ -179,8 +185,7 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
         const mine = state;
         if (!mine) return;
         const cells = mine.placed.filter(cell => wall(kindAt(bot, cell)));
-        // One side is enough to get out by: of walls, the last that went up. A lid or a pocket's two are all there is.
-        const way = mine.kind === 'walls' ? cells.slice(-2) : cells;
+        const way = mine.kind === 'walls' ? oneSide(cells, mine.inside) : cells;
         const order = [...way.sort((a, b) => b.y - a.y), ...(all ? cells.filter(cell => !way.includes(cell)).sort((a, b) => b.y - a.y) : [])];
         // Twice over: one that others hide comes into view once those are gone.
         for (let round = 0; round < 2; round++) for (const cell of order) {
@@ -191,6 +196,21 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
         if (state === mine) state = null;
     }
 
+    /**
+     * The blocks to get out by, of those that stand: one side of the walls, whole, the last that went up. A side the bot
+     * set two blocks in comes first, since the rest of one is what was there before.
+     */
+    function oneSide(cells, inside) {
+        const columns = new Map();
+        for (const cell of cells) {
+            if (cell.y - inside.y > 1 || (cell.x === inside.x && cell.z === inside.z)) continue;
+            const key = `${cell.x}, ${cell.z}`;
+            columns.set(key, [...(columns.get(key) ?? []), cell]);
+        }
+        const sides = [...columns.values()];
+        return sides.findLast(side => side.length === 2) ?? sides.at(-1) ?? cells;
+    }
+
     /** Out of the shelter, with all of it taken down. */
     async function getOut() {
         const out = state?.out;
@@ -199,8 +219,8 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
     }
 
     return {
-        /** What the bot is in, for the prompt and the walks: { kind, closed, inside } or null. */
-        get now() { return state && { kind: state.kind, closed: state.closed, inside: state.inside }; },
+        /** What the bot is in, for the prompt and the walks: { kind, closed, inside } or null. `closed` while it is shut in there. */
+        get now() { return state && { kind: state.kind, closed: state.closed && skills.isSheltered(bot), inside: state.inside }; },
         /** Whether the bot is shut in by what it placed, with nothing of the shelter's own under way. */
         get holds() { return Boolean(state) && !working && state.placed.length > 0 && skills.isSheltered(bot); },
         forget() { state = null; working = false; },
@@ -211,7 +231,8 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
          */
         async make() {
             if (skills.isSheltered(bot)) {
-                state ??= { kind: 'found', placed: [], closed: true, inside: cellOf(bot), out: cellOf(bot) };
+                // One it has left without opening it is not the one it is in now.
+                if (!state || words(state.inside) !== words(cellOf(bot))) state = { kind: 'found', placed: [], closed: true, inside: cellOf(bot), out: cellOf(bot) };
                 say(`You are shut in all round already, at ${words(cellOf(bot))}.`);
                 return true;
             }
@@ -277,7 +298,7 @@ export function createShelter(bot, { mark, say, hold = () => () => {} }) {
                     // What came in with the bot is in there with it, and there is no way round a fight.
                     const mob = guest();
                     if (!mob) why = 'something hurt you in there';
-                    else if (!await skills.attackEntity(bot, mob, true) && guest()) why = `a ${mob.name} got in`;
+                    else if (!await fight(mob) && guest()) why = `a ${mob.name} got in`;
                     health = bot.health;
                     continue;
                 }

@@ -85,13 +85,15 @@ function setup(ctx) {
         return await sleepInCarried(bot, cellOf(bot), bedOptions);
     }
 
+    let opened = false; // the bot had to open its shelter again before morning
+
     async function takeShelter() {
         const time = timeOfDay(bot);
         if (time !== null && time < DUSK) { say('It is day: there is no night to shelter from yet.'); return false; }
         if (closedRoom(bot)) { say('You are in a closed room: it is as safe as a shelter. Stay in it until morning, or sleep if there is a bed.'); return true; }
         if (!await shelter.make()) return false;
-        await shelter.stay();
-        return true;
+        opened = !await shelter.stay();
+        return !opened;
     }
     for (const { command, options } of nightCommands({ shelter: takeShelter, sleep })) ctx.register(COMMANDS, command, options);
 
@@ -180,8 +182,9 @@ function setup(ctx) {
             if (due === 'tell') brain()?.wake('system', duskNews(facts()), { kind: 'dusk' });
             if (due === 'act') {
                 let safe = false, ended = false;
+                opened = false;
                 void run(async () => { safe = await getThrough(); ended = true; })
-                    .finally(() => dusk.tried({ safe, cutShort: !ended }));
+                    .finally(() => dusk.tried({ safe, cutShort: !ended || opened }));
             }
         },
     };
