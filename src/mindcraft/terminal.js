@@ -7,6 +7,8 @@ import { io } from 'socket.io-client';
 
 export const COMMANDS = ['status', 'logs', 'start', 'stop'];
 const CONNECT_MS = 5000, ANSWER_MS = 15000;
+// With `port: -1` the bot's server is looked for as it starts, on 16,000 ports, before there is an answer.
+const START_MS = 60000;
 const LAST_PRINTED = 20; // rows of the bot's output that `logs` shows above what it did
 
 const time = at => new Date(at).toLocaleTimeString([], { hour12: false });
@@ -36,7 +38,7 @@ async function connect({ url, token, open }) {
         throw new Error(`No MindServer answers at ${url}. Is Mindcraft running? Start it with "node main.js".`);
     }
     const ask = async (event, ...args) => {
-        const answer = await socket.timeout(ANSWER_MS).emitWithAck(event, ...args).catch(() => { throw new Error('The MindServer did not answer.'); });
+        const answer = await socket.timeout(event === 'start-agent' ? START_MS : ANSWER_MS).emitWithAck(event, ...args).catch(() => { throw new Error('The MindServer did not answer.'); });
         if (answer?.error) throw new Error(/Unauthorized/.test(answer.error) ? 'The MindServer wants its control token: set MINDCRAFT_CONTROL_TOKEN to the one it was started with.' : answer.error);
         return answer;
     };

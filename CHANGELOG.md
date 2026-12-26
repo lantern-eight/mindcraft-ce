@@ -37,6 +37,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   tries them now as well.
 - **`node main.js start Andy` leaves a bot that is playing alone.** It started such a bot over again, and the bot dropped what it
   was at.
+- **`node main.js start` no longer says that nothing answered while the bot starts.** With `port: -1` and a host that is slow to
+  refuse, the search for its server takes longer than the command waited.
 
 ## [3.9.0] - 2026-12-26
 

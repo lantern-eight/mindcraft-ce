@@ -5,9 +5,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { io } from 'socket.io-client';
 import { pageServer } from '../helpers/page_server.js';
 import { rowOf, runCommand } from '../../src/mindcraft/terminal.js';
 import { endOf } from '../../src/mindcraft/bot_logs.js';
+import { resolveScanOptions } from '../../src/mindcraft/mcserver.js';
 import { until } from '../helpers/brain_at_work.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
@@ -16,6 +18,14 @@ async function run(t, url, command, options = {}) {
     const rows = [];
     t.mock.method(console, 'error', text => rows.push(`!${text}`));
     return { code: await runCommand(command, { url, print: text => rows.push(...text.split('\n')), ...options }), rows };
+}
+
+/** Takes the server's only bot out, and waits until the MindServer has seen it go. */
+async function leave(server, bot) {
+    let connected = true;
+    (await server.page()).on('agents-status', ([status]) => { connected = status.socket_connected; });
+    bot.disconnect();
+    await until(() => !connected);
 }
 
 test('status says what each bot is doing', async t => {
@@ -39,14 +49,24 @@ test('start and stop go to the MindServer, by the bot\'s name in any case, and a
     const andy = await server.bot('Andy');
     assert.deepEqual(await run(t, server.url, 'start', { bot: 'Andy' }), { code: 0, rows: ['Andy is running already.'] });
     assert.deepEqual(await run(t, server.url, 'stop', { bot: 'andy' }), { code: 0, rows: ['Andy is stopping.'] });
-    let connected = true;
-    (await server.page()).on('agents-status', ([status]) => { connected = status.socket_connected; });
-    andy.disconnect();
-    await until(() => !connected);
+    await leave(server, andy);
     assert.deepEqual(await run(t, server.url, 'start', { bot: 'Andy' }), { code: 0, rows: ['Andy is starting.'] });
     assert.deepEqual(await run(t, server.url, 'start', { bot: 'Andy' }), { code: 1, rows: ['!No such version.'] });
     assert.deepEqual(await run(t, server.url, 'stop', { bot: 'Bo' }), { code: 1, rows: ['!There is no bot named Bo. There is Andy.'] });
     assert.deepEqual(asked, [['stop', 'Andy'], ['start', 'Andy'], ['start', 'Andy']]);
+});
+
+test('a start is waited for as long as a search of the LAN for its server takes', async t => {
+    const server = await pageServer(t), waits = [];
+    await leave(server, await server.bot('Andy'));
+    const open = (...args) => {
+        const socket = io(...args), timeout = socket.timeout.bind(socket);
+        socket.timeout = ms => { waits.push(ms); return timeout(ms); };
+        return socket;
+    };
+    assert.equal((await run(t, server.url, 'start', { bot: 'Andy', open })).rows[0], 'Andy is starting.');
+    const { startPort, endPort, concurrency } = resolveScanOptions();
+    assert.ok(waits.at(-1) > (endPort - startPort + 1) / concurrency * 100 * 1.5, `${waits.at(-1)} ms`);
 });
 
 test('logs shows the end of the output and what the bot did, and follows it, each call once it has its result', async t => {
