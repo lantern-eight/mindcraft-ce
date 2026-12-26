@@ -127,8 +127,10 @@ try {
         await delay(3000);
         const card = scorecard(await read());
         assert.equal(card.deaths.count, 3);
-        // The last blow was the console's. Java names the zombie that had fought it too, and Bedrock says only that it died.
-        assert.equal(card.deaths.list[0].cause, stage.edition === 'java' ? 'zombie' : 'other');
+        // The last blow was the console's or the zombie's. Java names the zombie either way. Bedrock says only that the bot
+        // died when it was the console's.
+        const [first] = await events('death');
+        assert.equal(card.deaths.list[0].cause, stage.edition === 'java' || /zombie/.test(first.message) ? 'zombie' : 'other', first.message);
         assert.equal(card.deaths.list.filter(({ seconds }) => seconds).length, 3, 'a black box for each');
         assert.deepEqual([card.jobs.done, card.alarms.length], [1, 1]);
         console.log(asPage([card]));
