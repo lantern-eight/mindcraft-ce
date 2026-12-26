@@ -44,7 +44,7 @@ test('a bot with nothing to do is told to go on, after a while and not at once a
 
 test('a play begins with nothing from outside it, and the bot\'s own folder is back afterwards', () => inCheckout(async () => {
     put('bots/Andy/memory.json', 'from before');
-    const folder = new PlayFolder('plays/one', { name: 'Andy', edition: 'java', seed: '1' });
+    const folder = new PlayFolder('plays/one', { edition: 'java', seed: '1' }, [{ name: 'Andy' }]);
     folder.lend();
     assert.ok(!existsSync('bots/Andy'));
     put('bots/Andy/memory.json', 'half way');
@@ -52,25 +52,26 @@ test('a play begins with nothing from outside it, and the bot\'s own folder is b
     await folder.save(30, saveWorld('world at 30'));
     put('bots/Andy/memory.json', 'at the end');
     folder.takeBack();
-    folder.end('the time was up', 0.25);
+    folder.play.players[0].spentUsd = 0.25;
+    folder.end('the time was up');
     assert.equal(readFileSync('bots/Andy/memory.json', 'utf8'), 'from before');
-    assert.equal(readFileSync('plays/one/bot/memory.json', 'utf8'), 'at the end');
-    assert.ok(!existsSync('plays/one/bot-before'));
-    assert.equal(readFileSync('plays/one/saves/0030/bot/memory.json', 'utf8'), 'half way');
-    assert.ok(!existsSync('plays/one/saves/0030/bot/output.log'));
+    assert.equal(readFileSync('plays/one/bots/Andy/memory.json', 'utf8'), 'at the end');
+    assert.ok(!existsSync('plays/one/bots-before'));
+    assert.equal(readFileSync('plays/one/saves/0030/bots/Andy/memory.json', 'utf8'), 'half way');
+    assert.ok(!existsSync('plays/one/saves/0030/bots/Andy/output.log'));
     const play = JSON.parse(readFileSync('plays/one/play.json', 'utf8'));
-    assert.deepEqual([play.ended, play.spentUsd, play.saves.map(({ minute, dir }) => [minute, dir])], ['the time was up', 0.25, [[30, path.join('saves', '0030')]]]);
+    assert.deepEqual([play.ended, play.players[0].spentUsd, play.saves.map(({ minute, dir }) => [minute, dir])], ['the time was up', 0.25, [[30, path.join('saves', '0030')]]]);
 }));
 
 test('a save that fails leaves nothing that looks like one', () => inCheckout(async () => {
-    const folder = new PlayFolder('plays/one', { name: 'Andy', edition: 'java' });
+    const folder = new PlayFolder('plays/one', { edition: 'java' }, [{ name: 'Andy' }]);
     await assert.rejects(folder.save(30, async dir => { await saveWorld('half')(dir); throw new Error('the disk is full'); }), /disk is full/);
     assert.deepEqual(readdirSync('plays/one/saves'), []);
     assert.deepEqual(folder.play.saves, []);
 }));
 
 test('a play is gone on from any of its saves or from its end, with what the bot knew then', () => inCheckout(async () => {
-    const folder = new PlayFolder('plays/one', { name: 'Andy', edition: 'bedrock', seed: '7' });
+    const folder = new PlayFolder('plays/one', { edition: 'bedrock', seed: '7' }, [{ name: 'Andy' }]);
     put('plays/one/profile-Andy.json', '{}');
     folder.lend();
     put('bots/Andy/memory.json', 'half way');
@@ -78,32 +79,67 @@ test('a play is gone on from any of its saves or from its end, with what the bot
     folder.takeBack();
     assert.throws(() => savedPlay('plays/one'), /neither a long play's folder with its world nor one of its saves/, 'it has no world of its end yet');
     await saveWorld('w')('plays/one/world');
-    folder.end('the time was up', 0);
+    folder.end('the time was up');
     assert.equal(savedPlay('plays/one').world, path.join('plays', 'one', 'world'));
     const saved = savedPlay('plays/one/saves/0030');
     assert.deepEqual([saved.play.edition, saved.play.seed, saved.world], ['bedrock', '7', path.join('plays', 'one', 'saves', '0030', 'world')]);
-    assert.equal(path.normalize(saved.profile), path.join('plays', 'one', 'profile-Andy.json'));
-    new PlayFolder('plays/two', { name: 'Andy', edition: 'bedrock' }).lend(saved.bot);
+    assert.equal(path.normalize(saved.players[0].profile), path.join('plays', 'one', 'profile-Andy.json'));
+    new PlayFolder('plays/two', { edition: 'bedrock' }, [{ name: 'Andy' }]).lend({ Andy: saved.players[0].bot });
     assert.equal(readFileSync('bots/Andy/memory.json', 'utf8'), 'half way');
 }));
 
 test('the runs a bot began while it played are the play\'s, for its scorecard', () => inCheckout(() => {
     const run = (at, id) => { const dir = `training/Andy/${new Date(at).toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')}-${id}`; put(`${dir}/manifest.json`, '{}'); return path.normalize(dir); };
     run(Date.now() - 60_000, 'aaaa');
-    const folder = new PlayFolder('plays/one', { name: 'Andy', edition: 'java' });
+    const folder = new PlayFolder('plays/one', { edition: 'java' }, [{ name: 'Andy' }]);
     const mine = [run(Date.now() + 1000, 'bbbb'), run(Date.now() + 2000, 'cccc')];
-    folder.play.nudges.push(5);
-    folder.end('the time was up', 0);
-    assert.deepEqual(playFolder('plays/one'), { runs: mine, label: null, nudges: [5], world: null });
+    folder.play.players[0].nudges.push(5);
+    folder.end('the time was up');
+    assert.deepEqual(playFolder('plays/one'), [{ runs: mine, label: null, nudges: [5], world: null }]);
+}));
+
+test('several bots in one world each have their own folder, runs and nudges', () => inCheckout(async () => {
+    put('bots/Bea/memory.json', 'from before');
+    const folder = new PlayFolder('plays/one', { edition: 'java' }, [{ name: 'Andy', label: 'A' }, { name: 'Bea', label: 'B' }]);
+    folder.lend();
+    for (const name of ['Andy', 'Bea']) {
+        put(`bots/${name}/memory.json`, `${name} half way`);
+        put(`training/${name}/${new Date(Date.now() + 1000).toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')}-aaaa/manifest.json`, '{}');
+        put(`plays/one/profile-${name}.json`, '{}');
+    }
+    await folder.save(30, saveWorld('w'));
+    folder.play.players[1].nudges.push(7);
+    folder.takeBack();
+    folder.end('the time was up');
+    assert.equal(readFileSync('bots/Bea/memory.json', 'utf8'), 'from before');
+    assert.ok(!existsSync('bots/Andy'));
+    assert.deepEqual(playFolder('plays/one').map(({ runs, label, nudges }) => [runs.length, label, nudges]), [[1, 'A', []], [1, 'B', [7]]]);
+    const { players } = savedPlay('plays/one/saves/0030');
+    assert.deepEqual(players.map(({ name, bot, profile }) => [name, readFileSync(path.join(bot, 'memory.json'), 'utf8'), path.basename(profile)]),
+        [['Andy', 'Andy half way', 'profile-Andy.json'], ['Bea', 'Bea half way', 'profile-Bea.json']]);
+    folder.play.endedAt = null;
+    folder.write();
+    assert.throws(() => new PlayFolder('plays/two', { edition: 'java' }, [{ name: 'Cid' }, { name: 'Bea' }]), /Bea is playing already, in one/);
+}));
+
+test('a play left by 3.9.0, with its one bot written straight into it, is read as before', () => inCheckout(async () => {
+    put('training/Andy/20260131-180000-aaaa/manifest.json', '{}');
+    put('plays/old/play.json', JSON.stringify({ name: 'Andy', label: 'Then', edition: 'java', seed: '7', runs: ['training/Andy/20260131-180000-aaaa'], nudges: [5], endedAt: 'then' }));
+    put('plays/old/profile-Andy.json', '{}');
+    put('plays/old/saves/0030/bot/memory.json', 'half way');
+    await saveWorld('w')('plays/old/saves/0030/world');
+    assert.deepEqual(playFolder('plays/old'), [{ runs: ['training/Andy/20260131-180000-aaaa'], label: 'Then', nudges: [5], world: null }]);
+    const [player] = savedPlay('plays/old/saves/0030').players;
+    assert.deepEqual([player.name, player.label, path.normalize(player.bot)], ['Andy', 'Then', path.join('plays', 'old', 'saves', '0030', 'bot')]);
 }));
 
 test('two plays of one bot at once are refused, and one that was killed is not in the way', () => inCheckout(() => {
-    const first = new PlayFolder('plays/one', { name: 'Andy', edition: 'java' });
-    assert.throws(() => new PlayFolder('plays/two', { name: 'Andy', edition: 'java' }), /Andy is playing already, in one/);
-    assert.doesNotThrow(() => new PlayFolder('plays/three', { name: 'Bea', edition: 'java' }));
+    const first = new PlayFolder('plays/one', { edition: 'java' }, [{ name: 'Andy' }]);
+    assert.throws(() => new PlayFolder('plays/two', { edition: 'java' }, [{ name: 'Andy' }]), /Andy is playing already, in one/);
+    assert.doesNotThrow(() => new PlayFolder('plays/three', { edition: 'java' }, [{ name: 'Bea' }]));
     first.play.process.pid = 2 ** 22 + 1; // no process has this number
     first.write();
-    assert.doesNotThrow(() => new PlayFolder('plays/four', { name: 'Andy', edition: 'java' }));
+    assert.doesNotThrow(() => new PlayFolder('plays/four', { edition: 'java' }, [{ name: 'Andy' }]));
 }));
 
 test('a held Bedrock world says which files are its save, and how much of each', () => {

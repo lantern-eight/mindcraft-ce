@@ -27,7 +27,7 @@ function since(text) {
 }
 
 async function plays() {
-    if (folders.length) return await Promise.all(folders.map(async folder => { const { runs, ...extra } = playFolder(folder); return await readPlay(runs, extra); }));
+    if (folders.length) return await Promise.all(folders.flatMap(playFolder).map(({ runs, ...extra }) => readPlay(runs, extra)));
     const world = option('world') ?? null, root = option('root') ?? 'training';
     if (option('run')) return [await readPlay(option('run').split(','), { world })];
     const from = since(option('since')), known = botsUnder(root);

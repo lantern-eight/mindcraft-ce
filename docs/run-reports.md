@@ -134,6 +134,23 @@ is there to ask. When it has had no job for a minute it is told to go on. The sc
 **A hosted model is paid for, and a few hours add up.** The play ends once the bot has spent what `--usd=` says ($2 when not
 given).
 
+### Several Bots in One World
+
+Give a profile for each, with commas between them. Each profile names its bot:
+
+```sh
+node tests/live/long_play.js --profile=cora.json,bram.json,juno.json --minutes=240 --usd=6
+```
+
+They are told of each other and that what one builds or stores is for all of them, and the goal is a set of diamond armor
+each. `--usd=` is for all of them together, and the scorecard sets them side by side. A profile's
+[character](companions.md#who-the-bot-is) makes them different people.
+
+With [good-neighbor rules](good-neighbor.md) on, a bot leaves a chest shut on its own idea until someone says whose it is. For a
+crew that lives together, `protect_chests` can be turned off with `--settings=`.
+
+Give each bot models whose [training rules](training-traces.md) are alike: what one says is in the other's traces.
+
 ### What It Leaves
 
 Everything goes into a folder of the play's own under `server_data/plays/`, but for the traces, which are in `training/` as
@@ -142,9 +159,9 @@ always:
 | In the folder | What it is |
 |---|---|
 | `scorecard.md`, `scorecard.json` | The scorecard, with the game's own counts on Java |
-| `saves/0030/`, `saves/0060/`, … | The world (`world/`) and what the bot knew (`bot/`: its memory, notes and maps) every half hour |
-| `world/`, `bot/` | The same, at the end |
-| `play.json` | The play: its seed, goal and limits, its runs, saves and nudges, and why it ended |
+| `saves/0030/`, `saves/0060/`, … | The world (`world/`) and what each bot knew (`bots/<name>/`: its memory, notes and maps) every half hour |
+| `world/`, `bots/` | The same, at the end |
+| `play.json` | The play: its seed, limits and saves, each bot's goal, runs, nudges and cost, and why it ended |
 | `agent.log`, `server.log` | What the bot and the server printed |
 
 Ctrl-C ends a play early with all of that written, and so does a file named `stop` in its folder. To see its scorecard
@@ -155,7 +172,7 @@ npm run scorecard -- server_data/plays/<one> server_data/plays/<another>
 ```
 
 A bot begins a play knowing nothing. If your checkout has a bot of that name already, its folder is put away for as long
-as the play lasts and put back after it. After a play that was killed outright it is still in the play's folder, as `bot-before/`.
+as the play lasts and put back after it. After a play that was killed outright it is still in the play's folder, in `bots-before/`.
 
 ### Going Back to Before Something Broke
 
@@ -173,13 +190,14 @@ seconds later, so there a save is about fifteen seconds old.
 
 | Option | What it does |
 |---|---|
-| `--profile=<file>` | The bot's profile. With `--from=`, the one it had, when not given |
+| `--profile=<file>[,<file>]` | The bot's profile, or one for each bot. With `--from=`, those they had, when not given |
 | `--minutes=60` | How long it plays |
-| `--usd=2` | What it may spend. A request that comes back with no price counts as a cent, so give `--usd=none` for a model on your own computer |
+| `--usd=2` | What the play may spend. A request that comes back with no price counts as a cent, so give `--usd=none` for a model on your own computer |
 | `--edition=java\|bedrock`, `--seed=2026` | The game and the world. The same seed is the same land, so plays can be compared |
-| `--name=<bot>`, `--label=<text>` | The bot's name, if not the profile's, and what the scorecard calls the play |
+| `--name=<bot>`, `--label=<text>` | For one bot: its name, if not the profile's, and what the scorecard calls the play |
 | `--goal=<text>` | Another goal |
 | `--nudge-after=60` | After how many seconds with no job it is told to go on. `0` never does |
+| `--page=8391` | The port of the [MindServer page](mindserver-page.md), to watch the play on. Any free one, when not given |
 | `--save-every=30` | Minutes between saves. `0` keeps only the end. A save is the whole world, some tens of megabytes |
 | `--settings=<file>` | A JSON object laid over `settings.js` for this play |
 | `--rules=<file>` | [Training rules](training-traces.md) for its traces, asked before the ones in the settings |
