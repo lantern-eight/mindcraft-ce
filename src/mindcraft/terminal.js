@@ -7,6 +7,8 @@ import { io } from 'socket.io-client';
 
 export const COMMANDS = ['status', 'logs', 'start', 'stop'];
 const CONNECT_MS = 5000, ANSWER_MS = 15000;
+// With `port: -1` the bot's server is looked for as it starts, on 16,000 ports, before there is an answer.
+const START_MS = 60000;
 const LAST_PRINTED = 20; // rows of the bot's output that `logs` shows above what it did
 
 const time = at => new Date(at).toLocaleTimeString([], { hour12: false });
@@ -15,7 +17,8 @@ const argumentsText = args => Object.entries(args ?? {}).map(([name, value]) => 
 /** One line of a bot's live log as a row of text, and more rows for a text of several. */
 export function rowOf(line) {
     const who = { heard: `${line.from ?? 'system'}:`, ran: `${line.from} ran`, said: line.to ? `said to ${line.to}:` : 'said:', thought: `${line.by} thought:`, wake: 'Brain woken:',
-        mode: 'by itself:', job: `job ${line.status}:`, stop: 'stopped:', error: 'error:' }[line.type] ?? '';
+        mode: 'by itself:', job: `job ${line.status}:`, stop: 'stopped:', error: 'error:',
+        alarm: line.status === 'cleared' ? 'alarm over:' : 'alarm:' }[line.type] ?? '';
     const words = line.type === 'tool' ? `${line.name}(${argumentsText(line.args)}) ${line.status}${line.ms >= 100 ? ` in ${(line.ms / 1000).toFixed(1)} s` : ''}${line.text ? `: ${line.text}` : ''}`
         : [who, line.text].filter(Boolean).join(' ');
     return `${time(line.at)}  ${words.replaceAll('\n', '\n          ')}`;
@@ -36,7 +39,7 @@ async function connect({ url, token, open }) {
         throw new Error(`No MindServer answers at ${url}. Is Mindcraft running? Start it with "node main.js".`);
     }
     const ask = async (event, ...args) => {
-        const answer = await socket.timeout(ANSWER_MS).emitWithAck(event, ...args).catch(() => { throw new Error('The MindServer did not answer.'); });
+        const answer = await socket.timeout(event === 'start-agent' ? START_MS : ANSWER_MS).emitWithAck(event, ...args).catch(() => { throw new Error('The MindServer did not answer.'); });
         if (answer?.error) throw new Error(/Unauthorized/.test(answer.error) ? 'The MindServer wants its control token: set MINDCRAFT_CONTROL_TOKEN to the one it was started with.' : answer.error);
         return answer;
     };
@@ -76,6 +79,11 @@ export async function runCommand(command, { url, token = null, bot = null, follo
         const names = agents.map(({ name }) => name);
         const name = names.find(each => each === bot) ?? names.find(each => each.toLowerCase() === String(bot).toLowerCase());
         if (!name) throw new Error(`There is no bot named ${bot}. ${names.length ? `There ${names.length === 1 ? 'is' : 'are'} ${names.join(', ')}.` : 'There are none.'}`);
+        // The MindServer starts a bot that is running over again.
+        if (command === 'start' && agents.find(agent => agent.name === name).socket_connected) {
+            print(`${name} is running already.`);
+            return 0;
+        }
         if (command === 'start' || command === 'stop') {
             await server.ask(`${command}-agent`, name);
             print(command === 'start' ? `${name} is starting.` : `${name} is stopping.`);
@@ -106,7 +114,11 @@ async function logs({ socket, ask }, name, { follow, output, print, until }) {
     if (follow && !output) socket.on('bot-log', (from, line) => { if (from === name) live(line); });
 
     const so_far = await ask('get-bot-log', name);
-    if (output) print(so_far.output.trimEnd());
+    if (output) {
+        // Followed, a line that is still being written comes once it is whole.
+        const text = follow ? so_far.output.slice(0, so_far.output.lastIndexOf('\n') + 1) : so_far.output;
+        if (text || !follow) print(text.trimEnd());
+    }
     else {
         const last = so_far.output.trimEnd().split('\n').slice(-LAST_PRINTED).join('\n');
         if (last) print(`What its process printed last (all of it: bots/${name}/output.log):\n${last}\n`);
@@ -120,9 +132,12 @@ async function logs({ socket, ask }, name, { follow, output, print, until }) {
     if (!output) { await over; return 0; }
     for (let from = so_far.output_size, ended = false; !ended;) {
         ended = await Promise.race([over.then(() => true), new Promise(resolve => setTimeout(resolve, 1000, false))]);
-        const more = await ask('get-bot-log', name, { since: from });
-        if (more.output) print(more.output.trimEnd());
-        from = more.output_size;
+        // Each answer holds only so much of what was printed since.
+        for (let more; more?.output !== '';) {
+            more = await ask('get-bot-log', name, { since: from });
+            if (more.output) print(more.output.trimEnd());
+            from = more.output_size;
+        }
     }
     return 0;
 }

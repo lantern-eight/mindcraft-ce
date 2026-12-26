@@ -52,17 +52,28 @@ test('an order halts what the bot is at, and the Task\'s next call waits for the
     assert.match(system.queue.drain().map(item => item.message).join(), /Sam spoke to you.*go on/i);
 });
 
-test('a job the answer replaced lets go of its call without a word', async t => {
-    const { system, nextCall, say, answer, stop, pass } = setup(t);
+test('a job the answer replaced lets go of its call without a word, and the call is not made', async t => {
+    const { system, made, nextCall, say, answer, stop, pass } = setup(t);
     const turn = say('come here'), call = nextCall();
     await settle();
     system.setDirective({ id: 'come', objective: 'Come' });
     stop();
     await pass(300);
-    await call;
+    assert.equal((await call).status, 'cancelled');
     await answer();
     await turn;
     assert.deepEqual(system.queue.drain(), []);
+    assert.deepEqual(made, []);
+});
+
+test('a job that is stopped just as the answer comes makes no call either', async t => {
+    const { made, nextCall, say, answer, stop } = setup(t);
+    const turn = say('come here'), call = nextCall();
+    await settle();
+    stop();
+    await answer();
+    await turn; await call;
+    assert.deepEqual(made, []);
 });
 
 test('a job that is given while another order is being thought over does not begin before that is answered', async t => {

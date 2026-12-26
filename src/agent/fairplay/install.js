@@ -31,7 +31,7 @@ import { ask, defineModule, Refusal, runAlone } from '../framework/index.js';
 import { resolvePolicy } from './policy.js';
 import { makeChatGuard, guardChat } from './chat_guard.js';
 import { createPerception } from '../perception/perception.js';
-import { editionOf } from '../edition/index.js';
+import { watchOperatorLevel } from '../told_once/index.js';
 import { fairQueries, registerFairPlay, unregisterFairPlay, fairPlayOf } from './fair_queries.js';
 import { WORLD_QUERIES, worldQueries } from '../library/world_queries.js';
 import { checkFairWiring } from './wiring_check.js';
@@ -88,11 +88,10 @@ export function lockModes(ctx, policy, warn = console.warn) {
  * runs once per new reason; `onClear()` runs when things are back to normal.
  */
 export function watchPermissions(bot, { onViolation, onClear }) {
-    let opLevel = 0;
     let current = null;
     const check = () => {
         const reasons = [];
-        if (opLevel > 0) reasons.push(`the server made the bot an operator (level ${opLevel})`);
+        if (operator.level > 0) reasons.push(`the server made the bot an operator (level ${operator.level})`);
         const mode = bot.game?.gameMode;
         if (mode && mode !== 'survival') reasons.push(`the bot is in ${mode} mode, not survival`);
         const reason = reasons.join(' and ') || null;
@@ -100,17 +99,14 @@ export function watchPermissions(bot, { onViolation, onClear }) {
         if (!reason && current) onClear();
         current = reason;
     };
-    // How the server tells the bot its operator level depends on the edition of the game (src/agent/edition/).
-    const unwatchLevel = editionOf(bot.registry).onOperatorLevel(bot, level => {
-        opLevel = level;
-        check();
-    });
+    // The server gives the level once, which may have been before this was set up.
+    const operator = watchOperatorLevel(bot, () => check());
     bot.on?.('game', check);
     return {
         check,
         get violation() { return current; },
         /** Stops watching. */
-        stop() { unwatchLevel?.(); bot.off?.('game', check); },
+        stop() { operator.stop(); bot.off?.('game', check); },
     };
 }
 

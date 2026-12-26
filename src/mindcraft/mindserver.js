@@ -115,10 +115,16 @@ function defaultsFor(settings) {
     try { return profileDefaults(settings.base_profile ?? rootSettings.base_profile, settings.profile); } catch { return {}; }
 }
 
-let checking_setup = null; // the check that is running, which whoever asks meanwhile waits for
+// The check that is running, and the one after it, for whoever asks meanwhile: the settings may have changed since the
+// first began.
+let checking_setup = null, checking_next = null;
 /** What keeps each bot from playing as its settings say (setup_check.js), each problem with its bot as `agent`. */
 export function setupProblems() {
-    checking_setup ??= Promise.all(Object.entries(agent_connections).map(async ([agent, conn]) =>
+    if (checking_setup) {
+        checking_next ??= checking_setup.catch(() => {}).then(() => { checking_next = null; return setupProblems(); });
+        return checking_next;
+    }
+    checking_setup = Promise.all(Object.entries(agent_connections).map(async ([agent, conn]) =>
         (await check_setup(conn.in_use, { defaults: defaultsFor(conn.settings), inGame: conn.in_game })).map(problem => ({ agent, ...problem }))))
         .then(found => found.flat()).finally(() => { checking_setup = null; });
     return checking_setup;
@@ -1507,7 +1513,7 @@ export function createMindServer(host_public = false, port = 8080, options = {})
         });
 
         // the live log so far, with the end of what the bot's process has printed (its output.log), or with {since},
-        // how long that was before, what it has printed after that
+        // the `output_size` of the answer before, what it has printed after that, as much as one answer holds
         socket.on('get-bot-log', (agentName, options, callback) => {
             if (typeof options === 'function') [options, callback] = [{}, options];
             if (!requireControl(callback)) return;

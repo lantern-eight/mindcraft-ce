@@ -43,13 +43,17 @@ const counted = values => {
 /**
  * What a bot died of, in a word or two, from what the server said of it. A fall that a mob had a hand in is a fall.
  * @param {string|null} message - in either edition's words
+ * @param {string|null} [bot] - its name, which the message begins with and which may hold any word
  */
-export function causeOf(message) {
+export function causeOf(message, bot = null) {
+    const text = String(message ?? '');
     // A Bedrock server names a mob by its key: `%entity.zombie.name`.
-    const said = String(message ?? '').replace(/%entity\.(?:minecraft:)?([\w.]+?)(?:_v2)?\.name/g, (_, name) => name).toLowerCase();
+    const said = (bot && text.startsWith(bot) ? text.slice(bot.length) : text).replace(/%entity\.(?:minecraft:)?([\w.]+?)(?:_v2)?\.name/g, (_, name) => name).toLowerCase();
     if (!said) return 'not said';
-    const known = [[/fell |fall|hit the ground/, 'fall'], [/drown/, 'drowning'], [/lava/, 'lava'], [/flames|burn|fire/, 'fire'],
-        [/starved/, 'hunger'], [/suffocated|squashed|squished/, 'suffocation'], [/froze/, 'cold']].find(([words]) => words.test(said));
+    // Before whoever did it, whose name and weapon may hold any word too.
+    const what = said.split(/ (?:by|while|using) /)[0];
+    const known = [[/\bfell\b|\bfall\b|hit the ground/, 'fall'], [/drown/, 'drowning'], [/\blava\b/, 'lava'], [/\bflames\b|\bburn|\bfire\b/, 'fire'],
+        [/starved/, 'hunger'], [/suffocated|squashed|squished/, 'suffocation'], [/froze/, 'cold']].find(([words]) => words.test(what));
     if (known) return known[1];
     const by = /\bby (?:an? )?(.+?)(?: (?:using|with|while) .*)?$/.exec(said)?.[1];
     return by ? by.replaceAll('_', ' ').replace(/[.!]$/, '') : 'other';
@@ -87,7 +91,7 @@ export function scorecard(play, { minutes: most = null } = {}) {
         models: modelsOf(calls), startedAt: new Date(began).toISOString(), minutes: minute(last), starts: runs.length,
         ended: cut ? null : of('run_end').at(-1)?.reason ?? null,
         milestones: MILESTONES.map(({ name, has, in: place }) => ({ name, minute: reached(looks, has, place, minute) })),
-        deaths: deathsOf(events, minute), jobs: Object.fromEntries(OUTCOMES.map(outcome => [outcome, of('directive_end').filter(event => event.outcome === outcome).length])),
+        deaths: deathsOf(events, minute, manifest?.botName), jobs: Object.fromEntries(OUTCOMES.map(outcome => [outcome, of('directive_end').filter(event => event.outcome === outcome).length])),
         nudges: play.nudges ? play.nudges.filter(ts => within({ ts })).length : null,
         time: timeOf(samples), alarms: samples.length ? alarmsOf(of('alarm'), minute) : null,
         actions: actionsOf(of('tool_end')), requests: requestsOf(calls), travel: travelOf(looks),
@@ -110,12 +114,12 @@ function reached(looks, has, place, minute) {
     return found ? Math.max(0, minute(found.ts)) : null;
 }
 
-function deathsOf(events, minute) {
+function deathsOf(events, minute, bot) {
     const boxes = events.filter(event => event.type === 'black_box');
     const list = events.filter(event => event.type === 'death').map(({ ts, message, pos }) => {
         // The box was written once the bot was back, and says when it died.
         const box = boxes.find(({ diedAt }) => Math.abs(diedAt - ts) <= 5000);
-        return { minute: minute(ts), cause: causeOf(message), message, pos, lost: box?.lost ?? null, seconds: box?.seconds ?? null };
+        return { minute: minute(ts), cause: causeOf(message, bot), message, pos, lost: box?.lost ?? null, seconds: box?.seconds ?? null };
     });
     return { count: list.length, causes: counted(list.map(death => death.cause)), list };
 }

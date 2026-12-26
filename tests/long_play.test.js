@@ -63,6 +63,15 @@ test('a play begins with nothing from outside it, and the bot\'s own folder is b
     assert.deepEqual([play.ended, play.players[0].spentUsd, play.saves.map(({ minute, dir }) => [minute, dir])], ['the time was up', 0.25, [[30, path.join('saves', '0030')]]]);
 }));
 
+test('a play that broke before its bot had a folder leaves the bot\'s own where it is', () => inCheckout(() => {
+    put('bots/Andy/memory.json', 'from before');
+    const folder = new PlayFolder('plays/one', { edition: 'java' }, [{ name: 'Andy' }]);
+    folder.takeBack();
+    folder.end('it broke: no server');
+    assert.equal(readFileSync('bots/Andy/memory.json', 'utf8'), 'from before');
+    assert.ok(!existsSync('plays/one/bots'));
+}));
+
 test('a save that fails leaves nothing that looks like one', () => inCheckout(async () => {
     const folder = new PlayFolder('plays/one', { edition: 'java' }, [{ name: 'Andy' }]);
     await assert.rejects(folder.save(30, async dir => { await saveWorld('half')(dir); throw new Error('the disk is full'); }), /disk is full/);

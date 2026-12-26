@@ -48,9 +48,10 @@ function setup(ctx) {
     ctx.observe(MESSAGE, ({ args: [source] }) => { if (!isOwnPrompting(originOf(agent, source))) startOver(); });
     ctx.listen(system.events, 'directive', ({ current }) => { if (current) startOver(); });
     ctx.every(LOOK_EVERY_MS, () => {
-        if (!system.isFree() || system.brain.goals.active().length || !agent.isIdle()) { freeSince = null; return; }
+        if (!system.isFree() || system.brain.goals.active().length) { freeSince = null; return; }
         freeSince ??= Date.now();
-        if (Date.now() - freeSince < waitNow()) return;
+        // A fight or an item picked up in between takes none of the free time, and is only let finish.
+        if (Date.now() - freeSince < waitNow() || !agent.isIdle()) return;
         freeSince = null;
         passed++;
         system.wake('system', wishText(), { kind: 'wish' });

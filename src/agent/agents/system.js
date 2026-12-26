@@ -38,8 +38,8 @@ const TOLD_AGAIN=4;
 // listens (the training recorder): `directive` ({ previous, current, last }) whenever the directive being worked
 // on changes; `interrupt` ({ what }) when work is stopped from outside the Brain; `brain_tool` ({ call, result })
 // when a Brain tool's result goes back to the Brain; `goal` ({ op, name, target, verified, error }) from the
-// goals; and from the Task and here, `tool_end` ({ call, result, ms, ran }) when a tool's result goes into the
-// conversation (`ran`: the tool that ran, when it is another than the one called), `stalled` ({ kind, blocker }) when the
+// goals; and from the Task and here, `tool_end` ({ call, result, ms, ran, args }) when a tool's result goes into the
+// conversation (`ran` and `args`: the tool that ran and what it was given, when it is another than the one called), `stalled` ({ kind, blocker }) when the
 // Task ends work that got nowhere, with the last failure's words, and `reply_dropped` ({ role, reason }) when a model's
 // reply came back to work that was stopped or replaced meanwhile, and is not used.
 export class AgentSystem {
@@ -53,6 +53,7 @@ export class AgentSystem {
         this.held=false;
         this.goalSince=null;this.goalChecks=0; // since when a goal has had no job, and how often the Brain was asked about it
         this.limited=null; // work a usage limit cut short, for when it lifts: { directive, source }
+        this.resumed=null; // the action taken up again for what the last directive has going on (`goesOn`)
         this.missed=null; // an event the Brain could not be told, since its request failed: { source, message, at, times }
         this.failedJobs=new FailedJobs(agent,near);
         this.deaths=new Deaths(what=>{this.wakeAfterDeath(what).catch(error=>console.warn('After a death:',error.message));},{now});
@@ -323,11 +324,12 @@ export class AgentSystem {
         if(now) return now.steps?now.cut:null;
         return this.goingOn()?last.cut:null;
     }
-    /** What a short order has going on by itself (an endless follow), by its command's name, or null. */
-    goingOn() {return this.lastDirective?.goesOn&&this.agent.actions?.resume_func?this.lastDirective.goesOn:null;}
+    /** What a short order has going on by itself (an endless follow), by its command's name, or null. One a player typed since is not it. */
+    goingOn() {return this.lastDirective?.goesOn&&this.resumed&&this.agent.actions?.resume_func===this.resumed?this.lastDirective.goesOn:null;}
     /**
      * Has a few commands carried out in order, as a job with no Task model behind it, in place of any job under way.
-     * @param {{action: string, args: object}[]} steps - checked already
+     * @param {{action: string, args: object, beside?: boolean}[]} steps - checked already. `beside`: what goes on by itself
+     *   (an endless follow) goes on through it
      * @param {string} source - who asked
      * @param {object} [options]
      * @param {boolean} [options.staysWith] - whoever the bot follows, it goes on following afterwards
@@ -336,18 +338,26 @@ export class AgentSystem {
      */
     async startSteps(steps,source,{staysWith=false,interrupted=()=>false}={}) {
         const now=this.currentDirective,cut=now&&!now.steps?now.objective:this.cutByQuickOrder();
-        const goesOn=staysWith?this.goingOn():null;
-        if(this.activeTask) {this.task.cancelTask();await this.halt();await this.activeTask;this.queue.clear();}
+        const goesOn=staysWith?this.task.goesOn??this.goingOn():null;
+        if(this.activeTask) {
+            this.task.cancelTask();
+            // What goes on is taken up again once these steps are done.
+            await (goesOn?this.agent.actions?.stop():this.halt());
+            await this.activeTask;this.queue.clear();
+        }
         if(interrupted()) return {begun:false,cut};
         const objective=steps.map(({action,args})=>`${action}(${Object.values(args).join(', ')})`).join(', then ');
         const directive={id:randomUUID(),objective,briefing:'',constraints:'',source,startedAt:this.now(),steps,cut,goesOn};
         this.launch(directive,()=>this.task.performSteps(directive));
         return {begun:true,cut};
     }
-    /** What a short order had going on by itself has failed: the Brain is told why, with the job that waited for it. */
-    endedByItself(action,why) {
+    /**
+     * An action that is taken up again by itself has failed. When it is what a short order had going on, the Brain is told
+     * why, with the job that waited for it. `resumed`: what the bot was to take up again as that action began.
+     */
+    endedByItself(action,why,resumed) {
         const last=this.lastDirective;
-        if(last?.goesOn!==action||this.currentDirective||this.held) return;
+        if(last?.goesOn!==action||!resumed||resumed!==this.resumed||this.currentDirective||this.held) return;
         this.lastDirective={...last,goesOn:null,outcome:'blocked',result:{work_done:false,blocked:true,reason:why}};
         this.wake(last.source,`Task blocked: ${last.objective}: ${why}${last.cut?`\n${cutWords(last.cut)}`:''}`);
     }
@@ -355,13 +365,14 @@ export class AgentSystem {
     launch(directive,work) {
         const {source}=directive;
         // A follow the Brain began is over once it gives the bot something else to do.
-        if(this.lastDirective?.goesOn&&!directive.goesOn) this.agent.actions?.cancelResume?.();
+        if(this.goingOn()&&!directive.goesOn) this.agent.actions?.cancelResume?.();
         this.setDirective(directive);this.lastCheck=this.now();
         const generation=this.generation;
         this.task.source=source;
         const active=work().then(async result=>{
                 if(generation!==this.generation||this.task.cancelJob||this.currentDirective?.id!==directive.id) return;
-                this.lastDirective={...directive,outcome:result.work_done?'done':result.blocked?'blocked':'paused',result,goesOn:result.goesOn??directive.goesOn??null};
+                this.resumed=this.agent.actions?.resume_func??null;
+                this.lastDirective={...directive,outcome:result.work_done?'done':result.blocked?'blocked':'paused',result,goesOn:this.resumed?result.goesOn??directive.goesOn??null:null};
                 this.setDirective(null);this.brain.recordTaskOutcome(result);
                 if(this.agent.decisions?.enabled&&result.work_done) {
                     const goals=this.brain.goals.active().filter(g=>!g.target);
@@ -384,7 +395,7 @@ export class AgentSystem {
                 console.warn('Task failed:',error.stack||error);
                 if(overBudget(error)) {
                     // The job is no failure, and the Brain can't be asked either: it is told once the limit lifts.
-                    this.lastDirective={...directive,outcome:'paused',result:{chat_response:error.message}};this.setDirective(null);
+                    this.lastDirective={...directive,outcome:'paused',result:{chat_response:error.message,limited:true}};this.setDirective(null);
                     this.limited={directive,source};
                     await this.reportProblem(source,error);
                     return;
@@ -401,11 +412,12 @@ export class AgentSystem {
         this.activeTask=active;
     }
     // Asks the Brain what comes next. Events that come close together make one request: of each `kind` the latest
-    // is told, and different kinds are told together.
+    // is told, and different kinds are told together, as the news of whoever waits for an answer when only one of them is.
     wake(source,message,{kind='work'}={}) {
         if(!this.ready||!this.agent.prompter.use_brain) return;
         const kinds=this.pendingWake?.kinds??new Map();kinds.set(kind,message);
-        this.pendingWake={source,kinds,message:[...kinds.values()].join('\n')};
+        const before=this.pendingWake?.source;
+        this.pendingWake={source:source==='system'&&before?before:source,kinds,message:[...kinds.values()].join('\n')};
         if(this.wakeTimer) return;
         this.wakeTimer=setTimeout(()=>{this.wakeTimer=null;this.flushWake().catch(error=>console.warn('Brain wake:',error.message));},250);
         this.wakeTimer.unref?.();
@@ -520,7 +532,7 @@ export class AgentSystem {
     }
     fingerprint() {return JSON.stringify(this.agent.bot?.inventory?.items()?.map(i=>[i.name,i.count])||[]);}
     snapshot() {return {version:1,goals:this.brain.goals.toJSON(),notes:this.rp.playerNotes,locations:savedPlacesOf(this.agent)?.getJson?.(),
-        directive:this.currentDirective??this.limited?.directive??null,lastDirective:this.lastDirective,held:this.held,scope:this.scope()};}
+        directive:this.currentDirective??this.limited?.directive??null,lastDirective:this.lastDirective,cut:this.held?null:this.cutByQuickOrder(),held:this.held,scope:this.scope()};}
     scope() {return `${settings.host}:${settings.port}/${settings.world_id||this.agent.bot?.worldIdentity||'unknown'}/${this.agent.bot?.game?.dimension||'unknown'}`;}
     restore(state, turns = []) {
         if (state?.version === 1) this.saved = state;
@@ -538,9 +550,12 @@ export class AgentSystem {
             this.held=this.saved.held===true;
             this.rp.playerNotes=Object.assign(Object.create(null),this.saved.notes||{});
             if(this.saved.scope===this.scope()&&this.saved.locations) savedPlacesOf(this.agent)?.loadJson?.(this.saved.locations);
-            if(this.saved.scope===this.scope()&&this.saved.directive) {
-                this.lastDirective={...this.saved.directive,outcome:'paused'};
-                this.wake(this.saved.directive.source,`Restarted. Reassess this saved objective against fresh world state before resuming: ${this.saved.directive.objective}`);
+            // A follow that went on by itself is over with the process, and the job that waited behind it is not.
+            const {directive,lastDirective}=this.saved,cut=directive?.cut??this.saved.cut;
+            if(this.saved.scope===this.scope()&&(directive||cut)) {
+                if(directive) this.lastDirective={...directive,outcome:'paused'};
+                this.wake((directive??lastDirective)?.source??'system',[directive?`Restarted. Reassess this saved objective against fresh world state before resuming: ${directive.objective}`
+                    :`Restarted, which ended this: ${lastDirective?.objective}.`,...(cut?[cutWords(cut)]:[])].join('\n'));
             }
             this.saved=null;
         }

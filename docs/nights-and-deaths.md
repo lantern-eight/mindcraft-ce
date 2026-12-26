@@ -18,8 +18,8 @@ With `nights` on, a bot that is out in the open as the sun goes down has the nig
 1. **The Brain is told, once a night,** when it has a job or a goal to decide about: the nearest bed, the one it carries,
    its home, its blocks and food, the hostile mobs in view, and what it can do about it.
 2. **When it has decided nothing half a minute later,** and the bot is still in the open, the bot sees to it by itself:
-   it sleeps where it can (a bed near, the bed it comes back at within 48 blocks, a bed it carries), and otherwise
-   shuts itself in. A bot without a Brain, or with nothing to do, goes straight to this, and asks no model anything.
+   it sleeps where it can (a bed near, a bed it carries, or with none on it the bed it comes back at within 48 blocks), and
+   otherwise shuts itself in. A bot without a Brain, or with nothing to do, goes straight to this, and asks no model anything.
 
 It leaves a job a player asked for alone, finishes what it is at by itself (setting a torch), and doesn't dig itself in
 beside a player or by a lamp, unless it is in
@@ -62,10 +62,11 @@ its own for the lid, since stone dug by hand gives none.
 - **Not with a mob on it.** The bot runs from a hostile within eight blocks first, and says so when it can't get away
   from one. A pit it is driven off from is gone on with when it is back at it. While the last blocks go in, a fight waits,
   unless the bot is hit.
-- **A mob that drops in with it is fought** where they stand.
+- **A mob that drops in with it is fought** where they stand, with the walls left up.
 - **It is opened again:** in the morning, when something the bot can't see hurts it in there, when such a fight goes badly,
-  and before any walk the bot is sent on. The blocks it closes itself in with are its own to take down
-  ([good-neighbor.md](good-neighbor.md#the-bots-own-blocks)). Whatever stops it part way, it is not locked in.
+  and before any walk the bot is sent on. Of walls it takes down one whole side. The blocks it closes itself in with are its
+  own to take down ([good-neighbor.md](good-neighbor.md#the-bots-own-blocks)). Whatever stops it part way, it is not locked in.
+- **Opened before morning, it is not the end of the night.** The bot looks for safety again as soon as it can.
 - **A closed room will do.** Behind shut doors, with a lamp, the bot stays as it is.
 
 While it is shut in, a request to the Brain says so, with how long the night still lasts, so that it isn't sent out for

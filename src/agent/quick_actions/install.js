@@ -53,7 +53,7 @@ function quickAction(agent) {
         ends: true,
         async perform(_agent, { steps }, { source, interrupted }) {
             const checked = readSteps(steps, known);
-            const { begun, cut } = await agent.agentSystem.startSteps(checked, source, { interrupted, staysWith: checked.every(({ action }) => BESIDE.has(action)) });
+            const { begun, cut } = await agent.agentSystem.startSteps(checked, source, { interrupted, staysWith: checked.every(({ beside }) => beside) });
             if (!begun) return 'Stopped, so it was not begun.';
             return `Under way.${cut ? ` The job it stopped: ${cut}. You are asked about it once this is done.` : ''}`;
         },
@@ -62,13 +62,13 @@ function quickAction(agent) {
 
 /** Tells the Brain when what a short order had going on by itself (an endless follow) fails, at its start or later. */
 function watchWhatGoesOn(ctx) {
-    const running = new Map(); // action id -> its command
-    ctx.listen(ctx.bot, 'action_start', ({ action, id }) => { if (action?.startsWith('action:')) running.set(id, action.slice('action:'.length)); });
+    const running = new Map(); // action id -> its command, and what was to be taken up again as it began
+    ctx.listen(ctx.bot, 'action_start', ({ action, id }) => { if (action?.startsWith('action:')) running.set(id, { command: action.slice('action:'.length), resumed: ctx.agent.actions?.resume_func }); });
     ctx.listen(ctx.bot, 'action_complete', ({ id, result }) => {
-        const command = running.get(id);
+        const began = running.get(id);
         running.delete(id);
         // One that was interrupted takes itself up again.
-        if (command && result?.status === 'failed') ctx.agent.agentSystem.endedByItself(command, result.text);
+        if (began && result?.status === 'failed') ctx.agent.agentSystem.endedByItself(began.command, result.text, began.resumed);
     });
 }
 
@@ -90,6 +90,6 @@ function readSteps(steps, known) {
         try { validateArguments(tool, given); } catch (error) { throw new Error(`${action}: ${error.message}`, { cause: error }); }
         // In the command's own order, as it is read out: "givePlayer(Sam, bread, 2)".
         const inOrder = Object.keys(tool.function.parameters.properties).filter(key => key in given).map(key => [key, given[key]]);
-        return { action, args: Object.fromEntries(inOrder) };
+        return { action, args: Object.fromEntries(inOrder), beside: BESIDE.has(action) };
     });
 }

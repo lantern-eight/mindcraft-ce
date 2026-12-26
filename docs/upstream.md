@@ -20,7 +20,7 @@ it holds the fix and nothing else.
 | [#301](https://github.com/mindcraft-ce/mindcraft-ce/pull/301) | A mob the bot saw lying dead counts as killed, whichever way it looked a moment before and after |
 | [#302](https://github.com/mindcraft-ce/mindcraft-ce/pull/302) | A note of a death goes before the Brain's calls that are still open, not between a call and its result, which Anthropic's API refuses for good |
 | [#303](https://github.com/mindcraft-ce/mindcraft-ce/pull/303) | With `speak` on, a bot that has `only_chat_with` set speaks aloud too |
-| [#304](https://github.com/mindcraft-ce/mindcraft-ce/pull/304) | A retry of a tool made by `generateAugment` is told what was wrong with the try before |
+| [#304](https://github.com/mindcraft-ce/mindcraft-ce/pull/304) | A retry of a tool made by `generateAugment` is told what was wrong with the try before, and a request for code that took too long is tried again |
 | [#305](https://github.com/mindcraft-ce/mindcraft-ce/pull/305) | `generateAugment` says that its tool lasts until the bot restarts, not that it is saved |
 | [#306](https://github.com/mindcraft-ce/mindcraft-ce/pull/306) | A craft whose result has no room in the bag fails and says so, instead of throwing the result on the ground |
 | [#307](https://github.com/mindcraft-ce/mindcraft-ce/pull/307) | In Brain mode the bot is asked what to do next after a death |
@@ -35,6 +35,11 @@ it holds the fix and nothing else.
 | [#316](https://github.com/mindcraft-ce/mindcraft-ce/pull/316) | A profile's `params` are sent on OpenRouter |
 | [#319](https://github.com/mindcraft-ce/mindcraft-ce/pull/319) | A parameter left out of a native tool call is its default, so that "follow me" goes on after an interruption |
 | [#320](https://github.com/mindcraft-ce/mindcraft-ce/pull/320) | `"embedding": false` in a profile stays false in the page's create and settings dialogs |
+| [#321](https://github.com/mindcraft-ce/mindcraft-ce/pull/321) | A block is not placed in a spot the bot stands in the far side of, or is still dropping into |
+| [#322](https://github.com/mindcraft-ce/mindcraft-ce/pull/322) | A bot started at its usage limit uses its embedding model again once the limit lifts |
+| [#323](https://github.com/mindcraft-ce/mindcraft-ce/pull/323) | A goal set again under the name of a finished one can be completed |
+| [#324](https://github.com/mindcraft-ce/mindcraft-ce/pull/324) | The death of a player whose name begins with the bot's is not taken for the bot's own |
+| [#325](https://github.com/mindcraft-ce/mindcraft-ce/pull/325) | A busy bot at its usage limit goes on when another bot speaks to it |
 
 ## Libraries
 

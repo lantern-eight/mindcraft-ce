@@ -182,3 +182,16 @@ test('a walk that goes back and forth over the same ground, failing alike, is en
     }
     assert.ok(tries <= 3, `ended at try ${tries + 1}`);
 });
+
+test('a failure that was got over is not why work without progress ended', () => {
+    let items = [];
+    const agent = { bot: { inventory: { items: () => items }, entity: { position: {x: 0.5, y: 64, z: 0.5} } } };
+    const guard = new ToolStallGuard(agent, {stagnantWarn:2,stagnantStop:4});
+    guard.record(call('craftRecipe', {recipe_name: 'stick'}), { status: 'failed', text: 'You have no planks.' });
+    items = [{name: 'oak_planks', count: 4}];
+    guard.record(call('collectBlocks', {type: 'oak_log'}), ok('Collected.'));
+    let verdict;
+    for (let i = 0; i < 4; i++) verdict = guard.record(call('blockAt', {x: i, y: 64, z: 0}), ok(`block ${i}`));
+    assert.equal(verdict.stallKind, 'no_progress');
+    assert.equal(guard.lastFailure, null);
+});

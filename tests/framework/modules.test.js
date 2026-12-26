@@ -19,7 +19,7 @@ const ALL_OFF = { fair_play: 'off', world_memory: false, corridors: false, chest
     good_neighbor: { protect_builds: false, protect_players: false, protect_animals: false, protect_chests: false, close_gates: false }, explore: false, farming: false, stuck_recovery: false, tool_care: false, trips: false, situation: false, brain_lookups: false, goal_keeping: false, owner_notes: false, agent_mode: false, bag_changes: false, failure_log: false, run_log: false, live_log: false, nights: false, safety_back: false, death_recovery: false };
 
 test('the modules are listed in the order they are set up in', () => {
-    assert.deepEqual(MODULES.map(module => module.name), ['self_prompting', 'vision', 'tick_reflexes', 'world_memory', 'fair_play', 'routing',
+    assert.deepEqual(MODULES.map(module => module.name), ['told_once', 'self_prompting', 'vision', 'tick_reflexes', 'world_memory', 'fair_play', 'routing',
         'chest_sorting', 'threat_reflexes', 'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'owner_notes', 'goal_keeping', 'brain_lookups', 'situation', 'bag_changes', 'failure_log', 'short_tool_list', 'usage_budget', 'death_recovery', 'nights', 'safety_back', 'character', 'addressing', 'people', 'diary', 'wishes', 'quick_actions', 'page_controls', 'render_bot_view', 'run_log', 'live_log', 'training']);
     for (const module of MODULES) assert.ok(Object.isFrozen(module) && module.about, `${module.name} is a checked manifest that says what it does`);
 });
@@ -29,8 +29,8 @@ test('each of the fork\'s modules is off until its setting turns it on, and Mind
     const inOrder = names => names.sort((a, b) => MODULES.findIndex(m => m.name === a) - MODULES.findIndex(m => m.name === b));
     // Self-prompting and the tick reflexes are Mindcraft-CE's own, on as they always were. Routing is always set
     // up: it routes long walks over the map whenever the map is on. So is what speaks of the usage limits, since one can be
-    // set while the bot plays.
-    const always = ['self_prompting', 'tick_reflexes', 'routing', 'usage_budget', 'page_controls'];
+    // set while the bot plays, and what keeps the things the server says once.
+    const always = ['told_once', 'self_prompting', 'tick_reflexes', 'routing', 'usage_budget', 'page_controls'];
     assert.deepEqual(on(ALL_OFF), always);
     assert.deepEqual(on({}), always);
     for (const key of ['world_memory', 'chest_sorting', 'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'owner_notes', 'goal_keeping', 'addressing', 'brain_lookups', 'situation', 'quick_actions', 'bag_changes', 'failure_log', 'short_tool_list', 'run_log', 'live_log', 'death_recovery', 'nights', 'safety_back', 'render_bot_view'])
@@ -74,7 +74,7 @@ test('starting the modules gives the agent a kernel, found from the agent and it
     } }], { config: { ...ALL_OFF, world_id: 'home' } });
     assert.equal(kernelOf(agent), kernel);
     assert.equal(kernelOf(bot), kernel);
-    assert.deepEqual(kernel.modules.filter(module => module.on).map(module => module.name), ['self_prompting', 'tick_reflexes', 'routing', 'usage_budget', 'page_controls', 'watch']);
+    assert.deepEqual(kernel.modules.filter(module => module.on).map(module => module.name), ['told_once', 'self_prompting', 'tick_reflexes', 'routing', 'usage_budget', 'page_controls', 'watch']);
     bot.emit('inject_allowed');
     bot.emit('spawn');
     assert.deepEqual(seen, [['setup', 'andy'], 'plugins', 'world:home/overworld']);

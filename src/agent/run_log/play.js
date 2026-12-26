@@ -3,7 +3,7 @@
 //
 // A long run's calls are a hundred megabytes, nearly all of it the prompts. They are read a line at a time, and only
 // what a scorecard counts is kept.
-import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { closeSync, createReadStream, existsSync, fstatSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import path from 'node:path';
 import { listRuns } from '../training/read.js';
@@ -68,8 +68,22 @@ export function beganAt(dir) {
     return y ? Date.UTC(y, mo - 1, d, h, mi, s) : NaN;
 }
 
-/** A bot's runs that began at or after a time, or, with none given, its latest one. */
+// How much of the end of a run's events is read to find the last of them: enough for many.
+const TAIL_BYTES = 64_000;
+/** When the last thing written of a run happened, or null when nothing was. */
+function lastAt(dir) {
+    let file;
+    try { file = openSync(path.join(dir, 'events.jsonl'), 'r'); } catch { return null; }
+    try {
+        const { size } = fstatSync(file), tail = Buffer.alloc(Math.min(size, TAIL_BYTES));
+        readSync(file, tail, 0, tail.length, size - tail.length);
+        for (const line of tail.toString('utf8').split('\n').reverse()) try { return JSON.parse(line).ts; } catch { /* cut off, at either end */ }
+        return null;
+    } finally { closeSync(file); }
+}
+
+/** A bot's runs that went on after a time, whole, or, with none given, its latest one. */
 export function runsSince(root, bot, since = null) {
     const runs = listRuns(path.join(root, bot));
-    return since === null ? runs.slice(-1) : runs.filter(dir => beganAt(dir) >= since);
+    return since === null ? runs.slice(-1) : runs.filter(dir => beganAt(dir) >= since || lastAt(dir) > since);
 }

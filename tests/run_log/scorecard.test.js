@@ -121,6 +121,13 @@ test('what a bot died of is read from either edition\'s words', () => {
     };
     for (const [message, cause] of Object.entries(causes)) assert.equal(causeOf(message), cause, message);
     assert.equal(causeOf(null), 'not said');
+    // Neither a name nor a weapon is what it died of.
+    const named = {
+        'Firefly was slain by Zombie': 'zombie', 'Firefly burned to death': 'fire', 'Firefly fell from a high place': 'fall', 'Firefly was slain by Zombie using Fire Sword': 'zombie',
+        'Firefly was fireballed by Ghast': 'ghast', 'Firefly was slain by Fallen Knight': 'fallen knight', 'Firefly walked into fire while fighting Zombie': 'fire',
+        'Firefly was doomed to fall by Skeleton using Bow of Lava': 'fall', 'Firefly was squashed by a falling anvil': 'suffocation',
+    };
+    for (const [message, cause] of Object.entries(named)) assert.equal(causeOf(message, 'Firefly'), cause, message);
 });
 
 test('one play fills a page, and several stand side by side', async () => {
@@ -128,7 +135,7 @@ test('one play fills a page, and several stand side by side', async () => {
     const card = scorecard(play), page = asPage([card]);
     for (const line of ['# Scorecard: Bot', '| Played | 1 h 00, 2 starts |', '| First: Stone tools | 5 min |', '| First: Diamond | - |', '| Deaths | 1 (zombie 1) |', '| Time: Stuck | 17% |',
         '| Alarms | trapped 1, stalled 1 |', '| 10 min | trapped | 15 min | It has tried to get away. |', '| 40 min | stalled | to the end | Nothing. |', '| 1 | 8 min | zombie | 10, 60, -4 | stone_axe 1 |',
-        '| collectBlocks | 1 of 1 | No \\\\| way. |']) assert.ok(page.includes(line) || page.includes(line.replaceAll('\\\\', '\\')), `${line}\n\n${page}`);
+        '| collectBlocks | 1 of 1 | No \\| way. |']) assert.ok(page.includes(line), `${line}\n\n${page}`);
     assert.doesNotMatch(page, /Nudges|game's count/, 'what there is nothing of is left out');
     const both = asPage([card, { ...card, label: 'Other', game: { movedBlocks: 1234, mined: 5, minedMost: [['stone', 5]], crafted: 0, killed: 0, killedMost: [], slept: 1, advancements: [] } }]);
     assert.match(both, /\| {2}\| Bot \| Other \|/);
@@ -176,4 +183,8 @@ test('the command finds the bot that played last, a bot by name, and all runs si
     assert.match(print(...runsSince(root, 'Bot', at(0))), /\| {2}\| Bot \| Bot \|/, 'run folders by themselves stand side by side');
     assert.match(wrong.stderr, /No runs of Nobody .* There are runs of: Bot, Earlier/);
     assert.equal(runsSince(root, 'Bot', at(30)).length, 1);
+    assert.equal(runsSince(root, 'Bot', at(29)).length, 2, 'one that began before and was still going then');
+    assert.equal(runsSince(root, 'Bot', at(61)).length, 0);
+    writeRun(root, { bot: 'Quiet', events: [] });
+    assert.equal(runsSince(root, 'Quiet', at(1)).length, 0, 'one that wrote nothing');
 });

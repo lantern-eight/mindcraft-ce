@@ -5,9 +5,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { io } from 'socket.io-client';
 import { pageServer } from '../helpers/page_server.js';
 import { rowOf, runCommand } from '../../src/mindcraft/terminal.js';
 import { endOf } from '../../src/mindcraft/bot_logs.js';
+import { resolveScanOptions } from '../../src/mindcraft/mcserver.js';
 import { until } from '../helpers/brain_at_work.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
@@ -16,6 +18,14 @@ async function run(t, url, command, options = {}) {
     const rows = [];
     t.mock.method(console, 'error', text => rows.push(`!${text}`));
     return { code: await runCommand(command, { url, print: text => rows.push(...text.split('\n')), ...options }), rows };
+}
+
+/** Takes the server's only bot out, and waits until the MindServer has seen it go. */
+async function leave(server, bot) {
+    let connected = true;
+    (await server.page()).on('agents-status', ([status]) => { connected = status.socket_connected; });
+    bot.disconnect();
+    await until(() => !connected);
 }
 
 test('status says what each bot is doing', async t => {
@@ -36,12 +46,27 @@ test('start and stop go to the MindServer, by the bot\'s name in any case, and a
     const asked = [];
     const server = await pageServer(t, { agent_control: { getAgentProcess() {}, stopAgent: name => asked.push(['stop', name]),
         startAgent: async name => { asked.push(['start', name]); return asked.length > 2 ? { success: false, error: 'No such version.' } : { success: true }; } } });
-    await server.bot('Andy');
+    const andy = await server.bot('Andy');
+    assert.deepEqual(await run(t, server.url, 'start', { bot: 'Andy' }), { code: 0, rows: ['Andy is running already.'] });
     assert.deepEqual(await run(t, server.url, 'stop', { bot: 'andy' }), { code: 0, rows: ['Andy is stopping.'] });
+    await leave(server, andy);
     assert.deepEqual(await run(t, server.url, 'start', { bot: 'Andy' }), { code: 0, rows: ['Andy is starting.'] });
     assert.deepEqual(await run(t, server.url, 'start', { bot: 'Andy' }), { code: 1, rows: ['!No such version.'] });
     assert.deepEqual(await run(t, server.url, 'stop', { bot: 'Bo' }), { code: 1, rows: ['!There is no bot named Bo. There is Andy.'] });
     assert.deepEqual(asked, [['stop', 'Andy'], ['start', 'Andy'], ['start', 'Andy']]);
+});
+
+test('a start is waited for as long as a search of the LAN for its server takes', async t => {
+    const server = await pageServer(t), waits = [];
+    await leave(server, await server.bot('Andy'));
+    const open = (...args) => {
+        const socket = io(...args), timeout = socket.timeout.bind(socket);
+        socket.timeout = ms => { waits.push(ms); return timeout(ms); };
+        return socket;
+    };
+    assert.equal((await run(t, server.url, 'start', { bot: 'Andy', open })).rows[0], 'Andy is starting.');
+    const { startPort, endPort, concurrency } = resolveScanOptions();
+    assert.ok(waits.at(-1) > (endPort - startPort + 1) / concurrency * 100 * 1.5, `${waits.at(-1)} ms`);
 });
 
 test('logs shows the end of the output and what the bot did, and follows it, each call once it has its result', async t => {
@@ -75,6 +100,24 @@ test('logs shows the end of the output and what the bot did, and follows it, eac
     }
 });
 
+test('all that a bot prints is followed, however much comes at once', async t => {
+    const server = await pageServer(t), followed = [];
+    await server.bot('Andy');
+    mkdirSync(path.join(server.dir, 'Andy'), { recursive: true });
+    const file = path.join(server.dir, 'Andy', 'output.log');
+    writeFileSync(file, 'first\nhalf a ');
+    let end;
+    const following = runCommand('logs', { url: server.url, bot: 'Andy', follow: true, output: true, print: text => followed.push(...text.split('\n')), until: new Promise(resolve => { end = resolve; }) });
+    await until(() => followed.length);
+    assert.deepEqual(followed, ['first']);
+    const rows = Array.from({ length: 3000 }, (_, i) => `row ${i} of many`);
+    appendFileSync(file, `row\n${rows.join('\n')}\n`);
+    await until(() => followed.at(-1) === rows.at(-1), 5000);
+    end();
+    assert.equal(await following, 0);
+    assert.deepEqual(followed, ['first', 'half a row', ...rows]);
+});
+
 test('with nothing running, or without the token it wants, it says so', async t => {
     assert.match((await run(t, 'http://127.0.0.1:1', 'status')).rows[0], /^!No MindServer answers at .* Is Mindcraft running\?/);
     process.env.MINDCRAFT_CONTROL_TOKEN = 'a-token-for-the-test';
@@ -86,9 +129,18 @@ test('with nothing running, or without the token it wants, it says so', async t 
 
 test('a line of the log reads as a row, and what was added to a file since is read alone', () => {
     assert.match(rowOf({ at: 0, type: 'job', status: 'done', text: 'Get wood\nten logs' }), /^\d\d:\d\d:\d\d {2}job done: Get wood\n {10}ten logs$/);
+    assert.match(rowOf({ at: 0, type: 'alarm', status: 'raised', text: 'It is trapped.' }), / {2}alarm: It is trapped\.$/);
+    assert.match(rowOf({ at: 0, type: 'alarm', status: 'cleared', text: 'It got away.' }), / {2}alarm over: It got away\.$/);
     const file = path.join(tempDir('end-of-'), 'log');
     writeFileSync(file, 'one\ntwo\n');
     assert.deepEqual(endOf(file, 100, 4), { text: 'two\n', size: 8 });
     assert.deepEqual(endOf(file, 100, 90), { text: 'one\ntwo\n', size: 8 }, 'a file that was started over');
-    assert.deepEqual(endOf(file, 5, 0), { text: 'two\n', size: 8 }, 'more than fits: its end');
+    assert.deepEqual(endOf(file, 5), { text: 'two\n', size: 8 }, 'its end alone');
+    writeFileSync(file, 'one\ntwo\nthr');
+    assert.deepEqual(endOf(file, 5, 0), { text: 'one\n', size: 4 }, 'more than fits: the first of it, and where to go on');
+    assert.deepEqual(endOf(file, 100, 4), { text: 'two\n', size: 8 }, 'a line that is still being written waits for its end');
+    assert.deepEqual(endOf(file, 100, 8), { text: '', size: 8 });
+    assert.deepEqual(endOf(file, 100), { text: 'one\ntwo\nthr', size: 8 }, 'the end of it shows that line, and goes on from its start');
+    writeFileSync(file, 'ééééé');
+    assert.deepEqual(endOf(file, 5, 0), { text: 'éé', size: 4 }, 'a line longer than one read comes in pieces, of whole characters');
 });

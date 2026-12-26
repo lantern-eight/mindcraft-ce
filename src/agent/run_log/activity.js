@@ -32,7 +32,7 @@ export const WALKS = 0.8;
  * @param {boolean} [moment.onRoute] - whether it is following a route
  * @param {boolean} [moment.handsBusy] - whether it is digging or placing
  * @param {number} [moment.speed] - blocks a second, since the last look
- * @param {number} [moment.stillFor] - seconds since it last got anywhere, dug or placed something
+ * @param {number} [moment.stillFor] - seconds it has followed a route since it last got anywhere, dug or placed something
  * @param {boolean} [moment.asking] - whether a request to a model is out
  * @returns {string} one of ACTIVITIES
  */

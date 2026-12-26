@@ -64,10 +64,11 @@ test('a goal that waits for a player is left alone until they join, then the Bra
     assert.match(asked[0], /gift/);
     assert.match(asked[0], /Sam/);
     assert.equal(goals.active().length, 1);
+    assert.equal(goals.getGoal('gift').log[0].text, 'Waited for "player Sam": Sam is on the server.');
 });
 
 test('it can wait for something in the bag, for day or night, for some minutes, or to be asked', async t => {
-    const { bot, goals, asked, update, pass } = setup(t);
+    const { bot, system, goals, asked, update, pass } = setup(t);
     goals.addGoal('bread');
     await update({ name: 'bread', wait_for: 'item wheat 3' });
     bot.bag = [{ name: 'wheat', count: 2 }];
@@ -98,6 +99,11 @@ test('it can wait for something in the bag, for day or night, for some minutes, 
     await pass(8000);
     assert.equal(asked.length, 4);
     await assert.rejects(update({ name: 'bread', wait_for: 'the moon' }), /player <name>/);
+    await update({ name: 'bread', note: 'two loaves are enough' });
+    await system.apply(call('addGoal', { name: 'bread' }), 'Player');
+    const [bread] = goals.active();
+    assert.equal(bread.waiting_for, undefined);
+    assert.match(bread.log.at(-1).text, /two loaves/, 'the same goal, taken up again');
 });
 
 test('what never comes is given up on after an hour, and the Brain is told so', async t => {
@@ -146,6 +152,20 @@ test('steps, notes and waiting are there again after a restart', async t => {
     assert.equal(goal.check_list[0].completed, true);
     goals.restore([{ name: 'odd', status: 'waiting', log: 'x' }, { name: 'old', status: 'active' }]);
     assert.deepEqual(goals.listGoals().map(each => [each.status, each.log]), [['active', []], ['active', []]]);
+});
+
+test('a goal set again under the name of a finished one is the one that is meant', async t => {
+    const { goals, bot, update } = setup(t);
+    goals.addGoal('iron', 'the first time');
+    goals.complete('iron', bot);
+    goals.addGoal('iron', 'once more');
+    const [first, second] = goals.listGoals();
+    await update({ name: 'iron', steps: ['dig'], note: 'try the cave', wait_for: 'player Sam' });
+    assert.deepEqual([first.status, second.status, second.check_list.length, second.log.length], ['completed', 'waiting', 1, 1]);
+    assert.equal(goals.complete('iron', bot), second);
+    assert.equal(goals.active().length + goals.waiting().length, 0);
+    assert.equal(goals.getGoal('iron'), second, 'with none open, the latest');
+    assert.equal(goals.getGoal(first.id), first);
 });
 
 test('old finished goals are not read out for ever', t => {

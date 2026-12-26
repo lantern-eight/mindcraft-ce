@@ -24,10 +24,10 @@ export class Spending {
     }
 }
 
-/** Says when a bot has had nothing to do for long enough to be told to go on. */
+/** Says when a bot has had nothing to do for long enough to be told to go on, or has been away for long enough to be given up. */
 export class Idle {
     constructor(waitMs) { this.waitMs = waitMs; this.since = null; }
-    /** @param {boolean} busy - whether it has a job, or can't be told yet. @returns {boolean} whether to tell it now */
+    /** @param {boolean} busy - whether it has a job, or is there, or can't be told yet. @returns {boolean} whether to tell it now */
     look(busy, now) {
         if (busy || !this.waitMs) { this.since = null; return false; }
         this.since ??= now;
@@ -86,14 +86,16 @@ export class PlayFolder {
      * @param {Object<string, string|null>} [saved] - by a bot's name, a saved folder of its own
      */
     lend(saved = {}) {
+        this.lent = true;
         for (const [name, own, before] of this.folders('bots-before')) {
             if (existsSync(own)) this.move(own, before);
             if (saved[name]) cpSync(saved[name], own, { recursive: true });
         }
     }
 
-    /** Takes the bots' folders into the play, and puts back those that were there before. */
+    /** Takes the bots' folders into the play, and puts back those that were there before. A play that never lent one leaves what is there alone. */
     takeBack() {
+        if (!this.lent) return;
         for (const [, own, kept] of this.folders('bots')) if (existsSync(own)) this.move(own, kept);
         for (const [, own, before] of this.folders('bots-before')) if (existsSync(before)) this.move(before, own);
         rmSync(path.join(this.dir, 'bots-before'), { recursive: true, force: true });

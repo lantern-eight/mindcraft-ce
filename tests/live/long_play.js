@@ -28,6 +28,8 @@ const TOGETHER = others => `You share this world with ${others}, bots like you, 
 // The MindServer's own name for a message sent from its page.
 const ASKER = 'ADMIN';
 const MINUTE = 60_000;
+// A bot out of the game for this long is not coming back: its process is given five restarts, which take less.
+const GONE_MS = 10 * MINUTE;
 
 const option = (name, fallback = null) => process.argv.find(arg => arg.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const number = (name, fallback, least = 0) => {
@@ -90,17 +92,27 @@ try {
         training: { ...rootSettings.training, maxRunMb: 2000, ...given.training, capture: true, rules: [...rules, ...(given.training?.rules ?? rootSettings.training?.rules ?? [])] } } });
     await delay(5000);
     started = Date.now();
-    const bots = agents.map((agent, i) => ({ agent, player: play.players[i], spending: new Spending(), idle: new Idle(nudgeAfter * 1000), job: '', who: alone ? '' : `${names[i]}: ` }));
+    const bots = agents.map((agent, i) => ({ agent, player: play.players[i], spending: new Spending(), idle: new Idle(nudgeAfter * 1000), away: new Idle(GONE_MS), gone: false, job: '', who: alone ? '' : `${names[i]}: ` }));
     for (const { agent, player } of bots) if (player.goal) agent.tell(ASKER, player.goal);
 
     let printed = agents[0].log.length, savedAt = started, writtenAt = started;
     for (;;) {
         await delay(1000);
         const now = Date.now();
-        for (const { agent, player, spending } of bots) player.spentUsd = spending.count(agent.state?.agentSystem?.usage);
+        for (const each of bots) {
+            const { agent, player, spending, away, who } = each;
+            player.spentUsd = spending.count(agent.state?.agentSystem?.usage);
+            each.inGame = agent.status()?.in_game !== false;
+            if (each.inGame) each.gone = false;
+            if (away.look(each.inGame || each.gone, now)) {
+                each.gone = true;
+                say(`${who}left the game and did not come back`);
+            }
+        }
         if (stopping) why = stopping;
         else if (existsSync(path.join(folder.dir, 'stop'))) why = 'it was stopped (the file `stop`)';
         else if (!agents[0].running) why = 'the agent\'s process ended';
+        else if (bots.every(({ gone }) => gone)) why = `${alone ? 'the bot' : 'every bot'} left the game and did not come back`;
         else if (spent() >= usd) why = `it had spent $${usd}`;
         else if (now - started < minutes * MINUTE) why = null;
         else why = 'the time was up';
@@ -110,7 +122,7 @@ try {
             const { agent, player, idle, who } = each, system = agent.state?.agentSystem, objective = system?.directive?.objective ?? '';
             if (objective && objective !== each.job) say(`${who}job: ${objective.slice(0, 200)}`);
             each.job = objective;
-            if (idle.look(Boolean(objective) || !system, now)) {
+            if (idle.look(Boolean(objective) || !system || !each.inGame, now)) {
                 agent.tell(ASKER, NUDGE);
                 player.nudges.push(now);
                 say(`${who}nothing under way for a while: told to go on`);

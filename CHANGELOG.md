@@ -37,6 +37,109 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   opened for that was refused, which ended its process, and it was out of the world until it had been let back in. The
   inventory is now closed, so it doesn't stay open and keep the bot from eating either.
 
+## [3.10.1] - 2026-12-26
+
+Bug fixes. Most are in what came with 3.5.0 to 3.9.0: orders and goals, the scorecard, settings changed while a bot
+plays, and the page. Smelting loses nothing any more when something goes wrong at a furnace. Built on Mindcraft-CE's commit
+`3870f98f`, as 3.10.0 is.
+
+### Fixed
+
+- **A bot in its shelter at night keeps its walls up while it fights what got in.** The fight itself used to take a wall
+  down, and the bot then stood in the open hole until morning. One that has to open its shelter before morning now looks
+  for safety again at once and no longer takes the night for got through, takes down one whole side to get out by, and is
+  told that it is shut in and safe only while it is.
+- **Fair play still knows that the server made the bot an operator after its settings change.** Switched on or changed while
+  the bot played, it took the bot for no operator and let it act. Good-neighbor rules likewise still know which animals
+  are on a lead.
+- **What you let a bot do holds when its settings change.** A block or an animal you allowed it (`!allowBreak`, `!allowHunt`)
+  was forgotten when fair play, world memory or the good-neighbor rules were changed while it played, and with world
+  memory off so were the blocks it had placed itself.
+- **The map goes on filling in after a change of settings that was turned down.** It was left reading a memory that was no
+  longer in use.
+- **A bot that finds no way on no longer opens a block over its head that keeps water, lava or sand out,** or the roof of a
+  hut it can walk about in. It opens only a lid over a hole it is shut in.
+- **After a death the bot is no longer told of what killed someone else.** With `Andy2` on the server, what killed them could
+  count as what killed `Andy`.
+- **A bot that carries its bed no longer walks back at night to where that bed stood.** It puts it down where it is.
+- **A long play that can't start leaves your bot's memory alone.** With no server to play on, it moved the folder of the bot
+  of that name into the play, and the bot began again knowing nothing.
+- **A long play ends when its bot is gone for good.** After a bot's process had failed its five restarts, the play went on in
+  an empty world until its time was up, and counted nudges to nobody.
+- **The page says which key keeps a bot from starting.** A `code_model`, `vision_model` or Brain model that is switched off, and
+  the roster's `fallback_model` and `check_in_model`, need their keys too, but were left out of "still to set up". **Test**
+  tries them now as well.
+- **`node main.js start Andy` leaves a bot that is playing alone.** It started such a bot over again, and the bot dropped what it
+  was at.
+- **`node main.js start` no longer says that nothing answered while the bot starts.** With `port: -1` and a host that is slow to
+  refuse, the search for its server takes longer than the command waited.
+- **`node main.js logs` says which lines are alarms,** and which say that one is over.
+- **`node main.js logs --output -f` prints everything, line by line.** It skipped what a bot printed beyond 16,000 bytes in a
+  second, and could break a line or a letter in two.
+- **A problem you just fixed leaves the page's list at once.** When settings were changed while the page was still checking, the
+  list showed what that check had found, until you pressed **Check again**.
+- **A bot's own page keeps its sections open** when the bot goes and comes back, as when a session is loaded. Inventory and
+  History came back folded.
+- **The scorecard names the right cause of death** for a bot, a killer or a weapon with a word like "fire" or "fall" in its name.
+  Each death of a bot named Firefly was counted as fire.
+- **A `|` in what a tool said no longer breaks the scorecard's table** of what failed most.
+- **`npm run scorecard -- --since=5h` finds a bot that has been playing for longer than that.** It looked only at runs begun since,
+  and said there were none.
+- **Fewer seconds count as `stuck` that are not.** A walk begun after the bot had stood at a craft or a furnace for ten seconds
+  was taken for stuck until it had gone a block and a half.
+- **A death right before a run ends is no longer said to have taken nothing.** The scorecard says "not recorded" when the bot was
+  not back in time to see what it had left.
+- **A goal set again after it was done once can be worked on and finished.** Its steps, notes and waits went to the finished
+  goal of the same name, and so did completing it, so the new one stayed open and the bot was asked about it without end.
+- **The note a goal gets when its wait is over says what it waited for,** and not `Waited for "undefined"`.
+- **A goal set aside until someone asks for it can be taken up again.** The Brain had no way to, and setting it once more left
+  it waiting, so what a player asked for was never worked on.
+- **A helper told to come, or to stop, no longer does one more thing of its old job first.** The call it was about to make
+  waited while the Brain thought, and was then carried out though its job had been replaced or stopped.
+- **"Follow me and give me some bread" is one order, and the bot knows that it still follows you.** The step after the follow
+  made it forget, so the next job was cut into by the walk back to you, again and again. A follow with something after it
+  that takes the bot elsewhere, such as going to bed, ends there.
+- **Asking a bot that follows you for a second thing, before it has handed over the first, no longer ends the follow.** It
+  stopped without a word, and the job it had put aside was never brought up again.
+- **A follow you type yourself is not mistaken for one the bot began before.** The next short order then brought up a job that
+  had long been over.
+- **A restart no longer loses the job that waited behind a short order.** A bot told to follow you while it built something
+  knew nothing of the building when its process started again.
+- **What the bot answers you when a job is done is not lost because night falls in the same moment.** Events that come together
+  are told together, and took the last one's sender, so an answer that reached nobody was not noticed.
+- **With a `language` set, the bot no longer joins in on what players say to each other.** Every line of open chat came in
+  translated, was taken for a whisper to it, and so was never doubted.
+- **Of two bots that go by the same short name, one answers.** "Andy come here" had both `Andy_1` and `Andy_2` come. Now it is
+  the one you spoke with last, or else the nearest.
+- **A companion alone gets round to its own ideas.** Every fight and every item it picked up started its wait for free time
+  over, half an hour of it with nobody on the server.
+- **A bot started with its usage limit used up picks examples and skill docs by meaning again once the limit lifts.** The
+  refused request counted as a broken embedding model, and the bot went by shared words until its next start.
+- **A code request that takes too long is tried again,** and says so when it fails for good. It counted as stopped by someone,
+  so the bot gave no reason, or said that it was interrupted.
+- **A job that got nowhere is no longer blamed on a failure it had got over.** The Brain was told of the last tool that failed
+  at any time in the job, also one that had worked since.
+- **`npm run failures` counts each failure against what failed.** With `short_tool_list` on, everything run through
+  `useTool` counted as that tool. A job paused by a usage limit, a call you skipped or answered on the page, and work
+  that stalled with no failure behind it no longer count against a tool that had failed earlier.
+- **What killed the bot before is not told as what killed it now.** When the server's words came late, after the bot had been told of
+  the death, they were kept for its next one.
+- **The bot no longer gets in the way of its own crafting table or furnace.** It could pick the hole it had just dug as the spot while
+  it was dropping into it, or stand at the far side of the spot, and then gave up on what it was making.
+- **The bot knows the rest of what a furnace makes:** resin bricks, glazed terracotta, leaf litter, and a nugget from a piece of
+  iron, gold or copper gear. It said that none of those smelt.
+- **Logs on their way to charcoal are no longer burned as fuel** when there are more of them than go into the furnace at once.
+- **A full bag no longer throws what a furnace made on the ground.** The bot takes what fits, leaves the rest in the furnace, says
+  so, and comes back for it.
+- **A furnace out of view is no longer taken for gone, along with what is in it.** The bot walks over and looks. One too far to
+  walk to is said to be there, with how far, where the bot denied having anything smelting.
+- **Fuel already in a free furnace is used** when the bot carries none, and counts towards how much it can smelt.
+- **A bot stopped just as a furnace opens plays on.** The stop could end its process, or leave the furnace's window open.
+- **A furnace the bot placed that won't open, or that it was stopped at, is picked back up,** or the bot says where it stands.
+- **What the bot says it smelted is what came out of the furnace.** Food it ate meanwhile was missing from the count, and what
+  a hopper took was put down to having no more to smelt.
+- **On Bedrock the bot can smelt quartz ore and nether bricks,** which go by other names there: it said that they don't smelt.
+
 ## [3.10.0] - 2026-12-26
 
 A bot's settings are easier to find and quicker to change. They are in sections on the MindServer page, with a search, and
@@ -4786,7 +4889,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.1...HEAD
+[3.10.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.0...v3.10.1
 [3.10.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.9.0...v3.10.0
 [3.9.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.7.0...v3.8.0

@@ -14,7 +14,9 @@
 //   6. A change with a mistake in it: turned down with the reason, and nothing of it is taken up.
 //   7. The bot follows a player, endlessly: a change does not wait for that, and it follows on.
 //   8. A change that needs a restart, put off, then made: the bot joins the world a second time, and only then.
+import { once } from 'node:events';
 import { rmSync } from 'node:fs';
+import { connect } from 'node:net';
 import assert from 'node:assert/strict';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings, LIVE_VIEW } from '../helpers/live_view.js';
@@ -157,6 +159,11 @@ try {
     await scenario('the page of what the bot sees goes up and down with its setting', async () => {
         const port = agent.status().viewerPort;
         const answers = () => fetch(`http://127.0.0.1:${port}/`).then(response => response.ok, () => false);
+        // Some systems open the page beside a program that holds the port on 127.0.0.1 alone, and that one is who answers there.
+        const socket = connect(port, '127.0.0.1');
+        const held = await Promise.race([once(socket, 'connect').then(() => true, () => false), delay(2000).then(() => false)]);
+        socket.destroy();
+        if (held) return { view: 'its port was taken' };
         await taken({ render_bot_view: true });
         // Its port is the same for every agent that is the first of its MindServer, so another run on this computer may have it.
         const taken_by_another = () => /EADDRINUSE/.test(agent.status().viewer_error ?? '');

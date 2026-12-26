@@ -425,6 +425,9 @@ export default defineModule({
   whoever asked puts the settings back and asks again.
 - **What a module holds goes with it,** as when it is taken off at the end: so it saves what is worth keeping in what
   it gives `ctx.own`. The others are left alone, and so is a goal under way, since self-prompting names no settings.
+- **What a server says once is kept outside the modules it is for.** A module set up afresh hears only what comes after,
+  so the bot's operator level and the mobs on a lead are kept by `src/agent/told_once/`, which goes by no setting and
+  listens from the start. A watch asked of it begins with what was said before.
 - A module that names nothing is set up afresh only when its `enabled` answers otherwise.
 
 `tests/framework/live_modules.test.js` checks both: that a module names what it reads as it is set up, and that a

@@ -90,7 +90,8 @@ export const MOB_RULE = defineSlot({ name: 'mob_rule', about: 'Which players and
 export const CHEST_RULE = defineSlot({ name: 'chest_rule', about: 'Whether a chest is the bot\'s to take from or put into' });
 
 /**
- * Another way of smelting: `{ smeltItem(bot, itemName, num), clearFurnace(bot) }`.
+ * Another way of smelting: `{ smeltItem(bot, itemName, num), clearFurnace(bot) }`, each answering true or false as
+ * the skill does. Those two are all that is asked of an answer.
  *
  * Mindcraft's smeltItem stands at an open furnace until it is done, can wait for ever on one that never opens,
  * and afterwards digs up "the nearest furnace", which may not be the one it placed. Smelting answers with a way

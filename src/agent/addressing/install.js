@@ -39,7 +39,7 @@ function setup(ctx) {
         howNear: name => serverProxy.howNear(name),
     });
     let overheard = [];   // { speaker, text, at }, the latest last
-    let taken = null;     // the last line of open chat that was for the bot: { speaker, text }
+    const taken = new Map(); // speaker -> how many of their lines of open chat are for the bot and have yet to come in as messages
     let doubt = null;     // the last message, when it may be for someone else: { speaker, text, why, at }
     let before = Promise.resolve(); // the line that came in last: whom the next is for turns on it
 
@@ -49,8 +49,8 @@ function setup(ctx) {
             overheard = [...overheard, { speaker, text: text.slice(0, LINE_LENGTH), at: Date.now() }].slice(-OVERHEARD_KEPT);
             return false;
         }
-        taken = { speaker, text };
-        doubt = whom === 'maybe' ? { ...taken, why, at: Date.now() } : null;
+        taken.set(speaker, (taken.get(speaker) ?? 0) + 1);
+        doubt = whom === 'maybe' ? { speaker, text, why, at: Date.now() } : null;
         return true;
     }
     ctx.provide(OPEN_CHAT, (speaker, text) => {
@@ -60,9 +60,12 @@ function setup(ctx) {
     });
     ctx.provide(NEARNESS, speaker => (hears(speaker) ? listener.nearnessOf(speaker) : null));
 
-    // What comes in from a player without having been open chat was whispered, for the bot alone.
-    ctx.observe(MESSAGE, ({ args: [source, text] }) => {
-        if (originOf(agent, source) !== 'player' || (taken?.speaker === source && taken.text === text)) return;
+    // What comes in from a player without having been open chat was whispered, for the bot alone. The words don't tell:
+    // a message comes in translated.
+    ctx.observe(MESSAGE, ({ args: [source] }) => {
+        const open = taken.get(source) ?? 0;
+        if (open > 1) taken.set(source, open - 1); else taken.delete(source);
+        if (open || originOf(agent, source) !== 'player') return;
         listener.talkedWith(source);
         if (doubt?.speaker === source) doubt = null;
     });

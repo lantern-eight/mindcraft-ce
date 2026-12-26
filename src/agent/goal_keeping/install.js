@@ -41,13 +41,13 @@ function setup(ctx) {
 
 /** Takes a goal up again when what it waits for has come, or has not for too long. Answers the words for it, or null. */
 function resumed(goals, goal, bot) {
-    const wait = readWait(goal.waiting_for);
+    const waitingFor = goal.waiting_for, wait = readWait(waitingFor);
     const waited = Date.now() - goal.waiting_since;
     const come = wait?.met(bot, waited);
     if (!come && (wait?.patient || waited < LONGEST_WAIT_MS)) return null;
-    const news = come ? wait.news : `"${goal.waiting_for}" did not come within an hour`;
+    const news = come ? wait.news : `"${waitingFor}" did not come within an hour`;
     goals.resume(goal.id);
-    goals.addNote(goal.id, `Waited for "${goal.waiting_for}": ${news}.`);
+    goals.addNote(goal.id, `Waited for "${waitingFor}": ${news}.`);
     return `The goal "${goal.name}" was waiting, and ${news}. Go on with it, or say what else it waits for.`;
 }
 
@@ -59,7 +59,7 @@ const updateGoalTool = goals => ({
         steps: { type: 'array', items: { type: 'string' }, description: 'The whole plan, in order. Steps already done stay done.' },
         done: { type: 'array', items: { type: 'string' }, description: 'Steps that are finished, in the plan\'s own words.' },
         note: { type: 'string', description: 'One thing to remember for this goal: what failed and why, or where something is.' },
-        wait_for: { type: 'string', description: `Set the goal aside until this comes: ${FORMS}. You are told when it does.` },
+        wait_for: { type: 'string', description: `Set the goal aside until this comes: ${FORMS}. You are told when it does, but for "asked": when a player asks for it, take the goal up again with addGoal and the same name.` },
     },
     required: ['name'],
     perform(_agent, { name, steps, done = [], note, wait_for: waitFor }) {
