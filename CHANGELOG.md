@@ -90,6 +90,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   that stalled with no failure behind it no longer count against a tool that had failed earlier.
 - **What killed the bot before is not told as what killed it now.** When the server's words came late, after the bot had been told of
   the death, they were kept for its next one.
+- **A crafting table or furnace goes down beside a hole the bot has just dug.** The bot could pick the hole as the spot while it was
+  dropping into it, was then in the way of its own table, and gave up on what it was making.
+
 ## [3.10.0] - 2026-12-26
 
 A bot's settings are easier to find and quicker to change. They are in sections on the MindServer page, with a search, and
