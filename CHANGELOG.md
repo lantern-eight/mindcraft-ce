@@ -71,6 +71,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   had long been over.
 - **A restart no longer loses the job that waited behind a short order.** A bot told to follow you while it built something
   knew nothing of the building when its process started again.
+- **What the bot answers you when a job is done is not lost because night falls in the same moment.** Events that come together
+  are told together, and took the last one's sender, so an answer that reached nobody was not noticed.
 
 ## [3.9.0] - 2026-12-26
 

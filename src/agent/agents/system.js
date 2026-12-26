@@ -412,11 +412,12 @@ export class AgentSystem {
         this.activeTask=active;
     }
     // Asks the Brain what comes next. Events that come close together make one request: of each `kind` the latest
-    // is told, and different kinds are told together.
+    // is told, and different kinds are told together, as the news of whoever waits for an answer when only one of them is.
     wake(source,message,{kind='work'}={}) {
         if(!this.ready||!this.agent.prompter.use_brain) return;
         const kinds=this.pendingWake?.kinds??new Map();kinds.set(kind,message);
-        this.pendingWake={source,kinds,message:[...kinds.values()].join('\n')};
+        const before=this.pendingWake?.source;
+        this.pendingWake={source:source==='system'&&before?before:source,kinds,message:[...kinds.values()].join('\n')};
         if(this.wakeTimer) return;
         this.wakeTimer=setTimeout(()=>{this.wakeTimer=null;this.flushWake().catch(error=>console.warn('Brain wake:',error.message));},250);
         this.wakeTimer.unref?.();

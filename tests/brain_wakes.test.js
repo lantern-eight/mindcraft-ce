@@ -319,6 +319,18 @@ test('a job a death ended is told as that, not as stopped', async t => {
     }
 });
 
+test('news of a player\'s job stays theirs when an event of the bot\'s own comes with it, so an answer that went nowhere is told', async t => {
+    for (const order of [['Sam', 'system'], ['system', 'Sam']]) {
+        t.mock.timers.reset();
+        const { system, turns, asked, pass } = setup(t, { brain: [['The bridge is done, Sam.', [call('wait')]]] });
+        for (const source of order) system.wake(source, source === 'Sam' ? 'Task done: the bridge' : 'Night is falling.', { kind: source });
+        await pass(2);
+        assert.match(asked[0], /the bridge[^]*Night|Night[^]*the bridge/);
+        const results = [...turns, ...system.brain.message_history].map(turn => turn.content).join('\n');
+        assert.match(results, /what you wrote was not sent to the player/, order.join());
+    }
+});
+
 test('a note that comes while the Brain\'s calls are carried out never parts a call from its result', async t => {
     const { agent, system, turns, settle } = setup(t, { brain: [['', [call('stopTask'), call('wait')]]] });
     let halted;
