@@ -136,9 +136,11 @@ node main.js status              # each bot and what it is doing
 node main.js logs Andy           # the end of its output.log, and its activity
 node main.js logs Andy -f        # and on, as it happens, until Ctrl-C
 node main.js logs Andy --output  # only output.log; with -f as it grows
-node main.js start Andy
+node main.js start Andy          # leaves a bot that is running as it is
 node main.js stop Andy
 ```
+
+`logs` marks the [alarms](run-reports.md) among what the bot did, and says when one is over.
 
 These ask the Mindcraft that is running, and start none of their own: `node main.js` alone does that. They use
 `mindserver_port` from `settings.js`, and `MINDCRAFT_CONTROL_TOKEN` when Mindcraft was started with one. They end with

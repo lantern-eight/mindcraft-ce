@@ -198,7 +198,7 @@ One line per thing that happened: `{seq, ts, type, …}`. `seq` counts from 1.
 | `memory_saved` | `hash` | The memory summary was rewritten; `hash` is a blob of the new one |
 | `interrupt` | `by`, `what` | Work was stopped from outside the Brain: by a player's message (their name), by a tool the model called that ends its work (`model`: `stfu`, `restart`; its `stop` only halts the bot, so it interrupts nothing), or by the game (`system`) |
 | `sample` | `pos`, `dim`, `biome`, `health`, `food`, `bag`, `activity`, `action`, `asking`, `job`, `usd`, `time`, … | How the bot stands, every ten seconds. `time` is what the time since the last one went on, in milliseconds for each activity ([run reports](run-reports.md)) |
-| `black_box` | `diedAt`, `pos`, `dim`, `lost`, `seconds` | The half minute before a death, second by second, and what the bot lost. Written a second after the respawn |
+| `black_box` | `diedAt`, `pos`, `dim`, `lost`, `seconds` | The half minute before a death, second by second, and what the bot lost. Written a second after the respawn. `lost` is null when the run ended before the bot was back, with its bag as it was |
 | `alarm` | `kind`, `state`, `text`, `since` | `kind` is `trapped`, `death_loop`, `locked_out` or `stalled`; `state` is `raised` or `cleared`; `since` is when the trouble began |
 
 The last three are the run log's (`run_log`, on by default).

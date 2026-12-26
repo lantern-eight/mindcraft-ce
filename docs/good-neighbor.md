@@ -74,7 +74,7 @@ may then break those blocks, whatever protects them, a protected area included. 
   down something it built for them: it lets go only of the blocks the bot built for that player, and everything
   else in the box (another player's blocks, the bot's own builds, natural ground) stays as the other rules say.
   It needs world memory, which keeps whom each block was built for; without it, the bot turns a big box down.
-- **Ten minutes.** A grant not used by then lapses.
+- **Ten minutes.** A grant not used by then lapses. It holds when the bot's settings change meanwhile, and not over a restart.
 - **Each player's own.** Two players granting the same block each hold their own grant; neither takes the
   other's place. A player holds at most 256 blocks of small boxes and 4 big boxes at once; past that, their
   oldest grants lapse first.
@@ -218,7 +218,7 @@ young ones I still leave alone.") and may then take that many. Leave is narrow, 
   got is said back rather than taken.
 - **Only what the fence protects.** An animal with a name tag, a tamed one, one on a lead and a young one stay
   as they are, and so does every player.
-- **Ten minutes.** Leave not used by then lapses.
+- **Ten minutes.** Leave not used by then lapses. It holds through a change of settings too.
 - **From a player only.** It is read from the player's own chat message, before any model sees it, and is not
   a command the model has.
 
