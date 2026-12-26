@@ -7,7 +7,7 @@
 //   bot is sent each setting as ever and knows nothing of sections.
 // - `parent`: it is a setting itself, one the rest of the section does nothing without. While it is off the rest is put
 //   away, and only a search or the filter shows it.
-/* global esc, byId, settingsSpec, readForm, originalSettings, createProfile */
+/* global esc, byId, settingsSpec, settingValue, readForm, originalSettings, createProfile */
 
 // Every setting with a field in the forms is in one section, and in one alone (tests/page/page_settings_sections.test.js).
 // A setting that comes with a merge and is not listed yet is shown under Other.
@@ -73,10 +73,12 @@ const PROFILE_DECIDES = ['fair_play', 'use_function_calling', 'use_brain_agent',
 
 // ---- what holds, worked out from the values in a form ----
 
-/** The value a setting comes to: its profile's where that decides, or the form's. */
-function settingInForce(values, profile, key) {
-    return (PROFILE_DECIDES.includes(key) ? profile?.[key] : null) ?? values[key];
+/** What a profile makes of a setting where that decides, as the form would show it, or null when it says nothing of it. */
+function profileSays(profile, key) {
+    return PROFILE_DECIDES.includes(key) && (profile?.[key] ?? null) !== null ? settingValue(profile, key) : null;
 }
+/** The value a setting comes to: its profile's where that decides, or the form's. */
+const settingInForce = (values, profile, key) => profileSays(profile, key) ?? values[key];
 /** Whether a section with a parent is in use. One without always is. */
 function sectionInUse(section, values, profile) {
     return !section.parent || settingInForce(values, profile, section.parent) === section.value;
@@ -99,7 +101,9 @@ function settingChanged(values, key) {
  * has nothing to say.
  */
 function settingIdle(values, profile, key, section = null) {
-    if (settingsSpec[key].type === 'boolean' ? values[key] !== true : !settingChanged(values, key)) return '';
+    const own = profileSays(profile, key);
+    const held = own === null ? values : { ...values, [key]: own };
+    if (settingsSpec[key].type === 'boolean' ? held[key] !== true : !settingChanged(held, key)) return '';
     const needs = [...(section?.parent ? [{ key: section.parent, is: section.value }] : []), ...(SETTING_NEEDS[key] ?? [])];
     const missing = needs.find(need => {
         const value = settingInForce(values, profile, need.key);
@@ -295,9 +299,9 @@ function drawSections(prefix) {
         el.hidden = filtered && !rows_shown && !parent_shown;
         if (!el.hidden) shown++;
         // what the user has to know of the switch in the head is said with the section shut too
-        const own = section.parent ? PROFILE_DECIDES.includes(section.parent) && profile?.[section.parent] : null;
+        const own = section.parent ? profileSays(profile, section.parent) : null;
         const warnings = [settingsSpec[section.parent] ? settingIdle(values, profile, section.parent) : '',
-            own === null || own === undefined || own === values[section.parent] ? '' : `Its profile sets ${section.parent} to ${own}, which counts over this`];
+            own === null || own === values[section.parent] ? '' : `Its profile sets ${section.parent} to ${own === '' ? 'neither' : own}, which counts over this`];
         drawNote(el.querySelector('.section-note.warn'), warnings.filter(Boolean).join('. '));
         drawNote(el.querySelector('.section-note.rest'), filtered || in_use ? ''
             : `${rows.length} settings, for when ${section.parent} is ${section.value === true ? 'on' : section.value}.`);

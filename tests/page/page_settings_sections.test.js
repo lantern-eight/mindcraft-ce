@@ -18,6 +18,7 @@ function sections({ stored = {}, blocked = false, ...page } = {}) {
         setItem(key, value) { if (blocked) throw new Error('blocked'); stored[key] = value; },
     };
     const scope = { settingsSpec: spec, localStorage, byId: () => null, readForm: () => ({}), originalSettings: null, createProfile: {}, ...page };
+    pageFunctions(pageText('index.html'), ['settingValue'], scope);
     const made = new Function(...Object.keys(scope), `${pageText('settings_sections.js')}\nreturn { ${NAMES.join(', ')} };`)(...Object.values(scope));
     return { ...made, stored, section: id => made.SETTING_SECTIONS.find(section => section.id === id) };
 }
@@ -81,6 +82,7 @@ test('where the profile decides, its value is the one that counts', () => {
     assert.equal(sectionInUse(section('brain'), values, { use_brain_agent: true }), true);
     assert.equal(sectionInUse(section('companion'), values, { agent_mode: 'helper' }), false);
     assert.equal(settingIdle(values, { use_brain_agent: true }, 'goal_keeping', section('brain')), '');
+    assert.match(settingIdle({ ...values, use_function_calling: false }, { use_brain_agent: true }, 'use_brain_agent'), /can't start/, 'also where it is the profile that turns it on');
     // chest sorting goes by the setting alone, whatever a profile says
     assert.equal(settingIdle({ ...values, chest_sorting: false }, { chest_sorting: true }, 'store_and_fetch', section('work')), 'Does nothing while chest_sorting is off');
 });
@@ -218,16 +220,17 @@ test('the search finds a setting by any words of its name or what it is, however
 });
 
 /** A form with these settings drawn in it, whose rows say whether they are shown. */
-function drawnForm(id, given) {
+function drawnForm(id, given, profile = {}) {
     const values = { ...defaults(), ...given };
     const node = (key = '') => { const inside = {}; return { hidden: false, textContent: key, title: '', classList: { toggle() {} }, append() {}, setAttribute() {},
         querySelector: what => inside[what] ??= node(key) }; };
-    const made = sections({ byId: () => null, readForm: () => ({ ...values }), document: { createElement: () => node() } });
+    const made = sections({ byId: () => null, readForm: () => ({ ...values }), document: { createElement: () => node() }, originalSettings: { profile } });
     const section = made.section(id), el = node();
     const rows = section.keys.map(key => ({ key, row: node(key) }));
     const shown = () => rows.filter(({ row }) => !row.hidden).map(({ key }) => key);
     const page = Object.assign(made.SECTION_FORMS['agent-'], { search: { value: '' }, only: { checked: false }, drawn: [{ section, el, rows }] });
-    return { shown, el, set(key, value) { values[key] = value; made.onSectionField('agent-', { id: `agent-${key}` }); },
+    made.drawSections('agent-');
+    return { shown, el, warning: () => el.querySelector('.section-note.warn').textContent, set(key, value) { values[key] = value; made.onSectionField('agent-', { id: `agent-${key}` }); },
         only(on) { page.only.checked = on; made.onSectionField('agent-', page.only); }, search(text) { page.search.value = text; made.onSectionField('agent-', page.search); } };
 }
 
@@ -256,6 +259,14 @@ test('a section whose head holds the setting stays too', () => {
     assert.equal(page.el.hidden, false);
     page.only(true);
     assert.equal(page.el.hidden, true);
+});
+
+test('a section says when the profile sets what is in its head to something else', () => {
+    const warning = (agent_mode, own) => drawnForm('companion', { agent_mode }, { agent_mode: own }).warning();
+    assert.equal(warning('companion', 'helper'), 'Its profile sets agent_mode to helper, which counts over this');
+    assert.equal(warning('companion', false), 'Its profile sets agent_mode to neither, which counts over this');
+    for (const own of [false, '', null, undefined]) assert.equal(warning('', own), '', String(own));
+    assert.match(drawnForm('brain', { use_function_calling: false }, { use_brain_agent: true }).warning(), /can't start.*Its profile sets use_brain_agent to true/);
 });
 
 test('buildForm hands each form it has filled over to its sections', () => {
