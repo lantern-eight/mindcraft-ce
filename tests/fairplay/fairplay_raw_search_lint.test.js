@@ -125,6 +125,11 @@ const ALLOWED = [
         line: 'for (const entity of perception.entities()) {',
         why: 'Asks perception, which gives only the animals the bot can perceive. It is the fair list, not the raw entity table.',
     },
+    {
+        file: 'src/agent/run_log/state.js',
+        line: 'return Object.values(bot.entities ?? {})',
+        why: "The black box lists the mobs near a bot that died, for the person who runs it, and marks those the bot didn't know of. It goes into the run's trace alone: no model is given it and nothing the bot does reads it.",
+    },
 ];
 
 function* sourceFiles(dir) {

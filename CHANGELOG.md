@@ -9,6 +9,35 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.9.0] - 2026-12-26
+
+You can leave a bot playing for hours and see afterwards what happened. It writes down how the run goes, what the time went
+on and the half minute before each death, says when it is in trouble, and a scorecard puts it all on one page. Long
+plays save the world as they go, so you can start again from just before something broke. Built on Mindcraft-CE's commit
+`3870f98f`, as 3.8.0 is.
+
+### Added
+
+- **You can see what happened in a run you didn't watch.** Its trace now says every ten seconds how the bot stands and what
+  the time went on: working, walking, thinking, hiding, in danger, stuck or idle. Each death has a black box: the half
+  minute before it, second by second, with what was near and whether the bot knew of it, and what it lost. And an alarm in
+  the console and on the page says when a bot is trapped, keeps dying, can't reach its models or has stopped doing
+  anything ([docs/run-reports.md](docs/run-reports.md)). `run_log: false` turns it off.
+- **A run on one page.** `npm run scorecard` says how far a bot got and when (stone tools, a bed, iron, diamonds), what it
+  died of, how its jobs ended, what failed most, what it cost and where its time went. It works on runs you already
+  have, sets several bots side by side, and `--death=2` tells a death second by second
+  ([docs/run-reports.md](docs/run-reports.md#the-scorecard)).
+- **Leave a bot alone for hours, and go back to any half hour of it.** `node tests/live/long_play.js` plays a bot in a
+  survival world of its own, on either edition, up to a time and a sum of money. It saves the world and what the bot knows
+  every half hour, and any save can be played on from, with the bot where it was and what it carried: so what broke can be
+  tried again with a fix ([docs/run-reports.md](docs/run-reports.md#a-long-play)).
+
+### Fixed
+
+- **A Bedrock bot keeps its things when it joins again.** To a server in offline mode each connection was a new player, so a
+  bot that restarted or lost its connection came back with an empty bag at the world's spawn. It is now the same player
+  each time.
+
 ## [3.8.0] - 2026-12-26
 
 A bot can be somebody. By default it is now a companion: it talks in its own voice, knows when it is spoken to, remembers
@@ -4711,7 +4740,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.8.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.9.0...HEAD
+[3.9.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.7.0...v3.8.0
 [3.7.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.5.0...v3.6.0

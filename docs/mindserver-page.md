@@ -80,6 +80,9 @@ after the bot has stopped. They go when Mindcraft is closed. API keys never show
 
 Under the lines is the end of the bot's `output.log`, everything its process has printed (`bots/<name>/output.log`).
 
+A red **alarm** line says that the bot is trapped, keeps dying, can't reach its models or has stopped doing anything
+([run reports](run-reports.md#alarms)).
+
 ### Looking at each tool call before it is made
 
 **Ask me before each tool call**, at the top of the section, makes the bot's models wait for you. Each call then shows

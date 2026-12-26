@@ -30,7 +30,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
  * @returns {Promise<object>} `name`; `log`, all the two processes have printed (the script's own output
  *   carries it too, each line marked `[agent]`); `heard`, what the agent has said, each trimmed; `state`, the
  *   agent's last state from the MindServer (null before the first); `onState(fn)`, called with each state as
- *   it arrives; `tell(from, message)`, which says something to the agent as that player; `ask(event, ...args)`, a
+ *   it arrives; `running`, whether the MindServer's process is; `tell(from, message)`, which says something to the agent as that player; `ask(event, ...args)`, a
  *   question of the page's about it; `status()`, what the MindServer tells its page of it; `stop()`
  */
 export async function startAgent({ profile, ...options }) {
@@ -76,6 +76,7 @@ export async function startAgents({ profiles, settings, dir, spawnMs = 60000 }) 
     const agents = profiles.map(({ name }) => ({
         name,
         get log() { return log; },
+        get running() { return !exited; },
         heard: [],
         state: null,
         onState(fn) { watchers.get(name).push(fn); },

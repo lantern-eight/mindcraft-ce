@@ -112,6 +112,9 @@ libraries are released with Bedrock support yet; `package.json` pins this fork's
   states are numbered, what a chunk section holds, the sound packets, what a block entity keeps) they ask
   of the [edition seam](edition-seam.md), and the Bedrock module answers its questions for Bedrock
   (`src/agent/bedrock/edition.js`). A question the Bedrock module leaves unanswered fails a unit test.
+- **The same player each time.** A server in offline mode knows a player by an ID the client makes up. The bot makes
+  its own from its name, so when it joins again it has its bag, its place and its bed, as on Java. A bot renamed is
+  a new player.
 - **Coming back after a crash.** A bot that is killed instead of leaving stays on the server's player list
   for some seconds. A bot of the same name that joins in that time is turned away. Wait half a minute.
 

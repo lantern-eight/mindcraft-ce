@@ -364,7 +364,9 @@ THE LIFE: the bot's own moments
 | `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER`: what runs the code the model writes, with Mindcraft-CE's `compile()` contract |
 | `src/agent/commands/points.js` | The registry `COMMANDS`; the slot `TOOL_OFFER`: which tools a job is offered on native tools, and what a call to one of the module's own stands for; the pipeline `TOOL_CALL` (bands `review`, `record`): each call a model makes of a tool, until its result |
 | `src/agent/page/points.js` | The registry `PAGE_REQUESTS`: what the MindServer page may ask of the bot |
-| `src/agent/training/points.js` | The slot `RATE_CALL`: rates a tool call in the run being recorded, asked by the live log |
+| `src/agent/training/points.js` | Slots `RATE_CALL`, which rates a tool call in the run being recorded, asked by the live log, and `RUN_RECORD`, which writes an event of a module's own into that run |
+| `src/agent/live_log/points.js` | The slot `LOG_LINE`: puts a line of a module's own in the live log |
+| `src/agent/nights/points.js` | The slot `SHUT_IN`: whether the bot is shut in a shelter for the night |
 | `src/agent/agents/points.js` | The registry `BRAIN_TOOLS`: the tools the Brain has; the slot `AFTER_DEATH`: what to do about a death, told to whoever decides what comes next |
 | `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, asked by the look commands and native vision's tools |
 | `src/agent/self_prompting/points.js` | The slot `SELF_PROMPTER`: the agent's own goal (`!goal`), asked by the turn, the conversations and the history |

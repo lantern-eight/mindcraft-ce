@@ -68,7 +68,7 @@
 .line.running { border-color: var(--amber); }
 .line.ok { border-color: var(--green-dark); }
 .line.failed, .line.blocked, .line.cancelled { border-color: var(--red-dark); }
-.line.failed .line-state, .line.blocked .line-state, .line-error b { color: var(--red); }
+.line.failed .line-state, .line.blocked .line-state, .line-error b, .line-alarm.failed b { color: var(--red); }
 .line-heard .line-text, .line-said .line-text, .line-thought .line-text { color: var(--text); }
 .line-wake b, .line-mode b { color: var(--amber); }
 .line-start, .line-end, .line-death { color: var(--faint); }

@@ -29,6 +29,7 @@ import { bedNear, carriedBed, pickUp, sleepInCarried } from './bed.js';
 import { closedRoom, closerCount, lampNear, underOpenSky } from './cells.js';
 import { nightCommands } from './commands.js';
 import { createDusk, duskNews } from './dusk.js';
+import { SHUT_IN } from './points.js';
 import { cellOf, createShelter } from './shelter.js';
 
 export const MODE_NAME = 'nights';
@@ -69,6 +70,7 @@ function setup(ctx) {
     };
     const shelter = createShelter(bot, { mark, say, hold });
     const dusk = createDusk();
+    ctx.provide(SHUT_IN, () => Boolean(shelter.now?.closed || shelter.holds));
     askerOf(agent); // who is being answered is kept from the first ask on
 
     // ---- The two things a bot can do about a night ----

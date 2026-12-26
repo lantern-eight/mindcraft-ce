@@ -41,6 +41,14 @@ export function alive(pid) {
     }
 }
 
+/** Whether the script that started the server in a world folder is still running on this machine. */
+export function inUse(dir) {
+    try {
+        const { owner, host } = JSON.parse(readFileSync(path.join(dir, NOTE), 'utf8'));
+        return host === hostname() && alive(owner);
+    } catch { return false; } // no note, or not one of ours
+}
+
 /** The command line of a running process, or '' if it can't be read. */
 function commandOf(pid) {
     const ps = spawnSync('ps', ['-p', String(pid), '-ww', '-o', 'command='], { encoding: 'utf8' });

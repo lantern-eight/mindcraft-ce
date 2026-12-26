@@ -297,6 +297,11 @@ const settings = {
     // bots/<name>/failures.json, for you to read: `npm run failures`. No model is told of it or asked. false keeps no
     // count. See docs/failure-log.md.
     "failure_log": true,
+    // Run log: how a run goes, written into its training trace (`training` above, which has to be on): how the bot stands
+    // every ten seconds and what its time went on, the last half minute before each death and what it took, and an alarm
+    // when it is trapped, keeps dying, can't ask its models or has stopped doing anything. `npm run scorecard` makes a page
+    // of it. No model is told of it or asked. false writes none of it. See docs/run-reports.md.
+    "run_log": true,
     // Good-neighbor rules: protect_builds keeps the bot from breaking what other players built; protected_areas
     // lists places where it breaks nothing, each { name, min, max } or { name, x, z, radius }; players mark more
     // in the game by typing !protectArea <name> <radius>, and routes go round them when that is short. protect_players

@@ -10,7 +10,7 @@ import { initBot } from '../../src/utils/mcdata.js';
 import { createAgent } from '../../src/mindcraft/mindcraft.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import {
-    DEFAULT_BEDROCK_PORT, EDITION_SERVER, followEdition, isBedrock, bedrockVersion, bedrockServer, bedrockBotOptions, initBedrockBot, acceptServerKey, worldIdentityOf,
+    DEFAULT_BEDROCK_PORT, EDITION_SERVER, followEdition, isBedrock, bedrockVersion, bedrockServer, bedrockBotOptions, initBedrockBot, acceptServerKey, comeBackAsTheSamePlayer, worldIdentityOf,
     gameDataFor,
 } from '../../src/agent/bedrock/connect.js';
 
@@ -139,6 +139,27 @@ test('the bot is created with the Bedrock options and the plugins that work ther
     // on Bedrock, and this fork's own eater stands in its place.
     assert.equal(calls.plugins.length, 7);
     assert.ok(calls.plugins.every(plugin => typeof plugin === 'function'));
+});
+
+test('a bot that joins again is the same player to a server in offline mode', () => {
+    const idOf = (name, options = { offline: true }) => {
+        const client = { options: { skinData: { SkinId: 'a skin' }, ...options } };
+        comeBackAsTheSamePlayer(client, name);
+        assert.equal(client.options.skinData.SkinId, 'a skin', 'what else is said of the player stays');
+        return client.options.skinData.SelfSignedId;
+    };
+    assert.match(idOf('andy'), /^[0-9a-f]{8}-[0-9a-f]{4}-3[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.equal(idOf('andy'), idOf('andy'));
+    assert.notEqual(idOf('andy'), idOf('bea'));
+    assert.equal(idOf('andy', { offline: false }), undefined, 'an account is known by itself');
+    assert.doesNotThrow(() => comeBackAsTheSamePlayer(undefined, 'andy'));
+});
+
+test('what the bot says of itself reaches the login the library sends', () => {
+    // The option it is laid over by, and the field, are the library's own.
+    const login = readFileSync('node_modules/bedrock-protocol/src/handshake/login.js', 'utf8');
+    assert.match(login, /SelfSignedId: nextUUID\(\)/);
+    assert.match(login, /customPayload = options\.skinData/);
 });
 
 test('a mob the bot sees die is known to have died, as on Java: a fight counts only a kill it saw', async () => {

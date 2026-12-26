@@ -193,6 +193,7 @@ function lineParts(line) {
         case 'said': return { label: line.to ? `said to ${line.to}` : 'said', text: line.text };
         case 'mode': return { label: 'by itself', text: line.text };
         case 'job': return { label: `job ${line.status}`, text: line.text };
+        case 'alarm': return { label: line.status === 'cleared' ? 'alarm over' : 'alarm', text: line.text };
         case 'stop': return { label: 'stopped', text: line.text };
         case 'goal': case 'death': case 'start': case 'end': return { label: '', text: line.text };
         default: return { label: line.type, text: line.text };
@@ -221,7 +222,7 @@ function rateLine(n, id, rating) {
 function lineHTML(n, line) {
     const { label, text } = lineParts(line);
     const at = new Date(line.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
-    const state = line.type === 'tool' ? line.status : line.type === 'error' || line.status === 'error' || line.status === 'blocked' ? 'failed' : '';
+    const state = line.type === 'tool' ? line.status : line.type === 'error' || line.status === 'raised' || line.status === 'error' || line.status === 'blocked' ? 'failed' : '';
     const args = line.type === 'tool' ? argumentsText(line.args) : '';
     const took = line.ms >= 100 ? `${(line.ms / 1000).toFixed(1)} s` : '';
     return `<div class="line line-${esc(line.type)} ${esc(state)}" data-line="${esc(line.id)}" onclick="this.classList.toggle('whole')">
