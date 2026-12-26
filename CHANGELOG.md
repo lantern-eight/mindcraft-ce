@@ -21,6 +21,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   have, sets several bots side by side, and `--death=2` tells a death second by second
   ([docs/run-reports.md](docs/run-reports.md#the-scorecard)).
 
+### Fixed
+
+- **A Bedrock bot keeps its things when it joins again.** To a server in offline mode each connection was a new player, so a
+  bot that restarted or lost its connection came back with an empty bag at the world's spawn. It is now the same player
+  each time.
+
 ## [3.8.0] - 2026-12-26
 
 A bot can be somebody. By default it is now a companion: it talks in its own voice, knows when it is spoken to, remembers

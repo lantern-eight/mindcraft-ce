@@ -242,6 +242,22 @@ export function worldIdentityOf(startGame) {
 }
 
 /**
+ * Have a bot come back as the player it was.
+ *
+ * A server in offline mode has no account to know a player by. A Bedrock one goes by an ID that the client makes up for
+ * itself (`SelfSignedId`), and not by the name. The protocol library makes up a new one for each connection, so a bot
+ * that joined again was a new player to the server, with an empty bag, at the world's spawn. Here it is made from the
+ * name, as a Java server in offline mode makes its own. With a Microsoft account the account is what counts.
+ */
+export function comeBackAsTheSamePlayer(client, username) {
+    // The library lays these over what it sends about the player when it logs in, which is later.
+    const about = client?.options?.offline && client.options.skinData;
+    if (!about) return;
+    const hash = createHash('md5').update(`OfflinePlayer:${username}`).digest('hex');
+    about.SelfSignedId = [hash.slice(0, 8), hash.slice(8, 12), `3${hash.slice(13, 16)}`, `a${hash.slice(17, 20)}`, hash.slice(20)].join('-');
+}
+
+/**
  * Create the bot for a Bedrock server and wire up what every bot needs.
  *
  * `useGameData` is given the bot's game data once the bot knows its version. On Bedrock the server hands
@@ -264,6 +280,7 @@ export function initBedrockBot(username, settings, useGameData, { createBot = cr
     loadReflectMetadataForLockdown();
     const bot = createBot(bedrockBotOptions(settings, username));
     acceptServerKey(bot._client);
+    comeBackAsTheSamePlayer(bot._client, username);
     // The tick loop in its two phases around the plugins, and the mob watches, as on Java (src/utils/bot_watches.js):
     // the tick reflexes run on the loop, and a fight counts only a kill the death watch saw (mobs.hasDied).
     startBotWatches(bot);
