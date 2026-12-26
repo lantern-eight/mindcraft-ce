@@ -18,10 +18,11 @@
 // Only Docker is needed: Docker Engine on Linux (WSL included), Docker Desktop on a Mac. On an Apple silicon Mac
 // the server runs under Docker Desktop's x86-64 emulation.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, rmSync, truncateSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createSocket } from 'node:dgram';
 import { hostname } from 'node:os';
+import path from 'node:path';
 import { alive } from './test_servers.js';
 
 export { exitOnSignals } from './test_servers.js';
@@ -46,7 +47,8 @@ const PORT_LOW = 20000;
 const PORT_HIGH = 29998;
 
 // The flat world the scenes are built on, as tests/live/bedrock-server/docker-compose.yml makes it.
-const FLAT_WORLD = { levelType: 'FLAT', seed: null, viewDistance: 8 };
+const FLAT_WORLD = { levelType: 'FLAT', seed: null, viewDistance: 8, difficulty: 'peaceful', from: null };
+const LEVEL = 'bot-test';
 
 /** The cache volume's name: one copy of the program for each server version and platform. */
 export function cacheVolume(version = SERVER_VERSION, platform = PLATFORM) {
@@ -60,23 +62,24 @@ export function cacheVolume(version = SERVER_VERSION, platform = PLATFORM) {
  * @param {string} options.name - the container's name
  * @param {number} options.port - the game port; the one after it is the UDP transport port
  * @param {string} options.owner - who started it, `<host>:<pid>`, so a leftover can be traced to its process
- * @param {object} [options.world] - { levelType: 'FLAT' | 'DEFAULT', seed, viewDistance }
+ * @param {object} [options.world] - { levelType: 'FLAT' | 'DEFAULT', seed, viewDistance, difficulty, from }; `from` is
+ *     the folder of a saved world to go on from, and the server plays on a copy of it
  * @param {string} [options.version]
  * @param {string} [options.platform]
  * @param {string} [options.cpus] - the processors the server is held to, as Docker takes them ("3"): BEDROCK_TEST_CPUS,
  *     which a slow fleet run sets (slow_core.js), or all of them
  */
 export function containerArgs({ name, port, owner, world = {}, version = SERVER_VERSION, platform = PLATFORM, cpus = process.env.BEDROCK_TEST_CPUS }) {
-    const { levelType, seed, viewDistance } = { ...FLAT_WORLD, ...world };
+    const { levelType, seed, viewDistance, difficulty, from } = { ...FLAT_WORLD, ...world };
     const env = {
         EULA: 'TRUE', // Starting it accepts Minecraft's end user license agreement, as running any Bedrock server does.
         VERSION: version,
         SERVER_NAME: 'bot-test',
-        LEVEL_NAME: 'bot-test',
+        LEVEL_NAME: LEVEL,
         LEVEL_TYPE: levelType,
         ...(seed !== null && seed !== undefined ? { LEVEL_SEED: String(seed) } : {}),
         GAMEMODE: 'survival',
-        DIFFICULTY: 'peaceful',
+        DIFFICULTY: difficulty,
         MAX_PLAYERS: '5',
         ONLINE_MODE: 'false', // the bots join without a Microsoft account
         ALLOW_LIST: 'false', // the server refuses to start with an allow list and no accounts
@@ -89,13 +92,16 @@ export function containerArgs({ name, port, owner, world = {}, version = SERVER_
     };
     // The image looks for the server program in /data and downloads it only when it is missing, so a copy of
     // the cache, put there first, saves the download.
-    const start = 'cp -a /cache/. /data/ && exec /opt/demoter-entry.sh';
+    // The server runs as whoever owns /data, and has to own its world too.
+    const putWorld = from ? `mkdir -p /data/worlds/${LEVEL} && cp -r /from/. /data/worlds/${LEVEL}/ && chown -R --reference=/data /data/worlds && ` : '';
+    const start = `cp -a /cache/. /data/ && ${putWorld}exec /opt/demoter-entry.sh`;
     return [
         'create', '--name', name, '--label', `${LABEL}=1`, '--label', `${OWNER_LABEL}=${owner}`,
         '--platform', platform, '--stop-timeout', '10', ...(cpus ? ['--cpuset-cpus', cpus] : []),
         '-p', `127.0.0.1:${port}:${port}/tcp`, '-p', `127.0.0.1:${port}:${port}/udp`,
         '-p', `127.0.0.1:${port + 1}:${port + 1}/udp`,
         '--mount', `type=volume,src=${cacheVolume(version, platform)},dst=/cache,readonly`,
+        ...(from ? ['--mount', `type=bind,src=${path.resolve(from)},dst=/from,readonly`] : []),
         ...Object.entries(env).flatMap(([key, value]) => ['-e', `${key}=${value}`]),
         '--entrypoint', 'sh', IMAGE, '-c', start,
     ];
@@ -114,6 +120,27 @@ echo "unable to find the bedrock server process"; exit 2`;
 /** The arguments of `docker exec` that type `line` into the console of container `name`. */
 export function consoleArgs(name, line) {
     return ['exec', name, 'sh', '-c', CONSOLE_SCRIPT, '_', line];
+}
+
+/**
+ * The files of a held world and how much of each belongs to the save, from what the server said to `save query`: a map of
+ * paths under the world's folder to lengths. Null while it is not ready. A pure function.
+ */
+export function heldFiles(said) {
+    const line = /Files are now ready to be copied\.?\s*\n([^\n]+)/.exec(said)?.[1];
+    if (!line) return null;
+    const files = [...line.matchAll(/([^,:]+):(\d+)/g)].map(([, file, length]) => [file.trim().split('/').slice(1).join('/'), Number(length)]);
+    return files.length ? new Map(files) : null;
+}
+
+/** Cuts a copied world down to what belongs to the save: the server may have written on while it was copied. */
+function cutToSave(dir, files) {
+    for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+        if (!entry.isFile()) continue;
+        const file = path.join(entry.parentPath, entry.name), length = files.get(path.relative(dir, file).split(path.sep).join('/'));
+        if (length === undefined) rmSync(file);
+        else truncateSync(file, length);
+    }
 }
 
 /**
@@ -264,9 +291,12 @@ export async function prepareBedrockServers(env = process.env) {
 /**
  * Starts a throwaway Bedrock server and waits until it is up.
  * @param {object} [options]
- * @param {object} [options.world] - { levelType, seed, viewDistance }: a flat world with a view distance of 8 if left out
+ * @param {object} [options.world] - { levelType, seed, viewDistance, difficulty, from }: a flat, peaceful world with a view
+ *     distance of 8 if left out. `from` is the folder of a saved world to go on from
  * @param {number} [options.port] - the game port to use, if free; one is picked if left out
- * @returns {Promise<{name: string, port: number, command: function, remove: function, removeSync: function}>}
+ * @returns {Promise<{name: string, port: number, command: function, log: function, saveWorld: function, stopAndSave: function, remove: function, removeSync: function}>}
+ *     `saveWorld(dir)` copies the world out as the server plays on, as it was some fifteen seconds before: the server
+ *     writes what happens to it that much later. `stopAndSave(dir)` stops the server first, and misses nothing
  */
 export async function startContainer({ world = {}, port: wanted = null, env = process.env } = {}) {
     const program = dockerProgram(env);
@@ -298,11 +328,32 @@ export async function startContainer({ world = {}, port: wanted = null, env = pr
             process.off('exit', removeSync);
             throw error;
         }
+        const command = async line => { await docker(program, consoleArgs(name, line), { timeoutMs: 30000 }); };
+        const log = () => docker(program, ['logs', name]);
+        const copyWorld = dir => docker(program, ['cp', `${name}:/data/worlds/${LEVEL}`, dir], { timeoutMs: 600000 });
         return {
             name,
             port,
-            async command(line) {
-                await docker(program, consoleArgs(name, line), { timeoutMs: 30000 });
+            command,
+            log,
+            async saveWorld(dir) {
+                const before = (await log()).length;
+                await command('save hold');
+                try {
+                    let files = null;
+                    for (const until = Date.now() + 60000; !files;) {
+                        if (Date.now() > until) throw new Error('the server did not get its world ready to be copied in a minute');
+                        await command('save query');
+                        await delay(1000);
+                        files = heldFiles((await log()).slice(before));
+                    }
+                    await copyWorld(dir);
+                    cutToSave(dir, files);
+                } finally { await command('save resume'); }
+            },
+            async stopAndSave(dir) {
+                await docker(program, ['stop', '-t', '60', name]);
+                await copyWorld(dir);
             },
             async remove() {
                 process.off('exit', removeSync);

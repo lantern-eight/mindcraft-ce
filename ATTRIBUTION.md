@@ -474,7 +474,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,
   `tests/helpers/seeded_land.js`, `tests/helpers/cartography_service.js`, `tests/helpers/cartography_client.js`,
   `tests/helpers/loaded_feed.js`, `tests/helpers/bedrock_server.js`, `tests/helpers/test_servers.js`, `tests/helpers/fleet_plan.js`, `tests/helpers/cave_routes.js`, `tests/helpers/route_map/` (all files),
-  `tests/helpers/round_check.js`, `tests/helpers/route_results.js`, `tests/helpers/release_baseline.js`, `tests/helpers/release_records.js`, `tests/release_records.test.js`, `tests/helpers/command_watch.js`, `tests/helpers/console_questions.js`, `tests/console_questions.test.js`, `tests/helpers/gym_report.js`, `tests/helpers/whole_agent.js`, `tests/helpers/slots.js`, `tests/helpers/modes.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js`, `tests/helpers/wiring_trace_preload.mjs`,
+  `tests/helpers/round_check.js`, `tests/helpers/route_results.js`, `tests/helpers/release_baseline.js`, `tests/helpers/release_records.js`, `tests/release_records.test.js`, `tests/helpers/command_watch.js`, `tests/helpers/console_questions.js`, `tests/console_questions.test.js`, `tests/helpers/gym_report.js`, `tests/helpers/whole_agent.js`, `tests/helpers/long_play.js`, `tests/helpers/play_world.js`, `tests/long_play.test.js`, `tests/helpers/slots.js`, `tests/helpers/modes.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js`, `tests/helpers/wiring_trace_preload.mjs`,
   `tests/helpers/viewer_packages.js`, `tests/helpers/small_client.js`, `tests/helpers/view_page.js`, `tests/helpers/tick_reflexes.js`, `tests/helpers/turn.js`,
   `tests/helpers/fair_play_at_start.js`, `tests/helpers/ice_watch.js`, `tests/helpers/landed_bot.js`, `tests/helpers/slow_core.js`,
   `tests/helpers/step_repeat.js`, `tests/helpers/legs.js`, `tests/helpers/talking_agents.js`, `tests/helpers/vision.js`,
@@ -489,7 +489,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/live/route_results/` (all files), `tests/live/gym.js`, `tests/live/gym/` (all files),
   `tests/live/night_scenarios.js`,
   `tests/live/page_scenarios.js`,
-  `tests/live/companion_scenarios.js`, `tests/live/order_scenarios.js`, `tests/live/conversation_scenarios.js`, `tests/live/edge_scenarios.js`, `tests/live/pit_scenarios.js`
+  `tests/live/companion_scenarios.js`, `tests/live/long_play.js`, `tests/live/run_log_scenarios.js`, `tests/live/play_world_scenarios.js`, `tests/live/order_scenarios.js`, `tests/live/conversation_scenarios.js`, `tests/live/edge_scenarios.js`, `tests/live/pit_scenarios.js`
 - `docs/fair-play.md`, `docs/perception.md`, `docs/route-planning.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/farming.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,
   `docs/upstream.md`, `docs/library-forks.md`, `docs/prompt-caching.md`, `docs/framework.md`, `docs/training-traces.md`, `docs/gym.md`, `docs/run-reports.md`, `docs/brain.md`
 - `README.md`, `CHANGELOG.md`, `CHANGELOG-bedrock.md`, `CHANGELOG-framework.md`, `AGENTS.md`, `CLAUDE.md`, and this file

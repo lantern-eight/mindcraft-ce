@@ -71,7 +71,7 @@ function details(card) {
         const [rows, more] = shown(card.deaths.list.map((death, i) => [i + 1, span(death.minute), death.cause, death.pos ? death.pos.map(Math.floor).join(', ') : NONE, lostWords(death.lost)]), 'deaths');
         parts.push(`## Deaths\n\n${table(['#', 'When', 'Cause', 'Where', 'Lost'], rows)}${more}`);
     }
-    if (card.actions.longest.length) parts.push(`## Where Actions Took Longest\n\n${table(['Tool', 'In all', 'Calls'], card.actions.longest.map(tool => [tool.name, span(tool.ms / 60000), number(tool.count)]))}`);
+    if (card.actions.longest.length) parts.push(`## Where Actions Took Longest\n\n${table(['Tool', 'In all', 'Calls'], card.actions.longest.map(tool => [tool.name, tool.ms < 60000 ? seconds(tool.ms) : span(tool.ms / 60000), number(tool.count)]))}`);
     if (card.actions.failing.length) parts.push(`## What Failed Most\n\n${table(['Tool', 'Failed', 'The last time'], card.actions.failing.map(tool => [tool.name, `${tool.failed} of ${tool.count}`, cut(cell(tool.words), 140)]))}`);
     if (card.game?.advancements.length) parts.push(`## Advancements\n\n${card.game.advancements.join(', ')}`);
     return parts;

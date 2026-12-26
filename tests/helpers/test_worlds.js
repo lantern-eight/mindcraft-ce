@@ -8,6 +8,7 @@
 // clears the folders of earlier runs: what the server made goes, and what the script wrote stays.
 import path from 'node:path';
 import { readdirSync, rmSync, statSync } from 'node:fs';
+import { inUse } from './test_servers.js';
 
 // The folders a live script's Java server is made in, each named by its start time, and by its port when two
 // servers may start in the same moment: vanilla_fixture.js makes `agent-verification-<time>-<port>`.
@@ -19,7 +20,8 @@ const HOUR_MS = 60 * 60 * 1000;
 /**
  * Clears the test worlds under `root` that started over an hour ago: a folder with nothing a script wrote is
  * removed, and one with a script's results keeps only those. The hour leaves alone a run that may still be
- * going, in a second checkout or a terminal of its own.
+ * going, in a second checkout or a terminal of its own, and a world whose server's script still runs is left
+ * alone however old it is: a long play (tests/live/long_play.js) goes on for hours.
  * @param {object} [options]
  * @param {string} [options.root] - where the worlds are
  * @param {number} [options.now]
@@ -36,7 +38,7 @@ export function pruneTestWorlds({ root = 'server_data', now = Date.now(), env = 
         if (!match || now - Number(match[2]) < HOUR_MS) continue;
         const dir = path.join(root, name);
         try {
-            if (!statSync(dir).isDirectory()) continue;
+            if (!statSync(dir).isDirectory() || inUse(dir)) continue;
             const files = readdirSync(dir);
             const rest = files.filter(file => !RESULTS.test(file));
             if (rest.length === files.length) {

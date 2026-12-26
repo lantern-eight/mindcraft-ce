@@ -20,6 +20,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   died of, how its jobs ended, what failed most, what it cost and where its time went. It works on runs you already
   have, sets several bots side by side, and `--death=2` tells a death second by second
   ([docs/run-reports.md](docs/run-reports.md#the-scorecard)).
+- **Leave a bot alone for hours, and go back to any half hour of it.** `node tests/live/long_play.js` plays a bot in a
+  survival world of its own, on either edition, up to a time and a sum of money. It saves the world and what the bot knows
+  every half hour, and any save can be played on from, with the bot where it was and what it carried: so what broke can be
+  tried again with a fix ([docs/run-reports.md](docs/run-reports.md#a-long-play)).
 
 ### Fixed
 
