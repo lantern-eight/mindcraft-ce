@@ -136,7 +136,7 @@ again, of the same model or another.
 |---|---|
 | `callId` | `c1`, `c2`, … in the order calls were sent |
 | `ts`, `latencyMs` | When it was opened (milliseconds since 1970, UTC) and how long the model took |
-| `role` | Who asked: `brain`, `task`, `rp`, `conversation` (the single model, without Brain mode), `coding`, `vision` (any request about a picture, whoever asked), `summary` (memory), `classifier` (whether to answer another bot), or `text` for a request made under no role |
+| `role` | Who asked: `brain`, `task`, `rp`, `conversation` (the single model, without Brain mode), `coding`, `vision` (any request about a picture, whoever asked), `summary` (memory), `diary` (the bot's day written up, [companions.md](companions.md#its-diary)), `classifier` (whether to answer another bot), or `text` for a request made under no role |
 | `kind` | `tools` for the native tool request path, `text` for a plain completion |
 | `provider`, `model` | The api name and the model's name as sent. A name that is a file's path is recorded as the file's name alone |
 | `servedModel` | The model the provider says answered, when it differs (a router) |
@@ -152,7 +152,7 @@ again, of the same model or another.
 | `usage` | `{promptTokens, completionTokens, cachedTokens, cacheWriteTokens, costUsd}`, when the provider reports it |
 | `status` | `ok`, `error`, `timeout` or `cancelled`. `error` then holds the message, and there is no `reply` |
 | `retryOf` | The `callId` of the role's previous call, when this one asked the very same thing |
-| `ctx` | For `task`: `{directiveId, step}`. For `brain`: `{wake}`, what woke it: `player_message`, `task_outcome`, `check_in`, `restart`, `death` (it is back after dying), `goal_waiting` (its goal has no job), `dusk` (night is falling and the bot is in the open), `limit_lifted` (a usage limit no longer holds it), `follow_up` (it is acting on its own tools' results), `event` or `system` |
+| `ctx` | For `task`: `{directiveId, step}`. For `brain`: `{wake}`, what woke it: `player_message`, `task_outcome`, `check_in`, `restart`, `death` (it is back after dying), `goal_waiting` (its goal has no job), `dusk` (night is falling and the bot is in the open), `wish` (nothing was asked of it, and it was given ideas for its free time), `limit_lifted` (a usage limit no longer holds it), `follow_up` (it is acting on its own tools' results), `event` or `system` |
 | `state` | The bot when the call was opened: `{pos, dim, health, food, inventory, timeOfDay}` |
 | `seq` | `{before, after}`: the events numbered above `before`, up to `after`, happened while the call was out |
 

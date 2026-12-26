@@ -14,6 +14,7 @@ import { DIARY } from '../../src/agent/diary/points.js';
 import { createDiary } from '../../src/agent/diary/book.js';
 import { offerMessage } from '../../src/agent/turn/message.js';
 import { installWishes } from '../../src/agent/wishes/install.js';
+import { Traces } from '../../src/agent/training/traces.js';
 import { setSettings } from '../../src/agent/settings.js';
 import convoManager from '../../src/agent/conversation.js';
 import { answer } from '../helpers/slots.js';
@@ -55,6 +56,12 @@ test('free for two minutes, the bot is asked what it would like, then less and l
     assert.equal(asked.length, 2);
     await pass(3600 * 3);
     assert.ok(asked.length <= 2 + 3 * 3 + 2, `at most every twenty minutes: ${asked.length}`);
+});
+
+test('a trace names a wish as what woke the Brain', async t => {
+    const { asked, pass } = setup(t);
+    await pass(130);
+    assert.deepEqual(new Traces({}).context('brain', [{ role: 'user', content: asked[0] }]), { wake: 'wish' });
 });
 
 test('a wish acted on makes the next one come as soon as the first', async t => {
