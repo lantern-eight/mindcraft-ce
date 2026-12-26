@@ -28,6 +28,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **After a death the bot is no longer told of what killed someone else.** With `Andy2` on the server, what killed them could
   count as what killed `Andy`.
 - **A bot that carries its bed no longer walks back at night to where that bed stood.** It puts it down where it is.
+- **A long play that can't start leaves your bot's memory alone.** With no server to play on, it moved the folder of the bot
+  of that name into the play, and the bot began again knowing nothing.
 
 ## [3.9.0] - 2026-12-26
 

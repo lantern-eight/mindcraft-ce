@@ -75,11 +75,13 @@ export class PlayFolder {
     /** Gives the bot the folder it starts with, and puts away one that is there: a play begins with nothing from outside it. */
     lend(saved = null) {
         if (existsSync(this.bot)) this.move(this.bot, this.before);
+        this.lent = true;
         if (saved) cpSync(saved, this.bot, { recursive: true });
     }
 
-    /** Takes the bot's folder into the play, and puts back the one that was there before. */
+    /** Takes the bot's folder into the play, and puts back the one that was there before. A play that never lent one leaves what is there alone. */
     takeBack() {
+        if (!this.lent) return;
         if (existsSync(this.bot)) this.move(this.bot, path.join(this.dir, 'bot'));
         if (existsSync(this.before)) this.move(this.before, this.bot);
     }
