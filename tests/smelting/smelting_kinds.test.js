@@ -14,6 +14,7 @@ test('ores go to a blast furnace, food to a smoker, and everything to a furnace'
     assert.deepEqual(kindsFor('raw_iron'), ['blast_furnace', 'furnace']);
     assert.deepEqual(kindsFor('deepslate_gold_ore'), ['blast_furnace', 'furnace']);
     assert.deepEqual(kindsFor('ancient_debris'), ['blast_furnace', 'furnace']);
+    assert.deepEqual(kindsFor('golden_sword'), ['blast_furnace', 'furnace'], 'metal gear too');
     assert.deepEqual(kindsFor('beef'), ['smoker', 'furnace']);
     assert.deepEqual(kindsFor('kelp'), ['smoker', 'furnace']);
     assert.deepEqual(kindsFor('sand'), ['furnace']);

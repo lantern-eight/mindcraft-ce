@@ -92,6 +92,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   the death, they were kept for its next one.
 - **A crafting table or furnace goes down beside a hole the bot has just dug.** The bot could pick the hole as the spot while it was
   dropping into it, was then in the way of its own table, and gave up on what it was making.
+- **The bot knows the rest of what a furnace makes:** resin bricks, glazed terracotta, leaf litter, and a nugget from a piece of
+  iron, gold or copper gear. It said that none of those smelt.
+- **Logs on their way to charcoal are no longer burned as fuel** when there are more of them than go into the furnace at once.
 
 ## [3.10.0] - 2026-12-26
 

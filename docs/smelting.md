@@ -24,7 +24,8 @@ stock Mindcraft does, and with fair play on only the ones the bot has seen or re
 `!smeltItem("sand", 60)` and `skills.smeltItem` in model-written code both go this way.
 
 1. **What it makes.** A list of the furnace's recipes, by exact name: sand and red sand make glass, raw
-   metal and ores make ingots, cobblestone makes stone, logs make charcoal, raw meat is cooked, and so on.
+   metal and ores make ingots, cobblestone makes stone, logs make charcoal, raw meat is cooked, metal gear
+   melts down to a nugget, and so on.
    Asked to smelt a product (`glass`), it says what to smelt instead.
 2. **The fuel.** Coal and charcoal first (8 items each), then planks (1.5), then logs, which it first makes
    into planks in its own crafting grid: a log burned smelts 1.5 items, its four planks smelt 6. Sixty glass
