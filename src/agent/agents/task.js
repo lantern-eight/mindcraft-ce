@@ -40,6 +40,7 @@ export class TaskAgent {
         this.agent=agent;this.messageQueue=messageQueue;this.events=events;this.is_running=false;this.cancelJob=false;
         this.currentTaskDescription=null;this.currentStep=0;this.allowedTools=null;this.lastResults=[];
         this.pendingVisionRequest=null;
+        this.goesOn=null; // what fixed steps under way have begun that goes on by itself (performSteps)
     }
     async performTask(description, systemPrompt='', directive={}) {
         if(this.is_running) throw new Error('A task is already running');
@@ -60,33 +61,39 @@ export class TaskAgent {
     }
     /**
      * Carries out a directive of fixed steps with no model asked: each a command and its arguments, until one doesn't
-     * go well. A step that goes on by itself, such as an endless follow, counts as done once it has begun, and is named in
-     * the result (`goesOn`). What each step came to is there too (`results`), for the Brain to read at its next turn.
+     * go well. A step that goes on by itself, such as an endless follow, counts as done once it has begun. It goes on through
+     * the steps that can be done `beside` it, ends before any other, and is named in the result when it still goes on
+     * (`goesOn`). What each step came to is there too (`results`), for the Brain to read at its next turn.
      */
     async performSteps(directive) {
-        const {id,steps,objective}=directive,results=[];
+        const {id,steps,objective}=directive,results=[],goingOn=()=>this.goesOn?{goesOn:this.goesOn}:{};
         if(this.is_running) throw new Error('A task is already running');
         this.is_running=true;this.cancelJob=false;this.currentTaskDescription=objective;this.lastResults=[];this.directive=directive;
-        let goesOn=null;
+        this.goesOn=null;
         try {
-            for(const [i,{action,args}] of steps.entries()) {
+            for(const [i,{action,args,beside=false}] of steps.entries()) {
+                if(this.goesOn&&!beside) {
+                    this.goesOn=null;this.agent.actions?.cancelResume?.();
+                    await this.agent.actions?.stop();
+                    if(this.cancelJob) break;
+                }
                 const call={id:`${id}-${i}`,name:action,arguments:args},started=Date.now();
                 let result;
                 try {result=asToolResult(await begunOrDone(this.agent,action,executeTool(this.agent,action,args,{ownJob:true})));}
                 catch(error) {result=toolResult('failed',error.message,error.code||'error');}
                 if(this.cancelJob) break;
-                goesOn=result===BEGUN?action:null;
+                if(result===BEGUN) this.goesOn=action;
                 result=readByModel(this.agent,result);
                 this.events?.tell('tool_end',{call,result,ms:Date.now()-started});
                 const text=toolResultText(result);
                 await this.agent.history?.add('system',`${action}: ${text}`);
                 results.push(`${action}: ${text}`);
                 this.lastResults=[...this.lastResults,{name:action,...result}].slice(-8);
-                if(result.status!=='ok') return {work_done:false,blocked:true,results,reason:text};
+                if(result.status!=='ok') return {work_done:false,blocked:true,results,reason:text,...goingOn()};
             }
-            return {work_done:!this.cancelJob,results,...(goesOn?{goesOn}:{})};
+            return {work_done:!this.cancelJob,results,...goingOn()};
         } finally {
-            this.is_running=false;this.currentTaskDescription=null;
+            this.is_running=false;this.currentTaskDescription=null;this.goesOn=null;
         }
     }
     async runLoop(history,prompt=null,conversation=true,shouldInterrupt=()=>false,maxSteps=settings.agent_max_steps??50) {

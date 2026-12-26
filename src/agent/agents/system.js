@@ -327,7 +327,8 @@ export class AgentSystem {
     goingOn() {return this.lastDirective?.goesOn&&this.agent.actions?.resume_func?this.lastDirective.goesOn:null;}
     /**
      * Has a few commands carried out in order, as a job with no Task model behind it, in place of any job under way.
-     * @param {{action: string, args: object}[]} steps - checked already
+     * @param {{action: string, args: object, beside?: boolean}[]} steps - checked already. `beside`: what goes on by itself
+     *   (an endless follow) goes on through it
      * @param {string} source - who asked
      * @param {object} [options]
      * @param {boolean} [options.staysWith] - whoever the bot follows, it goes on following afterwards

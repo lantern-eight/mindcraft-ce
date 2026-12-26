@@ -236,6 +236,35 @@ test('while it follows someone, handing them a thing leaves the follow on, and g
     assert.equal(ran.length, 4);
 });
 
+test('a follow with a hand-over after it goes on, and is known to: the next job ends it', async t => {
+    const { agent, system, asked, pass } = setup(t, { results: {
+        followPlayer: () => { Object.assign(agent.actions, { resume_name: 'action:followPlayer', resume_func: () => {} }); return new Promise(() => {}); },
+        givePlayer: () => toolResult('failed', 'You have no bread.') } });
+    await system.startDirective({ objective: 'Dig a tunnel' }, 'Sam');
+    const steps = [['followPlayer', { player_name: 'Sam' }], ['givePlayer', { player_name: 'Sam', item_name: 'bread', num: 1 }]];
+    await system.apply(quick(...steps), 'Sam');
+    await pass(1000);
+    assert.ok(agent.actions.resume_func);
+    assert.equal(system.goingOn(), 'followPlayer');
+    assert.equal(asked.length, 1);
+    assert.match(asked[0], /You have no bread/);
+    assert.doesNotMatch(asked[0], /Dig a tunnel/, 'which waits on while the bot follows');
+    assert.match(await system.apply(quick(['goToPlayer', { player_name: 'Rosa' }]), 'Sam'), /Dig a tunnel/);
+    assert.equal(agent.actions.resume_func, null);
+});
+
+test('a follow ends before a step that takes the bot elsewhere', async t => {
+    let following;
+    const { agent, system, ran, pass } = setup(t, { results: {
+        followPlayer: () => { Object.assign(agent.actions, { resume_name: 'action:followPlayer', resume_func: () => {} }); return new Promise(() => {}); },
+        shelter: () => { following = agent.actions.resume_func; return toolResult('ok', 'Shut in.'); } } });
+    await system.apply(quick(['followPlayer', { player_name: 'Sam' }], ['shelter']), 'Sam');
+    await pass(1000);
+    assert.deepEqual(ran.map(([name]) => name), ['followPlayer', 'shelter']);
+    assert.equal(following, null);
+    assert.equal(system.goingOn(), null);
+});
+
 test('turned off, or with no Brain, there is no such tool', t => {
     const { agent } = setup(t, { config: { quick_actions: false } });
     assert.equal(brainToolsOf(agent).some(tool => tool.function.name === 'quickAction'), false);

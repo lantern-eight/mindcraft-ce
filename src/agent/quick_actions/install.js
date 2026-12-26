@@ -53,7 +53,7 @@ function quickAction(agent) {
         ends: true,
         async perform(_agent, { steps }, { source, interrupted }) {
             const checked = readSteps(steps, known);
-            const { begun, cut } = await agent.agentSystem.startSteps(checked, source, { interrupted, staysWith: checked.every(({ action }) => BESIDE.has(action)) });
+            const { begun, cut } = await agent.agentSystem.startSteps(checked, source, { interrupted, staysWith: checked.every(({ beside }) => beside) });
             if (!begun) return 'Stopped, so it was not begun.';
             return `Under way.${cut ? ` The job it stopped: ${cut}. You are asked about it once this is done.` : ''}`;
         },
@@ -90,6 +90,6 @@ function readSteps(steps, known) {
         try { validateArguments(tool, given); } catch (error) { throw new Error(`${action}: ${error.message}`, { cause: error }); }
         // In the command's own order, as it is read out: "givePlayer(Sam, bread, 2)".
         const inOrder = Object.keys(tool.function.parameters.properties).filter(key => key in given).map(key => [key, given[key]]);
-        return { action, args: Object.fromEntries(inOrder) };
+        return { action, args: Object.fromEntries(inOrder), beside: BESIDE.has(action) };
     });
 }
