@@ -60,6 +60,22 @@ test('a sample every ten seconds says how the bot stands and what the time went 
     assert.equal(samples[1].day, 2);
 });
 
+test('a walk is stuck once it has got nowhere for ten seconds, however long the bot stood before it', t => {
+    const { bot, pass, of, act, log } = make(t);
+    let moving = false;
+    bot.pathfinder = { isMoving: () => moving };
+    act('action:craftRecipe');
+    pass(15);
+    moving = true;
+    pass(5);
+    log.finish();
+    assert.equal(of('sample').some(sample => sample.time.stuck), false);
+    pass(10, i => { moving = i % 3 > 0; }); // it looks for another way now and then
+    pass(6, () => { moving = true; });
+    log.finish();
+    assert.ok(of('sample').some(sample => sample.time.stuck));
+});
+
 test('all of the time is in the samples, a slow look\'s too', t => {
     const { pass, of, log } = make(t);
     pass(37);

@@ -62,7 +62,8 @@ function setup(ctx) {
     const tally = new Tally(), box = new BlackBox();
     let lookedAt = null, sampledAt = null;
     let before = null;          // where the bot was at the last look
-    let place = null;           // where it last got anywhere: { pos, at }
+    let place = null;           // where it last got anywhere
+    let walked = 0;             // for how long it has been on a walk since, in milliseconds
     let bags = [];              // its bag at the last two looks, the newest first
     let latest = { activity: 'idle', action: '' };
 
@@ -74,10 +75,12 @@ function setup(ctx) {
         const { actions } = agent, legs = bot.pathfinder;
         const action = actions?.executing ? actions.currentActionLabel || 'an action' : '';
         const handsBusy = Boolean(bot.targetDigBlock || legs?.isMining?.() || legs?.isBuilding?.());
-        if (!place || handsBusy || apart(pos, place.pos) >= MOVED_BLOCKS) place = { pos, at };
+        const onRoute = Boolean(legs?.isMoving?.());
+        if (!place || handsBusy || apart(pos, place) >= MOVED_BLOCKS) { place = pos; walked = 0; }
+        else if (onRoute) walked += ms;
         const activity = activityOf({
             alive: alive(), sleeping: Boolean(bot.isSleeping), action, gettingUnstuck: gettingUnstuck(agent), shutIn: ctx.ask(SHUT_IN)(),
-            onRoute: Boolean(legs?.isMoving?.()), handsBusy, stillFor: (at - place.at) / 1000,
+            onRoute, handsBusy, stillFor: walked / 1000,
             speed: before && ms > 0 ? apart(pos, before) / ms * 1000 : 0, asking: asking.size > 0,
         });
         latest = { activity, action };

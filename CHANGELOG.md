@@ -51,6 +51,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A `|` in what a tool said no longer breaks the scorecard's table** of what failed most.
 - **`npm run scorecard -- --since=5h` finds a bot that has been playing for longer than that.** It looked only at runs begun since,
   and said there were none.
+- **Fewer seconds count as `stuck` that are not.** A walk begun after the bot had stood at a craft or a furnace for ten seconds
+  was taken for stuck until it had gone a block and a half.
 
 ## [3.9.0] - 2026-12-26
 
