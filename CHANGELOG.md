@@ -43,6 +43,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - **A bot turns round for someone behind it.** Told to come, to follow or to hand something over, a bot that sees only what is
   in front of it said it could not find a person standing at its back. It now looks round first.
+- **A bot at its usage limit no longer crashes when another bot speaks to it.** A busy bot asks its model whether to answer,
+  and when that request was refused the whole bot went down. It now leaves the message for later.
 
 ## [3.6.0] - 2026-12-25
 
