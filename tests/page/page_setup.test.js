@@ -128,8 +128,24 @@ test('the MindServer asks no model until the page does, and tells whose problem 
     assert.equal(tests, 1);
 });
 
-test('an embedding model and models for what is off are not among those a bot asks', () => {
-    assert.deepEqual(modelsOf(bot({ embedding: 'openai', code_model: 'x', vision_model: 'y' })).map(model => model.role), ['chat', 'embedding']);
+test('every model a bot makes as it starts is looked at, those for what is off too, and only what is asked costs', async () => {
+    const named = bot({ embedding: 'openai', code_model: 'xai/grok', vision_model: 'google/gemini-x', rp_model: 'groq/x' }, { use_brain_agent: false });
+    assert.deepEqual(modelsOf(named).map(({ role, asked }) => [role, asked]), [['chat', true], ['rp', false], ['code', false], ['vision', false], ['embedding', true]]);
+    const [problem, ...more] = await checkSetup(named, { probes: { ...all, haveKey: name => name !== 'XAI_API_KEY' } });
+    assert.match(problem.what, /^code_model uses xai, and there is no XAI_API_KEY\. The bot can't start without it/);
+    assert.deepEqual(more, []);
+    const off = bot({ model: 'openrouter/a/b', code_model: 'ollama/x', vision_model: 'openai/gpt-5' }, { usage_budget: { usd_per_day: 1 } });
+    assert.deepEqual(await idsOf(off, { answersHttp: async () => false }), [], 'a server or a price is not wanted of one that is never asked');
+});
+
+test('the models of the roster that the bot goes to by itself are looked at like the others', async () => {
+    const model_selection = { enabled: true, default_task_model: '', fallback_model: 'spare', check_in_model: 'cheap', models: [
+        { id: 'spare', model: 'xai/grok', pricing: { input_per_million: 1, output_per_million: 1 } }, { id: 'cheap', model: 'openrouter/a/c' }, { id: 'other', model: 'groq/x' }] };
+    const roster = bot({ model: 'openrouter/a/b' }, { model_selection, usage_budget: { usd_per_day: 1 } });
+    assert.deepEqual(modelsOf(roster).map(model => model.setting), ['model', 'model_selection.fallback_model', 'model_selection.check_in_model']);
+    assert.deepEqual(await idsOf(roster, { haveKey: name => name !== 'XAI_API_KEY' }), ['key:XAI_API_KEY']);
+    assert.deepEqual(await idsOf(roster), [], 'its own pricing is a price');
+    assert.deepEqual(modelsOf(bot({}, { model_selection: { ...model_selection, enabled: false } })).map(model => model.role), ['chat']);
 });
 
 test('what a test came to is said in words: fit to play, only talking, or not working', () => {

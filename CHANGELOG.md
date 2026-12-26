@@ -32,6 +32,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   of that name into the play, and the bot began again knowing nothing.
 - **A long play ends when its bot is gone for good.** After a bot's process had failed its five restarts, the play went on in
   an empty world until its time was up, and counted nudges to nobody.
+- **The page says which key keeps a bot from starting.** A `code_model`, `vision_model` or Brain model that is switched off, and
+  the roster's `fallback_model` and `check_in_model`, need their keys too, but were left out of "still to set up". **Test**
+  tries them now as well.
 
 ## [3.9.0] - 2026-12-26
 

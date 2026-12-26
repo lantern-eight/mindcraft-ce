@@ -8,7 +8,8 @@ sections of a card show and what you can do from them. How to reach the page fro
 
 At the top of the page is what keeps a bot from playing as its settings say, each with what to do about it:
 
-- a key that is missing for a provider one of its models uses
+- a key that is missing for a provider one of its models uses. A model for something that is switched off counts too: the bot
+  makes all of them as it starts
 - a model server of your own (Ollama, LM Studio, vLLM) that doesn't answer
 - a game server that doesn't answer, asked as its edition is asked
 - vision that is on with a model that is sent no pictures, or with fair play, which turns the camera off
