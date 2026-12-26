@@ -4,7 +4,8 @@
 import { cp } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import path from 'node:path';
-import { vanillaFixture, waitFor } from '../live/vanilla_fixture.js';
+import mc from 'minecraft-protocol';
+import { delay, vanillaFixture, waitFor } from '../live/vanilla_fixture.js';
 import { startContainer } from './bedrock_server.js';
 
 const VIEW = 10;
@@ -42,6 +43,12 @@ export async function openPlayWorld({ edition, seed = 2026, from = null, difficu
     }
     const server = await vanillaFixture(await freePort(), { heap: '4G', world: from, properties: {
         'level-type': 'minecraft:normal', 'level-seed': seed, difficulty, 'view-distance': VIEW, 'simulation-distance': 8 } });
+    // It says that it is done a moment before it answers for itself, and a bot asks it for its version first.
+    const answers = () => mc.ping({ host: '127.0.0.1', port: server.port, closeTimeout: 5000 }).then(() => true, () => false);
+    for (const end = Date.now() + 30000; !await answers();) {
+        if (Date.now() > end) { await server.stop(); throw new Error('The server started and does not answer'); }
+        await delay(250);
+    }
     const world = path.join(server.dir, 'world');
     return {
         settings: { host: '127.0.0.1', port: server.port, minecraft_edition: 'java', auth: 'offline' },
