@@ -24,10 +24,13 @@ const shortened = name => name.toLowerCase().replace(/[_\d\s]+$/, '');
 const isShortFor = (word, name) => word.length >= 3 && word === shortened(name);
 const escaped = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Puts one letter in place of each name that a search for words would take apart ("Cool Guy 77", "Some-One"). */
+/**
+ * Puts one letter in place of each name that a search for words would take apart ("Cool Guy 77", "Some-One"): the
+ * name's own, or for a short form the one as many places further on as there are names.
+ */
 function withStandIns(text, names) {
-    const apart = ways => ways.map((way, i) => ({ way, i })).filter(({ way }) => way.length >= 3 && !/^[\p{L}\p{N}_]+$/u.test(way)).sort((a, b) => b.way.length - a.way.length);
-    return [...apart(names), ...apart(names.map(shortened))].reduce((line, { way, i }) =>
+    const apart = (ways, from) => ways.map((way, i) => ({ way, i: from + i })).filter(({ way }) => way.length >= 3 && !/^[\p{L}\p{N}_]+$/u.test(way)).sort((a, b) => b.way.length - a.way.length);
+    return [...apart(names, 0), ...apart(names.map(shortened), names.length)].reduce((line, { way, i }) =>
         line.replace(new RegExp(`(?<![\\p{L}\\p{N}_])${escaped(way)}(?![\\p{L}\\p{N}_])`, 'giu'), String.fromCharCode(FIRST_STAND_IN + i)), text.replace(/[-]/g, ''));
 }
 
@@ -54,14 +57,22 @@ function callsEveryone(words, first, afterComma) {
 /**
  * @param {string} text - a line of chat
  * @param {string[]} names - the names it might use
- * @returns {{called: string[], named: string[], everyone: boolean}} who it speaks to by name, whom it names at all,
- *   and whether it speaks to everybody
+ * @returns {{called: string[], named: string[], everyone: boolean, shared: {names: string[], called: boolean}|null}} who it
+ *   speaks to by name, whom it names at all, whether it speaks to everybody, and the names a short form in it could
+ *   mean when there are several, with whether it speaks to one of them
  */
 export function calledIn(text, names) {
     // Each word, with the mark after it: a comma sets a name apart from the rest, and so does the end of a sentence.
     const words = [...withStandIns(String(text), names).matchAll(/@?([\p{L}\p{N}_-]+(?:['’]\p{L}+)?)\s*([,:!?.]*)/gu)].map(([, word, after]) => ({ word, plain: plain(word), after }));
-    const nameOf = word => names[word.charCodeAt(0) - FIRST_STAND_IN] ?? names.find(name => name.toLowerCase() === word) ?? names.find(name => isShortFor(word, name));
-    const nameAt = i => words[i] && nameOf(words[i].word.toLowerCase());
+    // The names a word can mean: one, or each that is shortened to it.
+    const namesOf = word => {
+        const standIn = word.charCodeAt(0) - FIRST_STAND_IN;
+        if (names[standIn]) return [names[standIn]];
+        const short = names[standIn - names.length] ? shortened(names[standIn - names.length]) : word;
+        const whole = names.find(name => name.toLowerCase() === short);
+        return whole ? [whole] : names.filter(name => isShortFor(short, name));
+    };
+    const meant = words.map(({ word }) => namesOf(word.toLowerCase()));
     const first = words.findIndex(({ plain }) => !GREETINGS.has(plain));
     const last = words.length - 1;
     const afterComma = i => /[,:]/.test(words[i - 1]?.after ?? '');
@@ -69,15 +80,17 @@ export function calledIn(text, names) {
     const closes = i => i === last && (afterComma(i) || !TOWARD.has(words[i - 1]?.plain));
 
     const found = new Set(), named = new Set();
+    let shared = null;
+    const calls = i => { if (meant[i].length === 1) found.add(meant[i][0]); else shared = { names: meant[i], called: true }; };
     for (let i = 0; i <= last; i++) {
-        const name = nameAt(i);
-        if (!name) continue;
-        named.add(name);
-        if (opens(i) || closes(i)) found.add(name);
+        if (!meant[i].length) continue;
+        if (meant[i].length === 1) named.add(meant[i][0]);
+        else shared ??= { names: meant[i], called: false };
+        if (opens(i) || closes(i)) calls(i);
     }
     // "Andy and Bob, follow me", "Andy, Bob, come": names in a row at the start are called together.
     const row = [];
-    for (let i = first; i >= 0 && nameAt(i); i += words[i + 1]?.plain === 'and' ? 2 : 1) row.push(i);
-    if (row.length > 1 && /[,:]/.test(words[row.at(-1)].after)) for (const i of row) found.add(nameAt(i));
-    return { called: [...found], named: [...named], everyone: callsEveryone(words, first, afterComma) };
+    for (let i = first; i >= 0 && meant[i]?.length; i += words[i + 1]?.plain === 'and' ? 2 : 1) row.push(i);
+    if (row.length > 1 && /[,:]/.test(words[row.at(-1)].after)) for (const i of row) calls(i);
+    return { called: [...found], named: [...named], everyone: callsEveryone(words, first, afterComma), shared };
 }

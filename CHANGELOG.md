@@ -75,6 +75,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   are told together, and took the last one's sender, so an answer that reached nobody was not noticed.
 - **With a `language` set, the bot no longer joins in on what players say to each other.** Every line of open chat came in
   translated, was taken for a whisper to it, and so was never doubted.
+- **Of two bots that go by the same short name, one answers.** "Andy come here" had both `Andy_1` and `Andy_2` come. Now it is
+  the one you spoke with last, or else the nearest.
 
 ## [3.9.0] - 2026-12-26
 

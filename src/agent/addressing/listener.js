@@ -43,11 +43,11 @@ export function createListener({ me, online, isBot, apart, howNear, now = Date.n
         return { spoke: talk?.with === bot ? now() - talk.at : null, distance: apart(speaker, bot) };
     };
 
-    /** Which bot takes a line that names nobody. */
+    /** Which of these bots takes a line that doesn't name one of them alone. */
     async function whoAnswers(speaker, bots) {
         const told = await howNear(speaker) ?? {};
-        const here = Object.fromEntries([me, ...bots].map(bot => [bot, told[bot] ?? null]));
-        return firstOf(here) ?? firstOf(Object.fromEntries([me, ...bots].map(bot => [bot, nearnessTo(bot, speaker)])));
+        const here = Object.fromEntries(bots.map(bot => [bot, told[bot] ?? null]));
+        return firstOf(here) ?? firstOf(Object.fromEntries(bots.map(bot => [bot, nearnessTo(bot, speaker)])));
     }
 
     return {
@@ -59,7 +59,7 @@ export function createListener({ me, online, isBot, apart, howNear, now = Date.n
         async judge(speaker, text) {
             const others = online().filter(name => name !== me && name !== speaker);
             const isCommand = text.trim().startsWith('!'); // the names in it are what it is about, and it is for no player
-            const { called, named, everyone } = isCommand ? { called: [], named: [], everyone: false } : calledIn(text, [me, ...others]);
+            const { called, named, everyone, shared } = isCommand ? { called: [], named: [], everyone: false, shared: null } : calledIn(text, [me, ...others]);
             if (isBot(speaker)) {
                 for (const name of named) if (name !== me) join(speaker, name);
                 return theirs(`${speaker} is a bot, and was not talking to you`);
@@ -73,9 +73,18 @@ export function createListener({ me, online, isBot, apart, howNear, now = Date.n
             if (called.includes(me)) return mine(speaker);
             if (called.length) { join(speaker, called[0]); return theirs(`${speaker} was talking to ${called.join(' and ')}`); }
             if (named.includes(me)) return mine(speaker);
+            // "andy" with an Andy_1 and an Andy_2 about: one of them answers.
+            const alike = shared?.names.filter(name => name === me || isBot(name)) ?? [];
+            if (alike.length) {
+                const answers = await whoAnswers(speaker, alike);
+                if (answers === me) return mine(speaker);
+                join(speaker, answers);
+                return theirs(`${speaker} was talking to ${answers}`);
+            }
+            if (shared?.called) { join(speaker, shared.names[0]); return theirs(`${speaker} was talking to ${shared.names.join(' or ')}`); }
             const partner = talkOf(speaker)?.with, person = !isCommand && partner && partner !== me && !isBot(partner) ? partner : null;
             const bots = others.filter(isBot);
-            const answers = bots.length ? await whoAnswers(speaker, bots) : me;
+            const answers = bots.length ? await whoAnswers(speaker, [me, ...bots]) : me;
             if (person) join(speaker, person);
             else if (answers !== me) join(speaker, answers);
             if (answers !== me) return theirs(`${speaker} was talking to ${answers}, or has it nearer`);
