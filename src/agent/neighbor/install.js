@@ -28,6 +28,7 @@ import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { fairLegsOf } from '../legs/points.js';
 import { goodNeighborRules } from './rules.js';
 import { editionOf } from '../edition/index.js';
+import { watchLeads } from '../told_once/index.js';
 import { compileArea, createProtector } from './protect.js';
 import { createGrants, takeGrants } from './grants.js';
 import { installAreas } from './areas.js';
@@ -194,10 +195,9 @@ function setupMobRule(ctx, rules, { blockAt, javaName, edition }) {
         return { name: javaName(block.name), solid: box === 'block' };
     };
     const pens = createPenJudge({ read: readBody });
-    // Which mobs are on a lead is listened for where the game says it by packet, so from the first one sent,
-    // once the bot knows its game's data.
+    // Which mobs are on a lead the server may say only once, so those it has said already count too (told_once/).
     let leads = null;
-    ctx.at('plugins', () => { if (bot.registry && !leads) leads = edition().leadWatch(bot); });
+    ctx.at('plugins', () => { if (bot.registry && !leads) leads = watchLeads(bot); });
     ctx.own(() => leads?.stop());
     // What a name tag says, as mineflayer reads it on either edition. A mob without one has none to read.
     const nameTagOf = entity => {

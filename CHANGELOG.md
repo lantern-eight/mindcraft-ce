@@ -15,6 +15,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   down, and the bot then stood in the open hole until morning. One that has to open its shelter before morning now looks
   for safety again at once and no longer takes the night for got through, takes down one whole side to get out by, and is
   told that it is shut in and safe only while it is.
+- **Fair play still knows that the server made the bot an operator after its settings change.** Switched on or changed while
+  the bot played, it took the bot for no operator and let it act. Good-neighbor rules likewise still know which animals
+  are on a lead.
 - **A bot that carries its bed no longer walks back at night to where that bed stood.** It puts it down where it is.
 
 ## [3.9.0] - 2026-12-26
