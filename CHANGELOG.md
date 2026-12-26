@@ -95,6 +95,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **The bot knows the rest of what a furnace makes:** resin bricks, glazed terracotta, leaf litter, and a nugget from a piece of
   iron, gold or copper gear. It said that none of those smelt.
 - **Logs on their way to charcoal are no longer burned as fuel** when there are more of them than go into the furnace at once.
+- **A full bag no longer throws what a furnace made on the ground.** The bot takes what fits, leaves the rest in the furnace, says
+  so, and comes back for it.
+- **A furnace out of view is no longer taken for gone, along with what is in it.** The bot walks over and looks. One too far to
+  walk to is said to be there, with how far, where the bot denied having anything smelting.
+- **Fuel already in a free furnace is used** when the bot carries none, and counts towards how much it can smelt.
+- **A bot stopped just as a furnace opens plays on.** The stop could end its process, or leave the furnace's window open.
+- **A furnace the bot placed that won't open, or that it was stopped at, is picked back up,** or the bot says where it stands.
+- **What the bot says it smelted is what came out of the furnace.** Food it ate meanwhile was missing from the count, and what
+  a hopper took was put down to having no more to smelt.
 
 ## [3.10.0] - 2026-12-26
 

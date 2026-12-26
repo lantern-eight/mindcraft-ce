@@ -29,7 +29,7 @@ function setup(options, { edition = javaEdition } = {}) {
     const w = fakeFurnaceWorld(options);
     const book = createJobs({ scope: 'test/overworld', now: w.now });
     const smelting = smeltingSkills({ world: w.world, skills: w.skills, blockAt: w.blockAt, editionOf: () => edition, jobs: () => book,
-        now: w.now, sleep: w.sleep, timing: { hands: { openTimeoutMs: 30, stepTimeoutMs: 30, openSettleMs: 0 } } });
+        now: w.now, sleep: w.sleep, timing: { hands: { stepTimeoutMs: 30, openSettleMs: 0 } } });
     return { ...w, ...smelting, book, said: () => w.logs.join('\n') };
 }
 

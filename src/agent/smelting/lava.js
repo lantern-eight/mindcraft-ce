@@ -58,7 +58,7 @@ export function lavaSource({ world, skills, blockAt, editionOf, openFurnace, kno
             if (opened.furnace.slots().fuel?.name !== BUCKET) return false;
             return Boolean(await opened.furnace.take('fuel'));
         } finally {
-            await opened.furnace.close();
+            opened.furnace.close();
         }
     }
 
