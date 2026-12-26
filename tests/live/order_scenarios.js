@@ -10,7 +10,8 @@
 //   2. Of two bots, the one Sam calls by name in open chat answers, and comes to Sam with one request to its model.
 //   3. At work, the helper halts as it hears an order, seconds before its Brain has answered it; it does what was asked,
 //      and is asked about the job that was cut short.
-//   4. The companion, left alone, is asked what it would like to do, and says so; the helper is not.
+//   4. A reflex the helper's model switches off for a job is off while it is at it, and on again when it is done.
+//   5. The companion, left alone, is asked what it would like to do, and says so; the helper is not.
 import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -39,6 +40,10 @@ const RECORDED = {
         { role: 'brain', delay_ms: THINKING_MS, calls: [come] },
         { role: 'task', delay_ms: 60000, text: 'Never needed.' },
         { role: 'brain', calls: [call('say', { message: 'I left the debris for now.' })] },
+        { role: 'brain', calls: [call('directTask', { objective: 'Stand guard here' })] },
+        { role: 'task', calls: [call('setMode', { mode_name: 'mob_safety', on: false })] },
+        { role: 'task', delay_ms: 4000, calls: [call('taskDone', { summary: 'Nothing came.' })] },
+        { role: 'brain', calls: [call('say', { message: 'All quiet.' })] },
     ],
     [COMPANION]: [{ role: 'brain', calls: [call('say', { message: ANSWER }), call('wait')] }, { role: 'brain', calls: [call('say', { message: 'I might build a little dock.' })] }, { role: 'brain', calls: [call('wait')] }],
 };
@@ -130,6 +135,17 @@ try {
         assert.equal(sam.blockAt(DEBRIS.x, DEBRIS.y, DEBRIS.z), 'ancient_debris', 'the dig was cut short');
         await waitFor(() => helper.heard.includes('I left the debris for now.'), 15000, log);
         return { haltedAfterMs };
+    });
+
+    await step('a reflex switched off for a job is on again when the job is done', async () => {
+        const isOn = () => helper.state?.modes?.list?.find(({ name }) => name === 'mob_safety')?.on;
+        assert.equal(isOn(), true);
+        sam.bot.chat(`${HELPER} stand guard here`);
+        await waitFor(() => isOn() === false, 20000, () => `it was never off\n${log()}`);
+        assert.ok(helper.state.agentSystem.directive, 'the job was over already');
+        await waitFor(() => helper.heard.includes('All quiet.'), 20000, log);
+        await waitFor(() => isOn() === true, 5000, () => `it stayed off\n${log()}`);
+        assert.ok(helper.log.includes('[safety] On again: mob_safety.'), log());
     });
 
     await step('left alone, the companion is asked what it would like, and the helper is not', async () => {
