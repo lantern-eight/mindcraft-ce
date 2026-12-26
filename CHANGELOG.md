@@ -21,6 +21,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **The browser view is switched on at once.** It waited for the bot to finish what it was doing, for up to a minute, though
   it only watches.
 - **Discard changes calls off a change that still waits for the bot.** It put the form back, and the change was made all the same.
+- **A Bedrock bot no longer goes down when it is interrupted while it changes what it holds.** Closing the inventory it had
+  opened for that was refused, which ended its process, and it was out of the world until it had been let back in. The
+  inventory is now closed, so it doesn't stay open and keep the bot from eating either.
 
 ## [3.10.0] - 2026-12-26
 
