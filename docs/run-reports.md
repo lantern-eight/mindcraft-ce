@@ -170,7 +170,7 @@ That is a play of its own, and the save stays as it is, so a fix can be tried on
 `--from=` a play's folder goes on from its end.
 
 A save is made without stopping the game. On Java it is the moment itself. A Bedrock server writes what happens some
-seconds later, so there a save is about fifteen seconds old.
+seconds later, so there a save can be up to a minute old.
 
 | Option | What it does |
 |---|---|
