@@ -41,6 +41,10 @@ test('the lid of a hole the bot is shut in is opened', async () => {
     assert.deepEqual(await opened(), ['0,0,0']);
 });
 
+test('the lid of a hole dug down by steps is opened', async () => {
+    assert.deepEqual(await opened(world => world.set('air', 1, -1, 0)), ['0,0,0']);
+});
+
 test('a lid that keeps water, lava or sand out stays', async () => {
     assert.deepEqual(await opened(world => world.set('water', 0, 1, 0)), []);
     assert.deepEqual(await opened(world => world.set('lava', 1, 0, 0)), []);
@@ -48,6 +52,7 @@ test('a lid that keeps water, lava or sand out stays', async () => {
     assert.deepEqual(await opened(world => world.set('gravel', 1, 0, 0)), ['0,0,0'], 'what lies beside it does not fall in');
 });
 
-test('a bot with room about it keeps its roof', async () => {
+test('a bot with room about it, or a way out beside it, keeps its roof', async () => {
+    assert.deepEqual(await opened(world => world.fill('air', [1, -1, 0], [1, 3, 0])), []);
     assert.deepEqual(await opened(world => world.fill('air', [0, -2, 0], [2, -1, 2])), []);
 });

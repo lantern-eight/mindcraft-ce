@@ -11,7 +11,7 @@ import { javaNameOf } from '../../utils/mcdata.js';
 import { knownBlockAt } from '../library/look_first.js';
 import { timedDig } from '../library/mining.js';
 import { LAST_RESORTS } from '../library/points.js';
-import { isSheltered, isWaterBlock } from '../library/skills.js';
+import { isWaterBlock } from '../library/skills.js';
 import { fairLegsOf } from '../legs/points.js';
 import { PROTECTOR } from '../neighbor/points.js';
 import { createHandDig } from './hand_dig.js';
@@ -35,8 +35,25 @@ function holdsBack(bot, lid) {
     });
 }
 
+// The most open cells of a hole that is only a hole: a pit dug down by a few steps, and less than the smallest room to walk about in.
+const HOLE_CELLS = 6;
+const NEXT_TO = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+/** Whether the bot is in a small hole with solid blocks all round it, as far as it knows. */
+function isInHole(bot) {
+    const feet = bot.entity.position.offset(0, 0.01, 0).floored();
+    const open = [feet, feet.offset(0, 1, 0)], seen = new Set(open.map(String));
+    for (const cell of open) for (const [x, y, z] of NEXT_TO) {
+        const next = cell.offset(x, y, z);
+        if (seen.has(String(next)) || knownBlockAt(bot, next)?.boundingBox === 'block') continue;
+        if (open.length === HOLE_CELLS) return false;
+        seen.add(String(next));
+        open.push(next);
+    }
+    return true;
+}
+
 /**
- * Digs the block right over the head of a bot that is closed in all round, when the bot set it there on nobody's asking
+ * Digs the block right over the head of a bot in a closed hole, when the bot set it there on nobody's asking
  * and the walk may take it down. A bot with room about it is not held in by its roof, and what holds water, lava or sand
  * back stays.
  * What it drops comes down on the bot, which may need it to climb on. A dig refused or cut short leaves the rest to the
@@ -46,7 +63,7 @@ async function openLid(bot, handDig) {
     const whose = cell => ask(bot, PROTECTOR)?.whose?.(cell) ?? {};
     await handDig.digFor(bot, async () => {
         const lid = knownBlockAt(bot, bot.entity.position.offset(0, 2, 0));
-        if (lid?.boundingBox !== 'block' || !isSheltered(bot) || holdsBack(bot, lid) || !handDig.takesDown(bot, whose(lid.position))) return;
+        if (lid?.boundingBox !== 'block' || !isInHole(bot) || holdsBack(bot, lid) || !handDig.takesDown(bot, whose(lid.position))) return;
         try {
             await bot.tool?.equipForBlock?.(lid);
             await timedDig(bot, lid, true);
