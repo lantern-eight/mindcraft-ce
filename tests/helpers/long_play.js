@@ -24,10 +24,10 @@ export class Spending {
     }
 }
 
-/** Says when a bot has had nothing to do for long enough to be told to go on. */
+/** Says when a bot has had nothing to do for long enough to be told to go on, or has been away for long enough to be given up. */
 export class Idle {
     constructor(waitMs) { this.waitMs = waitMs; this.since = null; }
-    /** @param {boolean} busy - whether it has a job, or can't be told yet. @returns {boolean} whether to tell it now */
+    /** @param {boolean} busy - whether it has a job, or is there, or can't be told yet. @returns {boolean} whether to tell it now */
     look(busy, now) {
         if (busy || !this.waitMs) { this.since = null; return false; }
         this.since ??= now;

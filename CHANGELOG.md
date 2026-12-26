@@ -30,6 +30,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bot that carries its bed no longer walks back at night to where that bed stood.** It puts it down where it is.
 - **A long play that can't start leaves your bot's memory alone.** With no server to play on, it moved the folder of the bot
   of that name into the play, and the bot began again knowing nothing.
+- **A long play ends when its bot is gone for good.** After a bot's process had failed its five restarts, the play went on in
+  an empty world until its time was up, and counted nudges to nobody.
 
 ## [3.9.0] - 2026-12-26
 

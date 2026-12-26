@@ -132,7 +132,8 @@ Bedrock ([AGENTS.md](../AGENTS.md), "Testing"). The bot is given a goal, a full 
 is there to ask. When it has had no job for a minute it is told to go on. The scorecard counts those as nudges.
 
 **A hosted model is paid for, and a few hours add up.** The play ends once the bot has spent what `--usd=` says ($2 when not
-given).
+given). It also ends when the bot has been out of the game for ten minutes, because its process failed too often to be
+started again.
 
 ### What It Leaves
 
