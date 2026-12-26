@@ -81,6 +81,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   over, half an hour of it with nobody on the server.
 - **A bot started with its usage limit used up picks examples and skill docs by meaning again once the limit lifts.** The
   refused request counted as a broken embedding model, and the bot went by shared words until its next start.
+- **A code request that takes too long is tried again,** and says so when it fails for good. It counted as stopped by someone,
+  so the bot gave no reason, or said that it was interrupted.
 
 ## [3.9.0] - 2026-12-26
 
