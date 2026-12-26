@@ -122,6 +122,16 @@ test('at night a mob\'s kill is not gone back to, and of a run of deaths the one
     assert.match(text, /It is night for 4 min 33 s more/);
 });
 
+test('what killed another player whose name begins like the bot\'s killed only them', () => {
+    const { bot, carry, die, back, told } = standIn();
+    bot.time.timeOfDay = 18000;
+    carry({ iron_sword: 1 });
+    die('Bob drowned');
+    bot.emit('messagestr', 'Bob2 was slain by Zombie', 'system', { translate: 'death.attack.mob' });
+    back();
+    assert.doesNotMatch(told(), /zombie/i);
+});
+
 test('a world that keeps the bag: nothing to go back for', () => {
     const { carry, die, back, told } = standIn();
     carry({ dirt: 20 });

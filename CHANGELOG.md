@@ -23,6 +23,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   memory off so were the blocks it had placed itself.
 - **The map goes on filling in after a change of settings that was turned down.** It was left reading a memory that was no
   longer in use.
+- **After a death the bot is no longer told of what killed someone else.** With `Andy2` on the server, what killed them could
+  count as what killed `Andy`.
 - **A bot that carries its bed no longer walks back at night to where that bed stood.** It puts it down where it is.
 
 ## [3.9.0] - 2026-12-26

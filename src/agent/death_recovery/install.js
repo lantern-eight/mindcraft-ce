@@ -7,6 +7,7 @@
 // (decide.js) and why. It starts nothing itself: the words are for the Brain.
 import path from 'node:path';
 import { defineModule, runAlone } from '../framework/index.js';
+import { ownDeath } from '../agents/deaths.js';
 import { AFTER_DEATH } from '../agents/points.js';
 import { isNight, msToMorning } from '../library/night.js';
 import * as world from '../library/world.js';
@@ -97,7 +98,7 @@ function setup(ctx) {
         const key = json?.translate ?? json?.json?.translate ?? '';
         if (BED_SET.has(key)) { rememberBed(); return; }
         // What killed the bot can be told before its health runs out here, or after.
-        if (key.startsWith('death') && message.startsWith(bot.username ?? agent.name)) said = { mob: mobIn(message, isMob), at: now() };
+        if (ownDeath({ name: bot.username ?? agent.name, bot }, message, { translate: key })) said = { mob: mobIn(message, isMob), at: now() };
     });
     const mobOf = death => death.mob ?? (said && Math.abs(said.at - death.at) < 3000 ? said.mob : null);
 
