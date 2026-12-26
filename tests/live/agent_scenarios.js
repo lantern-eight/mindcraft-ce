@@ -185,10 +185,14 @@ try {
             await waitFor(() => routes.some(Boolean), 15000, () => agent.log.slice(-1800));
             const answer = await walked;
             await waitFor(() => routes.at(-1) === null, 10000, () => JSON.stringify(routes.at(-1)));
-            // It may walk there in more than one stretch, by a way it knows first, and each is a route of its own.
+            // It may walk there in more than one stretch, by a way it knows first, and each is a route of its own. The page is
+            // told once a second, so a last stretch the bot walks in less can go untold.
+            const STRETCH = 5;
             const told = routes.filter(Boolean), goalOf = ({ goal }) => `${goal?.x},${goal?.z}`;
             const away = ({ points, goal }) => Math.hypot(points.at(-1)[0] - goal.x, points.at(-1)[2] - goal.z);
-            assert.equal(goalOf(told.at(-1)), '9,9', JSON.stringify({ told: told.at(-1), answer }));
+            const { goal: last } = told.at(-1);
+            assert.ok(Math.hypot(last.x - 9, last.z - 9) <= STRETCH, JSON.stringify({ told: told.at(-1), answer }));
+            assert.ok(answer.result.includes(`You have reached at 9, ${G}, 9.`), JSON.stringify(answer));
             assert.ok(told.every(route => route.status !== 'success' || away(route) <= 2), JSON.stringify(told));
             assert.ok(told.some((route, i) => i && goalOf(route) === goalOf(told[i - 1]) && route.steps < told[i - 1].steps), `less of it as it goes: ${told.map(route => `${route.steps} to ${goalOf(route)}`)}`);
             const { result: map, error } = await agent.ask('ask-bot', 'memory_map', { radius: 16 });
