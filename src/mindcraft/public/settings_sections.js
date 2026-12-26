@@ -164,11 +164,12 @@ function settingFound(typed, ...texts) {
 // ---- the two forms ----
 
 // By the prefix of its fields. `box` holds the fields, `open` the sections the user has open, `drawn` the sections as they
-// are in the form, each with its element and its rows
+// are in the form, each with its element and its rows. `found` is what the search or the filter has shown since it was
+// last changed: that stays in view, or a field would be gone from under the cursor once what is in it is the default
 const SECTION_FORMS = {
-    'create-': { box: 'createFields', form: 'createForm', fields: 'createProfileFields', open: new Set(), drawn: [],
+    'create-': { box: 'createFields', form: 'createForm', fields: 'createProfileFields', open: new Set(), found: new Set(), drawn: [],
         bot: () => '', profile: () => createProfile },
-    'agent-': { box: 'settingsFields', form: 'agentSettingsForm', fields: 'profileFields', open: new Set(), drawn: [],
+    'agent-': { box: 'settingsFields', form: 'agentSettingsForm', fields: 'profileFields', open: new Set(), found: new Set(), drawn: [],
         bot: () => originalSettings?.profile?.name ?? '', profile: () => originalSettings?.profile },
 };
 const PROFILE_SECTION = { id: 'profile', title: 'Its profile\'s models', about: 'Models for other uses, and how requests are made', keys: [] };
@@ -201,6 +202,7 @@ function intoSections(form, prefix) {
     const others = [...rows.keys()].filter(key => !listed.has(key));
     const sections = others.length ? [...SETTING_SECTIONS, { id: 'other', title: 'Other', about: '', keys: others }] : SETTING_SECTIONS;
     form.className = 'settings-sections';
+    made.found.clear();
     made.drawn = sections.map(section => {
         const el = sectionElement(prefix, section);
         const control = el.querySelector('.section-control');
@@ -241,6 +243,7 @@ function flipSection(prefix, section) {
 
 function onSectionField(prefix, target) {
     const made = SECTION_FORMS[prefix];
+    if (target === made.search || target === made.only) made.found.clear();
     if (!flipping) {
         const section = SETTING_SECTIONS.find(each => flippedBy(each).some(key => prefix + key === target.id));
         if (section) keepPicks(made.bot(), section.id, null); // picked anew
@@ -258,18 +261,22 @@ function drawSections(prefix) {
     const typed = made.search?.value.trim() ?? '', only_changed = made.only?.checked === true;
     const filtered = typed !== '' || only_changed;
     let shown = 0;
+    const stays = (el, matches) => {
+        if (matches) made.found.add(el);
+        return made.found.has(el);
+    };
 
     const drawOne = ({ section, el, rows }, isChanged) => {
         const in_use = sectionInUse(section, values, profile);
         const whole = typed !== '' && settingFound(typed, section.title);
-        const parent_shown = !!section.parent && (!only_changed || isChanged(section.parent))
-            && (whole || settingFound(typed, section.parent, settingsSpec[section.parent].description));
+        const parent_shown = filtered && !!section.parent && stays(el, (!only_changed || isChanged(section.parent))
+            && (whole || settingFound(typed, section.parent, settingsSpec[section.parent].description)));
         let rows_shown = 0, changed = section.parent && isChanged(section.parent) ? 1 : 0;
         for (const { key, row } of rows) {
             const is_changed = isChanged(key, row);
             if (is_changed) changed++;
             const label = row.querySelector('label');
-            row.hidden = filtered ? !((!only_changed || is_changed) && (whole || settingFound(typed, label.textContent, label.title))) : !in_use;
+            row.hidden = filtered ? !stays(row, (!only_changed || is_changed) && (whole || settingFound(typed, label.textContent, label.title))) : !in_use;
             if (!row.hidden) rows_shown++;
             row.classList.toggle('changed', is_changed);
             drawIdle(row, settingsSpec[key] ? settingIdle(values, profile, key, section) : '');
@@ -351,6 +358,7 @@ function startSettingsSections() {
             made.search.value = '';
             made.only.checked = false;
             made.open.clear();
+            made.found.clear();
             if (prefix === 'create-' && sectionPicks) delete sectionPicks[''];
         });
     }

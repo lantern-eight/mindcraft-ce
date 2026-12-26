@@ -114,7 +114,7 @@ what **Apply** does with a change.
 
 - **Find a setting** searches names and descriptions in every section. **Only changed** leaves the settings that are not at
   their default, whether you changed them here or in `settings.js`, and the models the profile names. A blue edge marks
-  those at any time.
+  those at any time. What either has found stays in view while you change it.
 - **A switch for a set of features.** Getting around, Chests and work, Staying alive and What the model is told have a switch that
   turns all of their features off or on together. With only some on it stands in the middle, and goes on, off, and back
   to the ones you had on. Those are remembered for each bot in your browser, so a section you turn off today comes back as

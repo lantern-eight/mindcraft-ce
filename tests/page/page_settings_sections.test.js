@@ -11,7 +11,7 @@ const defaults = () => structuredClone(Object.fromEntries(Object.entries(spec).m
 
 // The script is only declarations until the page starts it, so all of it can be made here, with stand-ins for the page's own.
 const NAMES = ['SETTING_SECTIONS', 'SETTING_NEEDS', 'PROFILE_DECIDES', 'settingInForce', 'sectionInUse', 'settingChanged', 'settingIdle', 'flippedBy', 'flipState',
-    'nextFlip', 'picksOf', 'keepPicks', 'settingFound', 'flipSection', 'onSectionField', 'SECTION_FORMS'];
+    'nextFlip', 'picksOf', 'keepPicks', 'settingFound', 'flipSection', 'onSectionField', 'drawSections', 'SECTION_FORMS'];
 function sections({ stored = {}, blocked = false, ...page } = {}) {
     const localStorage = {
         getItem(key) { if (blocked) throw new Error('blocked'); return stored[key] ?? null; },
@@ -162,6 +162,47 @@ test('the search finds a setting by any words of its name or what it is, however
     const text = ['store_and_fetch', spec.store_and_fetch.description];
     for (const typed of ['store_and', 'Store and Fetch', 'fetch', 'fetch store', 'putting away']) assert.ok(settingFound(typed, ...text), typed);
     assert.ok(!settingFound('store creeper', ...text));
+});
+
+/** A form with these settings drawn in it, whose rows say whether they are shown. */
+function drawnForm(id, given) {
+    const values = { ...defaults(), ...given };
+    const node = (key = '') => { const inside = {}; return { hidden: false, textContent: key, title: '', classList: { toggle() {} }, append() {}, setAttribute() {},
+        querySelector: what => inside[what] ??= node(key) }; };
+    const made = sections({ byId: () => null, readForm: () => ({ ...values }), document: { createElement: () => node() } });
+    const section = made.section(id), el = node();
+    const rows = section.keys.map(key => ({ key, row: node(key) }));
+    const shown = () => rows.filter(({ row }) => !row.hidden).map(({ key }) => key);
+    const page = Object.assign(made.SECTION_FORMS['agent-'], { search: { value: '' }, only: { checked: false }, drawn: [{ section, el, rows }] });
+    return { shown, el, set(key, value) { values[key] = value; made.onSectionField('agent-', { id: `agent-${key}` }); },
+        only(on) { page.only.checked = on; made.onSectionField('agent-', page.only); }, search(text) { page.search.value = text; made.onSectionField('agent-', page.search); } };
+}
+
+test('a field stays in view while it is changed, until something else is looked for', () => {
+    const page = drawnForm('models', { max_messages: 30 });
+    page.only(true);
+    assert.deepEqual(page.shown(), ['max_messages']);
+    page.set('max_messages', spec.max_messages.default); // emptied, on the way to another number
+    assert.deepEqual(page.shown(), ['max_messages']);
+    assert.equal(page.el.hidden, false);
+    page.set('max_messages', 40);
+    page.set('max_messages', spec.max_messages.default);
+    page.search('m');
+    assert.deepEqual(page.shown(), []);
+    page.search('');
+    page.only(false);
+    page.only(true);
+    assert.equal(page.el.hidden, true);
+});
+
+test('a section whose head holds the setting stays too', () => {
+    const page = drawnForm('brain', { use_brain_agent: true });
+    page.only(true);
+    assert.equal(page.el.hidden, false);
+    page.set('use_brain_agent', false);
+    assert.equal(page.el.hidden, false);
+    page.only(true);
+    assert.equal(page.el.hidden, true);
 });
 
 test('buildForm hands each form it has filled over to its sections', () => {
