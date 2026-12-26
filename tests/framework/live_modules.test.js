@@ -73,8 +73,12 @@ const NEIGHBOR = { protect_builds: true, protect_chests: true, protect_animals: 
 /** Changes of settings, each from the settings before it: a name for each, and what it sets. */
 const CHANGES = [
     ...['farming', 'chest_sorting', 'store_and_fetch', 'smelting', 'explore', 'trips', 'tool_care', 'stuck_recovery', 'threat_reflexes', 'world_memory', 'corridors',
-        'owner_notes', 'goal_keeping', 'brain_lookups', 'situation', 'bag_changes', 'failure_log', 'short_tool_list', 'death_recovery', 'nights', 'live_log']
+        'owner_notes', 'goal_keeping', 'brain_lookups', 'situation', 'bag_changes', 'failure_log', 'short_tool_list', 'death_recovery', 'nights', 'live_log',
+        'addressing', 'people', 'diary', 'wishes', 'quick_actions']
         .flatMap(key => [[`${key} off`, { [key]: false }], [`${key} on`, { [key]: true }]]),
+    ['a helper', { agent_mode: 'helper' }],
+    ['neither a companion nor a helper', { agent_mode: '' }],
+    ['a companion', { agent_mode: 'companion' }],
     ['one good-neighbor rule off', { good_neighbor: { ...NEIGHBOR, protect_chests: false, protect_players: false } }],
     ['every good-neighbor rule off', { good_neighbor: { protect_builds: false, protect_chests: false, protect_animals: false, protect_players: false, close_gates: false } }],
     ['every good-neighbor rule on', { good_neighbor: NEIGHBOR }],

@@ -15,6 +15,9 @@ import { Agent } from '../src/agent/agent.js';
 import { getCommand } from '../src/agent/commands/index.js';
 import { serverProxy } from '../src/agent/mindserver_proxy.js';
 import { modeNamed } from '../src/agent/modes.js';
+import { ask, run } from '../src/agent/framework/index.js';
+import { INSTRUCTIONS } from '../src/models/points.js';
+import { OPEN_CHAT } from '../src/agent/turn/points.js';
 import { wholeModuleAgent, moduleListing } from './helpers/whole_module_agent.js';
 import { tempDir } from './helpers/temp_dir.js';
 
@@ -119,10 +122,10 @@ test('replies without a price stop a limit in USD no longer once the prices are 
 });
 
 test('a prompt or an override taken out of the profile gives way to what stands behind it', async () => {
-    const { agent, change, end } = await playing({}, { conversing: 'Mine.', use_rp_agent: false });
+    const { agent, change, end } = await playing({}, { conversing: 'Mine.', use_rp_agent: !committed.use_rp_agent });
     await change({}, { conversing: undefined, use_rp_agent: undefined });
     assert.notEqual(agent.prompter.profile.conversing, 'Mine.');
-    assert.equal(agent.prompter.profile.use_rp_agent, true);
+    assert.equal(agent.prompter.profile.use_rp_agent, committed.use_rp_agent);
     end();
 });
 
@@ -259,6 +262,32 @@ test('whoever listens is told what changed, once it has', async () => {
     await change({ max_messages: 40 });
     await assert.rejects(change({ prompt_format: 'yaml' }));
     assert.deepEqual(told, [[['max_messages'], 40]]);
+    end();
+});
+
+test('who the bot is changes while it plays: its mode, its character and how much it talks', async () => {
+    const { agent, change, end } = await playing();
+    const told = () => run(agent, INSTRUCTIONS, (text => text), 'Play.', 'conversation');
+    assert.match(told(), /You are a player in this world with a life of your own/);
+    await change({}, { personality: 'A grumpy miner.', chattiness: 'quiet' });
+    assert.match(told(), /A grumpy miner\.[^]*You talk little/);
+    await change({ agent_mode: 'helper' });
+    assert.match(told(), /You are a helper\./);
+    assert.equal(getCommand('!notePerson', agent), undefined, 'a helper keeps no book of people');
+    await assert.rejects(change({}, { chattiness: 'loud' }), /chattiness is one of quiet, normal, chatty/);
+    await assert.rejects(change({ agent_mode: 'pet' }), /agent_mode is one of companion, helper/);
+    assert.match(told(), /You are a helper\.[^]*A grumpy miner\./, 'a mistake leaves it as it was');
+    await assert.rejects(change({ agent_mode: 'companion' }, { initiative: 'huge' }), /initiative is one of low, normal, high/);
+    assert.match(told(), /You are a helper\./);
+    end();
+});
+
+test('whom the bot listens to is read at each line', async () => {
+    const { agent, change, end } = await playing();
+    agent.bot.players = { Sam: { username: 'Sam' }, Fairy: { username: 'Fairy' } };
+    assert.equal(await ask(agent, OPEN_CHAT)('Sam', 'hi'), true);
+    await change({ only_chat_with: ['Rosa'] });
+    assert.equal(await ask(agent, OPEN_CHAT)('Sam', 'hi'), false);
     end();
 });
 

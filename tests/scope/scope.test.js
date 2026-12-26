@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, utimesSync } from 'node:fs';
 import path from 'node:path';
-import { scopeOf, isFormerScope } from '../../src/agent/scope/scope.js';
+import { scopeOf, isFormerScope, worldOf } from '../../src/agent/scope/scope.js';
 import { adoptFormerScope, scopeDir } from '../../src/agent/scope/files.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { createChestBook, loadChestBook } from '../../src/agent/storage/chest_book.js';
@@ -33,6 +33,13 @@ test('with no seed to go by, the address is all that tells worlds apart', () => 
     assert.equal(scopeOf(botIn(undefined), lan(51234)), 'lan-host:51234/unknown/overworld');
     // Some servers hide the seed by sending zero. Every such server would otherwise share one memory.
     assert.equal(scopeOf(botIn('0'), lan(51234)), 'lan-host:51234/unknown/overworld');
+});
+
+test('what is one for a whole world goes by the world alone', () => {
+    const at = dimension => worldOf(scopeOf(botIn('2216047223550517800', dimension), lan(51234)));
+    assert.equal(at('the_nether'), at('overworld'));
+    assert.equal(at('overworld'), 'world:2216047223550517800');
+    assert.equal(worldOf('lan-host:51234/unknown/overworld'), 'lan-host:51234/unknown');
 });
 
 test('a scope from before is recognized by its world and dimension, at any address', () => {

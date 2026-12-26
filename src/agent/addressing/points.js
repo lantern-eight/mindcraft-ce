@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: CC0-1.0
+// What the other bots may ask of who this one is talking with (docs/framework.md).
+import { ask, defineSlot } from '../framework/index.js';
+
+/**
+ * How near this bot is to someone who said something in open chat: `(name) => { spoke, distance }`, or null for someone it
+ * doesn't listen to. The MindServer asks it of every bot, for all of them to tell whom a line is for (listener.js).
+ */
+export const NEARNESS = defineSlot({ name: 'nearness', about: 'How near this bot is to someone who said something' });
+
+/** Asks it of an agent; null when there is none to ask, or it doesn't tell whom chat is for. */
+export const nearnessOf = (agent, name) => (agent && ask(agent, NEARNESS)?.(name)) ?? null;

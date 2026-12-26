@@ -30,7 +30,7 @@ const settings = {
         // "./profiles/mercury.json",
         // "./profiles/andy-4.2.json",
 
-        // using more than 1 profile requires you to /msg each bot indivually
+        // with more than one bot, call each by its name in chat, or /msg it (see "addressing")
         // individual profiles override values from the base profile
     ],
 
@@ -48,9 +48,10 @@ const settings = {
 
     // Brain mode adds planning, goal tracking and supervision around the Task executor.
     // It still controls one Minecraft bot, but can make more AI requests. Requires native tools.
-    // RP optionally rewrites Brain replies in character; it does not control actions/narration.
+    // The Brain speaks in the bot's own voice (agent_mode). RP has another model reword each of its replies as well, one more
+    // request for each; it does not control actions/narration.
     "use_brain_agent": false,
-    "use_rp_agent": true,
+    "use_rp_agent": false,
 
     // Optional fixed models for Brain/Task/RP. Empty uses the profile's main "model".
     // These role overrides apply in Brain mode; the normal single-agent loop uses "model".
@@ -252,6 +253,33 @@ const settings = {
     // !goToBed also uses a bed it carries. At nightfall in the open the model is told once, and when it decides nothing, or the
     // bot comes back from a death at night with nothing, the bot sleeps or shelters by itself. See docs/nights-and-deaths.md.
     "nights": true,
+    // What kind of bot this is. "companion": a player with a life of its own, who talks in its own voice, gets to know people,
+    // keeps a diary and has ideas of its own when idle. "helper": does what it is asked, at once and in few words, and starts nothing
+    // by itself. false: neither, as in Mindcraft-CE. A profile's "agent_mode" wins, so one bot can be a helper among companions.
+    // The profile's personality, speech_examples and chattiness say who it is. See docs/companions.md.
+    "agent_mode": "companion",
+    // Addressing: whom a line of open chat is for. Talk between other players is overheard and not answered, and with several bots
+    // the one that is called, was just talked with or stands nearest answers. false: every line is taken as said to the bot, and
+    // none with other bots about. See docs/companions.md.
+    "addressing": true,
+    // People (a companion's): the bot gets to know who it plays with. What someone gave it, or did to it, and how long it has known
+    // them make them a stranger, a friend or someone to be wary of, and it can note facts about them. It shows in how it
+    // talks, never in what it may take or break. Kept in bots/<name>/people.json. See docs/companions.md.
+    "people": true,
+    // Diary (a companion's): what happened is written down as it happens, and at dawn of the game's next day one request to a
+    // model (rp_model) writes the day up, if it was worth it. The entries come to mind where they happened and with whom, and
+    // the bot can look in them. One for each world, in bots/<name>/diary/, with a diary.md to read. See docs/companions.md.
+    "diary": true,
+    // Wishes (a companion's, in Brain mode): with nothing asked of it for a while and no goal open, the Brain is given a few things
+    // it might like to do, from the people near, its diary, places it was told of, what it could not finish. The first after two
+    // minutes, then less and less often, at most every twenty; with no player on the server every half hour. A profile's
+    // "initiative" ("low", "normal", "high") sets the pace. Never after a player's stop, until someone asks for something again.
+    // Each is a request to the Brain's model. See docs/companions.md.
+    "wishes": true,
+    // Quick actions (Brain mode): the Brain carries out a short order itself ("come here", "give me some bread", "go to bed"), as
+    // one to four of the bot's own commands, instead of handing it to the Task. Such an order takes one request. false has the
+    // Task do everything. See docs/companions.md.
+    "quick_actions": true,
     // Corridors: a walk to somewhere far off is planned twice, as a person crosses country, with fair play on or off.
     // A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it
     // a short leg at a time, going round what failed. It stops and hands the trip back, saying why, when the

@@ -26,7 +26,10 @@ import { Feed } from './topography/feed.js';
 import { chunkSourceFor } from './topography/chunk_source.js';
 import { LiveSettings } from './live_settings.js';
 import { savedPlacesOf } from './points.js';
+import { ask } from './framework/index.js';
+import { OPEN_CHAT } from './turn/points.js';
 import { offerMessage, sayReply, takeTurn } from './turn/message.js';
+import { ownDeath } from './agents/deaths.js';
 import { editionOf } from './edition/index.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
@@ -237,12 +240,16 @@ export class Agent {
 
         this.bot.on('whisper', respondFunc);
         
-        this.bot.on('chat', (username, message, translate) => {
-            // output of another player's command, like "[steve: Set the time to 1000]", looks like chat from them
-            if (translate === 'chat.type.admin') return;
-            if (serverProxy.getNumOtherAgents() > 0) return;
-            // only respond to open chat messages when there are no other agents
-            void respondFunc(username, message).catch(error => console.error('Error handling message:', error));
+        this.bot.on('chat', async (username, message, translate) => {
+            try {
+                // output of another player's command, like "[steve: Set the time to 1000]", looks like chat from them
+                if (translate === 'chat.type.admin') return;
+                // Fork hook (docs/core-hooks.md, 170): a module may tell whom the line is for. With none to ask, the bot
+                // only responds to open chat when there are no other agents.
+                const isForMe = ask(this, OPEN_CHAT);
+                if (isForMe ? !await isForMe(username, message) : serverProxy.getNumOtherAgents() > 0) return;
+                await respondFunc(username, message);
+            } catch (error) { console.error('Error handling message:', error); }
         });
 
         // Set up auto-eat
@@ -764,7 +771,7 @@ export class Agent {
             }
         });
         this.bot.on('messagestr', async (message, _, jsonMsg) => {
-            if (jsonMsg.translate && jsonMsg.translate.startsWith('death') && message.startsWith(this.name)) {
+            if (ownDeath(this, message, jsonMsg)) {
                 console.log('Agent died: ', message);
                 let death_pos = this.bot.entity.position;
                 savedPlacesOf(this).rememberPlace('last_death_position', death_pos.x, death_pos.y, death_pos.z);

@@ -5,11 +5,14 @@ import { defineRegistry, defineSlot } from '../framework/index.js';
 import { addBrainTool } from './brain.js';
 
 /**
- * The tools the Brain has: `ctx.register(BRAIN_TOOLS, { name, description, properties, required, perform })`.
- * `properties` and `required` are the arguments' JSON schema, checked before `perform(agent, args, { source, step })`
- * is called; `source` is whom the Brain is answering, and `step` how many replies it gave before in this turn. What it answers, a string, is handed back to the Brain, which
- * goes on from it, and what it throws is told to the Brain as an error. The built-in ones (directTask, say, wait and
- * the rest) are the agent system's own and can't be replaced.
+ * The tools the Brain has: `ctx.register(BRAIN_TOOLS, { name, description, properties, required, ends, perform })`.
+ * `properties` and `required` are the arguments' JSON schema, checked before
+ * `perform(agent, args, { source, step, interrupted })` is called. `source` is whom the Brain is answering, `step` how
+ * many replies it gave before in this turn, and `interrupted()` whether the turn was stopped meanwhile, for a tool that
+ * waits before it acts. What it answers, a string, is handed back to the Brain, which goes on from it, and what it
+ * throws is told to the Brain as an error. The built-in ones (directTask, say, wait and the rest) are the agent
+ * system's own and can't be replaced.
+ * With `ends: true` a call of it is what the Brain's turn came to, as `directTask` is: it is not asked to go on.
  * Tools that come and go while the bot plays are one entry, `{ name, tools }`: `tools(agent)` answers them at each request.
  * Read them with `brainToolsOf(agent)` (brain.js).
  */

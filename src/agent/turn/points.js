@@ -16,6 +16,15 @@ import { definePipeline, defineSlot } from '../framework/index.js';
 export const MESSAGE = definePipeline({ name: 'message', about: 'A message that has come in for the agent, which a module may take', bands: ['answer'] });
 
 /**
+ * Whether a line of the game's open chat is for this bot: `(speaker, text) => Promise<boolean>`, answered in the order the
+ * lines came in. Asked by the agent's chat listener for each line, before anything else is done with it; a line that is
+ * not for it goes no further. A whisper
+ * is always for it, and is not asked about. With no answer the bot takes every line as said to it, and none at all
+ * when the MindServer has other bots.
+ */
+export const OPEN_CHAT = defineSlot({ name: 'open_chat', about: 'Whether a line of open chat is for this bot' });
+
+/**
  * The agent's turn at a message: the model answering one that is in history (`agent.answerMessage`, run with
  * `(source, message, ...)`), or a command a player typed or ran from the MindServer page being run
  * (`agent.runUserCommand`, run with `(source, commandName, ...)`). It lasts until whatever it led to is done.

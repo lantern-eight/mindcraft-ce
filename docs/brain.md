@@ -36,7 +36,7 @@ A goal that is neither done nor waiting is brought up again when no job works on
 
 ## Looking things up
 
-The Brain hands out jobs, and a job is as good as its briefing. With `brain_lookups` (on by default) it can ask first what the bot remembers (`recall`), its places, chests and furnaces, what an item takes to craft, and the wiki. These are the bot's own [commands](commands.md), with the same answers and the same limits, and one that `blocked_actions` names is left out. After six replies in one turn it has to decide.
+The Brain hands out jobs, but for a [short order](companions.md#short-orders), and a job is as good as its briefing. With `brain_lookups` (on by default) it can ask first what the bot remembers (`recall`), its places, chests and furnaces, what an item takes to craft, and the wiki. These are the bot's own [commands](commands.md), with the same answers and the same limits, and one that `blocked_actions` names is left out. After six replies in one turn it has to decide.
 
 ## How things stand
 

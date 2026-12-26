@@ -9,8 +9,48 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-26
+
+A bot can be somebody. By default it is now a companion: it talks in its own voice, knows when it is spoken to, remembers
+the people it plays with and its days, and finds something to do when it is left alone. Or it is a helper, which does
+what it is asked and starts nothing by itself. Built on Mindcraft-CE's commit `3870f98f`, as 3.7.0 is.
+
+### Added
+
+- **Companions and helpers.** `agent_mode` says what kind of bot you have: a `companion` (the default) has a life of its
+  own, a `helper` does what it is asked in few words and starts nothing by itself. A profile can say it for one bot. A
+  profile's new `personality`, `speech_examples` and `chattiness` say who the bot is and how it talks
+  ([docs/companions.md](docs/companions.md)).
+- **A bot knows when it is spoken to.** Talk between other players is overheard and left alone, and with several bots open
+  chat works: the bot that is called, was just talked with or stands nearest to you answers. Before, a bot answered every
+  line, and with a second bot about only whispers. `addressing: false` brings that back.
+- **A companion knows people.** It remembers who gave it things, who hit it, how long it has known someone and what it noted
+  about them, and it shows in how it talks to them. It goes by what it saw happen, old blows fade, and nobody gets leave
+  to anything by it. `people: false` turns it off.
+- **A companion keeps a diary.** Jobs done, goals reached, deaths and talk are noted by code, and once a day of the game a
+  model writes the day up in the bot's own voice: at most one request in twenty minutes, and none for a dull day. An entry
+  keeps who and where, so it comes to mind there and with them, and the bot can look it up. You can read it too, in
+  `bots/<name>/diary/`. `diary: false` turns it off.
+- **A companion has ideas of its own.** With nothing asked of it and no goal open, its Brain is given a few things it might
+  like to do, from the people near it, its diary, places it was told of and what it could not finish, and picks one or
+  lets it pass. Less and less often while nothing comes of it, rarely with nobody on the server, and never after a
+  player's stop. A profile's `initiative` sets the pace; `wishes: false` has it wait to be asked, as before.
+- **Short orders are done at once.** "Come here", "give me some bread" or "follow me" is carried out by the Brain itself,
+  as up to four of the bot's commands in a row, with one model request where it took three or four. A job it cuts
+  short is brought up again after. A helper halts what it is doing the moment it hears an order, and goes on with it if
+  nothing comes of it. `quick_actions: false` has the Task do everything, as before.
+
+### Changed
+
+- **The Brain's replies are no longer reworded by a second model.** It knows who the bot is and speaks in its voice, so a
+  reply takes one request instead of two. `use_rp_agent: true` brings the rewording back.
+
 ### Fixed
 
+- **A bot turns round for someone behind it.** Told to come, to follow or to hand something over, a bot that sees only what is
+  in front of it said it could not find a person standing at its back. It now looks round first.
+- **A bot at its usage limit no longer crashes when another bot speaks to it.** A busy bot asks its model whether to answer,
+  and when that request was refused the whole bot went down. It now leaves the message for later.
 - **An agent created from a profile with no embedding model has none.** The page's create dialog sent `"embedding": false` as
   text, which had the bot ask its chat provider for embeddings. 3.7.0 put this right in the settings dialog alone.
 - **`profiles/mistral.json` starts.** Mistral's models are sent no native tools here, and with those on by default the bot stopped
@@ -4671,7 +4711,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.7.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.8.0...HEAD
+[3.8.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.7.0...v3.8.0
 [3.7.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.4.0...v3.5.0

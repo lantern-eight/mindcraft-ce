@@ -289,7 +289,7 @@ ctx.register(MODES, { name: 'tidying', description: 'Tidies when idle.', interru
 | `COMMANDS` | `src/agent/commands/points.js` | `action: true` for a command that makes the bot do something (`asAction`, `src/agent/action/as_action.js`, makes its `perform` one of the bot's actions, with a `timeout` in minutes if it should have one). `replace: true` to take a name over from the command that has it. `withhold: true` takes the command of that name away from the agent (only its `name` is read); any number of modules may withhold one name, and a withhold wins over a command added over it |
 | `MODES` | `src/agent/tick/points.js` | `before` or `after` names the mode it goes next to; the list's order is the modes' priority, tried from the top at every tick. `replace: true` to take a name over from the mode that has it, and its place when none is given |
 | `PAGE_REQUESTS` | `src/agent/page/points.js` | None. `answer(agent, args)` answers data for the page, or throws why not; `state(agent)`, when there is one, is small data that goes with the bot's state each second a page is open |
-| `BRAIN_TOOLS` | `src/agent/agents/points.js` | None. `perform(agent, args, { source, step })` answers the words the Brain goes on from. Tools that come and go while the bot plays are one entry, `{ name, tools }` |
+| `BRAIN_TOOLS` | `src/agent/agents/points.js` | None. An entry with `ends: true` ends the Brain's turn. `perform(agent, args, { source, step, interrupted })` answers the words the Brain goes on from. Tools that come and go while the bot plays are one entry, `{ name, tools }` |
 
 - **A module's entries are its own.** They leave the list when the module is taken off the agent, and what one
   had replaced is back.
@@ -316,6 +316,7 @@ code that runs the point.
 
 ```text
 THE TURN: a message comes in, and the model answers it
+  a line of open chat          OPEN_CHAT                       the agent's chat listener
   a message comes in           MESSAGE   answer                agent.receiveMessage, agent.handleMessage
   the agent takes its turn     TURN      turn                  agent.answerMessage, agent.runUserCommand
   the model is asked           COMMANDS, BRAIN_TOOLS           the commands it is told of, and may call
@@ -358,7 +359,7 @@ THE LIFE: the bot's own moments
 
 | Where | What is there |
 |---|---|
-| `src/agent/turn/points.js` | Pipelines `MESSAGE` (band `answer`), `TURN` (`turn`), `REPLY` (`words`) and `RESULT` (`news`, `notes`, `hint`); the slot `ASKER` |
+| `src/agent/turn/points.js` | Pipelines `MESSAGE` (band `answer`), `TURN` (`turn`), `REPLY` (`words`) and `RESULT` (`news`, `notes`, `hint`); the slots `OPEN_CHAT`, whether a line of open chat is for this bot, and `ASKER` |
 | `src/agent/points.js` | The slot `SAVED_PLACES`: where the places saved by name are kept (`!rememberHere`, the bot's last death), asked by the commands, the history and the agent system. World memory answers; with no answer, the agent's own bank |
 | `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER`: what runs the code the model writes, with Mindcraft-CE's `compile()` contract |
 | `src/agent/commands/points.js` | The registry `COMMANDS`; the slot `TOOL_OFFER`: which tools a job is offered on native tools, and what a call to one of the module's own stands for; the pipeline `TOOL_CALL` (bands `review`, `record`): each call a model makes of a tool, until its result |
@@ -377,6 +378,9 @@ THE LIFE: the bot's own moments
 | `src/agent/perception/points.js` | Slots `SIGHT_RULES`, `PERCEPTION`, `HEARING` |
 | `src/agent/memory/points.js` | Slots: `WORLD_MEMORY`, world memory's handle, and what it asks the other modules: `WAY_PRICE`, `GIVEN_UP`, `BLOCK_OWNER`, `PLACEMENT_KIND`, `FIELD_OWNERS`, `CHEST_OWNERS` |
 | `src/agent/neighbor/points.js` | The slot `PROTECTOR`: good-neighbor rules' say over whose blocks the bot may break, and in what words it refuses. Farming asks it and adds to it; collecting asks it why a block was left alone (`library/left_alone.js`) |
+| `src/agent/addressing/points.js` | The slot `NEARNESS`: how near this bot is to someone who said something, which the MindServer asks for the other bots |
+| `src/agent/people/points.js` | The slot `PEOPLE`: the people the bot knows, and what they are to it |
+| `src/agent/diary/points.js` | The slot `DIARY`: the bot's diary of the world it is in |
 | `src/agent/storage/points.js` | Slots `STORER`, `FETCHER` |
 | `src/agent/budget/points.js` | The slot `BUDGET_VOICE`: who says that a usage limit was reached, asked where a refused request would be told |
 | `src/agent/death_recovery/points.js` | The slot `RESPAWN_BED`: the bed the bot comes back at when it dies, as far as it knows |

@@ -14,6 +14,8 @@ A profile is a JSON file, such as `andy.json`, that defines one bot:
 }
 ```
 
+To say who the bot is and how it talks, see [Companions and helpers](companions.md).
+
 Anything not set in a profile comes from the base profile that `base_profile` in `settings.js` names (`survival`, `assistant`, `creative` or `god_mode`, in `profiles/defaults/`), then from `profiles/defaults/_default.json`. With native tools on, the main prompts come from the XML templates in `profiles/defaults/tools/` instead, and for text commands with `prompt_format: "xml"` from those in `profiles/defaults/commands/`.
 
 > [!IMPORTANT]
@@ -22,3 +24,5 @@ Anything not set in a profile comes from the base profile that `base_profile` in
 ## Several bots
 
 List several profiles in `settings.js`, or pass them with `--profiles`. Each profile becomes one bot. Give each a different `name` and, on online servers, its own account.
+
+In open chat the bot you call by name answers, or else the one you just talked with or that stands nearest ([whom it listens to](companions.md#whom-it-listens-to)). `addressing: false` leaves only whispers (`/msg <bot>`).

@@ -90,6 +90,7 @@ try {
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
     await stage.join(bot);
+    await stage.noSpawning(); // an animal that wanders over brittle ice cracks it as a player does
     const cmd = stage.cmd;
 
     // The parts of a CE agent that skills and fair play use, without a model behind them.

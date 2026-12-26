@@ -72,13 +72,14 @@ that is already present succeeds without using another item or retrying it.
 ```json
 {
   "use_brain_agent": true,
-  "use_rp_agent": true,
+  "use_rp_agent": false,
   "brain_check_in_seconds": 60
 }
 ```
 
 Brain requires native tools. It manages goals and calls `directTask`,
-`injectNote`, `stopTask`, `say` and `wait`. Goal bookkeeping continues to a
+`injectNote`, `stopTask`, `say` and `wait`, and `quickAction` for a
+[short order](companions.md#short-orders) it carries out itself. Goal bookkeeping continues to a
 handoff or reply. Task executes tools and returns with `taskDone`/`taskBlocked`.
 Directives carry IDs, objectives, briefings, constraints, source players, tool
 grants and model IDs. `requestTools` only expands grants within normal permissions.
@@ -97,19 +98,23 @@ active, and while a goal is. `brain_check_in_seconds: 0` disables timed checks.
   it cut short and its goals. Deaths close together are told at once, no later than 15 seconds after the first
   respawn. A single agent is asked to go on when a death cut its answer short.
 - **A goal with no job.** After half a minute with nothing under way the Brain is asked for the next job toward it,
-  then after 1, 2 and every 4 minutes, until a job starts or someone speaks. With no goal, an idle bot asks no model anything.
+  then after 1, 2 and every 4 minutes, until a job starts or someone speaks. With no goal, an idle bot asks no model anything, but for
+  a companion's [wishes](companions.md#what-it-does-with-free-time) and its [diary](companions.md#its-diary), once a day of
+  the game at most.
   What a player has the bot do by command (`!followPlayer`, `!stay`) counts as something under way until it ends, however
   long that is.
 - **An event it could not be told.** When the request that told it failed, it is told again after 30 seconds, then after
   60, 120 and 240 more, until one goes through, a player says stop, or those are over.
 - **A usage limit that lifts.** When one cut a job short, or a message found no answer, the Brain is told once there is
   room below the limit again, with the job, whether there is a goal or not. A single agent is asked to go on.
+- **A short order that failed,** that cut a job short, or whose follow ended by itself. One that went well is not told.
 - **Nightfall,** once a night, when the bot is out in the open with a job or a goal
   ([nights-and-deaths.md](nights-and-deaths.md#at-nightfall)).
 
-Work a player stopped stays stopped: until someone asks for something again, neither a death nor a goal wakes the
-Brain, over a restart too (`load_memory`). With decisions on, players who talk to each other are not asking the bot
-for anything. Only a stop or `!stfu` holds the goals: `!restart` and `!clearChat` end the work in hand, and the
+Work a player stopped stays stopped: until someone asks for something again, neither a death, a goal nor a wish wakes
+the Brain, over a restart too (`load_memory`). Players who talk to each other are not asking the bot
+for anything: with [`addressing`](companions.md#whom-it-listens-to) on (the default) it doesn't take their lines as said to it, and
+decisions, when on, weigh what does reach it. Only a stop or `!stfu` holds the goals: `!restart` and `!clearChat` end the work in hand, and the
 goals are taken up again. Nothing is asked while a usage limit is reached; once it lifts, an open goal is taken up
 again.
 
@@ -152,8 +157,9 @@ when it stopped the bot. A player's own stop acts at once, without that wait, an
 before it.
 
 Inventory goals are checked against actual held items. A failed check prevents
-the rest of its completion announcement batch. RP can rewrite Brain replies but
-is optional (`use_rp_agent: false`); narration bypasses it. This is supervisory
+the rest of its completion announcement batch. The Brain speaks in
+the bot's own voice ([character](companions.md)); `use_rp_agent: true` has RP reword its
+replies as well, one more request for each, and narration bypasses it. This is supervisory
 Brain plus a separate optional decision service. The Discord Instinct/Deepthink
 description is design context, not an additional implemented layer.
 
@@ -195,7 +201,8 @@ text commands, or a Brain on either side.
 ## Role models and task selection
 
 `brain_model`, `task_model` and `rp_model` accept the same string/object model
-configuration as `model`; each falls back to it. `code_model` and `vision_model`
+configuration as `model`; each falls back to it. `rp_model` also writes a companion's
+[diary](companions.md#its-diary), with `use_rp_agent` on or off and without Brain mode too. `code_model` and `vision_model`
 still work. To let Brain choose a Task endpoint:
 
 ```json

@@ -1,0 +1,108 @@
+# Companions and helpers
+
+What makes a bot more than its last instruction: who it is, whom it listens to, the people it knows, what it remembers of its days and what it feels like doing.
+
+`agent_mode` in `settings.js` says what kind of bot you have:
+
+| Mode | What it is |
+| :--- | :--- |
+| `"companion"` (default) | A player with a life of its own. It talks in its own voice and does what you ask first |
+| `"helper"` | Does what it is asked, at once and in few words, and starts nothing by itself |
+| `false` (empty on the MindServer page) | Neither, as in Mindcraft-CE |
+
+A [profile](profiles.md) can name its own `agent_mode`, so one bot can be a helper among companions.
+
+This, the character below and every feature on this page can be [changed while the bot plays](running.md#changing-settings-while-a-bot-plays). A book or a diary that is switched off is kept, and goes on when it is switched on again.
+
+## Who the bot is
+
+Three optional keys of a profile give the bot a character:
+
+```json title="gruff.json"
+{
+  "name": "gruff",
+  "model": "andy/auto/mindcraft",
+  "personality": "A gruff old miner who loves copper and distrusts horses.",
+  "speech_examples": ["Hrm. Copper again.", "Mind the lava, will you."],
+  "chattiness": "quiet"
+}
+```
+
+`chattiness` is `quiet`, `normal` or `chatty`. A helper is quiet unless its profile says otherwise. The models that speak for the bot are told all of this: the Brain, the RP voice and a single agent. The Task, which only acts, is not. What the bot reports stays exact whatever its character.
+
+## Whom it listens to
+
+In open chat the bot works out whom each line is for, without asking a model (`addressing`, on by default):
+
+1. **A name decides.** "Bob, come here" and "thanks bob" are for Bob. "Give Bob some iron" only speaks of him. "Hi everyone" and "come here guys" are for everyone; "everyone knows that" is not.
+2. **Then who was talking with whom.** After you two have spoken, what you say next is for the bot. After two players have, it may not be.
+3. **Then who is nearest.** Several bots tell each other, through the MindServer, how lately each spoke with you and how
+   near it sees you. The one you spoke with last answers, or else the nearest, so you hear one of them and not two or none.
+
+What is said to others is overheard: the bot knows of it for five minutes, and does not answer. Where it can't tell, the bot answers only if it has something to add, and a `quiet` one stays out of it. A whisper (`/msg <bot>`) is always for the bot.
+
+> [!TIP]
+> With several bots you no longer need to whisper to each. Call one by name, or walk up to it.
+
+## Short orders
+
+In [Brain mode](agent-system.md#brain-task-and-rp) the Brain plans and a Task model does the work. For "come here" that is three or four requests and a wait. With `quick_actions` (on by default) the Brain carries out a short order itself, in the same reply it answers with: one to four of the bot's own commands, in order.
+
+It can come or go to a person or a known place, follow, stay, move away, go to bed, take shelter, eat, equip, drop, hand over or bring an item, and put its things away. Anything that takes looking, choosing or gathering still goes to the Task.
+
+- **A job under way** stops for it. When the order is done, the Brain is asked whether to take the job up again.
+- **When a step fails,** the rest is left and the Brain is told why. When all goes well nothing more is asked.
+- **A helper stops to listen.** When something said to it sounds like an order, it halts the job it is on at once, before the Brain has read a word. A fight, a flight from danger and a short order already under way go on. If the Brain leaves the job be, the job goes on from there, so a wrong guess costs a moment and not the job. A companion works on while the Brain thinks.
+- **Following** goes on until something else is asked. Handing you a thing on the way doesn't end it.
+
+## The people it knows
+
+A companion gets to know who it plays with (`people`, on by default; a helper keeps no such book). For each person it keeps:
+
+- **What they did**, as it saw it: things they tossed to it that it picked up, blows, and being killed by them.
+- **How long it has known them**, counted in days they met.
+- **What it noted**: a few short facts, such as what they are building.
+
+From the first two it works out what someone is to it, from "someone who treats you badly" to "a close friend". Old deeds weigh less and less: a blow is half forgotten in three days, a gift in two months. Nothing else moves it, so a model can't talk itself into a grudge.
+
+Whoever is near, or spoke with the bot in the last ten minutes, is told to the model with this. It shows in how the bot talks. It never changes what the bot may take, break or enter: that stays with the [good-neighbor rules](good-neighbor.md) and [whose each chest is](chest-sorting.md).
+
+The book is `bots/<name>/people.json`, one for all worlds.
+
+## Its diary
+
+A companion remembers its days (`diary`, on by default; a helper keeps none):
+
+1. **As it happens,** code notes what the bot did: jobs finished or given up, goals reached, deaths, and what was said. This costs no model calls.
+2. **At the next dawn** of the game's day, one request to a model (`rp_model`, or the main one) writes the day up in the bot's voice, in one to three sentences. People met and what they gave count too. A day with little in it is left to go on into the next. Where the clock stands still, 40 minutes do for a day.
+3. **From then on** the entry comes to mind when the bot is near where it happened, or with someone it happened with. The bot can also look in it ("have we been here before?") and is told where that was, by the name it knows the place by.
+
+The same request says how each person spoke to the bot that day, and a fact worth keeping about them, which goes to [the people it knows](#the-people-it-knows). It may also leave an idea for something to do some day.
+
+Only what code saw is told as done by the bot. What someone says they did stays theirs. An entry's people and place are taken from the day itself, never from what the model wrote.
+
+There is a diary for each world, all dimensions together, in `bots/<name>/diary/`: `diary.json`, and `diary.md` for you to read. Delete the folder and the bot has forgotten.
+
+## What it does with free time
+
+A companion in [Brain mode](agent-system.md#brain-task-and-rp) finds something to do when nobody asks anything of it (`wishes`, on by default). After two minutes with no job, no open goal and no talk, its Brain is given a few ideas:
+
+- **People:** someone is here; see what they are up to.
+- **Its diary:** an idea it had, or a job it could not finish.
+- **Its world:** a place it was told of and has never seen, a home it hasn't got, ground it doesn't know.
+- **Other bots** near it, to talk with.
+
+It picks one, makes it a goal, says something, or lets the moment pass. What it needs comes first: food, nightfall and a full bag are [told to it anyway](brain.md). What it does is its own idea, so it leaves alone what [isn't its own to touch](good-neighbor.md) unless you ask.
+
+While nothing comes of it the wait doubles, up to twenty minutes. It starts over when the bot acts or someone speaks. With no player on the server it is half an hour. After you tell it to stop, it has no wishes until someone asks for something again.
+
+A profile's `initiative` sets the pace:
+
+| `initiative` | First after | At most every | With nobody on the server |
+| :--- | :--- | :--- | :--- |
+| `"low"` | 5 minutes | 60 minutes | Never |
+| `"normal"` (default) | 2 minutes | 20 minutes | 30 minutes |
+| `"high"` | 45 seconds | 10 minutes | 10 minutes |
+
+> [!IMPORTANT]
+> Each wish is a request to the Brain's model, and a job it starts takes more. Set a [`usage_budget`](agent-system.md#optional-decisions-and-usage), or `wishes: false`, if you leave a bot alone on a paid model.

@@ -22,6 +22,17 @@ const controls = [
     functionTool('requestTools','Request additional available tools for this directive.',{names:{type:'array',items:{type:'string'}},reason:{type:'string'}},['names']),
 ];
 
+// The result of a command, or BEGUN once it is one that the bot takes up again when idle, such as an endless follow. How
+// that ends, if it does, is seen to by whoever listens to the bot's actions (AgentSystem.endedByItself).
+const LOOK_MS=250;
+const BEGUN=toolResult('ok','Begun. It goes on until something else is asked.');
+function begunOrDone(agent,action,running) {
+    let look;
+    const begun=new Promise(resolve=>{look=setInterval(()=>{if(agent.actions?.resume_func&&agent.actions.resume_name===`action:${action}`) resolve(BEGUN);},LOOK_MS);});
+    running.catch(()=>{});
+    return Promise.race([running,begun]).finally(()=>clearInterval(look));
+}
+
 export class TaskAgent {
     // events: where the Task tells how each tool call ended (`tool_end`), of a reply it did not use
     // (`reply_dropped`) and of work it ended for getting nowhere (`stalled`): the agent system's (system.js).
@@ -45,6 +56,37 @@ export class TaskAgent {
             return await this.runLoop([{role:'user',content:description}],prompt,false);
         } finally {
             this.is_running=false;this.currentTaskDescription=null;this.currentStep=0;this.fresh=[];
+        }
+    }
+    /**
+     * Carries out a directive of fixed steps with no model asked: each a command and its arguments, until one doesn't
+     * go well. A step that goes on by itself, such as an endless follow, counts as done once it has begun, and is named in
+     * the result (`goesOn`). What each step came to is there too (`results`), for the Brain to read at its next turn.
+     */
+    async performSteps(directive) {
+        const {id,steps,objective}=directive,results=[];
+        if(this.is_running) throw new Error('A task is already running');
+        this.is_running=true;this.cancelJob=false;this.currentTaskDescription=objective;this.lastResults=[];this.directive=directive;
+        let goesOn=null;
+        try {
+            for(const [i,{action,args}] of steps.entries()) {
+                const call={id:`${id}-${i}`,name:action,arguments:args},started=Date.now();
+                let result;
+                try {result=asToolResult(await begunOrDone(this.agent,action,executeTool(this.agent,action,args,{ownJob:true})));}
+                catch(error) {result=toolResult('failed',error.message,error.code||'error');}
+                if(this.cancelJob) break;
+                goesOn=result===BEGUN?action:null;
+                result=readByModel(this.agent,result);
+                this.events?.tell('tool_end',{call,result,ms:Date.now()-started});
+                const text=toolResultText(result);
+                await this.agent.history?.add('system',`${action}: ${text}`);
+                results.push(`${action}: ${text}`);
+                this.lastResults=[...this.lastResults,{name:action,...result}].slice(-8);
+                if(result.status!=='ok') return {work_done:false,blocked:true,results,reason:text};
+            }
+            return {work_done:!this.cancelJob,results,...(goesOn?{goesOn}:{})};
+        } finally {
+            this.is_running=false;this.currentTaskDescription=null;
         }
     }
     async runLoop(history,prompt=null,conversation=true,shouldInterrupt=()=>false,maxSteps=settings.agent_max_steps??50) {

@@ -289,7 +289,7 @@ try {
         bot.modes.setOn('idle_staring', false);
         // When the reflexes came on (ms after the zombies were set on the bot), how far each zombie was then, and
         // how many times the scene was set up.
-        let spawned, ready = null;
+        let spawned, ready;
         try {
             for (let setUps = 1; ; setUps++) {
                 await stage.summonTogether('zombie', [[-5.5, 70, -2], [-2, 70, -5.5]], NAME);
@@ -297,8 +297,16 @@ try {
                 // And both inside the crowd's 8 blocks, with a little to spare: a hit that sets them on the bot
                 // knocks them back, and one still out past 8 as the reflexes come on is a lone zombie coming with
                 // another behind it.
-                await waitFor(() => raw('zombie').length === 2 && raw('zombie').every(z => edition.isAggressive(bot.registry, z) && flat(bot.entity.position, z.position) <= 7.5), 5000,
-                    () => JSON.stringify(raw('zombie').map(z => ({ at: z.position, aggressive: edition.isAggressive(bot.registry, z) }))));
+                // Now and then the server doesn't show one of them as coming at all, while it walks up and hits the
+                // bot. That is no scene to measure either, and is set up again (below).
+                try {
+                    await waitFor(() => raw('zombie').length === 2 && raw('zombie').every(z => edition.isAggressive(bot.registry, z) && flat(bot.entity.position, z.position) <= 7.5), 5000,
+                        () => JSON.stringify(raw('zombie').map(z => ({ at: z.position, aggressive: edition.isAggressive(bot.registry, z) }))));
+                } catch (error) {
+                    if (setUps === 3) throw error;
+                    await reset({ facing: 135 });
+                    continue;
+                }
                 // Facing between them where they are now, not where they were summoned: a zombie wanders a little
                 // on its way in, and one 8 degrees further round is out of a player's screen.
                 const bearing = z => { const dx = z.position.x - bot.entity.position.x, dz = z.position.z - bot.entity.position.z, d = Math.hypot(dx, dz); return { x: dx / d, z: dz / d }; };

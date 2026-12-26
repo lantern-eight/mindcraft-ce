@@ -212,6 +212,13 @@
       "order": 76
     },
     {
+      "source": "companions.md",
+      "target": "companions.md",
+      "title": "Companions and helpers",
+      "description": "Who the bot is, whom it listens to, the people it knows, its diary and its own ideas.",
+      "order": 45
+    },
+    {
       "source": "trips.md",
       "target": "trips.md",
       "title": "Trips",

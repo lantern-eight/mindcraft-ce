@@ -32,6 +32,12 @@ import shortTools from './short_tools/index.js';
 import budget from './budget/index.js';
 import deathRecovery from './death_recovery/index.js';
 import nights from './nights/index.js';
+import character from './character/index.js';
+import addressing from './addressing/index.js';
+import people from './people/index.js';
+import diary from './diary/index.js';
+import wishes from './wishes/index.js';
+import quickActions from './quick_actions/index.js';
 import pageControls from './page/index.js';
 import browserView from './browser_view/index.js';
 import liveLog from './live_log/index.js';
@@ -75,6 +81,13 @@ export const MODULES = Object.freeze([
     budget,
     deathRecovery,
     nights,
+    // What makes the bot a companion or a helper.
+    character,
+    addressing,
+    people,
+    diary,
+    wishes,
+    quickActions,
     // What a person can do to the bot from the MindServer page.
     pageControls,
     // Shows a person at the web page what the bot sees. It does nothing to the bot.

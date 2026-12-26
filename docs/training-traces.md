@@ -136,7 +136,7 @@ again, of the same model or another.
 |---|---|
 | `callId` | `c1`, `c2`, … in the order calls were sent |
 | `ts`, `latencyMs` | When it was opened (milliseconds since 1970, UTC) and how long the model took |
-| `role` | Who asked: `brain`, `task`, `rp`, `conversation` (the single model, without Brain mode), `coding`, `vision` (any request about a picture, whoever asked), `summary` (memory), `classifier` (whether to answer another bot), or `text` for a request made under no role |
+| `role` | Who asked: `brain`, `task`, `rp`, `conversation` (the single model, without Brain mode), `coding`, `vision` (any request about a picture, whoever asked), `summary` (memory), `diary` (the bot's day written up, [companions.md](companions.md#its-diary)), `classifier` (whether to answer another bot), or `text` for a request made under no role |
 | `kind` | `tools` for the native tool request path, `text` for a plain completion |
 | `provider`, `model` | The api name and the model's name as sent. A name that is a file's path is recorded as the file's name alone |
 | `servedModel` | The model the provider says answered, when it differs (a router) |
@@ -152,7 +152,7 @@ again, of the same model or another.
 | `usage` | `{promptTokens, completionTokens, cachedTokens, cacheWriteTokens, costUsd}`, when the provider reports it |
 | `status` | `ok`, `error`, `timeout` or `cancelled`. `error` then holds the message, and there is no `reply` |
 | `retryOf` | The `callId` of the role's previous call, when this one asked the very same thing |
-| `ctx` | For `task`: `{directiveId, step}`. For `brain`: `{wake}`, what woke it: `player_message`, `task_outcome`, `check_in`, `restart`, `death` (it is back after dying), `goal_waiting` (its goal has no job), `dusk` (night is falling and the bot is in the open), `limit_lifted` (a usage limit no longer holds it), `follow_up` (it is acting on its own tools' results), `event` or `system` |
+| `ctx` | For `task`: `{directiveId, step}`. For `brain`: `{wake}`, what woke it: `player_message`, `task_outcome`, `check_in`, `restart`, `death` (it is back after dying), `goal_waiting` (its goal has no job), `dusk` (night is falling and the bot is in the open), `wish` (nothing was asked of it, and it was given ideas for its free time), `limit_lifted` (a usage limit no longer holds it), `follow_up` (it is acting on its own tools' results), `event` or `system` |
 | `state` | The bot when the call was opened: `{pos, dim, health, food, inventory, timeOfDay}` |
 | `seq` | `{before, after}`: the events numbered above `before`, up to `after`, happened while the call was out |
 
@@ -186,11 +186,11 @@ One line per thing that happened: `{seq, ts, type, …}`. `seq` counts from 1.
 |---|---|---|
 | `run_start`, `run_end` | `reason` on the end | `reason` is the shutdown message (a stop from the MindServer, a kick, a lost connection, `Stopped (SIGINT).`), `settings changed` when the `training` setting was changed as the bot played, which starts a run of its own, or `exit:<code>` when the process ended another way |
 | `settings_changed` | `changed`, `settings`, `profile` | Settings were changed on the MindServer's page and the bot took them up as it played. `changed` names them; the other two are blobs, as in the manifest, of all of them as they are from here on |
-| `chat_in` | `from`, `text`, `kind`, `taken` | A message that came in for the agent, once, where it came in: a player's chat as soon as it is translated (before the listen cooldown), anything else as it is handled. `kind` is `player`, `bot` or `system`. `taken: true` marks one a module answered itself, which never reached history or the model; its line comes after what that module did |
+| `chat_in` | `from`, `text`, `kind`, `taken` | A message that came in for the agent, once, where it came in: a player's chat as soon as it is translated (before the listen cooldown), anything else as it is handled. `kind` is `player`, `bot` or `system`. `taken: true` marks one a module answered itself, which never reached history or the model; its line comes after what that module did. Chat the bot only [overheard](companions.md#whom-it-listens-to) has no line: it did not come in for the agent. It is in a call's request, where the model is told how things stand |
 | `chat_out` | `text`, `to` | What the bot said. `to` is who it answered, or null for words said in open chat to no one (a mode's, a reflex's). `via: "bot_conversation"` marks a reply sent to another bot's conversation, which the game's chat never shows. With `chat_bot_messages` on, that reply is also shown in open chat as `(To <bot>) …`, a second `chat_out` with no `to` |
 | `tool_end` | `callId`, `toolCallId`, `name`, `ran`, `status`, `code`, `text`, `durationMs`, `attachments` | A tool call ended and its result went into the conversation: the Task's tools, and the Brain's own (`directTask`, `say`, goals). `callId` is the model call that asked. `ran` is the tool that ran, when the model called another to run it (`useTool`, [short-tool-list.md](short-tool-list.md)). `status` is one of `ok`, `partial`, `failed`, `blocked`, `cancelled` |
 | `reply_dropped` | `callId`, `reason` | The reply came back and the game did not use it. `interrupted`: the work was cancelled or replaced while the model was answering. `superseded`: a newer message came in first |
-| `directive_start` | `directiveId`, `objective`, `briefing`, `constraints`, `tools`, `model`, `source`, `byCall` | The Brain gave the Task work. `byCall` is the Brain call that did |
+| `directive_start` | `directiveId`, `objective`, `briefing`, `constraints`, `tools`, `model`, `source`, `byCall` | The Brain gave the Task work, or began a [short order](companions.md#short-orders). `byCall` is the Brain call that did. A short order's `objective` is its steps, such as `goToPlayer(Sam, 3)`, and no `task` call belongs to it |
 | `directive_end` | `directiveId`, `outcome`, `steps`, `summary`, `state` | `outcome` is `done`, `blocked`, `paused`, `stopped` or `error`. `done` is what the Task said of its own work: nothing checked it |
 | `goal` | `op`, `name`, `target`, `verified` | `op` is `add`, `complete` or `remove`. For a goal with an inventory target, `verified` is whether the bag held it when completion was claimed |
 | `death` | `message`, `pos` | |
