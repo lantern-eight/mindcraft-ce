@@ -21,6 +21,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **A bot finds the bed it remembers.** Coming from the bed's foot, it said there was none to sleep in: it looked at the
+  nearest half only, which is no place to lie down. The same held for anything looked for by the state it is in.
 - **The full view fills the window.** On a bot's own page it left the picture in its narrow column.
 - **The browser view is switched on at once.** It waited for the bot to finish what it was doing, for up to a minute, though
   it only watches.

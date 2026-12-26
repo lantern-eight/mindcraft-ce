@@ -192,6 +192,19 @@ test('memory: a search that asks about a state finds the things remembered in th
     assert.deepEqual(perception.findBlocks({ matching: lit, maxDistance: 32, count: 3 }).map(p => p.x), [6]);
 });
 
+test('memory: a bed out of view is found by its head, though its foot is nearer', () => {
+    const { bot, perception } = setup(w => {
+        w.set('red_bed', 6, 1, 1, { part: 'head', facing: 'north' });
+        w.set('red_bed', 6, 1, 2, { part: 'foot', facing: 'north' });
+        w.fill('stone', [4, 1, 3], [10, 5, 8]);
+    });
+    const head = block => block.name === 'red_bed' && block.getProperties().part === 'head';
+    perception.findBlocks({ matching: block => block.name === 'red_bed', maxDistance: 32, count: 10 }); // sees all of it
+    bot.moveTo(6.5, 1, 10.5); // behind the wall, on the foot's side
+    assert.ok(perception.blockAt(at(6, 1, 1)).rememberedAt !== undefined, 'only remembered');
+    assert.deepEqual(perception.findBlocks({ matching: head, maxDistance: 32, count: 1 }).map(p => p.z), [1]);
+});
+
 test('memory never peeks at the live world: a crop that grew out of sight is remembered as it was', () => {
     const { world, bot, perception } = setup(w => {
         w.set('wheat', 6, 1, 0, { age: 0 });
