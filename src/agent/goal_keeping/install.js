@@ -59,7 +59,7 @@ const updateGoalTool = goals => ({
         steps: { type: 'array', items: { type: 'string' }, description: 'The whole plan, in order. Steps already done stay done.' },
         done: { type: 'array', items: { type: 'string' }, description: 'Steps that are finished, in the plan\'s own words.' },
         note: { type: 'string', description: 'One thing to remember for this goal: what failed and why, or where something is.' },
-        wait_for: { type: 'string', description: `Set the goal aside until this comes: ${FORMS}. You are told when it does.` },
+        wait_for: { type: 'string', description: `Set the goal aside until this comes: ${FORMS}. You are told when it does, but for "asked": when a player asks for it, take the goal up again with addGoal and the same name.` },
     },
     required: ['name'],
     perform(_agent, { name, steps, done = [], note, wait_for: waitFor }) {

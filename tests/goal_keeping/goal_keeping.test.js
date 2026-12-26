@@ -68,7 +68,7 @@ test('a goal that waits for a player is left alone until they join, then the Bra
 });
 
 test('it can wait for something in the bag, for day or night, for some minutes, or to be asked', async t => {
-    const { bot, goals, asked, update, pass } = setup(t);
+    const { bot, system, goals, asked, update, pass } = setup(t);
     goals.addGoal('bread');
     await update({ name: 'bread', wait_for: 'item wheat 3' });
     bot.bag = [{ name: 'wheat', count: 2 }];
@@ -99,6 +99,11 @@ test('it can wait for something in the bag, for day or night, for some minutes, 
     await pass(8000);
     assert.equal(asked.length, 4);
     await assert.rejects(update({ name: 'bread', wait_for: 'the moon' }), /player <name>/);
+    await update({ name: 'bread', note: 'two loaves are enough' });
+    await system.apply(call('addGoal', { name: 'bread' }), 'Player');
+    const [bread] = goals.active();
+    assert.equal(bread.waiting_for, undefined);
+    assert.match(bread.log.at(-1).text, /two loaves/, 'the same goal, taken up again');
 });
 
 test('what never comes is given up on after an hour, and the Brain is told so', async t => {

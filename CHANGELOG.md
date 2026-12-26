@@ -58,6 +58,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A goal set again after it was done once can be worked on and finished.** Its steps, notes and waits went to the finished
   goal of the same name, and so did completing it, so the new one stayed open and the bot was asked about it without end.
 - **The note a goal gets when its wait is over says what it waited for,** and not `Waited for "undefined"`.
+- **A goal set aside until someone asks for it can be taken up again.** The Brain had no way to, and setting it once more left
+  it waiting, so what a player asked for was never worked on.
 
 ## [3.9.0] - 2026-12-26
 

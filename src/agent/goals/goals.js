@@ -16,6 +16,7 @@ export class Goals {
         const existing=this.getGoal(name);
         const goal=existing&&existing.status!=='completed'?existing:{id:randomUUID(),name,goal_description,priority,check_list,status:'active',target,log:[]};
         if(goal!==existing) this.goals.push(goal);
+        else if(goal.status==='waiting') this.resume(goal.id); // whoever sets it again wants it now
         this.events?.tell('goal',{op:'add',name,target:goal.target??null});
         return goal;
     }
