@@ -5,18 +5,21 @@
 //   - The mode `nights`: at nightfall in the open the Brain is told once, and when it decides nothing, or the bot has
 //     come back from a death at night with nothing, the bot sleeps or shelters by itself (dusk.js).
 //   - A shelter (shelter.js) the bot is shut in is opened before it walks anywhere, whoever sends it.
+//   - Once a day, a bot that decides for itself reads that it has no bed, while there is time to get one.
 //   - While it is shut in for the night, a request to a model says so, so that nobody sends it out for want of knowing.
 //
 // Everything it decides by it knows as a player does: what it has seen, what it carries, the time of day.
 import { defineModule, runAlone } from '../framework/index.js';
 import { SITUATION } from '../../models/points.js';
+import { assertActionOwner } from '../action_context.js';
 import { holdActions } from '../action_hold.js';
 import { GOTO } from '../body/points.js';
+import { isCompanion, isHelper } from '../character/mode.js';
 import { COMMANDS } from '../commands/points.js';
 import { RESPAWN_BED } from '../death_recovery/points.js';
 import { isAlive } from '../library/alive.js';
 import { foodCarried } from '../library/had.js';
-import { DUSK, isNight, msToMorning, timeOfDay } from '../library/night.js';
+import { DUSK, EVENING, NIGHT_ENDS, isNight, msToMorning, timeOfDay } from '../library/night.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
 import { execute } from '../modes.js';
@@ -25,7 +28,7 @@ import { savedPlacesOf } from '../points.js';
 import { MODES } from '../tick/points.js';
 import { askerOf } from '../turn/asker.js';
 import { isHostile } from '../../utils/mcdata.js';
-import { bedNear, carriedBed, pickUp, sleepInCarried } from './bed.js';
+import { bedNear, carriedBed, pickUp, sleepInCarried, takeAlong } from './bed.js';
 import { closedRoom, closerCount, lampNear, underOpenSky } from './cells.js';
 import { nightCommands } from './commands.js';
 import { createDusk, duskNews } from './dusk.js';
@@ -36,6 +39,7 @@ export const MODE_NAME = 'nights';
 const BED_NEAR = 32;        // how far the bot looks for a bed
 const BED_FAR = 48;         // how far it walks to one it knows, at night
 const LOOK_MS = 1000;       // how often the night is looked at
+const BED_WORD_MS = 60_000; // how long the word that it has no bed stands, once a day
 const SETTLED_MS = 1000;    // after a respawn, before anything is done about it
 const CLOSING_MS = 7000;    // the longest a shelter being closed holds off the fight
 const HURT = 10, DIRE = 7;  // health
@@ -46,7 +50,7 @@ export const nights = defineModule({
     name: 'nights',
     about: 'Gets the bot through the night: a bed, a shelter, and a word to the Brain at dusk',
     enabled: config => config.nights === true,
-    settings: ['nights'],
+    settings: ['nights', 'agent_mode'],
     setup,
 });
 
@@ -76,28 +80,59 @@ function setup(ctx) {
     // ---- The two things a bot can do about a night ----
 
     let standing = null; // the bed the bot put down, while it stands
+    let sleptIn = null;  // the bed it last lay down in
+    ctx.listen(bot, 'sleep', () => { sleptIn = bedNear(bot, 3); });
     const bedOptions = { mark, say, left: bed => { standing = bed; } };
 
+    const minutesToDusk = () => Math.max(1, Math.round((DUSK - timeOfDay(bot)) / 1200));
+    /** Waits by the bed for the last minutes of the day. Whether a bed takes the bot now. */
+    async function bedtime() {
+        const time = timeOfDay(bot);
+        if (time === null || isNight(bot) || bot.thunderState) return true;
+        if (time < EVENING || time >= NIGHT_ENDS) {
+            say(`A bed takes you only at night, or in a thunderstorm. ${time < EVENING ? `Dusk is in about ${minutesToDusk()} minutes.` : 'It is morning.'}`);
+            return false;
+        }
+        const bed = bedNear(bot, BED_NEAR)?.position;
+        if (bed && blocksTo(bed) > 3) await skills.goToPosition(bot, bed.x, bed.y, bed.z, 2);
+        bot.modes?.pause?.('unstuck');
+        while (!isNight(bot) && !bot.thunderState) {
+            assertActionOwner(bot);
+            if (bot.interrupt_code) return false;
+            await new Promise(resolve => setTimeout(resolve, 500));
+        }
+        return true;
+    }
+
     async function sleep() {
-        if (bedNear(bot, BED_NEAR) || !carriedBed(bot)) return await skills.goToBed(bot);
         if (!/overworld/.test(bot.game?.dimension ?? 'overworld')) { say('A bed blows up when you sleep here. Put it down in the overworld only.'); return false; }
-        if (!isNight(bot) && !bot.thunderState) { say('It is not night yet: a bed takes you only at night, or in a thunderstorm.'); return false; }
+        if (!await bedtime()) return false;
+        if (bedNear(bot, BED_NEAR) || !carriedBed(bot)) {
+            sleptIn = null;
+            if (!await skills.goToBed(bot)) return false;
+            await takeAlong(bot, sleptIn, { ...bedOptions, protector: ctx.ask(PROTECTOR) });
+            return true;
+        }
         return await sleepInCarried(bot, cellOf(bot), bedOptions);
     }
 
     async function takeShelter() {
         const time = timeOfDay(bot);
-        if (time !== null && time < DUSK) { say('It is day: there is no night to shelter from yet.'); return false; }
+        const byDay = time !== null && time < EVENING;
+        if (byDay && !hostiles(ABOUT).length) {
+            say(`It is day, and no hostile mob is near. Dusk is in about ${minutesToDusk()} minutes: shelter from two minutes before it, or when a mob is close.`);
+            return false;
+        }
         if (closedRoom(bot)) { say('You are in a closed room: it is as safe as a shelter. Stay in it until morning, or sleep if there is a bed.'); return true; }
         if (!await shelter.make()) return false;
-        await shelter.stay();
+        await shelter.stay({ hiding: byDay });
         return true;
     }
     for (const { command, options } of nightCommands({ shelter: takeShelter, sleep })) ctx.register(COMMANDS, command, options);
 
     /** What the bot does by itself: a bed when one will take it, a shelter otherwise. Whether it got through. */
     async function getThrough() {
-        const bed = ctx.ask(RESPAWN_BED)?.() ?? null;
+        const bed = carriedBed(bot) ? null : ctx.ask(RESPAWN_BED)?.() ?? null;
         const far = bed && blocksTo(bed) <= BED_FAR && blocksTo(bed) > 3 ? bed : null;
         if ((far || carriedBed(bot) || bedNear(bot, BED_NEAR)) && isNight(bot) && !hostiles(NEAR).length) {
             try {
@@ -168,7 +203,7 @@ function setup(ctx) {
             const now = Date.now();
             if (now - lookedAt < LOOK_MS || !bot.entity || !(bot.health > 0)) return;
             lookedAt = now;
-            const morning = timeOfDay(bot) !== null && timeOfDay(bot) < DUSK;
+            const morning = timeOfDay(bot) !== null && timeOfDay(bot) < EVENING;
             if (morning && agent.isIdle?.()) {
                 // Left shut in, or with its bed still standing, by something that has ended since.
                 if (shelter.holds) return void run(() => shelter.leave());
@@ -206,6 +241,24 @@ function setup(ctx) {
         life.after(SETTLED_MS, () => { if (isNight(bot) && !bot.inventory.items().length) dusk.cameBackBare(); });
     });
 
+    // ---- No bed ----
+
+    // Told while there is a day left to get one, and only to a bot that decides for itself: a companion's Brain or one with
+    // goals, as it chooses what comes next, or a bot that prompts itself. Someone who has the bot do something, or has a
+    // helper, didn't ask for that.
+    let toldNoBed = { day: null, at: 0 };
+    function wantsBed(role) {
+        const time = timeOfDay(bot), day = bot.time?.day ?? 0;
+        if (time === null || time >= EVENING || !plays() || carriedBed(bot) || isHelper(ctx.config, ctx.profile)) return false;
+        const { asked } = askerOf(agent).behind(), system = agent.agentSystem;
+        const decides = agent.prompter?.use_brain
+            ? role === 'brain' && !asked && !system?.currentDirective && (isCompanion(ctx.config, ctx.profile) || system?.brain?.goals?.active().length > 0)
+            : ['task', 'conversation'].includes(role) && asked === false;
+        if (!decides) return false;
+        if (toldNoBed.day !== day) toldNoBed = { day, at: Date.now() };
+        return Date.now() - toldNoBed.at < BED_WORD_MS;
+    }
+
     // ---- Shut in ----
 
     // A walk begins with the way out opened. A walk set going without `goto` (following a player) opens it as it starts.
@@ -219,8 +272,11 @@ function setup(ctx) {
 
     ctx.intercept(SITUATION, 'facts', (next, role) => {
         const lines = next(role);
-        if (!bot.entity || !isNight(bot) || !(shelter.holds || shelter.now?.closed || mode.active)) return lines;
+        if (!bot.entity) return lines;
+        if (wantsBed(role)) return [...lines, 'You have no bed in your inventory.'];
+        if (!(shelter.holds || shelter.now?.closed || (mode.active && isNight(bot)))) return lines;
         const minutes = Math.max(1, Math.round(msToMorning(bot) / 60000));
+        if (!msToMorning(bot)) return [...lines, 'You are shut in for a minute, out of reach of the mobs outside.'];
         const how = shelter.now?.closed ? 'You are shut in a shelter for the night, and safe there.' : 'You are making yourself safe for the night.';
         return [...lines, `${how} It is morning in about ${minutes} min. Any job that needs a walk opens it: give one before morning only if it can't wait.`];
     });

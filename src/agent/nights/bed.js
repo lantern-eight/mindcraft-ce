@@ -12,6 +12,16 @@ const isBedName = name => name === 'bed' || Boolean(name?.endsWith('_bed'));
 export const isBed = block => isBedName(block?.name);
 /** The bed in the bag, or null. */
 export const carriedBed = bot => bot.inventory.items().find(item => isBedName(item.name)) ?? null;
+const FACING = { south: { x: 0, z: 1 }, west: { x: -1, z: 0 }, north: { x: 0, z: -1 }, east: { x: 1, z: 0 } };
+const BY_NUMBER = ['south', 'west', 'north', 'east']; // Bedrock's `direction`
+/** The two cells of a bed, the given half's first. A bed faces from its foot to its head. */
+export function halvesOf(block) {
+    const { x, y, z } = block.position, state = block.getProperties?.() ?? {};
+    const d = FACING[state.facing ?? BY_NUMBER[state.direction]];
+    if (!d) return [{ x, y, z }];
+    const toOther = state.part === 'head' || Boolean(state.head_piece_bit) ? -1 : 1;
+    return [{ x, y, z }, { x: x + d.x * toOther, y, z: z + d.z * toOther }];
+}
 /** The nearest bed the bot knows of, or null. */
 export const bedNear = (bot, within) => world.getNearestBlocksWhere(bot, isBed, within, 1)[0] ?? null;
 
@@ -60,6 +70,30 @@ export async function sleepInCarried(bot, here, { mark, say, left }) {
     catch (error) { assertActionOwner(bot); say(`You could not sleep: ${error.message}.`); }
     await pickUp(bot, spot.foot, { say, left });
     return slept;
+}
+
+/**
+ * Takes the bed the bot has just slept in along, so that it has one wherever the next night finds it. Not with a bed in
+ * the bag already: then this one may be where it lives. And not somebody else's: under good-neighbor rules only a bed the
+ * bot put there itself, and for itself.
+ * @param {object} bot
+ * @param {object|null} bed - the block it slept in
+ * @param {object} options - as for `sleepInCarried`, and `protector`: whose blocks are whose (neighbor/points.js), or null
+ */
+export async function takeAlong(bot, bed, { say, left, protector }) {
+    if (!bed || carriedBed(bot) || !isBed(known(bot, bed.position))) return;
+    const halves = halvesOf(bed);
+    const cell = protector ? halves.find(half => { const { own, owner } = protector.whose(half); return own && !owner; }) : halves[0];
+    if (!cell) return;
+    if (bot.inventory.emptySlotCount?.() === 0) { say('Your bag is full, so your bed stays where it is.'); return; }
+    // It built the bed to stay, and leaves such a block alone like anyone's: this one it takes down after all.
+    const over = protector?.permit(({ x, y, z, owner }) => (!owner && x === cell.x && y === cell.y && z === cell.z ? { ok: true } : null));
+    try { await pickUp(bot, cell, { say, left }); }
+    catch (error) {
+        assertActionOwner(bot);
+        say(`${isBed(known(bot, cell)) ? 'Your bed stays where it is' : 'You took your bed down, but did not get it into your bag'}: ${error.message}`);
+    }
+    finally { over?.(); }
 }
 
 /** Takes a bed the bot put down back into its bag. */
