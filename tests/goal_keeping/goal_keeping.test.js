@@ -148,6 +148,20 @@ test('steps, notes and waiting are there again after a restart', async t => {
     assert.deepEqual(goals.listGoals().map(each => [each.status, each.log]), [['active', []], ['active', []]]);
 });
 
+test('a goal set again under the name of a finished one is the one that is meant', async t => {
+    const { goals, bot, update } = setup(t);
+    goals.addGoal('iron', 'the first time');
+    goals.complete('iron', bot);
+    goals.addGoal('iron', 'once more');
+    const [first, second] = goals.listGoals();
+    await update({ name: 'iron', steps: ['dig'], note: 'try the cave', wait_for: 'player Sam' });
+    assert.deepEqual([first.status, second.status, second.check_list.length, second.log.length], ['completed', 'waiting', 1, 1]);
+    assert.equal(goals.complete('iron', bot), second);
+    assert.equal(goals.active().length + goals.waiting().length, 0);
+    assert.equal(goals.getGoal('iron'), second, 'with none open, the latest');
+    assert.equal(goals.getGoal(first.id), first);
+});
+
 test('old finished goals are not read out for ever', t => {
     const { goals, bot } = setup(t);
     for (let i = 1; i <= 8; i++) { goals.addGoal(`goal${i}`); goals.complete(`goal${i}`, bot); }

@@ -55,6 +55,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   was taken for stuck until it had gone a block and a half.
 - **A death right before a run ends is no longer said to have taken nothing.** The scorecard says "not recorded" when the bot was
   not back in time to see what it had left.
+- **A goal set again after it was done once can be worked on and finished.** Its steps, notes and waits went to the finished
+  goal of the same name, and so did completing it, so the new one stayed open and the bot was asked about it without end.
 
 ## [3.9.0] - 2026-12-26
 
