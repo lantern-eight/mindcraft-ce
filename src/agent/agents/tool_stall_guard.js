@@ -61,8 +61,6 @@ export class ToolStallGuard {
         this.visitedTtlMs = visitedTtlMs;
         this.progressActions = new Set(progressActions);
         this.isAction = isAction;
-        // The last call that failed, with its own words: why a job this guard ends could not go on.
-        this.lastFailure = null;
         this.now = now;
         this.progress = stateFingerprint(agent);
         this.visited = new Map();
@@ -83,6 +81,8 @@ export class ToolStallGuard {
     // How often each call has failed in the same words, and where the bot stood when that count began.
     forgetFailures() {
         this.failures = new Map();
+        // The last call that failed since the work got on, with its own words: why a job this guard ends could not go on.
+        this.lastFailure = null;
         this.failingFrom = this.agent?.bot?.entity?.position ? { ...this.agent.bot.entity.position } : null;
     }
 

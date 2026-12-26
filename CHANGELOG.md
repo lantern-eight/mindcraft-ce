@@ -83,6 +83,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   refused request counted as a broken embedding model, and the bot went by shared words until its next start.
 - **A code request that takes too long is tried again,** and says so when it fails for good. It counted as stopped by someone,
   so the bot gave no reason, or said that it was interrupted.
+- **A job that got nowhere is no longer blamed on a failure it had got over.** The Brain was told of the last tool that failed
+  at any time in the job, also one that had worked since.
 
 ## [3.9.0] - 2026-12-26
 
