@@ -7,8 +7,9 @@ import { BRAIN_DISCONNECTED } from './failure_replies.js';
 
 export class VLLM {
     static prefix = 'vllm';
-    constructor(model_name, url) {
+    constructor(model_name, url, params) {
         this.model_name = model_name;
+        this.params = params;
 
         // Currently use self-hosted SGLang API for text generation; use OpenAI text-embedding-3-small model for simple embedding.
         let vllm_config = {};
@@ -36,13 +37,13 @@ export class VLLM {
             model: model,
             messages,
             stop: stop_seq,
+            ...(this.params || {})
         };
 
         let res = null;
         try {
             console.log('Awaiting openai api response...')
             // console.log('Messages:', messages);
-            // todo set max_tokens, temperature, top_p, etc. in pack
             let completion = await this.vllm.chat.completions.create(pack);
             if (completion.choices[0].finish_reason == 'length')
                 throw new Error('Context length exceeded');

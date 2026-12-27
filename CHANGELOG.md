@@ -9,6 +9,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- **`params` of a model on vLLM or Hyperbolic are sent.** They were ignored there, so a model you serve yourself could not
+  be told to think less. `"params": { "reasoning_effort": "low" }` does it ([docs/models.md](docs/models.md#vllm)).
+
 ## [3.11.0] - 2026-12-26
 
 Staying alive when nobody is looking. A bot that turns its own safety off for a job gets it back, keeps a bed with it, and

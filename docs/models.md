@@ -61,6 +61,13 @@ A model that reasons before it answers does so unless told otherwise, which cost
 request. `params` sets how much: `"params": { "reasoning_effort": "none" }` turns it off, and `low`, `medium` and
 `high` are the steps.
 
+## vLLM
+
+`vllm/<model>` asks a model you serve yourself, on vLLM, SGLang or another server that speaks OpenAI's API (default
+`http://0.0.0.0:8000/v1`; set `url` for another). `params` go with every request, so they also set how much the model
+thinks: `"params": { "reasoning_effort": "low" }`, or for a model whose template switches thinking on and off,
+`"params": { "chat_template_kwargs": { "enable_thinking": false } }`.
+
 ## Model objects
 
 A `model` can be an object with an `api`, and optionally `model`, `url` and `params`. Each role can use a different model:
