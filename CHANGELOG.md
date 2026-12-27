@@ -77,6 +77,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   and when the chest fills up it says how many went in and how many the bot still has. `!takeFromChest` likewise says when
   the bot's own bag is full. When the bot can't get to the chest, both and `!viewChest` say so rather than try to open it
   from where they stand.
+- **A bot that can't craft something hears what it is short of.** The message listed what the oak recipe takes, whatever
+  wood was in the bag, and bots went looking for oaks. It goes by the recipe the bot is closest to now, and says what is
+  missing for it: "You are missing: 2 birch_planks."
 
 ## [3.11.0] - 2026-12-26
 

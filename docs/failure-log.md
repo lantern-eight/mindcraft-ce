@@ -21,7 +21,7 @@ What Andy, Bea failed at:
 
 Jobs ended  Times  Tool             What          Code     Last
          4     17  craftRecipe      iron_pickaxe  failed   2026-05-02
-    You do not have the resources to craft a iron_pickaxe. It requires: 3 iron_ingot, 2 stick.
+    You do not have the resources to craft a iron_pickaxe. It requires: iron_ingot: 3, stick: 2. You are missing: 3 iron_ingot.
          1     40  goToCoordinates  coordinates   failed   2026-05-03
     Path not found, but attempting to navigate anyway using destructive movements.
 ```

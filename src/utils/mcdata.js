@@ -511,6 +511,38 @@ export function getItemCraftingRecipes(itemName) {
     return recipes;
 }
 
+/**
+ * The recipe for an item that the least is missing for, going by what the bot carries. What it can craft from what it
+ * carries is as good as had: with birch logs in the bag, a chest is birch planks away. The first recipe, the one of
+ * the most common items, stands unless something carried speaks for another.
+ * @param {string} itemName
+ * @param {Object<string, number>} carried - how many of each item the bot has
+ * @param {number} [count] - how many of the item are wanted
+ * @param {Set<string>} [without] - items a recipe may not take
+ * @returns {[Object<string, number>, {craftedCount: number}]|null} as `getItemCraftingRecipes` has it, or null for none
+ */
+export function closestRecipe(itemName, carried, count = 1, without = new Set()) {
+    const recipes = (getItemCraftingRecipes(itemName) ?? []).filter(([needs]) => !Object.keys(needs).some(name => without.has(name)));
+    const inBag = name => carried[name] || 0;
+    const craftable = name => Math.max(0, ...(getItemCraftingRecipes(name) ?? []).map(([needs, { craftedCount }]) =>
+        craftedCount * Math.floor(Math.min(...Object.entries(needs).map(([part, number]) => inBag(part) / number)))));
+    let closest = null, least = Infinity;
+    for (const recipe of recipes) {
+        const [needs, { craftedCount }] = recipe;
+        let missing = 0, wanted = 0;
+        for (const [name, number] of Object.entries(needs)) {
+            const need = number * Math.ceil(count / craftedCount);
+            const short = Math.max(0, need - inBag(name));
+            wanted += need;
+            missing += short && Math.max(0, short - craftable(name));
+        }
+        if (closest && (missing >= least || missing === wanted)) continue;
+        closest = recipe;
+        least = missing;
+    }
+    return closest;
+}
+
 export function isSmeltable(itemName) {
     const misc_smeltables = ['beef', 'chicken', 'cod', 'mutton', 'porkchop', 'rabbit', 'salmon', 'tropical_fish', 'potato', 'kelp', 'sand', 'cobblestone', 'clay_ball'];
     return itemName.includes('raw') || itemName.includes('log') || misc_smeltables.includes(itemName);

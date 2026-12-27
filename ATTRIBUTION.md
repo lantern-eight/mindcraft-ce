@@ -51,6 +51,7 @@ adapted here with its own test, and stays under the inherited code's MIT License
 | [hashtagakiaki/mindcraft](https://github.com/hashtagakiaki/mindcraft) | In `src/agent/modes.js`, holding back how often what the modes say reaches chat (its commit `0eada93`), and starting no mode while the bot is dead, with the damage that killed it forgotten at its death (`85866c3`) | MIT |
 | [lianghua1/mindcraft-ce](https://github.com/lianghua1/mindcraft-ce) | Guarding the goodbye chat in `cleanKill`, in `src/agent/agent.js` (its commit `24b8a19`, offered to Mindcraft-CE as its pull request #172) | MIT |
 | [akarkin1/mindcraft-fk](https://github.com/akarkin1/mindcraft-fk) | What the chest skills in `src/agent/library/skills.js` had to do better, from its plan for release 0.1.4.17: that `putInChest` moved one stack at most and called that done, and that a full chest left the count untold (`docs/releases/0.1.4.17/PLAN.md`, commit `9c15041`). Written anew here | MIT |
+| [jasonpsimon/mindcraft-mcgavin](https://github.com/jasonpsimon/mindcraft-mcgavin), [matthjs/mindcraft-ce](https://github.com/matthjs/mindcraft-ce) | That `craftRecipe`, in `src/agent/library/skills.js`, should say what is short for the recipe the bot is nearest to (`skills/crafting.js`, commit `727e234`), and not name the first wood of the list (`src/agent/library/skills.js`, commit `b1b4c15`). Written anew here as `closestRecipe` in `src/utils/mcdata.js` | MIT |
 
 ## Code Ported From Other Forks
 
@@ -455,7 +456,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/round_check.test.js`, `tests/first_texts.test.js`, `tests/temp_dir_lint.test.js`, `tests/temp_dir_signal.test.js`, `tests/place_in_hand.test.js`, `tests/world_free_space_raw.test.js`, `tests/release_baseline.test.js`, `tests/world_block_names.test.js`, `tests/craft_equip_armor.test.js`,
   `tests/craft_recipe_choice.test.js`, `tests/door_stuck_helper.test.js`, `tests/bed_stop.test.js`,
   `tests/world_free_space_body.test.js`, `tests/place_block_step_back.test.js`,
-  `tests/bed_occupied.test.js`, `tests/goto_walk_result.test.js`, `tests/chest_counts.test.js`,
+  `tests/bed_occupied.test.js`, `tests/goto_walk_result.test.js`, `tests/chest_counts.test.js`, `tests/craft_closest_recipe.test.js`,
   `tests/follow_player_missing.test.js`, `tests/player_name_case.test.js`,
   `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`, `tests/modes_per_agent.test.js`,
   `tests/agent_watchdog.test.js`, `tests/attribution.test.js`, `tests/brittle_ice.test.js`, `tests/collect_liquid.test.js`,
