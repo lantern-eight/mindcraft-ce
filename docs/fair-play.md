@@ -41,6 +41,7 @@ through walls.
 | **Memory** | With world memory on, blocks it saw before are remembered exactly as they were last seen. A furnace that someone removed while the bot was away is still "there" until the bot looks again |
 | **Hearing** | Sounds the server actually sent: mobs, doors, trapdoors and gates, chests and barrels opening and closing, a mob's footsteps, and explosions, reported as "zombie (north-east, close)" or "door (opened) (east, near)"; a creeper's hiss and a bow's twang are told apart from a mob's other noises, as "creeper (hissing)" and "skeleton (shooting)". A direction and a rough distance, never coordinates. Other players' footsteps aren't heard: the server never sends them |
 | **Name tags** | Players within 64 blocks whose name tag is on the bot's screen are known even through walls, unless they are sneaking. Vanilla shows name tags the same way |
+| **The locator bar** | A player on it is known by the way to them, a rough distance and whether they are well above or below, as the bar shows a person. Whoever hides from it is not. A position is never told ([finding players](finding-players.md)) |
 
 Details that matter:
 

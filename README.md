@@ -58,6 +58,7 @@ says what works, what doesn't and how to try it.
 | **Corridors** | On by default, with fair play on or off. A walk to somewhere far off is planned twice, as a person crosses country: a rough map of what the bot has seen, walked and tried picks the way, and the bot walks it a short leg at a time, going round what failed. `corridors: false` walks it a stretch at a time toward the goal |
 | **Cartography's map** | Off by default, as in Mindcraft-CE (`cartography_enabled`): an optional map service beside the bot, with a terrain block in the prompt and map commands ([settings and routing](docs/cartography.md)). Under fair play it is fed from world memory, what the bot has seen, never the chunks the server sent ([how](docs/world-memory.md#the-map)), and on Bedrock Edition always. With the map on, it also routes every far walk, and corridors walk on where its map ends ([with the map](docs/corridors.md#with-the-map)); with it off, far walks are planned by corridors alone |
 | **Exploring** | On by default. `!explore` walks into new ground on a heading it keeps from one call to the next, round water and steep ground and never through them; `!exploreFor` stops as soon as what it looks for is in view. `explore: false` turns it off |
+| **Finding players** | On by default. The bot finds a player who is out of view as a person does, by the locator bar and by name tags that show through walls: it is told which way they are, roughly how far, and whether above or below, and it can walk to them, follow them or hand them something ([how](docs/finding-players.md)). `find_players: false` turns it off |
 | **The page** | Each bot's card on the MindServer page shows its goals, what it does as it happens, what it costs beside the limits, and a map of what it remembers; you can look at each tool call before it is made, try a model before you use it, and change nearly every setting while the bot plays, whole sets of features with one switch ([how](docs/mindserver-page.md)). The same from a terminal: `node main.js status` |
 | **Browser view** | Off by default. A page that shows you what the bot sees, live, on Java and Bedrock, in the bot's card on the MindServer page ([how](docs/browser-view.md)). `render_bot_view: true` turns it on |
 | **Modules of your own** | Put one in an `extra_modules/` folder and name it in the `extra_modules` setting; it is set up with the built-in ones ([how](docs/framework.md)) |
@@ -203,6 +204,7 @@ node tests/live/fairplay_scenarios.js
 | `look_first_scenarios.js` | Skills given a spot by its coordinates look before they decide; `digDown`'s staircase; `goToSurface`; `fillBlocks` under fair play (cheat mode refused, the box filled by hand) |
 | `travel_scenarios.js` | Ordinary travel and picking items up, with fair play off; stuck recovery: shut in by stone, and stuck against deep snow; to the Nether and back twice, on the ground each time |
 | `explore_scenarios.js` | `!explore` and `!exploreFor`: a heading kept, a wall gone round, a lake not swum into, sand found and remembered, a lake seen earlier turned from before reaching it, a bending tunnel followed |
+| `locator_scenarios.js` | Finding a player out of view, with a second player: on the locator bar when far off, off it while they sneak, walked to from 150 blocks away and into a room under the ground, and given up on with the reason when they leave the bar |
 | `turning_scenarios.js` | Work that turns a lot, timed at the bot's turning speed: gathering from a tree ahead, one behind and a boulder beside, a bridge one block wide, a ladder, a gap to jump, and vines up a tree trunk; a fall or a stall fails it |
 | `edge_scenarios.js` | A bot at an edge stays on its block, on either edition: sneaking against it every way, every key let go at a sprint or on landing on the last bit of a strip, a jump up to the side next, lava or a spike under it, a chest clicked and a block built against it there. `--guard=off` takes the bot's own sneak away, to show the slide is real |
 | `mining_scenarios.js` | Mining and digging through `collectBlocks`' own skill on a real server, on either edition: a trunk four logs high, a log overhead, iron ore in view and buried in stone, obsidian, a dig stopped part way and asked again, an enchanted pickaxe's speed, sugar cane cut above its bottom block, and smelting the iron |
@@ -259,7 +261,7 @@ runs, on Java 26.3, with that version's server jar beside the other. The Java su
 26.3 as well, about six minutes for one machine. `--repeat=10` with `--only=` makes one step of a script ten times
 on its one server, for a failure that comes and goes (`legs_scenarios.js`, `neighbor_scenarios.js`,
 `turning_scenarios.js`, `farming_scenarios.js`, `combat_scenarios.js`, `look_first_scenarios.js`,
-`travel_scenarios.js`, `threat_scenarios.js`, `mob_scenarios.js`, `explore_scenarios.js`, `night_scenarios.js` and
+`travel_scenarios.js`, `threat_scenarios.js`, `mob_scenarios.js`, `explore_scenarios.js`, `locator_scenarios.js`, `night_scenarios.js` and
 `fairplay_scenarios.js` take it). `fleet.js --slow` is for a failure that shows only on a busy computer: each run,
 bot and server, is held to one core with two busy programs beside it (`--slow=4` for four), while the rest of the
 machine stays free. It finds bugs and is no part of a release, since everything in it takes longer. It needs Linux
@@ -317,6 +319,7 @@ server that doesn't start is stopped at once and its folder removed, and the err
 | [docs/trips.md](docs/trips.md) | Going to a place by its coordinates, and saying how the trip may get there |
 | [docs/corridors.md](docs/corridors.md) | Corridors: the map a long walk is planned on, what a crossing costs, how a leg is walked and what a failed one marks, the far view, and why it is fair |
 | [docs/explore.md](docs/explore.md) | Exploring: the two commands, how the bot keeps its heading and gets round what is in the way, and why it is fair |
+| [docs/finding-players.md](docs/finding-players.md) | Finding players who are out of view: what the bot is told, how it goes to them, and why it is fair |
 | [docs/brain.md](docs/brain.md) | The owner's notes, goals with steps, what the Brain can look up, and what a model is told is worth acting on |
 | [docs/tool-results.md](docs/tool-results.md) | What the model is told after each action, and what it can look up |
 | [docs/failure-log.md](docs/failure-log.md) | What your bots fail at most, counted on your own disk |

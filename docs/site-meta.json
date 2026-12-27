@@ -205,6 +205,13 @@
       "order": 85
     },
     {
+      "source": "finding-players.md",
+      "target": "finding-players.md",
+      "title": "Finding players",
+      "description": "Going to a friend who is out of view, by the locator bar and name tags.",
+      "order": 86
+    },
+    {
       "source": "nights-and-deaths.md",
       "target": "nights-and-deaths.md",
       "title": "Nights and deaths",
