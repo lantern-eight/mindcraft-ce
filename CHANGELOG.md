@@ -88,6 +88,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bot without a Brain hears what it is told while it works.** On native tools, anything but a plain "stop" waited until the
   job was over, and a bot that followed someone heard nothing more at all. Now it reads it at its next step, and answers and goes
   on, or does what it is asked instead ([docs/agent-system.md](docs/agent-system.md#native-tools-and-prompts)).
+- **A bot told to forget the stone doesn't mine the rest of it first.** Without a Brain it heard a change of plan only after all sixty
+  blocks. Now `!collectBlocks`, and `!attack` with a number, end after the block or the kill under way when a person speaks, and
+  the bot answers and goes on with what is left, or does something else. Other bots don't stop it
+  ([docs/agent-system.md](docs/agent-system.md#native-tools-and-prompts)).
 
 ## [3.11.0] - 2026-12-26
 

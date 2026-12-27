@@ -10,7 +10,9 @@
 //      tools with another, and a bot on text commands with one that has a Brain. Each partner finds the end in its
 //      history, and in the 45 seconds after it, well past the 30 a bot waits before it asks after an answer, no
 //      model is asked anything.
-//   2. A bot's partner leaves the game in the middle of a conversation: the bot is told once, and asks no more.
+//   2. The first of them mines stone. A person who changes the plan is heard after the block under way, and what is asked now is
+//      done. Its partner, who asks something in the middle of the next lot, is heard once all of it is mined.
+//   3. A bot's partner leaves the game in the middle of a conversation: the bot is told once, and asks no more.
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -24,9 +26,10 @@ const G = GROUND_Y;
 const [ASKER, PARTNER, TEXT_ASKER, BRAIN_PARTNER] = ['CEAsker', 'CEPartner', 'CETextAsker', 'CEBrain'];
 const QUESTION = 'How much iron do you have?', ANSWER = 'I have ten iron ingots.';
 const QUIET_MS = 45000;
+const LONG_LOT = 40, SHORT_LOT = 8;
 
 const results = [];
-/** One scene. The second builds on the first, so the first that fails ends the run. */
+/** One scene. Each builds on the one before, so the first that fails ends the run. */
 const scenario = async (name, fn) => {
     const started = Date.now();
     try {
@@ -51,11 +54,20 @@ const RECORDED = {
         { role: 'task', text: 'I asked.' },
         { role: 'task', text: 'Thanks, bye!', calls: [call('endConversation', { player_name: PARTNER })] },
         { role: 'task', text: 'Ten ingots, it says.' },
+        { role: 'task', calls: [call('collectBlocks', { type: 'stone', num: LONG_LOT })] },
+        { role: 'task', text: 'Sticks it is.', calls: [call('craftRecipe', { recipe_name: 'stick', num: 1 })] },
+        { role: 'task', text: 'I have four sticks.' },
+        { role: 'task', calls: [call('collectBlocks', { type: 'stone', num: SHORT_LOT })] },
+        { role: 'summary', text: 'respond' }, // whether to answer its partner, which talks to it while it mines
+        { role: 'task', text: 'All mined, bye!', calls: [call('endConversation', { player_name: PARTNER })] },
+        { role: 'task', text: 'The stone is here.' },
         { role: 'task', calls: [call('startConversation', { player_name: PARTNER, message: 'And how much gold?' })] },
         { role: 'task', text: 'I asked again.' },
         { role: 'task', text: 'It has left.' },
     ],
-    [PARTNER]: [{ role: 'task', delay_ms: 4000, text: ANSWER }, { role: 'task', delay_ms: 60000, text: 'No gold.' }],
+    [PARTNER]: [{ role: 'task', delay_ms: 4000, text: ANSWER },
+        { role: 'task', calls: [call('startConversation', { player_name: ASKER, message: 'Is the stone mined?' })] }, { role: 'task', text: 'I asked how it goes.' },
+        { role: 'task', delay_ms: 60000, text: 'No gold.' }],
     [TEXT_ASKER]: [
         { role: 'summary', text: `!startConversation("${BRAIN_PARTNER}", "${QUESTION}")` },
         { role: 'summary', text: `Thanks, bye! !endConversation("${BRAIN_PARTNER}")` },
@@ -119,7 +131,40 @@ try {
         assert.ok(!asker.log.includes("hasn't responded"), 'nobody waits for an answer');
     });
 
+    await scenario('a long dig ends early for a person who speaks, and not for a bot', async () => {
+        const before = calls(asker);
+        const has = name => asker.state?.inventory.counts[name] ?? 0;
+        const said = words => waitFor(() => asker.heard.includes(words), 90000, () => `it never said "${words}", with ${has('cobblestone')} stone\n${log()}`);
+        const dug = () => remembers(asker).filter(turn => turn.startsWith('collectBlocks: '));
+        await cmd(`give ${ASKER} iron_pickaxe`);
+        await cmd(`give ${ASKER} oak_planks 4`);
+        await waitFor(() => has('oak_planks') === 4, 15000, () => 'it has no planks');
+
+        asker.tell('ADMIN', `Mine ${LONG_LOT} stone.`);
+        await waitFor(() => has('cobblestone') >= 2, 60000, log);
+        asker.tell('ADMIN', 'Forget the stone, make me sticks.');
+        await said('I have four sticks.');
+        await waitFor(() => has('stick') === 4, 5000, () => `it has ${has('stick')} sticks`);
+        const mined = has('cobblestone');
+        await waitFor(() => dug().length === 1, 5000, () => 'the first lot is not in its history');
+        const [, broken] = dug()[0].match(/^collectBlocks: \[partial: spoken_to\] Broke (\d+)\/40 stone; .*Stopped there because someone spoke to you/) ?? assert.fail(dug()[0]);
+        assert.ok(broken < LONG_LOT / 2, `it mined ${broken} before it listened`);
+
+        asker.tell('ADMIN', `Now mine ${SHORT_LOT} more.`);
+        await waitFor(() => has('cobblestone') > mined, 60000, log);
+        partner.tell('ADMIN', `Ask ${ASKER} how it goes.`);
+        await said('The stone is here.');
+        await waitFor(() => dug().length === 2, 5000, () => 'the second lot is not in its history');
+        assert.match(dug()[1], /^collectBlocks: Broke 8\/8 stone/);
+        const turns = remembers(asker), asked = turns.findIndex(turn => turn.includes('Is the stone mined?'));
+        assert.ok(asked >= 0 && asked < turns.indexOf(dug()[1]), 'its partner spoke while it mined');
+        await waitFor(() => !chatting(asker), 5000, () => 'it is still in a conversation');
+        await waitFor(() => calls(asker) === before + 7, 5000, () => `its model was asked ${calls(asker) - before} times, not 7`);
+        return { broken: Number(broken) };
+    });
+
     await scenario('a bot whose partner leaves the game is told once', async () => {
+        const before = calls(asker);
         asker.tell('ADMIN', 'Ask how much gold it has too.');
         await waitFor(() => asker.heard.includes('I asked again.') && calls(partner) >= 1, 30000, log);
         await delay(1000);
@@ -127,10 +172,10 @@ try {
         await waitFor(() => asker.heard.includes('It has left.'), 40000, log);
         await delay(3000);
         assert.equal(chatting(asker), false, 'the conversation is over');
-        assert.equal(calls(asker), 7);
+        assert.equal(calls(asker), before + 3);
         assert.ok(remembers(asker).some(turn => turn.includes(`${PARTNER} disconnected`)));
         await delay(QUIET_MS);
-        assert.equal(calls(asker), 7, 'it does not go on asking after the one that left');
+        assert.equal(calls(asker), before + 3, 'it does not go on asking after the one that left');
     });
 } catch (error) {
     failed = true;

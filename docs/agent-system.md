@@ -44,7 +44,10 @@ other walks and actions at coordinates of their own still go on, and so does the
   in the same reply, or makes the calls for what it is asked now. A reply of words alone does not end the work: the model
   is asked once whether to go on.
 - When a person speaks, the actions still to come in the reply under way are answered "NOT executed", so that it reads them
-  first. The action being carried out is not cut short. Only a plain `stop` does that.
+  first. The action being carried out is finished, and only a plain `stop` cuts it short.
+- `!collectBlocks`, and `!attack` with a number, end early for a person: between two blocks or two kills, with one done at the least,
+  and never while the bot is in water or in the air. The result says how many are done and how many are left, and
+  is neither a failure nor a stall. Code the model wrote itself gets all the blocks it asked for.
 - An endless follow, or a stay for good, goes on while the model answers.
 - The words go to whoever spoke, once. What comes in too late for the work to read is answered right after it, once for all the
   people who spoke. A stop ends the work and drops what was said during it.

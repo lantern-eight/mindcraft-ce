@@ -11,6 +11,12 @@ const HEARD = 'That was said to you while you are at work. Answer in words, in t
 export const GO_ON = 'If what you were doing before is not finished and is still wanted, go on with it now: make its next call. Otherwise say nothing more.';
 export const SPOKEN_TO = 'This call was NOT executed: someone spoke to you first. Read what they said, then make the call again if it is still right.';
 
+/**
+ * What an action that takes one after another of something asks between two of them: why it should end there, since a person
+ * spoke to the bot and the work under way has yet to read it, or null.
+ */
+export const spokenToWhile = agent => (agent.agentSystem?.hearing?.personUnread ? { text: 'someone spoke to you', code: 'spoken_to' } : null);
+
 /** One piece of work, and who speaks to the bot while it lasts. */
 export class Hearing {
     constructor(agent) {
