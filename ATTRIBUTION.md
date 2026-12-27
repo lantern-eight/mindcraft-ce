@@ -46,7 +46,7 @@ adapted here with its own test, and stays under the inherited code's MIT License
 | [russellpwirtz/mindcraft](https://github.com/russellpwirtz/mindcraft) | `goToBed` passing over a bed someone is in, in `src/agent/library/skills.js` (its commit `fbf9574`), here looked for by the bed's head | MIT |
 | [aeromechanic000/mindcraft-ce-aeromechanic-fork](https://github.com/aeromechanic000/mindcraft-ce-aeromechanic-fork) | Sneaking while `placeBlock` clicks the block it builds off, in `src/agent/library/skills.js` (its branch `avoild_place_block_off_interactable_items`, Mindcraft-CE pull request 13), here only for blocks that act when clicked, and putting the sneak back as it was | MIT |
 | [r77tchan/mindcraft](https://github.com/r77tchan/mindcraft) | Claude 4.6 and later on the text path of `src/models/claude.js` (its commits `b7aa235` and `c10134d`): closing a request that ends on an assistant turn with a user turn, room in `max_tokens` for thinking, saying so when a request is declined, and one more try after an empty reply. | MIT |
-| [Raven-July/mindcraft-ce-building](https://github.com/Raven-July/mindcraft-ce-building) | In `src/agent/connection_handler.js`, showing an Error's name and message and a reason's text in its own case, with the tests in `tests/disconnection_reason.test.js` (its commit `8d4e2c3`), and guarding `look` and `_placeBlockWithOptions` against a stopped action, in `src/agent/action_context.js` (`4c6490b`), both part of Mindcraft-CE's pull request #178. In `src/agent/agents/system.js`, emptying the queue of notes when a job ends (its branch `fix/conversation-queue-routing`, commit `b5bd98a`), here with what was not read handed back to the Brain | MIT |
+| [Raven-July/mindcraft-ce-building](https://github.com/Raven-July/mindcraft-ce-building) | In `src/agent/connection_handler.js`, showing an Error's name and message and a reason's text in its own case, with the tests in `tests/disconnection_reason.test.js` (its commit `8d4e2c3`), and guarding `look` and `_placeBlockWithOptions` against a stopped action, in `src/agent/action_context.js` (`4c6490b`), both part of Mindcraft-CE's pull request #178. In `src/agent/agents/system.js`, emptying the queue of notes when a job ends (its branch `fix/conversation-queue-routing`, commit `b5bd98a`), here with what was not read handed back to the Brain. From the same commit, a message that comes in during a conversation's work being read by that work between two calls, and answered once, in `src/agent/agents/task.js` and `system.js`; written anew | MIT |
 | [soupscode/mindcraft](https://github.com/soupscode/mindcraft) | In `src/agent/connection_handler.js`, reading a kick reason's text through its NBT wrapping and its translation and extra pieces (its commit `633e988`), and knowing a throttled login (`edf4244`) | MIT |
 | [hashtagakiaki/mindcraft](https://github.com/hashtagakiaki/mindcraft) | In `src/agent/modes.js`, holding back how often what the modes say reaches chat (its commit `0eada93`), and starting no mode while the bot is dead, with the damage that killed it forgotten at its death (`85866c3`) | MIT |
 | [lianghua1/mindcraft-ce](https://github.com/lianghua1/mindcraft-ce) | Guarding the goodbye chat in `cleanKill`, in `src/agent/agent.js` (its commit `24b8a19`, offered to Mindcraft-CE as its pull request #172) | MIT |
@@ -226,6 +226,9 @@ No code was copied for these. They are credited because the work builds on them.
 
 - **Not going on with the rest of a reply once a step of it failed** comes from the `GS-Rionnag/mindcraft-plus` fork
   (`src/body/steps.js`); the idea only, no code. Used by `src/agent/agents/task.js`, for what follows a walk that did not get there.
+- **Handing what players say to the work under way** was also worked out in the
+  [`matthjs/mindcraft-ce`](https://github.com/matthjs/mindcraft-ce) fork (`src/agent/agents/system.js`); the idea only, no code.
+  Used by `src/agent/agents/hearing.js`.
 - **Backing off from a creeper by sprinting, how far, and hitting a following creeper once and stepping
   back** come from the creeper procedure in the [`akarkin1/mindcraft-fk`](https://github.com/akarkin1/mindcraft-fk)
   fork (`packs/home/creeper_logic.js`). Used by the creeper reflex in `src/agent/reflexes/`.
@@ -422,7 +425,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/self_prompting/` (all files but `commands.js`, Mindcraft-CE's `!goal` and `!endGoal` moved there from `src/agent/commands/actions.js`, which is MIT)
 - `src/agent/tick_reflexes/` (all files but `reflexes.js`, Mindcraft-CE's file of that name moved there from `src/agent/`, which is MIT), `src/utils/bot_watches.js`
 - `src/agent/corridor/` (all files)
-- `src/agent/framework/` (all files), `src/agent/modules.js`, `src/agent/points.js`, `src/agent/agents/deaths.js`, `src/agent/agents/failed_jobs.js`, `src/agent/agents/points.js`, `src/agent/topography/points.js`, `src/agent/topography/chunk_source.js`, `src/agent/body/` (all files), `src/agent/action/` (all files), `src/agent/turn/` (all files), `src/agent/tick/` (all files), `src/agent/commands/points.js`, `src/models/points.js`, `src/models/model_call.js`, `src/utils/facts.js`
+- `src/agent/framework/` (all files), `src/agent/modules.js`, `src/agent/points.js`, `src/agent/agents/deaths.js`, `src/agent/agents/failed_jobs.js`, `src/agent/agents/hearing.js`, `src/agent/agents/points.js`, `src/agent/topography/points.js`, `src/agent/topography/chunk_source.js`, `src/agent/body/` (all files), `src/agent/action/` (all files), `src/agent/turn/` (all files), `src/agent/tick/` (all files), `src/agent/commands/points.js`, `src/models/points.js`, `src/models/model_call.js`, `src/utils/facts.js`
 - `src/agent/farming/` (all files but `visit_order.js`, which is MIT: see "Code Ported From Other Forks")
 - `src/agent/library/points.js`, `src/agent/library/where.js`, `src/agent/library/had.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
   `src/agent/library/look_first.js`, `src/agent/library/path_verdicts.js`,
@@ -470,7 +473,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/sessions_set_aside_kept.test.js`, `tests/settings_defaults.test.js`, `tests/skill_docs_internal_helpers.test.js`, `tests/slow_core.test.js`,
   `tests/smelt_furnace_in_use.test.js`, `tests/smelt_furnace_placement.test.js`, `tests/step_repeat.test.js`, `tests/tick_reflexes_keys_away.test.js`,
   `tests/speech.test.js`, `tests/true_results.test.js`, `tests/thrown_away.test.js`, `tests/bot_talk.test.js`, `tests/command_in_words.test.js`,
-  `tests/failed_commands.test.js`, `tests/after_a_failed_walk.test.js`,
+  `tests/failed_commands.test.js`, `tests/after_a_failed_walk.test.js`, `tests/heard_at_work.test.js`,
   `tests/window_late_close.test.js`, `tests/window_open_wait.test.js`, `tests/defend_self_chase.test.js`, `tests/fleet_absent_machines.test.js`, `tests/item_uses.test.js`,
   `tests/search_wiki.test.js`, `tests/code_agent_retry.test.js`, `tests/model_prompt_points.test.js`,
   `tests/brain_wakes.test.js`, `tests/usage_unfinished_requests.test.js`, `tests/vision_failed_reply.test.js`,

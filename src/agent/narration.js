@@ -34,15 +34,21 @@ export class ToolNarrator {
         if(this.mode==='periodic'&&interval>0) this.timer=setInterval(()=>{this.tick().catch(error=>console.warn('Narration:',error.message));},interval);
         this.timer?.unref?.();
     }
-    async send(text) {
+    async send(text, to=this.source) {
         if(this.closed||!text?.trim()) return;
         this.lastAt=this.now();this.count=0;
-        const pending=this.queue.then(async()=>{if(!this.closed) await this.agent.routeResponse(this.source,text.trim());});
+        const pending=this.queue.then(async()=>{if(!this.closed) await this.agent.routeResponse(to,text.trim());});
         this.queue=pending.catch(()=>{});
         await pending;
     }
-    async assistant(text, {hasCalls=false, question=false} = {}) {
+    // to: who spoke during the work and gets these words for an answer, with calls beside them or not.
+    async assistant(text, {hasCalls=false, question=false, to=null} = {}) {
         this.announced=false;
+        if(to?.length) {
+            this.pendingText='';this.announced=true;
+            for(const listener of to) await this.send(text,listener);
+            return;
+        }
         this.pendingText=hasCalls?playerNarration(text):'';
         if(!hasCalls||question) return await this.send(text);
         if(this.mode==='all'||(this.mode==='periodic'&&this.due())) {

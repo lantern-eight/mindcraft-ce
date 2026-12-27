@@ -85,6 +85,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bot that did not get where it was going no longer does there what it was going for.** A model may give the walk and what
   follows in one reply, and after a walk that failed the rest was done wherever the bot stood. Now it is told that it isn't there
   ([docs/agent-system.md](docs/agent-system.md#native-tools-and-prompts)).
+- **A bot without a Brain hears what it is told while it works.** On native tools, anything but a plain "stop" waited until the
+  job was over, and a bot that followed someone heard nothing more at all. Now it reads it at its next step, and answers and goes
+  on, or does what it is asked instead ([docs/agent-system.md](docs/agent-system.md#native-tools-and-prompts)).
 
 ## [3.11.0] - 2026-12-26
 
