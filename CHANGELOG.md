@@ -11,6 +11,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **A tunnel dug west or north goes as fast as one dug east or south.** Collecting stone that way, the bot took a step back
+  before each block at head height: standing right beside it, it judged the block to be out of its view.
 - **A door someone opens for the bot is no longer shut in its face.** The bot clicks a door on its way because it was shut
   when it planned the walk, and that click shut one opened since. It leaves such a door as it is now, walks through, and
   leaves it open behind it, as it does any door it didn't open.
