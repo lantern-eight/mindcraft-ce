@@ -224,6 +224,23 @@ const walk = [
         assert.ok(ok, said());
         assert.equal(count('cobblestone'), 0, said());
     } },
+    { name: 'discard: what was thrown away stays there when the bot picks up what else lies about', async run() {
+        await give('cobblestone', 3);
+        assert.ok(await withinTime(skills.discard(bot, 'cobblestone', 3), 30000, 'discard'), said());
+        await delay(1500);
+        // On the bot's other side, so that it doesn't walk over what it threw.
+        const thrown = Object.values(bot.entities).find(entity => droppedName(entity) === 'cobblestone').position.minus(at(0, 0, 0));
+        const other = [thrown.x > 0.5 ? -4 : 4, thrown.z > 0.5 ? -4 : 4];
+        await setblock(other[0], 0, other[1], 'oak_planks');
+        await cmd(`setblock ${xyz(at(other[0], 0, other[1]))} air destroy`);
+        await waitFor(() => nearest('item') && Object.values(bot.entities).some(entity => droppedName(entity) === 'oak_planks'), 5000, () => 'no planks dropped');
+        await delay(2500); // what it threw can be picked up by then
+        const before = count('cobblestone'), lies = Object.values(bot.entities).filter(entity => entity.name === 'item').map(entity => `${droppedName(entity)} at ${entity.position.minus(bot.entity.position).toString()}`).join('; ');
+        await withinTime(skills.pickupNearbyItems(bot), 40000, 'pickupNearbyItems');
+        assert.equal(count('oak_planks'), 1, said());
+        assert.equal(count('cobblestone'), 0, `it took back what it threw away (${before} of it before; around it lay ${lies}): ${said()}`);
+        assert.ok(Object.values(bot.entities).some(entity => droppedName(entity) === 'cobblestone'), 'no cobblestone lies on the ground');
+    } },
     { name: 'discard: throw away the helmet the bot wears', async run() {
         await give('iron_helmet', 1); await give('cobblestone', 2);
         assert.ok(await withinTime(skills.equip(bot, 'iron_helmet'), 15000, 'equip'), said());

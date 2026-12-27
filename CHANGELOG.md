@@ -49,6 +49,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - **A gift reaches a player the bot had its back to.** It turned to them, took the player it then saw for somebody else, and
   said that they had moved out of tossing range: nearly every gift between two bots ended so.
+- **What the bot throws away stays there.** It picked the same cobblestone up again a moment after making room, and took
+  back gifts that nobody had come for yet.
 - **The words a job fails with stay out of the chat.** "I couldn't finish that step" and the like went to other bots, which
   answered, and to players who had asked for nothing. The Brain gets them, and says what a player should hear. Without a
   Brain a person who asked is still told ([docs/agent-system.md](docs/agent-system.md#when-a-job-gets-nowhere)).

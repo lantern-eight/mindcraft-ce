@@ -5,7 +5,7 @@ import { followKnownWay, keepToWay } from './travel_guide.js';
 import { shapeForTrip } from './trip_way.js';
 import { fairLegsOf } from '../legs/points.js';
 import { clearOrder, fillOrder } from './fill_order.js';
-import { ateLately, pickedUpLately, toldOfPickups } from './lately.js';
+import { ateLately, pickedUpLately, threwAway, throwing, toldOfPickups } from './lately.js';
 import { walkWith, walkHandlesStuck, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
@@ -2346,7 +2346,7 @@ export async function pickupNearbyItems(bot, allowDig=false) {
         while (Date.now() < deadline && !bot.interrupt_code) {
             assertActionOwner(bot);
             const nearest = world.getNearestEntityWhere(bot, entity => entity.name === 'item' &&
-                (attempts.get(entity.id) || 0) < TRIES && !gaveUpOn(bot, entity), 8);
+                (attempts.get(entity.id) || 0) < TRIES && !gaveUpOn(bot, entity) && !threwAway(bot, entity), 8);
             if (!nearest) break;
             const tries = attempts.get(nearest.id) || 0;
             attempts.set(nearest.id, tries + 1);
@@ -2868,7 +2868,8 @@ export async function discard(bot, itemName, num=-1) {
             break;
         }
         let to_discard = num === -1 ? item.count : Math.min(num - discarded, item.count);
-        await bot.transfer({
+        // Fork hook (docs/core-hooks.md, 201): what the bot throws away it leaves lying.
+        await throwing(bot, item.name, () => bot.transfer({
             window: bot.inventory,
             itemType: item.type,
             metadata: item.metadata,
@@ -2877,7 +2878,7 @@ export async function discard(bot, itemName, num=-1) {
             sourceStart: item.slot,
             sourceEnd: item.slot + 1,
             destStart: -999
-        });
+        }));
         discarded += to_discard;
         if (num !== -1 && discarded >= num) {
             break;
@@ -4935,7 +4936,7 @@ export async function followPlayer(bot, username, distance=4, seconds=-1) {
 
 
 export async function itemToCollect(bot, memory, wait = 2) {
-    const item = world.getNearestEntityWhere(bot, entity => entity.name === 'item' && !gaveUpOn(bot, entity), 8);
+    const item = world.getNearestEntityWhere(bot, entity => entity.name === 'item' && !gaveUpOn(bot, entity) && !threwAway(bot, entity), 8);
     if (item && item !== memory.prev_item && await world.isClearPath(bot, item) && bot.inventory.emptySlotCount() > 1) {
         if (memory.noticed_at === undefined || memory.noticed_at === -1) memory.noticed_at = Date.now();
         if (Date.now() - memory.noticed_at > wait * 1000) {
