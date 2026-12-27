@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
-// What a server says once and not again: the bot's operator level, and which mobs were tied to a lead. Whoever goes by one
+// What a server says once and not again: the bot's operator level, which mobs were tied to a lead, and which players are on
+// the locator bar. Whoever goes by one
 // of them has to have listened from the start, and a module that is set up while the bot plays, because a setting
 // changed, has not. This module goes by no setting, so it listens for as long as the bot is in the game, and a watch
 // that is set up later begins with what has been said already.
@@ -9,7 +10,7 @@
 import { editionOf } from '../edition/index.js';
 import { defineModule } from '../framework/index.js';
 
-const levels = new WeakMap(), leads = new WeakMap(); // bot -> the one watch of it, while someone uses it
+const levels = new WeakMap(), leads = new WeakMap(), bars = new WeakMap(); // bot -> the one watch of it, while someone uses it
 
 /** The bot's watch of a kind, started for its first user and stopped with its last. */
 function use(watches, bot, start) {
@@ -62,11 +63,28 @@ export function watchLeads(bot) {
     return { held: entity => watch.kept.held(entity), stop: release };
 }
 
+/**
+ * Who is on the locator bar. Asked for once the bot knows its game's data.
+ * @param {object} bot
+ * @returns {{marks: () => object[], stop: () => void}} `marks`: the players on it now, as the edition seam gives them
+ */
+export function watchLocator(bot) {
+    const { watch, release } = use(bars, bot, () => {
+        const kept = editionOf(bot.registry).locatorWatch(bot);
+        return { kept, stop: () => kept.stop() };
+    });
+    return { marks: () => watch.kept.marks(), stop: release };
+}
+
 export default defineModule({
     name: 'told_once',
     about: 'Keeps what the server says only once, for the modules set up after it was said',
     setup(ctx) {
         ctx.own(watchOperatorLevel(ctx.bot));
-        ctx.at('plugins', life => { if (ctx.bot.registry) life.own(watchLeads(ctx.bot)); });
+        ctx.at('plugins', life => { 
+            if (!ctx.bot.registry) return;
+            life.own(watchLeads(ctx.bot));
+            life.own(watchLocator(ctx.bot));
+        });
     },
 });
