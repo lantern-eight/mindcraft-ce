@@ -2,6 +2,7 @@ import minecraftData from 'minecraft-data';
 import settings from '../agent/settings.js';
 import { nameJavaWorld } from '../agent/scope/java_world_name.js';
 import { guardBotActions } from '../agent/action_context.js';
+import { watchLately } from '../agent/library/lately.js';
 import { isBedrock, initBedrockBot } from '../agent/bedrock/connect.js';
 import { createBot } from 'mineflayer';
 import prismarine_items from 'prismarine-item';
@@ -214,6 +215,7 @@ export function initBot(username) {
     bot.loadPlugin(armorManager); // auto equip armor
     bot.loadPlugin(placeClear); // a block placed under itself in mid-jump waits until the bot is clear of it
     bot.once('spawn', () => guardBotActions(bot));
+    watchLately(bot); // what it picks up and eats by itself, for the skills asked to do the same
     bot.once('resourcePack', () => {
         bot.acceptResourcePack();
     });

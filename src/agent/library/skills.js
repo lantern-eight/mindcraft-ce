@@ -5,6 +5,7 @@ import { followKnownWay, keepToWay } from './travel_guide.js';
 import { shapeForTrip } from './trip_way.js';
 import { fairLegsOf } from '../legs/points.js';
 import { clearOrder, fillOrder } from './fill_order.js';
+import { ateLately, pickedUpLately, toldOfPickups } from './lately.js';
 import { walkWith, walkHandlesStuck, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
@@ -2296,6 +2297,10 @@ function rememberUnreached(bot, ids) {
     for (const id of ids) unreached.set(id, now);
 }
 
+// How long before a sweep, or an order to eat, what the bot did by itself still answers it.
+const PICKED_UP_JUST_MS = 5000;
+const ATE_JUST_MS = 15000;
+
 export async function pickupNearbyItems(bot, allowDig=false) {
     assertActionOwner(bot);
     /**
@@ -2324,7 +2329,8 @@ export async function pickupNearbyItems(bot, allowDig=false) {
     // The items this bot collected, by the server's word. An item that is gone is no proof of a pickup: it may
     // have despawned, or another player may have taken it. Counted from the event alone, so a pickup still counts
     // when the walk to it ends in an error, and so does an item picked up on the way to another.
-    const collected = new Set();
+    // What it picked up just before counts too: a mob killed at its feet drops its things into the bag.
+    const collected = new Set(pickedUpLately(bot, PICKED_UP_JUST_MS));
     const onCollect = (collector, item) => {
         if (collector?.username === bot.username && item?.name === 'item') collected.add(item.id);
     };
@@ -2365,6 +2371,7 @@ export async function pickupNearbyItems(bot, allowDig=false) {
         bot.off?.('playerCollect', onCollect);
         putBack();
     }
+    toldOfPickups(bot);
     if (collected.size > 0) {
         log(bot, `Picked up ${collected.size} item entities${bot.interrupt_code ? ' before being interrupted' : ''}.`);
         return true;
@@ -3026,11 +3033,29 @@ export async function consume(bot, itemName="") {
         name = itemName;
     }
     if (!item) {
+        if (ateLately(bot, name, ATE_JUST_MS)) {
+            log(bot, `You ate ${name} by yourself a moment ago, and have none left. Your hunger is at ${bot.food} of 20.`);
+            return true;
+        }
         log(bot, `You do not have any ${name} to eat.`);
         return false;
     }
-    await bot.equip(item, 'hand');
-    await bot.consume();
+    const before = inventoryCount(bot, item.name);
+    try {
+        await bot.equip(item, 'hand');
+        await bot.consume();
+    } catch (error) {
+        assertActionOwner(bot);
+        if (error?.message === 'Food is full') {
+            log(bot, `You are not hungry, so you can't eat ${item.name} now.`);
+            return false;
+        }
+        // The bot's own eating can take the food or the hand first, and the server's word that a meal is over can come
+        // late or not at all. The bag says whether it was eaten.
+        const eaten = () => inventoryCount(bot, item.name) < before;
+        for (let waited = 0; waited < 1000 && !eaten() && !bot.interrupt_code; waited += 100) await new Promise(resolve => setTimeout(resolve, 100));
+        if (!eaten()) throw error;
+    }
     log(bot, `Consumed ${item.name}.`);
     return true;
 }

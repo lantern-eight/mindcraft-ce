@@ -5,8 +5,10 @@ export function toolResult(status, text, code = null, details = {}) {
 }
 export function asToolResult(value) {
     if (value && statuses.has(value.status) && typeof value.text === 'string') return value;
+    // Plain text is judged by its first line, where a tool says how it went. What follows is what it found, and may tell of
+    // other failures.
     const text = String(value ?? 'Success (no output)');
-    return toolResult(/^error|failed|could not|don't have/i.test(text) ? 'failed' : 'ok', text);
+    return toolResult(/^error|failed|could not|don't have/i.test(text.trimStart().split('\n', 1)[0]) ? 'failed' : 'ok', text);
 }
 export function toolResultText(value) {
     const result = asToolResult(value);

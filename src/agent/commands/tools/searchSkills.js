@@ -1,5 +1,6 @@
 import BaseTool from "../base_tool.js";
 import CommandProperty from "../property.js";
+import { toolResult } from "../../tool_result.js";
 
 class SearchSkillsTool extends BaseTool {
     constructor() {
@@ -21,9 +22,10 @@ class SearchSkillsTool extends BaseTool {
             if (!docs || docs.trim().length === 0) {
                 return `No skill docs found for "${query}".`;
             }
-            return `Skill library results for "${query}":\n${docs}`;
+            // The docs tell of errors and failures of their own, which are not this search's.
+            return toolResult('ok', `Skill library results for "${query}":\n${docs}`);
         } catch (error) {
-            return `Skill search failed: ${error.message}`;
+            return toolResult('failed', `Skill search failed: ${error.message}`);
         }
     }
 }

@@ -35,7 +35,8 @@ test('SkillLibrary searches all loaded skill docs with word overlap when embeddi
 
     const tool = new SearchSkillsTool();
     const searchOutput = await tool.execute({ prompter: { skill_libary: libraryUnsupported } }, 'smelt iron ore in furnace', 5);
-    assert.match(searchOutput, /skills\.smeltItem/);
+    assert.equal(searchOutput.status, 'ok');
+    assert.match(searchOutput.text, /skills\.smeltItem/);
 });
 
 test('SkillLibrary clears partial init embeddings and falls back cleanly on runtime embed errors', async () => {
