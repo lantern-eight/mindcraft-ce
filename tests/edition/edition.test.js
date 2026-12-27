@@ -119,6 +119,21 @@ test('sounds are heard by name and place, from all three Java sound packets, unt
     assert.deepEqual(['sound_effect', 'named_sound_effect', 'entity_sound_effect', 'explosion'].map(p => bot._client.listenerCount(p)), [0, 0, 0, 0]);
 });
 
+test('the shots of a ghast, a blaze, a wither and a dragon are heard, which a Java server sends as world events', () => {
+    const registry = minecraftData(GAME_VERSION);
+    // The packet's shape is read off the game data, so that a change to it there fails here.
+    const fields = registry.protocol.play.toClient.types.packet_world_event[1].map(field => field.name);
+    assert.ok(fields.includes('effectId') && fields.includes('location'));
+    const bot = Object.assign(new EventEmitter(), { _client: new EventEmitter(), registry });
+    const heard = [];
+    const stop = javaEdition.onSound(bot, (name, position) => heard.push([name, position]));
+    for (const effectId of [1015, 1016, 1017, 1018, 1024, 2001]) bot._client.emit('world_event', { effectId, location: { x: 3, y: 70, z: -4 }, data: 0, global: false });
+    assert.deepEqual(heard.map(([name]) => name), ['entity.ghast.warn', 'entity.ghast.shoot', 'entity.ender_dragon.shoot', 'entity.blaze.shoot', 'entity.wither.shoot'], 'and no broken block');
+    assert.deepEqual(heard[0][1], { x: 3.5, y: 70.5, z: -3.5 });
+    stop();
+    assert.equal(bot._client.listenerCount('world_event'), 0);
+});
+
 test('a mob with a voice of its own is heard as the mob it is', () => {
     const registry = minecraftData(GAME_VERSION);
     const bot = new EventEmitter();

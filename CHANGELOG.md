@@ -17,6 +17,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A ghast's fireball is swung at once it is in reach.** The bot swung from 8.5 blocks off, on every tick, long before a player could hit it.
 - **Under fair play the bot bats fireballs back.** The rule of reach went by where the server had last put the ball, up to half
   a second behind, and dropped most swings without a word.
+- **The bot hears a ghast, a blaze, a wither and a dragon shoot on Java,** and hears a ghast from as far off as a player does, so
+  it turns to one that takes aim behind it. It missed every ball that came from where it wasn't looking. It also no longer
+  runs from the blast of a ghast's ball as from a creeper's, with its back to the next one.
 
 ## [3.11.0] - 2026-12-26
 

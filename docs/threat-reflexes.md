@@ -109,7 +109,7 @@ within 16 blocks and in its sight.
 | A creeper seen lit within 7 blocks, or its hiss heard close | **Backs off:** sprints straight away until it is 8 blocks off (farther for one only heard, whose distance is rough) |
 | A creeper within 3 blocks, not lit yet | Backs off before it lights |
 | A creeper seen lit within 6 blocks that the bot won't get clear of in time: at a sprint its fuse runs out before the bot is past the blast's reach, or the bot is stuck | With a shield in the off-hand, **stops and holds it up toward the creeper**, which stops the blast ([The Shield](#the-shield)) |
-| An explosion heard very close | Backs off from it: another may follow |
+| An explosion heard very close | Backs off from it: another may follow. Not from that of a ball a ghast was just heard to shoot: it faces the ghast, for the next |
 | The same creeper coming again after a back-off (it is following) | **Finishes it.** With a weapon that kills it in 4 hits or fewer and half its health or more, the bot sprint-hits it, which knocks it back, and steps back past its range; it goes back in only once the creeper's fuse has run down. Otherwise it **leaves**: 22 blocks off, well past the 16 a creeper follows, or until the creeper has been out of view for 2 s |
 | A creeper within 8 blocks, not lit | The **errands** an idle bot runs (picking up items, hunting, placing torches, making room for a player) start nothing, and one already walking stops: their walks don't look where they go, and one walked the bot up to a creeper for an item beside it. The model's commands, the fight and the other reflexes go on |
 | A creeper well above a bot that is underground | Only watched: it can't reach the bot |
@@ -547,14 +547,15 @@ Through a player's screen (fair play's narrowed field of view) what is behind th
 or a hit, as it does a player, and a player turns to look. So the bot turns its head for about a second
 toward a hit from something it can't see, a hostile mob heard close by and not seen (not a creeper's hiss, which the creeper reflex answers by running), a shot heard from any
 distance, and back the way it came when a back-off from a creeper or a mob ends (the threat is behind it
-then, and a player looks back to see whether it follows). The turn is an ordinary look: paced, kept off an
+then, and a player looks back to see whether it follows). A ghast takes aim half a second before it shoots and is heard doing
+it, so the bot faces its ball in time to bat it back. The turn is an ordinary look: paced, kept off an
 enderman's eyes, and seen by perception and world memory. The idle look-around gives way while it lasts.
 
 - **Looked once, remembered.** A miner hears zombies groan on the far side of a wall, looks once, sees rock,
   and stops looking. A glance at a sound leaves a note of what it was, which way, how far it sounded and where
   the bot stood, and the same sound from the same way doesn't turn the bot again while the note holds: a
-  minute and a half, until the bot moves four blocks, until the sound comes closer or from another way, and
-  never past a hit.
+  minute and a half, until the bot moves four blocks, until the sound comes closer or from another way, until
+  what made it is in view there, and never past a hit.
 - **Not away from a mob in front.** While a hostile mob is in view nearby, a sound waits: turning to it would
   turn that mob off the screen, and the reflexes judge by what is in view. A hit or a shot doesn't wait.
 - **Busy too, at a break in the work.** Not while the bot walks (the walk steers the head, and turning it

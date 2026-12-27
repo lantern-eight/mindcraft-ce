@@ -37,6 +37,10 @@ class StateTable {
 const SOUND_AT_SPOT = ['sound_effect', 'named_sound_effect'];
 const SOUND_OF_ENTITY = 'entity_sound_effect';
 const SOUND_OF_EXPLOSION = 'explosion';
+// What a mob that throws fire says of a shot comes as a world event, by number, with no sound packet: the game plays the sound.
+const SOUND_OF_EVENT = 'world_event';
+const EVENT_SOUNDS = { 1015: 'entity.ghast.warn', 1016: 'entity.ghast.shoot', 1017: 'entity.ender_dragon.shoot', 1018: 'entity.blaze.shoot',
+    1024: 'entity.wither.shoot' };
 
 // The blocks that open a furnace window (see furnaceOf).
 const FURNACE_KINDS = new Set(['furnace', 'blast_furnace', 'smoker']);
@@ -425,11 +429,17 @@ export const javaEdition = Object.freeze({
             if (!packet?.sound || packet.playSound === false || ![at.x, at.y, at.z].every(Number.isFinite)) return;
             hear(soundNameOf(bot.registry, packet), { x: at.x, y: at.y, z: at.z });
         };
+        const ofEvent = packet => {
+            const name = EVENT_SOUNDS[packet?.effectId], at = packet?.location;
+            if (name && at) hear(name, { x: at.x + 0.5, y: at.y + 0.5, z: at.z + 0.5 });
+        };
         for (const name of SOUND_AT_SPOT) bot._client?.on?.(name, atSpot);
+        bot._client?.on?.(SOUND_OF_EVENT, ofEvent);
         bot._client?.on?.(SOUND_OF_ENTITY, ofEntity);
         bot._client?.on?.(SOUND_OF_EXPLOSION, ofExplosion);
         return () => {
             for (const name of SOUND_AT_SPOT) bot._client?.off?.(name, atSpot);
+            bot._client?.off?.(SOUND_OF_EVENT, ofEvent);
             bot._client?.off?.(SOUND_OF_ENTITY, ofEntity);
             bot._client?.off?.(SOUND_OF_EXPLOSION, ofExplosion);
         };
