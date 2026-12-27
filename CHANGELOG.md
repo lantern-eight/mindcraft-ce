@@ -17,6 +17,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   proxy that passes the `Host` header on
   ([docs/running.md](docs/running.md#addresses-it-answers-to)).
 
+### Fixed
+
+- **A bot comes back when its server does.** It gave up after five tries, some 25 seconds, so a server that took longer to
+  restart left it off until someone noticed. It now goes on trying, less and less often down to every 5 minutes, until the
+  server is back or you stop it, and says so once. A server started after Mindcraft is found the same way, and the bot then
+  still gets its first message. A bot that crashes, is banned or has the wrong version is given up on as before
+  ([docs/running.md](docs/running.md#when-the-server-is-away)).
+
 ## [3.11.0] - 2026-12-26
 
 Staying alive when nobody is looking. A bot that turns its own safety off for a job gets it back, keeps a bed with it, and

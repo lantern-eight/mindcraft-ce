@@ -85,3 +85,20 @@ test('settings that start a stopped agent go through agent_control', async () =>
     assert.deepEqual(calls, [['setRestartMessage', 'ctl_a', 'Start here.'], ['startAgent', 'ctl_a']]);
     assert.equal(process.initial_options.init_message, 'Start here.');
 });
+
+test('an agent that comes and goes while its server is away is not told of in the log', async t => {
+    const said = [];
+    t.mock.method(console, 'log', text => said.push(text));
+    const { port } = server.address();
+    for (const waiting of [false, true]) {
+        processes.set('ctl_a', { waiting });
+        const agent = connect(`http://127.0.0.1:${port}`, { transports: ['websocket'], reconnection: false, forceNew: true, auth: { agentToken: 'control-token-ctl_a' } });
+        await once(agent, 'connect');
+        await new Promise(resolve => agent.emit('get-settings', 'ctl_a', resolve));
+        agent.emit('connect-agent-process', 'ctl_a');
+        await new Promise(resolve => agent.emit('get-settings', 'ctl_a', resolve));
+        agent.close();
+        await sleep(50);
+        assert.deepEqual(said.splice(0).filter(text => /onnected/.test(text)), waiting ? [] : ['Client connected', 'Agent ctl_a disconnected']);
+    }
+});

@@ -854,7 +854,9 @@ export function createMindServer(host_public = false, port = 8080, options = {})
 
     io.on('connection', (socket) => {
         let curAgentName = null;
-        console.log('Client connected');
+        // a try to join a server that is away comes and goes without a word: that it waits was said once
+        const waits = name => !!agent_control.getAgentProcess(name)?.waiting;
+        if (!Object.keys(agent_connections).some(name => waits(name) && isAgentSocketAuthorized(socket, name))) console.log('Client connected');
 
         const controlAuthorized = () => {
             const hasAgentCredential = typeof socket.handshake.auth?.agentToken === 'string';
@@ -1070,6 +1072,7 @@ export function createMindServer(host_public = false, port = 8080, options = {})
                 agent_connections[agentName].socket = socket;
                 agent_connections[agentName].in_game = true;
                 agent_connections[agentName].stopped = false;
+                agent_control.getAgentProcess(agentName)?.joined?.();
                 clearAgentWatchdog(agentName);
                 curAgentName = agentName;
                 socket.join(AGENT_ROOM);
@@ -1082,7 +1085,7 @@ export function createMindServer(host_public = false, port = 8080, options = {})
 
         socket.on('disconnect', () => {
             if (agent_connections[curAgentName]?.socket === socket) {
-                console.log(`Agent ${curAgentName} disconnected`);
+                if (!waits(curAgentName)) console.log(`Agent ${curAgentName} disconnected`);
                 agent_connections[curAgentName].in_game = false;
                 agent_connections[curAgentName].socket = null;
                 agentsStatusUpdate();
