@@ -193,6 +193,8 @@ text commands, or a Brain on either side.
   goes on. A goal paused for the conversation is taken up again.
 - **A third bot that asks for a conversation is turned away,** each time it asks, by an ending with the words "I'm
   talking to someone else, try again later."
+- **The Brain hears the answer, not the job.** A job that speaks to another bot is told so as it sends its words, and
+  doesn't wait for a reply it would never see.
 - **A bot that waits for an answer** and has nothing to do is told so after 30 seconds, then after 60, 120 and so
   on, for as long as the conversation lasts. If its last words asked for nothing, no answer is owed, and it ends the
   conversation after the 30 seconds.

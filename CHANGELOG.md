@@ -60,6 +60,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **The words a job fails with stay out of the chat.** "I couldn't finish that step" and the like went to other bots, which
   answered, and to players who had asked for nothing. The Brain gets them, and says what a player should hear. Without a
   Brain a person who asked is still told ([docs/agent-system.md](docs/agent-system.md#when-a-job-gets-nowhere)).
+- **A job that speaks to another bot no longer waits for the answer.** The answer goes to the Brain, so the job stood by for
+  half a minute and then reported that nobody had replied
+  ([docs/agent-system.md](docs/agent-system.md#bots-talking-to-each-other)).
 - **A line that opens with somebody else's name is not for the bot,** also when that name has letters after its numbers:
   "robin, hi" is for `robin22xy`.
 - **What a bot is told came of it is what came of it.** Food its reflexes had just eaten counted as not eaten, a drop that

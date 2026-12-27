@@ -181,7 +181,10 @@ export class TaskAgent {
                                 await narrator.beforeTool(call);
                                 selfPrompterOf(this.agent).handleUserPromptedCmd(this.source==='system'||this.source===this.agent.name,isToolAction(this.agent,call.name));
                                 console.log(`[TaskAgent] Calling tool ${call.name}`,call.arguments);
-                                return await executeTool(this.agent,call.name,call.arguments,{ownJob:true});
+                                const said=await executeTool(this.agent,call.name,call.arguments,{ownJob:true});
+                                // The answer is the Brain's to hear: a job that waits for it reports that none came.
+                                return said===undefined&&!conversation&&call.name==='startConversation'
+                                    ?`Sent. The answer comes in chat and is dealt with there, not in this job. Asking was your part of it, and it is done: call taskDone now, with "asked ${call.arguments.player_name}" as the summary, unless the objective has other work.`:said;
                             }}));
                             usedTool=true;
                         }

@@ -438,6 +438,13 @@ test('a reason too technical for the chat goes to the Brain whole, with no stock
     assert.deepEqual(said,[]);
     assert.match(woken[0][1],/Task blocked:.*no way to \(12, 5, -8\).*Nobody has told Player/s);
 });
+test('a job that speaks to another bot is told not to wait for the answer',async t=>{
+    const {system,agent}=setup(t,[],[turn(call('startConversation',{player_name:'Birch',message:'How much bread have you?'})),turn(call('taskDone',{summary:'Asked Birch'}))]);
+    const talk=getCommand('!startConversation',agent),perform=talk.perform;
+    talk.perform=()=>Promise.resolve();t.after(()=>{talk.perform=perform;});
+    await system.startDirective({objective:'Ask Birch about its bread'},'Player');await system.activeTask;
+    assert.match(JSON.stringify(system.task.lastResults),/The answer comes in chat and is dealt with there/);
+});
 test('what a job says of its trouble in its own words is still told',async t=>{
     const {system,said}=setup(t);
     system.task.performTask=()=>Promise.resolve({work_done:false,blocked:true,chat_response:'The bridge is out, so I am going round.'});
