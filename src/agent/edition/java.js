@@ -124,6 +124,8 @@ const JAVA_MELEE = new Map([
     ['trident', { damage: 9, speed: 1.1 }], ['mace', { damage: 6, speed: 0.6 }],
 ]);
 const JAVA_HAND = { damage: 1, speed: 4 };
+// How far a sword's sweep reaches round its target, and from the attacker (see sweepOf).
+const JAVA_SWEEP = Object.freeze({ side: 1, up: 0.25, within: 3 });
 
 // The values a block property can take, in the order Java counts them.
 const valuesOf = property => property.values
@@ -1011,6 +1013,20 @@ export const javaEdition = Object.freeze({
     meleeOf(itemName) {
         const { damage, speed } = JAVA_MELEE.get(itemName) ?? JAVA_HAND;
         return { damage, rechargeMs: Math.round(1000 / speed) };
+    },
+
+    /**
+     * Whom a melee hit with an item reaches besides its target. Java: a sword's blow at full strength, struck
+     * with both feet on the ground and not at a sprint, also hurts and pushes every living thing whose body
+     * comes within `side` of the target's body across and `up` above and below, and that stands less than
+     * `within` from the attacker, feet to feet. Only the target, the attacker and the attacker's own team are
+     * left out: a pet or a player is not. From the air, a blow reaches its target alone.
+     *
+     * @param {string|null|undefined} itemName - what is in the hand
+     * @returns {{side: number, up: number, within: number}|null} null when a hit reaches nobody else
+     */
+    sweepOf(itemName) {
+        return /_sword$/.test(itemName ?? '') ? JAVA_SWEEP : null;
     },
 
     /**

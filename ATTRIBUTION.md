@@ -297,6 +297,9 @@ No code was copied for these. They are credited because the work builds on them.
   comes from the grant in the [`nengoxx/mindcraft`](https://github.com/nengoxx/mindcraft) fork's protection
   rule and the `allow_dig_once` of the [`luv2crawl/mindcraft-rip`](https://github.com/luv2crawl/mindcraft-rip)
   fork. Both are MIT; no code was copied. Used by `src/agent/neighbor/grants.js`.
+- **Striking from the air to spare whoever stands in the arc of a sword's blow** comes from the swing safety in the
+  [`talonwr/mindcraft`](https://github.com/talonwr/mindcraft) fork (`swing-safety/index.js`, its commit `20a468d`, MIT). No code
+  was copied. Used by `src/agent/neighbor/sweep.js` and `src/agent/neighbor/enforce.js`.
 - **A tree that stays a tree while it is felled, and a refused dig that tells the model why and what to do
   instead** come from the protection in the [`LarsHamb/mindcraft-ce`](https://github.com/LarsHamb/mindcraft-ce)
   fork (`src/agent/library/natural_tree.js`, `protection.js`). Used by `src/agent/neighbor/trees.js` and

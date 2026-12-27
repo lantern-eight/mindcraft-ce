@@ -153,6 +153,8 @@ export const DEPOSIT = definePipeline({ name: 'deposit', about: 'Puts items into
  *   just not made for the plugin.
  * - `tally`: what a hit that goes out uses up (a player's leave to hunt, good-neighbor rules). It is the innermost
  *   band, so a swing refused or not made uses up nothing.
+ * A band may answer with a promise of whether the blow was struck, for one it holds back a moment (good neighbor's hop). One
+ * that is in the way of the next blow answers false.
  */
 export const ATTACK = ofBot('attack', 'attack', 'Hits a mob', ['protect', 'reach', 'tally'], { sync: true });
 /**

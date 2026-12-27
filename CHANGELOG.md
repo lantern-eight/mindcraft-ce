@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A sword no longer hurts whoever stands beside the mob.** On Java a full blow from the ground also hurts everyone next to
+  its target. With a pet, a villager, a golem or a player there, the bot now strikes from
+  a small hop, which hurts the mob alone ([docs/good-neighbor.md](docs/good-neighbor.md#beside-what-it-fights)).
+
 ## [3.11.0] - 2026-12-26
 
 Staying alive when nobody is looking. A bot that turns its own safety off for a job gets it back, keeps a bed with it, and

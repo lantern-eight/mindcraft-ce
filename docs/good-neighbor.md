@@ -185,6 +185,15 @@ When every one in sight is someone's, or a hit is tried some other way, it is re
 > Attacking the cow at 12, 64, -3 refused: it is fenced in, so it is someone's. Find one in the wild, or ask
 > its owner: a player can let you hunt by typing !allowHunt cow.
 
+### Beside What It Fights
+
+On Java a sword swung at full strength from the ground also hurts whoever stands beside the mob it hits. A game says so by
+the arc it draws, and everyone near is in it: a pet, a villager, an iron golem, another player. So before a full blow with a
+sword the bot looks at who stands there. With one it leaves alone in the arc, or anyone that isn't its enemy (a villager, a
+golem, an animal, a neutral mob at peace), it strikes from a small hop: a blow struck off the ground has no arc and does the
+same harm to the mob. Nobody is looked for behind what the bot can't see, and where there is no room to hop it strikes all
+the same: a bot doesn't stand and be killed to spare a wolf. Bedrock's swords have no arc, so there nothing changes.
+
 ### Fenced In
 
 An animal is fenced in when it can't walk out of where it stands and something built is what holds it there.
@@ -328,7 +337,7 @@ chests are used as in stock Mindcraft.
 | A remembered way that is blocked | With [world memory](world-memory.md) on: when someone's block stands across a way the bot walked before, the bot neither digs past it nor round it, and the rest of that trip digs nothing at all, so it can't tunnel through the natural ground beside a wall into someone's base. It says what blocks the way and goes by another way it knows, or stops |
 | The price of a step | Every route search pays a little to step into a protected area, so routes go round one when that is short |
 | The bot's own dig | Commands, skills and model-written code, and the pathfinder's digging when its plan was made before the bot could see what it was digging |
-| The bot's own attack | Every hit, by a command, a skill, a mode or model-written code, and every target the combat plugin is set on. With `protect_players` on, the model has no `!attackPlayer` command either |
+| The bot's own attack | Every hit, by a command, a skill, a mode or model-written code, and every target the combat plugin is set on. A full blow with a sword is struck from a hop when its arc would reach someone else ([above](#beside-what-it-fights)). With `protect_players` on, the model has no `!attackPlayer` command either |
 | The bot's own arrows | Every bow shot, by a skill, a mode or model-written code: as the bow is let go, the arrow's flight is worked out from where the bot aims and how long it drew, and if the first one it would hit is a player or a mob left alone, the draw is put down and no arrow flies. The bow skills pick only targets they may hit ([core hook](core-hooks.md) 72) |
 | The bot's own placing and using | A lava bucket emptied, flint and steel or a fire charge used on a block, TNT placed: by a command, a skill or model-written code. It is asked only with one of those in the bot's hand, and not for a click that opens or uses a block (a chest, a table, a bed, a door) |
 | Where a target is picked | `!attack`, hunting, self-defense and the [threat reflexes](threat-reflexes.md) ask which mobs are left alone before they pick one ([core hook](core-hooks.md) 72), so the bot goes for one it may attack, and backs away from a hostile mob it may not. A fight asks again before every swing, so a mob named or tamed mid-fight is let go, and a named creeper is backed off from without the hit |
@@ -412,6 +421,8 @@ Each switch works by itself: `protect_animals`, `protect_players` and `close_gat
 - **Only mobs are covered.** Armor stands, item frames, boats and minecarts are not, nor a villager with no
   name tag outside a pen.
 - **An arrow's flight is worked out, not watched.** A mob that steps into the way after the bow is let go is hit, and a shot at a target far off is judged by where that target stands as it is let go.
+- **An arc is judged as the blow is struck.** Someone who walks into it in that moment is hurt, and so is one the bot doesn't
+  see. With no room over the bot's head to hop, the arc goes out.
 - **The bot doesn't hit back at a player,** nor at a tamed wolf set on it. All it can do is get away.
 - **Lava, fire and TNT are stopped at the bot's hand only.** Lava the bot lets loose by digging out what held
   it back, a block set with `/setblock` in cheat mode, a dispenser the bot loads and a creeper it leads to a
@@ -436,6 +447,7 @@ The code is in `src/agent/neighbor/`:
 | `protect.js` | The rule: why a block may not be broken, or nothing. Other modules may add a permit for blocks they know more about (farming, for crops; stuck recovery, for the bot's own blocks when they shut it in): it can free a block (the bot's own kept blocks too) or add advice to its refusal, never protect one, and protected areas come first |
 | `grants.js` | Blocks a player let the bot break: reading `!allowBreak` from a player's own chat message, keeping each grant for one break and ten minutes |
 | `mobs.js` | The rule for players and mobs: why one may not be attacked, or nothing. It is handed everything it reads of a mob |
+| `sweep.js` | Who stands in the arc of a sword's blow, by the game's own measure |
 | `pens.js` | Whether an animal is fenced in, over a reader of what the bot knows |
 | `hunt_leave.js` | Animals a player let the bot hunt in a pen: reading `!allowHunt` from a player's own chat message, keeping each leave for its number of animals and ten minutes |
 | `gates.js` | Gates, doors and trapdoors left as found: which the bot opened, the click that shuts each from a block past it on the route, when that click is passed over, and which to shut from where the bot stands once it is through |

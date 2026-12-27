@@ -16,6 +16,8 @@
 //     plugin), for the rule about players and mobs (mobs.js): every swing by a skill, a reflex or generated code
 //     goes through one of the two. A player's leave to hunt is used up in the innermost band, `tally`, by a swing
 //     that goes out: one refused for reach, or not made, uses up nothing.
+//   - A sword's blow that would also hurt someone beside its target is struck from a hop (sweep.js, `guardSweeps`), in
+//     the same band: off the ground it reaches the target alone.
 //   - The bot's bow is stood in for the same rule (the `protect` band of `DEACTIVATE_ITEM`, which lets a drawn
 //     arrow go): an arrow whose flight would hit a player or a mob the rule spares, before anything else on its
 //     way, is not let go (line_of_fire.js). How long it was drawn is watched on `ACTIVATE_ITEM`.
@@ -39,6 +41,10 @@ import { ROUTE_DIG } from '../library/route_search.js';
 import { editionOf } from '../edition/index.js';
 import { hazardOf } from './hazards.js';
 import { arrowSpeed, firstHit } from './line_of_fire.js';
+
+const HOP_MS = 250;     // how long a hop is waited for: it takes a tick or two
+const HOP_LOOK_MS = 25;
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /** The error a refused dig throws. `code` lets callers tell it from a dig that failed. */
 export function refusalError(block, reason) {
@@ -166,6 +172,45 @@ export function guardAttacks(ctx, rule) {
         const reason = rule.refusal(entity);
         if (reason) throw attackRefusal(reason);
         return next(entity, ...rest);
+    });
+}
+
+/**
+ * Has a module's bot strike from a hop whenever its blow would also hurt someone beside the target who has no part
+ * in the fight (sweep.js), for as long as the module is on. A blow struck off the ground reaches its target alone,
+ * at full strength, and a hop takes a tenth of a second: less than stepping round to another side, or putting
+ * another weapon in the hand and waiting for it. It never leaves the bot standing with its sword held back: a bot
+ * that can't get off the ground (its jump key held, something heavy underfoot) strikes all the same.
+ *
+ * It stands in the `protect` band of `ATTACK`, past the rule for the target itself, so every swing of the bot's goes
+ * through it, whoever makes it. A blow struck from a hop answers with a promise of whether it was struck, which
+ * never rejects, since a caller of `bot.attack` need not wait for it. One asked for while another is on its way is
+ * not made: it is the same blow.
+ * @param {object} ctx - the module's context: the guard is on until it stops
+ * @param {object} options
+ * @param {(target: object) => boolean} options.sweeps - whether a blow at this mob, struck from the ground now, would
+ *   also reach someone it must not
+ */
+export function guardSweeps(ctx, { sweeps }) {
+    const { bot } = ctx;
+    let hopping = false;
+    const fromAHop = async strike => {
+        hopping = true;
+        try {
+            const giveUpAt = Date.now() + HOP_MS;
+            bot.setControlState('jump', true);
+            // Between two looks the bot's own tick has sent the server where it is, so once it is seen off the ground
+            // the server knows it too.
+            do await wait(HOP_LOOK_MS); while (bot.entity?.onGround && Date.now() < giveUpAt);
+            bot.setControlState('jump', false);
+            if (bot.interrupt_code || !bot.entity) return false;
+            return strike() !== false;
+        } catch { return false; } finally { hopping = false; }
+    };
+    ctx.intercept(ATTACK, 'protect', (next, entity, ...rest) => {
+        if (hopping) return false;
+        if (!bot.entity?.onGround || !sweeps(entity)) return next(entity, ...rest);
+        return fromAHop(() => (entity.isValid === false ? false : next(entity, ...rest)));
     });
 }
 

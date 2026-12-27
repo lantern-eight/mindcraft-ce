@@ -85,6 +85,7 @@ try {
     const { initModes } = await import('../../src/agent/modes.js');
     const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
+    const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const { editionOf } = await import('../../src/agent/edition/index.js');
     const skills = await import('../../src/agent/library/skills.js');
     const world = await import('../../src/agent/library/world.js');
@@ -967,6 +968,41 @@ try {
         await cmd('kill @e[type=enderman]');
         await cmd('time set noon');
         return { looks, lookedPitch: Number(pitch.toFixed(3)), headPitch: Number(headPitch.toFixed(3)), unguardedAngryAfterMs: angryAfterMs };
+    });
+
+    // ---- Beside someone it must not hurt ----
+
+    await step('three zombies come between tamed wolves, the bot with a stone sword: it kills them and no blow of its reaches a wolf', async () => {
+        await reset({ facing: 90 }); // facing west, where the zombies come from
+        // A lane three blocks wide with a wall behind the bot, and wolves along both its sides, clear of the walls: wherever
+        // a zombie comes to blows with the bot, one stands beside it, and within three blocks of the bot.
+        for (const z of [-2, 2]) await cmd(`fill -14 70 ${z} 2 72 ${z} stone`);
+        await cmd('fill 2 70 -1 2 72 1 stone');
+        for (const x of [-1.5, -3.5, -5.5, -7.5]) for (const z of [-0.6, 1.6]) await stage.summonOwned('wolf', x, 70, z, { tamed: true });
+        await cmd(`give ${NAME} stone_sword`);
+        await waitFor(() => raw('wolf').length === 8, 10000, () => 'the wolves came');
+        const neighbor = installGoodNeighbor(agent, { config: { ...rootSettings, good_neighbor: { protect_players: true, protect_animals: true } } });
+        let wolvesHurt = 0;
+        const hurt = entity => { if (entity.name === 'wolf') { wolvesHurt++; trace.note('a wolf hurt'); } };
+        bot.on('entityHurt', hurt);
+        let started;
+        try {
+            await delay(2000);
+            assert.equal(wolvesHurt, 0, 'nothing but a blow hurts the wolves');
+            started = Date.now();
+            for (let n = 0; n < 3; n++) {
+                await stage.summon('zombie', -10.5, 70, 0.5);
+                await waitFor(() => raw('zombie').length === 1, 10000, () => 'the zombie came');
+                await waitFor(() => raw('zombie').length === 0, 30000, () => `zombie ${n + 1} still stands: ${JSON.stringify(events)}`);
+            }
+        } finally {
+            bot.off('entityHurt', hurt);
+            neighbor.stop();
+        }
+        const cost = { damage, lowestHealth, seconds: Number(((Date.now() - started) / 1000).toFixed(1)) };
+        assert.equal(wolvesHurt, 0, `the wolves were hurt ${wolvesHurt} times: ${JSON.stringify(cost)}`);
+        assert.equal(raw('wolf').length, 8, 'the wolves still stand');
+        return cost;
     });
 
     // ---- A night full of mobs ----

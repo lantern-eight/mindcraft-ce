@@ -215,6 +215,8 @@ ledge) is hidden from, as by an unarmed bot, and asked about again a few seconds
 - It swings when the weapon has recharged and the mob is in reach. On Java a swing before the attack meter
   is full does as little as a fifth of the damage; on Bedrock there is no meter, but a mob just hurt can't be
   hurt again for half a second. Reach is the game's: 3 blocks from the eye to the nearest point of the mob.
+- A full blow with a sword is struck from a hop when a pet, a villager or a player stands in its arc
+  ([good-neighbor rules](good-neighbor.md#beside-what-it-fights)).
 - It turns to whichever mob is in reach when the one it was fighting isn't, and goes straight on to the next
   mob that has come for it (one it would fight, as above) instead of stopping in between.
 - While the weapon recharges, with a second mob close or the target right on it, it steps back, so the mobs
