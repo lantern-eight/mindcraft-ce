@@ -31,6 +31,10 @@ import { waysRound } from './ways_round.js';
 
 const TOLD = 5;                                 // players told of, the nearest first
 const PITCH = { above: 0.9, below: -0.9 };      // radians: about 50 degrees up or down
+const LEG = 16;                                 // steps of a route walked at a time
+const WATCH_MS = 250;
+const GONE_MS = 1000;                           // off the bar and out of view this long is gone
+const AWAY_MS = 6000;                           // and of one never on it: a tag is only on the screen while the bot looks their way
 const ROLES = new Set(['brain', 'task', 'conversation']);
 
 /** Finding players, as a module of the agent (docs/framework.md). */
@@ -79,8 +83,8 @@ function setup(ctx) {
         try { await skills.goToGoal(bot, goal); }
         catch (error) { assertActionOwner(bot); console.log(`[locator] That walk ended: ${error.message}`); }
     }
-    async function look(arrow) {
-        if (looksOf(bot)?.getScreen()) await lookAround(bot, { since: Date.now(), ...(arrow ? { pitch: PITCH[arrow] } : {}) });
+    async function look(arrow, { stop = () => Boolean(bot.interrupt_code), each = null } = {}) {
+        if (looksOf(bot)?.getScreen()) await lookAround(bot, { since: Date.now(), stop, each, ...(arrow ? { pitch: PITCH[arrow] } : {}) });
         else await lookBeforeSearch(bot, null);
     }
     const stopped = () => { try { assertActionOwner(bot); return Boolean(bot.interrupt_code); } catch { return true; } };
@@ -89,20 +93,53 @@ function setup(ctx) {
             mark: () => marks().find(mark => same(mark.name, username)) ?? null,
             inView: () => world.getPlayerEntity(bot, username),
             here: () => bot.entity.position,
-            walk, look, stopped,
+            walk, look: arrow => look(arrow), stopped,
             halt: () => bot.pathfinder.setGoal(null),
             say: text => skills.log(bot, text),
         });
         assertActionOwner(bot);
         return found;
     });
-    ctx.provide(WAYS_TO_PLAYER, username => waysRound({
-        target: () => {
+    ctx.provide(WAYS_TO_PLAYER, (username, { over = null } = {}) => {
+        const target = () => {
             const mark = marks().find(one => same(one.name, username));
             return world.getPlayerEntity(bot, username)?.position ?? (Number.isFinite(mark?.y) ? mark : null);
-        },
-        openings: to => openings(({ x, y, z }) => worldQueries(bot).believedAt(bot, new Vec3(x, y, z)), bot.entity.position, to),
-        here: () => bot.entity.position, walk, look, stopped, say: text => skills.log(bot, text),
-    }));
+        };
+        const ended = () => stopped() || Boolean(over?.());
+        const seen = to => openings(({ x, y, z }) => worldQueries(bot).believedAt(bot, new Vec3(x, y, z)), bot.entity.position, to);
+        // A hole shows by the air in it, which is known only while it is on the screen: noted at each look.
+        let edges = [];
+        const note = () => { const to = target(); if (to) edges.push(...seen(to).filter(way => way.edge)); };
+        const next = waysRound({
+            target, stopped: ended, walk, here: () => bot.entity.position, say: text => skills.log(bot, text),
+            look: arrow => { edges = []; return look(arrow, { stop: ended, each: note }); },
+            openings: to => [...seen(to), ...edges],
+        });
+        next.where = target;
+        if (!over) return next;
+        // What `each` walks ends as soon as it is over, or they are gone from the bar and from view.
+        let onBar = false, gone = null;
+        const watching = async each => {
+            gone = null;
+            const watch = setInterval(() => {
+                if (stopped()) return; // the next walk is whoever stopped it's
+                onBar ||= marks().some(one => same(one.name, username));
+                gone = target() ? null : gone ?? Date.now();
+                if (over() || (gone && Date.now() - gone >= (onBar ? GONE_MS : AWAY_MS))) { gone = null; bot.pathfinder.setGoal(null); }
+            }, WATCH_MS);
+            try { return await each(); } finally { clearInterval(watch); }
+        };
+        const watched = async () => { const more = await watching(next); watched.begun = next.begun; return more; };
+        watched.where = target;
+        // Along a route that is known, a leg at a time.
+        watched.along = path => watching(async () => {
+            for (let i = Math.min(LEG, path.length) - 1; ; i = Math.min(i + LEG, path.length - 1)) {
+                const { x, y, z } = path[i];
+                await walk({ x, y, z }, 1);
+                if (ended() || i === path.length - 1 || bot.entity.position.distanceTo(new Vec3(x, y, z)) > LEG / 2) return;
+            }
+        });
+        return watched;
+    });
     return { lines, marks };
 }

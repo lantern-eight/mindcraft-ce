@@ -14,9 +14,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bot finds a player who is out of view, as a person does.** It goes by the locator bar and by name tags that show
   through walls. It is told which way they are, roughly how far, and whether above or below, never where. Asked to come,
   follow or hand something over, it walks that way until it sees them, and says so when they drop off the bar. With them right
-  above or below and no way there, it walks about to look for one. `find_players: false` turns it off
-  ([docs/finding-players.md](docs/finding-players.md)).
-
+  above or below and no way there, it walks about to look for one, also while it follows them. `find_players: false`
+  turns it off ([docs/finding-players.md](docs/finding-players.md)).
 ### Fixed
 
 - **A shelter with one side open is no longer taken for a safe one.** The bot looked only for a roof. So one that went back at

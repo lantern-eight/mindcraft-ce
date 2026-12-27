@@ -24,7 +24,7 @@ const LIMIT_MS = 180_000;
  * @param {() => boolean} world.stopped
  * @param {(text: string) => void} world.say
  * @param {() => number} [world.now]
- * @returns {() => Promise<boolean>} goes on to the next spot and looks: true when the walk to the player is worth another
+ * @returns {(() => Promise<boolean>) & {begun?: true}} goes on to the next spot and looks: true when the walk to the player is worth another
  *   try, false when there is no spot left, no time, or the player isn't about over or under the bot
  */
 export function waysRound({ target, here, openings, walk, look, stopped, say, now = Date.now }) {
@@ -32,7 +32,8 @@ export function waysRound({ target, here, openings, walk, look, stopped, say, no
     const been = [];
     // A look over an edge does for the stretch about it.
     const isNew = cell => !been.some(one => one.y === cell.y && Math.hypot(one.x - cell.x, one.z - cell.z) < (cell.edge ? 4 : 1));
-    return async function next() {
+    const lost = off => { say(`Looked about for a way ${off > 0 ? 'up' : 'down'} to them and found none.`); return false; };
+    async function next() {
         for (;;) {
             let to = target();
             // A name tag shows only on the screen: turned away from them, it looks round for it.
@@ -41,23 +42,25 @@ export function waysRound({ target, here, openings, walk, look, stopped, say, no
             const off = to.y - here().y;
             if (!spots) {
                 if (across(to, here()) > ABOUT || Math.abs(off) < HEIGHT) return false;
+                next.begun = true;
                 spots = RINGS.map(ring => SIDES.map(([x, z]) => ({ x: x * ring, z: z * ring })));
                 started = now();
                 say(`They are ${off > 0 ? 'above' : 'below'} you, and no way there is known: walking round to look for one.`);
             }
-            if (now() - started > LIMIT_MS) return false;
+            if (now() - started > LIMIT_MS) return lost(off);
             const way = into < INTO ? openings(to).find(isNew) : null;
             if (way) {
                 into++;
                 been.push(way);
-                await walk({ x: way.x + 0.5, y: way.y, z: way.z + 0.5 }, 1);
+                // At an edge the bottom shows only from right on it: a block back the ground hides all but the far wall.
+                await walk({ x: way.x + 0.5, y: way.y, z: way.z + 0.5 }, way.edge ? 0 : 1);
                 if (stopped()) return false;
                 if (Math.hypot(way.x + 0.5 - here().x, way.y - here().y, way.z + 0.5 - here().z) > 2) continue;
                 await look(off > 0 ? 'above' : 'below');
                 return !stopped();
             }
             const ring = spots.find(left => left.length);
-            if (!ring) return false;
+            if (!ring) return lost(off);
             const away = spot => Math.hypot(to.x + spot.x - here().x, to.z + spot.z - here().z);
             ring.sort((a, b) => away(a) - away(b));
             const spot = ring.shift();
@@ -67,5 +70,6 @@ export function waysRound({ target, here, openings, walk, look, stopped, say, no
             await look(null);
             return !stopped();
         }
-    };
+    }
+    return next;
 }

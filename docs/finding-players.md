@@ -47,13 +47,21 @@ the bot is told whose it is.
 3. As soon as the player is in view, the walk goes on as to anyone in view.
 4. Within 16 blocks on the map but not at their height, it looks round, up or down as the arrow points, and makes for
    their height.
-5. Over or under them with no way there known, it walks about to look for one, as a person on top of a friend's cave does: into
-   a stair or a hole it has seen first, up to the edge of one it can't see the bottom of, or else to spots 8 and then 16 blocks round them, with a look at each. That takes three
-   minutes at the most. It digs only as any walk does.
+5. Over or under them with no way there known, it walks about to look for one, as a person on top of a friend's cave
+   does: into a stair or a hole it has seen first, up to the edge of one it can't see the bottom of, or else to spots 8
+   and then 16 blocks round them, with a look at each. That takes three minutes at the most. It digs only as any walk
+   does.
 
 It stops, and says why, when the player leaves the bar, when three walks in a row bring it no nearer, or after ten minutes.
 A player on neither the bar nor a tag isn't looked for: the answer is to ask them where they are. `!givePlayer` doesn't
 set out with nothing to give, and `!followPlayer` goes after a player it lost.
+
+**Following someone up a ledge or down a hole** looks for a way in the same manner:
+
+- It begins when the bot has got no nearer for four seconds and there is no route to them from where it is.
+- It ends the moment there is one, as when they come down again, and the bot goes on following.
+- When it finds none it says so once and stands by. It looks again only after they move 8 blocks, or the bot 16. Should
+  they come to where there is a way, it follows at once.
 
 The walk is part of the action that asked for it, so `!stop` and whatever else ends an action end it too.
 
@@ -65,7 +73,8 @@ who sneaks off it. That is checked on a server of each. The range of a Bedrock n
 ## Testing
 
 `tests/locator/*.test.js` need no server. `tests/live/locator_scenarios.js` puts a second player far off, in a room under
-the ground, and off the bar in the middle of a walk, and its first result says which packets came:
+the ground, up on a ledge it is to follow them to, and off the bar in the middle of a walk. Its first result says which
+packets came:
 
 ```bash
 node tests/live/locator_scenarios.js                     # needs MC_TEST_JAVA and MC_TEST_SERVER_JAR
@@ -74,6 +83,7 @@ node tests/live/locator_scenarios.js --edition=bedrock   # needs Docker, for its
 
 ## Where It Lives
 
-`src/agent/locator/`: `bar.js` (what the bar says of a dot), `seek.js` (the walk), `ways_round.js` and `openings.js` (looking for a way up or down), `install.js` (the module) and `points.js`.
+`src/agent/locator/`: `bar.js` (what the bar says of a dot), `seek.js` (the walk), `ways_round.js` and `openings.js` (looking
+for a way up or down), `install.js` (the module) and `points.js`. When following needs a way is `src/agent/library/follow_way.js`.
 The packets are read in the [edition seam](edition-seam.md) (`locatorWatch`) and kept by `src/agent/told_once/`, since a server says
 once that a player is on the bar.

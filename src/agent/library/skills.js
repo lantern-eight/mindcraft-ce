@@ -17,6 +17,7 @@ import { litIciclesNote } from './icicles.js';
 import { lookFirst, inViewNow, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, climbedOut, lookRoundOutside, pitWayOut } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { ask } from '../framework/index.js';
+import { climbsKnown, followWay } from './follow_way.js';
 import { DIG_DOWN_STAIRS, MEAL_CHOICE, SMELT_WAY, WAYS_TO_PLAYER } from './points.js';
 import { standInViewOf } from './use_on_spot.js';
 import { editionOf } from '../edition/index.js';
@@ -4877,12 +4878,21 @@ export async function followPlayer(bot, username, distance=4, seconds=-1) {
     // up what lies near the bot while it is up with them.
     // Fork hook (docs/core-hooks.md, 198): one who got away is gone after, as far as the bot can tell where they are.
     const until = seconds === -1 ? Infinity : Date.now() + seconds * 1000;
-    for (let left = seconds; ;) {
-        if (await followEntity(bot, () => world.getPlayerEntity(bot, username), distance, left, `player ${username}`)) return true;
-        if (bot.interrupt_code || Date.now() >= until || !await findPlayer(bot, username)) return false;
-        assertActionOwner(bot);
-        left = seconds === -1 ? -1 : Math.max(1, (until - Date.now()) / 1000);
-    }
+    const way = followWay(bot, username, { distance, until, route: async (to, ms) => {
+        const move = new pf.Movements(bot);
+        move.digCost = 10; // as following itself digs
+        const found = await searchPath(bot, move, new pf.goals.GoalNear(to.x, to.y, to.z, distance), ms);
+        const seen = found?.status !== 'success' || climbsKnown(found.path ?? [], ({ x, y, z }) => queryBlock(bot, new Vec3(x, y, z)));
+        return seen ? found : { ...found, status: 'unseen' };
+    } });
+    try {
+        for (let left = seconds; ;) {
+            if (await followEntity(bot, () => world.getPlayerEntity(bot, username), distance, left, `player ${username}`, way)) return true;
+            if (bot.interrupt_code || Date.now() >= until || !await findPlayer(bot, username)) return false;
+            assertActionOwner(bot);
+            left = seconds === -1 ? -1 : Math.max(1, (until - Date.now()) / 1000);
+        }
+    } finally { way?.stop(); }
 }
 
 
@@ -4900,7 +4910,7 @@ export async function itemToCollect(bot, memory, wait = 2) {
     return null;
 }
 
-export async function followEntity(bot, target, distance=4, seconds=-1, label=null) {
+export async function followEntity(bot, target, distance=4, seconds=-1, label=null, way=null) {
     /**
      * Follow an entity, a mob or a player, for a number of seconds or until interrupted. It ends when interrupted:
      * it does not take itself up again.
@@ -4938,6 +4948,7 @@ export async function followEntity(bot, target, distance=4, seconds=-1, label=nu
     const start = Date.now();
     let lost_at = 0;
     let standing_far = 0;
+    let standing_by = false;
     let found = true;
     // item_collecting only runs for an idle bot, so a following one picks up here, if that mode is switched on:
     // by the mode's own rule (itemToCollect), and only while it is up with the one it follows
@@ -4947,6 +4958,34 @@ export async function followEntity(bot, target, distance=4, seconds=-1, label=nu
             await new Promise(resolve => setTimeout(resolve, 500));
             // interrupted while waiting: no new goal is set, or the bot would go on following under whatever interrupted it
             if (bot.interrupt_code) break;
+            // Fork hook (docs/core-hooks.md, 198): to a player there is no way to, a way is looked for (follow_way.js).
+            if (await way?.stuck()) {
+                await way.search();
+                assertActionOwner(bot);
+                if (bot.interrupt_code) break;
+                // The search walks its own way: what following set is set again.
+                bot.pathfinder.setMovements(move);
+                clearInterval(doorCheckInterval);
+                doorCheckInterval = startDoorInterval(bot);
+                entity = find() ?? entity;
+                const to = find() ? null : way.where();
+                lost_at = to ? Date.now() : 0;
+                bot.pathfinder.setGoal(to ? new pf.goals.GoalNear(to.x, to.y, to.z, distance) : new pf.goals.GoalFollow(entity, distance), true);
+                standing_far = 0;
+                continue;
+            }
+            if (bot.interrupt_code) break;
+            // Below one it has found no way to it stands by, rather than walk about for the next best spot.
+            if (way?.waiting()) {
+                lost_at = 0;
+                if (bot.pathfinder.goal) bot.pathfinder.setGoal(null);
+                standing_by = true;
+                continue;
+            }
+            if (standing_by) {
+                standing_by = false;
+                bot.pathfinder.setGoal(new pf.goals.GoalFollow(entity, distance), true);
+            }
             // (y2d) The one followed is an entity, and that entity is gone for good when it goes out of sight: when
             // it dies, is teleported, or gets far ahead. Back in sight it is a new one. The goal held the old one,
             // so the bot stood where it last saw it for as long as the command ran, and said it was following.
@@ -4974,7 +5013,8 @@ export async function followEntity(bot, target, distance=4, seconds=-1, label=nu
             // (y2d) GoalFollow asks for a new path only once the one followed is more than `distance` from where the
             // last path led. So a bot whose path ended, or failed, short of one who then stood still stayed where it
             // was: up to twice the distance away, or on the wrong side of a door. Standing a second too far away, it asks again
-            if (distance_from_entity > distance + 1 && !(bot.pathfinder.isMoving?.() ?? false)) {
+            // Fork hook (198): a search for the way that is still going on is not begun again: a long one would never end.
+            if (distance_from_entity > distance + 1 && !(bot.pathfinder.isMoving?.() ?? false) && !way?.looking()) {
                 if (++standing_far >= 2) {
                     standing_far = 0;
                     bot.pathfinder.setGoal(new pf.goals.GoalFollow(entity, distance), true);

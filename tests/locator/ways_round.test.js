@@ -10,7 +10,7 @@ function above({ target = { x: 0, y: 64, z: 0 }, walks = true, stopped = () => f
     const bot = { at: { x: 0, y: 84, z: 0 }, spots: [], looks: 0, said: [], clock: 0 };
     const next = waysRound({
         target: () => target, here: () => bot.at, stopped: () => stopped(bot), openings: to => openings(bot, to), say: text => bot.said.push(text), now: () => bot.clock,
-        walk: to => { bot.spots.push([to.x, to.z]); bot.clock += minutes * 60_000; if (walks) bot.at = { x: to.x, y: to.y ?? 84, z: to.z }; return Promise.resolve(); },
+        walk: (to, close) => { bot.spots.push([to.x, to.z]); bot.close = close; bot.clock += minutes * 60_000; if (walks) bot.at = { x: to.x, y: to.y ?? 84, z: to.z }; return Promise.resolve(); },
         look: () => { bot.looks++; return Promise.resolve(); },
     });
     return { bot, next };
@@ -23,7 +23,16 @@ test('it goes round them, the near spots first, looks at each, and leaves off af
     assert.equal(tries, 8);
     assert.equal(bot.looks, 8);
     assert.deepEqual(bot.spots.map(([x, z]) => Math.hypot(x, z)), [8, 8, 8, 8, 16, 16, 16, 16]);
-    assert.deepEqual(bot.said, ['They are below you, and no way there is known: walking round to look for one.'], 'said once, and no position');
+    assert.deepEqual(bot.said, ['They are below you, and no way there is known: walking round to look for one.',
+        'Looked about for a way down to them and found none.'], 'said once, and no position');
+});
+
+test('it goes right up to an edge, from where the bottom shows, and only near to a step', async () => {
+    for (const [way, close] of [[{ x: 5, y: 84, z: 0, edge: true }, 0], [{ x: 5, y: 83, z: 0 }, 1]]) {
+        const { bot, next } = above({ openings: () => [way] });
+        assert.equal(await next(), true);
+        assert.deepEqual([bot.spots, bot.close], [[[5.5, 0.5]], close]);
+    }
 });
 
 test('a spot it can not get to is passed over, and with none left it leaves off', async () => {
@@ -80,4 +89,19 @@ test('a hole it can not see the bottom of is gone up to, for one below alone', (
     const here = { x: 0.5, y: 84, z: 0.5 };
     assert.deepEqual(openings(at, here, { x: 0, y: 64, z: 0 }), [{ x: 5, y: 84, z: 0, edge: true }]);
     assert.deepEqual(openings(at, here, { x: 0, y: 99, z: 0 }), []);
+});
+
+test('up to a player on a ledge: the steps are a way, the ledge itself is none', () => {
+    const stone = { name: 'stone', boundingBox: 'block' }, air = { name: 'air', boundingBox: 'empty' };
+    // A ledge five high from x 6 on, with steps along its front at z 4.
+    const at = ({ x, y, z }) => (y < 64 || (x >= 6 && y < 69) || (x === 5 && z >= 4 && z <= 6 && y < 64 + z - 3) ? stone : air);
+    const found = openings(at, { x: 0.5, y: 64, z: 0.5 }, { x: 8, y: 69, z: 0 });
+    assert.deepEqual(found, [{ x: 5, y: 67, z: 6 }, { x: 5, y: 66, z: 5 }, { x: 5, y: 65, z: 4 }]);
+});
+
+test('steps past a stretch of level ground it has not looked at are a way', () => {
+    const stone = { name: 'stone', boundingBox: 'block' }, air = { name: 'air', boundingBox: 'empty' };
+    // The ground right before its feet is off the screen, and one step at x 5 shows.
+    const at = ({ x, y, z }) => (y === 63 && x > 0 && x < 5 ? null : y < 64 || (x === 5 && z === 0 && y === 64) ? stone : air);
+    assert.deepEqual(openings(at, { x: 0.5, y: 64, z: 0.5 }, { x: 8, y: 70, z: 0 }), [{ x: 5, y: 65, z: 0 }]);
 });

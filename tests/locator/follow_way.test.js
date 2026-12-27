@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: CC0-1.0
+// Following a player the bot sees and has no way to: when it looks for one, when it leaves off, and that it doesn't start over.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { Vec3 } from 'vec3';
+import { answer } from '../helpers/slots.js';
+import { climbsKnown, followWay } from '../../src/agent/library/follow_way.js';
+import { WAYS_TO_PLAYER } from '../../src/agent/library/points.js';
+
+/** Sam on a ledge over the bot. `spot` is what each spot of the search does and answers. */
+function below(t, { spot = () => false, until = Infinity, route = () => 'noPath', ways = true } = {}) {
+    t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_000_000 });
+    const sam = { username: 'Sam', position: new Vec3(4, 72, 0) };
+    const bot = Object.assign(new EventEmitter(), { interrupt_code: false, entity: { position: new Vec3(0, 64, 0) }, pathfinder: { isMining: () => false } });
+    const world = { bot, sam, seen: true, searches: 0, spots: 0, routes: 0 };
+    if (ways) answer(bot, WAYS_TO_PLAYER, (_name, { over } = {}) => {
+        if (over) world.searches++;
+        const next = async () => { next.begun = true; world.spots++; return await spot(world, over); };
+        next.along = path => { world.walked = path; return Promise.resolve(); };
+        next.where = () => (world.seen ? sam.position : null);
+        return next;
+    });
+    world.way = followWay(bot, 'Sam', { distance: 3, until, route: () => { world.routes++; return Promise.resolve({ status: route(world), path: [{ x: 1, y: 64, z: 1 }] }); } });
+    /** The follow loop's turns for so many seconds: whether it was ever stuck. */
+    world.turns = async (seconds, each = () => {}) => {
+        let stuck = false;
+        for (let i = 0; i < seconds * 2 && !stuck; i++) { t.mock.timers.tick(500); each(i); stuck = await world.way.stuck(); }
+        return stuck;
+    };
+    return world;
+}
+const noPath = bot => bot.emit('path_update', { status: 'noPath' });
+
+test('it is stuck after some seconds no nearer without a route, and only then', async t => {
+    const w = below(t);
+    assert.equal(await w.turns(3.5), false);
+    assert.equal(w.routes, 0);
+    assert.equal(await w.turns(3), true);
+    w.bot.emit('path_update', { status: 'success' });
+    assert.equal(await w.turns(20), false, 'on its way');
+    t.mock.timers.reset();
+    const other = below(t, { route: () => 'success' });
+    assert.equal(await other.turns(20), true);
+    await other.way.search();
+    assert.equal(other.spots, 0, 'where there is a way nothing is searched');
+    assert.deepEqual(other.walked, [{ x: 1, y: 64, z: 1 }], 'and the bot goes that way');
+});
+
+test('a player who walks away, a bot that climbs and one that digs are not stuck', async t => {
+    const w = below(t);
+    noPath(w.bot);
+    assert.equal(await w.turns(20, i => { w.sam.position = new Vec3(4 + i, 72, 0); }), false);
+    w.sam.position = new Vec3(4, 120, 0);
+    assert.equal(await w.turns(20, i => { w.bot.entity.position = new Vec3(0, 64 + i, 0); }), false);
+    w.bot.pathfinder.isMining = () => true;
+    assert.equal(await w.turns(20), false);
+});
+
+test('up with them, or with nobody to search, it is not stuck', async t => {
+    const w = below(t);
+    noPath(w.bot);
+    w.sam.position = new Vec3(3, 64, 0);
+    assert.equal(await w.turns(20), false);
+    t.mock.timers.reset();
+    assert.equal(below(t, { ways: false }).way, null);
+});
+
+test('it searches from spot to spot until there is a route, and may search again after that', async t => {
+    let status = 'noPath';
+    const w = below(t, { spot: world => { if (world.spots === 3) status = 'success'; return true; }, route: () => status });
+    await w.way.search();
+    assert.equal(w.spots, 3);
+    assert.equal(w.way.waiting(), false);
+    status = 'noPath';
+    assert.equal(await w.turns(6), true);
+});
+
+test('a search that found nothing is not made again until one of them has moved a good way', async t => {
+    for (const [what, move] of [['the player', w => { w.sam.position = new Vec3(4, 72, 10); }], ['the bot', w => { w.bot.entity.position = new Vec3(0, 64, 17); }]]) {
+        const w = below(t);
+        await w.way.search();
+        assert.equal(w.searches, 1);
+        assert.equal(w.way.waiting(), true);
+        assert.equal(await w.turns(120), false);
+        assert.equal(w.routes, 0);
+        w.sam.position = new Vec3(4, 72, 5);
+        assert.equal(await w.turns(120), false, 'a few steps on the ledge');
+        assert.equal(w.routes, 1, 'only the way there is asked for once more');
+        move(w);
+        assert.equal(await w.turns(8), true, what);
+        t.mock.timers.reset();
+    }
+});
+
+test('one it waits for below who comes to where there is a way is gone to, with no new search', async t => {
+    let status = 'noPath';
+    const w = below(t, { route: () => status });
+    await w.way.search();
+    status = 'success';
+    w.sam.position = new Vec3(8, 66, 3);
+    assert.equal(await w.turns(4), true);
+    await w.way.search();
+    assert.equal(w.spots, 1);
+    assert.ok(w.walked);
+    assert.equal(w.way.waiting(), false);
+});
+
+test('the search is over once they are near, once there is a route after they moved, and when the time is up', async t => {
+    for (const [what, change, options] of [
+        ['near', w => { w.sam.position = new Vec3(3, 64, 0); }],
+        ['route', async w => { w.sam.position = new Vec3(20, 64, 0); t.mock.timers.tick(500); await new Promise(resolve => setImmediate(resolve)); }, { route: () => 'success' }],
+        ['time', () => { t.mock.timers.tick(5000); }, { until: 1_004_000 }],
+    ]) {
+        let before = null, after = null;
+        const w = below(t, { ...options, spot: async (world, over) => { before = over(); await change(world); after = over(); return !after; } });
+        await w.way.search();
+        assert.deepEqual([what, before, after, w.spots], [what, false, true, 1]);
+        t.mock.timers.reset();
+    }
+});
+
+test('an interrupt ends it, and leaves nothing listening', async t => {
+    const w = below(t, { spot: world => { world.bot.interrupt_code = true; return true; } });
+    await w.way.search();
+    assert.equal(w.spots, 1);
+    w.way.stop();
+    assert.equal(w.bot.listenerCount('path_update'), 0);
+});
+
+test('a route that climbs where the bot has seen nothing is no way up', () => {
+    const path = [{ x: 0.5, y: 64, z: 0.5 }, { x: 1.5, y: 64, z: 0.5 }, { x: 2.5, y: 65, z: 0.5 }];
+    assert.equal(climbsKnown(path, () => ({ name: 'stone' })), true);
+    assert.equal(climbsKnown(path, ({ x }) => (x === 1 ? null : { name: 'stone' })), true, 'the flat may be a guess');
+    assert.equal(climbsKnown(path, ({ x, y }) => (x === 2 && y === 64 ? null : { name: 'stone' })), false);
+});

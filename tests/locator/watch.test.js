@@ -83,3 +83,15 @@ test('Bedrock: nobody with the game rule off, and nobody who sneaks near by', ()
     bot.players.Sam.entity = null;
     assert.equal(watch.marks().length, 1);
 });
+test('Bedrock: near the bot the dot is where the player is, not where the server last put it', () => {
+    const bot = bedrockBot(), watch = bedrockEdition.locatorWatch(bot);
+    const send = (action, dot) => bot._client.emit('locator_bar', { waypoints: [{ group_handle: 'h', action, waypoint: { update_flags: 0, ...dot } }] });
+    bot._client.emit('player_location', { entity_unique_id: -7n, type: 'coordinates', position: SPOT });
+    send('add', { actor_unique_id: -7n, visible: true, client_position_authority: false, world_position: { position: SPOT, dimension_id: 0 } });
+    send('update', { client_position_authority: true });
+    assert.deepEqual(watch.marks(), [], 'the client has no such player yet');
+    bot.players.Sam.entity = { position: { x: 1, y: 2, z: 3 } };
+    assert.deepEqual(watch.marks(), [{ name: 'Sam', x: 1, y: 2, z: 3 }]);
+    send('update', { client_position_authority: false, world_position: { position: { ...SPOT, y: 32769 }, dimension_id: 0 } });
+    assert.deepEqual(watch.marks(), [{ name: 'Sam', ...SPOT, y: null }]);
+});

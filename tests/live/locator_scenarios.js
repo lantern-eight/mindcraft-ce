@@ -8,6 +8,8 @@
 //     came are in the result, so a run says which of them this edition's server uses.
 //   going there: the bot walks to a player 150 blocks off whom it has never seen.
 //   below: the player stands in a room under the ground, with a stair down to it some blocks away.
+//   following up: the player it follows is on a ledge with a stair at its back, and it finds the stair. With no stair it
+//     says once that there is no way, and stands by. Where they come down while it looks, it goes on following.
 //   gone from the bar: they sneak while the bot is on its way, and it stops and says so.
 import assert from 'node:assert/strict';
 import rootSettings from '../../settings.js';
@@ -114,6 +116,67 @@ try {
         const result = await act(() => skills.goToPlayer(bot, FRIEND, 3)).finally(() => clearInterval(note));
         assert.ok(apart() < 6, `it is ${apart().toFixed(1)} blocks off. It said: ${result.message}. It was at ${walked.join(', ')}`);
         return { said, told: result.message };
+    });
+    // A ledge ten high with a sheer front, and steps up its side that begin at its back. They stand by its front.
+    const HIGH = 10;
+    async function ledge(x, { steps = true } = {}) {
+        await places(x + 20); // the land there is loaded
+        await cmd(`fill ${x} ${G} -10 ${x + 10} ${G + HIGH - 1} 10 stone`);
+        if (steps) for (let i = 0; i < HIGH; i++) await cmd(`fill ${x + 10 - i} ${G} 11 ${x + 10 - i} ${G + i} 11 stone`);
+        await put(friend, x + 1, G + HIGH, -2);
+        await put(bot, x - 7, G, -2);
+        bot.output = '';
+    }
+    const at = () => [bot.entity.position.x, bot.entity.position.y, bot.entity.position.z].map(Math.round).join(' ');
+    const count = text => bot.output.split(text).length - 1;
+    /** Follows for as long as `during` takes, and then stops it. */
+    async function following(during) {
+        const walked = [], note = setInterval(() => walked.push(at()), 3000);
+        let ended = false;
+        const going = act(() => skills.followPlayer(bot, FRIEND, 3)).finally(() => { ended = true; });
+        const until = (test, ms, what) => waitFor(() => test() || ended, ms, () => `${what}. It is at ${at()}, ${apart().toFixed(1)} blocks off, and was at ${walked.join(', ')}. It said: ${bot.output}`)
+            .then(() => assert.ok(!ended, `it stopped following: ${bot.output}`));
+        try { return await during(until); } finally { clearInterval(note); await agent.actions.stop(); await going; }
+    }
+    await step('the player it follows is up on a ledge: it finds the stair', async () => {
+        await ledge(200);
+        return following(async until => {
+            const started = Date.now();
+            await until(() => apart() < 5 && bot.entity.position.y > G + HIGH - 1, 200000, 'it did not come up');
+            const seconds = Math.round((Date.now() - started) / 1000);
+            assert.equal(count('walking round to look'), 1, bot.output);
+            await put(friend, 209, G + HIGH, 6);
+            await until(() => apart() < 6, 20000, 'it does not follow them up there');
+            return { seconds };
+        });
+    });
+    await step('they come down while it looks for a way up: it goes on following', async () => {
+        await ledge(300);
+        return following(async until => {
+            await until(() => count('walking round to look') === 1, 60000, 'it does not look for a way');
+            await delay(3000);
+            await put(friend, 285, G, -20);
+            const down = Date.now();
+            await until(() => apart() < 6, 20000, 'it does not come to them');
+            const seconds = Math.round((Date.now() - down) / 1000);
+            await put(friend, 270, G, -20);
+            await until(() => apart() < 6, 20000, 'it does not follow them on');
+            assert.equal(count('walking round to look'), 1, bot.output);
+            return { seconds };
+        });
+    });
+    await step('there is no way up: it says so once, and stands by', async () => {
+        await ledge(400, { steps: false });
+        return following(async until => {
+            const started = Date.now();
+            await until(() => count('found none') === 1, 200000, 'it does not say so');
+            const seconds = Math.round((Date.now() - started) / 1000);
+            await delay(60000);
+            assert.equal(count('walking round to look'), 1, bot.output);
+            await put(friend, 392, G, 14);
+            await until(() => apart() < 6, 30000, 'it does not follow them on');
+            return { seconds };
+        });
     });
     await step('they leave the bar while it is on its way: it stops, and says so', async () => {
         await places(-170);
