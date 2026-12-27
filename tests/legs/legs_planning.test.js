@@ -2117,13 +2117,14 @@ test('a walk that finds no way with a hole still to plug puts the block in by ha
         bot.emit('blockUpdate', { type: dirt, position: new Vec3(1, 11, 0) }, { type: air, position: new Vec3(1, 11, 0) });
         world.set('water', 1, 11, 0);
         bot.emit('blockUpdate', { type: air, position: new Vec3(1, 11, 0) }, { type: water, name: 'water', position: new Vec3(1, 11, 0) });
-        // The server refuses the block (the bot bobbed up into the cell): the walk ends, with no waiting under
-        // a hole that is still open.
+        // The server refuses the block (the bot bobbed up into the cell), each time it is tried: the walk ends, with no
+        // waiting for water to run off under a hole that is still open.
         bot.emit('path_update', { status: 'noPath', path: [], cost: 0 });
         await waitUntil(() => ended);
         assert.equal(ended, 'NoPath');
-        assert.deepEqual(placed, [[1, 11, 0]], 'the block was tried');
-        assert.deepEqual(waits, [], 'and nothing waited for: no water runs off while the hole is open');
+        assert.ok(placed.length > 1 && placed.every(at => at.join() === '1,11,0'), 'the block was tried again');
+        assert.ok(waits.every(ms => ms < 1000), 'and nothing else waited for: no water runs off while the hole is open');
+        placed.length = 0;
         // The walk is sent again, as a stopped walk is; this time the block goes in.
         refuse = false;
         ended = null;
@@ -2133,7 +2134,7 @@ test('a walk that finds no way with a hole still to plug puts the block in by ha
         bot.emit('path_update', { status: 'noPath', path: [], cost: 0 });
         await waitUntil(() => goals > before + 1 || ended);
         assert.equal(ended, null, 'the walk goes on');
-        assert.deepEqual(placed, [[1, 11, 0], [1, 11, 0]], 'the plug is put in by hand');
+        assert.deepEqual(placed, [[1, 11, 0]], 'the plug is put in by hand');
         assert.equal(legs.replanWhy.plugged, 1);
         assert.equal(goals, before + 2, 'and the way is planned again');
     } finally {

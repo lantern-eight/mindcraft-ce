@@ -2415,6 +2415,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     const BREACH_HOLD_MS = 600000;  // the cell water came in by, and the ground round it at that height, are not dug for this long
     const PLUG_WAIT_MS = 6000;      // how long routes keep beginning with the plug before it is given up
     const PLUG_REACH = 4.5;
+    const PLUG_TRIES = 5, PLUG_AGAIN_MS = 200; // how often it is tried by hand, and the wait between two
     const BREACH_NEAR = 8;          // the ground this many blocks round a breach is taken to have the water over it too
     const BREACH_NEAR_LEAST = 3;    // and this many at least, round a hole close by the goal
     const GOAL_CLEAR = 3;           // the ground this near the goal's column is kept for no hole further off than that
@@ -2510,24 +2511,37 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             remainingBlocks: path[0].remainingBlocks, toBreak: [], toPlace: [place] }));
     }
     // Puts the plug still to put in with the bot's own hands, for a walk that has ended with no way found: there
-    // is no route for the plug to go at the head of, and until the hole is shut there may be none. True when the
-    // block went in.
+    // is no route for the plug to go at the head of, and until the hole is shut there may be none. A click can come
+    // to nothing: what the walk took in hand last can arrive after the block, and a bot afloat drifts off the spot. So it
+    // is tried a few times: the walk ends when this does, and a bot that then swims for air goes up through the hole. True when
+    // the block went in.
     async function plugByHand() {
-        if (!plug || clock() > plug.until || typeof bot.placeBlock !== 'function') return false;
-        const { key, at } = plug, item = bot.pathfinder?.movements?.getScaffoldingItem?.();
-        if (!item) return false;
+        if (!plug || typeof bot.placeBlock !== 'function') return false;
+        const { key, at } = plug, shut = () => breaches.get(key)?.shut === true;
+        for (let tries = 0; tries < PLUG_TRIES; tries++) {
+            if (tries) await wait(PLUG_AGAIN_MS);
+            if (plug?.key !== key || clock() > plug.until || !bot.pathfinder?.movements?.getScaffoldingItem?.()) return shut();
+            const tried = await plugOnce(at);
+            // The server's word that the block is there can come a moment after the click.
+            for (let waited = 0; tried && !shut() && waited < 300; waited += 50) await wait(50);
+            if (shut() || bot.interrupt_code) break;
+        }
+        return shut();
+    }
+    // One go at it, on the first of the hole's sides fair play lets the bot click. Whether a click went out.
+    async function plugOnce(at) {
         for (const place of plugSides(at)) {
             const against = bot.blockAt?.(new Vec3(place.x, place.y, place.z), false);
             if (!against) continue;
             try {
-                await bot.equip(item, 'hand');
+                await bot.equip(bot.pathfinder.movements.getScaffoldingItem(), 'hand');
                 await bot.placeBlock(against, new Vec3(place.dx, place.dy, place.dz));
+                return true;
             } catch (error) {
                 // A side fair play won't have clicked, out of the bot's view from where it is: another may be in view
                 if (error?.code === 'fair_play_reach' && !bot.interrupt_code) continue;
                 return false;
             }
-            return breaches.get(key)?.shut === true;
         }
         return false;
     }

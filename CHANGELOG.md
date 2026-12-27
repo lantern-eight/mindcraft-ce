@@ -71,7 +71,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   seconds later. Now it puts a block back before the lava reaches it, for every way it digs, and looks up into what it
   opens overhead down where lava is common ([docs/threat-reflexes.md](docs/threat-reflexes.md#lava-and-water)).
 - **A bot shuts a hole a lake runs in by from its own side.** With its head already up in the hole it waited to be clear of it,
-  floated up through it, put the block in below its feet, and drowned out in the lake. It sinks back under the hole first now.
+  floated up through it, put the block in below its feet, and drowned out in the lake. It sinks back under the hole first now,
+  and tries again when a click came to nothing.
 - **`!fillBlocks` with air clears a tunnel from the bot's own end.** It began at the far end, at blocks it could not see,
   and gave up on each.
 - **A shelter with one side open is no longer taken for a safe one.** The bot looked only for a roof. So one that went back at
