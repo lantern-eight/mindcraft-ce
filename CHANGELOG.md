@@ -9,6 +9,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **A hungry bot walks.** The game lets no player sprint at 6 food or less (three drumsticks), but it leaves that to the
+  player's own game, and the bot ran on. Under fair play it now walks until it has eaten, on both editions, and plans no
+  jump it would need a sprint for. `sprint_when_hungry: true` in `fair_play_custom` turns this off
+  ([docs/fair-play.md](docs/fair-play.md#what-the-bot-can-do)).
+
 ### Fixed
 
 - **A tunnel dug west or north goes as fast as one dug east or south.** Collecting stone that way, the bot took a step back

@@ -27,6 +27,7 @@ export const STRICT_RULES = Object.freeze({
                                     // controller, a half turn in a second. 'instant' turns as mineflayer does
     route_planning: 'seen',         // 'seen' (routes are planned over what the bot has seen) | 'all' (over every loaded block)
     // Actions
+    sprint_when_hungry: false,      // whether the bot sprints at 6 food or less, where the game stops a player
     interact_through_walls: false,
     reach_blocks: 'survival',       // how far the bot can click or dig a block, eye to block: 'survival' (the
                                     // game's own reach for a survival player) or a number of blocks
@@ -48,6 +49,7 @@ export const OFF_RULES = Object.freeze({
     fov_degrees: 360,
     turn_speed: 'instant',
     route_planning: 'all',
+    sprint_when_hungry: true,
     interact_through_walls: true,
     slash_commands: true,
     cheat_mode: true,

@@ -18,6 +18,8 @@
 //   7. A stone shaft with the bot at its bottom, blocks in its bag and no pickaxe: it builds a pillar up and out.
 //   8. A ladder up a shaft to a shut trapdoor over its top: clicked open, and out onto the floor above, not dug.
 //   9. A ladder up a shaft that ends a block under the floor above, with nothing over it.
+//  10. The gap of 4 and a bridge round it, the bot too hungry to sprint: it goes by the bridge, on no sprint, and
+//      sprints back once it has eaten.
 //
 // Each must succeed in any view and at any turn speed: slower is fine, a fall or a stall is not. Run it with
 // MC_TEST_TURN=instant (and MC_TEST_VIEW=all) to compare: tests/helpers/live_view.js reads both. Each scene is
@@ -28,7 +30,7 @@ import Vec3 from 'vec3';
 import WalkPhysics from 'mineflayer-pathfinder/lib/physics.js';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { openStage, delay, waitFor } from './stage.js';
+import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { fairPlaySettings, LIVE_VIEW, LIVE_TURN } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
@@ -401,6 +403,54 @@ try {
             for (let y = G; y < TOP; y++) if (rawName(10, y, Z) !== 'ladder') changed.push(`10,${y},${Z}:${rawName(10, y, Z)}`);
             assert.deepEqual(changed, [], `the hatch and the ladder are as built: ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
             return trip;
+        });
+    }
+
+    // ---- 10. Too hungry to sprint ----
+    {
+        const Z = 1000;
+        await build(-4, Z - 4, 24, Z + 10, [
+            `fill 0 ${H} ${Z - 1} 6 ${H} ${Z + 6} stone`,
+            `fill 9 ${H} ${Z - 1} 15 ${H} ${Z + 6} stone`,
+            `fill 7 ${H} ${Z + 5} 8 ${H} ${Z + 6} stone`, // the way round, at the far side
+        ]);
+        await placeAt(3, H + 1, Z);
+        await settled();
+
+        await step('10: too hungry to sprint, it goes round the gap by the bridge without a sprint; fed, it sprints again', async () => {
+            await placeAt(3, H + 1, Z);
+            await cmd(`clear ${NAME}`);
+            await stage.noSpawning();
+            await cmd('difficulty easy'); // nobody gets hungry in a peaceful world
+            await stage.giveEffect(NAME, 'hunger', 60, 255);
+            await waitFor(() => bot.food <= 6, 60000, () => `the bot has ${bot.food} food still`);
+            await stage.clearEffects(NAME);
+            await delay(500);
+            // Every sprint the server is told of, as each edition's client tells it.
+            let sprints = 0;
+            const send = EDITION === 'bedrock' ? 'queue' : 'write', sent = bot._client[send].bind(bot._client);
+            bot._client[send] = (name, params, ...rest) => {
+                if (name === 'entity_action' && params.actionId === 'start_sprinting') sprints++;
+                if (name === 'player_auth_input' && (Array.isArray(params.input_data) ? params.input_data.includes('start_sprinting') : params.input_data?.start_sprinting)) sprints++;
+                return sent(name, params, ...rest);
+            };
+            try {
+                const food = bot.food, trip = await walk({ x: 12, y: H + 1, z: Z });
+                assert.ok(trip.left <= 1.5, `it stopped ${trip.left} blocks short: ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
+                assert.ok(trip.lowest >= H + 0.9, `it went round, not over: ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
+                assert.equal(sprints, 0, `no sprint at ${food} food: ${JSON.stringify(trip)}`);
+                await cmd(`give ${NAME} cooked_beef 2`);
+                await delay(700);
+                const meal = await act('test:eat', () => skills.consume(bot, 'cooked_beef'));
+                await waitFor(() => bot.food > 6, 5000, () => `the meal left the bot at ${bot.food} food: ${meal.text}`);
+                const back = await walk({ x: 3, y: H + 1, z: Z });
+                assert.ok(back.left <= 1.5, `it stopped ${back.left} blocks short: ${JSON.stringify(back)}\n  ${back.routes.join('\n  ')}`);
+                assert.ok(sprints > 0, `it sprints again at ${bot.food} food: ${JSON.stringify(back)}`);
+                return { food, seconds: trip.seconds, fed: bot.food, secondsBack: back.seconds, sprintsBack: sprints };
+            } finally {
+                bot._client[send] = sent;
+                await cmd('difficulty peaceful');
+            }
         });
     }
 

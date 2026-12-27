@@ -145,6 +145,8 @@ No code was copied for these. They are credited because the work builds on them.
   [`simondoccumentmanager2-glitch/mindcraft`](https://github.com/simondoccumentmanager2-glitch/mindcraft)
   ("Yosi"), which lists it among its movement rules. Idea only, no code: the price on a step onto farmland in
   `src/agent/legs/fair_legs.js` is this fork's own.
+- **No sprinting at 6 food or less** (`src/agent/fairplay/hungry_legs.js`) comes from the same fork's movement rules too
+  (`movement_rules.js`, commit `7caba86f`). Idea only, no code.
 - **Sparing good tools on a walk's digs** (a plain tool before an enchanted one, never a tool's last uses) comes
   from the same fork's movement rules (`movement_rules.js`). Idea only, no code: the choice in
   `src/agent/toolcare/` is this fork's own.

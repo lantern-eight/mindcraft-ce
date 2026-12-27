@@ -67,6 +67,14 @@ export const ROUTE_DIG = asked('route_dig', 'Says whether a route may dig a bloc
 export const ROUTE_MOBS = asked('route_mobs', 'Notes where mobs stand for a route search', ['legs']);
 
 /**
+ * Whether a route may count on sprinting: `() => boolean`. While it may not, the search and the walk go as they do for
+ * movements with `allowSprinting` off: no jump is planned that only a sprint carries across, and sprint is not pressed.
+ * Fair play answers, for a bot too hungry to sprint. With no answer it is as the caller's movements say, and an answer
+ * never lets a walk sprint that they keep at a walk.
+ */
+export const ROUTE_SPRINT = defineSlot({ name: 'route_sprint', about: 'Whether a route may count on sprinting' });
+
+/**
  * `(x, y, z) => number`: what a cell costs the bot to be in, by its whole-block coordinates, 0 with nobody asking
  * anything. See "What a place costs".
  * - `sum`: each source adds its own to the rest (`addPlaceCosts`).
@@ -93,6 +101,14 @@ proto.getBlock = function (pos, dx, dy, dz) {
 };
 proto.safeToBreak = function (block) { return run(this.bot, ROUTE_DIG, mayDig, this, block); };
 proto.updateCollisionIndex = function () { return run(this.bot, ROUTE_MOBS, noteMobs, this); };
+// A field of the library's and no method: each movements keeps what its caller set, and what is read is that and the
+// answer both, by the search for a step and by the walk for a key.
+const SPRINTS = Symbol('allowSprinting');
+Object.defineProperty(proto, 'allowSprinting', {
+    configurable: true,
+    get() { return this[SPRINTS] !== false && (ask(this.bot, ROUTE_SPRINT)?.() ?? true); },
+    set(value) { this[SPRINTS] = Boolean(value); },
+});
 proto.getNeighbors = function (node) {
     let moves;
     listing = this;
