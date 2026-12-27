@@ -76,6 +76,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A note meant for one job no longer reaches the next.** One that the Brain sent as a job was ending stayed in the queue, and
   the next job took it for its own. Now it goes back to the Brain with the job's result, and with no job under way the Brain is
   told that nobody read it.
+- **A command a model only speaks of no longer beats the one it gives.** On text commands, "I will use !collectBlocks to get logs.
+  !collectBlocks("oak_log", 5)" was read as a call without arguments, and the real one was cut off
+  ([docs/commands.md](docs/commands.md#calling-a-command)).
 
 ## [3.11.0] - 2026-12-26
 

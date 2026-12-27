@@ -4,7 +4,7 @@ import { Prompter } from '../models/prompter.js';
 import { initModes } from './modes.js';
 import { initBot } from '../utils/mcdata.js';
 import { escapeSpawnWater } from '../utils/spawn_safety.js';
-import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction, unblockableAmong } from './commands/index.js';
+import { containsCommand, wordsBeforeCommand, commandExists, executeCommand, truncCommandMessage, isAction, unblockableAmong } from './commands/index.js';
 import { carryOutCommand } from './commands/tool_call.js';
 import { ActionManager } from './action_manager.js';
 import { MemoryBank } from './memory_bank.js';
@@ -349,7 +349,7 @@ export class Agent {
         const from_other_bot = convoManager.isOtherAgent(source);
 
         if (!self_prompt && !from_other_bot) { // from user, check for forced commands
-            const user_command_name = containsCommand(message);
+            const user_command_name = containsCommand(message, this);
             if (user_command_name) {
                 if (!commandExists(user_command_name, this)) {
                     fireAndForget(() => this.routeResponse(source, `Command '${user_command_name}' does not exist.`), 'Error routing response');
@@ -449,7 +449,7 @@ export class Agent {
                 break; // empty response ends loop
             }
 
-            let command_name = containsCommand(res);
+            let command_name = containsCommand(res, this);
 
             if (command_name) { // contains query or command
                 res = truncCommandMessage(res, this); // everything after the command is ignored
@@ -470,7 +470,7 @@ export class Agent {
                 }
                 else if (settings.show_command_syntax === "shortened") {
                     // show only "used !commandname"
-                    let pre_message = res.substring(0, res.indexOf(command_name)).trim();
+                    let pre_message = wordsBeforeCommand(res, this).trim();
                     let chat_message = `*used ${command_name.substring(1)}*`;
                     if (pre_message.length > 0)
                         chat_message = `${pre_message}  ${chat_message}`;
@@ -478,7 +478,7 @@ export class Agent {
                 }
                 else {
                     // no command at all
-                    let pre_message = res.substring(0, res.indexOf(command_name)).trim();
+                    let pre_message = wordsBeforeCommand(res, this).trim();
                     if (pre_message.trim().length > 0)
                         fireAndForget(() => this.routeResponse(source, pre_message), 'Error routing response');
                 }
@@ -550,7 +550,7 @@ export class Agent {
             // all user-initiated commands are ignored by the bot except for this one
             // add the preceding message to the history to give context for newAction. A bare prompt (a
             // caller that did not build the command text) is saved in command form.
-            const text = typeof message === 'string' && containsCommand(message) === '!newAction'
+            const text = typeof message === 'string' && containsCommand(message, this) === '!newAction'
                 ? message : `!newAction(${JSON.stringify(typeof message === 'string' ? message : '')})`;
             await this.history.add(source, text);
         }
@@ -635,8 +635,8 @@ export class Agent {
     async _sendOpenChat(message) {
         let to_translate = message;
         let remaining = '';
-        let command_name = containsCommand(message);
-        let translate_up_to = command_name ? message.indexOf(command_name) : -1;
+        let command_name = containsCommand(message, this);
+        let translate_up_to = command_name ? wordsBeforeCommand(message, this).length : -1;
         if (translate_up_to != -1) { // don't translate the command
             to_translate = to_translate.substring(0, translate_up_to);
             remaining = message.substring(translate_up_to);
@@ -690,7 +690,7 @@ export class Agent {
         if (taken) return true;
         message = text;
 
-        if (containsCommand(message)) {
+        if (containsCommand(message, this)) {
             this.cancelWaitingAnswer();
             return await this._handleMessage(source, message);
         }
