@@ -27,6 +27,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **What a bot keeps on it when it puts things away** is 32 torches instead of 64, 32 blocks to build with (dirt first,
   then cobblestone), and one chest for on the way. Spare armor goes into the chest too, unless it is better than what
   the bot wears ([docs/chest-sorting.md](docs/chest-sorting.md#putting-away-and-fetching)).
+- **The bot comes out of a shelter only when it knows of nothing hostile close by.** It opened up as soon as it was
+  morning, with zombies still in the shade beside it. Now it goes by what it hears and has seen, and looks out through one
+  block first. By day `!shelter` also takes a bot in with health 10 or less, until it is better. Refused, it says how long
+  it is until the evening, where "about 2 minutes" could mean three
+  ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#shelter)).
 - **A job that gets nowhere asks for another way to do it,** where it asked for a smaller next step. The Brain is told
   what last failed, however the job ended.
 

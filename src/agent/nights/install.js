@@ -26,6 +26,7 @@ import * as world from '../library/world.js';
 import { execute } from '../modes.js';
 import { PROTECTOR } from '../neighbor/points.js';
 import { savedPlacesOf } from '../points.js';
+import { HEARING } from '../perception/points.js';
 import { MODES } from '../tick/points.js';
 import { askerOf } from '../turn/asker.js';
 import { isHostile } from '../../utils/mcdata.js';
@@ -34,6 +35,7 @@ import { closedRoom, closerCount, gapsOf, inTheOpen, lampNear, openWays, underOp
 import { nightCommands } from './commands.js';
 import { createDusk, duskNews } from './dusk.js';
 import { lookInto } from './hands.js';
+import { createOutside } from './outside.js';
 import { SHUT_IN } from './points.js';
 import { cellOf, createShelter } from './shelter.js';
 
@@ -54,6 +56,7 @@ export const nights = defineModule({
     about: 'Gets the bot through the night: a bed, a shelter, and a word to the Brain at dusk',
     enabled: config => config.nights === true,
     settings: ['nights', 'agent_mode'],
+    follows: ['fair_play'],
     setup,
 });
 
@@ -75,7 +78,8 @@ function setup(ctx) {
         });
         return () => held.release();
     };
-    const shelter = createShelter(bot, { mark, say, hold });
+    const outside = createOutside({ hostile: name => isHostile({ name, type: 'hostile' }) });
+    const shelter = createShelter(bot, { mark, say, hold, outside });
     const dusk = createDusk();
     ctx.provide(SHUT_IN, () => Boolean(shelter.now?.closed || shelter.holds));
     askerOf(agent); // who is being answered is kept from the first ask on
@@ -87,13 +91,17 @@ function setup(ctx) {
     ctx.listen(bot, 'sleep', () => { sleptIn = bedNear(bot, 3); });
     const bedOptions = { mark, say, left: bed => { standing = bed; } };
 
-    const minutesToDusk = () => Math.max(1, Math.round((DUSK - timeOfDay(bot)) / 1200));
+    /** How long until the evening, when a night can be seen to: never so short that asking again then is too soon. */
+    const untilEvening = () => {
+        const seconds = Math.ceil((EVENING - timeOfDay(bot)) / 20);
+        return seconds < 90 ? `${Math.max(5, Math.ceil(seconds / 5) * 5)} seconds` : `${Math.ceil(seconds / 60)} minutes`;
+    };
     /** Waits by the bed for the last minutes of the day. Whether a bed takes the bot now. */
     async function bedtime() {
         const time = timeOfDay(bot);
         if (time === null || isNight(bot) || bot.thunderState) return true;
         if (time < EVENING || time >= NIGHT_ENDS) {
-            say(`A bed takes you only at night, or in a thunderstorm. ${time < EVENING ? `Dusk is in about ${minutesToDusk()} minutes.` : 'It is morning.'}`);
+            say(`A bed takes you only at night, or in a thunderstorm. ${time < EVENING ? `In ${untilEvening()} it is evening, and you can wait by a bed for the night.` : 'It is morning.'}`);
             return false;
         }
         const bed = bedNear(bot, BED_NEAR)?.position;
@@ -124,8 +132,8 @@ function setup(ctx) {
     async function takeShelter() {
         const time = timeOfDay(bot);
         const byDay = time !== null && time < EVENING;
-        if (byDay && !hostiles(ABOUT).length) {
-            say(`It is day, and no hostile mob is near. Dusk is in about ${minutesToDusk()} minutes: shelter from two minutes before it, or when a mob is close.`);
+        if (byDay && bot.health > HURT && !hostiles(ABOUT).length && !outside.near()) {
+            say(`It is day, no hostile mob is near and you are not badly hurt. Shelter for the night from the evening on, in ${untilEvening()}, or by day when a mob is close or your health is ${HURT} or less.`);
             return false;
         }
         if (closedRoom(bot)) { say('You are in a closed room: it is as safe as a shelter. Stay in it until morning, or sleep if there is a bed.'); return true; }
@@ -194,7 +202,7 @@ function setup(ctx) {
     const blocksTo = p => Math.hypot(p.x - bot.entity.position.x, p.y - bot.entity.position.y, p.z - bot.entity.position.z);
     const hostiles = within => world.getNearbyEntities(bot, within)
         .filter(entity => isHostile(entity) && isAlive(bot, entity) && entity.lastSeenAt === undefined)
-        .map(entity => ({ name: entity.name, blocks: blocksTo(entity.position) })).sort((a, b) => a.blocks - b.blocks);
+        .map(entity => ({ name: entity.name, blocks: blocksTo(entity.position), up: entity.position.y - bot.entity.position.y })).sort((a, b) => a.blocks - b.blocks);
     const playerNear = () => world.getNearbyPlayers(bot, 24).some(player => player !== bot.entity && player.username !== bot.username);
     // The Brain, while it has work of its own to decide about: a bot with no job and no goal asks no model anything, and
     // neither does one a player stopped or one whose budget is spent.
@@ -247,10 +255,11 @@ function setup(ctx) {
             const now = Date.now();
             if (now - lookedAt < LOOK_MS || !bot.entity || !(bot.health > 0)) return;
             lookedAt = now;
+            if (shelter.now) outside.saw(hostiles(NEAR).map(mob => ({ name: mob.name, up: mob.up })));
             const morning = timeOfDay(bot) !== null && timeOfDay(bot) < EVENING;
             if (morning && agent.isIdle?.()) {
                 // Left shut in, or with its bed still standing, by something that has ended since.
-                if (shelter.holds) return void run(() => shelter.leave());
+                if (shelter.holds && !outside.near()) return void run(() => shelter.leave());
                 if (standing && blocksTo(standing) <= ABOUT) return void run(() => pickUp(bot, standing, bedOptions));
             }
             // At something for the night already.
@@ -271,6 +280,8 @@ function setup(ctx) {
 
     // Whoever decides has decided: a job given, or a wait chosen.
     ctx.at('firstSpawn', life => {
+        const hearing = ctx.ask(HEARING);
+        if (hearing) life.own(hearing.onHeard(sound => outside.heard(sound)));
         const events = agent.agentSystem?.events;
         if (!events) return;
         life.listen(events, 'brain_tool', () => dusk.decided());
@@ -279,7 +290,7 @@ function setup(ctx) {
 
     // Back from a death at night with nothing: that bot shelters first and asks later, each time it happens.
     let died = false;
-    ctx.listen(bot, 'death', () => { died = true; standing = null; shelter.forget(); });
+    ctx.listen(bot, 'death', () => { died = true; standing = null; shelter.forget(); outside.forget(); });
     ctx.at('spawn', life => {
         if (!died) return;
         died = false;
@@ -321,9 +332,14 @@ function setup(ctx) {
         if (wantsBed(role)) return [...lines, 'You have no bed in your inventory.'];
         if (!(shelter.holds || shelter.now?.closed || (mode.active && isNight(bot)))) return lines;
         const minutes = Math.max(1, Math.round(msToMorning(bot) / 60000));
-        if (!msToMorning(bot)) return [...lines, 'You are shut in for a minute, out of reach of the mobs outside.'];
+        if (!msToMorning(bot)) {
+            const about = outside.near();
+            return [...lines, about
+                ? `You are shut in, out of reach of the ${about.name.replaceAll('_', ' ')} close outside, and come out by yourself once it is gone. A job that needs a walk opens the shelter at once.`
+                : 'You are shut in for a moment, out of reach of the mobs outside.'];
+        }
         const how = shelter.now?.closed ? 'You are shut in a shelter for the night, and safe there.' : 'You are making yourself safe for the night.';
         return [...lines, `${how} It is morning in about ${minutes} min. Any job that needs a walk opens it: give one before morning only if it can't wait.`];
     });
-    return { shelter, dusk, mode, getThrough, view, facts };
+    return { shelter, outside, dusk, mode, getThrough, view, facts };
 }

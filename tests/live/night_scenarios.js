@@ -340,6 +340,31 @@ try {
         await staying;
         return { at: spot() };
     });
+    await step('in the morning with creepers beside it: it looks out, shuts itself in again, and comes out once they are gone', async () => {
+        const x = nextField();
+        await nightOn({ x, floor: 'stone_bricks', items: ['dirt 12'] });
+        const making = command('!shelter');
+        await until(() => holds() && night.shelter.now?.closed, 45000, () => 'it is not shut in');
+        assert.equal(night.shelter.now.kind, 'walls');
+        const [bx, , bz] = spot();
+        // One on each side, since which side it opens is its own choice. They make no sound: it has to look.
+        for (const [dx, dz] of [[6, 0], [-6, 0], [0, 6], [0, -6]]) await stage.summonStill('creeper', bx + dx, G, bz + dz);
+        let looks = 0;
+        const dug = () => { looks++; };
+        bot.on('diggingCompleted', dug);
+        try {
+            await cmd('time set 1000');
+            await until(() => looks > 0, 30000, () => 'it never looked out');
+            await delay(8000);
+            assert.ok(holds(), `it is shut in again, at ${spot()}: ${bot.output}`);
+            assert.equal(night.outside.near()?.name, 'creeper');
+            await stage.clearEntities();
+            const said = await Promise.race([making, delay(90000).then(() => { throw new Error(`it is still in there: ${bot.output}`); })]);
+            assert.match(String(said), /It is morning, and you are out again/);
+            assert.equal(holds(), false);
+            return { looks, said: String(said).trim().split('\n').slice(-2) };
+        } finally { bot.off('diggingCompleted', dug); }
+    });
     await step('shelter, and told to go somewhere: it opens it and goes', async () => {
         const x = nextField();
         await nightOn({ x });
@@ -405,9 +430,20 @@ try {
         await bot.lookAt(new Vec3(x + 12, G + 1, 0), true);
         const started = Date.now();
         const said = await Promise.race([command('!shelter'), delay(150000).then(() => { throw new Error(`it is still in there: ${bot.output}`); })]);
-        assert.match(String(said), /shut yourself in.*hid for a minute/s);
+        assert.match(String(said), /shut yourself in.*You hid for 1 min/s);
         await until(() => bot.entity.position.y >= G - 0.1, 5000, () => 'it did not climb out');
         return { seconds: Math.round((Date.now() - started) / 1000), said: String(said).trim().split('\n').slice(-3) };
+    });
+
+    await step('shelter by day with nothing about, badly hurt: it goes in, and comes out better', async () => {
+        await nightOn({ x: nextField(), time: 'noon' });
+        await stage.hurt(NAME, 12);
+        await until(() => bot.health <= 10, 5000, () => 'it is not hurt');
+        const before = bot.health;
+        const said = await Promise.race([command('!shelter'), delay(260000).then(() => { throw new Error(`it is still in there: ${bot.output}`); })]);
+        assert.match(String(said), /shut yourself in.*You hid for/s);
+        assert.ok(bot.health > before, `its health came back: from ${before} to ${bot.health}`);
+        return { before, after: bot.health, said: String(said).trim().split('\n').slice(-2) };
     });
 
     // ---- By itself ----

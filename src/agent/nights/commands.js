@@ -10,7 +10,7 @@ export const nightCommands = night => [
     {
         command: {
             name: '!shelter',
-            description: 'Shut yourself in where you are until morning: a pocket in a hillside, a pit with a lid, or walls from your blocks. Needs no tools and no blocks where the ground is soft. From two minutes before dusk; by day only from a mob close by, for a minute. You wait inside, and open it again in the morning, or as soon as you are told to go somewhere.',
+            description: 'Shut yourself in where you are until morning: a pocket in a hillside, a pit with a lid, or walls from your blocks. Needs no tools and no blocks where the ground is soft. From two minutes before dusk; by day only from a mob close by or with health 10 or less, until you are better. You wait inside, and open it again in the morning once no hostile mob is about, or as soon as you are told to go somewhere.',
             perform: asAction('shelter', agent => night.shelter(agent.bot)),
         },
         options: { action: true },

@@ -15,6 +15,7 @@ import { RESPAWN_BED } from '../../src/agent/death_recovery/points.js';
 
 await loadGameData();
 const { installNights } = await import('../../src/agent/nights/install.js');
+const { createOutside, HEARD_MS, SEEN_MS } = await import('../../src/agent/nights/outside.js');
 
 const agents = [];
 afterEach(() => { for (const agent of agents.splice(0)) kernelOf(agent)?.remove('nights'); });
@@ -120,4 +121,80 @@ test('with a bed in its bag it does not walk to where that bed stood', async () 
     setTimeout(() => { bot.time.timeOfDay = MORNING; }, 1500);
     await nights.getThrough();
     assert.equal(walks.includes(30), false);
+});
+
+// ---- Coming out ----
+
+/** Shut in at night, with day about to come. */
+async function shutIn() {
+    const at = inAHole();
+    assert.equal(await at.nights.shelter.make(), true);
+    return at;
+}
+const groan = (distance = 'close', text = 'east, close') => ({ subject: 'zombie', distance, text });
+
+test('in the morning it stays in while it hears a zombie close by, and comes out once that is over', async () => {
+    const { bot, dug, nights } = await shutIn();
+    let heard = true;
+    nights.outside.near = () => heard ? { name: 'zombie', how: 'heard' } : null;
+    bot.time.timeOfDay = MORNING;
+    const night = nights.shelter.stay();
+    await wait(1000);
+    assert.deepEqual(dug, []);
+    assert.equal(nights.shelter.now.closed, true);
+    heard = false;
+    assert.equal(await night, true);
+    assert.equal(dug.length, 1);
+    assert.match(bot.output, /It is morning, and you are out again/);
+});
+
+test('with a mob in view through the first hole, it shuts that again', async () => {
+    const { bot, world, dug, nights } = await shutIn();
+    const lid = [0, 0, 0];
+    bot.dig = block => {
+        dug.push(block.position); world.set('air', block.position.x, block.position.y, block.position.z);
+        bot.entities[7] = { id: 7, type: 'hostile', name: 'creeper', isValid: true, height: 1.7, width: 0.6, position: new Vec3(4.5, 0, 0.5), metadata: [] };
+    };
+    bot.time.timeOfDay = MORNING;
+    assert.equal(await nights.shelter.leave(), false);
+    assert.equal(dug.length, 1);
+    assert.notEqual(world.getStateId(...lid), 0, 'the lid is back');
+    assert.equal(nights.shelter.holds, true);
+    assert.equal(nights.outside.near().name, 'creeper');
+});
+
+test('hurt by day, it stays in until it is better', async t => {
+    const { bot, nights } = await shutIn();
+    bot.time.timeOfDay = 3000;
+    bot.health = 8;
+    const real = Date.now;
+    let ahead = 0;
+    t.mock.method(Date, 'now', () => real() + ahead);
+    const hiding = nights.shelter.stay({ hiding: true });
+    await wait(400);
+    ahead = 70_000;
+    await wait(700);
+    assert.equal(nights.shelter.now?.closed, true, 'over a minute, and its health is not back');
+    bot.health = 17;
+    assert.equal(await hiding, true);
+    assert.match(bot.output, /You hid for 1 min, and you are out again\. Health 17/);
+});
+
+test('what is outside: seen or heard close by, for a while, and not what is far off, below or harmless', () => {
+    let now = 0;
+    const outside = createOutside({ now: () => now, hostile: name => name === 'zombie' || name === 'creeper' });
+    outside.heard(groan('near', 'east, near'));
+    outside.heard(groan('close', 'east, below, close'));
+    outside.heard({ subject: 'cow', distance: 'close', text: 'east, close' });
+    outside.saw([{ name: 'creeper', up: -9 }]);
+    assert.equal(outside.near(), null);
+    outside.heard(groan());
+    assert.deepEqual([outside.near().name, outside.near().how], ['zombie', 'heard']);
+    now = HEARD_MS;
+    assert.equal(outside.near(), null);
+    outside.saw([{ name: 'creeper', up: 0 }]);
+    now += SEEN_MS - 1;
+    assert.equal(outside.near().name, 'creeper');
+    now += 1;
+    assert.equal(outside.near(), null);
 });
