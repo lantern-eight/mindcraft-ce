@@ -102,17 +102,18 @@ try {
         await agent.actions.stop();
         await cmd(`tp ${FRIEND} ${x + 0.5} ${G} 0.5`);
         await delay(2000);
-        // A hill of stone with a room at its foot and the way in from the far side, and the bot on its top.
-        await cmd(`fill ${x - 12} ${G} -12 ${x + 12} ${G + deep} 12 stone`);
+        // Ground of stone with a room deep in it, and a stair from the room that comes up some way off. The bot is on top.
+        await cmd(`fill ${x - 28} ${G} -12 ${x + 12} ${G + deep} 12 stone`);
         await cmd(`fill ${x - 2} ${G} -2 ${x + 2} ${G + 2} 2 air`);
-        await cmd(`fill ${x + 3} ${G} 0 ${x + 12} ${G + 1} 0 air`);
+        for (let i = 0; i <= deep; i++) await cmd(`fill ${x - 3 - i} ${G + i} 0 ${x - 3 - i} ${G + i + 2} 0 air`);
         await places(x);
         await put(bot, x, G + deep + 1, 0);
+        const walked = [], note = setInterval(() => walked.push([bot.entity.position.x, bot.entity.position.y, bot.entity.position.z].map(Math.round).join(' ')), 3000);
         await waitFor(() => lines().some(line => /below/.test(line)), 15000, () => `it is not said that they are below: ${lines()}`);
         const said = lines();
-        const result = await act(() => skills.goToPlayer(bot, FRIEND, 3));
-        assert.ok(apart() < 6, `it is ${apart().toFixed(1)} blocks off. It said: ${result.message}`);
-        return { said };
+        const result = await act(() => skills.goToPlayer(bot, FRIEND, 3)).finally(() => clearInterval(note));
+        assert.ok(apart() < 6, `it is ${apart().toFixed(1)} blocks off. It said: ${result.message}. It was at ${walked.join(', ')}`);
+        return { said, told: result.message };
     });
     await step('they leave the bar while it is on its way: it stops, and says so', async () => {
         await places(-170);

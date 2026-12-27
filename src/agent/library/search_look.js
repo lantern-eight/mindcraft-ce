@@ -23,13 +23,14 @@ export async function lookBeforeSearch(bot, nearest) {
  * @param {object} bot
  * @param {string} username
  * @param {object} [options]
- * @param {boolean} [options.walk] - false to look only, for a skill with nothing to go there for
+ * @param {() => boolean} [options.walk] - whether to go there, asked once a look has shown nobody: a skill may have nothing
+ *   to go there for
  * @returns {Promise<object|null>} the player's entity, or null when the bot can't see them
  */
-export async function findPlayer(bot, username, { walk = true } = {}) {
+export async function findPlayer(bot, username, { walk = () => true } = {}) {
     const inView = getPlayerEntity(bot, username);
     if (inView || !getPlayerEntry(bot, username)) return inView;
     const found = await lookBeforeSearch(bot, null) ? getPlayerEntity(bot, username) : null;
-    if (found || !walk || bot.interrupt_code) return found;
+    if (found || !walk() || bot.interrupt_code) return found;
     return await ask(bot, PLAYER_SEEK)?.(username) ?? null;
 }

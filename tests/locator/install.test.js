@@ -80,7 +80,7 @@ test('one switched on while the bot plays knows who came onto the bar before', (
 test('a skill that looks for a player asks for the walk, unless it has no use for one', async () => {
     const { bot } = playing();
     bot.output = '';
-    assert.equal(await findPlayer(bot, 'Sam', { walk: false }), null);
+    assert.equal(await findPlayer(bot, 'Sam', { walk: () => false }), null);
     assert.equal(bot.output, '');
     assert.equal(await findPlayer(bot, 'sam'), null);
     assert.match(bot.output, /Sam is out of view, not on the locator bar/);

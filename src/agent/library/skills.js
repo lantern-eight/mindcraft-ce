@@ -17,7 +17,7 @@ import { litIciclesNote } from './icicles.js';
 import { lookFirst, inViewNow, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, climbedOut, lookRoundOutside, pitWayOut } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { ask } from '../framework/index.js';
-import { DIG_DOWN_STAIRS, MEAL_CHOICE, SMELT_WAY } from './points.js';
+import { DIG_DOWN_STAIRS, MEAL_CHOICE, SMELT_WAY, WAYS_TO_PLAYER } from './points.js';
 import { standInViewOf } from './use_on_spot.js';
 import { editionOf } from '../edition/index.js';
 import { isNoGround, javaNameOfBlock } from './no_ground.js';
@@ -3092,7 +3092,7 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
         return false;
     }
     // Fork hook (docs/core-hooks.md, 198): no walk to a player out of view with nothing to give.
-    let player = await findPlayer(bot, username, { walk: inventoryCount(bot, itemType) > 0 });
+    let player = await findPlayer(bot, username, { walk: () => inventoryCount(bot, itemType) > 0 });
     if (!player) {
         log(bot, `Could not find ${username}.`);
         return false;
@@ -4813,20 +4813,28 @@ export async function goToPlayer(bot, username, distance=3) {
     }
 
     distance = Math.max(distance, 0.5);
-    const goal = new pf.goals.GoalFollow(player, distance);
 
     // Only a walk that got there is reported as reaching the player. A walk that found no way says so; a
     // stop during the walk still stops the skill.
-    let reached;
-    try {
-        reached = await goToGoal(bot, goal, true);
-    } catch (err) {
+    // Fork hook (docs/core-hooks.md, 198): where no way is found, other spots about are looked from and it is tried again.
+    let ways = null;
+    for (;;) {
+        let reached = false, why = '.';
+        try {
+            reached = await goToGoal(bot, new pf.goals.GoalFollow(player, distance), true);
+        } catch (err) {
+            assertActionOwner(bot);
+            why = `: ${err.message}`;
+        }
+        if (reached) break;
+        ways ??= ask(bot, WAYS_TO_PLAYER)?.(username) ?? null;
+        if (!bot.interrupt_code && await ways?.()) {
+            assertActionOwner(bot);
+            player = world.getPlayerEntity(bot, username) ?? player;
+            continue;
+        }
         assertActionOwner(bot);
-        log(bot, `Could not reach ${username}: ${err.message}`);
-        return false;
-    }
-    if (!reached) {
-        log(bot, `Could not reach ${username}.`);
+        log(bot, `Could not reach ${username}${why}`);
         return false;
     }
     log(bot, `You have reached ${username}.`);

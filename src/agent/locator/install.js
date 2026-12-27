@@ -3,26 +3,31 @@
 // tags that show through walls. This gives the bot the same.
 //
 //   - It tells the models of them (`OUT_OF_VIEW`, and a line with each request): which way, roughly how far, above or below.
-//   - A skill that goes to a player, follows one or hands one something finds them by the bar (`PLAYER_SEEK`, seek.js).
+//   - A skill that goes to a player, follows one or hands one something finds them by the bar (`PLAYER_SEEK`, seek.js),
+//     and with them right over or under the bot and no way there it walks about to look for one (`WAYS_TO_PLAYER`).
 //
 // The bar is the server's to fill, and it leaves out whoever hides. What it sent is kept by src/agent/told_once/, since it
 // says once that a player is on the bar. The name tags are perception's rule (perception/rules.js, `players_through_walls`):
 // a player known by one is known already, and only what is said of them is this module's.
 import pf from 'mineflayer-pathfinder';
+import Vec3 from 'vec3';
 import { SITUATION } from '../../models/points.js';
 import { assertActionOwner } from '../action_context.js';
 import { defineModule, runAlone } from '../framework/index.js';
-import { PLAYER_SEEK } from '../library/points.js';
+import { PLAYER_SEEK, WAYS_TO_PLAYER } from '../library/points.js';
 import { lookBeforeSearch } from '../library/search_look.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
+import { worldQueries } from '../library/world_queries.js';
 import { lookAround, looksOf } from '../perception/look_around.js';
 import { describeDirection } from '../perception/perception.js';
 import { PERCEPTION } from '../perception/points.js';
 import { watchLocator } from '../told_once/index.js';
 import { across, readMark } from './bar.js';
+import { openings } from './openings.js';
 import { OUT_OF_VIEW } from './points.js';
 import { seek } from './seek.js';
+import { waysRound } from './ways_round.js';
 
 const TOLD = 5;                                 // players told of, the nearest first
 const PITCH = { above: 0.9, below: -0.9 };      // radians: about 50 degrees up or down
@@ -91,5 +96,13 @@ function setup(ctx) {
         assertActionOwner(bot);
         return found;
     });
+    ctx.provide(WAYS_TO_PLAYER, username => waysRound({
+        target: () => {
+            const mark = marks().find(one => same(one.name, username));
+            return world.getPlayerEntity(bot, username)?.position ?? (Number.isFinite(mark?.y) ? mark : null);
+        },
+        openings: to => openings(({ x, y, z }) => worldQueries(bot).believedAt(bot, new Vec3(x, y, z)), bot.entity.position, to),
+        here: () => bot.entity.position, walk, look, stopped, say: text => skills.log(bot, text),
+    }));
     return { lines, marks };
 }

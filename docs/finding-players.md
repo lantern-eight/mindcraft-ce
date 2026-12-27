@@ -47,6 +47,9 @@ the bot is told whose it is.
 3. As soon as the player is in view, the walk goes on as to anyone in view.
 4. Within 16 blocks on the map but not at their height, it looks round, up or down as the arrow points, and makes for
    their height.
+5. Over or under them with no way there known, it walks about to look for one, as a person on top of a friend's cave does: into
+   a hole or a stair it has seen first, or else to spots 8 and then 16 blocks round them, with a look at each. That takes three
+   minutes at the most. It digs only as any walk does.
 
 It stops, and says why, when the player leaves the bar, when three walks in a row bring it no nearer, or after ten minutes.
 A player on neither the bar nor a tag isn't looked for: the answer is to ask them where they are. `!givePlayer` doesn't
@@ -54,12 +57,10 @@ set out with nothing to give, and `!followPlayer` goes after a player it lost.
 
 The walk is part of the action that asked for it, so `!stop` and whatever else ends an action end it too.
 
-## What Isn't Known Yet
+## By Edition
 
-- **Bedrock's packets have not been seen from a server.** The bot reads both that the protocol has for this
-  (`player_location` and `locator_bar`), but whether a server sends them, and what it sends of a player who sneaks, is
-  not checked. If neither comes, a Bedrock bot has name tags only.
-- **The range of a Bedrock name tag** is taken to be Java's 64 blocks.
+Java says who is on the bar in `tracked_waypoint`, Bedrock in `player_location` and `locator_bar`, and both take a player
+who sneaks off it. That is checked on a server of each. The range of a Bedrock name tag is taken to be Java's 64 blocks.
 
 ## Testing
 
@@ -73,6 +74,6 @@ node tests/live/locator_scenarios.js --edition=bedrock   # needs Docker, for its
 
 ## Where It Lives
 
-`src/agent/locator/`: `bar.js` (what the bar says of a dot), `seek.js` (the walk), `install.js` (the module) and `points.js`.
+`src/agent/locator/`: `bar.js` (what the bar says of a dot), `seek.js` (the walk), `ways_round.js` and `openings.js` (looking for a way up or down), `install.js` (the module) and `points.js`.
 The packets are read in the [edition seam](edition-seam.md) (`locatorWatch`) and kept by `src/agent/told_once/`, since a server says
 once that a player is on the bar.

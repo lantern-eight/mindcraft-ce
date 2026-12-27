@@ -754,7 +754,7 @@ export const bedrockEdition = Object.freeze({
      * an actor's unique id and the dimension it is in. A dot marked not visible is none. The position is whole at any
      * distance. Nobody is on it with the game rule off (`playerwaypoints`, `locatorbar` before 1.26.30). The game hides
      * a player who sneaks, is invisible or wears a head; should a server leave that to the client, one the bot has near
-     * is left out here by their own flags. Not checked live yet: neither packet has been seen from a server.
+     * is left out here by their own flags.
      */
     locatorWatch(bot) {
         const placed = new Map(), dots = new Map(); // by a player's unique id; by a dot's handle

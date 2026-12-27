@@ -77,6 +77,15 @@ export const SEARCH_LOOK = defineSlot({ name: 'search_look', about: 'Looks aroun
 export const PLAYER_SEEK = defineSlot({ name: 'player_seek', about: 'Goes to a player who is out of view until the bot sees them' });
 
 /**
+ * Other spots to try for a way to a player: `(username) => async () => boolean`. What it returns goes on to the next spot
+ * and looks round there, and answers whether the walk to them is worth another try.
+ *
+ * goToPlayer gives up where it finds no way. A person standing over a cave their friend is in walks about until they
+ * come on the way down. Finding players answers (src/agent/locator/). With no answer the skill gives up.
+ */
+export const WAYS_TO_PLAYER = defineSlot({ name: 'ways_to_player', about: 'Other spots to look from for a way to a player' });
+
+/**
  * The rule for which players and mobs the bot leaves alone: `{ refusal(entity) }`, answering
  * `{ who, text, hint }` for a player or mob it may not attack, or null when it may.
  *
