@@ -26,6 +26,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   ([docs/running.md](docs/running.md#when-the-server-is-away)).
 - **A restart works on a bot that isn't running.** The MindServer said the restart was done, and nothing happened. The bot
   is started now, and the answer says so if it couldn't be.
+- **The page says when a bot waits for its server**, and its buttons end the wait or try at once
+  ([docs/mindserver-page.md](docs/mindserver-page.md#a-bot-whose-server-is-away)).
 
 ## [3.11.0] - 2026-12-26
 

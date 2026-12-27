@@ -26,13 +26,14 @@ export async function freePort() {
  * @param {string|number} [options.seed] - of a new world
  * @param {string|null} [options.from] - the folder of a saved world to go on from, in place of a new one
  * @param {string} [options.difficulty]
+ * @param {number|null} [options.port] - the port to listen on, for a server that comes back where one was
  * @returns {Promise<object>} `settings`, how a bot connects; `command(line)`, for the server's console; `save(dir)`, which
  *   copies the world into a folder that isn't there yet as the bot plays on; `log()`; `close(dir)`, which stops the
  *   server and keeps its world in that folder, or throws it away when none is given
  */
-export async function openPlayWorld({ edition, seed = 2026, from = null, difficulty = 'normal' }) {
+export async function openPlayWorld({ edition, seed = 2026, from = null, difficulty = 'normal', port = null }) {
     if (edition === 'bedrock') {
-        const server = await startContainer({ world: { levelType: 'DEFAULT', seed, viewDistance: VIEW, difficulty, from } });
+        const server = await startContainer({ port, world: { levelType: 'DEFAULT', seed, viewDistance: VIEW, difficulty, from } });
         return {
             settings: { host: '127.0.0.1', port: server.port, minecraft_edition: 'bedrock', minecraft_version: 'auto', auth: 'offline' },
             command: server.command, save: server.saveWorld, log: server.log,
@@ -41,7 +42,7 @@ export async function openPlayWorld({ edition, seed = 2026, from = null, difficu
             },
         };
     }
-    const server = await vanillaFixture(await freePort(), { heap: '4G', world: from, properties: {
+    const server = await vanillaFixture(port ?? await freePort(), { heap: '4G', world: from, properties: {
         'level-type': 'minecraft:normal', 'level-seed': seed, difficulty, 'view-distance': VIEW, 'simulation-distance': 8 } });
     // It says that it is done a moment before it answers for itself, and a bot asks it for its version first.
     const answers = () => mc.ping({ host: '127.0.0.1', port: server.port, closeTimeout: 5000 }).then(() => true, () => false);

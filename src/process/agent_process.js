@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import { createWriteStream, mkdirSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { logoutAgent, startAgentWatchdog } from '../mindcraft/mindserver.js';
+import { agentsStatusUpdate, logoutAgent, startAgentWatchdog } from '../mindcraft/mindserver.js';
 import { dirs } from '../mindcraft/sessions.js';
 import { SERVER_AWAY } from './exit_codes.js';
 
@@ -90,6 +90,7 @@ export class AgentProcess {
         this.pipeOutput = pipeOutput;
         this.startWatchdog = startAgentWatchdog;
         this.logoutAgent = logoutAgent;
+        this.tellStatus = agentsStatusUpdate;
         // Asked before an automatic restart: a promise to wait for, or null when there is nothing to.
         this.beforeRestart = null;
         this.restartRequested = false;
@@ -127,7 +128,7 @@ export class AgentProcess {
         if (!automatic_restart) {
             this.restartAttempts = 0;
             this.serverAttempts = 0;
-            this.waiting = false;
+            this.setWaiting(false);
         }
         this.clearRestartTimer();
 
@@ -152,7 +153,7 @@ export class AgentProcess {
             handledExit = true;
             const serverAway = code === SERVER_AWAY;
             if (!serverAway) {
-                this.waiting = false;
+                this.setWaiting(false);
                 console.log(`Agent process exited with code ${code} and signal ${signal}`);
             }
             this.running = false;
@@ -177,7 +178,7 @@ export class AgentProcess {
                 if (attempt <= MAX_AGENT_RESTART_ATTEMPTS) {
                     console.log(`${this.name} could not join its Minecraft server. Trying again in ${delay} ms...`);
                 } else if (!this.waiting) {
-                    this.waiting = true;
+                    this.setWaiting(true);
                     console.warn(`${this.name} still can't join its Minecraft server. It goes on trying, first after ${SERVER_WAIT_MS / 1000} seconds and in the end every ${MAX_SERVER_WAIT_MS / 60_000} minutes, until the server is back or the bot is stopped.`);
                 }
             } else {
@@ -256,7 +257,14 @@ export class AgentProcess {
     /** The agent is in the game: a wait for its server is over. */
     joined() {
         this.serverAttempts = 0;
-        this.waiting = false;
+        this.setWaiting(false);
+    }
+
+    /** Whether the server is being waited for, which the page shows. */
+    setWaiting(waiting) {
+        if (this.waiting === waiting) return;
+        this.waiting = waiting;
+        this.tellStatus();
     }
 
     clearRestartTimer() {
@@ -269,7 +277,7 @@ export class AgentProcess {
     stop() {
         this.restartRequested = false;
         this.pending_start = null; // a start still waiting on its server is called off (see mindcraft.startAgent)
-        this.waiting = false;
+        this.setWaiting(false);
         this.clearRestartTimer();
         if (!this.running) {
             this.stopping = true;
@@ -301,7 +309,7 @@ export class AgentProcess {
             this.clearRestartTimer();
             this.stopping = true;
             this.running = false;
-            this.waiting = false;
+            this.setWaiting(false);
             return;
         }
         await new Promise((resolve, reject) => {

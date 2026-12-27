@@ -42,6 +42,13 @@ test('status says what each bot is doing', async t => {
     assert.deepEqual(rows, ['Andy      acting: collectBlocks  (localhost:1234, 26.4)', 'Beatrice  stopped  (localhost:1234, 26.4)']);
 });
 
+test('status says that a bot waits for its server', async t => {
+    const server = await pageServer(t, { agent_control: { getAgentProcess: name => ({ waiting: name === 'Andy' }) } });
+    for (const name of ['Andy', 'Bea']) await leave(server, await server.bot(name, { port: 1234, minecraft_version: '26.4' }));
+    assert.deepEqual((await run(t, server.url, 'status')).rows,
+        ['Andy  waiting for its server  (localhost:1234, 26.4)', 'Bea   stopped  (localhost:1234, 26.4)']);
+});
+
 test('start and stop go to the MindServer, by the bot\'s name in any case, and a refusal is said', async t => {
     const asked = [];
     const server = await pageServer(t, { agent_control: { getAgentProcess() {}, stopAgent: name => asked.push(['stop', name]),

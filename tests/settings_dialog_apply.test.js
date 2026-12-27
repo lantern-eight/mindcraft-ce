@@ -172,3 +172,20 @@ test('an agent with a choice turned off shows it as the empty one, and Apply has
     assert.deepEqual(page.changedSettings(), []);
     assert.equal(page.settingValue({}, 'agent_mode'), 'companion', 'one that was never given is at its default');
 });
+
+test('a card says that the bot waits for its server, and its buttons end the wait or try at once', () => {
+    const any = new Proxy({}, { get: (_, key) => `<${String(key)}>` });
+    const scope = { esc: String, ICON: any, inventoryOpen: {}, minimized: {}, fullView: {}, commandsOpen: {}, historyOpen: {}, lastMessage: {}, readableCommands: false,
+        botLink: String, toggleIcon: String, panelSections: () => '', messagePlaceholder: () => '', agentEl: () => button };
+    const button = element();
+    const { cardHTML, drawRestart } = pageFunctions(html, ['cardHTML', 'drawRestart'], scope);
+    const waits = { name: 'andy', in_game: false, socket_connected: false, waiting: true };
+    const card = cardHTML(waits);
+    assert.match(card, /<span class="dot wait" title="Its Minecraft server is away\./);
+    assert.match(card, /data-part="action">waiting for its server</);
+    assert.match(card, /title="Stop waiting"[^>]*disconnectAgent/);
+    assert.match(card, /title="Try its server now" aria-label="Restart"\s+onclick/);
+    assert.match(cardHTML({ ...waits, waiting: false }), /data-part="action">offline</);
+    drawRestart(waits);
+    assert.equal(button.title, 'Try its server now');
+});

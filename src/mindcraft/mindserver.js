@@ -1579,7 +1579,8 @@ export function createMindServer(host_public = false, port = 8080, options = {})
     return server;
 }
 
-function agentsStatusUpdate(socket) {
+/** Tells every open page and every agent how the agents stand, or one socket alone. */
+export function agentsStatusUpdate(socket) {
     if (!io) return;
     const agents = [];
     for (const agentName in agent_connections) {
@@ -1591,6 +1592,8 @@ function agentsStatusUpdate(socket) {
             viewer_available: conn.viewer_available,
             viewer_error: conn.viewer_error,
             socket_connected: !!conn.socket,
+            // its server is away, and it is tried again now and then
+            waiting: !conn.in_game && !!agent_control.getAgentProcess(agentName)?.waiting,
             view_on: conn.view_on,
             // what the page draws a card with, so it keeps no copy of the agent's settings that can go stale
             host: conn.playing.host,
