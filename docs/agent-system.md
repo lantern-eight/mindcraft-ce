@@ -56,7 +56,9 @@ mining progress without waiting for another model response. Both cadence
 settings apply **only** to `periodic`. `none` suppresses routine tool chatter.
 Answers, questions, important blockers and completion remain visible. Recoverable
 failures do not announce every retry; repeated failures are explained once in
-plain language. Internal action output stays in logs/history. Periodic narration
+plain language, to a person who asked a bot without a Brain. With one, the Brain reads
+what failed and says what the player should hear. Another bot is never told, nor is the
+chat when nobody asked. Internal action output stays in logs/history. Periodic narration
 prefers useful accompanying model text and otherwise describes the action in
 ordinary language, without tool names, mode names, coordinates or pathfinding logs.
 Cancellation removes timers and pending narration. RP/decision filters cannot
@@ -133,7 +135,8 @@ A change is something new in the bag, a block broken, or ground the bot had not 
 a step or two is no change: only ground gained by a walk or a dig, something new in the bag, or another action done
 in between starts its count again. So a walk that gets a little further each time goes on, and a craft that can't be
 made is tried three times wherever the bot stands. The Brain is told the last failure in the tool's own words
-(`blocker`); the player hears it in plain ones.
+(`blocker`), and that nobody has told the player yet: what they hear of it is the Brain's to say. A single agent asks
+the player for another way to go about it.
 
 ### What a stop ends
 

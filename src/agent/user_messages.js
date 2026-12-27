@@ -75,6 +75,9 @@ export const OUT_OF_IDEAS = {
     unplanned: "I couldn't work out how to do that. Is there a different way I should do it?",
 };
 
+/** Whether words are one of those lines and nothing a model wrote. */
+export const isOutOfIdeas = words => Object.values(OUT_OF_IDEAS).includes(words);
+
 export function responseProblem(error) {
     return String(error?.code || '').startsWith('budget_') ? problemMessage(error)
         : "I'm having trouble working out the next step. Please try again shortly.";

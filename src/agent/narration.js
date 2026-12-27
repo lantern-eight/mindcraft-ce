@@ -1,4 +1,5 @@
 import settings from './settings.js';
+import { isPerson, originOf } from './turn/origin.js';
 import { actionMessage, playerNarration, problemMessage } from './user_messages.js';
 
 export function narrationConfig(profile = {}) {
@@ -64,7 +65,10 @@ export class ToolNarrator {
             const important=result.status==='blocked'||attempts>=2;
             const last=this.reportedProblems.get(key);
             if((important||(this.mode==='periodic'&&this.due()))&&(last===undefined||this.now()-last>=60000)) {
-                await this.send(problemMessage(result,call));this.reportedProblems.set(key,this.now());
+                // The model that runs the job reads why, and with a Brain so does that, which says what a player should hear.
+                // Another bot can do nothing with it, and would answer.
+                const words=!isPerson(originOf(this.agent,this.source))?'':this.agent.prompter?.use_brain?playerNarration(result.user_message):problemMessage(result,call);
+                await this.send(words);this.reportedProblems.set(key,this.now());
             }
             this.pendingText='';
             return;

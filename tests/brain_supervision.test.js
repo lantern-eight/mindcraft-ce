@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {OUT_OF_IDEAS} from '../src/agent/user_messages.js';
 import {EventEmitter} from 'node:events';
 import {mkdtempSync,readFileSync,rmSync,readdirSync} from 'node:fs';
 import path from 'node:path';
@@ -417,4 +418,22 @@ test('a note with none of the Brain\'s calls open goes at the end, where it happ
     await system.recordWorldEvent('You died after it');
     assert.equal(system.brain.message_history.at(-1).content,'You died after it');
     assert.deepEqual(unansweredCalls(await anthropicMessages(system.brain.message_history)),[]);
+});
+
+test('a job that ran out of ideas says so to the Brain and not in chat, and the Brain knows nobody was told',async t=>{
+    for(const source of ['Player','system']) {
+        const {system,said}=setup(t);const woken=[];
+        system.ready=true;system.wake=(...args)=>{woken.push(args);};
+        system.task.performTask=()=>Promise.resolve({work_done:false,blocked:true,chat_response:OUT_OF_IDEAS.no_progress,blocker:'digDown: lava'});
+        await system.startDirective({objective:'Dig down'},source);await system.activeTask;
+        assert.deepEqual(said,[],source);
+        assert.match(woken[0][1],/Task blocked:.*digDown: lava/);
+        assert.equal(/Nobody has told Player/.test(woken[0][1]),source==='Player');
+    }
+});
+test('what a job says of its trouble in its own words is still told',async t=>{
+    const {system,said}=setup(t);
+    system.task.performTask=()=>Promise.resolve({work_done:false,blocked:true,chat_response:'The bridge is out, so I am going round.'});
+    await system.startDirective({objective:'Go east'},'Player');await system.activeTask;
+    assert.deepEqual(said.map(line=>line[1]),['The bridge is out, so I am going round.']);
 });
