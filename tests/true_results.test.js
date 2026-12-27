@@ -7,6 +7,7 @@ import { EventEmitter } from 'node:events';
 import Vec3 from 'vec3';
 import { ateLately, pickedUpLately, toldOfPickups, watchLately } from '../src/agent/library/lately.js';
 import { asToolResult } from '../src/agent/tool_result.js';
+import { startBotWatches } from '../src/utils/bot_watches.js';
 import { consume } from '../src/agent/library/skills.js';
 import SearchSkills from '../src/agent/commands/tools/searchSkills.js';
 
@@ -84,4 +85,11 @@ test('text is judged by its first line, and skill docs are never a failure', asy
     assert.equal(asToolResult(await new SearchSkills().execute(agent, 'failed digs')).status, 'ok');
     agent.prompter.skill_libary.getRelevantSkillDocs = () => Promise.reject(new Error('no library'));
     assert.equal(asToolResult(await new SearchSkills().execute(agent, 'x')).status, 'failed');
+});
+
+test('a bot of either edition is watched from the start', () => {
+    const bot = Object.assign(new EventEmitter(), { username: 'andy', food: 10, _client: new EventEmitter(), entities: {} });
+    startBotWatches(bot);
+    bot.emit('playerCollect', { username: 'andy' }, { id: 7, name: 'item' });
+    assert.deepEqual(pickedUpLately(bot, 5000), [7]);
 });
