@@ -173,8 +173,10 @@ const HERD_ANIMALS = new Set(['cow', 'mooshroom', 'sheep', 'pig', 'chicken', 'ho
     'goat', 'rabbit', 'camel', 'villager', 'wandering_trader', 'wolf', 'cat', 'fox', 'bee', 'turtle', 'panda', 'axolotl',
     'frog', 'sniffer', 'armadillo', 'strider', 'iron_golem', 'snow_golem', 'allay', 'parrot', 'ocelot', 'polar_bear']);
 
+/** What a mob is remembered as. Bedrock's villager is `villager_v2`; `villager` is what a player calls it. */
+export const herdName = name => (name === 'villager_v2' ? 'villager' : name);
 /** Is this mob one worth remembering the whereabouts of (farm animals, villagers, pets), as opposed to a monster? */
-export const isHerdAnimal = name => HERD_ANIMALS.has(name);
+export const isHerdAnimal = name => HERD_ANIMALS.has(herdName(name));
 
 const CLIMBABLE = new Set(['ladder', 'vine', 'scaffolding', 'twisting_vines', 'twisting_vines_plant', 'weeping_vines',
     'weeping_vines_plant', 'cave_vines', 'cave_vines_plant']);

@@ -25,7 +25,7 @@ import { scanSection, sectionsInRange } from '../perception/block_scan.js';
 import { editionOf } from '../edition/index.js';
 import { propsOfState } from './block_state.js';
 import { AIR, OTHER_NAME, cubeKey } from './cells.js';
-import { isCrop, isHerdAnimal, isRipe, isShelf, kindOf, moveKindOf, partnerOffset, startsPlace } from './kinds.js';
+import { isCrop, herdName, isHerdAnimal, isRipe, isShelf, kindOf, moveKindOf, partnerOffset, startsPlace } from './kinds.js';
 import { createNoticing, herdsIn, nearKey } from './noticing.js';
 import { checkTold } from './told.js';
 
@@ -339,7 +339,7 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
         if (pass.fresh.size) earlierLooks.push({ fresh: pass.fresh, feet: pass.feet, ended: now() });
         const animals = [];
         for (const entity of perception.entities()) {
-            if (isHerdAnimal(entity.name) && entity.position) animals.push(entity);
+            if (isHerdAnimal(entity.name) && entity.position) animals.push({ name: herdName(entity.name), position: entity.position });
         }
         const herds = herdsIn(animals);
         const how = { from: pass.crumb, day: bot.time?.day ?? null };

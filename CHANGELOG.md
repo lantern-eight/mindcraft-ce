@@ -82,6 +82,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   missing for it: "You are missing: 2 birch_planks."
 - **A crafting plan goes by what is in the bag.** `!getCraftingPlan` planned a chest from oak with eight birch planks in the
   bag, a torch from coal with charcoal in it, and a furnace from cobblestone with deepslate in it.
+- **On Bedrock the bot remembers where villagers live.** It noted farm animals and pets there, but no villager, which that
+  edition gives another name.
 
 ## [3.11.0] - 2026-12-26
 
