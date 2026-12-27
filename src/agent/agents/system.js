@@ -273,8 +273,10 @@ export class AgentSystem {
         }
         if(call.name==='injectNote') {
             if(typeof a.note!=='string') throw new Error('injectNote requires a note');
-            if(!this.activeTask&&this.lastDirective?.outcome!=='stopped'&&this.lastDirective)
+            // A job that has ended reads no more, also while what follows from its end is still being seen to.
+            if(!this.currentDirective&&this.lastDirective?.outcome!=='stopped'&&this.lastDirective)
                 return await this.startDirective({...this.lastDirective,objective:this.lastDirective.objective,briefing:a.note},source,interrupted);
+            if(!this.currentDirective) return 'No job is under way, so nobody read the note. Give the job with directTask if there is one to do.';
             this.queue.enqueue({source,message:a.note,type:'context'});return 'Context queued without replacing work.';
         }
         if(call.name==='directTask') return await this.startDirective(a,source,interrupted);
@@ -375,6 +377,8 @@ export class AgentSystem {
                 if(generation!==this.generation||this.task.cancelJob||this.currentDirective?.id!==directive.id) return;
                 this.resumed=this.agent.actions?.resume_func??null;
                 this.lastDirective={...directive,outcome:result.work_done?'done':result.blocked?'blocked':'paused',result,goesOn:this.resumed?result.goesOn??directive.goesOn??null:null};
+                // What the job had not read when it ended is the Brain's again: it was for this job, and the next doesn't get it.
+                const unread=this.queue.drain().map(({message})=>message);
                 this.setDirective(null);this.brain.recordTaskOutcome(result);
                 if(this.agent.decisions?.enabled&&result.work_done) {
                     const goals=this.brain.goals.active().filter(g=>!g.target);
@@ -388,12 +392,12 @@ export class AgentSystem {
                 // Fixed steps that went well are what the Brain wanted, and leave it nothing to decide. A job they cut
                 // short waits on while what they began goes on.
                 const waits=directive.cut&&!this.lastDirective.goesOn;
-                if(directive.steps&&result.work_done&&!waits) return;
+                if(directive.steps&&result.work_done&&!waits&&!unread.length) return;
                 if(result.work_done) this.failedJobs.done(directive);
                 // Which model had a job says nothing of steps that no model had a part in.
                 const hint=result.work_done||directive.steps?'':this.failedJobs.note(directive);
                 const tools=directive.steps?'':`\nRecent tools: ${JSON.stringify(this.task.lastResults)}`;
-                if(this.ready) this.wake(source,`Task ${this.lastDirective.outcome}: ${JSON.stringify(result)}${tools}${waits?`\n${cutWords(directive.cut)}`:''}${hint}${unsaid&&this.fromPerson(source)?`\nNobody has told ${source} how this went.`:''}`);
+                if(this.ready) this.wake(source,`Task ${this.lastDirective.outcome}: ${JSON.stringify(result)}${tools}${waits?`\n${cutWords(directive.cut)}`:''}${hint}${unread.length?`\nIt ended before it read this from you: ${unread.join('\n')}`:''}${unsaid&&this.fromPerson(source)?`\nNobody has told ${source} how this went.`:''}`);
             }).catch(async error=>{
                 if(generation!==this.generation||this.task.cancelJob) return;
                 console.warn('Task failed:',error.stack||error);
@@ -408,7 +412,7 @@ export class AgentSystem {
                 await this.reportProblem(source,error);
                 if(this.ready) this.wake(source,`Task error: ${error.message}${this.failedJobs.note(directive)}`);
             }).finally(async()=>{
-                if(this.activeTask===active) this.activeTask=null;
+                if(this.activeTask===active) {this.activeTask=null;this.queue.clear();}
                 await this.agent.history?.save();
             })
             // Only a task that replaces this one waits for its end, so what fails there (the save, the reply) is logged.

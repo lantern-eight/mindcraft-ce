@@ -73,6 +73,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   night into the pocket it had opened that morning, and stayed there with ten dirt in its bag, was killed from behind. An
   open side now counts at nightfall, `!shelter` fills such a pocket rather than dig a new one, and `!stay` at night closes it
   first, or says which way it is open ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#shelter)).
+- **A note meant for one job no longer reaches the next.** One that the Brain sent as a job was ending stayed in the queue, and
+  the next job took it for its own. Now it goes back to the Brain with the job's result, and with no job under way the Brain is
+  told that nobody read it.
 
 ## [3.11.0] - 2026-12-26
 

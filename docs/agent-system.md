@@ -86,6 +86,9 @@ handoff or reply. Task executes tools and returns with `taskDone`/`taskBlocked`.
 Directives carry IDs, objectives, briefings, constraints, source players, tool
 grants and model IDs. `requestTools` only expands grants within normal permissions.
 
+A note (`injectNote`) is for the job it was given to. When that ends before reading it, the Brain gets the note back with the
+job's result, and the next job never sees it.
+
 Similar corrections become context for healthy work. Explicit replacement
 cancels the old action/request before starting another. Plain `stop` (optionally
 addressed to the bot by name) cancels without inference. Stale model replies and
