@@ -72,6 +72,7 @@ try {
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const { ask, runTogether } = await import('../../src/agent/framework/index.js');
     const { MODULES } = await import('../../src/agent/modules.js');
+    const { SAFE_PLACE } = await import('../../src/agent/nights/points.js');
     const { AFTER_DEATH } = await import('../../src/agent/agents/points.js');
     const skills = await import('../../src/agent/library/skills.js');
 
@@ -433,6 +434,23 @@ try {
         assert.match(String(said), /shut yourself in.*You hid for 1 min/s);
         await until(() => bot.entity.position.y >= G - 0.1, 5000, () => 'it did not climb out');
         return { seconds: Math.round((Date.now() - started) / 1000), said: String(said).trim().split('\n').slice(-3) };
+    });
+
+    await step('with no model to decide, by day: it shuts itself in and stays, whatever lies outside, until it may come out', async () => {
+        await nightOn({ x: nextField(), time: 'noon' });
+        const place = ask(agent, SAFE_PLACE);
+        assert.equal(place.needed(), true);
+        assert.equal(place.safe(), false, 'out in the open');
+        place.go();
+        await until(() => holds(), 60000, () => `it did not shut itself in: ${bot.output}`);
+        const inside = spot();
+        for (let i = 0; i < 45; i++) {
+            assert.equal(place.safe(), true, `it came out by itself after ${i} seconds, to ${spot()}`);
+            await delay(1000);
+        }
+        place.over();
+        await until(() => bot.entity.position.y >= G - 0.1 && !holds(), 40000, () => 'it did not come out again');
+        return { inside, out: spot() };
     });
 
     await step('shelter by day with nothing about, badly hurt: it goes in, and comes out better', async () => {

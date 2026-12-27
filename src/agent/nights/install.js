@@ -13,7 +13,7 @@
 import { defineModule, runAlone } from '../framework/index.js';
 import { SITUATION } from '../../models/points.js';
 import { assertActionOwner } from '../action_context.js';
-import { holdActions } from '../action_hold.js';
+import { holdActions, holdKind } from '../action_hold.js';
 import { GOTO } from '../body/points.js';
 import { isCompanion, isHelper } from '../character/mode.js';
 import { COMMANDS } from '../commands/points.js';
@@ -36,7 +36,7 @@ import { nightCommands } from './commands.js';
 import { createDusk, duskNews } from './dusk.js';
 import { lookInto } from './hands.js';
 import { createOutside } from './outside.js';
-import { SHUT_IN } from './points.js';
+import { SAFE_PLACE, SHUT_IN } from './points.js';
 import { cellOf, createShelter } from './shelter.js';
 
 export const MODE_NAME = 'nights';
@@ -47,6 +47,7 @@ const BED_WORD_MS = 60_000; // how long the word that it has no bed stands, once
 const SETTLED_MS = 1000;    // after a respawn, before anything is done about it
 const CLOSING_MS = 7000;    // the longest a shelter being closed holds off the fight
 const LONG_STAY_S = 30;    // a stay shorter than this is a wait for something, and no place to spend the night
+const KEPT_IN_MS = 60_000;  // how long lesser reflexes are kept from leaving a safe place, each time it is said
 const HURT = 10, DIRE = 7;  // health
 const NEAR = 8, ABOUT = 16; // blocks to a hostile: close, and about
 
@@ -197,6 +198,39 @@ function setup(ctx) {
         return await takeShelter();
     }
 
+    // ---- With no model to decide ----
+
+    let stays = false; // it is to stay where it is safe, or to get there
+    let keptIn = null; // the hold on what would lead it out meanwhile
+    const isSafe = () => Boolean(bot.isSleeping || shelter.holds || skills.isSheltered(bot) || closedRoom(bot));
+    /** Home when that is near, then a bed at night, or else a shelter it stays shut in. */
+    async function getSafe() {
+        const place = savedPlacesOf(agent)?.recallPlace?.('home'), home = Array.isArray(place) ? { x: place[0], y: place[1], z: place[2] } : null;
+        if (home && blocksTo(home) > 3 && blocksTo(home) <= BED_FAR && !hostiles(NEAR).length) {
+            try { await skills.goToPosition(bot, home.x, home.y, home.z, 2); } catch (error) { if (bot.interrupt_code) throw error; }
+        }
+        if (isNight(bot) && (carriedBed(bot) || bedNear(bot, BED_NEAR)) && !hostiles(NEAR).length) {
+            try { if (await sleep()) return; } catch (error) { if (bot.interrupt_code) throw error; }
+        }
+        if (!isSafe()) await shelter.make();
+    }
+    ctx.provide(SAFE_PLACE, {
+        needed: () => plays() && mode.on,
+        safe() {
+            if (!isSafe()) return false;
+            stays = true;
+            // What it picks up, hunts or lights would lead it out. A player's word still does, and what kills in there.
+            if ([null, 'kept in'].includes(holdKind(agent))) {
+                const whole = bot.health;
+                keptIn = holdActions(agent, { lets: label => URGENT.has(label) || label.startsWith('action:') || label === `mode:${MODE_NAME}` || bot.health < whole,
+                    reason: 'the bot waits in a safe place', maxMs: KEPT_IN_MS, kind: 'kept in' });
+            }
+            return true;
+        },
+        go() { stays = true; if (!mode.active) void run(getSafe); },
+        over() { stays = false; keptIn?.release(); keptIn = null; },
+    });
+
     // ---- How the bot stands ----
 
     const blocksTo = p => Math.hypot(p.x - bot.entity.position.x, p.y - bot.entity.position.y, p.z - bot.entity.position.z);
@@ -259,7 +293,7 @@ function setup(ctx) {
             const morning = timeOfDay(bot) !== null && timeOfDay(bot) < EVENING;
             if (morning && agent.isIdle?.()) {
                 // Left shut in, or with its bed still standing, by something that has ended since.
-                if (shelter.holds && !outside.near()) return void run(() => shelter.leave());
+                if (shelter.holds && !stays && !outside.near()) return void run(() => shelter.leave());
                 if (standing && blocksTo(standing) <= ABOUT) return void run(() => pickUp(bot, standing, bedOptions));
             }
             // At something for the night already.

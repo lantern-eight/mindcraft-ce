@@ -305,8 +305,17 @@ Prefer token limits when reliable cost data is unavailable.
 once it can go on it says that: a line each, in open chat. Someone who was not there to hear that it is paused is told
 when they speak to it. A job the limit cut short is `paused`, not failed. After a limit was reached, work nobody is
 asking for (a goal, that job) starts again only when less than 80% of it is used, since tokens leave the hour a request
-at a time; what a player asks goes out as soon as the limit allows it. The meter's snapshot, which the MindServer hands
-out, has `limits` (each with `limit`, `used` and `share`), `state` (`ok`, `paused` or `unmeasured`) and `resumes_at`.
+at a time; what a player asks goes out as soon as the limit allows it.
+
+**Shortly before a limit is reached the bot gets somewhere safe** (`src/agent/budget/last_of_it.js`). When about five minutes
+of it are left, by how fast it went lately, and never less than 1% of it or more than 10%, no job goes on. The bot goes home if
+that is within 48 blocks, sleeps if it is night and it has a bed, or shuts itself in, by day too, and stays there until the
+limit lifts, a walk is asked for by command, or something gets in. The rest of the limit answers people. That takes no
+model, but the [nights](nights-and-deaths.md) module (`nights`, on by default) and its mode. In peaceful and in creative
+nothing is kept back. A limit you set anew while the bot waits like this is used to its end. A single agent (no Brain) can
+be in the middle of a job then, and gets safe when that is over or the limit is reached.
+
+The meter's snapshot, which the MindServer hands out, has `limits` (each with `limit`, `used` and `share`), `state` (`ok`, `paused` or `unmeasured`) and `resumes_at`.
 
 Replies without token counts pause further requests the same way when a token cap is enabled.
 Unknown daily costs remain flagged across restarts; restarting does not turn
