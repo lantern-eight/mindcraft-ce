@@ -25,6 +25,7 @@ import { editionOf } from '../edition/index.js';
 import { isNoGround, javaNameOfBlock } from './no_ground.js';
 import { collectBlocks, blockTypes, timedDig } from './mining.js';
 import { opening } from './windows.js';
+import { bedsToTry } from './bed_choice.js';
 import { toolResult } from '../tool_result.js';
 import { assertActionOwner, actionContext, onActionCleanup, keepMovements, cancellable, withoutAction } from '../action_context.js';
 import { holdHand } from '../hand.js';
@@ -5538,22 +5539,26 @@ export async function goToBed(bot) {
         const foot = state.part === 'foot' || ('head_piece_bit' in state && !state.head_piece_bit);
         return !foot && state.occupied !== true && !state.occupied_bit;
     };
-    const [found] = world.getNearestBlocksWhere(bot, freeBed, 32, 1);
-    if (!found) {
+    // Fork hook (docs/core-hooks.md, 215): which bed to try first, and which after that. The nearest alone by itself.
+    const beds = bedsToTry(bot, count => world.getNearestBlocksWhere(bot, freeBed, 32, count));
+    if (!beds.length) {
         log(bot, `Could not find a bed to sleep in.`);
         return false;
     }
-    const loc = found.position;
-    if (!await goToPosition(bot, loc.x, loc.y, loc.z)) {
-        log(bot, `Could not reach the bed.`);
-        return false;
-    }
-    assertActionOwner(bot);
-    const bed = queryBlock(bot, loc);
-    if (!freeBed(bed)) {
+    let bed = null;
+    for (const { position: loc } of beds) {
+        if (!await goToPosition(bot, loc.x, loc.y, loc.z)) {
+            log(bot, `Could not reach the bed.`);
+            if (bot.interrupt_code) return false;
+            continue;
+        }
+        assertActionOwner(bot);
+        bed = queryBlock(bot, loc);
+        if (freeBed(bed)) break;
         log(bot, `The bed is no longer available.`);
-        return false;
+        bed = null;
     }
+    if (!bed) return false;
     // The night can last until morning on a server where not enough players sleep. When the action is
     // stopped, the bot gets out of bed at once, so the next action doesn't start with it lying down. A stop
     // can come before the server says the bot is asleep, and that answer can arrive once a newer action has

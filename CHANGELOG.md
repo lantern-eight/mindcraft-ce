@@ -24,6 +24,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
+- **`!goToBed` goes to the bot's own bed first.** It lay down in the nearest one, which could be yours with its own three
+  steps further. Now it takes the bed it comes back at after a death, then one it set up itself, then the nearest other. Beds
+  near a villager or a village bell come last. When it can't get to a bed, or somebody is in it by then, it tries the
+  next ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#which-bed)).
 - **What a bot keeps on it when it puts things away** is 32 torches instead of 64, 32 blocks to build with (dirt first,
   then cobblestone), and one chest for on the way. Spare armor goes into the chest too, unless it is better than what
   the bot wears ([docs/chest-sorting.md](docs/chest-sorting.md#putting-away-and-fetching)).

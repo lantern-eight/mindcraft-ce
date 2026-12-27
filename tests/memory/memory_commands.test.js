@@ -28,7 +28,7 @@ import { answerPage } from '../../src/agent/page/points.js';
 
 // The handle's public keys: its parts, and the questions code outside memory asks (docs/world-memory.md).
 const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'withNotes', 'save',
-    'isOpen', 'dir', 'blockAt', 'seenOpen', 'tagOf', 'ownerOf', 'belongsToSomeone', 'nearestBlocks', 'lookedAt', 'hasCells', 'eachCell',
+    'isOpen', 'dir', 'blockAt', 'seenOpen', 'tagOf', 'ownerOf', 'belongsToSomeone', 'nearestBlocks', 'lookedAt', 'hasCells', 'herdsNear', 'eachCell',
     'contentsAt', 'thingsWithin', 'findItem', 'placeAt', 'placeNamed', 'placesNear', 'fieldsNear', 'viewTakenIn'];
 
 const SCOPE = 'local:55916/w1/overworld';
