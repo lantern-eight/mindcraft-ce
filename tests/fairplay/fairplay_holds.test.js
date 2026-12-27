@@ -74,7 +74,6 @@ test('a jump that waits for the turn on open ground holds no key: the sneak is f
     assert.ok(bot.entity.position.x > 6.3, `and it slid as a body does (x ${bot.entity.position.x.toFixed(2)})`);
 });
 
-
 test('keys let go between ticks: the very next move already holds sneak', async () => {
     const { bot, move, tick, pressed } = landedBot({ floor: LIP, ...LANDED });
     bot.setControlState('forward', true);
@@ -460,17 +459,6 @@ test('beside a wall the rim is held all the same: the wall is no footing', async
         await move();
     }
     stays(bot, 'forty ticks on');
-});
-
-test('a bot at rest with a hair of its body on the rim of a deadly drop steps back in, whichever way it faces', async () => {
-    for (const yaw of [0, 0.8, -Math.PI / 2, 2, Math.PI]) {
-        const { bot, tick, move, pressed } = landedBot({ floor: LIP, x: 6.295, speed: 0 });
-        bot.entity.yaw = yaw;
-        for (let i = 0; i < 20; i++) { tick(); await move(); }
-        stays(bot, `facing ${yaw}`);
-        assert.ok(bot.entity.position.x < 6.285 && bot.entity.position.x > 5.9, `a little way in, and no farther: x ${bot.entity.position.x}`);
-        assert.equal(pressed(), '');
-    }
 });
 
 test('a jump under a low roof is cut short, and not made over a deadly gap it would clear in the open', async () => {

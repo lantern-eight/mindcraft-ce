@@ -59,7 +59,6 @@ const SAFE_FALL = 3;
 const BAD_FALL = 5;     // health a walk may never lose to one fall
 const FALL_LOOK = 24;   // blocks down that a fall is followed. From farther it kills
 const AHEAD = 2;        // ticks: how far ahead of a walking body its footing is weighed
-const HAIR = 0.015;     // of the body, that is too little of it on a rim to rest there: the next nudge takes it off
 const STEP_TICKS = 24;  // and how long a step down is followed: past the time it takes to fall three blocks
 const GROUND_PUSH = 0.13; // of a block a tick, that the keys add to a body on the ground at a sprint
 const AIR_PUSH = 0.026; // of a block a tick, that a held key adds to a body in the air at a sprint
@@ -91,7 +90,6 @@ export function createHolds(ctx, { press, asked, wait }) {
     let atEdge = false;       // held to stay on the block the bot slides on
     let sneaked = false;      // and whether it was, for the last move made
     let placing = false;      // a placement is under way: the edge's hold lasts until its click is out
-    let clicks = 0;           // clicks that wait for the bot to stand
     let stopped = false;
     let slide = { x: 0, z: 0 }; // the speed the bot is sliding with, a tick
 
@@ -289,9 +287,7 @@ export function createHolds(ctx, { press, asked, wait }) {
     // a placement begun at an edge keeps the key down until it is out, as a caller that finds the bot sneaking
     // presses no sneak of its own.
     const standing = async () => {
-        clicks++;
         for (let ticks = 0; ticks < WAIT_TICKS && atEdge && !asked() && !stopped; ticks++) await wait(TICK_MS);
-        clicks--;
     };
     // With nothing to wait for the click goes on at once, as these pipelines answer at the call.
     const standFirst = (click, ...args) => (atEdge && !asked() && !stopped ? standing().then(() => click(...args)) : click(...args));
@@ -343,21 +339,6 @@ export function createHolds(ctx, { press, asked, wait }) {
             const push = keyPush(), { x, y, z } = entity.position;
             return Boolean(push.x || push.z) && overHardFall(entity.position, push)
                 && under(x + push.x, z + push.z).some(([cx, cz]) => isWall(cx, y, cz));
-        },
-        /**
-         * The keys that take a bot back in that has come to rest with a hair of its body on the rim of a deadly drop, or null: a
-         * push, or a server that has it a little farther out, would take it off. Not one that is to stand there, to place a block.
-         */
-        stepsIn() {
-            const entity = bot.entity;
-            if (stopped || placing || clicks || asked() || !entity?.onGround || entity.isInWater || typeof bot.blockAt !== 'function' || flies()) return null;
-            if (MOVE_KEYS.some(held) || Math.hypot(slide.x, slide.z) >= STANDING) return null;
-            const { x, y, z } = entity.position, open = half => under(x, z, half).every(([cx, cz]) => isWall(cx, y, cz) || fallsHard(cx, cz, y));
-            if (!open(HALF_WIDTH - HAIR) || open(HALF_WIDTH)) return null;
-            const [cx, cz] = under(x, z).find(([cx, cz]) => !isWall(cx, y, cz) && !fallsHard(cx, cz, y));
-            const toX = Math.max(cx, Math.min(cx + 1, x)) - x, toZ = Math.max(cz, Math.min(cz + 1, z)) - z, length = Math.hypot(toX, toZ) || 1;
-            const toward = keys => { const way = keysPoint(key => keys.includes(key)); return (way.x * toX + way.z * toZ) / length; };
-            return STEERS.map(keys => keys.filter(key => key !== 'sprint')).reduce((best, keys) => (toward(keys) > toward(best) ? keys : best));
         },
         /** The keys to hold through a jump that ends in a deadly fall with the ones held now, or null where it doesn't or none help. */
         saves() {

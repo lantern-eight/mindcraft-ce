@@ -211,10 +211,10 @@ export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => s
         jumpWaits = jumps;
     };
     // Keys that would kill the bot are not pressed, and in a jump that would end in a deadly fall they are those that end it on
-    // something, until the next tick asks again. At rest on the very rim of one, it steps back in.
+    // something, until the next tick asks again.
     const keepAlive = () => {
         if (stopped || !canPress()) return;
-        const refused = holds.refuses(), keys = refused ? [] : holds.saves() ?? (STEERED.some(control => asked[control]) ? null : holds.stepsIn());
+        const refused = holds.refuses(), keys = refused ? [] : holds.saves();
         if (!keys) return;
         steering = true;
         for (const control of ['forward', 'back', 'left', 'right', 'sprint']) press(control, keys.includes(control));
