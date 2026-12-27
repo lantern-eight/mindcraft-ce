@@ -946,8 +946,14 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     let lastHealth = bot.health ?? null;
     // Health lost on the way, from every drop the server reports: falls, drowning, and at night the mobs.
     let damageTaken = 0, healthBefore = bot.health ?? null;
+    const hurts = []; // what each loss of health came of, as far as the place tells
     const onHealth = () => {
-        if (healthBefore !== null && bot.health < healthBefore) damageTaken += healthBefore - bot.health;
+        if (healthBefore !== null && bot.health < healthBefore) {
+            damageTaken += healthBefore - bot.health;
+            const p = bot.entity.position, name = at => bot.world?.getBlock?.(at)?.name;
+            if (hurts.length < 12) hurts.push({ lost: Math.round((healthBefore - bot.health) * 10) / 10, at: [p.x, p.y, p.z].map(v => Math.round(v * 10) / 10),
+                feet: name(p), head: name(p.offset(0, 1.62, 0)), near: Object.values(bot.entities).filter(e => e !== bot.entity && e.position?.distanceTo(p) < 12).map(e => `${e.name} ${Math.round(e.position.distanceTo(p))}`).slice(0, 6) });
+        }
         healthBefore = bot.health;
         if (bot.health > 0) lastHealth = Math.round(bot.health * 10) / 10;
     };
@@ -1102,7 +1108,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         seconds: Math.round((Date.now() - started) / 1000), attempts,
         walked: Math.round(stats.walked), climb: Math.round(stats.climb), waterSeconds: stats.waterSeconds,
         undergroundSeconds: stats.undergroundSeconds, darkSeconds: stats.darkSeconds, deathsSaid,
-        lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, damageTaken: Math.round(damageTaken * 10) / 10, dug: stats.dug, placeTries: stats.placed, placeFails, falls,
+        lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, damageTaken: Math.round(damageTaken * 10) / 10, hurts, dug: stats.dug, placeTries: stats.placed, placeFails, falls,
         modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), firstTexts, stalls, dithers, retreats, track,
         toolsBefore, toolsAfter: toolsHeld(bot), toolsLost, digAborts: stats.digAborts ?? 0, wear, trailAtStart, follows, followsIdle,
         // Why stretching ended in this trip, each time: the walk is planned to the goal itself after it.
