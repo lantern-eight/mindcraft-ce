@@ -91,7 +91,8 @@ export class AgentProcess {
         this.startWatchdog = startAgentWatchdog;
         this.logoutAgent = logoutAgent;
         this.tellStatus = agentsStatusUpdate;
-        // Asked before an automatic restart: a promise to wait for, or null when there is nothing to.
+        // Asked before an automatic restart, with whether the server was away: a promise to wait for, or null when
+        // there is nothing to.
         this.beforeRestart = null;
         this.restartRequested = false;
         // undefined means no restart message was set: a restart uses the default wording. null/'' means an
@@ -206,7 +207,7 @@ export class AgentProcess {
                 const superseded = () => this.stopping || this.restartRequested || this.running;
                 if (superseded()) return;
                 // Fork hook (docs/core-hooks.md, 193): what must be found first is waited for. Not found, it is tried all the same.
-                const finding = this.beforeRestart?.();
+                const finding = this.beforeRestart?.(serverAway);
                 if (!finding) return again();
                 finding.catch(error => console.warn(`Before restarting ${this.name}: ${error.message}`))
                     .then(() => { if (!superseded()) again(); });

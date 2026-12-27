@@ -32,6 +32,7 @@ import { OPEN_CHAT } from './turn/points.js';
 import { offerMessage, sayReply, takeTurn } from './turn/message.js';
 import { ownDeath } from './agents/deaths.js';
 import { editionOf } from './edition/index.js';
+import { isBedrock } from './bedrock/connect.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
 export function skinCommand(profile) {
@@ -109,6 +110,13 @@ export class Agent {
 
         // The modules are read before the bot is made: they are set up in the same tick as it, before its plugins load.
         const modules = await listModules();
+
+        // A world that is looked for by its port (-1) and hasn't been found has no address to join it at.
+        if (!isBedrock(settings) && Number(settings.port) === -1) {
+            const msg = `No Minecraft world was found on ${settings.host}. Is it open to LAN?`;
+            log(this.name, msg);
+            return this.exit(SERVER_AWAY, msg);
+        }
 
         console.log(this.name, 'logging into minecraft...');
         this.bot = initBot(this.name);
@@ -903,6 +911,7 @@ export class Agent {
     // Takes the bot out of the world, as its edition does it. The connection ending is no news then.
     async leaveServer() {
         this._disconnectHandled = true;
+        if (!this.bot) return; // it never tried to join
         try {
             await editionOf(this.bot?.registry).leave(this.bot);
         } catch (error) { console.error(`[exit] ${this.name}: could not leave the server`, error?.message || error); }

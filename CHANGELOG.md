@@ -26,6 +26,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   ([docs/running.md](docs/running.md#when-the-server-is-away)).
 - **A restart works on a bot that isn't running.** The MindServer said the restart was done, and nothing happened. The bot
   is started now, and the answer says so if it couldn't be.
+- **A bot finds a server that comes back changed.** With `port` at -1, a world opened to LAN again has another port, and
+  with `minecraft_version` at `"auto"` a server may come back updated. The bot went on asking for the old one. It now looks
+  again before each try while the server is away, and with no LAN world open yet it waits for one instead of crashing.
 - **The page says when a bot waits for its server**, and its buttons end the wait or try at once
   ([docs/mindserver-page.md](docs/mindserver-page.md#a-bot-whose-server-is-away)).
 

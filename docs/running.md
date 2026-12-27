@@ -19,6 +19,8 @@ Mindcraft CE connects with the account the Minecraft launcher is using. Switch t
 
 A bot whose Minecraft server stops, or isn't up yet as you start Mindcraft, goes on trying to join it: five times in the first half minute, then after 30 seconds, and less and less often down to every 5 minutes, for as long as it takes. It joins by itself once the server is back, so you can restart the server, or start it after Mindcraft. Stop the bot to end the wait, or start it again to have it try at once.
 
+What the settings leave open is looked for again before each try: with `port` at -1, the port of a Java world opened to LAN, and with `minecraft_version` at `"auto"`, the version of a Java server that comes back updated.
+
 The log says once that it waits. What each try printed is in `bots/<name>/output.log`.
 
 A bot is still given up on after five tries when waiting can't help: it crashes, it is banned or not on the whitelist, or its version isn't the server's.

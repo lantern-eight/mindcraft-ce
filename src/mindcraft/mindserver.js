@@ -535,6 +535,11 @@ export function setAgentServer(agentName, settings, server) {
     agentsStatusUpdate();
 }
 
+/** Where an agent's server was when it was last looked for (setAgentServer), or null. */
+export function getAgentServer(agentName) {
+    return getAgentSettings(agentName) && agent_connections[agentName].server;
+}
+
 /** Whether an agent's settings name a server nobody has looked for yet, as after a change that waits for a restart. */
 export function serverIsUnknown(agentName) {
     return getAgentSettings(agentName) !== null && agent_connections[agentName].server === null;
