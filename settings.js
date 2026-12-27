@@ -199,6 +199,14 @@ const settings = {
     // chest_sorting on, which keeps whose each chest is; false leaves the commands out. See
     // docs/chest-sorting.md.
     "store_and_fetch": true,
+    // Storing valuables: between two jobs the bot puts diamonds and other valuables away by itself, in a chest at its home
+    // or, far from it, in one camp chest it comes back to. Before a trip from home it leaves behind what it need not carry.
+    // With a player it asks first. Needs store_and_fetch on. false leaves it to the model. See docs/storing-valuables.md.
+    "stash_valuables": true,
+    // From how many on they are put away: gems (diamonds, emeralds, netherite), metals (6 iron, or 6 gold), dusts (lapis,
+    // redstone). trip: how far from home a trip has to go, in blocks, for the bag to be emptied first. apart: how far
+    // home and every chest have to be for a new camp chest to be put down.
+    "stash_limits": { "gems": 1, "metals": 6, "dusts": 10, "trip": 48, "apart": 100 },
     // Threat reflexes: the bot backs off from a creeper about to explode, even in the middle of another
     // action, and deals with one that keeps following it. Works with fair play on or off; false leaves
     // the reflex out. See docs/threat-reflexes.md.

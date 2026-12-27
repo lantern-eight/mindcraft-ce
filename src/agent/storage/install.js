@@ -19,7 +19,8 @@ import { chestUseRefusal, ownerLabel, storageCommands } from './commands.js';
 import { isSortable, SORTABLE } from './chests.js';
 import { goodNeighborRules } from '../neighbor/rules.js';
 import { CHEST_RULE, ROOM_MAKER } from '../library/points.js';
-import { FETCHER, STORER } from './points.js';
+import { ME, SHARED } from './chest_book.js';
+import { FETCHER, OWN_CHESTS, STORER } from './points.js';
 import { CHEST_OWNERS, WORLD_MEMORY } from '../memory/points.js';
 import { fetchHere, holdersBeyondWalk, PUT_RANGE, putAwayHere, storeHere, stowCommands } from './stow_commands.js';
 import { watchMadeChests } from './made_chests.js';
@@ -154,6 +155,24 @@ function setup(ctx) {
             if (asked !== null) env.asked = asked;
             try { return await storeHere(agent.bot, items, { whose, distance }, env); }
             finally { save(agent); }
+        });
+        // On the bot's own idea: no player is behind it, whatever else the bot is answering.
+        const byItself = async work => {
+            try { return await work({ contentsOf, similar, signNear, ...deps, book: bookNow(), name: agent.name, asked: false, by: null }); }
+            finally { save(); }
+        };
+        ctx.provide(OWN_CHESTS, {
+            list: () => [ME, SHARED].flatMap(owner => bookNow().list({ owner }).map(chest => {
+                const seen = contentsOf(chest);
+                return { x: chest.x, y: chest.y, z: chest.z, name: chest.name, own: owner === ME, items: seen?.items ?? null, free: seen?.free ?? null };
+            })),
+            put: (items, distance) => byItself(env => storeHere(agent.bot, items, { distance, anywhere: true }, env)),
+            putAll: (keep, distance) => byItself(env => putAwayHere(agent.bot, 'all', 'any', distance, { ...env, keep })),
+            take: (name, count, distance) => byItself(env => fetchHere(agent.bot, name, count, { ...env, range: distance })),
+            claim(pos) {
+                bookNow().mark({ name: 'chest', ...pos }, { owner: ME, madeBy: ME });
+                save();
+            },
         });
     }
     for (const { command, action } of commands) ctx.register(COMMANDS, command, { action });

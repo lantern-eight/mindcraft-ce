@@ -171,6 +171,8 @@ pickaxe, shields, bows, crossbows, tridents, maces, elytra and totems, 64 arrows
 water bucket, bucket and bed. The armour it wears stays on. A piece in the bag that is better is kept too, and any
 other is a spare and goes. A stack in the hotbar is kept before one in the main inventory.
 
+The bot also puts things away by itself, valuables above all: see [storing valuables](storing-valuables.md).
+
 **Where each thing goes:**
 
 0. Into a chest that is [for it](#what-a-chest-is-for), one for the item itself before one for its group.

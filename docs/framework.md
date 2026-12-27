@@ -385,7 +385,7 @@ THE LIFE: the bot's own moments
 | `src/agent/addressing/points.js` | The slot `NEARNESS`: how near this bot is to someone who said something, which the MindServer asks for the other bots |
 | `src/agent/people/points.js` | The slot `PEOPLE`: the people the bot knows, and what they are to it |
 | `src/agent/diary/points.js` | The slot `DIARY`: the bot's diary of the world it is in |
-| `src/agent/storage/points.js` | Slots `STORER`, `FETCHER` |
+| `src/agent/storage/points.js` | Slots `STORER`, `FETCHER`, `OWN_CHESTS` |
 | `src/agent/budget/points.js` | The slot `BUDGET_VOICE`: who says that a usage limit was reached, asked where a refused request would be told |
 | `src/agent/death_recovery/points.js` | The slot `RESPAWN_BED`: the bed the bot comes back at when it dies, as far as it knows |
 | `src/models/points.js` | What the agent asks of models, each a pipeline: `INSTRUCTIONS` (bands `notes`, `character`), the standing instructions of a request, for each role; `SITUATION` (`memory`, `facts`), lines on how things stand, sent after the conversation for one request alone; `MODEL_CALL` (band `record`), each request a model is sent (the prompter's tool requests and every plain completion), until its answer; `MODEL_USAGE` (`count`), what the usage meter counts of each answer, inside the request it belongs to; `DECISION` (`record`), each typed decision asked of the decision service |

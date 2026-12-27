@@ -15,6 +15,7 @@ import worldMemory from './memory/index.js';
 import fairPlay from './fairplay/index.js';
 import routing from './corridor/index.js';
 import chestSorting from './storage/index.js';
+import stashValuables from './stash/index.js';
 import threatReflexes from './reflexes/index.js';
 import smelting from './smelting/index.js';
 import goodNeighbor from './neighbor/index.js';
@@ -67,6 +68,8 @@ export const MODULES = Object.freeze([
     // Routes long walks over the map, and over corridors when fair play is off.
     routing,
     chestSorting,
+    // Asks chest sorting for the bot's own chests.
+    stashValuables,
     threatReflexes,
     smelting,
     goodNeighbor,

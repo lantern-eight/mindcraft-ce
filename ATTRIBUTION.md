@@ -380,6 +380,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/scope/` (all files)
 - `src/agent/told_once/` (all files)
 - `src/agent/storage/` (all files but `keep_plan.js`, which is MIT: see above)
+- `src/agent/stash/` (all files)
 - `src/agent/edition/` (all files)
 - `src/agent/bedrock/` (all files)
 - `src/agent/reflexes/` (all files)
@@ -471,7 +472,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/brain_wakes.test.js`, `tests/usage_unfinished_requests.test.js`, `tests/vision_failed_reply.test.js`,
   `tests/a_failed_request.test.js`, `tests/too_long.test.js`, `tests/usage_of_every_request.test.js`,
   `tests/openrouter_claude_cache.test.js`, `tests/other_models.test.js`, `tests/bad_reply.test.js`, `tests/own_death.test.js`,
-  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/browser_view/*.test.js`, `tests/nights/` (all files), `tests/locator/` (all files), `tests/safety_back/` (all files), `tests/told_once/` (all files), `tests/death_recovery/` (all files), `tests/player_out_of_view.test.js`, `tests/quick_actions/` (all files), `tests/wishes/` (all files), `tests/days.test.js`, `tests/prompt_aside.test.js`, `tests/diary/` (all files), `tests/people/` (all files), `tests/addressing/` (all files), `tests/character/` (all files), `tests/situation/` (all files), `tests/brain_lookups/` (all files), `tests/goal_keeping/` (all files), `tests/owner_notes/` (all files), `tests/walk_limits_lint.test.js`,
+  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/browser_view/*.test.js`, `tests/nights/` (all files), `tests/locator/` (all files), `tests/stash/` (all files), `tests/safety_back/` (all files), `tests/told_once/` (all files), `tests/death_recovery/` (all files), `tests/player_out_of_view.test.js`, `tests/quick_actions/` (all files), `tests/wishes/` (all files), `tests/days.test.js`, `tests/prompt_aside.test.js`, `tests/diary/` (all files), `tests/people/` (all files), `tests/addressing/` (all files), `tests/character/` (all files), `tests/situation/` (all files), `tests/brain_lookups/` (all files), `tests/goal_keeping/` (all files), `tests/owner_notes/` (all files), `tests/walk_limits_lint.test.js`,
 - `tests/live/live_settings_scenarios.js`, `tests/helpers/fixture_world.js`, `tests/helpers/temp_dir.js`, `tests/helpers/first_texts.js`, `tests/helpers/fake_chest_bot.js`, `tests/helpers/local_imports.js`, `tests/helpers/server_jar_cache.js`,
   `tests/helpers/walker_bot.js`, `tests/helpers/whole_module_agent.js`, `tests/helpers/game_version.js`, `tests/helpers/game_data.js`, `tests/helpers/bedrock_libraries.js`,
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,
@@ -485,7 +486,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/helpers/panels.js`, `tests/helpers/page_server.js`, `tests/helpers/brain_at_work.js`
 - `tests/run.js`
 - `tests/live/fairplay_*.js`, `tests/live/browser_view_scenarios.js`, `tests/live/prompt_cache_check.js`, `tests/live/memory_scenarios.js`, `tests/live/navigator_scenarios.js`,
-  `tests/live/storage_scenarios.js`, `tests/live/stow_scenarios.js`, `tests/live/storage_agent_scenarios.js`, `tests/live/farming_scenarios.js`, `tests/live/travel_scenarios.js`, `tests/live/turning_scenarios.js`,
+  `tests/live/storage_scenarios.js`, `tests/live/stow_scenarios.js`, `tests/live/stash_scenarios.js`, `tests/live/storage_agent_scenarios.js`, `tests/live/farming_scenarios.js`, `tests/live/travel_scenarios.js`, `tests/live/turning_scenarios.js`,
   `tests/live/legs_scenarios.js`, `tests/live/sprint_probe.js`, `tests/live/hazard_scenarios.js`, `tests/live/villager_scenarios.js`, `tests/live/smoke_scenarios.js`, `tests/live/skills_scenarios.js`, `tests/live/look_first_scenarios.js`, `tests/live/crafting_scenarios.js`, `tests/live/neighbor_scenarios.js`, `tests/live/narrow_view_scenarios.js`, `tests/live/threat_scenarios.js`, `tests/live/mob_scenarios.js`, `tests/live/danger_scenarios.js`, `tests/live/combat_scenarios.js`, `tests/live/explore_scenarios.js`, `tests/live/locator_scenarios.js`, `tests/live/fight_arena.js`, `tests/live/arena_meter.js`, `tests/live/routing_head_to_head.js`, `tests/live/routing_model.js`, `tests/live/routing_meter.js`, `tests/live/routing_scout.js`, `tests/live/cave_scout.js`, `tests/live/fleet.js`, `tests/live/fleet.example.json`, `tests/live/routing_replay.js`, `tests/live/route_map.js`, `tests/live/live_suites.js`, `tests/live/stage.js`, `tests/live/smelting_scenarios.js`, `tests/live/survival_scenarios.js`, `tests/live/bedrock_*.js`,
   `tests/live/wiring_trace.js`,
   `tests/live/bedrock-server/` (all files), `tests/live/perception_bench_results/` (all files), `tests/live/round_check.js`,
@@ -493,7 +494,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/live/night_scenarios.js`,
   `tests/live/page_scenarios.js`,
   `tests/live/companion_scenarios.js`, `tests/live/long_play.js`, `tests/live/run_log_scenarios.js`, `tests/live/play_world_scenarios.js`, `tests/live/order_scenarios.js`, `tests/live/conversation_scenarios.js`, `tests/live/edge_scenarios.js`, `tests/live/pit_scenarios.js`
-- `docs/fair-play.md`, `docs/perception.md`, `docs/route-planning.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/finding-players.md`, `docs/farming.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,
+- `docs/fair-play.md`, `docs/perception.md`, `docs/route-planning.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/finding-players.md`, `docs/storing-valuables.md`, `docs/farming.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,
   `docs/upstream.md`, `docs/library-forks.md`, `docs/prompt-caching.md`, `docs/framework.md`, `docs/training-traces.md`, `docs/gym.md`, `docs/run-reports.md`, `docs/brain.md`
 - `README.md`, `CHANGELOG.md`, `CHANGELOG-bedrock.md`, `CHANGELOG-framework.md`, `AGENTS.md`, `CLAUDE.md`, and this file
 

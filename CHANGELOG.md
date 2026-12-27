@@ -16,6 +16,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   follow or hand something over, it walks that way until it sees them, and says so when they drop off the bar. With them right
   above or below and no way there, it walks about to look for one, also while it follows them. `find_players: false`
   turns it off ([docs/finding-players.md](docs/finding-players.md)).
+- **A bot puts its valuables away.** Diamonds go into a chest as soon as they are mined, six iron or gold and ten lapis or
+  redstone between two jobs. Near home it uses the chest there. Far from it, it puts down one camp chest and comes back
+  to it. It leaves home for a trip with only what it needs. With a player it says what it carries and asks, and `!stash`
+  does it. `stash_valuables: false` turns it off, and `stash_limits` has the amounts and distances
+  ([docs/storing-valuables.md](docs/storing-valuables.md)).
+
 ### Changed
 
 - **What a bot keeps on it when it puts things away** is 32 torches instead of 64, 32 blocks to build with (dirt first,
