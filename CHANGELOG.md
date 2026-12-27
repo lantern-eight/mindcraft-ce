@@ -32,6 +32,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **`!fillBlocks` with air clears a tunnel from the bot's own end.** It began at the far end, at blocks it could not see,
+  and gave up on each.
 - **A shelter with one side open is no longer taken for a safe one.** The bot looked only for a roof. So one that went back at
   night into the pocket it had opened that morning, and stayed there with ten dirt in its bag, was killed from behind. An
   open side now counts at nightfall, `!shelter` fills such a pocket rather than dig a new one, and `!stay` at night closes it

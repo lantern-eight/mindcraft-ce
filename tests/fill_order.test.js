@@ -3,7 +3,7 @@
 // set down stands between the bot and a cell still to fill (library/fill_order.js, core hook 80).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fillOrder } from '../src/agent/library/fill_order.js';
+import { clearOrder, fillOrder } from '../src/agent/library/fill_order.js';
 
 const box = { min_x: 3, max_x: 4, min_y: 70, max_y: 71, min_z: -1, max_z: 0 };
 
@@ -32,4 +32,18 @@ test('every cell of the box comes once', () => {
     const cells = [...fillOrder(box, () => ({ x: 0, z: 0 }))].map(cell => cell.join());
     assert.equal(cells.length, 8);
     assert.equal(new Set(cells).size, 8);
+});
+
+test('a tunnel is cleared from the end the bot stands at, the upper cell of each pair first', () => {
+    const tunnel = { min_x: 1, max_x: 4, min_y: 10, max_y: 11, min_z: 0, max_z: 0 };
+    assert.deepEqual([...clearOrder(tunnel, () => ({ x: 0.5, z: 0.5 }))].map(cell => cell.join()),
+        ['1,11,0', '1,10,0', '2,11,0', '2,10,0', '3,11,0', '3,10,0', '4,11,0', '4,10,0']);
+    assert.equal([...clearOrder(tunnel, () => ({ x: 6.5, z: 0.5 }))][0].join(), '4,11,0');
+});
+
+test('a tall box is cleared from the top down, every cell once', () => {
+    const tall = { ...box, min_y: 66 };
+    const cells = [...clearOrder(tall, () => ({ x: 1.5, z: 0 }))];
+    assert.equal(new Set(cells.map(cell => cell.join())).size, 24);
+    assert.ok(cells.slice(0, 12).every(([, y]) => y >= 69) && cells.slice(12).every(([, y]) => y < 69));
 });

@@ -4,7 +4,7 @@ import { worldQueries } from './world_queries.js';
 import { followKnownWay, keepToWay } from './travel_guide.js';
 import { shapeForTrip } from './trip_way.js';
 import { fairLegsOf } from '../legs/points.js';
-import { fillOrder } from './fill_order.js';
+import { clearOrder, fillOrder } from './fill_order.js';
 import { walkWith, walkHandlesStuck, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
@@ -550,8 +550,10 @@ export async function fillBlocks(bot, blockType, x1, y1, z1, x2, y2, z2) {
     let placed = 0;
     let already = 0;
     let failed = [];
-    // Fork hook (docs/core-hooks.md, 80): a layer at a time from the bottom, the cells farthest from the bot first.
-    for (const [x, y, z] of fillOrder({ min_x, max_x, min_y, max_y, min_z, max_z }, () => bot.entity.position)) {
+    // Fork hook (docs/core-hooks.md, 80): a layer at a time from the bottom, the cells farthest from the bot first,
+    // and a box to clear from the bot's own end.
+    const order = block_name === 'air' ? clearOrder : fillOrder;
+    for (const [x, y, z] of order({ min_x, max_x, min_y, max_y, min_z, max_z }, () => bot.entity.position)) {
         if (bot.interrupt_code) return false;
         const existing = queryBlock(bot, new Vec3(x, y, z));
         if (existing && existing.name === block_name) {
