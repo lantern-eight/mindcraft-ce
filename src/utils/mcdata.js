@@ -903,7 +903,8 @@ function isBaseItem(item) {
     return loopingItems.has(item) || getItemCraftingRecipes(item) === null;
 }
 
-function craftItem(item, count, inventory, leftovers, crafted = { required: {}, steps: [], leftovers: {} }) {
+// `making` holds the items this one is wanted for: a recipe that takes one of those leads nowhere.
+function craftItem(item, count, inventory, leftovers, crafted = { required: {}, steps: [], leftovers: {} }, making = new Set()) {
     // Check available inventory and leftovers first
     const availableInv = inventory[item] || 0;
     const availableLeft = leftovers[item] || 0;
@@ -931,9 +932,12 @@ function craftItem(item, count, inventory, leftovers, crafted = { required: {}, 
         return crafted;
     }
 
-    const recipe = getItemCraftingRecipes(item)?.[0];
+    making = new Set([...making, item]);
+    const have = { ...inventory };
+    for (const [name, number] of Object.entries(leftovers)) have[name] = (have[name] || 0) + number;
+    const recipe = closestRecipe(item, have, stillNeeded, making);
     if (!recipe) {
-        crafted.required[item] = stillNeeded;
+        crafted.required[item] = (crafted.required[item] || 0) + stillNeeded;
         return crafted;
     }
 
@@ -950,7 +954,7 @@ function craftItem(item, count, inventory, leftovers, crafted = { required: {}, 
     // Process each ingredient
     for (const [ingredientName, ingredientCount] of Object.entries(ingredients)) {
         const totalIngredientNeeded = ingredientCount * batchCount;
-        craftItem(ingredientName, totalIngredientNeeded, inventory, leftovers, crafted);
+        craftItem(ingredientName, totalIngredientNeeded, inventory, leftovers, crafted, making);
     }
 
     // Add crafting step

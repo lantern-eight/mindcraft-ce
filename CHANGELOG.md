@@ -80,6 +80,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bot that can't craft something hears what it is short of.** The message listed what the oak recipe takes, whatever
   wood was in the bag, and bots went looking for oaks. It goes by the recipe the bot is closest to now, and says what is
   missing for it: "You are missing: 2 birch_planks."
+- **A crafting plan goes by what is in the bag.** `!getCraftingPlan` planned a chest from oak with eight birch planks in the
+  bag, a torch from coal with charcoal in it, and a furnace from cobblestone with deepslate in it.
 
 ## [3.11.0] - 2026-12-26
 
