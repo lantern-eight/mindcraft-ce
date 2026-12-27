@@ -145,3 +145,17 @@ test('at dusk the Brain reads which way it is open', () => {
     assert.match(duskNews({ ...facts, openTo: ['west'] }), /^Night is falling and where you are is open \(west\)\./);
     assert.match(duskNews(facts), /you are out in the open/);
 });
+
+test('the ground outside is looked at before a pocket is closed: a bot that has not seen it knows of nothing to stand a block on', async () => {
+    const { agent, bot, placed } = botAt(pocket);
+    const blockAt = bot.blockAt.bind(bot), looks = [];
+    let seen = false;
+    bot.blockAt = at => (at.x < 0 && at.y < 0 && !seen ? null : blockAt(at));
+    bot.lookAt = at => { looks.push(at.y); if (at.x < 0 && at.y < 0.5) seen = true; return Promise.resolve(); };
+    const staying = getCommand('!stay', agent).perform(agent, -1, false);
+    for (let i = 0; i < 100 && !isSheltered(bot); i++) await new Promise(resolve => setTimeout(resolve, 50));
+    assert.deepEqual(placed, ['-1,0,0', '-1,1,0']);
+    assert.ok(looks[0] > 1.62, 'and it looks up at the sky there first');
+    await agent.actions.stop();
+    await staying;
+});

@@ -33,6 +33,7 @@ import { bedNear, carriedBed, pickUp, sleepInCarried, takeAlong } from './bed.js
 import { closedRoom, closerCount, gapsOf, inTheOpen, lampNear, openWays, underOpenSky } from './cells.js';
 import { nightCommands } from './commands.js';
 import { createDusk, duskNews } from './dusk.js';
+import { lookInto } from './hands.js';
 import { SHUT_IN } from './points.js';
 import { cellOf, createShelter } from './shelter.js';
 
@@ -134,13 +135,29 @@ function setup(ctx) {
     }
 
     /**
+     * Whether the bot stands in the open, after a look out of each side of a pocket it stands in: over it for the sky, then
+     * at the ground there, which a block is to stand on. Neither is on a screen that looks straight ahead.
+     */
+    async function seenOpen() {
+        let open = inTheOpen(bot);
+        for (const cell of gapsOf(bot) ?? []) {
+            if (cell.y !== cellOf(bot).y) continue;
+            await lookInto(bot, cell, { y: 2.4 });
+            open ||= inTheOpen(bot);
+            await lookInto(bot, cell, { y: 0 });
+            open ||= inTheOpen(bot);
+        }
+        return open;
+    }
+
+    /**
      * A stay at night in a spot that is open: a pocket the bot stands in is closed first, and of anything else it is said
      * which ways it is open. Where a player sent it to stay out in the open, or is with it, it stays as it was told.
      */
     async function closeFirst(seconds) {
         const time = timeOfDay(bot);
         if ((seconds >= 0 && seconds < LONG_STAY_S) || time === null || time < DUSK || time >= NIGHT_ENDS || !plays()) return;
-        if (bot.isSleeping || skills.isSheltered(bot) || !inTheOpen(bot)) return;
+        if (bot.isSleeping || skills.isSheltered(bot) || !await seenOpen()) return;
         const gaps = gapsOf(bot), have = closerCount(bot), outside = underOpenSky(bot) && !gaps;
         if (askerOf(agent).behind().asked === true && (outside || playerNear())) return;
         if (gaps && have >= gaps.length && await shelter.make({ here: true })) return;

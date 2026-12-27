@@ -329,7 +329,7 @@ try {
         await cmd(`fill ${x} ${G} 0 ${x} ${G + 1} 0 air`);
         await cmd(`tp ${NAME} ${x + 0.5} ${G} 0.5 90 0`);
         await delay(1500);
-        assert.equal(night.view().open, true, 'an open side is open');
+        await until(() => night.view().open, 8000, () => 'an open side is not taken for open');
         const staying = getCommand('!stay', agent).perform(agent, -1, false);
         await until(holds, 15000, () => 'the side is not closed');
         await stage.summon('zombie', x - 3, G, 0);
