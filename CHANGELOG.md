@@ -15,6 +15,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   be told to think less. `"params": { "reasoning_effort": "low" }` does it ([docs/models.md](docs/models.md#vllm)).
 - **GPT-6 answers text requests.** On Azure or a `url` of your own it was sent a stop sequence, which it refuses, so
   the bot only said that its brain was disconnected. On OpenRouter it is no longer sent one either, nor is GPT-5.
+- **The `gpt` profile works with native tools.** OpenAI refused every request of it, since how much to reason has another
+  name there. A profile can now write it either way. OpenAI's models from GPT-5.4 on take tools there only without
+  reasoning: the bot then asks without, and says so once in its log ([docs/models.md](docs/models.md#openai)).
 
 ## [3.11.0] - 2026-12-26
 

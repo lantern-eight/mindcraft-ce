@@ -2,7 +2,7 @@ import OpenAIApi from 'openai';
 import { getKey, hasKey } from '../utils/keys.js';
 import { strictFormat } from '../utils/text.js';
 import { BRAIN_DISCONNECTED, VISION_UNSUPPORTED } from './failure_replies.js';
-import { cutAtStopSequence, extractQwenFinalAnswer, refusesStopSequence } from './gpt_utils.js';
+import { chatParams, cutAtStopSequence, extractQwenFinalAnswer, refusesStopSequence, responsesParams } from './gpt_utils.js';
 
 function appendStopSequence(message, stopSeq) {
     if (typeof message.content === 'string') {
@@ -55,7 +55,7 @@ export class GPT {
                     model: model,
                     messages,
                     stop: stop_seq,
-                    ...(this.params || {})
+                    ...chatParams(this.params)
                 };
                 const { stop } = pack;
                 const without_stop = refusesStopSequence(model);
@@ -82,7 +82,7 @@ export class GPT {
                     model: model,
                     instructions: systemMessage,
                     input: messages,
-                    ...(this.params || {})
+                    ...responsesParams(this.params)
                 });
                 console.log('Received.');
                 res = cutAtStopSequence(response.output_text, stop_seq);

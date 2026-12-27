@@ -46,6 +46,16 @@ The default profile can use the [Andy API](https://docs.mindcraft-ce.com/andy/) 
 
 For the open Andy models to run locally, see [Andy models](andy.md).
 
+## OpenAI
+
+`"params": { "reasoning_effort": "low" }` sets how much a model reasons before it answers. OpenAI's other way to write it,
+`"reasoning": { "effort": "low" }`, does the same.
+
+Native tools go through OpenAI's chat completions, where its models from GPT-5.4 on take tools only with their reasoning
+off. The bot asks such a model without reasoning and says so once in its log. Some, such as GPT-6 Astra, can't stop
+reasoning and take no tools there at all: use another model, or text commands (`"use_function_calling": false` in the
+profile), where every model reasons as much as you set.
+
 ## DeepSeek
 
 DeepSeek's own API. With no model named the bot asks for `deepseek-flash`; `deepseek-v4-pro` is its larger one. Both
