@@ -58,6 +58,36 @@ test('a plain tool digs before an enchanted one, unless it is more than twice as
     assert.equal(choose('dirt', []), null, 'nothing in the bag');
 });
 
+test('a cheap pickaxe digs what it can, and the dear one is kept for what needs it', () => {
+    const bag = [item('iron_pickaxe'), item('stone_pickaxe'), item('diamond_pickaxe')];
+    for (const name of ['stone', 'deepslate', 'coal_ore', 'iron_ore']) assert.equal(choose(name, bag), 'stone_pickaxe', name);
+    for (const name of ['diamond_ore', 'gold_ore', 'deepslate_redstone_ore']) assert.equal(choose(name, bag), 'iron_pickaxe', name);
+    assert.equal(choose('obsidian', bag), 'diamond_pickaxe');
+    assert.equal(choose('stone', [item('iron_pickaxe'), item('wooden_pickaxe')]), 'iron_pickaxe', 'wood takes three times as long');
+    assert.equal(choose('stone', [item('iron_pickaxe'), item('stone_pickaxe', { used: 125 })]), 'iron_pickaxe', 'a worn one is no choice');
+});
+
+test('a dig the bot is told to make takes the same tool in hand, but for ore with a Fortune pickaxe in the bag', async () => {
+    const bot = new EventEmitter();
+    const iron = item('iron_pickaxe'), stone = item('stone_pickaxe'), fortune = item('diamond_pickaxe', { enchants: [{ name: 'fortune', lvl: 3 }] });
+    let bag = [iron, stone];
+    const took = [];
+    bot.inventory = { items: () => bag };
+    bot.entity = { effects: {} };
+    bot.equip = tool => { took.push(tool.name); return Promise.resolve(); };
+    bot.tool = { equipForBlock: () => { took.push('fastest'); return Promise.resolve(); } };
+    bot.pathfinder = { bestHarvestTool: () => null };
+    installToolCare({ bot }, { config: { tool_care: true } });
+    bot.emit('spawn');
+    await bot.tool.equipForBlock(block('stone'));
+    await bot.tool.equipForBlock(block('diamond_ore'));
+    await bot.tool.equipForBlock(block('dirt')); // no shovel: the hand does as well
+    bag = [stone, fortune];
+    await bot.tool.equipForBlock(block('coal_ore'));
+    await bot.tool.equipForBlock(block('stone'));
+    assert.deepEqual(took, ['stone_pickaxe', 'iron_pickaxe', 'fastest', 'fastest', 'stone_pickaxe']);
+});
+
 test('tool care answers the pathfinder\'s question in its place, once the pathfinder is there', () => {
     const bot = new EventEmitter();
     const silk = item('diamond_pickaxe', { enchants: [{ name: 'silk_touch', lvl: 1 }] });

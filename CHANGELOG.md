@@ -35,6 +35,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   block first. By day `!shelter` also takes a bot in with health 10 or less, until it is better. Refused, it says how long
   it is until the evening, where "about 2 minutes" could mean three
   ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#shelter)).
+- **The iron pickaxe is kept for what needs it.** Every dig took the fastest tool in the bag, so plain stone wore out the
+  iron pickaxe that the gold and diamonds below wanted. A stone one digs stone now, in a mine as on a walk
+  ([docs/tool-care.md](docs/tool-care.md)).
 - **Before a usage limit is reached the bot gets somewhere safe.** It stood in the open without a model, and died there again
   and again. Now, some minutes before, jobs end and it goes home if that is near, and to bed or into a shelter, by day too. It
   says so once, and what is left of the limit goes to answering people

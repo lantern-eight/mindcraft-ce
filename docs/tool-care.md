@@ -4,7 +4,7 @@ A walk that digs its way (through a hill, down a stair, out of a hole) picks a t
 The pathfinder Mindcraft-CE walks with picks the fastest tool in the bag, whatever it is: a diamond pickaxe
 with Fortune for a block of dirt in the way, or the last few uses of the only pickaxe, which then breaks
 halfway through a tunnel. A player keeps their good tools for the work they are for, digs their way with a
-plain one, and stops using a tool before it breaks. Tool care makes a walk's digs do the same.
+plain one, and stops using a tool before it breaks. Tool care makes the bot's digs do the same.
 
 ## Turning It On or Off
 
@@ -29,10 +29,12 @@ For each block a walk would dig, from what is in the bot's bag:
 - **A plain tool comes before an enchanted one,** while the plain one digs the block in no more than twice the
   time. A stone or iron pickaxe digs the stone in the way, and the one with Silk Touch or Fortune is kept for
   the ore. A wooden pickaxe is far slower than a diamond one, so it doesn't stand in for it.
+- **A cheap tool comes before a dear one** in the same way: stone and wood first, then copper and gold, then iron, then
+  diamond. A stone pickaxe digs stone, coal and iron ore, and the iron one is kept for the gold and diamonds that need it.
 - Among those, the fastest.
 
-Only the walk's own digs are chosen this way. A dig the bot is told to make (`!collectBlocks`, mining) picks its
-tool as before.
+A dig the bot is told to make (`!collectBlocks`, `!digDown`, `!breakBlockAt`) is chosen the same way, except ore with an
+enchanted tool in the bag that gets it: that is what Fortune and Silk Touch are for, and there the fastest tool digs.
 
 ## Limits
 
@@ -46,7 +48,7 @@ tool as before.
 | File | What it does |
 |---|---|
 | `src/agent/toolcare/choose.js` | The choice: which item of the bag digs a block on a walk. Touches nothing in the game |
-| `src/agent/toolcare/install.js` | Puts the choice in the place of the pathfinder's `bestHarvestTool` once the bot has spawned, and keeps the answer for each kind of block while the bag stays the same |
+| `src/agent/toolcare/install.js` | Puts the choice in the place of the pathfinder's `bestHarvestTool` once the bot has spawned, and of `bot.tool.equipForBlock`, and keeps the answer for each kind of block while the bag stays the same |
 
 It is a module on the agent's list (`src/agent/modules.js`, [framework.md](framework.md)). Item wear and enchantments are read
 from mineflayer's items, which read them the same way on both editions.

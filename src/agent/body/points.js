@@ -227,6 +227,15 @@ export const HARVEST_TOOL = definePipeline({
 });
 
 /**
+ * `bot.tool.equipForBlock(block, options)`: the tool for a dig taken in hand, by every dig but a walk's.
+ * - `choose`: another choice than the fastest tool.
+ */
+export const EQUIP_FOR_BLOCK = definePipeline({
+    name: 'equip_for_block', about: 'Takes the tool for a dig in hand', bands: ['choose'],
+    method: { of: agent => agent.bot?.tool, name: 'equipForBlock', at: 'firstSpawn' },
+});
+
+/**
  * `bot.autoEat.eat(...)`: a meal the eating plugin starts on its own. A meal that is named comes as `{ food: item }`.
  * - `choose`: what is eaten, or nothing, which answers `false`. Asked whenever the bot is hungry, with food in its bag that
  *   the plugin itself would not eat too.

@@ -218,6 +218,26 @@ const walk = [
         await delay(500);
         assert.equal(count('cobblestone'), 5, `the bot holds ${count('cobblestone')} after taking 2 back; ${said()}`);
     } },
+    { name: 'tool care: plain stone is dug with the stone pickaxe, and the iron one keeps for gold', async run() {
+        const { installToolCare } = await import('../../src/agent/toolcare/install.js');
+        const { usesLeft } = await import('../../src/agent/toolcare/choose.js');
+        // On this bot for the rest of the scenes, none of which asks for the fastest tool.
+        installToolCare({ name: NAME, bot }, { config: { tool_care: true } });
+        await give('iron_pickaxe'); await give('stone_pickaxe');
+        const left = name => usesLeft(bot.inventory.items().find(item => item.name === name));
+        const whole = { iron: left('iron_pickaxe'), stone: left('stone_pickaxe') };
+        const dig = async block => {
+            await setblock(2, 0, 0, block);
+            await waitFor(() => blockName(2, 0, 0) === block, 5000, () => `no ${block} there`);
+            const { x, y, z } = at(2, 0, 0);
+            assert.ok(await withinTime(skills.breakBlockAt(bot, x, y, z), 20000, 'breakBlockAt'), said());
+            await delay(700);
+        };
+        await dig('stone');
+        assert.deepEqual([left('iron_pickaxe'), left('stone_pickaxe')], [whole.iron, whole.stone - 1], 'after stone');
+        await dig('gold_ore');
+        assert.deepEqual([left('iron_pickaxe'), left('stone_pickaxe')], [whole.iron - 1, whole.stone - 1], 'after gold ore');
+    } },
     { name: 'discard: throw items away', async run() {
         await give('cobblestone', 3);
         const ok = await withinTime(skills.discard(bot, 'cobblestone', 3), 30000, 'discard');
