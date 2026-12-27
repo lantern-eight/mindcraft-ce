@@ -62,3 +62,13 @@ export const SHIELD_BEARER = defineSlot({ name: 'shield_bearer', about: 'Whether
  * sneaking and falls short. Fair play answers (fairplay/holds.js). With no answer the guard works as it did.
  */
 export const EDGE_HOLDER = defineSlot({ name: 'edge_holder', about: 'Whether a module holds the bot at an edge, so Mindcraft-CE\'s edge guard stands aside' });
+
+/**
+ * Where something shot at the bot is by now: `(entity) => {x, y, z} | null`, null for one not followed.
+ *
+ * A server says where a ghast's fireball is about twice a second, and in between it flies on. Mindcraft-CE's tick
+ * reflexes work out where it is at every tick, from how a fireball flies, and answer. Fair play's reach guard asks, so
+ * a swing at one is judged by where the ball is and not by where it was half a second ago. With no answer a thing is
+ * where the server last put it.
+ */
+export const IN_FLIGHT = defineSlot({ name: 'in_flight', about: 'Where something shot at the bot is by now, between the server\'s words of it' });

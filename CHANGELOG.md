@@ -15,6 +15,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   its target. With a pet, a villager, a golem or a player there, the bot now strikes from
   a small hop, which hurts the mob alone ([docs/good-neighbor.md](docs/good-neighbor.md#beside-what-it-fights)).
 - **A ghast's fireball is swung at once it is in reach.** The bot swung from 8.5 blocks off, on every tick, long before a player could hit it.
+- **Under fair play the bot bats fireballs back.** The rule of reach went by where the server had last put the ball, up to half
+  a second behind, and dropped most swings without a word.
 
 ## [3.11.0] - 2026-12-26
 

@@ -14,7 +14,7 @@ import { editionOf } from '../edition/index.js';
 import { onActionCleanup } from '../action_context.js';
 import { holdHand, itemInUse, noteItemUse, noteItemRelease } from '../hand.js';
 import { ACTIVATE_ITEM, CONSUME, DEACTIVATE_ITEM, EAT } from '../body/points.js';
-import { EDGE_HOLDER, SHIELD_BEARER } from '../tick/points.js';
+import { EDGE_HOLDER, IN_FLIGHT, SHIELD_BEARER } from '../tick/points.js';
 import { getNearbyEntities } from '../library/world.js';
 import { hitDistance, HIT_REACH } from '../library/hit_reach.js';
 import { isHostile } from '../library/mobs.js';
@@ -147,6 +147,8 @@ function watchHollows(ctx, bot) {
 function watchFireballs(ctx, bot) {
     const balls = new Map(); // entity id -> what is known of it
     const REACT = 9.5; // blocks from the eyes, as worked out, at which the bot stops and turns to the ghast
+    // Fork hook (docs/core-hooks.md, 226): fair play's reach guard judges a swing at a ball by the place worked out here.
+    ctx.provide(IN_FLIGHT, entity => balls.get(entity?.id)?.at ?? null);
     ctx.listen(bot, 'entitySpawn', (entity) => {
         if (entity?.name !== 'fireball' || !bot.entity) return;
         const from = entity.position.clone();

@@ -46,7 +46,7 @@ import { RESULT } from '../turn/points.js';
 import { lookAroundCommand, lookBeforeSearching, watchLooks } from '../perception/look_around.js';
 import { lookForMissingDrop } from './missing_drop.js';
 import { createIdleLook } from './idle_look.js';
-import { MODES } from '../tick/points.js';
+import { IN_FLIGHT, MODES } from '../tick/points.js';
 import { ATTACK_REACH, DIG_DOWN_STAIRS, DROP_LOOK, FACE_BEFORE_HIT, SEARCH_LOOK } from '../library/points.js';
 import { withSearchHint } from './commands.js';
 import { asAction } from '../action/as_action.js';
@@ -244,7 +244,8 @@ function setup(ctx) {
     // A dig the pathfinder asks for aims at the nearest part of the block, as a player does, not its middle.
     aimDigs(ctx);
     // The bot clicks, digs, places against and hits only what a player standing in its place could.
-    handle.reach = createReachGuard({ policy, getPerception: () => handle.perception, getRegistry: () => bot.registry });
+    handle.reach = createReachGuard({ policy, getPerception: () => handle.perception, getRegistry: () => bot.registry,
+        whereNow: entity => ctx.ask(IN_FLIGHT)?.(entity) ?? null });
     guardReach(ctx, handle.reach);
     // Through a player's screen the bot looks a little down as it walks, at the ground it is about to step on,
     // instead of level over it.
