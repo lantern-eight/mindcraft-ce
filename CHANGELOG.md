@@ -9,6 +9,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Security
+
+- **A web page open in your browser can no longer control the bots.** Any site could connect to the MindServer on your
+  computer behind your back, and without a control token give your bots orders, read and change their settings, or shut
+  everything down. It answers only its own page now. Open it as `localhost`, by the computer's address, or through a
+  proxy that passes the `Host` header on
+  ([docs/running.md](docs/running.md#addresses-it-answers-to)).
+
 ## [3.11.0] - 2026-12-26
 
 Staying alive when nobody is looking. A bot that turns its own safety off for a job gets it back, keeps a bed with it, and

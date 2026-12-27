@@ -23,6 +23,16 @@ With a token set, open `http://localhost:8080/?token=<your-token>` once; MindSer
 
 ![The MindServer page in a browser, listing the running agents](https://docs.mindcraft-ce.com/img/screenshots/mindserver.png)
 
+### Addresses it answers to
+
+A browser lets any page it has open send requests to your computer. MindServer answers only its own page: the address of the page has to be the address it is asked at, with the same port. A page of another site is refused, for the socket the page works over as well as for files. Programs that aren't web pages name no page, and get in as before.
+
+- **On this computer,** open it as `localhost`, `127.0.0.1` or `[::1]`. Without a token it answers to no other name, since another site's name can be made to lead to your computer.
+- **From another computer,** with `MINDCRAFT_BIND_HOST` and a token, open it by the computer's name or its address.
+- **Behind a reverse proxy,** set `MINDCRAFT_CONTROL_TOKEN`, also when the proxy runs on the same computer, and have the proxy pass on the `Host` header as the browser sent it, port included, and WebSocket upgrades. In nginx: `proxy_set_header Host $http_host;` (`$host` leaves the port out). The proxy may add HTTPS.
+
+When it refuses something, the log says so once, with both addresses.
+
 What the page shows of a bot, and the same from a terminal (`node main.js status`), is in [The MindServer page](mindserver-page.md).
 
 ### Changing settings while a bot plays

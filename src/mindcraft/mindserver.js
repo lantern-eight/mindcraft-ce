@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import * as mindcraft from './mindcraft.js';
 import { readFileSync, existsSync, copyFileSync, renameSync, rmSync } from 'fs';
 import {
+    isAllowedRequest,
     isAuthorizedControlRequest,
     resolveControlToken,
     resolveMindServerBindHost,
@@ -625,7 +626,25 @@ export function createMindServer(host_public = false, port = 8080, options = {})
     const host = resolveMindServerBindHost(host_public);
     const app = express();
     server = http.createServer(app);
-    io = new Server(server);
+    // Only its own page is answered (isAllowedRequest), sockets and files alike: without a token, everyone who gets in
+    // may give orders.
+    const refused = new Set();
+    const mayAsk = (req) => {
+        if (isAllowedRequest(req.headers, { loopbackOnly: !controlToken })) return true;
+        const { host: asked, origin } = req.headers;
+        const from = `${origin === undefined ? '' : `from the page ${JSON.stringify(String(origin).slice(0, 200))} `}for ${JSON.stringify(String(asked).slice(0, 200))}`;
+        // told once for each, up to a number of them, since a page can make up as many as it likes
+        if (!refused.has(from) && refused.size < 20) {
+            refused.add(from);
+            console.warn(`MindServer refused a request ${from}, which is not its own page. If you opened it yourself, see "Addresses it answers to" in docs/running.md.`);
+        }
+        return false;
+    };
+    app.use((req, res, next) => {
+        if (mayAsk(req)) next();
+        else res.status(403).send('MindServer does not answer to this address. On the computer it runs on, open it as localhost.');
+    });
+    io = new Server(server, { allowRequest: (req, callback) => callback('Not a page of MindServer.', mayAsk(req)) });
     sessions.setDirs({ bots: options.bots_dir, sessions: options.sessions_dir });
     agent_control = options.agent_control ?? mindcraft;
     restore_session = options.restoreSession ?? sessions.restoreSession;
