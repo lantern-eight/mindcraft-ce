@@ -2912,6 +2912,28 @@ test('a ladder whose plate the game gives as a shape in a passable cell is climb
     assert.equal(cost(scene, [5, 1, 3], [6, 1, 2]), cost(plain, [5, 1, 3], [6, 1, 2]), 'a block away is not');
 });
 
+test('the step off the top of a ladder is there for one remembered without the way it faces', () => {
+    // A shaft in a block of stone, and a ladder in it that ends a block under the top. Bedrock's default ladder faces no
+    // way and has no plate, and that is what memory gives back for one it has only the name of.
+    for (const shapes of [[[0.8125, 0, 0, 1, 1, 1]], []]) {
+        const { bot, lookAround } = setup(w => {
+            w.fill('stone', [-2, 1, -2], [2, 6, 2]);
+            w.fill('air', [0, 1, 0], [0, 6, 0]);
+            w.fill('ladder', [0, 1, 0], [0, 5, 0]);
+        }, { position: [0.5, 6, 0.5] });
+        const blockAt = bot.blockAt;
+        bot.blockAt = pos => {
+            const block = blockAt(pos);
+            if (block?.name === 'ladder') { block.boundingBox = 'empty'; block.shapes = shapes; }
+            return block;
+        };
+        lookAround();
+        const off = movesFrom(new pf.Movements(bot), 0, 6, 0)['1,7,0'];
+        assert.ok(off, `out onto the top, with ${shapes.length ? 'its plate' : 'no plate'}`);
+        assert.equal(off.dig, 0);
+    }
+});
+
 test('a climb up vines costs more than one up a ladder, so a route goes round a tree rather than up its vines', () => {
     // Two trunks side by side, one hung with vines and one with a ladder, each on its west face.
     const { bot, lookAround } = setup(w => {

@@ -983,6 +983,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // into each cell dug under it: a bot dug, the snow dropped, it dug again, for minutes. Red sand and
         // concrete powder fall on both editions. The edition seam says which blocks fall.
         if (!block.canFall && fallsUnheld(block)) block.canFall = true;
+        // A ladder's plate is as high as its cell whichever way it faces, and a bot steps off its top. One remembered by name
+        // alone comes back in its default state, which on Bedrock has no plate, and a step up from it is then too high.
+        if (block.name === 'ladder') block.height = Math.floor(pos.y + dy) + 1;
         if (block.unseen && !hangsOverOpenAir(pos.x + dx, pos.y + dy, pos.z + dz)) {
             // Open ground: the library has just judged it as air (walk through it), and this adds
             // that it will bear the bot's weight, with its top where a full block's would be.

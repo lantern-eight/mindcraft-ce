@@ -50,6 +50,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **On Bedrock the bot gets off the top of a ladder.** Looking away from the ladder, it took the step out for too high and
+  hung there, about one time in five.
 - **A gift reaches a player the bot had its back to.** It turned to them, took the player it then saw for somebody else, and
   said that they had moved out of tossing range: nearly every gift between two bots ended so.
 - **What the bot throws away stays there.** It picked the same cobblestone up again a moment after making room, and took
