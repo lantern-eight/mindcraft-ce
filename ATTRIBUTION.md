@@ -224,6 +224,8 @@ No code was copied for these. They are credited because the work builds on them.
   of them** comes from `smeltItemInParallel` in the [`mateusands/mindcraft`](https://github.com/mateusands/mindcraft)
   fork (`library/skills.js`); the idea only, no code. Used by `src/agent/smelting/shares.js` and `smelt.js`.
 
+- **Not going on with the rest of a reply once a step of it failed** comes from the `GS-Rionnag/mindcraft-plus` fork
+  (`src/body/steps.js`); the idea only, no code. Used by `src/agent/agents/task.js`, for what follows a walk that did not get there.
 - **Backing off from a creeper by sprinting, how far, and hitting a following creeper once and stepping
   back** come from the creeper procedure in the [`akarkin1/mindcraft-fk`](https://github.com/akarkin1/mindcraft-fk)
   fork (`packs/home/creeper_logic.js`). Used by the creeper reflex in `src/agent/reflexes/`.
@@ -468,7 +470,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/sessions_set_aside_kept.test.js`, `tests/settings_defaults.test.js`, `tests/skill_docs_internal_helpers.test.js`, `tests/slow_core.test.js`,
   `tests/smelt_furnace_in_use.test.js`, `tests/smelt_furnace_placement.test.js`, `tests/step_repeat.test.js`, `tests/tick_reflexes_keys_away.test.js`,
   `tests/speech.test.js`, `tests/true_results.test.js`, `tests/thrown_away.test.js`, `tests/bot_talk.test.js`, `tests/command_in_words.test.js`,
-  `tests/failed_commands.test.js`,
+  `tests/failed_commands.test.js`, `tests/after_a_failed_walk.test.js`,
   `tests/window_late_close.test.js`, `tests/window_open_wait.test.js`, `tests/defend_self_chase.test.js`, `tests/fleet_absent_machines.test.js`, `tests/item_uses.test.js`,
   `tests/search_wiki.test.js`, `tests/code_agent_retry.test.js`, `tests/model_prompt_points.test.js`,
   `tests/brain_wakes.test.js`, `tests/usage_unfinished_requests.test.js`, `tests/vision_failed_reply.test.js`,

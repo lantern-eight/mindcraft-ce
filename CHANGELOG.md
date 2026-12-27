@@ -82,6 +82,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A model on text commands that keeps getting a command wrong comes to an end.** With no limit on commands, the default, it
   went on asking its model for as long as it failed. Now three commands in a row that can't be read, or one that fails
   three times in the same words, end the answer, and the bot says that it is stuck.
+- **A bot that did not get where it was going no longer does there what it was going for.** A model may give the walk and what
+  follows in one reply, and after a walk that failed the rest was done wherever the bot stood. Now it is told that it isn't there
+  ([docs/agent-system.md](docs/agent-system.md#native-tools-and-prompts)).
 
 ## [3.11.0] - 2026-12-26
 

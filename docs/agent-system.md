@@ -33,6 +33,11 @@ are checked before execution. Outcomes distinguish success, partial progress,
 failure, blockers and cancellation; readable results remain in bot history.
 Text, summary, code, vision and embedding interfaces retain their contracts.
 
+**Several calls in one reply** are carried out in order, and the next goes on when one fails: they are mostly tries of their own,
+such as one block after another. The exception is a walk to a place (`goToPlayer`, `goToCoordinates` and the like) that did
+not get there. What the same reply was to do there is answered "NOT executed", since it would be done somewhere else. Questions,
+other walks and actions at coordinates of their own still go on, and so does the rest once a later walk gets there.
+
 Native mode uses `profiles/defaults/tools/*.xml`. With legacy commands,
 `prompt_format: "xml"` selects `profiles/defaults/commands/*.xml`; `"auto"`
 retains JSON prompts. The old `use_xml_prompts` flag still works. Explicit

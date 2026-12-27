@@ -14,7 +14,7 @@ import { visionSettings } from '../vision/vision_settings.js';
 import { selfPrompterOf } from '../self_prompting/points.js';
 import { ask } from '../framework/index.js';
 import { TOOL_OFFER } from '../commands/points.js';
-import { ToolStallGuard } from './tool_stall_guard.js';
+import { ToolStallGuard, WALKS } from './tool_stall_guard.js';
 
 const controls = [
     functionTool('taskDone','Declare the assigned objective complete, with factual evidence.',{summary:{type:'string'}},[]),
@@ -32,6 +32,11 @@ function begunOrDone(agent,action,running) {
     running.catch(()=>{});
     return Promise.race([running,begun]).finally(()=>clearInterval(look));
 }
+
+// Walks to one place. What the same reply has done after one was meant to be done there.
+const GOES_THERE=/^goTo/;
+// Actions that do not depend on where the walk before them ended: other walks, and those that go to a place of their own.
+const goesByItself=call=>WALKS.test(call.name)||call.arguments?.x!==undefined;
 
 export class TaskAgent {
     // events: where the Task tells how each tool call ended (`tool_end`), of a reply it did not use
@@ -141,6 +146,7 @@ export class TaskAgent {
                 let handoff=null;
                 let batchExecuted=0;
                 let loopWarning=null,stalled=false,stallKind=null;
+                let strandedBy=null; // the walk of this reply that did not get there
                 for(const asked of calls) {
                     if(this.cancelJob||shouldInterrupt()) break;
                     // What is run: the model's own call, or the one it stands for when a module's tool passes it on.
@@ -148,6 +154,7 @@ export class TaskAgent {
                     let control=!conversation&&controls.find(t=>t.function.name===call.name);
                     let result;
                     const started=Date.now();
+                    let held=false; // not carried out, because of what came before it in this reply
                     try {
                         if(executed>=callLimit||batchExecuted>=batchLimit) {
                             result=toolResult('blocked','This call was NOT executed because the tool-call budget was reached.','tool_budget');
@@ -158,8 +165,10 @@ export class TaskAgent {
                         const opened=offer?.open(asked);
                         if(opened?.call) {call=opened.call;control=!conversation&&controls.find(t=>t.function.name===call.name);}
                         if(control) validateArguments(control,call.arguments);
-                        executed++;batchExecuted++;
-                        if(opened?.text!==undefined) result=toolResult('ok',opened.text);
+                        held=Boolean(strandedBy&&!control&&isToolAction(this.agent,call.name)&&!goesByItself(call));
+                        if(!held) {executed++;batchExecuted++;}
+                        if(held) result=toolResult('blocked',`This call was NOT executed: ${strandedBy} did not get there, so you are not where it was to be done. Make it again if it still makes sense from here.`,'not_there');
+                        else if(opened?.text!==undefined) result=toolResult('ok',opened.text);
                         else if(!conversation&&call.name==='taskDone') {
                             handoff={work_done:true,chat_response:call.arguments.summary||visible};
                             result=toolResult('ok','Task completion handed to Brain.');
@@ -185,6 +194,7 @@ export class TaskAgent {
                         }
                     } catch(error) {result=toolResult('failed',error.message,error.code||'error');}
                     if(this.cancelJob||shouldInterrupt()) break;
+                    if(GOES_THERE.test(call.name)) strandedBy=['failed','blocked','cancelled'].includes(result.status)?call.name:null;
                     const currentModel = conversation ? this.agent.prompter.chat_model : (this.model || this.agent.prompter.task_model || this.agent.prompter.chat_model);
                     if (visionSettings(this.agent.prompter.profile, settings).nativeVision && result.attachments?.length && !supportsToolImages(currentModel)) {
                         const vision = this.agent.prompter.vision_model;
@@ -209,7 +219,7 @@ export class TaskAgent {
                     if(!snapshot) result=readByModel(this.agent,result);
                     const content=toolResultText(result);
                     const recordedContent=snapshot ? ownContent : content;
-                    if(!control) {
+                    if(!control&&!held) {
                         const verdict=stallGuard.record(call,result,ownContent);
                         if(verdict.progressed) {attemptProgressed=true;loopWarning=null;}
                         if(verdict.warning&&!loopWarning) loopWarning=verdict.warning;
@@ -221,7 +231,7 @@ export class TaskAgent {
                     await this.agent.history?.add('system',`${call.name}: ${recordedContent}`);
                     if(this.cancelJob||shouldInterrupt()) break;
                     this.lastResults.push({name:call.name,...result,...(snapshot ? {text:recordedContent} : {})});this.lastResults=this.lastResults.slice(-8);
-                    if(!control) await narrator.afterTool(result,call);
+                    if(!control&&!held) await narrator.afterTool(result,call);
                     if(handoff||stalled) break;
                 }
                 if(loopWarning&&!stalled&&!handoff) history.push({role:'user',content:loopWarning});
