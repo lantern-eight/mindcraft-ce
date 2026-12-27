@@ -385,6 +385,21 @@ A water bucket still comes first: with one in the bag `lava_safety` leaves the l
 puts it out where the bot stands. An action that is moving or digging under water is left alone: a walk through a
 flooded tunnel, or one breaking out through ice, is getting the bot to air itself.
 
+**Lava behind a block it digs.** Deep down a tunnel now and then opens a pocket of lava. The lava takes about a second and
+a half to run into the hole, and the bot does what a player does with that time. It puts a block back in the hole before
+anything else, stepping back along its tunnel first if it stands in the way, and then digs round. This holds for every
+dig: a walk that digs its way, a box cleared with `!fillBlocks`, a block collected.
+
+- At y 16 and lower in the Overworld, and anywhere in the Nether, it looks up into a cell it has opened at head height
+  before it steps in, since lava overhead is out of its view while it digs.
+- Lava it had not seen shows when it runs into a cell dug in the last 15 s. The bot breaks off what it is digging, shuts
+  the hole and goes on.
+- The block it put in is not dug again for ten minutes, by a route or by hand.
+- With no block to put in, or no way to get one in, it walks back out of the lava's reach (five blocks, nine in the
+  Nether) and says so. Any common rock or dirt will do, and planks if there is nothing else.
+
+It goes with `lava_safety`, and is off when that is.
+
 What decides reads the world the fair way, as every reflex does: the way out of lava and the cell with air are
 picked from what the bot touches, sees and remembers. Water and ice are see-through, so a bot under ice sees the
 air above it. A cell beside the pool it hasn't seen may still be its way out, at a price: a player in lava tries
@@ -737,6 +752,7 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 |---|---|
 | `install.js` | Registers the lava, drowning and freezing reflexes just before `self_preservation`, the creeper reflex right after it, the mob reflex right after it, and the fight in `self_defense`'s place (the `MODES` registry, `src/agent/tick/points.js`); connects fair play's hearing; keeps path verdicts; puts the gaze guard on the bot; sets up the standing orders and their commands |
 | `lava_escape.js` | The lava mode: whether the bot is in lava, the way out (`lavaExit`, pure), and the climb on the keys |
+| `lava_shut.js` | Lava let in by a dig: the hole shut before the dig ends (`DIG`), a walk held meanwhile (`GOTO`), and the block put in kept (`ROUTE_DIG`) |
 | `breath.js` | The drowning mode: when to swim for air (`needsAir`, pure), the cells with air the bot knows of (`airCells`), and the swim |
 | `frost.js` | The freezing mode: which leather piece to put on (`leatherToWear`, pure), what to tell the model (`freezeWarning`, pure), and the swap and the swap back |
 | `creeper_reflex.js` | The creeper mode: each round it updates the picture, asks for a decision, and acts: hold, move, tell the model; and holds errands near a creeper |

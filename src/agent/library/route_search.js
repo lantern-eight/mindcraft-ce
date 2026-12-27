@@ -57,8 +57,9 @@ export const ROUTE_STEPS = asked('route_steps', 'Lists the steps from a cell for
  * take.
  * - `legs`: the rules of the bot's legs while they plan.
  * - `protect`: whether the block is someone's (good-neighbor rules), asked once the library would dig it.
+ * - `lava`: not a block the bot put in a hole against lava (threat reflexes).
  */
-export const ROUTE_DIG = asked('route_dig', 'Says whether a route may dig a block', ['legs', 'protect']);
+export const ROUTE_DIG = asked('route_dig', 'Says whether a route may dig a block', ['legs', 'protect', 'lava']);
 
 /**
  * `(movements) => void`: notes where the mobs stand, which a route costs more to pass through.
