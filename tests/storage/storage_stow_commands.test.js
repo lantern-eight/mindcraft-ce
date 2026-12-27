@@ -22,7 +22,7 @@ const { bot, room } = fakeChestBot({
         '0,64,0': row(27, ['cobblestone x10']), '2,64,0': row(27, ['iron_ingot x20']),
         '4,64,0': row(27, ['iron_ingot x5', 'oak_log x3']), '6,64,0': row(27, ['iron_ingot x30', 'gold_ingot x4']),
     },
-    pockets: ['cobblestone x64', 'cobblestone x40', 'oak_log x12', 'bread x6', 'dirt x5'],
+    pockets: ['cobblestone x64', 'cobblestone x40', 'oak_log x12', 'bread x6', 'gravel x5'],
     sizes: { iron_pickaxe: 1 },
 });
 const listeners = {};
@@ -116,23 +116,23 @@ test('the setting is on by default, listed for MindServer, and off leaves the co
 });
 
 test('putting away keeps out of a chest that is for something else, and out of the inbox', async () => {
-    // The bot's own chest is for tools now, and the shared one is the inbox: the dirt it picks up has
+    // The bot's own chest is for tools now, and the shared one is the inbox: the gravel it picks up has
     // nowhere it may go, so it stays in the bag and is named.
     assert.match(await during('Alice', '!chestFor', 0, 64, 0, 'tools'), /For tools/);
     assert.match(await during('Alice', '!chestFor', 4, 64, 0, 'inbox'), /The inbox/);
     const free = room.pockets.findIndex(s => !s);
-    room.pockets[free] = stack('dirt x20');
+    room.pockets[free] = stack('gravel x20');
     const before = { own: room.contents('0,64,0'), inbox: room.contents('4,64,0') };
-    const text = await during('Alice', '!putAway', 'dirt', 'any', 16);
-    assert.match(text, /Still carrying, with no room for it in the chests you may use: dirt 20/);
-    assert.deepEqual(room.contents('0,64,0'), before.own, 'the tools chest took no dirt');
+    const text = await during('Alice', '!putAway', 'gravel', 'any', 16);
+    assert.match(text, /Still carrying, with no room for it in the chests you may use: gravel 20/);
+    assert.deepEqual(room.contents('0,64,0'), before.own, 'the tools chest took no gravel');
     assert.deepEqual(room.contents('4,64,0'), before.inbox, 'nor did the inbox');
-    assert.equal(count(room.pockets, 'dirt'), 20);
+    assert.equal(count(room.pockets, 'gravel'), 20);
     room.pockets[free] = null;
     // Said to be for anything again, the bot's own chest takes it.
     await during('Alice', '!chestFor', 0, 64, 0, 'anything');
-    room.pockets[free] = stack('dirt x20');
-    assert.match(await during('Alice', '!putAway', 'dirt', 'any', 16), /^Put away dirt 20 in 1 chest:\n- chest at 0, 64, 0 \(your own\)/);
+    room.pockets[free] = stack('gravel x20');
+    assert.match(await during('Alice', '!putAway', 'gravel', 'any', 16), /^Put away gravel 20 in 1 chest:\n- chest at 0, 64, 0 \(your own\)/);
 });
 
 test('filing the inbox: what players left there goes where it belongs, and the bot keeps its own things', async () => {

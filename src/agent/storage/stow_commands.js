@@ -61,6 +61,9 @@ export function bagOf(bot) {
     return out;
 }
 
+/** The armour the bot wears, by name: its slots 5 to 8. */
+export const wornBy = bot => (bot.inventory?.slots ?? []).slice(5, 9).map(item => item?.name).filter(Boolean);
+
 /**
  * The chests around the bot, each with what the bot believes is in it and how far it is. With `shelves`,
  * the shelves too: fetching takes from them, putting away never puts onto one.
@@ -161,7 +164,7 @@ export async function putAwayHere(bot, whatText, whoseText, distance, deps = {})
     const what = cleanName(String(whatText ?? '').replace(/^["']|["']$/g, '')) ?? 'all';
     const everything = ['all', 'everything', 'any', 'stuff'].includes(what);
     const bag = bagOf(bot);
-    const plan = keepPlan(bag, { only: everything ? undefined : [what], foods: foodsOf(bot) });
+    const plan = keepPlan(bag, { only: everything ? undefined : [what], foods: foodsOf(bot), worn: wornBy(bot) });
     if (!everything && !bag.some(item => item.name === what)) return toolResult('failed', `You have no ${what} to put away.`);
     if (!plan.store.length) return toolResult('ok', 'Nothing to put away: everything you carry is something you keep with you.');
 

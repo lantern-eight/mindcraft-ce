@@ -16,6 +16,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   follow or hand something over, it walks that way until it sees them, and says so when they drop off the bar. With them right
   above or below and no way there, it walks about to look for one, also while it follows them. `find_players: false`
   turns it off ([docs/finding-players.md](docs/finding-players.md)).
+### Changed
+
+- **What a bot keeps on it when it puts things away** is 32 torches instead of 64, 32 blocks to build with (dirt first,
+  then cobblestone), and one chest for on the way. Spare armor goes into the chest too, unless it is better than what
+  the bot wears ([docs/chest-sorting.md](docs/chest-sorting.md#putting-away-and-fetching)).
+
 ### Fixed
 
 - **A shelter with one side open is no longer taken for a safe one.** The bot looked only for a roof. So one that went back at
