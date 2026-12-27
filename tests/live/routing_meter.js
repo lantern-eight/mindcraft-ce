@@ -744,9 +744,25 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             avoided.push({ t: Math.round((Date.now() - started) / 1000), at: cell });
         }
     };
+    // The first time it runs out of air: the minute before, and what is really round it, level by level from the top (rows
+    // from north to south; W still water, w running water, # ground, . open).
+    const airless = [];
+    const roundOf = p => {
+        const levels = {};
+        for (let y = 4; y >= -3; y--) {
+            levels[Math.floor(p.y) + y] = Array.from({ length: 9 }, (_, z) => Array.from({ length: 9 }, (_, x) => {
+                const block = bot.world?.getBlock?.(p.offset(x - 4, y, z - 4)), wet = /water/.test(block?.name);
+                return !block ? '?' : wet ? (Number(block.getProperties?.().level ?? block.getProperties?.().liquid_depth ?? 0) ? 'w' : 'W') : block.boundingBox === 'empty' ? '.' : '#';
+            }).join(''));
+        }
+        return levels;
+    };
     const onWetTick = () => {
         if (wetTicks++ % 20 === 0) { watchForRetreat(); noteAvoided(); }
         const now = !!bot.entity?.isInWater;
+        const p = bot.entity?.position;
+        if (now && p && bot.oxygenLevel <= 1 && !airless.length)
+            airless.push({ t: Math.round((Date.now() - started) / 1000), at: [p.x, p.y, p.z].map(v => Math.round(v * 10) / 10), minute: happened.filter(([at]) => at >= Date.now() - started - 60000).slice(-600).map(([at, text]) => `${(at / 1000).toFixed(1)} ${text}`), round: roundOf(p) });
         if (now !== wet) note(`in water ${now}, on ground ${bot.entity?.onGround}`);
         wet = now;
         const breaches = fairLegsOf(bot)?.replanWhy?.breach ?? 0;
@@ -1108,7 +1124,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         seconds: Math.round((Date.now() - started) / 1000), attempts,
         walked: Math.round(stats.walked), climb: Math.round(stats.climb), waterSeconds: stats.waterSeconds,
         undergroundSeconds: stats.undergroundSeconds, darkSeconds: stats.darkSeconds, deathsSaid,
-        lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, damageTaken: Math.round(damageTaken * 10) / 10, hurts, dug: stats.dug, placeTries: stats.placed, placeFails, falls,
+        lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, damageTaken: Math.round(damageTaken * 10) / 10, hurts, airless, dug: stats.dug, placeTries: stats.placed, placeFails, falls,
         modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), firstTexts, stalls, dithers, retreats, track,
         toolsBefore, toolsAfter: toolsHeld(bot), toolsLost, digAborts: stats.digAborts ?? 0, wear, trailAtStart, follows, followsIdle,
         // Why stretching ended in this trip, each time: the walk is planned to the goal itself after it.
