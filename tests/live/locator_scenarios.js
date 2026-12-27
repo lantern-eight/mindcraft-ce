@@ -99,6 +99,28 @@ try {
         assert.doesNotMatch(result.message, /150/, 'where they are is not told');
         return { said: result.message.trim().split('\n').slice(0, 3) };
     });
+    // Out of view, the bot knows a player as they last were. It has turned its back on them: a gift goes to them all the same.
+    for (const [where, dx] of [['behind the bot, a throw away', 3], ['behind the bot, ten blocks off', 10], ['right beside it', 1]]) {
+        await step(`a gift to a player ${where}: they have it`, async () => {
+            await places(dx);
+            await cmd(`clear ${NAME}`); await cmd(`clear ${FRIEND}`);
+            await cmd(`give ${NAME} bread 5`);
+            const has = () => friend.inventory.items().filter(item => item.name === 'bread').reduce((sum, item) => sum + item.count, 0);
+            const said = [];
+            for (let gift = 1; gift <= 3; gift++) {
+                await bot.lookAt(friend.entity.position.offset(0, 1.6, 0), true); // it has seen them there
+                await delay(500);
+                const away = bot.entity.position.minus(friend.entity.position);
+                await bot.lookAt(bot.entity.position.plus(away).offset(0, 1.6, 0), true);
+                await delay(500);
+                const result = await act(() => skills.giveToPlayer(bot, 'bread', FRIEND, 1));
+                said.push(result.message.trim().split('\n').pop());
+                assert.match(result.message, /Friend received 1 bread/, `gift ${gift}, ${apart().toFixed(1)} blocks off: ${result.message}`);
+                assert.equal(has(), gift);
+            }
+            return { said };
+        });
+    }
     await step('it finds one in a room under the ground', async () => {
         const deep = 20, x = 60;
         await agent.actions.stop();

@@ -3049,6 +3049,8 @@ const GIVE_STAND_LEVEL = { min: 2.6, max: 3.6, approach: 3.2, backoff: 2.9 };
 const GIVE_STAND_ELEVATED = { min: 2.2, max: 3.5, approach: 2.5, backoff: 2.5 };
 const GIVE_COLLECT_TIMEOUT_MS = 10000;
 const GIVE_POLL_MS = 100;
+const GIVE_LOOKS = 5;     // looks at a player before a throw, walks between them included, before it is given up
+const GIVE_AIM_OFF = 1.2; // blocks the player may stand from where the bot turned to
 
 export function giveStandingPlan(distance, { elevated = false } = {}) {
     const stand = elevated ? GIVE_STAND_ELEVATED : GIVE_STAND_LEVEL;
@@ -3123,31 +3125,40 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
         const horizontal = Math.hypot(x - target.position.x, z - target.position.z);
         return giveStandingPlan(horizontal, { elevated: target.position.y > y + 1.2 });
     };
-    for (let attempt = 0; attempt < 2; attempt++) {
-        const current = world.getPlayerEntity(bot, username);
-        if (!current) break;
-        const plan = planFor(current);
-        if (plan.action === 'toss') break;
-        if (current.position.y > bot.entity.position.y + 1.2) await backOffHorizontally(bot, current, plan.distance);
-        else if (plan.action === 'approach') await goToPlayer(bot, username, plan.distance);
-        else await moveAwayFromEntity(bot, current, plan.distance);
+    // Fork hook (docs/core-hooks.md, 50): who is asked for by name is another object from one moment to the next. Out of view
+    // a player is a memory of where they stood, and turning to that spot brings them into view as they are. So after each
+    // look the bot goes by who it sees then: it throws when it faces them where they are, and looks or walks again when
+    // they turn out to stand elsewhere.
+    const eyesOf = target => target.position.offset(0, target.eyeHeight ?? Math.min(target.height ?? 1.62, 1.62), 0);
+    let ready = false, last = player.position.clone(), moves = 0;
+    for (let looks = 0; looks < GIVE_LOOKS && !ready && !bot.interrupt_code; looks++) {
+        let current = world.getPlayerEntity(bot, username);
+        if (current) {
+            const plan = planFor(current);
+            if (plan.action !== 'toss') {
+                if (moves++ >= 2) break;
+                last = current.position.clone();
+                if (current.position.y > bot.entity.position.y + 1.2) await backOffHorizontally(bot, current, plan.distance);
+                else if (plan.action === 'approach') await goToPlayer(bot, username, plan.distance);
+                else await moveAwayFromEntity(bot, current, plan.distance);
+                assertActionOwner(bot);
+                current = world.getPlayerEntity(bot, username);
+            }
+        }
+        // Aim at the player's eyes rather than their feet, so the arc still reaches them when they
+        // stand on a block or a pillar. One who dropped out of view on the way is looked for where they last were.
+        const aimed = (current?.position ?? last).clone();
+        await bot.lookAt(current ? eyesOf(current) : aimed.offset(0, 1.62, 0));
+        // The server throws an item the way it last heard the bot face, and hears of a paced turn's last step with the
+        // next movement packet.
+        await bot.waitForTicks?.(2);
+        assertActionOwner(bot);
+        player = world.getPlayerEntity(bot, username);
+        if (player) last = player.position.clone();
+        ready = Boolean(player) && planFor(player).action === 'toss' && player.position.distanceTo(aimed) < GIVE_AIM_OFF;
     }
-    player = world.getPlayerEntity(bot, username);
-    if (!player || planFor(player).action !== 'toss') {
-        log(bot, `Could not get into tossing range of ${username}.`);
-        return false;
-    }
-
-    // Aim at the player's eyes rather than their feet, so the arc still reaches them when they
-    // stand on a block or a pillar.
-    const eyeHeight = player.eyeHeight ?? Math.min(player.height ?? 1.62, 1.62);
-    await bot.lookAt(player.position.offset(0, eyeHeight, 0));
-    // Fork hook (docs/core-hooks.md, 50): the server throws an item the way it last heard the bot face, and hears of a
-    // paced turn's last step with the next movement packet.
-    await bot.waitForTicks?.(2);
-    assertActionOwner(bot);
-    if (world.getPlayerEntity(bot, username) !== player || planFor(player).action !== 'toss') {
-        log(bot, `${username} moved out of tossing range.`);
+    if (!ready) {
+        log(bot, player ? `Could not get into tossing range of ${username}.` : `You lost sight of ${username} before you could hand it over.`);
         return false;
     }
 
