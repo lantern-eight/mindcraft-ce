@@ -460,8 +460,11 @@ try {
         const before = bot.health;
         const said = await Promise.race([command('!shelter'), delay(260000).then(() => { throw new Error(`it is still in there: ${bot.output}`); })]);
         assert.match(String(said), /shut yourself in.*You hid for/s);
-        assert.ok(bot.health > before, `its health came back: from ${before} to ${bot.health}`);
-        return { before, after: bot.health, said: String(said).trim().split('\n').slice(-2) };
+        const after = bot.health;
+        assert.ok(after > before, `its health came back: from ${before} to ${after}`);
+        await stage.giveEffect(NAME, 'instant_health', 1, 5); // the scenes after it start whole
+        await until(() => bot.health === 20, 5000, () => 'it is not whole again');
+        return { before, after, said: String(said).trim().split('\n').slice(-2) };
     });
 
     // ---- By itself ----
