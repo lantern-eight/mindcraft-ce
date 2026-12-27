@@ -27,6 +27,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **What a bot keeps on it when it puts things away** is 32 torches instead of 64, 32 blocks to build with (dirt first,
   then cobblestone), and one chest for on the way. Spare armor goes into the chest too, unless it is better than what
   the bot wears ([docs/chest-sorting.md](docs/chest-sorting.md#putting-away-and-fetching)).
+- **A job that gets nowhere asks for another way to do it,** where it asked for a smaller next step. The Brain is told
+  what last failed, however the job ended.
 
 ### Fixed
 

@@ -10,7 +10,7 @@ import settings from '../settings.js';
 import { getToolDefinitions } from '../commands/tool_registry.js';
 import { carryOut } from '../commands/tool_call.js';
 import { toolResultText } from '../tool_result.js';
-import { responseProblem } from '../user_messages.js';
+import { OUT_OF_IDEAS, responseProblem } from '../user_messages.js';
 import { Facts } from '../../utils/facts.js';
 import { Deaths, deathNews } from './deaths.js';
 import { AFTER_DEATH } from './points.js';
@@ -230,12 +230,12 @@ export class AgentSystem {
             if(errorText&&!this.currentDirective&&!interrupted()) {
                 if(attempt<2) return await this.assess(source,`Correct the reported supervision-tool errors or explain the blocker: ${errorText}`,interrupted,attempt+1,steps+1,told);
                 console.warn('Brain could not proceed:',errorText);
-                await this.say(source,"I couldn't work out how to do that. Could you give me a smaller next step?");
+                await this.say(source,OUT_OF_IDEAS.unplanned);
             }
             if(!errorText&&(!terminal||turnedDown)&&!interrupted()) {
                 if(steps+1<(settings.agent_max_steps??50))
                     return await this.assess(source,'Continue from these supervision-tool results. Assign concrete work, answer the player, or wait if no work remains.',interrupted,attempt,steps+1,told);
-                await this.say(source,"I'm having trouble finishing this. Could you give me a smaller next step?");
+                await this.say(source,OUT_OF_IDEAS.unfinished);
             }
             return Boolean(this.currentDirective);
         }
