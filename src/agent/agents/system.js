@@ -257,7 +257,8 @@ export class AgentSystem {
         if(['addGoal','completeGoal','removeGoal'].includes(call.name)) return this.brain.applyGoalCall(call);
         if(call.name==='say') {
             if(typeof a.message!=='string') throw new Error('say requires message');
-            await this.say(source,a.message,true);return 'Message delivered.';
+            // null: the bot is to be quiet, or this went to other bots, who had it already.
+            return await this.say(source,a.message,true)===null?'Not said: it told the others nothing new, or you were asked to be quiet.':'Message delivered.';
         }
         if(call.name==='wait') return 'Waiting for relevant events.';
         if(call.name==='stopTask') {
@@ -518,7 +519,7 @@ export class AgentSystem {
         }
         this.lastSaid={source,text,at:this.now()};
         try {await this.agent.history?.add(this.agent.name,text);} catch(error) {console.warn('Reply history:',error.message);}
-        await this.agent.routeResponse(source,text);
+        return await this.agent.routeResponse(source,text);
     }
     /**
      * Says that a request failed. Another bot is not told: it would answer, and two bots whose requests fail would tell

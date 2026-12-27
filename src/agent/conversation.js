@@ -2,6 +2,7 @@ import settings from './settings.js';
 import { containsCommand } from './commands/index.js';
 import { sendBotChatToServer } from './mindserver_proxy.js';
 import { selfPrompterOf } from './self_prompting/points.js';
+import { asksSomething, createBotTalk } from './bot_talk.js';
 
 let agent;
 let agent_names = [];
@@ -23,6 +24,9 @@ export class Conversation {
         this.in_queue = [];
         this.inMessageTimer = null;
         this.responseGeneration = 0;
+        this.asked = false;     // the other bot's last message wants something of this one
+        this.asking = false;    // and this one's last message something of it
+        this.idle = { lines: 0, at: -Infinity }; // lines from it in a row while neither asked for anything
     }
 
     clearTimer() {
@@ -75,6 +79,8 @@ function endsConversationWith(name, message) {
 }
 
 const WAIT_TIME_START = 30000;
+const IDLE_LINES = 2;           // so many lines that ask for nothing are answered, one after another
+const IDLE_OVER_MS = 10 * 60_000; // and after so long without one they count anew
 class ConversationManager {
     constructor() {
         this.convos = {};
@@ -82,6 +88,7 @@ class ConversationManager {
         this.awaiting_response = false;
         this.connection_timeout = null;
         this.wait_time_limit = WAIT_TIME_START;
+        this.talk = createBotTalk();
     }
 
     initAgent(a) {
@@ -110,7 +117,11 @@ class ConversationManager {
 
             if (this.awaiting_response && agent.isIdle()) {
                 wait_time += delta;
-                if (wait_time > this.wait_time_limit) {
+                if (wait_time > this.wait_time_limit && !this.activeConversation.asking) {
+                    // Nothing was asked, so no answer is owed, and what this bot was at can go on.
+                    this.leaveConversation(convo_partner);
+                }
+                else if (wait_time > this.wait_time_limit) {
                     // What is said in answer goes to the partner, also when it hasn't said a word yet.
                     agent.last_sender = convo_partner;
                     runDetached(
@@ -206,6 +217,9 @@ class ConversationManager {
         convo.resumed = false;
 
         this.awaiting_response = !end;
+        convo.asking = start || asksSomething(message); // who opens a conversation waits for an answer
+        convo.asked = false;
+        this.talk.say(message);
         sendBotChatToServer(send_to, json);
         // The other bot takes the conversation for over once it reads this, so it is over here too.
         if (end) this.endConversation(send_to);
@@ -230,6 +244,9 @@ class ConversationManager {
         this.endConversation(name);
         return true;
     }
+
+    /** Leaves a conversation in which this bot waits for no answer. */
+    leaveIfIdle(name) { return !this.convos[name]?.asking && this.leaveConversation(name); }
 
     /** True when a conversation with this bot has ended, from either side, and none has started since. */
     hasEnded(name) {
@@ -279,6 +296,12 @@ class ConversationManager {
         convo.clearTimer();
         const generation = convo.responseGeneration;
         convo.queue(received);
+        if (this._idleTalk(convo, received)) {
+            const words = compileInMessages(convo).message;
+            runDetached(_recordNote(`${sender} told you: "${_tagMessage(words)}" It asks for nothing, so it was not answered and the conversation is over.`), `Failed to record what ${sender} said`);
+            this.leaveConversation(sender);
+            return;
+        }
 
         // responding to conversation takes priority over self prompting
         if (selfPrompterOf(agent).isActive()){
@@ -288,6 +311,24 @@ class ConversationManager {
         if (convo.responseGeneration !== generation)
             return;
         await _scheduleProcessInMessage(sender, received, convo, generation);
+    }
+
+    /**
+     * Whether a bot's message is one too many of those that ask for nothing, while this bot asked nothing either. Two bots
+     * with nothing to do would go on answering each other all night.
+     */
+    _idleTalk(convo, { message, start }) {
+        const now = Date.now(), quiet = now - convo.idle.at > IDLE_OVER_MS;
+        convo.asked ||= (start && quiet) || asksSomething(message); // a first word is answered, whatever it is
+        if (convo.asked || convo.asking || quiet) convo.idle.lines = 0;
+        if (convo.asked || convo.asking) return false;
+        convo.idle.at = now;
+        return ++convo.idle.lines > IDLE_LINES;
+    }
+
+    /** Whether words that no person asked for are worth telling another bot: it asked for them, or they are news. */
+    worthTelling(name, message) {
+        return !!this.convos[name]?.asked || this.talk.isNews(message);
     }
 
     responseScheduledFor(sender) {
@@ -309,6 +350,9 @@ class ConversationManager {
         agent_names = agents.map(a => a.name);
         agents_in_game = agents.filter(a => a.in_game).map(a => a.name);
     }
+
+    /** Whether another bot is in the game. */
+    hasCompany() { return agents_in_game.some(name => name !== agent?.name); }
 
     getInGameAgents() {
         return agents_in_game;

@@ -426,7 +426,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `src/agent/library/route_search.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/left_alone.js`, `src/agent/library/mob_rule.js`, `src/agent/library/wiki.js`, `src/agent/library/furnace_recipes.js`, `src/agent/library/item_uses.js`, `src/agent/library/chest_rule.js`,
   `src/agent/library/drop_look.js`, `src/agent/library/follow_way.js`, `src/agent/library/lately.js`,
   `src/agent/library/place_clear.js`, `src/agent/library/place_in_hand.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`, `src/agent/library/use_on_spot.js`, `src/agent/library/fill_order.js`,
-  `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/live_settings.js`, `src/agent/live_secrets.js`, `src/models/renew_prompter.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/bad_reply.js`, `src/models/too_long.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`, `src/models/deepinfra.js`, `src/models/thinking.js`,
+  `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/bot_talk.js`, `src/agent/live_settings.js`, `src/agent/live_secrets.js`, `src/models/renew_prompter.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/bad_reply.js`, `src/models/too_long.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`, `src/models/deepinfra.js`, `src/models/thinking.js`,
   `src/agent/library/brittle_ice.js`, `src/agent/library/icicles.js`, `src/agent/library/icicle_falls.js`, `src/agent/library/natural_blocks.js`, `src/agent/library/no_ground.js`, `src/mindcraft/edition_settings.js`,
   `src/mindcraft/server_version.js`, `src/mindcraft/settings_change.js`, `src/mindcraft/public/panels.js`, `src/mindcraft/public/panels_map.js`, `src/mindcraft/public/panels_route.js`, `src/mindcraft/public/panels_setup.js`, `src/mindcraft/public/panels.css`, `src/mindcraft/public/bot_page.js`, `src/mindcraft/public/bot_page.css`, `src/mindcraft/public/settings_sections.js`, `src/mindcraft/public/settings_sections.css`
 - `.github/release_notes.js`, `.github/workflows/release.yml`, `tests/release_notes.test.js`, `tests/tracked_paths.test.js`, `tests/vllm_key.test.js`, `tests/gym_report.test.js`, `tests/icicle_falls.test.js`, `tests/route_search.test.js`
@@ -466,7 +466,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/restrict_to_inventory_setting.test.js`, `tests/run_command_replies.test.js`, `tests/server_refused.test.js`,
   `tests/sessions_set_aside_kept.test.js`, `tests/settings_defaults.test.js`, `tests/skill_docs_internal_helpers.test.js`, `tests/slow_core.test.js`,
   `tests/smelt_furnace_in_use.test.js`, `tests/smelt_furnace_placement.test.js`, `tests/step_repeat.test.js`, `tests/tick_reflexes_keys_away.test.js`,
-  `tests/speech.test.js`, `tests/true_results.test.js`,
+  `tests/speech.test.js`, `tests/true_results.test.js`, `tests/bot_talk.test.js`,
   `tests/window_late_close.test.js`, `tests/window_open_wait.test.js`, `tests/defend_self_chase.test.js`, `tests/fleet_absent_machines.test.js`, `tests/item_uses.test.js`,
   `tests/search_wiki.test.js`, `tests/code_agent_retry.test.js`, `tests/model_prompt_points.test.js`,
   `tests/brain_wakes.test.js`, `tests/usage_unfinished_requests.test.js`, `tests/vision_failed_reply.test.js`,

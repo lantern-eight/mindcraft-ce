@@ -32,6 +32,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   block first. By day `!shelter` also takes a bot in with health 10 or less, until it is better. Refused, it says how long
   it is until the evening, where "about 2 minutes" could mean three
   ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#shelter)).
+- **Bots stop talking when there is nothing to say.** Two of them, shut in for the night, told each other so until morning. A
+  line that asks for nothing is answered twice in a row and then only noted, and none is sent that says the same as one
+  before. People are answered as before ([docs/agent-system.md](docs/agent-system.md#bots-talking-to-each-other)).
 - **A job that gets nowhere asks for another way to do it,** where it asked for a smaller next step. The Brain is told
   what last failed, however the job ended.
 

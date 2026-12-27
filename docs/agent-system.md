@@ -194,7 +194,13 @@ text commands, or a Brain on either side.
 - **A third bot that asks for a conversation is turned away,** each time it asks, by an ending with the words "I'm
   talking to someone else, try again later."
 - **A bot that waits for an answer** and has nothing to do is told so after 30 seconds, then after 60, 120 and so
-  on, for as long as the conversation lasts.
+  on, for as long as the conversation lasts. If its last words asked for nothing, no answer is owed, and it ends the
+  conversation after the 30 seconds.
+- **Talk about nothing comes to an end.** Two bots shut in for the night would tell each other so until morning. When
+  neither asks the other for anything, two such lines are answered. The next goes into history, no model is asked, and the
+  conversation is over. A question or a request is always answered, and so is the first word of a conversation.
+- **Nothing is told twice.** What a bot says to another by itself, or in open chat with other bots about, is left out when
+  one of its lines of the last 15 minutes had it already (`src/agent/bot_talk.js`). What it says to a person never is.
 - **A request that fails** is said in open chat, where people see it, and not to the other bot, which would answer it.
 - **A partner that leaves the game** ends the conversation after ten seconds, and the bot is told once.
   A bot that restarts with its memory takes the conversation up again, and the other joins in, also when it had
