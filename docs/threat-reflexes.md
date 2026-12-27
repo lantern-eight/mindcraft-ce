@@ -198,6 +198,9 @@ Run up to first, it was beaten in the open eight times in eight, for 0 to 3 dama
 stone sword and a shield all three for 0 to 6 with ten ice balls stopped. It is never shot with the bow: it
 comes to the sword by itself.
 
+A companion or a helper takes on a mob that is after a player it sees as well, up to 14 blocks off, by this same table
+([standing up for people](companions.md#standing-up-for-people)).
+
 More than that, or one too strong, are the mob reflex's to back away from. Under half health, or too hungry,
 the gear counts for nothing: it is the one mob again. A skeleton the fight can't find a way to (up on a
 ledge) is hidden from, as by an unarmed bot, and asked about again a few seconds later.

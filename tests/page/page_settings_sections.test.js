@@ -81,6 +81,8 @@ test('a setting that does nothing says what it needs, while it is on', () => {
         assert.equal(idle(key, map, {}, 'map'), '', key);
         assert.equal(idle(key, { ...map, topography_perception: false }, { topography_perception: true }, 'map'), '', key);
     }
+    assert.match(idle('defend_friends', { agent_mode: '' }), /companion or a helper/);
+    assert.equal(idle('defend_friends', { agent_mode: 'helper' }), '');
     assert.equal(idle('people', { agent_mode: 'helper' }, {}, 'companion'), 'Does nothing unless agent_mode is companion');
     assert.match(idle('use_brain_agent', { use_brain_agent: true, use_function_calling: false }), /can't start/);
 });
@@ -191,11 +193,11 @@ test('what was not applied leaves the picks as they were', () => {
     page.flick('nights');
     page.discard();
     page.press();
-    assert.deepEqual(page.on(), ['threat_reflexes', 'safety_back', 'death_recovery']);
+    assert.deepEqual(page.on(), ['threat_reflexes', 'safety_back', 'defend_friends', 'death_recovery']);
     page.flick('nights'); // and closed like that
     const again = form('alive', allOff(first, 'alive'), { stored });
     again.press();
-    assert.deepEqual(again.on(), ['threat_reflexes', 'safety_back', 'death_recovery']);
+    assert.deepEqual(again.on(), ['threat_reflexes', 'safety_back', 'defend_friends', 'death_recovery']);
 });
 
 test('picks are forgotten once the section is applied with any of it on', () => {
@@ -206,12 +208,12 @@ test('picks are forgotten once the section is applied with any of it on', () => 
     const page = form('alive', {}, { stored });
     page.press();
     page.press();
-    assert.equal(page.on().length, 4);
+    assert.equal(page.on().length, 5);
     page.press();
     page.apply();
     const again = form('alive', allOff(first, 'alive'), { stored });
     again.press();
-    assert.equal(again.on().length, 4);
+    assert.equal(again.on().length, 5);
 });
 
 test('picks kept from before do not come back in a section that has been all on since', () => {
@@ -219,7 +221,7 @@ test('picks kept from before do not come back in a section that has been all on 
     const page = form('alive', {}, { stored });
     page.press();
     page.press();
-    assert.equal(page.on().length, 4);
+    assert.equal(page.on().length, 5);
 });
 
 test('a setting flicked by hand is a new pick, and the old ones are forgotten', () => {
@@ -229,7 +231,7 @@ test('a setting flicked by hand is a new pick, and the old ones are forgotten', 
     page.flick('nights');
     page.flick('nights');
     page.press();
-    assert.equal(page.on().length, 4);
+    assert.equal(page.on().length, 5);
 });
 
 test('without the browser\'s storage the picks last as long as the page', () => {
@@ -239,7 +241,7 @@ test('without the browser\'s storage the picks last as long as the page', () => 
     page.apply();
     page.openPicks('agent-', page.values); // the dialog, opened again
     page.press();
-    assert.deepEqual(page.on(), ['threat_reflexes', 'safety_back', 'death_recovery']);
+    assert.deepEqual(page.on(), ['threat_reflexes', 'safety_back', 'defend_friends', 'death_recovery']);
 });
 
 test('the search finds a setting by any words of its name or what it is, however they are written', () => {

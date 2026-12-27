@@ -300,6 +300,9 @@ No code was copied for these. They are credited because the work builds on them.
 - **Striking from the air to spare whoever stands in the arc of a sword's blow** comes from the swing safety in the
   [`talonwr/mindcraft`](https://github.com/talonwr/mindcraft) fork (`swing-safety/index.js`, its commit `20a468d`, MIT). No code
   was copied. Used by `src/agent/neighbor/sweep.js` and `src/agent/neighbor/enforce.js`.
+- **Going for a mob that attacks a player nearby, told by the player's hurt or by a mob charging them** comes from the combat of
+  the [`talonwr/mindcraft`](https://github.com/talonwr/mindcraft) fork (`friendUnderAttack` in `src/agent/combat.js`, its commit
+  `4a2b283`, MIT). No code was copied. Used by `src/agent/defend_friends/` and `src/agent/reflexes/mob_decide.js`.
 - **A tree that stays a tree while it is felled, and a refused dig that tells the model why and what to do
   instead** come from the protection in the [`LarsHamb/mindcraft-ce`](https://github.com/LarsHamb/mindcraft-ce)
   fork (`src/agent/library/natural_tree.js`, `protection.js`). Used by `src/agent/neighbor/trees.js` and
@@ -405,6 +408,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/budget/` (all files)
 - `src/agent/nights/` (all files)
 - `src/agent/safety_back/` (all files)
+- `src/agent/defend_friends/` (all files)
 - `src/agent/death_recovery/` (all files)
 - `src/agent/character/` (all files)
 - `src/agent/addressing/` (all files)
@@ -473,7 +477,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/brain_wakes.test.js`, `tests/usage_unfinished_requests.test.js`, `tests/vision_failed_reply.test.js`,
   `tests/a_failed_request.test.js`, `tests/too_long.test.js`, `tests/usage_of_every_request.test.js`,
   `tests/openrouter_claude_cache.test.js`, `tests/other_models.test.js`, `tests/bad_reply.test.js`, `tests/own_death.test.js`,
-  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/browser_view/*.test.js`, `tests/nights/` (all files), `tests/safety_back/` (all files), `tests/told_once/` (all files), `tests/death_recovery/` (all files), `tests/player_out_of_view.test.js`, `tests/quick_actions/` (all files), `tests/wishes/` (all files), `tests/days.test.js`, `tests/prompt_aside.test.js`, `tests/diary/` (all files), `tests/people/` (all files), `tests/addressing/` (all files), `tests/character/` (all files), `tests/situation/` (all files), `tests/brain_lookups/` (all files), `tests/goal_keeping/` (all files), `tests/owner_notes/` (all files), `tests/walk_limits_lint.test.js`,
+  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/browser_view/*.test.js`, `tests/nights/` (all files), `tests/safety_back/` (all files), `tests/defend_friends/` (all files), `tests/told_once/` (all files), `tests/death_recovery/` (all files), `tests/player_out_of_view.test.js`, `tests/quick_actions/` (all files), `tests/wishes/` (all files), `tests/days.test.js`, `tests/prompt_aside.test.js`, `tests/diary/` (all files), `tests/people/` (all files), `tests/addressing/` (all files), `tests/character/` (all files), `tests/situation/` (all files), `tests/brain_lookups/` (all files), `tests/goal_keeping/` (all files), `tests/owner_notes/` (all files), `tests/walk_limits_lint.test.js`,
 - `tests/live/live_settings_scenarios.js`, `tests/helpers/fixture_world.js`, `tests/helpers/temp_dir.js`, `tests/helpers/first_texts.js`, `tests/helpers/fake_chest_bot.js`, `tests/helpers/local_imports.js`, `tests/helpers/server_jar_cache.js`,
   `tests/helpers/walker_bot.js`, `tests/helpers/whole_module_agent.js`, `tests/helpers/game_version.js`, `tests/helpers/game_data.js`, `tests/helpers/bedrock_libraries.js`,
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,

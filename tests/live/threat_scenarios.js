@@ -8,7 +8,8 @@
 // model behind it. Each scene summons creepers with commands and checks what the bot does: that it reads a
 // lit fuse off the server, how fast it takes its first step away, how far it is when the creeper goes off,
 // that it takes no damage, that a creeper that keeps following is dealt with in a few rounds and the model is
-// told once, and that other mobs don't set it off. The test peeks at raw world data to check (where the
+// told once, and that other mobs don't set it off. The last scenes are the fight's, not a creeper's: a mob goes for the
+// second bot, standing in as another player, and the bot stands up for them (`defend_friends`) or has reason not to. The test peeks at raw world data to check (where the
 // creeper really is, when it explodes); the bot never may.
 //
 // A lit creeper is summoned through the stage, which says what each edition's console can make of one. On
@@ -20,6 +21,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
+import { traceOf } from './trace.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { repeated } from '../helpers/step_repeat.js';
 import { fairPlaySettings, faceToward, lookRound, LIVE_VIEW, LIVE_TURN, faceExactly } from '../helpers/live_view.js';
@@ -39,7 +41,7 @@ const step = async (name, fn) => {
     const started = Date.now();
     let result;
     try {
-        const details = await repeated(fn);
+        const details = await repeated(fn, { trace });
         result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     } catch (error) {
         result = { name, status: 'failed', durationMs: Date.now() - started, ...(error.tries ? { tries: error.tries } : {}), error: error.message };
@@ -57,16 +59,18 @@ const BY_EDITION = {
         // How far ahead of a walking bot a creeper is summoned to stand 2 blocks before it: the console's
         // line is in the world within a tick.
         ahead: 2,
+        piglin: 'zombified_piglin',
     },
     bedrock: {
         // A console line takes a few tenths of a second to reach the world, and the bot walks on meanwhile.
         ahead: 4,
+        piglin: 'zombie_pigman',
     },
 }[EDITION];
 
 const defaultModes = JSON.parse(readFileSync('profiles/defaults/_default.json', 'utf8')).modes;
 const stage = await openStage({ port });
-let bot, other, running = true;
+let bot, other, trace, running = true;
 try {
     setSettings({ ...rootSettings, ...stage.settings,
         ...fairPlaySettings(), world_memory: true, threat_reflexes: true, narrate_behavior: false });
@@ -75,6 +79,7 @@ try {
     const { initModes } = await import('../../src/agent/modes.js');
     const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
+    const { installDefendFriends } = await import('../../src/agent/defend_friends/index.js');
     const { editionOf } = await import('../../src/agent/edition/index.js');
     const skills = await import('../../src/agent/library/skills.js');
 
@@ -83,6 +88,7 @@ try {
     await stage.join(bot);
     // Another player, for a creeper to light next to and for the bot to walk to. Nothing here is about its
     // health: no blast hurts it.
+    trace = traceOf(bot);
     other = initBot(OTHER);
     other.on('error', error => console.error('Other bot error:', error.message));
     await stage.join(other);
@@ -601,6 +607,110 @@ try {
         // The other threat reflexes do deal with these mobs (mob_scenarios.js measures them).
         return { interruptionsIn30s: interruptions, otherReflexMoves: events.filter(e => e.event === 'decided' && e.mode !== 'creeper_safety').length };
     });
+
+    // ---- Standing up for the other player (`defend_friends`) ----
+
+    // The bot stands with the other player 12 blocks before it, at night, as a companion or without the setting. The other
+    // player does nothing, so a mob's blows would push them across the arena: a nook a block high holds them, over which a mob sees them.
+    async function besideOther(fn, { on = true } = {}) {
+        await reset(); // facing east
+        await cmd('fill 13 70 -1 13 70 1 stone');
+        for (const z of [-1, 1]) await cmd(`setblock 12 70 ${z} stone`);
+        await cmd(`tp ${OTHER} 12.5 70 0.5`);
+        await cmd('time set midnight');
+        await stage.giveEffect(NAME, 'resistance', 60, 4);
+        const defending = installDefendFriends(agent, { config: { ...rootSettings, defend_friends: on, agent_mode: 'companion' } });
+        const fights = () => events.filter(e => e.event === 'decided' && e.mode === 'self_defense').length;
+        const mobs = kind => Object.values(bot.entities).filter(e => e.name === kind);
+        // The bot, which looks about while it is idle, faces the other player as the mobs come.
+        const came = async (kind, count = 1) => {
+            await waitFor(() => mobs(kind).length === count, 10000, () => `${mobs(kind).length} of ${count} ${kind} came`);
+            await faceExactly(bot, 3 * Math.PI / 2, 0);
+        };
+        const log = () => bot.modes.behavior_log;
+        // Where the mobs are to the bot and to the other player, for a failure's story.
+        const watch = setInterval(() => {
+            const near = Object.values(bot.entities).filter(e => e.type !== 'player' && flat(e.position, bot.entity.position) < 30);
+            if (near.length) trace.note(near.map(e => `${e.name} ${e.id} at ${e.position.x.toFixed(1)},${e.position.z.toFixed(1)}${defending?.of(e) ? ' after them' : ''}`).join(' ') + ` ${OTHER} at ${other.entity.position.x.toFixed(1)},${other.entity.position.z.toFixed(1)}`);
+        }, 500);
+        try {
+            return await fn({ fights, mobs, came, log });
+        } finally {
+            clearInterval(watch);
+            defending?.stop();
+            await cmd('time set noon');
+        }
+    }
+    const noFight = async (fights, ms = 10000) => {
+        await delay(ms);
+        assert.equal(fights(), 0, `it started a fight: ${story()}`);
+        return { fights: 0 };
+    };
+
+    await step('stand up: a zombie goes for the other player, 12 blocks off: the bot goes and kills it', () => besideOther(async ({ fights, mobs, came, log }) => {
+        await cmd(`give ${NAME} stone_sword`);
+        await stage.summon('zombie', 11.5, 70, 6.5);
+        await came('zombie');
+        const from = Date.now();
+        await waitFor(() => fights() > 0, 10000, () => `no fight: ${JSON.stringify(mobs('zombie').map(e => [e.position, e.headYaw]))}`);
+        const startedAfterMs = Date.now() - from;
+        assert.match(log(), new RegExp(`Fighting the zombie .*, which is after ${OTHER}`));
+        await waitFor(() => !mobs('zombie').length, 20000, () => `the zombie stands: ${story()}`);
+        return { startedAfterMs, killedAfterMs: Date.now() - from };
+    }));
+
+    await step('stand up: with the setting off, the same zombie is left to the other player', () => besideOther(async ({ fights, mobs, came }) => {
+        await cmd(`give ${NAME} stone_sword`);
+        await stage.summon('zombie', 11.5, 70, 6.5);
+        await came('zombie');
+        // Its blows can knock the other player along to the bot, and one that near is the bot's own fight.
+        const until = Date.now() + 10000;
+        let atThem = false;
+        while (Date.now() < until) {
+            const [zombie] = mobs('zombie');
+            if (!zombie || flat(zombie.position, bot.entity.position) < 9) break;
+            atThem ||= flat(zombie.position, other.entity.position) < 2;
+            assert.equal(fights(), 0, `it started a fight: ${story()}`);
+            await delay(100);
+        }
+        assert.ok(atThem, `the zombie never got to the other player: ${story()}`);
+        return { fights: 0 };
+    }, { on: false }));
+
+    await step('stand up: a zombie goes for the other player behind a wall: out of sight, no fight', () => besideOther(async ({ fights, came }) => {
+        await cmd('fill 6 70 -40 6 75 40 stone');
+        await delay(4000); // whoever was seen before the wall stood is forgotten
+        await cmd(`give ${NAME} stone_sword`);
+        await stage.summon('zombie', 11.5, 70, 6.5);
+        await came('zombie');
+        return noFight(fights);
+    }));
+
+    await step('stand up: two zombies go for the other player and the bot has bare hands: more than it can win, no fight', () => besideOther(async ({ fights, came }) => {
+        for (const z of [6.5, -5.5]) await stage.summon('zombie', 11.5, 70, z);
+        await came('zombie', 2);
+        return noFight(fights);
+    }));
+
+    await step('stand up: the other player hits a zombified piglin and it hits back: their quarrel, no fight', () => besideOther(async ({ fights, mobs, came }) => {
+        await cmd(`give ${NAME} stone_sword`);
+        await stage.summon(BY_EDITION.piglin, 10.5, 70, 0.5);
+        await came(BY_EDITION.piglin);
+        // Both bots run in this one process, which keeps one account of what has turned on its bot (library/mobs.js): what the
+        // other one hits would count as after this one.
+        other.removeAllListeners('entityHurt');
+        const piglin = () => Object.values(other.entities).find(e => e.name === BY_EDITION.piglin);
+        await waitFor(piglin, 5000, () => 'the other player sees it');
+        for (let i = 0; i < 3; i++) {
+            if (!piglin()) break;
+            await other.lookAt(piglin().position.offset(0, 1.2, 0), true);
+            other.attack(piglin());
+            await delay(700);
+        }
+        const result = await noFight(fights, 8000);
+        assert.ok(mobs(BY_EDITION.piglin).length, 'it stands');
+        return result;
+    }));
 
     await step('after all of that, the bot sent no command', () => {
         stage.sentNoCommand(bot);

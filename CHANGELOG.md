@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **A companion or a helper stands up for you.** It fought only what came for itself, and watched a zombie kill the player
+  beside it. Now it takes on a mob it sees go for a player, up to 14 blocks off, when its gear and its health are up to it.
+  `defend_friends: false` turns this off ([docs/companions.md](docs/companions.md#standing-up-for-people)).
+
 ### Fixed
 
 - **A sword no longer hurts whoever stands beside the mob.** On Java a full blow from the ground also hurts everyone next to
