@@ -51,6 +51,7 @@ adapted here with its own test, and stays under the inherited code's MIT License
 | [hashtagakiaki/mindcraft](https://github.com/hashtagakiaki/mindcraft) | In `src/agent/modes.js`, holding back how often what the modes say reaches chat (its commit `0eada93`), and starting no mode while the bot is dead, with the damage that killed it forgotten at its death (`85866c3`) | MIT |
 | [lianghua1/mindcraft-ce](https://github.com/lianghua1/mindcraft-ce) | Guarding the goodbye chat in `cleanKill`, in `src/agent/agent.js` (its commit `24b8a19`, offered to Mindcraft-CE as its pull request #172) | MIT |
 | [guanlisheng/mindcraft](https://github.com/guanlisheng/mindcraft) | Sending a profile's `params` with vLLM's requests, in `src/models/vllm.js` (its commit `8a3e4c9c`), here with tools too, and in `src/models/hyperbolic.js` | MIT |
+| [RamenLove1/mindcraft](https://github.com/RamenLove1/mindcraft) | That GPT-6 refuses a stop sequence, and cutting the reply here in its place, in `src/models/gpt.js` (its commit `e8f3590e`), here for OpenRouter too | MIT |
 
 ## Code Ported From Other Forks
 

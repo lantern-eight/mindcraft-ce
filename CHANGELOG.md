@@ -13,6 +13,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - **`params` of a model on vLLM or Hyperbolic are sent.** They were ignored there, so a model you serve yourself could not
   be told to think less. `"params": { "reasoning_effort": "low" }` does it ([docs/models.md](docs/models.md#vllm)).
+- **GPT-6 answers text requests.** On Azure or a `url` of your own it was sent a stop sequence, which it refuses, so
+  the bot only said that its brain was disconnected. On OpenRouter it is no longer sent one either, nor is GPT-5.
 
 ## [3.11.0] - 2026-12-26
 
