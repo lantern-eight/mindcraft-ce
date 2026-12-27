@@ -4,6 +4,7 @@ import { getCommandDocs } from './index.js';
 import convoManager from '../conversation.js';
 import { ask } from '../framework/index.js';
 import { HEARING } from '../perception/points.js';
+import { OUT_OF_VIEW } from '../locator/points.js';
 import { savedPlacesOf } from '../points.js';
 import { Vec3 } from 'vec3';
 import { worldQueries } from '../library/world_queries.js';
@@ -247,6 +248,11 @@ export const queryList = [
                 });
                 const more = entities.length > shown ? `, and ${entities.length - shown} more further away` : '';
                 res += `\n- entities: ${entities.length} ${entityType}(s): ${listed.join('; ')}${more}`;
+            }
+
+            // Fork hook (docs/core-hooks.md, 198): players known by the locator bar or a name tag alone.
+            for (const line of ask(agent, OUT_OF_VIEW)?.() ?? []) {
+                res += `\n- ${line}`;
             }
 
             // Fair play: sounds the bot heard whose source it can't see (direction and rough distance only).

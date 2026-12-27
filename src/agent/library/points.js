@@ -67,6 +67,16 @@ export const DROP_LOOK = defineSlot({ name: 'drop_look', about: 'Looks for the d
 export const SEARCH_LOOK = defineSlot({ name: 'search_look', about: 'Looks around before a search acts on what it found' });
 
 /**
+ * A way of going to a player who is out of view: `async (username) => entity|null`, their entity once the bot sees them.
+ *
+ * goToPlayer, followPlayer and giveToPlayer know a player only while they are in view. A person who sees nobody looks
+ * at the locator bar, goes the way it shows and looks out for them. Finding players answers (src/agent/locator/), and
+ * says why when it ends without them. It is part of whatever action asks. Asked through `findPlayer` (search_look.js),
+ * after a look round. With no answer the skill gives up.
+ */
+export const PLAYER_SEEK = defineSlot({ name: 'player_seek', about: 'Goes to a player who is out of view until the bot sees them' });
+
+/**
  * The rule for which players and mobs the bot leaves alone: `{ refusal(entity) }`, answering
  * `{ who, text, hint }` for a player or mob it may not attack, or null when it may.
  *

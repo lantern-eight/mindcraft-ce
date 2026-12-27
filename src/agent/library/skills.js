@@ -3091,7 +3091,8 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
         log(bot, `You cannot give items to yourself.`);
         return false;
     }
-    let player = await findPlayer(bot, username);
+    // Fork hook (docs/core-hooks.md, 198): no walk to a player out of view with nothing to give.
+    let player = await findPlayer(bot, username, { walk: inventoryCount(bot, itemType) > 0 });
     if (!player) {
         log(bot, `Could not find ${username}.`);
         return false;
@@ -4866,7 +4867,14 @@ export async function followPlayer(bot, username, distance=4, seconds=-1) {
 
     // One follow loop for players and mobs alike: it keeps up with them as they go in and out of view, and picks
     // up what lies near the bot while it is up with them.
-    return await followEntity(bot, () => world.getPlayerEntity(bot, username), distance, seconds, `player ${username}`);
+    // Fork hook (docs/core-hooks.md, 198): one who got away is gone after, as far as the bot can tell where they are.
+    const until = seconds === -1 ? Infinity : Date.now() + seconds * 1000;
+    for (let left = seconds; ;) {
+        if (await followEntity(bot, () => world.getPlayerEntity(bot, username), distance, left, `player ${username}`)) return true;
+        if (bot.interrupt_code || Date.now() >= until || !await findPlayer(bot, username)) return false;
+        assertActionOwner(bot);
+        left = seconds === -1 ? -1 : Math.max(1, (until - Date.now()) / 1000);
+    }
 }
 
 

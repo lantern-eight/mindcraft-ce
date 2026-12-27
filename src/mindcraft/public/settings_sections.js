@@ -14,8 +14,8 @@
 const SETTING_SECTIONS = [
     { id: 'rules', title: 'Rules and memory', about: 'What it may know and do, and what it remembers of the world',
         keys: ['fair_play', 'fair_play_custom', 'good_neighbor', 'world_memory', 'blocked_actions', 'restrict_to_inventory'] },
-    { id: 'travel', title: 'Getting around', about: 'Long walks, exploring, and getting unstuck', flips: true,
-        keys: ['corridors', 'trips', 'explore', 'stuck_recovery', 'tool_care', 'corridors_custom', 'topography_handback'] },
+    { id: 'travel', title: 'Getting around', about: 'Long walks, exploring, finding players, and getting unstuck', flips: true,
+        keys: ['corridors', 'trips', 'explore', 'find_players', 'stuck_recovery', 'tool_care', 'corridors_custom', 'topography_handback'] },
     { id: 'work', title: 'Chests and work', about: 'Sorting, putting away, smelting and fields', flips: true,
         keys: ['chest_sorting', 'store_and_fetch', 'smelting', 'farming'] },
     { id: 'alive', title: 'Staying alive', about: 'Creepers and other mobs, nights, and after a death', flips: true,

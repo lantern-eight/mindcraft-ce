@@ -368,13 +368,14 @@ THE LIFE: the bot's own moments
 | `src/agent/training/points.js` | Slots `RATE_CALL`, which rates a tool call in the run being recorded, asked by the live log, and `RUN_RECORD`, which writes an event of a module's own into that run |
 | `src/agent/live_log/points.js` | The slot `LOG_LINE`: puts a line of a module's own in the live log |
 | `src/agent/nights/points.js` | The slot `SHUT_IN`: whether the bot is shut in a shelter for the night |
+| `src/agent/locator/points.js` | The slot `OUT_OF_VIEW`: the players the bot knows of without seeing them, in words |
 | `src/agent/agents/points.js` | The registry `BRAIN_TOOLS`: the tools the Brain has; the slot `AFTER_DEATH`: what to do about a death, told to whoever decides what comes next |
 | `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, asked by the look commands and native vision's tools |
 | `src/agent/self_prompting/points.js` | The slot `SELF_PROMPTER`: the agent's own goal (`!goal`), asked by the turn, the conversations and the history |
 | `src/agent/tick/points.js` | The registry `MODES`; slots `COMBAT_TAKEN`, which parts of Mindcraft-CE's combat decision a module answers itself, `SHIELD_BEARER`, whether a module raises the bot's shield, so the tick reflexes' arrow watch stands aside, and `EDGE_HOLDER`, whether one holds the bot at an edge, so their edge guard does |
 | `src/agent/topography/points.js` | The slot `MAP_SOURCE`: where the map's chunks come from when the ones the server sent may not be sent on, under rules of sight, or can't be read, on Bedrock. World memory answers; with no answer the map is sent nothing then |
 | `src/agent/body/points.js` | Eyes: `LOOK`, `LOOK_AT`. Hands, on blocks: `DIG`, `PLACE_BLOCK`, `PLACE_BLOCK_WITH_OPTIONS`, `GENERIC_PLACE` (the click a placement comes down to), `ACTIVATE_BLOCK`, `OPEN_CONTAINER`, `OPEN_CHEST`, `OPEN_FURNACE`, `OPEN_BLOCK`. The held item: `ACTIVATE_ITEM` (bands `protect`, `hand`), `DEACTIVATE_ITEM` (`protect`), `CONSUME` (`hand`), where `hand` is the record of what the hand is busy with (`src/agent/hand.js`). Hands, in a window: `CLICK_WINDOW`, `TRANSFER`, `MOVE_SLOT_ITEM`, `PUT_AWAY`, `PUT_SELECTED_ITEM_RANGE`, and the container's own `WITHDRAW` and `DEPOSIT`. Hands, on mobs: `ATTACK`, `CHASE` (the combat plugin set on a mob), `ACTIVATE_ENTITY`, `ACTIVATE_ENTITY_AT`, `USE_ON`. The clicks and placements have a band `stand`, for a bot that is holding itself at an edge. Legs: `CONTROL`, `GOTO` (bands `leave`, for getting out of where the bot shut itself in, and `look`), `HARVEST_TOOL`, and the slots `KEY_WALK`, `WALK_GLANCE`. `EAT` (bands `choose`, `moment`, `share`, `hand`): a meal the eating plugin starts. Voice: `CHAT`, `WHISPER`. Modes switched: `MODE_SWITCH`, `MODE_LOAD` |
-| `src/agent/library/points.js` | Slots the inherited skills ask. A fight: `ATTACK_REACH`, `FACE_BEFORE_HIT`, `PATH_VERDICTS`, `MOB_RULE`. A meal: `MEAL_CHOICE`. Gathering: `DIG_DOWN_STAIRS`, `DROP_LOOK`, `SEARCH_LOOK`, `ROOM_MAKER`, `SMELT_WAY`. Chests: `CHEST_RULE`. A walk: `LAST_RESORTS`, `TRAVEL_GUIDE`, `LONG_WALK`, `MAP_ROUTE`, `ROUTE_MEMORY` |
+| `src/agent/library/points.js` | Slots the inherited skills ask. A fight: `ATTACK_REACH`, `FACE_BEFORE_HIT`, `PATH_VERDICTS`, `MOB_RULE`. A meal: `MEAL_CHOICE`. Gathering: `DIG_DOWN_STAIRS`, `DROP_LOOK`, `SEARCH_LOOK`, `ROOM_MAKER`, `SMELT_WAY`. Chests: `CHEST_RULE`. A walk: `LAST_RESORTS`, `TRAVEL_GUIDE`, `LONG_WALK`, `MAP_ROUTE`, `ROUTE_MEMORY`, `PLAYER_SEEK` |
 | `src/agent/library/route_search.js` | What the pathfinder asks as it plans a route. The slot `ROUTE_CELLS`, what is in a cell, and the pipelines `ROUTE_STEPS` (band `legs`), the steps from it, `ROUTE_DIG` (`legs`, `protect`), whether a block may be dug, `ROUTE_MOBS` (`legs`), where the mobs stand, and `PLACE_PRICE` (`sum`), what a place costs to walk through |
 | `src/agent/legs/points.js` | The slot `LEGS`: the legs that plan the bot's routes over what it may know. Routing answers |
 | `src/agent/library/world_queries.js` | The slot `WORLD_QUERIES`: every block and entity search of `world.js` |
@@ -426,7 +427,7 @@ export default defineModule({
 - **What a module holds goes with it,** as when it is taken off at the end: so it saves what is worth keeping in what
   it gives `ctx.own`. The others are left alone, and so is a goal under way, since self-prompting names no settings.
 - **What a server says once is kept outside the modules it is for.** A module set up afresh hears only what comes after,
-  so the bot's operator level and the mobs on a lead are kept by `src/agent/told_once/`, which goes by no setting and
+  so the bot's operator level, the mobs on a lead and the players on the locator bar are kept by `src/agent/told_once/`, which goes by no setting and
   listens from the start. A watch asked of it begins with what was said before.
 - A module that names nothing is set up afresh only when its `enabled` answers otherwise.
 

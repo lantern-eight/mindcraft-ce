@@ -27,6 +27,7 @@ import ownerNotes from './owner_notes/index.js';
 import goalKeeping from './goal_keeping/index.js';
 import brainLookups from './brain_lookups/index.js';
 import situation from './situation/index.js';
+import findPlayers from './locator/index.js';
 import bagChanges from './bag_changes/index.js';
 import failureLog from './failure_log/index.js';
 import shortTools from './short_tools/index.js';
@@ -78,6 +79,8 @@ export const MODULES = Object.freeze([
     goalKeeping,
     brainLookups,
     situation,
+    // Players out of view: told of, and gone to by the locator bar.
+    findPlayers,
     bagChanges,
     failureLog,
     // What a job is offered of all the tools there are.

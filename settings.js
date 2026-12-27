@@ -211,6 +211,11 @@ const settings = {
     // to the next, round water and steep ground, and stop on seeing what was looked for. Works with fair play
     // on or off; false leaves the commands out. See docs/explore.md.
     "explore": true,
+    // Finding players: the bot knows of players out of its view what a person does, by the locator bar and by the name
+    // tags that show through walls: which way they are, roughly how far, and whether above or below. Going to a player,
+    // following one and handing one something go by it. Works with fair play on or off; false leaves a player out of
+    // view unknown. See docs/finding-players.md.
+    "find_players": true,
     // Farming: adds !tendField, which harvests the ripe crops of the field nearest the bot, replants them
     // and sows the empty farmland, and !markField, which says whose a field is. Works with fair play on or
     // off; false leaves the commands out. See docs/farming.md.

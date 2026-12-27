@@ -553,6 +553,12 @@
         "default": true,
         "description": "Exploring: adds !explore and !exploreFor, which walk into new ground on a heading kept from one call to the next, round water and steep ground, and stop on seeing what was looked for. Works with fair play on or off. See docs/explore.md."
     },
+    "find_players": {
+        "type": "boolean",
+        "applies": "live",
+        "default": true,
+        "description": "Finding players: the bot knows of players out of its view what a person does, by the locator bar and by name tags that show through walls: which way, roughly how far, above or below. Going to a player, following one and handing one something go by it. Works with fair play on or off. See docs/finding-players.md."
+    },
     "farming": {
         "type": "boolean",
         "applies": "live",
