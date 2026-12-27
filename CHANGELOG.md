@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A door someone opens for the bot is no longer shut in its face.** The bot clicks a door on its way because it was shut
+  when it planned the walk, and that click shut one opened since. It leaves such a door as it is now, walks through, and
+  leaves it open behind it, as it does any door it didn't open.
+
 ## [3.11.0] - 2026-12-26
 
 Staying alive when nobody is looking. A bot that turns its own safety off for a job gets it back, keeps a bed with it, and

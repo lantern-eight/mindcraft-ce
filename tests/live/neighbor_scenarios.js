@@ -356,6 +356,29 @@ try {
         return { text: result.text.trim().slice(-300) };
     });
 
+    await step('a gate someone else opens as the bot walks up to it is walked through and left open', async () => {
+        await gatedRoom({ open: false });
+        // The route is planned with the gate shut, with a click in it to open the gate. It is opened as the bot
+        // sets out.
+        let opened = null;
+        bot.once('path_update', () => {
+            opened = cmd(`setblock 0 70 5 ${stage.block('oak_fence_gate', { facing: 'south', open: true })}`);
+        });
+        let shut = 0;
+        const watch = (before, after) => {
+            if (after?.position?.equals(new Vec3(0, 70, 5)) && opened && !gateOpen()) shut++;
+        };
+        bot.on('blockUpdate', watch);
+        const result = await act('test:go', () => skills.goToPosition(bot, 0, 70, 9, 1), 2).finally(() => bot.off('blockUpdate', watch));
+        await opened;
+        assert.equal(result.status, 'ok', result.text);
+        assert.ok(bot.entity.position.z > 6, `through the gate, at ${bot.entity.position}`);
+        await delay(1500);
+        assert.equal(gateOpen(), true, `it was shut: ${result.text}`);
+        assert.equal(shut, 0, 'and it was never shut on the way');
+        return { text: result.text.trim().slice(-300) };
+    });
+
     await step('a pillar the bot\'s own code builds under its feet is kept: that action climbs back down, a later one leaves it', async () => {
         await reset();
         await cmd(`give ${NAME} dirt 8`);
