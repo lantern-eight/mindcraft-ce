@@ -196,23 +196,45 @@ function waysToMake(bot, recipe) {
     }
 }
 
+// The tags a recipe asks for.
+const tagsOf = recipe => [...new Set([...recipe.ingredients ?? [], ...recipe.shape ?? []].map(ingredient => ingredient?.tag).filter(Boolean))];
+
+// The recipe with one item named wherever it asks for a tag.
+function withTagAs(recipe, tag, { id }) {
+    const named = ingredient => (ingredient?.tag === tag ? { id, count: ingredient.count } : ingredient);
+    return { ...recipe, ingredients: recipe.ingredients?.map(named), shape: recipe.shape?.map(named) };
+}
+
 /**
  * The recipes that make an item, in the form the installed game data has them for Java: what
  * `recipes[itemId]` holds there. Nothing, not an empty list, when the server has no recipe for it.
+ *
+ * A recipe that asks for a tag comes first as what the bot holds would fill it, and then once for each kind the tag
+ * means, as Java's game data has a chest once for each kind of planks.
  */
 export function recipesLikeGameData(bot, itemId) {
     if (typeof bot?.recipesAll !== 'function') return undefined;
     const recipes = (bot.recipesAll(itemId, null, true) ?? []).map(found => found[ADAPTER_RECIPE] ?? found);
     if (recipes.length === 0) return undefined;
-    return recipes.map(recipe => {
+    const everyKind = recipe => tagsOf(recipe).flatMap(tag => {
+        const fits = fitsTag(bot.registry, tag);
+        return (bot.registry?.itemsArray ?? []).filter(item => fits(item.name)).map(item => withTagAs(recipe, tag, item));
+    });
+    const plain = number => (number === -1 ? null : number);
+    const inJavasLayout = recipe => {
         const left = heldCounts(bot);
         const rows = shapeRows(bot, recipe, left);
         const { id, count } = resultOf(recipe);
-        const plain = number => (number === -1 ? null : number);
         return rows
             ? { inShape: rows.map(row => row.map(plain)), result: { id, count } }
             : { ingredients: looseIds(bot, recipe, left).filter(number => number !== -1), result: { id, count } };
-    });
+    };
+    const ways = new Map(); // by what each takes, since what the bot holds may be all of one kind
+    for (const recipe of recipes) for (const each of [recipe, ...everyKind(recipe)]) {
+        const way = inJavasLayout(each), key = JSON.stringify(way);
+        if (!ways.has(key)) ways.set(key, way);
+    }
+    return [...ways.values()];
 }
 
 function recipesLikeJava(bot) {
