@@ -135,8 +135,9 @@ A change is something new in the bag, a block broken, or ground the bot had not 
 a step or two is no change: only ground gained by a walk or a dig, something new in the bag, or another action done
 in between starts its count again. So a walk that gets a little further each time goes on, and a craft that can't be
 made is tried three times wherever the bot stands. The Brain is told the last failure in the tool's own words
-(`blocker`), and that nobody has told the player yet: what they hear of it is the Brain's to say. A single agent asks
-the player for another way to go about it.
+(`blocker`), and that nobody has told the player yet: what they hear of it is the Brain's to say.
+The same goes for a job that gives up with a reason too technical for the chat, one with coordinates or a tool's name in
+it. A single agent asks the player for another way to go about it.
 
 ### What a stop ends
 
