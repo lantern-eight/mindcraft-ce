@@ -17,8 +17,8 @@ const LIMIT_MS = 180_000;
  * @param {object} world
  * @param {() => {x: number, y: number, z: number}|null} world.target - where the player is now, or null
  * @param {() => {x: number, y: number, z: number}} world.here
- * @param {(to: {x: number, y: number, z: number}) => {x: number, y: number, z: number}[]} world.openings - the ways up or down
- *   it knows of, the best first (openings.js)
+ * @param {(to: {x: number, y: number, z: number}) => object[]} world.openings - the ways up or down it knows of,
+ *   the best first (openings.js)
  * @param {(to: {x: number, y: number|null, z: number}, close: number) => Promise<void>} world.walk - as seek.js has it
  * @param {(arrow: 'above'|'below'|null) => Promise<void>} world.look - looks all round, and up or down
  * @param {() => boolean} world.stopped
@@ -29,7 +29,9 @@ const LIMIT_MS = 180_000;
  */
 export function waysRound({ target, here, openings, walk, look, stopped, say, now = Date.now }) {
     let spots = null, started = 0, into = 0;
-    const been = new Set(), keyOf = cell => `${cell.x},${cell.y},${cell.z}`;
+    const been = [];
+    // A look over an edge does for the stretch about it.
+    const isNew = cell => !been.some(one => one.y === cell.y && Math.hypot(one.x - cell.x, one.z - cell.z) < (cell.edge ? 4 : 1));
     return async function next() {
         for (;;) {
             let to = target();
@@ -44,10 +46,10 @@ export function waysRound({ target, here, openings, walk, look, stopped, say, no
                 say(`They are ${off > 0 ? 'above' : 'below'} you, and no way there is known: walking round to look for one.`);
             }
             if (now() - started > LIMIT_MS) return false;
-            const way = into < INTO ? openings(to).find(cell => !been.has(keyOf(cell))) : null;
+            const way = into < INTO ? openings(to).find(isNew) : null;
             if (way) {
                 into++;
-                been.add(keyOf(way));
+                been.push(way);
                 await walk({ x: way.x + 0.5, y: way.y, z: way.z + 0.5 }, 1);
                 if (stopped()) return false;
                 if (Math.hypot(way.x + 0.5 - here().x, way.y - here().y, way.z + 0.5 - here().z) > 2) continue;

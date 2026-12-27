@@ -72,3 +72,12 @@ test('a step into the ground is a way down, a pit too deep to step out of and wh
     assert.deepEqual(found.map(({ x, y }) => [x, y]), [[5, 82], [4, 83]]);
     assert.deepEqual(openings(() => null, { x: 0.5, y: 84, z: 0.5 }, { x: 0, y: 64, z: 0 }), []);
 });
+
+test('a hole it can not see the bottom of is gone up to, for one below alone', () => {
+    const stone = { name: 'stone', boundingBox: 'block' }, air = { name: 'air', boundingBox: 'empty' };
+    // Only the air at the top of a stairwell is known, three long and one wide.
+    const at = ({ x, y, z }) => (z === 0 && x >= 6 && x <= 8 && y < 84 ? (y === 83 ? air : null) : y < 84 ? stone : air);
+    const here = { x: 0.5, y: 84, z: 0.5 };
+    assert.deepEqual(openings(at, here, { x: 0, y: 64, z: 0 }), [{ x: 5, y: 84, z: 0, edge: true }]);
+    assert.deepEqual(openings(at, here, { x: 0, y: 99, z: 0 }), []);
+});

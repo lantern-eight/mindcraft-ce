@@ -48,7 +48,7 @@ the bot is told whose it is.
 4. Within 16 blocks on the map but not at their height, it looks round, up or down as the arrow points, and makes for
    their height.
 5. Over or under them with no way there known, it walks about to look for one, as a person on top of a friend's cave does: into
-   a hole or a stair it has seen first, or else to spots 8 and then 16 blocks round them, with a look at each. That takes three
+   a stair or a hole it has seen first, up to the edge of one it can't see the bottom of, or else to spots 8 and then 16 blocks round them, with a look at each. That takes three
    minutes at the most. It digs only as any walk does.
 
 It stops, and says why, when the player leaves the bar, when three walks in a row bring it no nearer, or after ten minutes.
