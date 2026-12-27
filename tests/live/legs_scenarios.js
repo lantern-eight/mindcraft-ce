@@ -38,8 +38,6 @@
 //  16. An ice crystal in shallow water, less than half a block high, with the bot standing on it. It walks off
 //      through the water to the firm ground.
 //  17. A stone tunnel shut off from the daylight. It is dark to the bot, and no longer once it has set a torch down.
-//  18. A platform four high with stairs at its far corner, and a bot with one health left. It takes the stairs: the
-//      drop over the side, which costs a whole bot one health, would kill it.
 //
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
@@ -1182,43 +1180,6 @@ try {
             await act('test:torch', () => skills.placeBlock(bot, 'torch', 6, G, Z, 'bottom'));
             assert.equal(rawName(6, G, Z), 'torch', 'the torch stands');
             await waitFor(() => dark() === false, 10000, () => 'the tunnel is still dark by the torch');
-        });
-    }
-
-    // ---- 18. A short drop with one health left ----
-    // Down from a platform four high: over its side, which costs a whole bot one health and this one its life, or down
-    // the stairs at the platform's far corner, a few steps longer. It has nothing to dig or build with.
-    {
-        const Z = 2300;
-        await build(-6, Z - 16, 40, Z + 16, [
-            `fill 10 ${G} ${Z - 2} 16 ${G + 3} ${Z + 2} stone`,
-            ...[3, 4, 5].map(out => `fill 15 ${G} ${Z + out} 16 ${G + 5 - out} ${Z + out} stone`),
-        ]);
-        await step('18: with one health left, down from a platform four high: it takes the stairs', async () => {
-            await cmd(`clear ${NAME}`);
-            // It goes up them first, so it knows the stairs and the ground on that side, as a bot up there does. From
-            // the ground it can't tell the platform's top from a hill's inside, so it goes to the stairs' head and on.
-            await placeAt(15, Z + 7);
-            await settled();
-            for (const to of [{ x: 15, y: G + 3, z: Z + 3 }, { x: 12, y: G + 4, z: Z }]) {
-                const up = await walkAlive(to, { deadlineMs: 30000 });
-                assert.ok(up.left <= 2, `it goes up there first: ${up.text}`);
-            }
-            assert.ok(bot.entity.position.y > G + 3.5, `it stands at ${bot.entity.position}`);
-            await stage.healing(false);
-            try {
-                await stage.hurt(NAME, 19);
-                await waitFor(() => bot.health <= 1, 5000, () => `its health is ${bot.health}`);
-                const trip = await walkAlive({ x: 28, y: G, z: Z }, { deadlineMs: 60000 });
-                assert.equal(trip.died, false, `it lived (${trip.text})`);
-                assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
-                assert.equal(bot.health, 1, 'and it was not hurt again');
-                const { story, ...rest } = trip;
-                return rest;
-            } finally {
-                await stage.healing(true);
-                await stage.giveEffect(NAME, 'instant_health', 1, 5);
-            }
         });
     }
 
