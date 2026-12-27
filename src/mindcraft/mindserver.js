@@ -1215,12 +1215,19 @@ export function createMindServer(host_public = false, port = 8080, options = {})
                 return;
             }
             console.log(`Restarting agent: ${agentName}`);
+            // one whose process isn't there, or waits for its server, is started
+            if (!agent.socket) {
+                agent.stopped = false;
+                const started = await agent_control.startAgent(agentName);
+                callback?.(started?.success === false ? started : { success: true });
+                return;
+            }
             // settings that waited for this may name another server
             if (agent.restart_for.length) {
                 try { await agent_control.findAgentServer?.(agentName); }
                 catch (error) { return rejectError(callback, `${agentName} was not restarted: ${error.message}`); }
             }
-            // an agent that is not connected has no socket: asking for it took the whole MindServer down
+            // it can have gone while its server was looked for
             agent.socket?.emit('restart-agent');
             callback?.({ success: true });
         });

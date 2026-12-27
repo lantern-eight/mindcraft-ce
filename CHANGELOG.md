@@ -24,6 +24,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   server is back or you stop it, and says so once. A server started after Mindcraft is found the same way, and the bot then
   still gets its first message. A bot that crashes, is banned or has the wrong version is given up on as before
   ([docs/running.md](docs/running.md#when-the-server-is-away)).
+- **A restart works on a bot that isn't running.** The MindServer said the restart was done, and nothing happened. The bot
+  is started now, and the answer says so if it couldn't be.
 
 ## [3.11.0] - 2026-12-26
 

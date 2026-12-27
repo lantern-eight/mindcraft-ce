@@ -24,6 +24,7 @@ const settingsFor = (name, more = {}) => ({
 
 const calls = [];
 const processes = new Map();
+let startAnswer;
 const control = {
     createAgent(settings) {
         calls.push(['createAgent', settings.profile.name]);
@@ -34,7 +35,7 @@ const control = {
         calls.push(['destroyAgentAndWait', name]);
         return Promise.resolve();
     },
-    startAgent(name) { calls.push(['startAgent', name]); },
+    startAgent(name) { calls.push(['startAgent', name]); return Promise.resolve(startAnswer); },
     stopAgent(name) { calls.push(['stopAgent', name]); },
     setRestartMessage(name, message) { calls.push(['setRestartMessage', name, message]); },
     getAgentProcess(name) { return processes.get(name); },
@@ -101,4 +102,12 @@ test('an agent that comes and goes while its server is away is not told of in th
         await sleep(50);
         assert.deepEqual(said.splice(0).filter(text => /onnected/.test(text)), waiting ? [] : ['Client connected', 'Agent ctl_a disconnected']);
     }
+});
+
+test('a restart of an agent whose process is gone starts it, and says so when it could not', async () => {
+    calls.length = 0;
+    assert.deepEqual(await ask('restart-agent', 'ctl_a'), { success: true });
+    startAnswer = { success: false, error: 'No such version.' };
+    assert.deepEqual(await ask('restart-agent', 'ctl_a'), startAnswer);
+    assert.deepEqual(calls, [['startAgent', 'ctl_a'], ['startAgent', 'ctl_a']]);
 });
