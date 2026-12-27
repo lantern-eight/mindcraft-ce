@@ -39,6 +39,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - **A gift reaches a player the bot had its back to.** It turned to them, took the player it then saw for somebody else, and
   said that they had moved out of tossing range: nearly every gift between two bots ended so.
+- **A line that opens with somebody else's name is not for the bot,** also when that name has letters after its numbers:
+  "robin, hi" is for `robin22xy`.
 - **What a bot is told came of it is what came of it.** Food its reflexes had just eaten counted as not eaten, a drop that
   went straight into the bag as not picked up, and every `searchSkills` as failed.
 - **A bot that digs into lava shuts the hole and digs round.** It dug on into a pocket behind the rock, and was dead two

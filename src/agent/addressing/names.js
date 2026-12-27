@@ -21,7 +21,10 @@ const FIRST_STAND_IN = 0xE000; // of Unicode's private use, which is no word of 
 const plain = word => word.toLowerCase().replace(/['’]/g, '');
 /** A name without the numbers a gamertag ends in ("sam" for Sam_1987, "cool guy" for Cool Guy 77), which is how most write it. */
 const shortened = name => name.toLowerCase().replace(/[_\d\s]+$/, '');
-const isShortFor = (word, name) => word.length >= 3 && word === shortened(name);
+/** The word a gamertag starts with, when a number comes right after it ("robin" for robin22xy). It isn't taken for the name when it is a common one. */
+const startOf = name => name.toLowerCase().match(/^\p{L}{4,}(?=\d)/u)?.[0];
+const isWord = word => [GREETINGS, ABOUT, TOWARD, EVERYONE, ASKED, ORDER_VERBS].some(words => words.has(word));
+const isShortFor = (word, name) => word.length >= 3 && (word === shortened(name) || (word === startOf(name) && !isWord(word)));
 const escaped = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
