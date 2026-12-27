@@ -14,6 +14,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A sword no longer hurts whoever stands beside the mob.** On Java a full blow from the ground also hurts everyone next to
   its target. With a pet, a villager, a golem or a player there, the bot now strikes from
   a small hop, which hurts the mob alone ([docs/good-neighbor.md](docs/good-neighbor.md#beside-what-it-fights)).
+- **A ghast's fireball is swung at once it is in reach.** The bot swung from 8.5 blocks off, on every tick, long before a player could hit it.
 
 ## [3.11.0] - 2026-12-26
 
