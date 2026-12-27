@@ -261,6 +261,19 @@ const walk = [
         assert.equal(count('cobblestone'), 0, `it took back what it threw away (${before} of it before; around it lay ${lies}): ${said()}`);
         assert.ok(Object.values(bot.entities).some(entity => droppedName(entity) === 'cobblestone'), 'no cobblestone lies on the ground');
     } },
+    { name: 'pickupNearbyItems: what dropped straight into the bag a moment before counts as picked up', async run() {
+        // A drop flies a little way off in a direction of its own: one that comes to lie out of reach is taken away.
+        for (let tries = 0; tries < 8 && !count('oak_planks'); tries++) {
+            await stage.clearEntities();
+            await setblock(1, 0, 0, 'oak_planks');
+            await cmd(`setblock ${xyz(at(1, 0, 0))} air destroy`);
+            await waitFor(() => count('oak_planks') === 1, 2500).catch(() => {});
+        }
+        assert.equal(count('oak_planks'), 1, 'the planks at its feet never came into the bag');
+        bot.output = '';
+        assert.ok(await withinTime(skills.pickupNearbyItems(bot), 20000, 'pickupNearbyItems'), said());
+        assert.match(bot.output, /[Pp]icked up 1/, said());
+    } },
     { name: 'discard: throw away the helmet the bot wears', async run() {
         await give('iron_helmet', 1); await give('cobblestone', 2);
         assert.ok(await withinTime(skills.equip(bot, 'iron_helmet'), 15000, 'equip'), said());
@@ -454,13 +467,18 @@ const walk = [
     { name: 'eating by itself: a hungry bot eats what it holds', async run() {
         // Not a skill: the agent switches this on when it starts, and from then on nobody calls it. Hunger
         // only falls outside peaceful, and falls fast under the hunger effect.
-        await give('bread', 3);
+        await give('bread', 1);
         bot.autoEat.setOpts({ minHunger: 14 });
         bot.autoEat.enableAuto();
         await cmd('difficulty normal');
         try {
             await stage.giveEffect(NAME, 'hunger', 30, 255);
-            await waitFor(() => count('bread') < 3, 40000, () => `the bot is at ${bot.food} of 20 hunger and still holds all its bread`);
+            await waitFor(() => count('bread') === 0, 40000, () => `the bot is at ${bot.food} of 20 hunger and still holds its bread`);
+            await delay(500);
+            // Told to eat it now, it says that it has.
+            bot.output = '';
+            assert.ok(await withinTime(skills.consume(bot, 'bread'), 15000, 'consume'), said());
+            assert.match(bot.output, /ate bread by yourself a moment ago/);
         } finally {
             bot.autoEat.disableAuto();
             await stage.clearEffects(NAME);
