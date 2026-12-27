@@ -73,6 +73,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   night into the pocket it had opened that morning, and stayed there with ten dirt in its bag, was killed from behind. An
   open side now counts at nightfall, `!shelter` fills such a pocket rather than dig a new one, and `!stay` at night closes it
   first, or says which way it is open ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#shelter)).
+- **`!putInChest` puts away as many as it is asked for.** It put in one stack and said it was done. Now it moves them all,
+  and when the chest fills up it says how many went in and how many the bot still has. `!takeFromChest` likewise says when
+  the bot's own bag is full. When the bot can't get to the chest, both and `!viewChest` say so rather than try to open it
+  from where they stand.
 
 ## [3.11.0] - 2026-12-26
 
