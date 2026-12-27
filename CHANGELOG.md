@@ -18,6 +18,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **The `gpt` profile works with native tools.** OpenAI refused every request of it, since how much to reason has another
   name there. A profile can now write it either way. OpenAI's models from GPT-5.4 on take tools there only without
   reasoning: the bot then asks without, and says so once in its log ([docs/models.md](docs/models.md#openai)).
+- **A bot on `claude-code` can't say your account's e-mail address in chat.** Claude Code tells the model the address, and
+  only a note asked it to keep that to itself. An address that nobody in the conversation gave is now taken out of its answers.
 
 ## [3.11.0] - 2026-12-26
 

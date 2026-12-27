@@ -53,6 +53,7 @@ adapted here with its own test, and stays under the inherited code's MIT License
 | [guanlisheng/mindcraft](https://github.com/guanlisheng/mindcraft) | Sending a profile's `params` with vLLM's requests, in `src/models/vllm.js` (its commit `8a3e4c9c`), here with tools too, and in `src/models/hyperbolic.js` | MIT |
 | [RamenLove1/mindcraft](https://github.com/RamenLove1/mindcraft) | That GPT-6 refuses a stop sequence, and cutting the reply here in its place, in `src/models/gpt.js` (its commit `e8f3590e`), here for OpenRouter too | MIT |
 | [JackMuir1/mindcraft](https://github.com/JackMuir1/mindcraft) | Sending `reasoning.effort` as `reasoning_effort` on OpenAI's chat completions, in `src/models/_tool_request.js` (its commit `928ef754`), here on every path and both ways round | MIT |
+| `GS-Rionnag/mindcraft-plus` (no longer public) | The idea of taking e-mail addresses out of the answers of `src/models/claude_code.js` (its commit `49684b3a`), here written anew and leaving one that somebody in the conversation gave | MIT |
 
 ## Code Ported From Other Forks
 
