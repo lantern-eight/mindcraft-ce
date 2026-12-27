@@ -30,6 +30,14 @@
 //   - a goal inside one is still reached; the route only comes in from the cheapest side.
 // The price is added to the step's cost, never a reason to leave a step out, so nothing a route could do
 // before becomes impossible: places bend routes, they don't wall them off.
+//
+// ---- What a route is built with ----
+//
+// The library builds a bridge or a pillar out of dirt and cobblestone. Mined where there is neither, in the Nether and
+// deep down, the bag fills with rock that is as good for it and that nothing else in the bag wants: that goes too, once
+// the dirt and cobblestone are gone (`JUNK_BLOCKS`). Never planks, glass or whatever else a bot collects on purpose
+// (the library's `scaffoldWithBuildingBlocks`, which stays off), and never what it is collecting now: the library
+// leaves out what is in `bot.reserved_blocks` whichever list it is on.
 import pf from 'mineflayer-pathfinder';
 import { ask, definePipeline, defineSlot, kernelOf, run } from '../framework/index.js';
 
@@ -82,7 +90,8 @@ export const ROUTE_SPRINT = defineSlot({ name: 'route_sprint', about: 'Whether a
 export const PLACE_PRICE = asked('place_price', 'Says what a place costs to walk through', ['sum']);
 
 const proto = pf.Movements.prototype;
-const library = { getBlock: proto.getBlock, getNeighbors: proto.getNeighbors, safeToBreak: proto.safeToBreak, updateCollisionIndex: proto.updateCollisionIndex };
+const library = { getBlock: proto.getBlock, getNeighbors: proto.getNeighbors, safeToBreak: proto.safeToBreak,
+    updateCollisionIndex: proto.updateCollisionIndex, scaffoldingItemIds: proto.scaffoldingItemIds };
 const readBlock = (movements, pos, dx, dy, dz) => library.getBlock.call(movements, pos, dx, dy, dz);
 const mayDig = (movements, block) => library.safeToBreak.call(movements, block);
 const noteMobs = movements => library.updateCollisionIndex.call(movements);
@@ -109,6 +118,19 @@ Object.defineProperty(proto, 'allowSprinting', {
     get() { return this[SPRINTS] !== false && (ask(this.bot, ROUTE_SPRINT)?.() ?? true); },
     set(value) { this[SPRINTS] = Boolean(value); },
 });
+/** What a route is also built with, after the movements' own blocks, in the order they are used. */
+export const JUNK_BLOCKS = ['netherrack', 'cobbled_deepslate', 'blackstone', 'basalt', 'tuff'];
+const junkIds = new WeakMap(); // each game data's, of the ones its version has
+function junkOf(registry) {
+    if (!junkIds.has(registry)) junkIds.set(registry, JUNK_BLOCKS.map(name => registry.itemsByName[name]?.id).filter(id => id !== undefined));
+    return junkIds.get(registry);
+}
+// The one list the search counts what is in the bag by and the walk places from.
+proto.scaffoldingItemIds = function () {
+    const ids = library.scaffoldingItemIds.call(this), first = this.scafoldingBlocks;
+    if (!first.length) return ids; // movements that may not build
+    return [...new Set([...first, ...junkOf(this.bot.registry), ...ids])];
+};
 proto.getNeighbors = function (node) {
     let moves;
     listing = this;

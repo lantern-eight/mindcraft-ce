@@ -20,6 +20,7 @@
 //   9. A ladder up a shaft that ends a block under the floor above, with nothing over it.
 //  10. The gap of 4 and a bridge round it, the bot too hungry to sprint: it goes by the bridge, on no sprint, and
 //      sprints back once it has eaten.
+//  11. A gap of four blocks with nothing but netherrack in the bag: bridged with it.
 //
 // Each must succeed in any view and at any turn speed: slower is fine, a fall or a stall is not. Run it with
 // MC_TEST_TURN=instant (and MC_TEST_VIEW=all) to compare: tests/helpers/live_view.js reads both. Each scene is
@@ -451,6 +452,29 @@ try {
                 bot._client[send] = sent;
                 await cmd('difficulty peaceful');
             }
+        });
+    }
+
+    // ---- 11. A bridge of netherrack ----
+    {
+        const Z = 1100;
+        await build(-4, Z - 6, 24, Z + 6, [
+            `fill 0 ${H} ${Z - 1} 6 ${H} ${Z + 1} stone`,
+            `fill 11 ${H} ${Z - 1} 17 ${H} ${Z + 1} stone`,
+        ]);
+        await placeAt(3, H + 1, Z);
+        await cmd(`clear ${NAME}`);
+        await cmd(`give ${NAME} netherrack 16`);
+        await settled();
+
+        await step('11: over a gap of four blocks with only netherrack in the bag: a bridge of it, no fall', async () => {
+            const trip = await walk({ x: 14, y: H + 1, z: Z });
+            assert.ok(trip.left <= 1.5, `it stopped ${trip.left} blocks short: ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
+            assert.ok(trip.lowest >= H + 0.5, `it never fell: ${JSON.stringify(trip)}`);
+            const laid = [];
+            for (let x = 7; x <= 10; x++) for (let z = Z - 1; z <= Z + 1; z++) if (rawName(x, H, z) === 'netherrack') laid.push(`${x},${z}`);
+            assert.ok(laid.length > 0, `on netherrack: ${JSON.stringify(trip)}`);
+            return { ...trip, laid };
         });
     }
 

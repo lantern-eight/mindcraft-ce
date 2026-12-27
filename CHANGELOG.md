@@ -18,6 +18,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **Bridges and pillars out of what the Nether and the deep give.** A bot with a bag full of netherrack and no dirt or
+  cobblestone found no way over a gap. It now builds with netherrack, cobbled deepslate, blackstone, basalt and tuff too,
+  after the dirt and cobblestone, and still never with planks, glass or what it is collecting.
 - **A tunnel dug west or north goes as fast as one dug east or south.** Collecting stone that way, the bot took a step back
   before each block at head height: standing right beside it, it judged the block to be out of its view.
 - **A door someone opens for the bot is no longer shut in its face.** The bot clicks a door on its way because it was shut
