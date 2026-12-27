@@ -207,9 +207,18 @@ export function installLavaShut(ctx, { on = () => true, now = Date.now } = {}) {
     /** Looks at what is over a cell just opened, where the bot does not know it and it may be lava. */
     async function lookUpInto(at) {
         const bot = agent.bot, over = { x: at.x, y: at.y + 1, z: at.z };
-        if (typeof bot.lookAt !== 'function' || at.y < Math.floor(bot.entity.position.y) + 1 || known(over)) return;
+        if (typeof bot.look !== 'function' || at.y < Math.floor(bot.entity.position.y) + 1 || known(over)) return;
         if (at.y > LAVA_COMMON && !inNether()) return;
-        try { await bot.lookAt(new Vec3(at.x + 0.5, at.y + 1, at.z + 0.5), true); } catch { /* it goes by what it knows */ }
+        // Only as far up as it takes to have it on the screen: a tunnel is a look for each block of it.
+        const eye = bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0), dx = at.x + 0.5 - eye.x, dz = at.z + 0.5 - eye.z;
+        const yaw = Math.atan2(-dx, -dz), up = Math.atan2(at.y + 1 - eye.y, Math.hypot(dx, dz));
+        try {
+            for (const short of [0.5, 0.25, 0]) {
+                if (stopped()) return;
+                await bot.look(yaw, up - short, true);
+                if (known(over)) return;
+            }
+        } catch { /* it goes by what it knows */ }
     }
 
     /** Shuts a hole, and any other that turns up meanwhile. Everything that waits for it waits for the same work. */

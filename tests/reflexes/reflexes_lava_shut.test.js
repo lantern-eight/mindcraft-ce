@@ -153,15 +153,21 @@ test('a walk sent by its goal alone is given its goal back', async () => {
 });
 
 test('deep down it looks up into a cell it opened at head height, and shuts it on the lava it finds there', async () => {
-    const run = async deep => {
+    const run = async (deep, shows = -0.3) => {
         const y = deep ? -54 : 40, up = `1,${y + 2},0`, names = { [`0,${y},0`]: 'air', [`0,${y + 1},0`]: 'air', [up]: 'lava' };
         const seen = new Set(), looks = [];
         const world = { names, at: pos => (key(pos) === up && !seen.has(up) ? null : blockOf(names[key(pos)] ?? 'deepslate', pos)) };
         const scene = setup(world, { feet: new Vec3(0.5, y, 0.5) });
-        scene.bot.lookAt = () => { looks.push(1); seen.add(up); return Promise.resolve(); };
+        // The block over the hole, 0.38 over its eyes and a block off, comes onto the screen some way under it.
+        scene.bot.look = (_yaw, pitch) => { looks.push(pitch); if (pitch > shows) seen.add(up); return Promise.resolve(); };
         await scene.dig({ x: 1, y: y + 1, z: 0 });
-        return { looks: looks.length, placed: scene.placed };
+        return { looks: looks.length, highest: Math.max(...looks), placed: scene.placed };
     };
-    assert.deepEqual(await run(true), { looks: 1, placed: ['1,-53,0'] });
-    assert.deepEqual(await run(false), { looks: 0, placed: [] });
+    const near = await run(true);
+    assert.deepEqual([near.looks, near.placed], [1, ['1,-53,0']]);
+    assert.ok(near.highest < 0, `no farther up than it takes: ${near.highest}`);
+    const narrow = await run(true, 0.3);
+    assert.deepEqual([narrow.looks, narrow.placed], [3, ['1,-53,0']], 'and all the way where the screen shows less');
+    const high = await run(false);
+    assert.deepEqual([high.looks, high.placed], [0, []]);
 });
