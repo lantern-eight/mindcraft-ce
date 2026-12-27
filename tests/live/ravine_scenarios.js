@@ -83,13 +83,19 @@ async function scene(name, { from, items = [], work, seconds = 120 }) {
         });
         bot.on('diggingCompleted', block => tell(`dug ${block.name} ${block.position}`));
         // The highest it has stood since it last came down, against where it lands: how far each fall was.
-        let top = bot.entity.position.y, worst = { drop: 0 }, last = '', inFall = false;
+        let top = bot.entity.position.y, worst = { drop: 0 }, last = '', inFall = false, fell = null;
+        // The ticks just before a fall, each with where it was, how fast, on what, and the keys it held.
+        const ticks = [];
         const watch = () => {
-            const p = bot.entity.position;
+            const p = bot.entity.position, v = bot.entity.velocity, raw = at => bot.world?.getBlock?.(at)?.name ?? bot.blockAt(at)?.name;
+            if (!inFall) {
+                ticks.push(`${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} v ${v.x.toFixed(2)},${v.y.toFixed(2)},${v.z.toFixed(2)}${bot.entity.onGround ? ' ground' : ''} yaw ${bot.entity.yaw.toFixed(2)} in ${raw(p)} on ${raw(p.offset(0, -1, 0))} ${Object.keys(bot.controlState).filter(key => bot.controlState[key]).join('+')}`);
+                if (ticks.length > 50) ticks.shift();
+            }
             if (spot(p) !== last && (Math.floor(p.y) !== Math.floor(Number(last.split(',')[1])) || !last)) tell(`at ${spot(p)}${bot.entity.onGround ? '' : ` in ${bot.blockAt(p)?.name}`}, facing ${bot.entity.yaw.toFixed(1)}, keys ${['forward', 'back', 'left', 'right', 'jump', 'sneak', 'sprint'].filter(key => bot.controlState[key])}`);
             last = spot(p);
             if (bot.entity.onGround || bot.entity.isInWater || bot.entity.isCollidedVertically) { if (top - p.y > worst.drop && !bot.entity.isInWater) worst = { drop: Number((top - p.y).toFixed(1)), at: spot(p) }; top = p.y; inFall = false; }
-            else { top = Math.max(top, p.y); if (top - p.y > 3.5 && !inFall) { inFall = true; tell(`FALLING from ${top.toFixed(1)}`); } }
+            else { top = Math.max(top, p.y); if (top - p.y > 3.5 && !inFall) { inFall = true; tell(`FALLING from ${top.toFixed(1)}`); fell = ticks.slice(); } }
         };
         bot.on('physicsTick', watch);
         let died = null;
@@ -99,7 +105,7 @@ async function scene(name, { from, items = [], work, seconds = 120 }) {
         const summary = { edition: EDITION, seconds: Math.round((Date.now() - began) / 1000), health: bot.health, worst, died, at: spot(bot.entity.position), said: String(said).split('\n').slice(-4) };
         bot.off('physicsTick', watch);
         await agent.actions.stop();
-        if (STORY || died || worst.drop > 12) console.log(JSON.stringify({ scene: name, ...summary, story }, null, 1));
+        if (STORY || died || worst.drop > 12) console.log(JSON.stringify({ scene: name, ...summary, story, beforeTheFall: fell }, null, 1));
         assert.equal(died, null, `it fell to its death at ${died}`);
         assert.ok(worst.drop <= 12, `it fell ${worst.drop} blocks at ${worst.at}`);
         console.log(JSON.stringify({ name, status: 'passed', durationMs: Date.now() - started, ...summary }));
