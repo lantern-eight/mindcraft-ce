@@ -74,7 +74,11 @@ Details that matter:
   With a key pressed, on a walk or in a fight, it holds sneak only where the next step has nothing under it but a fall that
   would kill it or cost five health or more (not water, a vine or a ladder). A route takes no such step, so what the hold
   stops is a corner cut too close. It reckons with where a step down at a run would land it, past a narrow ledge or on it,
-  and with the end of a vine it slides down. A jump is let go its whole way, so one that misses still falls.
+  and with the end of a vine it slides down. A jump is reckoned to its end before it is made:
+  one that would fly over the ledge it is for is made sneaking, which is shorter, and one that lands nowhere is not made.
+  When the walk is planned again in the middle of a jump, the bot steers itself down onto something first.
+  This makes such falls rare, not impossible: the server can put the body a little farther out than the bot reckons, so on
+  a walk among narrow ledges over a deep ravine it still falls now and then.
   A turn ends where the
   server sets its facing, as a teleport does, rather than swinging it back toward what it was turning to. To
   dig a block it turns only as far as the nearest part of the block it can see, a little in from the edge,

@@ -14,6 +14,8 @@ registerEdition('bedrock', bedrockEdition);
 
 // A block that ends at x 6, and a landing on its last bit: 0.11 of the body on it and 0.13 of a block a tick of speed.
 const LIP = [[4, 5], [5, 5]];
+// What a jump from there comes down on, to the left and ahead: one that comes down nowhere is not made.
+const ACROSS = [...[0, 1, 2, 3].flatMap(z => [5, 6, 7].map(x => [x, z])), ...[0, 1, 2, 3, 4, 5, 6].flatMap(z => [8, 9, 10, 11].map(x => [x, z]))];
 const LANDED = { x: 6.19, speed: 0.13 };
 const stays = (bot, when) => assert.equal(bot.entity.position.y, 70, `${when}: still on the block (x ${bot.entity.position.x.toFixed(2)})`);
 
@@ -21,7 +23,7 @@ test('a bot that lands from a sprint on the lip of a block and waits to face its
     // The landing a Bedrock bot died of: 0.12 of its box on the last block before a cliff, 0.09 of a block a
     // tick of speed left, and a jump as its next move that it does not face yet. With every key up it slid
     // 0.17 more, which is off the block.
-    const { bot, walkTick } = landedBot({ floor: [[4, 5], [5, 5]], x: 6.18, speed: 0.09 });
+    const { bot, walkTick } = landedBot({ floor: [...LIP, ...ACROSS], x: 6.18, speed: 0.09 });
     const seen = [];
     for (let i = 0; i < 12 && !seen.at(-1)?.includes('jump'); i++) {
         seen.push(await walkTick());
@@ -98,7 +100,7 @@ test('a key pressed between ticks lets the edge go at once: a jump off it is a w
 test('a jump from the edge comes after a move without the sneak: a Bedrock server starts no sprint on the tick it ends', async () => {
     // The turn is done before the slide is, and a new walk asks for a jump straight ahead: neither jumps sneaking.
     for (const dropped of [false, true]) {
-        const { bot, walkTick, tick, pressed, move } = landedBot({ floor: LIP, ...LANDED });
+        const { bot, walkTick, tick, pressed, move } = landedBot({ floor: [...LIP, ...ACROSS], ...LANDED });
         const seen = [];
         if (dropped) for (let i = 0; i < 3; i++) seen.push(await walkTick({ dropped: true }));
         else bot.entity.yaw = -40 * Math.PI / 180;
@@ -142,7 +144,7 @@ for (const [what, blocks] of [
 test('with the reflexes running too, a sneak let go at the edge stays let go: the next jump goes its whole way', async () => {
     // Both watched for a bot at an edge: the reflex took the sneak let go here for one somebody dropped by mistake,
     // and pressed it again as if a walk had asked for it, which no walk ever lets go of.
-    const { bot, walkTick } = landedBot({ floor: LIP, ...LANDED, reflexes: true });
+    const { bot, walkTick } = landedBot({ floor: [...LIP, ...ACROSS], ...LANDED, reflexes: true });
     for (let i = 0; i < 12; i++) await walkTick({ dropped: true });
     stays(bot, 'after the slide');
     const seen = [];
@@ -344,4 +346,138 @@ test('a bot that slides down a vine holds on where it ends over a deadly drop, a
     const held = await slide(40);
     assert.ok(held >= 66 && held < 67, `in the last of the vine: ${held}`);
     assert.equal(await slide(63), 64);
+});
+
+// ---- Jumps over a deadly drop ----
+
+/** A bot at x that asks for a sprinting jump east until it is down again: with which keys it moved, and where it is then. */
+async function leapEast({ floor, x, speed = 0, ticks = 30 }) {
+    const { bot, tick, move, pressed } = landedBot({ floor, x, speed });
+    const seen = [];
+    let landed = false;
+    for (let i = 0; i < ticks; i++) {
+        void bot.look(-Math.PI / 2, 0);
+        landed ||= i > 3 && bot.entity.onGround;
+        for (const key of ['forward', 'sprint', 'jump']) bot.setControlState(key, !landed);
+        tick();
+        seen.push(pressed());
+        await move();
+    }
+    return { bot, seen, on: bot.entity.position };
+}
+
+test('a jump up onto a ledge one block wide over a deadly drop is short enough to land on it', async () => {
+    const up = [...LIP, [6, 5, 70]];
+    for (const [x, speed] of [[4.8, 0.1], [4.6, 0.2], [4.8, 0.2], [4.1, 0.28]]) {
+        const { on, seen } = await leapEast({ floor: up, x, speed });
+        assert.equal(on.y, 71, `on the ledge from ${x}: ${on} (${seen.join(', ')})`);
+    }
+    const wide = [...LIP, ...[6, 7, 8, 9, 10, 11, 12].map(x => [x, 5, 70])];
+    const run = await leapEast({ floor: wide, x: 5.4, ticks: 10 });
+    assert.ok(run.seen.every(keys => !keys.includes('sneak')), `where there is room it jumps as asked: ${run.seen.join(', ')}`);
+});
+
+test('a jump that comes down nowhere is not made', async () => {
+    for (const [x, speed] of [[5.6, 0], [5, 0.1], [4.8, 0.2]]) {
+        const { on } = await leapEast({ floor: LIP, x, speed });
+        assert.equal(on.y, 70, `still on the block, from ${x}: ${on}`);
+    }
+    // Nor once the bot has turned to face it, with every key up meanwhile.
+    const { bot, tick, move } = landedBot({ floor: LIP, x: 5.6, speed: 0 });
+    for (const key of ['forward', 'sprint', 'jump']) bot.setControlState(key, true);
+    for (let i = 0; i < 40; i++) {
+        void bot.look(0, 0);
+        tick();
+        await move();
+    }
+    stays(bot, 'forty ticks on');
+});
+
+test('a bot that comes down at a run on the last of a ledge lands sneaking, and stays on it', async () => {
+    const { bot, tick, move, pressed } = landedBot({ floor: LIP, x: 5.5, speed: 0.2 });
+    bot.entity.position.y = 70.6;
+    bot.entity.onGround = false;
+    bot.entity.velocity.y = -0.15;
+    const seen = [];
+    for (let i = 0; i < 20; i++) {
+        tick();
+        seen.push(pressed());
+        await move();
+    }
+    stays(bot, `twenty ticks on (${seen.join(', ')})`);
+    assert.ok(seen.slice(0, 3).includes('sneak'), 'the sneak is there before the ground is');
+});
+
+test('a jump nobody is walking for is not made either when it comes down nowhere', async () => {
+    const { bot, tick, move } = landedBot({ floor: LIP, x: 5.6, speed: 0 });
+    for (const key of ['forward', 'sprint', 'jump']) bot.setControlState(key, true);
+    for (let i = 0; i < 40; i++) {
+        tick();
+        await move();
+    }
+    stays(bot, 'forty ticks on');
+});
+
+test('a jump whose keys are let go in the air is steered to where it was going, or back', async () => {
+    const across = [...LIP, ...[8, 9, 10].map(x => [x, 5])]; // two blocks of nothing in between
+    for (const [x, speed, after] of [[5.6, 0, 1], [5.6, 0, 4], [5.4, 0.1, 2], [5.2, 0.15, 1], [5, 0, 2]]) {
+        const { bot, tick, move, pressed } = landedBot({ floor: across, x, speed });
+        const seen = [];
+        for (let i = 0; i < 24; i++) {
+            void bot.look(-Math.PI / 2, 0);
+            for (const key of ['forward', 'sprint', 'jump']) bot.setControlState(key, i < after);
+            tick();
+            seen.push(pressed());
+            await move();
+        }
+        assert.equal(bot.entity.position.y, 70, `from ${x}, let go after ${after}: ${bot.entity.position} (${seen.join(', ')})`);
+        assert.ok(!/forward|back|left|right|sprint/.test(seen.at(-1)), 'and no key is left held');
+    }
+    // And with its side against a rock face, on the one side as on the other.
+    for (const [side, z] of [[4, 5.3], [6, 5.7]]) {
+        const face = [5, 6, 7, 8, 9, 10].flatMap(x => [60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72].map(y => [x, side, y]));
+        const { bot, tick, move } = landedBot({ floor: [...across, ...face], x: 5.6, speed: 0 });
+        bot.entity.position.z = z;
+        for (let i = 0; i < 24; i++) {
+            void bot.look(-Math.PI / 2, 0);
+            for (const key of ['forward', 'sprint', 'jump']) bot.setControlState(key, i < 1);
+            tick();
+            await move();
+        }
+        assert.equal(bot.entity.position.y, 70, `along the face at z ${side}: ${bot.entity.position}`);
+    }
+});
+
+test('beside a wall the rim is held all the same: the wall is no footing', async () => {
+    // Along a rock face to its end, the ledge ending with it. Sneaking is not enough there: the game takes the face for footing.
+    const wall = [4, 5, 6, 7, 8].flatMap(x => [66, 67, 68, 69, 70, 71].map(y => [x, 6, y]));
+    const { bot, tick, move } = landedBot({ floor: [...LIP, ...wall], x: 5.6, speed: 0 });
+    bot.entity.position.z = 5.7;
+    for (let i = 0; i < 40; i++) {
+        bot.entity.yaw = -Math.PI / 2 - 0.4;
+        for (const key of ['forward', 'sprint']) bot.setControlState(key, i % 8 < 5);
+        tick();
+        await move();
+    }
+    stays(bot, 'forty ticks on');
+});
+
+test('a bot at rest with a hair of its body on the rim of a deadly drop steps back in, whichever way it faces', async () => {
+    for (const yaw of [0, 0.8, -Math.PI / 2, 2, Math.PI]) {
+        const { bot, tick, move, pressed } = landedBot({ floor: LIP, x: 6.295, speed: 0 });
+        bot.entity.yaw = yaw;
+        for (let i = 0; i < 20; i++) { tick(); await move(); }
+        stays(bot, `facing ${yaw}`);
+        assert.ok(bot.entity.position.x < 6.285 && bot.entity.position.x > 5.9, `a little way in, and no farther: x ${bot.entity.position.x}`);
+        assert.equal(pressed(), '');
+    }
+});
+
+test('a jump under a low roof is cut short, and not made over a deadly gap it would clear in the open', async () => {
+    const gap = [...LIP, ...[8, 9, 10].map(x => [x, 5])], roof = [4, 5, 6, 7, 8, 9].map(x => [x, 5, 72]);
+    for (const [floor, crosses] of [[gap, true], [[...gap, ...roof], false]]) {
+        const { on } = await leapEast({ floor, x: 5.6, speed: 0.15 });
+        assert.equal(on.y, 70, `${crosses ? 'across' : 'still here'}: ${on}`);
+        assert.equal(on.x > 7, crosses);
+    }
 });
