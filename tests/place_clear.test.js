@@ -117,6 +117,39 @@ test('a block placed anywhere else, or beside the bot while it stands, goes at o
     assert.ok(!bodyInCell(new Vec3(1.9, 1, 0.5), new Vec3(0, 1, 0)));
 });
 
+// A bot in water with its head in the cell over it: it rises with jump held, sinks with sneak, and does so a little each tick.
+function swimmingBot({ y = 0.6, floor = 0, rises = false } = {}) {
+    const bot = new EventEmitter(), keys = { jump: true, sneak: false }, sent = [];
+    bot.entity = { position: new Vec3(0.5, y, 0.5), velocity: new Vec3(0, 0, 0), onGround: false, isInWater: true };
+    bot.setControlState = (key, on) => { keys[key] = on; };
+    bot.placeBlock = async () => { sent.push([bot.entity.position.y, keys.sneak]); };
+    const timer = setInterval(() => {
+        const up = rises || keys.jump, p = bot.entity.position;
+        bot.entity.position = new Vec3(p.x, Math.max(floor, p.y + (up ? 0.1 : keys.sneak ? -0.1 : -0.02)), p.z);
+        bot.emit('physicsTick');
+    }, 2);
+    return { bot, keys, sent, stop: () => clearInterval(timer) };
+}
+
+test('a swimming bot shuts a hole over its head from below, and doesn\'t rise through it first', async () => {
+    const { bot, keys, sent, stop } = swimmingBot();
+    placeClearWith({ clickLagTicks: 3 })(bot);
+    await bot.placeBlock({ position: new Vec3(1, 2, 0) }, new Vec3(-1, 0, 0)); // the hole at y 2, against its side
+    stop();
+    assert.ok(sent[0][0] + 1.8 <= 2, `clicked with the head at ${sent[0][0] + 1.8}, under the hole`);
+    assert.equal(sent[0][1], true, 'held down as it clicks');
+    assert.equal(keys.sneak, false, 'and let go after');
+});
+
+test('carried up into the hole all the same, it keeps the block', async () => {
+    const { bot, keys, sent, stop } = swimmingBot({ rises: true });
+    placeClearWith({ clickLagTicks: 3 })(bot);
+    await assert.rejects(bot.placeBlock({ position: new Vec3(1, 2, 0) }, new Vec3(-1, 0, 0)), /in the hole/);
+    stop();
+    assert.deepEqual(sent, []);
+    assert.equal(keys.sneak, false);
+});
+
 test('on Java, whose click follows the look, the click finds the feet clear of the cell too', async () => {
     // A bot building up a cliff on Java was refused three hundred times in one spot: each refusal planned again at
     // once, and asked for the same block in the same jump, the feet still in the cell.

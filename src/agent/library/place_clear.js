@@ -37,6 +37,10 @@
 // cell, with whichever key takes it most nearly that way as it faces, until its body is out of the cell, and
 // goes ahead then.
 //
+// And a bot in water can have its head up in the cell: a hole over it that a lake runs in by, which it means to shut.
+// Waiting for its feet to clear that cell takes it up through the hole, and the block then shuts it out in the lake.
+// It sinks back under the hole, and shuts it from below; if it can't, the placing fails and the block stays in hand.
+//
 // On Java the click goes out the moment the look is done, but mineflayer's look first turns to the very middle
 // of the face clicked, and fair play turns the head no faster than a player can (turn_speed.js). Looking
 // straight down, as a bot building a pillar does, the middle of the face below is often round the other way in
@@ -67,6 +71,7 @@ const MAX_WAIT_MS = 1500;
 // How far clear of the cell's side a body standing beside it must be, and the longest a placing waits for the
 // bot to step back that far.
 const SIDE_CLEARANCE = 0.05, STEP_BACK_MS = 1000;
+const SINK_MS = 1500; // the longest it waits for a swimming bot to sink out of a cell over it
 // A player's body, as the game measures it: 0.6 blocks across, 1.8 tall.
 const HALF_WIDTH = 0.3, HEIGHT = 1.8;
 // How far a player reaches to place a block, as mineflayer's ray from the eye measures it.
@@ -165,10 +170,29 @@ export function placeClear(bot, { clickLagTicks = CLICK_LAG_TICKS, clickAtCrossh
         }
         if ((bot.heldItem?.type ?? null) !== held) throw new Error('The block to place is no longer in hand');
     };
+    // Places into a hole over a swimming bot, from under it: down first, and held down until the block is in.
+    const placeFromUnder = async (entity, cell, put) => {
+        const until = Date.now() + SINK_MS, held = bot.heldItem?.type ?? null;
+        const sink = () => { bot.setControlState('jump', false); bot.setControlState('sneak', true); };
+        try {
+            while (bodyInCell(entity.position, cell)) {
+                if (bot.entity !== entity || Date.now() >= until || entity.position.y >= cell.y) throw new Error('The bot is in the hole it means to shut');
+                sink();
+                await tick();
+            }
+            if ((bot.heldItem?.type ?? null) !== held) throw new Error('The block to place is no longer in hand');
+            sink();
+            return await put();
+        } finally {
+            bot.setControlState('sneak', false);
+        }
+    };
     bot.placeBlock = async function (referenceBlock, faceVector, ...rest) {
         const entity = bot.entity;
         const cell = referenceBlock?.position && faceVector ? referenceBlock.position.plus(new Vec3(faceVector.x, faceVector.y, faceVector.z)) : null;
         if (cell && entity?.position && entity.onGround && typeof bot.setControlState === 'function' && reachesIn(entity.position, cell)) await stepBack(entity, cell);
+        if (cell && faceVector.y !== 1 && entity?.isInWater && typeof bot.setControlState === 'function' && entity.position.y < cell.y && bodyInCell(entity.position, cell))
+            return placeFromUnder(entity, cell, () => place(referenceBlock, faceVector, ...rest));
         // A pillar's block, on top of the one under the feet, clicked where the crosshair is (above).
         const atCrosshair = faceVector?.y === 1 && clickAtCrosshair && typeof bot._placeBlockWithOptions === 'function';
         const inCell = cell && entity?.position && (!entity.onGround || faceVector.y === 1) && bodyInCell(entity.position, cell);
