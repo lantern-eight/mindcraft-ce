@@ -53,7 +53,9 @@ export class SelfPrompter {
             ? 'you repeated a cycle of tool calls'
             : kind === 'no_progress'
                 ? 'you made several tool calls without making progress'
-                : 'you repeated the same tool call without progress';
+                : kind === 'unreadable'
+                    ? 'your commands could not be read: write each as !commandName("text", 3), with every argument it needs'
+                    : 'you repeated the same tool call without progress';
         return `Your previous attempt stalled because ${reason}. Do not repeat that approach; choose a different concrete step toward the goal, or report what is blocking you.`;
     }
 

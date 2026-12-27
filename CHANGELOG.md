@@ -79,6 +79,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A command a model only speaks of no longer beats the one it gives.** On text commands, "I will use !collectBlocks to get logs.
   !collectBlocks("oak_log", 5)" was read as a call without arguments, and the real one was cut off
   ([docs/commands.md](docs/commands.md#calling-a-command)).
+- **A model on text commands that keeps getting a command wrong comes to an end.** With no limit on commands, the default, it
+  went on asking its model for as long as it failed. Now three commands in a row that can't be read, or one that fails
+  three times in the same words, end the answer, and the bot says that it is stuck.
 
 ## [3.11.0] - 2026-12-26
 

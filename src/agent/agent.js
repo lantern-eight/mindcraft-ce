@@ -4,7 +4,7 @@ import { Prompter } from '../models/prompter.js';
 import { initModes } from './modes.js';
 import { initBot } from '../utils/mcdata.js';
 import { escapeSpawnWater } from '../utils/spawn_safety.js';
-import { containsCommand, wordsBeforeCommand, commandExists, executeCommand, truncCommandMessage, isAction, unblockableAmong } from './commands/index.js';
+import { containsCommand, wordsBeforeCommand, commandExists, parseCommandMessage, executeCommand, truncCommandMessage, isAction, unblockableAmong } from './commands/index.js';
 import { carryOutCommand } from './commands/tool_call.js';
 import { ActionManager } from './action_manager.js';
 import { MemoryBank } from './memory_bank.js';
@@ -17,6 +17,9 @@ import settings from './settings.js';
 import { isFailureReply } from '../models/failure_replies.js';
 import { hush, speak } from './speak.js';
 import { AgentSystem } from './agents/system.js';
+import { ToolStallGuard } from './agents/tool_stall_guard.js';
+import { asToolResult } from './tool_result.js';
+import { OUT_OF_IDEAS } from './user_messages.js';
 import { DecisionService } from './decisions.js';
 import { log, validateNameFormat, handleDisconnection } from './connection_handler.js';
 import { listModules, startModules, endModules, endModulesNow } from './modules.js';
@@ -46,6 +49,10 @@ function fireAndForget(operation, label) {
     const report = error => console.error(`${label}:`, error?.message ?? error);
     try { Promise.resolve(operation()).catch(report); } catch (error) { report(error); }
 }
+
+// How many replies in a row may hold a command that can't be read, one that does not exist or lacks what it needs, before
+// the answer ends.
+const MAX_UNREADABLE = 3;
 
 export class Agent {
     legacyStopGeneration = 0;
@@ -430,7 +437,11 @@ export class Agent {
         const turn = ++this.legacyTurns;
         const ended = () => checkInterrupt() || turn < this.legacyStoppedBefore;
         let just_stopped = false;
-        for (let i=0; i<max_responses; i++) {
+        // An answer that gets nowhere ends, whatever max_commands allows: the same call failing in the same words, as for
+        // a model on native tools, or replies in a row whose command can't be read.
+        const stallGuard = new ToolStallGuard(this, { isAction: name => isAction(`!${name}`, this) });
+        let unreadable = 0, stallKind = null, progressed = false;
+        for (let i=0; i<max_responses && !stallKind; i++) {
             if (ended()) break;
             let history = this.history.getHistory();
             this.prompting++;
@@ -459,6 +470,7 @@ export class Agent {
                 if (!commandExists(command_name, this)) {
                     await this.history.add('system', `Command ${command_name} does not exist.`);
                     console.warn('Agent hallucinated command:', command_name)
+                    if (++unreadable >= MAX_UNREADABLE) stallKind = 'unreadable';
                     continue;
                 }
 
@@ -491,13 +503,25 @@ export class Agent {
                     this.legacyStoppedBefore = Math.max(this.legacyStoppedBefore, turn);
                 }
                 just_stopped = command_name === '!stop';
+                const parsed = parseCommandMessage(res, this);
                 let execute_res = await carryOutCommand(this, command_name, res, ended);
 
                 console.log('Agent executed:', command_name, 'and got:', execute_res);
                 used_command = true;
 
-                if (execute_res)
+                if (execute_res) {
                     await this.history.add('system', readByModel(this, execute_res));
+                    if (typeof parsed === 'string') {
+                        if (++unreadable >= MAX_UNREADABLE) stallKind = 'unreadable';
+                    } else {
+                        unreadable = 0;
+                        // The guard goes by the command's own words: a note added once would make a repeat look new.
+                        const verdict = stallGuard.record({ name: command_name.slice(1), arguments: parsed.args }, asToolResult(execute_res));
+                        if (verdict.progressed) progressed = true;
+                        if (verdict.stalled) stallKind = verdict.stallKind;
+                        else if (verdict.warning) await this.history.add('system', verdict.warning);
+                    }
+                }
                 else {
                     // One with nothing to report can have changed what is saved all the same: !stfu ends the goal.
                     fireAndForget(() => this.history.save(), 'Failed to save history');
@@ -517,7 +541,15 @@ export class Agent {
             fireAndForget(() => this.history.save(), 'Failed to save history');
         }
 
-        if (typeof onResult === 'function') onResult({ stalled: false, usedTool: used_command, progressed: used_command });
+        // A person is told that it ended. Another bot would answer that, and nobody asked for what the bot does by itself.
+        if (stallKind && !ended() && isPerson(originOf(this, source))) {
+            const words = stallKind === 'no_progress' ? OUT_OF_IDEAS.no_progress : stallKind === 'unreadable' ? OUT_OF_IDEAS.unfinished : OUT_OF_IDEAS.repeat;
+            await this.history.add(this.name, words);
+            fireAndForget(() => this.routeResponse(source, words), 'Error routing response');
+            fireAndForget(() => this.history.save(), 'Failed to save history');
+        }
+        if (typeof onResult === 'function')
+            onResult(stallKind ? { stalled: true, stallKind, usedTool: used_command, progressed } : { stalled: false, usedTool: used_command, progressed: used_command });
         return used_command;
     }
 

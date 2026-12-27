@@ -50,7 +50,7 @@ adapted here with its own test, and stays under the inherited code's MIT License
 | [soupscode/mindcraft](https://github.com/soupscode/mindcraft) | In `src/agent/connection_handler.js`, reading a kick reason's text through its NBT wrapping and its translation and extra pieces (its commit `633e988`), and knowing a throttled login (`edf4244`) | MIT |
 | [hashtagakiaki/mindcraft](https://github.com/hashtagakiaki/mindcraft) | In `src/agent/modes.js`, holding back how often what the modes say reaches chat (its commit `0eada93`), and starting no mode while the bot is dead, with the damage that killed it forgotten at its death (`85866c3`) | MIT |
 | [lianghua1/mindcraft-ce](https://github.com/lianghua1/mindcraft-ce) | Guarding the goodbye chat in `cleanKill`, in `src/agent/agent.js` (its commit `24b8a19`, offered to Mindcraft-CE as its pull request #172) | MIT |
-| [nengoxx/mindcraft](https://github.com/nengoxx/mindcraft) | On text commands, a command that is only named giving way to the call after it, and to a stop, in `src/agent/commands/index.js` (its commit `1c33193`, `matchCommand`), here by this fork's own rules for a bare call and written anew | MIT |
+| [nengoxx/mindcraft](https://github.com/nengoxx/mindcraft) | On text commands, a command that is only named giving way to the call after it, and to a stop, in `src/agent/commands/index.js` (its commit `1c33193`, `matchCommand`), here by this fork's own rules for a bare call and written anew. That an answer ends after three replies in a row whose command can't be read, in `src/agent/agent.js` (`MAX_FAILED_REPLIES`, same commit), written anew round this repo's stall guard | MIT |
 
 ## Code Ported From Other Forks
 
@@ -468,6 +468,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/sessions_set_aside_kept.test.js`, `tests/settings_defaults.test.js`, `tests/skill_docs_internal_helpers.test.js`, `tests/slow_core.test.js`,
   `tests/smelt_furnace_in_use.test.js`, `tests/smelt_furnace_placement.test.js`, `tests/step_repeat.test.js`, `tests/tick_reflexes_keys_away.test.js`,
   `tests/speech.test.js`, `tests/true_results.test.js`, `tests/thrown_away.test.js`, `tests/bot_talk.test.js`, `tests/command_in_words.test.js`,
+  `tests/failed_commands.test.js`,
   `tests/window_late_close.test.js`, `tests/window_open_wait.test.js`, `tests/defend_self_chase.test.js`, `tests/fleet_absent_machines.test.js`, `tests/item_uses.test.js`,
   `tests/search_wiki.test.js`, `tests/code_agent_retry.test.js`, `tests/model_prompt_points.test.js`,
   `tests/brain_wakes.test.js`, `tests/usage_unfinished_requests.test.js`, `tests/vision_failed_reply.test.js`,
