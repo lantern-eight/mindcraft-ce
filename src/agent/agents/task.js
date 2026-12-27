@@ -6,7 +6,7 @@ import { asToolResult, toolResult, toolResultText } from '../tool_result.js';
 import { readByModel } from '../turn/result.js';
 import { ToolNarrator } from '../narration.js';
 import { parseObject, chatText, functionTool, validateArguments } from './structured.js';
-import { OUT_OF_IDEAS, playerNarration, problemMessage } from '../user_messages.js';
+import { OUT_OF_IDEAS, playerNarration } from '../user_messages.js';
 
 import { readFile } from 'node:fs/promises';
 import { parseBuildingSnapshot, buildingSnapshotSummary } from '../building_inspections.js';
@@ -165,7 +165,9 @@ export class TaskAgent {
                             result=toolResult('ok','Task completion handed to Brain.');
                         } else if(!conversation&&call.name==='taskBlocked') {
                             if(typeof call.arguments.reason!=='string'||!call.arguments.reason.trim()) throw new Error('taskBlocked requires a reason');
-                            handoff={work_done:false,chat_response:playerNarration(call.arguments.reason)||problemMessage(),blocked:true};
+                            // A reason too technical for the chat still reaches the Brain, which has the words for the player.
+                            const words=playerNarration(call.arguments.reason);
+                            handoff={work_done:false,chat_response:words||OUT_OF_IDEAS.unfinished,...!words&&{blocker:call.arguments.reason},blocked:true};
                             result=toolResult('blocked',call.arguments.reason);
                         } else if(!conversation&&call.name==='requestTools') {
                             if(!Array.isArray(call.arguments.names)||call.arguments.names.some(n=>typeof n!=='string')) throw new Error('requestTools needs a string array');
@@ -241,7 +243,7 @@ export class TaskAgent {
                     if(this.agent.decisions?.enabled) {
                         const status=await this.agent.decisions.taskStatus(this.currentTaskDescription,this.lastResults);
                         if(status==='done') return {chat_response:visible,steps:step,work_done:true,usedTool,progressed:attemptProgressed};
-                        if(status==='blocked') return {chat_response:visible||'Task blocked.',steps:step,work_done:false,blocked:true,usedTool,progressed:attemptProgressed};
+                        if(status==='blocked') return {chat_response:visible||OUT_OF_IDEAS.unfinished,steps:step,work_done:false,blocked:true,usedTool,progressed:attemptProgressed};
                     }
                     if(noTools>=3) return {chat_response:OUT_OF_IDEAS.no_progress,steps:step,work_done:false,blocked:true,...lastFailure(),usedTool,progressed:attemptProgressed};
                     history.push({role:'user',content:'Continue the next concrete step with native tools, or call taskDone/taskBlocked with evidence.'});

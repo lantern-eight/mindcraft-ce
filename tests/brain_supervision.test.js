@@ -431,6 +431,13 @@ test('a job that ran out of ideas says so to the Brain and not in chat, and the 
         assert.equal(/Nobody has told Player/.test(woken[0][1]),source==='Player');
     }
 });
+test('a reason too technical for the chat goes to the Brain whole, with no stock line said for it',async t=>{
+    const {system,said}=setup(t,[],[turn(call('taskBlocked',{reason:'pathfinder found no way to (12, 5, -8)'}))]);const woken=[];
+    system.ready=true;system.wake=(...args)=>{woken.push(args);};
+    await system.startDirective({objective:'Fetch the gold'},'Player');await system.activeTask;
+    assert.deepEqual(said,[]);
+    assert.match(woken[0][1],/Task blocked:.*no way to \(12, 5, -8\).*Nobody has told Player/s);
+});
 test('what a job says of its trouble in its own words is still told',async t=>{
     const {system,said}=setup(t);
     system.task.performTask=()=>Promise.resolve({work_done:false,blocked:true,chat_response:'The bridge is out, so I am going round.'});
