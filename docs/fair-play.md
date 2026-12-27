@@ -71,6 +71,10 @@ Details that matter:
   too). A step down a hillside is no edge. A click on a chest or a door waits for the slide to end, as sneaking
   would place what is in hand instead, and a block placed meanwhile is placed sneaking. On Bedrock Edition, where
   the server moves the player, the slide goes on when the bot sets its own speed to nothing, and so does the hold.
+  With a key pressed, on a walk or in a fight, it holds sneak only where the next step has nothing under it but a fall that
+  would kill it or cost five health or more (not water, a vine or a ladder). A route takes no such step, so what the hold
+  stops is a corner cut too close. It reckons with where a step down at a run would land it, past a narrow ledge or on it,
+  and with the end of a vine it slides down. A jump is let go its whole way, so one that misses still falls.
   A turn ends where the
   server sets its facing, as a teleport does, rather than swinging it back toward what it was turning to. To
   dig a block it turns only as far as the nearest part of the block it can see, a little in from the edge,
@@ -278,7 +282,7 @@ corridors use it with fair play off too. Fair play is the rules on top of it, in
 | `reach_guard.js` | Reach and line of sight for clicking, digging, placing and hitting |
 | `dig_aim.js` | Where the crosshair goes to dig a block: the nearest part of it in view, as a player aims |
 | `turn_speed.js` | Every turn of the head at a player's speed, and the walk on the keys while it comes round |
-| `holds.js` | The sneak that keeps a bot with no key held on a ladder or at an edge: the one place that holds and lets go of it |
+| `holds.js` | The sneak that keeps a bot with no key held on a ladder or at an edge, and a walking one off a deadly drop: the one place that holds and lets go of it |
 | `chat_guard.js` | What the bot may send in chat: no slash commands in any piece of a message, and nothing a player can't type |
 | `fair_bot.js`, `code_runner.js` | The stand-in bot and the compartment for model-written code |
 | `commands.js` | The "not found means not seen" sentence added to an empty-handed search. `!recall` comes with world memory |

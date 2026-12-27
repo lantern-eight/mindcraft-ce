@@ -27,6 +27,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **What a bot keeps on it when it puts things away** is 32 torches instead of 64, 32 blocks to build with (dirt first,
   then cobblestone), and one chest for on the way. Spare armor goes into the chest too, unless it is better than what
   the bot wears ([docs/chest-sorting.md](docs/chest-sorting.md#putting-away-and-fetching)).
+- **The bot doesn't walk into a drop that would kill it.** On a ledge beside a ravine a corner cut by a hand's breadth, or a
+  pig chased past the rim, was a fall of 25 blocks. It holds sneak at such an edge now, walking or fighting, as a player does
+  ([docs/fair-play.md](docs/fair-play.md)). And hurt, it takes no way down that costs its last health, however short the drop.
 - **The bot comes out of a shelter only when it knows of nothing hostile close by.** It opened up as soon as it was
   morning, with zombies still in the shade beside it. Now it goes by what it hears and has seen, and looks out through one
   block first. By day `!shelter` also takes a bot in with health 10 or less, until it is better. Refused, it says how long

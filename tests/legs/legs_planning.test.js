@@ -1588,6 +1588,19 @@ test('a drop of two blocks is a way that can\'t be climbed back: a one-block ste
     assert.equal(twoBlockDrops(dropped), 1);
 });
 
+test('no step goes down a drop that would kill at the health the bot has', () => {
+    const drop = (height, health) => {
+        const { bot, lookAround } = setup(w => w.fill('stone', [-20, 1, -3], [3, height, 3]), { position: [3.8, height + 1, 0.5] });
+        bot.health = health;
+        lookAround();
+        return Boolean(movesFrom(new pf.Movements(bot), 3, height + 1, 0)['4,1,0']);
+    };
+    assert.equal(drop(3, 20), true);
+    assert.equal(drop(3, 2), true);
+    assert.equal(drop(3, 1), false, 'three blocks and a little cost one health');
+    assert.equal(drop(2, 0.4), true, 'two cost nothing');
+});
+
 test('a drop down under a roof costs a bot with empty hands much more: it holds nothing to get back out with', () => {
     // A shelf three blocks up that ends at x 3, and the floor below it. In one world a roof of stone hangs over
     // the floor beyond the shelf's edge; in the other the floor lies under the open sky.

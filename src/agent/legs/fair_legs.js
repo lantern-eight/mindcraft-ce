@@ -1210,6 +1210,11 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // next to the bot is as far off to it as any other. A player facing a zombie across a field knows they can walk
         // up to it without a look at their own feet.
         const asked = onlyAsks(movements);
+        // A drop costs a health for each block past the third, and one more for a hair's breadth on top: no step is worth the
+        // last of it. A leap comes down from the top of its jump, a block and a quarter up.
+        const lives = Math.ceil(bot.health ?? 20) + 2;
+        const kills = (move, leap) => slideFrom(movements, node, move) - move.y + (leap ? 1.25 : 0) >= lives
+            && !isWater(movements.getBlock(move, 0, 0, 0));
         return neighbors.filter(move => {
             if (stuckSteps.size && wasStuckOn(node, move)) return false;
             if (move.toPlace?.length && !placeable(movements, ownCell, move)) return false;
@@ -1219,6 +1224,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (move.y > node.y && move.toPlace?.length && isWater(movements.getBlock(node, 0, 0, 0))
                 && isWater(movements.getBlock(node, 0, 1, 0))) return false;
             if (SPIKES.has(movements.getBlock(move, 0, -1, 0).name)) return false;
+            if (node.y - move.y >= 2 && kills(move, Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1)) return false;
             if (node.y - move.y > movements.maxDropDown && slideFrom(movements, node, move) - move.y > movements.maxDropDown
                 && !pool(movements.getBlock(move, 0, 0, 0), movements.getBlock(move, 0, -1, 0))) return false;
             // Nothing over the bot's head is dug with sand or gravel over it: what is over it falls on the bot, and

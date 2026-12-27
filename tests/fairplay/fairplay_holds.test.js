@@ -78,7 +78,7 @@ test('keys let go between ticks: the very next move already holds sneak', async 
     bot.setControlState('forward', true);
     bot.setControlState('sprint', true);
     tick();
-    assert.equal(pressed(), 'forward+sprint');
+    assert.equal(pressed(), 'forward+sprint+sneak', 'walking on, over a deadly drop');
     // A stopped action, a skill or a new goal lets go on its own clock, and the bot moves before anything else runs.
     bot.clearControlStates();
     assert.equal(pressed(), 'sneak');
@@ -265,4 +265,83 @@ test('the pacer stopped in the middle of a slide lets go of the sneak it held, a
     asking.bot.setControlState('sneak', true);
     asking.pacer.stop();
     assert.equal(asking.bot.controlState.sneak, true, 'asked for meanwhile: still held');
+});
+
+// ---- Walking at a deadly edge ----
+
+/** Walks east off the end of a block, the keys held, for a while: where the bot is, and what was pressed. */
+async function walkOff({ floor, health = 20, sprint = false }) {
+    const { bot, tick, move, pressed } = landedBot({ floor, x: 5.2, speed: sprint ? 0.25 : 0.05 });
+    bot.health = health;
+    const seen = [];
+    for (let i = 0; i < 40; i++) {
+        bot.setControlState('forward', true);
+        bot.setControlState('sprint', sprint);
+        bot.entity.yaw = -Math.PI / 2;
+        tick();
+        seen.push(pressed());
+        await move();
+    }
+    return { bot, seen };
+}
+
+test('with the keys held it walks to the edge of a deadly drop and no farther', async () => {
+    const { bot, seen } = await walkOff({ floor: LIP });
+    stays(bot, 'forty ticks on');
+    assert.ok(bot.entity.position.x > 5.9, `it is at the edge: x ${bot.entity.position.x}`);
+    assert.equal(seen[0], 'forward', 'away from the edge it walks');
+    assert.equal(seen.at(-1), 'forward+sneak');
+});
+
+test('it walks off a drop it can take, and not at the health it would die of it', async () => {
+    const floor = [...LIP, ...[6, 7, 8, 9, 10].map(x => [x, 5, 65])]; // four and a bit down: one health
+    assert.ok((await walkOff({ floor })).bot.entity.position.y < 70);
+    stays((await walkOff({ floor, health: 1 })).bot, 'with one health left');
+});
+
+test('a drop into water is no deadly one', async () => {
+    const floor = [...LIP, ...[6, 7].flatMap(x => [[x, 5, 50, 'water'], [x, 5, 49]])];
+    assert.ok((await walkOff({ floor })).bot.entity.position.y < 70);
+});
+
+test('a ledge beside a deadly drop is walked without the sneak while the body is on it', async () => {
+    const ledge = [];
+    for (let x = 4; x <= 20; x++) ledge.push([x, 5]);
+    const { bot, seen } = await walkOff({ floor: ledge });
+    assert.ok(seen.every(keys => keys === 'forward'), seen.join(', '));
+    assert.ok(bot.entity.position.x > 8);
+});
+
+test('from a stand with a hair of the body on the rim, keys pressed for a moment do not carry it off', async () => {
+    for (const keys of [['forward', 'sprint'], ['forward', 'left', 'sprint']]) {
+        const { bot, tick, move } = landedBot({ floor: LIP, x: 6.26, speed: 0 });
+        bot.entity.velocity.x = 0;
+        for (let i = 0; i < 20; i++) {
+            for (const key of keys) bot.setControlState(key, i % 6 < 3);
+            tick();
+            await move();
+        }
+        stays(bot, keys.join('+'));
+    }
+});
+
+test('a step down to a ledge over a deadly drop is taken slowly enough to stand on it, and at a run where there is room', async () => {
+    const step = [...LIP, [6, 5, 68]]; // one down, one wide, nothing beyond
+    const { bot, seen } = await walkOff({ floor: step, sprint: true });
+    assert.equal(bot.entity.position.y, 69, `on the ledge: ${bot.entity.position} (${seen.join(', ')})`);
+    const wide = [...LIP, ...[6, 7, 8, 9, 10, 11, 12, 13, 14].map(x => [x, 5, 68])];
+    assert.ok((await walkOff({ floor: wide, sprint: true })).seen.slice(0, 12).every(keys => !keys.includes('sneak')));
+});
+
+test('a bot that slides down a vine holds on where it ends over a deadly drop, and lets go over a low one', async () => {
+    const slide = async ground => {
+        const vines = [66, 67, 68, 69, 70, 71].map(y => [5, 5, y, 'vine']);
+        const { bot, tick, move } = landedBot({ floor: [...vines, [5, 5, ground]], x: 5.5, speed: 0 });
+        bot.entity.onGround = false;
+        for (let i = 0; i < 120; i++) { tick(); await move(); }
+        return bot.entity.position.y;
+    };
+    const held = await slide(40);
+    assert.ok(held >= 66 && held < 67, `in the last of the vine: ${held}`);
+    assert.equal(await slide(63), 64);
 });
