@@ -27,6 +27,7 @@ import { readFileSync } from 'node:fs';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
+import { recorderOf } from '../../src/agent/memory/handle.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { traceOf } from './trace.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
@@ -406,15 +407,20 @@ try {
             assert.equal(beds().length, 2, `the bed is set up: ${bot.output}`);
             // The bot comes by, and looks away again: from here on it knows the bed from memory.
             await bot.lookAt(new Vec3(x + 2.8, G, 0.8), true);
+            // A look-around takes a few seconds on a busy machine, and what it has not come to when the bot turns away is not known.
             await delay(1500);
+            await waitFor(() => !recorderOf(agent).busy, 20000, () => 'the look-around never finished');
             await bot.look(Math.PI / 2, 0, true);
             await delay(500);
+            // Which half, and in what state: a bed is slept in at its head.
+            const known = z => { const at = recorderOf(agent)?.view.get(x + 2, G, z); return at ? `${at.name} ${JSON.stringify(at.state)}` : 'nothing'; };
+            const knew = `${known(0)} and ${known(1)}, look-around ${recorderOf(agent)?.busy ? 'under way' : 'over'}, facing ${bot.entity.yaw.toFixed(1)}`;
             await daysPass(true);
             try {
                 const said = await Promise.race([command('!goToBed'), delay(60000).then(() => { throw new Error(`it never woke: ${bot.output}`); })]);
-                assert.match(String(said), /woken up/);
+                assert.match(String(said), /woken up/, `${String(said).trim()} It knew of ${knew}`);
                 assert.deepEqual([beds().length, bot.inventory.items().filter(each => /bed$/.test(each.name)).length], own ? [0, 1] : [2, 0], `where the bed is: ${said}`);
-                return { said: String(said).trim().split('\n').slice(-3) };
+                return { said: String(said).trim().split('\n').slice(-3), knew };
             } finally {
                 await daysPass(false);
                 await cmd(`fill ${x} ${G} -3 ${x + 5} ${G} 3 air`); // or the bot comes back here from its next death
