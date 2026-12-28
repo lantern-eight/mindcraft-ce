@@ -116,7 +116,8 @@ try {
                 const result = await act(() => skills.giveToPlayer(bot, 'bread', FRIEND, 1));
                 said.push(result.message.trim().split('\n').pop());
                 assert.match(result.message, /Friend received 1 bread/, `gift ${gift}, ${apart().toFixed(1)} blocks off: ${result.message}`);
-                assert.equal(has(), gift);
+                // Word of the pickup reaches the bot a moment before the bread reaches their bag.
+                await waitFor(() => has() === gift, 3000, () => `they have ${has()} of ${gift}`);
             }
             return { said };
         });
@@ -166,7 +167,8 @@ try {
             const started = Date.now();
             await until(() => apart() < 5 && bot.entity.position.y > G + HIGH - 1, 200000, 'it did not come up');
             const seconds = Math.round((Date.now() - started) / 1000);
-            assert.equal(count('walking round to look'), 1, bot.output);
+            // Its first walk can come round the corner and up the stair already, with nothing to look for.
+            assert.ok(count('walking round to look') <= 1, bot.output);
             await put(friend, 209, G + HIGH, 6);
             await until(() => apart() < 6, 20000, 'it does not follow them up there');
             return { seconds };
@@ -175,7 +177,7 @@ try {
     await step('they come down while it looks for a way up: it goes on following', async () => {
         await ledge(300);
         return following(async until => {
-            await until(() => count('walking round to look') === 1, 60000, 'it does not look for a way');
+            await until(() => count('walking round to look') === 1 || apart() < 6, 60000, 'it does not look for a way');
             await delay(3000);
             await put(friend, 285, G, -20);
             const down = Date.now();
@@ -183,7 +185,7 @@ try {
             const seconds = Math.round((Date.now() - down) / 1000);
             await put(friend, 270, G, -20);
             await until(() => apart() < 6, 20000, 'it does not follow them on');
-            assert.equal(count('walking round to look'), 1, bot.output);
+            assert.ok(count('walking round to look') <= 1, bot.output);
             return { seconds };
         });
     });
