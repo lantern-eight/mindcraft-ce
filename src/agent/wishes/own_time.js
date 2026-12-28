@@ -10,6 +10,7 @@ import { EVENING, NIGHT_ENDS, timeOfDay } from '../library/night.js';
 
 const MINUTE = 60_000, LOOK_EVERY_MS = 5000;
 const SPOKEN_LATELY_MS = 10 * MINUTE; // someone who said something so lately may be waiting for what comes of it
+const PAGE_WAITS_MS = 60 * MINUTE;    // and the page's user, who can't be seen to be there or gone, for so long
 const TAKEN_WITHIN_MS = MINUTE;       // a job begun so soon after the turn was given is the one it was used for
 const TURN_MS = 10 * MINUTE;          // and gets this long before the bot is reminded of its goals
 const WELL = 14;                      // health and food, of 20
@@ -21,15 +22,19 @@ const WELL = 14;                      // health and food, of 20
 export function watchOwnTime(ctx, { minutes, ideas }) {
     if (!(minutes > 0)) return;
     const { agent, bot } = ctx, system = agent.agentSystem;
-    let worked = 0, spokeAt = -Infinity;
+    let worked = 0, spokeAt = -Infinity, pageSpokeAt = -Infinity;
     let given = null; // the turn: { at, job, reminded }, `job` once one was begun
 
-    /** Whether somebody who asked for one of the open goals is there to wait for it. The page's user always is. */
-    const isWaitedFor = () => system.brain.goals.active().some(({ asker }) => asker && (bot.players?.[asker] || originOf(agent, asker) === 'admin'));
+    /** Whether somebody who asked for one of the open goals is there to wait for it. */
+    const isWaitedFor = () => system.brain.goals.active().some(({ asker }) => asker && (bot.players?.[asker] || (originOf(agent, asker) === 'admin' && Date.now() - pageSpokeAt < PAGE_WAITS_MS)));
     const isDay = () => { const time = timeOfDay(bot); return time === null || time < EVENING || time >= NIGHT_ENDS; };
     const isWell = () => (bot.health ?? 20) >= WELL && (bot.food ?? 20) >= WELL && !getNearestEntityWhere(bot, isHostile, 16);
 
-    ctx.observe(MESSAGE, ({ args: [source] }) => { if (isPerson(originOf(agent, source))) spokeAt = Date.now(); });
+    ctx.observe(MESSAGE, ({ args: [source] }) => {
+        const origin = originOf(agent, source);
+        if (isPerson(origin)) spokeAt = Date.now();
+        if (origin === 'admin') pageSpokeAt = Date.now();
+    });
     ctx.every(LOOK_EVERY_MS, () => {
         const job = system.currentDirective;
         if (!job) return;

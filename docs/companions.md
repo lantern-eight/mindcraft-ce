@@ -127,7 +127,7 @@ A profile's `initiative` sets the pace:
 
 A bot with a big goal would work at it for days on end. After 40 minutes of work, a companion in Brain mode gets one turn at something it likes, about ten minutes and near where it is, and then goes back to its goals. It happens only when all of this holds:
 
-- **Nobody waits for it.** No player who asked for one of its goals is in the game, the last job wasn't a player's, and nobody has spoken to it for ten minutes.
+- **Nobody waits for it.** No player who asked for one of its goals is in the game, a goal given from the [MindServer page](mindserver-page.md) is an hour old, the last job wasn't a player's, and nobody has spoken to it for ten minutes.
 - **All is well.** It is day, the bot is healthy and fed, and no monster is near.
 
 It is told as a job ends, in the request that is made then anyway. `own_time_minutes` sets how much work comes first, and `0` turns it off. A helper has none.

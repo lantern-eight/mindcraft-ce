@@ -105,6 +105,14 @@ test('a job a person gave is not followed by it, and a goal set for someone who 
     assert.match(await job(1), OWN);
 });
 
+test('a goal given from the page holds it up for an hour, since nobody sees whether its user is still there', async t => {
+    const { agent, goals, job } = setup(t);
+    await offerMessage(agent, 'ADMIN', 'Get us diamond armor');
+    goals.addGoal('armor').asker = 'ADMIN';
+    assert.doesNotMatch(await job(45), OWN);
+    assert.match(await job(20), OWN);
+});
+
 test('a goal the Brain sets while it answers a person is theirs, and one of its own is not', async t => {
     const { system, goals } = setup(t);
     await system.apply(call('addGoal', { name: 'house' }), 'Sam');
