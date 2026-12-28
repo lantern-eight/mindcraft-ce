@@ -83,7 +83,8 @@ function setup(ctx) {
         });
         return () => held.release();
     };
-    const outside = createOutside({ hostile: name => isHostile({ name, type: 'hostile' }) });
+    // By what the game says it is: a cow lowing, a villager or a door outside is nothing to hide from.
+    const outside = createOutside({ hostile: name => isHostile({ name, type: bot.registry?.entitiesByName?.[name]?.type }) });
     const shelter = createShelter(bot, { mark, say, hold, outside });
     const dusk = createDusk();
     ctx.provide(SHUT_IN, () => Boolean(shelter.now?.closed || shelter.holds));

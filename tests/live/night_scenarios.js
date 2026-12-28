@@ -469,7 +469,8 @@ try {
     await step('shelter by day: not with nothing about, and from a zombie for a minute', async () => {
         const x = nextField();
         await nightOn({ x, time: 'noon' });
-        assert.match(String(await command('!shelter')), /no hostile mob is near/);
+        const about = JSON.stringify({ known: night.outside.near(), inView: night.facts().hostiles });
+        assert.match(String(await command('!shelter')), /no hostile mob is near/, `it took something for a hostile mob: ${about}`);
         await stage.summonStill('zombie', x + 12, G, 0);
         await bot.lookAt(new Vec3(x + 12, G + 1, 0), true);
         await delay(1000);

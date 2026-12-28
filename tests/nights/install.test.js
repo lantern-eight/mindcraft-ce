@@ -240,3 +240,19 @@ test('a bot that only does what players ask never reads it', async () => {
     await takeTurn(alone.agent, () => Promise.resolve(assert.deepEqual(factsOf(alone.agent, 'conversation'), [])), 'Steve', 'hi');
     await takeTurn(alone.agent, () => Promise.resolve(assert.deepEqual(factsOf(alone.agent, 'conversation'), [NO_BED])), 'system', 'go on');
 });
+
+test('by day it hides from what it hears only where that is a hostile mob', async () => {
+    for (const subject of ['villager', 'cow', 'bat', 'door (opened)', 'footsteps']) {
+        const { agent, bot, nights } = agentIn();
+        bot.time.timeOfDay = 6000;
+        nights.outside.heard({ subject, distance: 'close' });
+        assert.equal(nights.outside.near(), null, subject);
+        assert.match(await getCommand('!shelter', agent).perform(agent), /no hostile mob is near/, subject);
+    }
+    const { nights } = agentIn();
+    for (const subject of ['zombie', 'slime', 'creeper (hissing)']) {
+        nights.outside.forget();
+        nights.outside.heard({ subject, distance: 'close' });
+        assert.ok(nights.outside.near(), subject);
+    }
+});
