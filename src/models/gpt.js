@@ -3,6 +3,7 @@ import { getKey, hasKey } from '../utils/keys.js';
 import { strictFormat } from '../utils/text.js';
 import { BRAIN_DISCONNECTED, VISION_UNSUPPORTED } from './failure_replies.js';
 import { chatParams, cutAtStopSequence, extractQwenFinalAnswer, refusesStopSequence, responsesParams } from './gpt_utils.js';
+import { isOpenAI } from './openai_responses.js';
 
 function appendStopSequence(message, stopSeq) {
     if (typeof message.content === 'string') {
@@ -40,15 +41,20 @@ export class GPT {
         this.openai = new OpenAIApi(config);
     }
 
+    /** Whether requests go to OpenAI's responses endpoint: on its own API, and nowhere else. */
+    get usesResponses() {
+        return isOpenAI(this.url || this.openai?.baseURL);
+    }
+
     async sendRequest(turns, systemMessage, stop_seq='***') {
         const model = this.model_name || "gpt-5.4-mini";
         let res;
 
         try {
             console.log('Awaiting openai api response from model', model);
-            // if a custom URL is set, use chat.completions
+            // on a URL other than OpenAI's own, use chat.completions
             // because custom "OpenAI-compatible" endpoints likely do not have responses endpoint
-            if (this.url) {
+            if (!this.usesResponses) {
                 let messages = [{'role': 'system', 'content': systemMessage}].concat(turns);
                 messages = strictFormat(messages);
                 const pack = {
@@ -84,6 +90,8 @@ export class GPT {
                     input: messages,
                     ...responsesParams(this.params)
                 });
+                if (response.incomplete_details)
+                    console.warn(`Model response stopped with ${response.incomplete_details.reason}; returning partial response.`);
                 console.log('Received.');
                 res = cutAtStopSequence(response.output_text, stop_seq);
             }
@@ -109,7 +117,7 @@ export class GPT {
         // The prompt goes in once, as the system prompt sendRequest adds; the turn with the image carries only the image.
         imageMessages.push({
             role: "user",
-            content: this.url ? [
+            content: !this.usesResponses ? [
                 {
                     type: "image_url",
                     image_url: { url: dataUrl }

@@ -91,9 +91,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   be told to think less. `"params": { "reasoning_effort": "low" }` does it ([docs/models.md](docs/models.md#vllm)).
 - **GPT-6 answers text requests.** On Azure or a `url` of your own it was sent a stop sequence, which it refuses, so
   the bot only said that its brain was disconnected. On OpenRouter it is no longer sent one either, nor is GPT-5.
-- **The `gpt` profile works with native tools.** OpenAI refused every request of it, since how much to reason has another
-  name there. A profile can now write it either way. OpenAI's models from GPT-5.4 on take tools there only without
-  reasoning: the bot then asks without, and says so once in its log ([docs/models.md](docs/models.md#openai)).
+- **OpenAI's newest models play with native tools, and think as they do.** GPT-5.4 and later refused every request that had
+  both tools and reasoning, the `gpt` profile's among them, and GPT-6 Astra took no tools at all. The bot now asks at
+  OpenAI's responses endpoint, which takes both, and hands a model's thinking back to it with each tool's result. How much to
+  reason can be written either way. On Azure or a `url` of your own, which may not have that endpoint, such a model is asked
+  without reasoning, and the log says so once ([docs/models.md](docs/models.md#openai)).
 - **A bot on `claude-code` can't say your account's e-mail address in chat.** Claude Code tells the model the address, and
   only a note asked it to keep that to itself. An address that nobody in the conversation gave is now taken out of its answers.
 - **A sword no longer hurts whoever stands beside the mob.** On Java a full blow from the ground also hurts everyone next to

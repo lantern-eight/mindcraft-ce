@@ -5,6 +5,7 @@ import { defaultClaudeMaxTokens } from './claude_limits.js';
 import { readFile, stat } from 'node:fs/promises';
 import { parseBuildingSnapshot, buildingSnapshotSummary } from '../agent/building_inspections.js';
 import { chatParams, extractQwenFinalAnswer } from './gpt_utils.js';
+import { isResponsesContent, readResponse, responsesRequest } from './openai_responses.js';
 import { cutOffReply, emptyReply, refusal, reportedError, unreadableCall } from './bad_reply.js';
 import { withoutThinking } from './thinking.js';
 
@@ -100,12 +101,14 @@ export function supportsToolImages(provider) {
 
 // A turn as this provider can read it. A conversation can hold turns that another provider's model wrote (a fallback, or
 // the one for check-ins: `model_selection`), with that provider's own form of the turn, or its thinking, beside the text
-// and the tool calls. Those are left out where they mean nothing: Claude's blocks have a `type`, Gemini's parts don't.
+// and the tool calls. Those are left out where they mean nothing: Claude's blocks and the items of OpenAI's responses
+// have a `type`, Gemini's parts don't.
 function asReadBy(provider, turn, nativeVision) {
     const { provider_content: own, reasoning_content: thoughts } = turn;
     if (own === undefined && thoughts === undefined) return turn;
-    const claudes = Array.isArray(own) && own.every(block => typeof block?.type === 'string');
-    if (own !== undefined && !(provider.anthropic ? claudes : provider.genAI ? !claudes : false)) delete turn.provider_content;
+    const whose = isResponsesContent(own) ? 'openai' : Array.isArray(own) && own.every(block => typeof block?.type === 'string') ? 'claude' : 'gemini';
+    const reads = provider.anthropic ? 'claude' : provider.genAI ? 'gemini' : provider.usesResponses ? 'openai' : null;
+    if (own !== undefined && whose !== reads) delete turn.provider_content;
     const keepsThoughts = !provider.anthropic && !provider.genAI && (nativeVision || ['deepseek', 'qwen'].includes(provider.constructor.prefix));
     if (thoughts !== undefined && !keepsThoughts) delete turn.reasoning_content;
     return turn;
@@ -114,8 +117,9 @@ function asReadBy(provider, turn, nativeVision) {
 const wantsThoughts = (provider, params) => provider.constructor.prefix === 'deepseek' && params.thinking?.type !== 'disabled';
 
 // OpenAI's newer models take tools on chat completions only with their reasoning off, and refuse the request otherwise,
-// also when it says nothing of reasoning. Which models do is theirs to say: once one has, it is asked that way whenever
-// it is offered tools.
+// also when it says nothing of reasoning. On OpenAI's own API they are asked elsewhere (openai_responses.js), but others
+// that offer them, such as Azure, have only this. Which models do is theirs to say: once one has, it is asked that way
+// whenever it is offered tools.
 const refusesToolsWhileReasoning = error => error?.status === 400 && /function tools/i.test(error.message) && /reasoning_effort/.test(error.message);
 
 async function createWithTools(provider, pack, create) {
@@ -173,7 +177,7 @@ export async function sendToolRequest(provider, turns, systemMessage, tools = []
 export async function prepareToolTurns(provider, turns, {nativeVision = false, buildingTools = false, maxContextImages = 4, maxContextBuildingInspections = 2} = {}) {
     const model = provider.model_name || defaults[provider.constructor.prefix];
     if (!model) throw new Error('Select an explicit model for native tool calling');
-    const params = ['openai', 'azure'].includes(provider.constructor.prefix) ? chatParams(provider.params) : { ...(provider.params || {}) };
+    const params = ['openai', 'azure'].includes(provider.constructor.prefix) && !provider.usesResponses ? chatParams(provider.params) : { ...(provider.params || {}) };
     // The experimental path owns its tools, structured messages and non-streaming response.
     for (const key of ['tools', 'tool_choice', 'messages', 'stream', 'response_format', 'stop']) delete params[key];
     const history = structuredClone(turns).map(turn => asReadBy(provider, turn, nativeVision));
@@ -269,6 +273,8 @@ export async function sendPreparedToolRequest(provider, { model, params, history
             throw refusal(`Provider blocked completion: ${response.promptFeedback?.blockReason || reason}`);
         return read(response.text, (response.functionCalls || []).map(call => ({ ...call, provider_content: response.candidates?.[0]?.content?.parts })));
     }
+    if (provider.usesResponses) return read(...readResponse(await provider.openai.responses.create(
+        responsesRequest({ model, params, history }, systemMessage, tools, responseFormat), {signal})));
     // A turn kept without its thinking (the bot's own history keeps a turn's text alone) says it was nothing.
     const thinks = wantsThoughts(provider, params);
     const turns = thinks ? history.map(turn => (turn.role === 'assistant' ? { reasoning_content: '', ...turn } : turn)) : history;

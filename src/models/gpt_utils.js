@@ -52,8 +52,9 @@ export function cutAtStopSequence(reply, stop) {
     return ends.length ? reply.slice(0, Math.min(...ends)) : reply;
 }
 
-// How much an OpenAI model reasons is `reasoning_effort` on chat completions and `reasoning: { effort }` on responses.
-// Each endpoint refuses the other's name for it, and a profile may have either.
+// How much an OpenAI model reasons is `reasoning_effort` on chat completions and `reasoning: { effort }` on responses,
+// which also has other names for a reply's length and for how much is said in it. Each endpoint refuses the other's
+// names, and a profile may have either's.
 
 /** A profile's params as chat completions takes them. */
 export function chatParams(params) {
@@ -63,6 +64,10 @@ export function chatParams(params) {
 
 /** A profile's params as responses takes them. */
 export function responsesParams(params) {
-    const { reasoning_effort: effort, ...rest } = params ?? {};
-    return effort === undefined ? rest : { ...rest, reasoning: { effort, ...rest.reasoning } };
+    const { reasoning_effort: effort, max_tokens: length, max_completion_tokens: limit = length, verbosity, ...rest } = params ?? {};
+    return {
+        ...(limit === undefined ? {} : { max_output_tokens: limit }), ...rest,
+        ...(effort === undefined ? {} : { reasoning: { effort, ...rest.reasoning } }),
+        ...(verbosity === undefined ? {} : { text: { verbosity, ...rest.text } }),
+    };
 }
