@@ -74,6 +74,28 @@ export function isAuthorizedControlRequest(providedToken, expectedToken) {
     return timingSafeEqual(expectedBuffer, providedBuffer);
 }
 
+/**
+ * Whether MindServer answers a request, by the page it comes from. A browser lets any page it has open send
+ * requests to this computer, and names that page in `Origin`: only MindServer's own page is answered, the one whose
+ * address is the address asked for (`Host`). The scheme may differ, as behind a proxy that adds TLS. What names no page
+ * is no page of another site: an agent's process, a script, or a browser going to the address itself.
+ * @param {{host?: string, origin?: string}} headers
+ * @param {object} [options]
+ * @param {boolean} [options.loopbackOnly] - MindServer is reached from this computer alone and asks for no token, so
+ *     it answers only to a loopback name: another site's name can be made to lead to this computer (DNS rebinding)
+ */
+export function isAllowedRequest({ host, origin } = {}, { loopbackOnly = false } = {}) {
+    try {
+        const page = origin === undefined ? null : new URL(origin);
+        const asked = new URL(`${page?.protocol ?? 'http:'}//${host}`);
+        if (!host || (page && !['http:', 'https:'].includes(page.protocol))) return false;
+        if (loopbackOnly && !isLoopbackBindHost(asked.hostname.replace(/^\[|\]$/g, ''))) return false;
+        return !page || page.host === asked.host;
+    } catch {
+        return false;
+    }
+}
+
 // Clients run alongside MindServer; wildcard binds need a concrete local address.
 export function mindServerClientUrl(port, hostPublic = false, bindHost = process.env.MINDCRAFT_BIND_HOST) {
     let host = resolveMindServerBindHost(hostPublic, bindHost);

@@ -123,6 +123,28 @@ Most of this comes from watching bots play for hours, alone and with people. Bui
   blocks. Now `!collectBlocks`, and `!attack` with a number, end after the block or the kill under way when a person speaks, and
   the bot answers and goes on with what is left, or does something else. Other bots don't stop it
   ([docs/agent-system.md](docs/agent-system.md#native-tools-and-prompts)).
+### Security
+
+- **A web page open in your browser can no longer control the bots.** Any site could connect to the MindServer on your
+  computer behind your back, and without a control token give your bots orders, read and change their settings, or shut
+  everything down. It answers only its own page now. Open it as `localhost`, by the computer's address, or through a
+  proxy that passes the `Host` header on
+  ([docs/running.md](docs/running.md#addresses-it-answers-to)).
+
+### Fixed
+
+- **A bot comes back when its server does.** It gave up after five tries, some 25 seconds, so a server that took longer to
+  restart left it off until someone noticed. It now goes on trying, less and less often down to every 5 minutes, until the
+  server is back or you stop it, and says so once. A server started after Mindcraft is found the same way, and the bot then
+  still gets its first message. A bot that crashes, is banned or has the wrong version is given up on as before
+  ([docs/running.md](docs/running.md#when-the-server-is-away)).
+- **A restart works on a bot that isn't running.** The MindServer said the restart was done, and nothing happened. The bot
+  is started now, and the answer says so if it couldn't be.
+- **A bot finds a server that comes back changed.** With `port` at -1, a world opened to LAN again has another port, and
+  with `minecraft_version` at `"auto"` a server may come back updated. The bot went on asking for the old one. It now looks
+  again before each try while the server is away, and with no LAN world open yet it waits for one instead of crashing.
+- **The page says when a bot waits for its server**, and its buttons end the wait or try at once
+  ([docs/mindserver-page.md](docs/mindserver-page.md#a-bot-whose-server-is-away)).
 
 ## [3.11.0] - 2026-12-26
 

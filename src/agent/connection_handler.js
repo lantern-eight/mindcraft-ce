@@ -1,6 +1,7 @@
 import { sendOutputToServer } from './mindserver_proxy.js';
 
-// Definitions of error types, keywords, and full human-readable messages.
+// Definitions of error types, keywords, and full human-readable messages. One that isn't fatal can pass by itself, so
+// trying again later is worth it.
 const ERROR_DEFINITIONS = {
     'name_conflict': {
         keywords: ['name_taken', 'duplicate_login', 'already connected', 'already logged in', 'username is already'],
@@ -13,7 +14,7 @@ const ERROR_DEFINITIONS = {
         isFatal: true
     },
     'server_full': {
-        keywords: ['server is full', 'full server'],
+        keywords: ['server is full', 'full server', 'server_full', 'serverfull'],
         msg: 'Connection Failed: The server is full.',
         isFatal: false
     },
@@ -28,7 +29,7 @@ const ERROR_DEFINITIONS = {
         isFatal: true
     },
     'maintenance': {
-        keywords: ['maintenance', 'updating', 'closed', 'restarting'],
+        keywords: ['maintenance', 'updating', 'closed', 'restarting', 'shutdown', 'shutting down'],
         msg: 'Connection Failed: Server is under maintenance or restarting.',
         isFatal: false
     },
@@ -38,7 +39,7 @@ const ERROR_DEFINITIONS = {
         isFatal: false
     },
     'network_error': {
-        keywords: ['timeout', 'timed out', 'connection lost', 'reset', 'refused', 'keepalive'],
+        keywords: ['timeout', 'timed out', 'timedout', 'connection lost', 'reset', 'refused', 'keepalive', 'unreach', 'enotfound', 'eai_again', 'ehostdown', 'enetdown'],
         msg: 'Network Error: Connection timed out or was lost.',
         isFatal: false
     },
@@ -85,9 +86,13 @@ function componentText(component, depth = 0) {
 
 // The text of a disconnect reason, in the server's own words and case. A kick reason is chat text: a
 // string, a JSON text component (sometimes still in a string), or the same component as NBT. An Error,
-// from a connection that failed, gives its name and message. Anything else is shown as JSON.
+// from a connection that failed, gives its name and message, or its code when it has none, and the code of what
+// caused it. Anything else is shown as JSON.
 export function reasonText(reason) {
-    if (reason instanceof Error) return `${reason.name}: ${reason.message}`;
+    if (reason instanceof Error) {
+        const { name, message, code, cause } = reason;
+        return `${name}: ${message || code || ''}${cause?.code && !message.includes(cause.code) ? ` (${cause.code})` : ''}`;
+    }
     let component = reason;
     if (typeof reason === 'string') {
         if (!/^\s*[[{]/.test(reason)) return reason;
@@ -100,7 +105,8 @@ export function reasonText(reason) {
 
 // Analyzes the kick reason and returns a full, human-readable sentence.
 export function parseKickReason(reason) {
-    if (!reason) return { type: 'unknown', msg: 'Unknown reason (Empty)', isFatal: true };
+    // a server that turns the bot away for good says why
+    if (!reason) return { type: 'unknown', msg: 'Unknown reason (Empty)', isFatal: false };
 
     const text = reasonText(reason);
     const raw = text.toLowerCase();
@@ -118,7 +124,7 @@ export function parseKickReason(reason) {
 
 // Centralized handler for disconnections.
 export function handleDisconnection(agentName, reason) {
-    const { type, msg } = parseKickReason(reason);
+    const { type, msg, isFatal } = parseKickReason(reason);
     
     // Format: [LoginGuard] Error Message
     const finalMsg = `[LoginGuard] ${msg}`;
@@ -126,7 +132,7 @@ export function handleDisconnection(agentName, reason) {
     // Only call log once (it handles console printing)
     log(agentName, finalMsg);
     
-    return { type, msg: finalMsg };
+    return { type, msg: finalMsg, isFatal };
 }
 
 // Validates name format.

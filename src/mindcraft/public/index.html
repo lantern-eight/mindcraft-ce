@@ -1046,9 +1046,9 @@
         function cardHTML(agent) {
             const n = esc(agent.name);
             const q = esc(JSON.stringify(agent.name));
-            const state = agent.in_game ? 'on' : agent.socket_connected ? 'wait' : 'off';
-            const connectBtn = agent.in_game
-                ? `<button class="quiet icon" title="Disconnect" aria-label="Disconnect" onclick='disconnectAgent(${q})'>${ICON.stop}</button>`
+            const state = agent.in_game ? 'on' : agent.waiting || agent.socket_connected ? 'wait' : 'off';
+            const connectBtn = agent.in_game || agent.waiting
+                ? `<button class="quiet icon" title="${agent.waiting ? 'Stop waiting' : 'Disconnect'}" aria-label="Disconnect" onclick='disconnectAgent(${q})'>${ICON.stop}</button>`
                 : `<button class="quiet icon" ${agent.socket_connected ? 'disabled' : ''} title="${agent.socket_connected ? 'Joining…' : 'Connect'}" aria-label="Connect" onclick='startAgent(${q}, this)'>${ICON.play}</button>`;
             const disabled = agent.in_game ? '' : 'disabled';
             const open = inventoryOpen[agent.name] === true;
@@ -1058,14 +1058,14 @@
                 <article class="agent ${agent.in_game ? '' : 'offline'} ${min ? 'min' : ''} ${full ? 'full' : ''}" data-agent="${n}">
                     <div class="agent-head">
                         <span class="grip" draggable="true" title="Drag to move this agent" aria-label="Move"><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><g fill="currentColor"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></g></svg></span>
-                        <span class="dot ${state}" title="${agent.in_game ? 'in game' : agent.socket_connected ? 'joining' : 'not connected'}"></span>
+                        <span class="dot ${state}" title="${agent.in_game ? 'in game' : agent.waiting ? 'Its Minecraft server is away. It is tried again now and then.' : agent.socket_connected ? 'joining' : 'not connected'}"></span>
                         <a class="agent-name" href="${esc(botLink(agent.name))}" title="Open ${n}'s own page">${n}</a>
-                        <span class="pill" data-part="action">${agent.in_game ? 'idle' : agent.socket_connected ? 'joining' : 'offline'}</span>
+                        <span class="pill" data-part="action">${agent.in_game ? 'idle' : agent.waiting ? 'waiting for its server' : agent.socket_connected ? 'joining' : 'offline'}</span>
                         <span class="head-biome" data-part="headBiome"></span>
                         <div class="actions">
                             <button class="quiet icon" title="Stop and stay quiet until spoken to. Clears goals and timers." aria-label="Stay" ${disabled} onclick='stayAgent(${q})'>${ICON.hand}</button>
                             <button class="quiet icon" title="Settings" aria-label="Settings" onclick='openAgentSettings(${q})'>${ICON.gear}</button>
-                            <button class="quiet icon" data-part="restartBtn" title="Restart" aria-label="Restart" ${disabled} onclick='restartAgent(${q})'>${ICON.restart}</button>
+                            <button class="quiet icon" data-part="restartBtn" title="${agent.waiting ? 'Try its server now' : 'Restart'}" aria-label="Restart" ${agent.waiting ? '' : disabled} onclick='restartAgent(${q})'>${ICON.restart}</button>
                             ${connectBtn}
                             <button class="quiet icon danger" title="Remove" aria-label="Remove" onclick='removeAgent(${q})'>${ICON.x}</button>
                             <button class="quiet icon" data-part="minBtn" title="${min ? 'Maximize' : 'Minimize'}" onclick='toggleMinimized(${q})'>${min ? ICON.maximize : ICON.minimize}</button>
@@ -1247,7 +1247,7 @@
         }
         // every shown agent in the game stops what it is doing and stands still, as the hand on its card does
         function stayAllAgents() { shownAgents().filter(a => a.in_game).forEach(a => stayAgent(a.name)); }
-        function restartAllAgents() { shownAgents().filter(a => a.in_game || a.socket_connected).forEach(a => restartAgent(a.name)); }
+        function restartAllAgents() { shownAgents().filter(a => a.in_game || a.waiting || a.socket_connected).forEach(a => restartAgent(a.name)); }
         function disconnectAllAgents() { shownAgents().forEach(a => disconnectAgent(a.name)); }
         function removeAllAgents() {
             const agents = shownAgents();
@@ -1313,7 +1313,7 @@
             for (const agent of agents) {
                 const old = agentsEl.querySelector(`[data-agent="${CSS.escape(agent.name)}"]`);
                 const p = prev[agent.name];
-                const changed = !p || p.in_game !== agent.in_game || p.socket_connected !== agent.socket_connected;
+                const changed = !p || p.in_game !== agent.in_game || p.waiting !== agent.waiting || p.socket_connected !== agent.socket_connected;
                 if (old && !changed) { applyView(agent.name); continue; }
                 delete commandSpecs[agent.name]; // a restart can change which commands it has
                 const draft = old ? agentEl(agent.name, 'input')?.value : '';
@@ -1350,7 +1350,7 @@
             const btn = agentEl(agent.name, 'restartBtn');
             if (!btn) return;
             const waiting = agent.restart_for ?? [];
-            btn.title = waiting.length ? `Restart to use the new ${waiting.join(', ')}` : 'Restart';
+            btn.title = waiting.length ? `Restart to use the new ${waiting.join(', ')}` : agent.waiting ? 'Try its server now' : 'Restart';
             btn.classList.toggle('waiting', waiting.length > 0);
         }
 
