@@ -67,7 +67,9 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
     const tell = (text, by = null) => { changes = [...changes, { id: nextChange++, at: now(), text, by }].slice(-CHANGES_KEPT); };
     const isFinished = project => project.parts.length > 0 && project.parts.every(part => part.state === 'done');
 
-    function readPart({ what, text = what, item = null, count = null, place = null }) {
+    // `unclear`: what the bot that wrote it found wanting in it (src/agent/projects/amounts.js).
+    function readPart({ what, text = what, item = null, count = null, place = null, unclear = null }) {
+        if (unclear) throw new Error(short(unclear, 400));
         const words = short(text);
         if (!words) throw new Error('Each part needs words that say what it is');
         const named = item ? String(item).trim().toLowerCase().replace(/^minecraft:/, '').replace(/ /g, '_') : null;

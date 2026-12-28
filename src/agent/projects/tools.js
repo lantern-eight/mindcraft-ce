@@ -3,6 +3,7 @@
 // (src/mindcraft/projects/): what it refuses comes back with why, for the Brain to go on from.
 import { isPerson, originOf } from '../turn/origin.js';
 import { isMine, openProjects, partLine } from './lines.js';
+import { withAmount } from './amounts.js';
 
 const DOES = { take: 'take', done: 'done', give_back: 'free', stuck: 'stuck', drop: 'drop' };
 
@@ -14,7 +15,11 @@ const DOES = { take: 'take', done: 'done', give_back: 'free', stuck: 'stuck', dr
  */
 export function projectTools({ act, view, askedBy }) {
     const partOf = id => openProjects(view()).flatMap(project => project.parts).find(part => part.id === id);
-    const asPart = ({ what, item, count, place, who }) => ({ what, ...(item ? { item } : {}), ...(count ? { count } : {}), ...(place ? { place } : {}), ...(who ? { who } : {}) });
+    /** A part as the list takes it. One that lacks something goes along with what (`unclear`): the list refuses it, unless it has the project already. */
+    const asPart = (part, items) => {
+        const { what, item, count, place, who, unclear } = withAmount(part, items);
+        return { what, ...(item ? { item } : {}), ...(count ? { count } : {}), ...(place ? { place } : {}), ...(who ? { who } : {}), ...(unclear ? { unclear } : {}) };
+    };
     return [{
         name: 'shareProject',
         description: 'Put something that several of you can work on side by side on the shared project list, in parts. The other bots read it at once, and each takes a part: nothing about it needs saying in chat. For a small job of your own use directTask.',
@@ -22,9 +27,9 @@ export function projectTools({ act, view, askedBy }) {
             name: { type: 'string', description: 'A short name.' },
             why: { type: 'string', description: 'What it is for, in a few words.' },
             parts: { type: 'array', items: { type: 'object', properties: {
-                what: { type: 'string', description: 'The part in a few words, such as "gather wool".' },
-                item: { type: 'string', description: 'For a part that is an amount of an item: its exact name, such as white_wool. It is then counted for you.' },
-                count: { type: 'integer', description: 'How many of the item.' },
+                what: { type: 'string', description: 'The part in a few words, such as "gather wool". One thing to get or make for each part.' },
+                item: { type: 'string', description: 'For every part that gets or makes something: the item\'s exact name, such as white_wool. It is then counted for you.' },
+                count: { type: 'integer', description: 'How many of the item. A guess will do.' },
                 place: { type: 'string', description: 'Where, when that matters.' },
                 who: { type: 'string', description: 'Who does it: your own name for the part you take yourself, or a player who said they would. Leave it out, and whoever is free takes it.' },
             }, required: ['what'] }, description: 'Parts that can be done at the same time by different bots.' },
@@ -33,8 +38,8 @@ export function projectTools({ act, view, askedBy }) {
         required: ['name', 'parts'],
         async perform(agent, { name, why, parts, add = false }, { source } = {}) {
             if (parts.some(part => !part || typeof part.what !== 'string')) throw new Error('Each part needs "what", in words');
-            const { asker, request } = askedBy(source);
-            const answer = add ? await act({ op: 'extend', project: name, parts: parts.map(asPart) }) : await act({ op: 'add', project: { name, why, asker, request, parts: parts.map(asPart) } });
+            const { asker, request } = askedBy(source), given = parts.map(part => asPart(part, agent.bot?.registry?.itemsByName));
+            const answer = add ? await act({ op: 'extend', project: name, parts: given }) : await act({ op: 'add', project: { name, why, asker, request, parts: given } });
             const project = openProjects(view()).find(({ id }) => id === answer.project);
             const shown = (project?.parts ?? []).map(part => `${partLine(part)}: ${part.state === 'taken' ? part.who : part.state}`).join('\n');
             const next = (project?.parts ?? []).some(part => isMine(part, agent.name)) ? 'Start on yours with directTask.' : 'Take one with projectPart.';
