@@ -15,6 +15,10 @@ The view is then in the bot's card on the MindServer page, where the eye button 
 `http://localhost:3000` (3001 for a second bot, and so on). A view that could not start says why on the eye button. It
 draws with packages that are an optional install, so `npm install --omit=optional` leaves it out.
 
+Like the MindServer page, it opens on this computer alone unless you set `MINDCRAFT_BIND_HOST` and a control token. With a token, open
+the MindServer page with it first, in the same browser: the view goes by the same cookie
+([addresses it answers to](running.md#addresses-it-answers-to)).
+
 It can be switched while the bot plays, in its [settings](running.md#changing-settings-while-a-bot-plays), and comes on at once: it only
 watches, so it doesn't wait for what the bot is doing. The button with the arrows, on the view, has it fill the window.
 

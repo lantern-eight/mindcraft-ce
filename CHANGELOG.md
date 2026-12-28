@@ -16,6 +16,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   everything down. It answers only its own page now. Open it as `localhost`, by the computer's address, or through a
   proxy that passes the `Host` header on
   ([docs/running.md](docs/running.md#addresses-it-answers-to)).
+- **The browser view is no longer open to your whole network.** Anyone who could reach your computer could watch what the bot
+  sees on port 3000. The view now opens where the MindServer does, by default on your computer alone, and wants the control
+  token when you have set one. To watch from another computer, set `MINDCRAFT_BIND_HOST` and a token
+  ([docs/browser-view.md](docs/browser-view.md#turning-it-on)).
+- **No other site can show the MindServer page in a frame,** where a click meant for that site could land on one of its buttons.
 
 ### Added
 

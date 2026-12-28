@@ -7,7 +7,7 @@ import { once } from 'node:events';
 import http from 'node:http';
 import path from 'node:path';
 import { io as connect } from 'socket.io-client';
-import { isAllowedRequest } from '../src/mindcraft/security.js';
+import { isAllowedRequest, mayView, viewKeyFor } from '../src/mindcraft/security.js';
 import { tempDir } from './helpers/temp_dir.js';
 
 const TOKEN = 'test-control-token-123';
@@ -34,9 +34,10 @@ async function start(t, { token = null, bind = null } = {}) {
     return { port: server.address().port, warned };
 }
 
-const get = (port, route, headers) => new Promise((resolve, reject) => {
-    http.get({ host: '127.0.0.1', port, path: route, headers }, response => { response.resume(); resolve(response.statusCode); }).once('error', reject);
+const ask = (port, route, headers) => new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port, path: route, headers }, response => { response.resume(); resolve(response); }).once('error', reject);
 });
+const get = async (port, route, headers) => (await ask(port, route, headers)).statusCode;
 
 /** Whether a socket with these headers gets in and may give orders: true, or why not. */
 async function getsIn(t, port, headers, options = {}) {
@@ -109,6 +110,29 @@ test('the pages and files follow the same rule', async t => {
         assert.equal(await get(port, route, { Origin: 'https://evil.example' }), 403, route);
         assert.notEqual(await get(port, route, {}), 403, route);
     }
+});
+
+test('no page of another site can show the MindServer in a frame', async t => {
+    const { port } = await start(t);
+    for (const route of ['/', '/history.html', '/settings_spec.json']) {
+        const { headers } = await ask(port, route, {});
+        assert.deepEqual([headers['content-security-policy'], headers['x-frame-options']], ["frame-ancestors 'self'", 'SAMEORIGIN'], route);
+    }
+});
+
+test('a bot\'s view is shown under the same rules, and with a token to a browser that has it', () => {
+    const page = { host: 'localhost:3000', origin: 'http://localhost:3000' }, key = viewKeyFor(TOKEN);
+    assert.equal(mayView(page, null), true);
+    assert.equal(mayView({ host: 'localhost:3000' }, null), true, 'the frame in the MindServer\'s page names no origin');
+    for (const headers of [{ host: 'evil.example:3000' }, { host: '192.0.2.7:3000' }, { ...page, origin: 'https://evil.example' }, { ...page, origin: 'http://localhost:8080' }])
+        assert.equal(mayView(headers, null), false, JSON.stringify(headers));
+    const cookie = value => ({ cookie: `theme=dark; mindcraft_control=${encodeURIComponent(value)}` });
+    assert.equal(mayView({ ...page, ...cookie(TOKEN) }, key), true);
+    assert.equal(mayView({ host: 'games-room.local:3000', ...cookie(TOKEN) }, key), true);
+    assert.equal(mayView({ host: 'localhost:3000', origin: 'https://evil.example', ...cookie(TOKEN) }, key), false);
+    for (const headers of [page, { ...page, ...cookie('') }, { ...page, ...cookie('another-token') }, { ...page, ...cookie(key) }]) assert.equal(mayView(headers, key), false, JSON.stringify(headers));
+    assert.equal(viewKeyFor(' '), null);
+    assert.doesNotMatch(key, new RegExp(TOKEN));
 });
 
 test('a refused page is told of once, with what to look at', async t => {

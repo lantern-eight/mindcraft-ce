@@ -6,8 +6,10 @@ import { fileURLToPath } from 'url';
 import * as mindcraft from './mindcraft.js';
 import { readFileSync, existsSync, copyFileSync, renameSync, rmSync } from 'fs';
 import {
+    CONTROL_COOKIE,
     isAllowedRequest,
     isAuthorizedControlRequest,
+    parseCookies,
     resolveControlToken,
     resolveMindServerBindHost,
 } from './security.js';
@@ -35,7 +37,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const CONTROL_ROOM = 'mindcraft:control';
 const AGENT_ROOM = 'mindcraft:agents';
-const CONTROL_COOKIE = 'mindcraft_control';
 
 let io;
 let server;
@@ -495,23 +496,6 @@ class AgentConnection {
     }
 }
 
-function parseCookies(header) {
-    const cookies = {};
-    for (const part of String(header || '').split(';')) {
-        const index = part.indexOf('=');
-        if (index === -1) continue;
-        const key = part.slice(0, index).trim();
-        const value = part.slice(index + 1).trim();
-        if (!key) continue;
-        try {
-            cookies[key] = decodeURIComponent(value);
-        } catch {
-            cookies[key] = value;
-        }
-    }
-    return cookies;
-}
-
 function providedControlToken(socket) {
     return socket.handshake.auth?.controlToken
         ?? parseCookies(socket.handshake.headers?.cookie)[CONTROL_COOKIE]
@@ -646,6 +630,8 @@ export function createMindServer(host_public = false, port = 8080, options = {})
         return false;
     };
     app.use((req, res, next) => {
+        // No page of another site may show this one in a frame, where a click meant for that site could land on it.
+        res.set({ 'Content-Security-Policy': "frame-ancestors 'self'", 'X-Frame-Options': 'SAMEORIGIN' });
         if (mayAsk(req)) next();
         else res.status(403).send('MindServer does not answer to this address. On the computer it runs on, open it as localhost.');
     });

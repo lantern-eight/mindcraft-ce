@@ -6,6 +6,7 @@ import {
     getAgentRestartDelay,
     MAX_AGENT_RESTART_ATTEMPTS,
 } from '../src/process/agent_process.js';
+import { viewKeyFor } from '../src/mindcraft/security.js';
 
 function fakeChild(pid = 1234) {
     const child = new EventEmitter();
@@ -76,6 +77,22 @@ test('the real process exit path waits for each increasing restart delay', async
 
     exit(children[2], 0);
     assert.equal(agent.restartTimer, null, 'a clean exit does not schedule a restart');
+});
+
+test('an agent is told what to know the control token by, and not the token', t => {
+    const saved = process.env.MINDCRAFT_CONTROL_TOKEN;
+    t.after(() => { if (saved === undefined) delete process.env.MINDCRAFT_CONTROL_TOKEN; else process.env.MINDCRAFT_CONTROL_TOKEN = saved; });
+    const { agent } = makeAgent();
+    const spawn = agent.spawnProcess, given = [];
+    agent.spawnProcess = (...args) => { given.push(args[2].env); return spawn(...args); };
+    process.env.MINDCRAFT_CONTROL_TOKEN = 'a-token';
+    agent.start();
+    delete process.env.MINDCRAFT_CONTROL_TOKEN;
+    agent.start();
+    agent.stop();
+    assert.equal(given[0].MINDCRAFT_VIEW_KEY, viewKeyFor('a-token'));
+    assert.deepEqual(given.map(env => 'MINDCRAFT_CONTROL_TOKEN' in env), [false, false]);
+    assert.equal('MINDCRAFT_VIEW_KEY' in given[1], false);
 });
 
 test('automatic restarts stop after five attempts', async t => {

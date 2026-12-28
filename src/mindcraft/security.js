@@ -1,5 +1,25 @@
-import { timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
+
+/** The cookie a browser that opened MindServer with its token has. A browser sends it to every port of that computer. */
+export const CONTROL_COOKIE = 'mindcraft_control';
+
+export function parseCookies(header) {
+    const cookies = {};
+    for (const part of String(header || '').split(';')) {
+        const index = part.indexOf('=');
+        if (index === -1) continue;
+        const key = part.slice(0, index).trim();
+        const value = part.slice(index + 1).trim();
+        if (!key) continue;
+        try {
+            cookies[key] = decodeURIComponent(value);
+        } catch {
+            cookies[key] = value;
+        }
+    }
+    return cookies;
+}
 
 export function normalizeBindHost(host) {
     if (host == null || host === '') return null;
@@ -94,6 +114,23 @@ export function isAllowedRequest({ host, origin } = {}, { loopbackOnly = false }
     } catch {
         return false;
     }
+}
+
+/** What an agent's process is given to know the control token by, which it isn't told. Nobody gets in with it. */
+export function viewKeyFor(token) {
+    const normalized = normalizeControlToken(token);
+    return normalized && createHmac('sha256', normalized).update('the browser view').digest('hex');
+}
+
+/**
+ * Whether an agent shows its browser view to whoever sends a request: under the rules of the MindServer it runs
+ * alongside, to a browser that has its control token.
+ * @param {{host?: string, origin?: string, cookie?: string}} headers
+ * @param {string|null} viewKey - from viewKeyFor, or null when MindServer asks for no token
+ */
+export function mayView(headers, viewKey) {
+    if (!isAllowedRequest(headers, { loopbackOnly: !viewKey })) return false;
+    return !viewKey || isAuthorizedControlRequest(viewKeyFor(parseCookies(headers.cookie)[CONTROL_COOKIE]), viewKey);
 }
 
 // Clients run alongside MindServer; wildcard binds need a concrete local address.

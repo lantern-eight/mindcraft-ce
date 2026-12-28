@@ -41,7 +41,9 @@ A browser lets any page it has open send requests to your computer. MindServer a
 - **From another computer,** with `MINDCRAFT_BIND_HOST` and a token, open it by the computer's name or its address.
 - **Behind a reverse proxy,** set `MINDCRAFT_CONTROL_TOKEN`, also when the proxy runs on the same computer, and have the proxy pass on the `Host` header as the browser sent it, port included, and WebSocket upgrades. In nginx: `proxy_set_header Host $http_host;` (`$host` leaves the port out). The proxy may add HTTPS.
 
-When it refuses something, the log says so once, with both addresses.
+When it refuses something, the log says so once, with both addresses. No page of another site can show MindServer's in a frame either.
+
+[The browser view](browser-view.md) of each bot, on port 3000 and up, follows the same rules: it listens where MindServer does, and with a token it opens in a browser that has opened MindServer with it.
 
 What the page shows of a bot, and the same from a terminal (`node main.js status`), is in [The MindServer page](mindserver-page.md).
 

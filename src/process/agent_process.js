@@ -3,6 +3,7 @@ import { createWriteStream, mkdirSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { agentsStatusUpdate, logoutAgent, startAgentWatchdog } from '../mindcraft/mindserver.js';
+import { viewKeyFor } from '../mindcraft/security.js';
 import { dirs } from '../mindcraft/sessions.js';
 import { SERVER_AWAY } from './exit_codes.js';
 
@@ -143,6 +144,8 @@ export class AgentProcess {
 
         const agentEnv = { ...process.env, MINDCRAFT_AGENT_TOKEN: this.process_token };
         delete agentEnv.MINDCRAFT_CONTROL_TOKEN;
+        const viewKey = viewKeyFor(process.env.MINDCRAFT_CONTROL_TOKEN);
+        if (viewKey) agentEnv.MINDCRAFT_VIEW_KEY = viewKey; else delete agentEnv.MINDCRAFT_VIEW_KEY;
         const agentProcess = this.spawnProcess(process.execPath, args, {
             stdio: ['inherit', 'pipe', 'pipe'],
             env: agentEnv,
