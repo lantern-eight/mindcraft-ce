@@ -410,7 +410,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/people/` (all files)
 - `src/agent/agents/mind_tool.js`
 - `src/utils/days.js`, `src/utils/order_verbs.js`, `src/utils/names.js`, `src/mindcraft/how_near.js`,
-  `src/utils/telling_words.js`, `src/utils/likes.js`, `src/mindcraft/projects/` (all files)
+  `src/utils/telling_words.js`, `src/utils/likes.js`, `src/mindcraft/projects/` (all files), `src/agent/projects/` (all files)
 - `src/agent/diary/` (all files)
 - `src/agent/wishes/` (all files)
 - `src/agent/quick_actions/` (all files)
@@ -484,7 +484,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/helpers/fair_play_at_start.js`, `tests/helpers/ice_watch.js`, `tests/helpers/landed_bot.js`, `tests/helpers/slow_core.js`,
   `tests/helpers/step_repeat.js`, `tests/helpers/legs.js`, `tests/helpers/talking_agents.js`, `tests/helpers/vision.js`,
   `tests/helpers/model_stub.js`,
-  `tests/helpers/panels.js`, `tests/helpers/page_server.js`, `tests/helpers/brain_at_work.js`
+  `tests/helpers/panels.js`, `tests/helpers/page_server.js`, `tests/helpers/brain_at_work.js`, `tests/helpers/project_crew.js`
 - `tests/run.js`
 - `tests/live/fairplay_*.js`, `tests/live/browser_view_scenarios.js`, `tests/live/prompt_cache_check.js`, `tests/live/memory_scenarios.js`, `tests/live/navigator_scenarios.js`,
   `tests/live/storage_scenarios.js`, `tests/live/stow_scenarios.js`, `tests/live/stash_scenarios.js`, `tests/live/storage_agent_scenarios.js`, `tests/live/farming_scenarios.js`, `tests/live/travel_scenarios.js`, `tests/live/turning_scenarios.js`,

@@ -25,7 +25,7 @@ const SETTING_SECTIONS = [
     { id: 'companion', title: 'Companion', about: 'A life of its own: people, a diary and wishes', parent: 'agent_mode', value: 'companion',
         keys: ['people', 'diary', 'wishes'] },
     { id: 'brain', title: 'Brain', about: 'Planning and goals over the model that does the work', parent: 'use_brain_agent', value: true,
-        keys: ['goal_keeping', 'brain_lookups', 'quick_actions', 'use_rp_agent', 'brain_model', 'task_model', 'brain_check_in_seconds'] },
+        keys: ['goal_keeping', 'shared_projects', 'brain_lookups', 'quick_actions', 'use_rp_agent', 'brain_model', 'task_model', 'brain_check_in_seconds'] },
     { id: 'map', title: 'Map service', about: 'Cartography, a map program beside the bot', parent: 'cartography_enabled', value: true,
         keys: ['cartography_service_url', 'cartography_token', 'topography_perception', 'topography_seen_only', 'topography_feed',
             'topography_far_line', 'topography_routing', 'topography_max_chars', 'topography_render_chunks',
@@ -62,6 +62,7 @@ const SETTING_NEEDS = {
     situation: [{ key: 'use_function_calling', is: true }],
     short_tool_list: [{ key: 'use_function_calling', is: true }],
     wishes: [{ key: 'use_brain_agent', is: true }],
+    shared_projects: [{ key: 'use_brain_agent', is: true }],
     native_vision: [{ key: 'allow_vision', is: true }, { key: 'fair_play', not: 'strict' },
         // the camera's rule (src/agent/fairplay/vision_rule.js)
         { key: 'fair_play_custom', met: valueOf => valueOf('fair_play') !== 'custom' || valueOf('fair_play_custom')?.sight === 'all',

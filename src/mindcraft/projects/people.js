@@ -5,7 +5,7 @@
 import { partMeant } from './board.js';
 
 const START = /^(?:(?:ok(?:ay)?|sure|alright|yes|yeah|yep|fine|great|hey|well|no|and|then|so)\s+)+/;
-const TAKE = [/^(?:i'?ll|i will|i'?m (?:going to|gonna)|let me|i can|i want to|i'?d like to)\s+(?:go\s+)?(?:and\s+)?(?:get|do|take|handle|bring|gather|collect|build|make|mine|chop|find|grab|fetch|craft|cook|cover|start on|work on)\s+(.+)$/,
+const TAKE = [/^(?:i'?ll|i will|i'?m (?:going to|gonna)|let me|i can|i want to|i'?d like to)\s+(?:go\s+)?(?:and\s+)?(?:get|do|take|handle|bring|gather|collect|build|make|mine|chop|find|grab|fetch|craft|cook|bake|cover|dig|plant|farm|harvest|hunt|kill|shear|smelt|place|lay|fish for|look for|start on|work on)\s+(.+)$/,
     /^leave\s+(.+?)\s+to me$/, /^(.+?)\s+(?:is|are) mine$/];
 const DONE = [/^(?:i'?m|i am|all|it'?s|that'?s)?\s*(?:done|finished)(?:\s+(?:with|getting|gathering|building|making)\s+(.+))?$/, /^i(?:'?ve| have)?\s+(?:finished|got all)\s+(.+)$/, /^(.+?)\s+(?:is|are)\s+(?:all\s+)?(?:done|finished|ready)$/];
 const GIVE = [/^(?:can |could |would |will )?you (?:can |could )?(?:do|take|get|finish|have|handle)\s+(.+)$/, /^i (?:can'?t|cannot|won'?t|don'?t want to)\s+(?:do|get|take|finish|handle)\s+(.+)$/, /^(?:somebody|someone|anyone) else (?:can )?(?:do|take|get)\s+(.+)$/];

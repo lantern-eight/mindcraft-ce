@@ -643,6 +643,12 @@
         "default": true,
         "description": "Owner's notes: .md files under bots/notes/ are part of what the bot goes by, such as a server's rules and commands, or what belongs to whom. bots/notes/<server>/ is for one server alone, bots/<name>/notes/ for one bot. See docs/brain.md."
     },
+    "shared_projects": {
+        "type": "boolean",
+        "applies": "live",
+        "default": true,
+        "description": "A list of what the bots of one world do together, in parts that one bot or player takes at a time. Shown on this page. A bot that is alone has none of it."
+    },
     "goal_keeping": {
         "type": "boolean",
         "applies": "live",

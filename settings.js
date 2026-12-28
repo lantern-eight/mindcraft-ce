@@ -251,6 +251,10 @@ const settings = {
     // something comes (a player, an item, day, night, some minutes). A goal whose items are in the bag is closed without asking
     // a model. false leaves goals as Mindcraft-CE has them. See docs/brain.md.
     "goal_keeping": true,
+    // Shared projects (Brain mode, two bots or more in one world): a list of what they do together, in parts that one of them
+    // takes at a time, so that no work is done twice. People can take parts too, and the MindServer page shows it. A bot
+    // that is alone has none of it. See docs/shared-projects.md.
+    "shared_projects": true,
     // Look-ups for the Brain (Brain mode): it can ask what the bot remembers, its places, chests and recipes before it hands
     // out a job, instead of sending the Task to find out. false leaves it with its supervision tools. See docs/brain.md.
     "brain_lookups": true,
