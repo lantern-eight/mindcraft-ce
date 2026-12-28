@@ -11,9 +11,10 @@ const init_agent_path = fileURLToPath(new URL('./init_agent.js', import.meta.url
 export const MAX_AGENT_RESTART_ATTEMPTS = 5;
 const STABLE_AGENT_RUNTIME_MS = 60_000;
 const MAX_AGENT_RESTART_DELAY_MS = 10_000;
-// A server that is away is waited for as long as it takes, after as many quick tries as a crash gets.
+// A server that is away is waited for after as many quick tries as a crash gets, for an hour from the first of them.
 const SERVER_WAIT_MS = 30_000;
 const MAX_SERVER_WAIT_MS = 5 * 60_000;
+export const SERVER_WAIT_LIMIT_MS = 60 * 60_000;
 
 export function getAgentRestartDelay(attempt) {
     if (!Number.isInteger(attempt) || attempt < 1) {
@@ -81,9 +82,11 @@ export class AgentProcess {
         this.process_token = process_token;
         this.stop_grace_ms = STOP_GRACE_MS;
         this.restartAttempts = 0;
-        // Tries in a row that found the server away, and whether it is being waited for at length.
+        // Tries in a row that found the server away, when the first of them did, and whether it is being waited for at length.
         this.serverAttempts = 0;
+        this.awaySince = null;
         this.waiting = false;
+        this.wasInGame = false; // the process under way, or the last one
         this.restartTimer = null;
         // Keep process I/O and lifecycle dependencies replaceable for deterministic process-level tests.
         this.spawnProcess = spawn;
@@ -123,6 +126,7 @@ export class AgentProcess {
         this.has_started = true;
         this.count_id = count_id;
         this.running = true;
+        this.wasInGame = false;
         this.stopping = false;
         this.restartRequested = false;
         // Only an automatic retry carries the previous crash count forward. A user start starts a new budget.
@@ -175,16 +179,24 @@ export class AgentProcess {
             if (serverAway) {
                 // No fault of the bot's: this doesn't count toward giving up on it, nor forgive what does.
                 attempt = ++this.serverAttempts;
-                delay = getServerWaitDelay(attempt);
+                if (attempt === 1) this.awaySince = Date.now();
+                const left = this.awaySince + SERVER_WAIT_LIMIT_MS - Date.now();
+                if (left <= 0) {
+                    this.setWaiting(false);
+                    console.error(`${this.name} could not join its Minecraft server for ${SERVER_WAIT_LIMIT_MS / 60_000} minutes; giving up. Start it again once the server is back.`);
+                    return;
+                }
+                delay = Math.min(getServerWaitDelay(attempt), left); // the last try is made as the time is up
                 if (attempt <= MAX_AGENT_RESTART_ATTEMPTS) {
                     console.log(`${this.name} could not join its Minecraft server. Trying again in ${delay} ms...`);
                 } else if (!this.waiting) {
                     this.setWaiting(true);
-                    console.warn(`${this.name} still can't join its Minecraft server. It goes on trying, first after ${SERVER_WAIT_MS / 1000} seconds and in the end every ${MAX_SERVER_WAIT_MS / 60_000} minutes, until the server is back or the bot is stopped.`);
+                    console.warn(`${this.name} still can't join its Minecraft server. It goes on trying, first after ${SERVER_WAIT_MS / 1000} seconds and in the end every ${MAX_SERVER_WAIT_MS / 60_000} minutes. It gives up ${SERVER_WAIT_LIMIT_MS / 60_000} minutes after its first try.`);
                 }
             } else {
-                // A process that ran steadily for a minute starts a fresh retry budget.
-                if (Date.now() - startedAt >= STABLE_AGENT_RUNTIME_MS) {
+                // A process that ran steadily for a minute starts a fresh retry budget. One that never got into the game
+                // only took that long to fail, as with a long `spawn_timeout`, and would do so without end.
+                if (this.wasInGame && Date.now() - startedAt >= STABLE_AGENT_RUNTIME_MS) {
                     this.restartAttempts = 0;
                     this.serverAttempts = 0;
                 }
@@ -257,6 +269,7 @@ export class AgentProcess {
 
     /** The agent is in the game: a wait for its server is over. */
     joined() {
+        this.wasInGame = true;
         this.serverAttempts = 0;
         this.setWaiting(false);
     }

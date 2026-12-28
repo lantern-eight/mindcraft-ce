@@ -24,7 +24,7 @@ nothing: no model is asked anything.
 ## A bot whose server is away
 
 A card says **waiting for its server** while [the bot's Minecraft server is away](running.md#when-the-server-is-away) and
-the bot tries it now and then. Its restart button tries at once, and its stop button ends the wait.
+the bot tries it now and then, for an hour at most. Its restart button tries at once, and its stop button ends the wait.
 
 ## Trying a model
 

@@ -104,12 +104,27 @@ test('a process stable for a minute resets the retry budget', async t => {
     exit(children[0]);
     t.mock.timers.tick(1000);
     assert.equal(children.length, 2);
+    agent.joined();
     t.mock.timers.tick(60_000);
 
     exit(children[1]);
     assert.equal(agent.restartAttempts, 1, 'the stable process gets a fresh first retry');
     assert.ok(agent.restartTimer);
     agent.stop();
+});
+
+test('a process that takes over a minute to fail, and never gets into the game, is given up on all the same', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    const { agent, children } = makeAgent();
+    agent.start();
+    agent.joined();
+    for (let i = 0; i < 20 && children.length === i + 1; i++) {
+        t.mock.timers.tick(90_000);
+        exit(children[i]);
+        t.mock.timers.tick(10_000);
+    }
+    assert.equal(children.length, 1 + MAX_AGENT_RESTART_ATTEMPTS, 'the first was in the game, and none after it');
+    assert.equal(agent.restartTimer, null);
 });
 
 test('stop cancels a pending automatic restart', async t => {

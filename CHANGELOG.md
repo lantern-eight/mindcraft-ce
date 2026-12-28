@@ -68,10 +68,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   the bot answers and goes on with what is left, or does something else. Other bots don't stop it
   ([docs/agent-system.md](docs/agent-system.md#native-tools-and-prompts)).
 - **A bot comes back when its server does.** It gave up after five tries, some 25 seconds, so a server that took longer to
-  restart left it off until someone noticed. It now goes on trying, less and less often down to every 5 minutes, until the
-  server is back or you stop it, and says so once. A server started after Mindcraft is found the same way, and the bot then
-  still gets its first message. A bot that crashes, is banned or has the wrong version is given up on as before
-  ([docs/running.md](docs/running.md#when-the-server-is-away)).
+  restart left it off until someone noticed. It now goes on trying for an hour, less and less often down to every 5
+  minutes, and says so once. After that it gives up, and you start it again. A server started after Mindcraft is found the
+  same way, and the bot then still gets its first message. A bot that crashes, is banned or has the wrong version is given
+  up on as before ([docs/running.md](docs/running.md#when-the-server-is-away)).
+- **A bot that is slow to fail is given up on too.** One that ended a minute or more after its start counted as one that had run
+  well, so with a long `spawn_timeout` a bot that never got into the game was started again without end.
 - **A restart works on a bot that isn't running.** The MindServer said the restart was done, and nothing happened. The bot
   is started now, and the answer says so if it couldn't be.
 - **A bot finds a server that comes back changed.** With `port` at -1, a world opened to LAN again has another port, and

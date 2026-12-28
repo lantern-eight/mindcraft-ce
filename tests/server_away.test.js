@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Agent } from '../src/agent/agent.js';
 import { handleDisconnection } from '../src/agent/connection_handler.js';
-import { AgentProcess, getServerWaitDelay, pipeOutput } from '../src/process/agent_process.js';
+import { AgentProcess, SERVER_WAIT_LIMIT_MS, getServerWaitDelay, pipeOutput } from '../src/process/agent_process.js';
 import { SERVER_AWAY } from '../src/process/exit_codes.js';
 import { tempDir } from './helpers/temp_dir.js';
 
@@ -34,17 +34,58 @@ function waiting(t) {
     };
 }
 
-test('a server that is away is tried again without end, at last every five minutes', t => {
-    const { agent, children, end, wait } = waiting(t);
+/** Has every try find the server away until no other is made: the seconds before each. `trying` is how long one takes. */
+function waitsUntilItGivesUp({ agent, children, end, wait }, trying = 0) {
+    const waits = [];
+    for (let tries = children.length; tries < 200; tries++) {
+        wait(trying);
+        end(SERVER_AWAY);
+        let seconds = 0;
+        for (; children.length === tries && seconds < 7200; seconds++) wait(1);
+        if (children.length === tries) return waits;
+        waits.push(seconds);
+        assert.equal(agent.running, true);
+    }
+    assert.fail('it never gave up');
+}
+
+test('a server that is away is tried again for an hour, at last every five minutes, and then no more', t => {
+    const stage = waiting(t), { agent, said } = stage;
     assert.deepEqual(TRIES.map((_, i) => getServerWaitDelay(i + 1) / 1000), TRIES);
     agent.start();
-    for (const [i, seconds] of [...TRIES, ...Array(100).fill(300)].entries()) {
-        end(SERVER_AWAY);
-        wait(seconds - 1);
-        assert.equal(children.length, i + 1, `try ${i + 1} waits ${seconds} s`);
-        wait(1);
-        assert.equal(children.length, i + 2, `try ${i + 1}`);
-    }
+    const waits = waitsUntilItGivesUp(stage);
+    assert.deepEqual(waits.slice(0, TRIES.length), TRIES);
+    assert.ok(waits.slice(TRIES.length, -1).every(seconds => seconds === 300), waits.join());
+    assert.equal(waits.reduce((sum, seconds) => sum + seconds) * 1000, SERVER_WAIT_LIMIT_MS, 'the last try is made on the hour');
+    assert.deepEqual([agent.waiting, agent.running], [false, false]);
+    assert.equal(said.filter(text => /giving up/.test(text)).length, 1);
+    assert.match(said.at(-1), /Andy could not join its Minecraft server for 60 minutes; giving up/);
+});
+
+test('the hour is of the clock, however long each try takes', t => {
+    const stage = waiting(t), from = Date.now();
+    stage.agent.start();
+    waitsUntilItGivesUp(stage, 120);
+    const took = Date.now() - from - 7200_000; // it was watched for two hours more
+    assert.ok(took >= SERVER_WAIT_LIMIT_MS && took <= SERVER_WAIT_LIMIT_MS + 300_000, `${took / 60_000} minutes`);
+});
+
+test('the hour starts anew once the bot was in the game, or is started by hand', t => {
+    const stage = waiting(t), { agent, children, end, wait } = stage;
+    const away = seconds => { for (let past = 0; past < seconds; past += 300) { end(SERVER_AWAY); wait(300); } };
+    agent.start();
+    for (const seconds of TRIES) { end(SERVER_AWAY); wait(seconds); }
+    away(2100);
+    agent.joined();
+    wait(60);
+    end(1); // the server goes away under it
+    wait(1);
+    const total = () => waitsUntilItGivesUp(stage).reduce((sum, seconds) => sum + seconds) * 1000;
+    assert.equal(total(), SERVER_WAIT_LIMIT_MS);
+    const before = children.length;
+    agent.forceRestart();
+    assert.equal(children.length, before + 1);
+    assert.equal(total(), SERVER_WAIT_LIMIT_MS);
 });
 
 test('that it waits is said once, and again only after it was in the game', t => {
