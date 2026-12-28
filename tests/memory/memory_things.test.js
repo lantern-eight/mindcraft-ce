@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createThings, loadThings } from '../../src/agent/memory/things.js';
-import { changesByItself, isCrop, isHerdAnimal, isRipe, kindOf, moveKindOf, partnerOffset, startsPlace } from '../../src/agent/memory/kinds.js';
+import { changesByItself, isCrop, herdName, isHerdAnimal, isRipe, kindOf, moveKindOf, partnerOffset, startsPlace } from '../../src/agent/memory/kinds.js';
 import { translateNamesWith } from '../../src/agent/edition/java_names.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
@@ -293,6 +293,9 @@ test('kinds go by name pattern, so a block from a newer game version needs no ch
     assert.equal(changesByItself('chest'), false);
     assert.equal(isHerdAnimal('cow'), true);
     assert.equal(isHerdAnimal('zombie'), false);
+    assert.equal(isHerdAnimal('villager_v2'), true, 'Bedrock\'s villager');
+    assert.equal(herdName('villager_v2'), 'villager');
+    assert.equal(herdName('cow'), 'cow');
 });
 
 // ---- Where is the iron? ----

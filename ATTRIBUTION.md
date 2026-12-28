@@ -38,7 +38,7 @@ adapted here with its own test, and stays under the inherited code's MIT License
 
 | Fork | What was taken | License |
 |---|---|---|
-| [marlucool/mindcraft-ce](https://github.com/marlucool/mindcraft-ce) | `goToPlayer`, `goToNearestBlock` and `goToNearestEntity` returning whether the walk got there, in `src/agent/library/skills.js` (its branch `upstream/navigation-result-contract`, commits `d8ed517` and `3f861b2`). In `src/models/gpt.js`, matching those models after a provider prefix too (its commit `c8513f0`) | MIT |
+| [marlucool/mindcraft-ce](https://github.com/marlucool/mindcraft-ce) | `goToPlayer`, `goToNearestBlock` and `goToNearestEntity` returning whether the walk got there, in `src/agent/library/skills.js` (its branch `upstream/navigation-result-contract`, commits `d8ed517` and `3f861b2`). In `src/models/gpt.js`, matching those models after a provider prefix too (its commit `c8513f0`). That `putInChest` has to stop at a failed walk and close the chest after a failed deposit (`16afa47`), written anew here for all three chest skills | MIT |
 | [phwoger/mindcraft-ce](https://github.com/phwoger/mindcraft-ce) | The declared result in the hunting loop of `src/agent/npc/item_goal.js` (its commit `f18b8f6`). In `src/agent/library/skills.js`, `craftRecipe`'s checks that its crafting table found a spot and was placed (`4724168`). Leaving worn armor out of `getInventoryCounts` in `src/agent/library/world.js` (`32a8e91`). The retry in `src/models/novita.js` calling its own method (`f18b8f6`). Listing an agent on the MindServer only after the server check, in `src/mindcraft/mindcraft.js` (`f18b8f6`). `attackNearest` refusing an empty mob type, in `src/agent/library/skills.js` (`6533ada`), and `attackEntity` naming a player it killed (`e16fc01`). The removal of a dead method and unused imports from `src/models/vllm.js` (`f18b8f6`) | MIT |
 | [fdsf53451001/mindcraft](https://github.com/fdsf53451001/mindcraft) | `goToBed` getting out of bed when it is stopped, in `src/agent/library/skills.js` (its commit `41d6fbd`). `followPlayer` waiting for a player out of view and saying why it can't follow, and a failed follow not being resumed (`cd3f51a`) | MIT |
 | [Kizuno18/mindcraft-upstream](https://github.com/Kizuno18/mindcraft-upstream) | In `src/agent/library/skills.js`, `smeltItem`'s checks that its furnace found a spot, was placed and was found again, with their test `tests/smelt_furnace_placement.test.js` (its commit `2aa4d74`, offered to Mindcraft-CE as its pull request 174). The stuck helper of the walks leaving an open door as it is, and `placeBlock` never hanging a torch under a ceiling and preferring a block that doesn't act when clicked to build off (`00c7300`). Finding a player by name in any case, in `src/agent/library/world.js` (`ee9af9b`). Refusing an OpenAI decision response with no `answers` list, in `src/agent/decisions.js`, with its test (its commit `d6ee1b3`, offered to Mindcraft-CE as its pull request #179). In `src/models/gpt.js`, matching the models that refuse a stop sequence by name instead of by any "5" in it (`9cc4a43`). In `src/models/ollama.js`, catching a thinking model's empty answer (`2e77243`); the answer is now asked for again instead of taken from the reasoning, as Mindcraft-CE merged it. In `src/agent/npc/controller.js`, running one step toward the goals at a time (`eb9f2fe`). In `src/utils/mcdata.js`, leaving endermen and zombified piglins out of `isHostile` (`fd9fe7d`). In `src/models/prompter.js` and `src/agent/agent.js`, keeping a reply to a player that a newer prompt would have superseded (`d8408f4`). The MindServer's watchdog on a hung agent, in `src/mindcraft/mindserver.js`, with its tests (`f9f688b`) | MIT |
@@ -50,6 +50,8 @@ adapted here with its own test, and stays under the inherited code's MIT License
 | [soupscode/mindcraft](https://github.com/soupscode/mindcraft) | In `src/agent/connection_handler.js`, reading a kick reason's text through its NBT wrapping and its translation and extra pieces (its commit `633e988`), and knowing a throttled login (`edf4244`) | MIT |
 | [hashtagakiaki/mindcraft](https://github.com/hashtagakiaki/mindcraft) | In `src/agent/modes.js`, holding back how often what the modes say reaches chat (its commit `0eada93`), and starting no mode while the bot is dead, with the damage that killed it forgotten at its death (`85866c3`) | MIT |
 | [lianghua1/mindcraft-ce](https://github.com/lianghua1/mindcraft-ce) | Guarding the goodbye chat in `cleanKill`, in `src/agent/agent.js` (its commit `24b8a19`, offered to Mindcraft-CE as its pull request #172) | MIT |
+| [akarkin1/mindcraft-fk](https://github.com/akarkin1/mindcraft-fk) | What the chest skills in `src/agent/library/skills.js` had to do better, from its plan for release 0.1.4.17: that `putInChest` moved one stack at most and called that done, and that a full chest left the count untold (`docs/releases/0.1.4.17/PLAN.md`, commit `9c15041`). Written anew here | MIT |
+| [jasonpsimon/mindcraft-mcgavin](https://github.com/jasonpsimon/mindcraft-mcgavin), [matthjs/mindcraft-ce](https://github.com/matthjs/mindcraft-ce) | That `craftRecipe`, in `src/agent/library/skills.js`, should say what is short for the recipe the bot is nearest to (`skills/crafting.js`, commit `727e234`), and not name the first wood of the list (`src/agent/library/skills.js`, commit `b1b4c15`). Written anew here as `closestRecipe` in `src/utils/mcdata.js` | MIT |
 
 ## Code Ported From Other Forks
 
@@ -223,6 +225,10 @@ No code was copied for these. They are credited because the work builds on them.
   of them** comes from `smeltItemInParallel` in the [`mateusands/mindcraft`](https://github.com/mateusands/mindcraft)
   fork (`library/skills.js`); the idea only, no code. Used by `src/agent/smelting/shares.js` and `smelt.js`.
 
+- **Sleeping in the bot's own bed before a nearer one of somebody else's, and in one in a village last** comes from the
+  home pack in the [`akarkin1/mindcraft-fk`](https://github.com/akarkin1/mindcraft-fk) fork
+  (`packs/home/sleep_logic.js`, `sleep.js`, commit `ec89058`). The idea only, no code. Used by
+  `src/agent/nights/own_bed.js`.
 - **Backing off from a creeper by sprinting, how far, and hitting a following creeper once and stepping
   back** come from the creeper procedure in the [`akarkin1/mindcraft-fk`](https://github.com/akarkin1/mindcraft-fk)
   fork (`packs/home/creeper_logic.js`). Used by the creeper reflex in `src/agent/reflexes/`.
@@ -402,6 +408,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/short_tools/` (all files)
 - `src/agent/budget/` (all files)
 - `src/agent/nights/` (all files)
+- `src/agent/library/bed_choice.js`
 - `src/agent/locator/` (all files)
 - `src/agent/safety_back/` (all files)
 - `src/agent/death_recovery/` (all files)
@@ -454,7 +461,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/round_check.test.js`, `tests/first_texts.test.js`, `tests/temp_dir_lint.test.js`, `tests/temp_dir_signal.test.js`, `tests/place_in_hand.test.js`, `tests/world_free_space_raw.test.js`, `tests/release_baseline.test.js`, `tests/world_block_names.test.js`, `tests/craft_equip_armor.test.js`,
   `tests/craft_recipe_choice.test.js`, `tests/door_stuck_helper.test.js`, `tests/bed_stop.test.js`,
   `tests/world_free_space_body.test.js`, `tests/place_block_step_back.test.js`,
-  `tests/bed_occupied.test.js`, `tests/goto_walk_result.test.js`,
+  `tests/bed_occupied.test.js`, `tests/goto_walk_result.test.js`, `tests/bed_choice.test.js`, `tests/chest_counts.test.js`, `tests/craft_closest_recipe.test.js`,
   `tests/follow_player_missing.test.js`, `tests/player_name_case.test.js`,
   `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`, `tests/modes_per_agent.test.js`,
   `tests/agent_watchdog.test.js`, `tests/attribution.test.js`, `tests/brittle_ice.test.js`, `tests/collect_liquid.test.js`,

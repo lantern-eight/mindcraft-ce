@@ -25,6 +25,8 @@ import { editionOf } from '../edition/index.js';
 import { isNoGround, javaNameOfBlock } from './no_ground.js';
 import { collectBlocks, blockTypes, timedDig } from './mining.js';
 import { opening } from './windows.js';
+import { bedsToTry } from './bed_choice.js';
+import { toolResult } from '../tool_result.js';
 import { assertActionOwner, actionContext, onActionCleanup, keepMovements, cancellable, withoutAction } from '../action_context.js';
 import { holdHand } from '../hand.js';
 import { reportSkillProgress, withCraftProgress } from '../skill_progress.js';
@@ -89,7 +91,13 @@ async function syncInventory(bot) {
         try { await bot.closeWindow(bot.inventory); } catch (err) { /* closed already, or no window */ }
     }
     await new Promise(resolve => setTimeout(resolve, 100));
-    const sync = bot._syncWindow(bot.inventory);
+    await syncWindow(bot, bot.inventory);
+}
+
+/** Asks the server what is really in an open window, and waits for the answer, two seconds at most. */
+async function syncWindow(bot, window) {
+    if (!bot._syncWindow) return;
+    const sync = bot._syncWindow(window);
     if (sync && typeof sync.catch === 'function') sync.catch(() => {});
     await Promise.race([Promise.resolve(sync), new Promise(resolve => setTimeout(resolve, 2000))]);
 }
@@ -291,7 +299,11 @@ export async function craftRecipe(bot, itemName, num=1) {
         }
     }
     if (!recipes || recipes.length === 0) {
-        log(bot, `You do not have the resources to craft a ${itemName}. It requires: ${Object.entries(mc.getItemCraftingRecipes(itemName)[0][0]).map(([key, value]) => `${key}: ${value}`).join(', ')}.`);
+        const carried = world.getInventoryCounts(bot);
+        const [needs] = mc.closestRecipe(itemName, carried);
+        const missing = Object.entries(needs).map(([name, count]) => [name, count - (carried[name] || 0)]).filter(([, short]) => short > 0);
+        log(bot, `You do not have the resources to craft a ${itemName}. It requires: ${Object.entries(needs).map(([key, value]) => `${key}: ${value}`).join(', ')}.`
+            + (missing.length ? ` You are missing: ${missing.map(([name, short]) => `${short} ${name}`).join(', ')}.` : ''));
         if (placedTable) {
             await collectBlock(bot, 'crafting_table', 1);
         }
@@ -2899,93 +2911,111 @@ function nearestChest(bot) {
     return world.getNearestBlocks(bot, CHEST_BLOCKS, 32, 1)[0] ?? null;
 }
 
+/**
+ * Walks up to a chest and opens it.
+ * @returns {Promise<object|null>} the open window, or null, having said why, when the bot can't get to it
+ */
+async function openChestAt(bot, chest) {
+    const { x, y, z } = chest.position;
+    const reached = await goToPosition(bot, x, y, z, 2);
+    if (bot.interrupt_code) return null;
+    // A walk that ended short still counts when it brought the chest within reach.
+    if (!reached && !withinReach(bot, chest)) {
+        log(bot, `Could not get to the ${chest.name} at ${chest.position}.`);
+        return null;
+    }
+    return await opening(bot, () => bot.openContainer(chest));
+}
+
+/**
+ * Moves an item between the bot's inventory and the nearest chest, over as many stacks as the number asked for takes,
+ * as far as there is room.
+ * @param {MinecraftBot} bot
+ * @param {'put'|'take'} way
+ * @param {string} itemName
+ * @param {number} num - how many, or -1 for all there are
+ * @returns {Promise<{status: string, text: string}>} the declared result: 'partial' when some of them moved and there
+ *   was no room for the rest. Its text is empty, since what happened is in the bot's output.
+ */
+export async function moveWithChest(bot, way, itemName, num=-1) {
+    assertActionOwner(bot);
+    const putting = way === 'put';
+    const end = (status, text) => {
+        if (text) log(bot, text);
+        return toolResult(status, '');
+    };
+    const chest = nearestChest(bot);
+    if (!chest) return end('failed', `Could not find a chest or barrel nearby.`);
+    if (putting && !bot.inventory.findInventoryItem(itemName)) return end('failed', `You do not have any ${itemName} to put in the chest.`);
+    // Fork hook (docs/core-hooks.md, 73): good-neighbor rules say whether this chest is the bot's to use.
+    const refused = chestRefusal(bot, chest, way);
+    if (refused) return end('failed', refused);
+    const window = await openChestAt(bot, chest);
+    if (!window) return end('failed');
+    try {
+        // The chest's own slots come first in its window, and the bot's inventory after them.
+        const inChest = () => window.slots.slice(0, window.inventoryStart);
+        const inBag = () => window.slots.slice(window.inventoryStart, window.inventoryEnd);
+        const count = slots => slots.reduce((sum, item) => sum + (item?.name === itemName ? item.count : 0), 0);
+        const from = putting ? inBag() : inChest(), to = putting ? inChest() : inBag();
+        const item = from.find(item => item?.name === itemName);
+        if (!item) return end('failed', putting ? `You do not have any ${itemName} to put in the chest.` : `Could not find any ${itemName} in the chest.`);
+        const had = count(from);
+        const wanted = num === -1 ? had : Math.min(num, had);
+        const stackSize = item.stackSize ?? 64;
+        const room = to.reduce((sum, slot) => sum + (!slot ? stackSize : slot.name === itemName ? Math.max(0, stackSize - slot.count) : 0), 0);
+        const before = count(inChest());
+        let problem = null;
+        try {
+            const amount = Math.min(wanted, room);
+            if (amount > 0) await window[putting ? 'deposit' : 'withdraw'](item.type, null, amount);
+        } catch (err) {
+            assertActionOwner(bot);
+            problem = err.message;
+        }
+        // The bot works out for itself what each of its clicks did. What moved is what the server says is in the chest.
+        await syncWindow(bot, window);
+        const moved = Math.abs(count(inChest()) - before);
+        const full = putting ? 'it is full' : 'your inventory is full';
+        if (moved === 0) return end('failed', `Could not ${putting ? `put any ${itemName} in` : `take any ${itemName} from`} the chest: ${problem ?? full}.`);
+        if (moved < wanted) {
+            const left = had - moved;
+            return end('partial', `${putting ? 'Put' : 'Took'} ${moved} of ${wanted} ${itemName} ${putting ? 'in' : 'from'} the chest: ${problem ?? `${full} now`}. `
+                + (putting ? `You still have ${left}.` : `${left} ${left === 1 ? 'is' : 'are'} left in it.`));
+        }
+        return end('ok', `Successfully ${putting ? 'put' : 'took'} ${moved} ${itemName} ${putting ? 'in' : 'from'} the chest.`
+            + (num > had ? ` That was all ${putting ? 'you had' : 'there was'}.` : ''));
+    } finally {
+        await window.close();
+    }
+}
+
 export async function putInChest(bot, itemName, num=-1) {
     assertActionOwner(bot);
     /**
-     * Put the given item in the nearest chest.
+     * Put the given item in the nearest chest, from as many stacks as it takes and as far as the chest has room.
      * @param {MinecraftBot} bot, reference to the minecraft bot.
      * @param {string} itemName, the item or block name to put in the chest.
      * @param {number} num, the number of items to put in the chest. Defaults to -1, which puts all items.
-     * @returns {Promise<boolean>} true if the item was put in the chest, false otherwise.
+     * @returns {Promise<boolean>} true if any of the item was put in the chest, false otherwise.
      * @example
      * await skills.putInChest(bot, "oak_log");
      **/
-    let chest = nearestChest(bot);
-    if (!chest) {
-        log(bot, `Could not find a chest or barrel nearby.`);
-        return false;
-    }
-    let item = bot.inventory.findInventoryItem(itemName);
-    if (!item) {
-        log(bot, `You do not have any ${itemName} to put in the chest.`);
-        return false;
-    }
-    let to_put = num === -1 ? item.count : Math.min(num, item.count);
-    // Fork hook (docs/core-hooks.md, 73): good-neighbor rules say whether this chest is the bot's to put things in.
-    const refused = chestRefusal(bot, chest, 'put');
-    if (refused) {
-        log(bot, refused);
-        return false;
-    }
-    await goToPosition(bot, chest.position.x, chest.position.y, chest.position.z, 2);
-    const chestContainer = await opening(bot, () => bot.openContainer(chest));
-    await chestContainer.deposit(item.type, null, to_put);
-    await chestContainer.close();
-    log(bot, `Successfully put ${to_put} ${itemName} in the chest.`);
-    return true;
+    return (await moveWithChest(bot, 'put', itemName, num)).status !== 'failed';
 }
 
 export async function takeFromChest(bot, itemName, num=-1) {
     assertActionOwner(bot);
     /**
-     * Take the given item from the nearest chest, potentially from multiple slots.
+     * Take the given item from the nearest chest, from as many stacks as it takes and as far as the inventory has room.
      * @param {MinecraftBot} bot, reference to the minecraft bot.
      * @param {string} itemName, the item or block name to take from the chest.
      * @param {number} num, the number of items to take from the chest. Defaults to -1, which takes all items.
-     * @returns {Promise<boolean>} true if the item was taken from the chest, false otherwise.
+     * @returns {Promise<boolean>} true if any of the item was taken from the chest, false otherwise.
      * @example
      * await skills.takeFromChest(bot, "oak_log");
      * **/
-    let chest = nearestChest(bot);
-    if (!chest) {
-        log(bot, `Could not find a chest or barrel nearby.`);
-        return false;
-    }
-    // Fork hook (docs/core-hooks.md, 73): good-neighbor rules say whether this chest is the bot's to take from.
-    const refused = chestRefusal(bot, chest, 'take');
-    if (refused) {
-        log(bot, refused);
-        return false;
-    }
-    await goToPosition(bot, chest.position.x, chest.position.y, chest.position.z, 2);
-    const chestContainer = await opening(bot, () => bot.openContainer(chest));
-    
-    // Find all matching items in the chest
-    let matchingItems = chestContainer.containerItems().filter(item => item.name === itemName);
-    if (matchingItems.length === 0) {
-        log(bot, `Could not find any ${itemName} in the chest.`);
-        await chestContainer.close();
-        return false;
-    }
-    
-    let totalAvailable = matchingItems.reduce((sum, item) => sum + item.count, 0);
-    let remaining = num === -1 ? totalAvailable : Math.min(num, totalAvailable);
-    let totalTaken = 0;
-    
-    // Take items from each slot until we've taken enough or run out
-    for (const item of matchingItems) {
-        if (remaining <= 0) break;
-        
-        let toTakeFromSlot = Math.min(remaining, item.count);
-        await chestContainer.withdraw(item.type, null, toTakeFromSlot);
-        
-        totalTaken += toTakeFromSlot;
-        remaining -= toTakeFromSlot;
-    }
-    
-    await chestContainer.close();
-    log(bot, `Successfully took ${totalTaken} ${itemName} from the chest.`);
-    return totalTaken > 0;
+    return (await moveWithChest(bot, 'take', itemName, num)).status !== 'failed';
 }
 
 export async function viewChest(bot) {
@@ -3002,8 +3032,8 @@ export async function viewChest(bot) {
         log(bot, `Could not find a chest or barrel nearby.`);
         return false;
     }
-    await goToPosition(bot, chest.position.x, chest.position.y, chest.position.z, 2);
-    const chestContainer = await opening(bot, () => bot.openContainer(chest));
+    const chestContainer = await openChestAt(bot, chest);
+    if (!chestContainer) return false;
     let items = chestContainer.containerItems();
     if (items.length === 0) {
         log(bot, `The chest is empty.`);
@@ -5509,22 +5539,26 @@ export async function goToBed(bot) {
         const foot = state.part === 'foot' || ('head_piece_bit' in state && !state.head_piece_bit);
         return !foot && state.occupied !== true && !state.occupied_bit;
     };
-    const [found] = world.getNearestBlocksWhere(bot, freeBed, 32, 1);
-    if (!found) {
+    // Fork hook (docs/core-hooks.md, 215): which bed to try first, and which after that. The nearest alone by itself.
+    const beds = bedsToTry(bot, count => world.getNearestBlocksWhere(bot, freeBed, 32, count));
+    if (!beds.length) {
         log(bot, `Could not find a bed to sleep in.`);
         return false;
     }
-    const loc = found.position;
-    if (!await goToPosition(bot, loc.x, loc.y, loc.z)) {
-        log(bot, `Could not reach the bed.`);
-        return false;
-    }
-    assertActionOwner(bot);
-    const bed = queryBlock(bot, loc);
-    if (!freeBed(bed)) {
+    let bed = null;
+    for (const { position: loc } of beds) {
+        if (!await goToPosition(bot, loc.x, loc.y, loc.z)) {
+            log(bot, `Could not reach the bed.`);
+            if (bot.interrupt_code) return false;
+            continue;
+        }
+        assertActionOwner(bot);
+        bed = queryBlock(bot, loc);
+        if (freeBed(bed)) break;
         log(bot, `The bed is no longer available.`);
-        return false;
+        bed = null;
     }
+    if (!bed) return false;
     // The night can last until morning on a server where not enough players sleep. When the action is
     // stopped, the bot gets out of bed at once, so the next action doesn't start with it lying down. A stop
     // can come before the server says the bot is asleep, and that answer can arrive once a newer action has

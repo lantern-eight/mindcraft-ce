@@ -31,6 +31,10 @@ Most of this comes from watching bots play for hours, alone and with people. Bui
 
 ### Changed
 
+- **`!goToBed` goes to the bot's own bed first.** It lay down in the nearest one, which could be yours with its own three
+  steps further. Now it takes the bed it comes back at after a death, then one it set up itself, then the nearest other. Beds
+  near a villager or a village bell come last. When it can't get to a bed, or somebody is in it by then, it tries the
+  next ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#which-bed)).
 - **What a bot keeps on it when it puts things away** is 32 torches instead of 64, 32 blocks to build with (dirt first,
   then cobblestone), and one chest for on the way. Spare armor goes into the chest too, unless it is better than what
   the bot wears ([docs/chest-sorting.md](docs/chest-sorting.md#putting-away-and-fetching)).
@@ -88,6 +92,18 @@ Most of this comes from watching bots play for hours, alone and with people. Bui
   night into the pocket it had opened that morning, and stayed there with ten dirt in its bag, was killed from behind. An
   open side now counts at nightfall, `!shelter` fills such a pocket rather than dig a new one, and `!stay` at night closes it
   first, or says which way it is open ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#shelter)).
+- **`!putInChest` puts away as many as it is asked for.** It put in one stack and said it was done. Now it moves them all,
+  and when the chest fills up it says how many went in and how many the bot still has. `!takeFromChest` likewise says when
+  the bot's own bag is full. When the bot can't get to the chest, both and `!viewChest` say so rather than try to open it
+  from where they stand.
+- **A bot that can't craft something hears what it is short of.** The message listed what the oak recipe takes, whatever
+  wood was in the bag, and bots went looking for oaks. It goes by the recipe the bot is closest to now, and says what is
+  missing for it: "You are missing: 2 birch_planks."
+- **A crafting plan goes by what is in the bag.** `!getCraftingPlan` planned a chest from oak with eight birch planks in the
+  bag, a torch from coal with charcoal in it, and a furnace from cobblestone with deepslate in it. On Bedrock, where a chest
+  takes any planks, a bot with nothing yet was sent for poplar: it hears oak now, as on Java.
+- **On Bedrock the bot remembers where villagers live.** It noted farm animals and pets there, but no villager, which that
+  edition gives another name.
 
 ## [3.11.0] - 2026-12-26
 

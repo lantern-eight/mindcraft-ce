@@ -3,14 +3,19 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import Vec3 from 'vec3';
 import { fixtureWorld } from '../helpers/fixture_world.js';
 import { walkerBot } from '../helpers/walker_bot.js';
 import { withModes } from '../helpers/modes.js';
 import { loadGameData } from '../helpers/game_data.js';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { getCommand } from '../../src/agent/commands/index.js';
-import { kernelOf, run } from '../../src/agent/framework/index.js';
+import { ask, kernelOf, run } from '../../src/agent/framework/index.js';
 import { SITUATION } from '../../src/models/points.js';
+import { RESPAWN_BED } from '../../src/agent/death_recovery/points.js';
+import { BED_CHOICE } from '../../src/agent/library/points.js';
+import { PROTECTOR } from '../../src/agent/neighbor/points.js';
+import { answer } from '../helpers/slots.js';
 
 await loadGameData();
 const { installNights } = await import('../../src/agent/nights/install.js');
@@ -18,11 +23,11 @@ const { installNights } = await import('../../src/agent/nights/install.js');
 const agents = [];
 afterEach(() => { for (const agent of agents.splice(0)) kernelOf(agent)?.remove('nights'); });
 
-function agentIn({ brain = false, goals = 1, held = false, build = () => {} } = {}) {
+function agentIn({ brain = false, goals = 1, held = false, entities = [], build = () => {} } = {}) {
     const world = fixtureWorld();
     world.fill('grass_block', [-8, -1, -8], [8, -1, 8]);
     build(world);
-    const bot = walkerBot(world, { position: [0.5, 0, 0.5] });
+    const bot = walkerBot(world, { position: [0.5, 0, 0.5], entities });
     Object.assign(bot, { health: 20, food: 20, username: 'Bob', time: { timeOfDay: 12100 }, game: { ...bot.game, gameMode: 'survival', difficulty: 'normal', dimension: 'overworld' }, output: '' });
     bot.pathfinder.goto = () => { bot.emit('walk'); return Promise.resolve(); };
     const woken = [];
@@ -178,6 +183,23 @@ test('!goToBed by day says when night comes, and just before it waits', async ()
     assert.match(await getCommand('!goToBed', agent).perform(agent), /Could not find a bed/);
     bot.game.dimension = 'the_nether';
     assert.match(await getCommand('!goToBed', agent).perform(agent), /blows up/);
+});
+
+test('of the beds it knows, its own comes first and one beside a villager last', () => {
+    const villager = { id: 7, name: 'villager', type: 'passive', position: new Vec3(-16.5, 0, 0.5), height: 1.95, width: 0.6, isValid: true };
+    const { agent, bot } = agentIn({ entities: [villager], build: world => {
+        for (const x of [-3, 2, 5, 25]) {
+            world.set('red_bed', x, 0, 0, { part: 'foot', facing: 'south' });
+            world.set('red_bed', x, 0, 1, { part: 'head', facing: 'south' });
+        }
+    } });
+    const heads = [2, -3, 5, 25].map(x => bot.blockAt(new Vec3(x, 0, 1)));
+    const first = () => ask(agent, BED_CHOICE)(heads).map(block => block.position.x);
+    assert.deepEqual(first(), [2, 5, 25, -3], 'a villager lives by the second');
+    answer(agent, RESPAWN_BED, () => ({ x: 5, y: 0, z: 0 }));
+    assert.deepEqual(first(), [5, 2, 25, -3]);
+    answer(agent, PROTECTOR, { whose: cell => (cell.x === 2 ? { own: true, owner: 'Steve' } : { own: cell.x === -3 }) });
+    assert.deepEqual(first(), [5, -3, 2, 25], 'one it put down for a player is not its own');
 });
 
 // ---- No bed ----

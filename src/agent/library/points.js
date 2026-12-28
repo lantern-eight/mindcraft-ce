@@ -113,6 +113,16 @@ export const MOB_RULE = defineSlot({ name: 'mob_rule', about: 'Which players and
 export const CHEST_RULE = defineSlot({ name: 'chest_rule', about: 'Whether a chest is the bot\'s to take from or put into' });
 
 /**
+ * Which bed to sleep in: `(beds) => beds`, the free beds the bot knows of within reach, nearest first, given back with
+ * the one to try first at the front.
+ *
+ * goToBed takes the nearest, which may be a player's or a villager's with the bot's own a few steps further. Nights
+ * answers (src/agent/nights/): its own bed, then the others by distance, those in a village last. Asked through
+ * `bedsToTry` (bed_choice.js), and with an answer goToBed goes on to the next bed when it can't get into one.
+ */
+export const BED_CHOICE = defineSlot({ name: 'bed_choice', about: 'Which of the beds near the bot it should sleep in' });
+
+/**
  * Another way of smelting: `{ smeltItem(bot, itemName, num), clearFurnace(bot) }`, each answering true or false as
  * the skill does. Those two are all that is asked of an answer.
  *

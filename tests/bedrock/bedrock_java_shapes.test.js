@@ -307,13 +307,26 @@ test('a screen the craft opened is closed after it; one open before is left to w
 test('the game data answers "what makes this item" in the layout it has on Java', () => {
     const { bot, items } = recipeBot();
     assert.deepEqual(recipesLikeGameData(bot, items.oak_planks), [{ ingredients: [items.oak_log], result: { id: items.oak_planks, count: 4 } }]);
-    assert.deepEqual(recipesLikeGameData(bot, items.wooden_pickaxe), [{
+    assert.deepEqual(recipesLikeGameData(bot, items.wooden_pickaxe)[0], {
         inShape: [[items.oak_planks, items.oak_planks, items.oak_planks], [null, items.stick, null], [null, items.stick, null]],
         result: { id: items.wooden_pickaxe, count: 1 },
-    }]);
+    });
     // Nothing at all for an item with no recipe: the code that asks tells "none" from "an empty list".
     assert.equal(recipesLikeGameData(bot, items.oak_log), undefined);
     assert.equal(recipesLikeGameData(null, items.oak_log), undefined, 'before the bot exists');
+});
+
+test('the game data has a recipe of a tag once for each kind it means, first as what the bot holds would fill it', () => {
+    const topRow = way => way.inShape[0];
+    const planks = { tag: 'minecraft:planks', count: 1 };
+    const more = items => ({ [items.stick]: [{ id: 912, type: 'shapeless', result: { type: items.stick, count: 4 }, requiresTable: false, ingredients: [{ ...planks, count: 2 }], shape: null }] });
+    const { bot, items } = recipeBot({ holding: ['oak_planks', 'birch_planks'], more, tags: true });
+    assert.deepEqual(recipesLikeGameData(bot, items.stick).map(way => way.ingredients), [
+        [items.oak_planks, items.birch_planks], [items.oak_planks, items.oak_planks], [items.birch_planks, items.birch_planks],
+    ]);
+    const empty = recipeBot({ tags: true });
+    assert.deepEqual(recipesLikeGameData(empty.bot, empty.items.wooden_pickaxe).map(topRow), [
+        new Array(3).fill(items.oak_planks), new Array(3).fill(items.birch_planks)], 'each kind once');
 });
 
 test('an item numbered below 0, as many are on Bedrock, is an ingredient, not an empty cell', () => {

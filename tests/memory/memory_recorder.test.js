@@ -559,6 +559,13 @@ test('fields and herds are kept per cube from what is in view', () => {
     assert.equal(memory.things.herdsNear({ x: 0, y: 1, z: 0 }).length, 0);
 });
 
+test('a Bedrock villager is remembered as a villager', () => {
+    const { memory, lookAround } = setup(() => {},
+        { entities: [{ id: 1, type: 'npc', name: 'villager_v2', position: new Vec3(5.5, 1, -4.5), height: 1.9, width: 0.6 }] });
+    lookAround();
+    assert.deepEqual(memory.things.herdsNear({ x: 0, y: 1, z: 0 }, { kind: 'villager' }).map(herd => [herd.kind, herd.count]), [['villager', 1]]);
+});
+
 test('perception answers from memory for what is out of sight, in the state it was last seen', () => {
     const { world, bot, memory, perception, lookAround, walkTo } = setup(w => {
         w.fill('stone', [-6, 1, 6], [6, 4, 6]);                    // a wall to hide behind

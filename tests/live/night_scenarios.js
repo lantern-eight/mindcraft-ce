@@ -17,6 +17,8 @@
 //   stay: at night in a pocket with one side open, the bot closes that side before it stays.
 //   a carried bed: put down, slept in, and back in the bag. One the bot had set up to stay comes along as well, and one
 //     that somebody else set up doesn't.
+//   two beds: of its own and a nearer one of somebody else's the bot takes its own, and of two strangers' beds the one
+//     with no villager living by it.
 //   shelter by day: from a zombie, for a minute, and not with nothing about.
 //   by itself: at nightfall with nobody to decide, and back from a death at night with nothing, with mobs coming up as they
 //     do in any world: it has to be alive in the morning.
@@ -424,6 +426,43 @@ try {
             } finally {
                 await daysPass(false);
                 await cmd(`fill ${x} ${G} -3 ${x + 5} ${G} 3 air`); // or the bot comes back here from its next death
+            }
+        });
+    }
+    for (const own of [true, false]) {
+        await step(own ? 'two beds: its own, though the other is nearer' : 'two beds: not the nearer one, which a villager lives by', async () => {
+            const x = nextField(), item = JAVA ? 'red_bed' : 'bed';
+            const near = x + 2, far = own ? x + 5 : x + 22;
+            await nightOn({ x, time: 14000, items: own ? [`${item} 1`] : [] });
+            if (own) {
+                agent.taskAgent = { is_running: true, source: 'system' };
+                try { await act('action:placeHere', () => skills.placeBlock(bot, item, far, G, 0, 'bottom')); } finally { agent.taskAgent = null; }
+            } else {
+                await stage.bed(far, G, 0);
+                // Penned in, so that it stays by the near bed on either edition, and out of it.
+                await cmd(`fill ${x - 3} ${G} -1 ${x - 1} ${G} 1 oak_fence`);
+                await cmd(`setblock ${x - 2} ${G} 0 air`);
+                await stage.summonVillager(x - 1.5, G, 0.5, { job: 'unemployed' });
+            }
+            await stage.bed(near, G, 0);
+            const beds = at => cellsWhere(name => /(^|_)bed$/.test(name ?? ''), [at - 1, G, -2], [at + 1, G, 2]).length;
+            // It looks about where it stands, so that it has seen both beds, and who is there.
+            for (const yaw of [-Math.PI / 2, Math.PI, Math.PI / 2, 0]) { await bot.look(yaw, -0.15, true); await delay(1000); }
+            assert.deepEqual([beds(near), beds(far)], [2, 2], `both beds are set up: ${bot.output}`);
+            let lay = null;
+            const lies = () => { lay = bot.entity.position.clone(); };
+            bot.once('sleep', lies);
+            await daysPass(true);
+            try {
+                const said = await Promise.race([command('!goToBed'), delay(60000).then(() => { throw new Error(`it never woke: ${bot.output}`); })]);
+                assert.match(String(said), /woken up/);
+                assert.ok(lay && Math.abs(lay.x - far) < 2, `it slept at ${lay}, and its bed is at ${far}: ${said}`);
+                assert.deepEqual([beds(near), beds(far)], own ? [2, 0] : [2, 2], 'its own comes along, and somebody else\'s stays');
+                return { lay: [lay.x, lay.z].map(n => Number(n.toFixed(1))), near, far };
+            } finally {
+                bot.removeListener('sleep', lies);
+                await daysPass(false);
+                await cmd(`fill ${x - 3} ${G} -3 ${far + 1} ${G} 3 air`); // or the bot comes back here from its next death
             }
         });
     }
