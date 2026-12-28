@@ -6,6 +6,7 @@ import { selfPrompterOf } from '../self_prompting/points.js';
 import { savedPlacesOf } from '../points.js';
 import { serverProxy } from '../mindserver_proxy.js';
 import { toolResult } from '../tool_result.js';
+import { spokenToWhile } from '../agents/hearing.js'; // fork hook (docs/core-hooks.md, 240)
 
 
 function runAsAction (actionFn, resume = false, timeout = -1) {
@@ -278,7 +279,7 @@ export const actionsList = [
             'num': { type: 'int', description: 'The number of blocks to collect.', domain: [1, Number.MAX_SAFE_INTEGER] }
         },
         perform: runAsAction(async (agent, type, num) => {
-            return await skills.collectBlockResult(agent.bot, type, num);
+            return await skills.collectBlockResult(agent.bot, type, num, null, { pause: () => spokenToWhile(agent) });
         }, false, 10) // 10 minute timeout
     },
     {
@@ -356,14 +357,15 @@ export const actionsList = [
             'num': { type: 'int', description: 'How many of that type to kill, one after another.', domain: [1, Number.MAX_SAFE_INTEGER], optional: true, default: 1 }
         },
         perform: runAsAction(async (agent, type, num) => {
-            let killed = 0;
+            let killed = 0, paused = null;
             for (let i = 0; i < (num ?? 1) && !agent.bot.interrupt_code; i++) {
+                if (killed && (paused = spokenToWhile(agent))) break; // fork hook (docs/core-hooks.md, 240)
                 if (!await skills.attackNearest(agent.bot, type, true)) break;
                 killed++;
             }
             if ((num ?? 1) > 1)
-                skills.log(agent.bot, `Killed ${killed} of the ${num} ${type} asked for.`);
-            return killed > 0;
+                skills.log(agent.bot, `Killed ${killed} of the ${num} ${type} asked for.${paused ? ` Stopped there because ${paused.text}; ${num - killed} are left.` : ''}`);
+            return paused ? toolResult('partial', '', paused.code) : killed > 0; // its words are the lines logged
         })
     },
     {

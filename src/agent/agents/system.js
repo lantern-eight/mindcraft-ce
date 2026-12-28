@@ -5,6 +5,7 @@ import { BrainAgent, brainToolsOf, CHECK_IN, SUPERVISION } from './brain.js';
 import { validateArguments } from './structured.js';
 import { RPAgent } from './rp.js';
 import { TaskAgent } from './task.js';
+import { Hearing } from './hearing.js';
 import { MessageQueue } from '../message_queue.js';
 import settings from '../settings.js';
 import { getToolDefinitions } from '../commands/tool_registry.js';
@@ -52,6 +53,7 @@ export class AgentSystem {
         this.ready=false;this.lastCheck=now();this.retasks=0;this.lastFingerprint='';this.lastSaid=null;
         // Whether a player stopped the work: until someone asks for something again, nothing is started or taken up.
         this.held=false;
+        this.hearing=null; // with no Brain, what is said during the answer under way (hearing.js)
         this.goalSince=null;this.goalChecks=0; // since when a goal has had no job, and how often the Brain was asked about it
         this.limited=null; // work a usage limit cut short, for when it lifts: { directive, source }
         this.resumed=null; // the action taken up again for what the last directive has going on (`goesOn`)
@@ -64,6 +66,7 @@ export class AgentSystem {
         // What was stopped: the directive, or the conversation the Task was having.
         const what=this.currentDirective?.objective??(this.task?.is_running?'conversation':null);
         if(what) this.events.tell('interrupt',{what});
+        this.hearing=null; // work that is ending reads nothing more
         this.generation++;this.task.cancelTask();this.queue.clear();clearTimeout(this.wakeTimer);this.wakeTimer=null;
         this.agent.prompter?.cancelPending?.();this.pendingWake=null;
         if(this.currentDirective) this.lastDirective={...this.currentDirective,outcome};
@@ -132,6 +135,32 @@ export class AgentSystem {
     handleMessage(source,message,shouldInterrupt=()=>false,maxResponses=settings.agent_max_steps??50,onResult=null) {
         if(maxResponses<=0) return Promise.resolve(false);
         if(this.isPlainStop(message)) return this.stopEverything(source);
+        // What the system or the bot itself has to say waits for the work to end.
+        if(this.hearing&&['player','admin','bot'].includes(originOf(this.agent,source))&&!message.startsWith('(AUTO MESSAGE)'))
+            return this.hear({source,message,shouldInterrupt,maxResponses,onResult});
+        return this.answer(source,message,shouldInterrupt,maxResponses,onResult);
+    }
+    /** A bot without a Brain is spoken to at work: the work under way takes it in, or an answer of its own follows. */
+    async hear(said) {
+        const {source,message,shouldInterrupt,maxResponses,onResult}=said,generation=this.generation;
+        const meant=this.agent.decisions?.enabled?await this.triage(source,message):null;
+        if(generation!==this.generation||meant==='other') return false;
+        if(meant==='stop') return await this.stopEverything(source);
+        if(!this.hearing) return await this.answer(source,message,shouldInterrupt,maxResponses,onResult);
+        this.held=false;
+        // A reply to an earlier request must not silence this one's.
+        if(this.lastSaid?.source===source) this.lastSaid=null;
+        return await this.hearing.add(said);
+    }
+    /** What the decision model makes of a message before anyone answers it: `other` when it is for someone else, `stop`, or null. */
+    async triage(source,message) {
+        if(['system',this.agent.name,'ADMIN'].includes(source)) return null;
+        const triage=await this.agent.decisions.triage(source,message),sure=this.agent.decisions.config.min_probability;
+        const named=message.toLowerCase().includes(String(this.agent.name).toLowerCase());
+        if(!named&&triage?.addressed<=1-sure) return 'other';
+        return triage?.intent==='stop'&&triage.addressed>=sure?'stop':null;
+    }
+    answer(source,message,shouldInterrupt,maxResponses,onResult) {
         const generation=this.generation;
         const interrupted=()=>generation!==this.generation||shouldInterrupt();
         const operation=this.pending.then(async()=>{
@@ -142,23 +171,22 @@ export class AgentSystem {
                 // A reply to an earlier request must not silence the current one.
                 if (this.lastSaid?.source === source) this.lastSaid = null;
             }
-            if(this.agent.decisions?.enabled && !['system',this.agent.name,'ADMIN'].includes(source) && !supervision) {
-                const triage=await this.agent.decisions.triage(source,message);
-                if(interrupted()) return false;
-                const named=message.toLowerCase().includes(String(this.agent.name).toLowerCase());
-                if(!named&&triage?.addressed<=1-this.agent.decisions.config.min_probability) return false;
-                if(triage?.intent==='stop'&&triage.addressed>=this.agent.decisions.config.min_probability) return await this.stopEverything(source);
-            }
+            const meant=this.agent.decisions?.enabled&&!supervision?await this.triage(source,message):null;
+            if(interrupted()||meant==='other') return false;
+            if(meant==='stop') return await this.stopEverything(source);
             // Someone asks the bot for something, so what a stop held back may go on. Words meant for another do not.
             if(!supervision&&source!=='system') {this.held=false;this.goalChecks=0;}
             if(!this.agent.prompter.use_brain) {
-                const runner=new TaskAgent(this.agent,undefined,{events:this.events});
+                const hearing=this.hearing=new Hearing(this.agent);
+                const runner=new TaskAgent(this.agent,undefined,{events:this.events,hearing});
                 this.task=runner;this.agent.taskAgent=runner;runner.source=source;
                 let result;
                 try {
                     result=await runner.runLoop(this.agent.history.getHistory(),null,true,interrupted,
                         Math.min(maxResponses,settings.agent_max_steps??50));
+                    this.stopHearing(hearing,result.usedTool,generation);
                 } catch(error) {
+                    this.stopHearing(hearing,false,generation);
                     if(!interrupted()) {
                         console.warn('Native conversation failed:',error.stack||error);
                         if(overBudget(error)) this.limited={directive:null,source};
@@ -193,6 +221,12 @@ export class AgentSystem {
         });
         this.pending=operation.catch(()=>{});
         return operation;
+    }
+    /** The answer under way is over. What was said and it never read is answered next, unless a stop ended all of it. */
+    stopHearing(hearing,outcome,generation) {
+        if(this.hearing===hearing) this.hearing=null;
+        hearing.close(outcome,generation===this.generation
+            ?({source,message,shouldInterrupt,maxResponses,onResult})=>this.answer(source,message,shouldInterrupt,maxResponses,onResult):null);
     }
     async assess(source,message,interrupted=()=>false,attempt=0,steps=0,told=false) {
         const decision=await this.brain.processRequest(source,message);
@@ -273,8 +307,10 @@ export class AgentSystem {
         }
         if(call.name==='injectNote') {
             if(typeof a.note!=='string') throw new Error('injectNote requires a note');
-            if(!this.activeTask&&this.lastDirective?.outcome!=='stopped'&&this.lastDirective)
+            // A job that has ended reads no more, also while what follows from its end is still being seen to.
+            if(!this.currentDirective&&this.lastDirective?.outcome!=='stopped'&&this.lastDirective)
                 return await this.startDirective({...this.lastDirective,objective:this.lastDirective.objective,briefing:a.note},source,interrupted);
+            if(!this.currentDirective) return 'No job is under way, so nobody read the note. Give the job with directTask if there is one to do.';
             this.queue.enqueue({source,message:a.note,type:'context'});return 'Context queued without replacing work.';
         }
         if(call.name==='directTask') return await this.startDirective(a,source,interrupted);
@@ -375,6 +411,8 @@ export class AgentSystem {
                 if(generation!==this.generation||this.task.cancelJob||this.currentDirective?.id!==directive.id) return;
                 this.resumed=this.agent.actions?.resume_func??null;
                 this.lastDirective={...directive,outcome:result.work_done?'done':result.blocked?'blocked':'paused',result,goesOn:this.resumed?result.goesOn??directive.goesOn??null:null};
+                // What the job had not read when it ended is the Brain's again: it was for this job, and the next doesn't get it.
+                const unread=this.queue.drain().map(({message})=>message);
                 this.setDirective(null);this.brain.recordTaskOutcome(result);
                 if(this.agent.decisions?.enabled&&result.work_done) {
                     const goals=this.brain.goals.active().filter(g=>!g.target);
@@ -388,12 +426,12 @@ export class AgentSystem {
                 // Fixed steps that went well are what the Brain wanted, and leave it nothing to decide. A job they cut
                 // short waits on while what they began goes on.
                 const waits=directive.cut&&!this.lastDirective.goesOn;
-                if(directive.steps&&result.work_done&&!waits) return;
+                if(directive.steps&&result.work_done&&!waits&&!unread.length) return;
                 if(result.work_done) this.failedJobs.done(directive);
                 // Which model had a job says nothing of steps that no model had a part in.
                 const hint=result.work_done||directive.steps?'':this.failedJobs.note(directive);
                 const tools=directive.steps?'':`\nRecent tools: ${JSON.stringify(this.task.lastResults)}`;
-                if(this.ready) this.wake(source,`Task ${this.lastDirective.outcome}: ${JSON.stringify(result)}${tools}${waits?`\n${cutWords(directive.cut)}`:''}${hint}${unsaid&&this.fromPerson(source)?`\nNobody has told ${source} how this went.`:''}`);
+                if(this.ready) this.wake(source,`Task ${this.lastDirective.outcome}: ${JSON.stringify(result)}${tools}${waits?`\n${cutWords(directive.cut)}`:''}${hint}${unread.length?`\nIt ended before it read this from you: ${unread.join('\n')}`:''}${unsaid&&this.fromPerson(source)?`\nNobody has told ${source} how this went.`:''}`);
             }).catch(async error=>{
                 if(generation!==this.generation||this.task.cancelJob) return;
                 console.warn('Task failed:',error.stack||error);
@@ -408,7 +446,7 @@ export class AgentSystem {
                 await this.reportProblem(source,error);
                 if(this.ready) this.wake(source,`Task error: ${error.message}${this.failedJobs.note(directive)}`);
             }).finally(async()=>{
-                if(this.activeTask===active) this.activeTask=null;
+                if(this.activeTask===active) {this.activeTask=null;this.queue.clear();}
                 await this.agent.history?.save();
             })
             // Only a task that replaces this one waits for its end, so what fails there (the save, the reply) is logged.

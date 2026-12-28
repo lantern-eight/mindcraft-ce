@@ -2178,7 +2178,7 @@ function reserveBlocks(bot, names, minutes = 5) {
 
 const LIQUIDS = new Set(['water', 'lava']);
 
-export async function collectBlockResult(bot, blockType, num=1, exclude=null) {
+export async function collectBlockResult(bot, blockType, num=1, exclude=null, { pause = null } = {}) { // fork hook 240
     assertActionOwner(bot);
     const normalized = mc.normalizeMinecraftName(blockType);
     const names = blockTypes(normalized);
@@ -2198,7 +2198,7 @@ export async function collectBlockResult(bot, blockType, num=1, exclude=null) {
             // young crops beside it, so only a solid block's drops may be dug for.
             pickup: target => pickupNearbyItems(bot, target?.boundingBox !== 'empty'),
             afterBreak: () => autoLight(bot),
-            liquid: block => useToolOnBlock(bot, 'bucket', block), exclude,
+            liquid: block => useToolOnBlock(bot, 'bucket', block), exclude, pause,
             // Fork hook (docs/core-hooks.md, 86): with nothing to take, say so of a block that is there and was
             // left alone, and why (left_alone.js).
             whyNone: () => leftAloneNote(bot, world.getNearestBlocksWhere(bot, block => names.has(block.name), 64, 16)

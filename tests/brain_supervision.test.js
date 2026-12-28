@@ -123,6 +123,37 @@ test('after the Brain stops a task, a note does not bring back an older one, and
     await system.apply(call('injectNote',{note:'The player is at the spawn'}),'Player');
     assert.deepEqual(started,['Gather wood','Mine iron']);
 });
+test('a note a job ends without reading goes back to the Brain, and never to the next job',async t=>{
+    const {system}=setup(t,[turn(call('wait'))]);const read=[];let finish;
+    system.task.performTask=()=>{read.push(...system.queue.drain());return new Promise(resolve=>{finish=resolve;});};
+    system.onSpawn();
+    await system.startDirective({objective:'Gather wood'},'Player');
+    await system.apply(call('injectNote',{note:'Birch will do too'}),'Player');
+    finish({work_done:true});await system.activeTask;
+    assert.match(system.pendingWake.message,/Task done:.*It ended before it read this from you: Birch will do too/s);
+    await system.startDirective({objective:'Mine iron'},'Player');
+    assert.deepEqual(read,[],'the next job starts with no note of the last one');
+    finish({work_done:true});await system.activeTask;
+    assert.doesNotMatch(system.pendingWake.message,/before it read/);
+});
+test('a note that comes as a job is winding up is no longer for that job',async t=>{
+    const {system,agent}=setup(t);const started=[];let finish;
+    system.task.performTask=(objective,briefing)=>{started.push([objective,briefing]);return new Promise(resolve=>{finish=resolve;});};
+    await system.startDirective({objective:'Gather wood'},'Player');
+    let said;agent.routeResponse=()=>new Promise(resolve=>{said=resolve;});
+    finish({work_done:false,chat_response:'There is no wood here.'});await settle();
+    assert.ok(system.activeTask&&!system.currentDirective,'the job is over, and what it had to say is still being said');
+    const noted=system.apply(call('injectNote',{note:'Birch will do too'}),'Player');
+    agent.routeResponse=()=>Promise.resolve();said();
+    assert.equal(await noted,'Task assigned.');
+    assert.deepEqual(started.at(-1),['Gather wood','Birch will do too'],'the job is taken up again with the note, as it is after its end');
+    finish({work_done:true});await system.activeTask;
+});
+test('a note with no job to read it is not said to be queued, and is kept for none',async t=>{
+    const {system}=setup(t);
+    assert.match(await system.apply(call('injectNote',{note:'The player is at the spawn'}),'Player'),/No job is under way/);
+    assert.equal(system.queue.hasItems(),false);
+});
 test('decision triage ignores confident unrelated chat and uncertainty falls back to Brain',async t=>{
     const {system,agent,counts}=setup(t,[turn(call('wait'))]);
     agent.decisions={enabled:true,config:{min_probability:0.85},triage:()=>Promise.resolve({addressed:0.01})};

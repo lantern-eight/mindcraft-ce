@@ -104,6 +104,25 @@ Most of this comes from watching bots play for hours, alone and with people. Bui
   takes any planks, a bot with nothing yet was sent for poplar: it hears oak now, as on Java.
 - **On Bedrock the bot remembers where villagers live.** It noted farm animals and pets there, but no villager, which that
   edition gives another name.
+- **A note meant for one job no longer reaches the next.** One that the Brain sent as a job was ending stayed in the queue, and
+  the next job took it for its own. Now it goes back to the Brain with the job's result, and with no job under way the Brain is
+  told that nobody read it.
+- **A command a model only speaks of no longer beats the one it gives.** On text commands, "I will use !collectBlocks to get logs.
+  !collectBlocks("oak_log", 5)" was read as a call without arguments, and the real one was cut off
+  ([docs/commands.md](docs/commands.md#calling-a-command)).
+- **A model on text commands that keeps getting a command wrong comes to an end.** With no limit on commands, the default, it
+  went on asking its model for as long as it failed. Now three commands in a row that can't be read, or one that fails
+  three times in the same words, end the answer, and the bot says that it is stuck.
+- **A bot that did not get where it was going no longer does there what it was going for.** A model may give the walk and what
+  follows in one reply, and after a walk that failed the rest was done wherever the bot stood. Now it is told that it isn't there
+  ([docs/agent-system.md](docs/agent-system.md#native-tools-and-prompts)).
+- **A bot without a Brain hears what it is told while it works.** On native tools, anything but a plain "stop" waited until the
+  job was over, and a bot that followed someone heard nothing more at all. Now it reads it at its next step, and answers and goes
+  on, or does what it is asked instead ([docs/agent-system.md](docs/agent-system.md#native-tools-and-prompts)).
+- **A bot told to forget the stone doesn't mine the rest of it first.** Without a Brain it heard a change of plan only after all sixty
+  blocks. Now `!collectBlocks`, and `!attack` with a number, end after the block or the kill under way when a person speaks, and
+  the bot answers and goes on with what is left, or does something else. Other bots don't stop it
+  ([docs/agent-system.md](docs/agent-system.md#native-tools-and-prompts)).
 
 ## [3.11.0] - 2026-12-26
 
