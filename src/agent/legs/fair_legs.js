@@ -1493,12 +1493,25 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // as layers of snow or a carpet. The pathfinder takes such a cell for empty. Only what lies on the floor
     // across the middle of the cell is stood on: a ladder's plate, which Bedrock's data gives as a shape in a
     // cell a body passes through, stands at the cell's side and is climbed. Only a block in view is measured:
-    // memory keeps a block's name and not how deep it lies.
+    // memory keeps a block's name and not how deep it lies. What was measured is kept here for when the bot looks
+    // away: a step refused for its snow would otherwise be back in the next plan the moment the bot turned from it, and
+    // be refused again as it turned round, for as long as the walk lasted.
+    const LOW_TOPS = 4096;
+    const lowTops = new Map(); // "x,y,z" -> { name, top }: how high the low blocks seen stood
     function lowTop(block) {
-        if (block.unseen || block.rememberedAt !== undefined || block.boundingBox !== 'empty' || !block.shapes?.length) return 0;
+        if (block.unseen || block.boundingBox !== 'empty') return 0;
+        const key = block.position ? cellKey(block.position) : null;
+        if (block.rememberedAt !== undefined) {
+            const seen = lowTops.get(key);
+            return seen?.name === block.name ? seen.top : 0;
+        }
         let top = 0;
-        for (const [x0, y0, z0, x1, y1, z1] of block.shapes) {
+        for (const [x0, y0, z0, x1, y1, z1] of block.shapes ?? []) {
             if (y0 === 0 && x0 <= 0.5 && x1 >= 0.5 && z0 <= 0.5 && z1 >= 0.5) top = Math.max(top, y1);
+        }
+        if (key && top) {
+            if (lowTops.size >= LOW_TOPS && !lowTops.has(key)) lowTops.delete(lowTops.keys().next().value);
+            lowTops.set(key, { name: block.name, top });
         }
         return top;
     }

@@ -2821,6 +2821,22 @@ test('snow is dug where a body standing on it has no room under what hangs over'
     assert.ok(movesFrom(noDig, 7, 1, 0)['8,1,0'], 'but it has the ones in the open');
 });
 
+test('how deep snow lies is kept in mind when the bot looks away', () => {
+    // Snow under leaves that a walk may not dig, as above. The bot looks at it, and then turns its back.
+    const { bot, lookAround, legs, now } = setup(w => {
+        for (let x = 3; x <= 8; x++) w.set('snow', x, 1, 0, { layers: 3 });
+        w.fill('spruce_leaves', [4, 3, 0], [6, 3, 0]);
+    }, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    const walk = () => { const m = new pf.Movements(bot); m.canDig = false; return movesFrom(m, 3, 1, 0)['4,1,0']; };
+    lookAround();
+    assert.equal(walk(), undefined, 'in view, there is no step in under the leaves');
+    bot.entity.yaw = Math.PI / 2;
+    now.advance(1000);
+    lookAround();
+    assert.notEqual(legs.believed(4, 1, 0).rememberedAt, undefined, 'out of view now');
+    assert.equal(walk(), undefined, 'nor is there one from memory');
+});
+
 test('no step goes across a corner between deep snow on both sides', () => {
     // A field of deep snow with thin snow before it. A step across a corner passes between the two cells beside
     // it: a body squeezes by one of them when the other is open, and not between two it can't step up onto.
