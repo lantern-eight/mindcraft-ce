@@ -5,6 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { projectCrew, call, settled } from '../helpers/project_crew.js';
 import { offerMessage } from '../../src/agent/turn/message.js';
+import { TURN } from '../../src/agent/turn/points.js';
+import { run } from '../../src/agent/framework/index.js';
 import { OWN_CHESTS } from '../../src/agent/storage/points.js';
 import { LIMITS } from '../../src/mindcraft/projects/board.js';
 import { answer } from '../helpers/slots.js';
@@ -53,7 +55,7 @@ test('the Brain reads its own part first, what is open and who has the rest; the
     const { crew } = projectCrew(t, { Ada: {}, Ben: { likes: ['crafting'] } });
     await crew.Ada.use('shareProject', { ...beds, parts: beds.parts.map((part, n) => (n === 0 ? { ...part, who: 'Ada' } : n === 1 ? { ...part, who: 'Sam' } : part)) }, 'Sam');
     const told = crew.Ada.told();
-    assert.match(told, /asked for by Sam: so we can sleep\n {2}- yours: #1 gather wool, 0 of 9 white wool\n {2}- open: #3 craft the beds\n {2}- Sam \(a player, so leave it to them\) has #2/);
+    assert.match(told, /asked for by Sam: so we can sleep\n {2}- yours: #1 gather wool, 0 of 9 white wool\n {2}- open: #3 craft the beds\n {2}- Sam, a player, has #2 chop wood, 5 oak log\. Nobody can see how far they are\. Leave it to them/);
     assert.match(crew.Ben.told(), /open: #3 craft the beds \(you would like this one\)/);
     assert.equal(crew.Ada.told('task'), '');
 });
@@ -146,6 +148,43 @@ test('a person who has had a part for long is asked once, by one bot', async t =
     const asked = ['Ada', 'Ben'].flatMap(name => crew[name].asked);
     assert.equal(asked.length, 1);
     assert.match(asked[0], /Ask Sam once/);
+});
+
+test('of their own accord no bot asks a person about their part, but the one whose turn it is, once', async t => {
+    const { crew, pass } = projectCrew(t, { Ada: {}, Ben: {} });
+    await crew.Ada.use('shareProject', { name: 'A cabin', parts: [{ what: 'chop oak logs', item: 'oak_log', count: 16, who: 'Sam' }] }, 'Sam');
+    const NAG = 'The wool is with you, Sam. The oak logs are still short. Want me to chop some?';
+    const say = async (name, from = 'system') => { crew[name].replies.push(call('say', { message: NAG })); crew[name].system.wake(from, 'The time is your own.', { kind: 'wish' }); await pass(20); };
+    for (const name of ['Ada', 'Ben', 'Ada']) await say(name);
+    assert.deepEqual([...new Set([...crew.Ada.said, ...crew.Ben.said])], ['The wool is with you, Sam.']);
+
+    crew.Ada.said.length = crew.Ben.said.length = 0;
+    const QUESTION = 'Sam, how are the oak logs coming along?';
+    for (const name of ['Ada', 'Ben']) crew[name].agent.prompter.handleRequest = (_role, messages) => Promise.resolve(['', [/Ask Sam once/.test(messages.at(-1).content) || crew[name].eager ? call('say', { message: QUESTION }) : call('wait')]]);
+    await pass(LIMITS.quiet / 1000 * 2);
+    assert.deepEqual([...crew.Ada.said, ...crew.Ben.said], [QUESTION]);
+    for (const name of ['Ada', 'Ben']) { crew[name].eager = true; crew[name].system.wake('system', 'The time is your own.', { kind: 'wish' }); await pass(20); crew[name].eager = false; }
+    assert.equal(crew.Ada.said.length + crew.Ben.said.length, 1);
+});
+
+test('asked by a person, a bot may speak of that person\'s part', async t => {
+    const { crew } = projectCrew(t, { Ada: {}, Ben: {} });
+    await crew.Ada.use('shareProject', { name: 'A cabin', parts: [{ what: 'chop oak logs', item: 'oak_log', count: 16, who: 'Sam' }] }, 'Sam');
+    crew.Ada.replies.push(call('say', { message: 'Shall I chop the oak logs, then?' }));
+    await run(crew.Ada.agent, TURN, source => crew.Ada.system.handleMessage(source, 'I have no axe'), 'Sam');
+    assert.deepEqual(crew.Ada.said, ['Shall I chop the oak logs, then?']);
+});
+
+test('a part that gets something without saying how much is refused with what to add, unless the project is there', async t => {
+    const { crew, lists } = projectCrew(t, { Ada: {}, Ben: {} });
+    const items = { cobblestone: { stackSize: 64 }, white_wool: { stackSize: 64 } }, vague = { what: 'mine cobblestone for the walls' };
+    for (const name of ['Ada', 'Ben']) crew[name].bot.registry = { itemsByName: items };
+    await assert.rejects(crew.Ada.use('shareProject', { name: 'A tower', parts: [vague, { what: 'build the walls' }] }), /needs an item and a count.*"cobblestone"/);
+    assert.deepEqual(lists.views()[0].projects, []);
+    await crew.Ada.use('shareProject', { name: 'A tower', parts: [{ what: 'mine cobblestone (about 200 blocks)' }, { what: 'build the walls' }] });
+    assert.deepEqual(lists.views()[0].projects[0].parts.map(({ item, count }) => [item, count]), [['cobblestone', 200], [null, null]]);
+    assert.match(await crew.Ben.use('shareProject', { name: 'A tower', parts: [vague] }), /on the list already/);
+    await assert.rejects(crew.Ben.use('shareProject', { name: 'A tower', add: true, parts: [{ what: 'gather wool' }] }), /needs an item and a count/);
 });
 
 test('when all a person asked for is done, the bot that did the last of it is to tell them', async t => {

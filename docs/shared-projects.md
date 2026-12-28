@@ -61,7 +61,9 @@ A player can have a part like any bot:
 Plain English like this is understood without a model, before a bot can reach for the same part. Anything else you say about it
 is for the bots, which can do the same for you. "Leave the roof to Sam" works too.
 
-A player's part never runs out. After 20 quiet minutes one bot asks you once how it goes, and leaves it at that.
+A player's part never runs out. After 20 quiet minutes one bot asks you once how it goes, and leaves it at that. Until then,
+and after it, no bot asks about your part or offers to do it of its own accord: a line that does is cut off there before it
+is said. Bring it up yourself, and they answer. The bots aren't told how far you are, since what you carry isn't counted.
 
 ## On the MindServer Page
 
@@ -106,5 +108,6 @@ node tests/live/project_scenarios.js --edition=bedrock   # needs Docker, for its
 
 The MindServer holds the lists, since it does one thing at a time and so can settle who was first: `src/mindcraft/projects/`,
 with `board.js` (the list and its rules), `counting.js` (how much there is for each part), `lists.js` (one for each world, kept and saved) and `people.js` (what a player's
-words mean). The bot's end is `src/agent/projects/`: `install.js` (the module), `lines.js` (what the Brain reads) and
-`tools.js` (`shareProject` and `projectPart`). The section of the page is `src/mindcraft/public/panels_projects.js`.
+words mean). The bot's end is `src/agent/projects/`: `install.js` (the module), `lines.js` (what the Brain reads),
+`tools.js` (`shareProject` and `projectPart`), `amounts.js` (which parts are an amount of something) and `manners.js` (what is
+not asked of a player). The section of the page is `src/mindcraft/public/panels_projects.js`.

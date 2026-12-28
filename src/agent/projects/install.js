@@ -6,7 +6,9 @@
 import { defineModule, runAlone } from '../framework/index.js';
 import { BRAIN_TOOLS } from '../agents/points.js';
 import { SITUATION } from '../../models/points.js';
-import { MESSAGE } from '../turn/points.js';
+import { MESSAGE, TURN } from '../turn/points.js';
+import { TOOL_CALL } from '../commands/points.js';
+import { toolResultText } from '../tool_result.js';
 import { isPerson, originOf } from '../turn/origin.js';
 import { OWN_CHESTS } from '../storage/points.js';
 import { worldOf } from '../scope/scope.js';
@@ -17,13 +19,15 @@ import { sharedWords } from '../../utils/telling_words.js';
 import { readLikes } from '../../utils/likes.js';
 import convoManager from '../conversation.js';
 import { serverProxy } from '../mindserver_proxy.js';
-import { isMine, openProjects, partLine, projectLines } from './lines.js';
+import { isMine, openProjects, partLine, partsOfPeople, projectLines } from './lines.js';
+import { withoutAsking } from './manners.js';
 import { projectTools } from './tools.js';
 
 const LOOK_EVERY_MS = 5000, ANSWER_MS = 5000;
 const COMPANY_KEPT_MS = 10 * 60_000; // a bot that restarts is still company: the tools stay as they are, and with them what a provider keeps of the prompt
 const ASKED_LATELY_MS = 60_000;      // so long after a request that others heard too, the bot is told so
 const HEARD_WITHIN_MS = 10_000;       // one bot may hear a line, and write it down, so long before another
+const ASKS_WITHIN_MS = 2 * 60_000;   // told to ask a person how their part goes, it does so within this
 const NEWS_KEPT_MS = 20_000;         // what changed is told with each request of one turn, and then no more
 
 const finishedNews = (name, asker) => `All of "${name}" on the shared project list is done. Tell ${asker}, once.`;
@@ -164,8 +168,31 @@ function setup(ctx) {
         } else if (kind === 'offer' && part && isFree()) {
             tell(`You have nothing to do, and a part of "${project.name}" on the shared project list is open: ${partLine(part)}. Take it with projectPart, or another open one that suits you better. If none does, wait.`);
         } else if (kind === 'ask' && part && system.ready && !system.held && bot.players?.[part.who]) {
+            mayAsk = { part: part.key, at: Date.now() };
             tell(`${part.who} has had #${part.id} (${part.text}) of "${project.name}" for a while. Ask ${part.who} once how it goes, and whether one of you should take it. Then leave it to them.`);
         } else answer(false);
+    });
+
+    // ---- what it leaves to people ----
+
+    let mayAsk = null;  // the part it was told to ask a person about, and when, until it has
+    let answering = 0;  // turns that answer a person: what they asked is theirs to bring up
+    ctx.intercept(TURN, 'turn', async (next, source, ...rest) => {
+        const asks = isPerson(originOf(agent, source));
+        if (asks) answering++;
+        try { return await next(source, ...rest); } finally { if (asks) answering--; }
+    });
+    ctx.intercept(TOOL_CALL, 'review', async (next, call, how) => {
+        if (how.by !== 'brain' || call.name !== 'say' || typeof call.arguments?.message !== 'string' || answering) return next(call, how);
+        const theirs = partsOfPeople(view), line = call.arguments.message;
+        const asked = mayAsk && Date.now() - mayAsk.at < ASKS_WITHIN_MS && theirs.find(part => part.key === mayAsk.part);
+        if (asked && withoutAsking(line, [asked])) { mayAsk = null; return next(call, how); }
+        const cut = withoutAsking(line, theirs);
+        if (!cut) return next(call, how);
+        const why = `${cut.part.who} has #${cut.part.id} and is left to it. One of you is told when it is time to ask`;
+        if (!cut.rest) return `Not said: ${why}. Do something of your own, or wait.`;
+        const result = await next({ ...call, arguments: { ...call.arguments, message: cut.rest } }, how);
+        return `${toolResultText(result)} Said was only: "${cut.rest}" ${why}.`;
     });
 
     // ---- what people say ----

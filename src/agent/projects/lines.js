@@ -13,6 +13,8 @@ export function partLine({ id, text, item, count, had, place, state, note }) {
 /** The open projects of a list. */
 export const openProjects = view => (view?.projects ?? []).filter(project => !project.closedAt);
 export const isMine = (part, name) => part.state === 'taken' && !part.person && part.who === name;
+/** The parts people have. */
+export const partsOfPeople = view => openProjects(view).flatMap(project => project.parts).filter(part => part.state === 'taken' && part.person);
 const isOpen = part => part.state === 'open' || part.state === 'stuck';
 /** Open parts of a project, the ones the bot likes first. */
 const openParts = (project, likes) => project.parts.filter(isOpen).map((part, n) => ({ part, n, liked: likedBy(likes, `${part.text} ${part.item ?? ''}`) })).sort((a, b) => b.liked - a.liked || a.n - b.n);
@@ -30,14 +32,16 @@ export function projectLines(view, { name, likes = [], changes = [] }) {
     const lines = projects.slice(0, PROJECTS_TOLD).flatMap(project => {
         const mine = project.parts.filter(part => isMine(part, name)), open = openParts(project, likes), told = open.slice(0, left);
         left -= told.length;
-        const others = project.parts.filter(part => part.state === 'taken' && !isMine(part, name));
+        const taken = project.parts.filter(part => part.state === 'taken' && !isMine(part, name)), others = taken.filter(part => !part.person);
         const done = project.parts.filter(part => part.state === 'done').length;
         return [
             `- "${project.name}"${project.asker ? `, asked for by ${project.asker}` : ''}${project.why ? `: ${project.why}` : ''}`,
             ...mine.map(part => `  - yours: ${partLine(part)}`),
             ...told.map(({ part, liked }) => `  - open: ${partLine(part)}${liked ? ' (you would like this one)' : ''}`),
             ...(open.length > told.length ? [`  - ${open.length - told.length} more open`] : []),
-            ...(others.length ? [`  - ${others.map(part => `${part.who}${part.person ? ' (a player, so leave it to them)' : ''} has ${partLine(part)}`).join('; ')}`] : []),
+            ...(others.length ? [`  - ${others.map(part => `${part.who} has ${partLine(part)}`).join('; ')}`] : []),
+            // What a person carries is not counted, so how far they are is not told: the bots' own few would read as theirs.
+            ...taken.filter(part => part.person).map(part => `  - ${part.who}, a player, has #${part.id} ${part.text}${part.item ? `, ${part.count} ${plain(part.item)}` : ''}. Nobody can see how far they are. Leave it to them, and neither ask about it nor offer to do it unless they bring it up: one of you is told when it is time to ask.`),
             ...(done ? [`  - ${done} of ${project.parts.length} done`] : []),
         ];
     });
