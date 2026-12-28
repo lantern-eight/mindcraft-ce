@@ -671,6 +671,20 @@ try {
         assert.equal(fights(), 0, `it started a fight: ${story()}`);
         return { fights: 0 };
     };
+    // For mobs that hit the other player: their blows can knock it along to the bot, and one that near is the bot's own fight.
+    const leavesThem = async (kind, { fights, mobs }) => {
+        const until = Date.now() + 10000;
+        let atThem = false;
+        while (Date.now() < until) {
+            const about = mobs(kind);
+            if (!about.length || about.some(mob => flat(mob.position, bot.entity.position) < 9)) break;
+            atThem ||= about.some(mob => flat(mob.position, other.entity.position) < 2);
+            assert.equal(fights(), 0, `it started a fight: ${story()}`);
+            await delay(100);
+        }
+        assert.ok(atThem, `no ${kind} got to the other player: ${story()}`);
+        return { fights: 0 };
+    };
 
     await step('stand up: a zombie goes for the other player, 12 blocks off: the bot goes and kills it', () => besideOther(async ({ fights, mobs, came, log }) => {
         await cmd(`give ${NAME} stone_sword`);
@@ -688,18 +702,7 @@ try {
         await cmd(`give ${NAME} stone_sword`);
         await stage.summon('zombie', 11.5, 70, 6.5);
         await came('zombie');
-        // Its blows can knock the other player along to the bot, and one that near is the bot's own fight.
-        const until = Date.now() + 10000;
-        let atThem = false;
-        while (Date.now() < until) {
-            const [zombie] = mobs('zombie');
-            if (!zombie || flat(zombie.position, bot.entity.position) < 9) break;
-            atThem ||= flat(zombie.position, other.entity.position) < 2;
-            assert.equal(fights(), 0, `it started a fight: ${story()}`);
-            await delay(100);
-        }
-        assert.ok(atThem, `the zombie never got to the other player: ${story()}`);
-        return { fights: 0 };
+        return leavesThem('zombie', { fights, mobs });
     }, { on: false }));
 
     await step('stand up: a zombie goes for the other player behind a wall: out of sight, no fight', () => besideOther(async ({ fights, came }) => {
@@ -711,10 +714,10 @@ try {
         return noFight(fights);
     }));
 
-    await step('stand up: two zombies go for the other player and the bot has bare hands: more than it can win, no fight', () => besideOther(async ({ fights, came }) => {
+    await step('stand up: two zombies go for the other player and the bot has bare hands: more than it can win, no fight', () => besideOther(async ({ fights, mobs, came }) => {
         for (const z of [6.5, -5.5]) await stage.summon('zombie', 11.5, 70, z);
         await came('zombie', 2);
-        return noFight(fights);
+        return leavesThem('zombie', { fights, mobs });
     }));
 
     await step('stand up: the other player hits a zombified piglin and it hits back: their quarrel, no fight', () => besideOther(async ({ fights, mobs, came }) => {
