@@ -33,6 +33,22 @@ test('one request two bots heard is one project, and each takes a part of its ow
     assert.deepEqual(crew.Ben.goals.active()[0].target, { item: 'oak_log', count: 5 });
 });
 
+test('a bot is told when others heard the request too, until it is on the list', async t => {
+    const { crew, pass } = projectCrew(t, { Ada: {}, Ben: {}, Cal: {} });
+    const TOO = /said this to/;
+    await offerMessage(crew.Ada.agent, 'Sam', 'Ada, build a tower');
+    assert.doesNotMatch(crew.Ada.told(), TOO);
+    for (const name of ['Ada', 'Ben']) await offerMessage(crew[name].agent, 'Sam', 'Ada and Ben, build a tower');
+    assert.match(crew.Ada.told(), /Sam said this to Ben too/);
+    await crew.Ada.use('shareProject', { name: 'A tower', parts: [{ what: 'build it', who: 'Ada' }, { what: 'dig stone' }] }, 'Sam');
+    assert.doesNotMatch(crew.Ada.told() + crew.Ben.told(), /said this to/);
+    await pass(15);
+    await offerMessage(crew.Cal.agent, 'Sam', 'everyone, I need a boat');
+    assert.match(crew.Cal.told(), /Sam said this to Ada and Ben too/);
+    await pass(65);
+    assert.doesNotMatch(crew.Cal.told(), TOO);
+});
+
 test('the Brain reads its own part first, what is open and who has the rest; the Task reads nothing of it', async t => {
     const { crew } = projectCrew(t, { Ada: {}, Ben: { likes: ['crafting'] } });
     await crew.Ada.use('shareProject', { ...beds, parts: beds.parts.map((part, n) => (n === 0 ? { ...part, who: 'Ada' } : n === 1 ? { ...part, who: 'Sam' } : part)) }, 'Sam');

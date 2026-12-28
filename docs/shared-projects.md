@@ -13,7 +13,8 @@ off. A bot that is alone in its world is told nothing of it and pays nothing for
 
 ## How It Goes
 
-1. **Somebody asks.** "Ada and Ben, build us a house." Whichever Brain is first writes it down in parts. The other, a moment
+1. **Somebody asks.** "Ada and Ben, build us a house." Each is told that the other heard it too, and whichever Brain is first
+   writes it down in parts. The other, a moment
    later, is told that it is on the list and gets that one: one request is one project, whoever hears it.
 2. **Each takes a part.** The list gives a part to the first who asks for it and refuses the next. A part a bot has is
    one of its [goals](brain.md#goals), with its steps and notes, so a restart or a night in between doesn't end it.

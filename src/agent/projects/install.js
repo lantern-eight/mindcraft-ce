@@ -12,6 +12,7 @@ import { OWN_CHESTS } from '../storage/points.js';
 import { worldOf } from '../scope/scope.js';
 import { everythingHad } from '../library/had.js';
 import { isHelper } from '../character/mode.js';
+import { calledIn } from '../addressing/names.js';
 import { sharedWords } from '../../utils/telling_words.js';
 import { readLikes } from '../../utils/likes.js';
 import convoManager from '../conversation.js';
@@ -21,6 +22,8 @@ import { projectTools } from './tools.js';
 
 const LOOK_EVERY_MS = 5000, ANSWER_MS = 5000;
 const COMPANY_KEPT_MS = 10 * 60_000; // a bot that restarts is still company: the tools stay as they are, and with them what a provider keeps of the prompt
+const ASKED_LATELY_MS = 60_000;      // so long after a request that others heard too, the bot is told so
+const HEARD_WITHIN_MS = 10_000;       // one bot may hear a line, and write it down, so long before another
 const NEWS_KEPT_MS = 20_000;         // what changed is told with each request of one turn, and then no more
 
 const finishedNews = (name, asker) => `All of "${name}" on the shared project list is done. Tell ${asker}, once.`;
@@ -167,8 +170,17 @@ function setup(ctx) {
 
     // ---- what people say ----
 
-    let asked = null; // the last thing a person asked of the bot: { source, message, at }
-    ctx.observe(MESSAGE, ({ args: [source, message] }) => { if (isPerson(originOf(agent, source))) asked = { source, message: String(message) }; });
+    let asked = null; // the last thing a person asked of the bot: { source, message, at, others }, `others`: the bots it was said to as well
+    ctx.observe(MESSAGE, ({ args: [source, message] }) => {
+        if (!isPerson(originOf(agent, source))) return;
+        const text = String(message), { called, everyone } = calledIn(text, view?.members ?? []);
+        asked = { source, message: text, at: Date.now(), others: (everyone ? view?.members ?? [] : called).filter(name => name !== agent.name) };
+    });
+    /** For a request several bots heard: that they did, until it is on the list. Two that start on one each would do it twice. */
+    function heardByOthers() {
+        if (!asked?.others.length || Date.now() - asked.at > ASKED_LATELY_MS || openProjects(view).some(({ asker, at }) => asker === asked.source && at > asked.at - HEARD_WITHIN_MS)) return [];
+        return [`${asked.source} said this to ${asked.others.join(' and ')} too. If it is work, put it on the shared project list with shareProject before any of you starts, also when it is a single thing to build or get, or it is done more than once.`];
+    }
     const askedBy = source => (isPerson(originOf(agent, source)) ? { asker: source, request: asked?.source === source ? asked.message : null } : { asker: null, request: null });
     const hear = (from, text) => {
         if (from === agent.name || originOf(agent, from) !== 'player' || !openProjects(view).length) return;
@@ -183,7 +195,7 @@ function setup(ctx) {
     ctx.register(BRAIN_TOOLS, { name: 'projects', tools: () => (hasCompany() ? tools : []) });
     ctx.intercept(SITUATION, 'memory', (next, role) => {
         const lines = next(role);
-        return role === 'brain' && view && hasCompany() ? [...lines, ...projectLines(view, { name: agent.name, likes, changes: unread() })] : lines;
+        return role === 'brain' && view && hasCompany() ? [...lines, ...heardByOthers(), ...projectLines(view, { name: agent.name, likes, changes: unread() })] : lines;
     });
     function unread() {
         const fresh = view.changes.filter(({ id }) => id > read);
