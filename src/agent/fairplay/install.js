@@ -39,6 +39,7 @@ import { createCodeRunner } from './code_runner.js';
 import { createReachGuard, guardReach } from './reach_guard.js';
 import { tiltWalkingLook } from './walking_gaze.js';
 import { paceLooks } from './turn_speed.js';
+import { walkWhenHungry } from './hungry_legs.js';
 import { aimDigs } from './dig_aim.js';
 import { KEY_WALK, MODE_LOAD, MODE_SWITCH } from '../body/points.js';
 import { ACTION, CODE_RUNNER } from '../action/points.js';
@@ -252,6 +253,8 @@ function setup(ctx) {
     // Every turn of the head at the policy's speed, a step each game tick, so no look is a free look round. And
     // a move that walks as it turns can ask for the keys that take it the way it means to go.
     ctx.provide(KEY_WALK, paceLooks(ctx, { getSpeed: () => policy.turn_speed }).walkToward);
+    // A bot too hungry to sprint walks until it has eaten, and its routes count on no sprint.
+    if (!policy.sprint_when_hungry) walkWhenHungry(ctx);
 
     // The rules of sight in force, for whoever looks on the bot's behalf: world memory records under them.
     ctx.provide(SIGHT_RULES, policy);

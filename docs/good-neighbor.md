@@ -238,9 +238,10 @@ trapdoor the bot opened is shut behind it, the way a player shuts a pen's gate:
   after eight seconds. This is Mindcraft-CE's `door_closing` mode, under its name and in its place in the list:
   at every round of the modes it shuts each with one click in passing, while the action goes on. After three
   clicks that don't land it stops trying; a later walk near the gate may still shut it.
-- **Only what the bot opened.** A gate it found open is left open, and so is one that someone else shut or
-  opened again after it. Mindcraft-CE's `door_closing` also went round shutting doors others had left open
-  within ten blocks; that part is left out, as a pen's gate may stand open on purpose.
+- **Only what the bot opened.** A gate it found open is left open, one someone opened while the bot was on its way to it
+  too, and so is one that someone else shut or opened again after it. Mindcraft-CE's `door_closing` also went round
+  shutting doors others had left open within ten blocks; that part is left out, as a pen's gate may stand open on
+  purpose.
 - **Not on anyone.** When a player or a mob stands in the gate (a cow that followed the bot through) the click
   is passed over; an item, an orb or an arrow lying there doesn't count. The gate stays the bot's to shut, and
   a walk from near it shuts it first once it is clear, with no stop for it before then.

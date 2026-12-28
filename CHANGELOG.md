@@ -145,6 +145,23 @@ Most of this comes from watching bots play for hours, alone and with people. Bui
   again before each try while the server is away, and with no LAN world open yet it waits for one instead of crashing.
 - **The page says when a bot waits for its server**, and its buttons end the wait or try at once
   ([docs/mindserver-page.md](docs/mindserver-page.md#a-bot-whose-server-is-away)).
+### Added
+
+- **A hungry bot walks.** The game lets no player sprint at 6 food or less (three drumsticks), but it leaves that to the
+  player's own game, and the bot ran on. Under fair play it now walks until it has eaten, on both editions, and plans no
+  jump it would need a sprint for. `sprint_when_hungry: true` in `fair_play_custom` turns this off
+  ([docs/fair-play.md](docs/fair-play.md#what-the-bot-can-do)).
+
+### Fixed
+
+- **Bridges and pillars out of what the Nether and the deep give.** A bot with a bag full of netherrack and no dirt or
+  cobblestone found no way over a gap. It now builds with netherrack, cobbled deepslate, blackstone, basalt and tuff too,
+  after the dirt and cobblestone, and still never with planks, glass or what it is collecting.
+- **A tunnel dug west or north goes as fast as one dug east or south.** Collecting stone that way, the bot took a step back
+  before each block at head height: standing right beside it, it judged the block to be out of its view.
+- **A door someone opens for the bot is no longer shut in its face.** The bot clicks a door on its way because it was shut
+  when it planned the walk, and that click shut one opened since. It leaves such a door as it is now, walks through, and
+  leaves it open behind it, as it does any door it didn't open.
 
 ## [3.11.0] - 2026-12-26
 

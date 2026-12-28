@@ -100,6 +100,12 @@ in prismarine-registry by [mc-zuri](https://github.com/mc-zuri). Each is offered
 request or a design proposal, under that library's MIT license.
 [Dependencies Pinned to a Branch](docs/core-hooks.md#dependencies-pinned-to-a-branch) names every one.
 
+Two fixes to walking come in with the pathfinder's fork, merged as their authors offered them to the library:
+seeing a block from right beside it on whichever side it is
+([mineflayer-pathfinder #441](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/441), by
+[Kizuno18](https://github.com/Kizuno18)), and not clicking a door that is open already
+([#395](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/395), by [NikonP](https://github.com/NikonP)).
+
 The `.patch` files in `patches/` are inherited from Mindcraft-CE. They are small changes to some of these libraries,
 applied at install time, and fall under the license of the library each one patches. `patches/apply.js`, which
 applies them, is this fork's own.
@@ -145,9 +151,16 @@ No code was copied for these. They are credited because the work builds on them.
   [`simondoccumentmanager2-glitch/mindcraft`](https://github.com/simondoccumentmanager2-glitch/mindcraft)
   ("Yosi"), which lists it among its movement rules. Idea only, no code: the price on a step onto farmland in
   `src/agent/legs/fair_legs.js` is this fork's own.
+- **No sprinting at 6 food or less** (`src/agent/fairplay/hungry_legs.js`) and **building a route's bridges out of junk rock**
+  such as netherrack (`src/agent/library/route_search.js`) come from the same fork's movement rules too
+  (`movement_rules.js`, commit `7caba86f`). Ideas only, no code.
 - **Sparing good tools on a walk's digs** (a plain tool before an enchanted one, never a tool's last uses) comes
   from the same fork's movement rules (`movement_rules.js`). Idea only, no code: the choice in
   `src/agent/toolcare/` is this fork's own.
+- **That a tunnel dug west or north steps back before each block at head height** was measured by
+  [`hashtagakiaki/mindcraft`](https://github.com/hashtagakiaki/mindcraft) (its commit `9304c5c`), and **that a walk's click can
+  shut what someone has just opened** was found by the CornBotVL fork above (`b9eb3468`, for trapdoors). No code of either: the
+  fixes are the pathfinder's own pull requests (see "Libraries"), and `src/agent/neighbor/gates.js` is this fork's.
 - **Looking at every piece mineflayer sends a chat message in, and taking out what a server kicks for** (control
   characters and `§`) come from the same fork's `src/agent/chat_safety.js`. Idea only, no code:
   `src/agent/fairplay/chat_guard.js` is this fork's own.
@@ -451,7 +464,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/world_queries.test.js`, `tests/world_free_space.test.js`, `tests/world_unknown_block.test.js`, `tests/model_points.test.js`, `tests/agent_facts.test.js`,
   `tests/skills_missing_player.test.js`, `tests/skills_chest_kinds.test.js`, `tests/skin_command.test.js`, `tests/command_blacklist.test.js`,
   `tests/command_register.test.js`, `tests/live_jar_cache.test.js`, `tests/live_test_worlds.test.js`, `tests/live_seeded_land_lock.test.js`, `tests/bag_room.test.js`, `tests/collect_left_alone.test.js`, `tests/goto_path_search.test.js`, `tests/clear_path_search.test.js`,
-  `tests/pathfinder_diagonal_corners.test.js`, `tests/pathfinder_reserved_blocks.test.js`, `tests/pathfinder_hatch_climb.test.js`, `tests/pathfinder_reflex_hold.test.js`, `tests/game_data_shears.test.js`,
+  `tests/pathfinder_diagonal_corners.test.js`, `tests/pathfinder_reserved_blocks.test.js`, `tests/pathfinder_look_from_beside.test.js`, `tests/pathfinder_junk_blocks.test.js`, `tests/pathfinder_gate_opened_on_the_way.test.js`, `tests/pathfinder_hatch_climb.test.js`, `tests/pathfinder_reflex_hold.test.js`, `tests/game_data_shears.test.js`,
   `tests/pickup_items_from_beside.test.js`, `tests/action_error_privacy.test.js`,
   `tests/action_error_message.test.js`, `tests/action_stop_race.test.js`, `tests/action_deadline.test.js`, `tests/loop_guard.test.js`, `tests/position_throttle.test.js`,
   `tests/door_types.test.js`, `tests/door_walk.test.js`, `tests/door_search.test.js`, `tests/hunting_babies.test.js`, `tests/idle_staring_babies.test.js`, `tests/baby_villagers.test.js`,

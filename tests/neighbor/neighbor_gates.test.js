@@ -107,6 +107,21 @@ test('a gate the bot found open is left open', () => {
     assert.deepEqual(closer.pending(), []);
 });
 
+test('a gate someone else opened before the bot got to it is left open behind it', () => {
+    const { state, closer, click } = gateWorld();
+    closer.addClosingSteps([node(1), node(2, [opens()]), node(3), node(4)], { x: 0.5, y: 64, z: 0.5 });
+    state.open = true;            // a player opens it: the pathfinder makes no click to open it any more
+    assert.equal(click(GATE), false, 'the route\'s click from past it is passed over');
+    assert.equal(state.open, true);
+    assert.deepEqual(closer.pending(), []);
+    // On a later walk the bot finds it shut and opens it itself: that one is the bot's to shut.
+    state.open = false;
+    closer.addClosingSteps([node(1), node(2, [opens()]), node(3), node(4)], { x: 0.5, y: 64, z: 0.5 });
+    assert.equal(click(GATE), true);
+    assert.equal(click(GATE), true);
+    assert.equal(state.open, false);
+});
+
 test('the click that shuts it is passed over when it is shut already, or someone stands in it', () => {
     const { state, closer, click } = gateWorld();
     let path = [node(1), node(2, [opens()]), node(3), node(4)];
@@ -222,9 +237,11 @@ test('on a bot, only a player or a mob in the gate holds it open: not an item, a
     const at = (x, y, z) => new Vec3(x, y, z);
     const bot = { registry: minecraftData(GAME_VERSION), entity: { id: 0, position: at(3.5, 64, 0.5) }, entities: {} };
     bot.entities[0] = bot.entity;
-    const blockAt = (x, y, z) => (sameCell({ x, y, z }, GATE)
-        ? { name: 'oak_fence_gate', open: state.open, getProperties() { return { open: state.open }; } }
-        : { name: 'grass_block', getProperties() { return {}; } });
+    // A block keeps the state it had when it was read.
+    const blockAt = (x, y, z) => {
+        const props = sameCell({ x, y, z }, GATE) ? { open: state.open } : null;
+        return { name: props ? 'oak_fence_gate' : 'grass_block', getProperties: () => props ?? {} };
+    };
     const closer = gateCloser(bot, { blockAt, javaName: name => name, edition: () => ({ builderProps: block => block.getProperties() }) });
     const click = position => {
         if (!closer.beforeClick(position)) return false;
