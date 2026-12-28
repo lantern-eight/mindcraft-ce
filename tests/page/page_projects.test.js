@@ -13,13 +13,13 @@ const drawn = (lists, form = null, error = '') => panels(['projectsHTML', 'proje
 
 test('each part shows its count, its place and who has it, and only what can be done with it', () => {
     const html = drawn([list([part(1, { text: 'gather wool', item: 'white_wool', count: 9, had: 6, state: 'taken', who: 'Ada', place: 'the pen' }), part(2, { state: 'taken', who: 'Sam', person: true }),
-        part(3, { state: 'stuck', note: 'no table' }), part(4, { state: 'done', who: 'Ben' })])]);
+        part(3, { state: 'stuck', note: 'no table' }), part(4, { state: 'done', who: 'Ben', item: 'oak_log', count: 16, had: 1 })])]);
     const words = text(html);
     assert.match(words, /Beds for Sam · to sleep · 1 of 4 done/);
     assert.match(words, /#1 gather wool 6 \/ 9 white wool · at the pen Ada Done Free Edit/);
     assert.match(words, /#2 part 2 Sam \(player\)/);
     assert.match(words, /#3 part 3 no table stuck Done Edit/);
-    assert.match(words, /#4 part 4 done, Ben ✕/);
+    assert.match(words, /#4 part 4 16 oak log done, Ben ✕/, 'what was handed over since is not missing');
     assert.doesNotMatch(words, /undefined|null/);
 });
 

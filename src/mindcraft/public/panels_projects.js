@@ -26,7 +26,7 @@ function partHTML(world, project, part, members) {
     const at = { world, project: project.id, part: part.id };
     const who = part.who ? `${part.who}${part.person ? ' (player)' : ''}` : '';
     const state = part.state === 'taken' ? who : `${PART_STATES[part.state]}${part.state === 'done' && who ? `, ${who}` : ''}`;
-    const about = [part.item && `${Math.min(part.had, part.count)} / ${part.count} ${pretty(part.item)}`, part.place && `at ${part.place}`, part.note].filter(Boolean).join(' · ');
+    const about = [part.item && `${part.state === 'done' ? '' : `${Math.min(part.had, part.count)} / `}${part.count} ${pretty(part.item)}`, part.place && `at ${part.place}`, part.note].filter(Boolean).join(' · ');
     return `<li class="part ${esc(part.state)}"><span class="part-no">#${Number(part.id)}</span><span class="part-text">${esc(part.text)}${about ? ` <span class="part-about">${esc(about)}</span>` : ''}</span>
         <span class="part-who">${esc(state)}</span>
         <span class="part-acts">${part.state === 'done' ? '' : `${projectButton('done', 'Done', 'Tick this part off', at)}${part.state === 'taken' ? projectButton('free', 'Free', `Take it from ${part.who}, for anyone`, at) : ''}${projectButton('edit', 'Edit', 'Change it, or give it to somebody', at)}`}${projectButton('drop', '✕', 'Take this part off the list', at)}</span></li>`;
