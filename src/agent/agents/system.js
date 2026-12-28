@@ -254,7 +254,7 @@ export class AgentSystem {
         if(!definition) throw new Error(`Unknown Brain tool '${call.name}'`);
         validateArguments(definition,a);
         if(definition.perform) return String(await definition.perform(this.agent,a,{source,step,interrupted})??'Done.');
-        if(['addGoal','completeGoal','removeGoal'].includes(call.name)) return this.brain.applyGoalCall(call);
+        if(['addGoal','completeGoal','removeGoal'].includes(call.name)) return this.brain.applyGoalCall(call,this.fromPerson(source)?source:null);
         if(call.name==='say') {
             if(typeof a.message!=='string') throw new Error('say requires message');
             // null: the bot is to be quiet, or this went to other bots, who had it already.

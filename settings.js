@@ -298,6 +298,10 @@ const settings = {
     // "initiative" ("low", "normal", "high") sets the pace. Never after a player's stop, until someone asks for something again.
     // Each is a request to the Brain's model. See docs/companions.md.
     "wishes": true,
+    // Own time (a companion's, with wishes on): after so many minutes of work a companion with goals of its own gets one turn at
+    // something it likes (its profile's "likes"), then goes back. Only by day, safe and fed, and never while a person waits for
+    // something it was asked. It is told of it as a job ends, with the request that comes then anyway. 0 is never.
+    "own_time_minutes": 40,
     // Quick actions (Brain mode): the Brain carries out a short order itself ("come here", "give me some bread", "go to bed"), as
     // one to four of the bot's own commands, instead of handing it to the Task. Such an order takes one request. false has the
     // Task do everything. See docs/companions.md.
