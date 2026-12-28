@@ -63,6 +63,38 @@ test('the count is what the team carries and what the chests they told of hold, 
     assert.equal(board.projects[0].parts[0].state, 'done', 'what is used afterwards takes nothing back');
 });
 
+test('what is there counts for one part alone, first for whoever carries it', () => {
+    const { board } = setup();
+    const stone = count => ({ what: `mine ${count} stone`, item: 'cobblestone', count });
+    board.add({ name: 'Tower', parts: [stone(100), stone(100), { what: 'build it' }] }, 'Ada');
+    board.claim(1, 'Ada'); board.claim(2, 'Ben');
+    const had = () => partsOf(board).slice(0, 2).map(part => part.had), states = () => partsOf(board).slice(0, 2).map(part => part.state);
+    const carry = (ada, ben, chest = 0) => { board.told('Ada', { bag: { cobblestone: ada }, chests: chest ? [{ key: 'chest', at: 1, items: { cobblestone: chest } }] : [] }); board.told('Ben', { bag: { cobblestone: ben } }); board.sweep(); };
+    carry(30, 60);
+    assert.deepEqual(had(), [30, 60]);
+    carry(120, 60);
+    assert.deepEqual([had(), states()], [[100, 80], ['done', 'taken']], 'what one has over helps the other');
+    carry(20, 60, 100);
+    assert.deepEqual(had()[1], 80, 'put in a chest, the finished part still has its own');
+    board.told('Ada', { bag: { cobblestone: 0 }, chests: [{ key: 'chest', at: 2, items: { cobblestone: 0 } }] });
+    board.sweep();
+    carry(0, 90);
+    assert.deepEqual(had()[1], 90, 'built with, it stands in nobody\'s way');
+    carry(0, 100);
+    assert.deepEqual(states(), ['done', 'done']);
+});
+
+test('two projects that need the same thing do not count it twice', () => {
+    const { board } = setup();
+    for (const [name, by] of [['House', 'Ada'], ['Boats', 'Ben']]) board.add({ name, parts: [{ what: `wood for ${name}`, item: 'oak_log', count: 10 }] }, by);
+    board.claim(1, 'Ada'); board.claim(2, 'Ada');
+    board.told('Ada', { bag: { oak_log: 12 } });
+    board.sweep();
+    assert.deepEqual([board.projects[0].closedAt !== null, board.find(2).part.had], [true, 2]);
+    board.sweep();
+    assert.equal(board.find(2).part.had, 2);
+});
+
 test('a bot can not call a counted part done while the count is short, unless it says where the items went', () => {
     const { board } = setup();
     board.add(beds, 'Ada');

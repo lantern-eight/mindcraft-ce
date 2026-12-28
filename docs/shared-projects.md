@@ -71,7 +71,7 @@ concerned is told. The section is there once two bots share a world, or a list h
 ## What Is Counted, and What It Knows
 
 An amount is what is in the bags of all the bots in the world, and in the chests they may use as one of them last saw
-them. A chest that two bots know counts once. What a player carries isn't counted, since no bot can see it.
+them. A chest that two bots know counts once, and two parts of 150 stone need 300 between them. What a player carries isn't counted, since no bot can see it.
 
 The list carries only what a bot knows or somebody said: words, an amount, a place somebody named. Where things lie is
 never on it, with [fair play](fair-play.md) on or off.
@@ -104,6 +104,6 @@ node tests/live/project_scenarios.js --edition=bedrock   # needs Docker, for its
 ## Where It Lives
 
 The MindServer holds the lists, since it does one thing at a time and so can settle who was first: `src/mindcraft/projects/`,
-with `board.js` (the list and its rules), `lists.js` (one for each world, kept and saved) and `people.js` (what a player's
+with `board.js` (the list and its rules), `counting.js` (how much there is for each part), `lists.js` (one for each world, kept and saved) and `people.js` (what a player's
 words mean). The bot's end is `src/agent/projects/`: `install.js` (the module), `lines.js` (what the Brain reads) and
 `tools.js` (`shareProject` and `projectPart`). The section of the page is `src/mindcraft/public/panels_projects.js`.

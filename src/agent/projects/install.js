@@ -140,7 +140,7 @@ function setup(ctx) {
             if (planned.has(goal.id) && planned.get(goal.id) !== steps) quietly('projects-do', { op: 'moved', part: goal.part });
             planned.set(goal.id, steps);
         }
-        const counted = new Set(open.flatMap(project => project.parts).filter(part => part.item && part.state !== 'done').map(part => part.item));
+        const counted = new Set(view.projects.flatMap(project => project.parts).filter(part => part.item && (part.state !== 'done' || part.kept)).map(part => part.item));
         const only = items => Object.fromEntries(Object.entries(items ?? {}).filter(([item]) => counted.has(item)));
         const dimension = String(bot.game?.dimension ?? '');
         const chests = counted.size ? (ctx.ask(OWN_CHESTS)?.list() ?? []).filter(chest => chest.items && Number.isFinite(chest.at)).map(({ x, y, z, at, items }) => ({ key: `${dimension}:${x},${y},${z}`, at, items: only(items) })) : [];
