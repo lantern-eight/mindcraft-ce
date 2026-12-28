@@ -10,6 +10,7 @@ import { startTickPhase } from '../src/utils/tick.js';
 import { installReflexes } from './helpers/tick_reflexes.js';
 import { WORLD_QUERIES } from '../src/agent/library/world_queries.js';
 import { answer } from './helpers/slots.js';
+import { hitDistance } from '../src/agent/library/hit_reach.js';
 
 function reflexBot(offHand = null) {
     const me = { id: 0, name: 'player', type: 'player', position: new Vec3(0, 64, 0), yaw: 0, pitch: 0, onGround: true, velocity: new Vec3(0, 0, 0) };
@@ -89,7 +90,7 @@ test('a fireball out of sight for a tick is still batted back once it is seen', 
     hidden.add(41);
     ticks(bot, 1);
     hidden.delete(41);
-    ticks(bot, 10);
+    ticks(bot, 15); // to within a player's reach
     assert.ok(bot.hits.includes('fireball'), 'batted back');
 });
 
@@ -99,4 +100,35 @@ test('with a shield and nothing in the air, the entity list is not asked for on 
     ticks(bot, 20);
     // the shield looks for a mob taking aim five times a second, and the phantom reflex twice
     assert.ok(provider.calls <= 7, `asked ${provider.calls} times in 20 ticks`);
+});
+
+// A ghast's fireball as the game flies one, for a bot at the origin: it gains 0.1 a tick and keeps 0.95 of its speed,
+// and the server says where it is every ten ticks. `each` is told, tick by tick, where it really is.
+function flyFireball(bot, each = () => {}) {
+    const ghast = { id: 40, name: 'ghast', type: 'hostile', height: 4, position: new Vec3(24, 63, 0) };
+    const ball = { id: 41, name: 'fireball', type: 'projectile', width: 1, height: 1, position: new Vec3(20, 65.5, 0), velocity: new Vec3(0, 0, 0) };
+    bot.entities[40] = ghast;
+    bot.entities[41] = ball;
+    bot.emit('entitySpawn', ball);
+    const way = new Vec3(0, 64.4, 0).minus(ball.position).normalize();
+    let where = ball.position.clone(), speed = 0.1;
+    for (let tick = 1; tick <= 60; tick++) {
+        speed = (speed + 0.1) * 0.95;
+        where = where.plus(way.scaled(speed));
+        if (where.x < 0.8) return; // it blows up at the bot
+        if (tick % 10 === 0) ball.position = where.clone();
+        each(where);
+        ticks(bot, 1);
+    }
+}
+
+test('a fireball is swung at once it is within a player\'s reach, and not before', () => {
+    const bot = reflexBot();
+    sightProvider(bot, new Set());
+    let where = null;
+    const from = [];
+    bot.attack = entity => from.push(hitDistance(new Vec3(0, 65.62, 0), entity, where));
+    flyFireball(bot, now => { where = now; });
+    assert.ok(from.length >= 2, `swings: ${from.length}`);
+    assert.ok(from.every(distance => distance <= 3.2), `each from within reach: ${from.map(d => d.toFixed(1))}`);
 });

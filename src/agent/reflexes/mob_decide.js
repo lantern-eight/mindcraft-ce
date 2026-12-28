@@ -43,6 +43,10 @@
 // A mob with no order goes by the rules above. A mob the bot leaves alone, being someone's (`spared`: named,
 // tamed, on a lead), comes with an order to flee marked `spared`, whatever was ordered for its kind.
 //
+// A mob that is after someone else in view (`after`, from a bot that stands up for the people around it) is the fight's as
+// well, by the same rule 6, as far as HELP_WITHIN. Counted with it are the mobs round that one
+// and round whoever it is after, since the bot runs in among them. The mob reflex goes by what comes for the bot alone.
+//
 // Seen means in view now. Under fair play that is what the bot sees; without it, every mob the server
 // tracks. Neither ever reads a mob out of view: a stand-in where one was last seen counts only as a place
 // to keep away from.
@@ -57,6 +61,7 @@ export const RETREAT_TO = 16;
 export const HITS_WITHIN_MS = 4000; // rule 7: two hits this close together
 const SEEN_WITHIN = 16;
 const CLOSE = 5;                    // a melee mob this close counts as coming, target or not
+const HELP_WITHIN = 14;             // how far off it goes for one that is after someone else: the fight's leash, and a reach
 
 // Mobs that fight from afar. A witch throws potions with no tell to see, so it counts as ranged but is
 // never seen aiming. An evoker is `evocation_illager` on Bedrock.
@@ -154,6 +159,10 @@ function comesFor(mob) {
     return (mob.aggressive || mob.distance <= CLOSE) && mob.distance <= CROWD_WITHIN;
 }
 
+// Whether a mob is one to take on for someone else's sake.
+const threatensOther = mob => Boolean(mob.after) && mob.distance <= HELP_WITHIN;
+const apart = (a, b) => Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y, a.position.z - b.position.z);
+
 /**
  * @param {object[]} mobs - hostile mobs, nearest first: {id, name, position, distance, seenNow, aiming,
  *     aggressive}. Stand-ins (seenNow false) are places to keep away from, never a reason to act.
@@ -249,7 +258,8 @@ function hitPoints(hits, self) {
  * trials (unarmed, unarmored) won one mob of most kinds and lost two zombies, so the scope is one mob,
  * half health or more, and food to sprint on. The mob reflex retreats from what is left out. A standing
  * order to fight widens it: any mob so ordered that comes for the bot, nearest first, while the bot is at
- * the order's minimum health or more; ranged ones too, within their range.
+ * the order's minimum health or more; ranged ones too, within their range. With none of these, a mob that is after
+ * someone else in view (`after`), by the bot's own judgment of it and of the mobs round the two.
  * @param {object[]} mobs - as for decideMobThreat
  * @param {object} self - {health, food, gameMode}
  * @param {object} [extra]
@@ -277,24 +287,46 @@ export function chooseFight(mobs, self, { reachable = () => true, ownerOf = () =
     // The bot's own judgment: as many as its gear takes on (fightScope), with the bot fit for it. Mobs it was
     // told to ignore aren't there.
     if (self.health < FIGHT_HEALTH || (self.food ?? 20) <= FIGHT_FOOD) return null;
-    const scope = fightScope(self);
     const there = mobs.filter(mob => mob.seenNow && stanceOf(mob) !== 'ignore');
-    const melee = there.filter(mob => isMelee(mob) && mob.aggressive && mob.distance <= CROWD_WITHIN);
+    const near = mob => mob.distance <= CROWD_WITHIN;
+    const mine = ownFight(there, self, { free, takes: mob => stanceOf(mob) === null, comes: comesFor, around: there.filter(near) });
+    if (mine) return reachable(mine) ? mine : null;
+    const theirs = there.filter(threatensOther);
+    if (!theirs.length) return null;
+    const where = [...theirs, ...theirs.map(one => one.after)];
+    // One it is told to fight is left to its judgment here: the order is about what comes for the bot. One that has only
+    // just gone out of view is still there with the rest, which a bot on its way into them does well to remember.
+    const other = ownFight(there, self, { free, takes: mob => stanceOf(mob) !== 'flee', comes: mob => comesFor(mob) || threatensOther(mob),
+        around: mobs.filter(mob => stanceOf(mob) !== 'ignore' && (near(mob) || where.some(one => apart(one, mob) <= CROWD_WITHIN))) });
+    return other && reachable(other) ? other : null;
+}
+
+/**
+ * The nearest mob to fight by the bot's own judgment, or null when there is none or they are more than its gear takes on.
+ * @param {object[]} there - the mobs in view that are to be reckoned with
+ * @param {object} self
+ * @param {object} by
+ * @param {(mob: object) => boolean} by.free - whether the fight may take a mob on: no other reflex has it, not given up on
+ * @param {(mob: object) => boolean} by.takes - whether the orders leave a mob to it
+ * @param {(mob: object) => boolean} by.comes - whether a mob has come for someone the bot fights for
+ * @param {object[]} by.around - the mobs where the fight would be
+ */
+function ownFight(there, self, { free, takes, comes, around }) {
+    const scope = fightScope(self);
+    const melee = there.filter(mob => isMelee(mob) && (mob.aggressive || mob.after) && comes(mob));
     // Beside an archer, one right by the bot counts though it hasn't picked a target yet, as it does in
     // decideMobThreat: cover and the fight must agree on whether a frostbite throwing is alone.
-    const about = there.filter(mob => isMelee(mob) && comesFor(mob)).length;
+    const about = there.filter(mob => isMelee(mob) && comes(mob)).length;
     // Archers count where the gear takes any on; where it takes none, a lone frostbite throwing still does.
-    const aimed = there.filter(mob => isArcher(mob) && comesFor(mob));
+    const aimed = there.filter(mob => isArcher(mob) && comes(mob));
     const archers = scope.archers > 0 || (aimed.length > 0 && archersInScope(aimed, about, scope)) ? aimed : [];
     if (melee.length + archers.length === 0) return null;
     if (!archersInScope(archers, about, scope)) return null;
     // Others close by that haven't picked a target yet soon will: they count too.
-    if (there.filter(mob => isMelee(mob) && mob.distance <= CROWD_WITHIN).length > scope.melee) return null;
+    if (around.filter(isMelee).length > scope.melee) return null;
     if ([...melee, ...archers].some(mob => TOO_STRONG.has(mob.name))) return null;
     // The nearest of them it is free to take on (no order of its own: flee, or a fight it isn't free for).
-    const mob = [...melee, ...archers].filter(other => stanceOf(other) === null && free(other)).sort((a, b) => a.distance - b.distance)[0];
-    if (!mob) return null;
-    return reachable(mob) ? mob : null;
+    return [...melee, ...archers].filter(mob => takes(mob) && free(mob)).sort((a, b) => a.distance - b.distance)[0] ?? null;
 }
 
 /**
@@ -372,15 +404,15 @@ export function armForPhantoms(mobs, self) {
 /**
  * Whether a mob may be fought once a fight is under way, as the fight turns from one mob to the next (it
  * fights in place, hitting whichever is in reach). The same mobs chooseFight would take on: one that has
- * come for the bot and is in view, and that an order tells it to fight, or that it would fight on its own
- * (a melee mob, not one too strong). Never one it was told to leave alone or back away from, one it gave
+ * come for the bot, or is after someone else near enough, and is in view, and that an order tells it to fight, or that it
+ * would fight on its own (a melee mob, not one too strong). Never one it was told to leave alone or back away from, one it gave
  * up on, or one another reflex has taken. An archer only when the gear's scope takes archers on (a frostbite
  * throwing, whenever the bot is fit to fight).
  * @param {object} mob - as for decideMobThreat
  * @param {object} [extra] - ownerOf, givenUp and orderOf, as for chooseFight, and the gear's `scope` (fightScope)
  */
 export function joinsFight(mob, { ownerOf = () => null, givenUp = () => false, orderOf = noOrders, scope = { melee: 1, archers: 0 } } = {}) {
-    if (!mob.seenNow || mob.name === 'creeper' || !comesFor(mob) || givenUp(mob.id)) return false;
+    if (!mob.seenNow || mob.name === 'creeper' || !(comesFor(mob) || threatensOther(mob)) || givenUp(mob.id)) return false;
     const owner = ownerOf(`id:${mob.id}`);
     if (owner && owner !== 'self_defense') return false;
     const stance = orderOf(mob)?.stance ?? null;

@@ -26,7 +26,7 @@ Whoever makes a perception gives it the rules to see under (`rules.js`, `sightRu
 | `fov_degrees` | `70`: a 16:9 screen 70° tall, about 102° across | `30` to `110`, or `360` for all around |
 | `sight_distance` | `"server"`: whatever is loaded | a number of blocks |
 | `entity_distance` | `64` | blocks |
-| `hearing_radius` | `16` | blocks |
+| `hearing_radius` | `16`; the shots of a ghast and a dragon carry ten times that, a blaze's and a wither's twice | blocks |
 
 `sightRules()` gives the strict ones; `sightRules({ fov_degrees: 360 })` changes one by name. A rule that
 doesn't exist, or a value it can't take, is an error when the rules are made.

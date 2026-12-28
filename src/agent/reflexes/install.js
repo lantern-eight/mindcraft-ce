@@ -76,6 +76,7 @@ export const threatReflexes = defineModule({
     settings: ['threat_reflexes', 'threat_rules'],
     // The reflexes listen to what fair play has the bot hear.
     follows: ['fair_play'],
+    shares: ['mob_decide.js'], // what is known of each kind of mob, and what to do about them: it keeps nothing
     setup,
 });
 

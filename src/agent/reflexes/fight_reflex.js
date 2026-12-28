@@ -20,6 +20,8 @@
 //   - How it fights is melee.js's: swings timed to the weapon, turning to whichever mob is in reach, stepping
 //     back between swings when crowded, a carried shield put in the off-hand and held up while an archer draws. Once started, it goes on to the next mob that has come for it (and
 //     that it would take on: joinsFight in mob_decide.js) without stopping in between, claiming each.
+//   - A mob that is after someone else in view is taken on as well, by a bot that stands up for the people around it (the
+//     `defend_friends` setting), by the same rules and a little farther off.
 //   - With a bow and arrows and no melee fight to take, it shoots (shotTargets in mob_decide.js): an archer that
 //     has come for the bot, or a ghast, a blaze or a phantom, that an arrow reaches from where the bot stands.
 //     How it shoots is Mindcraft-CE's (skills.js): the archers in sight from where it stands (`fightArchers`),
@@ -102,7 +104,7 @@ export function createFightReflex({ claims, orders = null, shield = null, now = 
         claims.claim(`id:${pick.id}`, MODE_NAME, CLAIM_MS); // long enough not to take turns, not the whole fight
         const interrupted = agent.actions.currentActionLabel;
         const where = describeDirection(self.position, pick.position).text;
-        const line = `Fighting the ${pick.name.replace(/_/g, ' ')} (${where})${pick.ordered ? ', as I was told to' : ''}.`;
+        const line = `Fighting the ${pick.name.replace(/_/g, ' ')} (${where})${pick.after ? `, which is after ${pick.after.name}` : pick.ordered ? ', as I was told to' : ''}.`;
         say(agent, line);
         bot.emit?.('threat_reflex', { event: 'decided', at: performance.now(), stance: 'fight', key: `id:${pick.id}`, mode: MODE_NAME });
         let result, ended = null, last = pick.id, blocks = 0;

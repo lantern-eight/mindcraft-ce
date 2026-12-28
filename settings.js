@@ -271,6 +271,10 @@ const settings = {
     // drowning, nights and the like), it is on again once that job is done, once the bot dies, or after 5 minutes. What a player
     // switches stays as they set it. false leaves a mode off until someone turns it on. See docs/threat-reflexes.md.
     "safety_back": true,
+    // Standing up for the people around. A companion or a helper (agent_mode) that sees a mob go for a player takes it on, up to
+    // 14 blocks off, by the rules it has for its own fights: what its gear and its health allow, the standing orders, and whom
+    // good neighbor leaves alone. Needs threat_reflexes. false: it fights only what has come for itself. See docs/companions.md.
+    "defend_friends": true,
     // What kind of bot this is. "companion": a player with a life of its own, who talks in its own voice, gets to know people,
     // keeps a diary and has ideas of its own when idle. "helper": does what it is asked, at once and in few words, and starts nothing
     // by itself. false: neither, as in Mindcraft-CE. A profile's "agent_mode" wins, so one bot can be a helper among companions.

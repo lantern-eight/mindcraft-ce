@@ -693,6 +693,16 @@ test('a mob is heard from what a Bedrock server sends: its sounds, and its hurt 
     assert.deepEqual(['level_sound_event', 'entity_event'].map(p => bot._client.listenerCount(p)), [0, 0]);
 });
 
+test('a ghast that takes aim and shoots is heard on Bedrock under Java\'s names', () => {
+    const bot = listeningBot();
+    const heard = [];
+    bedrockEdition.onSound(bot, name => heard.push(name));
+    const position = { x: 12.5, y: -50, z: 0.5 };
+    for (const sound_id of ['warn', 'shoot']) bot._client.emit('level_sound_event', { sound_id, position, entity_type: 'minecraft:ghast' });
+    assert.deepEqual(heard, ['entity.ghast.warn', 'entity.ghast.shoot']);
+    assert.deepEqual(heard.map(soundSubject), ['ghast (shooting)', 'ghast (shooting)']);
+});
+
 test('a lightning strike on Bedrock is heard as lightning, not as an explosion', () => {
     const bot = listeningBot();
     const heard = [];

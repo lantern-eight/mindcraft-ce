@@ -14,6 +14,9 @@
 // seam and of perception by whoever builds it (install.js), so it knows of a mob only what the bot sees.
 // It decides nothing else: where it is enforced is enforce.js.
 
+// Who lives among people and does the bot no harm unless it is hurt.
+const VILLAGE_FOLK = new Set(['villager', 'wandering_trader', 'iron_golem', 'snow_golem', 'copper_golem', 'allay']);
+
 /**
  * @param {object} options
  * @param {{players: boolean, animals: boolean}} options.rules - which halves of the rule are on
@@ -23,12 +26,15 @@
  * @param {(entity: object) => string|null} options.nameTagOf - what the mob's name tag says, or null without one
  * @param {(entity: object) => boolean} options.onLead
  * @param {(entity: object) => boolean} options.penned - is the mob fenced in (pens.js)
+ * @param {(entity: object) => boolean} [options.isCalm] - does this mob leave a player alone until it is hurt, and
+ *   is it not after the bot now (an enderman, a wild wolf)
  * @param {object|null} [options.leave] - the players' leave to hunt (hunt_leave.js), or none
  * @returns {{refusal: (entity: object) => ({why: string, who: string, text: string, hint: string}|null),
- *   struck: (entity: object) => void}} `refusal`: why the bot may not attack this one, or null when it may.
- *   `struck`: the bot hit it, which uses up a player's leave when that is what let it
+ *   struck: (entity: object) => void, bystander: (entity: object) => boolean}} `refusal`: why the bot may not attack
+ *   this one, or null when it may. `struck`: the bot hit it, which uses up a player's leave when that is what let it.
+ *   `bystander`: whether a blow meant for another mob must not reach this one
  */
-export function createMobRule({ rules, isHostile, isBaby, isTamed, nameTagOf, onLead, penned, leave = null }) {
+export function createMobRule({ rules, isHostile, isBaby, isTamed, nameTagOf, onLead, penned, isCalm = () => false, leave = null }) {
     const whoIs = entity => {
         const p = entity.position;
         const kind = String(entity.name ?? 'mob').replace(/_/g, ' ');
@@ -71,5 +77,8 @@ export function createMobRule({ rules, isHostile, isBaby, isTamed, nameTagOf, on
             const verdict = judge(entity);
             if (!verdict.reason && verdict.byLeave) leave.took(entity.name, entity.id);
         },
+        // Wider than whom it may not attack: a villager, a golem or a calm wolf the bot may be told to fight, but it
+        // is no part of the fight it happens to stand beside.
+        bystander: entity => Boolean(judge(entity).reason) || (rules.animals && Boolean(entity) && (VILLAGE_FOLK.has(entity.name) || isCalm(entity))),
     };
 }

@@ -35,7 +35,7 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  *   `dropIn(bot, x, y, z)`;
  *   `block(name, states)`;
  *   `keepLoaded`, `letGo`, `netherRoom`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`, `noRandomTicks`,
- *   `summonStill`, `summonArcher`, `summonFrostbite`, `wear`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
+ *   `summonStill`, `summonArcher`, `summonFrostbite`, `summonGhast`, `wear`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
  *   `summonVillager`, `summonGrown`, `summonOwned`, `door`, `bed`, `sign`, `doubleChest`, `summon`, `summonTogether`, `litCreeper`,
  *   `hitBy`, `hurt`, `healing`, `onBlast`, `onShieldBlock`;
  *   `putInSlot`, `contents` and `writeSign`, for what a container holds and what a sign says;
@@ -251,6 +251,10 @@ async function javaStage(port) {
             if (leashedTo) marks.push(`leash:[I;${leashedTo.join(',')}]`);
             await cmd(`summon ${kind} ${x} ${y} ${z} {${marks.join(',')}}`);
             return true;
+        },
+        /** Summons a ghast that shoots at a player it sees, and stays where it is put. */
+        async summonGhast(x, y, z) {
+            await cmd(`summon ghast ${x} ${y} ${z} {PersistenceRequired:1b,attributes:[{id:"minecraft:flying_speed",base:0.0},{id:"minecraft:movement_speed",base:0.0}]}`);
         },
         /** Sets a wooden door in a cell and the one over it, shut, across the way east and west. */
         async door(x, y, z) {
@@ -503,6 +507,10 @@ async function bedrockStage() {
             }
             await cmd(`effect @e[type=${kind}] slowness 30000 255 true`);
             return true;
+        },
+        async summonGhast(x, y, z) {
+            await cmd(`summon ghast ${x} ${y} ${z}`);
+            await cmd('effect @e[type=ghast] slowness 30000 255 true');
         },
         // A Bedrock server sets both halves of a door, and of a bed, from the one block named.
         async door(x, y, z) { await cmd(`setblock ${x} ${y} ${z} wooden_door`); },

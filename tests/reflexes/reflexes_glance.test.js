@@ -66,6 +66,16 @@ test('looked once, remembered: the same sound from the same way is let be, until
     assert.equal(looks.length, 6, 'and every note is dropped');
 });
 
+test('a look that showed what made the sound is no reason not to look again', () => {
+    const { agent, glance, looks } = scene();
+    glance.hear(agent, heard('skeleton (shooting)', 'west', 'near'));
+    glance.hear(agent, heard('skeleton (shooting)', 'west', 'near'));
+    assert.equal(looks.length, 1, 'nothing seen there: once');
+    glance.hear(agent, heard('skeleton (shooting)', 'west', 'near', true));
+    glance.hear(agent, heard('skeleton (shooting)', 'west', 'near'));
+    assert.equal(looks.length, 2, 'it was seen there, and shoots again from out of view');
+});
+
 test('a sound waits for a dig to finish and for a walk to stop; a hit doesn\'t wait for the dig', () => {
     const { bot, agent, glance, looks, advance } = scene();
     bot.targetDigBlock = { name: 'stone' };

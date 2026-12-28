@@ -196,6 +196,24 @@ test('a mob the bot keeps reaching is no fight "not getting closer", though it g
     assert.ok(did.filter(d => d.startsWith('swing')).length >= 3, 'it kept swinging');
 });
 
+test('a blow struck a moment after it is asked for recharges from when it lands, and one not struck is asked for again', async () => {
+    const { bot } = fighter();
+    const zombie = { id: 3, name: 'zombie', position: new Vec3(2.5, 64, 0.5), width: 0.6, height: 1.95 };
+    const askedAt = [], struckAt = [];
+    // The first comes to nothing; the rest are struck 150 ms late, as from a hop.
+    bot.attack = async () => {
+        askedAt.push(Date.now());
+        if (askedAt.length === 1) return false;
+        await new Promise(resolve => setTimeout(resolve, 150));
+        struckAt.push(Date.now());
+        return true;
+    };
+    const outcome = await fightMelee(bot, { first: 3, see: () => zombie, stop: () => struckAt.length >= 2 });
+    assert.equal(outcome.swings, 2, 'the one not struck is no swing');
+    assert.ok(askedAt[1] - askedAt[0] < 400, 'it is asked for again at once');
+    assert.ok(askedAt[2] - struckAt[0] >= 625, `a stone sword recharges for 625 ms: ${askedAt[2] - struckAt[0]}`);
+});
+
 test('a mob that becomes one the bot leaves alone mid-fight is let go, not swung at again', async t => {
   const { bot, did } = fighter();
   const zombie = { id: 3, name: 'zombie', position: new Vec3(2.0, 64, 0.5), width: 0.6, height: 1.95 };

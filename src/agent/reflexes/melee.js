@@ -303,12 +303,16 @@ export async function fightMelee(bot, { first, see, foes = () => [], onTarget = 
                     // Swing first, then stop: a hit landed while sprinting knocks the mob back farther. Never
                     // with the shield up: a player lets go of it to swing.
                     shield?.lower();
-                    bot.attack(target);
-                    lastSwingAt = now();
-                    swings++;
-                    swingsSinceLanded++;
-                    sinceSwing.push({ id: target.id, at: now(), landed: false });
-                    if (sinceSwing.length > 8) sinceSwing.shift();
+                    // A blow struck from a hop, to spare someone beside the mob (good-neighbor rules), comes a moment
+                    // later than it was asked for: the weapon recharges from there. False: it was not struck.
+                    const blow = bot.attack(target);
+                    if ((typeof blow?.then === 'function' ? await blow : blow) !== false) {
+                        lastSwingAt = now();
+                        swings++;
+                        swingsSinceLanded++;
+                        sinceSwing.push({ id: target.id, at: now(), landed: false });
+                        if (sinceSwing.length > 8) sinceSwing.shift();
+                    }
                     halt();
                 } else {
                     // Waiting on the weapon. Back off a little if that keeps the mobs from all reaching it at once.

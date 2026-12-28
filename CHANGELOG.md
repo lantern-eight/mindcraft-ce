@@ -173,6 +173,23 @@ Most of this comes from watching bots play for hours, alone and with people. Bui
   reasoning: the bot then asks without, and says so once in its log ([docs/models.md](docs/models.md#openai)).
 - **A bot on `claude-code` can't say your account's e-mail address in chat.** Claude Code tells the model the address, and
   only a note asked it to keep that to itself. An address that nobody in the conversation gave is now taken out of its answers.
+### Added
+
+- **A companion or a helper stands up for you.** It fought only what came for itself, and watched a zombie kill the player
+  beside it. Now it takes on a mob it sees go for a player, up to 14 blocks off, when its gear and its health are up to it.
+  `defend_friends: false` turns this off ([docs/companions.md](docs/companions.md#standing-up-for-people)).
+
+### Fixed
+
+- **A sword no longer hurts whoever stands beside the mob.** On Java a full blow from the ground also hurts everyone next to
+  its target. With a pet, a villager, a golem or a player there, the bot now strikes from
+  a small hop, which hurts the mob alone ([docs/good-neighbor.md](docs/good-neighbor.md#beside-what-it-fights)).
+- **A ghast's fireball is swung at once it is in reach.** The bot swung from 8.5 blocks off, on every tick, long before a player could hit it.
+- **Under fair play the bot bats fireballs back.** The rule of reach went by where the server had last put the ball, up to half
+  a second behind, and dropped most swings without a word.
+- **The bot hears a ghast, a blaze, a wither and a dragon shoot on Java,** and hears a ghast from as far off as a player does, so
+  it turns to one that takes aim behind it. It missed every ball that came from where it wasn't looking. It also no longer
+  runs from the blast of a ghast's ball as from a creeper's, with its back to the next one.
 
 ## [3.11.0] - 2026-12-26
 
