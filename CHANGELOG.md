@@ -9,6 +9,21 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **Several bots split a job instead of each doing all of it.** What a player asks of them goes on one shared list, in
+  parts, and each part has one bot on it. Every bot in the world sees the list, so they needn't talk about who does what.
+  Amounts are counted for them, over their bags and chests, and the part of a bot that dies, leaves or gets nowhere goes
+  to another. You can take a part too: say "I'll get the wood", and later "I'm done". The MindServer page shows the
+  list and changes it. A bot on its own notices nothing. `shared_projects: false` turns it off
+  ([docs/shared-projects.md](docs/shared-projects.md)).
+- **A bot can have things it likes doing.** `likes` in its profile (`["mining", "scouting"]`) decides which part of a shared
+  project it takes when it can choose, and what it thinks of in its free time
+  ([docs/companions.md](docs/companions.md#what-it-likes)).
+- **A companion with a long goal takes a break now and then.** After 40 minutes of work, by day, well fed and with nobody
+  waiting for it, it gets one turn at something it likes and then goes back. `own_time_minutes` sets how often, and `0`
+  turns it off ([docs/companions.md](docs/companions.md#time-of-its-own)).
+
 ## [3.12.0] - 2026-12-28
 
 Bots that find you, keep what they mine, and stay alive where they used to die. A bot finds and follows a player who is out of

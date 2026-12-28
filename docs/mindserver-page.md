@@ -38,6 +38,12 @@ back to all of them.
 
 The page has a link of its own (`http://localhost:8080/#bot=Andy`), to keep, or to open one bot in each of two windows.
 
+## Projects
+
+Over the cards is what the bots of a world do together: each project, its parts, who has each part and how much of it is
+there. You can add, change, assign, free and close parts. It shows once two bots share a world. See
+[Shared projects](shared-projects.md).
+
 ## Goals
 
 Every goal the bot has, the most important first: how it stands, and with a target, how much of it is in the bot's

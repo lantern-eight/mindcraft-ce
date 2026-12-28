@@ -1,0 +1,108 @@
+# Shared Projects
+
+Several bots asked for one house used to start several houses, or one job three times. With a shared project list they
+split it: "white beds for all of us" becomes gather wool, get planks and find a village, and each part has one bot or
+player on it at a time.
+
+```js
+"shared_projects": true,   // in settings.js or a profile
+```
+
+It is on by default and works in [Brain mode](agent-system.md#brain-task-and-rp), on both editions, with fair play on or
+off. A bot that is alone in its world is told nothing of it and pays nothing for it.
+
+## How It Goes
+
+1. **Somebody asks.** "Ada and Ben, build us a house." Whichever Brain is first writes it down in parts. The other, a moment
+   later, is told that it is on the list and gets that one: one request is one project, whoever hears it.
+2. **Each takes a part.** The list gives a part to the first who asks for it and refuses the next. A part a bot has is
+   one of its [goals](brain.md#goals), with its steps and notes, so a restart or a night in between doesn't end it.
+3. **What can be counted is.** A part with an item and an amount ("9 white wool") fills up by itself and is ticked off when
+   it is reached. The rest the bots tick off.
+4. **A free bot is offered what is open,** one bot at a time, and the one that [likes](companions.md#what-it-likes) that
+   kind of thing first.
+5. **When all is done,** one bot tells whoever asked, once.
+
+Every request to a bot's Brain shows it the list in a few lines: its own part, what is open, who has the rest, and what
+changed since it last looked.
+
+```
+Shared project list. Every bot reads it by itself, so say nothing in chat that is on it:
+- "White beds", asked for by Sam: one for each of us
+  - yours: #1 gather wool, 6 of 9 white wool
+  - open: #3 find a village (you would like this one)
+  - Ben has #2 get planks, 4 of 9 oak planks
+New: Ben took #2 get planks.
+```
+
+A change on the list is no request to a model of its own. A bot is asked something only when it concerns that bot: it was
+given a part, lost one, or has nothing to do while one is open.
+
+## When a Part Comes Open Again
+
+| What happened | Its part is open again |
+| :--- | :--- |
+| The bot gave it back, or is stuck | At once. A bot that was stuck isn't offered it again before the others |
+| The bot left the game | After 3 minutes |
+| The bot died | After 3 minutes, unless it is at work again by then |
+| Its part got nowhere | After 20 minutes with nothing counted, no step of its plan done and no job for it finished |
+
+The others see it once, with the next request each makes anyway.
+
+## People
+
+A player can have a part like any bot:
+
+- **"I'll get the wood"** gives you that part, and the bots leave it alone.
+- **"I'm done"** closes it. **"You do it"** gives it back.
+
+Plain English like this is understood without a model, before a bot can reach for the same part. Anything else you say about it
+is for the bots, which can do the same for you. "Leave the roof to Sam" works too.
+
+A player's part never runs out. After 20 quiet minutes one bot asks you once how it goes, and leaves it at that.
+
+## On the MindServer Page
+
+**Projects**, over the bots' cards, shows the list of each world: every part, who has it and how much is there. You can
+add a project or a part, change its words, amount or place, give it to somebody, free it, close it, or drop it. The bot
+concerned is told. The section is there once two bots share a world, or a list has something on it.
+
+## What Is Counted, and What It Knows
+
+An amount is what is in the bags of all the bots in the world, and in the chests they may use as one of them last saw
+them. A chest that two bots know counts once. What a player carries isn't counted, since no bot can see it.
+
+The list carries only what a bot knows or somebody said: words, an amount, a place somebody named. Where things lie is
+never on it, with [fair play](fair-play.md) on or off.
+
+> [!NOTE]
+> A part that needs items which are used up on the way, or handed to you, can fall short of its amount. The bot then ticks
+> it off itself, and says where they went.
+
+## Which Bots Share One
+
+- **One list for each world on a server.** The bots of one MindServer share it. They can run in one Mindcraft or join from
+  elsewhere, as long as it is the same MindServer.
+- **Bots started apart, each with a MindServer of its own,** have a list each, and don't see one another's. They talk in
+  chat as before.
+- **It is saved** in `bots/projects.lists/` and comes back when a bot joins with `load_memory` on. Without it, and with no
+  other bot there, the list starts empty.
+- **At most** 12 open projects, with 16 parts each.
+
+## Testing
+
+`tests/projects/*.test.js` need no server. `tests/live/project_scenarios.js` has three bots and a player on a real server, on
+recorded replies: one request makes one project, no part has two owners, logs are counted over bags and a chest, the
+player's part is left alone, and a third bot takes over from one that died and one that left.
+
+```bash
+node tests/live/project_scenarios.js                     # needs MC_TEST_JAVA and MC_TEST_SERVER_JAR
+node tests/live/project_scenarios.js --edition=bedrock   # needs Docker, for its server (docs/bedrock.md)
+```
+
+## Where It Lives
+
+The MindServer holds the lists, since it does one thing at a time and so can settle who was first: `src/mindcraft/projects/`,
+with `board.js` (the list and its rules), `lists.js` (one for each world, kept and saved) and `people.js` (what a player's
+words mean). The bot's end is `src/agent/projects/`: `install.js` (the module), `lines.js` (what the Brain reads) and
+`tools.js` (`shareProject` and `projectPart`). The section of the page is `src/mindcraft/public/panels_projects.js`.

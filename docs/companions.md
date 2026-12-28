@@ -30,6 +30,21 @@ Three optional keys of a profile give the bot a character:
 
 `chattiness` is `quiet`, `normal` or `chatty`. A helper is quiet unless its profile says otherwise. The models that speak for the bot are told all of this: the Brain, the RP voice and a single agent. The Task, which only acts, is not. What the bot reports stays exact whatever its character.
 
+### What it likes
+
+`likes` is a short list of what the bot enjoys doing:
+
+```json
+"likes": ["mining", "scouting"]
+```
+
+The kinds it knows are `scouting`, `animals`, `mining`, `building`, `cooking`, `farming`, `fishing`, `woodcutting`, `fighting`, `trading` and `crafting`. Words of your own work too, when they are in what is to be done ("bees"). It decides two things:
+
+- **Which part of a [shared project](shared-projects.md) it takes** when several are open.
+- **Which ideas it gets** for [its free time](#what-it-does-with-free-time) and [its own time](#time-of-its-own).
+
+Without `likes` nothing is preferred, and only the personality shows in what it picks.
+
 ## Whom it listens to
 
 In open chat the bot works out whom each line is for, without asking a model (`addressing`, on by default):
@@ -91,6 +106,7 @@ A companion in [Brain mode](agent-system.md#brain-task-and-rp) finds something t
 - **Its diary:** an idea it had, or a job it could not finish.
 - **Its world:** a place it was told of and has never seen, a home it hasn't got, ground it doesn't know.
 - **Other bots** near it, to talk with.
+- **What it likes,** when its profile has [`likes`](#what-it-likes).
 
 It picks one, makes it a goal, says something, or lets the moment pass. What it needs comes first: food, a bed, nightfall and a full bag are [told to it anyway](brain.md). What it does is its own idea, so it leaves alone what [isn't its own to touch](good-neighbor.md) unless you ask.
 
@@ -106,3 +122,12 @@ A profile's `initiative` sets the pace:
 
 > [!IMPORTANT]
 > Each wish is a request to the Brain's model, and a job it starts takes more. Set a [`usage_budget`](agent-system.md#optional-decisions-and-usage), or `wishes: false`, if you leave a bot alone on a paid model.
+
+## Time of its own
+
+A bot with a big goal would work at it for days on end. After 40 minutes of work, a companion in Brain mode gets one turn at something it likes, about ten minutes and near where it is, and then goes back to its goals. It happens only when all of this holds:
+
+- **Nobody waits for it.** No player who asked for one of its goals is in the game, the last job wasn't a player's, and nobody has spoken to it for ten minutes.
+- **All is well.** It is day, the bot is healthy and fed, and no monster is near.
+
+It is told as a job ends, in the request that is made then anyway. `own_time_minutes` sets how much work comes first, and `0` turns it off. A helper has none.
