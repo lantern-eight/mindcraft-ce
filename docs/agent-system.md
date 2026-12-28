@@ -56,7 +56,9 @@ mining progress without waiting for another model response. Both cadence
 settings apply **only** to `periodic`. `none` suppresses routine tool chatter.
 Answers, questions, important blockers and completion remain visible. Recoverable
 failures do not announce every retry; repeated failures are explained once in
-plain language. Internal action output stays in logs/history. Periodic narration
+plain language, to a person who asked a bot without a Brain. With one, the Brain reads
+what failed and says what the player should hear. Another bot is never told, nor is the
+chat when nobody asked. Internal action output stays in logs/history. Periodic narration
 prefers useful accompanying model text and otherwise describes the action in
 ordinary language, without tool names, mode names, coordinates or pathfinding logs.
 Cancellation removes timers and pending narration. RP/decision filters cannot
@@ -133,7 +135,9 @@ A change is something new in the bag, a block broken, or ground the bot had not 
 a step or two is no change: only ground gained by a walk or a dig, something new in the bag, or another action done
 in between starts its count again. So a walk that gets a little further each time goes on, and a craft that can't be
 made is tried three times wherever the bot stands. The Brain is told the last failure in the tool's own words
-(`blocker`); the player hears it in plain ones.
+(`blocker`), and that nobody has told the player yet: what they hear of it is the Brain's to say.
+The same goes for a job that gives up with a reason too technical for the chat, one with coordinates or a tool's name in
+it. A single agent asks the player for another way to go about it.
 
 ### What a stop ends
 
@@ -190,8 +194,16 @@ text commands, or a Brain on either side.
   goes on. A goal paused for the conversation is taken up again.
 - **A third bot that asks for a conversation is turned away,** each time it asks, by an ending with the words "I'm
   talking to someone else, try again later."
+- **The Brain hears the answer, not the job.** A job that speaks to another bot is told so as it sends its words, and
+  doesn't wait for a reply it would never see.
 - **A bot that waits for an answer** and has nothing to do is told so after 30 seconds, then after 60, 120 and so
-  on, for as long as the conversation lasts.
+  on, for as long as the conversation lasts. If its last words asked for nothing, no answer is owed, and it ends the
+  conversation after the 30 seconds.
+- **Talk about nothing comes to an end.** Two bots shut in for the night would tell each other so until morning. When
+  neither asks the other for anything, two such lines are answered. The next goes into history, no model is asked, and the
+  conversation is over. A question or a request is always answered, and so is the first word of a conversation.
+- **Nothing is told twice.** What a bot says to another by itself, or in open chat with other bots about, is left out when
+  one of its lines of the last 15 minutes had it already (`src/agent/bot_talk.js`). What it says to a person never is.
 - **A request that fails** is said in open chat, where people see it, and not to the other bot, which would answer it.
 - **A partner that leaves the game** ends the conversation after ten seconds, and the bot is told once.
   A bot that restarts with its memory takes the conversation up again, and the other joins in, also when it had
@@ -296,8 +308,17 @@ Prefer token limits when reliable cost data is unavailable.
 once it can go on it says that: a line each, in open chat. Someone who was not there to hear that it is paused is told
 when they speak to it. A job the limit cut short is `paused`, not failed. After a limit was reached, work nobody is
 asking for (a goal, that job) starts again only when less than 80% of it is used, since tokens leave the hour a request
-at a time; what a player asks goes out as soon as the limit allows it. The meter's snapshot, which the MindServer hands
-out, has `limits` (each with `limit`, `used` and `share`), `state` (`ok`, `paused` or `unmeasured`) and `resumes_at`.
+at a time; what a player asks goes out as soon as the limit allows it.
+
+**Shortly before a limit is reached the bot gets somewhere safe** (`src/agent/budget/last_of_it.js`). When about five minutes
+of it are left, by how fast it went lately, and never less than 1% of it or more than 10%, no job goes on. The bot goes home if
+that is within 48 blocks, sleeps if it is night and it has a bed, or shuts itself in, by day too, and stays there until the
+limit lifts, a walk is asked for by command, or something gets in. The rest of the limit answers people. That takes no
+model, but the [nights](nights-and-deaths.md) module (`nights`, on by default) and its mode. In peaceful and in creative
+nothing is kept back. A limit you set anew while the bot waits like this is used to its end. A single agent (no Brain) can
+be in the middle of a job then, and gets safe when that is over or the limit is reached.
+
+The meter's snapshot, which the MindServer hands out, has `limits` (each with `limit`, `used` and `share`), `state` (`ok`, `paused` or `unmeasured`) and `resumes_at`.
 
 Replies without token counts pause further requests the same way when a token cap is enabled.
 Unknown daily costs remain flagged across restarts; restarting does not turn

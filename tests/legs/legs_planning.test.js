@@ -1588,6 +1588,19 @@ test('a drop of two blocks is a way that can\'t be climbed back: a one-block ste
     assert.equal(twoBlockDrops(dropped), 1);
 });
 
+test('no step goes down a drop that would kill at the health the bot has', () => {
+    const drop = (height, health) => {
+        const { bot, lookAround } = setup(w => w.fill('stone', [-20, 1, -3], [3, height, 3]), { position: [3.8, height + 1, 0.5] });
+        bot.health = health;
+        lookAround();
+        return Boolean(movesFrom(new pf.Movements(bot), 3, height + 1, 0)['4,1,0']);
+    };
+    assert.equal(drop(3, 20), true);
+    assert.equal(drop(3, 2), true);
+    assert.equal(drop(3, 1), false, 'three blocks and a little cost one health');
+    assert.equal(drop(2, 0.4), true, 'two cost nothing');
+});
+
 test('a drop down under a roof costs a bot with empty hands much more: it holds nothing to get back out with', () => {
     // A shelf three blocks up that ends at x 3, and the floor below it. In one world a roof of stone hangs over
     // the floor beyond the shelf's edge; in the other the floor lies under the open sky.
@@ -2070,6 +2083,41 @@ test('a hole the bot stands in as the water comes is plugged once it has stepped
     legs.stop();
 });
 
+test('a bot the water has carried through the hole puts no block in behind it', () => {
+    // Shut from there, the hole keeps the bot in with the water. Back on its own side of it, the bot plugs it.
+    for (const { hole, through, side } of [
+        { hole: [1, 9, 0], through: [1.5, 7, 0.5], side: 'under a hole it dug down into' },
+        { hole: [0, 12, 0], through: [0.5, 13, 0.5], side: 'over a hole it dug from below' },
+    ]) {
+        const build = w => {
+            w.fill('dirt', [-12, 1, -8], [12, 16, 8]);
+            w.fill('air', [-1, 10, 0], [0, 11, 0]);
+        };
+        const { world, bot, legs, lookAround } = setup(build, { position: [0.5, 10, 0.5] });
+        const dirtItem = world.registry.itemsByName.dirt;
+        bot.inventory.items = () => [{ type: dirtItem.id, name: 'dirt', count: 16 }];
+        lookAround();
+        bot.pathfinder.setGoal(near(6, 10, 0, 0));
+        const dirt = world.registry.blocksByName.dirt.id, air = world.registry.blocksByName.air.id, water = world.registry.blocksByName.water.id;
+        const at = new Vec3(...hole);
+        world.set('air', ...hole);
+        bot.emit('blockUpdate', { type: dirt, position: at }, { type: air, position: at });
+        world.set('water', ...hole);
+        bot.emit('blockUpdate', { type: air, position: at }, { type: water, name: 'water', position: at });
+        assert.equal(legs.replanWhy.breach, 1);
+        const steps = () => {
+            const path = [{ hash: '-1,10,0', x: -0.5, y: 10, z: 0.5, cost: 1, remainingBlocks: 0, toBreak: [], toPlace: [] }];
+            bot.emit('path_update', { status: 'success', path });
+            return path.length;
+        };
+        Object.assign(bot.entity, { position: new Vec3(...through), isInWater: true });
+        assert.equal(steps(), 1, `${side}: no block`);
+        bot.entity.position = new Vec3(0.5, 10, 0.5);
+        assert.equal(steps(), 2, `back from ${side}: the plug`);
+        legs.stop();
+    }
+});
+
 test('a walk that finds no way with a hole still to plug puts the block in by hand, and plans again', async () => {
     // With the ground round the hole kept and water running down the bot's stair, a search can find no way at all:
     // then there is no route for the plug to go at the head of, and the hole stays open. A player plugs it first.
@@ -2090,9 +2138,17 @@ test('a walk that finds no way with a hole still to plug puts the block in by ha
         const at = against.position.plus(face);
         placed.push([at.x, at.y, at.z]);
         if (refuse) throw new Error('Server refused to place dirt: the block is still water');
+        // Afloat, with jump held for it to come up for air: it is held down under the hole while it places.
+        Object.assign(bot.entity, { isInWater: true });
+        bot.setControlState('jump', true);
+        bot.emit('physicsTick');
+        held.push([keys.jump, keys.sneak]);
+        bot.entity.isInWater = false;
         world.set('dirt', at.x, at.y, at.z);
         bot.emit('blockUpdate', { type: water, position: at }, { type: dirt, name: 'dirt', position: at });
     };
+    const held = [], keys = {};
+    bot.setControlState = (key, on) => { keys[key] = on; };
     lookAround();
     const goal = near(6, 10, 0, 0);
     let goals = 0, ended = null;
@@ -2104,13 +2160,14 @@ test('a walk that finds no way with a hole still to plug puts the block in by ha
         bot.emit('blockUpdate', { type: dirt, position: new Vec3(1, 11, 0) }, { type: air, position: new Vec3(1, 11, 0) });
         world.set('water', 1, 11, 0);
         bot.emit('blockUpdate', { type: air, position: new Vec3(1, 11, 0) }, { type: water, name: 'water', position: new Vec3(1, 11, 0) });
-        // The server refuses the block (the bot bobbed up into the cell): the walk ends, with no waiting under
-        // a hole that is still open.
+        // The server refuses the block (the bot bobbed up into the cell), each time it is tried: the walk ends, with no
+        // waiting for water to run off under a hole that is still open.
         bot.emit('path_update', { status: 'noPath', path: [], cost: 0 });
         await waitUntil(() => ended);
         assert.equal(ended, 'NoPath');
-        assert.deepEqual(placed, [[1, 11, 0]], 'the block was tried');
-        assert.deepEqual(waits, [], 'and nothing waited for: no water runs off while the hole is open');
+        assert.ok(placed.length > 1 && placed.every(at => at.join() === '1,11,0'), 'the block was tried again');
+        assert.ok(waits.every(ms => ms < 1000), 'and nothing else waited for: no water runs off while the hole is open');
+        placed.length = 0;
         // The walk is sent again, as a stopped walk is; this time the block goes in.
         refuse = false;
         ended = null;
@@ -2120,7 +2177,9 @@ test('a walk that finds no way with a hole still to plug puts the block in by ha
         bot.emit('path_update', { status: 'noPath', path: [], cost: 0 });
         await waitUntil(() => goals > before + 1 || ended);
         assert.equal(ended, null, 'the walk goes on');
-        assert.deepEqual(placed, [[1, 11, 0], [1, 11, 0]], 'the plug is put in by hand');
+        assert.deepEqual(placed, [[1, 11, 0]], 'the plug is put in by hand');
+        assert.deepEqual(held, [[false, true]], 'from under the hole, not swimming up through it');
+        assert.equal(Boolean(keys.sneak), false, 'and it is let go after');
         assert.equal(legs.replanWhy.plugged, 1);
         assert.equal(goals, before + 2, 'and the way is planned again');
     } finally {
@@ -2762,6 +2821,22 @@ test('snow is dug where a body standing on it has no room under what hangs over'
     assert.ok(movesFrom(noDig, 7, 1, 0)['8,1,0'], 'but it has the ones in the open');
 });
 
+test('how deep snow lies is kept in mind when the bot looks away', () => {
+    // Snow under leaves that a walk may not dig, as above. The bot looks at it, and then turns its back.
+    const { bot, lookAround, legs, now } = setup(w => {
+        for (let x = 3; x <= 8; x++) w.set('snow', x, 1, 0, { layers: 3 });
+        w.fill('spruce_leaves', [4, 3, 0], [6, 3, 0]);
+    }, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    const walk = () => { const m = new pf.Movements(bot); m.canDig = false; return movesFrom(m, 3, 1, 0)['4,1,0']; };
+    lookAround();
+    assert.equal(walk(), undefined, 'in view, there is no step in under the leaves');
+    bot.entity.yaw = Math.PI / 2;
+    now.advance(1000);
+    lookAround();
+    assert.notEqual(legs.believed(4, 1, 0).rememberedAt, undefined, 'out of view now');
+    assert.equal(walk(), undefined, 'nor is there one from memory');
+});
+
 test('no step goes across a corner between deep snow on both sides', () => {
     // A field of deep snow with thin snow before it. A step across a corner passes between the two cells beside
     // it: a body squeezes by one of them when the other is open, and not between two it can't step up onto.
@@ -2897,6 +2972,28 @@ test('a ladder whose plate the game gives as a shape in a passable cell is climb
     const cost = (s, from, to) => movesFrom(new pf.Movements(s.bot), ...from)[to.join(',')]?.cost;
     assert.ok(cost(scene, [5, 1, 2], [5, 1, 1]) >= cost(plain, [5, 1, 2], [5, 1, 1]) + 10, 'the edge is priced');
     assert.equal(cost(scene, [5, 1, 3], [6, 1, 2]), cost(plain, [5, 1, 3], [6, 1, 2]), 'a block away is not');
+});
+
+test('the step off the top of a ladder is there for one remembered without the way it faces', () => {
+    // A shaft in a block of stone, and a ladder in it that ends a block under the top. Bedrock's default ladder faces no
+    // way and has no plate, and that is what memory gives back for one it has only the name of.
+    for (const shapes of [[[0.8125, 0, 0, 1, 1, 1]], []]) {
+        const { bot, lookAround } = setup(w => {
+            w.fill('stone', [-2, 1, -2], [2, 6, 2]);
+            w.fill('air', [0, 1, 0], [0, 6, 0]);
+            w.fill('ladder', [0, 1, 0], [0, 5, 0]);
+        }, { position: [0.5, 6, 0.5] });
+        const blockAt = bot.blockAt;
+        bot.blockAt = pos => {
+            const block = blockAt(pos);
+            if (block?.name === 'ladder') { block.boundingBox = 'empty'; block.shapes = shapes; }
+            return block;
+        };
+        lookAround();
+        const off = movesFrom(new pf.Movements(bot), 0, 6, 0)['1,7,0'];
+        assert.ok(off, `out onto the top, with ${shapes.length ? 'its plate' : 'no plate'}`);
+        assert.equal(off.dig, 0);
+    }
 });
 
 test('a climb up vines costs more than one up a ladder, so a route goes round a tree rather than up its vines', () => {

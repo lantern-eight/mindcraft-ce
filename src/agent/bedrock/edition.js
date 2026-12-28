@@ -447,6 +447,10 @@ const ALWAYS_HOSTILE = new Set(['zombie', 'husk', 'drowned', 'zombie_villager', 
     'endermite', 'blaze', 'ghast', 'phantom', 'guardian', 'elder_guardian', 'hoglin', 'piglin_brute', 'vex', 'zoglin', 'breeze', 'shulker', 'frostbite']);
 const SHOOTERS = new Set(['skeleton', 'stray', 'bogged', 'parched', 'pillager', 'blaze', 'ghast']);
 const AIM_DEGREES = 20;
+// Blocks up: a dot higher than this is a player who is only just joining, whom the server puts far over the world.
+const NO_HEIGHT = 4096;
+// The dimensions as a dot on the locator bar numbers them.
+const LOCATOR_DIMENSIONS = { overworld: 0, the_nether: 1, the_end: 2 };
 // Whether a mob holds a weapon up at a target it attacks from afar, which it does all the while it may shoot or throw.
 const heldUpAtTarget = entity => Boolean(entity?.metadata?.flags_extended?.facing_target_to_range_attack);
 const FROST_TICKS = 140;    // how long a freeze takes to cover the screen: the steps the frost comes in
@@ -744,6 +748,71 @@ export const bedrockEdition = Object.freeze({
      */
     leadWatch() {
         return { held: entity => Boolean(entity?.metadata?.flags?.leashed), stop() {} };
+    },
+
+    /**
+     * Who is on the locator bar? Bedrock has two packets for it, and either is taken: `player_location`, a player's
+     * position by their unique id, or that they hide; and `locator_bar`, which adds, moves and removes dots, each with
+     * an actor's unique id and the dimension it is in. A dot marked not visible is none. The position is whole at any
+     * distance, and near the bot there is none: the dot is then where the client has the player itself. Nobody is on it
+     * with the game rule off (`playerwaypoints`, `locatorbar` before 1.26.30). The game hides a player who sneaks, is
+     * invisible or wears a head; should a server leave that to the client, one the bot has near is left out here by
+     * their own flags.
+     */
+    locatorWatch(bot) {
+        const placed = new Map(), dots = new Map(); // by a player's unique id; by a dot's handle
+        const onLocation = packet => {
+            const id = String(packet.entity_unique_id);
+            if (packet.type === 'type_hide' || !packet.position) placed.set(id, { id, hidden: true });
+            else placed.set(id, { id, position: packet.position });
+        };
+        const onBar = packet => {
+            for (const { group_handle: handle, waypoint, action } of packet.waypoints ?? []) {
+                if (action === 'remove') { dots.delete(handle); continue; }
+                // An update says only what has changed.
+                const dot = { ...dots.get(handle) };
+                if (waypoint?.actor_unique_id !== undefined && waypoint.actor_unique_id !== null) dot.id = String(waypoint.actor_unique_id);
+                if (typeof waypoint?.visible === 'boolean') dot.hidden = !waypoint.visible;
+                if (typeof waypoint?.client_position_authority === 'boolean') dot.byEntity = waypoint.client_position_authority;
+                if (waypoint?.world_position) { dot.position = waypoint.world_position.position; dot.dimension = waypoint.world_position.dimension_id; }
+                dots.set(handle, dot);
+            }
+        };
+        const onWorld = () => placed.clear();
+        const ruledOut = () => ['playerwaypoints', 'locatorbar'].some(rule => {
+            const value = Object.entries(bot.game?.gameRules ?? {}).find(([name]) => name.toLowerCase() === rule)?.[1];
+            return value === false || value === 0 || String(value).toLowerCase() === 'off';
+        });
+        const hides = player => Boolean(player.entity?.crouching || player.entity?.metadata?.flags?.sneaking || player.entity?.metadata?.flags?.invisible);
+        bot._client?.on?.('player_location', onLocation);
+        bot._client?.on?.('locator_bar', onBar);
+        bot._client?.on?.('change_dimension', onWorld);
+        return {
+            marks() {
+                if (ruledOut()) return [];
+                const dimension = LOCATOR_DIMENSIONS[String(bot.game?.dimension ?? 'overworld').replace(/^minecraft:/, '')];
+                const by = new Map();
+                // Of a player near the bot the server sends no more positions: the dot is where the client has the player.
+                const near = new Map(Object.values(bot.players ?? {}).map(player => [String(player.entityUniqueId), player.entity?.position]));
+                for (const dot of [...placed.values(), ...dots.values()]) {
+                    if (!dot.id) continue;
+                    if (dot.hidden) by.set(dot.id, null);
+                    else if (dot.byEntity) { if (by.get(dot.id) !== null) by.set(dot.id, near.get(dot.id) ?? undefined); }
+                    else if (dot.position && by.get(dot.id) !== null && (dot.dimension === undefined || dot.dimension === dimension)) by.set(dot.id, dot.position);
+                }
+                return Object.values(bot.players ?? {}).filter(player => player.username !== bot.username && !hides(player) && by.get(String(player.entityUniqueId)))
+                    .map(player => {
+                        const { x, y, z } = by.get(String(player.entityUniqueId));
+                        return { name: player.username, x, y: y > NO_HEIGHT ? null : y, z };
+                    });
+            },
+            stop() {
+                bot._client?.off?.('player_location', onLocation);
+                bot._client?.off?.('locator_bar', onBar);
+                bot._client?.off?.('change_dimension', onWorld);
+                placed.clear(); dots.clear();
+            },
+        };
     },
 
     /**

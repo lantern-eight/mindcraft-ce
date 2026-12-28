@@ -52,6 +52,7 @@ class KnownRates {
         if(tokens!=null) this.tokens=Math.max(this.tokens??0,tokens);
     }
 }
+const exhausted=()=>Object.assign(new Error('Model usage budget reached; raise the configured limit or wait for its window to reset.'),{code:'budget_exhausted'});
 /** What can be limited, as in the setting `usage_budget`. */
 export const LIMITS=['usd_per_session','usd_per_day','tokens_per_hour'];
 // Work nobody asked for goes on once a limit that was reached is this far down again. Tokens leave the hour a request at a
@@ -71,6 +72,7 @@ export class UsageMeter {
         this.rates=new Map();this.estimatedCalls=0;this.unsaved=false;
         this.day=this.dayKey();this.dayCost=0;
         this.earlierUnpriced=0; // today's replies without a price from before the bot was started, whoever's they were
+        this.kept=new Set(); // of those, the ones held back early, with a little left for answers (keepRest)
         this.paused=new Set(); // the limits that were reached, each until there is room below it again (available)
         if(file&&existsSync(file)) {
             try {const saved=JSON.parse(readFileSync(file,'utf8'));if(saved.day===this.day) {this.dayCost=saved.dayCost||0;this.earlierUnpriced=saved.dayUnpriced||0;}this.events=(saved.events||[]).filter(e=>now()-e.at<3600000);}
@@ -95,6 +97,7 @@ export class UsageMeter {
         return LIMITS.filter(name=>this.config[name]!=null).map(name=>({name,limit:this.config[name],used:used[name],share:this.config[name]>0?used[name]/this.config[name]:1}));
     }
     assertAvailable() {
+        if(this.kept.size&&roles.getStore()==='task') throw exhausted();
         try {this.checkLimits();} catch(error) {
             for(const {name,share} of this.limits()) if(share>=1) this.paused.add(name);
             throw error;
@@ -107,8 +110,13 @@ export class UsageMeter {
             throw Object.assign(new Error('USD budget cannot be enforced: configure model pricing or use a token budget.'),{code:'budget_unpriced'});
         if(c.tokens_per_hour!=null&&this.events.some(e=>e.unknownTokens))
             throw Object.assign(new Error('Token budget cannot be enforced because a provider did not report token counts.'),{code:'budget_unmetered'});
-        if(this.limits().some(({share})=>share>=1)) throw Object.assign(new Error('Model usage budget reached; raise the configured limit or wait for its window to reset.'),{code:'budget_exhausted'});
+        if(this.limits().some(({share})=>share>=1)) throw exhausted();
     }
+    /**
+     * Holds back what is left of a limit: from now on it counts as reached for work nobody asked for and for every job,
+     * until there is room again. An answer to someone still goes out.
+     */
+    keepRest(name) {this.kept.add(name);this.paused.add(name);}
     /** Takes a whole `usage_budget` setting while the bot runs. A limit it leaves as it was goes on holding the bot back. */
     setBudget(config) {
         const next=checkedBudget(config);
@@ -129,7 +137,7 @@ export class UsageMeter {
         if(this.config.usd_per_day==null&&limits.usd_per_day!=null) {this.earlierUnpriced=0;this.save();}
         this.config={...this.config,...limits};
         // Whoever sets a limit by hand wants the bot to go on below it, however little room there is.
-        for(const name of Object.keys(limits)) this.paused.delete(name);
+        for(const name of Object.keys(limits)) {this.paused.delete(name);this.kept.delete(name);}
         this.available();
     }
     /**
@@ -138,7 +146,7 @@ export class UsageMeter {
      */
     available() {
         try {this.assertAvailable();} catch {return false;}
-        for(const {name,share} of this.limits()) if(share<RESUME_SHARE) this.paused.delete(name);
+        for(const {name,share} of this.limits()) if(share<RESUME_SHARE) {this.paused.delete(name);this.kept.delete(name);}
         return !this.paused.size;
     }
     /**

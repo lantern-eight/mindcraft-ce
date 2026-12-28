@@ -6,6 +6,7 @@ import { getNearestBlocksWhere } from '../library/world.js';
 import { worldQueries } from '../library/world_queries.js';
 import { PROTECTOR } from '../neighbor/points.js';
 import { javaNameOf } from '../../utils/mcdata.js';
+import { DIRECTIONS, openSides, pocketGaps } from './plan.js';
 
 const AIR = new Set(['air', 'cave_air', 'void_air']);
 const FALLING = /^(sand|red_sand|gravel|suspicious_\w+|\w*concrete_powder|\w*anvil|dragon_egg|scaffolding|pointed_dripstone)$/;
@@ -68,15 +69,21 @@ export function cellReader(bot) {
 const isLeaves = block => /_leaves$|^leaves/.test(javaNameOf(block.name));
 const SKY = 24; // blocks over the bot that are looked at for a roof
 
-/** Whether the bot stands in the open: it knows of nothing over its head but leaves. */
-export function underOpenSky(bot) {
-    const p = bot.entity.position, x = Math.floor(p.x), y = Math.floor(p.y + 0.01), z = Math.floor(p.z);
-    for (let up = 2; up <= SKY; up++) {
-        const block = worldQueries(bot).believedAt(bot, new Vec3(x, y + up, z));
-        if (!['open', 'unknown'].includes(kindOf(block)) && !isLeaves(block)) return false;
+const feetOf = bot => { const p = bot.entity.position; return { x: Math.floor(p.x), y: Math.floor(p.y + 0.01), z: Math.floor(p.z) }; };
+const blockIn = (bot, { x, y, z }) => worldQueries(bot).believedAt(bot, new Vec3(x, y, z));
+
+/** Whether nothing but leaves is known over a cell, from `from` up. The first `seen` cells of that have to be known to be open. */
+function skyOver(bot, { x, y, z }, { from = 2, seen = 0 } = {}) {
+    for (let up = from; up <= SKY; up++) {
+        const block = blockIn(bot, { x, y: y + up, z }), kind = kindOf(block);
+        if (kind === 'unknown' && up < from + seen) return false;
+        if (!['open', 'unknown'].includes(kind) && !isLeaves(block)) return false;
     }
     return true;
 }
+
+/** Whether the bot stands in the open: it knows of nothing over its head but leaves. */
+export const underOpenSky = bot => skyOver(bot, feetOf(bot));
 
 const LAMP = /torch$|lantern$|glowstone|shroomlight|redstone_lamp|froglight$|^(jack_o_lantern|campfire|soul_campfire|sea_lantern|beacon|end_rod)$|candle$/;
 const isLamp = block => Boolean(block?.name) && LAMP.test(javaNameOf(block.name)) && !/^redstone_(wall_)?torch$/.test(javaNameOf(block.name));
@@ -87,6 +94,46 @@ export const lampNear = (bot, within = 6) => getNearestBlocksWhere(bot, isLamp, 
 const ROOM = 300;     // cells of a room looked over
 const NICHE = 12;     // cells: a room this small is safe without a lamp
 const DOOR = /door$/;
+
+const WAY = 6;        // steps: how far off the open air may be for the spot to count as open to it
+
+/** Whether the open air is a few steps from the bot, through cells `tall` high that nothing closes. */
+function leadsOut(bot, tall) {
+    const passes = cell => { const block = blockIn(bot, cell); return kindOf(block) === 'open' || Boolean(block?.name && DOOR.test(block.name) && stands(block)); };
+    const fits = cell => passes(cell) && (tall < 2 || passes({ ...cell, y: cell.y + 1 }));
+    const start = feetOf(bot), keyOf = c => `${c.x},${c.y},${c.z}`, seen = new Set([keyOf(start)]);
+    let edge = [start];
+    for (let step = 0; step < WAY && edge.length; step++) {
+        const next = [];
+        for (const cell of edge) {
+            for (const [dx, dy, dz] of [...DIRECTIONS.map(d => [d.x, 0, d.z]), [0, 1, 0], [0, -1, 0]]) {
+                const to = { x: cell.x + dx, y: cell.y + dy, z: cell.z + dz };
+                if (seen.has(keyOf(to))) continue;
+                seen.add(keyOf(to));
+                if (!fits(to)) continue;
+                // Under a ceiling the bot has not looked at, it can't say.
+                if (skyOver(bot, to, { from: tall, seen: 2 })) return true;
+                next.push(to);
+            }
+        }
+        edge = next;
+    }
+    return false;
+}
+
+const kinds = bot => { const known = new Map(); return cell => { const key = `${cell.x},${cell.y},${cell.z}`; if (!known.has(key)) known.set(key, { kind: kindOf(blockIn(bot, cell)) }); return known.get(key); }; };
+
+/** What is open of the pocket the bot stands in (plan.js), or null when it stands in none. */
+export const gapsOf = bot => pocketGaps(kinds(bot), feetOf(bot));
+/** Which ways the bot's spot is open, in words. */
+export const openWays = bot => openSides(kinds(bot), feetOf(bot));
+
+/**
+ * Whether what walks about outside can come at the bot: it is under the open sky, or under a roof with a side open to
+ * it. A spot lit by a lamp under a roof doesn't count, and neither does one deep in the ground: night changes nothing
+ * there. Out of a room a mob needs a way as high as itself. Of a pocket one body wide, any hole counts.
+ */
+export const inTheOpen = bot => underOpenSky(bot) || (!lampNear(bot) && leadsOut(bot, gapsOf(bot) ? 1 : 2));
 
 /**
  * Whether the bot is in a closed room, as far as it knows: walls, a roof and shut doors all round, with a lamp in it

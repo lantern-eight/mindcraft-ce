@@ -254,3 +254,34 @@ test('with no MindServer, a word to another bot is dropped, not thrown', t => {
     serverProxy.socket = null;
     assert.doesNotThrow(() => sendBotChatToServer('Steve', { message: 'Goodbye. !endConversation("Steve")', end: true }));
 });
+
+test('two bots with nothing to ask of each other stop talking, and what was said last is known all the same', async t => {
+    const andy = ['Sheep graze below.', 'Spruce trees creak.', 'Gravel slides somewhere.', 'Clouds drift east.', 'Poppies grow there.', 'Squid splash about.'];
+    const bob = ['Andesite walls here.', 'Ferns cover everything.', 'Clay under water.', 'Salmon jump upstream.', 'Birch leaves fall.', 'Rabbits run past.'];
+    const talk = await startTalk(t, { Andy: { replies: andy }, Bob: { replies: bob } });
+    await talk.Andy.run('!startConversation', 'Bob', 'Good evening.');
+    await talk.pass(20000);
+    assert.ok(talk.messages.filter(m => !m.end).length <= 7, talk.messages.map(m => m.message).join(' | '));
+    const states = [await talk.Andy.state(), await talk.Bob.state()];
+    assert.ok(states.some(({ history }) => history.some(line => /It asks for nothing/.test(line))), 'the unanswered line is in history');
+    await assertOver(talk);
+});
+
+test('a line that asks for something is answered, however long the talk', async t => {
+    const talk = await startTalk(t, { Andy: { replies: Array.from({ length: 8 }, (_, i) => `Bring me ${i + 2} logs, Bob.`) }, Bob: { replies: Array(8).fill('Here they are.') } });
+    await talk.Andy.run('!startConversation', 'Bob', 'Good evening.');
+    await talk.pass(20000);
+    assert.ok(talk.messages.filter(m => /^Here they are/.test(m.message)).length >= 6, talk.messages.map(m => m.message).join(' | '));
+});
+
+test('a bot does not tell another the same again, and answers a person as before', async t => {
+    const line = 'Sealed in with a torch, nine hearts and seventeen hunger.';
+    const talk = await startTalk(t, { Andy: { replies: [line, `${line} Not going out.`, line] }, Bob: { replies: ['Zombies are about, and the fence is broken.', 'Cows wander near the pond.', 'Fine.'] } });
+    await talk.Bob.run('!startConversation', 'Andy', 'Good evening.');
+    await talk.pass(20000);
+    assert.equal(talk.messages.filter(m => m.message.startsWith('Sealed')).length, 1, talk.messages.map(m => m.message).join(' | '));
+    await talk.Andy.tell('Steve', 'are you all right?');
+    await talk.pass(2000);
+    assert.ok((await talk.Andy.state()).said.some(said => said.includes(line)), 'a person gets the answer');
+    await assertOver(talk);
+});

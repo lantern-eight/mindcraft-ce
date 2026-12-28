@@ -6,7 +6,7 @@ import { asToolResult, toolResult, toolResultText } from '../tool_result.js';
 import { readByModel } from '../turn/result.js';
 import { ToolNarrator } from '../narration.js';
 import { parseObject, chatText, functionTool, validateArguments } from './structured.js';
-import { playerNarration, problemMessage } from '../user_messages.js';
+import { OUT_OF_IDEAS, playerNarration } from '../user_messages.js';
 
 import { readFile } from 'node:fs/promises';
 import { parseBuildingSnapshot, buildingSnapshotSummary } from '../building_inspections.js';
@@ -106,6 +106,8 @@ export class TaskAgent {
         const wasRunning=this.is_running;
         this.is_running=true;
         const stallGuard=new ToolStallGuard(this.agent,{isAction:name=>isToolAction(this.agent,name)});
+        // Why, in the last failure's own words: for the Brain. The player is told in plain ones.
+        const lastFailure=()=>stallGuard.lastFailure?{blocker:stallGuard.lastFailure}:{};
         let attemptProgressed=false;
         let narrator;
         try {
@@ -163,7 +165,9 @@ export class TaskAgent {
                             result=toolResult('ok','Task completion handed to Brain.');
                         } else if(!conversation&&call.name==='taskBlocked') {
                             if(typeof call.arguments.reason!=='string'||!call.arguments.reason.trim()) throw new Error('taskBlocked requires a reason');
-                            handoff={work_done:false,chat_response:playerNarration(call.arguments.reason)||problemMessage(),blocked:true};
+                            // A reason too technical for the chat still reaches the Brain, which has the words for the player.
+                            const words=playerNarration(call.arguments.reason);
+                            handoff={work_done:false,chat_response:words||OUT_OF_IDEAS.unfinished,...!words&&{blocker:call.arguments.reason},blocked:true};
                             result=toolResult('blocked',call.arguments.reason);
                         } else if(!conversation&&call.name==='requestTools') {
                             if(!Array.isArray(call.arguments.names)||call.arguments.names.some(n=>typeof n!=='string')) throw new Error('requestTools needs a string array');
@@ -177,7 +181,10 @@ export class TaskAgent {
                                 await narrator.beforeTool(call);
                                 selfPrompterOf(this.agent).handleUserPromptedCmd(this.source==='system'||this.source===this.agent.name,isToolAction(this.agent,call.name));
                                 console.log(`[TaskAgent] Calling tool ${call.name}`,call.arguments);
-                                return await executeTool(this.agent,call.name,call.arguments,{ownJob:true});
+                                const said=await executeTool(this.agent,call.name,call.arguments,{ownJob:true});
+                                // The answer is the Brain's to hear: a job that waits for it reports that none came.
+                                return said===undefined&&!conversation&&call.name==='startConversation'
+                                    ?`Sent. The answer comes in chat and is dealt with there, not in this job. Asking was your part of it, and it is done: call taskDone now, with "asked ${call.arguments.player_name}" as the summary, unless the objective has other work.`:said;
                             }}));
                             usedTool=true;
                         }
@@ -227,14 +234,11 @@ export class TaskAgent {
                 if(handoff) return {...handoff,steps:step,usedTool,progressed:attemptProgressed};
                 if(stalled) {
                     this.events?.tell('stalled',{kind:stallKind||'stalled',blocker:stallGuard.lastFailure});
-                    const message=stallKind==='no_progress'
-                        ?"I'm not making progress with this approach. Could you give me a smaller next step?"
-                        :"I'm stuck repeating the same step without making progress. Could you give me a smaller next step?";
+                    const message=stallKind==='no_progress'?OUT_OF_IDEAS.no_progress:OUT_OF_IDEAS.repeat;
                     return {chat_response:message,steps:step,work_done:false,blocked:true,stalled:true,stallKind:stallKind||'stalled',
-                        // Why, in the last failure's own words: for the Brain. The player is told in plain ones.
-                        ...(stallGuard.lastFailure?{blocker:stallGuard.lastFailure}:{}),progressed:attemptProgressed,usedTool};
+                        ...lastFailure(),progressed:attemptProgressed,usedTool};
                 }
-                if(executed>=callLimit) return {chat_response:"I'm having trouble finishing this. Could you give me a smaller next step?",steps:step,work_done:false,usedTool,progressed:attemptProgressed};
+                if(executed>=callLimit) return {chat_response:OUT_OF_IDEAS.unfinished,steps:step,work_done:false,...lastFailure(),usedTool,progressed:attemptProgressed};
                 if(!calls.length) {
                     if(conversation) return {chat_response:visible,steps:step,work_done:true,usedTool,progressed:attemptProgressed};
                     if(parsed?.work_done===true) return {chat_response:visible,steps:step,work_done:true,usedTool,progressed:attemptProgressed};
@@ -242,13 +246,13 @@ export class TaskAgent {
                     if(this.agent.decisions?.enabled) {
                         const status=await this.agent.decisions.taskStatus(this.currentTaskDescription,this.lastResults);
                         if(status==='done') return {chat_response:visible,steps:step,work_done:true,usedTool,progressed:attemptProgressed};
-                        if(status==='blocked') return {chat_response:visible||'Task blocked.',steps:step,work_done:false,blocked:true,usedTool,progressed:attemptProgressed};
+                        if(status==='blocked') return {chat_response:visible||OUT_OF_IDEAS.unfinished,steps:step,work_done:false,blocked:true,usedTool,progressed:attemptProgressed};
                     }
-                    if(noTools>=3) return {chat_response:"I'm not making progress with this approach. Could you give me a smaller next step?",steps:step,work_done:false,blocked:true,usedTool,progressed:attemptProgressed};
+                    if(noTools>=3) return {chat_response:OUT_OF_IDEAS.no_progress,steps:step,work_done:false,blocked:true,...lastFailure(),usedTool,progressed:attemptProgressed};
                     history.push({role:'user',content:'Continue the next concrete step with native tools, or call taskDone/taskBlocked with evidence.'});
                 } else noTools=0;
             }
-            return {chat_response:this.cancelJob||shouldInterrupt()?'':"I'm having trouble finishing this. Could you give me a smaller next step?",steps:this.currentStep,work_done:false,usedTool,progressed:attemptProgressed};
+            return {chat_response:this.cancelJob||shouldInterrupt()?'':OUT_OF_IDEAS.unfinished,steps:this.currentStep,work_done:false,...lastFailure(),usedTool,progressed:attemptProgressed};
         } catch(error) {
             if(this.cancelJob||shouldInterrupt()) return {chat_response:'',steps:this.currentStep,work_done:false,usedTool,progressed:attemptProgressed};
             throw error;

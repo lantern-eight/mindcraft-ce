@@ -198,7 +198,8 @@ export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => s
         const keys = keysToward(angleBetween(entity.yaw, heading.yaw));
         const jumps = Boolean(asked.jump) && !heading.held && entity.onGround && !entity.isInWater;
         const faces = keys.forward && !keys.left && !keys.right;
-        if (faces && !(jumps && holds.sneaked)) return putBack({ ticking });
+        // Nor is one made that comes down past everything, over a fall that kills: the walk gets nowhere and is planned again.
+        if (faces && !(jumps && (holds.sneaked || holds.leapKills(key => Boolean(asked[key]))))) return putBack({ ticking });
         steering = true;
         for (const control of ['forward', 'back', 'left', 'right']) press(control, !jumps && keys[control]);
         press('sprint', !jumps && Boolean(asked.sprint) && keys.forward);
@@ -209,8 +210,20 @@ export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => s
         } else press('jump', Boolean(asked.jump));
         jumpWaits = jumps;
     };
+    // Keys that would kill the bot are not pressed, and in a jump that would end in a deadly fall they are those that end it on
+    // something, until the next tick asks again.
+    const keepAlive = () => {
+        if (stopped || !canPress()) return;
+        const refused = holds.refuses(), keys = refused ? [] : holds.saves();
+        if (!keys) return;
+        steering = true;
+        for (const control of ['forward', 'back', 'left', 'right', 'sprint']) press(control, keys.includes(control));
+        if (!refused) return;
+        press('jump', false);
+        bot.jumpQueued = false;
+    };
     // The holds after the keys are steered: the keys they read are the ones the next move is made with.
-    if (hearsTicks) ctx.listen(bot, 'physicsTick', () => { steer({ ticking: true }); ticks++; holds.tick(); });
+    if (hearsTicks) ctx.listen(bot, 'physicsTick', () => { steer({ ticking: true }); ticks++; holds.tick(); keepAlive(); });
 
     /** Every look goes straight through from now on, and the keys are as they were asked for. */
     const stop = () => {

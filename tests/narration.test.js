@@ -85,3 +85,17 @@ test('periodic cadence is ignored in all/none and an idle narrator never sends h
     assert.throws(()=>narrationConfig({tool_narration:'periodic',tool_narration_every:0}));
     const {narrator,said,advance}=setup('periodic');advance(999999);await narrator.tick();assert.equal(said.length,0);narrator.close();
 });
+
+test('why a tool failed is said to a person who asked a bot without a Brain, and to nobody else',async()=>{
+    const blocked={status:'blocked',code:'unreachable',text:'No path.'},walk={name:'goToCoordinates',arguments:{}};
+    const told=async({brain,source='Player',result=blocked})=>{
+        const {agent,said}=setup('none');agent.prompter.use_brain=brain;
+        const narrator=new ToolNarrator(agent,source,{now:()=>0,interval:0});
+        await narrator.beforeTool(walk);await narrator.afterTool(result);narrator.close();
+        return said.map(line=>line[1]);
+    };
+    assert.deepEqual(await told({brain:false}),["I couldn't reach that spot."]);
+    assert.deepEqual(await told({brain:true}),[],'the Brain reads it and answers in its own words');
+    assert.deepEqual(await told({brain:false,source:'system'}),[],'nobody asked');
+    assert.deepEqual(await told({brain:true,result:{...blocked,user_message:'That chest is locked.'}}),['That chest is locked.'],'words a tool has for the player');
+});

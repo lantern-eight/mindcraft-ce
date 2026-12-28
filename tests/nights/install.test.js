@@ -75,7 +75,7 @@ test('by day, and by night in the ground, nothing is said', () => {
     const { bot, nights, woken } = agentIn({ brain: true });
     bot.time.timeOfDay = 6000;
     nights.mode.update();
-    const under = agentIn({ brain: true, build: world => world.fill('stone', [-2, 4, -2], [2, 4, 2]) });
+    const under = agentIn({ brain: true, build: world => { world.fill('stone', [-2, 0, -2], [2, 4, 2]); world.fill('air', [-1, 0, -1], [1, 3, 1]); } });
     under.nights.mode.update();
     assert.equal(woken.length + under.woken.length, 0);
 });
@@ -144,7 +144,7 @@ test('!shelter is taken up two minutes before dusk, and by day with a hostile mo
     let made = 0;
     nights.shelter.make = () => { made++; return Promise.resolve(false); };
     bot.time.timeOfDay = 6000;
-    assert.match(await said(), /no hostile mob is near\. Dusk is in about 5 minutes/);
+    assert.match(await said(), /no hostile mob is near and you are not badly hurt.*in 3 minutes/);
     assert.equal(made, 0);
     bot.time.timeOfDay = 9700;
     await said();
@@ -153,12 +153,26 @@ test('!shelter is taken up two minutes before dusk, and by day with a hostile mo
     bot.entities[77] = { id: 77, name: 'zombie', type: 'hostile', position: bot.entity.position.offset(5, 0, 0), height: 1.95, width: 0.6, isValid: true, metadata: [] };
     await said();
     assert.equal(made, 2);
+    delete bot.entities[77];
+    bot.health = 10;
+    await said();
+    assert.equal(made, 3, 'and by day when it is badly hurt');
+});
+
+test('turned down just before the evening, it says how long to wait, and then it is taken up', async () => {
+    const { agent, bot, nights } = agentIn();
+    nights.shelter.make = () => Promise.resolve(false);
+    bot.time.timeOfDay = 9100; // 2.4 minutes before dusk
+    assert.match(await getCommand('!shelter', agent).perform(agent), /in 25 seconds/);
+    bot.time.timeOfDay = 9600;
+    bot.output = '';
+    assert.doesNotMatch(await getCommand('!shelter', agent).perform(agent), /It is day/);
 });
 
 test('!goToBed by day says when night comes, and just before it waits', async () => {
     const { agent, bot } = agentIn();
     bot.time.timeOfDay = 6000;
-    assert.match(await getCommand('!goToBed', agent).perform(agent), /only at night.*Dusk is in about 5 minutes/);
+    assert.match(await getCommand('!goToBed', agent).perform(agent), /only at night.*In 3 minutes it is evening/);
     bot.time.timeOfDay = 12500;
     setTimeout(() => { bot.time.timeOfDay = 12600; }, 300);
     assert.match(await getCommand('!goToBed', agent).perform(agent), /Could not find a bed/);

@@ -148,14 +148,14 @@ test('the switch turns a section off and on, and the form hears of it', () => {
     assert.equal(page.values.threat_reflexes, true, 'another section is left alone');
     assert.equal(page.heard.length, 1);
     page.press();
-    assert.deepEqual(page.on(), ['chest_sorting', 'store_and_fetch', 'smelting', 'farming']);
+    assert.deepEqual(page.on(), ['chest_sorting', 'store_and_fetch', 'stash_valuables', 'smelting', 'farming']);
 });
 
 test('a mixed section goes on, off, and back to what the user had picked', () => {
     const page = form('travel', { trips: false, corridors_custom: { heights: false } });
     const picked = page.on();
     page.press();
-    assert.equal(page.on().length, 5);
+    assert.equal(page.on().length, 6);
     page.press();
     assert.deepEqual(page.on(), []);
     page.press();
@@ -174,10 +174,10 @@ test('the picks are there the next time the page is opened, for that bot alone',
     const off = allOff(first, 'travel');
     const again = form('travel', off, { stored });
     again.press();
-    assert.deepEqual(again.on(), ['corridors', 'explore', 'stuck_recovery', 'tool_care']);
+    assert.deepEqual(again.on(), ['corridors', 'explore', 'find_players', 'stuck_recovery', 'tool_care']);
     const other = form('travel', off, { stored, originalSettings: { profile: { name: 'other' } } });
     other.press();
-    assert.equal(other.on().length, 5);
+    assert.equal(other.on().length, 6);
 });
 
 test('what was not applied leaves the picks as they were', () => {

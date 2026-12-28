@@ -596,6 +596,41 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * Who is on the locator bar, and where their dot points? A Java server says it in `tracked_waypoint` (1.21.6 and
+     * later): once when a player comes onto the bar (`track`), again as they move, and once when they leave it
+     * (`untrack`). It leaves out whoever sneaks, is invisible, wears a mob head or a carved pumpkin or watches as a
+     * spectator, whoever is in another dimension, and everyone with the `locator_bar` game rule off. So what is kept
+     * here is what the bar shows. How exact it is goes by the distance: the block they stand in while their chunk is
+     * within the view distance, their chunk alone beyond that, and past 332 blocks only the way to them, as a yaw in
+     * radians (read in the 26.4 server's code). A bot that comes back from a death or goes to another dimension is
+     * told anew.
+     *
+     * @param {object} bot - the mineflayer bot
+     * @returns {{marks: () => {name: string, x?: number, y?: number|null, z?: number, heading?: number}[], stop: () => void}}
+     *   `y` is null where only the chunk is known; `heading` stands alone, 0 for south and a quarter turn for west
+     */
+    locatorWatch(bot) {
+        const shown = new Map(); // player's uuid -> where their dot points
+        const onWaypoint = ({ operation, waypoint }) => {
+            if (!waypoint?.uuid) return; // a waypoint of a command's or a plugin's own, and no player
+            const { type, data } = waypoint;
+            const at = type === 'vec3i' ? { x: data.x + 0.5, y: data.y, z: data.z + 0.5 }
+                : type === 'chunk' ? { x: data.chunkX * 16 + 8, y: null, z: data.chunkZ * 16 + 8 }
+                : type === 'azimuth' ? { heading: data } : null;
+            if (operation === 'untrack' || !at) shown.delete(waypoint.uuid);
+            else shown.set(waypoint.uuid, at);
+        };
+        const onWorld = () => shown.clear();
+        bot._client?.on?.('tracked_waypoint', onWaypoint);
+        bot._client?.on?.('respawn', onWorld);
+        return {
+            marks: () => [...shown].map(([uuid, at]) => ({ name: bot.uuidToUsername?.[uuid], ...at }))
+                .filter(mark => mark.name && mark.name !== bot.username && bot.players?.[mark.name]),
+            stop() { bot._client?.off?.('tracked_waypoint', onWaypoint); bot._client?.off?.('respawn', onWorld); shown.clear(); },
+        };
+    },
+
+    /**
      * Is this creeper's fuse lit? A player sees it: a lit creeper swells and flashes white. Java keeps it in
      * two entries of the creeper's metadata: `swell_dir`, 1 while the fuse burns and -1 while it runs back
      * down, and `is_ignited`, set when a player lights it with flint and steel. Both are found by name in the

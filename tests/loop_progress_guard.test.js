@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { OUT_OF_IDEAS } from '../src/agent/user_messages.js';
 import { TaskAgent } from '../src/agent/agents/task.js';
 import { AgentSystem } from '../src/agent/agents/system.js';
 import { getCommand } from '../src/agent/commands/index.js';
@@ -92,6 +93,30 @@ test('a job ended by the guard tells the Brain the last failure in its own words
     assert.equal(result.stallKind,'repeat');
     assert.match(result.blocker,/^digDown: .*lava is under this block/);
     assert.match(result.chat_response,/stuck repeating the same step/i);
+});
+
+test('a job out of tool calls asks for another way, and tells the Brain what last failed', async t => {
+    let requests=0;
+    const position={x:0.5,y:64,z:0.5};
+    const {agent}=setupAgent(t,'requestTools',()=>{
+        requests++;
+        position.x+=9;
+        return Promise.resolve(['',[{id:`dig-${requests}`,name:'digDown',arguments:{distance:requests}}]]);
+    },{bot:{inventory:{items:()=>[]},entity:{position}},settings:{agent_max_tool_calls:2}});
+    const command=getCommand('!digDown'),original=command.perform;
+    t.after(()=>{command.perform=original;});
+    command.perform=()=>'Error: lava is under this block.';
+    const result=await new TaskAgent(agent).runLoop([{role:'user',content:'Dig down'}],'Use tools.',false,()=>false,10);
+    assert.equal(requests,2);
+    assert.match(result.blocker,/^digDown: .*lava is under this block/);
+    assert.match(result.chat_response,/different way/);
+});
+
+test('no job asks for less of the same work', () => {
+    for(const text of Object.values(OUT_OF_IDEAS)) {
+        assert.match(text,/different way/);
+        assert.doesNotMatch(text,/small|step\?/);
+    }
 });
 
 test('conversation loop detects a repeating call cycle even when results differ', async t => {

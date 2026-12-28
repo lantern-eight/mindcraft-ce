@@ -13,8 +13,8 @@ const spec = JSON.parse(readFileSync(new URL('../src/mindcraft/public/settings_s
 const changed = spawnSync('git', ['diff', '--quiet', 'HEAD', '--', 'settings.js'], { cwd: new URL('..', import.meta.url), stdio: 'ignore' }).status === 1;
 
 const SAME = [
-    'minecraft_edition', 'fair_play', 'fair_play_custom', 'good_neighbor', 'world_memory', 'chest_sorting', 'store_and_fetch',
-    'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'owner_notes', 'agent_mode', 'addressing', 'people', 'diary', 'goal_keeping', 'brain_lookups', 'situation', 'wishes', 'quick_actions', 'bag_changes', 'safety_back', 'failure_log', 'run_log', 'short_tool_list', 'death_recovery', 'nights', 'corridors', 'corridors_custom',
+    'minecraft_edition', 'fair_play', 'fair_play_custom', 'good_neighbor', 'world_memory', 'chest_sorting', 'store_and_fetch', 'stash_valuables', 'stash_limits',
+    'threat_reflexes', 'smelting', 'explore', 'find_players', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'owner_notes', 'agent_mode', 'addressing', 'people', 'diary', 'goal_keeping', 'brain_lookups', 'situation', 'wishes', 'quick_actions', 'bag_changes', 'safety_back', 'failure_log', 'run_log', 'short_tool_list', 'death_recovery', 'nights', 'corridors', 'corridors_custom',
     'prompt_caching', 'training', 'andy_data_sharing', 'restrict_to_inventory', 'allow_insecure_coding',
 ];
 

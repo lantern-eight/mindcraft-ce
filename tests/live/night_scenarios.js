@@ -14,6 +14,7 @@
 //   shelter: at night, `!shelter` in flat grass with nothing in the bag, against a hillside where the floor is someone's,
 //     and on such a floor with blocks. The bot has to be shut in soon, keep whole with zombies outside, and open it and be
 //     out in the morning. Told to walk somewhere, it opens it and goes.
+//   stay: at night in a pocket with one side open, the bot closes that side before it stays.
 //   a carried bed: put down, slept in, and back in the bag. One the bot had set up to stay comes along as well, and one
 //     that somebody else set up doesn't.
 //   shelter by day: from a zombie, for a minute, and not with nothing about.
@@ -26,6 +27,7 @@ import { readFileSync } from 'node:fs';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
+import { recorderOf } from '../../src/agent/memory/handle.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { traceOf } from './trace.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
@@ -71,6 +73,7 @@ try {
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const { ask, runTogether } = await import('../../src/agent/framework/index.js');
     const { MODULES } = await import('../../src/agent/modules.js');
+    const { SAFE_PLACE } = await import('../../src/agent/nights/points.js');
     const { AFTER_DEATH } = await import('../../src/agent/agents/points.js');
     const skills = await import('../../src/agent/library/skills.js');
 
@@ -320,6 +323,50 @@ try {
         await nightOn({ x: nextField(), floor: 'stone_bricks', items: ['dirt 12'] });
         return throughTheNight('walls', command('!shelter'));
     });
+    await step('told to stay at night in a pocket with one side open: it closes that side first, and nothing gets in', async () => {
+        const x = nextField();
+        await nightOn({ x, floor: 'stone_bricks', items: ['dirt 10'] });
+        // The hill comes up round it, with the pocket it stands in open to the west alone.
+        await cmd(`fill ${x} ${G} -4 ${x + 7} ${G + 4} 4 dirt`);
+        await cmd(`fill ${x} ${G} 0 ${x} ${G + 1} 0 air`);
+        await cmd(`tp ${NAME} ${x + 0.5} ${G} 0.5 90 0`);
+        await delay(1500);
+        await until(() => night.view().open, 8000, () => 'an open side is not taken for open');
+        const staying = getCommand('!stay', agent).perform(agent, -1, false);
+        await until(holds, 15000, () => 'the side is not closed');
+        await stage.summon('zombie', x - 3, G, 0);
+        await delay(10000);
+        assert.ok(holds() && bot.health >= 20, `nothing got at it: health ${bot.health}`);
+        await stage.clearEntities();
+        await agent.actions.stop();
+        await staying;
+        return { at: spot() };
+    });
+    await step('in the morning with creepers beside it: it looks out, shuts itself in again, and comes out once they are gone', async () => {
+        const x = nextField();
+        await nightOn({ x, floor: 'stone_bricks', items: ['dirt 12'] });
+        const making = command('!shelter');
+        await until(() => holds() && night.shelter.now?.closed, 45000, () => 'it is not shut in');
+        assert.equal(night.shelter.now.kind, 'walls');
+        const [bx, , bz] = spot();
+        // One on each side, since which side it opens is its own choice. They make no sound: it has to look.
+        for (const [dx, dz] of [[6, 0], [-6, 0], [0, 6], [0, -6]]) await stage.summonStill('creeper', bx + dx, G, bz + dz);
+        let looks = 0;
+        const dug = () => { looks++; };
+        bot.on('diggingCompleted', dug);
+        try {
+            await cmd('time set 1000');
+            await until(() => looks > 0, 30000, () => 'it never looked out');
+            await delay(8000);
+            assert.ok(holds(), `it is shut in again, at ${spot()}: ${bot.output}`);
+            assert.equal(night.outside.near()?.name, 'creeper');
+            await stage.clearEntities();
+            const said = await Promise.race([making, delay(90000).then(() => { throw new Error(`it is still in there: ${bot.output}`); })]);
+            assert.match(String(said), /It is morning, and you are out again/);
+            assert.equal(holds(), false);
+            return { looks, said: String(said).trim().split('\n').slice(-2) };
+        } finally { bot.off('diggingCompleted', dug); }
+    });
     await step('shelter, and told to go somewhere: it opens it and goes', async () => {
         const x = nextField();
         await nightOn({ x });
@@ -360,15 +407,20 @@ try {
             assert.equal(beds().length, 2, `the bed is set up: ${bot.output}`);
             // The bot comes by, and looks away again: from here on it knows the bed from memory.
             await bot.lookAt(new Vec3(x + 2.8, G, 0.8), true);
+            // A look-around takes a few seconds on a busy machine, and what it has not come to when the bot turns away is not known.
             await delay(1500);
+            await waitFor(() => !recorderOf(agent).busy, 20000, () => 'the look-around never finished');
             await bot.look(Math.PI / 2, 0, true);
             await delay(500);
+            // Which half, and in what state: a bed is slept in at its head.
+            const known = z => { const at = recorderOf(agent)?.view.get(x + 2, G, z); return at ? `${at.name} ${JSON.stringify(at.state)}` : 'nothing'; };
+            const knew = `${known(0)} and ${known(1)}, look-around ${recorderOf(agent)?.busy ? 'under way' : 'over'}, facing ${bot.entity.yaw.toFixed(1)}`;
             await daysPass(true);
             try {
                 const said = await Promise.race([command('!goToBed'), delay(60000).then(() => { throw new Error(`it never woke: ${bot.output}`); })]);
-                assert.match(String(said), /woken up/);
+                assert.match(String(said), /woken up/, `${String(said).trim()} It knew of ${knew}`);
                 assert.deepEqual([beds().length, bot.inventory.items().filter(each => /bed$/.test(each.name)).length], own ? [0, 1] : [2, 0], `where the bed is: ${said}`);
-                return { said: String(said).trim().split('\n').slice(-3) };
+                return { said: String(said).trim().split('\n').slice(-3), knew };
             } finally {
                 await daysPass(false);
                 await cmd(`fill ${x} ${G} -3 ${x + 5} ${G} 3 air`); // or the bot comes back here from its next death
@@ -385,9 +437,40 @@ try {
         await bot.lookAt(new Vec3(x + 12, G + 1, 0), true);
         const started = Date.now();
         const said = await Promise.race([command('!shelter'), delay(150000).then(() => { throw new Error(`it is still in there: ${bot.output}`); })]);
-        assert.match(String(said), /shut yourself in.*hid for a minute/s);
+        assert.match(String(said), /shut yourself in.*You hid for 1 min/s);
         await until(() => bot.entity.position.y >= G - 0.1, 5000, () => 'it did not climb out');
         return { seconds: Math.round((Date.now() - started) / 1000), said: String(said).trim().split('\n').slice(-3) };
+    });
+
+    await step('with no model to decide, by day: it shuts itself in and stays, whatever lies outside, until it may come out', async () => {
+        await nightOn({ x: nextField(), time: 'noon' });
+        const place = ask(agent, SAFE_PLACE);
+        assert.equal(place.needed(), true);
+        assert.equal(place.safe(), false, 'out in the open');
+        place.go();
+        await until(() => holds(), 60000, () => `it did not shut itself in: ${bot.output}`);
+        const inside = spot();
+        for (let i = 0; i < 45; i++) {
+            assert.equal(place.safe(), true, `it came out by itself after ${i} seconds, to ${spot()}`);
+            await delay(1000);
+        }
+        place.over();
+        await until(() => bot.entity.position.y >= G - 0.1 && !holds(), 40000, () => 'it did not come out again');
+        return { inside, out: spot() };
+    });
+
+    await step('shelter by day with nothing about, badly hurt: it goes in, and comes out better', async () => {
+        await nightOn({ x: nextField(), time: 'noon' });
+        await stage.hurt(NAME, 12);
+        await until(() => bot.health <= 10, 5000, () => 'it is not hurt');
+        const before = bot.health;
+        const said = await Promise.race([command('!shelter'), delay(260000).then(() => { throw new Error(`it is still in there: ${bot.output}`); })]);
+        assert.match(String(said), /shut yourself in.*You hid for/s);
+        const after = bot.health;
+        assert.ok(after > before, `its health came back: from ${before} to ${after}`);
+        await stage.giveEffect(NAME, 'instant_health', 1, 5); // the scenes after it start whole
+        await until(() => bot.health === 20, 5000, () => 'it is not whole again');
+        return { before, after, said: String(said).trim().split('\n').slice(-2) };
     });
 
     // ---- By itself ----

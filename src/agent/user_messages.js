@@ -64,6 +64,20 @@ export function problemMessage(result = {}, call) {
     return "I couldn't finish that step.";
 }
 
+/**
+ * What a job says as it ends with nothing more to try. The player is asked for another way to go about it, never for less
+ * of it: a smaller piece of the same work ends the same way. What stopped it goes to the Brain with the job's result.
+ */
+export const OUT_OF_IDEAS = {
+    repeat: "I'm stuck repeating the same step without making progress. Is there a different way I should do it?",
+    no_progress: "I'm not making progress this way. Is there a different way I should do it?",
+    unfinished: "I'm having trouble finishing this. Is there a different way I should do it?",
+    unplanned: "I couldn't work out how to do that. Is there a different way I should do it?",
+};
+
+/** Whether words are one of those lines and nothing a model wrote. */
+export const isOutOfIdeas = words => Object.values(OUT_OF_IDEAS).includes(words);
+
 export function responseProblem(error) {
     return String(error?.code || '').startsWith('budget_') ? problemMessage(error)
         : "I'm having trouble working out the next step. Please try again shortly.";

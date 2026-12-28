@@ -9,6 +9,86 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.12.0] - 2026-12-28
+
+Bots that find you, keep what they mine, and stay alive where they used to die. A bot finds and follows a player who is out of
+view, puts its valuables in a chest near home or at a camp, shuts out lava it digs into, and holds back from a deadly edge.
+Most of this comes from watching bots play for hours, alone and with people. Built on Mindcraft-CE's commit `3870f98f`, as
+3.11.0 is.
+
+### Added
+
+- **A bot finds a player who is out of view, as a person does.** It goes by the locator bar and by name tags that show
+  through walls. It is told which way they are, roughly how far, and whether above or below, never where. Asked to come,
+  follow or hand something over, it walks that way until it sees them, and says so when they drop off the bar. With them right
+  above or below and no way there, it walks about to look for one, also while it follows them. `find_players: false`
+  turns it off ([docs/finding-players.md](docs/finding-players.md)).
+- **A bot puts its valuables away.** Diamonds go into a chest as soon as they are mined, six iron or gold and ten lapis or
+  redstone between two jobs. Near home it uses the chest there. Far from it, it puts down one camp chest and comes back
+  to it. It leaves home for a trip with only what it needs. With a player it says what it carries and asks, and `!stash`
+  does it. `stash_valuables: false` turns it off, and `stash_limits` has the amounts and distances
+  ([docs/storing-valuables.md](docs/storing-valuables.md)).
+
+### Changed
+
+- **What a bot keeps on it when it puts things away** is 32 torches instead of 64, 32 blocks to build with (dirt first,
+  then cobblestone), and one chest for on the way. Spare armor goes into the chest too, unless it is better than what
+  the bot wears ([docs/chest-sorting.md](docs/chest-sorting.md#putting-away-and-fetching)).
+- **The bot doesn't walk into a drop that would kill it.** On a ledge beside a ravine a corner cut by a hand's breadth, or a
+  pig chased past the rim, was a fall of 25 blocks. It holds sneak at such an edge now, walking or fighting, as a player does,
+  and doesn't make a jump that would land nowhere. Among narrow ledges a fall can still happen now and then
+  ([docs/fair-play.md](docs/fair-play.md)). And hurt, it takes no way down that costs its last health, however short the drop.
+- **The bot comes out of a shelter only when it knows of nothing hostile close by.** It opened up as soon as it was
+  morning, with zombies still in the shade beside it. Now it goes by what it hears and has seen, and looks out through one
+  block first. By day `!shelter` also takes a bot in with health 10 or less, until it is better. Refused, it says how long
+  it is until the evening, where "about 2 minutes" could mean three
+  ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#shelter)).
+- **The iron pickaxe is kept for what needs it.** Every dig took the fastest tool in the bag, so plain stone wore out the
+  iron pickaxe that the gold and diamonds below wanted. A stone one digs stone now, in a mine as on a walk
+  ([docs/tool-care.md](docs/tool-care.md)).
+- **Before a usage limit is reached the bot gets somewhere safe.** It stood in the open without a model, and died there again
+  and again. Now, some minutes before, jobs end and it goes home if that is near, and to bed or into a shelter, by day too. It
+  says so once, and what is left of the limit goes to answering people
+  ([docs/agent-system.md](docs/agent-system.md#optional-decisions-and-usage)).
+- **Bots stop talking when there is nothing to say.** Two of them, shut in for the night, told each other so until morning. A
+  line that asks for nothing is answered twice in a row and then only noted, and none is sent that says the same as one
+  before. People are answered as before ([docs/agent-system.md](docs/agent-system.md#bots-talking-to-each-other)).
+- **A job that gets nowhere asks for another way to do it,** where it asked for a smaller next step. The Brain is told
+  what last failed, however the job ended.
+
+### Fixed
+
+- **On Bedrock the bot gets off the top of a ladder.** Looking away from the ladder, it took the step out for too high and
+  hung there, about one time in five.
+- **A gift reaches a player the bot had its back to.** It turned to them, took the player it then saw for somebody else, and
+  said that they had moved out of tossing range: nearly every gift between two bots ended so.
+- **What the bot throws away stays there.** It picked the same cobblestone up again a moment after making room, and took
+  back gifts that nobody had come for yet.
+- **The words a job fails with stay out of the chat.** "I couldn't finish that step" and the like went to other bots, which
+  answered, and to players who had asked for nothing. The Brain gets them, and says what a player should hear. Without a
+  Brain a person who asked is still told ([docs/agent-system.md](docs/agent-system.md#when-a-job-gets-nowhere)).
+- **A job that speaks to another bot no longer waits for the answer.** The answer goes to the Brain, so the job stood by for
+  half a minute and then reported that nobody had replied
+  ([docs/agent-system.md](docs/agent-system.md#bots-talking-to-each-other)).
+- **A line that opens with somebody else's name is not for the bot,** also when that name has letters after its numbers:
+  "robin, hi" is for `robin22xy`.
+- **What a bot is told came of it is what came of it.** Food its reflexes had just eaten counted as not eaten, a drop that
+  went straight into the bag as not picked up, and every `searchSkills` as failed.
+- **A bot that digs into lava shuts the hole and digs round.** It dug on into a pocket behind the rock, and was dead two
+  seconds later. Now it puts a block back before the lava reaches it, for every way it digs, and looks up into what it
+  opens overhead down where lava is common ([docs/threat-reflexes.md](docs/threat-reflexes.md#lava-and-water)).
+- **A bot shuts a hole a lake runs in by from its own side.** With its head already up in the hole it waited to be clear of it,
+  floated up through it, put the block in below its feet, and drowned out in the lake. It sinks back under the hole first now,
+  and tries again when a click came to nothing. Once the water has carried it through the hole it puts no block in behind it.
+- **A walk remembers how deep snow lies.** Under low branches a walk that may not dig refused the way in while the bot looked
+  at the snow, and took it for open again when it looked away, back and forth on the spot for as long as the walk lasted.
+- **`!fillBlocks` with air clears a tunnel from the bot's own end.** It began at the far end, at blocks it could not see,
+  and gave up on each.
+- **A shelter with one side open is no longer taken for a safe one.** The bot looked only for a roof. So one that went back at
+  night into the pocket it had opened that morning, and stayed there with ten dirt in its bag, was killed from behind. An
+  open side now counts at nightfall, `!shelter` fills such a pocket rather than dig a new one, and `!stay` at night closes it
+  first, or says which way it is open ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#shelter)).
+
 ## [3.11.0] - 2026-12-26
 
 Staying alive when nobody is looking. A bot that turns its own safety off for a job gets it back, keeps a bed with it, and
@@ -4895,7 +4975,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.11.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.12.0...HEAD
+[3.12.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.11.0...v3.12.0
 [3.11.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.1...v3.11.0
 [3.10.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.0...v3.10.1
 [3.10.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.9.0...v3.10.0

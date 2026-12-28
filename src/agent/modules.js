@@ -15,6 +15,7 @@ import worldMemory from './memory/index.js';
 import fairPlay from './fairplay/index.js';
 import routing from './corridor/index.js';
 import chestSorting from './storage/index.js';
+import stashValuables from './stash/index.js';
 import threatReflexes from './reflexes/index.js';
 import smelting from './smelting/index.js';
 import goodNeighbor from './neighbor/index.js';
@@ -27,6 +28,7 @@ import ownerNotes from './owner_notes/index.js';
 import goalKeeping from './goal_keeping/index.js';
 import brainLookups from './brain_lookups/index.js';
 import situation from './situation/index.js';
+import findPlayers from './locator/index.js';
 import bagChanges from './bag_changes/index.js';
 import failureLog from './failure_log/index.js';
 import shortTools from './short_tools/index.js';
@@ -66,6 +68,8 @@ export const MODULES = Object.freeze([
     // Routes long walks over the map, and over corridors when fair play is off.
     routing,
     chestSorting,
+    // Asks chest sorting for the bot's own chests.
+    stashValuables,
     threatReflexes,
     smelting,
     goodNeighbor,
@@ -78,6 +82,8 @@ export const MODULES = Object.freeze([
     goalKeeping,
     brainLookups,
     situation,
+    // Players out of view: told of, and gone to by the locator bar.
+    findPlayers,
     bagChanges,
     failureLog,
     // What a job is offered of all the tools there are.

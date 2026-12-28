@@ -9,8 +9,8 @@
 // kept before one in the main inventory, so what the bot holds ready stays where it is.
 //
 // A player clearing their inventory into a chest keeps what they need out in the world: their best
-// tools and a spare pickaxe, their armour and weapons, something to eat, torches, a few blocks to bridge
-// with, a bucket and a bed. The rest goes in the chest. This is that judgment, as a pure function: an
+// tools and a spare pickaxe, the armour they wear and their weapons, something to eat, torches, a few blocks to
+// bridge and to shut themselves in with, a chest for on the way, a bucket and a bed. The rest goes in the chest. This is that judgment, as a pure function: an
 // inventory in, two lists out. No game, no chests.
 
 /** Kinds of tools: the best of each is kept, and one spare pickaxe. */
@@ -19,7 +19,10 @@ export const TOOL_KINDS = Object.freeze(['pickaxe', 'axe', 'shovel', 'hoe', 'swo
 export const MATERIALS = Object.freeze(['netherite', 'diamond', 'iron', 'copper', 'stone', 'golden', 'wooden']);
 
 /** Items kept up to a count, by name. A bed is kept once, whatever its colour. */
-export const KEEP_LIMITS = Object.freeze({ torch: 64, ladder: 64, cobblestone: 32, crafting_table: 1, water_bucket: 1, bucket: 1 });
+export const KEEP_LIMITS = Object.freeze({ torch: 32, ladder: 64, chest: 1, crafting_table: 1, water_bucket: 1, bucket: 1 });
+/** Blocks to build with that are kept, these kinds together, the first ones first: dirt comes up again without a tool. */
+export const BLOCKS_KEEP = 32;
+const BLOCKS = ['dirt', 'cobblestone', 'cobbled_deepslate'];
 /** Pieces of food kept, the best first. */
 export const FOOD_KEEP = 16;
 /** Arrows kept, all kinds together, plain arrows first. */
@@ -73,6 +76,15 @@ export function materialOf(name) {
 export function isArmour(name) {
     return typeof name === 'string' && (name === 'elytra' || ARMOUR_ENDS.some(end => name.endsWith(end)));
 }
+
+/** Where a piece of armour is worn: "helmet", "chestplate" (an elytra too), "leggings" or "boots". Null for anything else. */
+export function armourPlace(name) {
+    if (!isArmour(name)) return null;
+    return name === 'elytra' ? 'chestplate' : ARMOUR_ENDS.find(end => name.endsWith(end)).slice(1);
+}
+// What a piece protects, from the best material to the weakest.
+const ARMOUR_MATERIALS = ['netherite', 'diamond', 'iron', 'copper', 'chainmail', 'turtle', 'golden', 'leather'];
+const armourRank = name => { const i = ARMOUR_MATERIALS.findIndex(material => name.startsWith(`${material}_`)); return i < 0 ? ARMOUR_MATERIALS.length : i; };
 
 /** Beds of any colour. */
 export const isBed = name => typeof name === 'string' && name.endsWith('_bed');
@@ -139,10 +151,10 @@ const byCount = list => list.sort((a, b) => b.count - a.count || compareNames(a.
  * Decides what stays with the bot and what goes into a chest.
  *
  * What the bot keeps: the best pickaxe, axe, shovel, hoe and sword by material (an enchanted or named
- * one first among equals, then the one with more uses left), and one more pickaxe; all armour, shields,
- * bows, crossbows, tridents, maces and totems; arrows up to 64; food up to 16 pieces, the best first;
- * torches and ladders up to 64; cobblestone up to 32; one crafting table, water bucket, bucket and bed;
- * and the counts of `options.keep`. When several rules name an item, the largest count wins. Everything
+ * one first among equals, then the one with more uses left), and one more pickaxe; shields, bows, crossbows,
+ * tridents, maces, elytra and totems; of armour, a piece that is better than the one it wears there; arrows up to
+ * 64; food up to 16 pieces, the best first; torches up to 32 and ladders up to 64; 32 blocks to build with, dirt
+ * before cobblestone; one chest, crafting table, water bucket, bucket and bed; and the counts of `options.keep`. When several rules name an item, the largest count wins. Everything
  * else is stored.
  *
  * With `options.only` (a name or a list of names) only those items are stored, all of them less the
@@ -153,6 +165,8 @@ const byCount = list => list.sort((a, b) => b.count - a.count || compareNames(a.
  * @param {object} [options]
  * @param {string|string[]} [options.only]
  * @param {object|string[]|string} [options.keep] - counts to keep by name, -1 for all
+ * @param {string[]} [options.worn] - the armour the bot wears, by name. Left out, what it wears is not known and all
+ *   armour is kept
  * @param {object} [options.foods] - the game's food table (the edition seam's `foodsOf`); without it a table of common food is used
  * @returns {{keep: {name: string, count: number}[], store: {name: string, count: number, slots: number[]}[]}}
  *   sorted by count, highest first, then by name. `slots` are the inventory slots to store from, in the
@@ -205,8 +219,20 @@ export function keepPlan(inventory, options = {}) {
         const beds = [...byName.keys()].filter(isBed).sort(compareNames);
         if (beds.length) raise(beds[0], 1);
         for (const name of byName.keys()) {
-            if (isArmour(name) || KEEP_ALL.has(name)) raise(name, Infinity);
+            if (KEEP_ALL.has(name) || (isArmour(name) && !Array.isArray(opts.worn))) raise(name, Infinity);
             if (own(KEEP_LIMITS, name)) raise(name, KEEP_LIMITS[name]);
+        }
+        // A better piece than the one worn is one to put on, and stays. Every other is a spare.
+        if (Array.isArray(opts.worn)) for (const place of new Set([...byName.keys()].map(armourPlace).filter(Boolean))) {
+            const best = [...byName.keys()].filter(name => armourPlace(name) === place && name !== 'elytra').sort((a, b) => armourRank(a) - armourRank(b))[0];
+            const on = opts.worn.map(cleanName).find(name => armourPlace(name) === place);
+            if (best && (!on || (on !== 'elytra' && armourRank(best) < armourRank(on)))) raise(best, 1);
+        }
+        let blocks = BLOCKS_KEEP;
+        for (const name of BLOCKS.filter(block => byName.has(block))) {
+            const n = Math.min(total(name), blocks);
+            raise(name, n);
+            blocks -= n;
         }
         for (const [name, n] of explicit) if (byName.has(name)) raise(name, n);
     }

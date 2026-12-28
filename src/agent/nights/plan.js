@@ -4,9 +4,9 @@
 // Three ways, each of them closed all round when it is done, one cell wide and two high:
 //   - a pocket in a hillside: two cells dug into a wall the bot stands before, and the two it stood in filled;
 //   - a pit: three cells dug down beside the bot, seen from its rim one after another, and a block over it once the bot is
-//     in. Three, so that the block over it lies level with the ground, between blocks to hold it. A hole the bot stands
-//     in already needs only the block;
+//     in. Three, so that the block over it lies level with the ground, between blocks to hold it;
 //   - walls: blocks from the bag round and over the spot where the bot stands, where the ground can't be dug.
+// A pocket or a hole the bot stands in already, one body wide, only has what is open of it filled: a side, or the top.
 // What it seals with it takes from its bag and from its own digging, so a bot with nothing can make the first two.
 //
 // A cell is read as one of: `open` (a body fits: air, grass), `solid` (a whole block), `falling` (sand, gravel: a wall,
@@ -14,10 +14,13 @@
 // They are counted on to be ground here, and looked at one by one as they are dug (shelter.js): a plan is only where to begin.
 
 export const DIRECTIONS = [{ x: 1, z: 0 }, { x: -1, z: 0 }, { x: 0, z: 1 }, { x: 0, z: -1 }];
+const NAMES = ['east', 'west', 'south', 'north'];
 /** The longest one block may take to dig: stone by hand is seven and a half seconds. */
 export const DIG_LIMIT_MS = 8000;
 /** How far from the bot a spot may be. */
 export const REACH = 6;
+// The most cells that may be open round a spot for it to count as a pocket: two sides and the top.
+const GAPS = 5;
 // What the parts of the work take, about, in milliseconds.
 const WALK_MS = 250, PLACE_MS = 800, CLIMB_IN_MS = 1500;
 
@@ -76,13 +79,36 @@ export function pit(at, stand, d, have, bottom = -Infinity) {
     return { kind: 'pit', stand, dig, inside: hole[2], seal: [hole[0]], ms: ms + PLACE_MS + CLIMB_IN_MS };
 }
 
-/** A hole the bot stands in already, open only over its head: its own pit, after a fight in it. Out of it is up on its rim. */
+/** Which ways a spot is open, in words: `east`, `north`, `overhead`. */
+export function openSides(at, here) {
+    const open = cell => at(cell).kind === 'open';
+    const sides = NAMES.filter((_, i) => open(plus(here, DIRECTIONS[i])) || open(plus(here, DIRECTIONS[i], 1)));
+    return open(up(here, 2)) ? [...sides, 'overhead'] : sides;
+}
+
+/**
+ * What is open of the pocket or the hole the bot stands in, in the order it is filled: each side from the feet up, then
+ * the top. Null when this is no such place: too much of it is open, or something is there that is neither a wall nor air.
+ */
+export function pocketGaps(at, here) {
+    if (!standsAt(at, here)) return null;
+    const round = [...DIRECTIONS.flatMap(d => [plus(here, d), plus(here, d, 1)]), up(here, 2)];
+    if (!round.every(cell => at(cell).kind === 'open' || isWall(at(cell).kind))) return null;
+    const gaps = round.filter(cell => at(cell).kind === 'open');
+    return gaps.length && gaps.length <= GAPS ? gaps : null;
+}
+
+/** A pocket or a hole the bot stands in already, its own pit after a fight in it: what is open of it is filled. */
 export function nook(at, here, have) {
-    const over = up(here, 2);
-    if (have < 1 || !standsAt(at, here) || at(over).kind !== 'open') return null;
-    const rim = sidesOf(over).find(cell => at(cell).kind === 'solid');
-    if (!rim || !wallsRound(here).every(cell => isWall(at(cell).kind))) return null;
-    return { kind: 'nook', stand: here, out: up(rim, 1), dig: [], inside: here, seal: [over], ms: PLACE_MS };
+    const gaps = pocketGaps(at, here), over = up(here, 2);
+    if (!gaps || have < gaps.length) return null;
+    // A block at the feet lies on the ground outside, and one over the head hangs from the rim.
+    if (gaps.some(cell => cell.y === here.y && !isWall(at(up(cell, -1)).kind))) return null;
+    const open = gaps.at(-1).y === over.y, rim = open ? sidesOf(over).find(cell => at(cell).kind === 'solid') : null;
+    if (open && !rim) return null;
+    // Out of it is the way it was open: beside, or else up on the rim.
+    const out = gaps.find(cell => cell.y === here.y && standsAt(at, cell)) ?? (rim ? up(rim, 1) : here);
+    return { kind: 'nook', stand: here, out, dig: [], inside: here, seal: gaps, ms: gaps.length * PLACE_MS };
 }
 
 /** Walls and a roof round the spot itself, in the order they go up, or null when the bag doesn't hold enough. */

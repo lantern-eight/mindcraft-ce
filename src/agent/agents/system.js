@@ -10,7 +10,7 @@ import settings from '../settings.js';
 import { getToolDefinitions } from '../commands/tool_registry.js';
 import { carryOut } from '../commands/tool_call.js';
 import { toolResultText } from '../tool_result.js';
-import { responseProblem } from '../user_messages.js';
+import { isOutOfIdeas, OUT_OF_IDEAS, responseProblem } from '../user_messages.js';
 import { Facts } from '../../utils/facts.js';
 import { Deaths, deathNews } from './deaths.js';
 import { AFTER_DEATH } from './points.js';
@@ -18,6 +18,7 @@ import { FailedJobs } from './failed_jobs.js';
 import { BUDGET_VOICE } from '../budget/points.js';
 import { ask } from '../framework/index.js';
 import convoManager from '../conversation.js';
+import { isPerson, originOf } from '../turn/origin.js';
 
 // How long a goal goes without a job before the Brain is asked about it, doubled each time nothing comes of it.
 const GOAL_WAIT_MS = 30000;
@@ -166,7 +167,7 @@ export class AgentSystem {
                     if(typeof onResult==='function') onResult({stalled:false,usedTool:false,progressed:false,failed:true,cancelled:Boolean(interrupted()),error:error?.message||String(error)});
                     return false;
                 }
-                if(!result.work_done&&result.chat_response&&!interrupted()&&!(result.stalled&&source==='system')) await this.say(source,result.chat_response);
+                if(!result.work_done&&result.chat_response&&!interrupted()&&(this.fromPerson(source)||!isOutOfIdeas(result.chat_response))) await this.say(source,result.chat_response);
                 await this.agent.history.save();
                 if(typeof onResult==='function') onResult(result);
                 return result.usedTool;
@@ -230,12 +231,12 @@ export class AgentSystem {
             if(errorText&&!this.currentDirective&&!interrupted()) {
                 if(attempt<2) return await this.assess(source,`Correct the reported supervision-tool errors or explain the blocker: ${errorText}`,interrupted,attempt+1,steps+1,told);
                 console.warn('Brain could not proceed:',errorText);
-                await this.say(source,"I couldn't work out how to do that. Could you give me a smaller next step?");
+                if(this.fromPerson(source)) await this.say(source,OUT_OF_IDEAS.unplanned);
             }
             if(!errorText&&(!terminal||turnedDown)&&!interrupted()) {
                 if(steps+1<(settings.agent_max_steps??50))
                     return await this.assess(source,'Continue from these supervision-tool results. Assign concrete work, answer the player, or wait if no work remains.',interrupted,attempt,steps+1,told);
-                await this.say(source,"I'm having trouble finishing this. Could you give me a smaller next step?");
+                if(this.fromPerson(source)) await this.say(source,OUT_OF_IDEAS.unfinished);
             }
             return Boolean(this.currentDirective);
         }
@@ -256,7 +257,8 @@ export class AgentSystem {
         if(['addGoal','completeGoal','removeGoal'].includes(call.name)) return this.brain.applyGoalCall(call);
         if(call.name==='say') {
             if(typeof a.message!=='string') throw new Error('say requires message');
-            await this.say(source,a.message,true);return 'Message delivered.';
+            // null: the bot is to be quiet, or this went to other bots, who had it already.
+            return await this.say(source,a.message,true)===null?'Not said: it told the others nothing new, or you were asked to be quiet.':'Message delivered.';
         }
         if(call.name==='wait') return 'Waiting for relevant events.';
         if(call.name==='stopTask') {
@@ -305,7 +307,7 @@ export class AgentSystem {
         else this.retasks=0;
         this.lastFingerprint=fingerprint;
         if(this.retasks>=3) {
-            await this.say(source,'I have paused repeated attempts without progress. I need a different approach.');
+            if(this.fromPerson(source)) await this.say(source,'I have paused repeated attempts without progress. I need a different approach.');
             return 'Repeated unchanged task refused. Change approach or ask the player.';
         }
         // Validate selected endpoints before handing the task off.
@@ -380,7 +382,9 @@ export class AgentSystem {
                     if(generation===this.generation) for(const id of completed) this.brain.goals.complete(id,this.agent.bot);
                 }
                 if(generation!==this.generation||this.task.cancelJob) return;
-                if(!result.work_done&&result.chat_response) await this.say(source,result.chat_response);
+                // That a job ran out of ideas is for the Brain, which has the rest of the story and may have another way.
+                const unsaid=!result.work_done&&isOutOfIdeas(result.chat_response);
+                if(!result.work_done&&result.chat_response&&!unsaid) await this.say(source,result.chat_response);
                 // Fixed steps that went well are what the Brain wanted, and leave it nothing to decide. A job they cut
                 // short waits on while what they began goes on.
                 const waits=directive.cut&&!this.lastDirective.goesOn;
@@ -389,7 +393,7 @@ export class AgentSystem {
                 // Which model had a job says nothing of steps that no model had a part in.
                 const hint=result.work_done||directive.steps?'':this.failedJobs.note(directive);
                 const tools=directive.steps?'':`\nRecent tools: ${JSON.stringify(this.task.lastResults)}`;
-                if(this.ready) this.wake(source,`Task ${this.lastDirective.outcome}: ${JSON.stringify(result)}${tools}${waits?`\n${cutWords(directive.cut)}`:''}${hint}`);
+                if(this.ready) this.wake(source,`Task ${this.lastDirective.outcome}: ${JSON.stringify(result)}${tools}${waits?`\n${cutWords(directive.cut)}`:''}${hint}${unsaid&&this.fromPerson(source)?`\nNobody has told ${source} how this went.`:''}`);
             }).catch(async error=>{
                 if(generation!==this.generation||this.task.cancelJob) return;
                 console.warn('Task failed:',error.stack||error);
@@ -515,7 +519,7 @@ export class AgentSystem {
         }
         this.lastSaid={source,text,at:this.now()};
         try {await this.agent.history?.add(this.agent.name,text);} catch(error) {console.warn('Reply history:',error.message);}
-        await this.agent.routeResponse(source,text);
+        return await this.agent.routeResponse(source,text);
     }
     /**
      * Says that a request failed. Another bot is not told: it would answer, and two bots whose requests fail would tell
@@ -530,6 +534,7 @@ export class AgentSystem {
         if(this.agent.botListening?.(source)) await this.agent.openChat(text);
         else await this.say(source,text);
     }
+    fromPerson(source) {return isPerson(originOf(this.agent,source));}
     fingerprint() {return JSON.stringify(this.agent.bot?.inventory?.items()?.map(i=>[i.name,i.count])||[]);}
     snapshot() {return {version:1,goals:this.brain.goals.toJSON(),notes:this.rp.playerNotes,locations:savedPlacesOf(this.agent)?.getJson?.(),
         directive:this.currentDirective??this.limited?.directive??null,lastDirective:this.lastDirective,cut:this.held?null:this.cutByQuickOrder(),held:this.held,scope:this.scope()};}

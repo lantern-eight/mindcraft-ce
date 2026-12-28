@@ -61,6 +61,9 @@ export function bagOf(bot) {
     return out;
 }
 
+/** The armour the bot wears, by name: its slots 5 to 8. */
+export const wornBy = bot => (bot.inventory?.slots ?? []).slice(5, 9).map(item => item?.name).filter(Boolean);
+
 /**
  * The chests around the bot, each with what the bot believes is in it and how far it is. With `shelves`,
  * the shelves too: fetching takes from them, putting away never puts onto one.
@@ -154,14 +157,14 @@ const statusOf = (n, report) => (!n ? 'failed' : report.left.length || report.sk
  * @param {string} whatText - "all" for everything the keep plan does not keep, or one item's name
  * @param {string} whoseText - "any" (the bot's own chests, then shared), the bot's name, "shared", or a player's name
  * @param {number} distance
- * @param {object} deps - `book`, `name`, `asked`, `by`, `contentsOf`, and stand-ins for tests
+ * @param {object} deps - `book`, `name`, `asked`, `by`, `contentsOf`, `keep` (counts that stay besides), and stand-ins for tests
  */
 export async function putAwayHere(bot, whatText, whoseText, distance, deps = {}) {
     const env = { ...real, ...deps };
     const what = cleanName(String(whatText ?? '').replace(/^["']|["']$/g, '')) ?? 'all';
     const everything = ['all', 'everything', 'any', 'stuff'].includes(what);
     const bag = bagOf(bot);
-    const plan = keepPlan(bag, { only: everything ? undefined : [what], foods: foodsOf(bot) });
+    const plan = keepPlan(bag, { only: everything ? undefined : [what], keep: env.keep, foods: foodsOf(bot), worn: wornBy(bot) });
     if (!everything && !bag.some(item => item.name === what)) return toolResult('failed', `You have no ${what} to put away.`);
     if (!plan.store.length) return toolResult('ok', 'Nothing to put away: everything you carry is something you keep with you.');
 
@@ -194,11 +197,12 @@ export async function putAwayHere(bot, whatText, whoseText, distance, deps = {})
  * @param {object} request
  * @param {string} [request.whose] - ANY (the bot's own chests, then shared), or a player's name
  * @param {number} [request.distance]
+ * @param {boolean} [request.anywhere] - any chest that takes them, not only one meant for them
  * @param {object} deps - as for putAwayHere
  * @returns {Promise<{status: string, text: string, stored: number, code?: string}>} `stored`: how many items went
  *   into chests. Status `none` with no text when no chest near is for them
  */
-export async function storeHere(bot, items, { whose = ANY, distance = 16 } = {}, deps = {}) {
+export async function storeHere(bot, items, { whose = ANY, distance = 16, anywhere = false } = {}, deps = {}) {
     const env = { ...real, ...deps };
     // The slots to take each from, as the keep plan gives them: of each item, all but what is to go is kept.
     const bag = bagOf(bot);
@@ -208,7 +212,7 @@ export async function storeHere(bot, items, { whose = ANY, distance = 16 } = {},
         keep: Object.fromEntries(asked.map(({ name, count }) => [name, Math.max(0, carried(name) - count)])) }).store;
     if (!wanted.length) return { status: 'none', text: '', stored: 0 };
     const groupOf = grouper({ isFood: name => Boolean(foodsOf(bot)[name]) });
-    const { chests } = chestsToPutIn(bot, wanted, whose, distance, env, { meantOnly: true, groupOf });
+    const { chests } = chestsToPutIn(bot, wanted, whose, distance, env, { meantOnly: !anywhere, groupOf });
     if (!chests.length) return { status: 'none', text: '', stored: 0 };
     const report = await putAway(chests, {
         items: wanted, hands: hands(bot, env), from: here(bot), stackSize: sizeOf(bot), groupOf, checkpoint: () => assertActionOwner(bot),
@@ -232,7 +236,8 @@ export async function fetchHere(bot, itemText, num, deps = {}) {
     const name = cleanName(String(itemText ?? '').replace(/^["']|["']$/g, ''));
     if (!name) return toolResult('failed', 'Which item? Give its name, like iron_ingot.');
     forgetGone(bot, env);
-    const found = chestsWithBeliefs(bot, FETCH_RANGE, env, { shelves: true });
+    const range = env.range ?? FETCH_RANGE;
+    const found = chestsWithBeliefs(bot, range, env, { shelves: true });
     const allowed = takeFrom(found, env.book, { asked: env.asked ?? null, by: env.by ?? null });
     const chests = allowed.usable.map(({ chest, rank, owner }) => ({ ...chest, rank, owner }));
     const report = chests.length
@@ -247,7 +252,7 @@ export async function fetchHere(bot, itemText, num, deps = {}) {
         if (env.by) lines.push(`If ${env.by} wanted it, hand it over with !givePlayer.`);
     } else {
         lines.push(report.bagFull ? `Could not take any ${name}: your inventory has no room for it.`
-            : `You know of no ${name} in a chest you may take from within ${FETCH_RANGE} blocks.`);
+            : `You know of no ${name} in a chest you may take from within ${range} blocks.`);
     }
     // Short of what was asked for: the chests left out that held it when last seen, and the ones remembered
     // farther away than a fetch walks. A chest nobody has spoken for comes with the question to ask a player.

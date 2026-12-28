@@ -11,7 +11,7 @@ import { heedOrders } from './heeding.js';
 
 // Each is one thing to do that ends by itself, or goes on by itself. One the agent hasn't got is left out.
 const ACTIONS = ['goToPlayer', 'followPlayer', 'goToPlace', 'goToRememberedPlace', 'goToBed', 'shelter', 'stay', 'moveAway',
-    'consume', 'equip', 'discard', 'givePlayer', 'bringItem', 'putAway'];
+    'consume', 'equip', 'discard', 'givePlayer', 'bringItem', 'putAway', 'stash'];
 // What a step takes when the Brain leaves it out, for what a player's order seldom says.
 const USUAL = { goToPlayer: { closeness: 3 }, stay: { type: 300 }, moveAway: { distance: 8 }, putAway: { what: 'all', whose: 'any', distance: 32 } };
 // What the bot can do beside someone it follows, and go on following.

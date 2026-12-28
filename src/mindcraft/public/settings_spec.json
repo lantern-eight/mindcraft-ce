@@ -535,6 +535,24 @@
         "default": true,
         "description": "Putting away and fetching: adds !putAway, which puts what the bot carries into the chests where those things belong (keeping its best tools, armour, food and torches), and !fetchItem, which takes an item out of the chests it remembers holding it. Uses only its own, shared and, when a player asks, players' chests. Needs chest_sorting on. See docs/chest-sorting.md."
     },
+    "stash_valuables": {
+        "type": "boolean",
+        "applies": "live",
+        "default": true,
+        "description": "Storing valuables: between two jobs the bot puts diamonds and other valuables away by itself, in a chest at home or, far from it, in one camp chest it comes back to. Before a trip from home it leaves behind what it need not carry. With a player it asks first. Needs store_and_fetch on. See docs/storing-valuables.md."
+    },
+    "stash_limits": {
+        "type": "object",
+        "applies": "live",
+        "default": {
+            "gems": 1,
+            "metals": 6,
+            "dusts": 10,
+            "trip": 48,
+            "apart": 100
+        },
+        "description": "When stash_valuables puts things away: from how many gems (diamonds, emeralds, netherite), metals (iron, gold) and dusts (lapis, redstone) on; trip, how many blocks from home a trip has to go for the bag to be emptied first; apart, how far home and every chest have to be for a new camp chest."
+    },
     "threat_reflexes": {
         "type": "boolean",
         "applies": "live",
@@ -552,6 +570,12 @@
         "applies": "live",
         "default": true,
         "description": "Exploring: adds !explore and !exploreFor, which walk into new ground on a heading kept from one call to the next, round water and steep ground, and stop on seeing what was looked for. Works with fair play on or off. See docs/explore.md."
+    },
+    "find_players": {
+        "type": "boolean",
+        "applies": "live",
+        "default": true,
+        "description": "Finding players: the bot knows of players out of its view what a person does, by the locator bar and by name tags that show through walls: which way, roughly how far, above or below. Going to a player, following one and handing one something go by it. Works with fair play on or off. See docs/finding-players.md."
     },
     "farming": {
         "type": "boolean",

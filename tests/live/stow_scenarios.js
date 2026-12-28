@@ -129,7 +129,7 @@ try {
     await cmd(`clear ${NAME}`);
     for (const give of ['cobblestone 64', 'cobblestone 40', 'oak_log 12', 'wheat 12', 'iron_pickaxe 1', 'stone_pickaxe 1']) await cmd(`give ${NAME} ${give}`);
     await stage.giveWorn(NAME, 'stone_pickaxe', 100);
-    for (const give of ['bread 6', 'dirt 5']) await cmd(`give ${NAME} ${give}`);
+    for (const give of ['bread 6', 'gravel 5']) await cmd(`give ${NAME} ${give}`);
     await cmd(`tp ${NAME} 0.5 70 -6.5 180 10`);
     await delay(1500);
     await bot.lookAt(new Vec3(0.5, 70.5, -9.5), true);
@@ -157,7 +157,7 @@ try {
         const kept = bot.inventory.items().find(item => item.name === 'stone_pickaxe');
         assert.ok(!(kept.durabilityUsed > 0), 'the spare kept is the unworn one');
         assert.equal(carried('bread'), 6);
-        assert.equal(carried('wheat') + carried('oak_log') + carried('dirt'), 0, `nothing else is carried: ${bot.inventory.items().map(i => i.name)}`);
+        assert.equal(carried('wheat') + carried('oak_log') + carried('gravel'), 0, `nothing else is carried: ${bot.inventory.items().map(i => i.name)}`);
         return { text: result.text };
     });
 
@@ -206,18 +206,18 @@ try {
     await step('a player says a chest is for tools: put-away follows that and the sign, over what each chest holds', async () => {
         assert.match(await agent.handleMessage('Alice', () => getCommand('!chestFor', agent).perform(agent, ...SPARE, 'tools')), /For tools/);
         const was = { own: await read(OWN), shared: await read(SHARED), spare: await read(SPARE) };
-        for (const give of ['dirt 20', 'oak_log 8', 'stone_pickaxe 1']) await cmd(`give ${NAME} ${give}`);
+        for (const give of ['gravel 20', 'oak_log 8', 'stone_pickaxe 1']) await cmd(`give ${NAME} ${give}`);
         await delay(500);
         const result = await run('Alice', '!putAway', ['all', 'any', 16], 180);
         assert.equal(result.status, 'ok', result.text);
         const now = { own: await read(OWN), shared: await read(SHARED), spare: await read(SPARE) };
-        // The spare chest holds dirt, and the bot's own chest a stone pickaxe: without what each is for, the
-        // dirt would join the dirt and the pickaxe the pickaxe.
+        // The spare chest holds gravel, and the bot's own chest a stone pickaxe: without what each is for, the
+        // gravel would join the gravel and the pickaxe the pickaxe.
         assert.equal(countIn(now.spare, 'stone_pickaxe') - countIn(was.spare, 'stone_pickaxe'), 1, `the pickaxe into the chest for tools: ${result.text}`);
-        assert.equal(countIn(now.spare, 'dirt'), countIn(was.spare, 'dirt'), `no dirt into the chest for tools: ${result.text}`);
-        assert.equal(countIn(now.own, 'dirt') - countIn(was.own, 'dirt'), 20, `the dirt into the chest for anything: ${result.text}`);
+        assert.equal(countIn(now.spare, 'gravel'), countIn(was.spare, 'gravel'), `no gravel into the chest for tools: ${result.text}`);
+        assert.equal(countIn(now.own, 'gravel') - countIn(was.own, 'gravel'), 20, `the gravel into the chest for anything: ${result.text}`);
         assert.equal(countIn(now.shared, 'oak_log') - countIn(was.shared, 'oak_log'), 8, `logs into the chest whose sign says wood: ${result.text}`);
-        assert.equal(countIn(now.shared, 'dirt'), countIn(was.shared, 'dirt'), 'no dirt under the wood sign');
+        assert.equal(countIn(now.shared, 'gravel'), countIn(was.shared, 'gravel'), 'no gravel under the wood sign');
         const alice = await read(ALICE);
         assert.deepEqual([countIn(alice, 'iron_ingot'), countIn(alice, 'gold_ingot'), alice.filter(Boolean).length], [13, 3, 2], 'Alice\'s chest is as the fetch left it');
         return { text: result.text };
@@ -273,15 +273,15 @@ try {
     });
 
     await step('gathering with a full bag: the bot empties it into its chests nearby and goes on to the end', async () => {
-        // Three logs beside the storage room, and a bag full of dirt on top of what the bot keeps.
+        // Three logs beside the storage room, and a bag full of gravel on top of what the bot keeps.
         for (const y of [70, 71, 72]) await cmd(`setblock 3 ${y} -4 oak_log`);
-        await cmd(`give ${NAME} dirt 2304`);
+        await cmd(`give ${NAME} gravel 2304`);
         await delay(800);
         await cmd(`tp ${NAME} 0.5 70 -6.5 -45 10`); // facing the logs
         await delay(800);
         await settled();
         assert.equal(bot.inventory.emptySlotCount(), 0, `the bag is full: ${bot.inventory.items().length} stacks`);
-        const ownBefore = countIn(await read(OWN), 'dirt');
+        const ownBefore = countIn(await read(OWN), 'gravel');
         const result = await run('Alice', '!collectBlocks', ['oak_log', 3], 240);
         assert.equal(result.status, 'ok', result.text);
         // Where a log that didn't reach the bag went: what lies about, as the bot's client has it, and what Alice holds.
@@ -292,14 +292,14 @@ try {
             return JSON.stringify({ bot: at(bot.entity.position), alice: at(alice.entity.position), lying, aliceHolds: held(alice), freeSlots: bot.inventory.emptySlotCount() });
         };
         assert.equal(carried('oak_log'), 3, `${result.text} ${carried('oak_log') === 3 ? '' : scene()}`);
-        assert.ok(countIn(await read(OWN), 'dirt') > ownBefore, 'the dirt went into the bot\'s own chest');
+        assert.ok(countIn(await read(OWN), 'gravel') > ownBefore, 'the gravel went into the bot\'s own chest');
         // What the model reads back says why the bot went to its chests.
-        assert.match(result.text, /\nYour bag was full\. Put away .*dirt/, result.text);
+        assert.match(result.text, /\nYour bag was full\. Put away .*gravel/, result.text);
         return { text: result.text };
     });
 
     await step('"get yourself an iron axe": none in the chests, so it fetches iron and logs and crafts one', async () => {
-        await cmd(`clear ${NAME} dirt`);  // what the last step had no room for
+        await cmd(`clear ${NAME} gravel`);  // what the last step had no room for
         await cmd(`tp ${NAME} 0.5 70 -6.5 180 10`);
         await delay(800);
         await settled();

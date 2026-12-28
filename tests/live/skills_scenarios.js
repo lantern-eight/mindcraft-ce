@@ -218,11 +218,61 @@ const walk = [
         await delay(500);
         assert.equal(count('cobblestone'), 5, `the bot holds ${count('cobblestone')} after taking 2 back; ${said()}`);
     } },
+    { name: 'tool care: plain stone is dug with the stone pickaxe, and the iron one keeps for gold', async run() {
+        const { installToolCare } = await import('../../src/agent/toolcare/install.js');
+        const { usesLeft } = await import('../../src/agent/toolcare/choose.js');
+        // On this bot for the rest of the scenes, none of which asks for the fastest tool.
+        installToolCare({ name: NAME, bot }, { config: { tool_care: true } });
+        await give('iron_pickaxe'); await give('stone_pickaxe');
+        const left = name => usesLeft(bot.inventory.items().find(item => item.name === name));
+        const whole = { iron: left('iron_pickaxe'), stone: left('stone_pickaxe') };
+        const dig = async block => {
+            await setblock(2, 0, 0, block);
+            await waitFor(() => blockName(2, 0, 0) === block, 5000, () => `no ${block} there`);
+            const { x, y, z } = at(2, 0, 0);
+            assert.ok(await withinTime(skills.breakBlockAt(bot, x, y, z), 20000, 'breakBlockAt'), said());
+            await delay(700);
+        };
+        await dig('stone');
+        assert.deepEqual([left('iron_pickaxe'), left('stone_pickaxe')], [whole.iron, whole.stone - 1], 'after stone');
+        await dig('gold_ore');
+        assert.deepEqual([left('iron_pickaxe'), left('stone_pickaxe')], [whole.iron - 1, whole.stone - 1], 'after gold ore');
+    } },
     { name: 'discard: throw items away', async run() {
         await give('cobblestone', 3);
         const ok = await withinTime(skills.discard(bot, 'cobblestone', 3), 30000, 'discard');
         assert.ok(ok, said());
         assert.equal(count('cobblestone'), 0, said());
+    } },
+    { name: 'discard: what was thrown away stays there when the bot picks up what else lies about', async run() {
+        await give('cobblestone', 3);
+        assert.ok(await withinTime(skills.discard(bot, 'cobblestone', 3), 30000, 'discard'), said());
+        await delay(1500);
+        // On the bot's other side, so that it doesn't walk over what it threw.
+        const thrown = Object.values(bot.entities).find(entity => droppedName(entity) === 'cobblestone').position.minus(at(0, 0, 0));
+        const other = [thrown.x > 0.5 ? -4 : 4, thrown.z > 0.5 ? -4 : 4];
+        await setblock(other[0], 0, other[1], 'oak_planks');
+        await cmd(`setblock ${xyz(at(other[0], 0, other[1]))} air destroy`);
+        await waitFor(() => nearest('item') && Object.values(bot.entities).some(entity => droppedName(entity) === 'oak_planks'), 5000, () => 'no planks dropped');
+        await delay(2500); // what it threw can be picked up by then
+        const before = count('cobblestone'), lies = Object.values(bot.entities).filter(entity => entity.name === 'item').map(entity => `${droppedName(entity)} at ${entity.position.minus(bot.entity.position).toString()}`).join('; ');
+        await withinTime(skills.pickupNearbyItems(bot), 40000, 'pickupNearbyItems');
+        assert.equal(count('oak_planks'), 1, said());
+        assert.equal(count('cobblestone'), 0, `it took back what it threw away (${before} of it before; around it lay ${lies}): ${said()}`);
+        assert.ok(Object.values(bot.entities).some(entity => droppedName(entity) === 'cobblestone'), 'no cobblestone lies on the ground');
+    } },
+    { name: 'pickupNearbyItems: what dropped straight into the bag a moment before counts as picked up', async run() {
+        // A drop flies a little way off in a direction of its own: one that comes to lie out of reach is taken away.
+        for (let tries = 0; tries < 8 && !count('oak_planks'); tries++) {
+            await stage.clearEntities();
+            await setblock(1, 0, 0, 'oak_planks');
+            await cmd(`setblock ${xyz(at(1, 0, 0))} air destroy`);
+            await waitFor(() => count('oak_planks') === 1, 2500).catch(() => {});
+        }
+        assert.equal(count('oak_planks'), 1, 'the planks at its feet never came into the bag');
+        bot.output = '';
+        assert.ok(await withinTime(skills.pickupNearbyItems(bot), 20000, 'pickupNearbyItems'), said());
+        assert.match(bot.output, /[Pp]icked up 1/, said());
     } },
     { name: 'discard: throw away the helmet the bot wears', async run() {
         await give('iron_helmet', 1); await give('cobblestone', 2);
@@ -417,13 +467,18 @@ const walk = [
     { name: 'eating by itself: a hungry bot eats what it holds', async run() {
         // Not a skill: the agent switches this on when it starts, and from then on nobody calls it. Hunger
         // only falls outside peaceful, and falls fast under the hunger effect.
-        await give('bread', 3);
+        await give('bread', 1);
         bot.autoEat.setOpts({ minHunger: 14 });
         bot.autoEat.enableAuto();
         await cmd('difficulty normal');
         try {
             await stage.giveEffect(NAME, 'hunger', 30, 255);
-            await waitFor(() => count('bread') < 3, 40000, () => `the bot is at ${bot.food} of 20 hunger and still holds all its bread`);
+            await waitFor(() => count('bread') === 0, 40000, () => `the bot is at ${bot.food} of 20 hunger and still holds its bread`);
+            await delay(500);
+            // Told to eat it now, it says that it has.
+            bot.output = '';
+            assert.ok(await withinTime(skills.consume(bot, 'bread'), 15000, 'consume'), said());
+            assert.match(bot.output, /ate bread by yourself a moment ago/);
         } finally {
             bot.autoEat.disableAuto();
             await stage.clearEffects(NAME);

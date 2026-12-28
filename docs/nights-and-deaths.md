@@ -33,14 +33,19 @@ badly hurt (health 7 or less) with hostile mobs in view.
 What it does about it is for the model to say. Only a bot that decides for itself is told: a companion, a Brain with goals
 of its own as it chooses what comes next, or a bot that prompts itself. A helper never is, nor a bot at what a player asked for.
 
-Not in creative, on a peaceful world, or in the Nether and the End. Leaves are no roof: under a tree is in the open. The
+**What counts as the open:** a spot with no roof, and one with a roof that a mob can walk into from outside, such as a pocket
+in a hillside with one side open. Leaves are no roof: under a tree is in the open. A hut with its door shut, a roofed spot
+with a lamp near and a tunnel deep in the ground are not.
+
+Not in creative, on a peaceful world, or in the Nether and the End. The
 mode `nights` in a profile's `modes` turns the part it does by itself off for one bot.
 
 ## Shelter
 
 `!shelter` shuts the bot in where it is, and it waits inside until morning. It can be asked for from two minutes before
-dusk. Earlier than that, only with a hostile mob in view within 16 blocks, as in rain, when zombies don't burn: then it
-waits a minute and comes out again. With none about it says how long it is until dusk.
+dusk. Earlier than that, only with a hostile mob in view within 16 blocks, as in rain, when zombies don't burn, or with
+health 10 or less. Then it waits a minute, or up to three while its health comes back, and comes out again. Otherwise it
+says when the evening begins.
 
 It takes the quickest way there is within six
 blocks:
@@ -51,7 +56,12 @@ blocks:
 | A pit | Digs three down beside it, steps in, and closes it over its head | Ground it can dig, and one block: soft ground gives it |
 | Walls | Sets blocks round itself and over its head | Ten blocks in the open, fewer against a wall or under a ledge |
 
-A hole it stands in already, such as its own pit after a fight, only needs the block over it.
+A pocket or a hole it stands in already, one body wide, is used as it is: the bot fills what is open of it, a side or the
+top. Its own pit after a fight only needs the block over it, and last night's pocket the two it came out by.
+
+**`!stay` at night closes such a pocket first,** when the bot carries the blocks for it. In any other open spot it stays as
+it was asked, and its result says which ways the spot is open and to use `!shelter`. By day, for less than half a
+minute, beside a player, or where a player sent it to stay out in the open, `!stay` is as it always was.
 
 So a bot with nothing at all can shelter wherever the ground is dirt. On bare stone with no pickaxe it needs a block of
 its own for the lid, since stone dug by hand gives none.
@@ -59,6 +69,11 @@ its own for the lid, since stone dug by hand gives none.
 - **Each cell is looked at before it is dug.** What lies inside a hill or under the ground the bot can't know, so a plan
   only says where to begin. A pit is dug from its rim, and its floor is in view before the bot steps in. A cave, water,
   lava or someone's block there ends that plan, and another place is tried, up to four.
+- **It comes out when the coast is clear.** Undead that stand in the shade, spiders and creepers are still about in the
+  morning. So the bot stays in while it knows of a hostile close by: one it saw in the last 20 seconds, or heard within ten
+  blocks in the last 15. Then it opens one block, looks out, and shuts the hole again on a mob within ten blocks. After
+  three minutes of that the command ends with the bot still shut in, and says so. It comes out by itself later, and a job
+  that needs a walk opens the shelter at once.
 - **Not with a mob on it.** The bot runs from a hostile within eight blocks first, and says so when it can't get away
   from one. A pit it is driven off from is gone on with when it is back at it. While the last blocks go in, a fight waits,
   unless the bot is hit.
@@ -143,6 +158,7 @@ still there is worked out from the clock.
 | `src/agent/nights/dusk.js` | When the night is told of and when the bot acts, and the words: plain code, no game |
 | `src/agent/nights/plan.js` | The three ways to shelter, over what is known of the cells around: plain code, no game |
 | `src/agent/nights/shelter.js` | Making a shelter, staying in it, and getting out |
+| `src/agent/nights/outside.js` | What is known to wait outside, seen or heard: plain code, no game |
 | `src/agent/nights/hands.js` | The small moves: standing at an edge, one block dug, one set down right beside the bot |
 | `src/agent/nights/cells.js` | What a block is to a shelter, what one is closed with, and what a closed room is |
 | `src/agent/nights/bed.js` | A carried bed put down and picked up, and the bed it slept in taken along |

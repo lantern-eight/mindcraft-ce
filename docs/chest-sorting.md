@@ -166,9 +166,12 @@ still work on one chest a player names (see [What the Model Can Ask](#what-the-m
 
 **What the bot keeps** when it puts away `all`, as a player clearing their bag into a chest would: the best
 pickaxe, axe, shovel, hoe and sword (an enchanted or named one first, then the least worn), one spare
-pickaxe, all armour, shields, bows, crossbows, tridents, maces and totems, 64 arrows, 16 pieces of the best
-food, 64 torches and ladders, 32 cobblestone, and one crafting table, water bucket, bucket and bed. A stack
-in the hotbar is kept before one in the main inventory.
+pickaxe, shields, bows, crossbows, tridents, maces, elytra and totems, 64 arrows, 16 pieces of the best food,
+32 torches, 64 ladders, 32 blocks to build with (dirt first, then cobblestone), and one chest, crafting table,
+water bucket, bucket and bed. The armour it wears stays on. A piece in the bag that is better is kept too, and any
+other is a spare and goes. A stack in the hotbar is kept before one in the main inventory.
+
+The bot also puts things away by itself, valuables above all: see [storing valuables](storing-valuables.md).
 
 **Where each thing goes:**
 
@@ -233,9 +236,9 @@ or has no room after all is left out and named. What fits nowhere stays in the b
 nothing is dropped.
 
 ```
-Put away oak_log 12, wheat 12, dirt 5, cobblestone 72, stone_pickaxe 1 in 3 chests:
+Put away oak_log 12, wheat 12, gravel 5, cobblestone 72, stone_pickaxe 1 in 3 chests:
 - chest at -2, 70, -10 (shared): oak_log 12
-- chest at 4, 70, -10 (your own): wheat 12, dirt 5
+- chest at 4, 70, -10 (your own): wheat 12, gravel 5
 - chest at -4, 70, -10 (your own): cobblestone 72, stone_pickaxe 1
 Kept on you: cobblestone 32, bread 6, iron_pickaxe 1, stone_pickaxe 1.
 Left alone within 16 blocks:

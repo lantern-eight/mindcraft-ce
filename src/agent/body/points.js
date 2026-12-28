@@ -37,11 +37,12 @@ export const LOOK_AT = ofBot('look_at', 'lookAt', 'Turns the head to a spot', ['
 
 /**
  * `bot.dig(block, forceLook, digFace)`.
+ * - `lava`: the hole shut again when lava is behind it, before the dig ends (threat reflexes).
  * - `protect`: whose block it is, and whether the bot may break it.
  * - `reach`: whether a player's hands could, from where the bot stands and looks.
  * - `aim`: where on the block the crosshair goes.
  */
-export const DIG = ofBot('dig', 'dig', 'Breaks a block', ['protect', 'reach', 'aim']);
+export const DIG = ofBot('dig', 'dig', 'Breaks a block', ['lava', 'protect', 'reach', 'aim']);
 
 /**
  * `bot.placeBlock(referenceBlock, faceVector)`.
@@ -208,9 +209,10 @@ export const WALK_GLANCE = defineSlot({ name: 'walk_glance', about: 'Lifts the w
  * `bot.pathfinder.goto(goal)`: a walk to a goal, to its end.
  * - `leave`: getting out of where the bot has shut itself in, before the walk is planned (nights' shelter).
  * - `look`: what the bot looks at before and along the walk, and what it does when no way is found.
+ * - `lava`: a walk held while a hole onto lava is shut (threat reflexes), and gone on with.
  */
 export const GOTO = definePipeline({
-    name: 'goto', about: 'Walks to a goal', bands: ['leave', 'look'],
+    name: 'goto', about: 'Walks to a goal', bands: ['leave', 'look', 'lava'],
     method: { of: pathfinder, name: 'goto', at: 'firstSpawn' },
 });
 
@@ -222,6 +224,15 @@ export const GOTO = definePipeline({
 export const HARVEST_TOOL = definePipeline({
     name: 'harvest_tool', about: 'Chooses the tool a walk digs a block with', bands: ['choose'], sync: true,
     method: { of: pathfinder, name: 'bestHarvestTool', at: 'firstSpawn' },
+});
+
+/**
+ * `bot.tool.equipForBlock(block, options)`: the tool for a dig taken in hand, by every dig but a walk's.
+ * - `choose`: another choice than the fastest tool.
+ */
+export const EQUIP_FOR_BLOCK = definePipeline({
+    name: 'equip_for_block', about: 'Takes the tool for a dig in hand', bands: ['choose'],
+    method: { of: agent => agent.bot?.tool, name: 'equipForBlock', at: 'firstSpawn' },
 });
 
 /**

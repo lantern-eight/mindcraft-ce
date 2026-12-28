@@ -17,7 +17,7 @@ const SOON_MS = 2_000;   // and after one that a mob cut short
  * @typedef {object} View
  * @property {number|null} time - the time of day, in ticks
  * @property {boolean} plays - survival, in the overworld, with mobs about (not peaceful)
- * @property {boolean} open - nothing over the bot, and nothing round it
+ * @property {boolean} open - what walks about outside can come at the bot: no roof, or a side open
  * @property {boolean} danger - hurt with a hostile in view, or one close
  * @property {boolean} [dire] - badly hurt with a hostile in view: no fight and no job is worth it any more
  * @property {boolean} forPlayer - at work on what someone asked for
@@ -66,12 +66,13 @@ const away = place => `at ${at(place)}, ${Math.round(place.blocks)} blocks away`
  * @param {number} facts.food - things to eat
  * @param {{name: string, blocks: number}[]} facts.hostiles - in view, nearest first
  * @param {boolean} facts.player - a player near
+ * @param {string[]} [facts.openTo] - for a spot with a roof, the ways it is open
  * @param {boolean} facts.byItself - whether the bot will act if nothing is decided
  */
-export function duskNews({ carriesBed, bed, home, blocks, food, hostiles, player, byItself }) {
+export function duskNews({ carriesBed, bed, home, blocks, food, hostiles, player, byItself, openTo = [] }) {
     const seen = hostiles.length ? hostiles.slice(0, 3).map(mob => `a ${mob.name.replaceAll('_', ' ')} ${Math.round(mob.blocks)} blocks away`).join(', ') : 'none in view';
     return [
-        'Night is falling and you are out in the open. Monsters come up in the dark until morning, about 10 minutes from now.',
+        `Night is falling and ${openTo.length ? `where you are is open (${openTo.join(', ')})` : 'you are out in the open'}. Monsters come up in the dark until morning, about 10 minutes from now.`,
         `Bed: ${carriesBed ? 'you carry one' : bed ? away(bed) : 'none that you know of'}. Home: ${home ? away(home) : 'none saved'}. `
             + `Blocks to build with: ${blocks}. Food: ${food}. Hostile mobs: ${seen}.${player ? ' A player is near.' : ''}`,
         `Give a job for the night now: sleep (goToBed: it also puts down a bed you carry), go home, dig in where you are until morning (shelter: it needs nothing), or carry on if what you do is worth the risk.`

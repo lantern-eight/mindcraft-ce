@@ -4,3 +4,11 @@ import { defineSlot } from '../framework/index.js';
 
 /** Whether the bot is shut in a shelter it made or found for the night: `() => boolean`. With no answer it never is. */
 export const SHUT_IN = defineSlot({ name: 'shut_in', about: 'Whether the bot is shut in a shelter for the night', fallback: () => false });
+
+/**
+ * Getting the bot somewhere safe for a while in which no model decides anything (a usage limit that is reached):
+ * `{ needed, safe, go, over }`. `needed()`: whether anything can hurt it where it plays. `safe()`: whether it lies in a bed, or
+ * is shut in. `go()`: goes home if that is near, and to bed or into a shelter, and stays there, by day too. `over()`: it may
+ * come out again. No answer without the nights module.
+ */
+export const SAFE_PLACE = defineSlot({ name: 'safe_place', about: 'Gets the bot somewhere safe while no model can decide for it' });

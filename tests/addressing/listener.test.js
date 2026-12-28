@@ -63,6 +63,14 @@ test('a short form that fits several names calls none of them for sure', () => {
     assert.deepEqual(calledIn('andy come here', ['Andy_1', 'Andy']).called, ['Andy']);
 });
 
+test('a name with letters after its numbers is called by the word it starts with', () => {
+    const names = ['Andy', 'robin22xy', 'come2me', 'What_a_Guy'];
+    for (const text of ['Robin,hi', 'robin come here', 'thanks robin']) assert.deepEqual(calledIn(text, names).called, ['robin22xy'], text);
+    assert.deepEqual(calledIn('give robin some iron', names), { called: [], named: ['robin22xy'], everyone: false, shared: null });
+    for (const text of ['come here', 'what is that', 'a robin sang']) assert.deepEqual(calledIn(text, names.filter(name => name !== 'robin22xy')).named, [], text);
+    assert.deepEqual(calledIn('robin, come', ['robin22xy', 'Robin_7']).shared, { names: ['robin22xy', 'Robin_7'], called: true });
+});
+
 test('of two bots that go by the same short name one answers, the nearest', async () => {
     const table = () => ({ Andy_1: { spoke: null, distance: 20 }, Andy_2: { spoke: null, distance: 6 }, Max: { spoke: null, distance: 2 } });
     const names = ['Andy_1', 'Andy_2', 'Max'];

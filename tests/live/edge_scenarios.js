@@ -199,7 +199,8 @@ try {
             return { x: Number((entity.position.x - edge).toFixed(3)), speed: Number(entity.velocity.x.toFixed(3)) };
         });
         bot.clearControlStates();
-        return landed && landed.x > 0.02 && bot.entity.position.y > FEET - 0.1 ? landed : null;
+        // The bot sneaks as it comes down on so little, which takes up to a tenth of a block off the jump.
+        return landed && landed.x > -0.08 && bot.entity.position.y > FEET - 0.1 ? landed : null;
     };
     /** Watches the bot for a second and a half after it let go: the lowest it got, and every key it held. */
     const watch = async () => {

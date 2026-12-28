@@ -4,7 +4,8 @@ import { worldQueries } from './world_queries.js';
 import { followKnownWay, keepToWay } from './travel_guide.js';
 import { shapeForTrip } from './trip_way.js';
 import { fairLegsOf } from '../legs/points.js';
-import { fillOrder } from './fill_order.js';
+import { clearOrder, fillOrder } from './fill_order.js';
+import { ateLately, pickedUpLately, threwAway, throwing, toldOfPickups } from './lately.js';
 import { walkWith, walkHandlesStuck, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
@@ -17,7 +18,8 @@ import { litIciclesNote } from './icicles.js';
 import { lookFirst, inViewNow, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, climbedOut, lookRoundOutside, pitWayOut } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { ask } from '../framework/index.js';
-import { DIG_DOWN_STAIRS, MEAL_CHOICE, SMELT_WAY } from './points.js';
+import { climbsKnown, followWay } from './follow_way.js';
+import { DIG_DOWN_STAIRS, MEAL_CHOICE, SMELT_WAY, WAYS_TO_PLAYER } from './points.js';
 import { standInViewOf } from './use_on_spot.js';
 import { editionOf } from '../edition/index.js';
 import { isNoGround, javaNameOfBlock } from './no_ground.js';
@@ -549,8 +551,10 @@ export async function fillBlocks(bot, blockType, x1, y1, z1, x2, y2, z2) {
     let placed = 0;
     let already = 0;
     let failed = [];
-    // Fork hook (docs/core-hooks.md, 80): a layer at a time from the bottom, the cells farthest from the bot first.
-    for (const [x, y, z] of fillOrder({ min_x, max_x, min_y, max_y, min_z, max_z }, () => bot.entity.position)) {
+    // Fork hook (docs/core-hooks.md, 80): a layer at a time from the bottom, the cells farthest from the bot first,
+    // and a box to clear from the bot's own end.
+    const order = block_name === 'air' ? clearOrder : fillOrder;
+    for (const [x, y, z] of order({ min_x, max_x, min_y, max_y, min_z, max_z }, () => bot.entity.position)) {
         if (bot.interrupt_code) return false;
         const existing = queryBlock(bot, new Vec3(x, y, z));
         if (existing && existing.name === block_name) {
@@ -2293,6 +2297,10 @@ function rememberUnreached(bot, ids) {
     for (const id of ids) unreached.set(id, now);
 }
 
+// How long before a sweep, or an order to eat, what the bot did by itself still answers it.
+const PICKED_UP_JUST_MS = 5000;
+const ATE_JUST_MS = 15000;
+
 export async function pickupNearbyItems(bot, allowDig=false) {
     assertActionOwner(bot);
     /**
@@ -2321,7 +2329,8 @@ export async function pickupNearbyItems(bot, allowDig=false) {
     // The items this bot collected, by the server's word. An item that is gone is no proof of a pickup: it may
     // have despawned, or another player may have taken it. Counted from the event alone, so a pickup still counts
     // when the walk to it ends in an error, and so does an item picked up on the way to another.
-    const collected = new Set();
+    // What it picked up just before counts too: a mob killed at its feet drops its things into the bag.
+    const collected = new Set(pickedUpLately(bot, PICKED_UP_JUST_MS));
     const onCollect = (collector, item) => {
         if (collector?.username === bot.username && item?.name === 'item') collected.add(item.id);
     };
@@ -2337,7 +2346,7 @@ export async function pickupNearbyItems(bot, allowDig=false) {
         while (Date.now() < deadline && !bot.interrupt_code) {
             assertActionOwner(bot);
             const nearest = world.getNearestEntityWhere(bot, entity => entity.name === 'item' &&
-                (attempts.get(entity.id) || 0) < TRIES && !gaveUpOn(bot, entity), 8);
+                (attempts.get(entity.id) || 0) < TRIES && !gaveUpOn(bot, entity) && !threwAway(bot, entity), 8);
             if (!nearest) break;
             const tries = attempts.get(nearest.id) || 0;
             attempts.set(nearest.id, tries + 1);
@@ -2362,6 +2371,7 @@ export async function pickupNearbyItems(bot, allowDig=false) {
         bot.off?.('playerCollect', onCollect);
         putBack();
     }
+    toldOfPickups(bot);
     if (collected.size > 0) {
         log(bot, `Picked up ${collected.size} item entities${bot.interrupt_code ? ' before being interrupted' : ''}.`);
         return true;
@@ -2858,7 +2868,8 @@ export async function discard(bot, itemName, num=-1) {
             break;
         }
         let to_discard = num === -1 ? item.count : Math.min(num - discarded, item.count);
-        await bot.transfer({
+        // Fork hook (docs/core-hooks.md, 201): what the bot throws away it leaves lying.
+        await throwing(bot, item.name, () => bot.transfer({
             window: bot.inventory,
             itemType: item.type,
             metadata: item.metadata,
@@ -2867,7 +2878,7 @@ export async function discard(bot, itemName, num=-1) {
             sourceStart: item.slot,
             sourceEnd: item.slot + 1,
             destStart: -999
-        });
+        }));
         discarded += to_discard;
         if (num !== -1 && discarded >= num) {
             break;
@@ -3023,11 +3034,29 @@ export async function consume(bot, itemName="") {
         name = itemName;
     }
     if (!item) {
+        if (ateLately(bot, name, ATE_JUST_MS)) {
+            log(bot, `You ate ${name} by yourself a moment ago, and have none left. Your hunger is at ${bot.food} of 20.`);
+            return true;
+        }
         log(bot, `You do not have any ${name} to eat.`);
         return false;
     }
-    await bot.equip(item, 'hand');
-    await bot.consume();
+    const before = inventoryCount(bot, item.name);
+    try {
+        await bot.equip(item, 'hand');
+        await bot.consume();
+    } catch (error) {
+        assertActionOwner(bot);
+        if (error?.message === 'Food is full') {
+            log(bot, `You are not hungry, so you can't eat ${item.name} now.`);
+            return false;
+        }
+        // The bot's own eating can take the food or the hand first, and the server's word that a meal is over can come
+        // late or not at all. The bag says whether it was eaten.
+        const eaten = () => inventoryCount(bot, item.name) < before;
+        for (let waited = 0; waited < 1000 && !eaten() && !bot.interrupt_code; waited += 100) await new Promise(resolve => setTimeout(resolve, 100));
+        if (!eaten()) throw error;
+    }
     log(bot, `Consumed ${item.name}.`);
     return true;
 }
@@ -3046,6 +3075,8 @@ const GIVE_STAND_LEVEL = { min: 2.6, max: 3.6, approach: 3.2, backoff: 2.9 };
 const GIVE_STAND_ELEVATED = { min: 2.2, max: 3.5, approach: 2.5, backoff: 2.5 };
 const GIVE_COLLECT_TIMEOUT_MS = 10000;
 const GIVE_POLL_MS = 100;
+const GIVE_LOOKS = 5;     // looks at a player before a throw, walks between them included, before it is given up
+const GIVE_AIM_OFF = 1.2; // blocks the player may stand from where the bot turned to
 
 export function giveStandingPlan(distance, { elevated = false } = {}) {
     const stand = elevated ? GIVE_STAND_ELEVATED : GIVE_STAND_LEVEL;
@@ -3091,7 +3122,8 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
         log(bot, `You cannot give items to yourself.`);
         return false;
     }
-    let player = await findPlayer(bot, username);
+    // Fork hook (docs/core-hooks.md, 198): no walk to a player out of view with nothing to give.
+    let player = await findPlayer(bot, username, { walk: () => inventoryCount(bot, itemType) > 0 });
     if (!player) {
         log(bot, `Could not find ${username}.`);
         return false;
@@ -3119,31 +3151,40 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
         const horizontal = Math.hypot(x - target.position.x, z - target.position.z);
         return giveStandingPlan(horizontal, { elevated: target.position.y > y + 1.2 });
     };
-    for (let attempt = 0; attempt < 2; attempt++) {
-        const current = world.getPlayerEntity(bot, username);
-        if (!current) break;
-        const plan = planFor(current);
-        if (plan.action === 'toss') break;
-        if (current.position.y > bot.entity.position.y + 1.2) await backOffHorizontally(bot, current, plan.distance);
-        else if (plan.action === 'approach') await goToPlayer(bot, username, plan.distance);
-        else await moveAwayFromEntity(bot, current, plan.distance);
+    // Fork hook (docs/core-hooks.md, 50): who is asked for by name is another object from one moment to the next. Out of view
+    // a player is a memory of where they stood, and turning to that spot brings them into view as they are. So after each
+    // look the bot goes by who it sees then: it throws when it faces them where they are, and looks or walks again when
+    // they turn out to stand elsewhere.
+    const eyesOf = target => target.position.offset(0, target.eyeHeight ?? Math.min(target.height ?? 1.62, 1.62), 0);
+    let ready = false, last = player.position.clone(), moves = 0;
+    for (let looks = 0; looks < GIVE_LOOKS && !ready && !bot.interrupt_code; looks++) {
+        let current = world.getPlayerEntity(bot, username);
+        if (current) {
+            const plan = planFor(current);
+            if (plan.action !== 'toss') {
+                if (moves++ >= 2) break;
+                last = current.position.clone();
+                if (current.position.y > bot.entity.position.y + 1.2) await backOffHorizontally(bot, current, plan.distance);
+                else if (plan.action === 'approach') await goToPlayer(bot, username, plan.distance);
+                else await moveAwayFromEntity(bot, current, plan.distance);
+                assertActionOwner(bot);
+                current = world.getPlayerEntity(bot, username);
+            }
+        }
+        // Aim at the player's eyes rather than their feet, so the arc still reaches them when they
+        // stand on a block or a pillar. One who dropped out of view on the way is looked for where they last were.
+        const aimed = (current?.position ?? last).clone();
+        await bot.lookAt(current ? eyesOf(current) : aimed.offset(0, 1.62, 0));
+        // The server throws an item the way it last heard the bot face, and hears of a paced turn's last step with the
+        // next movement packet.
+        await bot.waitForTicks?.(2);
+        assertActionOwner(bot);
+        player = world.getPlayerEntity(bot, username);
+        if (player) last = player.position.clone();
+        ready = Boolean(player) && planFor(player).action === 'toss' && player.position.distanceTo(aimed) < GIVE_AIM_OFF;
     }
-    player = world.getPlayerEntity(bot, username);
-    if (!player || planFor(player).action !== 'toss') {
-        log(bot, `Could not get into tossing range of ${username}.`);
-        return false;
-    }
-
-    // Aim at the player's eyes rather than their feet, so the arc still reaches them when they
-    // stand on a block or a pillar.
-    const eyeHeight = player.eyeHeight ?? Math.min(player.height ?? 1.62, 1.62);
-    await bot.lookAt(player.position.offset(0, eyeHeight, 0));
-    // Fork hook (docs/core-hooks.md, 50): the server throws an item the way it last heard the bot face, and hears of a
-    // paced turn's last step with the next movement packet.
-    await bot.waitForTicks?.(2);
-    assertActionOwner(bot);
-    if (world.getPlayerEntity(bot, username) !== player || planFor(player).action !== 'toss') {
-        log(bot, `${username} moved out of tossing range.`);
+    if (!ready) {
+        log(bot, player ? `Could not get into tossing range of ${username}.` : `You lost sight of ${username} before you could hand it over.`);
         return false;
     }
 
@@ -4812,20 +4853,28 @@ export async function goToPlayer(bot, username, distance=3) {
     }
 
     distance = Math.max(distance, 0.5);
-    const goal = new pf.goals.GoalFollow(player, distance);
 
     // Only a walk that got there is reported as reaching the player. A walk that found no way says so; a
     // stop during the walk still stops the skill.
-    let reached;
-    try {
-        reached = await goToGoal(bot, goal, true);
-    } catch (err) {
+    // Fork hook (docs/core-hooks.md, 198): where no way is found, other spots about are looked from and it is tried again.
+    let ways = null;
+    for (;;) {
+        let reached = false, why = '.';
+        try {
+            reached = await goToGoal(bot, new pf.goals.GoalFollow(player, distance), true);
+        } catch (err) {
+            assertActionOwner(bot);
+            why = `: ${err.message}`;
+        }
+        if (reached) break;
+        ways ??= ask(bot, WAYS_TO_PLAYER)?.(username) ?? null;
+        if (!bot.interrupt_code && await ways?.()) {
+            assertActionOwner(bot);
+            player = world.getPlayerEntity(bot, username) ?? player;
+            continue;
+        }
         assertActionOwner(bot);
-        log(bot, `Could not reach ${username}: ${err.message}`);
-        return false;
-    }
-    if (!reached) {
-        log(bot, `Could not reach ${username}.`);
+        log(bot, `Could not reach ${username}${why}`);
         return false;
     }
     log(bot, `You have reached ${username}.`);
@@ -4866,12 +4915,28 @@ export async function followPlayer(bot, username, distance=4, seconds=-1) {
 
     // One follow loop for players and mobs alike: it keeps up with them as they go in and out of view, and picks
     // up what lies near the bot while it is up with them.
-    return await followEntity(bot, () => world.getPlayerEntity(bot, username), distance, seconds, `player ${username}`);
+    // Fork hook (docs/core-hooks.md, 198): one who got away is gone after, as far as the bot can tell where they are.
+    const until = seconds === -1 ? Infinity : Date.now() + seconds * 1000;
+    const way = followWay(bot, username, { distance, until, route: async (to, ms) => {
+        const move = new pf.Movements(bot);
+        move.digCost = 10; // as following itself digs
+        const found = await searchPath(bot, move, new pf.goals.GoalNear(to.x, to.y, to.z, distance), ms);
+        const seen = found?.status !== 'success' || climbsKnown(found.path ?? [], ({ x, y, z }) => queryBlock(bot, new Vec3(x, y, z)));
+        return seen ? found : { ...found, status: 'unseen' };
+    } });
+    try {
+        for (let left = seconds; ;) {
+            if (await followEntity(bot, () => world.getPlayerEntity(bot, username), distance, left, `player ${username}`, way)) return true;
+            if (bot.interrupt_code || Date.now() >= until || !await findPlayer(bot, username)) return false;
+            assertActionOwner(bot);
+            left = seconds === -1 ? -1 : Math.max(1, (until - Date.now()) / 1000);
+        }
+    } finally { way?.stop(); }
 }
 
 
 export async function itemToCollect(bot, memory, wait = 2) {
-    const item = world.getNearestEntityWhere(bot, entity => entity.name === 'item' && !gaveUpOn(bot, entity), 8);
+    const item = world.getNearestEntityWhere(bot, entity => entity.name === 'item' && !gaveUpOn(bot, entity) && !threwAway(bot, entity), 8);
     if (item && item !== memory.prev_item && await world.isClearPath(bot, item) && bot.inventory.emptySlotCount() > 1) {
         if (memory.noticed_at === undefined || memory.noticed_at === -1) memory.noticed_at = Date.now();
         if (Date.now() - memory.noticed_at > wait * 1000) {
@@ -4884,7 +4949,7 @@ export async function itemToCollect(bot, memory, wait = 2) {
     return null;
 }
 
-export async function followEntity(bot, target, distance=4, seconds=-1, label=null) {
+export async function followEntity(bot, target, distance=4, seconds=-1, label=null, way=null) {
     /**
      * Follow an entity, a mob or a player, for a number of seconds or until interrupted. It ends when interrupted:
      * it does not take itself up again.
@@ -4922,6 +4987,7 @@ export async function followEntity(bot, target, distance=4, seconds=-1, label=nu
     const start = Date.now();
     let lost_at = 0;
     let standing_far = 0;
+    let standing_by = false;
     let found = true;
     // item_collecting only runs for an idle bot, so a following one picks up here, if that mode is switched on:
     // by the mode's own rule (itemToCollect), and only while it is up with the one it follows
@@ -4931,6 +4997,34 @@ export async function followEntity(bot, target, distance=4, seconds=-1, label=nu
             await new Promise(resolve => setTimeout(resolve, 500));
             // interrupted while waiting: no new goal is set, or the bot would go on following under whatever interrupted it
             if (bot.interrupt_code) break;
+            // Fork hook (docs/core-hooks.md, 198): to a player there is no way to, a way is looked for (follow_way.js).
+            if (await way?.stuck()) {
+                await way.search();
+                assertActionOwner(bot);
+                if (bot.interrupt_code) break;
+                // The search walks its own way: what following set is set again.
+                bot.pathfinder.setMovements(move);
+                clearInterval(doorCheckInterval);
+                doorCheckInterval = startDoorInterval(bot);
+                entity = find() ?? entity;
+                const to = find() ? null : way.where();
+                lost_at = to ? Date.now() : 0;
+                bot.pathfinder.setGoal(to ? new pf.goals.GoalNear(to.x, to.y, to.z, distance) : new pf.goals.GoalFollow(entity, distance), true);
+                standing_far = 0;
+                continue;
+            }
+            if (bot.interrupt_code) break;
+            // Below one it has found no way to it stands by, rather than walk about for the next best spot.
+            if (way?.waiting()) {
+                lost_at = 0;
+                if (bot.pathfinder.goal) bot.pathfinder.setGoal(null);
+                standing_by = true;
+                continue;
+            }
+            if (standing_by) {
+                standing_by = false;
+                bot.pathfinder.setGoal(new pf.goals.GoalFollow(entity, distance), true);
+            }
             // (y2d) The one followed is an entity, and that entity is gone for good when it goes out of sight: when
             // it dies, is teleported, or gets far ahead. Back in sight it is a new one. The goal held the old one,
             // so the bot stood where it last saw it for as long as the command ran, and said it was following.
@@ -4958,7 +5052,8 @@ export async function followEntity(bot, target, distance=4, seconds=-1, label=nu
             // (y2d) GoalFollow asks for a new path only once the one followed is more than `distance` from where the
             // last path led. So a bot whose path ended, or failed, short of one who then stood still stayed where it
             // was: up to twice the distance away, or on the wrong side of a door. Standing a second too far away, it asks again
-            if (distance_from_entity > distance + 1 && !(bot.pathfinder.isMoving?.() ?? false)) {
+            // Fork hook (198): a search for the way that is still going on is not begun again: a long one would never end.
+            if (distance_from_entity > distance + 1 && !(bot.pathfinder.isMoving?.() ?? false) && !way?.looking()) {
                 if (++standing_far >= 2) {
                     standing_far = 0;
                     bot.pathfinder.setGoal(new pf.goals.GoalFollow(entity, distance), true);

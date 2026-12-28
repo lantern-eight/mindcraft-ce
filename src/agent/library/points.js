@@ -67,6 +67,29 @@ export const DROP_LOOK = defineSlot({ name: 'drop_look', about: 'Looks for the d
 export const SEARCH_LOOK = defineSlot({ name: 'search_look', about: 'Looks around before a search acts on what it found' });
 
 /**
+ * A way of going to a player who is out of view: `async (username) => entity|null`, their entity once the bot sees them.
+ *
+ * goToPlayer, followPlayer and giveToPlayer know a player only while they are in view. A person who sees nobody looks
+ * at the locator bar, goes the way it shows and looks out for them. Finding players answers (src/agent/locator/), and
+ * says why when it ends without them. It is part of whatever action asks. Asked through `findPlayer` (search_look.js),
+ * after a look round. With no answer the skill gives up.
+ */
+export const PLAYER_SEEK = defineSlot({ name: 'player_seek', about: 'Goes to a player who is out of view until the bot sees them' });
+
+/**
+ * Other spots to try for a way to a player: `(username, { over }) => async () => boolean`. What it returns goes on to the
+ * next spot and looks round there, and answers whether the walk to them is worth another try. It has `begun` set once it
+ * has gone looking, and `where()`, the spot the player is known to be at, or null. A player who is not about over or
+ * under the bot is not looked for. `over` is asked all along, and true from it ends the search at once. With `over` there
+ * is `along(path)` too, which walks a route of the pathfinder's.
+ *
+ * goToPlayer gives up where it finds no way. A person standing over a cave their friend is in walks about until they
+ * come on the way down. followPlayer asks as well, where it knows where the player is and has no way to them. Finding
+ * players answers (src/agent/locator/). With no answer the skill gives up.
+ */
+export const WAYS_TO_PLAYER = defineSlot({ name: 'ways_to_player', about: 'Other spots to look from for a way to a player' });
+
+/**
  * The rule for which players and mobs the bot leaves alone: `{ refusal(entity) }`, answering
  * `{ who, text, hint }` for a player or mob it may not attack, or null when it may.
  *

@@ -188,6 +188,25 @@ test('a successful floored goal outside the actual toss window leaves inventory 
     assert.equal(bot.tossed.length, 0);
 });
 
+test('a player who was out of view is thrown to once the turn has brought them into view, as another object', async () => {
+    const { bot, player } = makeBot();
+    // Out of view, the bot knows them as they were; the look shows them as they are, half a block on.
+    bot.entities[2] = { ...player, position: player.position.clone() };
+    bot.lookAt = async () => { player.position = new Vec3(3, 64, 0.5); bot.entities[2] = player; };
+    bot.onToss = (bot, entity) => bot.emit('playerCollect', player, entity);
+    assert.equal(await giveToPlayer(bot, 'dirt', 'SmokeTester', 3, { collectTimeoutMs: 500, pollMs: 10 }), true, bot.output);
+});
+
+test('a player the bot turns to and finds standing elsewhere is turned to again before the throw', async () => {
+    const { bot, player } = makeBot();
+    const looks = [];
+    bot.entities[2] = { ...player, position: player.position.clone() };
+    bot.lookAt = async at => { looks.push([at.x, at.z]); player.position = new Vec3(0, 64, 3); bot.entities[2] = player; };
+    bot.onToss = (bot, entity) => { assert.deepEqual(looks.at(-1), [0, 3], 'it faces them where they are'); bot.emit('playerCollect', player, entity); };
+    assert.equal(await giveToPlayer(bot, 'dirt', 'SmokeTester', 3, { collectTimeoutMs: 500, pollMs: 10 }), true, bot.output);
+    assert.deepEqual(looks, [[3, 0], [0, 3]]);
+});
+
 test('a recipient who leaves while the bot aims gets no discarded stack', async () => {
     const { bot } = makeBot();
     // A player who leaves goes from the player list and from the entities the bot knows of.

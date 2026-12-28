@@ -28,6 +28,7 @@ import { LiveSettings } from './live_settings.js';
 import { savedPlacesOf } from './points.js';
 import { ask } from './framework/index.js';
 import { OPEN_CHAT } from './turn/points.js';
+import { isPerson, originOf } from './turn/origin.js';
 import { offerMessage, sayReply, takeTurn } from './turn/message.js';
 import { ownDeath } from './agents/deaths.js';
 import { editionOf } from './edition/index.js';
@@ -592,12 +593,22 @@ export class Agent {
         if (this.shut_up) return null;
         const bot = this.botListening(to_player);
         if (bot) {
+            if (!convoManager.worthTelling(bot, message)) {
+                // It has had this already, and would answer it all the same.
+                convoManager.leaveIfIdle(bot);
+                return null;
+            }
             // if we're in an ongoing conversation with the other bot, send the response to it
             convoManager.sendToBot(bot, message);
             return 'bot';
         }
         // otherwise, use open chat
         // note that to_player could be another bot, but if we get here the conversation has ended
+        // Of its own accord a bot among others doesn't say the same over and over there either.
+        if (!isPerson(originOf(this, to_player)) && convoManager.hasCompany()) {
+            if (!convoManager.worthTelling(to_player, message)) return null;
+            convoManager.talk.say(message);
+        }
         this._openChat(message);
         return 'chat';
     }

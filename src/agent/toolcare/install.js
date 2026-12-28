@@ -6,13 +6,17 @@
 // to hold the tool when it digs; this answers with the choice in choose.js instead. Everything else that asks the
 // pathfinder for a tool (route rules about blocks the tools can't harvest) gets the same answer, so a route
 // doesn't plan through stone that only a worn pickaxe could dig.
+//
+// Every other dig (a block to collect, a stair down, a box cleared) takes its tool in hand through
+// `bot.tool.equipForBlock(block)`, which picks the fastest too. The same choice answers there, but for ore with an
+// enchanted tool in the bag: that is what Fortune and Silk Touch are kept for.
 import { defineModule, runAlone } from '../framework/index.js';
-import { HARVEST_TOOL } from '../body/points.js';
-import { chooseDigTool, enchantsOf } from './choose.js';
+import { EQUIP_FOR_BLOCK, HARVEST_TOOL } from '../body/points.js';
+import { chooseDigTool, enchantsOf, isWorn, usesLeft } from './choose.js';
 
 export const toolCare = defineModule({
     name: 'tool_care',
-    about: 'A walk digs with a plain tool before an enchanted one, and never with the last uses of a tool',
+    about: 'Digs with a plain, cheap tool before an enchanted or a dear one, and never with the last uses of a tool',
     // Only an outright `true` turns it on, so settings that leave the key out get stock behavior.
     enabled: config => config.tool_care === true,
     settings: ['tool_care'],
@@ -33,16 +37,26 @@ function setup(ctx) {
     const choose = toolChooser(ctx.bot);
     // The pathfinder's own choice, the fastest tool, is never asked for.
     ctx.intercept(HARVEST_TOOL, 'choose', (_fastest, block) => choose(block));
+    ctx.intercept(EQUIP_FOR_BLOCK, 'choose', async (fastest, block, ...options) => {
+        const { bot } = ctx;
+        const forOre = /_ore$/.test(block?.name ?? '') && bot.inventory.items().some(item => enchantsOf(item).length && !isWorn(item) && block.canHarvest?.(item.type));
+        const tool = forOre || !block ? null : choose(block);
+        // No tool to choose between, or one that is no better than the bare hand: as it was.
+        if (!tool || usesLeft(tool) === null || digTimeWith(bot, block, tool) >= digTimeWith(bot, block, null)) return await fastest(block, ...options);
+        if (bot.heldItem?.slot !== tool.slot || bot.heldItem?.type !== tool.type) await bot.equip(tool, 'hand');
+    });
     return true;
 }
+
+// The same timing the pathfinder uses for a dig, with the item's enchantments as mineflayer's item reads them.
+const digTimeWith = (bot, block, item) => block.digTime(item ? item.type : null, false, false, false, enchantsOf(item), bot.entity?.effects ?? {});
 
 /**
  * The choice of a walk's dig tool for a bot: `(block) => item|null`.
  * @param {object} bot
  */
 export function toolChooser(bot) {
-    // The same timing the pathfinder uses for a dig, with the item's enchantments as mineflayer's item reads them.
-    const digTimeOf = (block, item) => block.digTime(item ? item.type : null, false, false, false, enchantsOf(item), bot.entity?.effects ?? {});
+    const digTimeOf = (block, item) => digTimeWith(bot, block, item);
     // The answer for each kind of block is kept while the bag and the bot's effects stay the same: a search asks
     // it for every block it weighs digging.
     let kept = { items: null, effects: null, byType: new Map() };

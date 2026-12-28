@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {OUT_OF_IDEAS} from '../src/agent/user_messages.js';
 import {EventEmitter} from 'node:events';
 import {mkdtempSync,readFileSync,rmSync,readdirSync} from 'node:fs';
 import path from 'node:path';
@@ -417,4 +418,36 @@ test('a note with none of the Brain\'s calls open goes at the end, where it happ
     await system.recordWorldEvent('You died after it');
     assert.equal(system.brain.message_history.at(-1).content,'You died after it');
     assert.deepEqual(unansweredCalls(await anthropicMessages(system.brain.message_history)),[]);
+});
+
+test('a job that ran out of ideas says so to the Brain and not in chat, and the Brain knows nobody was told',async t=>{
+    for(const source of ['Player','system']) {
+        const {system,said}=setup(t);const woken=[];
+        system.ready=true;system.wake=(...args)=>{woken.push(args);};
+        system.task.performTask=()=>Promise.resolve({work_done:false,blocked:true,chat_response:OUT_OF_IDEAS.no_progress,blocker:'digDown: lava'});
+        await system.startDirective({objective:'Dig down'},source);await system.activeTask;
+        assert.deepEqual(said,[],source);
+        assert.match(woken[0][1],/Task blocked:.*digDown: lava/);
+        assert.equal(/Nobody has told Player/.test(woken[0][1]),source==='Player');
+    }
+});
+test('a reason too technical for the chat goes to the Brain whole, with no stock line said for it',async t=>{
+    const {system,said}=setup(t,[],[turn(call('taskBlocked',{reason:'pathfinder found no way to (12, 5, -8)'}))]);const woken=[];
+    system.ready=true;system.wake=(...args)=>{woken.push(args);};
+    await system.startDirective({objective:'Fetch the gold'},'Player');await system.activeTask;
+    assert.deepEqual(said,[]);
+    assert.match(woken[0][1],/Task blocked:.*no way to \(12, 5, -8\).*Nobody has told Player/s);
+});
+test('a job that speaks to another bot is told not to wait for the answer',async t=>{
+    const {system,agent}=setup(t,[],[turn(call('startConversation',{player_name:'Birch',message:'How much bread have you?'})),turn(call('taskDone',{summary:'Asked Birch'}))]);
+    const talk=getCommand('!startConversation',agent),perform=talk.perform;
+    talk.perform=()=>Promise.resolve();t.after(()=>{talk.perform=perform;});
+    await system.startDirective({objective:'Ask Birch about its bread'},'Player');await system.activeTask;
+    assert.match(JSON.stringify(system.task.lastResults),/The answer comes in chat and is dealt with there/);
+});
+test('what a job says of its trouble in its own words is still told',async t=>{
+    const {system,said}=setup(t);
+    system.task.performTask=()=>Promise.resolve({work_done:false,blocked:true,chat_response:'The bridge is out, so I am going round.'});
+    await system.startDirective({objective:'Go east'},'Player');await system.activeTask;
+    assert.deepEqual(said.map(line=>line[1]),['The bridge is out, so I am going round.']);
 });
