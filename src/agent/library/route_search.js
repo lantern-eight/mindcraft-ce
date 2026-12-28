@@ -76,12 +76,13 @@ export const ROUTE_DIG = asked('route_dig', 'Says whether a route may dig a bloc
 export const ROUTE_MOBS = asked('route_mobs', 'Notes where mobs stand for a route search', ['legs']);
 
 /**
- * Whether a route may count on sprinting: `() => boolean`. While it may not, the search and the walk go as they do for
- * movements with `allowSprinting` off: no jump is planned that only a sprint carries across, and sprint is not pressed.
+ * Whether a route, or a reflex that has to get clear of something, may count on sprinting: `() => boolean`. While it may
+ * not, the search and the walk go as they do for movements with `allowSprinting` off: no jump is planned that only a
+ * sprint carries across, and sprint is not pressed.
  * Fair play answers, for a bot too hungry to sprint. With no answer it is as the caller's movements say, and an answer
  * never lets a walk sprint that they keep at a walk.
  */
-export const ROUTE_SPRINT = defineSlot({ name: 'route_sprint', about: 'Whether a route may count on sprinting' });
+export const ROUTE_SPRINT = defineSlot({ name: 'route_sprint', about: 'Whether a route or a reflex may count on sprinting' });
 
 /**
  * `(x, y, z) => number`: what a cell costs the bot to be in, by its whole-block coordinates, 0 with nobody asking

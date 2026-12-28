@@ -26,7 +26,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - **A hungry bot walks.** The game lets no player sprint at 6 food or less (three drumsticks), but it leaves that to the
   player's own game, and the bot ran on. Under fair play it now walks until it has eaten, on both editions, and plans no
-  jump it would need a sprint for. `sprint_when_hungry: true` in `fair_play_custom` turns this off
+  jump it would need a sprint for. It still gets clear of a creeper, and raises its shield sooner at one it won't outwalk.
+  `sprint_when_hungry: true` in `fair_play_custom` turns this off
   ([docs/fair-play.md](docs/fair-play.md#what-the-bot-can-do)).
 - **A companion or a helper stands up for you.** It fought only what came for itself, and watched a zombie kill the player
   beside it. Now it takes on a mob it sees go for a player, up to 14 blocks off, when its gear and its health are up to it.

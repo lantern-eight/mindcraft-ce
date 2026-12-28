@@ -27,6 +27,7 @@ import { repeated } from '../helpers/step_repeat.js';
 import { fairPlaySettings, faceToward, lookRound, LIVE_VIEW, LIVE_TURN, faceExactly } from '../helpers/live_view.js';
 import { recorderOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { TOO_HUNGRY } from '../../src/agent/fairplay/hungry_legs.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55931);
@@ -177,7 +178,25 @@ try {
     const lookAbout = async () => {
         if (LIVE_VIEW !== 'all') await lookRound(bot, () => recorderOf(agent).tick({ budgetMs: Infinity }));
     };
-    async function reset({ x = 0.5, z = 0.5, facing = -90 } = {}) {
+    /** Too hungry to sprint (6 food or less), without starving, or fed. */
+    async function setHunger(hungry) {
+        const right = () => (hungry ? bot.food <= TOO_HUNGRY && bot.food > 0 : bot.food > 17);
+        for (let tries = 0; !right(); tries++) {
+            assert.ok(tries < 5, `its food stands at ${bot.food}`);
+            if (!hungry || bot.food === 0) {
+                await stage.giveEffect(NAME, 'saturation', 5, 10);
+                await waitFor(() => bot.food === 20, 8000, () => `its food stands at ${bot.food}`);
+            }
+            if (hungry) {
+                await stage.giveEffect(NAME, 'hunger', 60, 60);
+                await waitFor(() => bot.food <= TOO_HUNGRY, 40000, () => `its food stands at ${bot.food}`);
+            }
+            await stage.clearEffects(NAME);
+            await delay(500);
+        }
+    }
+
+    async function reset({ x = 0.5, z = 0.5, facing = -90, hungry = false } = {}) {
         await stage.clearEntities();
         // Again, for the loot the mobs just killed dropped. Left lying, a creeper's gunpowder drew the bot over
         // to pick it up in the next scene (item_collecting), toward that scene's creeper.
@@ -192,6 +211,7 @@ try {
         await cmd(`clear ${NAME}`);
         await stage.clearEffects(NAME);
         await stage.giveEffect(NAME, 'instant_health', 1, 5);
+        await setHunger(hungry);
         // Idle before the bot is put on its spot, and on it still once the last scene's hold has ended: a move
         // still running took it off again. Once the bot began a creeper scene against the arena's east wall,
         // 19 blocks from its spot and past where the creeper came in, so the creeper came at it from behind,
@@ -258,10 +278,12 @@ try {
     // off. Turning at once, the bot sprints away at once, and ends 8 or 9 off. At a player's turning speed it
     // backs away while its head comes round (a second, most of the fuse) and sprints after: 7 to 8 off, and
     // now and then a little under 7.
-    const LIT_CLEAR = LIVE_TURN === 'instant' ? 7 : 6.5;
-    for (let run = 1; run <= RUNS; run++) {
-        await step(`seen lit 2 blocks away (the game's fuse; silent, so seen only, where the console can make it so), run ${run}: first step within 600 ms, ${LIT_CLEAR} or more blocks off when it goes off, no damage`, async () => {
-            await reset({ facing: 90 }); // facing west, at where the creeper will be
+    // Too hungry to sprint it walks the whole way, and has to be past the blast's reach all the same.
+    const LIT_CLEAR = LIVE_TURN === 'instant' ? 7 : 6.5, WALKED_CLEAR = 6;
+    for (const [run, hungry] of [...Array(RUNS).keys()].map(i => [i + 1, false]).concat([[1, true], [2, true]])) {
+        const clear = hungry ? WALKED_CLEAR : LIT_CLEAR;
+        await step(`${hungry ? 'too hungry to sprint, ' : ''}seen lit 2 blocks away (the game's fuse; silent, so seen only, where the console can make it so), run ${run}: first step within 600 ms, ${clear} or more blocks off when it goes off, no damage`, async () => {
+            await reset({ facing: 90, hungry }); // facing west, at where the creeper will be
             const creeper = await stage.litCreeper(-1.5, 70, 0.5, { silent: true });
             await waitFor(() => explosions.length > 0, 6000, () => JSON.stringify(events));
             // From the moment the bot could know of it: the creeper's arrival, or its hiss if that came first.
@@ -273,7 +295,8 @@ try {
             // The blast is the world's sound, not the creeper's, and is heard.
             if (creeper.silent) assert.ok(!hissed, 'a silent creeper is not heard');
             const off = flat(explosions[0].bot, explosions[0].creeper ?? { x: -1.5, z: 0.5 });
-            assert.ok(off >= LIT_CLEAR, `it was ${off.toFixed(1)} blocks off when it went off`);
+            if (hungry) assert.ok(bot.food <= TOO_HUNGRY && !bot.getControlState('sprint'), `food ${bot.food}`);
+            assert.ok(off >= clear, `it was ${off.toFixed(1)} blocks off when it went off`);
             await delay(1000); // what the blast did to the bot has reached it
             assert.equal(lowestHealth, 20, 'no damage');
             sightTimes.push(first.ms);
@@ -462,8 +485,8 @@ try {
 
     // A creeper with its own mind, following the bot. The bot is "busy" (staying), as if the model had
     // given it something to do; after each back-off the model is assumed to start it again.
-    async function chase({ sword }) {
-        await reset({ x: 20.5 }); // with room to the west to leave it behind
+    async function chase({ sword, hungry = false }) {
+        await reset({ x: 20.5, hungry }); // with room to the west to leave it behind
         if (sword) await cmd(`give ${NAME} stone_sword`);
         await delay(500);
         let keepBusy = true;
@@ -514,6 +537,8 @@ try {
     // is often lit by the time the hit lands: the bot then backs off again until its fuse is out. So a kill of
     // 4 hits takes about a back-off a hit (8 rounds); turning at once, as mineflayer does, it took 5.
     const SWORD_ROUNDS = LIVE_TURN === 'instant' ? 5 : 9;
+    // On foot the creeper is seldom outpaced by enough for its fuse to go out between two hits.
+    const HUNGRY_SWORD_ROUNDS = SWORD_ROUNDS + 2;
     // A creeper left behind is left within 3 rounds.
     const LEAVE_ROUNDS = 3;
     // A chase's story, for a failure's message: what the reflex reported and heard, the creeper's distance at
@@ -524,21 +549,21 @@ try {
         blasts: explosions.map(x => ({ at: Math.round(x.at), blocksOff: x.creeper ? Number(flat(x.bot, x.creeper).toFixed(1)) : null })),
     });
     // What a creeper that keeps following comes to, with the bot armed for it: hit until it is dead.
-    const metArmed = outcome => {
+    const metArmed = (outcome, most = SWORD_ROUNDS) => {
         assert.equal(outcome.killed, true, JSON.stringify(outcome));
-        assert.ok(outcome.rounds <= SWORD_ROUNDS, `${outcome.rounds} rounds: ${told()}`);
+        assert.ok(outcome.rounds <= most, `${outcome.rounds} rounds: ${told()}`);
     };
-    await step(`a following creeper, with a stone sword (4 hits): finished within ${SWORD_ROUNDS} rounds, the model told once, no blast, no damage`, async () => {
-        const outcome = await chase({ sword: true });
+    for (const hungry of [false, true]) await step(`${hungry ? 'too hungry to sprint, ' : ''}a following creeper, with a stone sword (4 hits): finished within ${hungry ? HUNGRY_SWORD_ROUNDS : SWORD_ROUNDS} rounds, the model told once, no blast, no damage`, async () => {
+        const outcome = await chase({ sword: true, hungry });
         assert.equal(outcome.exploded, 0, `it never went off: ${told()}`);
-        metArmed(outcome);
+        metArmed(outcome, hungry ? HUNGRY_SWORD_ROUNDS : SWORD_ROUNDS);
         assert.equal(messages.length, 1, messages.join('\n---\n'));
         assert.equal(lowestHealth, 20, `no damage: ${told()}`);
         return outcome;
     });
 
-    await step(`a following creeper, no weapon: left behind within ${LEAVE_ROUNDS} rounds, the model told once, no blast, no damage`, async () => {
-        const outcome = await chase({ sword: false });
+    for (const hungry of [false, true]) await step(`${hungry ? 'too hungry to sprint, ' : ''}a following creeper, no weapon: left behind within ${LEAVE_ROUNDS} rounds, the model told once, no blast, no damage`, async () => {
+        const outcome = await chase({ sword: false, hungry });
         assert.equal(outcome.exploded, 0, `it never went off: ${told()}`);
         assert.ok(outcome.rounds <= LEAVE_ROUNDS, `${outcome.rounds} rounds: ${told()}`);
         assert.ok(outcome.stances.includes('leave'), JSON.stringify(outcome.stances));

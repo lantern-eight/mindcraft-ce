@@ -30,6 +30,7 @@ import { tellOfInterruption } from '../turn/interruption.js';
 import * as world from '../library/world.js';
 import { worldQueries } from '../library/world_queries.js';
 import { withinAttackReach } from '../library/attack_reach.js';
+import { ROUTE_SPRINT } from '../library/route_search.js';
 import { holdActions, holdKind } from '../action_hold.js';
 import { log } from '../library/skills.js';
 import { editionOf } from '../edition/index.js';
@@ -262,7 +263,7 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
                 const barelyMoved = now() - started >= STUCK_MS && now() - trail[0].at >= STUCK_MS
                     && Math.hypot(here.x - trail[0].x, here.z - trail[0].z) < STUCK_MOVE;
                 const track = picture.creepers(selfOf(bot)).find(c => c.key === picture.resolve(key));
-                if (!blockTheBlast(track, { stuck: shield.up || cornered || barelyMoved })) return null;
+                if (!blockTheBlast(track, { stuck: shield.up || cornered || barelyMoved, sprints: ask(bot, ROUTE_SPRINT)?.() ?? true })) return null;
                 const creeper = creeperInView(bot, track.id);
                 if (creeper) return { x: creeper.position.x, y: creeper.position.y + (creeper.height ?? 1.7) * 0.5, z: creeper.position.z };
                 // Out of view (behind the bot, through a player's screen): where the bot knows it to be, seen
