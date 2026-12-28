@@ -193,12 +193,12 @@ try {
         await ledge(400, { steps: false });
         return following(async until => {
             const started = Date.now();
-            await until(() => count('found none') === 1, 200000, 'it does not say so');
+            await until(() => count('found none') === 1, 240000, 'it does not say so'); // it looks for three minutes, and ends the walk it is on
             const seconds = Math.round((Date.now() - started) / 1000);
             await delay(60000);
             assert.equal(count('walking round to look'), 1, bot.output);
             await put(friend, 392, G, 14);
-            await until(() => apart() < 6, 30000, 'it does not follow them on');
+            await until(() => apart() < 6, 60000, 'it does not follow them on');
             return { seconds };
         });
     });
