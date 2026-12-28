@@ -4,7 +4,7 @@ import { isRoutedClaude, markChatForCache, markForCache } from './prompt_cache.j
 import { defaultClaudeMaxTokens } from './claude_limits.js';
 import { readFile, stat } from 'node:fs/promises';
 import { parseBuildingSnapshot, buildingSnapshotSummary } from '../agent/building_inspections.js';
-import { extractQwenFinalAnswer } from './gpt_utils.js';
+import { chatParams, extractQwenFinalAnswer } from './gpt_utils.js';
 import { cutOffReply, emptyReply, refusal, reportedError, unreadableCall } from './bad_reply.js';
 import { withoutThinking } from './thinking.js';
 
@@ -113,6 +113,28 @@ function asReadBy(provider, turn, nativeVision) {
 // DeepSeek, thinking, refuses a request with tools whose assistant turns don't all say what it thought there.
 const wantsThoughts = (provider, params) => provider.constructor.prefix === 'deepseek' && params.thinking?.type !== 'disabled';
 
+// OpenAI's newer models take tools on chat completions only with their reasoning off, and refuse the request otherwise,
+// also when it says nothing of reasoning. Which models do is theirs to say: once one has, it is asked that way whenever
+// it is offered tools.
+const refusesToolsWhileReasoning = error => error?.status === 400 && /function tools/i.test(error.message) && /reasoning_effort/.test(error.message);
+
+async function createWithTools(provider, pack, create) {
+    const withoutReasoning = { ...pack, reasoning_effort: 'none' };
+    if (pack.tools && provider.toolsWithoutReasoning) return await create(withoutReasoning);
+    try {
+        return await create(pack);
+    } catch (refused) {
+        if (!pack.tools || !refusesToolsWhileReasoning(refused)) throw refused;
+        const response = await create(withoutReasoning).catch(error => {
+            // A model that can't stop reasoning takes no tools here at all. Its first answer says what to do about it.
+            throw error?.status === 400 ? refused : error;
+        });
+        provider.toolsWithoutReasoning = true;
+        console.warn(`${pack.model} takes tools on chat completions only with its reasoning off, so it is asked without reasoning.`);
+        return response;
+    }
+}
+
 // Old saved system messages are historical: never reload their full grid into a new task.
 // summaries also shortens detail:'summary' results, for what is kept after the loop.
 export function compactBuildingInspections(history, limit = 2, {summaries = false} = {}) {
@@ -151,7 +173,7 @@ export async function sendToolRequest(provider, turns, systemMessage, tools = []
 export async function prepareToolTurns(provider, turns, {nativeVision = false, buildingTools = false, maxContextImages = 4, maxContextBuildingInspections = 2} = {}) {
     const model = provider.model_name || defaults[provider.constructor.prefix];
     if (!model) throw new Error('Select an explicit model for native tool calling');
-    const params = { ...(provider.params || {}) };
+    const params = ['openai', 'azure'].includes(provider.constructor.prefix) ? chatParams(provider.params) : { ...(provider.params || {}) };
     // The experimental path owns its tools, structured messages and non-streaming response.
     for (const key of ['tools', 'tool_choice', 'messages', 'stream', 'response_format', 'stop']) delete params[key];
     const history = structuredClone(turns).map(turn => asReadBy(provider, turn, nativeVision));
@@ -268,7 +290,7 @@ export async function sendPreparedToolRequest(provider, { model, params, history
     }
     let response;
     const client = provider.openai || provider.groq || provider.vllm || provider.client;
-    if (client?.chat?.completions?.create) response = await client.chat.completions.create(pack, {signal});
+    if (client?.chat?.completions?.create) response = await createWithTools(provider, pack, request => client.chat.completions.create(request, {signal}));
     else if (provider.constructor.prefix === 'andy') response = await provider.send(provider.chat_endpoint, pack, {signal});
     else if (provider.huggingface?.chatCompletion) response = await provider.huggingface.chatCompletion(pack, {signal});
     else if (typeof provider.sendToolRequest === 'function') {

@@ -2,17 +2,7 @@ import OpenAIApi from 'openai';
 import { getKey, hasKey } from '../utils/keys.js';
 import { strictFormat } from '../utils/text.js';
 import { BRAIN_DISCONNECTED, VISION_UNSUPPORTED } from './failure_replies.js';
-import { extractQwenFinalAnswer } from './gpt_utils.js';
-
-// OpenAI's o-series reasoning models (o1, o3, o4-mini, ...) and GPT-5 reject a stop sequence. The family
-// is matched as a whole part of the name, at its start or after a provider prefix ("openai/gpt-5",
-// "azure:o3-mini"), so other models whose names hold the same letters or digits ("qwen2.5",
-// "gemini-2.5-flash", "yolo3") still get theirs.
-const NO_STOP_SEQUENCE = /(?:^|[/:])(?:o\d+|gpt-5)(?:[-.:/]|$)/i;
-
-function refusesStopSequence(model) {
-    return NO_STOP_SEQUENCE.test(model);
-}
+import { chatParams, cutAtStopSequence, extractQwenFinalAnswer, refusesStopSequence, responsesParams } from './gpt_utils.js';
 
 function appendStopSequence(message, stopSeq) {
     if (typeof message.content === 'string') {
@@ -65,9 +55,11 @@ export class GPT {
                     model: model,
                     messages,
                     stop: stop_seq,
-                    ...(this.params || {})
+                    ...chatParams(this.params)
                 };
-                if (refusesStopSequence(model)) {
+                const { stop } = pack;
+                const without_stop = refusesStopSequence(model);
+                if (without_stop) {
                     delete pack.stop;
                 }
                 const completion = await this.openai.chat.completions.create(pack);
@@ -78,6 +70,9 @@ export class GPT {
                 // Qwen may include reasoning in <think> tags or a separate reasoning field.
                 // Only final assistant content reaches Mindcraft's command parser.
                 res = /qwen/i.test(model) ? extractQwenFinalAnswer(message) : message.content;
+                if (without_stop) {
+                    res = cutAtStopSequence(res, stop);
+                }
             }
             // otherwise, use responses
             else {
@@ -87,12 +82,10 @@ export class GPT {
                     model: model,
                     instructions: systemMessage,
                     input: messages,
-                    ...(this.params || {})
+                    ...responsesParams(this.params)
                 });
                 console.log('Received.');
-                res = response.output_text;
-                const stop_seq_index = res.indexOf(stop_seq);
-                res = stop_seq_index !== -1 ? res.slice(0, stop_seq_index) : res;
+                res = cutAtStopSequence(response.output_text, stop_seq);
             }
         }
         catch (err) {

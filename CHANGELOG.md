@@ -162,6 +162,17 @@ Most of this comes from watching bots play for hours, alone and with people. Bui
 - **A door someone opens for the bot is no longer shut in its face.** The bot clicks a door on its way because it was shut
   when it planned the walk, and that click shut one opened since. It leaves such a door as it is now, walks through, and
   leaves it open behind it, as it does any door it didn't open.
+### Fixed
+
+- **`params` of a model on vLLM or Hyperbolic are sent.** They were ignored there, so a model you serve yourself could not
+  be told to think less. `"params": { "reasoning_effort": "low" }` does it ([docs/models.md](docs/models.md#vllm)).
+- **GPT-6 answers text requests.** On Azure or a `url` of your own it was sent a stop sequence, which it refuses, so
+  the bot only said that its brain was disconnected. On OpenRouter it is no longer sent one either, nor is GPT-5.
+- **The `gpt` profile works with native tools.** OpenAI refused every request of it, since how much to reason has another
+  name there. A profile can now write it either way. OpenAI's models from GPT-5.4 on take tools there only without
+  reasoning: the bot then asks without, and says so once in its log ([docs/models.md](docs/models.md#openai)).
+- **A bot on `claude-code` can't say your account's e-mail address in chat.** Claude Code tells the model the address, and
+  only a note asked it to keep that to itself. An address that nobody in the conversation gave is now taken out of its answers.
 
 ## [3.11.0] - 2026-12-26
 
