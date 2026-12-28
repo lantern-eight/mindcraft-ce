@@ -9,6 +9,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.12.0] - 2026-12-28
+
+Bots that find you, keep what they mine, and stay alive where they used to die. A bot finds and follows a player who is out of
+view, puts its valuables in a chest near home or at a camp, shuts out lava it digs into, and holds back from a deadly edge.
+Most of this comes from watching bots play for hours, alone and with people. Built on Mindcraft-CE's commit `3870f98f`, as
+3.11.0 is.
+
 ### Added
 
 - **A bot finds a player who is out of view, as a person does.** It goes by the locator bar and by name tags that show
@@ -4968,7 +4975,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.11.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.12.0...HEAD
+[3.12.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.11.0...v3.12.0
 [3.11.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.1...v3.11.0
 [3.10.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.0...v3.10.1
 [3.10.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.9.0...v3.10.0
