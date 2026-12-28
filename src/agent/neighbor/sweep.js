@@ -34,3 +34,21 @@ export function sweepsOver({ me, target, sweep, others, spare }) {
     return others().some(other => other.id !== me.id && other.id !== target.id && other.position
         && near(other) && meet(reached, boxOf(other)) && spare(other));
 }
+
+/**
+ * Whether the server may have the bot standing on the ground when it hears of a blow struck now. It moves a player by its
+ * own reckoning too, ahead of what the client has told it: one who is about to land stands already, and their blow sweeps.
+ * @param {{position: object, velocity?: object, onGround?: boolean, width?: number}} me - the bot's own body
+ * @param {(x: number, y: number, z: number) => boolean} groundAt - whether that cell may be something to land on
+ */
+export function onGroundSoon({ position: p, velocity, onGround, width = 0.6 }, groundAt) {
+    if (onGround) return true;
+    const speed = velocity?.y ?? 0; // blocks a tick: how far the next tick takes it
+    if (!(speed < 0)) return false;
+    const lowest = p.y + speed + (speed - 0.08) * 0.98; // where the next two do
+    const across = v => [...new Set([Math.floor(v - width / 2), Math.floor(v + width / 2)])];
+    for (let y = Math.floor(p.y); y >= Math.floor(lowest); y--) {
+        if (across(p.x).some(x => across(p.z).some(z => groundAt(x, y, z)))) return true;
+    }
+    return false;
+}

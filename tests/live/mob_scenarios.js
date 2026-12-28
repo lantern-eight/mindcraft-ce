@@ -988,6 +988,16 @@ try {
         let wolvesHurt = 0;
         const hurt = entity => { if (entity.name === 'wolf') { wolvesHurt++; trace.note('a wolf hurt'); } };
         bot.on('entityHurt', hurt);
+        // Each blow with what the server had been told of the bot's feet by then, for a failure's story: from the ground, a
+        // blow sweeps, and it does a tick or two before the bot lands.
+        const { write } = bot._client;
+        const told = [];
+        bot._client.write = function (name, packet, ...rest) {
+            const ground = packet?.flags?.onGround ?? packet?.onGround;
+            if (ground !== undefined) told.push(`${packet.y?.toFixed(2) ?? ''} ${ground ? 'on the ground' : 'in the air'}`);
+            if (name === 'attack' || (name === 'use_entity' && packet.mouse === 1)) trace.note(`a blow, after ${told.slice(-3).join(', ')}`);
+            return write.call(this, name, packet, ...rest);
+        };
         let started;
         try {
             await delay(2000);
@@ -1000,6 +1010,7 @@ try {
             }
         } finally {
             bot.off('entityHurt', hurt);
+            bot._client.write = write;
             neighbor.stop();
         }
         const cost = { damage, lowestHealth, seconds: Number(((Date.now() - started) / 1000).toFixed(1)) };

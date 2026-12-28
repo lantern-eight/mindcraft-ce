@@ -37,7 +37,7 @@ import { guardAttacks, guardBot, guardChests, guardGates, guardHazards, guardSho
 import { createGateCloser } from './gates.js';
 import { createHazardRule } from './hazards.js';
 import { createMobRule } from './mobs.js';
-import { sweepsOver } from './sweep.js';
+import { onGroundSoon, sweepsOver } from './sweep.js';
 import { createPenJudge } from './pens.js';
 import { createHuntLeave, takeHuntLeave } from './hunt_leave.js';
 import { chestRefusal } from '../library/chest_rule.js';
@@ -237,6 +237,9 @@ function setupMobRule(ctx, rules, { blockAt, javaName, edition }) {
     guardSweeps(ctx, { sweeps: target => sweepsOver({
         me: bot.entity, target, sweep: bot.registry ? edition().sweepOf(bot.heldItem?.name) : null,
         others: () => world.getNearbyEntities(bot, SWEEP_LOOK), spare: rule.bystander,
+    }), grounded: () => onGroundSoon(bot.entity, (x, y, z) => {
+        const block = blockAt(x, y, z);
+        return !block || block.boundingBox === 'block'; // what it hasn't seen may be ground
     }) });
     // An arrow is a hit too, on whatever it meets first on its way: as far as the bot knows, a cell it hasn't
     // seen is open.

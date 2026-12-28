@@ -191,8 +191,9 @@ On Java a sword swung at full strength from the ground also hurts whoever stands
 the arc it draws, and everyone near is in it: a pet, a villager, an iron golem, another player. So before a full blow with a
 sword the bot looks at who stands there. With one it leaves alone in the arc, or anyone that isn't its enemy (a villager, a
 golem, an animal, a neutral mob at peace), it strikes from a small hop: a blow struck off the ground has no arc and does the
-same harm to the mob. Nobody is looked for behind what the bot can't see, and where there is no room to hop it strikes all
-the same: a bot doesn't stand and be killed to spare a wolf. Bedrock's swords have no arc, so there nothing changes.
+same harm to the mob. About to come down from a jump or a knock back, it lands and hops first, since the server has it on
+the ground a moment early. Nobody is looked for behind what the bot can't see, and where there is no room to hop it strikes
+all the same: a bot doesn't stand and be killed to spare a wolf. Bedrock's swords have no arc, so there nothing changes.
 
 ### Fenced In
 

@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { sweepsOver } from '../../src/agent/neighbor/sweep.js';
+import { onGroundSoon, sweepsOver } from '../../src/agent/neighbor/sweep.js';
 import { createMobRule } from '../../src/agent/neighbor/mobs.js';
 import { guardSweeps } from '../../src/agent/neighbor/enforce.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
@@ -52,7 +52,7 @@ test('a player, a pet, a villager, a golem and a calm mob are spared; a mob in t
 });
 
 /** A bot that leaves the ground a tick after its jump key goes down (or never), under the guard. */
-function hopper({ sweeps = () => true, jumps = true } = {}) {
+function hopper({ sweeps = () => true, jumps = true, grounded } = {}) {
     const bot = new EventEmitter();
     Object.assign(bot, {
         entity: { ...me, onGround: true }, struck: [], keys: [],
@@ -62,7 +62,7 @@ function hopper({ sweeps = () => true, jumps = true } = {}) {
             if (key === 'jump' && state && jumps) setTimeout(() => { bot.entity.onGround = false; }, 40);
         },
     });
-    attach(bot, ctx => { guardSweeps(ctx, { sweeps }); });
+    attach(bot, ctx => { guardSweeps(ctx, { sweeps, ...(grounded && { grounded: () => grounded(bot) }) }); });
     return bot;
 }
 
@@ -110,4 +110,28 @@ test('a blow from a hop that comes to nothing answers false, and never rejects',
     attach(out, ctx => { guardSweeps(ctx, { sweeps: () => true }); });
     assert.equal(await out.attack(zombie), false);
     assert.deepEqual([gone.struck, stopped.struck], [[], []]);
+});
+
+test('a bot about to land counts as on the ground: the server has it there a tick or two early', () => {
+    const ground = (x, y) => y < 64;
+    const soon = (y, speed, groundAt = ground, x = 0.5) => onGroundSoon({ position: at(x, 0.5, y), velocity: { x: 0, y: speed, z: 0 }, onGround: false, width: 0.6 }, groundAt);
+    // The end of a fall after a knock back, as it was seen on a real server: 0.58, 0.30, and on the ground.
+    assert.equal(soon(64.30, -0.36), true);
+    assert.equal(soon(64.58, -0.28), true, 'two ticks before');
+    assert.equal(soon(64.91, -0.12), false, 'near the top of it');
+    assert.equal(soon(64.42, 0.33), false, 'going up, a tick after it left the ground');
+    assert.equal(soon(64.30, -0.36, () => false), false, 'over a drop');
+    assert.equal(soon(64.30, -0.36, (x, y) => y < 64 && x === 1, 0.8), true, 'its side comes down on the next block');
+    assert.equal(onGroundSoon({ position: at(0, 0), onGround: true }, () => false), true);
+});
+
+test('one about to land lands and hops before it strikes', async () => {
+    const bot = hopper({ jumps: false, grounded: ({ entity }) => entity.onGround || entity.falling });
+    Object.assign(bot.entity, { onGround: false, falling: true });
+    const blow = bot.attack(zombie);
+    assert.deepEqual(bot.struck, [], 'not on its way down');
+    setTimeout(() => Object.assign(bot.entity, { onGround: true, falling: false }), 40);
+    setTimeout(() => Object.assign(bot.entity, { onGround: false }), 90);
+    assert.equal(await blow, true);
+    assert.deepEqual(bot.struck, [{ id: 1, fromGround: false }]);
 });

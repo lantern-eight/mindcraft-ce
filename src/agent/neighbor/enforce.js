@@ -42,7 +42,7 @@ import { editionOf } from '../edition/index.js';
 import { hazardOf } from './hazards.js';
 import { arrowSpeed, firstHit } from './line_of_fire.js';
 
-const HOP_MS = 250;     // how long a hop is waited for: it takes a tick or two
+const HOP_MS = 250;     // how long a hop is waited for: it takes a tick or two, and two more to land first
 const HOP_LOOK_MS = 25;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -179,8 +179,10 @@ export function guardAttacks(ctx, rule) {
  * Has a module's bot strike from a hop whenever its blow would also hurt someone beside the target who has no part
  * in the fight (sweep.js), for as long as the module is on. A blow struck off the ground reaches its target alone,
  * at full strength, and a hop takes a tenth of a second: less than stepping round to another side, or putting
- * another weapon in the hand and waiting for it. It never leaves the bot standing with its sword held back: a bot
- * that can't get off the ground (its jump key held, something heavy underfoot) strikes all the same.
+ * another weapon in the hand and waiting for it. A bot in the air that is about to land (knocked back by the mob's own
+ * blow, say) lands and hops first: the server may have it on the ground already. It never leaves the bot standing with
+ * its sword held back: a bot that can't get off the ground (its jump key held, something heavy underfoot) strikes all
+ * the same.
  *
  * It stands in the `protect` band of `ATTACK`, past the rule for the target itself, so every swing of the bot's goes
  * through it, whoever makes it. A blow struck from a hop answers with a promise of whether it was struck, which
@@ -190,8 +192,10 @@ export function guardAttacks(ctx, rule) {
  * @param {object} options
  * @param {(target: object) => boolean} options.sweeps - whether a blow at this mob, struck from the ground now, would
  *   also reach someone it must not
+ * @param {() => boolean} [options.grounded] - whether the server may have the bot on the ground when it hears of a blow
+ *   struck now
  */
-export function guardSweeps(ctx, { sweeps }) {
+export function guardSweeps(ctx, { sweeps, grounded = () => Boolean(ctx.bot.entity?.onGround) }) {
     const { bot } = ctx;
     let hopping = false;
     const fromAHop = async strike => {
@@ -201,7 +205,7 @@ export function guardSweeps(ctx, { sweeps }) {
             bot.setControlState('jump', true);
             // Between two looks the bot's own tick has sent the server where it is, so once it is seen off the ground
             // the server knows it too.
-            do await wait(HOP_LOOK_MS); while (bot.entity?.onGround && Date.now() < giveUpAt);
+            do await wait(HOP_LOOK_MS); while (bot.entity && grounded() && Date.now() < giveUpAt);
             bot.setControlState('jump', false);
             if (bot.interrupt_code || !bot.entity) return false;
             return strike() !== false;
@@ -209,7 +213,7 @@ export function guardSweeps(ctx, { sweeps }) {
     };
     ctx.intercept(ATTACK, 'protect', (next, entity, ...rest) => {
         if (hopping) return false;
-        if (!bot.entity?.onGround || !sweeps(entity)) return next(entity, ...rest);
+        if (!bot.entity || !grounded() || !sweeps(entity)) return next(entity, ...rest);
         return fromAHop(() => (entity.isValid === false ? false : next(entity, ...rest)));
     });
 }
