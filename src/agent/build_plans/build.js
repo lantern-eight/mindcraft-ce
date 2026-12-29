@@ -189,9 +189,13 @@ async function setByCommand(bot, cell) {
     const written = states => (Object.keys(states).length ? `${name}[${Object.entries(states).map(pair => pair.join('=')).join(',')}]` : name);
     const other = otherHalf(name, cell.states, cell.x, cell.y, cell.z);
     const fill = ({ x, y, z }, states) => skills.fillBlocks(bot, written(states), x, y, z, x, y, z);
-    // Both halves, whatever the bot makes of the first: with only the lower half of a door there, nobody would ask for the upper one.
-    const own = await fill(cell, other?.ownStates ?? cell.states), rest = !other || await fill(other.pos, other.states);
-    return own && rest;
+    if (!other) return await fill(cell, cell.states);
+    // A bed's head goes first: Bedrock puts the foot to it, and makes a head of a foot that comes alone. And both halves are set,
+    // whatever the bot makes of the first: with only the lower half of a door there, nobody would ask for the upper one.
+    const halves = [[cell, other.ownStates], [other.pos, other.states]].sort(([, { part }]) => (part === 'head' ? -1 : 0));
+    let set = true;
+    for (const [spot, states] of halves) set = await fill(spot, states) && set;
+    return set;
 }
 
 /**
