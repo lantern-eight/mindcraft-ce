@@ -10,6 +10,7 @@ import { assertActionOwner } from '../action_context.js';
 import { editionOf } from '../edition/index.js';
 import { unsettable } from '../library/turned_blocks.js';
 import { toolResult } from '../tool_result.js';
+import { askerOf } from '../turn/asker.js';
 import { cellsOf, floating, readParts } from './plan.js';
 import { planName } from './plan_book.js';
 import { MOST_AT_ONCE, buildStretch, isBody, needs, needsClimbing, seenAt, standing } from './build.js';
@@ -52,15 +53,15 @@ function shortOf(bot, toPlace) {
 const wetNote = wet => (wet ? ` ${wet} of the spots that are to be open hold water or lava, which can't be dug out: they stay as they are.` : '');
 const CLIMB = ' It is higher than you reach from the ground: bring a stack of dirt or cobblestone to climb on. You take it down again after.';
 
-/** `!planBuilding` */
-export function planBuilding(bot, book, name, x, y, z, text) {
+/** `!planBuilding`. `by`: the player who asked for it, or null when nobody plainly did. */
+export function planBuilding(bot, book, name, x, y, z, text, by = null) {
     if (!planName(name)) return toolResult('failed', 'Give the plan a name.', 'bad_args');
     const corner = { x, y, z };
     const { cells, error } = readPlan(bot, text, corner);
     if (error) return toolResult('failed', `Nothing written down. ${error}`, 'bad_args');
     const blocks = cells.filter(cell => cell.name !== 'air');
     if (!blocks.length) return toolResult('failed', 'Nothing written down: the plan has no blocks, only air. To clear a box, use !fillBlocks with "air".', 'bad_args');
-    const plan = book.keep({ name, corner, parts: String(text) });
+    const plan = book.keep({ name, corner, parts: String(text), by });
     const now = standing(bot, cells), { total } = needs(bot, now.toPlace);
     const ends = axis => [Math.min(...cells.map(cell => cell[axis])), Math.max(...cells.map(cell => cell[axis]))];
     const [[x1, x2], [y1, y2], [z1, z2]] = ['x', 'y', 'z'].map(ends);
@@ -85,7 +86,7 @@ export async function buildPlan(bot, book, name) {
     }
     const { cells, error } = readPlan(bot, plan.parts, plan.corner);
     if (error) return toolResult('failed', `The plan "${plan.name}" can't be built. ${error}`, 'bad_plan');
-    const { placed, dug, failed, climbed, stopped } = await buildStretch(bot, cells);
+    const { placed, dug, failed, climbed, stopped } = await buildStretch(bot, cells, { by: plan.by });
     assertActionOwner(bot);
     const now = standing(bot, cells);
     const steps = climbed.length ? ` What you climbed on still stands: ${some(climbed, step => `${step.name} at ${spot(step)}`)}.` : '';
@@ -134,7 +135,7 @@ export const planCommands = book => [
                 + 'A later part takes the place of an earlier one, and air makes an opening. A block can say how it is turned. '
                 + 'Example, a hut with a door to the south: "cobblestone 0 0 0 to 4 0 4; oak_planks 0 1 0 to 4 3 4 walls; oak_slab 0 4 0 to 4 4 4; oak_door[facing=north] 2 1 4; glass 0 2 2; torch 2 1 1"' },
         },
-        perform: (agent, name, x, y, z, parts) => planBuilding(agent.bot, book, name, x, y, z, parts),
+        perform: (agent, name, x, y, z, parts) => planBuilding(agent.bot, book, name, x, y, z, parts, askerOf(agent).soleAsker().by),
     } },
     { action: true, command: {
         name: '!buildPlan',

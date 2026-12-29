@@ -5,6 +5,7 @@
 import { defineModule, runAlone } from '../framework/index.js';
 import { COMMANDS } from '../commands/points.js';
 import { scopeOf } from '../scope/scope.js';
+import { askerOf } from '../turn/asker.js';
 import { noteStep } from './climb.js';
 import { planCommands } from './commands.js';
 import { createPlanBook } from './plan_book.js';
@@ -25,7 +26,11 @@ export const installBuildPlans = (agent, options) => runAlone(buildPlansModule, 
 function setup(ctx) {
     const { agent, config } = ctx;
     const book = createPlanBook(ctx.options.planDir ?? `./bots/${agent.name}/build_plans`, () => scopeOf(agent.bot, config));
-    ctx.listen(agent.bot, 'blockPlaced', (_, block) => noteStep(agent.bot, block));
+    askerOf(agent); // who is being answered is kept from the first ask on
+    ctx.listen(agent.bot, 'blockPlaced', (_, block) => {
+        // A builder may stand in one spot for a long time: each block is progress, or the `unstuck` mode would stop it.
+        if (noteStep(agent.bot, block)) agent.actions?.reportProgress?.(`Placed ${block?.name}`);
+    });
     for (const { command, action } of planCommands(book)) ctx.register(COMMANDS, command, { action });
     return { book };
 }

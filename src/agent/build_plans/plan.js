@@ -49,8 +49,14 @@ export function readParts(text) {
         parts.push({ name: block.replace(/\[.*$/, '').replace(/^minecraft:/i, '').toLowerCase(), states,
             from: a.map((n, i) => Math.min(n, b[i])), to: a.map((n, i) => Math.max(n, b[i])), shape });
     }
-    return { parts };
+    return { parts: parts.filter(part => !parts.some(other => isOtherHalf(part, other))) };
 }
+
+// A door and a bed are written down half by half by whoever knows how the game keeps them. The half that is placed brings
+// the other, wherever the plan had that.
+const OTHER_HALVES = [[/_door$/, 'half', 'upper'], [/(^|_)bed$/, 'part', 'head']];
+const isOtherHalf = (part, other) => OTHER_HALVES.some(([names, key, value]) => names.test(part.name) && part.states[key] === value
+    && other.name === part.name && other.states[key] !== value && other.from.every((n, i) => Math.abs(n - part.from[i]) <= 1));
 
 const inShape = ({ from, to, shape }, x, y, z) => shape === 'solid'
     || x === from[0] || x === to[0] || z === from[2] || z === to[2]

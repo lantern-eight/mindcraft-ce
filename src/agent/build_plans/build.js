@@ -14,12 +14,15 @@ import * as skills from '../library/skills.js';
 import * as mc from '../../utils/mcdata.js';
 import { assertActionOwner } from '../action_context.js';
 import { editionOf } from '../edition/index.js';
+import { ask } from '../framework/index.js';
+import { kindOf } from '../memory/kinds.js';
+import { PROTECTOR } from '../neighbor/points.js';
 import { isTurned, placedStates, sidesFor } from '../library/turned_blocks.js';
 import { lookFirst } from '../library/look_first.js';
 import { worldQueries } from '../library/world_queries.js';
 import { otherHalf } from '../commands/tools/stateful_place_block.js';
 import { beside, keyOf } from './plan.js';
-import { climbTo, climbedOn, digOut, GoalPerch, holdInSight } from './climb.js';
+import { attempt, climbTo, climbedOn, digOut, GoalPerch, holdInSight } from './climb.js';
 import { lookOver } from './look_over.js';
 import { farFirst, layers, topFirst } from './order.js';
 
@@ -146,11 +149,11 @@ async function setByCommand(bot, cell) {
  * Builds on, up to `most` blocks placed or dug out.
  * @param {object} bot
  * @param {object[]} cells - the plan's, from cellsOf
- * @param {{most?: number}} [options]
+ * @param {{most?: number, by?: string|null}} [options] - by: the player who asked for the building
  * @returns {Promise<{placed: number, dug: number, failed: {cell: object, why: string}[], climbed: object[], stopped: 'enough'|'stuck'|'interrupted'|null}>}
  *   climbed: the blocks it climbed on that still stand; stopped: why it ended before it had tried everything it has the blocks for
  */
-export async function buildStretch(bot, cells, { most = MOST_AT_ONCE } = {}) {
+export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null } = {}) {
     const count = { placed: 0, dug: 0 }, failed = new Map(), tries = new Map();
     let inARow = 0, stopped = null;
     const isFlimsy = name => bot.registry.blocksByName[blockOf(bot, name)]?.boundingBox === 'empty';
@@ -187,7 +190,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE } = {}) {
             await getUpTo(cell);
             unseen = (await lookFirst(bot, at(cell), skills.goToGoal)).reason;
             stood = isDone(bot, cell) === true; // now that it is seen
-            ok = stood || (!unseen && await skills.placeBlock(bot, cell.name, x, y, z, 'bottom', false, statesOf(bot, cell)));
+            ok = stood || (!unseen && await attempt(bot, () => skills.placeBlock(bot, cell.name, x, y, z, 'bottom', false, statesOf(bot, cell))));
         }
         assertActionOwner(bot);
         const why = unseen ?? (bot.output ?? '').slice(said.length).trim().split('\n').at(-1);
@@ -281,6 +284,14 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE } = {}) {
     /** Whether a block is known only from before this call, or not which way it is turned. */
     const needsLook = cell => { const { rememberedAt } = seenAt(bot, cell) ?? {}; return isDone(bot, cell) === UNSURE || (rememberedAt !== undefined && rememberedAt < began); };
 
+    // What the bot itself put where the plan has something else gives way to it: its torch, a wall of an older plan. Not
+    // what it built for another player, nor what may hold things.
+    const planned = new Map(cells.map(cell => [keyOf(cell), cell]));
+    const giveWay = ask(bot, PROTECTOR)?.permit(({ x, y, z, name, own, owner }) => {
+        const cell = own && (!owner || owner === by) && kindOf(name) !== 'container' && planned.get(keyOf({ x, y, z }));
+        return cell && isDone(bot, cell) === false ? { ok: true } : null;
+    });
+
     try {
         for (let pass = 0; pass < PASSES && !stopped; pass++) {
             await build();
@@ -292,6 +303,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE } = {}) {
         await takeDown();
     } finally {
         climbed.stop();
+        giveWay?.();
     }
     return { ...count, failed: [...failed.values()], climbed: climbed.left(), stopped };
 }

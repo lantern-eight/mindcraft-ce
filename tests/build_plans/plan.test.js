@@ -66,3 +66,8 @@ test('a layer is placed from its far side, and cleared from the top and the near
     assert.deepEqual(farFirst(cells.filter(cell => cell.y === 64), here).map(cell => cell.x), [102, 101, 100]);
     assert.deepEqual(topFirst(cells, here).map(cell => [cell.x, cell.y]), [[100, 65], [101, 65], [102, 65], [100, 64], [101, 64], [102, 64]]);
 });
+
+test('a door and a bed written down half by half are one block each', () => {
+    const { parts } = readParts('oak_door[facing=north,half=lower] 2 1 4; oak_door[facing=north,half=upper] 2 2 4; white_bed[facing=south,part=foot] 1 1 1; white_bed[facing=south,part=head] 1 1 2; oak_door[half=upper] 9 2 4');
+    assert.deepEqual(parts.map(({ name, states, from }) => [name, states.half ?? states.part, ...from]), [['oak_door', 'lower', 2, 1, 4], ['white_bed', 'foot', 1, 1, 1], ['oak_door', 'upper', 9, 2, 4]]);
+});

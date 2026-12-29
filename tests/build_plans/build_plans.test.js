@@ -10,6 +10,7 @@ import { GAME_VERSION } from '../helpers/game_version.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { buildPlan, buildPlans, planBuilding } from '../../src/agent/build_plans/commands.js';
 import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
+import { PROTECTOR } from '../../src/agent/neighbor/points.js';
 import { answer } from '../helpers/slots.js';
 import { createPlanBook, planName } from '../../src/agent/build_plans/plan_book.js';
 
@@ -220,6 +221,19 @@ test('a torch on a wall takes a torch, and states a block has by itself are no t
     assert.equal(status, 'ok', text);
     assert.match(text, /It takes .*1 torch/);
     assert.match(text, /short of 1 oak_door\./);
+});
+
+test('what the bot put down itself gives way to a plan, and what is another\'s stops one block and not the build', async () => {
+    const { bot, order } = builder({ cobblestone: 64 }, { '1,64,0': 'torch', '2,64,0': 'oak_planks', '3,64,0': 'chest', '4,64,0': 'oak_planks' }), book = bookIn(), permits = new Set();
+    const built = { 1: { own: 'kept', owner: null }, 2: { own: 'kept', owner: 'Steve' }, 3: { own: 'kept', owner: null }, 4: { own: 'kept', owner: 'Alex' } };
+    answer(bot, PROTECTOR, { permit: fn => { permits.add(fn); return () => permits.delete(fn); } });
+    const dig = bot.dig;
+    bot.dig = block => ([...permits].some(say => say({ ...block.position, name: block.name, ...built[block.position.x] })?.ok) ? dig(block) : Promise.reject(new Error(`Breaking ${block.name} refused`)));
+    planBuilding(bot, book, 'row', 0, 64, 0, 'cobblestone 0 0 0 to 5 0 0', 'Steve');
+    const { text } = await buildPlan(bot, book, 'row');
+    assert.match(text, /4 of the 6 blocks/);
+    assert.deepEqual(order.filter(([what]) => what === 'dug').map(([, where]) => where).sort(), ['1,64,0', '2,64,0'], 'its torch, and what it built for the one who asks; not a chest, nor what is Alex\'s');
+    assert.equal(permits.size, 0);
 });
 
 test('plans are kept by world, and an unknown one is told from those there are', async () => {

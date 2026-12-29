@@ -3,7 +3,8 @@
 //
 //   GoalPerch                  a place to stand that looks down on a spot, in reach of it and out of its way
 //   holdInSight(bot, cell)     whether the bot sees a side to place against
-//   digOut(bot, spot)          digs one block out, and says no rather than throw
+//   attempt(bot, act)          does one block, and says no rather than throw
+//   digOut(bot, spot)          digs one block out so
 //   noteStep(bot, block)       tells of a block the bot put down (the module listens for them)
 //   climbedOn(bot, cells)      the blocks the bot's walks put down round a plan, until they are gone
 //
@@ -69,12 +70,14 @@ export async function climbTo(bot, goal) {
 }
 
 /**
- * Digs one block out. A dig that isn't allowed from where the bot stands is an answer like any other here: it is told
- * why, and the building goes on. A stop still stops the skill.
+ * Does one block. What isn't allowed (a dig from where the bot stands, breaking what is somebody's) is an answer like
+ * any other here: it is told why, and the building goes on. A stop still stops the skill.
+ * @param {object} bot
+ * @param {() => Promise<boolean>} act
  */
-export async function digOut(bot, { x, y, z }) {
+export async function attempt(bot, act) {
     try {
-        return await skills.breakBlockAt(bot, x, y, z);
+        return await act();
     } catch (error) {
         assertActionOwner(bot);
         if (bot.interrupt_code) throw error;
@@ -82,14 +85,20 @@ export async function digOut(bot, { x, y, z }) {
         return false;
     }
 }
+/** Digs one block out. */
+export const digOut = (bot, { x, y, z }) => attempt(bot, () => skills.breakBlockAt(bot, x, y, z));
 
 const stepsOf = new WeakMap(); // bot -> { put: the steps it put down, by spot; building: whether it builds now }
 const stepsFor = bot => { if (!stepsOf.has(bot)) stepsOf.set(bot, { put: new Map(), building: false }); return stepsOf.get(bot); };
 
-/** Notes a block the bot put down, if it is building: what isn't the plan's was put there to climb on. */
+/**
+ * Notes a block the bot put down, if it is building: what isn't the plan's was put there to climb on.
+ * @returns {boolean} whether it is building
+ */
 export function noteStep(bot, block) {
     const { put, building } = stepsFor(bot), { x, y, z } = block?.position ?? {};
     if (building && block?.position) put.set(keyOf({ x, y, z }), { x, y, z, name: block.name });
+    return building;
 }
 
 /**

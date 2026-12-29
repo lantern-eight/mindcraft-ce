@@ -178,8 +178,52 @@ try {
         return { planned: planned.text, said };
     });
 
+    await step('what the bot put down itself is no obstacle: a torch where the floor goes, and a wall of an older plan', async () => {
+        await reset();
+        const corner = { x: 4, y: G, z: 2 }, was = 'oak_planks 0 0 0 to 4 0 0', now = 'cobblestone 0 0 0 to 4 0 4';
+        for (const [item, count] of [['oak_planks', 5], ['cobblestone', 30], ['torch', 1]]) await give(item, count);
+        planBuilding(bot, book, 'floor', corner.x, corner.y, corner.z, was);
+        await build('floor');
+        await act('test:torch', () => skills.placeBlock(bot, 'torch', corner.x + 1, corner.y, corner.z + 2));
+        const planned = planBuilding(bot, book, 'floor', corner.x, corner.y, corner.z, now);
+        const { said } = await build('floor');
+        assert.deepEqual(wrong(now, corner), [], said.join(' / '));
+        return { planned: planned.text, said };
+    });
+
+    if (stage.edition !== 'bedrock') await step('a torch goes on the wall it is asked for', async () => {
+        await reset();
+        const corner = { x: 4, y: G, z: 2 }, nook = 'cobblestone 0 0 0 to 0 1 2; wall_torch[facing=east] 1 1 1; furnace[facing=east,lit=false] 1 0 0';
+        for (const [item, count] of [['cobblestone', 6], ['torch', 1], ['furnace', 1]]) await give(item, count);
+        const { text } = planBuilding(bot, book, 'nook', corner.x, corner.y, corner.z, nook);
+        assert.doesNotMatch(text, /short of/);
+        const { said } = await build('nook');
+        assert.deepEqual(wrong(nook, corner), [], said.join(' / '));
+        return { said };
+    });
+
     await step('after all of that, the bot sent no command', () => {
         stage.sentNoCommand(bot);
+    });
+
+    await step('in cheat mode the blocks are set with their states, doors and beds whole', async () => {
+        await reset();
+        const corner = { x: 4, y: G, z: 2 }, plan = 'oak_planks 0 0 0 to 4 0 4; oak_stairs[facing=north,half=top] 0 1 0 to 4 1 0; oak_log[axis=x] 1 1 4 to 3 1 4; oak_door[facing=north] 2 1 2; white_bed[facing=south] 4 1 2';
+        const modes = bot.modes;
+        bot.modes = { ...modes, isOn: name => name === 'cheat' };
+        await cmd(`op ${NAME}`);
+        try {
+            const planned = planBuilding(bot, book, 'show', corner.x, corner.y, corner.z, plan);
+            assert.equal(planned.status, 'ok', planned.text);
+            const { said } = await build('show');
+            assert.deepEqual(wrong(plan, corner), [], said.join(' / '));
+            assert.match(raw({ x: corner.x + 2, y: G + 2, z: corner.z + 2 }).name, /_door$/);
+            assert.match(raw({ x: corner.x + 4, y: G + 1, z: corner.z + 3 }).name, /bed$/);
+            return { said };
+        } finally {
+            bot.modes = modes;
+            await cmd(`deop ${NAME}`);
+        }
     });
     console.log(JSON.stringify({ status: 'passed', steps: results.length }));
 } catch (error) {
