@@ -268,7 +268,7 @@ more hits than seeing all around, and the rounds lost are the mixed ones, four m
 Bedrock run of bare hands with instant turns stopped twice when a bot that died didn't come back. The Bedrock run of the old fight
 stopped after two kits: a bot that died there didn't always come back (see [Known Gaps](bedrock.md#known-gaps)).
 
-**Against pillagers** (the same arenas, the bot told to fight every kind; medians of 8 to 12 rounds):
+**Against pillagers** (the same arenas, the bot told to fight every kind; medians of 8 to 20 rounds):
 
 | Kit | One pillager | Two pillagers |
 |---|---|---|
@@ -276,7 +276,7 @@ stopped after two kits: a bot that died there didn't always come back (see [Know
 | Stone sword and a shield, Java | Won all, 4 damage, 8 s | Won all, 15 damage, 20 s |
 | Iron sword and armor, Java | Won all, 2 damage, 6 s | Won all, 6 damage, 10 s |
 | The same and a shield, Java | Won all, no damage, 6 s | Won all, 4 damage, 14 s |
-| Stone sword and a shield, Bedrock | Won all, 4 damage, 7 s | Won all, 11 damage, 11 s |
+| Stone sword and a shield, Bedrock | Won all, 4 damage, 7 s | Won 19 of 20, 11 damage, 11 s |
 
 With the shield up while the crossbow was being loaded, and down for the bolt, a stone sword and a shield beat two
 pillagers on Java once in twelve rounds. By its own judgment the bot still takes cover from pillagers or backs away.
