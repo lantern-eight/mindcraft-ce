@@ -31,6 +31,12 @@ const HEARD_WITHIN_MS = 10_000;       // one bot may hear a line, and write it d
 const ASKS_WITHIN_MS = 2 * 60_000;   // told to ask a person how their part goes, it does so within this
 const NEWS_KEPT_MS = 20_000;         // what changed is told with each request of one turn, and then no more
 
+// Bots given one big thing between them each write it down as a goal of their own. Which goals are the same thing is for a model to say.
+const shareNews = (all, me) => 'You are not alone here, and nothing is on the shared project list. What each of you is after:\n'
+    + all.map(({ name, goals: theirs }) => `- ${name === me ? 'you' : name}: ${theirs.map(goal => `"${goal}"`).join('; ')}`).join('\n')
+    + '\nIf any of that is one thing for all of you, put it on the list now with shareProject, so that you split it and nobody does it twice: in parts, each with its item and count for all of you together, '
+    + 'the first steps first (tools, food and a bed for each of you come before iron and diamonds). Then take a part, and remove your own goal for the same thing. If each of you is after something else, leave it, and say nothing of it.';
+const joinedNews = ({ name, by }) => `${by} put "${name}" on the shared project list, for all of you. If a goal of your own is the same thing, take a part of it with projectPart, and remove that goal. If not, carry on.`;
 const finishedNews = (name, asker) => `All of "${name}" on the shared project list is done. Tell ${asker}, once.`;
 
 /** The shared project list, as a module of the agent (docs/framework.md). */
@@ -138,8 +144,6 @@ function setup(ctx) {
     ctx.every(LOOK_EVERY_MS, () => {
         settle();
         if (!hasCompany()) return;
-        const open = openProjects(view);
-        if (!open.length) return;
         for (const goal of partGoals()) {
             const steps = JSON.stringify([goal.check_list, goal.log?.at(-1)]);
             if (planned.has(goal.id) && planned.get(goal.id) !== steps) quietly('projects-do', { op: 'moved', part: goal.part });
@@ -149,7 +153,8 @@ function setup(ctx) {
         const only = items => Object.fromEntries(Object.entries(items ?? {}).filter(([item]) => counted.has(item)));
         const dimension = String(bot.game?.dimension ?? '');
         const chests = counted.size ? (ctx.ask(OWN_CHESTS)?.list() ?? []).filter(chest => chest.items && Number.isFinite(chest.at)).map(({ x, y, z, at, items }) => ({ key: `${dimension}:${x},${y},${z}`, at, items: only(items) })) : [];
-        const tell = { free: isFree(), bag: only(everythingHad(bot)), chests, working: Boolean(system.currentDirective) && !died, died };
+        const own = goals.active().filter(goal => !goal.part).slice(0, 4).map(({ name, goal_description: about }) => (about ? `${name}: ${about}` : name).slice(0, 160));
+        const tell = { free: isFree(), goals: own, bag: only(everythingHad(bot)), chests, working: Boolean(system.currentDirective) && !died, died };
         died = false;
         const written = JSON.stringify(tell);
         if (written === lastTold) return;
@@ -160,12 +165,16 @@ function setup(ctx) {
 
     // ---- what the MindServer asks of it ----
 
-    ctx.listen(socket, 'projects-tell', ({ kind, project: projectId, part: partId, name, asker } = {}, answer = () => {}) => {
+    ctx.listen(socket, 'projects-tell', ({ kind, project: projectId, part: partId, name, asker, goals: all } = {}, answer = () => {}) => {
         const project = view?.projects.find(({ id }) => id === projectId), part = project?.parts.find(({ id }) => id === partId);
         const tell = text => { system.wake('system', text, { kind: 'project' }); answer(true); };
         if (kind === 'finished') {
             if (asker && system.ready && !system.held) tell(finishedNews(name, asker));
             else answer(true);
+        } else if (kind === 'share' && Array.isArray(all) && system.ready && !system.held) {
+            tell(shareNews(all, agent.name));
+        } else if (kind === 'joined' && project && system.ready && !system.held && goals.active().some(goal => !goal.part)) {
+            tell(joinedNews(project));
         } else if (kind === 'offer' && part && isFree()) {
             tell(`You have nothing to do, and a part of "${project.name}" on the shared project list is open: ${partLine(part)}. Take it with projectPart, or another open one that suits you better. If none does, wait.`);
         } else if (kind === 'ask' && part && system.ready && !system.held && bot.players?.[part.who]) {
