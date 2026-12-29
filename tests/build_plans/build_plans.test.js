@@ -9,6 +9,8 @@ import { initBot } from '../../src/utils/mcdata.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { buildPlan, buildPlans, planBuilding } from '../../src/agent/build_plans/commands.js';
+import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
+import { answer } from '../helpers/slots.js';
 import { createPlanBook, planName } from '../../src/agent/build_plans/plan_book.js';
 
 // The game data as a bot that logged in has it.
@@ -134,6 +136,90 @@ test('a hole the bot sees only once it has passed it is filled in the same call'
     assert.equal(status, 'ok', text);
     assert.match(text, /finished.*Placed 2 just now/);
     assert.deepEqual(order.slice(before + 2).map(([, where]) => where), ['0,65,0', '1,64,0']);
+});
+
+// A world whose blocks have states, some of them only remembered: by name, as memory keeps an ordinary block.
+const LOGS = 'oak_log[axis=x] 0 0 0 to 2 0 0';
+function remembering(bag, axis) {
+    const made = builder(bag), { bot } = made, read = bot.blockAt, looked = [];
+    let inView = false;
+    bot.blockAt = pos => {
+        if (pos.y !== 64 || pos.z !== 0 || pos.x < 0 || pos.x > 2) return read(pos);
+        const block = { ...read(pos), name: 'oak_log', boundingBox: 'block', getProperties: () => ({ axis: inView ? axis : 'y' }) };
+        return inView ? block : { ...block, rememberedAt: 1, stateRemembered: false };
+    };
+    bot.lookAt = aim => { looked.push(aim); inView = true; return Promise.resolve(); };
+    return { ...made, looked, leave: () => { inView = false; } };
+}
+
+test('a turned block that is only remembered counts as standing, and is looked at before the plan is finished', async () => {
+    const { bot, order, looked, leave } = remembering({}, 'x'), book = bookIn();
+    const { text } = planBuilding(bot, book, 'beam', 0, 64, 0, LOGS);
+    assert.match(text, /3 are in place\./);
+    assert.doesNotMatch(text, /short of/);
+    assert.match((await buildPlan(bot, book, 'beam')).text, /finished: all 3 blocks are in place\.$/);
+    assert.ok(looked.length > 0);
+    assert.deepEqual(order, []);
+    leave();
+    looked.length = 0;
+    assert.match((await buildPlan(bot, book, 'beam')).text, /finished/, 'how they are turned is known from the last time');
+});
+
+test('one that turns out to be turned another way is not finished', async () => {
+    const { bot } = remembering({}, 'z'), book = bookIn();
+    planBuilding(bot, book, 'beam', 0, 64, 0, LOGS);
+    assert.match((await buildPlan(bot, book, 'beam')).text, /0 of the 3 blocks of "beam" are in place\. You are short of 3 oak_log/);
+});
+
+test('a block that stands there already is not counted as placed', async () => {
+    const { bot, order } = builder({ cobblestone: 9 }), book = bookIn(), read = bot.blockAt;
+    let seen = false;
+    planBuilding(bot, book, 'post', 0, 64, 0, 'cobblestone 0 0 0');
+    bot.blockAt = pos => (pos.equals(new Vec3(0, 64, 0)) ? seen ? { ...read(pos), name: 'cobblestone', boundingBox: 'block' } : null : read(pos));
+    bot.lookAt = () => { seen = true; return Promise.resolve(); };
+    assert.match((await buildPlan(bot, book, 'post')).text, /finished: all 1 blocks are in place\.$/);
+    assert.deepEqual(order, []);
+});
+
+test('water where the plan is open is told of, and the rest is built', async () => {
+    const wet = Object.fromEntries([1, 2, 3].flatMap(x => [1, 2, 3].map(z => [`${x},64,${z}`, 'water'])));
+    const { bot, order } = builder({ cobblestone: 64 }, wet), book = bookIn();
+    const plan = planBuilding(bot, book, 'hut', 0, 64, 0, 'cobblestone 0 0 0 to 4 0 4 walls; air 1 0 1 to 3 0 3');
+    assert.match(plan.text, /9 of the spots that are to be open hold water or lava/);
+    const { status, text } = await buildPlan(bot, book, 'hut');
+    assert.equal(status, 'ok', text);
+    assert.match(text, /finished: all 16 blocks are in place\. Placed 16 just now\. 9 of the spots/);
+    assert.ok(!order.some(([what]) => what === 'dug'));
+});
+
+test('what can\'t be dug out doesn\'t keep the rest from being built', async () => {
+    const inside = Object.fromEntries([1, 2, 3].flatMap(x => [1, 2, 3].map(z => [`${x},64,${z}`, 'dirt'])));
+    const { bot, order } = builder({ cobblestone: 64 }, inside), book = bookIn();
+    planBuilding(bot, book, 'hut', 0, 64, 0, 'cobblestone 0 0 0 to 4 0 4 walls; air 1 0 1 to 3 0 3');
+    bot.dig = () => Promise.reject(new Error('not yours'));
+    const { text } = await buildPlan(bot, book, 'hut');
+    assert.match(text, /16 of the 16 blocks of "hut" are in place, and 9 spots are still to be cleared/);
+    assert.equal(order.length, 16);
+});
+
+test('blocks that hang from a layer to come wait for it, in open air the bot only remembers', async () => {
+    const { bot } = builder({ cobblestone: 64 }, Object.fromEntries([64, 65, 66].map(y => [`0,${y},0`, 'stone']))), book = bookIn();
+    // Six posts hanging from a beam that is held by the pillar at its end. Open space is known as such, but not in view.
+    planBuilding(bot, book, 'row', 0, 64, 0, 'cobblestone 1 2 0 to 7 2 0; cobblestone 2 1 0 to 7 1 0');
+    const read = bot.blockAt;
+    let aim = null;
+    bot.lookAt = at => { aim = at.floored(); return Promise.resolve(); };
+    answer(bot, WORLD_QUERIES, { blockAt: (_, pos) => { const block = read(pos); return block.name === 'air' && !aim?.equals(pos) ? null : block; }, believedAt: (_, pos) => read(pos) });
+    const { status, text } = await buildPlan(bot, book, 'row');
+    assert.equal(status, 'ok', text);
+});
+
+test('a torch on a wall takes a torch, and states a block has by itself are no trouble', () => {
+    const { bot } = builder({ torch: 1, furnace: 1, oak_stairs: 1 }), book = bookIn();
+    const { status, text } = planBuilding(bot, book, 'nook', 0, 64, 0, 'wall_torch[facing=east] 0 1 0; furnace[facing=north,lit=false] 2 0 0; oak_stairs[facing=east,shape=straight] 3 0 0; oak_door[facing=north,open=false] 5 0 0');
+    assert.equal(status, 'ok', text);
+    assert.match(text, /It takes .*1 torch/);
+    assert.match(text, /short of 1 oak_door\./);
 });
 
 test('plans are kept by world, and an unknown one is told from those there are', async () => {

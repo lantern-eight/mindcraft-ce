@@ -2,9 +2,8 @@
 // Where the bot climbs to for a layer over its head, what it takes down after, and the look round before it says finished.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
-import { GoalPerch, climbedOn } from '../../src/agent/build_plans/climb.js';
+import { GoalPerch, climbedOn, noteStep } from '../../src/agent/build_plans/climb.js';
 import { lookOver } from '../../src/agent/build_plans/look_over.js';
 
 const cell = { x: 0, y: 66, z: 0 };
@@ -23,9 +22,9 @@ test('a perch looks down on the spot, is in reach of it and out of its way', () 
 });
 
 test('what the bot climbed on is known until it is gone, in the next call too', () => {
-    const bot = new EventEmitter(), world = new Map(), key = ({ x, y, z }) => `${x},${y},${z}`;
+    const bot = {}, world = new Map(), key = ({ x, y, z }) => `${x},${y},${z}`;
     const plan = { seenAt: (_, spot) => (world.has(key(spot)) ? { name: world.get(key(spot)) } : null), isDone: (_, spot) => world.get(key(spot)) === spot.name };
-    const put = (x, y, z, name) => { world.set(`${x},${y},${z}`, name); bot.emit('blockPlaced', null, { position: new Vec3(x, y, z), name }); };
+    const put = (x, y, z, name) => { world.set(`${x},${y},${z}`, name); noteStep(bot, { position: new Vec3(x, y, z), name }); };
     const cells = [{ ...cell, name: 'oak_planks' }];
     const first = climbedOn(bot, cells, plan);
     put(2, 64, 0, 'dirt'); put(2, 65, 0, 'dirt'); put(0, 66, 0, 'oak_planks'); put(40, 64, 0, 'dirt');
@@ -40,7 +39,6 @@ test('what the bot climbed on is known until it is gone, in the next call too', 
     world.set('2,65,0', 'air'); world.set('2,64,0', 'air');
     assert.deepEqual(next.left(), []);
     next.stop();
-    assert.equal(bot.listenerCount('blockPlaced'), 0);
 });
 
 test('before a plan is finished, what is only remembered is looked at again', async () => {
@@ -52,11 +50,12 @@ test('before a plan is finished, what is only remembered is looked at again', as
         pathfinder: { goto: () => Promise.reject(new Error('no way')) }, modes: { isOn: () => false },
     };
     const seenAt = (_, each) => (seen.get(each) ? { name: 'air' } : { name: 'oak_planks', rememberedAt: each.x === 0 ? 1500 : 500 });
-    await lookOver(bot, cells, 1000, seenAt);
+    const needsLook = each => (seenAt(bot, each).rememberedAt ?? Infinity) < 1000;
+    await lookOver(bot, cells, needsLook);
     assert.ok(looks.length && looks.length <= 24, `${looks.length} looks`);
     assert.deepEqual(cells.filter(each => !seen.has(each)).map(({ x }) => x).filter(x => x > 0), [5], 'all but the hidden one');
     assert.equal(bot.output, 'as it was');
     looks.length = 0;
-    await lookOver(bot, cells.slice(0, 1), 1000, () => ({ name: 'oak_planks', rememberedAt: 1500 }));
+    await lookOver(bot, cells.slice(0, 1), needsLook);
     assert.equal(looks.length, 0, 'what was seen while it built needs no second look');
 });

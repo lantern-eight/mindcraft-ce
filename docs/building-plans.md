@@ -41,6 +41,8 @@ oak_door[facing=north] 2 1 4; glass 0 2 2; torch 1 1 1
 - A block can say [how it is turned](block-state-tools.md): `oak_slab[type=top]`, `oak_log[axis=x]`. What it doesn't say is
   left as it comes.
 - On Bedrock, both editions' names work: `oak_door` is found as Bedrock's `wooden_door`.
+- A torch on a wall is `wall_torch[facing=east]` on Java, and takes a torch. On Bedrock it is a plain `torch`, which goes on
+  whatever is beside it.
 
 The answer says how many blocks there are, how large the building is, what it takes, what the bot is short of, how much
 stands in the way, and which blocks nothing would hold up. A plan with a mistake in it is not written down, and the answer
@@ -90,6 +92,7 @@ and has to see it. Only what it has seen counts as standing. It takes nothing fr
 
 - A plan has at most 4,000 blocks and is at most 48 long, wide and high.
 - States that placing can't give are refused: a door's hinge, a double slab.
+- Water and lava can't be dug out. Where the plan is open they stay, and the answer says at how many spots.
 - A call that is stopped partway leaves what it climbed on standing. The next call for the plan takes it down, unless the bot
   has left the game in between.
 - A hole in a wall inside a closed building is seen only once the bot goes in.

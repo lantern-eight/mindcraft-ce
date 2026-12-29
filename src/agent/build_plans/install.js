@@ -5,6 +5,7 @@
 import { defineModule, runAlone } from '../framework/index.js';
 import { COMMANDS } from '../commands/points.js';
 import { scopeOf } from '../scope/scope.js';
+import { noteStep } from './climb.js';
 import { planCommands } from './commands.js';
 import { createPlanBook } from './plan_book.js';
 
@@ -24,6 +25,7 @@ export const installBuildPlans = (agent, options) => runAlone(buildPlansModule, 
 function setup(ctx) {
     const { agent, config } = ctx;
     const book = createPlanBook(ctx.options.planDir ?? `./bots/${agent.name}/build_plans`, () => scopeOf(agent.bot, config));
+    ctx.listen(agent.bot, 'blockPlaced', (_, block) => noteStep(agent.bot, block));
     for (const { command, action } of planCommands(book)) ctx.register(COMMANDS, command, { action });
     return { book };
 }

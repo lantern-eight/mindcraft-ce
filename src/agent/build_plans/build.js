@@ -14,11 +14,11 @@ import * as skills from '../library/skills.js';
 import * as mc from '../../utils/mcdata.js';
 import { assertActionOwner } from '../action_context.js';
 import { editionOf } from '../edition/index.js';
-import { isTurned, sidesFor } from '../library/turned_blocks.js';
-import { knownBlockAt } from '../library/look_first.js';
+import { isTurned, placedStates, sidesFor } from '../library/turned_blocks.js';
+import { lookFirst } from '../library/look_first.js';
 import { worldQueries } from '../library/world_queries.js';
 import { otherHalf } from '../commands/tools/stateful_place_block.js';
-import { beside } from './plan.js';
+import { beside, keyOf } from './plan.js';
 import { climbTo, climbedOn, digOut, GoalPerch, holdInSight } from './climb.js';
 import { lookOver } from './look_over.js';
 import { farFirst, layers, topFirst } from './order.js';
@@ -29,6 +29,7 @@ const TRIES = 2;              // of one block in one stretch
 const PASSES = 3;             // over the whole plan in one stretch, for what is found on the way
 const TAKE_DOWNS = 4;         // rounds of taking down what was climbed on
 const BLOWN_THROUGH = new Set(['water', 'lava', 'grass', 'short_grass', 'tall_grass', 'snow', 'dead_bush', 'fern', 'vine']);
+const LIQUIDS = new Set(['water', 'lava', 'bubble_column']);
 const SIDES = beside({ x: 0, y: 0, z: 0 }).map(({ x, y, z }) => new Vec3(x, y, z));
 
 const at = cell => new Vec3(cell.x, cell.y, cell.z);
@@ -45,23 +46,50 @@ export const seenAt = (bot, cell) => {
 /** Whether a block is one that another can be built off. */
 export const isBody = block => Boolean(block) && !mc.isAir(block.name) && !BLOWN_THROUGH.has(mc.javaNameOf(block.name));
 
-/** Whether a spot of the plan is as it should be: null when the bot hasn't seen it. States the plan doesn't name don't count. */
+/** The block a plan names stands there, as the bot remembers it, but not which way it is turned. Good until it is seen. */
+export const UNSURE = 'unsure';
+/** A spot that is to be open holds water or lava, which can't be dug out. */
+export const WET = 'wet';
+
+// Memory keeps the kind of an ordinary block and not how it is turned, so what the bot saw of the plans' own is kept here.
+const turnsSeen = new WeakMap(); // bot -> spot -> { name, states }
+/** How the block at a spot of the plan is turned: as it is seen now or was last, or null when that isn't known. */
+function statesAt(bot, cell, block) {
+    if (!turnsSeen.has(bot)) turnsSeen.set(bot, new Map());
+    const seen = turnsSeen.get(bot), key = keyOf(cell);
+    if (block.rememberedAt !== undefined && block.stateRemembered === false) {
+        const last = seen.get(key);
+        return last?.name === block.name ? last.states : null;
+    }
+    const states = editionOf(bot.registry).builderProps(block);
+    seen.set(key, { name: block.name, states });
+    return states;
+}
+/** The states a plan's block has to have. By hand, those it has anyway when it is placed may change after. */
+const statesOf = (bot, cell) => (cheats(bot) ? cell.states : placedStates(mc.javaNameOf(blockOf(bot, cell.name)), cell.states));
+
+/**
+ * Whether a spot of the plan is as it should be. States the plan doesn't name don't count.
+ * @returns {boolean|null|'unsure'|'wet'} null when the bot hasn't seen it; UNSURE and WET, which are left as they are
+ */
 export function isDone(bot, cell) {
     const block = seenAt(bot, cell);
     if (!block) return null;
-    if (isAirCell(cell)) return mc.isAir(block.name);
+    if (isAirCell(cell)) return mc.isAir(block.name) || (LIQUIDS.has(mc.javaNameOf(block.name)) && WET);
     if (!skills.placementMatches(block.name, blockOf(bot, cell.name))) return false;
-    const states = editionOf(bot.registry).builderProps(block);
-    return Object.entries(cell.states).every(([key, value]) => String(states[key]) === value);
+    const wanted = Object.entries(statesOf(bot, cell));
+    if (!wanted.length) return true;
+    const states = statesAt(bot, cell, block);
+    return states ? wanted.every(([key, value]) => String(states[key]) === value) : UNSURE;
 }
 
-/** How a plan stands: how many of its blocks are there, and which are left. */
+/** How a plan stands: how many of its blocks are there, which are left, and how many of its open spots hold a liquid. */
 export function standing(bot, cells) {
-    const left = cells.filter(cell => isDone(bot, cell) !== true);
+    const is = new Map(cells.map(cell => [cell, isDone(bot, cell)])), left = cells.filter(cell => !is.get(cell));
     const blocks = cells.filter(cell => !isAirCell(cell)).length, toPlace = left.filter(cell => !isAirCell(cell));
     // Only what is known to stand in the way is counted as something to dig out.
     const inTheWay = left.filter(cell => { const block = seenAt(bot, cell); return isAirCell(cell) ? block !== null : isBody(block); });
-    return { blocks, placed: blocks - toPlace.length, left, toPlace, inTheWay: inTheWay.length };
+    return { blocks, placed: blocks - toPlace.length, left, toPlace, inTheWay: inTheWay.length, wet: cells.filter(cell => is.get(cell) === WET).length };
 }
 
 /** The items these blocks take, and how many of each aren't in the bag: item -> count. */
@@ -93,7 +121,7 @@ function sidesOf(bot, cell) {
 }
 
 /** Whether there may be something to place this block against: a neighbor that would do, or one the bot hasn't seen. */
-const hasHold = (bot, cell) => sidesOf(bot, cell).some(d => { const block = knownBlockAt(bot, at(cell).plus(d)); return !block || isBody(block); });
+const hasHold = (bot, cell) => sidesOf(bot, cell).some(d => { const block = seenAt(bot, at(cell).plus(d)); return !block || isBody(block); });
 
 /** Whether the bot sees something to place this block against, once it has turned to it. */
 async function seesHold(bot, cell) {
@@ -152,17 +180,22 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE } = {}) {
         const said = bot.output ?? '';
         tries.set(cell, (tries.get(cell) ?? 0) + 1);
         const { x, y, z } = cell;
-        if (kind === 'placed' && !cheats(bot)) await getUpTo(cell);
-        const ok = kind === 'dug' ? await digOut(bot, cell)
-            : cheats(bot) ? await setByCommand(bot, cell)
-                : await skills.placeBlock(bot, cell.name, x, y, z, 'bottom', false, cell.states);
+        let ok, stood = false, unseen = null;
+        if (kind === 'dug') ok = await digOut(bot, cell);
+        else if (cheats(bot)) ok = await setByCommand(bot, cell);
+        else {
+            await getUpTo(cell);
+            unseen = (await lookFirst(bot, at(cell), skills.goToGoal)).reason;
+            stood = isDone(bot, cell) === true; // now that it is seen
+            ok = stood || (!unseen && await skills.placeBlock(bot, cell.name, x, y, z, 'bottom', false, statesOf(bot, cell)));
+        }
         assertActionOwner(bot);
-        const why = (bot.output ?? '').slice(said.length).trim().split('\n').at(-1);
+        const why = unseen ?? (bot.output ?? '').slice(said.length).trim().split('\n').at(-1);
         bot.output = said;
-        if (ok) { count[kind]++; inARow = 0; failed.delete(cell); }
+        if (ok) { if (!stood) count[kind]++; inARow = 0; failed.delete(cell); isDone(bot, cell); } // asked while it is in sight, which way it is turned is kept
         else if (!bot.interrupt_code) { inARow++; failed.set(cell, { cell, why }); }
         if (bot.interrupt_code) stopped = 'interrupted';
-        else if (inARow >= FAILS_IN_A_ROW) stopped = 'stuck';
+        else if (kind === 'placed' && inARow >= FAILS_IN_A_ROW) stopped = 'stuck';
         else if (count.placed + count.dug >= most) stopped = 'enough';
         return ok;
     };
@@ -189,15 +222,18 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE } = {}) {
         bot.output = said;
     };
 
-    // What stands where the plan has air: only what the bot sees there, and what it comes to see as it digs.
+    // What stands where the plan has air: only what the bot sees there, and what it comes to see as it digs. Where it may
+    // not dig, or can't, the rest is built all the same.
     const clear = async () => {
+        inARow = 0;
         for (let dug = -1; count.dug > dug && !stopped;) {
             dug = count.dug;
             for (const cell of topFirst(cells.filter(isAirCell), bot.entity.position)) {
-                if (stopped) return;
+                if (stopped || inARow >= FAILS_IN_A_ROW) break;
                 if (isDone(bot, cell) === false && (tries.get(cell) ?? 0) < TRIES) await doOne(cell, 'dug');
             }
         }
+        inARow = 0;
     };
 
     /** Places what of these can be placed, over and over while it gets somewhere. Returns what is left. */
@@ -242,11 +278,14 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE } = {}) {
     const isLeft = () => standing(bot, cells).left.some(cell => !failed.has(cell)
         && (isAirCell(cell) ? isDone(bot, cell) === false : carried(cell.name) && (cheats(bot) || hasHold(bot, cell))));
 
+    /** Whether a block is known only from before this call, or not which way it is turned. */
+    const needsLook = cell => { const { rememberedAt } = seenAt(bot, cell) ?? {}; return isDone(bot, cell) === UNSURE || (rememberedAt !== undefined && rememberedAt < began); };
+
     try {
         for (let pass = 0; pass < PASSES && !stopped; pass++) {
             await build();
             // Before it is called finished, what the bot only remembers is looked at again.
-            if (!stopped && !standing(bot, cells).left.length) await lookOver(bot, cells.filter(cell => !isAirCell(cell)), began, seenAt);
+            if (!stopped && !standing(bot, cells).left.length) await lookOver(bot, cells.filter(cell => !isAirCell(cell)), needsLook);
             if (bot.interrupt_code) stopped = 'interrupted';
             if (stopped || !isLeft()) break;
         }

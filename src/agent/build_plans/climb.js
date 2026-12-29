@@ -4,6 +4,7 @@
 //   GoalPerch                  a place to stand that looks down on a spot, in reach of it and out of its way
 //   holdInSight(bot, cell)     whether the bot sees a side to place against
 //   digOut(bot, spot)          digs one block out, and says no rather than throw
+//   noteStep(bot, block)       tells of a block the bot put down (the module listens for them)
 //   climbedOn(bot, cells)      the blocks the bot's walks put down round a plan, until they are gone
 //
 // From the ground a player sees the top of a wall one block high, and no more. For the third layer they stand on
@@ -82,7 +83,14 @@ export async function digOut(bot, { x, y, z }) {
     }
 }
 
-const stepsOf = new WeakMap(); // bot -> the steps it put down, by spot
+const stepsOf = new WeakMap(); // bot -> { put: the steps it put down, by spot; building: whether it builds now }
+const stepsFor = bot => { if (!stepsOf.has(bot)) stepsOf.set(bot, { put: new Map(), building: false }); return stepsOf.get(bot); };
+
+/** Notes a block the bot put down, if it is building: what isn't the plan's was put there to climb on. */
+export function noteStep(bot, block) {
+    const { put, building } = stepsFor(bot), { x, y, z } = block?.position ?? {};
+    if (building && block?.position) put.set(keyOf({ x, y, z }), { x, y, z, name: block.name });
+}
 
 /**
  * What the bot climbs on while it builds: the blocks its walks put down that aren't the plan's. A person takes such a
@@ -93,14 +101,10 @@ const stepsOf = new WeakMap(); // bot -> the steps it put down, by spot
  * @param {{seenAt: function, isDone: function}} plan - what stands at a spot, and whether that is what the plan wants
  */
 export function climbedOn(bot, cells, { seenAt, isDone }) {
-    if (!stepsOf.has(bot)) stepsOf.set(bot, new Map());
-    const put = stepsOf.get(bot), planned = new Map(cells.map(cell => [keyOf(cell), cell]));
+    const steps = stepsFor(bot), { put } = steps, planned = new Map(cells.map(cell => [keyOf(cell), cell]));
     const [x, y, z] = ['x', 'y', 'z'].map(axis => cells.reduce(([low, high], cell) => [Math.min(low, cell[axis]), Math.max(high, cell[axis])], [Infinity, -Infinity]));
     const near = spot => [[spot.x, x], [spot.y, y], [spot.z, z]].every(([value, [low, high]]) => value >= low - ROUND && value <= high + ROUND);
-    const onPlaced = (_, block) => {
-        if (block?.position) put.set(keyOf(block.position), { x: block.position.x, y: block.position.y, z: block.position.z, name: block.name });
-    };
-    bot.on?.('blockPlaced', onPlaced);
+    steps.building = true;
     return {
         /** Those still standing, the highest first. A block set where the plan wants that very block is the plan's. */
         left() {
@@ -121,6 +125,6 @@ export function climbedOn(bot, cells, { seenAt, isDone }) {
             if (gone) put.delete(keyOf(spot));
             return gone;
         },
-        stop: () => bot.removeListener?.('blockPlaced', onPlaced),
+        stop() { steps.building = false; },
     };
 }

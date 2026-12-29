@@ -17,15 +17,13 @@ const middle = ({ x, y, z }) => new Vec3(x + 0.5, y + 0.5, z + 0.5);
 const eyes = bot => bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0);
 
 /**
- * Looks at the spots of a plan that the bot hasn't seen since `since`.
+ * Looks at the spots of a plan that need it.
  * @param {object} bot
  * @param {object[]} cells
- * @param {number} since - ms, as Date.now() gives it
- * @param {(bot: object, cell: object) => object|null} seenAt
+ * @param {(cell: object) => boolean} needsLook - asked again once the bot has looked
  */
-export async function lookOver(bot, cells, since, seenAt) {
-    const stale = some => some.filter(cell => { const block = seenAt(bot, cell); return block?.rememberedAt !== undefined && block.rememberedAt < since; });
-    let left = stale(cells);
+export async function lookOver(bot, cells, needsLook) {
+    let left = cells.filter(needsLook);
     if (!left.length) return;
     const ends = axis => [Math.min(...cells.map(cell => cell[axis])), Math.max(...cells.map(cell => cell[axis]))];
     const [x1, x2] = ends('x'), [z1, z2] = ends('z'), [y] = ends('y'), here = bot.entity.position;
@@ -46,7 +44,7 @@ export async function lookOver(bot, cells, since, seenAt) {
             assertActionOwner(bot);
             const way = aim.minus(eye).normalize();
             const takenIn = new Set(unlooked.filter((cell, i) => i === 0 || middle(cell).minus(eye).normalize().dot(way) > TAKEN_IN));
-            const hidden = new Set(stale([...takenIn]));
+            const hidden = new Set([...takenIn].filter(needsLook));
             left = left.filter(cell => !takenIn.has(cell) || hidden.has(cell));
             unlooked = unlooked.filter(cell => !takenIn.has(cell));
         }

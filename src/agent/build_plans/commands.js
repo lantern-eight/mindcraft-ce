@@ -49,6 +49,7 @@ function shortOf(bot, toPlace) {
     return Object.keys(missing).length ? ` You are short of ${listed(missing)}.` : '';
 }
 
+const wetNote = wet => (wet ? ` ${wet} of the spots that are to be open hold water or lava, which can't be dug out: they stay as they are.` : '');
 const CLIMB = ' It is higher than you reach from the ground: bring a stack of dirt or cobblestone to climb on. You take it down again after.';
 
 /** `!planBuilding` */
@@ -70,6 +71,7 @@ export function planBuilding(bot, book, name, x, y, z, text) {
         + (now.toPlace.length ? ` It takes ${listed(total)}.${shortOf(bot, now.toPlace)}` : '')
         + (now.toPlace.length && needsClimbing(bot, cells) ? CLIMB : '')
         + (now.inTheWay ? ` ${now.inTheWay} blocks stand in its way and will be dug out.` : '')
+        + wetNote(now.wet)
         + (loose.length ? ` Nothing would hold up ${loose.length} of its blocks: ${some(loose)}. Join them to the rest, or they can't be placed.` : '')
         + ` Build it with !buildPlan("${plan.name}").`);
 }
@@ -87,7 +89,7 @@ export async function buildPlan(bot, book, name) {
     assertActionOwner(bot);
     const now = standing(bot, cells);
     const steps = climbed.length ? ` What you climbed on still stands: ${some(climbed, step => `${step.name} at ${spot(step)}`)}.` : '';
-    if (!now.left.length) return toolResult('ok', `"${plan.name}" is finished: all ${now.blocks} blocks are in place.${placed || dug ? ` Placed ${placed} just now${dug ? ` and dug out ${dug}` : ''}.` : ''}${steps}`, null, { progressed: placed + dug > 0 });
+    if (!now.left.length) return toolResult('ok', `"${plan.name}" is finished: all ${now.blocks} blocks are in place.${placed || dug ? ` Placed ${placed} just now${dug ? ` and dug out ${dug}` : ''}.` : ''}${wetNote(now.wet)}${steps}`, null, { progressed: placed + dug > 0 });
     const did = [placed && `Placed ${placed}`, dug && `dug out ${dug}`].filter(Boolean).join(' and ') || 'Nothing placed';
     const short = shortOf(bot, now.toPlace), again = `!buildPlan("${plan.name}")`;
     const toClear = now.left.length - now.toPlace.length;
@@ -95,7 +97,7 @@ export async function buildPlan(bot, book, name) {
         : stopped === 'enough' ? `${again} goes on.`
             : short ? `Get those, then ${again} goes on.`
                 : `See to that, then ${again} goes on.`;
-    return toolResult(placed + dug ? 'partial' : 'failed', `${did}. ${now.placed} of the ${now.blocks} blocks of "${plan.name}" are in place${toClear ? `, and ${toClear} spots are still to be cleared` : ''}.${short}`
+    return toolResult(placed + dug ? 'partial' : 'failed', `${did}. ${now.placed} of the ${now.blocks} blocks of "${plan.name}" are in place${toClear ? `, and ${toClear} spots are still to be cleared` : ''}.${wetNote(now.wet)}${short}`
         + (failed.length ? ` Could not do ${failed.length}: ${some(failed, ({ cell, why }) => `${cell.name} at ${spot(cell)}${why ? ` (${why.replace(/\.$/, '')})` : ''}`)}.${needsClimbing(bot, cells) ? CLIMB : ''}` : '')
         + `${steps} ${next}`, short ? 'missing_items' : 'unfinished', { progressed: placed + dug > 0 });
 }
