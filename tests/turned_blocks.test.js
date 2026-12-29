@@ -2,7 +2,7 @@
 // A block comes out the way it is placed: by where the bot stands and looks, and the side and the half it clicks.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clickGives, clickPoint, comesOut, GoalPlacedAs, isTurned, sidesFor, sidesInWords, unsettable } from '../src/agent/library/turned_blocks.js';
+import { clickGives, clickPoint, comesOut, GoalPlacedAs, isTurned, sidesFor, sidesInWords, placedStates, unsettable } from '../src/agent/library/turned_blocks.js';
 import { bedrockEdition } from '../src/agent/bedrock/edition.js';
 
 const UP = { x: 0, y: 1, z: 0 }, DOWN = { x: 0, y: -1, z: 0 }, SOUTH = { x: 0, y: 0, z: 1 }, EAST = { x: 1, y: 0, z: 0 };
@@ -112,4 +112,15 @@ test('the place to stand is on the side the player would stand on, never in the 
     // A log along x goes against a block to the east of the spot, clicked from the west of it.
     const log = goal('oak_log', { axis: 'x' }, [{ x: 1, y: 0, z: 0 }]);
     assert.ok(log.isEnd({ x: -1, y: 64, z: 2 }) && !log.isEnd({ x: 3, y: 64, z: 2 }));
+});
+
+test('states a new block has by itself can be asked for, and don\'t say how it is placed', () => {
+    for (const [name, wanted] of [['furnace', { facing: 'north', lit: 'false' }], ['oak_stairs', { facing: 'north', shape: 'straight' }], ['chest', { facing: 'north', type: 'single' }], ['oak_door', { facing: 'north', open: 'false' }]]) {
+        assert.deepEqual(unsettable(name, wanted), [], name);
+        assert.deepEqual(placedStates(name, wanted), { facing: 'north' }, name);
+    }
+    assert.deepEqual(unsettable('campfire', { lit: 'true' }), []);
+    assert.deepEqual(unsettable('campfire', { lit: 'false' }), ['lit=false']);
+    assert.deepEqual(unsettable('chest', { type: 'left' }), ['type=left']);
+    assert.deepEqual(placedStates('oak_slab', { type: 'bottom', waterlogged: 'false' }), { type: 'bottom' });
 });

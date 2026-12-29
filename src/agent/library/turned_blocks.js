@@ -9,6 +9,7 @@
 // block without the bot turning, and click a side it might not see.
 //
 //   unsettable(name, wanted)     which of the states asked for no click can give
+//   placedStates(name, wanted)   those that say how it is placed, without the ones it has anyway
 //   statesIn(blockType)          the states written after a block's name
 //   comesOut(name, click)        the states a click gives a block
 //   sidesFor(name, wanted, ...)  the neighbors whose side can give the states asked for, and the point to click on each
@@ -90,6 +91,13 @@ const RULES = [
 const ruleOf = name => RULES.find(([names]) => names.test(name))?.[1] ?? {};
 // States a block just placed has, whatever the click.
 const FRESH = { open: 'false', powered: 'false', waterlogged: 'false', extended: 'false', triggered: 'false', occupied: 'false', persistent: 'true' };
+// The same for some kinds of block: what inspecting one shows, and so what a model may ask for.
+const FRESH_OF = [
+    [/_stairs$/, { shape: 'straight' }],
+    [/chest$/, { type: 'single' }],
+    [/campfire$|^redstone_(wall_)?torch$/, { lit: 'true' }],
+    [/furnace$|^smoker$|candle$|^redstone_lamp$|copper_bulb$/, { lit: 'false' }],
+];
 
 /** The states written after a block's name, as in `oak_stairs[facing=north,half=top]`: none is {}, and null can't be read. */
 export function statesIn(blockType) {
@@ -104,9 +112,14 @@ export function comesOut(name, click) {
     return Object.fromEntries(Object.entries(ruleOf(name)).map(([key, from]) => [key, from(click)]));
 }
 
-const isFresh = (key, value) => FRESH[key] === String(value);
+const isFresh = (name, key, value) => (FRESH_OF.find(([names, states]) => names.test(name) && key in states)?.[1] ?? FRESH)[key] === String(value);
 /** The states asked for that the click has to give: the rest a block just placed has anyway. */
-const byClick = (name, wanted) => Object.entries(wanted).filter(([key, value]) => key in ruleOf(name) || !isFresh(key, value));
+const byClick = (name, wanted) => Object.entries(wanted).filter(([key, value]) => key in ruleOf(name) || !isFresh(name, key, value));
+/**
+ * The states asked for that say how the block is to be placed. Those it has anyway as it is placed are left out: they
+ * change later (a door is opened, a furnace burns, a stair meets another), and it is still the block asked for.
+ */
+export const placedStates = (name, wanted) => Object.fromEntries(byClick(name, wanted));
 const gives = (name, wanted, click) => {
     const states = comesOut(name, click);
     return byClick(name, wanted).every(([key, value]) => states[key] === String(value));
