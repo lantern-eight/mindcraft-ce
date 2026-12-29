@@ -15,6 +15,9 @@ A bot that leaves others' blocks alone could be shut in by them for good. Now it
 commit `3870f98f`, as 3.14.0 is.
 ### Added
 
+- **A bot sees to a bed before anything big.** One without a bed is told so whenever it chooses what comes next, with how much
+  wool is missing and where it last saw sheep, until it has one, and more urgently as the evening comes. Before, it read once a
+  day that it had none ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#at-nightfall)).
 - **`break_out`, a good-neighbor rule of its own:** a bot shut in on every side with no other way out may break its way
   through anyone's blocks, a player's too, as few as it takes. On by default. `false` keeps it to its own and other bots'
   ([docs/good-neighbor.md](docs/good-neighbor.md#settings)).

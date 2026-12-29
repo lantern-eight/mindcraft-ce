@@ -6,7 +6,8 @@
 //   - The mode `nights`: at nightfall in the open the Brain is told once, and when it decides nothing, or the bot has
 //     come back from a death at night with nothing, the bot sleeps or shelters by itself (dusk.js).
 //   - A shelter (shelter.js) the bot is shut in is opened before it walks anywhere, whoever sends it.
-//   - Once a day, a bot that decides for itself reads that it has no bed, while there is time to get one.
+//   - By day a bot that decides for itself reads that it has no bed, and what is missing for one, until it has one
+//     (bed_need.js). In the afternoon it is told once, in the middle of a job of its own too.
 //   - While it is shut in for the night, a request to a model says so, so that nobody sends it out for want of knowing.
 //
 // Everything it decides by it knows as a player does: what it has seen, what it carries, the time of day.
@@ -21,6 +22,7 @@ import { RESPAWN_BED } from '../death_recovery/points.js';
 import { isAlive } from '../library/alive.js';
 import { foodCarried } from '../library/had.js';
 import { DUSK, EVENING, NIGHT_ENDS, isNight, msToMorning, timeOfDay } from '../library/night.js';
+import { whereFrom } from '../library/where.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
 import { execute } from '../modes.js';
@@ -32,6 +34,7 @@ import { HEARING } from '../perception/points.js';
 import { MODES } from '../tick/points.js';
 import { askerOf } from '../turn/asker.js';
 import { isHostile, villagerOf } from '../../utils/mcdata.js';
+import { LATE, WOOL, bedNeed, mostWool } from './bed_need.js';
 import { bedNear, bedsNear, carriedBed, halvesOf, pickUp, sleepInCarried, takeAlong } from './bed.js';
 import { closedRoom, closerCount, gapsOf, inTheOpen, lampNear, openWays, underOpenSky } from './cells.js';
 import { nightCommands } from './commands.js';
@@ -47,7 +50,8 @@ const BED_NEAR = 32;        // how far the bot looks for a bed
 const BED_FAR = 48;         // how far it walks to one it knows, at night
 const VILLAGE = 64;         // how far round the bot it matters where villagers live
 const LOOK_MS = 1000;       // how often the night is looked at
-const BED_WORD_MS = 60_000; // how long the word that it has no bed stands, once a day
+const HAS_A_BED = 100;     // blocks: a bed it lives by this near is one it can sleep in
+const SHEEP_FAR = 200;     // how far off a sheep it remembers is worth telling of
 const SETTLED_MS = 1000;    // after a respawn, before anything is done about it
 const CLOSING_MS = 7000;    // the longest a shelter being closed holds off the fight
 const LONG_STAY_S = 30;    // a stay shorter than this is a wait for something, and no place to spend the night
@@ -317,6 +321,7 @@ function setup(ctx) {
             }
             // At something for the night already.
             if (/^action:(shelter|goToBed)$/.test(agent.actions?.currentActionLabel ?? '')) { dusk.decided(); return; }
+            if (lateWithNoBed()) brain()?.wake('system', noBed(), { kind: 'bed' });
             const due = dusk.due(view());
             if (due === 'tell') brain()?.wake('system', duskNews(facts()), { kind: 'dusk' });
             if (due === 'act') {
@@ -352,20 +357,42 @@ function setup(ctx) {
 
     // ---- No bed ----
 
-    // Told while there is a day left to get one, and only to a bot that decides for itself: a companion's Brain or one with
+    // Told as long as there is day left to get one, and only to a bot that decides for itself: a companion's Brain or one with
     // goals, as it chooses what comes next, or a bot that prompts itself. Someone who has the bot do something, or has a
     // helper, didn't ask for that.
-    let toldNoBed = { day: null, at: 0 };
+    function lacksBed() {
+        const time = timeOfDay(bot);
+        if (time === null || time >= DUSK || !plays() || carriedBed(bot) || isHelper(ctx.config, ctx.profile)) return false;
+        // Too late to go looking for sheep, though not to craft one.
+        if (time >= EVENING && (mostWool(bot.inventory.items())?.count ?? 0) < WOOL) return false;
+        const lives = ctx.ask(RESPAWN_BED)?.();
+        return !(lives && blocksTo(lives) <= HAS_A_BED);
+    }
     function wantsBed(role) {
-        const time = timeOfDay(bot), day = bot.time?.day ?? 0;
-        if (time === null || time >= EVENING || !plays() || carriedBed(bot) || isHelper(ctx.config, ctx.profile)) return false;
+        if (!lacksBed()) return false;
         const { asked } = askerOf(agent).behind(), system = agent.agentSystem;
         const decides = agent.prompter?.use_brain
             ? role === 'brain' && !asked && !system?.currentDirective && (isCompanion(ctx.config, ctx.profile) || system?.brain?.goals?.active().length > 0)
             : ['task', 'conversation'].includes(role) && asked === false;
-        if (!decides) return false;
-        if (toldNoBed.day !== day) toldNoBed = { day, at: Date.now() };
-        return Date.now() - toldNoBed.at < BED_WORD_MS;
+        return decides;
+    }
+    /** Once in an afternoon, for a bot in the middle of a job of its own: it chooses nothing until that is over, and by then it may be dark. */
+    let lateOn = null;
+    function lateWithNoBed() {
+        const day = bot.time?.day ?? 0;
+        if (lateOn === day || (timeOfDay(bot) ?? 0) < LATE || !agent.agentSystem?.currentDirective || !brain() || askerOf(agent).behind().asked || !lacksBed()) return false;
+        lateOn = day;
+        return true;
+    }
+    function noBed() {
+        const here = bot.entity.position, near = world.getNearbyEntities(bot, 48).find(entity => entity.name === 'sheep' && isAlive(bot, entity));
+        const herd = near ? null : ctx.ask(WORLD_MEMORY)?.things?.herdsNear?.(here, { kind: 'sheep', limit: 1 })?.[0];
+        const spot = near?.position ?? (herd && blocksTo(herd) <= SHEEP_FAR ? herd : null);
+        return bedNeed({
+            items: bot.inventory.items(), time: timeOfDay(bot),
+            sheep: spot && `${near ? '' : 'last seen '}near ${Math.floor(spot.x)}, ${Math.floor(spot.y)}, ${Math.floor(spot.z)}, ${whereFrom(here, spot)}`,
+            company: Object.keys(bot.players ?? {}).some(name => name !== bot.username),
+        });
     }
 
     // ---- Shut in ----
@@ -382,7 +409,7 @@ function setup(ctx) {
     ctx.intercept(SITUATION, 'facts', (next, role) => {
         const lines = next(role);
         if (!bot.entity) return lines;
-        if (wantsBed(role)) return [...lines, 'You have no bed in your inventory.'];
+        if (wantsBed(role)) return [...lines, noBed()];
         if (!(shelter.holds || shelter.now?.closed || (mode.active && isNight(bot)))) return lines;
         const minutes = Math.max(1, Math.round(msToMorning(bot) / 60000));
         if (!msToMorning(bot)) {

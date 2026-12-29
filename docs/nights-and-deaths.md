@@ -29,8 +29,12 @@ danger there: hurt with a hostile mob in view, or with one within eight blocks.
 happens: running from a mob that is close first, and starting again when a fight cuts it short. So does a bot that is
 badly hurt (health 7 or less) with hostile mobs in view.
 
-**By day it is told that it has no bed,** once a day, while there is time to get one: `You have no bed in your inventory.`
-What it does about it is for the model to say. Only a bot that decides for itself is told: a companion, a Brain with goals
+**By day it is told to get a bed first,** each time it chooses what comes next and until it has one: that only danger, food and
+simple tools come before it, how much wool and wood is missing, and where it last saw sheep. `You have 2 white wool: 1 more of
+that color. A sheep drops one when you kill it. Sheep you know of: last seen near -30, 119, -9, 28 blocks north-west.` From the
+middle of the afternoon it reads how long it is until dark, and is told once in the middle of a job of its own too. With others
+in the world it reads that each of them needs one, since only a night everybody sleeps through is skipped. A bed counts when
+it carries it, or lives by it within 100 blocks. How it gets one is for the model to say. Only a bot that decides for itself is told: a companion, a Brain with goals
 of its own as it chooses what comes next, or a bot that prompts itself. A helper never is, nor a bot at what a player asked for.
 
 **What counts as the open:** a spot with no roof, and one with a roof that a mob can walk into from outside, such as a pocket
