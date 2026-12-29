@@ -7,6 +7,8 @@
 // A bot in survival writes a plan down and builds it with what is in its bag, with fair play, world memory and good
 // neighbor's rules on, as an agent starts. The test reads the server's blocks to check what stands there.
 import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
@@ -14,6 +16,7 @@ import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { traceOf } from './trace.js';
 import { failedStep, repeated } from '../helpers/step_repeat.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
+import { asSchem } from '../helpers/schematic_files.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { turnOf } from '../helpers/turn.js';
 import { cellsOf, readParts } from '../../src/agent/build_plans/plan.js';
@@ -44,7 +47,7 @@ try {
     const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const { installBuildPlans } = await import('../../src/agent/build_plans/install.js');
-    const { buildPlan, buildPlans, planBuilding } = await import('../../src/agent/build_plans/commands.js');
+    const { buildPlan, buildPlans, planBuilding, planSchematic } = await import('../../src/agent/build_plans/commands.js');
     const { editionOf } = await import('../../src/agent/edition/index.js');
     const skills = await import('../../src/agent/library/skills.js');
     const cmd = stage.cmd;
@@ -69,7 +72,8 @@ try {
     const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('building-memory-') });
     assert.ok(handle, 'fair play installed');
     assert.ok(installGoodNeighbor(agent, { config, areasDir: tempDir('building-areas-') }), 'good neighbor installed');
-    const { book } = installBuildPlans(agent, { config, planDir: tempDir('building-plans-') });
+    const schematicDir = tempDir('building-schematics-');
+    const { book, shelf } = installBuildPlans(agent, { config, planDir: tempDir('building-plans-'), schematicDir });
     await stage.freezeDay();
     await waitFor(() => handle.wiring && handle.wiring.status !== 'skipped', 12000, () => `the wiring check said: ${handle.wiring?.reason}`);
 
@@ -191,6 +195,57 @@ try {
         return { planned: planned.text, said };
     });
 
+    // A hillside that rises two blocks every four to the east. The bot stands on the third step, at HILL.
+    const HILL = G + 3;
+    const slope = async X => {
+        await cmd(`fill ${X - 12} ${G - 1} -4 ${X + 12} ${G + 14} 16 air`);
+        for (let step = 0; step < 6; step++) await cmd(`fill ${X - 12 + 4 * step} ${G - 2} -4 ${X - 9 + 4 * step} ${HILL - 5 + 2 * step} 16 dirt`);
+        await cmd(`tp ${NAME} ${X - 2.5} ${HILL} 1.5 0 0`);
+        await delay(1500);
+    };
+    await step('a hut on a slope: the ground is dug out of it on one side, and filled under it on the other', async () => {
+        await reset();
+        const X = 130, corner = { x: X - 7, y: HILL - 1, z: 5 }, hut = 'cobblestone 0 0 0 to 7 0 4; oak_planks 0 1 0 to 7 3 4 walls; oak_slab[type=bottom] 0 4 0 to 7 4 4; air 0 1 2 to 0 2 2';
+        await slope(X);
+        for (const [item, count] of [['cobblestone', 128], ['oak_planks', 80], ['oak_slab', 40], ['dirt', 32]]) await give(item, count);
+        const bare = planBuilding(bot, book, 'hill', corner.x, corner.y, corner.z, hut);
+        assert.match(bare.text, /falls away under it: \d+ of the blocks/);
+        const planned = planBuilding(bot, book, 'hill', corner.x, corner.y, corner.z, `${hut}; cobblestone foundation`);
+        const { said } = await build('hill', 8);
+        assert.deepEqual(wrong(hut, corner), [], said.join(' / '));
+        for (let x = 0; x <= 7; x++) for (let z = 0; z <= 4; z++) {
+            assert.ok(!mc.isAir(raw({ x: corner.x + x, y: corner.y - 1, z: corner.z + z }).name), `nothing is under the floor at ${x}, ${z}: ${said.join(' / ')}`);
+            if (x % 7 && z % 4) for (const y of [1, 2, 3]) assert.ok(mc.isAir(raw({ x: corner.x + x, y: corner.y + y, z: corner.z + z }).name), `the room is open at ${x}, ${y}, ${z}: ${said.join(' / ')}`);
+        }
+        return { planned: planned.text, said };
+    });
+
+    await step('a tower goes up from the inside, higher than the bot can reach', async () => {
+        await reset();
+        const corner = { x: 4, y: G, z: 2 }, tower = 'cobblestone 0 0 0 to 4 8 4 walls; oak_planks 0 9 0 to 4 9 4; air 2 0 0 to 2 1 0';
+        for (const [item, count] of [['cobblestone', 160], ['oak_planks', 30], ['dirt', 48]]) await give(item, count);
+        planBuilding(bot, book, 'tower', corner.x, corner.y, corner.z, tower);
+        const { said } = await build('tower', 6);
+        assert.deepEqual(wrong(tower, corner), [], said.join(' / '));
+        return { said };
+    });
+
+    await step('a house somebody saved is built from its file, turned so that its door is where it was asked for', async () => {
+        await reset();
+        const corner = { x: 4, y: G, z: 1 };
+        for (const [item, count] of [['cobblestone', 16], ['spruce_planks', 40], ['spruce_log', 12], ['spruce_door', 1], ['glass', 2], ['spruce_stairs', 5], ['dirt', 32]]) await give(item, count);
+        await writeFile(path.join(schematicDir, 'shed.schem'), asSchem(cellsOf(readParts('cobblestone 0 0 0 to 4 0 2; oak_planks 0 1 0 to 4 2 2 walls; oak_log[axis=y] 0 1 0 to 0 2 0; oak_log[axis=y] 4 1 0 to 4 2 0; '
+            + 'oak_log[axis=y] 0 1 2 to 0 2 2; oak_log[axis=y] 4 1 2 to 4 2 2; glass 0 2 1; glass 4 2 1; oak_stairs[facing=south,half=bottom] 0 3 0 to 4 3 0; oak_door[facing=north] 2 1 2').parts, { x: 0, y: 0, z: 0 }).cells));
+        const planned = await planSchematic(bot, book, shelf, 'my shed', 'shed', corner.x, corner.y, corner.z, { door: 'west', materials: 'oak=spruce' });
+        assert.equal(planned.status, 'ok', planned.text);
+        assert.match(planned.text, /3 x 5 and 4 high/);
+        assert.match(planned.text, /front door is on the west side/);
+        const { said } = await build('my shed');
+        assert.deepEqual(wrong(book.find('my shed').parts, corner), [], said.join(' / '));
+        assert.match(raw({ x: corner.x, y: corner.y + 1, z: corner.z + 2 }).name, /spruce_door/);
+        return { planned: planned.text, said };
+    });
+
     if (stage.edition !== 'bedrock') await step('a torch goes on the wall it is asked for', async () => {
         await reset();
         const corner = { x: 4, y: G, z: 2 }, nook = 'cobblestone 0 0 0 to 0 1 2; wall_torch[facing=east] 1 1 1; furnace[facing=east,lit=false] 1 0 0';
@@ -209,9 +264,11 @@ try {
     await step('in cheat mode the blocks are set with their states, doors and beds whole', async () => {
         await reset();
         const corner = { x: 4, y: G, z: 2 }, plan = 'oak_planks 0 0 0 to 4 0 4; oak_stairs[facing=north,half=top] 0 1 0 to 4 1 0; oak_log[axis=x] 1 1 4 to 3 1 4; oak_door[facing=north] 2 1 2; white_bed[facing=south] 4 1 2';
-        const modes = bot.modes;
+        const modes = bot.modes, chat = bot.chat;
         bot.modes = { ...modes, isOn: name => name === 'cheat' };
-        await cmd(`op ${NAME}`);
+        // On Bedrock fair play tells an operator by what it is sent, and stands in its way: there the console says it.
+        if (stage.edition === 'bedrock') bot.chat = line => void cmd(line.replace(/^\//, ''));
+        else await cmd(`op ${NAME}`);
         try {
             const planned = planBuilding(bot, book, 'show', corner.x, corner.y, corner.z, plan);
             assert.equal(planned.status, 'ok', planned.text);
@@ -221,8 +278,8 @@ try {
             assert.match(raw({ x: corner.x + 4, y: G + 1, z: corner.z + 3 }).name, /bed$/);
             return { said };
         } finally {
-            bot.modes = modes;
-            await cmd(`deop ${NAME}`);
+            Object.assign(bot, { modes, chat });
+            if (stage.edition !== 'bedrock') await cmd(`deop ${NAME}`);
         }
     });
     console.log(JSON.stringify({ status: 'passed', steps: results.length }));
