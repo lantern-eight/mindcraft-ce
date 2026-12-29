@@ -19,6 +19,9 @@
 // (install.js adds the say, neighbor/points.js PROTECTOR). The route takes as few as get it out, since each costs it
 // the time the digging takes. A block it set down itself goes by hand too when its tools can't harvest it: cobblestone,
 // say. What the bot built for a player stays, and so does everything in a protected area.
+//
+// When that finds no way either, and the bot is held in on every side, the next try of the walk may also open what
+// other bots, or nobody it could name, placed around it (pocket.js says which blocks those are).
 
 import { NEVER_DUG } from '../library/last_resort.js';
 
@@ -54,10 +57,11 @@ export const PLAIN_ROCK = new Set([
  * @param {(name: string) => string} [options.javaNameOf] - a block's Java Edition name, for the other edition
  * @param {(bot: object, position: {x: number, y: number, z: number}) => ({own: string|null, owner: string|null}|null)} [options.whose] -
  *   how the bot itself placed the block at a cell, and for whom (neighbor/points.js PROTECTOR)
- * @returns {{allowFor: Function, stop: Function, allowed: Function, takesDown: Function, digFor: Function, price: Function}}
+ * @returns {{allowFor: Function, stop: Function, allowed: Function, takesDown: Function, noteDug: Function, opened: Function, digFor: Function, price: Function}}
  */
 export function createHandDig({ javaNameOf = name => name, whose = () => null } = {}) {
-    // The one walk each bot may dig rock by hand on: its goal, and whether it may take down the bot's own blocks.
+    // The one walk each bot may dig rock by hand on: its goal, and whether it may take down the bot's own blocks,
+    // which blocks of others hold it in, and which of those it has dug.
     const walks = new WeakMap();
 
     /**
@@ -69,14 +73,23 @@ export function createHandDig({ javaNameOf = name => name, whose = () => null } 
         return walk != null && (walk.digging === true || bot.pathfinder?.goal === walk.goal);
     };
 
-    const takesDown = (bot, { own, owner }) => own != null && !owner && allowed(bot) && walks.get(bot).ownBlocks;
+    const cellKey = ({ x, y, z }) => `${Math.floor(x)},${Math.floor(y)},${Math.floor(z)}`;
+    const takesDown = (bot, cell) => allowed(bot)
+        && ((cell.own != null && !cell.owner && walks.get(bot).ownBlocks) || Boolean(walks.get(bot).others?.has(cellKey(cell))));
 
     return {
         /**
          * Lets the bot dig rock by hand for as long as it walks to this goal, and with `ownBlocks` take down what it
-         * built by itself.
+         * built by itself. `others`: what others placed that it may open too, the block's name by cell (pocket.js).
          */
-        allowFor(bot, goal, { ownBlocks = false } = {}) { walks.set(bot, { goal, ownBlocks }); },
+        allowFor(bot, goal, { ownBlocks = false, others = null } = {}) { walks.set(bot, { goal, ownBlocks, others, opened: walks.get(bot)?.opened ?? [] }); },
+        /** Notes a block the bot has dug, when it is one of those others placed. */
+        noteDug(bot, position) {
+            const walk = walks.get(bot), name = position && walk?.others?.get(cellKey(position));
+            if (name && allowed(bot)) walk.opened.push(`${name} at ${cellKey(position).replaceAll(',', ', ')}`);
+        },
+        /** What others placed that this walk has dug so far, in words. */
+        opened: bot => walks.get(bot)?.opened ?? [],
         /** Runs a dig made for the walk the bot is allowed on, between two tries of it, under what that walk may dig. */
         async digFor(bot, dig) {
             const walk = walks.get(bot);
@@ -88,8 +101,9 @@ export function createHandDig({ javaNameOf = name => name, whose = () => null } 
         stop(bot) { walks.delete(bot); },
         allowed,
         /**
-         * Whether this walk may take down a block the bot itself placed.
-         * @param {{own: string|null, owner: string|null}} cell - how the bot placed it, and for whom
+         * Whether this walk may take down a block that someone placed.
+         * @param {{x: number, y: number, z: number, own: string|null, owner: string|null}} cell - where it is, how the
+         *   bot placed it if it did, and for whom
          */
         takesDown,
         /**
@@ -98,7 +112,7 @@ export function createHandDig({ javaNameOf = name => name, whose = () => null } 
          */
         price(bot, block) {
             if (!allowed(bot) || !block?.name) return NEVER_DUG;
-            if (!PLAIN_ROCK.has(javaNameOf(block.name)) && !(block.position && takesDown(bot, whose(bot, block.position) ?? {}))) return NEVER_DUG;
+            if (!PLAIN_ROCK.has(javaNameOf(block.name)) && !(block.position && takesDown(bot, { ...block.position, ...whose(bot, block.position) }))) return NEVER_DUG;
             return Math.min(HAND_DIG_PRICE, HAND_DIG_MOST - diggingTimePrice(bot, block));
         },
     };

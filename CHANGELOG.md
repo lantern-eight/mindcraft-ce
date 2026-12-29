@@ -65,6 +65,17 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **`!fillBlocks` clears a space by hand to the end.** Told to dig out a room, the bot walked up to every single block, and one
   it couldn't or may not dig ended the whole job. Now it digs all it can reach from where it stands, goes round what has to
   stay, and says what that was.
+## [3.14.1] - 2026-12-29
+
+A bot that leaves others' blocks alone could be shut in by them for good. Now it gets itself out. Built on Mindcraft-CE's
+commit `3870f98f`, as 3.14.0 is.
+
+### Fixed
+
+- **A bot shut in by a teammate's blocks gets itself out.** One whose hole another bot had capped, or whose hut another had
+  closed, stayed there for hours, since it leaves what others placed alone. Held in on every side with nothing else left to
+  try, it now opens as little as lets it out and says what it broke. What was built for a player still stays
+  ([docs/stuck-recovery.md](docs/stuck-recovery.md#held-in-by-others-blocks)).
 
 ## [3.14.0] - 2026-12-29
 
@@ -5170,7 +5181,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.1...HEAD
+[3.14.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.0...v3.14.1
 [3.14.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.13.0...v3.14.0
 [3.13.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.12.0...v3.13.0
 [3.12.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.11.0...v3.12.0
