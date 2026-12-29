@@ -111,6 +111,7 @@ export function composterLevel(block, state) {
 }
 
 // A survival player's reach on Java (see survivalReach).
+const TURNING = Object.freeze({}); // see turning
 const SURVIVAL_REACH = Object.freeze({ blocks: 4.5, entities: 3 });
 
 // What a melee hit does on Java (see meleeOf): each item's attack damage, and its attack speed, the swings a
@@ -918,6 +919,25 @@ export const javaEdition = Object.freeze({
      */
     javaNameOf(registry, name) {
         return name;
+    },
+
+    /**
+     * The block of this game that a name stands for, given the game's own name for it or Java's, or null when it has
+     * none such. What a model or a building plan writes down is in Java's names as often as in the game's.
+     * @param {object} registry
+     * @param {string} name
+     * @returns {string|null}
+     */
+    blockNamed(registry, name) {
+        return registry.blocksByName[name] ? name : null;
+    },
+
+    /**
+     * What this game turns otherwise than Java when it is placed (turned_blocks.js): nothing.
+     * @returns {{sixWayByPlace?: boolean, trapdoorsByLook?: boolean, gatesFaceBack?: boolean}}
+     */
+    turning() {
+        return TURNING;
     },
 
     /**

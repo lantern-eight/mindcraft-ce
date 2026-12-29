@@ -21,6 +21,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **Tokens are counted on `claude-code`.** The Claude Code CLI reports what each request read, wrote and took from its
   cache, and the bot threw that away: the page showed no tokens, and a `tokens_per_hour` limit stopped the bot because it
   couldn't be measured. Both work now. The requests still show no price, since your Claude plan pays for them.
+- **By hand, the bot turns every block the way it is asked to.** It could turn stairs and nothing else, so doors, chests, slabs
+  and logs came out as they happened to. Now it stands, looks and clicks where a player would to have a door face
+  north, a slab sit at the top or a log lie along the wall, checks how the block came out, and says so when a block can't be
+  had that way. On Bedrock Edition it reads a door's, a piston's or a trapdoor's facing right too, and takes Java's names for
+  blocks ([docs/block-state-tools.md](docs/block-state-tools.md)).
 
 ### Fixed
 

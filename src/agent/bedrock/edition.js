@@ -399,6 +399,21 @@ function javaNamesFor(registry) {
     return javaNames.get(version);
 }
 
+// The same the other way round (see blockNamed).
+const ownNames = new Map(); // version -> Java's name -> Bedrock's names for it
+function ownNamesOf(registry) {
+    const version = registry?.version?.minecraftVersion;
+    if (!ownNames.has(version)) {
+        const names = new Map(), asJava = javaNamesFor(registry);
+        for (const own of Object.keys(registry.blocksByName)) {
+            const java = asJava?.(own)?.name;
+            if (java) names.set(java, [...names.get(java) ?? [], own]);
+        }
+        ownNames.set(version, names);
+    }
+    return ownNames.get(version);
+}
+
 // The Java state each block state is drawn as, read once per game version (see drawnState).
 const drawnStates = new Map(); // version -> translation from drawn_state.js
 function drawnStatesOf(registry) {
@@ -406,6 +421,10 @@ function drawnStatesOf(registry) {
     if (!drawnStates.has(version)) drawnStates.set(version, drawnStatesFor(version));
     return drawnStates.get(version);
 }
+
+// ---- Placing ----
+
+const TURNING = Object.freeze({ sixWayByPlace: true, trapdoorsByLook: true, gatesFaceBack: true }); // see turning
 
 // ---- Reach ----
 
@@ -992,6 +1011,30 @@ export const bedrockEdition = Object.freeze({
      */
     javaNameOf(registry, name) {
         return javaNamesFor(registry)?.(name)?.name ?? name;
+    },
+
+    /**
+     * The block a name stands for, by Bedrock's name or Java's (see Java's). A name both games have for different
+     * blocks (`snow`, `stone_stairs`) is taken as Bedrock's, the one the bag and the world show. A few old names are
+     * still in the game data for blocks that go by another now (`stonecutter`, now `stonecutter_block`): the table
+     * leaves those out. Every bed is one block, whatever its color.
+     */
+    blockNamed(registry, name) {
+        const isBlock = name in registry.blocksByName;
+        if (isBlock && javaNamesFor(registry)?.(name)) return name;
+        if (name.endsWith('_bed')) return 'bed';
+        const known = ownNamesOf(registry).get(name) ?? [];
+        // A repeater is a block for on and one for off, and a furnace that burns another: the one that is placed.
+        return known.find(own => own.startsWith('unpowered_')) ?? known.find(own => own in registry.itemsByName) ?? known[0] ?? (isBlock ? name : null);
+    },
+
+    /**
+     * What Bedrock turns otherwise than Java when it is placed (turned_blocks.js), as a server was seen to: a barrel, a
+     * piston and the like go by where the player is and face up only for one who stands right by it, a block higher; a
+     * trapdoor faces the player on a wall too, not out of the wall; and a fence gate faces back at them.
+     */
+    turning() {
+        return TURNING;
     },
 
     /**

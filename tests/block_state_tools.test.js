@@ -102,7 +102,7 @@ test('unconfirmed placement is reported as a failure and unsupported normal mode
     assert.equal(b.sent.length,0);
 });
 
-// A stair faces the way the bot looks as it clicks (stair_facing.js), so the bot clicks looking that way.
+// A stair faces the way the bot looks as it clicks (turned_blocks.js), so the bot clicks looking that way.
 function stairFixture(supportName, standAt) {
     let placed=false, sneaking=false; const looks=[], clicks=[], controls=[];
     const target=new Vec3(1,64,2), support=target.offset(0,-1,0);
@@ -135,7 +135,7 @@ test('a stair that would face the wrong way from where the bot stands, with no w
     const f=stairFixture('stone',new Vec3(3.5,64,2.5)); // east of the spot: looking at it faces west
     const result=await executeTool(f.agent,'placeBlockAt',{type:'oak_stairs',x:1,y:64,z:2,properties:{facing:'east',half:'bottom'}});
     assert.equal(result.status,'failed');
-    assert.match(result.text,/looking east/);
+    assert.match(result.text,/facing=east.*no place to stand/);
     assert.deepEqual(f.clicks,[]);
 });
 

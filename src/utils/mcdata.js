@@ -318,6 +318,22 @@ export const placedBlockName = name => PLACED_BLOCKS[name] ?? name;
 /** The item to hold, or to have, to place an item or block name. */
 export const placingItemName = name => PLACING_ITEMS[name] ?? name;
 
+/**
+ * What to place for a name, in the names of the game in play: the block it puts in the world, and the item that
+ * places it. The name may be the block's, the item's, or Java's for either, whatever the edition.
+ * @param {object} registry - the bot's game data
+ * @param {string} name
+ * @returns {{block: string, item: string}|null} null when the game has no such block
+ */
+export function blockToPlace(registry, name) {
+    if (!registry?.blocksByName) return null;
+    const item = placingItemName(normalizeMinecraftName(name));
+    const block = editionOf(registry).blockNamed(registry, placedBlockName(item));
+    if (!block) return null;
+    // An item of its own name (redstone, a repeater on Bedrock) is held under that; any other goes by its block's.
+    return { block, item: registry.itemsByName?.[item] && !registry.blocksByName[item] ? item : block };
+}
+
 export function getItemId(itemName) {
     let item = mcdata.itemsByName[normalizeMinecraftName(itemName)];
     if (item) {

@@ -411,6 +411,10 @@ No code was copied for these. They are credited because the work builds on them.
   [`ACaccel/mindcraft`](https://github.com/ACaccel/mindcraft) fork (`describePlayerView` in `src/agent/library/world.js`, its
   commit `a5c45984`, MIT). The idea only, no code: `src/agent/player_looks/` is this fork's own.
 
+- **Turning any block by hand, not stairs alone, and reading it back once it is placed** comes from the
+  [`ACaccel/mindcraft`](https://github.com/ACaccel/mindcraft) fork (its commit `b2643d70`, MIT). No code was copied:
+  `src/agent/library/turned_blocks.js` works out the side and the look for each kind of block.
+
 ## What This Fork Added
 
 These files are this fork's own work, under CC0 1.0. Source files among them say so in their first line
@@ -472,7 +476,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `src/agent/library/route_search.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/left_alone.js`, `src/agent/library/mob_rule.js`, `src/agent/library/wiki.js`, `src/agent/library/furnace_recipes.js`, `src/agent/library/item_uses.js`, `src/agent/library/chest_rule.js`,
   `src/agent/library/drop_look.js`, `src/agent/library/follow_way.js`, `src/agent/library/lately.js`,
   `src/agent/library/place_clear.js`, `src/agent/library/place_in_hand.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`, `src/agent/library/use_on_spot.js`, `src/agent/library/fill_order.js`,
-  `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/bot_talk.js`, `src/agent/live_settings.js`, `src/agent/live_secrets.js`, `src/models/renew_prompter.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/bad_reply.js`, `src/models/too_long.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`, `src/models/deepinfra.js`, `src/models/thinking.js`,
+  `src/agent/library/turned_blocks.js`, `src/agent/action_hold.js`, `src/agent/bot_talk.js`, `src/agent/live_settings.js`, `src/agent/live_secrets.js`, `src/models/renew_prompter.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/bad_reply.js`, `src/models/too_long.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`, `src/models/deepinfra.js`, `src/models/thinking.js`,
   `src/agent/library/brittle_ice.js`, `src/agent/library/icicles.js`, `src/agent/library/icicle_falls.js`, `src/agent/library/natural_blocks.js`, `src/agent/library/no_ground.js`, `src/mindcraft/edition_settings.js`,
   `src/mindcraft/server_version.js`, `src/process/exit_codes.js`, `src/mindcraft/settings_change.js`, `src/mindcraft/public/panels.js`, `src/mindcraft/public/panels_map.js`, `src/mindcraft/public/panels_route.js`, `src/mindcraft/public/panels_setup.js`, `src/mindcraft/public/panels.css`, `src/mindcraft/public/bot_page.js`, `src/mindcraft/public/bot_page.css`, `src/mindcraft/public/settings_sections.js`, `src/mindcraft/public/settings_sections.css`
 - `.github/release_notes.js`, `.github/workflows/release.yml`, `tests/release_notes.test.js`, `tests/tracked_paths.test.js`, `tests/vllm_key.test.js`, `tests/provider_params.test.js`, `tests/openai_reasoning.test.js`, `tests/openai_responses.test.js`, `tests/gym_report.test.js`, `tests/icicle_falls.test.js`, `tests/route_search.test.js`
@@ -495,7 +499,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/defend_self_creeper.test.js`, `tests/avoid_enemies_creeper.test.js`, `tests/avoid_enemies_self_preservation.test.js`,
   `tests/tool_docs_once.test.js`, `tests/own_commands_in_prompt.test.js`, `tests/system_notes_in_place.test.js`,
   `tests/claude_text_requests.test.js`, `tests/claude_tool_requests.test.js`, `tests/prompt_caching.test.js`, `tests/usage_cache_writes.test.js`,
-  `tests/conversing_prompt_order.test.js`, `tests/prompt_caching_text.test.js`, `tests/prompt_layout.test.js`, `tests/stair_facing.test.js`, `tests/goto_dig_check.test.js`,
+  `tests/conversing_prompt_order.test.js`, `tests/prompt_caching_text.test.js`, `tests/prompt_layout.test.js`, `tests/turned_blocks.test.js`, `tests/goto_dig_check.test.js`,
   `tests/route_map.test.js`, `tests/test_servers.test.js`, `tests/fleet_plan.test.js`, `tests/cave_routes.test.js`,
   `tests/round_check.test.js`, `tests/first_texts.test.js`, `tests/temp_dir_lint.test.js`, `tests/temp_dir_signal.test.js`, `tests/place_in_hand.test.js`, `tests/world_free_space_raw.test.js`, `tests/release_baseline.test.js`, `tests/world_block_names.test.js`, `tests/craft_equip_armor.test.js`,
   `tests/craft_recipe_choice.test.js`, `tests/door_stuck_helper.test.js`, `tests/bed_stop.test.js`,

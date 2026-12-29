@@ -23,6 +23,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { createReport } from './bedrock_fixture.js';
+import { editionOf } from '../../src/agent/edition/index.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55964);
@@ -38,7 +39,7 @@ const report = createReport();
 const stage = await openStage({ port });
 const cmd = stage.cmd;
 
-let bot, friend, skills, initBot;
+let bot, friend, skills, initBot, blockToPlace;
 // A scene is built round the middle of a square of the flat world, the bot starting at its middle.
 const at = (dx, dy, dz) => new Vec3(dx, G + dy, dz);
 const xyz = position => `${position.x} ${position.y} ${position.z}`;
@@ -165,6 +166,51 @@ const walk = [
         assert.ok(await withinTime(skills.placeBlock(bot, 'cobblestone', at(2, 0, -2).x, at(2, 0, -2).y, at(2, 0, -2).z), 30000, 'placeBlock'), said());
         assert.equal(blockName(2, 0, -2), 'cobblestone', said());
         assert.ok(bot.output.includes(`${SNOW_BLOCK} in the way`), `the snow block was built over: ${said()}`);
+    } },
+    { name: 'placeBlock turned: a block comes out the way it was asked for, by the way it is placed', async run() {
+        // A block of every kind turned_blocks.js has a rule for. `off` is the neighbor put there to build off, besides
+        // the ground, or to stand on: on Bedrock a barrel faces up only when placed from higher up. What the server made
+        // of each is what counts.
+        const edition = editionOf(bot.registry);
+        const [S, N, E, W, UP] = [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0], [0, 1, 0]];
+        const round = ['north', 'south', 'east', 'west'];
+        const cases = [
+            ...round.map(facing => ['oak_stairs', { facing, half: 'bottom' }]),
+            ['oak_stairs', { facing: 'north', half: 'top' }, E], ['oak_stairs', { facing: 'west', half: 'top' }, N],
+            ['oak_slab', { type: 'top' }, S], ['oak_slab', { type: 'bottom' }],
+            ['oak_trapdoor', { facing: 'north', half: 'top' }, S], ['oak_trapdoor', { facing: 'east', half: 'bottom' }],
+            ...round.map(facing => ['oak_door', { facing }]), ...round.map(facing => ['red_bed', { facing }]),
+            ...round.map(facing => ['oak_fence_gate', { facing }]), ...round.map(facing => ['chest', { facing }]),
+            ['campfire', { facing: 'east' }], ['furnace', { facing: 'west' }], ['loom', { facing: 'north' }], ['stonecutter', { facing: 'east' }],
+            ['lectern', { facing: 'south' }], ['carved_pumpkin', { facing: 'east' }], ['white_glazed_terracotta', { facing: 'north' }], ['repeater', { facing: 'south' }],
+            ['comparator', { facing: 'west' }],
+            ['barrel', { facing: 'up' }, N], ['barrel', { facing: 'north' }], ['dispenser', { facing: 'east' }], ['piston', { facing: 'up' }, N], ['piston', { facing: 'south' }],
+            ['observer', { facing: 'west' }],
+            ['oak_log', { axis: 'x' }, E], ['oak_log', { axis: 'z' }, N], ['oak_log', { axis: 'y' }], ['hay_block', { axis: 'x' }, W], ['iron_chain', { axis: 'y' }, UP],
+            ['ladder', { facing: 'north' }, S], ['ladder', { facing: 'east' }, W],
+            ['end_rod', { facing: 'up' }], ['end_rod', { facing: 'south' }, N], ['hopper', { facing: 'down' }], ['hopper', { facing: 'east' }, E],
+        ];
+        const wrong = [];
+        for (const [name, wanted, off] of cases) {
+            const { item } = blockToPlace(bot.registry, name); // the console knows only the game's own names
+            await cmd(`fill ${xyz(at(-1, 0, -5))} ${xyz(at(5, 3, 1))} air`);
+            await cmd(`clear ${NAME}`);
+            await stage.clearEntities();
+            if (off) await setblock(2 + off[0], off[1], -2 + off[2], 'cobblestone');
+            await put(bot, 0, 0, 0);
+            const spot = at(2, 0, -2), what = `${name} ${JSON.stringify(wanted)}`;
+            bot.output = '';
+            let ok = false;
+            try {
+                await give(item, 1);
+                ok = await withinTime(skills.placeBlock(bot, name, spot.x, spot.y, spot.z, 'bottom', false, wanted), 30000, 'placeBlock');
+            } catch (error) { bot.output += ` ${error.message}`; }
+            bot.interrupt_code = false;
+            const placed = bot.blockAt(spot), states = edition.builderProps(placed);
+            if (!ok || Object.entries(wanted).some(([key, value]) => String(states[key]) !== value))
+                wrong.push(`${what}: ${placed.name} ${JSON.stringify(states)}; ${said()}`);
+        }
+        assert.deepEqual(wrong, []);
     } },
     // Mindcraft-CE's !fillBlocks: block by block from what the bot holds, or with cheat mode on, one /fill.
     { name: 'fillBlocks: a box filled by hand, from what the bot holds', async run() {
@@ -592,7 +638,7 @@ async function doorInWall() {
 
 try {
     setSettings({ ...rootSettings, ...stage.settings, fair_play: 'off', world_memory: false, chest_sorting: false });
-    ({ initBot } = await import('../../src/utils/mcdata.js'));
+    ({ initBot, blockToPlace } = await import('../../src/utils/mcdata.js'));
     skills = await import('../../src/agent/library/skills.js');
 
     await report.step('the bot joins and spawns', async () => {
