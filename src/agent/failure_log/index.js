@@ -15,8 +15,8 @@ import { createFailures, subjectOf } from './failures.js';
 const SAVE_MS = 30000;
 /** The Task's own controls, which do nothing in the game. */
 const CONTROLS = new Set(['taskDone', 'taskBlocked', 'requestTools']);
-/** Codes of a call that was never carried out: a full tool budget, or the person at the page (page/pause.js). */
-const NOT_TRIED = new Set(['tool_budget', 'skipped', 'told']);
+/** Codes of a call that was never carried out: a full tool budget, a walk before it that failed, someone speaking (both agents/task.js), or the person at the page (page/pause.js). */
+const NOT_TRIED = new Set(['tool_budget', 'not_there', 'spoken_to', 'skipped', 'told']);
 const FAILED = new Set(['failed', 'blocked']);
 
 export const failureLog = defineModule({

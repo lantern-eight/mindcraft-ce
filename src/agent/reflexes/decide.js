@@ -48,28 +48,29 @@ const FLEE_SEEN = 8;                // a creeper ordered fled is left as soon as
 
 export const BLAST_REACH = 6;       // a creeper's blast hurts within about 6 blocks
 const SPRINT_PER_TICK = 0.28;       // blocks a sprint covers in a tick
+const WALK_PER_TICK = 0.216;        // and a walk, which is all a hungry bot has
 
 const ignore = { stance: 'ignore' };
 
 /**
  * Whether to stop and hold a shield up at a lit creeper instead of running on. A player does when the blast
- * will catch them anyway: the creeper is in view (or was a moment ago) and lit within the blast's reach, and at a sprint the fuse
+ * will catch them anyway: the creeper is in view (or was a moment ago) and lit within the blast's reach, and as fast as the bot can go the fuse
  * runs out before the bot is past that reach; or the bot can't get away (it is stuck, or already behind its
  * shield, standing). The fuse is the picture's estimate, which a player keeps the same way: it swells and
  * flashes faster as it nears the end.
  * @param {object|null} creeper - from the threat picture: {seenNow, lit, distance, fuse}
- * @param {{stuck?: boolean}} [extra]
+ * @param {{stuck?: boolean, sprints?: boolean}} [extra] - sprints: it can (not too hungry to)
  */
 const JUST_SEEN_MS = 1500;   // a fuse's length: a lit creeper out of view this short a while is where it was
 
-export function blockTheBlast(creeper, { stuck = false } = {}) {
+export function blockTheBlast(creeper, { stuck = false, sprints = true } = {}) {
     // In view, or seen moments ago: a swelling creeper stands where it was, so one the bot has just run past,
     // behind it through a player's screen, is where the bot knows it to be, and the shield is turned to it.
     const known = creeper?.seenNow || (creeper?.unseenMs != null && creeper.unseenMs <= JUST_SEEN_MS);
     if (!known || !creeper.lit || creeper.distance >= BLAST_REACH) return false;
     if (stuck) return true;
     const ticksLeft = Math.max(0, FUSE_TICKS - (creeper.fuse ?? 0));
-    return creeper.distance + ticksLeft * SPRINT_PER_TICK < BLAST_REACH;
+    return creeper.distance + ticksLeft * (sprints ? SPRINT_PER_TICK : WALK_PER_TICK) < BLAST_REACH;
 }
 
 /**

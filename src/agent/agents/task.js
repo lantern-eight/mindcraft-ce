@@ -14,7 +14,8 @@ import { visionSettings } from '../vision/vision_settings.js';
 import { selfPrompterOf } from '../self_prompting/points.js';
 import { ask } from '../framework/index.js';
 import { TOOL_OFFER } from '../commands/points.js';
-import { ToolStallGuard } from './tool_stall_guard.js';
+import { ToolStallGuard, WALKS } from './tool_stall_guard.js';
+import { GO_ON, SPOKEN_TO } from './hearing.js';
 
 const controls = [
     functionTool('taskDone','Declare the assigned objective complete, with factual evidence.',{summary:{type:'string'}},[]),
@@ -26,18 +27,24 @@ const controls = [
 // that ends, if it does, is seen to by whoever listens to the bot's actions (AgentSystem.endedByItself).
 const LOOK_MS=250;
 const BEGUN=toolResult('ok','Begun. It goes on until something else is asked.');
-function begunOrDone(agent,action,running) {
+function begunOrDone(agent,action,running,goesOn=()=>agent.actions?.resume_func&&agent.actions.resume_name===`action:${action}`) {
     let look;
-    const begun=new Promise(resolve=>{look=setInterval(()=>{if(agent.actions?.resume_func&&agent.actions.resume_name===`action:${action}`) resolve(BEGUN);},LOOK_MS);});
+    const begun=new Promise(resolve=>{look=setInterval(()=>{if(goesOn()) resolve(BEGUN);},LOOK_MS);});
     running.catch(()=>{});
     return Promise.race([running,begun]).finally(()=>clearInterval(look));
 }
 
+// Walks to one place. What the same reply has done after one was meant to be done there.
+const GOES_THERE=/^goTo/;
+// Actions that do not depend on where the walk before them ended: other walks, and those that go to a place of their own.
+const goesByItself=call=>WALKS.test(call.name)||call.arguments?.x!==undefined;
+
 export class TaskAgent {
     // events: where the Task tells how each tool call ended (`tool_end`), of a reply it did not use
     // (`reply_dropped`) and of work it ended for getting nowhere (`stalled`): the agent system's (system.js).
-    constructor(agent, messageQueue, {events=null}={}) {
-        this.agent=agent;this.messageQueue=messageQueue;this.events=events;this.is_running=false;this.cancelJob=false;
+    // hearing: what is said to the bot during a conversation loop, for it to read (hearing.js).
+    constructor(agent, messageQueue, {events=null,hearing=null}={}) {
+        this.agent=agent;this.messageQueue=messageQueue;this.events=events;this.hearing=hearing;this.is_running=false;this.cancelJob=false;
         this.currentTaskDescription=null;this.currentStep=0;this.allowedTools=null;this.lastResults=[];
         this.pendingVisionRequest=null;
         this.goesOn=null; // what fixed steps under way have begun that goes on by itself (performSteps)
@@ -110,6 +117,8 @@ export class TaskAgent {
         const lastFailure=()=>stallGuard.lastFailure?{blocker:stallGuard.lastFailure}:{};
         let attemptProgressed=false;
         let narrator;
+        const hearing=conversation?this.hearing:null;
+        let goingOn=false; // whether an action of this work was left to go on by itself
         try {
             // A module may offer the job fewer tools than there are, and answer or pass on the calls to its own (TOOL_OFFER).
             const offer=this.allowedTools?null:ask(this.agent,TOOL_OFFER)?.(()=>getToolDefinitions(this.agent))??null;
@@ -123,6 +132,10 @@ export class TaskAgent {
                     else history.push({role:'user',content:`[Update from ${item.source}]: ${item.message}`});
                 }
                 if(this.cancelJob||shouldInterrupt()) break;
+                const said=hearing?.read();
+                if(said) history.push({role:'user',content:said.words});
+                // A person may ask for the same thing once more, or say how it can be done.
+                if(said?.byPerson) {stallGuard.reset();stallGuard.forgetFailures();}
                 const available=getToolDefinitions(this.agent);
                 const definitions=offer?[...offer.offered]:available.filter(t=>!this.allowedTools||this.allowedTools.has(t.function.name)||!isToolAction(this.agent,t.function.name));
                 if(!conversation) definitions.push(...controls.filter(t=>!offer||t.function.name!=='requestTools'));
@@ -133,14 +146,16 @@ export class TaskAgent {
                 narrator.endThinking();
                 if(this.cancelJob||shouldInterrupt()) {this.events?.tell('reply_dropped',{role:this.requestRole,reason:'interrupted'});break;}
                 history.push(toolCallMessage(text,calls,reasoning));
+                const justHeard=hearing?.answered()??false;
                 const parsed=parseObject(text),visible=chatText(text);
                 const recorded=[text,...calls.map(c=>`Tool call ${c.name}: ${JSON.stringify(c.arguments)}`)].filter(Boolean).join('\n');
                 if(recorded) await this.agent.history?.add(this.agent.name,recorded);
                 if(this.cancelJob||shouldInterrupt()) break;
-                await narrator.assistant(visible,{hasCalls:calls.length>0,question:parsed?.input_from_user_needed===true});
+                await narrator.assistant(visible,{hasCalls:calls.length>0,question:parsed?.input_from_user_needed===true,to:visible.trim()?hearing?.listeners(justHeard?null:this.source):null});
                 let handoff=null;
-                let batchExecuted=0;
+                let batchExecuted=0,acted=false;
                 let loopWarning=null,stalled=false,stallKind=null;
+                let strandedBy=null; // the walk of this reply that did not get there
                 for(const asked of calls) {
                     if(this.cancelJob||shouldInterrupt()) break;
                     // What is run: the model's own call, or the one it stands for when a module's tool passes it on.
@@ -148,6 +163,7 @@ export class TaskAgent {
                     let control=!conversation&&controls.find(t=>t.function.name===call.name);
                     let result;
                     const started=Date.now();
+                    let held=null; // why it is not carried out, though nothing is wrong with it: `{ text, code }`
                     try {
                         if(executed>=callLimit||batchExecuted>=batchLimit) {
                             result=toolResult('blocked','This call was NOT executed because the tool-call budget was reached.','tool_budget');
@@ -158,8 +174,14 @@ export class TaskAgent {
                         const opened=offer?.open(asked);
                         if(opened?.call) {call=opened.call;control=!conversation&&controls.find(t=>t.function.name===call.name);}
                         if(control) validateArguments(control,call.arguments);
-                        executed++;batchExecuted++;
-                        if(opened?.text!==undefined) result=toolResult('ok',opened.text);
+                        if(!control&&isToolAction(this.agent,call.name)) {
+                            // A reply that takes in what was said gets its first call done, however much is said meanwhile.
+                            if(hearing?.personUnread&&!(justHeard&&!acted)) held={text:SPOKEN_TO,code:'spoken_to'};
+                            else if(strandedBy&&!goesByItself(call)) held={text:`This call was NOT executed: ${strandedBy} did not get there, so you are not where it was to be done. Make it again if it still makes sense from here.`,code:'not_there'};
+                        }
+                        if(!held) {executed++;batchExecuted++;}
+                        if(held) result=toolResult('blocked',held.text,held.code);
+                        else if(opened?.text!==undefined) result=toolResult('ok',opened.text);
                         else if(!conversation&&call.name==='taskDone') {
                             handoff={work_done:true,chat_response:call.arguments.summary||visible};
                             result=toolResult('ok','Task completion handed to Brain.');
@@ -181,15 +203,23 @@ export class TaskAgent {
                                 await narrator.beforeTool(call);
                                 selfPrompterOf(this.agent).handleUserPromptedCmd(this.source==='system'||this.source===this.agent.name,isToolAction(this.agent,call.name));
                                 console.log(`[TaskAgent] Calling tool ${call.name}`,call.arguments);
-                                const said=await executeTool(this.agent,call.name,call.arguments,{ownJob:true});
-                                // The answer is the Brain's to hear: a job that waits for it reports that none came.
-                                return said===undefined&&!conversation&&call.name==='startConversation'
-                                    ?`Sent. The answer comes in chat and is dealt with there, not in this job. Asking was your part of it, and it is done: call taskDone now, with "asked ${call.arguments.player_name}" as the summary, unless the objective has other work.`:said;
+                                const running=executeTool(this.agent,call.name,call.arguments,{ownJob:true});
+                                if(!hearing) {
+                                    const said=await running;
+                                    // The answer is the Brain's to hear: a job that waits for it reports that none came.
+                                    return said===undefined&&!conversation&&call.name==='startConversation'
+                                        ?`Sent. The answer comes in chat and is dealt with there, not in this job. Asking was your part of it, and it is done: call taskDone now, with "asked ${call.arguments.player_name}" as the summary, unless the objective has other work.`:said;
+                                }
+                                // An action without an end of its own goes on while the model reads what was said.
+                                const done=await begunOrDone(this.agent,call.name,running,()=>hearing.unread&&this.endless(call));
+                                if(isToolAction(this.agent,call.name)) {acted=true;goingOn=done===BEGUN;}
+                                return done;
                             }}));
                             usedTool=true;
                         }
                     } catch(error) {result=toolResult('failed',error.message,error.code||'error');}
                     if(this.cancelJob||shouldInterrupt()) break;
+                    if(GOES_THERE.test(call.name)) strandedBy=['failed','blocked','cancelled'].includes(result.status)?call.name:null;
                     const currentModel = conversation ? this.agent.prompter.chat_model : (this.model || this.agent.prompter.task_model || this.agent.prompter.chat_model);
                     if (visionSettings(this.agent.prompter.profile, settings).nativeVision && result.attachments?.length && !supportsToolImages(currentModel)) {
                         const vision = this.agent.prompter.vision_model;
@@ -214,7 +244,7 @@ export class TaskAgent {
                     if(!snapshot) result=readByModel(this.agent,result);
                     const content=toolResultText(result);
                     const recordedContent=snapshot ? ownContent : content;
-                    if(!control) {
+                    if(!control&&!held) {
                         const verdict=stallGuard.record(call,result,ownContent);
                         if(verdict.progressed) {attemptProgressed=true;loopWarning=null;}
                         if(verdict.warning&&!loopWarning) loopWarning=verdict.warning;
@@ -226,7 +256,7 @@ export class TaskAgent {
                     await this.agent.history?.add('system',`${call.name}: ${recordedContent}`);
                     if(this.cancelJob||shouldInterrupt()) break;
                     this.lastResults.push({name:call.name,...result,...(snapshot ? {text:recordedContent} : {})});this.lastResults=this.lastResults.slice(-8);
-                    if(!control) await narrator.afterTool(result,call);
+                    if(!control&&!held) await narrator.afterTool(result,call);
                     if(handoff||stalled) break;
                 }
                 if(loopWarning&&!stalled&&!handoff) history.push({role:'user',content:loopWarning});
@@ -240,6 +270,7 @@ export class TaskAgent {
                 }
                 if(executed>=callLimit) return {chat_response:OUT_OF_IDEAS.unfinished,steps:step,work_done:false,...lastFailure(),usedTool,progressed:attemptProgressed};
                 if(!calls.length) {
+                    if(justHeard&&!goingOn&&step<maxSteps) {history.push({role:'user',content:GO_ON});continue;}
                     if(conversation) return {chat_response:visible,steps:step,work_done:true,usedTool,progressed:attemptProgressed};
                     if(parsed?.work_done===true) return {chat_response:visible,steps:step,work_done:true,usedTool,progressed:attemptProgressed};
                     noTools++;
@@ -260,6 +291,11 @@ export class TaskAgent {
             narrator?.close();this.narrator=null;this.requestRole=null;
             this.is_running=wasRunning;
         }
+    }
+    /** Whether the action a call began has no end of its own: one the bot takes up again when idle, or a stay for good. */
+    endless({name,arguments:args}) {
+        const {resume_func:again,resume_name}=this.agent.actions??{};
+        return Boolean(again&&resume_name===`action:${name}`)||(name==='stay'&&args?.type<0);
     }
     cancelTask() {
         this.cancelJob=true;this.narrator?.close();

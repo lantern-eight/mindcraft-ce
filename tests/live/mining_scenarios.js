@@ -16,6 +16,7 @@
 //   7. Sugar cane: a stalk is cut above its bottom block, and a lone bottom block is left.
 //   8. Smelting the iron: the ingots are in the bag without the bot starting again.
 //   9. Water: a bucket filled at a pond, where every source has more water beside it.
+//  10. A tunnel dug east, south, west and north: the same each way, never a step back before a block.
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
@@ -219,6 +220,36 @@ try {
         assert.equal(result.status, 'ok', result.text);
         assert.equal(count('water_bucket'), 1, result.text);
         await cmd(`fill 5 ${G - 1} -1 7 ${G - 1} 1 stone`);
+    });
+
+    await scenario('10: a tunnel dug each way, with no step back before a block', async () => {
+        const furthestBack = {};
+        for (const [way, dx, dz] of [['east', 1, 0], ['south', 0, 1], ['west', -1, 0], ['north', 0, -1]]) {
+            // A mass nothing can be dug in but a passage two high of stone, with the bot at the end that is open.
+            const from = (a, b) => `${a * dx} ${G} ${a * dz} ${b * dx} ${G + 1} ${b * dz}`;
+            await home();
+            await cmd(`fill -9 ${G - 1} -9 9 ${G + 3} 9 bedrock`);
+            await cmd(`fill ${from(-3, 0)} air`);
+            await cmd(`fill ${from(1, 6)} stone`);
+            await cmd(`tp ${NAME} 0.5 ${G} 0.5 ${{ east: -90, south: 0, west: 90, north: 180 }[way]} 0`);
+            await delay(1000);
+            // How far along the passage the bot has been, and the most it ever went back from there.
+            let furthest = 0, back = 0;
+            const watch = () => {
+                const along = (bot.entity.position.x - 0.5) * dx + (bot.entity.position.z - 0.5) * dz;
+                furthest = Math.max(furthest, along);
+                back = Math.max(back, furthest - along);
+            };
+            bot.on('move', watch);
+            const result = await mine('stone', 8).finally(() => bot.off('move', watch));
+            assert.equal(result.status, 'ok', `${way}: ${result.text}`);
+            assert.ok(furthest > 1.5, `${way}: the bot dug its way in, to ${furthest.toFixed(1)}. ${result.text}`);
+            furthestBack[way] = Number(back.toFixed(2));
+        }
+        console.log(JSON.stringify({ furthestBack }));
+        for (const [way, back] of Object.entries(furthestBack)) assert.ok(back < 0.6, `digging ${way}, the bot stepped back ${back} blocks: ${JSON.stringify(furthestBack)}`);
+        await cmd(`fill -9 ${G} -9 9 ${G + 3} 9 air`);
+        await cmd(`fill -9 ${G - 1} -9 9 ${G - 1} 9 stone`);
     });
 } catch (error) {
     failed = true;

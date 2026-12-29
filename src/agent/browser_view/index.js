@@ -3,6 +3,7 @@
 // agent's own, which the MindServer's page has in a frame. It draws both editions in any version (drawn_world.js,
 // assets.js). It is for the person at the page alone: nothing of it reaches the model.
 import { defineModule } from '../framework/index.js';
+import { resolveMindServerBindHost } from '../../mindcraft/security.js';
 import { EDITION_SERVER, isBedrock } from '../bedrock/connect.js';
 import { serverProxy } from '../mindserver_proxy.js';
 import { missingViewerPackage, viewerLoadError } from '../vision/viewer_packages.js';
@@ -57,7 +58,8 @@ export async function openView(bot, { port, version }) {
     ]);
     const [assets, code] = await Promise.all([assetsFor(version), buildPageCode()]);
     if (assets.problem) console.warn(assets.problem);
-    const view = await startViewServer(bot, { port, code, assets });
+    // Reached from where the MindServer is, by whom it lets in.
+    const view = await startViewServer(bot, { port, host: resolveMindServerBindHost(), viewKey: process.env.MINDCRAFT_VIEW_KEY || null, code, assets });
     console.log(`The bot's view is at http://localhost:${view.port}`);
     return view;
 }

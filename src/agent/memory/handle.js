@@ -74,6 +74,9 @@ export function memoryQuestions(handle) {
         /** Fields of crops remembered near a point, nearest first. */
         fieldsNear: (from, options = {}) => things()?.fieldsNear(from, options) ?? NONE,
 
+        /** Animals and villagers remembered near a point, by kind, nearest first: [{kind, count, x, y, z, distance}]. */
+        herdsNear: (from, options = {}) => things()?.herdsNear(from, options) ?? NONE,
+
         // ---- Seeing ----
 
         /** Whether memory has taken in all that is in view from where the bot stands. True with nothing open. */

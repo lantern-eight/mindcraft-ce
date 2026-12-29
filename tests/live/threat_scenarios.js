@@ -8,7 +8,8 @@
 // model behind it. Each scene summons creepers with commands and checks what the bot does: that it reads a
 // lit fuse off the server, how fast it takes its first step away, how far it is when the creeper goes off,
 // that it takes no damage, that a creeper that keeps following is dealt with in a few rounds and the model is
-// told once, and that other mobs don't set it off. The test peeks at raw world data to check (where the
+// told once, and that other mobs don't set it off. The last scenes are the fight's, not a creeper's: a mob goes for the
+// second bot, standing in as another player, and the bot stands up for them (`defend_friends`) or has reason not to. The test peeks at raw world data to check (where the
 // creeper really is, when it explodes); the bot never may.
 //
 // A lit creeper is summoned through the stage, which says what each edition's console can make of one. On
@@ -20,11 +21,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
+import { traceOf } from './trace.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { repeated } from '../helpers/step_repeat.js';
 import { fairPlaySettings, faceToward, lookRound, LIVE_VIEW, LIVE_TURN, faceExactly } from '../helpers/live_view.js';
 import { recorderOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { TOO_HUNGRY } from '../../src/agent/fairplay/hungry_legs.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55931);
@@ -39,7 +42,7 @@ const step = async (name, fn) => {
     const started = Date.now();
     let result;
     try {
-        const details = await repeated(fn);
+        const details = await repeated(fn, { trace });
         result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     } catch (error) {
         result = { name, status: 'failed', durationMs: Date.now() - started, ...(error.tries ? { tries: error.tries } : {}), error: error.message };
@@ -57,16 +60,18 @@ const BY_EDITION = {
         // How far ahead of a walking bot a creeper is summoned to stand 2 blocks before it: the console's
         // line is in the world within a tick.
         ahead: 2,
+        piglin: 'zombified_piglin',
     },
     bedrock: {
         // A console line takes a few tenths of a second to reach the world, and the bot walks on meanwhile.
         ahead: 4,
+        piglin: 'zombie_pigman',
     },
 }[EDITION];
 
 const defaultModes = JSON.parse(readFileSync('profiles/defaults/_default.json', 'utf8')).modes;
 const stage = await openStage({ port });
-let bot, other, running = true;
+let bot, other, trace, running = true;
 try {
     setSettings({ ...rootSettings, ...stage.settings,
         ...fairPlaySettings(), world_memory: true, threat_reflexes: true, narrate_behavior: false });
@@ -75,6 +80,7 @@ try {
     const { initModes } = await import('../../src/agent/modes.js');
     const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
+    const { installDefendFriends } = await import('../../src/agent/defend_friends/index.js');
     const { editionOf } = await import('../../src/agent/edition/index.js');
     const skills = await import('../../src/agent/library/skills.js');
 
@@ -83,6 +89,7 @@ try {
     await stage.join(bot);
     // Another player, for a creeper to light next to and for the bot to walk to. Nothing here is about its
     // health: no blast hurts it.
+    trace = traceOf(bot);
     other = initBot(OTHER);
     other.on('error', error => console.error('Other bot error:', error.message));
     await stage.join(other);
@@ -171,7 +178,25 @@ try {
     const lookAbout = async () => {
         if (LIVE_VIEW !== 'all') await lookRound(bot, () => recorderOf(agent).tick({ budgetMs: Infinity }));
     };
-    async function reset({ x = 0.5, z = 0.5, facing = -90 } = {}) {
+    /** Too hungry to sprint (6 food or less), without starving, or fed. */
+    async function setHunger(hungry) {
+        const right = () => (hungry ? bot.food <= TOO_HUNGRY && bot.food > 0 : bot.food > 17);
+        for (let tries = 0; !right(); tries++) {
+            assert.ok(tries < 5, `its food stands at ${bot.food}`);
+            if (!hungry || bot.food === 0) {
+                await stage.giveEffect(NAME, 'saturation', 5, 10);
+                await waitFor(() => bot.food === 20, 8000, () => `its food stands at ${bot.food}`);
+            }
+            if (hungry) {
+                await stage.giveEffect(NAME, 'hunger', 60, 60);
+                await waitFor(() => bot.food <= TOO_HUNGRY, 40000, () => `its food stands at ${bot.food}`);
+            }
+            await stage.clearEffects(NAME);
+            await delay(500);
+        }
+    }
+
+    async function reset({ x = 0.5, z = 0.5, facing = -90, hungry = false } = {}) {
         await stage.clearEntities();
         // Again, for the loot the mobs just killed dropped. Left lying, a creeper's gunpowder drew the bot over
         // to pick it up in the next scene (item_collecting), toward that scene's creeper.
@@ -186,6 +211,7 @@ try {
         await cmd(`clear ${NAME}`);
         await stage.clearEffects(NAME);
         await stage.giveEffect(NAME, 'instant_health', 1, 5);
+        await setHunger(hungry);
         // Idle before the bot is put on its spot, and on it still once the last scene's hold has ended: a move
         // still running took it off again. Once the bot began a creeper scene against the arena's east wall,
         // 19 blocks from its spot and past where the creeper came in, so the creeper came at it from behind,
@@ -252,10 +278,12 @@ try {
     // off. Turning at once, the bot sprints away at once, and ends 8 or 9 off. At a player's turning speed it
     // backs away while its head comes round (a second, most of the fuse) and sprints after: 7 to 8 off, and
     // now and then a little under 7.
-    const LIT_CLEAR = LIVE_TURN === 'instant' ? 7 : 6.5;
-    for (let run = 1; run <= RUNS; run++) {
-        await step(`seen lit 2 blocks away (the game's fuse; silent, so seen only, where the console can make it so), run ${run}: first step within 600 ms, ${LIT_CLEAR} or more blocks off when it goes off, no damage`, async () => {
-            await reset({ facing: 90 }); // facing west, at where the creeper will be
+    // Too hungry to sprint it walks the whole way, and has to be past the blast's reach all the same.
+    const LIT_CLEAR = LIVE_TURN === 'instant' ? 7 : 6.5, WALKED_CLEAR = 6;
+    for (const [run, hungry] of [...Array(RUNS).keys()].map(i => [i + 1, false]).concat([[1, true], [2, true]])) {
+        const clear = hungry ? WALKED_CLEAR : LIT_CLEAR;
+        await step(`${hungry ? 'too hungry to sprint, ' : ''}seen lit 2 blocks away (the game's fuse; silent, so seen only, where the console can make it so), run ${run}: first step within 600 ms, ${clear} or more blocks off when it goes off, no damage`, async () => {
+            await reset({ facing: 90, hungry }); // facing west, at where the creeper will be
             const creeper = await stage.litCreeper(-1.5, 70, 0.5, { silent: true });
             await waitFor(() => explosions.length > 0, 6000, () => JSON.stringify(events));
             // From the moment the bot could know of it: the creeper's arrival, or its hiss if that came first.
@@ -267,7 +295,8 @@ try {
             // The blast is the world's sound, not the creeper's, and is heard.
             if (creeper.silent) assert.ok(!hissed, 'a silent creeper is not heard');
             const off = flat(explosions[0].bot, explosions[0].creeper ?? { x: -1.5, z: 0.5 });
-            assert.ok(off >= LIT_CLEAR, `it was ${off.toFixed(1)} blocks off when it went off`);
+            if (hungry) assert.ok(bot.food <= TOO_HUNGRY && !bot.getControlState('sprint'), `food ${bot.food}`);
+            assert.ok(off >= clear, `it was ${off.toFixed(1)} blocks off when it went off`);
             await delay(1000); // what the blast did to the bot has reached it
             assert.equal(lowestHealth, 20, 'no damage');
             sightTimes.push(first.ms);
@@ -456,8 +485,8 @@ try {
 
     // A creeper with its own mind, following the bot. The bot is "busy" (staying), as if the model had
     // given it something to do; after each back-off the model is assumed to start it again.
-    async function chase({ sword }) {
-        await reset({ x: 20.5 }); // with room to the west to leave it behind
+    async function chase({ sword, hungry = false }) {
+        await reset({ x: 20.5, hungry }); // with room to the west to leave it behind
         if (sword) await cmd(`give ${NAME} stone_sword`);
         await delay(500);
         let keepBusy = true;
@@ -508,6 +537,8 @@ try {
     // is often lit by the time the hit lands: the bot then backs off again until its fuse is out. So a kill of
     // 4 hits takes about a back-off a hit (8 rounds); turning at once, as mineflayer does, it took 5.
     const SWORD_ROUNDS = LIVE_TURN === 'instant' ? 5 : 9;
+    // On foot the creeper is seldom outpaced by enough for its fuse to go out between two hits.
+    const HUNGRY_SWORD_ROUNDS = SWORD_ROUNDS + 2;
     // A creeper left behind is left within 3 rounds.
     const LEAVE_ROUNDS = 3;
     // A chase's story, for a failure's message: what the reflex reported and heard, the creeper's distance at
@@ -518,21 +549,21 @@ try {
         blasts: explosions.map(x => ({ at: Math.round(x.at), blocksOff: x.creeper ? Number(flat(x.bot, x.creeper).toFixed(1)) : null })),
     });
     // What a creeper that keeps following comes to, with the bot armed for it: hit until it is dead.
-    const metArmed = outcome => {
+    const metArmed = (outcome, most = SWORD_ROUNDS) => {
         assert.equal(outcome.killed, true, JSON.stringify(outcome));
-        assert.ok(outcome.rounds <= SWORD_ROUNDS, `${outcome.rounds} rounds: ${told()}`);
+        assert.ok(outcome.rounds <= most, `${outcome.rounds} rounds: ${told()}`);
     };
-    await step(`a following creeper, with a stone sword (4 hits): finished within ${SWORD_ROUNDS} rounds, the model told once, no blast, no damage`, async () => {
-        const outcome = await chase({ sword: true });
+    for (const hungry of [false, true]) await step(`${hungry ? 'too hungry to sprint, ' : ''}a following creeper, with a stone sword (4 hits): finished within ${hungry ? HUNGRY_SWORD_ROUNDS : SWORD_ROUNDS} rounds, the model told once, no blast, no damage`, async () => {
+        const outcome = await chase({ sword: true, hungry });
         assert.equal(outcome.exploded, 0, `it never went off: ${told()}`);
-        metArmed(outcome);
+        metArmed(outcome, hungry ? HUNGRY_SWORD_ROUNDS : SWORD_ROUNDS);
         assert.equal(messages.length, 1, messages.join('\n---\n'));
         assert.equal(lowestHealth, 20, `no damage: ${told()}`);
         return outcome;
     });
 
-    await step(`a following creeper, no weapon: left behind within ${LEAVE_ROUNDS} rounds, the model told once, no blast, no damage`, async () => {
-        const outcome = await chase({ sword: false });
+    for (const hungry of [false, true]) await step(`${hungry ? 'too hungry to sprint, ' : ''}a following creeper, no weapon: left behind within ${LEAVE_ROUNDS} rounds, the model told once, no blast, no damage`, async () => {
+        const outcome = await chase({ sword: false, hungry });
         assert.equal(outcome.exploded, 0, `it never went off: ${told()}`);
         assert.ok(outcome.rounds <= LEAVE_ROUNDS, `${outcome.rounds} rounds: ${told()}`);
         assert.ok(outcome.stances.includes('leave'), JSON.stringify(outcome.stances));
@@ -601,6 +632,113 @@ try {
         // The other threat reflexes do deal with these mobs (mob_scenarios.js measures them).
         return { interruptionsIn30s: interruptions, otherReflexMoves: events.filter(e => e.event === 'decided' && e.mode !== 'creeper_safety').length };
     });
+
+    // ---- Standing up for the other player (`defend_friends`) ----
+
+    // The bot stands with the other player 12 blocks before it, at night, as a companion or without the setting. The other
+    // player does nothing, so a mob's blows would push them across the arena: a nook a block high holds them, over which a mob sees them.
+    async function besideOther(fn, { on = true } = {}) {
+        await reset(); // facing east
+        await cmd('fill 13 70 -1 13 70 1 stone');
+        for (const z of [-1, 1]) await cmd(`setblock 12 70 ${z} stone`);
+        await cmd(`tp ${OTHER} 12.5 70 0.5`);
+        await cmd('time set midnight');
+        await stage.giveEffect(NAME, 'resistance', 60, 4);
+        const defending = installDefendFriends(agent, { config: { ...rootSettings, defend_friends: on, agent_mode: 'companion' } });
+        const fights = () => events.filter(e => e.event === 'decided' && e.mode === 'self_defense').length;
+        const mobs = kind => Object.values(bot.entities).filter(e => e.name === kind);
+        // The bot, which looks about while it is idle, faces the other player as the mobs come.
+        const came = async (kind, count = 1) => {
+            await waitFor(() => mobs(kind).length === count, 10000, () => `${mobs(kind).length} of ${count} ${kind} came`);
+            await faceExactly(bot, 3 * Math.PI / 2, 0);
+        };
+        const log = () => bot.modes.behavior_log;
+        // Where the mobs are to the bot and to the other player, for a failure's story.
+        const watch = setInterval(() => {
+            const near = Object.values(bot.entities).filter(e => e.type !== 'player' && flat(e.position, bot.entity.position) < 30);
+            if (near.length) trace.note(near.map(e => `${e.name} ${e.id} at ${e.position.x.toFixed(1)},${e.position.z.toFixed(1)}${defending?.of(e) ? ' after them' : ''}`).join(' ') + ` ${OTHER} at ${other.entity.position.x.toFixed(1)},${other.entity.position.z.toFixed(1)}`);
+        }, 500);
+        try {
+            return await fn({ fights, mobs, came, log });
+        } finally {
+            clearInterval(watch);
+            defending?.stop();
+            await cmd('time set noon');
+        }
+    }
+    const noFight = async (fights, ms = 10000) => {
+        await delay(ms);
+        assert.equal(fights(), 0, `it started a fight: ${story()}`);
+        return { fights: 0 };
+    };
+    // For mobs that hit the other player: their blows can knock it along to the bot, and one that near is the bot's own fight.
+    const leavesThem = async (kind, { fights, mobs }) => {
+        const until = Date.now() + 10000;
+        let atThem = false;
+        while (Date.now() < until) {
+            const about = mobs(kind);
+            if (!about.length || about.some(mob => flat(mob.position, bot.entity.position) < 9)) break;
+            atThem ||= about.some(mob => flat(mob.position, other.entity.position) < 2);
+            assert.equal(fights(), 0, `it started a fight: ${story()}`);
+            await delay(100);
+        }
+        assert.ok(atThem, `no ${kind} got to the other player: ${story()}`);
+        return { fights: 0 };
+    };
+
+    await step('stand up: a zombie goes for the other player, 12 blocks off: the bot goes and kills it', () => besideOther(async ({ fights, mobs, came, log }) => {
+        await cmd(`give ${NAME} stone_sword`);
+        await stage.summon('zombie', 11.5, 70, 6.5);
+        await came('zombie');
+        const from = Date.now();
+        await waitFor(() => fights() > 0, 10000, () => `no fight: ${JSON.stringify(mobs('zombie').map(e => [e.position, e.headYaw]))}`);
+        const startedAfterMs = Date.now() - from;
+        assert.match(log(), new RegExp(`Fighting the zombie .*, which is after ${OTHER}`));
+        await waitFor(() => !mobs('zombie').length, 20000, () => `the zombie stands: ${story()}`);
+        return { startedAfterMs, killedAfterMs: Date.now() - from };
+    }));
+
+    await step('stand up: with the setting off, the same zombie is left to the other player', () => besideOther(async ({ fights, mobs, came }) => {
+        await cmd(`give ${NAME} stone_sword`);
+        await stage.summon('zombie', 11.5, 70, 6.5);
+        await came('zombie');
+        return leavesThem('zombie', { fights, mobs });
+    }, { on: false }));
+
+    await step('stand up: a zombie goes for the other player behind a wall: out of sight, no fight', () => besideOther(async ({ fights, came }) => {
+        await cmd('fill 6 70 -40 6 75 40 stone');
+        await delay(4000); // whoever was seen before the wall stood is forgotten
+        await cmd(`give ${NAME} stone_sword`);
+        await stage.summon('zombie', 11.5, 70, 6.5);
+        await came('zombie');
+        return noFight(fights);
+    }));
+
+    await step('stand up: two zombies go for the other player and the bot has bare hands: more than it can win, no fight', () => besideOther(async ({ fights, mobs, came }) => {
+        for (const z of [6.5, -5.5]) await stage.summon('zombie', 11.5, 70, z);
+        await came('zombie', 2);
+        return leavesThem('zombie', { fights, mobs });
+    }));
+
+    await step('stand up: the other player hits a zombified piglin and it hits back: their quarrel, no fight', () => besideOther(async ({ fights, mobs, came }) => {
+        await cmd(`give ${NAME} stone_sword`);
+        await stage.summon(BY_EDITION.piglin, 10.5, 70, 0.5);
+        await came(BY_EDITION.piglin);
+        // Both bots run in this one process, which keeps one account of what has turned on its bot (library/mobs.js): what the
+        // other one hits would count as after this one.
+        other.removeAllListeners('entityHurt');
+        const piglin = () => Object.values(other.entities).find(e => e.name === BY_EDITION.piglin);
+        await waitFor(piglin, 5000, () => 'the other player sees it');
+        for (let i = 0; i < 3; i++) {
+            if (!piglin()) break;
+            await other.lookAt(piglin().position.offset(0, 1.2, 0), true);
+            other.attack(piglin());
+            await delay(700);
+        }
+        const result = await noFight(fights, 8000);
+        assert.ok(mobs(BY_EDITION.piglin).length, 'it stands');
+        return result;
+    }));
 
     await step('after all of that, the bot sent no command', () => {
         stage.sentNoCommand(bot);

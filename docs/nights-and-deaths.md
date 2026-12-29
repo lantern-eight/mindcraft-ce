@@ -5,7 +5,7 @@ is about what helps it past both without a person watching.
 
 - [At Nightfall](#at-nightfall)
 - [Shelter](#shelter)
-- [A Bed It Carries](#a-bed-it-carries)
+- [Beds](#beds)
 - [After a Death](#after-a-death)
 - [Settings](#settings)
 - [Is It Fair?](#is-it-fair)
@@ -87,10 +87,24 @@ its own for the lid, since stone dug by hand gives none.
 While it is shut in, a request to the Brain says so, with how long the night still lasts, so that it isn't sent out for
 want of knowing.
 
-## A Bed It Carries
+## Beds
 
-`!goToBed` goes to the nearest bed within 32 blocks, as it always has. With none there, it puts down the bed the bot
-carries, sleeps, and picks it up again.
+`!goToBed` goes to a bed within 32 blocks. With none there, it puts down the bed the bot carries, sleeps, and picks it up
+again.
+
+### Which Bed
+
+Of the beds it has seen or remembers, and that nobody is in, it goes to these in turn:
+
+1. the bed it comes back at after a death,
+2. a bed it put down itself, and for itself,
+3. the nearest of the others,
+4. those that are likely a villager's: within 16 blocks of a villager or 32 of a village bell, seen or remembered.
+
+When it can't get to one, or somebody lies in it by the time it is there, it tries the next, three at most. Which bed it put
+down itself is known with the good-neighbor rules on.
+
+### Taking It Along
 
 A bed takes nobody before nightfall. Asked for in the last two minutes before dusk, `!goToBed` walks to the bed and waits
 there for the night. Earlier it says how long it is until dusk.
@@ -140,7 +154,7 @@ way, and it needs to sleep in one again.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `nights` | `true` | `!shelter`, a carried bed for `!goToBed`, the bot's own bed taken along in the morning, and what happens [at nightfall](#at-nightfall). With a Brain that has a job or a goal, one request a night |
+| `nights` | `true` | `!shelter`, for `!goToBed` the bot's own bed first and a carried one, the bot's own bed taken along in the morning, and what happens [at nightfall](#at-nightfall). With a Brain that has a job or a goal, one request a night |
 | `death_recovery` | `true` | Says after a death what was lost, and whether to go back for it. No request of its own |
 
 ## Is It Fair?
@@ -162,6 +176,7 @@ still there is worked out from the clock.
 | `src/agent/nights/hands.js` | The small moves: standing at an edge, one block dug, one set down right beside the bot |
 | `src/agent/nights/cells.js` | What a block is to a shelter, what one is closed with, and what a closed room is |
 | `src/agent/nights/bed.js` | A carried bed put down and picked up, and the bed it slept in taken along |
+| `src/agent/nights/own_bed.js` | Which bed comes first of those it knows, for the `BED_CHOICE` slot (`src/agent/library/points.js`): plain code, no game |
 | `src/agent/death_recovery/install.js` | Watches the bag, the deaths and the bed, and answers `AFTER_DEATH` and `RESPAWN_BED` |
 | `src/agent/death_recovery/decide.js` | Whether to go back, and the words: plain code, no game |
 | `src/agent/death_recovery/killer.js` | Which mob a death message names, on either edition |

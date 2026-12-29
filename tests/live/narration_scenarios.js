@@ -15,6 +15,11 @@
 //      of the tools' own output.
 //   2. Moved on down the dark path with nothing asked of it, it places a torch by itself, and no model is
 //      asked.
+//   3. Sent back along the path, it is asked something on the way. It hears that at its next step: the torch it was to
+//      place there waits, and the answer goes out once, beside its next call. A walk to a player who isn't there fails, and the
+//      torch for there stays in the bag. Then it is to stay for good, and still answers, and goes on staying until a stop.
+//   4. A second agent, on text commands: a call named in a sentence before it is given is carried out, and three
+//      commands in a row without their arguments end the answer.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -22,9 +27,10 @@ import assert from 'node:assert/strict';
 import { openStage, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { startAgent, joinWitness } from '../helpers/whole_agent.js';
+import { OUT_OF_IDEAS } from '../../src/agent/user_messages.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
-const NAME = 'CENarration';
+const NAME = 'CENarration', TEXT_NAME = 'CETextWords';
 const G = GROUND_Y;
 // Where the three torches go, along the path, and where the bot is moved to afterwards.
 const TORCH_X = [0, 8, 16], FURTHER_X = 25;
@@ -58,6 +64,15 @@ const RECORDED = [
     { role: 'task', delay_ms: 2500, calls: [call('placeHere', { type: 'torch' })] },
     { role: 'task', delay_ms: 2500, text: 'The path is lit now.' },
 ];
+const SPOKEN_TO = [
+    { role: 'task', delay_ms: 1000, calls: [call('goToCoordinates', { x: TORCH_X[0] + 0.5, y: G, z: 0.5, closeness: 1 }), call('placeHere', { type: 'torch' })] },
+    { role: 'task', delay_ms: 1500, text: 'Plenty of torches are left.', calls: [call('goToPlayer', { player_name: 'Nobody', closeness: 2 }), call('placeHere', { type: 'torch' })] },
+    { role: 'task', delay_ms: 1000, calls: [call('stay', { type: -1 })] },
+    { role: 'task', delay_ms: 1000, text: 'I am well, and I stay here.' },
+];
+// A text model's words, each answering a request.
+const WRITTEN = ['I will use !placeHere for that. !placeHere("torch") There.', 'It stands.',
+    '!goToPlayer', 'I use !goToPlayer to come.', '!goToPlayer(Nobody, 3)', 'This one is never asked for.'];
 
 const stage = await openStage({ port: Number(arg('port') || 55918) });
 const dir = mkdtempSync(path.join(tmpdir(), 'narration-live-'));
@@ -82,7 +97,7 @@ try {
     // The agent: one model, answered from the recording, with every automatic behaviour off but the one the
     // model turns on.
     const transcript = path.join(dir, 'replies.json');
-    writeFileSync(transcript, JSON.stringify(RECORDED));
+    writeFileSync(transcript, JSON.stringify([...RECORDED, ...SPOKEN_TO]));
     const profile = {
         name: NAME, model: { api: 'replay', model: transcript }, embedding: false, cooldown: 0,
         use_function_calling: true, use_brain_agent: false, tool_narration: 'periodic', tool_narration_every: 3,
@@ -90,10 +105,11 @@ try {
         modes: { torch_placing: false, item_collecting: false, hunting: false, elbow_room: false, idle_staring: false },
     };
     rmSync(`bots/${NAME}`, { recursive: true, force: true }); // this script's own bot: nothing kept from its last run
-    agent = await startAgent({ profile, dir, settings: {
+    const settings = {
         ...stage.settings, ...fairPlaySettings(), mindserver_port: Number(arg('mind-port') || 8083), init_message: '',
         num_examples: 0, max_messages: 200, load_memory: false, allow_insecure_coding: false,
-    } });
+    };
+    agent = await startAgent({ profile, dir, settings });
     await cmd(`tp ${NAME} ${TORCH_X[0] + 0.5} ${G} 0.5 0 0`);
     await cmd(`give ${NAME} torch 20`);
     const state = () => agent.state;
@@ -129,6 +145,48 @@ try {
         await cmd(`tp ${NAME} ${FURTHER_X + 0.5} ${G} 0.5`);
         await waitFor(() => state().inventory.counts.torch === 16 && agent.log.includes('Mode torch_placing finished'), 15000, () => agent.log.slice(-1200));
         assert.equal(state().agentSystem.usage.calls, calls, 'Normal idle torch behavior must resume without inference');
+    });
+
+    await scenario('what is said during the work is answered in it', async () => {
+        const from = agent.log.length, heard = agent.heard.length;
+        const calling = name => waitFor(() => agent.log.slice(from).includes(`Calling tool ${name}`), 20000, () => agent.log.slice(-2500));
+        const says = words => waitFor(() => agent.heard.slice(heard).includes(words), 30000, () => agent.log.slice(-2500));
+        const turns = () => JSON.parse(readFileSync(`bots/${NAME}/memory.json`, 'utf8')).turns.map(turn => turn.content);
+        agent.tell('ADMIN', 'Go back to the first torch.');
+        await calling('goToCoordinates');
+        agent.tell('Alex', 'How many torches are left?');
+        await says('Plenty of torches are left.');
+        await calling('stay');
+        agent.tell('ADMIN', 'How are you?');
+        await says('I am well, and I stay here.');
+        await waitFor(() => turns().some(words => words.includes('I am well, and I stay here.')), 5000, () => 'the last words were not saved');
+        assert.ok(turns().some(words => /^placeHere: \[blocked: spoken_to\]/.test(words)), 'the torch waited for the one who spoke');
+        assert.ok(turns().some(words => /^placeHere: \[blocked: not_there\]/.test(words)), 'and none was placed where the failed walk ended');
+        assert.equal(state().inventory.counts.torch, 16);
+        const asked = () => state().agentSystem.usage.calls;
+        await waitFor(() => asked() === RECORDED.length + SPOKEN_TO.length, 5000, () => `the model was asked ${asked()} times for ${RECORDED.length + SPOKEN_TO.length} replies`);
+        await waitFor(() => state().action.current.includes('stay') && !state().action.isIdle, 5000, () => `it is at ${JSON.stringify(state().action)} and should still stay`);
+        agent.tell('ADMIN', 'stop');
+        await says('Stopped.');
+        await waitFor(() => state().action.isIdle, 10000, () => `it is at ${JSON.stringify(state().action)} after a stop`);
+        assert.equal(agent.heard.slice(heard).filter(words => /torches are left|I am well/.test(words)).length, 2, 'nothing was said twice');
+    });
+    await agent.stop();
+
+    await scenario('text commands: the call in the sentence, and an end to those that fail', async () => {
+        const words = path.join(dir, 'written.json');
+        writeFileSync(words, JSON.stringify(WRITTEN.map(text => ({ role: 'summary', text }))));
+        rmSync(`bots/${TEXT_NAME}`, { recursive: true, force: true });
+        agent = await startAgent({ profile: { ...profile, name: TEXT_NAME, model: { api: 'replay', model: words }, use_function_calling: false }, dir, settings });
+        await cmd(`tp ${TEXT_NAME} ${TORCH_X[1] + 4.5} ${G} 4.5 0 0`);
+        await cmd(`give ${TEXT_NAME} torch 3`);
+        await waitFor(() => agent.state?.inventory.counts.torch === 3, 15000, () => 'it has no torches');
+        agent.tell('ADMIN', 'Put a torch down.');
+        await waitFor(() => agent.heard.includes('It stands.'), 30000, () => agent.log.slice(-2500));
+        await waitFor(() => agent.state.inventory.counts.torch === 2, 5000, () => `it has ${agent.state.inventory.counts.torch} torches after placing one of three`);
+        agent.tell('ADMIN', 'Come here.');
+        await waitFor(() => agent.heard.includes(OUT_OF_IDEAS.unfinished), 30000, () => agent.log.slice(-2500));
+        assert.ok(!agent.log.includes(WRITTEN.at(-1)), 'the model was asked no fourth time');
     });
 } catch (error) {
     failed = true;

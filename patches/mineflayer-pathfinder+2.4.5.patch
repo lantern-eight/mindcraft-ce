@@ -1,5 +1,5 @@
 diff --git a/node_modules/mineflayer-pathfinder/index.js b/node_modules/mineflayer-pathfinder/index.js
-index 2dc0823..3c23645 100644
+index 6a4b563..a8da78c 100644
 --- a/node_modules/mineflayer-pathfinder/index.js
 +++ b/node_modules/mineflayer-pathfinder/index.js
 @@ -42,6 +42,11 @@ function inject (bot) {
@@ -135,15 +135,15 @@ index 2dc0823..3c23645 100644
          placing = true
          placingBlock = nextPoint.toPlace.shift()
          fullStop()
-@@ -936,6 +980,7 @@ function inject (bot) {
-         bot.activateBlock(bot.blockAt(new Vec3(placingBlock.x, placingBlock.y, placingBlock.z))).then(() => {
+@@ -952,6 +996,7 @@ function inject (bot) {
+         bot.activateBlock(refBlock).then(() => {
            lockUseBlock.release()
            placingBlock = nextPoint.toPlace.shift()
 +          if (!placingBlock) placing = false
          }, err => {
            console.error(err)
            lockUseBlock.release()
-@@ -979,6 +1024,7 @@ function inject (bot) {
+@@ -995,6 +1040,7 @@ function inject (bot) {
              if (interactableBlocks.includes(refBlock.name)) {
                bot.setControlState('sneak', true)
              }
@@ -151,7 +151,7 @@ index 2dc0823..3c23645 100644
              bot.placeBlock(refBlock, new Vec3(toPlace.dx, toPlace.dy, toPlace.dz))
                .then(function () {
                  if (generation !== pathGeneration) return
-@@ -987,12 +1033,14 @@ function inject (bot) {
+@@ -1003,12 +1049,14 @@ function inject (bot) {
                  // flight): back held without sneak walks the bot off the edge behind it.
                  bot.setControlState('back', false)
                  bot.setControlState('sneak', false)
@@ -166,7 +166,7 @@ index 2dc0823..3c23645 100644
                  if (generation !== pathGeneration) return
                  lockPlaceBlock.release()
                  placing = false
-@@ -1074,6 +1122,9 @@ function inject (bot) {
+@@ -1090,6 +1138,9 @@ function inject (bot) {
        else if (over < -0.1) sinking = false
        bot.setControlState('jump', !sinking)
        bot.setControlState('sprint', false)
@@ -176,19 +176,6 @@ index 2dc0823..3c23645 100644
      } else if ((vines = vineDrop(p, nextPoint))) {
        // A column of vines is one block wide, and the bot reaches it at walking speed, without a jump, steering for
        // where it would come to rest rather than where it is: off the top, a fall in vines keeps its speed sideways
-diff --git a/node_modules/mineflayer-pathfinder/lib/goals.js b/node_modules/mineflayer-pathfinder/lib/goals.js
-index bfd8f30..a75d134 100644
---- a/node_modules/mineflayer-pathfinder/lib/goals.js
-+++ b/node_modules/mineflayer-pathfinder/lib/goals.js
-@@ -172,7 +172,7 @@ class GoalLookAtBlock extends Goal {
-   }
- 
-   isEnd (node) {
--    if (node.distanceTo(this.pos.offset(0, this.entityHeight, 0)) > this.reach) return false
-+    if (node.offset(0, this.entityHeight, 0).distanceTo(this.pos) > this.reach) return false
-     // Check faces that could be seen from the current position. If the delta is smaller then 0.5 that means the bot cam most likely not see the face as the block is 1 block thick
-     // this could be false for blocks that have a smaller bounding box then 1x1x1
-     const dx = node.x - (this.pos.x + 0.5)
 diff --git a/node_modules/mineflayer-pathfinder/lib/goto.js b/node_modules/mineflayer-pathfinder/lib/goto.js
 index 44c5505..994129f 100644
 --- a/node_modules/mineflayer-pathfinder/lib/goto.js

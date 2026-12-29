@@ -62,3 +62,24 @@ export const SHIELD_BEARER = defineSlot({ name: 'shield_bearer', about: 'Whether
  * sneaking and falls short. Fair play answers (fairplay/holds.js). With no answer the guard works as it did.
  */
 export const EDGE_HOLDER = defineSlot({ name: 'edge_holder', about: 'Whether a module holds the bot at an edge, so Mindcraft-CE\'s edge guard stands aside' });
+
+/**
+ * Where something shot at the bot is by now: `(entity) => {x, y, z} | null`, null for one not followed.
+ *
+ * A server says where a ghast's fireball is about twice a second, and in between it flies on. Mindcraft-CE's tick
+ * reflexes work out where it is at every tick, from how a fireball flies, and answer. Fair play's reach guard asks, so
+ * a swing at one is judged by where the ball is and not by where it was half a second ago. With no answer a thing is
+ * where the server last put it.
+ */
+export const IN_FLIGHT = defineSlot({ name: 'in_flight', about: 'Where something shot at the bot is by now, between the server\'s words of it' });
+
+/**
+ * Whom a mob in view is after: `{ of, forBot }`. `of(entity)` answers `{name, position}`, a player in view other than
+ * the bot and where they were last seen, or null. `forBot(entity)` answers whether one that is angry has it in for the bot.
+ *
+ * The threat reflexes fight what has come for the bot. A bot that stands up for the people around it (`defend_friends`)
+ * answers from what it sees the mob do, and the fight takes such a mob on as well, a little farther off, by the rules it has
+ * for its own. An angry mob that keeps the peace with whoever leaves it alone counts against the bot only when it is
+ * the bot's. With no answer every mob is after the bot or after nobody.
+ */
+export const AFTER_WHOM = defineSlot({ name: 'after_whom', about: 'Whom a mob in view is after, the bot or someone else' });

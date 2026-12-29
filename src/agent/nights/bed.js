@@ -22,8 +22,10 @@ export function halvesOf(block) {
     const toOther = state.part === 'head' || Boolean(state.head_piece_bit) ? -1 : 1;
     return [{ x, y, z }, { x: x + d.x * toOther, y, z: z + d.z * toOther }];
 }
-/** The nearest bed the bot knows of, or null. */
-export const bedNear = (bot, within) => world.getNearestBlocksWhere(bot, isBed, within, 1)[0] ?? null;
+/** The beds the bot knows of, nearest first. Both halves of a bed are among them. */
+export const bedsNear = (bot, within, count = 64) => world.getNearestBlocksWhere(bot, isBed, within, count);
+/** The nearest of them, or null. */
+export const bedNear = (bot, within) => bedsNear(bot, within, 1)[0] ?? null;
 
 /** Where the bed can go: its foot beside the bot and its head beyond, both on whole ground, as `{ foot, head, d }`. */
 export function bedSpot(kind, here) {

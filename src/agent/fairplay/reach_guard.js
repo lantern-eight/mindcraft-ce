@@ -24,6 +24,7 @@
 import Vec3 from 'vec3';
 import { actionContext } from '../action_context.js';
 import { editionOf } from '../edition/index.js';
+import { hitDistance } from '../library/hit_reach.js';
 import {
     ACTIVATE_BLOCK, ACTIVATE_ENTITY, ATTACK, DIG, OPEN_BLOCK, OPEN_CHEST, OPEN_CONTAINER, OPEN_FURNACE, PLACE_BLOCK,
     PLACE_BLOCK_WITH_OPTIONS, USE_ON,
@@ -57,10 +58,12 @@ function distanceToBox(p, minX, minY, minZ, maxX, maxY, maxZ) {
  * @param {() => object|null} options.getPerception - the current perception service, or null before spawn
  * @param {() => object|null} [options.getRegistry] - the bot's game data, for the game's own reach. Without
  *   it, as in tests on hand-built worlds, the game is taken to be Java
+ * @param {(entity: object) => {x: number, y: number, z: number}|null} [options.whereNow] - where something in flight is
+ *   by now (the IN_FLIGHT slot), or null for the place the server last gave
  * @returns {{checkBlock: function, checkEntity: function, withinReach: function}} the checks throw when the
  *   action isn't allowed; withinReach says whether a mob is near enough to hit
  */
-export function createReachGuard({ policy, getPerception, getRegistry = () => null }) {
+export function createReachGuard({ policy, getPerception, getRegistry = () => null, whereNow = () => null }) {
     // "survival" in the policy means whatever a survival player of the game in play can reach. Asked each
     // time rather than once: the guard is made before the bot knows which game it has joined.
     const reachOf = kind => {
@@ -113,12 +116,9 @@ export function createReachGuard({ policy, getPerception, getRegistry = () => nu
         return new Vec3(x + 0.5 + side[0] * 0.5, y + 0.5 + side[1] * 0.5, z + 0.5 + side[2] * 0.5);
     }
 
-    // Eye to the nearest part of the mob's box, as the game measures a hit.
-    function distanceToEntity(perception, entity) {
-        const pos = entity.position;
-        const half = (entity.width ?? 0.6) / 2, height = entity.height ?? 1.8;
-        return distanceToBox(perception.eye(), pos.x - half, pos.y, pos.z - half, pos.x + half, pos.y + height, pos.z + half);
-    }
+    // Eye to the nearest part of the mob's box, as the game measures a hit. Something in flight is where it has got
+    // to by now, which a player sees and the server says only now and then.
+    const distanceToEntity = (perception, entity) => hitDistance(perception.eye(), entity, whereNow(entity) ?? undefined);
 
     /** True when the entity is within the bot's reach right now. Sight is not asked: only distance. */
     function withinReach(entity) {

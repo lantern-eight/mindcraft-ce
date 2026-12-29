@@ -4,6 +4,7 @@ import { strictFormat } from '../utils/text.js';
 import { BRAIN_DISCONNECTED, NO_OPENROUTER_RESPONSE } from './failure_replies.js';
 import { asBlocks, isRoutedClaude, markTextRequest } from './prompt_cache.js';
 import { isFreshTurn } from './prompt_layout.js';
+import { cutAtStopSequence, refusesStopSequence } from './gpt_utils.js';
 
 export class OpenRouter {
     static prefix = 'openrouter';
@@ -42,6 +43,11 @@ export class OpenRouter {
             stop: stop_seq,
             ...(this.params || {})
         };
+        const { stop } = pack;
+        const without_stop = refusesStopSequence(this.model_name);
+        if (without_stop) {
+            delete pack.stop;
+        }
 
         let res = null;
         try {
@@ -56,6 +62,9 @@ export class OpenRouter {
             }
             console.log('Received.');
             res = completion.choices[0].message.content;
+            if (without_stop) {
+                res = cutAtStopSequence(res, stop);
+            }
         } catch (err) {
             console.error('Error while awaiting response:', err);
             // As the other providers do, retry once with the oldest turn dropped when the

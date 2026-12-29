@@ -16,11 +16,11 @@ import { startTickPhase } from '../../src/utils/tick.js';
 const quiet = { log() {}, warn() {}, error() {} };
 /** Settings with every module off. */
 const ALL_OFF = { fair_play: 'off', world_memory: false, corridors: false, chest_sorting: false, stash_valuables: false, threat_reflexes: false, smelting: false,
-    good_neighbor: { protect_builds: false, protect_players: false, protect_animals: false, protect_chests: false, close_gates: false }, explore: false, find_players: false, farming: false, stuck_recovery: false, tool_care: false, trips: false, situation: false, brain_lookups: false, goal_keeping: false, owner_notes: false, agent_mode: false, bag_changes: false, failure_log: false, run_log: false, live_log: false, nights: false, safety_back: false, death_recovery: false };
+    good_neighbor: { protect_builds: false, protect_players: false, protect_animals: false, protect_chests: false, close_gates: false }, explore: false, find_players: false, farming: false, stuck_recovery: false, tool_care: false, trips: false, situation: false, brain_lookups: false, goal_keeping: false, owner_notes: false, agent_mode: false, bag_changes: false, failure_log: false, run_log: false, live_log: false, nights: false, safety_back: false, defend_friends: false, death_recovery: false };
 
 test('the modules are listed in the order they are set up in', () => {
     assert.deepEqual(MODULES.map(module => module.name), ['told_once', 'self_prompting', 'vision', 'tick_reflexes', 'world_memory', 'fair_play', 'routing',
-        'chest_sorting', 'stash_valuables', 'threat_reflexes', 'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'owner_notes', 'goal_keeping', 'brain_lookups', 'situation', 'find_players', 'bag_changes', 'failure_log', 'short_tool_list', 'usage_budget', 'death_recovery', 'nights', 'safety_back', 'character', 'addressing', 'people', 'diary', 'wishes', 'quick_actions', 'page_controls', 'render_bot_view', 'run_log', 'live_log', 'training']);
+        'chest_sorting', 'stash_valuables', 'threat_reflexes', 'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'owner_notes', 'goal_keeping', 'brain_lookups', 'situation', 'find_players', 'bag_changes', 'failure_log', 'short_tool_list', 'usage_budget', 'death_recovery', 'nights', 'safety_back', 'defend_friends', 'character', 'addressing', 'people', 'diary', 'wishes', 'quick_actions', 'page_controls', 'render_bot_view', 'run_log', 'live_log', 'training']);
     for (const module of MODULES) assert.ok(Object.isFrozen(module) && module.about, `${module.name} is a checked manifest that says what it does`);
 });
 
@@ -37,6 +37,8 @@ test('each of the fork\'s modules is off until its setting turns it on, and Mind
         assert.deepEqual(on({ ...ALL_OFF, [key]: true }), inOrder([...always, key]));
     assert.deepEqual(on({ ...ALL_OFF, fair_play: 'strict' }), inOrder([...always, 'fair_play']));
     assert.deepEqual(on({ ...ALL_OFF, agent_mode: 'helper' }), inOrder([...always, 'character']));
+    assert.deepEqual(on({ ...ALL_OFF, defend_friends: true }), always);
+    for (const agent_mode of ['companion', 'helper']) assert.deepEqual(on({ ...ALL_OFF, defend_friends: true, agent_mode }), inOrder([...always, 'defend_friends', 'character']));
     // Only a companion gets to know people, keeps a diary and has wishes.
     for (const key of ['people', 'diary', 'wishes']) {
         assert.deepEqual(on({ ...ALL_OFF, [key]: true, agent_mode: 'helper' }), inOrder([...always, 'character']));

@@ -487,6 +487,32 @@ test('hearing gives what and roughly where, never coordinates, and only within t
     assert.equal(perception.heard().length, 0, 'old sounds fade');
 });
 
+test('a ghast and a blaze that shoot are heard from farther than anything else', () => {
+    const { perception } = setup(() => {}, {});
+    const heard = () => perception.heard().map(h => h.subject);
+    perception.hearSound('entity.blaze.shoot', at(40, 1, 0));
+    perception.hearSound('entity.ghast.ambient', at(40, 1, 0));
+    assert.deepEqual(heard(), []);
+    perception.hearSound('entity.blaze.shoot', at(25, 1, 0));
+    perception.hearSound('entity.ghast.warn', at(40, 1, 0));
+    assert.deepEqual(heard().sort(), ['blaze (shooting)', 'ghast (shooting)']);
+});
+
+test('a mob just gone from view still counts as seen when it calls, and not when it shoots', () => {
+    const now = clock();
+    const { bot, perception } = setup(() => {}, { now, rules: sightRules({ fov_degrees: 90 }),
+        entities: [{ id: 5, name: 'skeleton', type: 'hostile', position: at(6, 1, 0), height: 2, width: 0.6 }] });
+    const seen = sound => { perception.hearSound(sound, at(6, 1, 0)); return perception.heard().find(h => h.subject === soundSubject(sound)).seen; };
+    bot.entity.yaw = -Math.PI / 2; // facing it
+    assert.equal(perception.entities().length, 1);
+    assert.equal(seen('entity.skeleton.shoot'), true);
+    now.advance(500);
+    bot.entity.yaw = Math.PI / 2; // and away
+    assert.ok(perception.entities()[0].lastSeenAt !== undefined);
+    assert.equal(seen('entity.skeleton.shoot'), false);
+    assert.equal(seen('entity.skeleton.ambient'), true);
+});
+
 test('a listener is told of each sound as it arrives, with direction and band only, never a position', () => {
     const now = clock();
     const { perception } = setup(() => {}, { now });

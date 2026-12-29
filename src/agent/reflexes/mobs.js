@@ -11,12 +11,17 @@
 // skills ask it (library/mob_rule.js), of a mob in view. Such a mob is never fought: the bot backs away from it
 // when it comes, as under a standing order to.
 //
+// Whom a mob is after, when it isn't the bot, is asked of the module that looks out for the people around (AFTER_WHOM,
+// the `defend_friends` setting). With none, no mob is after anyone else.
+//
 // Creepers are left out: the creeper reflex owns them.
 import Vec3 from 'vec3';
 import * as world from '../library/world.js';
 import { worldQueries } from '../library/world_queries.js';
 import * as mc from '../../utils/mcdata.js';
+import { ask } from '../framework/index.js';
 import { sparedBy } from '../library/mob_rule.js';
+import { AFTER_WHOM } from '../tick/points.js';
 import settings from '../settings.js';
 import { editionOf } from '../edition/index.js';
 import { bestWeapon } from './decide.js';
@@ -28,7 +33,8 @@ import { canShoot, archersInSight, flyersInSight } from '../library/skills.js';
 const LOOK_WITHIN = 24;
 
 // Neutral mobs, which isHostile leaves out: they let a player be until provoked, and then attack. One in
-// view that has turned on someone, arms raised as a player sees it, counts with the hostile mobs.
+// view that has turned on someone, arms raised as a player sees it, counts with the hostile mobs, unless others are about
+// and it has no eye for the bot: they gave it cause, and it lets everyone else be.
 const PROVOKABLE = new Set(['enderman', 'zombified_piglin']);
 const provoked = (bot, edition, entity) => PROVOKABLE.has(entity.name) && entity.lastSeenAt === undefined
     && edition.isAggressive(bot.registry, entity);
@@ -40,15 +46,17 @@ const provoked = (bot, edition, entity) => PROVOKABLE.has(entity.name) && entity
  * @param {object} [beat] - the beat of shots heard (shot_beat.js): an archer whose next shot is due counts as
  *     drawing, where the game shows no bow drawn
  * @returns {{id:number, name:string, position:object, distance:number, seenNow:boolean, aiming:boolean,
- *     drawing:boolean, aggressive:boolean, spared:boolean, height:number}[]} drawing: about to loose a shot
- *     (a bow drawn), the moment to raise a shield. spared: one the bot may not attack
+ *     drawing:boolean, aggressive:boolean, spared:boolean, after:{name:string, position:object}|null, height:number}[]} drawing: about to loose a
+ *     shot (a bow drawn), the moment to raise a shield. spared: one the bot may not attack. after: the player in view it
+ *     is after, when that isn't the bot
  */
 export function mobsAround(bot, dying = new Set(), beat = null) {
     const edition = editionOf(bot.registry);
     const here = bot.entity.position;
     const eye = { x: here.x, y: here.y + (bot.entity.eyeHeight ?? 1.62), z: here.z };
+    const after = ask(bot, AFTER_WHOM) ?? { of: () => null, forBot: () => true };
     return world.getNearbyEntities(bot, LOOK_WITHIN)
-        .filter(entity => (mc.isHostile(entity) || provoked(bot, edition, entity)) && entity.name !== 'creeper' && !dying.has(entity.id))
+        .filter(entity => (mc.isHostile(entity) || (provoked(bot, edition, entity) && after.forBot(entity))) && entity.name !== 'creeper' && !dying.has(entity.id))
         .map(entity => {
             const seenNow = entity.lastSeenAt === undefined;
             return {
@@ -60,6 +68,7 @@ export function mobsAround(bot, dying = new Set(), beat = null) {
                     || (shieldTuning.beat && Boolean(beat?.due(entity.id, edition.shotBeatMs(entity.name, bot.game?.difficulty))))),
                 aggressive: seenNow && edition.isAggressive(bot.registry, entity),
                 spared: seenNow && Boolean(sparedBy(bot, entity)),
+                after: seenNow ? after.of(entity) : null,
             };
         });
 }

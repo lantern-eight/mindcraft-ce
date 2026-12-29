@@ -43,6 +43,11 @@ let bot, friend, skills, initBot;
 const at = (dx, dy, dz) => new Vec3(dx, G + dy, dz);
 const xyz = position => `${position.x} ${position.y} ${position.z}`;
 const count = name => bot.inventory.items().filter(item => item.name === name).reduce((sum, item) => sum + item.count, 0);
+/** How many of an item a chest holds, as the server says. */
+const inChest = async (dx, dy, dz, name) => {
+    const { x, y, z } = at(dx, dy, dz);
+    return (await stage.contents(bot, x, y, z)).filter(item => item?.name === name).reduce((sum, item) => sum + item.count, 0);
+};
 const blockName = (dx, dy, dz) => bot.blockAt(at(dx, dy, dz))?.name;
 const setblock = (dx, dy, dz, block) => cmd(`setblock ${xyz(at(dx, dy, dz))} ${block}`);
 const said = () => bot.output.trim().split('\n').slice(-2).join(' / ');
@@ -217,6 +222,48 @@ const walk = [
         assert.ok(await withinTime(skills.takeFromChest(bot, 'cobblestone', 2), 30000, 'takeFromChest'), said());
         await delay(500);
         assert.equal(count('cobblestone'), 5, `the bot holds ${count('cobblestone')} after taking 2 back; ${said()}`);
+    } },
+    { name: 'putInChest, takeFromChest: three stacks at once', async run() {
+        await setblock(3, 0, -2, 'chest');
+        await give('cobblestone', 192);
+        assert.ok(await withinTime(skills.putInChest(bot, 'cobblestone'), 30000, 'putInChest'), said());
+        await delay(700);
+        assert.deepEqual([count('cobblestone'), await inChest(3, 0, -2, 'cobblestone')], [0, 192], said());
+        assert.ok(await withinTime(skills.takeFromChest(bot, 'cobblestone', 150), 30000, 'takeFromChest'), said());
+        await delay(700);
+        assert.deepEqual([count('cobblestone'), await inChest(3, 0, -2, 'cobblestone')], [150, 42], said());
+    } },
+    { name: 'putInChest: a chest that fills up takes what fits, and the rest is told', async run() {
+        await setblock(3, 0, -2, 'chest');
+        const spot = at(3, 0, -2);
+        for (let slot = 0; slot < 26; slot++) await stage.putInSlot(spot.x, spot.y, spot.z, slot, 'dirt', 64);
+        await stage.putInSlot(spot.x, spot.y, spot.z, 26, 'cobblestone', 20);
+        await give('cobblestone', 100);
+        assert.ok(await withinTime(skills.putInChest(bot, 'cobblestone', 100), 30000, 'putInChest'), said());
+        assert.match(bot.output, /Put 44 of 100 cobblestone in the chest: it is full now\. You still have 56\./);
+        await delay(700);
+        assert.deepEqual([count('cobblestone'), await inChest(3, 0, -2, 'cobblestone')], [56, 64], said());
+        assert.equal(await withinTime(skills.putInChest(bot, 'cobblestone', 10), 30000, 'putInChest'), false, 'nothing more goes in');
+        assert.match(bot.output, /Could not put any cobblestone in the chest: it is full\./);
+    } },
+    { name: 'takeFromChest: a full bag takes what its stack has room for', async run() {
+        await setblock(3, 0, -2, 'chest');
+        const spot = at(3, 0, -2);
+        for (const slot of [0, 1]) await stage.putInSlot(spot.x, spot.y, spot.z, slot, 'cobblestone', 64);
+        await give('dirt', 35 * 64); await give('cobblestone', 50);
+        assert.ok(await withinTime(skills.takeFromChest(bot, 'cobblestone'), 30000, 'takeFromChest'), said());
+        assert.match(bot.output, /Took 14 of 128 cobblestone from the chest: your inventory is full now\. 114 are left in it\./);
+        await delay(700);
+        assert.deepEqual([count('cobblestone'), await inChest(3, 0, -2, 'cobblestone')], [64, 114], said());
+    } },
+    { name: 'putInChest: a chest out of reach stays shut, and the result says so', async run() {
+        // On a pillar the bot can neither climb nor dig.
+        await cmd(`fill ${xyz(at(5, 0, 5))} ${xyz(at(5, 11, 5))} bedrock`);
+        await setblock(5, 12, 5, 'chest'); await give('iron_ingot', 2);
+        await waitFor(() => blockName(5, 12, 5) === 'chest', 5000, () => 'no chest there');
+        assert.equal(await withinTime(skills.putInChest(bot, 'iron_ingot'), 120000, 'putInChest'), false, said());
+        assert.match(bot.output, /Could not get to the chest at \(5, -?\d+, 5\)\./);
+        assert.equal(count('iron_ingot'), 2, said());
     } },
     { name: 'tool care: plain stone is dug with the stone pickaxe, and the iron one keeps for gold', async run() {
         const { installToolCare } = await import('../../src/agent/toolcare/install.js');

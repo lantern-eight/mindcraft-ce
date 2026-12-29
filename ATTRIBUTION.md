@@ -38,18 +38,26 @@ adapted here with its own test, and stays under the inherited code's MIT License
 
 | Fork | What was taken | License |
 |---|---|---|
-| [marlucool/mindcraft-ce](https://github.com/marlucool/mindcraft-ce) | `goToPlayer`, `goToNearestBlock` and `goToNearestEntity` returning whether the walk got there, in `src/agent/library/skills.js` (its branch `upstream/navigation-result-contract`, commits `d8ed517` and `3f861b2`). In `src/models/gpt.js`, matching those models after a provider prefix too (its commit `c8513f0`) | MIT |
+| [marlucool/mindcraft-ce](https://github.com/marlucool/mindcraft-ce) | `goToPlayer`, `goToNearestBlock` and `goToNearestEntity` returning whether the walk got there, in `src/agent/library/skills.js` (its branch `upstream/navigation-result-contract`, commits `d8ed517` and `3f861b2`). In `src/models/gpt.js`, matching those models after a provider prefix too (its commit `c8513f0`). That `putInChest` has to stop at a failed walk and close the chest after a failed deposit (`16afa47`), written anew here for all three chest skills. The MindServer refusing pages of other sites, and other sites' names for this computer while it has no token, in `src/mindcraft/security.js` (`f303d847`) | MIT |
+| [matthjs/mindcraft-ce](https://github.com/matthjs/mindcraft-ce) | Trying on, slower and slower up to every five minutes, to join a server that is away, in `src/process/agent_process.js` (its commit `110d63b4`), here only for a bot that was never let in, told by the code its process ends with | MIT |
+| [JackMuir1/mindcraft](https://github.com/JackMuir1/mindcraft) | The same refusal for the MindServer's pages and files, and for requests that name no page, in `src/mindcraft/mindserver.js` (its commit `928ef754`). Sending `reasoning.effort` as `reasoning_effort` on OpenAI's chat completions, in `src/models/_tool_request.js` (the same commit), here on every path and both ways round | MIT |
 | [phwoger/mindcraft-ce](https://github.com/phwoger/mindcraft-ce) | The declared result in the hunting loop of `src/agent/npc/item_goal.js` (its commit `f18b8f6`). In `src/agent/library/skills.js`, `craftRecipe`'s checks that its crafting table found a spot and was placed (`4724168`). Leaving worn armor out of `getInventoryCounts` in `src/agent/library/world.js` (`32a8e91`). The retry in `src/models/novita.js` calling its own method (`f18b8f6`). Listing an agent on the MindServer only after the server check, in `src/mindcraft/mindcraft.js` (`f18b8f6`). `attackNearest` refusing an empty mob type, in `src/agent/library/skills.js` (`6533ada`), and `attackEntity` naming a player it killed (`e16fc01`). The removal of a dead method and unused imports from `src/models/vllm.js` (`f18b8f6`) | MIT |
 | [fdsf53451001/mindcraft](https://github.com/fdsf53451001/mindcraft) | `goToBed` getting out of bed when it is stopped, in `src/agent/library/skills.js` (its commit `41d6fbd`). `followPlayer` waiting for a player out of view and saying why it can't follow, and a failed follow not being resumed (`cd3f51a`) | MIT |
-| [Kizuno18/mindcraft-upstream](https://github.com/Kizuno18/mindcraft-upstream) | In `src/agent/library/skills.js`, `smeltItem`'s checks that its furnace found a spot, was placed and was found again, with their test `tests/smelt_furnace_placement.test.js` (its commit `2aa4d74`, offered to Mindcraft-CE as its pull request 174). The stuck helper of the walks leaving an open door as it is, and `placeBlock` never hanging a torch under a ceiling and preferring a block that doesn't act when clicked to build off (`00c7300`). Finding a player by name in any case, in `src/agent/library/world.js` (`ee9af9b`). Refusing an OpenAI decision response with no `answers` list, in `src/agent/decisions.js`, with its test (its commit `d6ee1b3`, offered to Mindcraft-CE as its pull request #179). In `src/models/gpt.js`, matching the models that refuse a stop sequence by name instead of by any "5" in it (`9cc4a43`). In `src/models/ollama.js`, catching a thinking model's empty answer (`2e77243`); the answer is now asked for again instead of taken from the reasoning, as Mindcraft-CE merged it. In `src/agent/npc/controller.js`, running one step toward the goals at a time (`eb9f2fe`). In `src/utils/mcdata.js`, leaving endermen and zombified piglins out of `isHostile` (`fd9fe7d`). In `src/models/prompter.js` and `src/agent/agent.js`, keeping a reply to a player that a newer prompt would have superseded (`d8408f4`). The MindServer's watchdog on a hung agent, in `src/mindcraft/mindserver.js`, with its tests (`f9f688b`) | MIT |
+| [Kizuno18/mindcraft-upstream](https://github.com/Kizuno18/mindcraft-upstream) | In `src/agent/library/skills.js`, `smeltItem`'s checks that its furnace found a spot, was placed and was found again, with their test `tests/smelt_furnace_placement.test.js` (its commit `2aa4d74`, offered to Mindcraft-CE as its pull request 174). The stuck helper of the walks leaving an open door as it is, and `placeBlock` never hanging a torch under a ceiling and preferring a block that doesn't act when clicked to build off (`00c7300`). Finding a player by name in any case, in `src/agent/library/world.js` (`ee9af9b`). Refusing an OpenAI decision response with no `answers` list, in `src/agent/decisions.js`, with its test (its commit `d6ee1b3`, offered to Mindcraft-CE as its pull request #179). In `src/models/gpt.js`, matching the models that refuse a stop sequence by name instead of by any "5" in it (`9cc4a43`). In `src/models/ollama.js`, catching a thinking model's empty answer (`2e77243`); the answer is now asked for again instead of taken from the reasoning, as Mindcraft-CE merged it. In `src/agent/npc/controller.js`, running one step toward the goals at a time (`eb9f2fe`). In `src/utils/mcdata.js`, leaving endermen and zombified piglins out of `isHostile` (`fd9fe7d`). In `src/models/prompter.js` and `src/agent/agent.js`, keeping a reply to a player that a newer prompt would have superseded (`d8408f4`). The MindServer's watchdog on a hung agent, in `src/mindcraft/mindserver.js`, with its tests (`f9f688b`). In `src/agent/tick_reflexes/reflexes.js`, swinging at a fireball only within a player's reach of the box a player aims at, a block bigger than the ball all round (`0c99620`); here one measure (`src/agent/library/hit_reach.js`) serves the reflex and fair play's reach guard, each by where the ball has flown to | MIT |
 | [magic-sword/mindcraft](https://github.com/magic-sword/mindcraft) | Waiting for `craftRecipe`'s armor to go on, in `src/agent/library/skills.js` (its commit `c4f8e07`) | MIT |
 | [russellpwirtz/mindcraft](https://github.com/russellpwirtz/mindcraft) | `goToBed` passing over a bed someone is in, in `src/agent/library/skills.js` (its commit `fbf9574`), here looked for by the bed's head | MIT |
 | [aeromechanic000/mindcraft-ce-aeromechanic-fork](https://github.com/aeromechanic000/mindcraft-ce-aeromechanic-fork) | Sneaking while `placeBlock` clicks the block it builds off, in `src/agent/library/skills.js` (its branch `avoild_place_block_off_interactable_items`, Mindcraft-CE pull request 13), here only for blocks that act when clicked, and putting the sneak back as it was | MIT |
 | [r77tchan/mindcraft](https://github.com/r77tchan/mindcraft) | Claude 4.6 and later on the text path of `src/models/claude.js` (its commits `b7aa235` and `c10134d`): closing a request that ends on an assistant turn with a user turn, room in `max_tokens` for thinking, saying so when a request is declined, and one more try after an empty reply. | MIT |
-| [Raven-July/mindcraft-ce-building](https://github.com/Raven-July/mindcraft-ce-building) | In `src/agent/connection_handler.js`, showing an Error's name and message and a reason's text in its own case, with the tests in `tests/disconnection_reason.test.js` (its commit `8d4e2c3`), and guarding `look` and `_placeBlockWithOptions` against a stopped action, in `src/agent/action_context.js` (`4c6490b`), both part of Mindcraft-CE's pull request #178 | MIT |
+| [Raven-July/mindcraft-ce-building](https://github.com/Raven-July/mindcraft-ce-building) | In `src/agent/connection_handler.js`, showing an Error's name and message and a reason's text in its own case, with the tests in `tests/disconnection_reason.test.js` (its commit `8d4e2c3`), and guarding `look` and `_placeBlockWithOptions` against a stopped action, in `src/agent/action_context.js` (`4c6490b`), both part of Mindcraft-CE's pull request #178. In `src/agent/agents/system.js`, emptying the queue of notes when a job ends (its branch `fix/conversation-queue-routing`, commit `b5bd98a`), here with what was not read handed back to the Brain. From the same commit, a message that comes in during a conversation's work being read by that work between two calls, and answered once, in `src/agent/agents/task.js` and `system.js`; written anew | MIT |
 | [soupscode/mindcraft](https://github.com/soupscode/mindcraft) | In `src/agent/connection_handler.js`, reading a kick reason's text through its NBT wrapping and its translation and extra pieces (its commit `633e988`), and knowing a throttled login (`edf4244`) | MIT |
 | [hashtagakiaki/mindcraft](https://github.com/hashtagakiaki/mindcraft) | In `src/agent/modes.js`, holding back how often what the modes say reaches chat (its commit `0eada93`), and starting no mode while the bot is dead, with the damage that killed it forgotten at its death (`85866c3`) | MIT |
 | [lianghua1/mindcraft-ce](https://github.com/lianghua1/mindcraft-ce) | Guarding the goodbye chat in `cleanKill`, in `src/agent/agent.js` (its commit `24b8a19`, offered to Mindcraft-CE as its pull request #172) | MIT |
+| [akarkin1/mindcraft-fk](https://github.com/akarkin1/mindcraft-fk) | What the chest skills in `src/agent/library/skills.js` had to do better, from its plan for release 0.1.4.17: that `putInChest` moved one stack at most and called that done, and that a full chest left the count untold (`docs/releases/0.1.4.17/PLAN.md`, commit `9c15041`). Written anew here | MIT |
+| [jasonpsimon/mindcraft-mcgavin](https://github.com/jasonpsimon/mindcraft-mcgavin), [matthjs/mindcraft-ce](https://github.com/matthjs/mindcraft-ce) | That `craftRecipe`, in `src/agent/library/skills.js`, should say what is short for the recipe the bot is nearest to (`skills/crafting.js`, commit `6c9990a3`), and not name the first wood of the list (`src/agent/library/skills.js`, commit `42157677`). Written anew here as `closestRecipe` in `src/utils/mcdata.js` | MIT |
+| [nengoxx/mindcraft](https://github.com/nengoxx/mindcraft) | On text commands, a command that is only named giving way to the call after it, and to a stop, in `src/agent/commands/index.js` (its commit `1c33193`, `matchCommand`), here by this fork's own rules for a bare call and written anew. That an answer ends after three replies in a row whose command can't be read, in `src/agent/agent.js` (`MAX_FAILED_REPLIES`, same commit), written anew round this repo's stall guard | MIT |
+| [guanlisheng/mindcraft](https://github.com/guanlisheng/mindcraft) | Sending a profile's `params` with vLLM's requests, in `src/models/vllm.js` (its commit `8a3e4c9c`), here with tools too, and in `src/models/hyperbolic.js` | MIT |
+| [RamenLove1/mindcraft](https://github.com/RamenLove1/mindcraft) | That GPT-6 refuses a stop sequence, and cutting the reply here in its place, in `src/models/gpt.js` (its commit `907c5e8e`), here for OpenRouter too | MIT |
+| `GS-Rionnag/mindcraft-plus` (no longer public) | The idea of taking e-mail addresses out of the answers of `src/models/claude_code.js` (its commit `49684b3a`), here written anew and leaving one that somebody in the conversation gave | MIT |
 
 ## Code Ported From Other Forks
 
@@ -93,6 +101,12 @@ mineflayer-pathfinder by [Pix3lPirat3](https://github.com/Pix3lPirat3), and the 
 in prismarine-registry by [mc-zuri](https://github.com/mc-zuri). Each is offered to its library as a pull
 request or a design proposal, under that library's MIT license.
 [Dependencies Pinned to a Branch](docs/core-hooks.md#dependencies-pinned-to-a-branch) names every one.
+
+Two fixes to walking come in with the pathfinder's fork, merged as their authors offered them to the library:
+seeing a block from right beside it on whichever side it is
+([mineflayer-pathfinder #441](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/441), by
+[Kizuno18](https://github.com/Kizuno18)), and not clicking a door that is open already
+([#395](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/395), by [NikonP](https://github.com/NikonP)).
 
 The `.patch` files in `patches/` are inherited from Mindcraft-CE. They are small changes to some of these libraries,
 applied at install time, and fall under the license of the library each one patches. `patches/apply.js`, which
@@ -139,9 +153,16 @@ No code was copied for these. They are credited because the work builds on them.
   [`simondoccumentmanager2-glitch/mindcraft`](https://github.com/simondoccumentmanager2-glitch/mindcraft)
   ("Yosi"), which lists it among its movement rules. Idea only, no code: the price on a step onto farmland in
   `src/agent/legs/fair_legs.js` is this fork's own.
+- **No sprinting at 6 food or less** (`src/agent/fairplay/hungry_legs.js`) and **building a route's bridges out of junk rock**
+  such as netherrack (`src/agent/library/route_search.js`) come from the same fork's movement rules too
+  (`movement_rules.js`, commit `7caba86f`). Ideas only, no code.
 - **Sparing good tools on a walk's digs** (a plain tool before an enchanted one, never a tool's last uses) comes
   from the same fork's movement rules (`movement_rules.js`). Idea only, no code: the choice in
   `src/agent/toolcare/` is this fork's own.
+- **That a tunnel dug west or north steps back before each block at head height** was measured by
+  [`hashtagakiaki/mindcraft`](https://github.com/hashtagakiaki/mindcraft) (its commit `9304c5c`), and **that a walk's click can
+  shut what someone has just opened** was found by the CornBotVL fork above (`b9eb3468`, for trapdoors). No code of either: the
+  fixes are the pathfinder's own pull requests (see "Libraries"), and `src/agent/neighbor/gates.js` is this fork's.
 - **Looking at every piece mineflayer sends a chat message in, and taking out what a server kicks for** (control
   characters and `§`) come from the same fork's `src/agent/chat_safety.js`. Idea only, no code:
   `src/agent/fairplay/chat_guard.js` is this fork's own.
@@ -223,6 +244,15 @@ No code was copied for these. They are credited because the work builds on them.
   of them** comes from `smeltItemInParallel` in the [`mateusands/mindcraft`](https://github.com/mateusands/mindcraft)
   fork (`library/skills.js`); the idea only, no code. Used by `src/agent/smelting/shares.js` and `smelt.js`.
 
+- **Sleeping in the bot's own bed before a nearer one of somebody else's, and in one in a village last** comes from the
+  home pack in the [`akarkin1/mindcraft-fk`](https://github.com/akarkin1/mindcraft-fk) fork
+  (`packs/home/sleep_logic.js`, `sleep.js`, commit `ec89058`). The idea only, no code. Used by
+  `src/agent/nights/own_bed.js`.
+- **Not going on with the rest of a reply once a step of it failed** comes from the `GS-Rionnag/mindcraft-plus` fork
+  (`src/body/steps.js`); the idea only, no code. Used by `src/agent/agents/task.js`, for what follows a walk that did not get there.
+- **Handing what players say to the work under way** was also worked out in the
+  [`matthjs/mindcraft-ce`](https://github.com/matthjs/mindcraft-ce) fork (`src/agent/agents/system.js`); the idea only, no code.
+  Used by `src/agent/agents/hearing.js`.
 - **Backing off from a creeper by sprinting, how far, and hitting a following creeper once and stepping
   back** come from the creeper procedure in the [`akarkin1/mindcraft-fk`](https://github.com/akarkin1/mindcraft-fk)
   fork (`packs/home/creeper_logic.js`). Used by the creeper reflex in `src/agent/reflexes/`.
@@ -297,6 +327,12 @@ No code was copied for these. They are credited because the work builds on them.
   comes from the grant in the [`nengoxx/mindcraft`](https://github.com/nengoxx/mindcraft) fork's protection
   rule and the `allow_dig_once` of the [`luv2crawl/mindcraft-rip`](https://github.com/luv2crawl/mindcraft-rip)
   fork. Both are MIT; no code was copied. Used by `src/agent/neighbor/grants.js`.
+- **Striking from the air to spare whoever stands in the arc of a sword's blow** comes from the swing safety in the
+  [`talonwr/mindcraft`](https://github.com/talonwr/mindcraft) fork (`swing-safety/index.js`, its commit `20a468d`, MIT). No code
+  was copied. Used by `src/agent/neighbor/sweep.js` and `src/agent/neighbor/enforce.js`.
+- **Going for a mob that attacks a player nearby, told by the player's hurt or by a mob charging them** comes from the combat of
+  the [`talonwr/mindcraft`](https://github.com/talonwr/mindcraft) fork (`friendUnderAttack` in `src/agent/combat.js`, its commit
+  `4a2b283`, MIT). No code was copied. Used by `src/agent/defend_friends/` and `src/agent/reflexes/mob_decide.js`.
 - **A tree that stays a tree while it is felled, and a refused dig that tells the model why and what to do
   instead** come from the protection in the [`LarsHamb/mindcraft-ce`](https://github.com/LarsHamb/mindcraft-ce)
   fork (`src/agent/library/natural_tree.js`, `protection.js`). Used by `src/agent/neighbor/trees.js` and
@@ -402,8 +438,10 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/short_tools/` (all files)
 - `src/agent/budget/` (all files)
 - `src/agent/nights/` (all files)
+- `src/agent/library/bed_choice.js`
 - `src/agent/locator/` (all files)
 - `src/agent/safety_back/` (all files)
+- `src/agent/defend_friends/` (all files)
 - `src/agent/death_recovery/` (all files)
 - `src/agent/character/` (all files)
 - `src/agent/addressing/` (all files)
@@ -419,23 +457,23 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/self_prompting/` (all files but `commands.js`, Mindcraft-CE's `!goal` and `!endGoal` moved there from `src/agent/commands/actions.js`, which is MIT)
 - `src/agent/tick_reflexes/` (all files but `reflexes.js`, Mindcraft-CE's file of that name moved there from `src/agent/`, which is MIT), `src/utils/bot_watches.js`
 - `src/agent/corridor/` (all files)
-- `src/agent/framework/` (all files), `src/agent/modules.js`, `src/agent/points.js`, `src/agent/agents/deaths.js`, `src/agent/agents/failed_jobs.js`, `src/agent/agents/points.js`, `src/agent/topography/points.js`, `src/agent/topography/chunk_source.js`, `src/agent/body/` (all files), `src/agent/action/` (all files), `src/agent/turn/` (all files), `src/agent/tick/` (all files), `src/agent/commands/points.js`, `src/models/points.js`, `src/models/model_call.js`, `src/utils/facts.js`
+- `src/agent/framework/` (all files), `src/agent/modules.js`, `src/agent/points.js`, `src/agent/agents/deaths.js`, `src/agent/agents/failed_jobs.js`, `src/agent/agents/hearing.js`, `src/agent/agents/points.js`, `src/agent/topography/points.js`, `src/agent/topography/chunk_source.js`, `src/agent/body/` (all files), `src/agent/action/` (all files), `src/agent/turn/` (all files), `src/agent/tick/` (all files), `src/agent/commands/points.js`, `src/models/points.js`, `src/models/model_call.js`, `src/models/openai_responses.js`, `src/utils/facts.js`
 - `src/agent/farming/` (all files but `visit_order.js`, which is MIT: see "Code Ported From Other Forks")
-- `src/agent/library/points.js`, `src/agent/library/where.js`, `src/agent/library/had.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
+- `src/agent/library/hit_reach.js`, `src/agent/library/points.js`, `src/agent/library/where.js`, `src/agent/library/had.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
   `src/agent/library/look_first.js`, `src/agent/library/path_verdicts.js`,
   `src/agent/library/route_search.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/left_alone.js`, `src/agent/library/mob_rule.js`, `src/agent/library/wiki.js`, `src/agent/library/furnace_recipes.js`, `src/agent/library/item_uses.js`, `src/agent/library/chest_rule.js`,
   `src/agent/library/drop_look.js`, `src/agent/library/follow_way.js`, `src/agent/library/lately.js`,
   `src/agent/library/place_clear.js`, `src/agent/library/place_in_hand.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`, `src/agent/library/use_on_spot.js`, `src/agent/library/fill_order.js`,
   `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/bot_talk.js`, `src/agent/live_settings.js`, `src/agent/live_secrets.js`, `src/models/renew_prompter.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/bad_reply.js`, `src/models/too_long.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`, `src/models/deepinfra.js`, `src/models/thinking.js`,
   `src/agent/library/brittle_ice.js`, `src/agent/library/icicles.js`, `src/agent/library/icicle_falls.js`, `src/agent/library/natural_blocks.js`, `src/agent/library/no_ground.js`, `src/mindcraft/edition_settings.js`,
-  `src/mindcraft/server_version.js`, `src/mindcraft/settings_change.js`, `src/mindcraft/public/panels.js`, `src/mindcraft/public/panels_map.js`, `src/mindcraft/public/panels_route.js`, `src/mindcraft/public/panels_setup.js`, `src/mindcraft/public/panels.css`, `src/mindcraft/public/bot_page.js`, `src/mindcraft/public/bot_page.css`, `src/mindcraft/public/settings_sections.js`, `src/mindcraft/public/settings_sections.css`
-- `.github/release_notes.js`, `.github/workflows/release.yml`, `tests/release_notes.test.js`, `tests/tracked_paths.test.js`, `tests/vllm_key.test.js`, `tests/gym_report.test.js`, `tests/icicle_falls.test.js`, `tests/route_search.test.js`
+  `src/mindcraft/server_version.js`, `src/process/exit_codes.js`, `src/mindcraft/settings_change.js`, `src/mindcraft/public/panels.js`, `src/mindcraft/public/panels_map.js`, `src/mindcraft/public/panels_route.js`, `src/mindcraft/public/panels_setup.js`, `src/mindcraft/public/panels.css`, `src/mindcraft/public/bot_page.js`, `src/mindcraft/public/bot_page.css`, `src/mindcraft/public/settings_sections.js`, `src/mindcraft/public/settings_sections.css`
+- `.github/release_notes.js`, `.github/workflows/release.yml`, `tests/release_notes.test.js`, `tests/tracked_paths.test.js`, `tests/vllm_key.test.js`, `tests/provider_params.test.js`, `tests/openai_reasoning.test.js`, `tests/openai_responses.test.js`, `tests/gym_report.test.js`, `tests/icicle_falls.test.js`, `tests/route_search.test.js`
 - `patches/apply.js`
 - `tests/fairplay/*.test.js`, `tests/perception/*.test.js`, `tests/legs/*.test.js`, `tests/memory/*.test.js`, `tests/scope/*.test.js`, `tests/framework/*.test.js`, `tests/body/*.test.js`, `tests/action/*.test.js`, `tests/turn/*.test.js`, `tests/bag_changes/*.test.js`, `tests/failure_log/*.test.js`, `tests/run_log/*.test.js`, `tests/page/*.test.js`, `tests/live_log/*.test.js`, `tests/training/*.test.js`, `tests/storage/*.test.js` (but `tests/storage/storage_keep_plan.test.js`, which is MIT), `tests/reflexes/*.test.js`, `tests/neighbor/*.test.js`, `tests/explore/*.test.js`, `tests/farming/*.test.js`, `tests/recovery/*.test.js`, `tests/toolcare/*.test.js`, `tests/trips/*.test.js`, `tests/short_tools/*.test.js`, `tests/budget/*.test.js`, `tests/corridor/*.test.js`, `tests/self_prompting/*.test.js`, `tests/smelting/*.test.js`, `tests/edition/edition.test.js`, `tests/edition/edition_metadata_lint.test.js`, `tests/edition/edition_food_lint.test.js`,
   `tests/world_queries.test.js`, `tests/world_free_space.test.js`, `tests/world_unknown_block.test.js`, `tests/model_points.test.js`, `tests/agent_facts.test.js`,
   `tests/skills_missing_player.test.js`, `tests/skills_chest_kinds.test.js`, `tests/skin_command.test.js`, `tests/command_blacklist.test.js`,
   `tests/command_register.test.js`, `tests/live_jar_cache.test.js`, `tests/live_test_worlds.test.js`, `tests/live_seeded_land_lock.test.js`, `tests/bag_room.test.js`, `tests/collect_left_alone.test.js`, `tests/goto_path_search.test.js`, `tests/clear_path_search.test.js`,
-  `tests/pathfinder_diagonal_corners.test.js`, `tests/pathfinder_reserved_blocks.test.js`, `tests/pathfinder_hatch_climb.test.js`, `tests/pathfinder_reflex_hold.test.js`, `tests/game_data_shears.test.js`,
+  `tests/pathfinder_diagonal_corners.test.js`, `tests/pathfinder_reserved_blocks.test.js`, `tests/pathfinder_look_from_beside.test.js`, `tests/pathfinder_junk_blocks.test.js`, `tests/pathfinder_gate_opened_on_the_way.test.js`, `tests/pathfinder_hatch_climb.test.js`, `tests/pathfinder_reflex_hold.test.js`, `tests/game_data_shears.test.js`,
   `tests/pickup_items_from_beside.test.js`, `tests/action_error_privacy.test.js`,
   `tests/action_error_message.test.js`, `tests/action_stop_race.test.js`, `tests/action_deadline.test.js`, `tests/loop_guard.test.js`, `tests/position_throttle.test.js`,
   `tests/door_types.test.js`, `tests/door_walk.test.js`, `tests/door_search.test.js`, `tests/hunting_babies.test.js`, `tests/idle_staring_babies.test.js`, `tests/baby_villagers.test.js`,
@@ -454,7 +492,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/round_check.test.js`, `tests/first_texts.test.js`, `tests/temp_dir_lint.test.js`, `tests/temp_dir_signal.test.js`, `tests/place_in_hand.test.js`, `tests/world_free_space_raw.test.js`, `tests/release_baseline.test.js`, `tests/world_block_names.test.js`, `tests/craft_equip_armor.test.js`,
   `tests/craft_recipe_choice.test.js`, `tests/door_stuck_helper.test.js`, `tests/bed_stop.test.js`,
   `tests/world_free_space_body.test.js`, `tests/place_block_step_back.test.js`,
-  `tests/bed_occupied.test.js`, `tests/goto_walk_result.test.js`,
+  `tests/bed_occupied.test.js`, `tests/goto_walk_result.test.js`, `tests/bed_choice.test.js`, `tests/chest_counts.test.js`, `tests/craft_closest_recipe.test.js`,
   `tests/follow_player_missing.test.js`, `tests/player_name_case.test.js`,
   `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`, `tests/modes_per_agent.test.js`,
   `tests/agent_watchdog.test.js`, `tests/attribution.test.js`, `tests/brittle_ice.test.js`, `tests/collect_liquid.test.js`,
@@ -466,13 +504,15 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/restrict_to_inventory_setting.test.js`, `tests/run_command_replies.test.js`, `tests/server_refused.test.js`,
   `tests/sessions_set_aside_kept.test.js`, `tests/settings_defaults.test.js`, `tests/skill_docs_internal_helpers.test.js`, `tests/slow_core.test.js`,
   `tests/smelt_furnace_in_use.test.js`, `tests/smelt_furnace_placement.test.js`, `tests/step_repeat.test.js`, `tests/tick_reflexes_keys_away.test.js`,
-  `tests/speech.test.js`, `tests/true_results.test.js`, `tests/thrown_away.test.js`, `tests/bot_talk.test.js`,
+  `tests/speech.test.js`, `tests/true_results.test.js`, `tests/thrown_away.test.js`, `tests/bot_talk.test.js`, `tests/command_in_words.test.js`,
+  `tests/failed_commands.test.js`, `tests/after_a_failed_walk.test.js`, `tests/heard_at_work.test.js`, `tests/heard_while_gathering.test.js`,
+  `tests/speech.test.js`, `tests/mindserver_origin.test.js`, `tests/server_away.test.js`, `tests/server_looked_for_again.test.js`,
   `tests/window_late_close.test.js`, `tests/window_open_wait.test.js`, `tests/defend_self_chase.test.js`, `tests/fleet_absent_machines.test.js`, `tests/item_uses.test.js`,
   `tests/search_wiki.test.js`, `tests/code_agent_retry.test.js`, `tests/model_prompt_points.test.js`,
   `tests/brain_wakes.test.js`, `tests/usage_unfinished_requests.test.js`, `tests/vision_failed_reply.test.js`,
   `tests/a_failed_request.test.js`, `tests/too_long.test.js`, `tests/usage_of_every_request.test.js`,
   `tests/openrouter_claude_cache.test.js`, `tests/other_models.test.js`, `tests/bad_reply.test.js`, `tests/own_death.test.js`,
-  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/browser_view/*.test.js`, `tests/nights/` (all files), `tests/locator/` (all files), `tests/stash/` (all files), `tests/safety_back/` (all files), `tests/told_once/` (all files), `tests/death_recovery/` (all files), `tests/player_out_of_view.test.js`, `tests/quick_actions/` (all files), `tests/wishes/` (all files), `tests/days.test.js`, `tests/prompt_aside.test.js`, `tests/diary/` (all files), `tests/people/` (all files), `tests/addressing/` (all files), `tests/character/` (all files), `tests/situation/` (all files), `tests/brain_lookups/` (all files), `tests/goal_keeping/` (all files), `tests/owner_notes/` (all files), `tests/walk_limits_lint.test.js`,
+  `tests/torch_in_caves.test.js`, `tests/villager_listing.test.js`, `tests/vision/vision_module.test.js`, `tests/agents/` (all files), `tests/browser_view/*.test.js`, `tests/nights/` (all files), `tests/locator/` (all files), `tests/stash/` (all files), `tests/safety_back/` (all files), `tests/defend_friends/` (all files), `tests/told_once/` (all files), `tests/death_recovery/` (all files), `tests/player_out_of_view.test.js`, `tests/quick_actions/` (all files), `tests/wishes/` (all files), `tests/days.test.js`, `tests/prompt_aside.test.js`, `tests/diary/` (all files), `tests/people/` (all files), `tests/addressing/` (all files), `tests/character/` (all files), `tests/situation/` (all files), `tests/brain_lookups/` (all files), `tests/goal_keeping/` (all files), `tests/owner_notes/` (all files), `tests/walk_limits_lint.test.js`,
 - `tests/live/live_settings_scenarios.js`, `tests/helpers/fixture_world.js`, `tests/helpers/temp_dir.js`, `tests/helpers/first_texts.js`, `tests/helpers/fake_chest_bot.js`, `tests/helpers/local_imports.js`, `tests/helpers/server_jar_cache.js`,
   `tests/helpers/walker_bot.js`, `tests/helpers/whole_module_agent.js`, `tests/helpers/game_version.js`, `tests/helpers/game_data.js`, `tests/helpers/bedrock_libraries.js`,
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,
@@ -491,7 +531,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/live/wiring_trace.js`,
   `tests/live/bedrock-server/` (all files), `tests/live/perception_bench_results/` (all files), `tests/live/round_check.js`,
   `tests/live/route_results/` (all files), `tests/live/gym.js`, `tests/live/gym/` (all files),
-  `tests/live/night_scenarios.js`,
+  `tests/live/night_scenarios.js`, `tests/live/server_away_scenarios.js`,
   `tests/live/page_scenarios.js`,
   `tests/live/companion_scenarios.js`, `tests/live/long_play.js`, `tests/live/run_log_scenarios.js`, `tests/live/play_world_scenarios.js`, `tests/live/order_scenarios.js`, `tests/live/conversation_scenarios.js`, `tests/live/edge_scenarios.js`, `tests/live/pit_scenarios.js`, `tests/live/ravine_scenarios.js`
 - `docs/fair-play.md`, `docs/perception.md`, `docs/route-planning.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/finding-players.md`, `docs/storing-valuables.md`, `docs/farming.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,

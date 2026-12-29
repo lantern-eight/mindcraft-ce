@@ -30,6 +30,7 @@
 //      it could not be made.
 //  14. What the model is told of an item: what it is good for, by the recipes of the server in play, and a plan
 //      that says what to smelt.
+//  15. A chest with birch in the bag, planks too few and then logs: what is missing is birch, and the plan uses it.
 import assert from 'node:assert/strict';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
@@ -338,6 +339,16 @@ try {
         await startWith({ stick: 2, raw_iron: 2 });
         const plan = answer('!getCraftingPlan', 'iron_pickaxe', 1);
         assert.match(plan, /- 3 iron_ingot: smelt raw_iron, iron_ore or deepslate_iron_ore, one for each \(you have 2 raw_iron\)/, plan);
+    }));
+
+    await step('15: what is missing, and the plan, go by the wood in the bag', () => roundsOf(async () => {
+        await startWith({ birch_planks: 6 });
+        assert.equal(await craft('chest', 1), false);
+        assert.match(bot.output, /It requires: birch_planks: 8\. You are missing: 2 birch_planks\./, said());
+        await startWith({ birch_log: 2 });
+        const plan = await getCommand('!getCraftingPlan', agent).perform(agent, 'chest', 1);
+        assert.match(plan, /You have all items required/, plan);
+        assert.match(plan, /Craft 2 birch_log -> 8 birch_planks\nCraft 8 birch_planks -> 1 chest/, plan);
     }));
 
     stage.sentNoCommand(bot);

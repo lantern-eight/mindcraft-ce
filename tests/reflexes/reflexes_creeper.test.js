@@ -122,6 +122,22 @@ test('taken off the agent, the reflexes stop pricing the places the bot met dang
     bot.stopWalking();
 });
 
+test('an explosion heard close by is backed off from, but not that of a ball a ghast was heard to shoot', () => {
+    const { agent, bot } = makeAgent();
+    const stances = [];
+    bot.on('threat_reflex', event => { if (event.event === 'decided') stances.push(event.key); });
+    const sound = (subject, distance) => agent.hear({ subject, direction: 'west', distance, seen: false, text: '' });
+    sound('ghast (shooting)', 'near');
+    sound('explosion', 'very close');
+    assert.deepEqual(stances, []);
+    bot.stopWalking();
+    const other = makeAgent();
+    other.bot.on('threat_reflex', event => { if (event.event === 'decided') stances.push(event.key); });
+    other.agent.hear({ subject: 'explosion', direction: 'west', distance: 'very close', seen: false, text: '' });
+    assert.deepEqual(stances, ['explosion']);
+    other.bot.stopWalking();
+});
+
 test('a lit creeper 2 blocks away: the hold goes up first, then the bot sprints straight away, past 7 blocks', async () => {
     const { agent, bot, installed } = makeAgent();
     bot.entities[7] = creeper(-1.5, true);

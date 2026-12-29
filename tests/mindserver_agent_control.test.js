@@ -24,6 +24,7 @@ const settingsFor = (name, more = {}) => ({
 
 const calls = [];
 const processes = new Map();
+let startAnswer;
 const control = {
     createAgent(settings) {
         calls.push(['createAgent', settings.profile.name]);
@@ -34,7 +35,7 @@ const control = {
         calls.push(['destroyAgentAndWait', name]);
         return Promise.resolve();
     },
-    startAgent(name) { calls.push(['startAgent', name]); },
+    startAgent(name) { calls.push(['startAgent', name]); return Promise.resolve(startAnswer); },
     stopAgent(name) { calls.push(['stopAgent', name]); },
     setRestartMessage(name, message) { calls.push(['setRestartMessage', name, message]); },
     getAgentProcess(name) { return processes.get(name); },
@@ -84,4 +85,29 @@ test('settings that start a stopped agent go through agent_control', async () =>
     await sleep(10);
     assert.deepEqual(calls, [['setRestartMessage', 'ctl_a', 'Start here.'], ['startAgent', 'ctl_a']]);
     assert.equal(process.initial_options.init_message, 'Start here.');
+});
+
+test('an agent that comes and goes while its server is away is not told of in the log', async t => {
+    const said = [];
+    t.mock.method(console, 'log', text => said.push(text));
+    const { port } = server.address();
+    for (const waiting of [false, true]) {
+        processes.set('ctl_a', { waiting });
+        const agent = connect(`http://127.0.0.1:${port}`, { transports: ['websocket'], reconnection: false, forceNew: true, auth: { agentToken: 'control-token-ctl_a' } });
+        await once(agent, 'connect');
+        await new Promise(resolve => agent.emit('get-settings', 'ctl_a', resolve));
+        agent.emit('connect-agent-process', 'ctl_a');
+        await new Promise(resolve => agent.emit('get-settings', 'ctl_a', resolve));
+        agent.close();
+        await sleep(50);
+        assert.deepEqual(said.splice(0).filter(text => /onnected/.test(text)), waiting ? [] : ['Client connected', 'Agent ctl_a disconnected']);
+    }
+});
+
+test('a restart of an agent whose process is gone starts it, and says so when it could not', async () => {
+    calls.length = 0;
+    assert.deepEqual(await ask('restart-agent', 'ctl_a'), { success: true });
+    startAnswer = { success: false, error: 'No such version.' };
+    assert.deepEqual(await ask('restart-agent', 'ctl_a'), startAnswer);
+    assert.deepEqual(calls, [['startAgent', 'ctl_a'], ['startAgent', 'ctl_a']]);
 });

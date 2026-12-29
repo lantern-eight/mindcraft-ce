@@ -39,6 +39,7 @@ import { createCodeRunner } from './code_runner.js';
 import { createReachGuard, guardReach } from './reach_guard.js';
 import { tiltWalkingLook } from './walking_gaze.js';
 import { paceLooks } from './turn_speed.js';
+import { walkWhenHungry } from './hungry_legs.js';
 import { aimDigs } from './dig_aim.js';
 import { KEY_WALK, MODE_LOAD, MODE_SWITCH } from '../body/points.js';
 import { ACTION, CODE_RUNNER } from '../action/points.js';
@@ -46,7 +47,7 @@ import { RESULT } from '../turn/points.js';
 import { lookAroundCommand, lookBeforeSearching, watchLooks } from '../perception/look_around.js';
 import { lookForMissingDrop } from './missing_drop.js';
 import { createIdleLook } from './idle_look.js';
-import { MODES } from '../tick/points.js';
+import { IN_FLIGHT, MODES } from '../tick/points.js';
 import { ATTACK_REACH, DIG_DOWN_STAIRS, DROP_LOOK, FACE_BEFORE_HIT, SEARCH_LOOK } from '../library/points.js';
 import { withSearchHint } from './commands.js';
 import { asAction } from '../action/as_action.js';
@@ -244,7 +245,8 @@ function setup(ctx) {
     // A dig the pathfinder asks for aims at the nearest part of the block, as a player does, not its middle.
     aimDigs(ctx);
     // The bot clicks, digs, places against and hits only what a player standing in its place could.
-    handle.reach = createReachGuard({ policy, getPerception: () => handle.perception, getRegistry: () => bot.registry });
+    handle.reach = createReachGuard({ policy, getPerception: () => handle.perception, getRegistry: () => bot.registry,
+        whereNow: entity => ctx.ask(IN_FLIGHT)?.(entity) ?? null });
     guardReach(ctx, handle.reach);
     // Through a player's screen the bot looks a little down as it walks, at the ground it is about to step on,
     // instead of level over it.
@@ -252,6 +254,8 @@ function setup(ctx) {
     // Every turn of the head at the policy's speed, a step each game tick, so no look is a free look round. And
     // a move that walks as it turns can ask for the keys that take it the way it means to go.
     ctx.provide(KEY_WALK, paceLooks(ctx, { getSpeed: () => policy.turn_speed }).walkToward);
+    // A bot too hungry to sprint walks until it has eaten, and its routes count on no sprint.
+    if (!policy.sprint_when_hungry) walkWhenHungry(ctx);
 
     // The rules of sight in force, for whoever looks on the bot's behalf: world memory records under them.
     ctx.provide(SIGHT_RULES, policy);

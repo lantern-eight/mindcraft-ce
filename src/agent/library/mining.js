@@ -102,7 +102,7 @@ export async function digInView(bot, block) {
     }
 }
 
-export async function collectBlocks(bot, type, requested, {find, pickup, liquid, afterBreak, exclude = [], now = Date.now, whyNone = null} = {}) {
+export async function collectBlocks(bot, type, requested, {find, pickup, liquid, afterBreak, exclude = [], now = Date.now, whyNone = null, pause = null} = {}) {
     if (!Number.isSafeInteger(requested) || requested < 1) return toolResult('failed', 'Block count must be a positive integer.', 'bad_args');
     const before = counts(bot);
     const types = blockTypes(type);
@@ -113,7 +113,7 @@ export async function collectBlocks(bot, type, requested, {find, pickup, liquid,
         const current=info.position&&bot.blockAt(info.position);
         if (now()-info.at>30000 || (current&&(current.stateId??current.type)!==info.state)) failed.delete(key);
     }
-    let broken = 0, attempts = 0, blocker = '';
+    let broken = 0, attempts = 0, blocker = '', paused = null;
     const confirmed = new Set();
     const attemptedPositions = new Set();
     const perTarget = new Map();
@@ -135,6 +135,8 @@ export async function collectBlocks(bot, type, requested, {find, pickup, liquid,
     await lookBeforeSearch(bot, find(block => types.has(block.name)).find(block => block.position)?.position);
     while (broken < requested && attempts++ < Math.max(6, requested * 4)) {
         if (interrupt()) break;
+        // Fork hook (docs/core-hooks.md, 240): with something to show for it, and on its feet, it may be asked to end here.
+        if (broken && bot.entity?.onGround !== false && !bot.entity?.isInWater && (paused = pause?.() ?? null)) { blocker = ''; break; }
         assertActionOwner(bot);
         const bases = [...types].some(name => STALKS.has(name)) ? plantBases(find(block => types.has(block.name))) : new Set();
         const blocks = find(block => types.has(block.name) && !isUnripeCrop(block) && (!block.position || (!excluded.has(block.position.toString()) &&
@@ -251,6 +253,7 @@ export async function collectBlocks(bot, type, requested, {find, pickup, liquid,
         blocker ||= 'Blocks broke, but their drops were not acquired.';
     const cancelled = interrupt();
     const status = cancelled ? 'cancelled' : broken >= requested && !blocker ? 'ok' : broken ? 'partial' : 'blocked';
-    const text = `Broke ${broken}/${requested} ${type}; acquired ${acquired}.${blocker ? ` Blocker: ${blocker}` : ''}${takeRoomNotes(bot)}`; // fork hook 31
-    return toolResult(status, text, cancelled ? 'interrupted' : status === 'ok' ? null : 'incomplete', {broken, requested, gains, blocker});
+    const text = `Broke ${broken}/${requested} ${type}; acquired ${acquired}.${blocker ? ` Blocker: ${blocker}` : ''}`
+        + `${paused ? ` Stopped there because ${paused.text}; ${requested - broken} are left.` : ''}${takeRoomNotes(bot)}`; // fork hooks 240 and 31
+    return toolResult(status, text, cancelled ? 'interrupted' : status === 'ok' ? null : paused?.code ?? 'incomplete', {broken, requested, gains, blocker});
 }

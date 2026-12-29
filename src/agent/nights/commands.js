@@ -18,7 +18,7 @@ export const nightCommands = night => [
     {
         command: {
             name: '!goToBed',
-            description: 'Go to the nearest bed and sleep until morning. Within two minutes of dusk you wait by it for the night. With none near, puts down the bed you carry. Afterwards you take your own bed along, unless you carry one.',
+            description: 'Go to your own bed, or else the nearest, and sleep until morning. Within two minutes of dusk you wait by it for the night. With none near, puts down the bed you carry. Afterwards you take your own bed along, unless you carry one.',
             perform: asAction('goToBed', agent => night.sleep(agent.bot)),
         },
         options: { action: true, replace: true },

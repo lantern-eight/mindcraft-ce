@@ -33,6 +33,29 @@ are checked before execution. Outcomes distinguish success, partial progress,
 failure, blockers and cancellation; readable results remain in bot history.
 Text, summary, code, vision and embedding interfaces retain their contracts.
 
+**Several calls in one reply** are carried out in order, and the next goes on when one fails: they are mostly tries of their own,
+such as one block after another. The exception is a walk to a place (`goToPlayer`, `goToCoordinates` and the like) that did
+not get there. What the same reply was to do there is answered "NOT executed", since it would be done somewhere else. Questions,
+other walks and actions at coordinates of their own still go on, and so does the rest once a later walk gets there.
+
+**Spoken to while it works,** an agent without a Brain hears it in the work under way, at its next step (`src/agent/agents/hearing.js`):
+
+- The model reads what was said as a turn of its own, with its tools at hand. It answers in words and goes on with its next call
+  in the same reply, or makes the calls for what it is asked now. A reply of words alone does not end the work: the model
+  is asked once whether to go on.
+- When a person speaks, the actions still to come in the reply under way are answered "NOT executed", so that it reads them
+  first. The action being carried out is finished, and only a plain `stop` cuts it short.
+- `!collectBlocks`, and `!attack` with a number, end early for a person: between two blocks or two kills, with one done at the least,
+  and never while the bot is in water or in the air. The result says how many are done and how many are left, and
+  is neither a failure nor a stall. Code the model wrote itself gets all the blocks it asked for.
+- An endless follow, or a stay for good, goes on while the model answers.
+- The words go to whoever spoke, once. What comes in too late for the work to read is answered right after it, once for all the
+  people who spoke. A stop ends the work and drops what was said during it.
+- Another bot's words are read at the next step too, and no action waits for them. Which of them come this far is
+  settled before ([Bots talking to each other](#bots-talking-to-each-other)).
+
+A Brain hears players beside the work in any case, and an agent on text commands answers each message as it comes.
+
 Native mode uses `profiles/defaults/tools/*.xml`. With legacy commands,
 `prompt_format: "xml"` selects `profiles/defaults/commands/*.xml`; `"auto"`
 retains JSON prompts. The old `use_xml_prompts` flag still works. Explicit
@@ -85,6 +108,9 @@ Brain requires native tools. It manages goals and calls `directTask`,
 handoff or reply. Task executes tools and returns with `taskDone`/`taskBlocked`.
 Directives carry IDs, objectives, briefings, constraints, source players, tool
 grants and model IDs. `requestTools` only expands grants within normal permissions.
+
+A note (`injectNote`) is for the job it was given to. When that ends before reading it, the Brain gets the note back with the
+job's result, and the next job never sees it.
 
 Similar corrections become context for healthy work. Explicit replacement
 cancels the old action/request before starting another. Plain `stop` (optionally

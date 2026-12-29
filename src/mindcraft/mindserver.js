@@ -6,7 +6,10 @@ import { fileURLToPath } from 'url';
 import * as mindcraft from './mindcraft.js';
 import { readFileSync, existsSync, copyFileSync, renameSync, rmSync } from 'fs';
 import {
+    CONTROL_COOKIE,
+    isAllowedRequest,
     isAuthorizedControlRequest,
+    parseCookies,
     resolveControlToken,
     resolveMindServerBindHost,
 } from './security.js';
@@ -34,7 +37,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const CONTROL_ROOM = 'mindcraft:control';
 const AGENT_ROOM = 'mindcraft:agents';
-const CONTROL_COOKIE = 'mindcraft_control';
 
 let io;
 let server;
@@ -494,23 +496,6 @@ class AgentConnection {
     }
 }
 
-function parseCookies(header) {
-    const cookies = {};
-    for (const part of String(header || '').split(';')) {
-        const index = part.indexOf('=');
-        if (index === -1) continue;
-        const key = part.slice(0, index).trim();
-        const value = part.slice(index + 1).trim();
-        if (!key) continue;
-        try {
-            cookies[key] = decodeURIComponent(value);
-        } catch {
-            cookies[key] = value;
-        }
-    }
-    return cookies;
-}
-
 function providedControlToken(socket) {
     return socket.handshake.auth?.controlToken
         ?? parseCookies(socket.handshake.headers?.cookie)[CONTROL_COOKIE]
@@ -532,6 +517,11 @@ export function setAgentServer(agentName, settings, server) {
     if (getAgentSettings(agentName) !== settings) return;
     agent_connections[agentName].server = server;
     agentsStatusUpdate();
+}
+
+/** Where an agent's server was when it was last looked for (setAgentServer), or null. */
+export function getAgentServer(agentName) {
+    return getAgentSettings(agentName) && agent_connections[agentName].server;
 }
 
 /** Whether an agent's settings name a server nobody has looked for yet, as after a change that waits for a restart. */
@@ -625,7 +615,27 @@ export function createMindServer(host_public = false, port = 8080, options = {})
     const host = resolveMindServerBindHost(host_public);
     const app = express();
     server = http.createServer(app);
-    io = new Server(server);
+    // Only its own page is answered (isAllowedRequest), sockets and files alike: without a token, everyone who gets in
+    // may give orders.
+    const refused = new Set();
+    const mayAsk = (req) => {
+        if (isAllowedRequest(req.headers, { loopbackOnly: !controlToken })) return true;
+        const { host: asked, origin } = req.headers;
+        const from = `${origin === undefined ? '' : `from the page ${JSON.stringify(String(origin).slice(0, 200))} `}for ${JSON.stringify(String(asked).slice(0, 200))}`;
+        // told once for each, up to a number of them, since a page can make up as many as it likes
+        if (!refused.has(from) && refused.size < 20) {
+            refused.add(from);
+            console.warn(`MindServer refused a request ${from}, which is not its own page. If you opened it yourself, see "Addresses it answers to" in docs/running.md.`);
+        }
+        return false;
+    };
+    app.use((req, res, next) => {
+        // No page of another site may show this one in a frame, where a click meant for that site could land on it.
+        res.set({ 'Content-Security-Policy': "frame-ancestors 'self'", 'X-Frame-Options': 'SAMEORIGIN' });
+        if (mayAsk(req)) next();
+        else res.status(403).send('MindServer does not answer to this address. On the computer it runs on, open it as localhost.');
+    });
+    io = new Server(server, { allowRequest: (req, callback) => callback('Not a page of MindServer.', mayAsk(req)) });
     sessions.setDirs({ bots: options.bots_dir, sessions: options.sessions_dir });
     agent_control = options.agent_control ?? mindcraft;
     restore_session = options.restoreSession ?? sessions.restoreSession;
@@ -835,7 +845,9 @@ export function createMindServer(host_public = false, port = 8080, options = {})
 
     io.on('connection', (socket) => {
         let curAgentName = null;
-        console.log('Client connected');
+        // a try to join a server that is away comes and goes without a word: that it waits was said once
+        const waits = name => !!agent_control.getAgentProcess(name)?.waiting;
+        if (!Object.keys(agent_connections).some(name => waits(name) && isAgentSocketAuthorized(socket, name))) console.log('Client connected');
 
         const controlAuthorized = () => {
             const hasAgentCredential = typeof socket.handshake.auth?.agentToken === 'string';
@@ -1051,6 +1063,7 @@ export function createMindServer(host_public = false, port = 8080, options = {})
                 agent_connections[agentName].socket = socket;
                 agent_connections[agentName].in_game = true;
                 agent_connections[agentName].stopped = false;
+                agent_control.getAgentProcess(agentName)?.joined?.();
                 clearAgentWatchdog(agentName);
                 curAgentName = agentName;
                 socket.join(AGENT_ROOM);
@@ -1063,7 +1076,7 @@ export function createMindServer(host_public = false, port = 8080, options = {})
 
         socket.on('disconnect', () => {
             if (agent_connections[curAgentName]?.socket === socket) {
-                console.log(`Agent ${curAgentName} disconnected`);
+                if (!waits(curAgentName)) console.log(`Agent ${curAgentName} disconnected`);
                 agent_connections[curAgentName].in_game = false;
                 agent_connections[curAgentName].socket = null;
                 agentsStatusUpdate();
@@ -1193,12 +1206,19 @@ export function createMindServer(host_public = false, port = 8080, options = {})
                 return;
             }
             console.log(`Restarting agent: ${agentName}`);
+            // one whose process isn't there, or waits for its server, is started
+            if (!agent.socket) {
+                agent.stopped = false;
+                const started = await agent_control.startAgent(agentName);
+                callback?.(started?.success === false ? started : { success: true });
+                return;
+            }
             // settings that waited for this may name another server
             if (agent.restart_for.length) {
                 try { await agent_control.findAgentServer?.(agentName); }
                 catch (error) { return rejectError(callback, `${agentName} was not restarted: ${error.message}`); }
             }
-            // an agent that is not connected has no socket: asking for it took the whole MindServer down
+            // it can have gone while its server was looked for
             agent.socket?.emit('restart-agent');
             callback?.({ success: true });
         });
@@ -1550,7 +1570,8 @@ export function createMindServer(host_public = false, port = 8080, options = {})
     return server;
 }
 
-function agentsStatusUpdate(socket) {
+/** Tells every open page and every agent how the agents stand, or one socket alone. */
+export function agentsStatusUpdate(socket) {
     if (!io) return;
     const agents = [];
     for (const agentName in agent_connections) {
@@ -1562,6 +1583,8 @@ function agentsStatusUpdate(socket) {
             viewer_available: conn.viewer_available,
             viewer_error: conn.viewer_error,
             socket_connected: !!conn.socket,
+            // its server is away, and it is tried again now and then
+            waiting: !conn.in_game && !!agent_control.getAgentProcess(agentName)?.waiting,
             view_on: conn.view_on,
             // what the page draws a card with, so it keeps no copy of the agent's settings that can go stale
             host: conn.playing.host,

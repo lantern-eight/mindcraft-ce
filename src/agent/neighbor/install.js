@@ -33,10 +33,11 @@ import { compileArea, createProtector } from './protect.js';
 import { createGrants, takeGrants } from './grants.js';
 import { installAreas } from './areas.js';
 import { scopeOf } from '../scope/scope.js';
-import { guardAttacks, guardBot, guardChests, guardGates, guardHazards, guardShots, refusalError, shutBehind } from './enforce.js';
+import { guardAttacks, guardBot, guardChests, guardGates, guardHazards, guardShots, guardSweeps, refusalError, shutBehind } from './enforce.js';
 import { createGateCloser } from './gates.js';
 import { createHazardRule } from './hazards.js';
 import { createMobRule } from './mobs.js';
+import { onGroundSoon, sweepsOver } from './sweep.js';
 import { createPenJudge } from './pens.js';
 import { createHuntLeave, takeHuntLeave } from './hunt_leave.js';
 import { chestRefusal } from '../library/chest_rule.js';
@@ -51,6 +52,7 @@ import { actionContext } from '../action_context.js';
 import { askerOf } from '../turn/asker.js';
 import { isAlive } from '../library/alive.js';
 
+const SWEEP_LOOK = 6;   // how far round the bot someone beside a mob it hits is looked for: past what a blow reaches
 const SIGHT_RANGE = 32; // how far a cell is checked for being in view right now; farther ones come from memory
 
 export const goodNeighbor = defineModule({
@@ -227,9 +229,18 @@ function setupMobRule(ctx, rules, { blockAt, javaName, edition }) {
         nameTagOf,
         onLead: entity => Boolean(leads?.held(entity)),
         penned: entity => pens.penned(entity),
+        isCalm: entity => mc.isNeutral(entity) && !mc.isHostile(entity),
         leave,
     });
     guardAttacks(ctx, rule);
+    // A sword's blow reaches past its target: who stands beside it is spared by how the blow is struck.
+    guardSweeps(ctx, { sweeps: target => sweepsOver({
+        me: bot.entity, target, sweep: bot.registry ? edition().sweepOf(bot.heldItem?.name) : null,
+        others: () => world.getNearbyEntities(bot, SWEEP_LOOK), spare: rule.bystander,
+    }), grounded: () => onGroundSoon(bot.entity, (x, y, z) => {
+        const block = blockAt(x, y, z);
+        return !block || block.boundingBox === 'block'; // what it hasn't seen may be ground
+    }) });
     // An arrow is a hit too, on whatever it meets first on its way: as far as the bot knows, a cell it hasn't
     // seen is open.
     guardShots(ctx, rule, {

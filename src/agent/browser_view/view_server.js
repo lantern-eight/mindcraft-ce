@@ -14,6 +14,7 @@ import { createGzip } from 'node:zlib';
 import express from 'express';
 import { Server } from 'socket.io';
 import { WorldView } from 'prismarine-viewer/viewer/lib/worldView.js';
+import { mayView } from '../../mindcraft/security.js';
 import { LIBRARY_FILES } from './assets.js';
 import { drawnWorldOf } from './drawn_world.js';
 import { mobModelOf } from './mob_models.js';
@@ -25,13 +26,20 @@ const VIEW_DISTANCE = 6; // chunks, each way
  * @param {object} bot - in the world already
  * @param {object} options
  * @param {number} options.port - 0 for any that is free
+ * @param {string} [options.host] - the address to listen at
+ * @param {string|null} [options.viewKey] - who may look (mayView): without one, only a page opened on this computer
  * @param {{page: string, worker: string}} options.code - from buildPageCode
  * @param {{root: string, name: string}} options.assets - from assetsFor
  * @returns {Promise<EventEmitter & {port: number, close: () => Promise<void>}>} once it listens. It tells 'left' when
  *   a page has gone
  */
-export async function startViewServer(bot, { port, code, assets }) {
+export async function startViewServer(bot, { port, host = '127.0.0.1', viewKey = null, code, assets }) {
     const app = express();
+    app.use((request, response, next) => {
+        if (mayView(request.headers, viewKey)) next();
+        else response.status(403).send(viewKey ? "Open the MindServer page with its control token in this browser first. The bot's view then opens too."
+            : 'The view does not answer to this address. On the computer the bot runs on, open it as localhost.');
+    });
     app.get('/', (_request, response) => response.sendFile(PAGE));
     for (const name of ['page', 'worker']) app.get(`/${name}.js`, (_request, response) => response.type('js').send(code[name]));
     const models = `blocksStates/${assets.name}.json`;
@@ -44,9 +52,9 @@ export async function startViewServer(bot, { port, code, assets }) {
     app.use(express.static(LIBRARY_FILES, { index: false }));
 
     const http = createServer(app);
-    http.listen(port);
+    http.listen(port, host);
     await once(http, 'listening'); // throws when the port is taken
-    const pages = new Server(http);
+    const pages = new Server(http, { allowRequest: (request, answer) => answer(null, mayView(request.headers, viewKey)) });
     const drawn = forgiving(drawnWorldOf(bot));
     const view = Object.assign(new EventEmitter(), {
         port: http.address().port,
