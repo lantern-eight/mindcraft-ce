@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // The bot's end of the shared project list: a part it has is a goal of its own, what its Brain reads and can do, and how
 // little it is asked for it.
+import '../../src/agent/bedrock/edition.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { projectCrew, call, settled } from '../helpers/project_crew.js';
@@ -181,7 +182,7 @@ test('parts without an amount are asked about once, all together, and what is se
     const parts = () => lists.views()[0].projects.at(-1)?.parts.map(({ item, count }) => (item ? `${count} ${item}` : null));
     const vague = [{ what: 'make a floor of oak planks' }, { what: 'get a stack of cobblestone' }, { what: 'gather wool', item: 'wool', count: 9 }, { what: 'build the roof' }];
     await assert.rejects(crew.Ada.use('shareProject', { name: 'A tower', parts: vague }), ({ message }) => {
-        assert.match(message, /"make a floor of oak planks" has no item and no count; "get a stack of cobblestone" has no item.*"gather wool" names "wool".*\(there are white_wool\)/);
+        assert.match(message, /"make a floor of oak planks" has no item and no count; "get a stack of cobblestone" has no item.*"gather wool" names "wool".*\(there is white_wool\)/);
         assert.doesNotMatch(message, /roof/);
         return true;
     });
@@ -219,4 +220,21 @@ test('a part of nobody\'s own is dropped only when a person asks, and what makes
     await assert.rejects(crew.Ben.use('projectPart', { part: 2, do: 'stuck' }), /Nobody has #2/);
     await crew.Ada.use('shareProject', { name: 'Beds for everyone', add: true, parts: [{ what: 'dye them red' }] });
     assert.match(crew.Ben.told(), /dye them red/);
+});
+
+test('on Bedrock an old name is asked about, and sent again it makes a part to tick off, not one stuck at none', async t => {
+    const registry = { version: { type: 'bedrock' }, itemsByName: { wool: {}, white_wool: {}, planks: {}, oak_planks: {}, bed: {} } };
+    const { crew, lists, pass } = projectCrew(t, { Ada: {}, Ben: {} });
+    for (const name of ['Ada', 'Ben']) crew[name].bot.registry = registry;
+    const parts = [{ what: 'gather wool', item: 'wool', count: 9, who: 'Ada' }, { what: 'make planks', item: 'planks', count: 9 }, { what: 'craft beds', item: 'bed', count: 3 }];
+    await assert.rejects(crew.Ada.use('shareProject', { name: 'Beds', parts }), /names "wool", which is no item of this game \(there is white_wool\); "make planks" names "planks".*\(there is oak_planks\)\. Send/);
+    await crew.Ada.use('shareProject', { name: 'Beds', parts });
+    assert.deepEqual(lists.views()[0].projects[0].parts.map(({ item, count }) => [item, count]), [[null, null], [null, null], ['bed', 3]]);
+    assert.equal(crew.Ada.goals.active()[0].target, null);
+    crew.Ben.bot.bag = { bed: 3 };
+    await crew.Ben.use('projectPart', { part: 3, do: 'take' });
+    await pass(15); lists.sweep(); await settled();
+    assert.equal(lists.views()[0].projects[0].parts[2].state, 'done');
+    await crew.Ada.use('projectPart', { part: 1, do: 'done' });
+    assert.equal(lists.views()[0].projects[0].parts[0].state, 'done');
 });

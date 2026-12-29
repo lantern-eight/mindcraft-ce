@@ -3,9 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import minecraftData from 'minecraft-data';
+import { javaEdition } from '../../src/agent/edition/java.js';
+import { bedrockEdition } from '../../src/agent/bedrock/edition.js';
 import { readAmount } from '../../src/agent/projects/amounts.js';
 
-const JAVA = minecraftData('1.21.11').itemsByName, BEDROCK = minecraftData('bedrock_1.26.51').itemsByName;
+const JAVA = javaEdition.itemNames(minecraftData('1.21.11')), BEDROCK = bedrockEdition.itemNames(minecraftData('bedrock_1.26.70'));
 const lacks = (part, items = JAVA) => readAmount(part, items).lacks;
 
 test('a part that gets or makes something is asked about, and never filled in', () => {
@@ -28,8 +30,17 @@ test('an item goes with a count, whatever the part says', () => {
 
 test('an item\'s name is the game\'s own, tidied and never swapped for another', () => {
     assert.deepEqual(readAmount({ what: 'chop wood', item: 'minecraft:Oak Log', count: 5, place: 'the hill' }, JAVA), { part: { what: 'chop wood', item: 'oak_log', count: 5, place: 'the hill' }, lacks: null });
-    assert.match(lacks({ what: 'craft beds', item: 'white_bed', count: 3 }, BEDROCK), /names "white_bed", which is no item of this game \(there are .*\bbed\b/);
+    assert.match(lacks({ what: 'craft beds', item: 'white_bed', count: 3 }, BEDROCK), /names "white_bed", which is no item of this game \(there is .*\bbed\b/);
     assert.equal(lacks({ what: 'craft beds', item: 'white_bed', count: 3 }), null);
     assert.match(lacks({ what: 'get some', item: 'thingummy', count: 3 }), /no item of this game$/);
     assert.equal(readAmount({ what: 'x', item: 'anything', count: 2 }, undefined).lacks, null);
+});
+
+test('an old name Bedrock still lists is asked about, with the names of today', () => {
+    for (const [old, today] of [['wool', /_wool\b/], ['log', /_log\b/], ['log2', /_log\b/], ['planks', /_planks\b/], ['stonebrick', /\bstone_bricks\b/], ['boat', /_boat\b/], ['carrots', /\bcarrot\b/], ['minecraft:Wool', /_wool\b/]]) {
+        const why = lacks({ what: 'gather some', item: old, count: 9 }, BEDROCK);
+        assert.match(why, /is no item of this game \(there is /, old);
+        assert.match(why.split('there is')[1], today, old);
+    }
+    for (const item of ['white_wool', 'oak_log', 'bed', 'banner', 'wooden_door', 'frame', 'carrot']) assert.equal(lacks({ what: 'gather some', item, count: 9 }, BEDROCK), null, item);
 });

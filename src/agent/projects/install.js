@@ -12,6 +12,7 @@ import { toolResultText } from '../tool_result.js';
 import { isPerson, originOf } from '../turn/origin.js';
 import { OWN_CHESTS } from '../storage/points.js';
 import { worldOf } from '../scope/scope.js';
+import { editionOf } from '../edition/index.js';
 import { everythingHad } from '../library/had.js';
 import { isHelper } from '../character/mode.js';
 import { calledIn } from '../addressing/names.js';
@@ -238,7 +239,7 @@ function setup(ctx) {
         if (worldOf(scope) === world) return;
         const remembers = world !== null || agent.remembers === true;
         world = worldOf(scope);
-        quietly('projects-join', { world, remembers, likes, helper: isHelper(config, profile) });
+        quietly('projects-join', { world, remembers, likes, helper: isHelper(config, profile), items: editionOf(bot.registry).itemNames(bot.registry) });
     });
     ctx.own(() => { if (world) socket.emit('projects-leave', { forget: true }); }); // switched off while the bot plays
     return { get view() { return view; }, act, settle };

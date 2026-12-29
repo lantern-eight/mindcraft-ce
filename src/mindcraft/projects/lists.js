@@ -8,6 +8,7 @@ import { readJsonFile, scopeDir, writeFileAtomic } from '../../agent/scope/files
 
 const SWEEP_MS = 5000, SAVE_MS = 1000, ACK_MS = 3000;
 const SAME_LINE_MS = 5000; // every bot near a person tells of the same line
+const MOST_ITEMS = 10_000;
 const PAGE = 'The owner';  // whom the bots read a change made on the page as made by
 
 const text = (value, length = 300) => (typeof value === 'string' ? value.slice(0, length) : '');
@@ -22,6 +23,7 @@ const record = value => (value && typeof value === 'object' && !Array.isArray(va
 export function createProjectLists({ socketOf, onChange = () => {}, dir = () => null, now = Date.now, sweepMs = SWEEP_MS, saveMs = SAVE_MS, ackMs = ACK_MS }) {
     const boards = new Map();  // world -> { board, shown, saved, saving, read }
     const homes = new Map();   // bot -> world
+    const played = new Map();  // world -> the names of the items there, as its bots know them
     const lines = [];          // what people said lately: { from, text, at }
     let sweeping = null;
     let from_session = false;  // a session was loaded: its lists are all there is, whatever is on disk
@@ -43,6 +45,7 @@ export function createProjectLists({ socketOf, onChange = () => {}, dir = () => 
     const open = (world, saved = null) => {
         clearTimeout(boards.get(world)?.saving);
         const board = createBoard({ now, saved });
+        board.playedWith(played.get(world) ?? []);
         // `shown` and `saved`: how it read when it was last handed out, and last written; `read`: what is on disk was looked at
         boards.set(world, { board, shown: null, saved: JSON.stringify(board), saving: null, read: saved !== null });
         return boards.get(world).board;
@@ -138,7 +141,7 @@ export function createProjectLists({ socketOf, onChange = () => {}, dir = () => 
          * @returns {object} the list
          */
         join(name, given) {
-            const { world, remembers = false, likes = [], helper = false } = record(given);
+            const { world, remembers = false, likes = [], helper = false, items = [] } = record(given);
             if (!text(world)) throw new Error('A project list belongs to a world');
             const before = homes.get(name);
             if (before && before !== world) { boards.get(before)?.board.present(name, { inGame: false }); homes.delete(name); }
@@ -150,6 +153,8 @@ export function createProjectLists({ socketOf, onChange = () => {}, dir = () => 
             if (remembers) boards.get(world).read = true;
             homes.set(name, world);
             boards.get(world).board.present(name, { likes: Array.isArray(likes) ? likes.filter(like => typeof like === 'string').slice(0, 20) : [], helper: helper === true });
+            if (Array.isArray(items)) played.set(world, items.filter(item => typeof item === 'string' && item.length <= 80).slice(0, MOST_ITEMS));
+            boards.get(world).board.playedWith(played.get(world) ?? []);
             sweeping ??= setInterval(sweep, sweepMs);
             sweeping.unref?.();
             boards.get(world).shown = null;

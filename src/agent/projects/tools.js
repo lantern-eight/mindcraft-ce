@@ -3,6 +3,7 @@
 // (src/mindcraft/projects/): what it refuses comes back with why, for the Brain to go on from.
 import { isPerson, originOf } from '../turn/origin.js';
 import { isMine, openProjects, partLine } from './lines.js';
+import { editionOf } from '../edition/index.js';
 import { amountQuestion, readAmount, uncounted } from './amounts.js';
 
 const ONE_QUESTION_MS = 2 * 60_000; // a project sent again within this of a question about it is taken as it comes
@@ -19,10 +20,10 @@ export function projectTools({ act, view, askedBy }) {
     let questionAt = -Infinity;    // when the Brain was last asked for amounts,
     const questioned = new Set();  // and the parts it was asked about
     /** The parts as the list takes them. One the Brain is to be asked about goes along with what it `lacks`: whether it is new is the list's to say. */
-    function readParts(parts, items) {
+    function readParts(parts, names) {
         const asked = Date.now() - questionAt < ONE_QUESTION_MS;
         return parts.map(given => {
-            const { part: { what, item, count, place, who }, lacks } = readAmount(given, items);
+            const { part: { what, item, count, place, who }, lacks } = readAmount(given, names);
             const part = { what, ...(item ? { item } : {}), ...(count ? { count } : {}), ...(place ? { place } : {}), ...(who ? { who } : {}) };
             if (!lacks) return part;
             return asked || questioned.has(what) ? uncounted(part) : { ...part, lacks };
@@ -46,7 +47,7 @@ export function projectTools({ act, view, askedBy }) {
         required: ['name', 'parts'],
         async perform(agent, { name, why, parts, add = false }, { source } = {}) {
             if (parts.some(part => !part || typeof part.what !== 'string')) throw new Error('Each part needs "what", in words');
-            const { asker, request } = askedBy(source), given = readParts(parts, agent.bot?.registry?.itemsByName);
+            const { asker, request } = askedBy(source), given = readParts(parts, editionOf(agent.bot?.registry).itemNames(agent.bot?.registry));
             const answer = add ? await act({ op: 'extend', project: name, parts: given }) : await act({ op: 'add', project: { name, why, asker, request, parts: given } });
             if (answer.lacking) {
                 questionAt = Date.now();

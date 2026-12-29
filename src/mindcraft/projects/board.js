@@ -16,6 +16,7 @@
 import { randomUUID } from 'node:crypto';
 import { alike, sharedWords } from '../../utils/telling_words.js';
 import { likedBy } from '../../utils/likes.js';
+import { notAnItem, tidyItemName } from '../../utils/item_names.js';
 import { countParts } from './counting.js';
 
 const MINUTE = 60_000;
@@ -45,6 +46,7 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
     let projects = [], changes = [], nextPart = 1, nextProject = 1, nextChange = 1;
     const members = new Map(); // bot -> { inGame, awayAt, free, helper, likes, diedAt, bag, chests }
     const lastCount = new Map(); // item -> what was in each bag and chest when it was last counted
+    let itemNames = [];        // of the game that is played; none known, any name will do
     let offers = [];           // { part (key), to, at }: made and neither taken nor over
 
     const open = () => projects.filter(project => !project.closedAt);
@@ -72,8 +74,10 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
     function readPart({ what, text = what, item = null, count = null, place = null }) {
         const words = short(text);
         if (!words) throw new Error('Each part needs words that say what it is');
-        const named = item ? String(item).trim().toLowerCase().replace(/^minecraft:/, '').replace(/ /g, '_') : null;
+        const named = item ? tidyItemName(item) : null;
         if (named && !/^[a-z0-9_]+$/.test(named)) throw new Error(`"${item}" is no item's name`);
+        const unknown = named && notAnItem(item, itemNames);
+        if (unknown) throw new Error(`"${words}" ${unknown}. Without an item it is not counted, and ticked off by whoever does it`);
         if (count !== null && (!Number.isSafeInteger(count) || count < 1)) throw new Error('A part\'s count is a whole number from 1');
         if (count !== null && !named) throw new Error('A part with a count needs the item that is counted');
         return { text: words, item: named, count: named ? count ?? 1 : null, place: short(place, 80) || null };
@@ -261,6 +265,17 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
             known.free = known.inGame && free;
             known.bag = bag;
             known.chests = new Map(chests.map(({ key, at, items }) => [key, { at, items }]));
+        },
+        /** The items of the game that is played, by name, from now on. A part saved with a name that is none of them could never be counted: it is ticked off instead, and its words say how much. */
+        playedWith(names) {
+            if (!names.length) return;
+            itemNames = names;
+            for (const { part } of each()) {
+                if (!part.item || !notAnItem(part.item, names)) continue;
+                const { item, count: amount } = part;
+                Object.assign(part, { item: null, count: null, had: 0, kept: 0, text: `${short(part.text, 250)} (${amount} ${item.replace(/_/g, ' ')})`, movedAt: now() });
+                tell(`${partName(part)} is not counted any more: this game has no item "${item}".`);
+            }
         },
         died(name) { member(name).diedAt = now(); },
         working(name) { member(name).diedAt = null; },

@@ -136,3 +136,40 @@ test('a session keeps its lists, and ending it with its bots takes them away', a
     assert.deepEqual((await page.ask('get-projects')).lists, []);
     assert.ok(readdirSync(path.join(server.dir, 'projects_0.lists')).length > 0);
 });
+
+test('a name that is no item of the game played there is refused, written down or put in later, and nothing is changed', async t => {
+    const server = await pageServer(t);
+    const [ada, page] = [await server.bot('Ada'), await server.page()];
+    await ada.ask('projects-join', { world: 'here', items: ['white_wool', 'oak_log'] });
+    const change = given => page.ask('change-projects', 'here', given), parts = async () => (await page.ask('get-projects')).lists[0].projects.flatMap(project => project.parts.map(({ text, item, count }) => [text, item, count]));
+    assert.match((await change({ op: 'add', project: { name: 'Beds', parts: [{ what: 'get wool', item: 'wool', count: 9 }] } })).error, /"get wool" names "wool", which is no item of this game \(there is white_wool\)\. Without an item it is not counted/);
+    assert.deepEqual(await parts(), []);
+    assert.deepEqual(await change({ op: 'add', project: { name: 'Beds', parts: [{ what: 'get wool', item: 'white_wool', count: 9 }] } }), { success: true });
+    assert.match((await change({ op: 'extend', project: 1, parts: [{ what: 'get logs', item: 'log', count: 2 }] })).error, /there is oak_log/);
+    assert.match((await change({ op: 'edit', part: 1, changes: { item: 'wool' } })).error, /there is white_wool/);
+    assert.deepEqual(await parts(), [['get wool', 'white_wool', 9]]);
+    assert.deepEqual(await change({ op: 'edit', part: 1, changes: { item: null, count: null } }), { success: true });
+});
+
+test('a part saved with a name that is no item is ticked off from then on, and says how much it was', t => {
+    const saved = { version: 1, nextPart: 3, nextProject: 2, nextChange: 1, changes: [], projects: [{ id: 1, name: 'Beds', why: '', by: 'Ada', asker: 'Sam', request: null, at: 1, closedAt: null, team: ['Ada'],
+        parts: [{ item: 'wool', count: 9, text: 'gather wool' }, { item: 'oak_log', count: 5, text: 'chop wood' }].map((part, n) => ({ id: n + 1, key: `key-${n}`, place: null, state: 'taken', who: 'Ada', person: false, since: 1, movedAt: 1, had: 0, kept: 0, note: null, left: [], offered: [], askedAt: null, ...part })) }] };
+    const items = ['white_wool', 'oak_log'];
+    const { lists, join, last } = setup(t);
+    lists.restore({ here: structuredClone(saved) });
+    const parts = () => last('Ada').projects[0].parts.map(({ text, item, count, state }) => [text, item, count, state]);
+    join('Ada', { remembers: true, items });
+    assert.deepEqual(parts(), [['gather wool (9 wool)', null, null, 'taken'], ['chop wood', 'oak_log', 5, 'taken']]);
+    assert.match(last('Ada').changes.at(-1).text, /#1 gather wool \(9 wool\) is not counted any more: this game has no item "wool"/);
+    join('Ada', { remembers: true, items });
+    assert.equal(last('Ada').changes.length, 1, 'said once');
+    lists.act('Ada', { op: 'done', part: 1 });
+    assert.equal(parts()[0][3], 'done');
+    // A session loaded while its bots know the game's names, and one that says none.
+    lists.restore({ here: structuredClone(saved) });
+    assert.equal(lists.views()[0].projects[0].parts[0].item, null);
+    const other = setup(t);
+    other.lists.restore({ here: structuredClone(saved) });
+    other.join('Ada', { remembers: true });
+    assert.equal(other.last('Ada').projects[0].parts[0].item, 'wool', 'with no names known, none is doubted');
+});

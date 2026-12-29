@@ -3,23 +3,20 @@
 // estimates: here nothing is read out of its words. Only when a part seems to get or make something, and has no amount, is
 // it asked for one, once.
 
-const GETS_OR_MAKES = /^(?:please |go and |go )?(?:gather|collect|mine|chop|shear|harvest|smelt|cook|bake|fetch|get|craft|make|brew)\b/i;
-const NAMES_TOLD = 5;
+import { notAnItem, tidyItemName } from '../../utils/item_names.js';
 
-const tidy = item => String(item).trim().toLowerCase().replace(/^minecraft:/, '').replace(/ +/g, '_');
+const GETS_OR_MAKES = /^(?:please |go and |go )?(?:gather|collect|mine|chop|shear|harvest|smelt|cook|bake|fetch|get|craft|make|brew)\b/i;
 
 /**
  * @param {{what: string, item?: string, count?: number}} part - as a model wrote it
- * @param {Record<string, object>} [items] - the game's items, by name; without them a name is taken as it is
+ * @param {string[]} [names] - every item's name in this game (the edition's `itemNames`); without them a name is taken as it is
  * @returns {{part: object, lacks: string|null}} the part with its item's name tidied; `lacks`: what there is to ask, in words
  */
-export function readAmount({ what, item: given, count, ...rest }, items) {
-    const item = given ? tidy(given) : null, part = { what, ...rest, ...(item ? { item } : {}), ...(count ? { count } : {}) };
+export function readAmount({ what, item: given, count, ...rest }, names) {
+    const item = given ? tidyItemName(given) : null, part = { what, ...rest, ...(item ? { item } : {}), ...(count ? { count } : {}) };
     const lacking = why => ({ part, lacks: `"${what.trim().slice(0, 80)}" ${why}` });
-    if (item && items && !Object.hasOwn(items, item)) {
-        const kind = item.split('_').at(-1), like = Object.keys(items).filter(name => name.split('_').at(-1) === kind).slice(0, NAMES_TOLD);
-        return lacking(`names "${given}", which is no item of this game${like.length ? ` (there are ${like.join(', ')})` : ''}`);
-    }
+    const unknown = item && notAnItem(given, names);
+    if (unknown) return lacking(unknown);
     if (item && count) return { part, lacks: null };
     if (item || count) return lacking(item ? 'has no count' : 'has no item');
     return GETS_OR_MAKES.test(what.trim()) ? lacking('has no item and no count') : { part, lacks: null };
