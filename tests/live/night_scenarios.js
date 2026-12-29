@@ -10,7 +10,7 @@
 //
 //   sealed in: the bot stands in a pit lined with someone's stone bricks on an andesite floor, closes the hole over its
 //     head with dirt, and is told to go to the surface. It has to take its own dirt down again, and nothing of the
-//     bricks; dirt it placed for a player it leaves.
+//     bricks. Dirt it placed for a player it opens too, and with `break_out` off it leaves it.
 //   held in by others: in the same pit under a lid it placed for another bot, and in a closed hut of planks nobody has
 //     said whose, it gets out through a few blocks and says which. Outside the hut, sent inside, it breaks nothing.
 //   shelter: at night, `!shelter` in flat grass with nothing in the bag, against a hillside where the floor is someone's,
@@ -78,6 +78,7 @@ try {
     const { ask, runTogether } = await import('../../src/agent/framework/index.js');
     const { MODULES } = await import('../../src/agent/modules.js');
     const { SAFE_PLACE } = await import('../../src/agent/nights/points.js');
+    const { PROTECTOR } = await import('../../src/agent/neighbor/points.js');
     const { AFTER_DEATH } = await import('../../src/agent/agents/points.js');
     const skills = await import('../../src/agent/library/skills.js');
 
@@ -202,10 +203,21 @@ try {
         });
     }
 
-    await step('sealed in by dirt it placed for a player, the bot leaves it and says it is shut in', async () => {
+    await step('sealed in by dirt it placed for a player, the bot opens it and says so', async () => {
         const pit = await sealedPit({ step: false });
         await closeUp(pit.lids, 'Steve');
         const walk = await act('test:surface', () => skills.goToSurface(bot));
+        assert.ok(bot.entity.position.y >= pit.y + 2.9, `it is out: at ${spot()}. It said: ${walk.message}`);
+        assert.match(walk.message, /I broke what someone else had placed/);
+        return { at: spot() };
+    });
+    await step('sealed in by dirt it placed for a player with break_out off, the bot leaves it and says it is shut in', async () => {
+        const pit = await sealedPit({ step: false });
+        await closeUp(pit.lids, 'Steve');
+        const rules = ask(bot, PROTECTOR), allowed = rules.breaksOut;
+        rules.breaksOut = () => false; // as the setting has it
+        let walk;
+        try { walk = await act('test:surface', () => skills.goToSurface(bot)); } finally { rules.breaksOut = allowed; }
         const [x, y, z] = pit.lids[0];
         assert.ok(/dirt|grass/.test(rawName(x, y, z)), `the lid stands. It said: ${walk.message}`);
         assert.match(walk.message, /shut in at/);

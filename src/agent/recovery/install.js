@@ -25,8 +25,9 @@ import { stuckHolder } from '../action/stuck_hold.js';
 const WALK_OUT = 'If it shuts you in, just walk out (!goToSurface, or !goToCoordinates to a place outside): a walk that finds no other way takes down what it must.';
 const OWN_HINT = ({ x, y, z }) => `Leave what you built standing: a player can let you break it by typing !allowBreak ${x}, ${y}, ${z}, `
     + `or go another way. ${WALK_OUT}`;
-// The same of a block another bot placed, or that was built for one.
+// The same of a block built for another bot, and for a player.
 const BOTS_HINT = ({ owner }) => `It is ${owner}'s: leave it standing, or go another way. ${WALK_OUT}`;
+const PLAYERS_HINT = ({ owner, x, y, z }) => `It is ${owner}'s: leave it standing, or ask them (they can let you break it by typing !allowBreak ${x}, ${y}, ${z}), or go another way. ${WALK_OUT}`;
 
 const DROP_MS = 800; // how long what the lid drops takes to fall into the bot's hands
 
@@ -110,7 +111,7 @@ function setup(ctx) {
         const protector = ask(bot, PROTECTOR);
         if (!protector?.refusal) return null;
         const { x, y, z } = bot.entity.position.offset(0, 0.01, 0).floored();
-        return heldInBy({ feet: { x, y, z }, blockAt: (...cell) => knownBlockAt(bot, new Vec3(...cell)), refusal: protector.refusal, isBot });
+        return heldInBy({ feet: { x, y, z }, blockAt: (...cell) => knownBlockAt(bot, new Vec3(...cell)), refusal: protector.refusal, isBot, anyones: protector.breaksOut?.() === true });
     };
     const handDig = createHandDig({ javaNameOf, whose: (bot, cell) => ask(bot, PROTECTOR)?.whose?.(cell) ?? null });
     const ladder = createLadder({ handDig, openLid: bot => openLid(bot, handDig), heldIn, shun: (bot, spot) => fairLegsOf(bot)?.shun?.(spot.x, spot.y, spot.z), holdStuck: stuckHolder(ctx.agent) });
@@ -124,7 +125,8 @@ function setup(ctx) {
         if (protector) life.own(protector.permit(cell => {
             if (handDig.takesDown(ctx.bot, cell)) return { ok: true };
             if (cell.own === 'kept' && !cell.owner) return { hint: OWN_HINT(cell) };
-            return cell.owner && isBot(cell.owner) ? { hint: BOTS_HINT(cell) } : null;
+            if (cell.owner && isBot(cell.owner)) return { hint: BOTS_HINT(cell) };
+            return cell.owner && protector.breaksOut?.() ? { hint: PLAYERS_HINT(cell) } : null;
         }));
     });
     if (typeof ctx.bot?.on === 'function') ctx.listen(ctx.bot, 'diggingCompleted', block => handDig.noteDug(ctx.bot, block?.position));

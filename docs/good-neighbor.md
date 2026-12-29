@@ -37,8 +37,9 @@ A block is someone's unless something says it is free to break. In this order:
 | A crop, with [farming](farming.md#with-good-neighbor-rules) on: of a field being tended, or one the bot may always tend, or asked for by the field's owner | Yes |
 | Anything else: planks, glass, cobblestone, bricks, wool, rails, torches, crops, doors, chests | No: someone made it |
 
-A bot that others' blocks hold in on every side, with no other way out, opens what it must of them, unless a player had them
-built ([stuck recovery](stuck-recovery.md#held-in-by-others-blocks)).
+A bot that others' blocks hold in on every side, with no other way out, breaks as few of them as get it out and says which
+([stuck recovery](stuck-recovery.md#held-in-by-others-blocks)). `break_out: false` keeps it to other bots' blocks. To hold a
+bot in all the same, make the place a protected area.
 
 It goes the safe way round on purpose. A list of what players build with would never be finished, and a
 block missing from it would be fair game; a block missing from the list of natural ground is only protected.
@@ -372,6 +373,7 @@ In `settings.js`:
     "protect_animals": true,      // no attacking mobs that are someone's, or young animals; false turns it off
     "protect_players": true,      // no attacking other players; false turns it off
     "close_gates": true,          // shut a gate, door or trapdoor the bot opened behind it; false turns it off
+    "break_out": true,            // shut in on every side, break out through anyone's blocks; false: only its own and other bots'
     "protected_areas": [          // places where nothing is broken, natural or not
         // { "name": "Base", "min": { "x": 0, "y": -64, "z": 0 }, "max": { "x": 40, "y": 320, "z": 40 } },
         // { "name": "Farm", "x": 100, "z": -20, "radius": 16, "dimension": "overworld" },
