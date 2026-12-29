@@ -108,7 +108,8 @@ stops and says why.
 
 A wall three blocks high is out of reach from the ground, so the bot needs something to climb on, as a player does: a stack of
 dirt or cobblestone. With none in its bag, the answer says so. It climbs only on what it gets back: without a pickaxe that is
-dirt, since cobblestone dug by hand is gone.
+dirt, since cobblestone dug by hand is gone. Nor does it dig its way through the building's glass, which doesn't come back
+either.
 
 ## What the Model Can Ask
 

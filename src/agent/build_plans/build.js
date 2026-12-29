@@ -395,7 +395,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         return cell && isDone(bot, cell) === false ? { ok: true } : null;
     });
 
-    const walkAsBefore = walkAsBuilder(bot);
+    const walkAsBefore = walkAsBuilder(bot, ({ name, position }) => !(BREAKS.test(name) && planned.has(keyOf(position))));
     try {
         for (let pass = 0; pass < PASSES && !stopped; pass++) {
             await build();

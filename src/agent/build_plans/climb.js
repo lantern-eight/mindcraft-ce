@@ -5,7 +5,7 @@
 //   attempt(bot, act)          does one block, and says no rather than throw
 //   digOut(bot, spot)          digs one block out so
 //   noteStep(bot, block)       tells of a block the bot put down (the module listens for them)
-//   walkAsBuilder(bot)         how the bot walks while it builds: what it climbs on, how long it looks for a way
+//   walkAsBuilder(bot, mayDig) how the bot walks while it builds: what it climbs on and digs, how long it looks for a way
 //   buildingNothing(bot, act)  does something with walks that put no blocks down
 //   climbedOn(bot, cells)      the blocks the bot's walks put down round a plan, until they are gone
 //
@@ -17,7 +17,7 @@ import pf from 'mineflayer-pathfinder';
 import * as skills from '../library/skills.js';
 import { assertActionOwner, keepMovements, onActionCleanup } from '../action_context.js';
 import { knownBlockAt } from '../library/look_first.js';
-import { climbOnlyOn, setTripWay, shapeForTrip, tripIsCareful, tripWayOf } from '../library/trip_way.js';
+import { limitWalks, setTripWay, shapeForTrip, tripIsCareful, tripWayOf } from '../library/trip_way.js';
 import { worldQueries } from '../library/world_queries.js';
 import { GoalStand, fits, standsFor } from './stand.js';
 
@@ -60,16 +60,18 @@ const THINK_MS = 6000;
  * How the bot walks while it builds. It climbs only on what it can take back into its bag: cobblestone dug by hand is gone,
  * and it may be what the building is of. And a long walk may look for its way for half a minute while it goes on, but round
  * a building a way is found at once or there is none, and there is another place to stand. Returns what ends it.
+ * @param {object} bot
+ * @param {(block: object) => boolean} mayDig - whether a walk may dig a block away: a window of the building is gone for good
  */
-export function walkAsBuilder(bot) {
+export function walkAsBuilder(bot, mayDig) {
     const { pathfinder, registry } = bot, before = pathfinder?.thinkTimeout, isLong = before > THINK_MS;
     const getsBack = id => {
         const tools = registry.blocksByName[registry.items[id]?.name]?.harvestTools;
         return !tools || bot.inventory.items().some(({ type }) => tools[type]);
     };
-    climbOnlyOn(bot, getsBack);
+    limitWalks(bot, { climbOn: getsBack, dig: mayDig });
     if (isLong) pathfinder.thinkTimeout = THINK_MS;
-    const end = () => { unregister(); climbOnlyOn(bot, null); if (isLong) pathfinder.thinkTimeout = before; };
+    const end = () => { unregister(); limitWalks(bot, null); if (isLong) pathfinder.thinkTimeout = before; };
     const unregister = onActionCleanup(bot, end);
     return end;
 }

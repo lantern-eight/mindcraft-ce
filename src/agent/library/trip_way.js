@@ -46,15 +46,20 @@ export const mayDig = bot => WAYS[tripWayOf(bot)].dig;
 /** Whether the trip in flight may place blocks to get on: bridges, towers, steps. */
 export const mayBuild = bot => WAYS[tripWayOf(bot)].build;
 
-const steps = new WeakMap(); // bot -> which items its walks may put down to climb on
-/** Has the bot's walks climb only on the items `mayUse` says yes to, by id. Null puts back that any will do. */
-export function climbOnlyOn(bot, mayUse) {
-    if (mayUse) steps.set(bot, mayUse);
-    else steps.delete(bot);
+const limits = new WeakMap(); // bot -> what its walks may put down and dig
+/**
+ * Limits what the bot's walks put down and dig, whichever way they may go. Null takes the limits away.
+ * @param {object} bot
+ * @param {{climbOn?: (id: number) => boolean, dig?: (block: object) => boolean}|null} what - climbOn: whether an item will do
+ *   to climb on; dig: whether a block may go
+ */
+export function limitWalks(bot, what) {
+    if (what) limits.set(bot, what);
+    else limits.delete(bot);
 }
 
 /** Whether the bot's walks may climb on an item now, by id. */
-export const mayClimbOn = (bot, id) => steps.get(bot)?.(id) ?? true;
+export const mayClimbOn = (bot, id) => limits.get(bot)?.climbOn?.(id) ?? true;
 
 /**
  * Shapes the pathfinder movements a walk is about to plan with to the way of the trip in flight. A trip that
@@ -70,7 +75,11 @@ export function shapeForTrip(bot, ...movements) {
             moves.scafoldingBlocks = [];
             moves.allow1by1towers = false;
         }
-        if (steps.has(bot)) moves.scafoldingBlocks = moves.scafoldingBlocks.filter(id => mayClimbOn(bot, id));
+        if (limits.has(bot)) {
+            moves.scafoldingBlocks = moves.scafoldingBlocks.filter(id => mayClimbOn(bot, id));
+            // Asked as the walk goes, so movements that outlive the limits are free of them. A copy's list is its own.
+            moves.exclusionAreasBreak = [...(moves.exclusionAreasBreak ?? []), block => (limits.get(bot)?.dig?.(block) ?? true ? 0 : 100)];
+        }
         if (careful.has(bot)) {
             moves.allowParkour = false;
             moves.allowSprinting = false;
