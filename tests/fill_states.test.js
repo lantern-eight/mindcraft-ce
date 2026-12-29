@@ -7,7 +7,7 @@ import rootSettings from '../settings.js';
 import { setSettings } from '../src/agent/settings.js';
 import { initBot } from '../src/utils/mcdata.js';
 import { GAME_VERSION } from './helpers/game_version.js';
-import { fillBlocks } from '../src/agent/library/skills.js';
+import { fillBlocks, placeBlock } from '../src/agent/library/skills.js';
 import { comesOut, eyeOf, statesIn } from '../src/agent/library/turned_blocks.js';
 
 // The game data as a bot that logged in has it.
@@ -60,6 +60,15 @@ test('a row of logs along x grows from the block it can be built off', async () 
     bot.placing = 'oak_log';
     assert.equal(await fillBlocks(bot, 'oak_log[axis=x]', 1, 64, 0, 2, 64, 0), true, bot.output);
     assert.deepEqual([at('1,64,0'), at('2,64,0')], [['oak_log', { axis: 'x' }], ['oak_log', { axis: 'x' }]]);
+});
+
+test('a spot the bot can\'t read is not one that has the block already', async () => {
+    const { bot } = builder(new Vec3(-1.5, 64, 0.5));
+    bot.blockAt = () => null;
+    assert.equal(await fillBlocks(bot, 'stick', 1, 64, 0, 1, 64, 1), false);
+    assert.match(bot.output, /Filled 0 of 2/);
+    bot.output = '';
+    assert.equal(await placeBlock(bot, 'item_frame', 1, 64, 0), false, bot.output);
 });
 
 test('a state the block has not got, or that placing can\'t give, is refused before a block is touched', async () => {

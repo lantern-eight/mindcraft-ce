@@ -579,7 +579,7 @@ export async function fillBlocks(bot, blockType, x1, y1, z1, x2, y2, z2) {
         log(bot, `Cannot fill, placing ${block_name} by hand can't give ${neverSet.join(', ')}.`);
         return false;
     }
-    const isThere = block => (block?.name === block_name || block?.name === named?.block) && Object.entries(states).every(([key, value]) => String(edition.builderProps(block)[key]) === value);
+    const isThere = block => Boolean(block) && [block_name, named?.block].includes(block.name) && Object.entries(states).every(([key, value]) => String(edition.builderProps(block)[key]) === value);
     let placed = 0;
     let already = 0;
     let failed = [];
@@ -2596,7 +2596,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
     // properties were asked for in on either edition.
     // Hook 61: the block and the item that places it go by the game's own names, which on Bedrock may not be Java's.
     const named = mc.blockToPlace(bot.registry, blockType);
-    const desiredMatches = block => (placementMatches(block?.name, blockType) || placementMatches(block?.name, named?.block)) && Object.entries(desiredProperties).every(([key, value]) => String(editionOf(bot.registry).builderProps(block)[key]) === value);
+    const desiredMatches = block => Boolean(block) && (placementMatches(block.name, blockType) || placementMatches(block.name, named?.block)) && Object.entries(desiredProperties).every(([key, value]) => String(editionOf(bot.registry).builderProps(block)[key]) === value);
     if (desiredMatches(targetBlock)) {
         log(bot, `${blockType} is already in place at ${target_dest}. No placement needed.`);
         return true;
