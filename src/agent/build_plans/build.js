@@ -185,8 +185,9 @@ async function setByCommand(bot, cell) {
     const written = states => (Object.keys(states).length ? `${name}[${Object.entries(states).map(pair => pair.join('=')).join(',')}]` : name);
     const other = otherHalf(name, cell.states, cell.x, cell.y, cell.z);
     const fill = ({ x, y, z }, states) => skills.fillBlocks(bot, written(states), x, y, z, x, y, z);
-    if (!await fill(cell, other?.ownStates ?? cell.states)) return false;
-    return !other || await fill(other.pos, other.states);
+    // Both halves, whatever the bot makes of the first: with only the lower half of a door there, nobody would ask for the upper one.
+    const own = await fill(cell, other?.ownStates ?? cell.states), rest = !other || await fill(other.pos, other.states);
+    return own && rest;
 }
 
 /**

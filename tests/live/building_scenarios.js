@@ -279,7 +279,7 @@ try {
             const { said } = await build('show');
             assert.deepEqual(wrong(plan, corner), [], said.join(' / '));
             assert.match(raw({ x: corner.x + 2, y: G + 2, z: corner.z + 2 }).name, /_door$/);
-            assert.match(raw({ x: corner.x + 4, y: G + 1, z: corner.z + 3 }).name, /bed$/);
+            assert.match(raw({ x: corner.x + 4, y: G + 1, z: corner.z + 3 }).name, /bed$/, said.join(' / '));
             return { said };
         } finally {
             Object.assign(bot, { modes, chat });
