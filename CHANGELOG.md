@@ -9,6 +9,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.13.0] - 2026-12-29
+
+Safer to run, and surer in the small things. Other websites open in your browser can no longer reach the bots. A bot waits an hour
+for a server that is away, listens to people while it works, puts away all it is asked to, and says what it is really short of.
+A companion stands up for you, a sword spares whoever stands beside the mob, and OpenAI's newest models play with native tools.
+Many of these ideas come from other Mindcraft forks, each named in [ATTRIBUTION.md](ATTRIBUTION.md). Built on Mindcraft-CE's
+commit `3870f98f`, as 3.12.0 is.
+
 ### Security
 
 - **A web page open in your browser can no longer control the bots.** Any site could connect to the MindServer on your
@@ -5084,7 +5092,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.12.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.13.0...HEAD
+[3.13.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.12.0...v3.13.0
 [3.12.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.11.0...v3.12.0
 [3.11.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.1...v3.11.0
 [3.10.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.0...v3.10.1
