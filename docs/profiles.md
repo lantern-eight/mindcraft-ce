@@ -14,7 +14,7 @@ A profile is a JSON file, such as `andy.json`, that defines one bot:
 }
 ```
 
-To say who the bot is and how it talks, see [Companions and helpers](companions.md).
+To say who the bot is, how it talks and what it likes doing, see [Companions and helpers](companions.md).
 
 Anything not set in a profile comes from the base profile that `base_profile` in `settings.js` names (`survival`, `assistant`, `creative` or `god_mode`, in `profiles/defaults/`), then from `profiles/defaults/_default.json`. With native tools on, the main prompts come from the XML templates in `profiles/defaults/tools/` instead, and for text commands with `prompt_format: "xml"` from those in `profiles/defaults/commands/`.
 

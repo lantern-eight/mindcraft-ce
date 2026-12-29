@@ -85,7 +85,8 @@ export class BrainAgent {
         history.splice(open?last:history.length,0,{role:'system',content:note});
     }
     recordTaskOutcome(result) {this.lastOutcome=JSON.stringify(result);}
-    applyGoalCall(call) {
+    // asker: the person the Brain was answering, or null for the bot's own idea.
+    applyGoalCall(call,asker=null) {
         const a=call.arguments||{};
         if(typeof a.name!=='string'||!a.name.trim()) throw new Error(`${call.name} requires a goal name`);
         if(call.name==='addGoal') {
@@ -94,7 +95,8 @@ export class BrainAgent {
                 if(typeof a.item!=='string'||!Number.isSafeInteger(a.count)||a.count<1) throw new Error('Inventory goal requires item and positive integer count');
                 target={item:a.item.replace(/^minecraft:/,''),count:a.count};
             }
-            this.goals.addGoal(a.name,a.description||'',Number.isFinite(a.priority)?a.priority:1,[],target);
+            const goal=this.goals.addGoal(a.name,a.description||'',Number.isFinite(a.priority)?a.priority:1,[],target);
+            if(asker) goal.asker=asker;
         } else if(call.name==='completeGoal') this.goals.complete(a.name,this.agent.bot);
         else this.goals.removeGoal(a.name);
         return this.goals.listFormattedGoals();

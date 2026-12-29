@@ -233,6 +233,13 @@
       "order": 45
     },
     {
+      "source": "shared-projects.md",
+      "target": "shared-projects.md",
+      "title": "Shared projects",
+      "description": "How several bots and players split a job, each with a part of its own.",
+      "order": 46
+    },
+    {
       "source": "trips.md",
       "target": "trips.md",
       "title": "Trips",

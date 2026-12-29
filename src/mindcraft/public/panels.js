@@ -5,7 +5,7 @@
 // `toggleIcon`) and its socket. The page calls two functions of it: `panelSections`, for the sections' places on a
 // card as it is drawn, and `startPanels`, once, when its own script has run. From then on each section fills itself
 // in from what the MindServer sends.
-/* global esc, pretty, agentEl, toggleIcon, socket, mapBox, loadMap, startMaps, startRoutes, startSetup, askSetup */
+/* global esc, pretty, agentEl, toggleIcon, socket, mapBox, loadMap, startMaps, startRoutes, startSetup, askSetup, startProjects */
 
 // Which sections are open, by section and agent. A card that is drawn again keeps them.
 const panelOpen = Object.create(null);
@@ -70,7 +70,7 @@ function goalHTML(goal, counts) {
     const status = String(goal.status || 'active');
     const target = goal.target?.item && goal.target.count > 0 ? goal.target : null;
     const done = status === 'completed';
-    const held = target ? (done ? target.count : Math.min(target.count, counts?.[target.item] ?? 0)) : 0;
+    const held = target ? (done ? target.count : Math.min(target.count, Math.max(counts?.[target.item] ?? 0, goal.had ?? 0))) : 0; // `had`: of a shared part, what everyone at it has
     const steps = (Array.isArray(goal.check_list) ? goal.check_list : []).filter(step => step?.description);
     const waiting = !goal.waiting_for || done ? '' : typeof goal.waiting_for === 'object'
         ? goal.waiting_for.text ?? goal.waiting_for.what ?? goal.waiting_for.reason ?? JSON.stringify(goal.waiting_for) : String(goal.waiting_for);
@@ -381,4 +381,5 @@ function startPanels() {
     startMaps();
     startRoutes();
     startSetup();
+    startProjects();
 }

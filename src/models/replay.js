@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 
 // Local, opt-in deterministic provider for controller/gameplay regressions. Records are
 // JSON or JSONL objects {role, text, calls}, with `usage` for what a reply is said to have cost (nothing, without it);
-// no network access or API credentials.
+// no network access or API credentials. They are given in turn. One with `when`, a regular expression, is given instead to
+// the next request that tells the model something it matches, since the model's last reply, and with `again` to every such
+// request: for a script in which something else decides the order.
 export class Replay {
     static prefix='replay';
     constructor(model_name) {
@@ -12,15 +14,18 @@ export class Replay {
         this.entries=source.startsWith('[')?JSON.parse(source):source.split('\n').filter(Boolean).map(line=>JSON.parse(line));
         if(!Array.isArray(this.entries)) throw new Error('Replay transcript must contain an array or JSONL records');
     }
-    next(role) {
+    next(role,history=[]) {
         if(role==='conversation'&&!this.entries.some(e=>e.role==='conversation')) role='task';
-        const entries=this.entries.filter(e=>(e.role||'task')===role);
+        const told=JSON.stringify(history.slice(history.findLastIndex(m=>m.role==='assistant')+1).map(m=>m.content)),matches=e=>(e.role||'task')===role&&e.when!==undefined&&!e.given&&new RegExp(e.when).test(told);
+        const fitting=this.entries.find(matches);
+        if(fitting) {fitting.given=!fitting.again;return fitting;}
+        const entries=this.entries.filter(e=>(e.role||'task')===role&&e.when===undefined);
         const index=this.indices.get(role)||0;
         if(index>=entries.length) throw new Error(`Replay exhausted for role '${role}'`);
         this.indices.set(role,index+1);return entries[index];
     }
-    sendToolRequest(_history,_system,_tools,_format,{role='task',signal}={}) {
-        const entry=this.next(role);
+    sendToolRequest(history,_system,_tools,_format,{role='task',signal}={}) {
+        const entry=this.next(role,history);
         const response=[entry.text||'',entry.calls||[]];
         response.usage=entry.usage||{input_tokens:0,output_tokens:0,cost:0};
         const delay=entry.delay_ms||0;

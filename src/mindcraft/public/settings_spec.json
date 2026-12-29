@@ -649,6 +649,12 @@
         "default": true,
         "description": "Owner's notes: .md files under bots/notes/ are part of what the bot goes by, such as a server's rules and commands, or what belongs to whom. bots/notes/<server>/ is for one server alone, bots/<name>/notes/ for one bot. See docs/brain.md."
     },
+    "shared_projects": {
+        "type": "boolean",
+        "applies": "live",
+        "default": true,
+        "description": "A list of what the bots of one world do together, in parts that one bot or player takes at a time. Shown on this page. A bot that is alone has none of it."
+    },
     "goal_keeping": {
         "type": "boolean",
         "applies": "live",
@@ -701,6 +707,12 @@
         "applies": "live",
         "default": true,
         "description": "Wishes (a companion's, in Brain mode): with nothing asked of it for a while and no goal open, the Brain is given a few things it might like to do. The first after two minutes, then less and less often, at most every twenty; with no player on the server every half hour. A profile's initiative (low, normal, high) sets the pace. Never after a player's stop. Each is a request to the Brain's model. See docs/companions.md."
+    },
+    "own_time_minutes": {
+        "type": "number",
+        "applies": "live",
+        "default": 40,
+        "description": "Own time (a companion's, with wishes on): after so many minutes of work a companion with goals of its own gets one turn at something it likes, then goes back. Only by day, safe and fed, and never while a person waits for something. 0 is never. See docs/companions.md."
     },
     "quick_actions": {
         "type": "boolean",

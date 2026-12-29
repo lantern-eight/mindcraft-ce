@@ -21,6 +21,7 @@ export const addressing = defineModule({
     about: 'Tells what in open chat is for the bot, with several players or bots about',
     enabled: config => config.addressing === true,
     settings: ['addressing'],
+    shares: ['names.js'],
     setup,
 });
 
