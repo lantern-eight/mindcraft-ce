@@ -39,9 +39,9 @@ import { bedNear, bedsNear, carriedBed, halvesOf, pickUp, sleepInCarried, takeAl
 import { closedRoom, closerCount, gapsOf, inTheOpen, lampNear, openWays, underOpenSky } from './cells.js';
 import { nightCommands } from './commands.js';
 import { createDusk, duskNews } from './dusk.js';
-import { lookInto } from './hands.js';
+import { kindAt, lookInto } from './hands.js';
 import { createOutside } from './outside.js';
-import { watchLying } from './lying.js';
+import { stoodUp, watchLying } from './lying.js';
 import { bedOrder } from './own_bed.js';
 import { SAFE_PLACE, SHUT_IN } from './points.js';
 import { cellOf, createShelter } from './shelter.js';
@@ -151,6 +151,8 @@ function setup(ctx) {
         if (!slept) return false;
         if (night.gotUp) {
             say('The night was not skipped: that takes everybody in the world lying in a bed, and somebody is not. You lay out in the open, so you got up again to shut yourself in until morning.');
+            await stoodUp(() => ['solid', 'other'].includes(kindAt(bot, cellOf(bot))));
+            assertActionOwner(bot);
             if (!await takeShelter()) return false;
         }
         if (near) await takeAlong(bot, sleptIn, { ...bedOptions, protector: ctx.ask(PROTECTOR) });

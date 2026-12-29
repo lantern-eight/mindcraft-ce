@@ -25,3 +25,12 @@ export function watchLying(bot, { exposed, liesMs = LIES_MS, lookMs = LOOK_MS })
     timer.unref?.();
     return watch;
 }
+
+/**
+ * Waits until the server has set the bot down beside the bed. It is awake a moment before that, and until then its place
+ * reads as in the bed, or on Bedrock Edition as in the ground under it.
+ * @param {() => boolean} inside - whether the bot's cell is one no body fits in
+ */
+export async function stoodUp(inside, { withinMs = 3000, lookMs = 50 } = {}) {
+    for (let waited = 0; inside() && waited < withinMs; waited += lookMs) await new Promise(resolve => setTimeout(resolve, lookMs));
+}

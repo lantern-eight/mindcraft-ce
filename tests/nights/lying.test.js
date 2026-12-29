@@ -2,7 +2,7 @@
 // A bot in a bed while the night goes on: got up when mobs can come at it, and left lying otherwise.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { watchLying } from '../../src/agent/nights/lying.js';
+import { stoodUp, watchLying } from '../../src/agent/nights/lying.js';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function lie({ exposed = () => true, wake, liesMs = 40, ms = 120, change = () => {} } = {}) {
@@ -21,3 +21,10 @@ test('not where nothing can come at it', async () => assert.deepEqual(await lie(
 test('not once the bot was told something else', async () => assert.deepEqual(await lie({ change: bot => { bot.interrupt_code = true; } }), { gotUp: false, woken: 0 }));
 test('not once the watch is over', async () => assert.deepEqual(await lie({ change: (_bot, watch) => watch.over() }), { gotUp: false, woken: 0 }));
 test('a bot that would not get up has not been got up', async () => assert.equal((await lie({ ms: 42, liesMs: 30, lookMs: 5, wake: () => Promise.reject(new Error('no')) })).gotUp, false));
+
+test('it goes on once it stands beside the bed, or after a while all the same', async () => {
+    let looks = 0;
+    await stoodUp(() => ++looks < 4, { lookMs: 1 });
+    assert.equal(looks, 4);
+    await stoodUp(() => true, { withinMs: 5, lookMs: 1 });
+});
