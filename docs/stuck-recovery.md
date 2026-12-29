@@ -10,6 +10,7 @@ are stuck. Stuck recovery makes every walk the bot's skills make do the same, on
 - [The Ladder](#the-ladder)
 - [Digging Rock by Hand](#digging-rock-by-hand)
 - [Taking Down Its Own Blocks](#taking-down-its-own-blocks)
+- [Held In by Others' Blocks](#held-in-by-others-blocks)
 - [What the Model Is Told](#what-the-model-is-told)
 - [Limits](#limits)
 - [Code Layout](#code-layout)
@@ -46,7 +47,8 @@ Each rung is tried once, and then the walk is made again.
 | 1 | **Look round.** One full turn on the spot, a quarter at a time. With fair play on, the bot now knows what is beside and behind it | |
 | 2 | **Back out and go round.** The bot walks back ten blocks the way it came, and where it walks on fair legs (fair play, or `corridors` without it), they take the spot for a dead end for three minutes: the next route goes round it where it can | |
 | 3 | **Dig rock by hand.** For the rest of this walk, a route may dig plain rock without a pickaxe | **Dig rock by hand, and take down what the bot built by itself** ([below](#taking-down-its-own-blocks)) |
-| 4 | **Say so.** The walk ends, with a message that says where the bot is stuck, what it tried, and what would help | **Say so** |
+| 4 | **Say so.** The walk ends, with a message that says where the bot is stuck, what it tried, and what would help | **Open what other bots placed around it**, when that holds it in on every side ([below](#held-in-by-others-blocks)) |
+| 5 | | **Say so** |
 
 The bot remembers the place it stuck at and the rungs it took there for five minutes. A later walk that
 sticks within six blocks of that place carries on up the ladder instead of starting over. Where every rung
@@ -113,6 +115,19 @@ take its own blocks down again, on the walk the ladder digs on and no other:
 Told by a dig that is refused, the model hears of it too: `Leave what you built standing: ... If it shuts you in, just
 walk out (!goToSurface, or !goToCoordinates to a place outside): a walk that finds no other way takes down what it must.`
 
+## Held In by Others' Blocks
+
+A teammate can cap the hole a bot digs in, or close the wall of the hut it is in, and the good-neighbor rules would keep
+it there for good. So where digging rock and taking down its own blocks found no way, the walk may open those too:
+
+- **Only when it is held in on every side:** all it can walk to, without digging or building, is a spot the size of a hut's floor
+  (80 cells at most) with no door. A bot that can walk about and only can't get to where it was sent, the inside of a
+  locked house, say, opens nothing.
+- **Only what other bots placed, or somebody it can't name.** When any of what holds it in was built for a player, that
+  player has to say so (`!allowBreak`), and it opens nothing beside it either. Protected areas, chests, furnaces and beds stay as they are.
+- **Only what is round it,** within two blocks of where it can stand, and for that one walk.
+- **It says what it broke:** `To get out I broke what someone else had placed: dirt at 14, 113, 0. Put it back, or tell them.`
+
 ## What the Model Is Told
 
 The walk's own messages, in the action's output:
@@ -120,6 +135,7 @@ The walk's own messages, in the action's output:
 - `Stuck: backed out to try another way.`
 - `No way out of here on foot: digging rock by hand, or taking down what I built, where nothing else leads out.` or
   `Still stuck: digging rock by hand where nothing else gets on.`
+- `Still shut in on every side: opening as little as gets me out of what others placed around me.`
 - When no rung is left, the walk fails with one of:
   - `shut in at x, y, z: nothing leads out, and digging rock by hand and taking down what I built found no way
     either. A pickaxe or blocks to build with would get out, or another place to go`
@@ -152,6 +168,7 @@ The walk's own messages, in the action's output:
 | `src/agent/recovery/install.js` | Turns it on for an agent, by its setting: the ladder as the walk's last resorts, its say over the bot's own blocks at the `PROTECTOR` slot, opening a lid over the bot's head, holding `handlesStuck` (`src/agent/action/stuck_hold.js`) while a rung runs |
 | `src/agent/recovery/ladder.js` | The ladder: watches a walk, tells stuck from shut in, takes the next rung, remembers the place |
 | `src/agent/recovery/hand_dig.js` | Which rock may be dug by hand, at what price, and for which walk, and whether that walk may take down the bot's own blocks |
+| `src/agent/recovery/pocket.js` | Whether the bot is held in on every side, and by which blocks of others |
 | `src/agent/library/last_resort.js` | The seam beside `skills.js`: `walkWith`, which every walk is made through, and `wastedDigPrice`, the price of digging a block the tools can't harvest. With nothing installed both leave stock behavior as it is |
 
 It is a module on the agent's list (`src/agent/modules.js`, [framework.md](framework.md)). The edits in
@@ -161,9 +178,11 @@ It is a module on the agent's list (`src/agent/modules.js`, [framework.md](frame
 
 - `tests/recovery/recovery_ladder.test.js`: the order of the rungs, the place remembered, what is left alone.
 - `tests/action/action_stuck_hold.test.js`: the flag held while a rung runs and given back after.
+- `tests/recovery/recovery_pocket.test.js`: what counts as held in, which blocks may be opened, and a walk that opens them last.
 - `tests/recovery/recovery_hand_dig.test.js`: which blocks, for which walk, and a walk through `goToPosition` that digs
   out and one that doesn't.
 - Live, on both editions: `tests/live/travel_scenarios.js` (shut in by stone with and without stuck recovery,
   cobblestone left standing, and stuck against deep snow up to "says it is stuck") and
   `tests/live/legs_scenarios.js`, scene 10 (a stone pit with empty hands, fair play on), and
-  `tests/live/night_scenarios.js` (sealed in by dirt the bot placed itself, and by dirt it placed for a player).
+  `tests/live/night_scenarios.js` (sealed in by dirt the bot placed itself, for a player and for another bot, and in a hut
+  somebody closed).
