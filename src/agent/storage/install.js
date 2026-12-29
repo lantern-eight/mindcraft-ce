@@ -100,7 +100,7 @@ function setup(ctx) {
     // memory, or for a chest it never opened, nothing is believed and putting away opens it to see.
     const contentsOf = chest => {
         const seen = ctx.ask(WORLD_MEMORY)?.contentsAt(chest.x, chest.y, chest.z);
-        return seen && Number.isFinite(seen.freeSlots) ? { items: seen.items ?? {}, free: seen.freeSlots } : null;
+        return seen && Number.isFinite(seen.freeSlots) ? { items: seen.items ?? {}, free: seen.freeSlots, at: seen.at ?? null } : null;
     };
     // Items with a name like this one that the bot remembers in chests ("iron" finds iron_ingot and raw_iron).
     const similar = name => {
@@ -164,7 +164,7 @@ function setup(ctx) {
         ctx.provide(OWN_CHESTS, {
             list: () => [ME, SHARED].flatMap(owner => bookNow().list({ owner }).map(chest => {
                 const seen = contentsOf(chest);
-                return { x: chest.x, y: chest.y, z: chest.z, name: chest.name, own: owner === ME, items: seen?.items ?? null, free: seen?.free ?? null };
+                return { x: chest.x, y: chest.y, z: chest.z, name: chest.name, own: owner === ME, items: seen?.items ?? null, free: seen?.free ?? null, at: seen?.at ?? null };
             })),
             put: (items, distance) => byItself(env => storeHere(agent.bot, items, { distance, anywhere: true }, env)),
             putAll: (keep, distance) => byItself(env => putAwayHere(agent.bot, 'all', 'any', distance, { ...env, keep })),

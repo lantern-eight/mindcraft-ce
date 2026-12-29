@@ -259,6 +259,10 @@ const settings = {
     // something comes (a player, an item, day, night, some minutes). A goal whose items are in the bag is closed without asking
     // a model. false leaves goals as Mindcraft-CE has them. See docs/brain.md.
     "goal_keeping": true,
+    // Shared projects (Brain mode, two bots or more in one world): a list of what they do together, in parts that one of them
+    // takes at a time, so that no work is done twice. People can take parts too, and the MindServer page shows it. A bot
+    // that is alone has none of it. See docs/shared-projects.md.
+    "shared_projects": true,
     // Look-ups for the Brain (Brain mode): it can ask what the bot remembers, its places, chests and recipes before it hands
     // out a job, instead of sending the Task to find out. false leaves it with its supervision tools. See docs/brain.md.
     "brain_lookups": true,
@@ -309,6 +313,10 @@ const settings = {
     // "initiative" ("low", "normal", "high") sets the pace. Never after a player's stop, until someone asks for something again.
     // Each is a request to the Brain's model. See docs/companions.md.
     "wishes": true,
+    // Own time (a companion's, with wishes on): after so many minutes of work a companion with goals of its own gets one turn at
+    // something it likes (its profile's "likes"), then goes back. Only by day, safe and fed, and never while a person waits for
+    // something it was asked. It is told of it as a job ends, with the request that comes then anyway. 0 is never.
+    "own_time_minutes": 40,
     // Quick actions (Brain mode): the Brain carries out a short order itself ("come here", "give me some bread", "go to bed"), as
     // one to four of the bot's own commands, instead of handing it to the Task. Such an order takes one request. false has the
     // Task do everything. See docs/companions.md.

@@ -54,6 +54,26 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **Code the bot writes sees all that it prints.** `console.log('logs left:', count)` told the model "logs left:" and no
   more, and an object came out as `[object Object]`, so code that checked its own work learned nothing from it. Every value
   is there now, and an object with what is in it.
+## [3.14.0] - 2026-12-29
+
+Bots that share the work. Ask several bots for something big and they split it between them over one shared list, instead of
+each doing all of it, and you can take a part yourself. What a bot likes doing now shows in what it picks, and a companion
+with a long goal takes a break for it now and then. Built on Mindcraft-CE's commit `3870f98f`, as 3.13.0 is.
+
+### Added
+
+- **Several bots split a job instead of each doing all of it.** What a player asks of them goes on one shared list, in
+  parts, and each part has one bot on it. Every bot in the world sees the list, so they needn't talk about who does what.
+  Amounts are counted for them, over their bags and chests, and the part of a bot that dies, leaves or gets nowhere goes
+  to another. You can take a part too: say "I'll get the wood", and later "I'm done". The MindServer page shows the
+  list and changes it. A bot on its own notices nothing. `shared_projects: false` turns it off
+  ([docs/shared-projects.md](docs/shared-projects.md)).
+- **A bot can have things it likes doing.** `likes` in its profile (`["mining", "scouting"]`) decides which part of a shared
+  project it takes when it can choose, and what it thinks of in its free time
+  ([docs/companions.md](docs/companions.md#what-it-likes)).
+- **A companion with a long goal takes a break now and then.** After 40 minutes of work, by day, well fed and with nobody
+  waiting for it, it gets one turn at something it likes and then goes back. `own_time_minutes` sets how often, and `0`
+  turns it off ([docs/companions.md](docs/companions.md#time-of-its-own)).
 
 ## [3.13.0] - 2026-12-29
 
@@ -5138,7 +5158,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.13.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.0...HEAD
+[3.14.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.13.0...v3.14.0
 [3.13.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.12.0...v3.13.0
 [3.12.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.11.0...v3.12.0
 [3.11.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.1...v3.11.0

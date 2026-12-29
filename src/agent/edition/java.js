@@ -1221,6 +1221,15 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * The name of every item somebody can have in their bag. Java's game data lists those, and the air of an empty slot.
+     * @param {object} registry - the bot's game data
+     * @returns {string[]}
+     */
+    itemNames(registry) {
+        return Object.keys(registry?.itemsByName ?? {}).filter(name => name !== 'air');
+    },
+
+    /**
      * The crafting recipes that take an item, each as `{ makes, count, needs, others }`: what it makes and how many,
      * how many of the item go in, and what else does (`[{ name, count }]`). Java's game data has every recipe, a
      * recipe for each kind of plank.

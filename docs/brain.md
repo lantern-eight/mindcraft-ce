@@ -34,6 +34,8 @@ In [Brain mode](agent-system.md#brain-task-and-rp) a bot works toward goals, one
 
 A goal that is neither done nor waiting is brought up again when no job works on it; see [what wakes the Brain unasked](agent-system.md#what-wakes-the-brain-unasked). Goals are saved, and restored with `load_memory`.
 
+With several bots in a world, a goal can be the bot's part of a [shared project](shared-projects.md). Finishing one finishes the other.
+
 ## Looking things up
 
 The Brain hands out jobs, but for a [short order](companions.md#short-orders), and a job is as good as its briefing. With `brain_lookups` (on by default) it can ask first what the bot remembers (`recall`), its places, chests and furnaces, its [building plans](building-plans.md), [what was said before](past-talk.md), what an item takes to craft, and the wiki. These are the bot's own [commands](commands.md), with the same answers and the same limits, and one that `blocked_actions` names is left out. After six replies in one turn it has to decide.

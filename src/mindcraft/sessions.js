@@ -12,6 +12,7 @@ import { moveAside } from '../agent/scope/files.js';
 //     bots/<agent>/      each agent's folder as it was: memory, histories, code, profile, program output
 //     firehose.jsonl     all the agents said
 //     conversations.json what they sent each other
+//     projects.json      the shared project lists of their worlds
 //
 // The Minecraft world itself is not part of a session: session.json only says where it was.
 //
@@ -231,11 +232,12 @@ function writeJson(file, value) {
  *                  whether it is connected, which is anything but false
  *   world          {host, port, minecraft_version, auth}: the Minecraft server the session is in (see cleanWorld)
  *   conversations  the bot messages, as the MindServer keeps them
+ *   projects       the shared project lists, by world
  *   firehose       {file, id}: the working firehose log, and the id of the log it is
  *   meta           anything else to keep in session.json, like {autosave}: whether the session saves itself
  * Returns the session as it is now in session.json.
  */
-export function saveSession({ name, agents = [], world = null, conversations = {}, firehose = null, meta = {} }) {
+export function saveSession({ name, agents = [], world = null, conversations = {}, projects = {}, firehose = null, meta = {} }) {
     const dir = sessionDir(name);
     const savedBots = path.join(dir, 'bots');
     const savedBotsStat = assertNotSymlink(savedBots, `session bots folder ${name}`);
@@ -268,6 +270,8 @@ export function saveSession({ name, agents = [], world = null, conversations = {
         }
     }
     writeJson(path.join(dir, 'conversations.json'), conversations);
+    assertNotSymlink(path.join(dir, 'projects.json'), `project lists of ${name}`);
+    writeJson(path.join(dir, 'projects.json'), projects);
     const session = {
         ...meta,
         name,
@@ -335,15 +339,16 @@ export function validateSession(name) {
         }
         validateTree(saved);
     }
-    const conversations = path.join(dir, 'conversations.json');
-    const convStat = lstatOrNull(conversations);
-    if (convStat) {
-        if (convStat.isSymbolicLink()) throw new Error(`Refusing to follow symbolic link: ${conversations}`);
-        if (!convStat.isFile()) throw new Error(`Session ${name} has an invalid conversations file.`);
-        accessSync(conversations, fsConstants.R_OK);
-        const parsed = JSON.parse(readFileSync(conversations, 'utf8'));
+    for (const [what, file] of [['conversations', 'conversations.json'], ['projects', 'projects.json']]) {
+        const kept = path.join(dir, file);
+        const stat = lstatOrNull(kept);
+        if (!stat) continue;
+        if (stat.isSymbolicLink()) throw new Error(`Refusing to follow symbolic link: ${kept}`);
+        if (!stat.isFile()) throw new Error(`Session ${name} has an invalid ${what} file.`);
+        accessSync(kept, fsConstants.R_OK);
+        const parsed = JSON.parse(readFileSync(kept, 'utf8'));
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
-            throw new Error(`Session ${name} has an invalid conversations file.`);
+            throw new Error(`Session ${name} has an invalid ${what} file.`);
     }
     const firehose = path.join(dir, 'firehose.jsonl');
     const firehoseStat = lstatOrNull(firehose);
@@ -458,7 +463,7 @@ function pruneSetAside(name, label) {
  * Puts a session's agents back in the working copy: each one's folder becomes a copy of what was saved. What a
  * folder held before is set aside, not deleted. The working folders of agents that are not in the session are
  * not touched. Nothing may be running in the session's folders.
- * Returns {session, conversations, set_aside}: set_aside is [{name, aside}], where each replaced folder went.
+ * Returns {session, conversations, projects, set_aside}: set_aside is [{name, aside}], where each replaced folder went.
  */
 export function restoreSession(name) {
     const session = validateSession(name);
@@ -467,8 +472,6 @@ export function restoreSession(name) {
     for (const agent of session.agents) {
         syncDir(agentDir(path.join(dir, 'bots'), agent.name), agentDir(dirs.bots, agent.name));
     }
-    let conversations = {};
-    const convFile = path.join(dir, 'conversations.json');
-    if (lstatOrNull(convFile)) conversations = JSON.parse(readFileSync(convFile, 'utf8'));
-    return { session, conversations, set_aside };
+    const kept = file => (lstatOrNull(path.join(dir, file)) ? JSON.parse(readFileSync(path.join(dir, file), 'utf8')) : {});
+    return { session, conversations: kept('conversations.json'), projects: kept('projects.json'), set_aside };
 }

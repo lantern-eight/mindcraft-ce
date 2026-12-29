@@ -28,6 +28,7 @@ import trips from './trips/index.js';
 import ownerNotes from './owner_notes/index.js';
 import goalKeeping from './goal_keeping/index.js';
 import pastTalk from './past_talk/index.js';
+import projects from './projects/index.js';
 import brainLookups from './brain_lookups/index.js';
 import situation from './situation/index.js';
 import findPlayers from './locator/index.js';
@@ -86,6 +87,8 @@ export const MODULES = Object.freeze([
     ownerNotes,
     goalKeeping,
     pastTalk,
+    // What the bots of one world do together; a part of it is a goal.
+    projects,
     brainLookups,
     situation,
     // Players out of view: told of, and gone to by the locator bar.

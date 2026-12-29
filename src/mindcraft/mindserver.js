@@ -29,6 +29,7 @@ import * as sessions from './sessions.js';
 import { historyPage, historyLength } from './bot_history.js';
 import { BotLog, endOf } from './bot_logs.js';
 import { createHowNear } from './how_near.js';
+import { createProjectLists, serveProjects } from './projects/lists.js';
 import { checkSetup } from './setup_check.js';
 import { tryModels } from './try_models.js';
 import { knownSecrets, scrubber } from '../utils/secrets.js';
@@ -42,6 +43,11 @@ let io;
 let server;
 const agent_connections = Object.create(null);
 const howNear = createHowNear(() => agent_connections);
+let projects_dir = null;
+const projectLists = createProjectLists({
+    socketOf: name => (agent_connections[name]?.in_game ? agent_connections[name].socket : null),
+    onChange: lists => emitToControl('projects', lists), dir: () => projects_dir,
+});
 const agent_listeners = new Set();
 
 const settings_spec = JSON.parse(readFileSync(path.join(__dirname, 'public/settings_spec.json'), 'utf8'));
@@ -156,7 +162,7 @@ function saveSessionNow(name, world = null) {
     const taken_up = name !== session.name;
     const autosave = taken_up ? savedAutosave(name) : session.autosave;
     const saved = sessions.saveSession({
-        name, agents, world, conversations: bot_messages,
+        name, agents, world, conversations: bot_messages, projects: projectLists.toJSON(),
         firehose: { file: firehose.file, id: firehose.id }, meta: { autosave },
     });
     Object.assign(session, { name, saved: saved.saved, world, autosave_error: null });
@@ -255,6 +261,7 @@ Note from the user: ${note}` : LOADED_NOTE;
             stopped: !!agent_connections[agent].stopped,
         })),
         bot_messages: clone(bot_messages),
+        projects: projectLists.toJSON(),
     };
     // Stop the old autosave timer before destroying agents: a tick while they are gone would save an empty
     // session over the old save and delete its bot folders.
@@ -271,6 +278,7 @@ Note from the user: ${note}` : LOADED_NOTE;
         const restored = restore_session(loaded);
         for (const group of Object.keys(bot_messages)) delete bot_messages[group];
         Object.assign(bot_messages, restored.conversations);
+        projectLists.restore(restored.projects);
         backup.firehose_replaced = true;
         resumeFirehose(firehoseInfo().file, sessions.sessionFirehose(loaded), restored.session.firehose_id);
         emitToControl('firehose-reset');
@@ -341,6 +349,7 @@ async function restorePreviousSession(previous) {
     restoreWorkingState(previous.backup);
     for (const group of Object.keys(bot_messages)) delete bot_messages[group];
     Object.assign(bot_messages, previous.bot_messages || {});
+    projectLists.restore(previous.projects);
     let restore_failed = false;
     for (const agent of previous.agents) {
         try {
@@ -389,6 +398,7 @@ async function endSessionNow(save = true, remove = false) {
             catch (err) { console.error(`Could not set aside the folder of ${agent}: ${err.message}`); }
         }
         for (const group of Object.keys(bot_messages)) delete bot_messages[group];
+        projectLists.clear();
         startFirehose(firehoseInfo().file);
         emitToControl('firehose-reset');
         agentsStatusUpdate();
@@ -645,6 +655,7 @@ export function createMindServer(host_public = false, port = 8080, options = {})
     run_command_ms = options.run_command_ms ?? RUN_COMMAND_MS;
     // a MindServer on another port than the usual one keeps a firehose file of its own
     startFirehose(path.join(sessions.dirs.bots, port === 8080 ? 'firehose.jsonl' : `firehose_${port}.jsonl`));
+    projects_dir = path.join(sessions.dirs.bots, port === 8080 ? 'projects.lists' : `projects_${port}.lists`); // no bot can have that name
 
     let shutdownRequested = false;
     const shutdown = () => {
@@ -1079,6 +1090,7 @@ export function createMindServer(host_public = false, port = 8080, options = {})
                 if (!waits(curAgentName)) console.log(`Agent ${curAgentName} disconnected`);
                 agent_connections[curAgentName].in_game = false;
                 agent_connections[curAgentName].socket = null;
+                projectLists.leave(curAgentName);
                 agentsStatusUpdate();
                 startAgentWatchdog(curAgentName);
             }
@@ -1526,6 +1538,9 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             callback(typeof playerName === 'string' ? await howNear(playerName) : null);
         });
 
+        // the shared project lists: what a bot does to its world's, and what the page changes (projects/lists.js)
+        serveProjects(socket, projectLists, { botOf: () => (curAgentName && requireAgent(curAgentName) ? curAgentName : null), mayControl: requireControl });
+
         // a line of a bot's live log, new or changed: kept, and passed on to the pages as it comes
         socket.on('bot-log', (line) => {
             if (!curAgentName || !requireAgent(curAgentName)) return;
@@ -1682,6 +1697,7 @@ export function closeMindServer() {
         delete agent_connections[agent];
     }
     agent_listeners.clear();
+    projectLists.close();
     for (const group of Object.keys(bot_messages)) delete bot_messages[group];
     Object.assign(session, { name: null, saved: null, world: null, autosave: false, autosave_error: null, busy: false, loading: false });
     closeFirehose();

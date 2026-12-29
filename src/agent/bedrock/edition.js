@@ -38,6 +38,7 @@ import { fitsTag } from './item_tags.js';
 import { drawnStatesFor } from './drawn_state.js';
 import { javaProp, javaProps } from './builder_props.js';
 import { foodValues } from './eating.js';
+import { isHeldName } from './item_names.js';
 
 // The food table for each game data, read once (see foodsOf).
 const FOODS = new WeakMap();
@@ -1309,6 +1310,11 @@ export const bedrockEdition = Object.freeze({
         if (!registry) return {};
         if (!FOODS.has(registry)) FOODS.set(registry, foodValues(registry.itemsByName));
         return FOODS.get(registry);
+    },
+
+    /** The name of every item somebody can have in their bag: Bedrock's data has more names than that (item_names.js). */
+    itemNames(registry) {
+        return Object.keys(registry?.itemsByName ?? {}).filter(isHeldName);
     },
 
     /**

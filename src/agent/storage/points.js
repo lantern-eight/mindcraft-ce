@@ -23,8 +23,8 @@ export const FETCHER = defineSlot({ name: 'fetcher', about: 'Fetches an item fro
 
 /**
  * The bot's own and the shared chests, for a module that stores things on the bot's own idea (the stash module):
- * - `list()`: every one of them in this dimension, wherever it is: `{x, y, z, name, own, items, free}`. `items` and `free`
- *   are what was in it when the bot last looked, or null when it can't tell.
+ * - `list()`: every one of them in this dimension, wherever it is: `{x, y, z, name, own, items, free, at}`. `items` and
+ *   `free` are what was in it when the bot last looked, and `at` when that was, or null when it can't tell.
  * - `put(items, distance)`: puts `{name, count}` items in the chests around the bot. As STORER, but in any chest that takes
  *   them, not only one meant for them.
  * - `putAll(keep, distance)`: everything the bot need not carry, as `!putAway("all")` does. `keep` is what stays besides, as

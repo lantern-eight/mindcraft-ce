@@ -80,6 +80,7 @@ export class Agent {
     async start(load_mem=false, init_message=null, count_id=0, note=null) {
         this.last_sender = null;
         this.count_id = count_id;
+        this.remembers = load_mem; // whether it comes back with what it knew, or starts afresh
         this.prompting = 0;
         this.cancelWaitingAnswer();
         this.intake = Promise.resolve();

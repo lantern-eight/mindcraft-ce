@@ -10,6 +10,9 @@ export const heldCount=(bot,item)=>everythingHad(bot)?.[item]??0;
 // A goal is active, waiting (`waiting_for`, in words, since `waiting_since`) or completed. `log` holds its latest notes,
 // { at, text }. Each goal added, completed or removed is told as a `goal` fact ({ op, name, target, verified, error }) to
 // `events` (src/utils/facts.js), when there is one. A completion checked against the bag says how the check went.
+// `asker` is the person a goal was set for, when one asked.
+// A goal that is a part of a shared project (src/agent/projects/) has that part's key as `part`, and as `had` how many of
+// its item were counted among everyone at it.
 export class Goals {
     constructor({events=null}={}) {this.goals=[];this.events=events;}
     addGoal(name,goal_description='',priority=1,check_list=[],target=null) {
@@ -38,7 +41,7 @@ export class Goals {
             if(!goal) throw new Error(`Unknown goal: ${name}`);
             if(goal.target) {
                 const held=heldCount(bot,goal.target.item);
-                if(!this.isFulfilled(goal,bot)) throw new Error(`Goal needs ${goal.target.count} ${goal.target.item}; inventory has ${held}`);
+                if(!this.isFulfilled(goal,bot)) throw new Error(`Goal needs ${goal.target.count} ${goal.target.item}; inventory has ${held}${goal.had>held?`, and ${goal.had} were counted among everyone`:''}`);
             }
         } catch(error) {
             this.events?.tell('goal',{op:'complete',name,target,verified:false,error:String(error?.message||error)});
@@ -48,8 +51,8 @@ export class Goals {
         this.events?.tell('goal',{op:'complete',name:goal.name,target,verified:target?true:null});
         return goal;
     }
-    /** Whether the bot has what a goal with an inventory target asks for. */
-    isFulfilled({target},bot) {return Boolean(target)&&heldCount(bot,target.item)>=target.count;}
+    /** Whether the bot has what a goal with an inventory target asks for, or those at a shared part have it between them. */
+    isFulfilled({target,had=0},bot) {return Boolean(target)&&Math.max(heldCount(bot,target.item),had)>=target.count;}
     /** Gives a goal its steps. One that was done already stays done. */
     plan(name,steps) {
         const goal=this.getGoal(name),done=new Set(goal.check_list.filter(i=>i.completed).map(i=>i.description));
