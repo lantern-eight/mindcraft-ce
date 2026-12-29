@@ -20,6 +20,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **On Java Edition 26.3 and 26.4 the bot sees which way others look.** The game changed the order of what it sends when a player
+  or a mob turns without moving, and the bot read one number for another: a player looking at a tree seemed to look at the
+  sky. Asked to look where you look, it looked the wrong way until you took a step. It comes from this fork's library
+  `minecraft-data`, `v3.120.0-int.6`, and is offered to PrismarineJS.
 - **Code the bot writes sees all that it prints.** `console.log('logs left:', count)` told the model "logs left:" and no
   more, and an object came out as `[object Object]`, so code that checked its own work learned nothing from it. Every value
   is there now, and an object with what is in it.

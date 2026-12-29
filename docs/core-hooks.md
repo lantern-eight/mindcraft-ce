@@ -261,7 +261,7 @@ is in its `FORK.md`.
 
 | Package | Fork and tag | For | Back to npm when |
 |---|---|---|---|
-| `minecraft-data` | [node-minecraft-data](https://github.com/lantern-eight/node-minecraft-data/blob/integration/FORK.md) `v3.120.0-int.5` | Java 26.3 and 26.4 data, Bedrock 1.26.70, data fixes of this fork's. The data comes from [minecraft-data](https://github.com/lantern-eight/minecraft-data/blob/integration/FORK.md) `v3.120.0-int.5` | A release has 26.4 and every fix its `FORK.md` lists |
+| `minecraft-data` | [node-minecraft-data](https://github.com/lantern-eight/node-minecraft-data/blob/integration/FORK.md) `v3.120.0-int.6` | Java 26.3 and 26.4 data, Bedrock 1.26.70, data fixes of this fork's. The data comes from [minecraft-data](https://github.com/lantern-eight/minecraft-data/blob/integration/FORK.md) `v3.120.0-int.6` | A release has 26.4 and every fix its `FORK.md` lists |
 | `minecraft-protocol` | [node-minecraft-protocol](https://github.com/lantern-eight/node-minecraft-protocol/blob/integration/FORK.md) `v1.68.0-int.2` | Java 26.3 and 26.4 packets | A release lists 26.4 |
 | `prismarine-registry` | [prismarine-registry](https://github.com/lantern-eight/prismarine-registry/blob/integration/FORK.md) `v1.12.0-int.1` | Bedrock block ids that are hashes | A release has #57 |
 | `prismarine-block` | [prismarine-block](https://github.com/lantern-eight/prismarine-block/blob/integration/FORK.md) `v1.23.0-int.2` | Bedrock block states by hashed id; Bedrock sign text | A release has #129 and #136 |
