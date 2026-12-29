@@ -222,6 +222,21 @@ const walk = [
             assert.equal(blockName(dx, dy, dz), 'cobblestone', `${dx},${dy},${dz}: ${said()}`);
         assert.equal(count('cobblestone'), 0, 'every block came from the bot\'s own');
     } },
+    { name: 'fillBlocks turned: a row of top slabs and a lying log, by hand', async run() {
+        const edition = editionOf(bot.registry);
+        for (const [name, states, off] of [['oak_slab', { type: 'top' }, 5], ['oak_log', { axis: 'x' }, 5]]) {
+            await cmd(`fill ${xyz(at(1, 0, -4))} ${xyz(at(6, 2, 0))} air`);
+            await setblock(off, 0, -2, 'cobblestone');
+            await give(name, 3);
+            const [a, b] = [at(2, 0, -2), at(4, 0, -2)], [[key, value]] = Object.entries(states);
+            assert.ok(await withinTime(skills.fillBlocks(bot, `${name}[${key}=${value}]`, a.x, a.y, a.z, b.x, b.y, b.z), 90000, 'fillBlocks'), `${bot.output} The block to build off is ${blockName(off, 0, -2)}.`);
+            for (const dx of [2, 3, 4]) {
+                const placed = bot.blockAt(at(dx, 0, -2));
+                assert.equal(placed.name, name, said());
+                assert.equal(String(edition.builderProps(placed)[key]), value, `${dx}: ${said()}`);
+            }
+        }
+    } },
     { name: 'fillBlocks: with cheat mode on, one /fill from the console, nothing held', async run() {
         const modes = bot.modes;
         bot.modes = { ...modes, isOn: name => name === 'cheat' };

@@ -16,7 +16,7 @@ import { leftAloneNote } from './left_alone.js';
 // Fork hook: what a light set down in an ice cave does to the icicles over it (see the module).
 import { litIciclesNote } from './icicles.js';
 import { lookFirst, inViewNow, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, climbedOut, lookRoundOutside, pitWayOut } from './look_first.js';
-import { clickGives, clickPoint, eyeOf, GoalPlacedAs, halfOf, isTurned, sidesFor, sidesInWords, unsettable } from './turned_blocks.js';
+import { clickGives, clickPoint, eyeOf, GoalPlacedAs, halfOf, isTurned, sidesFor, sidesInWords, statesIn, unsettable } from './turned_blocks.js';
 import { ask } from '../framework/index.js';
 import { climbsKnown, followWay } from './follow_way.js';
 import { DIG_DOWN_STAIRS, MEAL_CHOICE, SMELT_WAY, WAYS_TO_PLAYER } from './points.js';
@@ -494,7 +494,7 @@ export async function fillBlocks(bot, blockType, x1, y1, z1, x2, y2, z2) {
     /**
      * Fill a box with one block type. With cheats this is a single /fill, otherwise every block is placed by hand from the bottom layer up. Use "air" to clear a box.
      * @param {MinecraftBot} bot, reference to the minecraft bot.
-     * @param {string} blockType, the type of block to fill with. In cheat mode it can include a block state, like "oak_stairs[facing=north]".
+     * @param {string} blockType, the type of block to fill with. It can include a block state, like "oak_stairs[facing=north]" or "oak_slab[type=top]".
      * @param {number} x1, the x coordinate of one corner of the box.
      * @param {number} y1, the y coordinate of one corner of the box.
      * @param {number} z1, the z coordinate of one corner of the box.
@@ -511,7 +511,8 @@ export async function fillBlocks(bot, blockType, x1, y1, z1, x2, y2, z2) {
     const [min_z, max_z] = [Math.floor(Math.min(z1, z2)), Math.floor(Math.max(z1, z2))];
     const volume = (max_x - min_x + 1) * (max_y - min_y + 1) * (max_z - min_z + 1);
     const block_name = blockType.split('[')[0];
-    if (block_name !== 'air' && mc.getBlockId(block_name) == null && mc.getItemId(block_name) == null) {
+    const named = mc.blockToPlace(bot.registry, block_name); // the game's own names for it (hook 244)
+    if (block_name !== 'air' && !named && mc.getBlockId(block_name) == null && mc.getItemId(block_name) == null) {
         log(bot, `Cannot fill, ${block_name} is not a block type.`);
         return false;
     }
@@ -562,27 +563,48 @@ export async function fillBlocks(bot, blockType, x1, y1, z1, x2, y2, z2) {
         log(bot, `Cannot fill ${volume} blocks by hand, the limit is ${max_volume}. Fill a smaller box.`);
         return false;
     }
+    // Fork hook (docs/core-hooks.md, 244): the states in the type are kept by hand too, as cheat mode's /fill keeps
+    // them, and a block that stands there set another way is not the one asked for.
+    const states = statesIn(blockType), edition = editionOf(bot.registry);
+    const wrong = states && Object.entries(states).find(([key, value]) => !edition.builderValues(bot.registry, named?.block ?? block_name, key)?.includes(value));
+    if (!states || wrong) {
+        log(bot, `Cannot fill, ${wrong ? `${block_name} has no state ${wrong.join('=')}` : `${blockType} is not a block type with its states`}.`);
+        return false;
+    }
+    const neverSet = unsettable(mc.javaNameOf(block_name), states);
+    if (neverSet.length) {
+        log(bot, `Cannot fill, placing ${block_name} by hand can't give ${neverSet.join(', ')}.`);
+        return false;
+    }
+    const isThere = block => (block?.name === block_name || block?.name === named?.block) && Object.entries(states).every(([key, value]) => String(edition.builderProps(block)[key]) === value);
     let placed = 0;
     let already = 0;
     let failed = [];
     // Fork hook (docs/core-hooks.md, 80): a layer at a time from the bottom, the cells farthest from the bot first,
     // and a box to clear from the bot's own end.
     const order = block_name === 'air' ? clearOrder : fillOrder;
-    for (const [x, y, z] of order({ min_x, max_x, min_y, max_y, min_z, max_z }, () => bot.entity.position)) {
-        if (bot.interrupt_code) return false;
-        const existing = queryBlock(bot, new Vec3(x, y, z));
-        if (existing && existing.name === block_name) {
-            already++;
-            continue;
+    let cells = order({ min_x, max_x, min_y, max_y, min_z, max_z }, () => bot.entity.position);
+    for (let before = -1; placed > before;) {
+        before = placed;
+        failed = [];
+        for (const [x, y, z] of cells) {
+            if (bot.interrupt_code) return false;
+            if (isThere(queryBlock(bot, new Vec3(x, y, z)))) {
+                already++;
+                continue;
+            }
+            const success = await placeBlock(bot, block_name, x, y, z, 'bottom', false, states);
+            if (success) placed++;
+            else if (isThere(queryBlock(bot, new Vec3(x, y, z)))) already++; // something else placed it first
+            else failed.push([x, y, z]);
         }
-        const success = await placeBlock(bot, block_name, x, y, z);
-        if (success) placed++;
-        else if (queryBlock(bot, new Vec3(x, y, z))?.name === block_name) already++; // something else placed it first
-        else failed.push(`(${x}, ${y}, ${z})`);
+        // A log laid along a row needs the one before it to be built off: what failed may go in now (hook 244).
+        if (!failed.length || !Object.keys(states).length) break;
+        cells = failed;
     }
-    log(bot, `Filled ${placed} of ${volume} blocks with ${block_name}.`
-        + (already > 0 ? ` ${already} were already ${block_name}.` : '')
-        + (failed.length > 0 ? ` Failed at ${failed.length} positions: ${failed.slice(0, 20).join(' ')}` : ''));
+    log(bot, `Filled ${placed} of ${volume} blocks with ${blockType}.`
+        + (already > 0 ? ` ${already} were already ${blockType}.` : '')
+        + (failed.length > 0 ? ` Failed at ${failed.length} positions: ${failed.slice(0, 20).map(([x, y, z]) => `(${x}, ${y}, ${z})`).join(' ')}` : ''));
     return failed.length === 0;
 }
 

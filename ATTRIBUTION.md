@@ -413,7 +413,8 @@ No code was copied for these. They are credited because the work builds on them.
 
 - **Turning any block by hand, not stairs alone, and reading it back once it is placed** comes from the
   [`ACaccel/mindcraft`](https://github.com/ACaccel/mindcraft) fork (its commit `b2643d70`, MIT). No code was copied:
-  `src/agent/library/turned_blocks.js` works out the side and the look for each kind of block.
+  `src/agent/library/turned_blocks.js` works out the side and the look for each kind of block. The same commit led to
+  `fillBlocks` keeping a block's states by hand.
 
 ## What This Fork Added
 
@@ -499,7 +500,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/defend_self_creeper.test.js`, `tests/avoid_enemies_creeper.test.js`, `tests/avoid_enemies_self_preservation.test.js`,
   `tests/tool_docs_once.test.js`, `tests/own_commands_in_prompt.test.js`, `tests/system_notes_in_place.test.js`,
   `tests/claude_text_requests.test.js`, `tests/claude_tool_requests.test.js`, `tests/prompt_caching.test.js`, `tests/usage_cache_writes.test.js`,
-  `tests/conversing_prompt_order.test.js`, `tests/prompt_caching_text.test.js`, `tests/prompt_layout.test.js`, `tests/turned_blocks.test.js`, `tests/goto_dig_check.test.js`,
+  `tests/conversing_prompt_order.test.js`, `tests/prompt_caching_text.test.js`, `tests/prompt_layout.test.js`, `tests/turned_blocks.test.js`, `tests/fill_states.test.js`, `tests/goto_dig_check.test.js`,
   `tests/route_map.test.js`, `tests/test_servers.test.js`, `tests/fleet_plan.test.js`, `tests/cave_routes.test.js`,
   `tests/round_check.test.js`, `tests/first_texts.test.js`, `tests/temp_dir_lint.test.js`, `tests/temp_dir_signal.test.js`, `tests/place_in_hand.test.js`, `tests/world_free_space_raw.test.js`, `tests/release_baseline.test.js`, `tests/world_block_names.test.js`, `tests/craft_equip_armor.test.js`,
   `tests/craft_recipe_choice.test.js`, `tests/door_stuck_helper.test.js`, `tests/bed_stop.test.js`,

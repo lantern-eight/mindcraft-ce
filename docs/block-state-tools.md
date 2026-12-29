@@ -29,4 +29,6 @@ On Bedrock, barrels, dispensers, droppers, pistons and observers go by where the
 
 What placing can't give (a door's `hinge`, a double slab, a gate already open) is refused before anything is broken, and so is a spot with no block to build off on a side that would do; the answer names the sides that would. Turning a block that already stands there may mean breaking and replacing it, which costs an item. Neighboring blocks may affect the shape of stairs.
 
+`!fillBlocks` takes the same states after the block's name (`oak_slab[type=top]`), by hand as in cheat mode, whether or not `building_tools` is on.
+
 The inspection tools' descriptions steer the model away from using them on terrain; nothing enforces it. Whether the bot inspects and repairs its work is up to the model.
