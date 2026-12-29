@@ -14,7 +14,7 @@ import { editionOf } from '../edition/index.js';
 import { unsettable } from '../library/turned_blocks.js';
 import { toolResult } from '../tool_result.js';
 import { askerOf } from '../turn/asker.js';
-import { cellsOf, floating, insideOf, readParts } from './plan.js';
+import { cellsOf, floating, insideOf, readParts, shutDoors } from './plan.js';
 import { planName } from './plan_book.js';
 import { asParts, frontOf, quartersTo, readSwaps, sizeOf, tidy, turned } from './schematic.js';
 import { MOST_AT_ONCE, buildStretch, isBody, needs, needsClimbing, openUnder, seenAt, standing } from './build.js';
@@ -66,6 +66,13 @@ function groundNote(bot, cells) {
     const open = openUnder(bot, cells), under = new Set(open.map(({ x, z }) => `${x},${z}`)).size;
     return under ? ` The ground falls away under it: ${under} of the blocks of its lowest layer hang over open air. Add the part "cobblestone foundation" to fill that down to the ground (about ${open.length} blocks), or move the plan.` : '';
 }
+/** Whether a block fills its spot, so that nobody gets through. Stairs and slabs may lead up to a door. */
+const fills = bot => ({ name }) => name !== 'air' && !/_(stairs|slab|carpet|door|trapdoor)$/.test(name) && bot.registry.blocksByName[mc.blockToPlace(bot.registry, name)?.block]?.boundingBox === 'block';
+/** The doors of a plan that lead nowhere. */
+function doorNote(bot, cells) {
+    const [shut] = shutDoors(cells, fills(bot));
+    return shut ? ` Nobody can walk through the door at ${spot(shut.door)}: the plan has ${shut.by.name} right next to it, at ${spot(shut.by)}. The floor goes one layer below the door, and a room is two blocks high or more. Write the plan anew to change that.` : '';
+}
 const CLIMB = ' It is higher than you reach from the ground: bring a stack of dirt or cobblestone to climb on. You take it down again after.';
 
 /** `!planBuilding`. `by`: the player who asked for it, or null when nobody plainly did. */
@@ -90,6 +97,7 @@ export function planBuilding(bot, book, name, x, y, z, text, by = null) {
         + (now.inTheWay ? ` ${now.inTheWay} blocks stand in its way and will be dug out.` : '')
         + wetNote(now.wet)
         + (foundation ? '' : groundNote(bot, own))
+        + doorNote(bot, own)
         + (loose.length ? ` Nothing would hold up ${loose.length} of its blocks: ${some(loose)}. Join them to the rest, or they can't be placed.` : '')
         + ` Build it with !buildPlan("${plan.name}").`);
 }
@@ -187,7 +195,7 @@ export const planCommands = (book, shelf) => [
             'x': { type: 'int', description: 'x of the plan\'s corner, its 0 0 0' },
             'y': { type: 'int', description: 'y of the corner: the layer the floor goes in. For a floor level with the ground give the ground\'s own y, one below your feet; at your feet\'s y there is a step up to the door' },
             'z': { type: 'int', description: 'z of the corner' },
-            'parts': { type: 'string', description: 'The parts, with a semicolon between them, counted from the corner (0 0 0, x to the east, y up, z to the south). Each is a block, its first corner, "to", its last corner, and "walls" (four sides only) or "shell" (hollow) if it isn\'t full. '
+            'parts': { type: 'string', description: 'The parts, with a semicolon between them, counted from the corner (0 0 0, x to the east, y up, z to the south). Each is a block, its first corner, "to", its last corner, and "walls" (four sides only) or "shell" (four sides, floor and ceiling) if it isn\'t full. '
                 + 'A later part takes the place of an earlier one, and air makes an opening. "cobblestone foundation" fills what is open under it on a slope. '
                 + 'A block can say how it is turned: stairs face the way they climb, so on the north side of a roof they are facing=south and on the west side facing=east; a door on the south wall is facing=north. '
                 + 'Example, a hut with a door to the south: "cobblestone 0 0 0 to 4 0 4; oak_planks 0 1 0 to 4 3 4 walls; oak_slab 0 4 0 to 4 4 4; oak_door[facing=north] 2 1 4; glass 0 2 2; torch 2 1 1"' },

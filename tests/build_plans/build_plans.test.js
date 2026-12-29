@@ -230,6 +230,16 @@ test('a torch on a wall takes a torch, and states a block has by itself are no t
     assert.match(text, /short of 1 oak_door\./);
 });
 
+test('a door nobody could walk through is told of when the plan is written', () => {
+    const { bot } = builder({}), said = parts => planBuilding(bot, bookIn(), 'house', 0, 64, 0, parts).text;
+    const floor = 'oak_planks 0 0 0 to 6 0 6', walls = 'cobblestone 0 1 0 to 6 3 6 walls', door = 'oak_door[facing=north] 3 1 6';
+    assert.doesNotMatch(said([floor, walls, door, 'oak_stairs[facing=north] 3 0 7', 'torch 3 1 5'].join('; ')), /walk through/);
+    // The shell has a floor of its own on top of the first, right behind the door.
+    assert.match(said([floor, walls.replace('walls', 'shell'), door].join('; ')), /Nobody can walk through the door at \(3, 65, 6\): the plan has cobblestone right next to it, at \(3, 65, 5\)/);
+    // Over that floor the ceiling is at the head.
+    assert.match(said([floor, walls.replace('walls', 'shell'), door.replace('3 1 6', '3 2 6')].join('; ')), /door at \(3, 66, 6\).*at \(3, 67, 5\)/);
+});
+
 test('what the bot put down itself gives way to a plan, and what is another\'s stops one block and not the build', async () => {
     const { bot, order } = builder({ cobblestone: 64 }, { '1,64,0': 'torch', '2,64,0': 'oak_planks', '3,64,0': 'chest', '4,64,0': 'oak_planks' }), book = bookIn(), permits = new Set();
     const built = { 1: { own: 'kept', owner: null }, 2: { own: 'kept', owner: 'Steve' }, 3: { own: 'kept', owner: null }, 4: { own: 'kept', owner: 'Alex' } };
@@ -285,16 +295,6 @@ test('a foundation fills what is open under the lowest layer, and nothing where 
     assert.deepEqual(placedAt(order).slice(0, 3).sort(), ['2,63,0', '3,62,0', '3,63,0'], 'from the ground up, and none under what only sticks out higher up');
 });
 
-test('of a floor over open air the side that rests on something goes first', async () => {
-    const gap = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].flatMap(x => [60, 61, 62, 63].map(y => [`${x},${y},0`, 'air'])));
-    const { bot, order } = builder({ cobblestone: 64 }, { ...gap, '0,64,0': 'stone' }), book = bookIn();
-    planBuilding(bot, book, 'bridge', 1, 64, 0, 'cobblestone 0 0 0 to 6 0 0');
-    const { status, text } = await buildPlan(bot, book, 'bridge');
-    assert.equal(status, 'ok', text);
-    assert.deepEqual(placedAt(order), [1, 2, 3, 4, 5, 6, 7].map(x => `${x},64,0`));
-});
-
-test('a saved building is listed, planned with its door where it is asked for, and built', async () => {
 test('a hollow under a floor that stands is left as it is, and one that is open at the side is filled', async () => {
     const floor = 'oak_planks 0 0 0 to 4 0 2; cobblestone foundation 0 -1 0 to 4 -1 2';
     const { bot, order, world } = builder({ cobblestone: 64, oak_planks: 64 }, { '2,63,1': 'air' }), book = bookIn();
@@ -307,6 +307,16 @@ test('a hollow under a floor that stands is left as it is, and one that is open 
     assert.deepEqual(placedAt(order).sort(), ['2,63,1', '2,63,2', '2,64,1'], 'through the floor where nothing else will do');
 });
 
+test('of a floor over open air the side that rests on something goes first', async () => {
+    const gap = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].flatMap(x => [60, 61, 62, 63].map(y => [`${x},${y},0`, 'air'])));
+    const { bot, order } = builder({ cobblestone: 64 }, { ...gap, '0,64,0': 'stone' }), book = bookIn();
+    planBuilding(bot, book, 'bridge', 1, 64, 0, 'cobblestone 0 0 0 to 6 0 0');
+    const { status, text } = await buildPlan(bot, book, 'bridge');
+    assert.equal(status, 'ok', text);
+    assert.deepEqual(placedAt(order), [1, 2, 3, 4, 5, 6, 7].map(x => `${x},64,0`));
+});
+
+test('a saved building is listed, planned with its door where it is asked for, and built', async () => {
     const dir = tempDir('schematics-'), shelf = openShelf(dir), { bot } = builder({ spruce_planks: 64, spruce_door: 1 }), book = bookIn();
     assert.match(await schematics(bot, shelf), /There are no schematics.*folder/);
     const block = (x, y, z, name, states = {}) => ({ x, y, z, name, states }), wall = [];

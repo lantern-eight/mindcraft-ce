@@ -6,6 +6,7 @@
 //   insideOf(cells)               the spots between a building's blocks that the plan says nothing of
 //   undersideOf(cells)            its lowest blocks, the ones a foundation goes under
 //   floating(cells, holds)        the blocks nothing would hold up while they are placed
+//   shutDoors(cells, fills)       the doors nobody could walk through, and the block of the plan in the way
 //
 // A plan is a list of parts, one a line or after a semicolon, each a block and the box it fills:
 //
@@ -116,6 +117,22 @@ export function insideOf(cells) {
 export function undersideOf(cells) {
     const blocks = cells.filter(({ name }) => name !== 'air'), lowest = Math.min(...blocks.map(({ y }) => y));
     return blocks.filter(({ y }) => y === lowest);
+}
+
+/**
+ * The doors of a plan that nobody could walk through: right behind or before one, at the feet or at the head, the plan has a
+ * block that fills its spot. A floor written a layer too high does that, and so does a room only one block high.
+ * @param {object[]} cells - from cellsOf
+ * @param {(cell: object) => boolean} fills - whether a block fills its spot, as a stair or a torch doesn't
+ * @returns {{door: object, by: object}[]}
+ */
+export function shutDoors(cells, fills) {
+    const planned = new Map(cells.map(cell => [keyOf(cell), cell]));
+    return cells.filter(({ name, states }) => /_door$/.test(name) && WAYS[states.facing]).flatMap(door => {
+        const [dx, dz] = WAYS[door.states.facing];
+        const by = [1, -1].flatMap(way => [0, 1].map(up => planned.get(keyOf({ x: door.x + dx * way, y: door.y + up, z: door.z + dz * way })))).find(cell => cell && fills(cell));
+        return by ? [{ door, by }] : [];
+    });
 }
 
 /**

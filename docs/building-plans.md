@@ -36,7 +36,7 @@ oak_door[facing=north] 2 1 4; glass 0 2 2; torch 1 1 1
 
 - A part is a block, its first corner, `to` and its last corner. One block needs only its own spot.
 - The numbers are counted from the plan's corner: x to the east, y up, z to the south.
-- `walls` keeps only the four sides of a box, and `shell` makes it hollow.
+- `walls` keeps only the four sides of a box. `shell` keeps the four sides, the floor and the ceiling.
 - A later part takes the place of an earlier one, so a door or a window goes over the wall. `air` makes an opening, and has
   what stands there dug out.
 - A block can say [how it is turned](block-state-tools.md): `oak_slab[type=top]`, `oak_log[axis=x]`. What it doesn't say is
@@ -51,8 +51,9 @@ oak_door[facing=north] 2 1 4; glass 0 2 2; torch 1 1 1
   whatever is beside it.
 
 The answer says how many blocks there are, how large the building is, what it takes, what the bot is short of, how much
-stands in the way, how many blocks of the lowest layer hang over open air on a slope, and which blocks nothing would hold up. A plan with a mistake in it is not written down, and the answer
-says what is wrong.
+stands in the way, how many blocks of the lowest layer hang over open air on a slope, which blocks nothing would hold up, and
+whether a door leads nowhere because the plan has a block right next to it. A plan with a mistake in it is not written down, and
+the answer says what is wrong.
 
 ## Building From a Schematic
 
