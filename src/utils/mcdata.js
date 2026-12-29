@@ -330,6 +330,9 @@ export function blockToPlace(registry, name) {
     const item = placingItemName(normalizeMinecraftName(name));
     const block = editionOf(registry).blockNamed(registry, placedBlockName(item));
     if (!block) return null;
+    // A torch, a sign or a banner on a wall is a block of its own, placed with the item of the one that stands.
+    const standing = item.replace(/(^|_)wall_/, '$1');
+    if (standing !== item && !registry.itemsByName?.[item] && registry.itemsByName?.[standing]) return { block, item: standing };
     // An item of its own name (redstone, a repeater on Bedrock) is held under that; any other goes by its block's.
     return { block, item: registry.itemsByName?.[item] && !registry.blocksByName[item] ? item : block };
 }
