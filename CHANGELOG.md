@@ -58,9 +58,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **Code the bot writes sees all that it prints.** `console.log('logs left:', count)` told the model "logs left:" and no
   more, and an object came out as `[object Object]`, so code that checked its own work learned nothing from it. Every value
   is there now, and an object with what is in it.
-- **The bot gets off the top of a ladder across a gap.** It climbed up, let go and slid back down, again and again, where a jump
-  would have done. Now it steps onto the ladder's top, turns, and jumps. It comes from this fork's library
-  `mineflayer-pathfinder`, `v2.4.5-int.8`.
+- **The bot gets onto a ladder from the side, and off its top across a gap.** A ladder on an east or west wall it could only climb
+  from straight in front: from beside it, it ran into the ladder's edge and stood there. At the top, where the way went on over a
+  gap, it let go and slid back down, again and again. Now it walks round the edge, and jumps from the ladder's top. Both come
+  from this fork's library `mineflayer-pathfinder`, `v2.4.5-int.9`.
 - **`!fillBlocks` clears a space by hand to the end.** Told to dig out a room, the bot walked up to every single block, and one
   it couldn't or may not dig ended the whole job. Now it digs all it can reach from where it stands, goes round what has to
   stay, and says what that was.
