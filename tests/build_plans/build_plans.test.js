@@ -13,6 +13,8 @@ import path from 'node:path';
 import { asStructure } from '../helpers/schematic_files.js';
 import { openShelf } from '../../src/agent/build_plans/schematic_shelf.js';
 import { layers } from '../../src/agent/build_plans/order.js';
+import { noteStep } from '../../src/agent/build_plans/climb.js';
+import { tripWayOf } from '../../src/agent/library/trip_way.js';
 import { buildPlan, buildPlans, planBuilding, planSchematic, schematics } from '../../src/agent/build_plans/commands.js';
 import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
 import { PROTECTOR } from '../../src/agent/neighbor/points.js';
@@ -301,7 +303,7 @@ test('a saved building is listed, planned with its door where it is asked for, a
     assert.match(await schematics(bot, shelf), /- "Tiny_Hut": 3 x 2 and 2 high, 11 blocks, its door to the south\. It takes 10 oak_planks, 1 oak_door\. Left out.*1 water/);
     const { status, text } = await planSchematic(bot, book, shelf, 'my hut', 'tiny hut', 0, 64, 0, { door: 'east', materials: 'oak=spruce' });
     assert.equal(status, 'ok', text);
-    assert.match(text, /11 blocks, 3 x 3 and 2 high.*10 spruce_planks, 1 spruce_door.*front door is on the east side\. Left out.*1 water/);
+    assert.match(text, /11 blocks, 2 x 3 and 2 high.*10 spruce_planks, 1 spruce_door.*front door is on the east side\. Left out.*1 water/);
     assert.match(book.find('my hut').parts, /spruce_door\[half=lower,facing=west\] 1 0 1|spruce_door\[facing=west,half=lower\] 1 0 1/);
     const said = async (...how) => (await planSchematic(bot, book, shelf, 'x', ...how)).text;
     assert.match(await said('castle', 0, 64, 0), /no schematic "castle".*The schematics there are: Tiny_Hut/);
@@ -323,4 +325,24 @@ test('a spot the plan\'s own blocks shut in is got at through one of them, which
 test('a bed goes in before the walls round it, where the bot can still stand behind it', () => {
     const cells = [['oak_planks', 64], ['oak_planks', 65], ['torch', 65], ['white_bed', 65], ['torch', 64]].map(([name, y]) => ({ name, x: 0, y, z: 0 }));
     assert.deepEqual(layers(cells).flat().map(({ name, y }) => `${name} ${y}`), ['oak_planks 64', 'torch 64', 'white_bed 65', 'oak_planks 65', 'torch 65']);
+});
+
+test('what the bot climbed on is taken down with walks that put nothing new down', async () => {
+    const { bot, order, world } = builder({ cobblestone: 64, dirt: 64 }), book = bookIn(), walks = [];
+    planBuilding(bot, book, 'row', 0, 64, 0, 'cobblestone 0 0 0 to 2 0 0');
+    const put = bot.placeBlock, { goto } = bot.pathfinder;
+    bot.placeBlock = async (against, face) => {
+        await put(against, face);
+        if (order.length > 1) return;
+        const step = new Vec3(6, 64, 5); // as a walk of its own would have
+        world.set('6,64,5', 'dirt');
+        noteStep(bot, { position: step, name: 'dirt' });
+    };
+    bot.pathfinder.setMovements = movements => { bot.pathfinder.movements = movements; };
+    bot.pathfinder.goto = goal => { if (goal.x === 6) walks.push(bot.pathfinder.movements.scafoldingBlocks.length); return goto(goal); };
+    const { status, text } = await buildPlan(bot, book, 'row');
+    assert.equal(status, 'ok', text);
+    assert.deepEqual(order.at(-1), ['dug', '6,64,5']);
+    assert.deepEqual([...new Set(walks)], [0]);
+    assert.equal(tripWayOf(bot), 'any', 'and the next walk may build again');
 });

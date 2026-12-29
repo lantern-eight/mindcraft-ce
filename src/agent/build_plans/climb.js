@@ -5,6 +5,7 @@
 //   attempt(bot, act)          does one block, and says no rather than throw
 //   digOut(bot, spot)          digs one block out so
 //   noteStep(bot, block)       tells of a block the bot put down (the module listens for them)
+//   buildingNothing(bot, act)  does something with walks that put no blocks down
 //   climbedOn(bot, cells)      the blocks the bot's walks put down round a plan, until they are gone
 //
 // From the ground a player sees the top of a wall one block high, and no more. For the third layer they stand on
@@ -13,10 +14,12 @@
 import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import * as skills from '../library/skills.js';
-import { assertActionOwner } from '../action_context.js';
+import { assertActionOwner, keepMovements } from '../action_context.js';
 import { knownBlockAt } from '../library/look_first.js';
+import { setTripWay, shapeForTrip, tripIsCareful, tripWayOf } from '../library/trip_way.js';
 import { worldQueries } from '../library/world_queries.js';
 
+const CLOSE_BY = 4;        // blocks: from here a step is dug out without a walk
 const ROUND = 6;           // blocks round a plan where what was climbed on belongs to its building
 
 const at = ({ x, y, z }) => new Vec3(x, y, z);
@@ -34,7 +37,8 @@ const LOOK_AHEAD_MS = 4000;
 /** Goes to a place to stand, climbing where it has to. Returns whether it got there; a stop still stops the skill. */
 export async function climbTo(bot, goal) {
     // A walk that finds no way goes on trying for half a minute, and there are other places to stand.
-    const movements = bot.pathfinder?.movements;
+    const now = bot.pathfinder?.movements, movements = now && Object.assign(Object.create(Object.getPrototypeOf(now)), now);
+    if (movements) shapeForTrip(bot, movements);
     if (movements && (await skills.searchPath(bot, movements, goal, LOOK_AHEAD_MS))?.status !== 'success') return false;
     assertActionOwner(bot);
     const said = bot.output ?? '';
@@ -47,6 +51,16 @@ export async function climbTo(bot, goal) {
     } finally {
         bot.output = said;
     }
+}
+
+/**
+ * Does something whose walks may dig and put nothing down. Taking down what it climbed on, the bot would otherwise climb on
+ * something new to get at it, and that is one more to take down.
+ */
+export async function buildingNothing(bot, act) {
+    const way = tripWayOf(bot), careful = tripIsCareful(bot), putBack = keepMovements(bot);
+    setTripWay(bot, 'dig', { careful });
+    try { return await act(); } finally { setTripWay(bot, way, { careful }); putBack(); }
 }
 
 /**
@@ -103,9 +117,11 @@ export function climbedOn(bot, cells, { seenAt, isDone }) {
             }
             return [...put.values()].filter(near).sort((a, b) => b.y - a.y);
         },
-        /** Takes one down. Returns whether it is gone. */
-        async takeDown(spot) {
-            const { x, y, z } = spot;
+        /** Takes one down, with walks that put nothing down. Returns whether it is gone. */
+        takeDown: spot => buildingNothing(bot, async () => {
+            const { x, y, z } = spot, near = new pf.goals.GoalNear(x, y, z, 3);
+            // Where no way leads to it, that is known at once; the digging would go on trying to walk there.
+            if (bot.entity.position.distanceTo(at(spot)) > CLOSE_BY && !await climbTo(bot, near)) return false;
             let gone = await digOut(bot, spot);
             assertActionOwner(bot);
             // Behind a door that shut again it isn't in sight from outside: the bot goes right up to it, into the doorway.
@@ -113,7 +129,7 @@ export function climbedOn(bot, cells, { seenAt, isDone }) {
                 gone = await digOut(bot, spot);
             if (gone) put.delete(keyOf(spot));
             return gone;
-        },
+        }),
         stop() { steps.building = false; },
     };
 }

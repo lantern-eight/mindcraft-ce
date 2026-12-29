@@ -24,7 +24,7 @@ import { otherHalf } from '../commands/tools/stateful_place_block.js';
 import { isNaturalTerrain, isTrunk } from '../library/natural_blocks.js';
 import { reportSkillProgress } from '../skill_progress.js';
 import { beside, keyOf, undersideOf } from './plan.js';
-import { attempt, climbTo, climbedOn, digOut, holdInSight } from './climb.js';
+import { attempt, buildingNothing, climbTo, climbedOn, digOut, holdInSight } from './climb.js';
 import { lookOver } from './look_over.js';
 import { alongFromFar, layers, topFirst } from './order.js';
 import { fits, GoalDown, GoalStand, standsFor } from './stand.js';
@@ -221,9 +221,11 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         const steps = new Map(climbed.left().map(step => [keyOf(step), step]));
         const beside = [...SIDES].sort((a, b) => b.y - a.y).map(d => ({ x: cell.x + d.x, y: cell.y + d.y, z: cell.z + d.z }));
         const step = beside.map(spot => steps.get(keyOf(spot))).find(Boolean);
-        if (step) return await climbed.takeDown(step);
+        if (step && await climbed.takeDown(step)) return true;
+        assertActionOwner(bot);
         if (isTurned(mc.javaNameOf(blockOf(bot, cell.name)), statesOf(bot, cell))) return false; // where it can be placed from is a narrower matter
-        const own = beside.map(spot => planned.get(keyOf(spot))).find(other => other && !isAirCell(other) && isDone(bot, other) === true
+        const isOpen = other => SIDES.some(d => { const block = seenAt(bot, at(other).plus(d)); return Boolean(block) && !isBody(block); });
+        const own = beside.map(spot => planned.get(keyOf(spot))).find(other => other && !isAirCell(other) && isDone(bot, other) === true && isOpen(other)
             && !Object.keys(other.states).length && kindOf(other.name) !== 'container' && !BREAKS.test(other.name));
         return Boolean(own) && await digOut(bot, own);
     };
@@ -287,14 +289,17 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
     const takeDown = async (under = null) => {
         const roofed = under && new Set(under.map(({ x, z }) => `${x},${z}`)), said = bot.output ?? '';
         const inTheWay = () => climbed.left().filter(({ x, z }) => !roofed || roofed.has(`${x},${z}`));
-        // More than once: the walk down may put a step of its own, and one may only be in sight once another is gone.
-        for (let round = 0; round < TAKE_DOWNS && !stopped; round++) {
+        // More than once: one may only be in sight once another is gone.
+        for (let round = 0, gone = 1; round < TAKE_DOWNS && gone && !stopped; round++) {
             const down = new GoalDown(cells, climbed.left()), high = !down.isEnd(bot.entity.position.floored());
             if (!inTheWay().length && (under || !high)) break;
-            if (high) await climbTo(bot, down);
-            for (const spot of inTheWay()) {
+            // Digging down through what it stands on, where that will do, and else over steps of its own, which go next.
+            if (high && !await buildingNothing(bot, () => climbTo(bot, down))) await climbTo(bot, down);
+            gone = 0;
+            for (let some = inTheWay(); some.length && !stopped;) {
+                some = topFirst(some, bot.entity.position);
                 if (bot.interrupt_code) { stopped = 'interrupted'; break; }
-                await climbed.takeDown(spot);
+                if (await climbed.takeDown(some.shift())) gone++;
                 assertActionOwner(bot);
             }
         }

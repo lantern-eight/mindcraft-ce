@@ -78,7 +78,8 @@ export function planBuilding(bot, book, name, x, y, z, text, by = null) {
     if (!blocks.length) return toolResult('failed', 'Nothing written down: the plan has no blocks, only air. To clear a box, use !fillBlocks with "air".', 'bad_args');
     const plan = book.keep({ name, corner, parts: String(text), by });
     const now = standing(bot, cells), { total } = needs(bot, now.toPlace);
-    const ends = axis => [Math.min(...own.map(cell => cell[axis])), Math.max(...own.map(cell => cell[axis]))];
+    const built = own.filter(cell => cell.name !== 'air'); // the spot kept open before a door is no part of its size
+    const ends = axis => [Math.min(...built.map(cell => cell[axis])), Math.max(...built.map(cell => cell[axis]))];
     const [[x1, x2], [y1, y2], [z1, z2]] = ['x', 'y', 'z'].map(ends);
     // A spot the bot hasn't seen may hold the plan up, so only what surely floats is told.
     const loose = floating(blocks, cell => { const block = seenAt(bot, cell); return !block || isBody(block); });
