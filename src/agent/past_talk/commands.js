@@ -9,7 +9,9 @@ export function short(text, asked = []) {
     const line = text.replace(/\s+/g, ' ');
     if (line.length <= TURN_CHARS) return line;
     const at = Math.min(...asked.map(word => line.toLowerCase().indexOf(word)).filter(i => i >= 0));
-    const from = Number.isFinite(at) && at > TURN_CHARS / 2 ? line.indexOf(' ', at - TURN_CHARS / 2) + 1 : 0;
+    const start = at - TURN_CHARS / 2, space = line.indexOf(' ', start);
+    // At the start of a word, where there is one before the match: some languages write none.
+    const from = !Number.isFinite(at) || start <= 0 ? 0 : space >= 0 && space < at ? space + 1 : start;
     const end = from + TURN_CHARS;
     return `${from ? '...' : ''}${line.slice(from, end)}${end < line.length ? '...' : ''}`;
 }

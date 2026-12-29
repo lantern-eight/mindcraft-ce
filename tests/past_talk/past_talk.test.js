@@ -67,6 +67,9 @@ test('a long turn is cut to where it is about what was asked', () => {
     assert.ok(short(long, ['portal']).length <= 306);
     assert.match(short(long, ['bed']), /^one two three.*\.\.\.$/);
     assert.equal(short('Hello  there\nSteve'), 'Hello there Steve');
+    // Words with no space between them, and a space that comes only after the match.
+    assert.match(short(`${'\u6728'.repeat(400)}\u50b3\u9001\u9580${'\u77f3'.repeat(400)}`, ['\u50b3\u9001\u9580']), /^\.\.\..*\u50b3\u9001\u9580.*\.\.\.$/);
+    assert.match(short(`${'a'.repeat(400)}portal ${'b '.repeat(200)}`, ['portal']), /portal/);
 });
 
 test('an answer has the turn found with what was said around it, and when', () => {
