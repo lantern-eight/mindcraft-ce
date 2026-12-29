@@ -215,6 +215,15 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
     const isFlimsy = name => bot.registry.blocksByName[blockOf(bot, name)]?.boundingBox === 'empty';
     const carried = name => !(itemOf(bot, name) in needs(bot, [{ name }]).missing);
 
+    /**
+     * Whether the block goes right over one the bag has nothing for. It waits: a roof over a gap in the layer below would shut
+     * that in, and nobody would get at it any more.
+     */
+    const isOverGap = ({ x, y, z }) => {
+        const under = planned.get(keyOf({ x, y: y - 1, z }));
+        return Boolean(under) && !isAirCell(under) && !isFlimsy(under.name) && !isDone(bot, under) && !carried(under.name);
+    };
+
     /** What is known of a spot: the sides to place against, and the places to stand from where the bot sees one. */
     const waysTo = cell => {
         const isBlocked = (x, y, z) => isBody(seenAt(bot, { x, y, z }));
@@ -375,7 +384,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
             for (const cell of alongFromFar(left, bot.entity.position)) {
                 if (stopped || (!sure && count.placed > before)) { later.push(cell); continue; }
                 if (isDone(bot, cell)) continue;
-                if (!carried(cell.name)) continue; // the summary says what is short
+                if (!carried(cell.name) || isOverGap(cell)) continue; // the summary says what is short
                 if ((tries.get(cell) ?? 0) >= TRIES) continue;
                 const hold = cheats(bot) || holdOf(bot, cell);
                 if (hold === false || (sure && !hold) || !await doOne(cell, 'placed')) later.push(cell);
@@ -409,7 +418,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
 
     /** Whether something is left that could be done and wasn't tried: a hole the bot came to see after it had passed it. */
     const isLeft = () => standing(bot, cells).left.some(cell => !failed.has(cell)
-        && (isAirCell(cell) ? isDone(bot, cell) === false : carried(cell.name) && (cheats(bot) || holdOf(bot, cell) !== false)));
+        && (isAirCell(cell) ? isDone(bot, cell) === false : carried(cell.name) && !isOverGap(cell) && (cheats(bot) || holdOf(bot, cell) !== false)));
 
     /** Whether a block is known only from before this call, or not which way it is turned. */
     const needsLook = cell => { const { rememberedAt } = seenAt(bot, cell) ?? {}; return isDone(bot, cell) === UNSURE || (rememberedAt !== undefined && rememberedAt < began); };

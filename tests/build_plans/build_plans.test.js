@@ -111,6 +111,18 @@ test('what stands in the way is dug out, and a stop leaves the rest for the next
     assert.match(buildPlans(bot, book), /- "room" at \(0, 64, 0\): finished, 16 blocks/);
 });
 
+test('nothing goes over a block the bag is short of, which it would shut in', async () => {
+    const { bot, order, bag } = builder({ oak_planks: 3, dirt: 2, cobblestone: 3 }), book = bookIn();
+    planBuilding(bot, book, 'loft', 0, 64, 0, 'oak_planks 0 0 0 to 2 0 0; dirt 0 1 0 to 2 1 0; cobblestone 0 2 0 to 2 2 0');
+    const { status, text } = await buildPlan(bot, book, 'loft');
+    assert.equal(status, 'partial');
+    assert.match(text, /7 of the 9 blocks.*short of 1 dirt/);
+    const gap = [0, 1, 2].find(x => !placedAt(order).includes(`${x},65,0`));
+    assert.ok(!placedAt(order).includes(`${gap},66,0`));
+    bag.dirt = 1;
+    assert.equal((await buildPlan(bot, book, 'loft')).status, 'ok');
+});
+
 test('one call places so many and no more', async () => {
     const { bot, order } = builder({ cobblestone: 640 }), book = bookIn();
     planBuilding(bot, book, 'floor', 0, 64, 0, 'cobblestone 0 0 0 to 12 0 12');

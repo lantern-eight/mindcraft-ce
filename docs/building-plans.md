@@ -104,8 +104,8 @@ Nothing is kept of what was built. Each call looks at what stands there and does
 on with a wall. Before it says a building is finished, it walks to two of its corners and looks again at what it has only in
 memory, so it finds what a creeper blew out of an outside wall while it was away.
 
-Short of a material it places what it has, and says how many more it needs. After six blocks in a row that won't go in it
-stops and says why.
+Short of a material it places what it has, and says how many more it needs. What goes right on top of a missing block waits for
+it, or a roof would shut the gap in. After six blocks in a row that won't go in it stops and says why.
 
 A wall three blocks high is out of reach from the ground, so the bot needs something to climb on, as a player does: a stack of
 dirt or cobblestone. With none in its bag, the answer says so. It climbs only on what it gets back: without a pickaxe that is
