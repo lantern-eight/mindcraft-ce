@@ -213,12 +213,12 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         const sides = known.length ? known : [{ point: at(cell).offset(0.5, 0.5, 0.5) }];
         const here = fits(cell, sides, bot.entity.position, { isBlocked });
         const stands = () => {
-            // Not where the plan has a block to come right over the bot's feet: it would be in the way there, or shut in. A
-            // roof far above is no matter yet, so a tower is built from inside it.
+            // Best where the plan has nothing to come right over the bot's feet, where it would be in the way or shut in, nor
+            // under them, where what it climbed on would have to go again. A roof far above is no matter yet, so a tower
+            // is built from inside it. Else anywhere.
             const toCome = Map.groupBy(cells.filter(other => other !== cell && !isAirCell(other) && !isDone(bot, other)), ({ x, z }) => `${x},${z}`);
-            const keepOff = (x, y, z) => toCome.get(`${x},${z}`)?.some(other => other.y >= y && other.y <= y + HEADROOM) ?? false;
-            const free = standsFor(cell, sides, { isBlocked, keepOff });
-            return free.size ? free : standsFor(cell, sides, { isBlocked });
+            const keepOff = (x, y, z) => toCome.get(`${x},${z}`)?.some(other => other.y >= y - 1 && other.y <= y + HEADROOM) ?? false;
+            return [standsFor(cell, sides, { isBlocked, keepOff }), standsFor(cell, sides, { isBlocked })].filter(places => places.size);
         };
         return { known, here, stands };
     };
@@ -247,19 +247,19 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
     const getUpTo = async cell => {
         let { known, here, stands } = waysTo(cell);
         if (here && (!known.length || await seesHold(bot, cell))) return true;
-        let places = stands();
-        for (let gone = 0; !places.size && gone < UNCOVERED && await uncover(cell); gone++) {
+        let choices = stands();
+        for (let gone = 0; !choices.length && gone < UNCOVERED && await uncover(cell); gone++) {
             assertActionOwner(bot);
             ({ known, stands } = waysTo(cell));
-            places = stands();
+            choices = stands();
         }
-        if (!places.size) return false;
-        for (let gone = 0; gone < STANDS && places.size; gone++) {
-            if (!await climbTo(bot, new GoalStand(cell, places)) || !known.length || await seesHold(bot, cell)) break;
+        for (const places of choices) for (let gone = 0; gone < STANDS && places.size; gone++) {
+            if (!await climbTo(bot, new GoalStand(cell, places))) break; // no way to any of these
+            if (!known.length || await seesHold(bot, cell)) return true;
             const { x, y, z } = bot.entity.position.floored();
-            if (!places.delete(`${x},${y},${z}`)) break;
+            if (!places.delete(`${x},${y},${z}`)) return true;
         }
-        return true;
+        return choices.length > 0;
     };
 
     /** Does one spot. Returns whether it is right now. What the skill said on the way is kept only when it failed. */
