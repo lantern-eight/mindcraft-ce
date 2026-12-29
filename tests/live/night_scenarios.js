@@ -466,9 +466,10 @@ try {
             assert.equal(beds().length, 2, `the bed is set up: ${bot.output}`);
             // The bot comes by, and looks away again: from here on it knows the bed from memory.
             await bot.lookAt(new Vec3(x + 2.8, G, 0.8), true);
-            // A look-around takes a few seconds on a busy machine, and what it has not come to when the bot turns away is not known.
-            await delay(1500);
-            await waitFor(() => !recorderOf(agent).busy, 20000, () => 'the look-around never finished');
+            // A look-around takes a few seconds on a busy machine, and what it has not come to when the bot turns away is not
+            // known. None under way can also mean that it has not begun, so it is the bed itself that is waited for.
+            const seen = z => Boolean(recorderOf(agent)?.view.get(x + 2, G, z));
+            await waitFor(() => seen(0) && seen(1) && !recorderOf(agent).busy, 20000, () => `it looked at the bed for 20 s and did not come to know it: ${spot()}, facing ${bot.entity.yaw.toFixed(1)}`);
             await bot.look(Math.PI / 2, 0, true);
             await delay(500);
             // Which half, and in what state: a bed is slept in at its head.
