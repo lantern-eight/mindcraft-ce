@@ -266,9 +266,13 @@ try {
         const corner = { x: 4, y: G, z: 2 }, plan = 'oak_planks 0 0 0 to 4 0 4; oak_stairs[facing=north,half=top] 0 1 0 to 4 1 0; oak_log[axis=x] 1 1 4 to 3 1 4; oak_door[facing=north] 2 1 2; white_bed[facing=south] 4 1 2';
         const modes = bot.modes, chat = bot.chat;
         bot.modes = { ...modes, isOn: name => name === 'cheat' };
-        // On Bedrock fair play tells an operator by what it is sent, and stands in its way: there the console says it.
-        if (stage.edition === 'bedrock') bot.chat = line => void cmd(line.replace(/^\//, ''));
-        else await cmd(`op ${NAME}`);
+        // Fair play stands in the way of an operator, so the console says it. The bot then hears no answer and goes by what it
+        // sees, so it looks on from a post where nothing of the plan hides the rest.
+        bot.chat = line => void cmd(line.replace(/^\//, ''));
+        await cmd(`fill 6 ${G} -5 6 ${G + 3} -5 stone`);
+        await cmd(`tp ${NAME} 6.5 ${G + 4} -4.5 0 30`);
+        await delay(1000);
+        await bot.lookAt(new Vec3(6.5, G + 1, 4.5), true);
         try {
             const planned = planBuilding(bot, book, 'show', corner.x, corner.y, corner.z, plan);
             assert.equal(planned.status, 'ok', planned.text);
@@ -279,7 +283,6 @@ try {
             return { said };
         } finally {
             Object.assign(bot, { modes, chat });
-            if (stage.edition !== 'bedrock') await cmd(`deop ${NAME}`);
         }
     });
     console.log(JSON.stringify({ status: 'passed', steps: results.length }));
