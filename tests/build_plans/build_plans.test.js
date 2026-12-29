@@ -295,6 +295,18 @@ test('of a floor over open air the side that rests on something goes first', asy
 });
 
 test('a saved building is listed, planned with its door where it is asked for, and built', async () => {
+test('a hollow under a floor that stands is left as it is, and one that is open at the side is filled', async () => {
+    const floor = 'oak_planks 0 0 0 to 4 0 2; cobblestone foundation 0 -1 0 to 4 -1 2';
+    const { bot, order, world } = builder({ cobblestone: 64, oak_planks: 64 }, { '2,63,1': 'air' }), book = bookIn();
+    for (let x = 0; x <= 4; x++) for (let z = 0; z <= 2; z++) world.set(`${x},64,${z}`, 'oak_planks');
+    planBuilding(bot, book, 'deck', 0, 64, 0, floor);
+    assert.match((await buildPlan(bot, book, 'deck')).text, /all 15 blocks/);
+    world.set('2,63,2', 'air'); world.set('2,63,3', 'air');
+    const { status, text } = await buildPlan(bot, book, 'deck');
+    assert.equal(status, 'ok', text);
+    assert.deepEqual(placedAt(order).sort(), ['2,63,1', '2,63,2', '2,64,1'], 'through the floor where nothing else will do');
+});
+
     const dir = tempDir('schematics-'), shelf = openShelf(dir), { bot } = builder({ spruce_planks: 64, spruce_door: 1 }), book = bookIn();
     assert.match(await schematics(bot, shelf), /There are no schematics.*folder/);
     const block = (x, y, z, name, states = {}) => ({ x, y, z, name, states }), wall = [];

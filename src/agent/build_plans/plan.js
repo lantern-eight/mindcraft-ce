@@ -24,7 +24,7 @@ export const MAX_SIDE = 48;
 const SHAPES = ['solid', 'walls', 'shell'];
 
 const PART = /^([a-z0-9_:]+(?:\[[^\]]*\])?)\s+(-?\d+)[\s,]+(-?\d+)[\s,]+(-?\d+)(?:\s*(?:to|->|,)?\s*(-?\d+)[\s,]+(-?\d+)[\s,]+(-?\d+))?(?:\s+([a-z]+))?$/i;
-const FOUNDATION = /^([a-z0-9_:]+)\s+foundation$/i;
+const FOUNDATION = /^([a-z0-9_:]+)\s+foundation(?:\s+[-\d][-\d\s,to]*)?$/i; // it goes under the whole building, whatever box is written after it
 const NEIGHBORS = [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
 /** The step to a bed's head from its foot: the way it faces. */
 const WAYS = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };

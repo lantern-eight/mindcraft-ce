@@ -144,21 +144,31 @@ function holdOf(bot, cell) {
 
 const DEEPEST = 8; // blocks: a foundation goes no deeper, and a building that hangs higher is a bridge or a tree house
 /**
- * What is open under a building's lowest layer, down to the ground, as far as the bot has seen it.
+ * What is open under a building's lowest layer, down to the ground, as far as the bot has seen it. A hollow that is shut in
+ * on every side, as one under a floor that stands already, is left out: nobody sees it, and nobody gets at it.
  * @param {string|null} [name] - the block a foundation is of: where it stands already counts too
  * @returns {{x: number, y: number, z: number}[]}
  */
 export function openUnder(bot, cells, name = null) {
-    const open = [];
+    const open = new Map(), isIt = block => name && skills.placementMatches(block.name, blockOf(bot, name));
     for (const { x, y, z } of undersideOf(cells)) {
         const under = [];
         for (let deep = 1; deep <= DEEPEST; deep++) {
-            const spot = { x, y: y - deep, z }, block = seenAt(bot, spot), isIt = block && name && skills.placementMatches(block.name, blockOf(bot, name));
-            if (!block || (isBody(block) && !isIt)) { open.push(...under); break; }
+            const spot = { x, y: y - deep, z }, block = seenAt(bot, spot);
+            if (!block || (isBody(block) && !isIt(block))) { for (const each of under) open.set(keyOf(each), each); break; }
             under.push(spot);
         }
     }
-    return open;
+    // From the open spots that something open lies beside, on through those that join them.
+    const reached = new Set(), isOpen = spot => { const block = seenAt(bot, spot); return Boolean(block) && !isBody(block); };
+    const next = [...open.values()].filter(spot => isOpen(spot) && beside(spot).some(other => !open.has(keyOf(other)) && isOpen(other)));
+    while (next.length) {
+        const spot = next.pop();
+        if (reached.has(keyOf(spot))) continue;
+        reached.add(keyOf(spot));
+        next.push(...beside(spot).map(other => open.get(keyOf(other))).filter(other => other && isOpen(other)));
+    }
+    return [...open.values()].filter(spot => reached.has(keyOf(spot)) || !isOpen(spot));
 }
 
 /** Whether the bot sees something to place this block against, once it has turned to it. */
