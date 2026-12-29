@@ -88,7 +88,10 @@ export function standsFor(cell, sides, { isBlocked: asked, keepOff = () => false
     const isBlocked = (x, y, z) => { const key = keyOf(x, y, z); if (!known.has(key)) known.set(key, asked(x, y, z)); return known.get(key); };
     for (let y = cell.y - DOWN; y <= cell.y + UP; y++) for (let x = cell.x - ROUND; x <= cell.x + ROUND; x++) for (let z = cell.z - ROUND; z <= cell.z + ROUND; z++) {
         if (keepOff(x, y, z) || isBlocked(x, y, z) || isBlocked(x, y + 1, z)) continue;
-        const does = ([dx, dz]) => fits(cell, sides, { x: x + dx, y, z: z + dz }, { isBlocked });
+        if (x === cell.x && z === cell.z && y === cell.y + 1) continue; // on the spot itself, which is empty
+        // Whatever the bot stands on there hides what is behind it, also where it has yet to be put down.
+        const isShut = (...at) => (at[0] === x && at[1] === y - 1 && at[2] === z) || isBlocked(...at);
+        const does = ([dx, dz]) => fits(cell, sides, { x: x + dx, y, z: z + dz }, { isBlocked: isShut });
         if (does(IN_CELL[0]) && IN_CELL.filter(does).length >= enough) stands.add(keyOf(x, y, z));
     }
     return stands;

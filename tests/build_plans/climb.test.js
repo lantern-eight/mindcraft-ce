@@ -60,7 +60,7 @@ test('while it builds the bot climbs only on what it gets back, and digs through
     const bag = [{ type: 1 }], movements = () => ({ scafoldingBlocks: [1, 2], allow1by1towers: true });
     const bot = { pathfinder: { thinkTimeout: 30000 }, inventory: { items: () => bag }, registry: { items: { 1: { name: 'dirt' }, 2: { name: 'cobblestone' } }, blocksByName: { dirt: {}, cobblestone: { harvestTools: { 9: true } } } } };
     const shaped = () => { const moves = movements(); shapeForTrip(bot, moves); return moves.scafoldingBlocks; };
-    const end = walkAsBuilder(bot, ({ name }) => (name === 'glass' ? 100 : 0)), now = { ...movements(), exclusionAreasBreak: [] };
+    const end = walkAsBuilder(bot, ({ name }) => (name === 'glass' ? 100 : 0), where => (where === 'the spot' ? 100 : 0)), now = { ...movements(), exclusionAreasBreak: [] };
     shapeForTrip(bot, now);
     const price = name => now.exclusionAreasBreak.reduce((sum, ask) => sum + ask({ name }), 0);
     assert.ok(price('glass') >= 100 && price('dirt') === 0, 'a window is not dug through');
@@ -68,7 +68,10 @@ test('while it builds the bot climbs only on what it gets back, and digs through
     assert.equal(bot.pathfinder.thinkTimeout, 6000);
     bag.push({ type: 9 });
     assert.deepEqual(shaped(), [1, 2]);
+    const put = where => now.exclusionAreasPlace.reduce((sum, ask) => sum + ask(where), 0);
+    assert.ok(put('the spot') >= 100 && put('beside it') === 0, 'nor does it put a step where one may not go');
     end();
+    assert.equal(put('the spot'), 0);
     assert.equal(price('glass'), 0, 'once it is done, walks are as they were');
     bag.pop();
     assert.deepEqual(shaped(), [1, 2]);

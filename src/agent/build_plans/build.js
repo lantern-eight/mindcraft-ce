@@ -33,6 +33,7 @@ export const MOST_AT_ONCE = 150;
 const TRIES = 2;              // of one block in one stretch
 const UNCOVERED = 2;          // blocks taken away to get at a spot that is shut in
 const TRIMMED = 8;            // leaves cut away to get at one that a tree hides
+const TO_COME = 4;            // what it pays to put a step where the plan wants a block that isn't there yet
 const NEVER = 100, OWN_PRICE = 30; // what a walk pays to dig out a block of the building: more than any way round it, but a bot that is shut in gets out
 const BREAKS = /glass|(^|_)ice$|leaves$/; // what is dug out of a wall and doesn't come back into the bag
 const STANDS = 3;             // places to stand that are gone to for one try
@@ -210,7 +211,7 @@ async function setByCommand(bot, cell) {
  */
 export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null } = {}) {
     const count = { placed: 0, dug: 0 }, failed = new Map(), tries = new Map();
-    let inARow = 0, stopped = null;
+    let inARow = 0, stopped = null, inHand = null; // inHand: the spot it works on
     const planned = new Map(cells.map(cell => [keyOf(cell), cell]));
     const isFlimsy = name => bot.registry.blocksByName[blockOf(bot, name)]?.boundingBox === 'empty';
     const carried = name => !(itemOf(bot, name) in needs(bot, [{ name }]).missing);
@@ -302,7 +303,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
     const doOne = async (cell, kind) => {
         const said = bot.output ?? '';
         tries.set(cell, (tries.get(cell) ?? 0) + 1);
-        const { x, y, z } = cell;
+        const { x, y, z } = inHand = cell;
         let ok, stood = false, unseen = null;
         if (kind === 'dug') ok = await digOut(bot, cell);
         else if (cheats(bot)) ok = await setByCommand(bot, cell);
@@ -316,6 +317,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
             ok = stood || (!unseen && await attempt(bot, () => skills.placeBlock(bot, cell.name, x, y, z, 'bottom', false, statesOf(bot, cell))));
         }
         assertActionOwner(bot);
+        inHand = null;
         const why = unseen ?? (bot.output ?? '').slice(said.length).trim().split('\n').at(-1);
         bot.output = said;
         if (ok) reportSkillProgress(bot, `${kind === 'dug' ? 'Cleared' : 'Placed'} ${cell.name} at ${x}, ${y}, ${z}.`);
@@ -434,6 +436,11 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         const cell = planned.get(keyOf(position));
         if (!cell || isAirCell(cell) || isDone(bot, cell) !== true) return 0;
         return BREAKS.test(name) ? NEVER : OWN_PRICE;
+    }, ({ position: { x, y, z } }) => {
+        // A step in the very spot, or on top of it, is one the block can't be placed past.
+        if (inHand && x === inHand.x && z === inHand.z && (y === inHand.y || y === inHand.y + 1)) return NEVER;
+        const cell = planned.get(keyOf({ x, y, z }));
+        return cell && !isAirCell(cell) && !isDone(bot, cell) ? TO_COME : 0;
     });
     try {
         for (let pass = 0; pass < PASSES && !stopped; pass++) {

@@ -51,6 +51,14 @@ test('it stands out of the spot and out of the way of what is to come, in reach'
     assert.ok(fits(cell, down, { x: 2.5, y: 64, z: 0.5 }, world) && !fits(cell, down, { x: 0.5, y: 64, z: 0.5 }, world));
 });
 
+test('it doesn\'t plan to stand over the spot on a step that would hide it', () => {
+    // A shaft with its wall to the west, seen from the roof round its top.
+    const cell = { x: 0, y: 70, z: 0 }, roof = [-3, -2, -1, 0, 1, 2, 3].flatMap(x => [-3, -2, -1, 0, 1, 2, 3].filter(z => x || z).flatMap(z => [[x, 71, z], ...(Math.abs(x) + Math.abs(z) === 1 ? [[x, 70, z]] : [])]));
+    const stands = cellsOf(standsFor(cell, [side(cell, -1, 0, 0)], landWith(...roof)));
+    assert.ok(stands.length);
+    assert.ok(!stands.some(([x, y, z]) => x === 0 && z === 0 && y > 70), 'right over it');
+});
+
 test('a block that is to be turned is placed only from where a click turns it so', () => {
     const cell = { x: 0, y: 64, z: 0 }, fromWest = { ...side(cell, 0, -1, 0), exact: true, gives: eye => eye.x < 0 };
     const stands = standsFor(cell, [fromWest], landWith());
