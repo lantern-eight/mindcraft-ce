@@ -130,6 +130,14 @@ try {
         for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) if (test(rawName(x, y, z))) found.push(`${x},${y},${z}`);
         return found;
     };
+    /** The cells of the beds that stand along the middle of a field, from x0 to x1. */
+    const bedsAlong = (x0, x1) => cellsWhere(name => /(^|_)bed$/.test(name ?? ''), [x0, G, -5], [x1, G, 5]);
+    /**
+     * Waits until the bot, looking that way, knows every half of them. None under way can also mean that its look-around has not
+     * begun, and which way a bed lies differs by who set it up and by edition: so it is the beds themselves that are asked for.
+     */
+    const comesToKnow = (x0, x1) => waitFor(() => bedsAlong(x0, x1).every(cell => recorderOf(agent)?.view.get(...cell.split(',').map(Number))) && !recorderOf(agent).busy,
+        20000, () => `it looked at ${bedsAlong(x0, x1).join(' and ')} for 20 s and did not come to know the beds there: at ${spot()}, facing ${bot.entity.yaw.toFixed(1)}`);
     const spot = () => { const p = bot.entity.position; return [p.x, p.y, p.z].map(n => Number(n.toFixed(1))); };
 
     await stage.noSpawning();
@@ -467,10 +475,8 @@ try {
             assert.equal(beds().length, 2, `the bed is set up: ${bot.output}`);
             // The bot comes by, and looks away again: from here on it knows the bed from memory.
             await bot.lookAt(new Vec3(x + 2.8, G, 0.8), true);
-            // A look-around takes a few seconds on a busy machine, and what it has not come to when the bot turns away is not
-            // known. None under way can also mean that it has not begun, so it is the bed itself that is waited for.
-            const seen = () => beds().every(cell => recorderOf(agent)?.view.get(...cell.split(',').map(Number)));
-            await waitFor(() => seen() && !recorderOf(agent).busy, 20000, () => `it looked at the bed for 20 s and did not come to know it: ${spot()}, facing ${bot.entity.yaw.toFixed(1)}`);
+            // A look-around takes a few seconds on a busy machine, and what it has not come to when the bot turns away is not known.
+            await comesToKnow(x - 5, x + 5);
             await bot.look(Math.PI / 2, 0, true);
             await delay(500);
             // Which half, and in what state: a bed is slept in at its head.
@@ -493,7 +499,7 @@ try {
         await nightOn({ x, time: 14000 });
         await stage.bed(x + 2, G, 0);
         await bot.lookAt(new Vec3(x + 2.8, G, 0.8), true);
-        await waitFor(() => recorderOf(agent)?.view.get(x + 2, G, 1), 20000, () => 'it looked at the bed for 20 s and did not come to know it');
+        await comesToKnow(x, x + 5);
         const never = percent => cmd(`gamerule ${JAVA ? 'players_sleeping_percentage' : 'playerssleepingpercentage'} ${percent}`);
         await never(101); // as with somebody else up
         try {
@@ -528,7 +534,7 @@ try {
             await stage.bed(near, G, 0);
             const beds = at => cellsWhere(name => /(^|_)bed$/.test(name ?? ''), [at - 1, G, -2], [at + 1, G, 2]).length;
             // It looks about where it stands, so that it has seen both beds, and who is there.
-            for (const yaw of [-Math.PI / 2, Math.PI, Math.PI / 2, 0]) { await bot.look(yaw, -0.15, true); await delay(1000); }
+            for (const yaw of [-Math.PI / 2, Math.PI, Math.PI / 2, 0]) { await bot.look(yaw, -0.15, true); await (yaw === -Math.PI / 2 ? comesToKnow(x, far + 1) : delay(1000)); }
             assert.deepEqual([beds(near), beds(far)], [2, 2], `both beds are set up: ${bot.output}`);
             let lay = null;
             const lies = () => { lay = bot.entity.position.clone(); };
