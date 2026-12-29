@@ -9,6 +9,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A bot shut in by a teammate's blocks gets itself out.** One whose hole another bot had capped, or whose hut another had
+  closed, stayed there for hours, since it leaves what others placed alone. Held in on every side with nothing else left to
+  try, it now opens as little as lets it out and says what it broke. What was built for a player still stays
+  ([docs/stuck-recovery.md](docs/stuck-recovery.md#held-in-by-others-blocks)).
+
 ## [3.14.0] - 2026-12-29
 
 Bots that share the work. Ask several bots for something big and they split it between them over one shared list, instead of

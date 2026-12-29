@@ -37,6 +37,9 @@ A block is someone's unless something says it is free to break. In this order:
 | A crop, with [farming](farming.md#with-good-neighbor-rules) on: of a field being tended, or one the bot may always tend, or asked for by the field's owner | Yes |
 | Anything else: planks, glass, cobblestone, bricks, wool, rails, torches, crops, doors, chests | No: someone made it |
 
+A bot that others' blocks hold in on every side, with no other way out, opens what it must of them, unless a player had them
+built ([stuck recovery](stuck-recovery.md#held-in-by-others-blocks)).
+
 It goes the safe way round on purpose. A list of what players build with would never be finished, and a
 block missing from it would be fair game; a block missing from the list of natural ground is only protected.
 
