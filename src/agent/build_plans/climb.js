@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // Getting up to where a wall's next layer can be placed, and taking down what the bot climbed on.
 //
-//   GoalPerch                  a place to stand that looks down on a spot, in reach of it and out of its way
-//   GoalBefore                 a place to stand before a side that a block is to go against
 //   holdInSight(bot, cell)     whether the bot sees a side to place against
 //   attempt(bot, act)          does one block, and says no rather than throw
 //   digOut(bot, spot)          digs one block out so
@@ -10,7 +8,8 @@
 //   climbedOn(bot, cells)      the blocks the bot's walks put down round a plan, until they are gone
 //
 // From the ground a player sees the top of a wall one block high, and no more. For the third layer they stand on
-// something. The bot's walks can put dirt and cobblestone down to climb on, and a perch as the goal makes them do it.
+// something. The bot's walks can put dirt and cobblestone down to climb on, and a place to stand up there (stand.js) as the
+// goal makes them do it.
 import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import * as skills from '../library/skills.js';
@@ -18,10 +17,7 @@ import { assertActionOwner } from '../action_context.js';
 import { knownBlockAt } from '../library/look_first.js';
 import { worldQueries } from '../library/world_queries.js';
 
-const TOO_CLOSE = 1.2;     // from the spot's corner: nearer, and placing begins with a step back, off the perch
-const WITHIN = 3.2;        // from the spot's middle to the feet
 const ROUND = 6;           // blocks round a plan where what was climbed on belongs to its building
-const STANDS = [[0.5, 0.5], [0.2, 0.2], [0.2, 0.8], [0.8, 0.2], [0.8, 0.8]]; // where in a cell a walk may end
 
 const at = ({ x, y, z }) => new Vec3(x, y, z);
 const keyOf = ({ x, y, z }) => `${x},${y},${z}`;
@@ -34,58 +30,8 @@ export function holdInSight(bot, cell, sides, isBody) {
     });
 }
 
-/** A place to stand in reach of a spot, high enough to look down on what it is placed on. */
-export class GoalPerch extends pf.goals.GoalNear {
-    /**
-     * @param {{x:number,y:number,z:number}} cell
-     * @param {number} above - how far the feet are above the spot's floor at least; -1 has the eyes just over it
-     * @param {(x: number, y: number, z: number) => boolean} [keepOff] - spots where standing would be in the way
-     */
-    constructor(cell, above, keepOff = () => false) {
-        super(cell.x, cell.y + above, cell.z, 2);
-        Object.assign(this, { cell, above, keepOff });
-    }
-
-    isEnd({ x, y, z }) {
-        const { cell } = this, up = y - cell.y;
-        if (up < this.above || up > 2 || this.keepOff(x, y, z)) return false;
-        return STANDS.every(([dx, dz]) => {
-            const fromCorner = Math.hypot(x + dx - cell.x, z + dz - cell.z);
-            return fromCorner >= TOO_CLOSE && Math.hypot(x + dx - cell.x - 0.5, up, z + dz - cell.z - 0.5) <= WITHIN;
-        });
-    }
-}
-
-const EYE = 1.62;
-const REACH = 4;           // from the eye to the side clicked
-/**
- * A place to stand before one of these sides, for a block with nothing under it: a floor that reaches out over a slope or a
- * bridge. From on top of the last block nobody sees its side; from the slope below it, or from a step out before it, they do.
- */
-export class GoalBefore extends pf.goals.GoalNear {
-    /**
-     * @param {{x:number,y:number,z:number}} cell - the spot the block goes in
-     * @param {{x:number,y:number,z:number}[]} sides - the steps from it to the blocks it may go against
-     * @param {(x: number, y: number, z: number) => boolean} [keepOff]
-     */
-    constructor(cell, sides, keepOff = () => false) {
-        super(cell.x, cell.y, cell.z, 3);
-        Object.assign(this, { cell, sides, keepOff });
-    }
-
-    isEnd({ x, y, z }) {
-        const { cell } = this, eye = { x: x + 0.5, y: y + EYE, z: z + 0.5 };
-        const isClear = y >= cell.y + 1 || y + 2 <= cell.y || Math.hypot(x + 0.5 - cell.x, z + 0.5 - cell.z) >= TOO_CLOSE + 0.5;
-        return isClear && !this.keepOff(x, y, z) && this.sides.some(side => {
-            const off = ['x', 'y', 'z'].map(axis => eye[axis] - (cell[axis] + 0.5 + side[axis] * 0.5));
-            const before = -(off[0] * side.x + off[1] * side.y + off[2] * side.z);
-            return before > 0.3 && Math.hypot(...off) <= REACH;
-        });
-    }
-}
-
 const LOOK_AHEAD_MS = 4000;
-/** Climbs to a perch. Returns whether it got there; a stop still stops the skill. */
+/** Goes to a place to stand, climbing where it has to. Returns whether it got there; a stop still stops the skill. */
 export async function climbTo(bot, goal) {
     // A walk that finds no way goes on trying for half a minute, and there are other places to stand.
     const movements = bot.pathfinder?.movements;

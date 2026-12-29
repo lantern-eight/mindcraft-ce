@@ -17,19 +17,21 @@ import { editionOf } from '../edition/index.js';
 import { ask } from '../framework/index.js';
 import { kindOf } from '../memory/kinds.js';
 import { PROTECTOR } from '../neighbor/points.js';
-import { isTurned, placedStates, sidesFor } from '../library/turned_blocks.js';
+import { clickGives, clickPoint, isTurned, placedStates, sidesFor } from '../library/turned_blocks.js';
 import { lookFirst } from '../library/look_first.js';
 import { worldQueries } from '../library/world_queries.js';
 import { otherHalf } from '../commands/tools/stateful_place_block.js';
 import { isNaturalTerrain, isTrunk } from '../library/natural_blocks.js';
 import { reportSkillProgress } from '../skill_progress.js';
 import { beside, keyOf, undersideOf } from './plan.js';
-import { attempt, climbTo, climbedOn, digOut, GoalBefore, GoalPerch, holdInSight } from './climb.js';
+import { attempt, climbTo, climbedOn, digOut, holdInSight } from './climb.js';
 import { lookOver } from './look_over.js';
 import { alongFromFar, layers, topFirst } from './order.js';
+import { fits, GoalDown, GoalStand, standsFor } from './stand.js';
 
 export const MOST_AT_ONCE = 150;
-const TRIES = 2;              // of one block in one stretch, the second from higher up
+const TRIES = 2;              // of one block in one stretch
+const STANDS = 3;             // places to stand that are gone to for one try
 const FAILS_IN_A_ROW = 6;     // of blocks that failed for good: then something is wrong that the next block won't mend
 const FIRST_FAILS = 3;        // this many that may still go in the second time weigh as much as one of those
 const HEADROOM = 1;           // blocks over the feet that stay open where the bot stands to build: its own head
@@ -125,15 +127,16 @@ export function needsClimbing(bot, cells) {
     return Math.max(...heights) - Math.min(...heights) > 1 && Boolean(movements?.getScaffoldingItem) && !cheats(bot) && !movements.getScaffoldingItem();
 }
 
-/** The sides this block can be placed against, for the way it is to be turned. */
+/** The sides this block can be placed against, for the way it is to be turned: the steps to its neighbors, and what to click there. */
 function sidesOf(bot, cell) {
-    const name = mc.javaNameOf(blockOf(bot, cell.name));
-    return isTurned(name, cell.states) ? sidesFor(name, cell.states, cell, SIDES, editionOf(bot.registry).turning()).map(({ d }) => d) : SIDES;
+    const name = mc.javaNameOf(blockOf(bot, cell.name)), wanted = statesOf(bot, cell);
+    if (!isTurned(name, wanted)) return SIDES.map(d => { const face = { x: -d.x, y: -d.y, z: -d.z }; return { d, face, point: clickPoint(at(cell).plus(d), face) }; });
+    return sidesFor(name, wanted, cell, SIDES, editionOf(bot.registry).turning()).map(side => ({ ...side, exact: true, gives: eye => clickGives(name, wanted, eye, side) }));
 }
 
 /** Whether there is something to place this block against: null when only a neighbor the bot hasn't seen would do. */
 function holdOf(bot, cell) {
-    const beside = sidesOf(bot, cell).map(d => seenAt(bot, at(cell).plus(d)));
+    const beside = sidesOf(bot, cell).map(({ d }) => seenAt(bot, at(cell).plus(d)));
     return beside.some(isBody) || (beside.some(block => !block) ? null : false);
 }
 
@@ -158,7 +161,7 @@ export function openUnder(bot, cells, name = null) {
 
 /** Whether the bot sees something to place this block against, once it has turned to it. */
 async function seesHold(bot, cell) {
-    const sides = sidesOf(bot, cell);
+    const sides = sidesOf(bot, cell).map(({ d }) => d);
     if (holdInSight(bot, cell, sides, isBody)) return true;
     await bot.lookAt(at(cell).offset(0.5, 0.5, 0.5));
     assertActionOwner(bot);
@@ -190,21 +193,28 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
     const carried = name => !(itemOf(bot, name) in needs(bot, [{ name }]).missing);
 
     /**
-     * Climbs to where the bot looks down on the spot, when that is over its head, or when the block wouldn't go in from
-     * where it stood: then higher, to see over what stands round the spot.
+     * Goes to where the bot sees a side to place the block against, unless it stands at such a place already. Returns false
+     * when there is no such place: something hides every side.
      */
     const getUpTo = async cell => {
-        const again = tries.get(cell) > 1;
-        // With nothing under it, it goes against the side of a block next to it, which is not to be seen from on top of that one.
-        const sides = sidesOf(bot, cell).filter(d => isBody(seenAt(bot, at(cell).plus(d)))), hangs = sides.length > 0 && !sides.some(d => d.y < 0);
-        if ((!again && !hangs && cell.y < Math.floor(bot.entity.position.y) + 2) || await seesHold(bot, cell)) return;
+        const isBlocked = (x, y, z) => isBody(seenAt(bot, { x, y, z }));
+        const known = sidesOf(bot, cell).filter(({ d }) => isBody(seenAt(bot, at(cell).plus(d))));
+        // With nothing known to build off, the spot itself is what the bot goes to look at.
+        const sides = known.length ? known : [{ point: at(cell).offset(0.5, 0.5, 0.5) }];
+        if (fits(cell, sides, bot.entity.position, { isBlocked }) && (!known.length || await seesHold(bot, cell))) return true;
         // Not where the plan has a block to come right over the bot's feet: it would be in the way there, or shut in. A roof
         // far above is no matter yet, so a tower is built from inside it.
         const toCome = Map.groupBy(cells.filter(other => other !== cell && !isAirCell(other) && !isDone(bot, other)), ({ x, z }) => `${x},${z}`);
         const keepOff = (x, y, z) => toCome.get(`${x},${z}`)?.some(other => other.y >= y && other.y <= y + HEADROOM) ?? false;
-        if (hangs && await climbTo(bot, new GoalBefore(cell, sides, keepOff)) && await seesHold(bot, cell)) return;
-        const above = again ? 1 : -1;
-        if (!await climbTo(bot, new GoalPerch(cell, above, keepOff)) && !bot.interrupt_code) await climbTo(bot, new GoalPerch(cell, above));
+        let stands = standsFor(cell, sides, { isBlocked, keepOff });
+        if (!stands.size) stands = standsFor(cell, sides, { isBlocked });
+        if (!stands.size) return false;
+        for (let gone = 0; gone < STANDS && stands.size; gone++) {
+            if (!await climbTo(bot, new GoalStand(cell, stands)) || !known.length || await seesHold(bot, cell)) break;
+            const { x, y, z } = bot.entity.position.floored();
+            if (!stands.delete(`${x},${y},${z}`)) break;
+        }
+        return true;
     };
 
     /** Does one spot. Returns whether it is right now. What the skill said on the way is kept only when it failed. */
@@ -216,8 +226,8 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         if (kind === 'dug') ok = await digOut(bot, cell);
         else if (cheats(bot)) ok = await setByCommand(bot, cell);
         else {
-            await getUpTo(cell);
-            unseen = (await lookFirst(bot, at(cell), climbTo)).reason;
+            if (await getUpTo(cell)) unseen = (await lookFirst(bot, at(cell), climbTo)).reason;
+            else unseen = `Other blocks hide every side that ${cell.name} at ${x}, ${y}, ${z} could be placed against.`;
             stood = isDone(bot, cell) === true; // now that it is seen
             if (!stood && !unseen && holdOf(bot, cell) === false) { bot.output = said; return false; } // it waits for a block beside it
             ok = stood || (!unseen && await attempt(bot, () => skills.placeBlock(bot, cell.name, x, y, z, 'bottom', false, statesOf(bot, cell))));
@@ -234,7 +244,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         return ok;
     };
 
-    const began = Date.now(), start = bot.entity.position.floored(), climbed = climbedOn(bot, cells, { seenAt, isDone });
+    const began = Date.now(), climbed = climbedOn(bot, cells, { seenAt, isDone });
     /**
      * Takes down what the bot climbed on, all of it or what stands under some of the plan's blocks to come. It gets down
      * first, while there is still a way down.
@@ -244,9 +254,9 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         const inTheWay = () => climbed.left().filter(({ x, z }) => !roofed || roofed.has(`${x},${z}`));
         // More than once: the walk down may put a step of its own, and one may only be in sight once another is gone.
         for (let round = 0; round < TAKE_DOWNS && !stopped; round++) {
-            const high = bot.entity.position.y > start.y + 1;
+            const down = new GoalDown(cells, climbed.left()), high = !down.isEnd(bot.entity.position.floored());
             if (!inTheWay().length && (under || !high)) break;
-            if (high) await skills.goToPosition(bot, start.x, start.y, start.z, 2);
+            if (high) await climbTo(bot, down);
             for (const spot of inTheWay()) {
                 if (bot.interrupt_code) { stopped = 'interrupted'; break; }
                 await climbed.takeDown(spot);

@@ -2779,7 +2779,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
             .filter(({ d }) => { const block = knownBlockAt(bot, target_dest.plus(d)); return block && !noSupport(block); });
         const fromHere = () => sides.filter(side => clickGives(javaName, desiredProperties, eyeOf(bot), side)).map(side => side.d);
         if (sides.length && !fromHere().length) {
-            try { await goToGoal(bot, new GoalPlacedAs(javaName, desiredProperties, target_dest, sides)); }
+            try { await goToGoal(bot, new GoalPlacedAs(javaName, desiredProperties, target_dest, sides)); await comeToRest(bot, false); }
             catch (err) { assertActionOwner(bot); log(bot, `Could not walk round to place it with ${asked}: ${err.message}`); }
         }
         assertActionOwner(bot);

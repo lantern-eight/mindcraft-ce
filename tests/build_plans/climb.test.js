@@ -1,25 +1,12 @@
 // SPDX-License-Identifier: CC0-1.0
-// Where the bot climbs to for a layer over its head, what it takes down after, and the look round before it says finished.
+// What the bot climbed on and takes down after, and the look round before it says finished.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
-import { GoalPerch, climbedOn, noteStep } from '../../src/agent/build_plans/climb.js';
+import { climbedOn, noteStep } from '../../src/agent/build_plans/climb.js';
 import { lookOver } from '../../src/agent/build_plans/look_over.js';
 
 const cell = { x: 0, y: 66, z: 0 };
-
-test('a perch looks down on the spot, is in reach of it and out of its way', () => {
-    const goal = new GoalPerch(cell, -1), ends = (x, y, z) => goal.isEnd({ x, y, z });
-    assert.ok(ends(2, 65, 0));
-    assert.ok(ends(-2, 66, 1));
-    assert.ok(!ends(2, 64, 0), 'from the ground the wall\'s top is over the eyes');
-    assert.ok(!ends(0, 66, 0) && !ends(-1, 65, 0), 'in the spot or right at it, the bot would have to step back first');
-    assert.ok(!ends(4, 65, 0), 'out of reach');
-    assert.ok(!ends(2, 69, 0), 'no higher than it need be');
-    const higher = new GoalPerch(cell, 1, (x, y, z) => x === 2 && z === 0);
-    assert.ok(!higher.isEnd({ x: -2, y: 66, z: 0 }) && higher.isEnd({ x: -2, y: 67, z: 0 }));
-    assert.ok(!higher.isEnd({ x: 2, y: 67, z: 0 }), 'where a block is still to come, it doesn\'t stand');
-});
 
 test('what the bot climbed on is known until it is gone, in the next call too', () => {
     const bot = {}, world = new Map(), key = ({ x, y, z }) => `${x},${y},${z}`;

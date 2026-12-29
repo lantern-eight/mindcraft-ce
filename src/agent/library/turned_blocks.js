@@ -24,7 +24,7 @@ const WAYS = { north: { x: 0, z: -1 }, south: { x: 0, z: 1 }, east: { x: 1, z: 0
 const OPPOSITE = { north: 'south', south: 'north', east: 'west', west: 'east', up: 'down', down: 'up' };
 
 // mineflayer's player eye height, for a spot the bot isn't standing in yet.
-const EYE_HEIGHT = 1.62;
+export const EYE_HEIGHT = 1.62;
 // How far the eye may be from the point clicked: within every edition's survival reach to the block's box.
 const CLICK_REACH = 4;
 

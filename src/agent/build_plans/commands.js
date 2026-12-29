@@ -8,6 +8,7 @@
 //   !planSchematic(name, schematic, ...)  writes a plan of one of those
 import * as mc from '../../utils/mcdata.js';
 import { asAction } from '../action/as_action.js';
+import { stuckHolder } from '../action/stuck_hold.js';
 import { assertActionOwner } from '../action_context.js';
 import { editionOf } from '../edition/index.js';
 import { unsettable } from '../library/turned_blocks.js';
@@ -196,7 +197,11 @@ export const planCommands = (book, shelf) => [
         name: '!buildPlan',
         description: `Build a plan written with !planBuilding, up to ${MOST_AT_ONCE} blocks a call, with what is in your bag. It goes on from what stands there, so call it again until it is finished, and after getting what it says is missing.`,
         params: { 'name': { type: 'string', description: 'The plan\'s name.' } },
-        perform: asAction('buildPlan', (agent, name) => buildPlan(agent.bot, book, name)),
+        perform: asAction('buildPlan', async (agent, name) => {
+            // A block that won't go in is passed by here, and a search for a way up to one may take a while: neither is being stuck.
+            const letGo = stuckHolder(agent)(agent.bot);
+            try { return await buildPlan(agent.bot, book, name); } finally { letGo(); }
+        }),
     } },
     { action: false, command: {
         name: '!schematics',

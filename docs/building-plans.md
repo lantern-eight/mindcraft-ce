@@ -90,9 +90,9 @@ The file's name is the schematic's name. One comes with the bot to try it with: 
    knows it can build off goes first, so a floor grows out from the side that rests on the ground.
    Doors, torches, beds and the like come after the rest of their layer, before the roof hides them.
 3. A block with nothing to build off yet waits for the layer that holds it.
-4. For a layer over its head it climbs to a spot that looks down on it, on dirt or
-   cobblestone from its bag. A tower it builds from the inside. A block with nothing under it is placed from a spot before the
-   side it goes against. One that won't go in is tried once more from higher up.
+4. For each block it works out first where a player could stand to place it: in reach, out of the way, and with a clear view of a
+   side to build against. It goes to the nearest such place. When that is over its head it climbs on dirt or cobblestone from its
+   bag, and a tower it builds from the inside. A block that won't go in is tried once more later.
 5. What the bot climbed on is taken down again: under a roof before the roof goes on, and the rest at the end. Then what
    failed on the way is tried once more.
 
@@ -144,7 +144,8 @@ All of it lives in `src/agent/build_plans/`:
 | `plan.js` | Reads the parts into blocks, and finds the ones that would float. Pure |
 | `order.js` | The order: layers, the far side first, the top first to clear. Pure |
 | `build.js` | What stands, what is missing, and the building itself |
-| `climb.js` | Where to stand for a layer over the bot's head, and what it climbed on |
+| `stand.js` | From where a player could place a block, by the line of sight through what the bot knows. Pure |
+| `climb.js` | Getting there, and what the bot climbed on |
 | `look_over.js` | The look round before a building is called finished |
 | `plan_book.js` | The plans on disk: `bots/<name>/build_plans/<world>/plans.json`, the 30 newest |
 | `schematic_file.js` | Reads the blocks out of a `.schem`, `.nbt` or `.litematic`. Pure |
