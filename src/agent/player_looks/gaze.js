@@ -12,6 +12,12 @@ const SEEN_THROUGH = new Set(['air', 'cave_air', 'void_air', 'water', 'lava', 'f
 const CUBE = [[0, 0, 0, 1, 1, 1]];
 const PLANT = [[0.15, 0, 0.15, 0.85, 0.85, 0.85]]; // a flower, a torch, a rail: nothing to bump into, but there to look at
 
+// What the cross in the middle of the screen goes past, on either edition: nothing there can be clicked or hit.
+const PASSED = /^(item|experience_orb|xp_orb|area_effect_cloud|lightning_bolt|marker|\w+_display|eye_of_ender(_signal)?|evoker_fangs|evocation_fang|ominous_item_spawner)$/;
+
+/** Whether a player can look at an entity as they look at a mob: not a dropped item, an orb or an arrow, nor what they ride. */
+export const isLookedAt = (entity, by) => entity.type !== 'projectile' && !PASSED.test(entity.name ?? '') && entity.id !== by.id && entity.id !== by.vehicle?.id;
+
 /** A player's eye and the way it looks, or null for one whose head's turn isn't known. */
 export function gazeOf(entity) {
     const yaw = entity?.headYaw ?? entity?.yaw, pitch = entity?.pitch;

@@ -15,7 +15,7 @@ import { worldQueries } from '../library/world_queries.js';
 import { PERCEPTION } from '../perception/points.js';
 import { originOf } from '../turn/origin.js';
 import { MESSAGE } from '../turn/points.js';
-import { blockLookedAt, entityLookedAt, GAZE_REACH, gazeOf, wayLooked } from './gaze.js';
+import { blockLookedAt, entityLookedAt, GAZE_REACH, gazeOf, isLookedAt, wayLooked } from './gaze.js';
 import { PLAYER_LOOK } from './points.js';
 
 const TOLD_MS = 60_000;     // how long after their words
@@ -55,7 +55,7 @@ function setup(ctx) {
         const queries = worldQueries(bot);
         const block = blockLookedAt(gaze, (x, y, z) => queries.believedAt(bot, new Vec3(x, y, z)));
         const others = [bot.entity, ...world.getNearbyEntities(bot, GAZE_REACH * 2).filter(other => other.id !== bot.entity.id
-            && other.id !== entity.id && other.lastSeenAt === undefined)];
+            && other.lastSeenAt === undefined && isLookedAt(other, entity))];
         // Behind a block they can't see it. Behind a spot the bot doesn't know, it may still be what they look at.
         const met = entityLookedAt(gaze, others, block?.distance);
         const { x, y, z } = entity.position.floored();

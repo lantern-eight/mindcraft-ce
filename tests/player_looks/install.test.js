@@ -67,6 +67,20 @@ test('someone looking at the bot, or at another, is told of so', async () => {
     assert.match(told()[0], /looking west, at cow \(/);
 });
 
+test('what lies or flies on the way, and what they ride, is not what they look at', async () => {
+    const { agent, bot, sam, told } = playing();
+    const mine = sam.position.offset(-1, 0, 0);
+    const between = [['other', 'item'], ['other', 'experience_orb'], ['projectile', 'arrow']].map(([type, name], i) => ({ id: 20 + i, type, name, height: 0.9, width: 0.9, metadata: [], position: mine }));
+    const horse = { id: 30, type: 'animal', name: 'horse', height: 1.6, width: 1.4, metadata: [], position: sam.position.offset(0, -0.5, 0) };
+    for (const entity of [...between, horse]) bot.entities[entity.id] = entity;
+    sam.vehicle = horse;
+    await offerMessage(agent, 'Sam', 'dig here');
+    assert.match(told()[0], /looking west and down, at stone \(/);
+    delete sam.vehicle; // somebody else's horse, right there
+    await offerMessage(agent, 'Sam', 'take that one');
+    assert.match(told()[0], /at horse \(/);
+});
+
 test('one the bot can\'t see is not looked at, until it turns to them', async () => {
     const { agent, bot, told } = playing();
     bot.entity.yaw = Math.PI;
