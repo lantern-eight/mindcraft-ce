@@ -7,6 +7,7 @@
 //   undersideOf(cells)            its lowest blocks, the ones a foundation goes under
 //   floating(cells, holds)        the blocks nothing would hold up while they are placed
 //   shutDoors(cells, fills)       the doors nobody could walk through, and the block of the plan in the way
+//   backwards(cells)              the stairs that face away from the next step up, as on a roof turned inside out
 //
 // A plan is a list of parts, one a line or after a semicolon, each a block and the box it fills:
 //
@@ -133,6 +134,18 @@ export function shutDoors(cells, fills) {
         const by = [1, -1].flatMap(way => [0, 1].map(up => planned.get(keyOf({ x: door.x + dx * way, y: door.y + up, z: door.z + dz * way })))).find(cell => cell && fills(cell));
         return by ? [{ door, by }] : [];
     });
+}
+
+/**
+ * The stairs of a plan that are the wrong way round: the row goes on up behind their back, so each shows its high side to
+ * whoever climbs. Upside-down ones are left out, since that is how eaves are made.
+ * @param {object[]} cells - from cellsOf
+ * @returns {object[]}
+ */
+export function backwards(cells) {
+    const stairs = new Map(cells.filter(({ name, states }) => /_stairs$/.test(name) && WAYS[states.facing] && states.half !== 'top').map(cell => [keyOf(cell), cell]));
+    const next = ({ x, y, z, states: { facing } }, way) => stairs.get(keyOf({ x: x + WAYS[facing][0] * way, y: y + 1, z: z + WAYS[facing][1] * way }))?.states.facing === facing;
+    return [...stairs.values()].filter(cell => next(cell, -1) && !next(cell, 1));
 }
 
 /**

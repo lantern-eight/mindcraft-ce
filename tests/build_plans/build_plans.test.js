@@ -240,6 +240,14 @@ test('a door nobody could walk through is told of when the plan is written', () 
     assert.match(said([floor, walls.replace('walls', 'shell'), door.replace('3 1 6', '3 2 6')].join('; ')), /door at \(3, 66, 6\).*at \(3, 67, 5\)/);
 });
 
+test('stairs that face away from the next step up are told of when the plan is written', () => {
+    const { bot } = builder({}), roof = (north, south, half = 'bottom') => planBuilding(bot, bookIn(), 'roof', 0, 64, 0, ['oak_planks 0 0 0 to 4 0 6',
+        ...[0, 1, 2].flatMap(i => [`oak_stairs[facing=${north},half=${half}] 0 ${i} ${i} to 4 ${i} ${i}`, `oak_stairs[facing=${south},half=${half}] 0 ${i} ${6 - i} to 4 ${i} ${6 - i}`])].join('; ')).text;
+    assert.doesNotMatch(roof('south', 'north'), /face away/);
+    assert.match(roof('north', 'south'), /20 of its stairs face away from the next step up, like those at \(0, 64, 0\): they are facing=north and should be facing=south/);
+    assert.doesNotMatch(roof('north', 'south', 'top'), /face away/);
+});
+
 test('what the bot put down itself gives way to a plan, and what is another\'s stops one block and not the build', async () => {
     const { bot, order } = builder({ cobblestone: 64 }, { '1,64,0': 'torch', '2,64,0': 'oak_planks', '3,64,0': 'chest', '4,64,0': 'oak_planks' }), book = bookIn(), permits = new Set();
     const built = { 1: { own: 'kept', owner: null }, 2: { own: 'kept', owner: 'Steve' }, 3: { own: 'kept', owner: null }, 4: { own: 'kept', owner: 'Alex' } };

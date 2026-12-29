@@ -51,8 +51,9 @@ oak_door[facing=north] 2 1 4; glass 0 2 2; torch 1 1 1
   whatever is beside it.
 
 The answer says how many blocks there are, how large the building is, what it takes, what the bot is short of, how much
-stands in the way, how many blocks of the lowest layer hang over open air on a slope, which blocks nothing would hold up, and
-whether a door leads nowhere because the plan has a block right next to it. A plan with a mistake in it is not written down, and
+stands in the way, how many blocks of the lowest layer hang over open air on a slope, which blocks nothing would hold up,
+whether a door leads nowhere because the plan has a block right next to it, and whether the stairs of a roof are the wrong way
+round. A plan with a mistake in it is not written down, and
 the answer says what is wrong.
 
 ## Building From a Schematic
