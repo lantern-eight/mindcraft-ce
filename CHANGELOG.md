@@ -18,6 +18,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   cache, and the bot threw that away: the page showed no tokens, and a `tokens_per_hour` limit stopped the bot because it
   couldn't be measured. Both work now. The requests still show no price, since your Claude plan pays for them.
 
+### Fixed
+
+- **Code the bot writes sees all that it prints.** `console.log('logs left:', count)` told the model "logs left:" and no
+  more, and an object came out as `[object Object]`, so code that checked its own work learned nothing from it. Every value
+  is there now, and an object with what is in it.
+
 ## [3.13.0] - 2026-12-29
 
 Safer to run, and surer in the small things. Other websites open in your browser can no longer reach the bots. A bot waits an hour

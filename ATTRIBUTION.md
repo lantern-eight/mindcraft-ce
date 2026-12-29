@@ -58,7 +58,7 @@ adapted here with its own test, and stays under the inherited code's MIT License
 | [guanlisheng/mindcraft](https://github.com/guanlisheng/mindcraft) | Sending a profile's `params` with vLLM's requests, in `src/models/vllm.js` (its commit `8a3e4c9c`), here with tools too, and in `src/models/hyperbolic.js` | MIT |
 | [RamenLove1/mindcraft](https://github.com/RamenLove1/mindcraft) | That GPT-6 refuses a stop sequence, and cutting the reply here in its place, in `src/models/gpt.js` (its commit `907c5e8e`), here for OpenRouter too | MIT |
 | `GS-Rionnag/mindcraft-plus` (no longer public) | The idea of taking e-mail addresses out of the answers of `src/models/claude_code.js` (its commit `49684b3a`), here written anew and leaving one that somebody in the conversation gave | MIT |
-| [ACaccel/mindcraft](https://github.com/ACaccel/mindcraft) | Reading the token counts, and the part that came from the cache, out of the Claude Code CLI's answer, in `src/models/claude_code.js` (its commit `2a523cc1`, which prints them), here handed to the usage meter | MIT |
+| [ACaccel/mindcraft](https://github.com/ACaccel/mindcraft) | Reading the token counts, and the part that came from the cache, out of the Claude Code CLI's answer, in `src/models/claude_code.js` (its commit `2a523cc1`, which prints them), here handed to the usage meter. That what generated code prints keeps every value, objects too, in `src/agent/library/sandbox.js` (`6a1819c4`), here made text where the code itself runs | MIT |
 
 ## Code Ported From Other Forks
 
@@ -460,7 +460,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/corridor/` (all files)
 - `src/agent/framework/` (all files), `src/agent/modules.js`, `src/agent/points.js`, `src/agent/agents/deaths.js`, `src/agent/agents/failed_jobs.js`, `src/agent/agents/hearing.js`, `src/agent/agents/points.js`, `src/agent/topography/points.js`, `src/agent/topography/chunk_source.js`, `src/agent/body/` (all files), `src/agent/action/` (all files), `src/agent/turn/` (all files), `src/agent/tick/` (all files), `src/agent/commands/points.js`, `src/models/points.js`, `src/models/model_call.js`, `src/models/openai_responses.js`, `src/utils/facts.js`
 - `src/agent/farming/` (all files but `visit_order.js`, which is MIT: see "Code Ported From Other Forks")
-- `src/agent/library/hit_reach.js`, `src/agent/library/points.js`, `src/agent/library/where.js`, `src/agent/library/had.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
+- `src/agent/library/hit_reach.js`, `src/agent/library/printed.js`, `src/agent/library/points.js`, `src/agent/library/where.js`, `src/agent/library/had.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
   `src/agent/library/look_first.js`, `src/agent/library/path_verdicts.js`,
   `src/agent/library/route_search.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/left_alone.js`, `src/agent/library/mob_rule.js`, `src/agent/library/wiki.js`, `src/agent/library/furnace_recipes.js`, `src/agent/library/item_uses.js`, `src/agent/library/chest_rule.js`,
   `src/agent/library/drop_look.js`, `src/agent/library/follow_way.js`, `src/agent/library/lately.js`,
