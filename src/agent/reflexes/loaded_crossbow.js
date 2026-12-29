@@ -16,12 +16,13 @@ const LOOKED_AWAY_MS = 300;         // not seen for this long, it may have loade
 
 /** @param {{now?: () => number}} [options] */
 export function createCrossbowWatch({ now = Date.now } = {}) {
-    const seen = new Map(); // the mob's id -> { loadedAt: when it was loaded, or null; at: when it was last seen }
+    const seen = new Map(); // the mob's id -> { loadedAt: when it was loaded, or null; sawIt: whether the bot saw that; at: when it was last seen }
 
     return {
         /**
          * Notes what a crossbow is seen doing, and says whether its bolt may come now. One that was loaded when it came in
-         * view may shoot at once. One loaded for longer than it ever waits isn't shooting at anybody it can see.
+         * view may shoot at once, or, loaded just then, only after the longest wait. One loaded for longer than it ever waits
+         * isn't shooting at anybody it can see.
          * @param {number} id - whose crossbow it is
          * @param {boolean} loaded - whether it is loaded, as seen now
          * @param {{from: number, to: number}} wait - how long a loaded one waits before it shoots, at least and at most
@@ -30,11 +31,11 @@ export function createCrossbowWatch({ now = Date.now } = {}) {
             const t = now();
             const before = seen.get(id);
             const watched = Boolean(before) && t - before.at <= LOOKED_AWAY_MS;
-            const ready = from - RAISE_EARLY_MS;
-            const loadedAt = !loaded ? null : !watched ? t - ready : before.loadedAt ?? t;
+            const loadedAt = loaded ? (watched ? before.loadedAt : null) ?? t : null;
+            const sawIt = watched && (before.loadedAt === null || before.sawIt);
             for (const [other, { at }] of seen) if (t - at > LOOKED_AWAY_MS) seen.delete(other);
-            seen.set(id, { loadedAt, at: t });
-            return loaded && t - loadedAt >= ready && t - loadedAt <= to + LATE_MS;
+            seen.set(id, { loadedAt, sawIt, at: t });
+            return loaded && (!sawIt || t - loadedAt >= from - RAISE_EARLY_MS) && t - loadedAt <= to + LATE_MS;
         },
     };
 }

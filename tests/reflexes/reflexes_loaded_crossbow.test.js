@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: CC0-1.0
+// When a pillager's bolt may come, from what its crossbow was seen doing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createCrossbowWatch } from '../../src/agent/reflexes/loaded_crossbow.js';
@@ -27,11 +29,11 @@ test('one loaded for longer than it ever waits is not shooting at the bot', () =
     assert.deepEqual(span(watched(t => t >= 1250)), [1950, 3350]);
 });
 
-test('one already loaded when it comes in view may shoot at once', () => {
-    assert.deepEqual(span(watched(() => true)), [0, 1400]);
+test('one already loaded when it comes in view may shoot at once, or as late as one loaded just then', () => {
+    assert.deepEqual(span(watched(() => true)), [0, 2100]);
     // Out of view for a while in the middle: it is as new.
-    const due = watched(() => true, { looks: t => t < 2000 || t > 3000 });
-    assert.ok(due.includes(3050) && !due.includes(1900));
+    const due = watched(() => true, { looks: t => t < 2500 || t > 3500 });
+    assert.ok(due.includes(3550) && !due.includes(2400));
 });
 
 test('each crossbow is counted by itself', () => {
