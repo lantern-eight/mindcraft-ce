@@ -14,7 +14,7 @@ import { editionOf } from '../edition/index.js';
 import { unsettable } from '../library/turned_blocks.js';
 import { toolResult } from '../tool_result.js';
 import { askerOf } from '../turn/asker.js';
-import { backwards, cellsOf, floating, insideOf, readParts, shutDoors } from './plan.js';
+import { backwards, cellsOf, floating, insideOf, readParts, shutDoors, unhung } from './plan.js';
 import { planName } from './plan_book.js';
 import { asParts, frontOf, quartersTo, readSwaps, sizeOf, tidy, turned } from './schematic.js';
 import { MOST_AT_ONCE, buildStretch, isBody, needs, needsClimbing, openUnder, seenAt, standing } from './build.js';
@@ -80,6 +80,13 @@ function stairsNote(cells) {
     const wrong = backwards(cells), facing = wrong[0]?.states.facing;
     return wrong.length ? ` ${wrong.length} of its stairs face away from the next step up, like those at ${spot(wrong[0])}: they are facing=${facing} and should be facing=${OPPOSITE[facing]}. Write the plan anew to change that.` : '';
 }
+/** The ladders and wall torches of a plan that would fall off. */
+function hangNote(bot, cells) {
+    const loose = unhung(cells, spot => { const block = seenAt(bot, spot); return block && mc.javaNameOf(block.name); }), [first] = loose;
+    if (!first) return '';
+    const { cell, behind } = first, side = OPPOSITE[cell.states.facing];
+    return ` ${loose.length} of its blocks would have nothing to hang on: the ${cell.name} at ${spot(cell)} is facing=${cell.states.facing}, so it hangs on the block to its ${side}, and ${behind.endsWith('air') ? 'nothing is' : `${behind} is`} there. It takes a whole block. Write the plan anew to change that.`;
+}
 const CLIMB = ' It is higher than you reach from the ground: bring a stack of dirt or cobblestone to climb on. You take it down again after.';
 
 /** `!planBuilding`. `by`: the player who asked for it, or null when nobody plainly did. */
@@ -106,6 +113,7 @@ export function planBuilding(bot, book, name, x, y, z, text, by = null) {
         + (foundation ? '' : groundNote(bot, own))
         + doorNote(bot, own)
         + stairsNote(own)
+        + hangNote(bot, own)
         + (loose.length ? ` Nothing would hold up ${loose.length} of its blocks: ${some(loose)}. Join them to the rest, or they can't be placed.` : '')
         + ` Build it with !buildPlan("${plan.name}").`);
 }

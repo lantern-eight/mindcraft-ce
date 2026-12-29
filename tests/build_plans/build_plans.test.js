@@ -272,6 +272,14 @@ test('stairs that face away from the next step up are told of when the plan is w
     assert.doesNotMatch(roof('north', 'south', 'top'), /face away/);
 });
 
+test('a ladder that would hang on a window or on nothing is told of when the plan is written', () => {
+    const { bot } = builder({}), said = (...parts) => planBuilding(bot, bookIn(), 'tower', 0, 64, 0, ['cobblestone 0 0 0 to 4 4 4 walls', ...parts].join('; ')).text;
+    assert.doesNotMatch(said('ladder[facing=east] 1 0 2 to 1 4 2', 'glass_pane 4 2 2'), /hang/);
+    assert.match(said('ladder[facing=east] 1 0 2 to 1 4 2', 'glass_pane 0 2 2'), /1 of its blocks would have nothing to hang on: the ladder at \(1, 66, 2\) is facing=east, so it hangs on the block to its west, and glass_pane is there/);
+    assert.match(said('ladder[facing=north] 1 0 2 to 1 4 2'), /5 of its blocks.*to its south, and nothing is there/);
+    assert.doesNotMatch(said('ladder[facing=north] 1 -1 2', 'wall_torch[facing=west] -1 1 2', 'torch 2 0 2'), /hang/, 'what stands there already holds it too');
+});
+
 test('what the bot put down itself gives way to a plan, and what is another\'s stops one block and not the build', async () => {
     const { bot, order } = builder({ cobblestone: 64 }, { '1,64,0': 'torch', '2,64,0': 'oak_planks', '3,64,0': 'chest', '4,64,0': 'oak_planks' }), book = bookIn(), permits = new Set();
     const built = { 1: { own: 'kept', owner: null }, 2: { own: 'kept', owner: 'Steve' }, 3: { own: 'kept', owner: null }, 4: { own: 'kept', owner: 'Alex' } };

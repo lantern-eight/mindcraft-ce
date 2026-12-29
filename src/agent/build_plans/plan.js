@@ -8,6 +8,7 @@
 //   floating(cells, holds)        the blocks nothing would hold up while they are placed
 //   shutDoors(cells, fills)       the doors nobody could walk through, and the block of the plan in the way
 //   backwards(cells)              the stairs that face away from the next step up, as on a roof turned inside out
+//   unhung(cells, nameAt)         the ladders and wall torches with nothing behind them that would hold them
 //
 // A plan is a list of parts, one a line or after a semicolon, each a block and the box it fills:
 //
@@ -146,6 +147,23 @@ export function backwards(cells) {
     const stairs = new Map(cells.filter(({ name, states }) => /_stairs$/.test(name) && WAYS[states.facing] && states.half !== 'top').map(cell => [keyOf(cell), cell]));
     const next = ({ x, y, z, states: { facing } }, way) => stairs.get(keyOf({ x: x + WAYS[facing][0] * way, y: y + 1, z: z + WAYS[facing][1] * way }))?.states.facing === facing;
     return [...stairs.values()].filter(cell => next(cell, -1) && !next(cell, 1));
+}
+
+const HANGS_BEHIND = /^ladder$|(^|_)wall_(torch|sign|banner)$/;
+const HOLDS_NOTHING = /air$|glass_pane$|_bars$|_fence$|_fence_gate$|_wall$|_leaves$|door$|torch$|^ladder$|_slab$|_carpet$|(^|_)bed$|chest$|lantern$|_sign$|_banner$/;
+/**
+ * The blocks of a plan that hang on the one behind them where that can't hold them: a ladder that runs up over a window.
+ * @param {object[]} cells - from cellsOf
+ * @param {(spot: object) => string|null} nameAt - the block that stands at a spot outside the plan, or null when that isn't known
+ * @returns {{cell: object, behind: string}[]} behind: the block it would hang on, "air" for none
+ */
+export function unhung(cells, nameAt) {
+    const planned = new Map(cells.map(cell => [keyOf(cell), cell]));
+    return cells.filter(({ name, states }) => HANGS_BEHIND.test(name) && WAYS[states.facing]).flatMap(cell => {
+        const [dx, dz] = WAYS[cell.states.facing], spot = { x: cell.x - dx, y: cell.y, z: cell.z - dz };
+        const behind = planned.get(keyOf(spot))?.name ?? nameAt(spot);
+        return behind && HOLDS_NOTHING.test(behind) ? [{ cell, behind }] : [];
+    });
 }
 
 /**
