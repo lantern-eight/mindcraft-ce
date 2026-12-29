@@ -22,6 +22,7 @@
 // protection from CPU-bound work inside one statement, such as one huge built-in call; that needs a worker
 // thread or process. Keep allow_insecure_coding off unless you need it.
 import { lockdown, makeCompartment } from '../library/lockdown.js';
+import { makeLog } from '../library/printed.js';
 import { addInterruptChecks } from '../coder.js';
 import { CHECKED_BOT } from '../loop_guard.js';
 import { createFairBot } from './fair_bot.js';
@@ -80,7 +81,7 @@ export function createCodeRunner({ realBot, skills, world, log, Vec3, perception
         return bound;
     }
 
-    const write = message => log(realBot, String(message));
+    const codeLog = makeLog(line => log(realBot, line));
     const endowments = harden({
         bot: fairBot,
         // The stop checks read the bot by a name of their own, so a `bot` the code declares doesn't stand in for it.
@@ -88,8 +89,8 @@ export function createCodeRunner({ realBot, skills, world, log, Vec3, perception
         skills: rebind(skills, { blockInCheatMode: true }),
         world: rebind(world, { blockInCheatMode: false }),
         Vec3,
-        log: (_bot, ...message) => write(message.join(' ')),
-        console: { log: (...message) => write(message.join(' ')) },
+        log: codeLog,
+        console: { log: (...values) => codeLog(null, ...values) },
     });
 
     /** Evaluates source that must produce a function, in a fresh compartment. */

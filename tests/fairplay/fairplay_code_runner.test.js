@@ -227,6 +227,13 @@ test('log(bot, ...) writes to the real bot output', async () => {
     assert.match(bot.output, /and console/);
 });
 
+test('an object the code prints is told by what is in it', async () => {
+    const { bot, run } = setup();
+    await run(`log(bot, 'counts:', { oak_log: 3 }); console.log('at', new Vec3(1, 2, 3), ['a', { b: 1 }]);`);
+    assert.match(bot.output, /counts: \{"oak_log":3\}/);
+    assert.match(bot.output, /at \(1, 2, 3\) \["a",\{"b":1\}\]/);
+});
+
 test('each compiled snippet gets a fresh compartment, so code cannot leave traps for later code', async () => {
     const { run } = setup();
     await run(`globalThis.trap = 1;`);
