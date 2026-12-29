@@ -95,7 +95,8 @@ The file's name is the schematic's name. One comes with the bot to try it with: 
 3. A block with nothing to build off yet waits for the layer that holds it.
 4. For each block it works out first where a player could stand to place it: in reach, out of the way, and with a clear view of a
    side to build against. It goes to the nearest such place. When that is over its head it climbs on dirt or cobblestone from its
-   bag, and a tower it builds from the inside. A block that won't go in is tried once more later.
+   bag, and a tower it builds from the inside. Where a tree stands against the building and its leaves hide the spot, it cuts
+   away the few that do. A block that won't go in is tried once more later.
 5. What the bot climbed on is taken down again: under a roof before the roof goes on, and the rest at the end. Then what
    failed on the way is tried once more.
 

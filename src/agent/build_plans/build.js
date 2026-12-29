@@ -27,11 +27,12 @@ import { beside, keyOf, undersideOf } from './plan.js';
 import { attempt, buildingNothing, climbTo, climbedOn, digOut, holdInSight, walkAsBuilder } from './climb.js';
 import { lookOver } from './look_over.js';
 import { alongFromFar, layers, topFirst } from './order.js';
-import { fits, GoalDown, GoalStand, standsFor } from './stand.js';
+import { coveredBy, fits, GoalDown, GoalStand, standsFor } from './stand.js';
 
 export const MOST_AT_ONCE = 150;
 const TRIES = 2;              // of one block in one stretch
 const UNCOVERED = 2;          // blocks taken away to get at a spot that is shut in
+const TRIMMED = 8;            // leaves cut away to get at one that a tree hides
 const NEVER = 100, OWN_PRICE = 30; // what a walk pays to dig out a block of the building: more than any way round it, but a bot that is shut in gets out
 const BREAKS = /glass|(^|_)ice$|leaves$/; // what is dug out of a wall and doesn't come back into the bag
 const STANDS = 3;             // places to stand that are gone to for one try
@@ -251,6 +252,16 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         return Boolean(own) && await digOut(bot, own);
     };
 
+    /** Cuts a leaf away that hides a spot, of a tree that stands against the building. Returns whether one is gone. */
+    const trim = async (cell, sides) => {
+        const mayGo = (x, y, z) => { const block = seenAt(bot, { x, y, z }); return Boolean(block) && !planned.has(keyOf({ x, y, z })) && /_leaves$/.test(mc.javaNameOf(block.name)); };
+        for (const leaf of coveredBy(cell, sides, bot.entity.position, { isBlocked: (x, y, z) => isBody(seenAt(bot, { x, y, z })), mayGo })) {
+            if (await digOut(bot, leaf)) return true;
+            assertActionOwner(bot);
+        }
+        return false;
+    };
+
     /**
      * Goes to where the bot sees a side to place the block against, unless it stands at such a place already. Returns false
      * when there is no such place: something hides every side.
@@ -259,6 +270,11 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         let { known, here, stands } = waysTo(cell);
         if (here && (!known.length || await seesHold(bot, cell))) return true;
         let choices = stands();
+        for (let cut = 0; !choices.length && cut < TRIMMED && await trim(cell, known); cut++) {
+            assertActionOwner(bot);
+            ({ known, stands } = waysTo(cell));
+            choices = stands();
+        }
         for (let gone = 0; !choices.length && gone < UNCOVERED && await uncover(cell); gone++) {
             assertActionOwner(bot);
             ({ known, stands } = waysTo(cell));

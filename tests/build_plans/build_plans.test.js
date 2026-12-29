@@ -384,6 +384,17 @@ test('a spot the plan\'s own blocks shut in is got at through one of them, which
     assert.deepEqual(order.slice(before), [['dug', '1,66,1'], ['cobblestone', '1,65,1'], ['cobblestone', '1,66,1']]);
 });
 
+test('of a tree against the building the leaves that hide a spot are cut away, and no more', async () => {
+    const leaves = {};
+    for (let x = -6; x <= 6; x++) for (let y = 64; y <= 70; y++) for (let z = -6; z <= 6; z++) if (x || z || y > 64) leaves[`${x},${y},${z}`] = 'birch_leaves';
+    const { bot, order } = builder({ cobblestone: 64 }, leaves), book = bookIn();
+    planBuilding(bot, book, 'post', 0, 64, 0, 'cobblestone 0 0 0');
+    const { status, text } = await buildPlan(bot, book, 'post');
+    assert.equal(status, 'ok', text);
+    assert.deepEqual(placedAt(order), ['0,64,0']);
+    assert.ok(dugAt(order).length <= 8, dugAt(order).join(' '));
+});
+
 test('a bed goes in before the walls round it, where the bot can still stand behind it', () => {
     const cells = [['oak_planks', 64], ['oak_planks', 65], ['torch', 65], ['white_bed', 65], ['torch', 64]].map(([name, y]) => ({ name, x: 0, y, z: 0 }));
     assert.deepEqual(layers(cells).flat().map(({ name, y }) => `${name} ${y}`), ['oak_planks 64', 'torch 64', 'white_bed 65', 'oak_planks 65', 'torch 65']);

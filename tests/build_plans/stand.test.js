@@ -2,7 +2,7 @@
 // Where the bot stands to place a block: only where it sees a side to click, in reach, and out of the way.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fits, GoalDown, GoalStand, isClearLine, standsFor } from '../../src/agent/build_plans/stand.js';
+import { coveredBy, fits, GoalDown, GoalStand, isClearLine, standsFor } from '../../src/agent/build_plans/stand.js';
 import { clickPoint } from '../../src/agent/library/turned_blocks.js';
 
 const key = (x, y, z) => `${x},${y},${z}`;
@@ -63,6 +63,17 @@ test('where no place does all over its cell, one that does in the middle is take
     const cell = { x: 0, y: 64, z: 0 }, middle = { ...side(cell, 0, -1, 0), exact: true, gives: eye => Math.abs(eye.x % 1) === 0.5 && Math.abs(eye.z % 1) === 0.5 };
     assert.equal(standsFor(cell, [middle], landWith()).size, 0);
     assert.ok(standsFor(cell, [middle], { ...landWith(), tight: true }).has('2,64,0'));
+});
+
+test('of the leaves that hide a spot only the few in the way of the easiest place are named, the nearest first', () => {
+    const cell = { x: 0, y: 64, z: 0 }, down = [side(cell, 0, -1, 0)], ground = landWith(), world = leaves => ({ isBlocked: (x, y, z) => ground.isBlocked(x, y, z) || leaves(x, y, z), mayGo: (x, y, z) => y > 63 && leaves(x, y, z) });
+    const feet = { x: -5.5, y: 64, z: 0.5 }, ring = (x, y, z) => y < 66 && Math.max(Math.abs(x), Math.abs(z)) === 1 || (x === 0 && z === 0 && y > 64 && y < 66);
+    const named = coveredBy(cell, down, feet, world((x, y, z) => y < 70 && (x !== 0 || y !== 64 || z !== 0)));
+    assert.ok(named.length >= 2 && named.length <= 5, JSON.stringify(named));
+    const far = ({ x, y, z }) => Math.hypot(x - feet.x, y - feet.y, z - feet.z);
+    assert.deepEqual(named, [...named].sort((a, b) => far(a) - far(b)));
+    const stone = { isBlocked: (x, y, z) => ground.isBlocked(x, y, z) || ring(x, y, z), mayGo: () => false };
+    assert.deepEqual(coveredBy(cell, down, feet, stone), [], 'stone round it is nothing to cut');
 });
 
 test('the way down ends on the ground beside the building or on its floor, not on what the bot climbed on', () => {
