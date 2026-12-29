@@ -4,6 +4,7 @@
 //   standsFor(cell, sides, world)   every cell round a spot from where a player sees a side to click, and reaches it
 //   fits(cell, sides, feet, world)  whether the bot can do it from where it stands
 //   coveredBy(cell, sides, feet, w) what of what may go stands between the bot and the spot, at the place with the least of it
+//   wayOut(cells, isBlocked)        where round and in a building one can stand and still get out of it
 //   GoalStand                       a walk to the nearest of them
 //   GoalDown                        a walk down off the building and off what the bot climbed on
 //
@@ -118,6 +119,26 @@ export function coveredBy(cell, sides, feet, { isBlocked, mayGo }) {
         }
     }
     return best.sort((a, b) => from(a) - from(b));
+}
+
+/**
+ * The places round a building and in it from where a way leads out, two blocks high all along.
+ * @param {{x: number, y: number, z: number}[]} cells - the building's
+ * @param {(x: number, y: number, z: number) => boolean} isBlocked - whether nobody gets through there; a door lets one through
+ * @returns {(x: number, y: number, z: number) => boolean} whether the feet there are at such a place, or out of the building
+ */
+export function wayOut(cells, isBlocked) {
+    const range = AXES.map(axis => cells.reduce(([low, high], cell) => [Math.min(low, cell[axis] - 1), Math.max(high, cell[axis] + 1)], [Infinity, -Infinity]));
+    const isWithin = at => at.every((value, i) => value >= range[i][0] && value <= range[i][1]), isEdge = at => at.some((value, i) => value === range[i][0] || value === range[i][1]);
+    const [[x1, x2], [y1, y2], [z1, z2]] = range, out = new Set(), next = [], shut = new Map();
+    const isShut = (...at) => { const key = keyOf(...at); if (!shut.has(key)) shut.set(key, isBlocked(...at)); return shut.get(key); };
+    const reach = at => { if (!out.has(keyOf(...at)) && !isShut(...at) && !isShut(at[0], at[1] + 1, at[2])) { out.add(keyOf(...at)); next.push(at); } };
+    for (let x = x1; x <= x2; x++) for (let y = y1; y <= y2; y++) for (let z = z1; z <= z2; z++) if (isEdge([x, y, z])) reach([x, y, z]);
+    while (next.length) {
+        const at = next.pop();
+        for (const i of [0, 1, 2]) for (const step of [1, -1]) { const other = at.with(i, at[i] + step); if (isWithin(other)) reach(other); }
+    }
+    return (...at) => !isWithin(at) || out.has(keyOf(...at));
 }
 
 /** A walk to the nearest of the places to stand. */

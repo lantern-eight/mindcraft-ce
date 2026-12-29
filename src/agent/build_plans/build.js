@@ -27,7 +27,7 @@ import { beside, keyOf, undersideOf } from './plan.js';
 import { attempt, buildingNothing, climbTo, climbedOn, digOut, getToDig, holdInSight, placesToDig, walkAsBuilder } from './climb.js';
 import { lookOver } from './look_over.js';
 import { alongFromFar, layers, topFirst } from './order.js';
-import { coveredBy, fits, GoalDown, GoalStand, standsFor } from './stand.js';
+import { coveredBy, fits, GoalDown, GoalStand, standsFor, wayOut } from './stand.js';
 
 export const MOST_AT_ONCE = 150;
 const TRIES = 2;              // of one block in one stretch
@@ -212,7 +212,7 @@ async function setByCommand(bot, cell) {
 export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null } = {}) {
     const count = { placed: 0, dug: 0 }, failed = new Map(), tries = new Map();
     let inARow = 0, stopped = null, inHand = null; // inHand: the spot it works on
-    const planned = new Map(cells.map(cell => [keyOf(cell), cell]));
+    const planned = new Map(cells.map(cell => [keyOf(cell), cell])), byColumn = Map.groupBy(cells, ({ x, z }) => `${x},${z}`);
     const isFlimsy = name => bot.registry.blocksByName[blockOf(bot, name)]?.boundingBox === 'empty';
     const carried = name => !(itemOf(bot, name) in needs(bot, [{ name }]).missing);
 
@@ -235,13 +235,24 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
     /** Whether a side of what is in a spot is open. What lies deeper waits until that is dug out which covers it. */
     const canDig = cell => { if (cheats(bot)) return true; const { here, stands } = placesToDig(bot, cell, isShut); return here || stands.size > 0; };
 
+    /**
+     * Whether a block placed from there would shut the bot in, as one that closes the last gap in a roof from under it: it would
+     * dig its way out through that very block.
+     */
+    const shutsIn = cell => {
+        const isWall = (x, y, z) => isShut(x, y, z) && !/door$|_gate$/.test(seenAt(bot, { x, y, z }).name);
+        const [before, after] = [() => wayOut(cells, isWall), () => wayOut(cells, (x, y, z) => (x === cell.x && y === cell.y && z === cell.z) || isWall(x, y, z))].map(find => { let out; return (...at) => (out ??= find())(...at); });
+        const isRoofed = (x, y, z) => byColumn.get(`${x},${z}`)?.some(other => other.y > y && !isAirCell(other) && isShut(other.x, other.y, other.z)) ?? false;
+        return isFlimsy(cell.name) || /door$|_gate$/.test(cell.name) ? () => false : (x, y, z) => isRoofed(x, y, z) && !after(x, y, z) && before(x, y, z);
+    };
+
     /** What is known of a spot: the sides to place against, and the places to stand from where the bot sees one. */
     const waysTo = cell => {
-        const isBlocked = isShut;
+        const isBlocked = isShut, isTrap = shutsIn(cell), feet = bot.entity.position.floored();
         const known = sidesOf(bot, cell).filter(({ d }) => isBody(seenAt(bot, at(cell).plus(d))));
         // With nothing known to build off, the spot itself is what the bot goes to look at.
         const sides = known.length ? known : [{ point: at(cell).offset(0.5, 0.5, 0.5) }];
-        const here = fits(cell, sides, bot.entity.position, { isBlocked });
+        const here = fits(cell, sides, bot.entity.position, { isBlocked }) && !isTrap(feet.x, feet.y, feet.z);
         const stands = () => {
             // Best where the plan has nothing to come right over the bot's feet, where it would be in the way or shut in, nor
             // under them, where what it climbed on would have to go again. A roof far above is no matter yet, so a tower
@@ -249,8 +260,8 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
             // as for the corner of an eave over a bank.
             const toCome = Map.groupBy(cells.filter(other => other !== cell && !isAirCell(other) && !isDone(bot, other)), ({ x, z }) => `${x},${z}`);
             const keepOff = (x, y, z) => toCome.get(`${x},${z}`)?.some(other => other.y >= y - 1 && other.y <= y + HEADROOM) ?? false;
-            const found = [{ keepOff }, {}].map(how => standsFor(cell, sides, { isBlocked, ...how })).filter(places => places.size);
-            return found.length ? found : [standsFor(cell, sides, { isBlocked, tight: true })].filter(places => places.size);
+            const found = [(...at) => keepOff(...at) || isTrap(...at), isTrap].map(off => standsFor(cell, sides, { isBlocked, keepOff: off })).filter(places => places.size);
+            return found.length ? found : [standsFor(cell, sides, { isBlocked, keepOff: isTrap, tight: true })].filter(places => places.size);
         };
         return { known, here, stands };
     };
@@ -369,7 +380,6 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
     // What stands where the plan has air: only what the bot sees there, and what it comes to see as it digs. Where it may
     // not dig, or can't, the rest is built all the same.
     // Land over a spot that is still to be built is dug out too, or the bot would never see that spot.
-    const byColumn = Map.groupBy(cells, ({ x, z }) => `${x},${z}`);
     const covers = cell => { const block = seenAt(bot, cell); return Boolean(block) && isLand(block) && byColumn.get(`${cell.x},${cell.z}`).some(other => other.y < cell.y && !isDone(bot, other)); };
     const clear = async () => {
         inARow = 0;

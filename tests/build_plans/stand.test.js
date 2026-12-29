@@ -2,7 +2,7 @@
 // Where the bot stands to place a block: only where it sees a side to click, in reach, and out of the way.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { coveredBy, fits, GoalDown, GoalStand, isClearLine, standsFor } from '../../src/agent/build_plans/stand.js';
+import { coveredBy, fits, GoalDown, GoalStand, isClearLine, standsFor, wayOut } from '../../src/agent/build_plans/stand.js';
 import { clickPoint } from '../../src/agent/library/turned_blocks.js';
 
 const key = (x, y, z) => `${x},${y},${z}`;
@@ -82,6 +82,17 @@ test('of the leaves that hide a spot only the few in the way of the easiest plac
     assert.deepEqual(named, [...named].sort((a, b) => far(a) - far(b)));
     const stone = { isBlocked: (x, y, z) => ground.isBlocked(x, y, z) || ring(x, y, z), mayGo: () => false };
     assert.deepEqual(coveredBy(cell, down, feet, stone), [], 'stone round it is nothing to cut');
+});
+
+test('in a closed room there is no way out, and through a gap in its roof or its wall there is', () => {
+    const cells = []; // a room of 3 x 3, 2 high, with walls and a roof
+    for (let x = 0; x <= 4; x++) for (let z = 0; z <= 4; z++) for (let y = 64; y <= 66; y++) if (y === 66 || x === 0 || x === 4 || z === 0 || z === 4) cells.push({ x, y, z });
+    const out = (...gaps) => { const { isBlocked } = landWith(...cells.map(({ x, y, z }) => [x, y, z]).filter(spot => !gaps.some(gap => String(gap) === String(spot)))); return wayOut(cells, isBlocked); };
+    assert.ok(!out()(2, 64, 2));
+    assert.ok(out()(2, 67, 2) && out()(9, 64, 2), 'on its roof and beside it');
+    assert.ok(out([2, 66, 2])(1, 64, 1));
+    assert.ok(out([0, 64, 2], [0, 65, 2])(1, 64, 1));
+    assert.ok(!out([0, 65, 2])(1, 64, 1), 'a window is too low to get through');
 });
 
 test('the way down ends on the ground beside the building or on its floor, not on what the bot climbed on', () => {
