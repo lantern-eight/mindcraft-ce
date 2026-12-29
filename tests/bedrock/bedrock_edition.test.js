@@ -178,6 +178,10 @@ test('a Bedrock shooter shows no bow drawn, only a crossbow charged or a blaze o
     assert.equal(bedrockEdition.throwBand(shooter('skeleton')), null);
 });
 
+test('a loaded crossbow on Bedrock is blocked from the start: it shoots a second later', () => {
+    assert.equal(bedrockEdition.loadedWaitMs('pillager'), null);
+});
+
 test('a Bedrock archer shoots on a fixed beat, quicker on hard, as the game\'s own behavior files give it', () => {
     assert.equal(bedrockEdition.shotBeatMs('skeleton', 'normal'), 3000);
     assert.equal(bedrockEdition.shotBeatMs('skeleton', 'easy'), 3000);

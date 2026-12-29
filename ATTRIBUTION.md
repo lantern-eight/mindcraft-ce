@@ -331,6 +331,9 @@ No code was copied for these. They are credited because the work builds on them.
 - **Striking from the air to spare whoever stands in the arc of a sword's blow** comes from the swing safety in the
   [`talonwr/mindcraft`](https://github.com/talonwr/mindcraft) fork (`swing-safety/index.js`, its commit `20a468d`, MIT). No code
   was copied. Used by `src/agent/neighbor/sweep.js` and `src/agent/neighbor/enforce.js`.
+- **Raising the shield by where a pillager is in loading, holding and shooting its crossbow** comes from the arrow guard in the
+  [`talonwr/mindcraft`](https://github.com/talonwr/mindcraft) fork (`arrow-guard/index.js`, its commit `3275e013`, MIT). No code
+  was copied. Used by `src/agent/reflexes/loaded_crossbow.js`.
 - **Going for a mob that attacks a player nearby, told by the player's hurt or by a mob charging them** comes from the combat of
   the [`talonwr/mindcraft`](https://github.com/talonwr/mindcraft) fork (`friendUnderAttack` in `src/agent/combat.js`, its commit
   `4a2b283`, MIT). No code was copied. Used by `src/agent/defend_friends/` and `src/agent/reflexes/mob_decide.js`.

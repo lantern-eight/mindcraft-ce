@@ -53,7 +53,7 @@ const KITS = [
     { name: 'bow and stone sword', commands: [`give ${NAME} bow`, `give ${NAME} arrow 64`, `give ${NAME} stone_sword`], named: true },
 ];
 // Summoned the way that gives the same mob every round: a zombie made an adult by its own event.
-const SUMMON_EVENT = { zombie: ' 0 0 minecraft:as_adult', skeleton: '', spider: '' };
+const SUMMON_EVENT = { zombie: ' 0 0 minecraft:as_adult', skeleton: '', spider: '', pillager: '' };
 
 const defaultModes = JSON.parse(readFileSync('profiles/defaults/_default.json', 'utf8')).modes;
 const results = [];
@@ -127,7 +127,7 @@ try {
 
     // Fight every kind in the arena down to 6 health, the floor no order goes under, as on Java.
     const order = (...args) => getCommand('!setThreatRule', agent).perform(agent, ...args);
-    if (ORDERS) for (const group of ['zombies', 'skeletons', 'spiders'])
+    if (ORDERS) for (const group of ['zombies', 'skeletons', 'spiders', 'pillager'])
         assert.match(await order(group, 'fight', 6, 0), /fight/, `the order to fight ${group}`);
 
     await cmd('gamerule domobspawning false');
@@ -168,7 +168,7 @@ try {
     for (const kit of KITS) {
         if (KIT ? !new RegExp(KIT).test(kit.name) : kit.named) continue;
         for (const scene of ROUNDS) {
-            if (ONLY && !new RegExp(ONLY).test(scene.name)) continue;
+            if (ONLY ? !new RegExp(ONLY).test(scene.name) : scene.named) continue;
             for (let run = 1; run <= RUNS; run++) {
                 await reset(kit);
                 const kinds = [...new Set(scene.mobs.map(([kind]) => kind))];

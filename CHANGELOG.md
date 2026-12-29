@@ -24,6 +24,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **A shield stops a pillager's bolts on Java Edition.** The bot held its shield up while the pillager loaded its crossbow and
+  had it down for every bolt, so with a shield it did worse than without: told to fight two pillagers with a stone sword, it
+  won one round of twelve. Now it goes at them while they load and is behind its shield when the bolt comes, and it won
+  every round ([docs/threat-reflexes.md](docs/threat-reflexes.md#the-shield)).
 - **On Java Edition 26.3 and 26.4 the bot sees which way others look.** The game changed the order of what it sends when a player
   or a mob turns without moving, and the bot read one number for another: a player looking at a tree seemed to look at the
   sky. Asked to look where you look, it looked the wrong way until you took a step. It comes from this fork's library

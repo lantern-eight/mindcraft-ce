@@ -4,8 +4,10 @@
 // how many of them landed, and swings per kill; and a line per kit and round summing the runs up.
 //
 // The arenas read raw world data to measure. The bot never may.
+import { itemInUse } from '../../src/agent/hand.js';
 
-// The rounds both arenas run: mobs by kind, at offsets in blocks from the bot.
+// The rounds both arenas run: mobs by kind, at offsets in blocks from the bot. `named`: run only when --only names it,
+// so the seven rounds before them stay the yardstick.
 export const ROUNDS = [
     { name: '1 zombie', mobs: [['zombie', 7, 0]] },
     { name: '2 zombies', mobs: [['zombie', 7, 0], ['zombie', -6, 3]] },
@@ -14,6 +16,8 @@ export const ROUNDS = [
     { name: '1 skeleton', mobs: [['skeleton', 7, 3]] },
     { name: '2 skeletons', mobs: [['skeleton', 7, 3], ['skeleton', -7, -3]] },
     { name: 'mixed', mobs: [['zombie', 7, 0], ['zombie', -6, 3], ['skeleton', 0, 7], ['spider', 5, -5]] },
+    { name: '1 pillager', mobs: [['pillager', 7, 3]], named: true },
+    { name: '2 pillagers', mobs: [['pillager', 7, 3], ['pillager', 7, -3]], named: true },
 ];
 export const KIT_NAMES = ['bare hands', 'stone sword', 'copper sword', 'iron kit', 'stone sword and shield', 'iron kit and shield', 'bow', 'bow and stone sword'];
 export const ROUND_MS = 45000;
@@ -38,6 +42,8 @@ const round1 = value => (value == null ? null : Math.round(value * 10) / 10);
  */
 export function createMeter(bot, { brink = 0, onBrink = () => {} } = {}) {
     let round = null;
+    // How long the bot stood behind its shield, looked at twenty times a second.
+    setInterval(() => { if (round && itemInUse(bot) === 'shield') round.shieldMs += 50; }, 50).unref();
     const attack = bot.attack;
     bot.attack = function (target, ...rest) {
         if (round) round.swings.push({ id: target?.id, at: Date.now(), landed: false });
@@ -64,7 +70,7 @@ export function createMeter(bot, { brink = 0, onBrink = () => {} } = {}) {
         /** Starts a round against these mobs (as the bot's tracking has them). */
         start(mobs) {
             round = { ids: new Set(mobs.map(m => m.id)), dead: new Set(), swings: [], damage: 0, health: bot.health, blocked: 0,
-                lowest: bot.health, died: false, startedAt: Date.now() };
+                lowest: bot.health, died: false, shieldMs: 0, startedAt: Date.now() };
         },
         alive: () => [...round.ids].filter(id => !round.dead.has(id) && bot.entities[id]).length,
         over: () => round.died || [...round.ids].every(id => round.dead.has(id) || !bot.entities[id]) || Date.now() - round.startedAt > ROUND_MS,
@@ -86,7 +92,7 @@ export function createMeter(bot, { brink = 0, onBrink = () => {} } = {}) {
                 swingsPerKill: killed ? round1(r.swings.length / killed) : null,
                 fights: events.filter(e => e.event === 'decided' && e.mode === 'self_defense').length,
                 retreats: events.filter(e => e.event === 'decided' && e.mode === 'mob_safety').length,
-                shieldRaised: events.reduce((n, e) => n + (e.event === 'done' ? e.blocks ?? 0 : 0), 0), blocked: r.blocked,
+                shieldRaised: events.reduce((n, e) => n + (e.event === 'done' ? e.blocks ?? 0 : 0), 0), blocked: r.blocked, shieldSeconds: round1(r.shieldMs / 1000),
                 messagesToModel: messages.length };
         },
     };
@@ -107,14 +113,14 @@ export function summarize(results) {
         return { key, runs: runs.length, won: won.length, ran: runs.filter(r => r.outcome === 'ran').length,
             died: runs.filter(r => r.outcome === 'died').length, medianSecondsWon: round1(median(won.map(r => r.seconds))),
             medianDamage: round1(median(runs.map(r => r.damage))), swingsPerKill: kills ? round1(swings / kills) : null,
-            blocked: runs.reduce((n, r) => n + (r.blocked ?? 0), 0),
+            blocked: runs.reduce((n, r) => n + (r.blocked ?? 0), 0), medianShieldSeconds: round1(median(runs.map(r => r.shieldSeconds ?? 0))),
             landedShare: swings ? round1(landed / swings) : null };
     });
 }
 
 /** Prints the summary, a line each. */
 export function printSummary(summary) {
-    console.log('\nkit | round: won/runs (ran, died), median s to win, median damage, swings per kill, share landed, hits blocked');
+    console.log('\nkit | round: won/runs (ran, died), median s to win, median damage, swings per kill, share landed, hits blocked, median s behind the shield');
     for (const s of summary)
-        console.log(`${s.key}: ${s.won}/${s.runs} (${s.ran} ran, ${s.died} died), ${s.medianSecondsWon ?? '-'} s, ${s.medianDamage} dmg, ${s.swingsPerKill ?? '-'} swings/kill, ${s.landedShare ?? '-'} landed, ${s.blocked} blocked`);
+        console.log(`${s.key}: ${s.won}/${s.runs} (${s.ran} ran, ${s.died} died), ${s.medianSecondsWon ?? '-'} s, ${s.medianDamage} dmg, ${s.swingsPerKill ?? '-'} swings/kill, ${s.landedShare ?? '-'} landed, ${s.blocked} blocked, ${s.medianShieldSeconds} s behind it`);
 }

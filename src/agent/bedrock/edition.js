@@ -846,8 +846,9 @@ export const bedrockEdition = Object.freeze({
      * (1.26.63), nothing it sends about a skeleton changes between its taking a target and each arrow: not the
      * `action` flag (the one Geyser shows a Java skeleton's draw to Bedrock players with), not `charged` or
      * `charge_amount`, no event. So a skeleton's shots come with no tell to raise a shield for; what a Bedrock
-     * player goes by is the beat, a shot every 3 s with its `bow` sound. A crossbow `charged`, or a blaze or
-     * ghast winding up (`charge_attack`), is read if a server sends it. A frostbite shows nothing before a throw
+     * player goes by is the beat, a shot every 3 s with its `bow` sound. A crossbow is `charged` once it is
+     * loaded, and shoots 21 or 22 ticks later (watched on a real server); a blaze or ghast winding up (`charge_attack`) is read
+     * if a server sends it. A frostbite shows nothing before a throw
      * (its arm swings as the ice ball leaves it) and throws every second or two, so one that is throwing is about to
      * throw all the while, as on Java.
      */
@@ -1150,6 +1151,15 @@ export const bedrockEdition = Object.freeze({
 
     /** Whom a melee hit reaches besides its target. Bedrock has no sweep: a hit reaches its target alone. */
     sweepOf() {
+        return null;
+    },
+
+    /**
+     * How long a loaded crossbow waits before it shoots, where that is worth waiting for with the shield down (see
+     * Java's answer). Never here: it is loaded for one second, always, and in the arena a shield that waited for the
+     * end of it blocked nothing, where one up from the start blocked a bolt or two a fight.
+     */
+    loadedWaitMs() {
         return null;
     },
 

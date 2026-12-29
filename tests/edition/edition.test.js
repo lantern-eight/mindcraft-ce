@@ -15,6 +15,9 @@ import { javaEdition, shelfClickAt } from '../../src/agent/edition/java.js';
 import { lazyStateTable, scanSection } from '../../src/agent/perception/block_scan.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 
+// As a server sends it: the bolt on a loaded crossbow is one of the item's components.
+const LOADED_CROSSBOW = { name: 'crossbow', components: [{ type: 'damage', data: 1 }, { type: 'charged_projectiles', data: { projectiles: [{ itemId: 1032, itemCount: 1 }] } }] };
+
 test('Java game data gets the Java answers, and so does game data built by hand', () => {
     assert.equal(editionOf(minecraftData(GAME_VERSION)), javaEdition);
     assert.equal(editionOf(registryFactory(GAME_VERSION)), javaEdition);
@@ -362,7 +365,8 @@ test('Java reads a ranged mob\'s aim from its metadata, found by name', () => {
     assert.equal(javaEdition.isAiming(registry, mob('stray', [])), false, 'nothing said: not aiming');
     // A pillager loads its crossbow, then holds it up loaded.
     assert.equal(javaEdition.isAiming(registry, mob('pillager', [[at('pillager', 'is_charging_crossbow'), true]])), true, 'loading');
-    assert.equal(javaEdition.isAiming(registry, mob('pillager', [[at('pillager', 'mob_flags'), 0x04]])), true, 'held up');
+    assert.equal(javaEdition.isAiming(registry, mob('pillager', [], { heldItem: LOADED_CROSSBOW })), true, 'loaded');
+    assert.equal(javaEdition.isAiming(registry, mob('pillager', [], { heldItem: { name: 'crossbow', components: [] } })), false, 'neither');
     // A piglin aims only with a crossbow in its hand; with a sword it fights up close.
     const piglinAngry = [[at('piglin', 'mob_flags'), 0x04]];
     assert.equal(javaEdition.isAiming(registry, mob('piglin', piglinAngry, { heldItem: { name: 'crossbow' } })), true);
@@ -399,7 +403,7 @@ test('Java reads a ranged mob\'s aim from its metadata, found by name', () => {
     assert.equal(javaEdition.isAiming(registry, null), false);
 });
 
-test('Java reads a shot about to be loosed: a bow drawn, a crossbow loading or held up, a ghast or blaze winding up', () => {
+test('Java reads a shot about to be loosed: a bow drawn, a crossbow loaded, a ghast or blaze winding up', () => {
     const registry = minecraftData(GAME_VERSION);
     const at = (kind, name) => registry.entitiesByName[kind].metadataKeys.indexOf(name);
     const mob = (kind, entries, extra = {}) => ({ name: kind, metadata: Object.fromEntries(entries), ...extra });
@@ -408,14 +412,21 @@ test('Java reads a shot about to be loosed: a bow drawn, a crossbow loading or h
     assert.equal(javaEdition.isDrawing(registry, mob('skeleton', [[at('skeleton', 'mob_flags'), 0x04]])), false, 'only held up');
     assert.equal(javaEdition.isDrawing(registry, mob('bogged', [[at('bogged', 'living_entity_flags'), 0x01]])), true);
     assert.equal(javaEdition.isDrawing(registry, mob('parched', [[at('parched', 'living_entity_flags'), 0x01]])), true);
-    // A crossbow shows nothing between loaded and loosed: held up loaded is about to fire.
-    assert.equal(javaEdition.isDrawing(registry, mob('pillager', [[at('pillager', 'is_charging_crossbow'), true]])), true, 'loading');
-    assert.equal(javaEdition.isDrawing(registry, mob('pillager', [[at('pillager', 'mob_flags'), 0x04]])), true, 'held up');
+    // A crossbow being loaded is over a second from its shot, and loaded again only after it.
+    assert.equal(javaEdition.isDrawing(registry, mob('pillager', [[at('pillager', 'is_charging_crossbow'), true]], { heldItem: { name: 'crossbow', components: [] } })), false, 'loading');
+    assert.equal(javaEdition.isDrawing(registry, mob('pillager', [], { heldItem: LOADED_CROSSBOW })), true, 'loaded');
+    assert.equal(javaEdition.isDrawing(registry, mob('pillager', [], { equipment: [{ name: 'crossbow', nbt: { value: { Charged: { type: 'byte', value: 1 } } } }] })), true, 'loaded, before 1.20.5');
+    assert.equal(javaEdition.isDrawing(registry, mob('pillager', [], { heldItem: { name: 'crossbow', components: [{ type: 'damage', data: 1 }] } })), false, 'it has shot');
     assert.equal(javaEdition.isDrawing(registry, mob('ghast', [[at('ghast', 'is_charging'), true]])), true);
     assert.equal(javaEdition.isDrawing(registry, mob('blaze', [[at('blaze', 'flags'), 0x01]])), true);
     // A zombie's arms out are no shot, and a drawn hand on a mob with no bow is something else.
     assert.equal(javaEdition.isDrawing(registry, mob('zombie', [[at('zombie', 'living_entity_flags'), 0x01]])), false);
     assert.equal(javaEdition.isDrawing(registry, null), false);
+});
+
+test('Java knows how long a loaded crossbow waits, and that nothing else does', () => {
+    assert.deepEqual(javaEdition.loadedWaitMs('pillager'), { from: 1000, to: 1950 });
+    assert.equal(javaEdition.loadedWaitMs('skeleton'), null);
 });
 
 test('Java gives no beat to an archer\'s shots: its draw is there to see', () => {

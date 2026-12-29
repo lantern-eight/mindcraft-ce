@@ -208,6 +208,14 @@ const SHORN = 0x10;          // a sheep's `wool` entry: its colour in the low bi
 const BOW_SHOOTERS = new Set(['skeleton', 'stray', 'bogged', 'parched', 'illusioner']);
 const CROSSBOW_SHOOTERS = new Set(['pillager', 'piglin']);
 const holds = (entity, item) => [entity?.heldItem, entity?.equipment?.[0]].some(held => held?.name === item);
+// Whether a mob's crossbow is loaded: the bolt lies on it for everyone to see. The game keeps it in the item's
+// `charged_projectiles` component, and before 1.20.5 in its `Charged` tag.
+const holdsLoadedCrossbow = entity => [entity?.heldItem, entity?.equipment?.[0]].some(held => held?.name === 'crossbow'
+    && (held.components?.find?.(component => component.type === 'charged_projectiles')?.data?.projectiles?.length > 0
+        || held.nbt?.value?.Charged?.value === 1));
+// How long a mob waits with its crossbow loaded before it shoots: 20 ticks and up to 19 more (the game's code, and
+// watched live).
+const LOADED_WAIT = Object.freeze({ from: 1000, to: 1950 });
 // A frostbite (Java Edition 26.4) throws the ice balls it holds at a target up to 16 blocks off. It drops its arms
 // and fights by hand once the target is within 3 blocks, and goes back to throwing when the target is 5 off. The
 // server measures both from its feet to its target's, up and down as well as across: one on a ledge overhead throws
@@ -663,11 +671,11 @@ export const javaEdition = Object.freeze({
 
     /**
      * Is this mob aiming a ranged attack? A player sees it: a skeleton raises its bow at its target and
-     * draws it, a pillager holds up its crossbow or loads it, a ghast opens its eyes and mouth, a blaze
+     * draws it, a pillager loads its crossbow and holds it up loaded, a ghast opens its eyes and mouth, a blaze
      * glows before it fires. Java keeps each in the mob's metadata, found by name: the aggressive bit of
      * `mob_flags` (the game shows it as the bow or crossbow held up), the hand-active bit of
      * `living_entity_flags` (the bow being drawn), `is_charging_crossbow`, the ghast's `is_charging`, and
-     * the first bit of a blaze's `flags`. A mob that only shoots up close (a witch's potions) isn't counted.
+     * the first bit of a blaze's `flags`; a crossbow loaded shows on the crossbow itself. A mob that only shoots up close (a witch's potions) isn't counted.
      * A frostbite counts while it holds ice balls with its arms up at a target (the aggressive bit) more than
      * three blocks from `at`, up and down as well as across: nearer than that it fights by hand, as any zombie does.
      *
@@ -682,7 +690,7 @@ export const javaEdition = Object.freeze({
         if (BOW_SHOOTERS.has(kind))
             return flagOf(registry, entity, 'mob_flags', AGGRESSIVE) || flagOf(registry, entity, 'living_entity_flags', HAND_ACTIVE);
         if (CROSSBOW_SHOOTERS.has(kind)) {
-            if (fieldOf(registry, entity, 'is_charging_crossbow') === true) return true;
+            if (fieldOf(registry, entity, 'is_charging_crossbow') === true || holdsLoadedCrossbow(entity)) return true;
             return flagOf(registry, entity, 'mob_flags', AGGRESSIVE) && (kind === 'pillager' || holds(entity, 'crossbow'));
         }
         if (kind === 'ghast') return fieldOf(registry, entity, 'is_charging') === true;
@@ -694,8 +702,8 @@ export const javaEdition = Object.freeze({
      * Is this mob about to loose a shot? It is the moment a player raises a shield: a skeleton holds its bow
      * up all the while it has a target, but draws it for about a second before each arrow, and a player sees
      * the string pulled back, and a drowned draws back its trident before it throws. Java keeps both as the
-     * hand-active bit of `living_entity_flags`. A crossbow
-     * shows nothing between loaded and loosed, so one loading or held up loaded counts; a ghast or a blaze
+     * hand-active bit of `living_entity_flags`. A crossbow counts once it is loaded, not while it is being
+     * loaded: a loaded one shoots within a second or two (loadedWaitMs says when). A ghast or a blaze
      * winding up is its own tell (as isAiming reads them). A frostbite shows nothing before a throw either (no
      * arm drawn back, no sound: watched packet by packet on 26.4) and throws every second or two, so one
      * holding ice balls at a target is about to throw all the while (as isAiming reads it).
@@ -707,6 +715,7 @@ export const javaEdition = Object.freeze({
      */
     isDrawing(registry, entity, at) {
         if (BOW_SHOOTERS.has(entity?.name) || entity?.name === 'drowned') return flagOf(registry, entity, 'living_entity_flags', HAND_ACTIVE);
+        if (CROSSBOW_SHOOTERS.has(entity?.name)) return holdsLoadedCrossbow(entity);
         return javaEdition.isAiming(registry, entity, at);
     },
 
@@ -1072,6 +1081,16 @@ export const javaEdition = Object.freeze({
      */
     sweepOf(itemName) {
         return /_sword$/.test(itemName ?? '') ? JAVA_SWEEP : null;
+    },
+
+    /**
+     * How long a mob waits with its crossbow loaded (isDrawing) before it shoots, in ms, at least and at most. Null for
+     * a mob that shoots with something else.
+     * @param {string} kind - the mob's name
+     * @returns {{from: number, to: number}|null}
+     */
+    loadedWaitMs(kind) {
+        return CROSSBOW_SHOOTERS.has(kind) ? LOADED_WAIT : null;
     },
 
     /**

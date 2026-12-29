@@ -27,10 +27,12 @@ import { editionOf } from '../edition/index.js';
 import { bestWeapon } from './decide.js';
 import { RETREAT_TO } from './mob_decide.js';
 import { lineBlocked } from './moves.js';
+import { createCrossbowWatch } from './loaded_crossbow.js';
 import { offHandOf, shieldTuning } from './shield.js';
 import { canShoot, archersInSight, flyersInSight } from '../library/skills.js';
 
 const LOOK_WITHIN = 24;
+const crossbows = new WeakMap(); // bot -> what each crossbow in view was last seen doing (loaded_crossbow.js)
 
 // Neutral mobs, which isHostile leaves out: they let a player be until provoked, and then attack. One in
 // view that has turned on someone, arms raised as a player sees it, counts with the hostile mobs, unless others are about
@@ -47,13 +49,19 @@ const provoked = (bot, edition, entity) => PROVOKABLE.has(entity.name) && entity
  *     drawing, where the game shows no bow drawn
  * @returns {{id:number, name:string, position:object, distance:number, seenNow:boolean, aiming:boolean,
  *     drawing:boolean, aggressive:boolean, spared:boolean, after:{name:string, position:object}|null, height:number}[]} drawing: about to loose a
- *     shot (a bow drawn), the moment to raise a shield. spared: one the bot may not attack. after: the player in view it
+ *     shot (a bow drawn, a crossbow loaded a while ago), the moment to raise a shield. spared: one the bot may not attack. after: the player in view it
  *     is after, when that isn't the bot
  */
 export function mobsAround(bot, dying = new Set(), beat = null) {
     const edition = editionOf(bot.registry);
     const here = bot.entity.position;
     const eye = { x: here.x, y: here.y + (bot.entity.eyeHeight ?? 1.62), z: here.z };
+    if (!crossbows.has(bot)) crossbows.set(bot, createCrossbowWatch());
+    // A crossbow shows its shot a second or two ahead: loaded, but only about to shoot at the end of that.
+    const aboutToShoot = entity => {
+        const drawing = edition.isDrawing(bot.registry, entity, eye), wait = edition.loadedWaitMs(entity.name);
+        return wait ? crossbows.get(bot).due(entity.id, drawing, wait) : drawing;
+    };
     const after = ask(bot, AFTER_WHOM) ?? { of: () => null, forBot: () => true };
     return world.getNearbyEntities(bot, LOOK_WITHIN)
         .filter(entity => (mc.isHostile(entity) || (provoked(bot, edition, entity) && after.forBot(entity))) && entity.name !== 'creeper' && !dying.has(entity.id))
@@ -64,7 +72,7 @@ export function mobsAround(bot, dying = new Set(), beat = null) {
                 position: { x: entity.position.x, y: entity.position.y, z: entity.position.z },
                 distance: entity.position.distanceTo(here), seenNow,
                 aiming: seenNow && edition.isAiming(bot.registry, entity, eye),
-                drawing: seenNow && (edition.isDrawing(bot.registry, entity, eye)
+                drawing: seenNow && (aboutToShoot(entity)
                     || (shieldTuning.beat && Boolean(beat?.due(entity.id, edition.shotBeatMs(entity.name, bot.game?.difficulty))))),
                 aggressive: seenNow && edition.isAggressive(bot.registry, entity),
                 spared: seenNow && Boolean(sparedBy(bot, entity)),
