@@ -58,6 +58,7 @@ adapted here with its own test, and stays under the inherited code's MIT License
 | [guanlisheng/mindcraft](https://github.com/guanlisheng/mindcraft) | Sending a profile's `params` with vLLM's requests, in `src/models/vllm.js` (its commit `8a3e4c9c`), here with tools too, and in `src/models/hyperbolic.js` | MIT |
 | [RamenLove1/mindcraft](https://github.com/RamenLove1/mindcraft) | That GPT-6 refuses a stop sequence, and cutting the reply here in its place, in `src/models/gpt.js` (its commit `907c5e8e`), here for OpenRouter too | MIT |
 | `GS-Rionnag/mindcraft-plus` (no longer public) | The idea of taking e-mail addresses out of the answers of `src/models/claude_code.js` (its commit `49684b3a`), here written anew and leaving one that somebody in the conversation gave | MIT |
+| [ACaccel/mindcraft](https://github.com/ACaccel/mindcraft) | Reading the token counts, and the part that came from the cache, out of the Claude Code CLI's answer, in `src/models/claude_code.js` (its commit `2a523cc1`, which prints them), here handed to the usage meter | MIT |
 
 ## Code Ported From Other Forks
 

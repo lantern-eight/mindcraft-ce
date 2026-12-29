@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **Tokens are counted on `claude-code`.** The Claude Code CLI reports what each request read, wrote and took from its
+  cache, and the bot threw that away: the page showed no tokens, and a `tokens_per_hour` limit stopped the bot because it
+  couldn't be measured. Both work now. The requests still show no price, since your Claude plan pays for them.
+
 ## [3.13.0] - 2026-12-29
 
 Safer to run, and surer in the small things. Other websites open in your browser can no longer reach the bots. A bot waits an hour
