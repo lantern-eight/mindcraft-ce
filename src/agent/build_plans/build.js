@@ -97,13 +97,17 @@ export function isDone(bot, cell) {
     return states ? wanted.every(([key, value]) => String(states[key]) === value) : UNSURE;
 }
 
-/** How a plan stands: how many of its blocks are there, which are left, and how many of its open spots hold a liquid. */
+/**
+ * How a plan stands: how many of its blocks are there, which are left, and how many of its open spots hold a liquid. With nothing
+ * else left, spots that are to be open and that the bot never saw, as under a roof, are told of (`hidden`) and hold nothing up.
+ */
 export function standing(bot, cells) {
-    const is = new Map(cells.map(cell => [cell, isDone(bot, cell)])), left = cells.filter(cell => !is.get(cell));
+    const is = new Map(cells.map(cell => [cell, isDone(bot, cell)])), isHidden = cell => isAirCell(cell) && is.get(cell) === null;
+    const notRight = cells.filter(cell => !is.get(cell)), left = notRight.every(isHidden) ? [] : notRight;
     const blocks = cells.filter(cell => !isAirCell(cell)).length, toPlace = left.filter(cell => !isAirCell(cell));
     // Only what is known to stand in the way is counted as something to dig out.
     const inTheWay = left.filter(cell => { const block = seenAt(bot, cell); return isAirCell(cell) ? block !== null : isBody(block); });
-    return { blocks, placed: blocks - toPlace.length, left, toPlace, inTheWay: inTheWay.length, wet: cells.filter(cell => is.get(cell) === WET).length };
+    return { blocks, placed: blocks - toPlace.length, left, toPlace, inTheWay: inTheWay.length, wet: cells.filter(cell => is.get(cell) === WET).length, hidden: notRight.length - left.length };
 }
 
 /** The items these blocks take, and how many of each aren't in the bag: item -> count. */

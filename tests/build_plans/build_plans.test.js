@@ -202,6 +202,15 @@ test('water where the plan is open is told of, and the rest is built', async () 
     assert.ok(!order.some(([what]) => what === 'dug'));
 });
 
+test('open spots nobody can see don\'t keep a building from being finished', async () => {
+    const { bot } = builder({ cobblestone: 90 }), book = bookIn(), read = bot.blockAt;
+    planBuilding(bot, book, 'hut', 0, 64, 0, 'cobblestone 0 0 0 to 4 3 4 shell; air 1 1 1 to 3 2 3');
+    answer(bot, WORLD_QUERIES, { blockAt: (_, { x, y, z }) => (x > 0 && x < 4 && z > 0 && z < 4 && (y === 65 || y === 66) ? null : read(new Vec3(x, y, z))) });
+    const { status, text } = await buildPlan(bot, book, 'hut');
+    assert.equal(status, 'ok', text);
+    assert.match(text, /is finished.*18 of the spots that are to be open are out of sight/);
+});
+
 test('what can\'t be dug out doesn\'t keep the rest from being built', async () => {
     const inside = Object.fromEntries([1, 2, 3].flatMap(x => [1, 2, 3].map(z => [`${x},64,${z}`, 'dirt'])));
     const { bot, order } = builder({ cobblestone: 64 }, inside), book = bookIn();

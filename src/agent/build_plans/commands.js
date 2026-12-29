@@ -61,6 +61,7 @@ function shortOf(bot, toPlace) {
 }
 
 const wetNote = wet => (wet ? ` ${wet} of the spots that are to be open hold water or lava, which can't be dug out: they stay as they are.` : '');
+const hiddenNote = hidden => (hidden ? ` ${hidden} of the spots that are to be open are out of sight, so what is there isn't known.` : '');
 /** How a building's lowest layer lies on the ground there. */
 function groundNote(bot, cells) {
     const open = openUnder(bot, cells), under = new Set(open.map(({ x, z }) => `${x},${z}`)).size;
@@ -160,7 +161,7 @@ export async function buildPlan(bot, book, name) {
     assertActionOwner(bot);
     const now = standing(bot, readPlan(bot, plan.parts, plan.corner).cells); // the ground under a foundation may be in sight only now
     const steps = climbed.length ? ` What you climbed on still stands: ${some(climbed, step => `${step.name} at ${spot(step)}`)}.` : '';
-    if (!now.left.length) return toolResult('ok', `"${plan.name}" is finished: all ${now.blocks} blocks are in place.${placed || dug ? ` Placed ${placed} just now${dug ? ` and dug out ${dug}` : ''}.` : ''}${wetNote(now.wet)}${steps}`, null, { progressed: placed + dug > 0 });
+    if (!now.left.length) return toolResult('ok', `"${plan.name}" is finished: all ${now.blocks} blocks are in place.${placed || dug ? ` Placed ${placed} just now${dug ? ` and dug out ${dug}` : ''}.` : ''}${wetNote(now.wet)}${hiddenNote(now.hidden)}${steps}`, null, { progressed: placed + dug > 0 });
     const did = [placed && `Placed ${placed}`, dug && `dug out ${dug}`].filter(Boolean).join(' and ') || 'Nothing placed';
     const short = shortOf(bot, now.toPlace), again = `!buildPlan("${plan.name}")`;
     const toClear = now.left.length - now.toPlace.length;
