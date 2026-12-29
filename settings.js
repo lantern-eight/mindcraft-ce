@@ -224,6 +224,10 @@ const settings = {
     // following one and handing one something go by it. Works with fair play on or off; false leaves a player out of
     // view unknown. See docs/finding-players.md.
     "find_players": true,
+    // Where players look: when a player in view speaks to the bot, its models are told where they stand, which way they look,
+    // and the block, mob or player they look at, so that "dig here" and "over there" mean something. A block is named only
+    // when the bot has seen it. Works with fair play on or off. See docs/finding-players.md.
+    "player_looks": true,
     // Farming: adds !tendField, which harvests the ripe crops of the field nearest the bot, replants them
     // and sows the empty farmland, and !markField, which says whose a field is. Works with fair play on or
     // off; false leaves the commands out. See docs/farming.md.

@@ -5,6 +5,7 @@ import convoManager from '../conversation.js';
 import { ask } from '../framework/index.js';
 import { HEARING } from '../perception/points.js';
 import { OUT_OF_VIEW } from '../locator/points.js';
+import { PLAYER_LOOK } from '../player_looks/points.js';
 import { savedPlacesOf } from '../points.js';
 import { Vec3 } from 'vec3';
 import { worldQueries } from '../library/world_queries.js';
@@ -216,7 +217,8 @@ export const queryList = [
             players = players.filter(p => !bots.includes(p));
 
             for (const player of players) {
-                res += `\n- Human player: ${player}`;
+                const look = ask(agent, PLAYER_LOOK)?.(player);
+                res += `\n- Human player: ${player}${look ? ` ${look}` : ''}`;
             }
             const botLine = (name) => `\n- Bot player: ${name}`;
             for (const name of bots.filter(b => seen.has(b))) res += botLine(name);

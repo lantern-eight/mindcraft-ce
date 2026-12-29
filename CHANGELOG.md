@@ -11,6 +11,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Added
 
+- **The bot knows where you look when you speak to it.** "Dig here" and "it's over there" meant nothing to it: all it knew of a
+  player in view was the name. Now it is told where you stand, which way you look, and the block, mob or player you look at.
+  It names a block only when it has seen it itself. `player_looks: false` turns this off
+  ([docs/finding-players.md](docs/finding-players.md#where-they-look)).
 - **The MindServer page shows how much of the input came from the cache.** Beside each role's requests and cost it now says
   "87% of its input from the cache", so you can see at a glance whether prompt caching works
   ([docs/prompt-caching.md](docs/prompt-caching.md#checking-that-it-works)).

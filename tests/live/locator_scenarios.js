@@ -10,8 +10,10 @@
 //   below: the player stands in a room under the ground, with a stair down to it some blocks away.
 //   following up: the player it follows is on a ledge with a stair at its back, and it finds the stair. With no stair it
 //     says once that there is no way, and stands by. Where they come down while it looks, it goes on following.
+//   where they look: a player in view speaks while they look at a block the bot has seen, and at one it can't see.
 //   gone from the bar: they sneak while the bot is on its way, and it stops and says so.
 import assert from 'node:assert/strict';
+import { Vec3 } from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
@@ -30,14 +32,16 @@ let bot, friend;
 const step = (name, fn) => (ONLY && !new RegExp(ONLY).test(name) ? null : report.attempt(name, fn));
 
 try {
-    const config = { ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true, find_players: true, training: false, narrate_behavior: false };
+    const config = { ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true, find_players: true, player_looks: true, training: false, narrate_behavior: false };
     setSettings(config);
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
-    const { ask, runTogether } = await import('../../src/agent/framework/index.js');
+    const { ask, run, runTogether } = await import('../../src/agent/framework/index.js');
     const { MODULES } = await import('../../src/agent/modules.js');
+    const { SITUATION } = await import('../../src/models/points.js');
+    const { offerMessage } = await import('../../src/agent/turn/message.js');
     const { OUT_OF_VIEW } = await import('../../src/agent/locator/points.js');
     const skills = await import('../../src/agent/library/skills.js');
 
@@ -55,7 +59,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const wanted = new Set(['told_once', 'tick_reflexes', 'world_memory', 'fair_play', 'routing', 'find_players']);
+    const wanted = new Set(['told_once', 'tick_reflexes', 'world_memory', 'fair_play', 'routing', 'find_players', 'player_looks']);
     runTogether(MODULES.filter(module => wanted.has(module.name)), agent, { config, memoryDir: tempDir('locator-memory-'), areasDir: tempDir('locator-areas-') });
 
     friend = initBot(FRIEND);
@@ -91,6 +95,27 @@ try {
         friend.setControlState('sneak', false);
         await waitFor(() => lines().length === 1, 15000, () => 'they do not come back onto the bar');
         return { said, packets: { ...packets } };
+    });
+    await step('a player who speaks: where they look, and at what, as far as the bot has seen', async () => {
+        await places(6);
+        await cmd(`fill -3 ${G} -12 12 ${G + 5} 12 air`);
+        await cmd(`fill 1 ${G} 3 5 ${G + 3} 3 stone`);   // hides from the bot what is behind it, and not from them
+        await cmd(`setblock 6 ${G + 1} 9 gold_block`);
+        await cmd(`setblock 9 ${G} -4 oak_log`);
+        await bot.lookAt(friend.entity.position.offset(0, 1.6, 0), true);
+        const said = async (x, y, z, words) => {
+            await friend.lookAt(new Vec3(x + 0.5, y, z + 0.5), true);
+            await delay(1500);
+            await offerMessage(agent, FRIEND, words);
+            return run(agent, SITUATION, () => [], 'task').find(line => line.includes(`${FRIEND} last spoke`)) ?? 'nothing';
+        };
+        const log = await said(9, G + 0.5, -4, 'take that one');
+        assert.match(log, new RegExp(`stood at \\(6, ${G}, 0\\), looking north-east( and down)?, at oak_log \\(9, ${G}, -4\\)`));
+        const hidden = await said(6, G + 1.5, 9, 'over there');
+        assert.match(hidden, /looking south\.$/, 'the bot has not seen what they look at');
+        const bird = await said(0, G + 1.5, 0, 'hello');
+        assert.match(bird, /looking west, at you\.$/);
+        return { log, hidden, bird };
     });
     await step('it walks to a player 150 blocks off whom it has never seen', async () => {
         await places(150);

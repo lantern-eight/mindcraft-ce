@@ -369,6 +369,7 @@ THE LIFE: the bot's own moments
 | `src/agent/live_log/points.js` | The slot `LOG_LINE`: puts a line of a module's own in the live log |
 | `src/agent/nights/points.js` | The slots `SHUT_IN`: whether the bot is shut in a shelter for the night; and `SAFE_PLACE`: gets the bot somewhere safe while no model can decide for it, which the usage limit asks for |
 | `src/agent/locator/points.js` | The slot `OUT_OF_VIEW`: the players the bot knows of without seeing them, in words |
+| `src/agent/player_looks/points.js` | The slot `PLAYER_LOOK`: where a player in view stands, which way they look, and at what, in words |
 | `src/agent/agents/points.js` | The registry `BRAIN_TOOLS`: the tools the Brain has; the slot `AFTER_DEATH`: what to do about a death, told to whoever decides what comes next |
 | `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, asked by the look commands and native vision's tools |
 | `src/agent/self_prompting/points.js` | The slot `SELF_PROMPTER`: the agent's own goal (`!goal`), asked by the turn, the conversations and the history |

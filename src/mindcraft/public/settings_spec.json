@@ -577,6 +577,12 @@
         "default": true,
         "description": "Finding players: the bot knows of players out of its view what a person does, by the locator bar and by name tags that show through walls: which way, roughly how far, above or below. Going to a player, following one and handing one something go by it. Works with fair play on or off. See docs/finding-players.md."
     },
+    "player_looks": {
+        "type": "boolean",
+        "applies": "live",
+        "default": true,
+        "description": "Where players look: when a player in view speaks to the bot, its models are told where they stand, which way they look, and the block, mob or player they look at, so that \"dig here\" and \"over there\" mean something. A block is named only when the bot has seen it. Works with fair play on or off. See docs/finding-players.md."
+    },
     "farming": {
         "type": "boolean",
         "applies": "live",

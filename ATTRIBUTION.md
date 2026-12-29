@@ -404,6 +404,9 @@ No code was copied for these. They are credited because the work builds on them.
   apple and poor food for when they are needed** come from
   [Mindcraft Unleashed](https://github.com/mindcraft-ce/mindcraft-unleashed) (MIT). Ideas only, no code:
   `src/agent/death_recovery/`, `src/agent/nights/` and `src/agent/reflexes/emergency.js` are this fork's own.
+- **Telling the model where a player who speaks stands, which way they look and at which block** comes from the
+  [`ACaccel/mindcraft`](https://github.com/ACaccel/mindcraft) fork (`describePlayerView` in `src/agent/library/world.js`, its
+  commit `a5c45984`, MIT). The idea only, no code: `src/agent/player_looks/` is this fork's own.
 
 ## What This Fork Added
 
@@ -441,6 +444,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/nights/` (all files)
 - `src/agent/library/bed_choice.js`
 - `src/agent/locator/` (all files)
+- `src/agent/player_looks/` (all files)
 - `src/agent/safety_back/` (all files)
 - `src/agent/defend_friends/` (all files)
 - `src/agent/death_recovery/` (all files)
