@@ -11,6 +11,8 @@
 //   sealed in: the bot stands in a pit lined with someone's stone bricks on an andesite floor, closes the hole over its
 //     head with dirt, and is told to go to the surface. It has to take its own dirt down again, and nothing of the
 //     bricks; dirt it placed for a player it leaves.
+//   held in by others: in the same pit under a lid it placed for another bot, and in a closed hut of planks nobody has
+//     said whose, it gets out through a few blocks and says which. Outside the hut, sent inside, it breaks nothing.
 //   shelter: at night, `!shelter` in flat grass with nothing in the bag, against a hillside where the floor is someone's,
 //     and on such a floor with blocks. The bot has to be shut in soon, keep whole with zombies outside, and open it and be
 //     out in the morning. Told to walk somewhere, it opens it and goes.
@@ -208,6 +210,49 @@ try {
         assert.ok(/dirt|grass/.test(rawName(x, y, z)), `the lid stands. It said: ${walk.message}`);
         assert.match(walk.message, /shut in at/);
         return { said: walk.message.trim().split('\n').slice(-3) };
+    });
+
+    const { default: convoManager } = await import('../../src/agent/conversation.js');
+    await step('held in under a lid it placed for another bot, the bot opens it and says so', async () => {
+        convoManager.updateAgents([{ name: 'Juno' }]);
+        try {
+            const pit = await sealedPit({ step: false });
+            await closeUp(pit.lids, 'Juno');
+            const bricks = pit.bricks();
+            const walk = await act('test:surface', () => skills.goToSurface(bot));
+            assert.ok(bot.entity.position.y >= pit.y + 2.9, `it is out: at ${spot()}. It said: ${walk.message}`);
+            assert.match(walk.message, /I broke what someone else had placed/);
+            assert.ok(bricks - pit.bricks() <= 3, `it broke ${bricks - pit.bricks()} bricks`);
+            return { at: spot(), bricks: bricks - pit.bricks() };
+        } finally { convoManager.updateAgents([]); }
+    });
+
+    /** A closed hut of planks on flat grass, three by three inside, with the bot in it or outside. */
+    async function closedHut({ inside }) {
+        const x = 40 * (++next % 5), z = 0;
+        await flatLand({ x, z });
+        await cmd(`fill ${x - 2} ${G} ${z - 2} ${x + 2} ${G + 3} ${z + 2} oak_planks`);
+        await cmd(`fill ${x - 1} ${G} ${z - 1} ${x + 1} ${G + 2} ${z + 1} air`);
+        await cmd(`fill ${x - 2} ${G - 1} ${z - 2} ${x + 2} ${G - 1} ${z + 2} stone_bricks`);
+        await cmd(`tp ${NAME} ${x + 0.5} ${G} ${z + (inside ? 0.5 : 7.5)} 180 0`);
+        await delay(1500);
+        await act('test:look', async () => { for (const pitch of [-0.8, 0.6]) for (let quarter = 0; quarter < 4; quarter++) { await bot.look(quarter * Math.PI / 2, pitch, true); await delay(150); } });
+        return { x, z, planks: () => cellsWhere(name => name === 'oak_planks', [x - 2, G, z - 2], [x + 2, G + 3, z + 2]).length };
+    }
+    await step('held in by a hut somebody closed, the bot gets out through two or three planks and says so', async () => {
+        const hut = await closedHut({ inside: true }), planks = hut.planks();
+        const walk = await act('test:out', () => skills.goToPosition(bot, hut.x + 8, G, hut.z, 1));
+        assert.ok(Math.abs(bot.entity.position.x - hut.x) > 3, `it is out: at ${spot()}. It said: ${walk.message}`);
+        assert.match(walk.message, /I broke what someone else had placed/);
+        const broke = planks - hut.planks();
+        assert.ok(broke >= 1 && broke <= 3, `it broke ${broke} planks`);
+        return { at: spot(), broke };
+    });
+    await step('sent into a closed hut from outside, the bot breaks nothing of it', async () => {
+        const hut = await closedHut({ inside: false }), planks = hut.planks();
+        const walk = await act('test:in', () => skills.goToPosition(bot, hut.x, G, hut.z, 0));
+        assert.equal(hut.planks(), planks, `the hut stands. It said: ${walk.message}`);
+        return { at: spot() };
     });
 
     // ---- Told after a death ----

@@ -7,7 +7,8 @@
 // a little and try another way, and when nothing else is left they dig, and then they say they are stuck.
 //
 //   stuck:    look round  ->  back out and go round  ->  dig rock by hand  ->  say so
-//   shut in:  dig rock by hand, and take down what the bot built by itself, a lid over its head first  ->  say so
+//   shut in:  dig rock by hand, and take down what the bot built by itself, a lid over its head first
+//             ->  held in on every side, open what other bots placed round it  ->  say so
 //
 // Each rung is taken once at a place. The ladder remembers the place and its rungs for a few minutes, so a
 // later walk that sticks there carries on up the ladder instead of starting at the bottom again. Where every
@@ -30,9 +31,10 @@ const TRAIL_STEP = 2;               // blocks between two points of the trail
 const TRAIL_MAX = 256;              // points kept
 const JUMP = 16;                    // a move this long between two looks at the bot is no walk: the trail starts over
 
-export const RUNGS = { stuck: ['look', 'backOut', 'dig'], shutIn: ['digOut'] };
-// The rungs that dig, and how far each goes: out of a place that shuts it in, the bot also takes down its own blocks.
-const DIGS = { dig: 1, digOut: 2 };
+export const RUNGS = { stuck: ['look', 'backOut', 'dig'], shutIn: ['digOut', 'breakOut'] };
+// The rungs that dig, and how far each goes: out of a place that shuts it in, the bot also takes down its own blocks,
+// and then those of others that hold it in.
+const DIGS = { dig: 1, digOut: 2, breakOut: 3 };
 
 const near = (a, b, within) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= within;
 const spotOf = p => ({ x: p.x, y: p.y, z: p.z });
@@ -66,6 +68,8 @@ async function turnRound(bot) {
  * @param {(bot: object) => Promise<void>} [options.openLid] - digs the block right over the bot's head, when the bot
  *   set it there by itself: no route goes straight up through a block, since what is over it is out of sight, and
  *   this the bot saw before it closed the hole
+ * @param {(bot: object) => Map<string, string>|null} [options.heldIn] - the blocks of others that hold the bot in on
+ *   every side and may be opened (pocket.js), or null
  * @param {(bot: object, spot: {x: number, y: number, z: number}) => void} [options.shun] - has later routes go
  *   round a spot, where the bot's legs can
  * @param {(bot: object) => boolean} [options.mayDig] - whether the trip in flight may dig its way
@@ -75,7 +79,7 @@ async function turnRound(bot) {
  * @param {number} [options.sampleMs] - how often the trail looks where the bot is
  * @returns {{walk: Function, placeOf: Function}}
  */
-export function createLadder({ handDig, lookRound = turnRound, openLid = async () => {}, shun = () => {}, mayDig = tripMayDig, holdStuck = () => () => {}, now = Date.now, sampleMs = 250 }) {
+export function createLadder({ handDig, lookRound = turnRound, openLid = async () => {}, heldIn = () => null, shun = () => {}, mayDig = tripMayDig, holdStuck = () => () => {}, now = Date.now, sampleMs = 250 }) {
     const places = new WeakMap();   // bot -> { spot, taken: Set of rungs, spent, at }: the place it last stuck at, and whether a walk digging there got nowhere
     const trails = new WeakMap();   // bot -> the spots it walked over lately, oldest first
 
@@ -178,9 +182,11 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
                 while (!moved) {
                     // Some walks leave rock alone, whatever the trip may do: a look for a way out on foot, before one is dug.
                     const canDig = mayDig(bot) && goal?.onFoot !== true;
-                    let rung = RUNGS[why].find(name => !place.taken.has(name) && (!DIGS[name] || canDig));
+                    const others = why === 'shutIn' && canDig ? heldIn(bot) : null;
+                    const rungs = RUNGS[why].filter(name => name !== 'breakOut' || others);
+                    let rung = rungs.find(name => !place.taken.has(name) && (!DIGS[name] || canDig));
                     // Every rung was taken here by a walk before this one: this one digs, as that one was doing.
-                    const last = RUNGS[why].at(-1);
+                    const last = rungs.at(-1);
                     if (!rung && digging < DIGS[last] && !place.spent && canDig) rung = last;
                     if (!rung && !canDig) {
                         throw new Error(why === 'shutIn'
@@ -205,12 +211,14 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
                             moved = await backOut(bot, here);
                             if (moved) log(bot, 'Stuck: backed out to try another way.');
                         } else {
-                            handDig.allowFor(bot, goal, { ownBlocks: rung === 'digOut' });
+                            handDig.allowFor(bot, goal, { ownBlocks: rung !== 'dig', others: rung === 'breakOut' ? others : null });
                             digging = DIGS[rung];
-                            log(bot, why === 'shutIn'
+                            log(bot, rung === 'breakOut'
+                                ? 'Still shut in on every side: opening as little as gets me out of what others placed around me.'
+                                : why === 'shutIn'
                                 ? 'No way out of here on foot: digging rock by hand, or taking down what I built, where nothing else leads out.'
                                 : 'Still stuck: digging rock by hand where nothing else gets on.');
-                            if (rung === 'digOut') await openLid(bot);
+                            if (rung !== 'dig') await openLid(bot);
                             moved = true;
                         }
                     } finally {
@@ -220,7 +228,9 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
                 }
             }
         } finally {
+            const opened = handDig.opened?.(bot) ?? [];
             handDig.stop(bot);
+            if (opened.length) log(bot, `To get out I broke what someone else had placed: ${opened.join('; ')}. Put it back, or tell them.`);
         }
     }
 
