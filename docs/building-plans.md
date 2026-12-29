@@ -86,8 +86,9 @@ The file's name is the schematic's name. One comes with the bot to try it with: 
 
 `!buildPlan("hut")` builds up to 150 blocks and says how far it is. The model calls it again until it is finished.
 
-1. What stands where the plan has air is dug out, from the top down. So is the land inside the building, whether or not the plan
-   says that the room is open, and land that hides a spot still to be built. A hillside therefore needs no levelling first.
+1. What stands where the plan has air is dug out, from the top down, each block from a place where the bot sees a side of it.
+   So is the land inside the building, whether or not the plan says that the room is open, and land that hides a spot still to
+   be built. A hillside therefore needs no levelling first.
 2. Then the blocks go in a layer at a time from the ground, from the far side of each layer along to the near one. What the bot
    knows it can build off goes first, so a floor grows out from the side that rests on the ground.
    Doors, torches and the like come after the rest of their layer, before the roof hides them. A bed comes before it:

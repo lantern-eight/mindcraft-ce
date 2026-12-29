@@ -329,6 +329,16 @@ test('land inside a building is dug out though the plan says nothing of the room
     assert.deepEqual(dugAt(order), ['1,66,1', '1,65,1']);
 });
 
+test('what is covered on every side is dug out once a side of it is open, and until then the bot walks to none of it', async () => {
+    const hill = Object.fromEntries([0, 1, 2].flatMap(x => [64, 65, 66].flatMap(y => [0, 1, 2].map(z => [`${x},${y},${z}`, 'dirt']))));
+    const { bot, order, world } = builder({}, hill), book = bookIn(), goto = bot.pathfinder.goto;
+    const isShut = (x, y, z) => [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].every(([dx, dy, dz]) => (world.get(`${x + dx},${y + dy},${z + dz}`) ?? (y + dy < 64 ? 'stone' : 'air')) !== 'air');
+    bot.pathfinder.goto = goal => { assert.ok(goal.x === undefined || !isShut(goal.x, goal.y, goal.z), `${goal.x} ${goal.y} ${goal.z}`); return goto(goal); };
+    planBuilding(bot, book, 'room', 0, 64, 0, 'air 0 0 0 to 2 2 2; stone 0 -1 0');
+    assert.equal((await buildPlan(bot, book, 'room')).status, 'ok');
+    assert.equal(dugAt(order).length, 27);
+});
+
 test('land over a spot that is to be built goes first, or the bot would never see that spot', async () => {
     const { bot, order } = builder({ cobblestone: 64 }, { '0,64,0': 'dirt', '0,65,0': 'dirt', '0,66,0': 'grass_block' }), book = bookIn();
     planBuilding(bot, book, 'post', 0, 64, 0, 'cobblestone 0 0 0 to 0 2 0');

@@ -24,7 +24,7 @@ import { otherHalf } from '../commands/tools/stateful_place_block.js';
 import { isNaturalTerrain, isTrunk } from '../library/natural_blocks.js';
 import { reportSkillProgress } from '../skill_progress.js';
 import { beside, keyOf, undersideOf } from './plan.js';
-import { attempt, buildingNothing, climbTo, climbedOn, digOut, holdInSight, walkAsBuilder } from './climb.js';
+import { attempt, buildingNothing, climbTo, climbedOn, digOut, getToDig, holdInSight, placesToDig, walkAsBuilder } from './climb.js';
 import { lookOver } from './look_over.js';
 import { alongFromFar, layers, topFirst } from './order.js';
 import { coveredBy, fits, GoalDown, GoalStand, standsFor } from './stand.js';
@@ -225,9 +225,19 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         return Boolean(under) && !isAirCell(under) && !isFlimsy(under.name) && !isDone(bot, under) && !carried(under.name);
     };
 
+    const isShut = (x, y, z) => isBody(seenAt(bot, { x, y, z }));
+    /** Digs out what is in a spot of the plan, from where it can be seen and reached. */
+    const digUp = async cell => {
+        if (cheats(bot) || await getToDig(bot, cell, isShut)) return await digOut(bot, cell);
+        bot.output = `${bot.output ?? ''}There is no way to where ${seenAt(bot, cell)?.name ?? 'the block'} at ${cell.x}, ${cell.y}, ${cell.z} can be dug out from.\n`;
+        return false;
+    };
+    /** Whether a side of what is in a spot is open. What lies deeper waits until that is dug out which covers it. */
+    const canDig = cell => { if (cheats(bot)) return true; const { here, stands } = placesToDig(bot, cell, isShut); return here || stands.size > 0; };
+
     /** What is known of a spot: the sides to place against, and the places to stand from where the bot sees one. */
     const waysTo = cell => {
-        const isBlocked = (x, y, z) => isBody(seenAt(bot, { x, y, z }));
+        const isBlocked = isShut;
         const known = sidesOf(bot, cell).filter(({ d }) => isBody(seenAt(bot, at(cell).plus(d))));
         // With nothing known to build off, the spot itself is what the bot goes to look at.
         const sides = known.length ? known : [{ point: at(cell).offset(0.5, 0.5, 0.5) }];
@@ -265,7 +275,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
     /** Cuts a leaf away that hides a spot, of a tree that stands against the building. Returns whether one is gone. */
     const trim = async (cell, sides) => {
         const mayGo = (x, y, z) => { const block = seenAt(bot, { x, y, z }); return Boolean(block) && !planned.has(keyOf({ x, y, z })) && /_leaves$/.test(mc.javaNameOf(block.name)); };
-        for (const leaf of coveredBy(cell, sides, bot.entity.position, { isBlocked: (x, y, z) => isBody(seenAt(bot, { x, y, z })), mayGo })) {
+        for (const leaf of coveredBy(cell, sides, bot.entity.position, { isBlocked: isShut, mayGo })) {
             if (await digOut(bot, leaf)) return true;
             assertActionOwner(bot);
         }
@@ -305,11 +315,11 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         tries.set(cell, (tries.get(cell) ?? 0) + 1);
         const { x, y, z } = inHand = cell;
         let ok, stood = false, unseen = null;
-        if (kind === 'dug') ok = await digOut(bot, cell);
+        if (kind === 'dug') ok = await digUp(cell);
         else if (cheats(bot)) ok = await setByCommand(bot, cell);
         else {
             // What fills the spot hides the sides to build against, so it goes first. Where it may not go, placeBlock says why.
-            if (isBody(seenAt(bot, cell)) && !isDone(bot, cell)) await digOut(bot, cell);
+            if (isBody(seenAt(bot, cell)) && !isDone(bot, cell)) await digUp(cell);
             if (await getUpTo(cell)) unseen = (await lookFirst(bot, at(cell), climbTo)).reason;
             else unseen = `Other blocks hide every side that ${cell.name} at ${x}, ${y}, ${z} could be placed against.`;
             stood = isDone(bot, cell) === true; // now that it is seen
@@ -368,7 +378,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
             dug = count.dug;
             for (const cell of topFirst(cells.filter(cell => (isAirCell(cell) || covers(cell)) && !steps.has(keyOf(cell))), bot.entity.position)) {
                 if (stopped || inARow >= FAILS_IN_A_ROW) break;
-                if (isDone(bot, cell) === false && (tries.get(cell) ?? 0) < TRIES) await doOne(cell, 'dug');
+                if (isDone(bot, cell) === false && (tries.get(cell) ?? 0) < TRIES && canDig(cell)) await doOne(cell, 'dug');
             }
         }
         inARow = 0;
