@@ -74,14 +74,18 @@ export function walkAsBuilder(bot) {
     return end;
 }
 
+// How much longer than the straight way such a walk may be, round the building and back up. On open land the search for a way up to
+// a step that none leads to would else go on over the whole of it until its time is up, for each step again.
+const ROUND_ABOUT = 40;
 /**
  * Does something whose walks may dig and put nothing down. Taking down what it climbed on, the bot would otherwise climb on
  * something new to get at it, and that is one more to take down.
  */
 export async function buildingNothing(bot, act) {
-    const way = tripWayOf(bot), careful = tripIsCareful(bot), putBack = keepMovements(bot);
+    const way = tripWayOf(bot), careful = tripIsCareful(bot), putBack = keepMovements(bot), { pathfinder } = bot, far = pathfinder?.searchRadius;
     setTripWay(bot, 'dig', { careful });
-    try { return await act(); } finally { setTripWay(bot, way, { careful }); putBack(); }
+    if (pathfinder) pathfinder.searchRadius = ROUND_ABOUT;
+    try { return await act(); } finally { setTripWay(bot, way, { careful }); putBack(); if (pathfinder) pathfinder.searchRadius = far; }
 }
 
 /**

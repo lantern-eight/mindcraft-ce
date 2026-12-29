@@ -79,11 +79,11 @@ export function fits(cell, sides, feet, { isBlocked }) {
 /**
  * The cells to stand in to place a block.
  * @param {{isBlocked: function, keepOff?: (x: number, y: number, z: number) => boolean}} world - keepOff: cells where the bot
- *   would be in the way of what is still to come
+ *   would be in the way of what is still to come. tight: the middle of a cell will do, for a spot with no better place
  * @returns {Set<string>} "x,y,z" of the feet
  */
-export function standsFor(cell, sides, { isBlocked: asked, keepOff = () => false }) {
-    const known = new Map(), stands = new Set(), enough = sides.some(({ gives }) => gives) ? IN_CELL.length : ENOUGH;
+export function standsFor(cell, sides, { isBlocked: asked, keepOff = () => false, tight = false }) {
+    const known = new Map(), stands = new Set(), enough = tight ? 1 : sides.some(({ gives }) => gives) ? IN_CELL.length : ENOUGH;
     const isBlocked = (x, y, z) => { const key = keyOf(x, y, z); if (!known.has(key)) known.set(key, asked(x, y, z)); return known.get(key); };
     for (let y = cell.y - DOWN; y <= cell.y + UP; y++) for (let x = cell.x - ROUND; x <= cell.x + ROUND; x++) for (let z = cell.z - ROUND; z <= cell.z + ROUND; z++) {
         if (keepOff(x, y, z) || isBlocked(x, y, z) || isBlocked(x, y + 1, z)) continue;

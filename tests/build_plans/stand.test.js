@@ -59,6 +59,12 @@ test('a block that is to be turned is placed only from where a click turns it so
     assert.ok(goal.isEnd({ x: -2, y: 64, z: 0 }) && !goal.isEnd({ x: 2, y: 64, z: 0 }));
 });
 
+test('where no place does all over its cell, one that does in the middle is taken', () => {
+    const cell = { x: 0, y: 64, z: 0 }, middle = { ...side(cell, 0, -1, 0), exact: true, gives: eye => Math.abs(eye.x % 1) === 0.5 && Math.abs(eye.z % 1) === 0.5 };
+    assert.equal(standsFor(cell, [middle], landWith()).size, 0);
+    assert.ok(standsFor(cell, [middle], { ...landWith(), tight: true }).has('2,64,0'));
+});
+
 test('the way down ends on the ground beside the building or on its floor, not on what the bot climbed on', () => {
     const cells = [0, 1, 2, 3].map(y => ({ x: 0, y: 63 + y, z: 0 })), down = new GoalDown(cells, [{ x: 2, y: 64, z: 0 }, { x: 2, y: 65, z: 0 }]);
     assert.ok(!down.isEnd({ x: 0, y: 67, z: 0 }), 'the roof');

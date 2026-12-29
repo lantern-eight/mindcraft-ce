@@ -214,10 +214,12 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         const stands = () => {
             // Best where the plan has nothing to come right over the bot's feet, where it would be in the way or shut in, nor
             // under them, where what it climbed on would have to go again. A roof far above is no matter yet, so a tower
-            // is built from inside it. Else anywhere.
+            // is built from inside it. Else anywhere. With no such place, one will do that is right in the middle of its cell only,
+            // as for the corner of an eave over a bank.
             const toCome = Map.groupBy(cells.filter(other => other !== cell && !isAirCell(other) && !isDone(bot, other)), ({ x, z }) => `${x},${z}`);
             const keepOff = (x, y, z) => toCome.get(`${x},${z}`)?.some(other => other.y >= y - 1 && other.y <= y + HEADROOM) ?? false;
-            return [standsFor(cell, sides, { isBlocked, keepOff }), standsFor(cell, sides, { isBlocked })].filter(places => places.size);
+            const found = [{ keepOff }, {}].map(how => standsFor(cell, sides, { isBlocked, ...how })).filter(places => places.size);
+            return found.length ? found : [standsFor(cell, sides, { isBlocked, tight: true })].filter(places => places.size);
         };
         return { known, here, stands };
     };
