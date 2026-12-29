@@ -184,7 +184,7 @@ test('what trying again can help is told from what it can\'t', t => {
     t.mock.method(console, 'error', () => {});
     const failed = (code, message = '') => Object.assign(new Error(message), { code });
     for (const reason of [failed('ECONNREFUSED'), failed('ETIMEDOUT', 'connect ETIMEDOUT 192.0.2.1:25565'), failed('EHOSTUNREACH', 'connect EHOSTUNREACH 192.0.2.1'),
-        failed('ENOTFOUND', 'getaddrinfo ENOTFOUND mc.example.com'), failed('EAI_AGAIN', 'getaddrinfo EAI_AGAIN mc.example.com'), failed('ECONNRESET', 'read ECONNRESET'),
+        failed('ENOTFOUND', 'getaddrinfo ENOTFOUND mc.example.com'), failed('EAI_AGAIN', 'getaddrinfo EAI_AGAIN mc.example.com'), failed('ECONNRESET', 'read ECONNRESET'), failed('EPIPE', 'write EPIPE'),
         Object.assign(new TypeError('fetch failed'), { cause: failed('ECONNREFUSED') }), new Error('Connect timed out'), 'socketClosed', undefined,
         { translate: 'multiplayer.disconnect.server_shutdown' }, { translate: 'multiplayer.disconnect.server_full' }, 'disconnectionScreen.serverFull', 'Server closed'])
         assert.equal(handleDisconnection('Andy', reason).isFatal, false, String(reason?.message || JSON.stringify(reason)));

@@ -39,7 +39,7 @@ const ERROR_DEFINITIONS = {
         isFatal: false
     },
     'network_error': {
-        keywords: ['timeout', 'timed out', 'timedout', 'connection lost', 'reset', 'refused', 'keepalive', 'unreach', 'enotfound', 'eai_again', 'ehostdown', 'enetdown'],
+        keywords: ['timeout', 'timed out', 'timedout', 'connection lost', 'reset', 'epipe', 'refused', 'keepalive', 'unreach', 'enotfound', 'eai_again', 'ehostdown', 'enetdown'],
         msg: 'Network Error: Connection timed out or was lost.',
         isFatal: false
     },
