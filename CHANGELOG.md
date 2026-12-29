@@ -58,6 +58,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **Code the bot writes sees all that it prints.** `console.log('logs left:', count)` told the model "logs left:" and no
   more, and an object came out as `[object Object]`, so code that checked its own work learned nothing from it. Every value
   is there now, and an object with what is in it.
+- **The bot no longer makes up which way a block faces.** Of a block it had seen before it remembers the kind and not how it was turned,
+  and `!blockAt` and `!scanBlocks` told the model "facing north" all the same. A ladder it had put up right looked wrong to it,
+  and it set out to mend it. Now they say that it isn't known, and to go and look.
 - **The bot gets onto a ladder from the side, and off its top across a gap.** A ladder on an east or west wall it could only climb
   from straight in front: from beside it, it ran into the ladder's edge and stood there. At the top, where the way went on over a
   gap, it let go and slid back down, again and again. Now it walks round the edge, and jumps from the ladder's top. Both come

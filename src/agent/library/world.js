@@ -2,7 +2,7 @@ import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import * as mc from '../../utils/mcdata.js';
 // Block and entity searches go through a swappable provider (raw by default); see world_queries.js.
-import { worldQueries } from './world_queries.js';
+import { statesSeen, TURNS, worldQueries } from './world_queries.js';
 // Path verdicts found a moment ago, when a module keeps them (fork hook, docs/core-hooks.md 26).
 import { keptVerdict, keepVerdict } from './path_verdicts.js';
 import { searchUnpriced } from './route_search.js';
@@ -101,11 +101,11 @@ export function scanBlocks(bot, x1, y1, z1, x2, y2, z2) {
         return `Region is too large to scan (${volume} blocks, the limit is 100000).`;
     }
 
-    // the parts of a block's state that say how it was placed, shown in the map legend
-    const shown_properties = ['facing', 'half', 'type', 'axis', 'hanging', 'part', 'face'];
     const withState = (block) => {
-        const properties = block.getProperties?.() ?? {};
-        const state = shown_properties.filter(p => properties[p] !== undefined).map(p => `${p}=${properties[p]}`).join(',');
+        // Fork hook (docs/core-hooks.md, 249): a block known by its name alone isn't given its default state.
+        const { properties, unsure } = statesSeen(block);
+        if (unsure) return `${block.name}[from memory, turned some way]`;
+        const state = TURNS.filter(p => properties[p] !== undefined).map(p => `${p}=${properties[p]}`).join(',');
         return state ? `${block.name}[${state}]` : block.name;
     };
 

@@ -60,6 +60,19 @@ export const WORLD_QUERIES = defineSlot({
     },
 });
 
+// The parts of a block's state that say how it was placed.
+export const TURNS = ['facing', 'half', 'type', 'axis', 'hanging', 'part', 'face'];
+/**
+ * A block's properties, for telling of them. A block the bot only remembers by its name stands in its default state, which
+ * nobody saw there: then there are none, and `unsure` says whether it is a kind that can be turned.
+ * @returns {{properties: object, unsure: boolean}}
+ */
+export function statesSeen(block) {
+    const properties = block?.getProperties?.() ?? {};
+    if (block?.rememberedAt === undefined || block.stateRemembered !== false) return { properties, unsure: false };
+    return { properties: {}, unsure: TURNS.some(key => properties[key] !== undefined) };
+}
+
 /** The queries world.js asks for this bot. */
 export function worldQueries(bot) {
     return ask(bot, WORLD_QUERIES);
