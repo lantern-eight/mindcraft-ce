@@ -35,7 +35,7 @@ const call = (name, args = {}) => ({ id: `${name}-${Math.random().toString(16).s
 const brain = (when, calls, more = {}) => ({ role: 'brain', when, calls, ...more });
 const part = (id, what, more = {}) => call('projectPart', { part: id, do: what, ...more });
 const house = name => call('shareProject', { name, why: 'to live in', parts: [{ what: 'chop wood', item: 'oak_log', count: 12 }, { what: 'dig cobblestone', item: 'cobblestone', count: 8 },
-    { what: 'cook a stock of food' }, { what: 'dig the cellar' }] });
+    { what: 'stock the kitchen with food' }, { what: 'dig the cellar' }] });
 const WAIT = brain('', [call('wait')], { again: true });
 // Both write the project down, and then both reach for the first part: whoever is refused takes the second.
 const together = (name, late) => [brain('Sam: .*build', [house(name)], { delay_ms: late }), brain('supervision-tool results', [part(1, 'take')]), brain('Correct the reported', [part(2, 'take')])];

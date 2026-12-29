@@ -206,7 +206,7 @@ function setup(ctx) {
     /** For a request several bots heard: that they did, until it is on the list. Two that start on one each would do it twice. */
     function heardByOthers() {
         if (!asked?.others.length || Date.now() - asked.at > ASKED_LATELY_MS || openProjects(view).some(({ asker, at }) => asker === asked.source && at > asked.at - HEARD_WITHIN_MS)) return [];
-        return [`${asked.source} said this to ${asked.others.join(' and ')} too. If it is work, put it on the shared project list with shareProject before any of you starts, also when it is a single thing to build or get, or it is done more than once.`];
+        return [`${asked.source} said this to ${asked.others.join(' and ')} too. If it is work, put it on the shared project list with shareProject before any of you starts, with an item and a count for each thing to get or make, also when it is a single thing to build or get, or it is done more than once.`];
     }
     const askedBy = source => (isPerson(originOf(agent, source)) ? { asker: source, request: asked?.source === source ? asked.message : null } : { asker: null, request: null });
     const hear = (from, text) => {

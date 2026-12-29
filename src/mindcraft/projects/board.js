@@ -67,9 +67,9 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
     const tell = (text, by = null) => { changes = [...changes, { id: nextChange++, at: now(), text, by }].slice(-CHANGES_KEPT); };
     const isFinished = project => project.parts.length > 0 && project.parts.every(part => part.state === 'done');
 
-    // `unclear`: what the bot that wrote it found wanting in it (src/agent/projects/amounts.js).
-    function readPart({ what, text = what, item = null, count = null, place = null, unclear = null }) {
-        if (unclear) throw new Error(short(unclear, 400));
+    /** What new parts lack in the eyes of the bot that wrote them (src/agent/projects/amounts.js), or null. */
+    const lackingOf = parts => { const lacks = parts.flatMap(({ lacks: what }) => (what ? [short(what, 300)] : [])); return lacks.length ? lacks : null; };
+    function readPart({ what, text = what, item = null, count = null, place = null }) {
         const words = short(text);
         if (!words) throw new Error('Each part needs words that say what it is');
         const named = item ? String(item).trim().toLowerCase().replace(/^minecraft:/, '').replace(/ /g, '_') : null;
@@ -137,7 +137,8 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
          * same name.
          * @param {{name: string, why?: string, parts: object[], asker?: string|null, request?: string|null}} given
          * @param {string} by
-         * @returns {{project: object, already: boolean}}
+         * @returns {{project: object|null, already: boolean, lacking?: string[]}} `lacking`: it is new, and not written down
+         *   before its bot was asked about these
          */
         add({ name, why = '', parts, asker = null, request = null }, by) {
             const title = short(name, 80);
@@ -149,6 +150,8 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
             const there = projects.find(project => sameRequest(project)) ?? open().find(project => alike(project.name, title) >= SAME_NAME);
             if (there) return { project: there, already: true };
             if (open().length >= MOST_PROJECTS) throw new Error(`The list is full, with ${MOST_PROJECTS} projects. Close one first`);
+            const lacking = lackingOf(parts);
+            if (lacking) return { project: null, already: false, lacking };
             parts.forEach(readPart); // all of them can be read, before any has its number
             const project = { id: nextProject++, name: title, why: short(why), by, asker: asker ? short(asker, 40) : null, request: request ? short(request, 400) : null,
                 at: now(), closedAt: null, team: [], parts: parts.map(newPart) };
@@ -161,6 +164,8 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
             const project = projectOf(id);
             const fresh = parts.filter(given => !project.parts.some(part => alike(part.text, given.what ?? given.text) === 1 && (part.item ?? null) === (given.item ?? null)));
             if (project.parts.length + fresh.length > MOST_PARTS) throw new Error(`A project has at most ${MOST_PARTS} parts`);
+            const lacking = lackingOf(fresh);
+            if (lacking) return { project, added: [], lacking };
             fresh.forEach(readPart);
             const added = fresh.map(newPart);
             project.parts.push(...added);

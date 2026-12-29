@@ -3,8 +3,9 @@
 // (src/mindcraft/projects/): what it refuses comes back with why, for the Brain to go on from.
 import { isPerson, originOf } from '../turn/origin.js';
 import { isMine, openProjects, partLine } from './lines.js';
-import { withAmount } from './amounts.js';
+import { amountQuestion, readAmount, uncounted } from './amounts.js';
 
+const ONE_QUESTION_MS = 2 * 60_000; // a project sent again within this of a question about it is taken as it comes
 const DOES = { take: 'take', done: 'done', give_back: 'free', stuck: 'stuck', drop: 'drop' };
 
 /**
@@ -15,11 +16,18 @@ const DOES = { take: 'take', done: 'done', give_back: 'free', stuck: 'stuck', dr
  */
 export function projectTools({ act, view, askedBy }) {
     const partOf = id => openProjects(view()).flatMap(project => project.parts).find(part => part.id === id);
-    /** A part as the list takes it. One that lacks something goes along with what (`unclear`): the list refuses it, unless it has the project already. */
-    const asPart = (part, items) => {
-        const { what, item, count, place, who, unclear } = withAmount(part, items);
-        return { what, ...(item ? { item } : {}), ...(count ? { count } : {}), ...(place ? { place } : {}), ...(who ? { who } : {}), ...(unclear ? { unclear } : {}) };
-    };
+    let questionAt = -Infinity;    // when the Brain was last asked for amounts,
+    const questioned = new Set();  // and the parts it was asked about
+    /** The parts as the list takes them. One the Brain is to be asked about goes along with what it `lacks`: whether it is new is the list's to say. */
+    function readParts(parts, items) {
+        const asked = Date.now() - questionAt < ONE_QUESTION_MS;
+        return parts.map(given => {
+            const { part: { what, item, count, place, who }, lacks } = readAmount(given, items);
+            const part = { what, ...(item ? { item } : {}), ...(count ? { count } : {}), ...(place ? { place } : {}), ...(who ? { who } : {}) };
+            if (!lacks) return part;
+            return asked || questioned.has(what) ? uncounted(part) : { ...part, lacks };
+        });
+    }
     return [{
         name: 'shareProject',
         description: 'Put something that several of you can work on side by side on the shared project list, in parts. The other bots read it at once, and each takes a part: nothing about it needs saying in chat. For a small job of your own use directTask.',
@@ -27,9 +35,9 @@ export function projectTools({ act, view, askedBy }) {
             name: { type: 'string', description: 'A short name.' },
             why: { type: 'string', description: 'What it is for, in a few words.' },
             parts: { type: 'array', items: { type: 'object', properties: {
-                what: { type: 'string', description: 'The part in a few words, such as "gather wool". One thing to get or make for each part.' },
-                item: { type: 'string', description: 'For every part that gets or makes something: the item\'s exact name, such as white_wool. It is then counted for you.' },
-                count: { type: 'integer', description: 'How many of the item. A guess will do.' },
+                what: { type: 'string', description: 'The part in a few words, such as "gather wool". One thing to get or make for each part, always with its item and count.' },
+                item: { type: 'string', description: 'For every part that gets or makes something: the item\'s exact name, such as white_wool. It is then counted for you, and ticked off when it is there.' },
+                count: { type: 'integer', description: 'How many of the item, for every part with one. Work it out (a stack is 64, a bed takes 3 wool), or give a good estimate.' },
                 place: { type: 'string', description: 'Where, when that matters.' },
                 who: { type: 'string', description: 'Who does it: your own name for the part you take yourself, or a player who said they would. Leave it out, and whoever is free takes it.' },
             }, required: ['what'] }, description: 'Parts that can be done at the same time by different bots.' },
@@ -38,8 +46,13 @@ export function projectTools({ act, view, askedBy }) {
         required: ['name', 'parts'],
         async perform(agent, { name, why, parts, add = false }, { source } = {}) {
             if (parts.some(part => !part || typeof part.what !== 'string')) throw new Error('Each part needs "what", in words');
-            const { asker, request } = askedBy(source), given = parts.map(part => asPart(part, agent.bot?.registry?.itemsByName));
+            const { asker, request } = askedBy(source), given = readParts(parts, agent.bot?.registry?.itemsByName);
             const answer = add ? await act({ op: 'extend', project: name, parts: given }) : await act({ op: 'add', project: { name, why, asker, request, parts: given } });
+            if (answer.lacking) {
+                questionAt = Date.now();
+                for (const { what } of given.filter(({ lacks }) => lacks)) questioned.add(what);
+                throw new Error(amountQuestion(answer.lacking));
+            }
             const project = openProjects(view()).find(({ id }) => id === answer.project);
             const shown = (project?.parts ?? []).map(part => `${partLine(part)}: ${part.state === 'taken' ? part.who : part.state}`).join('\n');
             const next = (project?.parts ?? []).some(part => isMine(part, agent.name)) ? 'Start on yours with directTask.' : 'Take one with projectPart.';

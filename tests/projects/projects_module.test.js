@@ -12,7 +12,7 @@ import { LIMITS } from '../../src/mindcraft/projects/board.js';
 import { answer } from '../helpers/slots.js';
 import convoManager from '../../src/agent/conversation.js';
 
-const beds = { name: 'Beds for everyone', why: 'so we can sleep', parts: [{ what: 'gather wool', item: 'white_wool', count: 9 }, { what: 'chop wood', item: 'oak_log', count: 5 }, { what: 'craft the beds' }] };
+const beds = { name: 'Beds for everyone', why: 'so we can sleep', parts: [{ what: 'gather wool', item: 'white_wool', count: 9 }, { what: 'chop wood', item: 'oak_log', count: 5 }, { what: 'set up the beds' }] };
 const openGoals = ({ goals }) => goals.listGoals().filter(goal => goal.status !== 'completed').map(goal => goal.name);
 
 test('a bot alone in its world has no tools for it, reads nothing of it and is asked nothing', async t => {
@@ -52,11 +52,11 @@ test('a bot is told when others heard the request too, until it is on the list',
 });
 
 test('the Brain reads its own part first, what is open and who has the rest; the Task reads nothing of it', async t => {
-    const { crew } = projectCrew(t, { Ada: {}, Ben: { likes: ['crafting'] } });
+    const { crew } = projectCrew(t, { Ada: {}, Ben: { likes: ['beds'] } });
     await crew.Ada.use('shareProject', { ...beds, parts: beds.parts.map((part, n) => (n === 0 ? { ...part, who: 'Ada' } : n === 1 ? { ...part, who: 'Sam' } : part)) }, 'Sam');
     const told = crew.Ada.told();
-    assert.match(told, /asked for by Sam: so we can sleep\n {2}- yours: #1 gather wool, 0 of 9 white wool\n {2}- open: #3 craft the beds\n {2}- Sam, a player, has #2 chop wood, 5 oak log\. Nobody can see how far they are\. Leave it to them/);
-    assert.match(crew.Ben.told(), /open: #3 craft the beds \(you would like this one\)/);
+    assert.match(told, /asked for by Sam: so we can sleep\n {2}- yours: #1 gather wool, 0 of 9 white wool\n {2}- open: #3 set up the beds\n {2}- Sam, a player, has #2 chop wood, 5 oak log\. Nobody can see how far they are\. Leave it to them/);
+    assert.match(crew.Ben.told(), /open: #3 set up the beds \(you would like this one\)/);
     assert.equal(crew.Ada.told('task'), '');
 });
 
@@ -99,7 +99,7 @@ test('a goal the bag fulfils ticks the part off, a goal that is removed gives it
     crew.Ada.bot.bag = { white_wool: 9 };
     await crew.Ada.use('completeGoal', { name: '#1 gather wool' });
     await crew.Ada.use('removeGoal', { name: '#2 chop wood' });
-    await crew.Ada.use('completeGoal', { name: '#3 craft the beds' });
+    await crew.Ada.use('completeGoal', { name: '#3 set up the beds' });
     await settled();
     assert.deepEqual(lists.views()[0].projects[0].parts.map(({ state }) => state), ['done', 'open', 'done']);
 });
@@ -175,16 +175,24 @@ test('asked by a person, a bot may speak of that person\'s part', async t => {
     assert.deepEqual(crew.Ada.said, ['Shall I chop the oak logs, then?']);
 });
 
-test('a part that gets something without saying how much is refused with what to add, unless the project is there', async t => {
-    const { crew, lists } = projectCrew(t, { Ada: {}, Ben: {} });
-    const items = { cobblestone: { stackSize: 64 }, white_wool: { stackSize: 64 } }, vague = { what: 'mine cobblestone for the walls' };
-    for (const name of ['Ada', 'Ben']) crew[name].bot.registry = { itemsByName: items };
-    await assert.rejects(crew.Ada.use('shareProject', { name: 'A tower', parts: [vague, { what: 'build the walls' }] }), /needs an item and a count.*"cobblestone"/);
-    assert.deepEqual(lists.views()[0].projects, []);
-    await crew.Ada.use('shareProject', { name: 'A tower', parts: [{ what: 'mine cobblestone (about 200 blocks)' }, { what: 'build the walls' }] });
-    assert.deepEqual(lists.views()[0].projects[0].parts.map(({ item, count }) => [item, count]), [['cobblestone', 200], [null, null]]);
-    assert.match(await crew.Ben.use('shareProject', { name: 'A tower', parts: [vague] }), /on the list already/);
-    await assert.rejects(crew.Ben.use('shareProject', { name: 'A tower', add: true, parts: [{ what: 'gather wool' }] }), /needs an item and a count/);
+test('parts without an amount are asked about once, all together, and what is sent then goes through', async t => {
+    const { crew, lists, pass } = projectCrew(t, { Ada: {}, Ben: {} });
+    for (const name of ['Ada', 'Ben']) crew[name].bot.registry = { itemsByName: { cobblestone: {}, oak_planks: {}, white_wool: {} } };
+    const parts = () => lists.views()[0].projects.at(-1)?.parts.map(({ item, count }) => (item ? `${count} ${item}` : null));
+    const vague = [{ what: 'make a floor of oak planks' }, { what: 'get a stack of cobblestone' }, { what: 'gather wool', item: 'wool', count: 9 }, { what: 'build the roof' }];
+    await assert.rejects(crew.Ada.use('shareProject', { name: 'A tower', parts: vague }), ({ message }) => {
+        assert.match(message, /"make a floor of oak planks" has no item and no count; "get a stack of cobblestone" has no item.*"gather wool" names "wool".*\(there are white_wool\)/);
+        assert.doesNotMatch(message, /roof/);
+        return true;
+    });
+    assert.equal(parts(), undefined);
+    await crew.Ada.use('shareProject', { name: 'The tower', parts: [vague[0], { ...vague[1], item: 'cobblestone', count: 64 }, { what: 'fetch wool' }, vague[3]] });
+    assert.deepEqual(parts(), [null, '64 cobblestone', null, null], 'no second question, also for one put otherwise');
+    assert.match(await crew.Ben.use('shareProject', { name: 'The tower', parts: vague }), /on the list already/, 'nothing is asked about what is there');
+    await assert.rejects(crew.Ben.use('shareProject', { name: 'The tower', add: true, parts: [{ what: 'get dirt out of the doorway' }] }), /doorway" has no item/);
+    await pass(300);
+    await crew.Ben.use('shareProject', { name: 'The tower', add: true, parts: [{ what: 'get dirt out of the doorway' }] });
+    assert.deepEqual(parts(), [null, '64 cobblestone', null, null, null]);
 });
 
 test('when all a person asked for is done, the bot that did the last of it is to tell them', async t => {
@@ -196,7 +204,7 @@ test('when all a person asked for is done, the bot that did the last of it is to
 
 test('a line to another bot that only says what the list says is held back', async t => {
     const { crew } = projectCrew(t, { Ada: {}, Ben: {} });
-    await crew.Ada.use('shareProject', { ...beds, parts: [{ what: 'gather wool', who: 'Ada' }] });
+    await crew.Ada.use('shareProject', { ...beds, parts: [{ what: 'gather wool', item: 'white_wool', count: 9, who: 'Ada' }] });
     assert.equal(convoManager.talk.isNews('I have gather wool'), false);
     assert.equal(convoManager.talk.isNews('A creeper blew up our door'), true);
 });

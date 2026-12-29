@@ -19,8 +19,9 @@ off. A bot that is alone in its world is told nothing of it and pays nothing for
 2. **Each takes a part.** The list gives a part to the first who asks for it and refuses the next. A part a bot has is
    one of its [goals](brain.md#goals), with its steps and notes, so a restart or a night in between doesn't end it.
 3. **What can be counted is.** A part with an item and an amount ("9 white wool") fills up by itself and is ticked off when
-   it is reached. A bot that writes down "mine cobblestone for the walls" without them is asked for both, unless its words
-   tell ("about 200 blocks"). A part that is no amount of anything ("build the roof") needs none, and the bots tick it off.
+   it is reached. The bot that writes the list works out both, or estimates. When it leaves
+   them out of a part that seems to get or make something, or names an item the game doesn't have, it is asked once about all
+   of them, and what it then sends is taken. A part with nothing to count ("build the roof") the bots tick off.
 4. **A free bot is offered what is open,** one bot at a time, and the one that [likes](companions.md#what-it-likes) that
    kind of thing first.
 5. **When all is done,** one bot tells whoever asked, once.

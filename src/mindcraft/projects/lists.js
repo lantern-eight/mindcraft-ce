@@ -89,13 +89,15 @@ export function createProjectLists({ socketOf, onChange = () => {}, dir = () => 
         const give = (id, name) => board.claim(id, name, { person: !(board.members().includes(name) || homes.has(name)), given: name !== by, force: trusted, by }).part;
         switch (op) {
             case 'add': {
-                const { project, already } = board.add({ ...record(given.project), asker: text(given.project?.asker, 40) || null }, by);
+                const { project, already, lacking } = board.add({ ...record(given.project), asker: text(given.project?.asker, 40) || null }, by);
+                if (lacking) return { lacking };
                 if (already) return { project: project.id, already: true };
                 project.parts.forEach((made, n) => { const name = text(given.project.parts[n]?.who, 40); if (name) give(made.key, name); });
                 return { project: project.id, already: false };
             }
             case 'extend': {
-                const { project, added } = board.extend(given.project, Array.isArray(given.parts) ? given.parts : [], by);
+                const { project, added, lacking } = board.extend(given.project, Array.isArray(given.parts) ? given.parts : [], by);
+                if (lacking) return { lacking };
                 for (const made of added) { const name = text(given.parts.find(({ what }) => what === made.text)?.who, 40); if (name) give(made.key, name); }
                 return { project: project.id, added: added.map(({ id }) => id) };
             }
