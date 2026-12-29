@@ -32,6 +32,7 @@ import { fits, GoalDown, GoalStand, standsFor } from './stand.js';
 export const MOST_AT_ONCE = 150;
 const TRIES = 2;              // of one block in one stretch
 const UNCOVERED = 2;          // blocks taken away to get at a spot that is shut in
+const NEVER = 100, OWN_PRICE = 30; // what a walk pays to dig out a block of the building: more than any way round it, but a bot that is shut in gets out
 const BREAKS = /glass|(^|_)ice$|leaves$/; // what is dug out of a wall and doesn't come back into the bag
 const STANDS = 3;             // places to stand that are gone to for one try
 const FAILS_IN_A_ROW = 6;     // of blocks that failed for good: then something is wrong that the next block won't mend
@@ -404,7 +405,11 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         return cell && isDone(bot, cell) === false ? { ok: true } : null;
     });
 
-    const walkAsBefore = walkAsBuilder(bot, ({ name, position }) => !(BREAKS.test(name) && planned.has(keyOf(position))));
+    const walkAsBefore = walkAsBuilder(bot, ({ name, position }) => {
+        const cell = planned.get(keyOf(position));
+        if (!cell || isAirCell(cell) || isDone(bot, cell) !== true) return 0;
+        return BREAKS.test(name) ? NEVER : OWN_PRICE;
+    });
     try {
         for (let pass = 0; pass < PASSES && !stopped; pass++) {
             await build();

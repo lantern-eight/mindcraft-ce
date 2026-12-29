@@ -50,8 +50,8 @@ const limits = new WeakMap(); // bot -> what its walks may put down and dig
 /**
  * Limits what the bot's walks put down and dig, whichever way they may go. Null takes the limits away.
  * @param {object} bot
- * @param {{climbOn?: (id: number) => boolean, dig?: (block: object) => boolean}|null} what - climbOn: whether an item will do
- *   to climb on; dig: whether a block may go
+ * @param {{climbOn?: (id: number) => boolean, digPrice?: (block: object) => number}|null} what - climbOn: whether an item will do
+ *   to climb on; digPrice: what a walk pays on top to dig a block, in blocks walked, and 100 for never
  */
 export function limitWalks(bot, what) {
     if (what) limits.set(bot, what);
@@ -78,7 +78,7 @@ export function shapeForTrip(bot, ...movements) {
         if (limits.has(bot)) {
             moves.scafoldingBlocks = moves.scafoldingBlocks.filter(id => mayClimbOn(bot, id));
             // Asked as the walk goes, so movements that outlive the limits are free of them. A copy's list is its own.
-            moves.exclusionAreasBreak = [...(moves.exclusionAreasBreak ?? []), block => (limits.get(bot)?.dig?.(block) ?? true ? 0 : 100)];
+            moves.exclusionAreasBreak = [...(moves.exclusionAreasBreak ?? []), block => limits.get(bot)?.digPrice?.(block) ?? 0];
         }
         if (careful.has(bot)) {
             moves.allowParkour = false;
