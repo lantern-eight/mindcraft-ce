@@ -196,7 +196,7 @@ export const planCommands = (book, shelf) => [
     { action: false, command: {
         name: '!planBuilding',
         description: 'Write down a building of any size before you build it: a house, a wall, a bridge, a tower. You give it as a few boxes of blocks, and are told what it takes and what you are short of. '
-            + `Then !buildPlan builds it. Use it for anything with walls, a roof or a door; for one plain box, !fillBlocks is enough. The same name writes a plan anew.`,
+            + `Then !buildPlan builds it. Use it for anything with walls, a roof or a door; for one plain box, !fillBlocks is enough. Don't clear or level the place first: what stands in the way, trees too, is dug out as it is built. The same name writes a plan anew.`,
         params: {
             'name': { type: 'string', description: 'A short name for it, like "hut".' },
             'x': { type: 'int', description: 'x of the plan\'s corner, its 0 0 0' },
@@ -211,6 +211,7 @@ export const planCommands = (book, shelf) => [
     } },
     { action: true, command: {
         name: '!buildPlan',
+        everyJob: true, // any job can write a plan down, and is then told to build it with this
         description: `Build a plan written with !planBuilding, up to ${MOST_AT_ONCE} blocks a call, with what is in your bag. It goes on from what stands there, so call it again until it is finished, and after getting what it says is missing.`,
         params: { 'name': { type: 'string', description: 'The plan\'s name.' } },
         perform: asAction('buildPlan', async (agent, name) => {

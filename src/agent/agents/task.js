@@ -1,4 +1,4 @@
-import { executeTool, getToolDefinitions, isToolAction } from '../commands/tool_registry.js';
+import { executeTool, getToolDefinitions, isForEveryJob, isToolAction } from '../commands/tool_registry.js';
 import { carryOut } from '../commands/tool_call.js';
 import { toolCallMessage, supportsToolImages } from '../../models/_tool_request.js';
 import settings from '../settings.js';
@@ -137,7 +137,7 @@ export class TaskAgent {
                 // A person may ask for the same thing once more, or say how it can be done.
                 if(said?.byPerson) {stallGuard.reset();stallGuard.forgetFailures();}
                 const available=getToolDefinitions(this.agent);
-                const definitions=offer?[...offer.offered]:available.filter(t=>!this.allowedTools||this.allowedTools.has(t.function.name)||!isToolAction(this.agent,t.function.name));
+                const definitions=offer?[...offer.offered]:available.filter(t=>!this.allowedTools||this.allowedTools.has(t.function.name)||!isToolAction(this.agent,t.function.name)||isForEveryJob(this.agent,t.function.name));
                 if(!conversation) definitions.push(...controls.filter(t=>!offer||t.function.name!=='requestTools'));
                 narrator.startThinking();
                 const [text,calls,reasoning]=conversation

@@ -19,6 +19,8 @@ import { buildPlan, buildPlans, planBuilding, planSchematic, schematics } from '
 import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
 import { PROTECTOR } from '../../src/agent/neighbor/points.js';
 import { answer } from '../helpers/slots.js';
+import { installBuildPlans } from '../../src/agent/build_plans/install.js';
+import { TaskAgent } from '../../src/agent/agents/task.js';
 import { createPlanBook, planName } from '../../src/agent/build_plans/plan_book.js';
 
 // The game data as a bot that logged in has it.
@@ -228,6 +230,19 @@ test('a torch on a wall takes a torch, and states a block has by itself are no t
     assert.equal(status, 'ok', text);
     assert.match(text, /It takes .*1 torch/);
     assert.match(text, /short of 1 oak_door\./);
+});
+
+test('a job given a few actions by name can build the plan it writes down', async () => {
+    const { bot } = builder({}), seen = [];
+    Object.assign(bot, { on: () => {}, off: () => {}, removeListener: () => {} });
+    const agent = { name: 'Andy', bot, routeResponse: async () => {}, prompter: { profile: {}, requestTools: (_history, _prompt, tools) => {
+        seen.push(tools.map(tool => tool.function.name));
+        return ['', [{ id: 'done', name: 'taskDone', arguments: { summary: 'done' } }]];
+    } } };
+    installBuildPlans(agent, { config: { build_plans: true }, planDir: tempDir('plans-'), schematicDir: tempDir('schematics-') });
+    await new TaskAgent(agent).performTask('Build a hut', '', { tools: ['placeHere'] });
+    for (const name of ['planBuilding', 'buildPlan', 'placeHere']) assert.ok(seen[0].includes(name), name);
+    assert.ok(!seen[0].includes('fillBlocks'), 'the other actions are left out still');
 });
 
 test('a door nobody could walk through is told of when the plan is written', () => {

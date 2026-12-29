@@ -81,6 +81,14 @@ export function isToolAction(agent, name) {
     return availableTools(agent).get(name.replace(/^!/, ''))?.is_action || false;
 }
 
+/**
+ * Whether every job has a tool, whichever actions it was given by name. A command says so itself (`everyJob`), when another
+ * that any job can call leads to it.
+ */
+export function isForEveryJob(agent, name) {
+    return availableTools(agent).get(name)?.command?.everyJob === true;
+}
+
 export async function executeTool(agent, name, args = {}, { ownJob = false } = {}) {
     const tool = availableTools(agent).get(name.replace(/^!/, ''));
     if (!tool) throw new Error(`Tool ${name} not found or disabled`);
