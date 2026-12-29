@@ -54,6 +54,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **Code the bot writes sees all that it prints.** `console.log('logs left:', count)` told the model "logs left:" and no
   more, and an object came out as `[object Object]`, so code that checked its own work learned nothing from it. Every value
   is there now, and an object with what is in it.
+- **`!fillBlocks` clears a space by hand to the end.** Told to dig out a room, the bot walked up to every single block, and one
+  it couldn't or may not dig ended the whole job. Now it digs all it can reach from where it stands, goes round what has to
+  stay, and says what that was.
+
 ## [3.14.0] - 2026-12-29
 
 Bots that share the work. Ask several bots for something big and they split it between them over one shared list, instead of

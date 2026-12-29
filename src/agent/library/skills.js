@@ -489,6 +489,18 @@ export async function runCommand(bot, command) {
 // How long a /fill that got no reply is given to show its blocks.
 const FILL_SHOWS_MS = 2000;
 
+/** One block of a fill. One that may not be placed or broken from here is one that failed, and the fill goes on. */
+async function oneOfFill(bot, act) {
+    try {
+        return await act();
+    } catch (error) {
+        assertActionOwner(bot);
+        if (bot.interrupt_code) throw error;
+        log(bot, error.message);
+        return false;
+    }
+}
+
 export async function fillBlocks(bot, blockType, x1, y1, z1, x2, y2, z2) {
     assertActionOwner(bot);
     /**
@@ -592,11 +604,13 @@ export async function fillBlocks(bot, blockType, x1, y1, z1, x2, y2, z2) {
         failed = [];
         for (const [x, y, z] of cells) {
             if (bot.interrupt_code) return false;
+            // Of a box to clear most is air already: what isn't in view gets a look before the bot walks up to it.
+            if (block_name === 'air' && !queryBlock(bot, new Vec3(x, y, z))) await bot.lookAt(new Vec3(x + 0.5, y + 0.5, z + 0.5));
             if (isThere(queryBlock(bot, new Vec3(x, y, z)))) {
                 already++;
                 continue;
             }
-            const success = await placeBlock(bot, block_name, x, y, z, 'bottom', false, states);
+            const success = await oneOfFill(bot, () => placeBlock(bot, block_name, x, y, z, 'bottom', false, states));
             if (success) placed++;
             else if (isThere(queryBlock(bot, new Vec3(x, y, z)))) already++; // something else placed it first
             else failed.push([x, y, z]);
@@ -2420,6 +2434,12 @@ export async function pickupNearbyItems(bot, allowDig=false) {
 }
 
 
+/** How far the bot's eye is from the nearest point of a block. */
+const eyeToBlock = (bot, { x, y, z }) => {
+    const { x: ex, y: feet, z: ez } = bot.entity.position, ey = feet + (bot.entity.eyeHeight ?? 1.62), off = (low, at) => Math.max(low - at, 0, at - low - 1);
+    return Math.hypot(off(x, ex), off(y, ey), off(z, ez));
+};
+
 export async function breakBlockAt(bot, x, y, z) {
     assertActionOwner(bot);
     /**
@@ -2452,7 +2472,8 @@ export async function breakBlockAt(bot, x, y, z) {
             return true;
         }
 
-        if (bot.entity.position.distanceTo(block.position) > 4.5) {
+        // Fork hook (docs/core-hooks.md, 247): reach counts from the eye to the block, so near its edge the feet say too little.
+        if (bot.entity.position.distanceTo(block.position) > 4.5 || eyeToBlock(bot, block.position) > 4.5) {
             let pos = block.position;
             await goToGoal(bot, new pf.goals.GoalNear(pos.x, pos.y, pos.z, 4));
         }
