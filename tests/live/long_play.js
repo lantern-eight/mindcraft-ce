@@ -2,7 +2,7 @@
 // Leaves a bot, or several together, alone in a survival world for hours, to see how far they get (docs/run-reports.md,
 // "A Long Play").
 //   node tests/live/long_play.js --profile=<file.json>[,<file.json>] --minutes=240 [--edition=java|bedrock] [--usd=2]
-//        [--seed=2026] [--name=<bot>] [--label=<text>] [--goal=<text>] [--nudge-after=60] [--save-every=30]
+//        [--seed=2026] [--name=<bot>] [--label=<text>] [--goal=<text>] [--goals=<file.json>] [--nudge-after=60] [--save-every=30]
 //        [--page=<port>] [--settings=<file.json>] [--rules=<file.json>] [--out=<folder>]
 //   node tests/live/long_play.js --from=<a play's folder, or one of its saves/> --minutes=60 [the same options]
 // A hosted model is PAID FOR, and hours of it add up: ask before running it. --usd= ends the play once that much is spent.
@@ -61,7 +61,9 @@ if (new Set(names).size < names.length) throw new Error(`Each bot needs a name o
 const minutes = number('minutes', 60), saveEvery = number('save-every', 30), nudgeAfter = number('nudge-after', 60);
 const usd = option('usd') === 'none' ? Infinity : number('usd', 2);
 const seed = option('seed', from?.play.seed ?? '2026');
-const goalOf = name => option('goal') ?? (from ? null : alone ? GOAL : TOGETHER(names.filter(other => other !== name).join(' and ')));
+// --goals=<file.json> has a goal for each bot by name, for bots that are not to do the same.
+const goals = option('goals') ? json(option('goals')) : {};
+const goalOf = name => goals[name] ?? option('goal') ?? (from ? null : alone ? GOAL : TOGETHER(names.filter(other => other !== name).join(' and ')));
 const page = option('page') ? number('page', 0, 1) : null;
 const given = option('settings') ? json(option('settings')) : {};
 const rules = option('rules') ? json(option('rules')) : [];
@@ -92,7 +94,7 @@ try {
         training: { ...rootSettings.training, maxRunMb: 2000, ...given.training, capture: true, rules: [...rules, ...(given.training?.rules ?? rootSettings.training?.rules ?? [])] } } });
     await delay(5000);
     started = Date.now();
-    const bots = agents.map((agent, i) => ({ agent, player: play.players[i], spending: new Spending(), idle: new Idle(nudgeAfter * 1000), away: new Idle(GONE_MS), gone: false, job: '', who: alone ? '' : `${names[i]}: ` }));
+    const bots = agents.map((agent, i) => ({ agent, player: play.players[i], spending: new Spending(), idle: new Idle(profiles[i].agent_mode === 'helper' ? 0 : nudgeAfter * 1000), away: new Idle(GONE_MS), gone: false, job: '', who: alone ? '' : `${names[i]}: ` }));
     for (const { agent, player } of bots) if (player.goal) agent.tell(ASKER, player.goal);
 
     let printed = agents[0].log.length, savedAt = started, writtenAt = started;
@@ -122,6 +124,7 @@ try {
             const { agent, player, idle, who } = each, system = agent.state?.agentSystem, objective = system?.directive?.objective ?? '';
             if (objective && objective !== each.job) say(`${who}job: ${objective.slice(0, 200)}`);
             each.job = objective;
+            // A helper waits for what it is asked, so it is never told to go on (its Idle waits for nothing).
             if (idle.look(Boolean(objective) || !system || !each.inGame, now)) {
                 agent.tell(ASKER, NUDGE);
                 player.nudges.push(now);
