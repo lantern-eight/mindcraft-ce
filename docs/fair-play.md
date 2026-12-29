@@ -39,7 +39,7 @@ through walls.
 | **Touch** | The cells its body is in, the ones just above and below, and the four beside it |
 | **Sight** | A block is seen when a straight line from the bot's eye reaches one of its sides without crossing a full, opaque block. A mob is seen the same way, at any point along its middle or the edges of its body |
 | **Memory** | With world memory on, blocks it saw before are remembered exactly as they were last seen. A furnace that someone removed while the bot was away is still "there" until the bot looks again |
-| **Hearing** | Sounds the server actually sent: mobs, doors, trapdoors and gates, chests and barrels opening and closing, a mob's footsteps, and explosions, reported as "zombie (north-east, close)" or "door (opened) (east, near)"; a creeper's hiss and a bow's twang are told apart from a mob's other noises, as "creeper (hissing)" and "skeleton (shooting)". A direction and a rough distance, never coordinates. Other players' footsteps aren't heard: the server never sends them |
+| **Hearing** | Sounds the server actually sent: mobs, doors, trapdoors and gates, chests and barrels opening and closing, a mob's footsteps, and explosions, reported as "zombie (north-east, close)" or "door (opened) (east, near)"; a creeper's hiss and a bow's twang are told apart from a mob's other noises, as "creeper (hissing)" and "skeleton (shooting)", and so is the scream a ghast gives before each ball. The shots of a ghast and a dragon carry ten times as far as the rest, and a blaze's and a wither's twice. A direction and a rough distance, never coordinates. Other players' footsteps aren't heard: the server never sends them |
 | **Name tags** | Players within 64 blocks whose name tag is on the bot's screen are known even through walls, unless they are sneaking. Vanilla shows name tags the same way |
 | **The locator bar** | A player on it is known by the way to them, a rough distance and whether they are well above or below, as the bar shows a person. Whoever hides from it is not. A position is never told ([finding players](finding-players.md)) |
 
@@ -110,7 +110,8 @@ the bot plans to get somewhere.
 
 | Rule | What happens |
 |---|---|
-| **Reach** | Clicking, digging, placing against or hitting something needs it within a survival player's reach of the bot's eye (on Java 4.5 blocks for a block and 3 for a mob, on Bedrock 5 and 3) **and in view right now**. To place a block, the side being clicked must be in view. Under a narrowed field of view the bot turns to face a block within reach before clicking, digging or placing against it, as a player does; one behind a wall is still refused. It doesn't turn to hit a mob: what swings at one looks at it first |
+| **Reach** | Clicking, digging, placing against or hitting something needs it within a survival player's reach of the bot's eye (on Java 4.5 blocks for a block and 3 for a mob, on Bedrock 5 and 3) **and in view right now**. To place a block, the side being clicked must be in view. Under a narrowed field of view the bot turns to face a block within reach before clicking, digging or placing against it, as a player does; one behind a wall is still refused. It doesn't turn to hit a mob: what swings at one looks at it first. A fireball is aimed at a block wide of itself all round, as the game aims a player's hand at one, and is judged by where it has flown to, not by where the server last put it |
+| **No sprinting when hungry** | At 6 food or less (three drumsticks) the bot walks until it has eaten, as the game has a player do on both editions: a sprint ends when the food falls that far, and none begins, whoever asks for it. Its routes plan no jump that takes a sprint meanwhile, and one planned before it got hungry is planned again. A server doesn't check this, so stock Mindcraft goes on sprinting. Creative and spectator mode are left out, as in the game |
 | **No slash commands** | A chat message that would run a slash command is dropped before it reaches the server, except whispers (`/tell`, `/msg`, `/w`). mineflayer sends a long or many-line message in pieces, and a piece starting with `/` runs as a command (on Java before 1.19, also one starting with spaces and then `/`), so every piece is checked. A line of the message that is a command stops the whole message. A `/` that a cut puts at the start of a piece is where the length happens to put it, so it is swapped for a slash that looks the same (`∕`) and the message is sent. Formatting codes (`§`) and control characters, which a player can't type and a server kicks for, are taken out of what the bot says |
 | **No cheat mode** | Mindcraft's `cheat` mode stays off whoever asks: the model, a player typing `!setMode("cheat", true)`, a profile, or generated code |
 | **Never an operator** | If the server makes the bot an operator, or puts it outside survival, it stops acting and says why until that is undone |
@@ -219,6 +220,7 @@ place in the code, so flipping one changes that rule and nothing else.
 | `entity_distance` | `64` | blocks |
 | `hearing_radius` | `16` | blocks |
 | `route_planning` | `"seen"` | `"all"` (routes are planned over every loaded block, as stock Mindcraft does) |
+| `sprint_when_hungry` | `false` | `true` (sprints at 6 food or less too, as stock Mindcraft does) |
 | `interact_through_walls` | `false` | `true` (keeps the reach limit, drops the "in view" rule) |
 | `reach_blocks`, `reach_entities` | `"survival"` (the game's own: 4.5 and 3 on Java, 5 and 3 on Bedrock) | a number of blocks |
 | `slash_commands` | `false` | `true` |
@@ -287,6 +289,7 @@ corridors use it with fair play off too. Fair play is the rules on top of it, in
 | `dig_aim.js` | Where the crosshair goes to dig a block: the nearest part of it in view, as a player aims |
 | `turn_speed.js` | Every turn of the head at a player's speed, and the walk on the keys while it comes round |
 | `holds.js` | The sneak that keeps a bot with no key held on a ladder or at an edge, and a walking one off a deadly drop: the one place that holds and lets go of it |
+| `hungry_legs.js` | No sprint for a bot too hungry to: the key held up, and routes that count on none |
 | `chat_guard.js` | What the bot may send in chat: no slash commands in any piece of a message, and nothing a player can't type |
 | `fair_bot.js`, `code_runner.js` | The stand-in bot and the compartment for model-written code |
 | `commands.js` | The "not found means not seen" sentence added to an empty-handed search. `!recall` comes with world memory |

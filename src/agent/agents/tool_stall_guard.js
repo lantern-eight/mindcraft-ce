@@ -8,7 +8,7 @@ const VISITED_TTL_MS = 120000;
 // Actions done where the bot stands: being somewhere else is no reason for one to end differently.
 const DONE_IN_PLACE = new Set(['craftRecipe', 'smeltItem', 'equip', 'consume', 'discard']);
 // Actions that are walks. One that ended well counts by the ground it covered.
-const WALKS = /^(?:goTo|walkTo|moveAway|followPlayer|searchFor|explore)/;
+export const WALKS = /^(?:goTo|walkTo|moveAway|followPlayer|searchFor|explore)/;
 // How far onto new ground the bot has to get for a call that fails in the same words to be getting on.
 const HEADWAY = 4;
 const MAX_FAILURE_WORDS = 400;

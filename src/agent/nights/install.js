@@ -26,22 +26,26 @@ import * as world from '../library/world.js';
 import { execute } from '../modes.js';
 import { PROTECTOR } from '../neighbor/points.js';
 import { savedPlacesOf } from '../points.js';
+import { BED_CHOICE } from '../library/points.js';
+import { WORLD_MEMORY } from '../memory/points.js';
 import { HEARING } from '../perception/points.js';
 import { MODES } from '../tick/points.js';
 import { askerOf } from '../turn/asker.js';
-import { isHostile } from '../../utils/mcdata.js';
-import { bedNear, carriedBed, pickUp, sleepInCarried, takeAlong } from './bed.js';
+import { isHostile, villagerOf } from '../../utils/mcdata.js';
+import { bedNear, bedsNear, carriedBed, halvesOf, pickUp, sleepInCarried, takeAlong } from './bed.js';
 import { closedRoom, closerCount, gapsOf, inTheOpen, lampNear, openWays, underOpenSky } from './cells.js';
 import { nightCommands } from './commands.js';
 import { createDusk, duskNews } from './dusk.js';
 import { lookInto } from './hands.js';
 import { createOutside } from './outside.js';
+import { bedOrder } from './own_bed.js';
 import { SAFE_PLACE, SHUT_IN } from './points.js';
 import { cellOf, createShelter } from './shelter.js';
 
 export const MODE_NAME = 'nights';
 const BED_NEAR = 32;        // how far the bot looks for a bed
 const BED_FAR = 48;         // how far it walks to one it knows, at night
+const VILLAGE = 64;         // how far round the bot it matters where villagers live
 const LOOK_MS = 1000;       // how often the night is looked at
 const BED_WORD_MS = 60_000; // how long the word that it has no bed stands, once a day
 const SETTLED_MS = 1000;    // after a respawn, before anything is done about it
@@ -79,7 +83,8 @@ function setup(ctx) {
         });
         return () => held.release();
     };
-    const outside = createOutside({ hostile: name => isHostile({ name, type: 'hostile' }) });
+    // By what the game says it is: a cow lowing, a villager or a door outside is nothing to hide from.
+    const outside = createOutside({ hostile: name => isHostile({ name, type: bot.registry?.entitiesByName?.[name]?.type }) });
     const shelter = createShelter(bot, { mark, say, hold, outside });
     const dusk = createDusk();
     ctx.provide(SHUT_IN, () => Boolean(shelter.now?.closed || shelter.holds));
@@ -90,6 +95,20 @@ function setup(ctx) {
     let standing = null; // the bed the bot put down, while it stands
     let sleptIn = null;  // the bed it last lay down in
     ctx.listen(bot, 'sleep', () => { sleptIn = bedNear(bot, 3); });
+    /** Beds with the bot's own first and a village's last, by what the bot has seen and remembers. */
+    const inOrder = beds => {
+        if (beds.length < 2) return beds;
+        const here = bot.entity.position, protector = ctx.ask(PROTECTOR);
+        const order = bedOrder(beds.map(halvesOf), {
+            home: ctx.ask(RESPAWN_BED)?.() ?? null,
+            own: cell => { const { own, owner } = protector?.whose(cell) ?? {}; return Boolean(own) && !owner; },
+            villagers: [...world.getNearbyEntities(bot, VILLAGE).filter(entity => villagerOf(entity)).map(entity => entity.position),
+                ...ctx.ask(WORLD_MEMORY)?.herdsNear(here, { kind: 'villager', maxDistance: VILLAGE }) ?? []],
+            bells: world.getNearestBlocks(bot, 'bell', VILLAGE, 8).map(block => block.position),
+        });
+        return order.map(i => beds[i]);
+    };
+    ctx.provide(BED_CHOICE, inOrder);
     const bedOptions = { mark, say, left: bed => { standing = bed; } };
 
     /** How long until the evening, when a night can be seen to: never so short that asking again then is too soon. */
@@ -105,7 +124,7 @@ function setup(ctx) {
             say(`A bed takes you only at night, or in a thunderstorm. ${time < EVENING ? `In ${untilEvening()} it is evening, and you can wait by a bed for the night.` : 'It is morning.'}`);
             return false;
         }
-        const bed = bedNear(bot, BED_NEAR)?.position;
+        const bed = inOrder(bedsNear(bot, BED_NEAR))[0]?.position;
         if (bed && blocksTo(bed) > 3) await skills.goToPosition(bot, bed.x, bed.y, bed.z, 2);
         bot.modes?.pause?.('unstuck');
         while (!isNight(bot) && !bot.thunderState) {

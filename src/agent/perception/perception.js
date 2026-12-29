@@ -135,9 +135,16 @@ export function soundSubject(soundName) {
     if (!what) return null;
     // A creeper's hiss and a bow's twang are told apart from the mob's other noises, as a player hears them.
     if (/\.primed$/.test(raw)) return `${what} (hissing)`;
-    if (/\.shoot$/.test(raw)) return `${what} (shooting)`;
+    // A ghast screams as it takes aim, half a second before each ball.
+    if (/\.shoot$/.test(raw) || raw === 'entity.ghast.warn') return `${what} (shooting)`;
     return what;
 }
+
+// Mobs whose shots are heard from farther than other sounds, by how many times: the game plays them that loud, and a ghast
+// shoots from well past what a bot hears of anything else.
+const LOUD_SHOTS = { ghast: 10, ender_dragon: 10, blaze: 2, wither: 2 };
+const isShot = subject => / \(shooting\)$/.test(subject);
+const carries = subject => (isShot(subject) && LOUD_SHOTS[subject.replace(/ .*$/, '')]) || 1;
 
 // What a block has from its place in the world rather than from its state: where it is, the light and biome
 // there, and what a block entity there holds.
@@ -619,7 +626,7 @@ export function createPerception({ bot, rules, memory = null, getStateId = null,
     function hearSound(soundName, position) {
         const subject = soundSubject(soundName);
         if (!subject || !position || !bot.entity?.position) return;
-        if (Math.hypot(position.x - bot.entity.position.x, position.y - bot.entity.position.y, position.z - bot.entity.position.z) > rules.hearing_radius) return;
+        if (Math.hypot(position.x - bot.entity.position.x, position.y - bot.entity.position.y, position.z - bot.entity.position.z) > rules.hearing_radius * carries(subject)) return;
         const sound = { subject, source: soundSource(subject), position: { x: position.x, y: position.y, z: position.z }, at: now() };
         heardLog.push(sound);
         if (heardLog.length > 50) heardLog.shift();
@@ -674,7 +681,8 @@ export function createPerception({ bot, rules, memory = null, getStateId = null,
             if (sound.source === SOUND_SOURCES.block) seen = seesCellNow(sound.position);
             else if (sound.source === SOUND_SOURCES.footsteps) seen = inView().some(e => near(e.position, 2));
             else if (sound.source === SOUND_SOURCES.explosion) seen = false;
-            else seen = inView().some(e => e.name === kind && near(e.position, 4));
+            // One that shoots is seen only on screen now: where it was a moment ago is no sight of what it has just loosed.
+            else seen = inView().some(e => e.name === kind && near(e.position, 4) && !(e.lastSeenAt !== undefined && isShot(sound.subject)));
             return seen;
         };
         const news = sound.source === SOUND_SOURCES.explosion || / \(hissing\)$/.test(sound.subject);
@@ -686,7 +694,7 @@ export function createPerception({ bot, rules, memory = null, getStateId = null,
     /**
      * What the bot heard recently: subject, direction and rough distance, newest first, no coordinates.
      * Two cows in different directions are two entries. `seen` says whether the source is in view (a mob
-     * of that kind standing where the sound came from, or the spot a door or chest sounded from), so
+     * of that kind standing where the sound came from, or for a moment after it went out of view unless it shoots, or the spot a door or chest sounded from), so
      * callers can leave out noises whose source the bot can already see. `news` marks a sound worth
      * telling even then: a creeper's hiss, an explosion.
      */

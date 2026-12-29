@@ -46,6 +46,21 @@ The default profile can use the [Andy API](https://docs.mindcraft-ce.com/andy/) 
 
 For the open Andy models to run locally, see [Andy models](andy.md).
 
+## OpenAI
+
+`"params": { "reasoning_effort": "low" }` sets how much a model reasons before it answers. OpenAI's other way to write it,
+`"reasoning": { "effort": "low" }`, does the same.
+
+Requests go to OpenAI's responses endpoint, where every model reasons with native tools as it does without. What a model
+thought before it used a tool goes back to it with the tool's result, encrypted, so it goes on from there. GPT-5.4 doesn't
+reason unless you set how much, and GPT-6 does. `max_tokens` and `verbosity` in `params` are sent under the names that
+endpoint has for them. Others from chat completions, such as `presence_penalty` and `seed`, it refuses.
+
+With a `url` of your own, and on Azure, the bot uses chat completions. There, OpenAI's models from GPT-5.4 on take tools
+only with their reasoning off: the bot asks such a model without, and says so once in its log. Some, such as GPT-6 Astra,
+can't stop reasoning and take no tools there at all. Text commands (`"use_function_calling": false` in the profile) work
+with all of them.
+
 ## DeepSeek
 
 DeepSeek's own API. With no model named the bot asks for `deepseek-flash`; `deepseek-v4-pro` is its larger one. Both
@@ -60,6 +75,13 @@ owner and all: `deepinfra/<owner>/<model>`. There is no default model, for chat 
 A model that reasons before it answers does so unless told otherwise, which costs output tokens and time on every
 request. `params` sets how much: `"params": { "reasoning_effort": "none" }` turns it off, and `low`, `medium` and
 `high` are the steps.
+
+## vLLM
+
+`vllm/<model>` asks a model you serve yourself, on vLLM, SGLang or another server that speaks OpenAI's API (default
+`http://0.0.0.0:8000/v1`; set `url` for another). `params` go with every request, so they also set how much the model
+thinks: `"params": { "reasoning_effort": "low" }`, or for a model whose template switches thinking on and off,
+`"params": { "chat_template_kwargs": { "enable_thinking": false } }`.
 
 ## Model objects
 

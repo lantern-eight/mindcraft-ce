@@ -14,8 +14,9 @@ import { editionOf } from '../edition/index.js';
 import { onActionCleanup } from '../action_context.js';
 import { holdHand, itemInUse, noteItemUse, noteItemRelease } from '../hand.js';
 import { ACTIVATE_ITEM, CONSUME, DEACTIVATE_ITEM, EAT } from '../body/points.js';
-import { EDGE_HOLDER, SHIELD_BEARER } from '../tick/points.js';
+import { EDGE_HOLDER, IN_FLIGHT, SHIELD_BEARER } from '../tick/points.js';
 import { getNearbyEntities } from '../library/world.js';
+import { hitDistance, HIT_REACH } from '../library/hit_reach.js';
 import { isHostile } from '../library/mobs.js';
 import { javaNameOfBlock } from '../library/no_ground.js';
 import { createKeysAway } from './keys_away.js';
@@ -141,12 +142,13 @@ function watchHollows(ctx, bot) {
 //   - It looked at the fireball, which comes at the bot's middle, so from the eyes the look was down, and a fireball
 //     that was hit went into the ground at the bot's feet. It now looks at the ghast, which is where the fireball
 //     should go, and looks a tick before it swings: the server takes the look it was last sent.
-//   - A swing the server finds out of reach costs nothing, so the bot swings on every tick from a little before
-//     the fireball can be in reach until it is gone. Being a tick or two wrong about where it is does not matter.
+//   - It swings on every tick the fireball, as worked out, is within a player's reach, until it is gone. The server
+//     allows a hit from a little farther off, so being a tick or two wrong about where it is does not matter.
 function watchFireballs(ctx, bot) {
     const balls = new Map(); // entity id -> what is known of it
     const REACT = 9.5; // blocks from the eyes, as worked out, at which the bot stops and turns to the ghast
-    const SWING = 8.5; // and from which it swings
+    // Fork hook (docs/core-hooks.md, 226): fair play's reach guard judges a swing at a ball by the place worked out here.
+    ctx.provide(IN_FLIGHT, entity => balls.get(entity?.id)?.at ?? null);
     ctx.listen(bot, 'entitySpawn', (entity) => {
         if (entity?.name !== 'fireball' || !bot.entity) return;
         const from = entity.position.clone();
@@ -216,7 +218,7 @@ function watchFireballs(ctx, bot) {
         const shooter = coming.shooter;
         const back_to = shooter && shooter.isValid !== false && seen.has(shooter.id) ? shooter.position.offset(0, (shooter.height ?? 4) / 2, 0) : coming.from;
         try { bot.lookAt(back_to, true)?.catch?.(() => {}); } catch (err) { /* gone already */ }
-        if (coming.looked >= 1 && coming_distance < SWING) {
+        if (coming.looked >= 1 && hitDistance(eye, coming.entity, coming.at) <= HIT_REACH) {
             try { bot.attack(coming.entity); coming.swung = true; } catch (err) { /* gone already */ }
         }
         coming.looked++;

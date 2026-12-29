@@ -6,6 +6,7 @@ import {
     getAgentRestartDelay,
     MAX_AGENT_RESTART_ATTEMPTS,
 } from '../src/process/agent_process.js';
+import { viewKeyFor } from '../src/mindcraft/security.js';
 
 function fakeChild(pid = 1234) {
     const child = new EventEmitter();
@@ -78,6 +79,22 @@ test('the real process exit path waits for each increasing restart delay', async
     assert.equal(agent.restartTimer, null, 'a clean exit does not schedule a restart');
 });
 
+test('an agent is told what to know the control token by, and not the token', t => {
+    const saved = process.env.MINDCRAFT_CONTROL_TOKEN;
+    t.after(() => { if (saved === undefined) delete process.env.MINDCRAFT_CONTROL_TOKEN; else process.env.MINDCRAFT_CONTROL_TOKEN = saved; });
+    const { agent } = makeAgent();
+    const spawn = agent.spawnProcess, given = [];
+    agent.spawnProcess = (...args) => { given.push(args[2].env); return spawn(...args); };
+    process.env.MINDCRAFT_CONTROL_TOKEN = 'a-token';
+    agent.start();
+    delete process.env.MINDCRAFT_CONTROL_TOKEN;
+    agent.start();
+    agent.stop();
+    assert.equal(given[0].MINDCRAFT_VIEW_KEY, viewKeyFor('a-token'));
+    assert.deepEqual(given.map(env => 'MINDCRAFT_CONTROL_TOKEN' in env), [false, false]);
+    assert.equal('MINDCRAFT_VIEW_KEY' in given[1], false);
+});
+
 test('automatic restarts stop after five attempts', async t => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const { agent, children } = makeAgent();
@@ -104,12 +121,27 @@ test('a process stable for a minute resets the retry budget', async t => {
     exit(children[0]);
     t.mock.timers.tick(1000);
     assert.equal(children.length, 2);
+    agent.joined();
     t.mock.timers.tick(60_000);
 
     exit(children[1]);
     assert.equal(agent.restartAttempts, 1, 'the stable process gets a fresh first retry');
     assert.ok(agent.restartTimer);
     agent.stop();
+});
+
+test('a process that takes over a minute to fail, and never gets into the game, is given up on all the same', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    const { agent, children } = makeAgent();
+    agent.start();
+    agent.joined();
+    for (let i = 0; i < 20 && children.length === i + 1; i++) {
+        t.mock.timers.tick(90_000);
+        exit(children[i]);
+        t.mock.timers.tick(10_000);
+    }
+    assert.equal(children.length, 1 + MAX_AGENT_RESTART_ATTEMPTS, 'the first was in the game, and none after it');
+    assert.equal(agent.restartTimer, null);
 });
 
 test('stop cancels a pending automatic restart', async t => {

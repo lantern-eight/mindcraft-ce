@@ -24,6 +24,123 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   waiting for it, it gets one turn at something it likes and then goes back. `own_time_minutes` sets how often, and `0`
   turns it off ([docs/companions.md](docs/companions.md#time-of-its-own)).
 
+## [3.13.0] - 2026-12-29
+
+Safer to run, and surer in the small things. Other websites open in your browser can no longer reach the bots. A bot waits an hour
+for a server that is away, listens to people while it works, puts away all it is asked to, and says what it is really short of.
+A companion stands up for you, a sword spares whoever stands beside the mob, and OpenAI's newest models play with native tools.
+Many of these ideas come from other Mindcraft forks, each named in [ATTRIBUTION.md](ATTRIBUTION.md). Built on Mindcraft-CE's
+commit `3870f98f`, as 3.12.0 is.
+
+### Security
+
+- **A web page open in your browser can no longer control the bots.** Any site could connect to the MindServer on your
+  computer behind your back, and without a control token give your bots orders, read and change their settings, or shut
+  everything down. It answers only its own page now. Open it as `localhost`, by the computer's address, or through a
+  proxy that passes the `Host` header on
+  ([docs/running.md](docs/running.md#addresses-it-answers-to)).
+- **The browser view is no longer open to your whole network.** Anyone who could reach your computer could watch what the bot
+  sees on port 3000. The view now opens where the MindServer does, by default on your computer alone, and wants the control
+  token when you have set one. To watch from another computer, set `MINDCRAFT_BIND_HOST` and a token
+  ([docs/browser-view.md](docs/browser-view.md#turning-it-on)).
+- **No other site can show the MindServer page in a frame,** where a click meant for that site could land on one of its buttons.
+
+### Added
+
+- **A hungry bot walks.** The game lets no player sprint at 6 food or less (three drumsticks), but it leaves that to the
+  player's own game, and the bot ran on. Under fair play it now walks until it has eaten, on both editions, and plans no
+  jump it would need a sprint for. It still gets clear of a creeper, and raises its shield sooner at one it won't outwalk.
+  `sprint_when_hungry: true` in `fair_play_custom` turns this off
+  ([docs/fair-play.md](docs/fair-play.md#what-the-bot-can-do)).
+- **A companion or a helper stands up for you.** It fought only what came for itself, and watched a zombie kill the player
+  beside it. Now it takes on a mob it sees go for a player, up to 14 blocks off, when its gear and its health are up to it.
+  `defend_friends: false` turns this off ([docs/companions.md](docs/companions.md#standing-up-for-people)).
+
+### Changed
+
+- **`!goToBed` goes to the bot's own bed first.** It lay down in the nearest one, which could be yours with its own three
+  steps further. Now it takes the bed it comes back at after a death, then one it set up itself, then the nearest other. Beds
+  near a villager or a village bell come last. When it can't get to a bed, or somebody is in it by then, it tries the
+  next ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#which-bed)).
+
+### Fixed
+
+- **`!putInChest` puts away as many as it is asked for.** It put in one stack and said it was done. Now it moves them all,
+  and when the chest fills up it says how many went in and how many the bot still has. `!takeFromChest` likewise says when
+  the bot's own bag is full. When the bot can't get to the chest, both and `!viewChest` say so rather than try to open it
+  from where they stand.
+- **A bot that can't craft something hears what it is short of.** The message listed what the oak recipe takes, whatever
+  wood was in the bag, and bots went looking for oaks. It goes by the recipe the bot is closest to now, and says what is
+  missing for it: "You are missing: 2 birch_planks."
+- **A crafting plan goes by what is in the bag.** `!getCraftingPlan` planned a chest from oak with eight birch planks in the
+  bag, a torch from coal with charcoal in it, and a furnace from cobblestone with deepslate in it. On Bedrock, where a chest
+  takes any planks, a bot with nothing yet was sent for poplar: it hears oak now, as on Java.
+- **On Bedrock the bot remembers where villagers live.** It noted farm animals and pets there, but no villager, which that
+  edition gives another name.
+- **A note meant for one job no longer reaches the next.** One that the Brain sent as a job was ending stayed in the queue, and
+  the next job took it for its own. Now it goes back to the Brain with the job's result, and with no job under way the Brain is
+  told that nobody read it.
+- **A command a model only speaks of no longer beats the one it gives.** On text commands, "I will use !collectBlocks to get logs.
+  !collectBlocks("oak_log", 5)" was read as a call without arguments, and the real one was cut off
+  ([docs/commands.md](docs/commands.md#calling-a-command)).
+- **A model on text commands that keeps getting a command wrong comes to an end.** With no limit on commands, the default, it
+  went on asking its model for as long as it failed. Now three commands in a row that can't be read, or one that fails
+  three times in the same words, end the answer, and the bot says that it is stuck.
+- **A bot that did not get where it was going no longer does there what it was going for.** A model may give the walk and what
+  follows in one reply, and after a walk that failed the rest was done wherever the bot stood. Now it is told that it isn't there
+  ([docs/agent-system.md](docs/agent-system.md#native-tools-and-prompts)).
+- **A bot without a Brain hears what it is told while it works.** On native tools, anything but a plain "stop" waited until the
+  job was over, and a bot that followed someone heard nothing more at all. Now it reads it at its next step, and answers and goes
+  on, or does what it is asked instead ([docs/agent-system.md](docs/agent-system.md#native-tools-and-prompts)).
+- **A bot told to forget the stone doesn't mine the rest of it first.** Without a Brain it heard a change of plan only after all sixty
+  blocks. Now `!collectBlocks`, and `!attack` with a number, end after the block or the kill under way when a person speaks, and
+  the bot answers and goes on with what is left, or does something else. Other bots don't stop it
+  ([docs/agent-system.md](docs/agent-system.md#native-tools-and-prompts)).
+- **A bot comes back when its server does.** It gave up after five tries, some 25 seconds, so a server that took longer to
+  restart left it off until someone noticed. It now goes on trying for an hour, less and less often down to every 5
+  minutes, and says so once. After that it gives up, and you start it again. A server started after Mindcraft is found the
+  same way, and the bot then still gets its first message. A bot that crashes, is banned or has the wrong version is given
+  up on as before ([docs/running.md](docs/running.md#when-the-server-is-away)).
+- **A bot that is slow to fail is given up on too.** One that ended a minute or more after its start counted as one that had run
+  well, so with a long `spawn_timeout` a bot that never got into the game was started again without end.
+- **A restart works on a bot that isn't running.** The MindServer said the restart was done, and nothing happened. The bot
+  is started now, and the answer says so if it couldn't be.
+- **A bot finds a server that comes back changed.** With `port` at -1, a world opened to LAN again has another port, and
+  with `minecraft_version` at `"auto"` a server may come back updated. The bot went on asking for the old one. It now looks
+  again before each try while the server is away, and with no LAN world open yet it waits for one instead of crashing.
+- **The page says when a bot waits for its server**, and its buttons end the wait or try at once
+  ([docs/mindserver-page.md](docs/mindserver-page.md#a-bot-whose-server-is-away)).
+- **Bridges and pillars out of what the Nether and the deep give.** A bot with a bag full of netherrack and no dirt or
+  cobblestone found no way over a gap. It now builds with netherrack, cobbled deepslate, blackstone, basalt and tuff too,
+  after the dirt and cobblestone, and still never with planks, glass or what it is collecting.
+- **A tunnel dug west or north goes as fast as one dug east or south.** Collecting stone that way, the bot took a step back
+  before each block at head height: standing right beside it, it judged the block to be out of its view.
+- **A door someone opens for the bot is no longer shut in its face.** The bot clicks a door on its way because it was shut
+  when it planned the walk, and that click shut one opened since. It leaves such a door as it is now, walks through, and
+  leaves it open behind it, as it does any door it didn't open.
+- **`params` of a model on vLLM or Hyperbolic are sent.** They were ignored there, so a model you serve yourself could not
+  be told to think less. `"params": { "reasoning_effort": "low" }` does it ([docs/models.md](docs/models.md#vllm)).
+- **GPT-6 answers text requests.** On Azure or a `url` of your own it was sent a stop sequence, which it refuses, so
+  the bot only said that its brain was disconnected. On OpenRouter it is no longer sent one either, nor is GPT-5.
+- **OpenAI's newest models play with native tools, and think as they do.** GPT-5.4 and later refused every request that had
+  both tools and reasoning, the `gpt` profile's among them, and GPT-6 Astra took no tools at all. The bot now asks at
+  OpenAI's responses endpoint, which takes both, and hands a model's thinking back to it with each tool's result. How much to
+  reason can be written either way. On Azure or a `url` of your own, which may not have that endpoint, such a model is asked
+  without reasoning, and the log says so once ([docs/models.md](docs/models.md#openai)).
+- **A bot on `claude-code` can't say your account's e-mail address in chat.** Claude Code tells the model the address, and
+  only a note asked it to keep that to itself. An address that nobody in the conversation gave is now taken out of its answers.
+- **A sword no longer hurts whoever stands beside the mob.** On Java a full blow from the ground also hurts everyone next to
+  its target. With a pet, a villager, a golem or a player there, the bot now strikes from
+  a small hop, which hurts the mob alone ([docs/good-neighbor.md](docs/good-neighbor.md#beside-what-it-fights)).
+- **A cow or a villager outside is nothing to hide from.** By day `!shelter` took anything the bot had just heard close by for a
+  hostile mob, a door and footsteps too: it dug itself in with nothing about, and stayed in for as long as it heard them.
+- **A ghast's fireball is swung at once it is in reach.** The bot swung from 8.5 blocks off, on every tick, long before a player could hit it.
+- **Under fair play the bot bats fireballs back.** The rule of reach went by where the server had last put the ball, up to half
+  a second behind, and dropped most swings without a word.
+- **The bot hears a ghast, a blaze, a wither and a dragon shoot on Java,** and hears a ghast from as far off as a player does, so
+  it turns to one that takes aim behind it. It missed every ball that came from where it wasn't looking. It also no longer
+  runs from the blast of a ghast's ball as from a creeper's, with its back to the next one.
+
 ## [3.12.0] - 2026-12-28
 
 Bots that find you, keep what they mine, and stay alive where they used to die. A bot finds and follows a player who is out of
@@ -4990,7 +5107,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.12.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.13.0...HEAD
+[3.13.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.12.0...v3.13.0
 [3.12.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.11.0...v3.12.0
 [3.11.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.1...v3.11.0
 [3.10.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.10.0...v3.10.1

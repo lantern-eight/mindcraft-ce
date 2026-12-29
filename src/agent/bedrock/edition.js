@@ -1148,6 +1148,11 @@ export const bedrockEdition = Object.freeze({
         return { damage: BEDROCK_DAMAGE.get(itemName) ?? 1, rechargeMs: BEDROCK_HURT_PAUSE_MS };
     },
 
+    /** Whom a melee hit reaches besides its target. Bedrock has no sweep: a hit reaches its target alone. */
+    sweepOf() {
+        return null;
+    },
+
     /**
      * How often a kind of archer shoots, when it shoots on a fixed beat. A Bedrock skeleton shows no bow drawn
      * (isDrawing), but its shots keep time: one every 3 s (2 s on hard), a bogged's and a parched's every 3.5 s (2.5 s), each

@@ -619,6 +619,12 @@
         "default": true,
         "description": "Safety comes back: a mode that keeps the bot alive, switched off by the model, is on again when its job is done, when the bot dies, or after 5 minutes. What a player switches stays. See docs/threat-reflexes.md."
     },
+    "defend_friends": {
+        "type": "boolean",
+        "applies": "live",
+        "default": true,
+        "description": "Stands up for people: a companion or a helper that sees a mob go for a player takes it on, up to 14 blocks off, when its gear and health are up to it. See docs/companions.md."
+    },
     "bag_changes": {
         "type": "boolean",
         "applies": "live",

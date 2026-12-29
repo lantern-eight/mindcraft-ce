@@ -37,6 +37,10 @@ class StateTable {
 const SOUND_AT_SPOT = ['sound_effect', 'named_sound_effect'];
 const SOUND_OF_ENTITY = 'entity_sound_effect';
 const SOUND_OF_EXPLOSION = 'explosion';
+// What a mob that throws fire says of a shot comes as a world event, by number, with no sound packet: the game plays the sound.
+const SOUND_OF_EVENT = 'world_event';
+const EVENT_SOUNDS = { 1015: 'entity.ghast.warn', 1016: 'entity.ghast.shoot', 1017: 'entity.ender_dragon.shoot', 1018: 'entity.blaze.shoot',
+    1024: 'entity.wither.shoot' };
 
 // The blocks that open a furnace window (see furnaceOf).
 const FURNACE_KINDS = new Set(['furnace', 'blast_furnace', 'smoker']);
@@ -124,6 +128,8 @@ const JAVA_MELEE = new Map([
     ['trident', { damage: 9, speed: 1.1 }], ['mace', { damage: 6, speed: 0.6 }],
 ]);
 const JAVA_HAND = { damage: 1, speed: 4 };
+// How far a sword's sweep reaches round its target, and from the attacker (see sweepOf).
+const JAVA_SWEEP = Object.freeze({ side: 1, up: 0.25, within: 3 });
 
 // The values a block property can take, in the order Java counts them.
 const valuesOf = property => property.values
@@ -423,11 +429,17 @@ export const javaEdition = Object.freeze({
             if (!packet?.sound || packet.playSound === false || ![at.x, at.y, at.z].every(Number.isFinite)) return;
             hear(soundNameOf(bot.registry, packet), { x: at.x, y: at.y, z: at.z });
         };
+        const ofEvent = packet => {
+            const name = EVENT_SOUNDS[packet?.effectId], at = packet?.location;
+            if (name && at) hear(name, { x: at.x + 0.5, y: at.y + 0.5, z: at.z + 0.5 });
+        };
         for (const name of SOUND_AT_SPOT) bot._client?.on?.(name, atSpot);
+        bot._client?.on?.(SOUND_OF_EVENT, ofEvent);
         bot._client?.on?.(SOUND_OF_ENTITY, ofEntity);
         bot._client?.on?.(SOUND_OF_EXPLOSION, ofExplosion);
         return () => {
             for (const name of SOUND_AT_SPOT) bot._client?.off?.(name, atSpot);
+            bot._client?.off?.(SOUND_OF_EVENT, ofEvent);
             bot._client?.off?.(SOUND_OF_ENTITY, ofEntity);
             bot._client?.off?.(SOUND_OF_EXPLOSION, ofExplosion);
         };
@@ -1046,6 +1058,20 @@ export const javaEdition = Object.freeze({
     meleeOf(itemName) {
         const { damage, speed } = JAVA_MELEE.get(itemName) ?? JAVA_HAND;
         return { damage, rechargeMs: Math.round(1000 / speed) };
+    },
+
+    /**
+     * Whom a melee hit with an item reaches besides its target. Java: a sword's blow at full strength, struck
+     * with both feet on the ground and not at a sprint, also hurts and pushes every living thing whose body
+     * comes within `side` of the target's body across and `up` above and below, and that stands less than
+     * `within` from the attacker, feet to feet. Only the target, the attacker and the attacker's own team are
+     * left out: a pet or a player is not. From the air, a blow reaches its target alone.
+     *
+     * @param {string|null|undefined} itemName - what is in the hand
+     * @returns {{side: number, up: number, within: number}|null} null when a hit reaches nobody else
+     */
+    sweepOf(itemName) {
+        return /_sword$/.test(itemName ?? '') ? JAVA_SWEEP : null;
     },
 
     /**

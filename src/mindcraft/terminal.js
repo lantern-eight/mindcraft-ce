@@ -69,9 +69,9 @@ export async function runCommand(command, { url, token = null, bot = null, follo
             const statuses = await server.ask('get-agent-statuses');
             if (!agents.length) print('No bots.');
             const wide = Math.max(...agents.map(({ name }) => name.length), 0);
-            for (const { name, in_game, socket_connected, host, port, minecraft_version } of agents) {
+            for (const { name, in_game, waiting, socket_connected, host, port, minecraft_version } of agents) {
                 const doing = statuses.find(status => status.name === name);
-                const state = !in_game ? (socket_connected ? 'joining' : 'stopped') : doing?.action ? `${doing.status}: ${doing.action}` : doing?.status ?? 'in the game';
+                const state = !in_game ? (waiting ? 'waiting for its server' : socket_connected ? 'joining' : 'stopped') : doing?.action ? `${doing.status}: ${doing.action}` : doing?.status ?? 'in the game';
                 print(`${name.padEnd(wide)}  ${state}  (${host}:${port}, ${minecraft_version})`);
             }
             return 0;

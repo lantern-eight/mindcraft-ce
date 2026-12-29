@@ -30,6 +30,7 @@ import { tellOfInterruption } from '../turn/interruption.js';
 import * as world from '../library/world.js';
 import { worldQueries } from '../library/world_queries.js';
 import { withinAttackReach } from '../library/attack_reach.js';
+import { ROUTE_SPRINT } from '../library/route_search.js';
 import { holdActions, holdKind } from '../action_hold.js';
 import { log } from '../library/skills.js';
 import { editionOf } from '../edition/index.js';
@@ -43,6 +44,7 @@ import { bestWeapon, blockTheBlast, decideThreat, fitToHit, hitsNeeded } from '.
 import { backOffFrom, hitAndStepBack } from './moves.js';
 
 export const MODE_NAME = 'creeper_safety';
+const BALL_FLIES_MS = 3000; // from a ghast's shot to the end of its ball's flight, from as far off as it shoots
 const FOLLOW_SPEED = 3;       // blocks a second: about as fast as a creeper walks after its target
 
 /**
@@ -85,6 +87,7 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
     const picture = createThreatPicture({ now });
     // Mobs seen dying: a killed creeper lies there for a moment, still swollen, but it can't explode.
     const dying = new Set();
+    let ballUntil = -Infinity; // while a ghast's fireball may still be in the air
 
     const mode = {
         name: MODE_NAME,
@@ -165,9 +168,14 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
         if (ERRANDS.has(agent.actions.currentActionLabel)) agent.actions.stop().catch(() => {});
     }
 
-    /** A sound hearing passed on. A hiss or an explosion runs a round at once. */
+    /**
+     * A sound hearing passed on. A hiss or an explosion runs a round at once. The blast of a ball a ghast was heard to
+     * shoot is no creeper's: running from it would turn the bot's back on the next one.
+     */
     function hear(agent, sound) {
         const bot = agent.bot;
+        if (sound.subject === 'ghast (shooting)') ballUntil = now() + BALL_FLIES_MS;
+        if (sound.subject === 'explosion' && now() < ballUntil) return;
         if (!bot?.entity || !(sound.subject === 'explosion' || /^creeper \(hissing\)$/.test(sound.subject))) return;
         picture.hear(sound, selfOf(bot));
         bot.emit?.('threat_reflex', { event: 'heard', at: performance.now(), subject: sound.subject, mode: MODE_NAME });
@@ -255,7 +263,7 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
                 const barelyMoved = now() - started >= STUCK_MS && now() - trail[0].at >= STUCK_MS
                     && Math.hypot(here.x - trail[0].x, here.z - trail[0].z) < STUCK_MOVE;
                 const track = picture.creepers(selfOf(bot)).find(c => c.key === picture.resolve(key));
-                if (!blockTheBlast(track, { stuck: shield.up || cornered || barelyMoved })) return null;
+                if (!blockTheBlast(track, { stuck: shield.up || cornered || barelyMoved, sprints: ask(bot, ROUTE_SPRINT)?.() ?? true })) return null;
                 const creeper = creeperInView(bot, track.id);
                 if (creeper) return { x: creeper.position.x, y: creeper.position.y + (creeper.height ?? 1.7) * 0.5, z: creeper.position.z };
                 // Out of view (behind the bot, through a player's screen): where the bot knows it to be, seen

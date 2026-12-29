@@ -466,7 +466,7 @@ holds nothing else:
 | `nearestBlocks(names, from, {maxDistance, limit})` | The nearest remembered blocks of these names |
 | `lookedAt(cx, cy, cz)`, `hasCells(cx, cy, cz)`, `eachCell(cx, cy, cz, visit)` | When a 16-block cube was last looked over, whether any of it is remembered, and each cell remembered in it |
 | `contentsAt(x, y, z)` | What a container held when the bot last looked in |
-| `thingsWithin(min, max, {kinds, names})`, `findItem(query, from)`, `fieldsNear(from)` | Things in a box, containers holding an item, and fields of crops |
+| `thingsWithin(min, max, {kinds, names})`, `findItem(query, from)`, `fieldsNear(from)`, `herdsNear(from, {kind, maxDistance})` | Things in a box, containers holding an item, fields of crops, and animals and villagers |
 | `placeNamed(name)` | A place the bot knows by name, with its bounds once it has seen it |
 | `placeAt(point)` | The place a point is in; never one the bot was only told of |
 | `placesNear(point, options)` | Places the bot knows of, nearest first; one it was only told of has the kind `told` |

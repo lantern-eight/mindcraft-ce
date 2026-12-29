@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter, once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { get, Server } from 'node:http';
 import path from 'node:path';
 import { io } from 'socket.io-client';
 import { Vec3 } from 'vec3';
@@ -14,6 +15,7 @@ import { needsViewerPackages } from '../helpers/viewer_packages.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { asInBrowser } from '../helpers/view_page.js';
 import { World } from '../../src/agent/browser_view/page/world.js';
+import { viewKeyFor } from '../../src/mindcraft/security.js';
 
 const options = { skip: needsViewerPackages };
 const { startViewServer } = needsViewerPackages ? {} : await import('../../src/agent/browser_view/view_server.js');
@@ -52,14 +54,48 @@ async function open(t, bot) {
 
 test('a page is served with its code, its assets, and the library\'s textures of mobs', options, async t => {
     const { server } = await open(t, fakeBot());
-    const get = async file => { const response = await fetch(`http://127.0.0.1:${server.port}/${file}`); return { status: response.status, packed: response.headers.get('content-encoding'), text: await response.text() }; };
-    assert.match((await get('')).text, /<script src="page\.js">/);
-    assert.equal((await get('page.js')).text, 'the page');
-    assert.equal((await get('worker.js')).text, 'the worker');
+    const load = async file => { const response = await fetch(`http://127.0.0.1:${server.port}/${file}`); return { status: response.status, packed: response.headers.get('content-encoding'), text: await response.text() }; };
+    assert.match((await load('')).text, /<script src="page\.js">/);
+    assert.equal((await load('page.js')).text, 'the page');
+    assert.equal((await load('worker.js')).text, 'the worker');
     // 19 MB of models for a real version, and under half of one packed.
-    assert.deepEqual(await get('blocksStates/x.json'), { status: 200, packed: 'gzip', text: '{"stone":{}}' });
-    assert.equal((await get('textures/1.16.4/entity/pig/pig.png')).status, 200);
-    assert.equal((await get('../package.json')).status, 404);
+    assert.deepEqual(await load('blocksStates/x.json'), { status: 200, packed: 'gzip', text: '{"stone":{}}' });
+    assert.equal((await load('textures/1.16.4/entity/pig/pig.png')).status, 200);
+    assert.equal((await load('../package.json')).status, 404);
+});
+
+test('it shows the bot to the MindServer\'s own people, and to no page of another site', options, async t => {
+    const { server } = await open(t, fakeBot());
+    const guarded = await startViewServer(fakeBot(), { port: 0, code: CODE, assets: assetsFolder(), viewKey: viewKeyFor('a-token') });
+    t.after(() => guarded.close());
+    const status = ({ port }, file, headers) => new Promise((resolve, reject) => {
+        get({ host: '127.0.0.1', port, path: `/${file}`, headers }, response => { response.resume(); resolve(response.statusCode); }).once('error', reject);
+    });
+    const joins = async ({ port }, extraHeaders) => {
+        const socket = io(`http://127.0.0.1:${port}`, { transports: ['websocket'], reconnection: false, forceNew: true, extraHeaders });
+        const [heard] = await Promise.race([once(socket, 'view').then(() => [true]), once(socket, 'connect_error').then(() => [false])]);
+        socket.disconnect();
+        return heard;
+    };
+    const cookie = { Cookie: 'mindcraft_control=a-token' };
+    for (const file of ['', 'page.js', 'blocksStates/x.json']) {
+        assert.equal(await status(server, file, {}), 200, file);
+        assert.equal(await status(server, file, { Host: 'evil.example' }), 403, file);
+        assert.equal(await status(guarded, file, {}), 403, file);
+        assert.equal(await status(guarded, file, cookie), 200, file);
+    }
+    assert.deepEqual([await joins(server, {}), await joins(server, { Origin: 'https://evil.example' })], [true, false]);
+    assert.deepEqual([await joins(guarded, {}), await joins(guarded, cookie), await joins(guarded, { ...cookie, Origin: 'https://evil.example' })], [false, true, false]);
+});
+
+test('it listens where it is told to, by default on this computer alone', options, async t => {
+    const listened = t.mock.method(Server.prototype, 'listen').mock;
+    const assets = assetsFolder();
+    for (const host of [undefined, '0.0.0.0']) {
+        const server = await startViewServer(fakeBot(), { port: 0, code: CODE, assets, ...(host ? { host } : {}) });
+        await server.close();
+    }
+    assert.deepEqual(listened.calls.map(call => call.arguments[1]), ['127.0.0.1', '0.0.0.0']);
 });
 
 test('a page that opens is told at once what to draw with, where the bot looks from, and what is round it', options, async t => {

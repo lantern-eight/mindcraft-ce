@@ -21,6 +21,11 @@ A bot's name in this list opens its settings. The page looks again when a bot co
 its settings, and when you press **Check again**. The same list is in the log as Mindcraft starts, on lines that begin with `[setup]`. Looking costs
 nothing: no model is asked anything.
 
+## A bot whose server is away
+
+A card says **waiting for its server** while [the bot's Minecraft server is away](running.md#when-the-server-is-away) and
+the bot tries it now and then, for an hour at most. Its restart button tries at once, and its stop button ends the wait.
+
 ## Trying a model
 
 **Test**, beside the Model field of a new agent and of a bot's settings, sends one small request to each different model

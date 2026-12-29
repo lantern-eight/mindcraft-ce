@@ -70,6 +70,28 @@ It can come or go to a person or a known place, follow, stay, move away, go to b
 - **A helper stops to listen.** When something said to it sounds like an order, it halts the job it is on at once, before the Brain has read a word. A fight, a flight from danger and a short order already under way go on. If the Brain leaves the job be, the job goes on from there, so a wrong guess costs a moment and not the job. A companion works on while the Brain thinks.
 - **Following** goes on until something else is asked. Handing you a thing on the way doesn't end it, also when both are asked for at once. An order that takes the bot elsewhere, such as going to bed, does.
 
+## Standing up for people
+
+A companion or a helper that sees a mob go for a player takes it on (`defend_friends`, on by default). It does so for any
+player in view, the bot's own kind too, up to 14 blocks from where it stands.
+
+No game says whom a mob is after, so the bot goes by what anyone watching would: a mob with its arms or its bow up that
+looks at the player and is at hand or coming nearer, one that swings at them, or one at hand as they flash red. A mob that looks at the bot has
+come for the bot.
+
+The fight is [the one it has for itself](threat-reflexes.md#the-fight), with the same limits:
+
+- **Only what it can win.** Bare hands take on one zombie, a sword three. The mobs round the player count, whoever they are after.
+  Under half health, or too hungry to run, it stays out.
+- **What comes for the bot goes first.**
+- **Never** another player, a creeper (that has [its own answer](threat-reflexes.md)), a mob that is [someone's](good-neighbor.md#players-and-animals),
+  or a mob that keeps the peace until it is hit, such as a zombified piglin or an enderman: that quarrel is the player's own.
+- **Your orders hold.** One of "flee from" or "ignore" some mob goes for these fights as well. One to fight a mob "however
+  many come" is about the bot's own fights, and doesn't send it into a crowd for someone else.
+
+The bot sees no farther than usual: a player behind a wall, or behind its back, gets no help. It needs `threat_reflexes`, and
+the mode `self_defense` on.
+
 ## The people it knows
 
 A companion gets to know who it plays with (`people`, on by default; a helper keeps no such book). For each person it keeps:

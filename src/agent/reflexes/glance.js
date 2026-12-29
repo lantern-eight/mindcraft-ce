@@ -15,7 +15,7 @@
 // rock, and stops looking. A glance at a sound that showed nothing leaves a note (what, which way, how far
 // it sounded, where the bot stood), and the same sound from the same way doesn't turn the bot again while
 // the note holds. It ends after a while, when the bot has moved on, when the sound comes closer or from
-// elsewhere, and at once on a hit.
+// elsewhere, once what made it is in view there, and at once on a hit.
 //
 // A busy bot glances too, but not while it walks (the walk steers the head, and turning it would turn the
 // walk) or while a reflex is moving it, except a hit's glance in a fight, and a sound waits for a dig in
@@ -105,7 +105,12 @@ export function createGlance({ now = Date.now } = {}) {
 
     /** A sound as fair play hears it (perception's onHeard): subject, direction, distance band, seen. */
     function hear(agent, sound) {
-        if (!narrow(agent) || !sound || sound.seen) return;
+        if (!narrow(agent) || !sound) return;
+        if (sound.seen) {
+            // It is there to be seen: a look that way shows something, so the next sound from there is worth one.
+            for (let i = notes.length - 1; i >= 0; i--) if (notes[i].kind === sound.subject && notes[i].direction === sound.direction) notes.splice(i, 1);
+            return;
+        }
         const yaw = YAW_OF[sound.direction];
         if (yaw === undefined) return; // above, below or here: no way to turn
         // A creeper's hiss is the creeper reflex's: it turns the bot to run, and a glance back at the creeper

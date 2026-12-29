@@ -11,6 +11,7 @@ const root = path.join(import.meta.dirname, '..', 'src', 'agent');
 const OTHERWISE = {
     'action_context.js': 'keepMovements itself, and the guard on a stopped action',
     'legs/fair_legs.js': 'hands the pathfinder the movements it has, to have it plan again',
+    'fairplay/hungry_legs.js': 'the same, once the bot is too hungry for a jump on the route',
     'commands/tools/walk_to_coordinates.js': 'puts them back with the trip way, in a cleanup of its own',
 };
 

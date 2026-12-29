@@ -12,8 +12,8 @@
 // went out on a gate that was shut makes it the bot's to shut. One a skill or the model's code opened, and one a
 // walk opened but has no step to shut, is shut from where the bot stands once it is through it, or once it has
 // left it alone a while (`toShut`, asked at every round of the modes): Mindcraft-CE's door_closing, which also
-// shuts trapdoors. A click that would shut one is passed over when the gate is shut already, or when something
-// stands in it. Which click on a gate is the one that shuts it is known only for the route being walked: once
+// shuts trapdoors. A click that would shut one is passed over when the gate is shut already, when someone else
+// opened it after the walk was planned, or when something stands in it. Which click on a gate is the one that shuts it is known only for the route being walked: once
 // that walk ends, a click on the gate is a plain click again, whoever makes it.
 //
 // The parts here are plain code over block positions, names and states; install.js hands in how to read them.
@@ -80,7 +80,8 @@ export function createGateCloser({ read, readBlock = block => read(block.positio
 
         /**
          * Asked before one of the bot's clicks on a block. Says whether to click: the click a route makes to shut
-         * a gate is passed over when the gate is shut already, or when something stands in it.
+         * a gate is passed over when the gate is shut already, when someone else opened it, or when something
+         * stands in it.
          * @returns {boolean}
          */
         beforeClick(position) {
@@ -88,10 +89,15 @@ export function createGateCloser({ read, readBlock = block => read(block.positio
             if (!gate) return true;
             const cell = lowerHalf(position, gate);
             const key = keyOf(cell);
-            // The route's clicks on a gate come in the order it walks: open, then shut.
-            if (expected.get(key)?.shift() !== 'shut') return true;
+            // The route's clicks on a gate come in the order it walks: open, then shut. The pathfinder makes no
+            // click to open a gate that stands open by the time the bot is at it, so one on an open gate is the
+            // one that shuts it.
+            const clicks = expected.get(key) ?? [];
+            if (gate.open === true && clicks[0] === 'open') clicks.shift();
+            if (clicks.shift() !== 'shut') return true;
             if (gate.open === false) { opened.delete(key); return false; }
-            return !occupied(cell);
+            // One that someone else opened is theirs to shut.
+            return opened.has(key) && !occupied(cell);
         },
 
         /**

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { createMindServer, registerAgent, numStateListeners, getAgentSettings, serverIsUnknown, setAgentServer } from './mindserver.js';
+import { createMindServer, registerAgent, numStateListeners, getAgentServer, getAgentSettings, serverIsUnknown, setAgentServer } from './mindserver.js';
 import { AgentProcess } from '../process/agent_process.js';
-import { getServer } from './mcserver.js';
+import { findServers, getServer, serverInfo } from './mcserver.js';
 import { isBedrock, bedrockServer } from '../agent/bedrock/connect.js';
 import open from 'open';
 import { workedOut } from './edition_settings.js';
@@ -111,6 +111,22 @@ export async function findAgentServer(agentName) {
 }
 
 /**
+ * Before another try to join a server that was away: whether it is back in another shape than it was last found in.
+ * A world opened to LAN again has another port, and a server may come back updated. Only what the settings leave open
+ * is looked for, and nothing is said while the server is still away.
+ */
+async function serverHasMoved(agentName) {
+    const settings = getAgentSettings(agentName);
+    if (!settings || isBedrock(settings)) return false;
+    const { host, port, minecraft_version } = workedOut(settings);
+    const anyPort = Number(port) === -1, anyVersion = minecraft_version === 'auto';
+    if (!anyPort && !anyVersion) return false;
+    const found = anyPort ? (await findServers(host, true))[0] : await serverInfo(host, port, 5000);
+    const known = getAgentServer(agentName);
+    return !!found && ((anyPort && found.port !== known?.port) || (anyVersion && found.version !== known?.minecraft_version));
+}
+
+/**
  * Registers an agent and starts its process. options.load_memory and options.init_message take the place of the
  * settings' own for this start only, and are not kept in them: init_message null starts it without a prompt.
  * options.note is put in its recent behaviors log, which it reads with its next prompt. options.start false registers
@@ -156,7 +172,11 @@ export async function createAgent(settings, options = {}) {
         agentProcess.count_id = agentIndex;
         agentProcess.setInitialOptions(initial_options);
         // Fork hook (docs/core-hooks.md, 193): settings that waited for a restart may name another server.
-        agentProcess.beforeRestart = () => (serverIsUnknown(agent_name) ? findAgentServer(agent_name) : null);
+        // So may one that was away, once it is back (212).
+        agentProcess.beforeRestart = away => {
+            if (serverIsUnknown(agent_name)) return findAgentServer(agent_name);
+            return away ? serverHasMoved(agent_name).then(moved => (moved ? findAgentServer(agent_name) : null)) : null;
+        };
         return agentProcess;
     };
 

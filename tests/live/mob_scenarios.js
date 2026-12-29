@@ -66,12 +66,12 @@ const shown = value => JSON.stringify(value, (key, v) => (typeof v === 'bigint' 
 const BY_EDITION = {
     // A Java server shows when a mob has picked a target (the aggressive bit of its flags), so a zombie that
     // has none is seen to have none.
-    java: { showsTarget: true, throwsFromOverhead: true },
+    java: { showsTarget: true, throwsFromOverhead: true, griefing: 'mob_griefing' },
     // A Bedrock server shows no mob's target: a mob that always attacks players counts as having come for
     // the bot by its kind, whether it has or not (docs/edition-seam.md, `isAggressive`).
     // It shows no bow drawn either: the shield keeps the beat of the shots heard instead (shot_beat.js).
     // And its frostbite never throws at a target less than three blocks off across the floor, however high it stands.
-    bedrock: { showsTarget: false, throwsFromOverhead: false },
+    bedrock: { showsTarget: false, throwsFromOverhead: false, griefing: 'mobgriefing' },
 }[EDITION];
 
 const defaultModes = JSON.parse(readFileSync('profiles/defaults/_default.json', 'utf8')).modes;
@@ -85,9 +85,13 @@ try {
     const { initModes } = await import('../../src/agent/modes.js');
     const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
+    const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const { editionOf } = await import('../../src/agent/edition/index.js');
     const skills = await import('../../src/agent/library/skills.js');
     const world = await import('../../src/agent/library/world.js');
+    const { ask } = await import('../../src/agent/framework/index.js');
+    const { IN_FLIGHT } = await import('../../src/agent/tick/points.js');
+    const { worldQueries } = await import('../../src/agent/library/world_queries.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
@@ -967,6 +971,134 @@ try {
         await cmd('kill @e[type=enderman]');
         await cmd('time set noon');
         return { looks, lookedPitch: Number(pitch.toFixed(3)), headPitch: Number(headPitch.toFixed(3)), unguardedAngryAfterMs: angryAfterMs };
+    });
+
+    // ---- Beside someone it must not hurt ----
+
+    await step('three zombies come between tamed wolves, the bot with a stone sword: it kills them and no blow of its reaches a wolf', async () => {
+        await reset({ facing: 90 }); // facing west, where the zombies come from
+        // A lane three blocks wide with a wall behind the bot, and wolves along both its sides, clear of the walls: wherever
+        // a zombie comes to blows with the bot, one stands beside it, and within three blocks of the bot.
+        for (const z of [-2, 2]) await cmd(`fill -14 70 ${z} 2 72 ${z} stone`);
+        await cmd('fill 2 70 -1 2 72 1 stone');
+        for (const x of [-1.5, -3.5, -5.5, -7.5]) for (const z of [-0.6, 1.6]) await stage.summonOwned('wolf', x, 70, z, { tamed: true });
+        await cmd(`give ${NAME} stone_sword`);
+        await waitFor(() => raw('wolf').length === 8, 10000, () => 'the wolves came');
+        const neighbor = installGoodNeighbor(agent, { config: { ...rootSettings, good_neighbor: { protect_players: true, protect_animals: true } } });
+        let wolvesHurt = 0;
+        const hurt = entity => { if (entity.name === 'wolf') { wolvesHurt++; trace.note('a wolf hurt'); } };
+        bot.on('entityHurt', hurt);
+        // Each blow with what the server had been told of the bot's feet by then, for a failure's story: from the ground, a
+        // blow sweeps, and it does a tick or two before the bot lands.
+        const { write } = bot._client;
+        const told = [];
+        bot._client.write = function (name, packet, ...rest) {
+            const ground = packet?.flags?.onGround ?? packet?.onGround;
+            if (ground !== undefined) told.push(`${packet.y?.toFixed(2) ?? ''} ${ground ? 'on the ground' : 'in the air'}`);
+            if (name === 'attack' || (name === 'use_entity' && packet.mouse === 1)) trace.note(`a blow, after ${told.slice(-3).join(', ')}`);
+            return write.call(this, name, packet, ...rest);
+        };
+        let started;
+        try {
+            await delay(2000);
+            assert.equal(wolvesHurt, 0, 'nothing but a blow hurts the wolves');
+            started = Date.now();
+            for (let n = 0; n < 3; n++) {
+                await stage.summon('zombie', -10.5, 70, 0.5);
+                await waitFor(() => raw('zombie').length === 1, 10000, () => 'the zombie came');
+                await waitFor(() => raw('zombie').length === 0, 30000, () => `zombie ${n + 1} still stands: ${JSON.stringify(events)}`);
+            }
+        } finally {
+            bot.off('entityHurt', hurt);
+            bot._client.write = write;
+            neighbor.stop();
+        }
+        const cost = { damage, lowestHealth, seconds: Number(((Date.now() - started) / 1000).toFixed(1)) };
+        assert.equal(wolvesHurt, 0, `the wolves were hurt ${wolvesHurt} times: ${JSON.stringify(cost)}`);
+        assert.equal(raw('wolf').length, 8, 'the wolves still stand');
+        return cost;
+    });
+
+    // ---- A ghast's fireballs ----
+
+    // A real ghast that can't drift off, 20 blocks away at the bot's own height, for 45 s. Every ball whose flight ends in that
+    // time counts; it is sent back when the server has it going west, where it came from, or when its ghast falls to it. The server
+    // says where a ball is only twice a second, so how near it came is not to be told from here.
+    await step('a ghast shoots at the bot, which holds nothing: it bats most of its fireballs back', async () => {
+        await reset({ facing: 90 }); // facing west, where the ghast is
+        await cmd(`gamerule ${BY_EDITION.griefing} false`);
+        await stage.giveEffect(NAME, 'resistance', 120, 4);
+        await stage.giveEffect(NAME, 'regeneration', 120, 2);
+        reflexes.mob.mode.on = false; // only the reflex that bats a ball back, not a walk out of the ghast's sight
+        const balls = new Map(); // entity id -> { entity, east, back, gone, story }: how far east it was seen to come
+        // What became of each ball, tick by tick of the bot's from when it came: where the server put it, whether it
+        // was in view, and each swing.
+        let tick = 0;
+        const tell = (ball, what) => ball?.story.push(`${tick - ball.born} ${what}`);
+        const ticked = () => {
+            tick++;
+            for (const ball of balls.values()) {
+                const { x } = ball.entity.position;
+                if (!ball.gone && x !== ball.x) { ball.x = x; tell(ball, `at ${x.toFixed(1)}`); }
+                if (ball.gone) continue;
+                const view = worldQueries(bot).entities(bot).some(e => e.id === ball.entity.id);
+                if (view !== ball.view) { ball.view = view; tell(ball, `${view ? 'in' : 'out of'} view, facing ${Math.round(bot.entity.yaw * 57.3)}`); }
+            }
+        };
+        const attack = bot.attack;
+        bot.attack = (entity, ...rest) => {
+            const by = IN_FLIGHT && ask(bot, IN_FLIGHT)?.(entity);
+            try {
+                const answer = attack.call(bot, entity, ...rest);
+                tell(balls.get(entity.id), `swung${by ? ` at ${by.x.toFixed(1)}` : ''}`);
+                return answer;
+            } catch (error) {
+                tell(balls.get(entity.id), `not let swing${by ? ` at ${by.x.toFixed(1)}` : ''}: ${error.message.slice(0, 60)}`);
+                throw error;
+            }
+        };
+        const came = entity => { if (entity.name === 'fireball') balls.set(entity.id, { entity, east: entity.position.x, back: false, gone: false, born: tick, story: [] }); };
+        const went = entity => { const ball = balls.get(entity.id); if (ball) { ball.gone = true; tell(ball, 'gone'); } };
+        const fell = entity => {
+            if (entity.name !== 'ghast') return;
+            const last = [...balls.values()].at(-1);
+            if (last) last.back = true;
+        };
+        const look = setInterval(() => {
+            for (const ball of balls.values()) {
+                if (ball.gone) continue;
+                const { x } = ball.entity.position;
+                if (x < ball.east - 1.5 || ball.entity.velocity?.x < -0.05) ball.back = true;
+                ball.east = Math.max(ball.east, x);
+            }
+        }, 25);
+        bot.on('physicsTick', ticked);
+        bot.on('entitySpawn', came);
+        bot.on('entityGone', went);
+        bot.on('entityDead', fell);
+        try {
+            const started = Date.now();
+            while (Date.now() - started < 45000) {
+                if (!raw('ghast').length) { await stage.summonGhast(-19.5, 70, 0.5); await delay(1500); }
+                // Back to its spot after a blast, facing the ghast.
+                if (flat(bot.entity.position, { x: 0.5, z: 0.5 }) > 2) await cmd(`tp ${NAME} 0.5 70 0.5 90 0`);
+                await delay(250);
+            }
+        } finally {
+            clearInterval(look);
+            bot.off('physicsTick', ticked);
+            bot.attack = attack;
+            bot.off('entitySpawn', came);
+            bot.off('entityGone', went);
+            bot.off('entityDead', fell);
+            reflexes.mob.mode.on = true;
+            await stage.clearEntities();
+        }
+        const over = [...balls.values()].filter(ball => ball.gone || ball.back);
+        const result = { balls: over.length, back: over.filter(ball => ball.back).length };
+        assert.ok(result.balls >= 5, `the ghast shot: ${JSON.stringify(result)}`);
+        assert.ok(result.back >= result.balls * 0.7, `most came back: ${JSON.stringify(result)}. The others: ${over.filter(ball => !ball.back).map(ball => ball.story.join(', ')).join(' / ')}`);
+        return result;
     });
 
     // ---- A night full of mobs ----

@@ -135,6 +135,7 @@ test('kill time: hits needed less one, times the recharge', () => {
 test('a shield goes up at a lit creeper only when the bot can\'t get past the blast\'s reach in time', () => {
     const lit = (distance, fuse) => ({ seenNow: true, lit: true, distance, fuse });
     assert.equal(blockTheBlast(lit(3, 0)), false, 'just lit: a sprint gets clear');
+    assert.deepEqual([blockTheBlast(lit(3, 17)), blockTheBlast(lit(3, 17), { sprints: false })], [false, true], 'too hungry to sprint, it needs the shield sooner');
     assert.equal(blockTheBlast(lit(3, 22)), true, 'a third of a second left: it won\'t');
     assert.equal(blockTheBlast(lit(5, 22)), false, 'nearly past the reach already');
     assert.equal(blockTheBlast(lit(2, 0), { stuck: true }), true, 'stuck, or already behind the shield');
