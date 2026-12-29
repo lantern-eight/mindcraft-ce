@@ -129,6 +129,19 @@ test('a bot that is back in time, takes its work up again or gets on keeps its p
     assert.equal(board.find(3).part.who, 'Ada');
 });
 
+test('time in which no bot is there, as when the server is away, counts against nobody', () => {
+    const { board, clock } = setup();
+    board.add(beds, 'Ada'); board.claim(3, 'Ada'); board.claim(1, 'Ben');
+    for (const name of ['Ada', 'Ben']) board.present(name, { inGame: false });
+    for (let n = 0; n < 50; n++) { clock.pass(60_000); assert.deepEqual(board.sweep(), []); }
+    board.present('Ben'); board.sweep();
+    assert.deepEqual([board.find(3).part.who, board.find(1).part.who], ['Ada', 'Ben']);
+    clock.pass(LIMITS.away - 1); board.sweep();
+    assert.equal(board.find(3).part.state, 'taken');
+    clock.pass(1); board.sweep();
+    assert.equal(board.find(3).part.state, 'open', 'the one that did not come back gives it up');
+});
+
 test('an open part is offered to one free bot at a time, once each, and not to who gave it up', () => {
     const { board, clock } = setup({ bots: ['Ada', 'Ben', 'Cal'] });
     board.add({ ...beds, parts: beds.parts.slice(2) }, 'Ada');

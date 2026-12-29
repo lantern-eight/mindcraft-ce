@@ -250,6 +250,7 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
         /** A bot is in this world (or, with `inGame` false, no longer). */
         present(name, { inGame = true, ...told } = {}) {
             const known = member(name);
+            if (inGame && !board.members().length) resume();
             if (known.inGame && !inGame) known.awayAt = now();
             Object.assign(known, told, { inGame, awayAt: inGame ? null : known.awayAt, free: inGame && known.free });
         },
@@ -277,6 +278,7 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
          *   the last of a project. An offer or a question that could not be made is taken back with `unmade`.
          */
         sweep() {
+            if (!board.members().length) return []; // as while the server is away: nobody is any slower than the others
             const at = now(), events = [];
             count();
             for (const { project, part } of each()) {
@@ -335,11 +337,15 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
         return fits.sort((a, b) => liking(b) - liking(a) || share(a) - share(b) || (a[0] < b[0] ? -1 : 1))[0]?.[0] ?? null;
     }
 
+    /** Bots are in this world again, after a time in which none was. That time is nobody's fault. */
+    function resume() {
+        for (const { part } of each()) if (part.state === 'taken') Object.assign(part, { since: now(), movedAt: now() });
+    }
+
     if (saved?.version === 1 && Array.isArray(saved.projects)) {
         projects = saved.projects.filter(project => project?.name && Array.isArray(project.parts));
         ({ nextPart, nextProject, nextChange } = saved);
-        // The time it was put away for is nobody's fault.
-        for (const { part } of each()) if (part.state === 'taken') Object.assign(part, { since: now(), movedAt: now() });
+        resume();
     }
     return board;
 }

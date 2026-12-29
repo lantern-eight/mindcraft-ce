@@ -46,7 +46,7 @@ given a part, lost one, or has nothing to do while one is open.
 | What happened | Its part is open again |
 | :--- | :--- |
 | The bot gave it back, or is stuck | At once. A bot that was stuck isn't offered it again before the others |
-| The bot left the game | After 3 minutes |
+| The bot left the game | After 3 minutes. While no bot is there, as when the server is away, no time counts |
 | The bot died | After 3 minutes, unless it is at work again by then |
 | Its part got nowhere | After 20 minutes with nothing counted, no step of its plan done and no job for it finished |
 
