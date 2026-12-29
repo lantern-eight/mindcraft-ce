@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: CC0-1.0
 // In what order a plan's blocks go in. As a player builds: what stands by itself first, a layer at a time from the
 // ground, and the far side of each layer before the near one, so that nobody walls themselves off from it
-// (library/fill_order.js). What hangs on a wall or stands on a floor (torches, doors, beds, carpets) goes in after the
-// rest of its layer: the floor and the wall that hold it are there, and with no roof on yet it is in reach. Pure.
+// (library/fill_order.js). What hangs on a wall or stands on a floor (torches, doors, carpets) goes in after the
+// rest of its layer: the floor and the wall that hold it are there, and with no roof on yet it is in reach.
+// A bed goes in before the walls round it: it is placed from its foot's end, looking along it, and with a wall there nobody
+// can stand so. Pure.
 
-const HANGS = /torch$|lantern$|ladder$|door$|(^|_)bed$|carpet$|button$|^lever$|_sign$|_banner$|rail$|_pressure_plate$|chain$|^bell$|^vine$|^flower_pot$|^end_rod$|^repeater$|^comparator$/;
+const FIRST = /(^|_)bed$/;
+const HANGS = /torch$|lantern$|ladder$|door$|carpet$|button$|^lever$|_sign$|_banner$|rail$|_pressure_plate$|chain$|^bell$|^vine$|^flower_pot$|^end_rod$|^repeater$|^comparator$/;
 
 /** Whether a block is one that others hold up. */
 export const hangs = (name, isFlimsy = () => false) => HANGS.test(name) || isFlimsy(name);
 
 /**
- * The blocks to place, a layer at a time from the bottom: in each, what stands by itself before what hangs on it.
+ * The blocks to place, a layer at a time from the bottom: in each, beds first, and what stands by itself before what hangs on it.
  * @param {{x: number, y: number, z: number, name: string}[]} cells
  * @param {(name: string) => boolean} [isFlimsy] - whether the game's data has a block as one with no body
  * @returns {object[][]}
@@ -18,7 +21,7 @@ export const hangs = (name, isFlimsy = () => false) => HANGS.test(name) || isFli
 export function layers(cells, isFlimsy) {
     const groups = new Map();
     for (const cell of cells) {
-        const at = cell.y + (hangs(cell.name, isFlimsy) ? 0.5 : 0);
+        const at = cell.y + (FIRST.test(cell.name) ? -0.25 : hangs(cell.name, isFlimsy) ? 0.5 : 0);
         if (!groups.has(at)) groups.set(at, []);
         groups.get(at).push(cell);
     }

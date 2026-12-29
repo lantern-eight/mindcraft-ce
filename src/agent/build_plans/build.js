@@ -31,6 +31,8 @@ import { fits, GoalDown, GoalStand, standsFor } from './stand.js';
 
 export const MOST_AT_ONCE = 150;
 const TRIES = 2;              // of one block in one stretch
+const UNCOVERED = 2;          // blocks taken away to get at a spot that is shut in
+const BREAKS = /glass|(^|_)ice$|leaves$/; // what is dug out of a wall and doesn't come back into the bag
 const STANDS = 3;             // places to stand that are gone to for one try
 const FAILS_IN_A_ROW = 6;     // of blocks that failed for good: then something is wrong that the next block won't mend
 const FIRST_FAILS = 3;        // this many that may still go in the second time weigh as much as one of those
@@ -189,30 +191,61 @@ async function setByCommand(bot, cell) {
 export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null } = {}) {
     const count = { placed: 0, dug: 0 }, failed = new Map(), tries = new Map();
     let inARow = 0, stopped = null;
+    const planned = new Map(cells.map(cell => [keyOf(cell), cell]));
     const isFlimsy = name => bot.registry.blocksByName[blockOf(bot, name)]?.boundingBox === 'empty';
     const carried = name => !(itemOf(bot, name) in needs(bot, [{ name }]).missing);
+
+    /** What is known of a spot: the sides to place against, and the places to stand from where the bot sees one. */
+    const waysTo = cell => {
+        const isBlocked = (x, y, z) => isBody(seenAt(bot, { x, y, z }));
+        const known = sidesOf(bot, cell).filter(({ d }) => isBody(seenAt(bot, at(cell).plus(d))));
+        // With nothing known to build off, the spot itself is what the bot goes to look at.
+        const sides = known.length ? known : [{ point: at(cell).offset(0.5, 0.5, 0.5) }];
+        const here = fits(cell, sides, bot.entity.position, { isBlocked });
+        const stands = () => {
+            // Not where the plan has a block to come right over the bot's feet: it would be in the way there, or shut in. A
+            // roof far above is no matter yet, so a tower is built from inside it.
+            const toCome = Map.groupBy(cells.filter(other => other !== cell && !isAirCell(other) && !isDone(bot, other)), ({ x, z }) => `${x},${z}`);
+            const keepOff = (x, y, z) => toCome.get(`${x},${z}`)?.some(other => other.y >= y && other.y <= y + HEADROOM) ?? false;
+            const free = standsFor(cell, sides, { isBlocked, keepOff });
+            return free.size ? free : standsFor(cell, sides, { isBlocked });
+        };
+        return { known, here, stands };
+    };
+
+    /**
+     * Takes away a block that shuts a spot in: one the bot climbed on, or else one of the plan's own, which goes back in
+     * after. One that is turned, may hold things or breaks as it is dug stays. Returns whether it took one away.
+     */
+    const uncover = async cell => {
+        const steps = new Map(climbed.left().map(step => [keyOf(step), step]));
+        const beside = [...SIDES].sort((a, b) => b.y - a.y).map(d => ({ x: cell.x + d.x, y: cell.y + d.y, z: cell.z + d.z }));
+        const step = beside.map(spot => steps.get(keyOf(spot))).find(Boolean);
+        if (step) return await climbed.takeDown(step);
+        if (isTurned(mc.javaNameOf(blockOf(bot, cell.name)), statesOf(bot, cell))) return false; // where it can be placed from is a narrower matter
+        const own = beside.map(spot => planned.get(keyOf(spot))).find(other => other && !isAirCell(other) && isDone(bot, other) === true
+            && !Object.keys(other.states).length && kindOf(other.name) !== 'container' && !BREAKS.test(other.name));
+        return Boolean(own) && await digOut(bot, own);
+    };
 
     /**
      * Goes to where the bot sees a side to place the block against, unless it stands at such a place already. Returns false
      * when there is no such place: something hides every side.
      */
     const getUpTo = async cell => {
-        const isBlocked = (x, y, z) => isBody(seenAt(bot, { x, y, z }));
-        const known = sidesOf(bot, cell).filter(({ d }) => isBody(seenAt(bot, at(cell).plus(d))));
-        // With nothing known to build off, the spot itself is what the bot goes to look at.
-        const sides = known.length ? known : [{ point: at(cell).offset(0.5, 0.5, 0.5) }];
-        if (fits(cell, sides, bot.entity.position, { isBlocked }) && (!known.length || await seesHold(bot, cell))) return true;
-        // Not where the plan has a block to come right over the bot's feet: it would be in the way there, or shut in. A roof
-        // far above is no matter yet, so a tower is built from inside it.
-        const toCome = Map.groupBy(cells.filter(other => other !== cell && !isAirCell(other) && !isDone(bot, other)), ({ x, z }) => `${x},${z}`);
-        const keepOff = (x, y, z) => toCome.get(`${x},${z}`)?.some(other => other.y >= y && other.y <= y + HEADROOM) ?? false;
-        let stands = standsFor(cell, sides, { isBlocked, keepOff });
-        if (!stands.size) stands = standsFor(cell, sides, { isBlocked });
-        if (!stands.size) return false;
-        for (let gone = 0; gone < STANDS && stands.size; gone++) {
-            if (!await climbTo(bot, new GoalStand(cell, stands)) || !known.length || await seesHold(bot, cell)) break;
+        let { known, here, stands } = waysTo(cell);
+        if (here && (!known.length || await seesHold(bot, cell))) return true;
+        let places = stands();
+        for (let gone = 0; !places.size && gone < UNCOVERED && await uncover(cell); gone++) {
+            assertActionOwner(bot);
+            ({ known, stands } = waysTo(cell));
+            places = stands();
+        }
+        if (!places.size) return false;
+        for (let gone = 0; gone < STANDS && places.size; gone++) {
+            if (!await climbTo(bot, new GoalStand(cell, places)) || !known.length || await seesHold(bot, cell)) break;
             const { x, y, z } = bot.entity.position.floored();
-            if (!stands.delete(`${x},${y},${z}`)) break;
+            if (!places.delete(`${x},${y},${z}`)) break;
         }
         return true;
     };
@@ -226,6 +259,8 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         if (kind === 'dug') ok = await digOut(bot, cell);
         else if (cheats(bot)) ok = await setByCommand(bot, cell);
         else {
+            // What fills the spot hides the sides to build against, so it goes first. Where it may not go, placeBlock says why.
+            if (isBody(seenAt(bot, cell)) && !isDone(bot, cell)) await digOut(bot, cell);
             if (await getUpTo(cell)) unseen = (await lookFirst(bot, at(cell), climbTo)).reason;
             else unseen = `Other blocks hide every side that ${cell.name} at ${x}, ${y}, ${z} could be placed against.`;
             stood = isDone(bot, cell) === true; // now that it is seen
@@ -337,7 +372,6 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
 
     // What the bot itself put where the plan has something else gives way to it: its torch, a wall of an older plan. Not
     // what it built for another player, nor what may hold things.
-    const planned = new Map(cells.map(cell => [keyOf(cell), cell]));
     const giveWay = ask(bot, PROTECTOR)?.permit(({ x, y, z, name, own, owner }) => {
         const cell = own && (!owner || owner === by) && kindOf(name) !== 'container' && planned.get(keyOf({ x, y, z }));
         return cell && isDone(bot, cell) === false ? { ok: true } : null;

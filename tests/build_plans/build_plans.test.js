@@ -12,6 +12,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { asStructure } from '../helpers/schematic_files.js';
 import { openShelf } from '../../src/agent/build_plans/schematic_shelf.js';
+import { layers } from '../../src/agent/build_plans/order.js';
 import { buildPlan, buildPlans, planBuilding, planSchematic, schematics } from '../../src/agent/build_plans/commands.js';
 import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
 import { PROTECTOR } from '../../src/agent/neighbor/points.js';
@@ -307,4 +308,19 @@ test('a saved building is listed, planned with its door where it is asked for, a
     assert.match(await said('tiny hut', 0, 64, 0, { door: 'left' }), /"left" is no side/);
     assert.match(await said('tiny hut', 0, 64, 0, { materials: 'spruce please' }), /Can't read the materials/);
     assert.match(await said('tiny hut', 0, 64, 0, { materials: 'oak_planks=spruce_plank' }), /none of the blocks|Left out.*spruce_plank/);
+});
+
+test('a spot the plan\'s own blocks shut in is got at through one of them, which goes back in after', async () => {
+    const { bot, order, world } = builder({ cobblestone: 64 }), book = bookIn();
+    planBuilding(bot, book, 'block', 0, 64, 0, 'cobblestone 0 0 0 to 2 2 2');
+    assert.equal((await buildPlan(bot, book, 'block')).status, 'ok');
+    world.set('1,65,1', 'air');
+    const before = order.length, { status, text } = await buildPlan(bot, book, 'block');
+    assert.equal(status, 'ok', text);
+    assert.deepEqual(order.slice(before), [['dug', '1,66,1'], ['cobblestone', '1,65,1'], ['cobblestone', '1,66,1']]);
+});
+
+test('a bed goes in before the walls round it, where the bot can still stand behind it', () => {
+    const cells = [['oak_planks', 64], ['oak_planks', 65], ['torch', 65], ['white_bed', 65], ['torch', 64]].map(([name, y]) => ({ name, x: 0, y, z: 0 }));
+    assert.deepEqual(layers(cells).flat().map(({ name, y }) => `${name} ${y}`), ['oak_planks 64', 'torch 64', 'white_bed 65', 'oak_planks 65', 'torch 65']);
 });
