@@ -94,3 +94,16 @@ test('on Bedrock a bed may be asked to face any of the four ways', { skip: needs
     registry.handleStartGame({ block_network_ids_are_hashes: true, itemstates: registry.itemsArray.map(item => ({ name: `minecraft:${item.name}`, runtime_id: item.id, component_based: false })) });
     assert.deepEqual(bedrockEdition.builderValues(registry, 'bed', 'facing').sort(), ['east', 'north', 'south', 'west']);
 });
+
+test('a command names a block\'s states as each game writes them', { skip: needsBedrockLibraries }, () => {
+    const registry = registryFactory(`bedrock_${BEDROCK_VERSION}`);
+    registry.handleStartGame({ block_network_ids_are_hashes: true, itemstates: registry.itemsArray.map(item => ({ name: `minecraft:${item.name}`, runtime_id: item.id, component_based: false })) });
+    const written = (name, states) => bedrockEdition.blockInCommand(registry, name, states);
+    assert.equal(written('oak_stairs', { facing: 'north', half: 'top' }), 'oak_stairs ["upside_down_bit"=true,"weirdo_direction"=3]');
+    assert.equal(written('oak_log', { axis: 'x' }), 'oak_log ["pillar_axis"="x"]');
+    assert.match(written('wooden_door', { facing: 'north', half: 'upper' }), /^wooden_door \[(?=.*"minecraft:cardinal_direction"="east")(?=.*"upper_block_bit"=true)/);
+    assert.match(written('bed', { facing: 'south', part: 'head' }), /^bed \[(?=.*"direction"=0)(?=.*"head_piece_bit"=true)/);
+    assert.equal(written('stone', {}), 'stone');
+    assert.equal(javaEdition.blockInCommand(null, 'oak_stairs', { facing: 'north', half: 'top' }), 'oak_stairs[facing=north,half=top]');
+    assert.equal(javaEdition.blockInCommand(null, 'stone', {}), 'stone');
+});

@@ -561,6 +561,23 @@ export const bedrockEdition = Object.freeze({
     },
 
     /**
+     * A block and its states as a Bedrock command takes them: `oak_stairs ["weirdo_direction"=3,"upside_down_bit"=true]`,
+     * with Bedrock's names and values for the states asked for in Java's. One the block doesn't have is left out.
+     */
+    blockInCommand(registry, name, states) {
+        const typed = registry.blockStatesByStateId?.[registry.blocksByName[name]?.defaultState]?.states ?? {}, pairs = [];
+        for (const [key, values] of blockStatesOf(registry, name)?.values ?? []) {
+            for (const value of values) {
+                const [javaKey, javaValue] = javaProp(name, key, value);
+                if (String(states[javaKey]) !== javaValue) continue;
+                const { type } = typed[key] ?? {};
+                pairs.push(`"${key}"=${type === 'byte' ? value === '1' : type === 'int' ? value : `"${value}"`}`);
+            }
+        }
+        return pairs.length ? `${name} [${pairs.join(',')}]` : name;
+    },
+
+    /**
      * Whether leaves were placed by a player and so never fall away, as on Java. Bedrock keeps it as the
      * `persistent_bit` of the leaves' state, a byte: 1 for placed leaves.
      */

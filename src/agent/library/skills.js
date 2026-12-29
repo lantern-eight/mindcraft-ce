@@ -518,7 +518,10 @@ export async function fillBlocks(bot, blockType, x1, y1, z1, x2, y2, z2) {
     }
 
     if (modeIsOn(bot, 'cheat')) {
-        const reply = await runCommand(bot, `/fill ${min_x} ${min_y} ${min_z} ${max_x} ${max_y} ${max_z} ${blockType}`);
+        // Written as this game's commands take a block and its states, in its own names (hook 244).
+        const states = statesIn(blockType), own = named?.block ?? block_name;
+        const written = states ? editionOf(bot.registry).blockInCommand(bot.registry, own, states) : blockType;
+        const reply = await runCommand(bot, `/fill ${min_x} ${min_y} ${min_z} ${max_x} ${max_y} ${max_z} ${written}`);
         if (/successfully filled [1-9]\d* block\(s\)/i.test(reply ?? '')) {
             log(bot, `Filled (${min_x}, ${min_y}, ${min_z}) to (${max_x}, ${max_y}, ${max_z}) with ${blockType}.`);
             return true;
@@ -530,7 +533,7 @@ export async function fillBlocks(bot, blockType, x1, y1, z1, x2, y2, z2) {
                 for (let x = min_x; x <= max_x; x++) {
                     for (let z = min_z; z <= max_z; z++) {
                         const block = queryBlock(bot, new Vec3(x, y, z));
-                        if (!block || block.name !== block_name) return { block, position: new Vec3(x, y, z) };
+                        if (!block || (block.name !== block_name && block.name !== own)) return { block, position: new Vec3(x, y, z) };
                     }
                 }
             }

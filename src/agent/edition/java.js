@@ -380,6 +380,17 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * A block and its states as a command of this game takes them (`/fill`, `/setblock`).
+     * @param {object} _registry
+     * @param {string} name - the game's own name for the block
+     * @param {Object<string, string>} states - under Java's names
+     */
+    blockInCommand(_registry, name, states) {
+        const pairs = Object.entries(states).map(([key, value]) => `${key}=${value}`);
+        return pairs.length ? `${name}[${pairs.join(',')}]` : name;
+    },
+
+    /**
      * Whether leaves were placed by a player and so never fall away. Leaves a tree grew decay once no log
      * is near them; placed ones stay. Good-neighbor rules count only grown leaves as a tree's canopy, and
      * leave placed ones alone. Java keeps it as the `persistent` property of the leaves' state.
