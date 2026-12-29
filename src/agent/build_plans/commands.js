@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: CC0-1.0
+// What the model can do with building plans, and how the answers read.
+//
+//   !planBuilding(name, x, y, z, parts)   writes a building down, and says what it takes
+//   !buildPlan(name)                      builds on, a stretch at a time, from what stands there
+//   !buildPlans()                         the plans here, and how far each is
+import * as mc from '../../utils/mcdata.js';
+import { asAction } from '../action/as_action.js';
+import { assertActionOwner } from '../action_context.js';
+import { editionOf } from '../edition/index.js';
+import { unsettable } from '../library/turned_blocks.js';
+import { toolResult } from '../tool_result.js';
+import { cellsOf, floating, readParts } from './plan.js';
+import { planName } from './plan_book.js';
+import { MOST_AT_ONCE, buildStretch, isBody, needs, needsClimbing, seenAt, standing } from './build.js';
+
+const NAMED_AT_MOST = 5;
+const listed = items => Object.entries(items).sort(([, a], [, b]) => b - a).map(([item, count]) => `${count} ${item}`).join(', ');
+const spot = ({ x, y, z }) => `(${x}, ${y}, ${z})`;
+const some = (cells, words = spot) => cells.slice(0, NAMED_AT_MOST).map(words).join(', ') + (cells.length > NAMED_AT_MOST ? ` and ${cells.length - NAMED_AT_MOST} more` : '');
+
+/** What is wrong with a part's block in this game, or null. */
+function wrongBlock(bot, { name, states }) {
+    if (name === 'air') return Object.keys(states).length ? 'air has no states' : null;
+    const block = mc.blockToPlace(bot.registry, name)?.block;
+    if (!block) return `${name} is not a block type.${mc.matchingNameHint(name, 'blocks')}`;
+    for (const [key, value] of Object.entries(states)) {
+        const values = editionOf(bot.registry).builderValues(bot.registry, block, key);
+        if (!values?.includes(value)) return `${name} has no state ${key}=${value}${values?.length ? `; its ${key} is one of ${values.join(', ')}` : ''}.`;
+    }
+    const never = bot.modes?.isOn?.('cheat') ? [] : unsettable(mc.javaNameOf(block), states);
+    return never.length ? `Placing ${name} by hand can't give ${never.join(', ')}. Leave that out.` : null;
+}
+
+/** Reads a plan into its blocks: `{ cells }`, or `{ error }`. */
+function readPlan(bot, text, corner) {
+    const { parts, error } = readParts(text);
+    if (error) return { error };
+    for (const part of parts) {
+        const wrong = wrongBlock(bot, part);
+        if (wrong) return { error: wrong };
+    }
+    return cellsOf(parts, corner);
+}
+
+/** What a plan still takes, in a sentence or two. */
+function shortOf(bot, toPlace) {
+    const { missing } = needs(bot, toPlace);
+    return Object.keys(missing).length ? ` You are short of ${listed(missing)}.` : '';
+}
+
+const CLIMB = ' It is higher than you reach from the ground: bring a stack of dirt or cobblestone to climb on. You take it down again after.';
+
+/** `!planBuilding` */
+export function planBuilding(bot, book, name, x, y, z, text) {
+    if (!planName(name)) return toolResult('failed', 'Give the plan a name.', 'bad_args');
+    const corner = { x, y, z };
+    const { cells, error } = readPlan(bot, text, corner);
+    if (error) return toolResult('failed', `Nothing written down. ${error}`, 'bad_args');
+    const blocks = cells.filter(cell => cell.name !== 'air');
+    if (!blocks.length) return toolResult('failed', 'Nothing written down: the plan has no blocks, only air. To clear a box, use !fillBlocks with "air".', 'bad_args');
+    const plan = book.keep({ name, corner, parts: String(text) });
+    const now = standing(bot, cells), { total } = needs(bot, now.toPlace);
+    const ends = axis => [Math.min(...cells.map(cell => cell[axis])), Math.max(...cells.map(cell => cell[axis]))];
+    const [[x1, x2], [y1, y2], [z1, z2]] = ['x', 'y', 'z'].map(ends);
+    // A spot the bot hasn't seen may hold the plan up, so only what surely floats is told.
+    const loose = floating(blocks, cell => { const block = seenAt(bot, cell); return !block || isBody(block); });
+    return toolResult('ok', `The plan "${plan.name}" is written down: ${blocks.length} blocks, ${x2 - x1 + 1} x ${z2 - z1 + 1} and ${y2 - y1 + 1} high, from ${spot({ x: x1, y: y1, z: z1 })} to ${spot({ x: x2, y: y2, z: z2 })}.`
+        + (now.placed ? ` ${now.placed} are in place.` : '')
+        + (now.toPlace.length ? ` It takes ${listed(total)}.${shortOf(bot, now.toPlace)}` : '')
+        + (now.toPlace.length && needsClimbing(bot, cells) ? CLIMB : '')
+        + (now.inTheWay ? ` ${now.inTheWay} blocks stand in its way and will be dug out.` : '')
+        + (loose.length ? ` Nothing would hold up ${loose.length} of its blocks: ${some(loose)}. Join them to the rest, or they can't be placed.` : '')
+        + ` Build it with !buildPlan("${plan.name}").`);
+}
+
+/** `!buildPlan` */
+export async function buildPlan(bot, book, name) {
+    const plan = book.find(name);
+    if (!plan) {
+        const known = book.all().map(each => `"${each.name}"`);
+        return toolResult('failed', `There is no plan "${planName(name)}" here. ${known.length ? `The plans here: ${known.join(', ')}.` : 'Write one down first with !planBuilding.'}`, 'no_plan');
+    }
+    const { cells, error } = readPlan(bot, plan.parts, plan.corner);
+    if (error) return toolResult('failed', `The plan "${plan.name}" can't be built. ${error}`, 'bad_plan');
+    const { placed, dug, failed, climbed, stopped } = await buildStretch(bot, cells);
+    assertActionOwner(bot);
+    const now = standing(bot, cells);
+    const steps = climbed.length ? ` What you climbed on still stands: ${some(climbed, step => `${step.name} at ${spot(step)}`)}.` : '';
+    if (!now.left.length) return toolResult('ok', `"${plan.name}" is finished: all ${now.blocks} blocks are in place.${placed || dug ? ` Placed ${placed} just now${dug ? ` and dug out ${dug}` : ''}.` : ''}${steps}`, null, { progressed: placed + dug > 0 });
+    const did = [placed && `Placed ${placed}`, dug && `dug out ${dug}`].filter(Boolean).join(' and ') || 'Nothing placed';
+    const short = shortOf(bot, now.toPlace), again = `!buildPlan("${plan.name}")`;
+    const toClear = now.left.length - now.toPlace.length;
+    const next = stopped === 'interrupted' ? `Stopped on the way. ${again} goes on.`
+        : stopped === 'enough' ? `${again} goes on.`
+            : short ? `Get those, then ${again} goes on.`
+                : `See to that, then ${again} goes on.`;
+    return toolResult(placed + dug ? 'partial' : 'failed', `${did}. ${now.placed} of the ${now.blocks} blocks of "${plan.name}" are in place${toClear ? `, and ${toClear} spots are still to be cleared` : ''}.${short}`
+        + (failed.length ? ` Could not do ${failed.length}: ${some(failed, ({ cell, why }) => `${cell.name} at ${spot(cell)}${why ? ` (${why.replace(/\.$/, '')})` : ''}`)}.${needsClimbing(bot, cells) ? CLIMB : ''}` : '')
+        + `${steps} ${next}`, short ? 'missing_items' : 'unfinished', { progressed: placed + dug > 0 });
+}
+
+/** `!buildPlans` */
+export function buildPlans(bot, book) {
+    const plans = book.all();
+    if (!plans.length) return 'There are no building plans here. Write one down with !planBuilding.';
+    return ['Building plans here:', ...plans.reverse().map(plan => {
+        const { cells, error } = readPlan(bot, plan.parts, plan.corner);
+        if (error) return `- "${plan.name}" at ${spot(plan.corner)}: can't be built. ${error}`;
+        const now = standing(bot, cells), unseen = cells.filter(cell => seenAt(bot, cell) === null).length;
+        return `- "${plan.name}" at ${spot(plan.corner)}: ${unseen === cells.length ? `${now.blocks} blocks; not seen from here, so go there to know how far it is`
+            : now.left.length ? `${now.placed} of ${now.blocks} blocks in place${unseen ? `, ${unseen} spots not seen` : ''}.${shortOf(bot, now.toPlace)}` : `finished, ${now.blocks} blocks`}`;
+    })].join('\n');
+}
+
+/**
+ * The commands.
+ * @param {object} book - from createPlanBook
+ * @returns {{command: object, action: boolean}[]}
+ */
+export const planCommands = book => [
+    { action: false, command: {
+        name: '!planBuilding',
+        description: 'Write down a building of any size before you build it: a house, a wall, a bridge, a tower. You give it as a few boxes of blocks, and are told what it takes and what you are short of. '
+            + `Then !buildPlan builds it. Use it for anything with walls, a roof or a door; for one plain box, !fillBlocks is enough. The same name writes a plan anew.`,
+        params: {
+            'name': { type: 'string', description: 'A short name for it, like "hut".' },
+            'x': { type: 'int', description: 'x of the plan\'s corner, its 0 0 0' },
+            'y': { type: 'int', description: 'y of the corner: the layer the floor goes in' },
+            'z': { type: 'int', description: 'z of the corner' },
+            'parts': { type: 'string', description: 'The parts, with a semicolon between them, counted from the corner (0 0 0, x to the east, y up, z to the south). Each is a block, its first corner, "to", its last corner, and "walls" (four sides only) or "shell" (hollow) if it isn\'t full. '
+                + 'A later part takes the place of an earlier one, and air makes an opening. A block can say how it is turned. '
+                + 'Example, a hut with a door to the south: "cobblestone 0 0 0 to 4 0 4; oak_planks 0 1 0 to 4 3 4 walls; oak_slab 0 4 0 to 4 4 4; oak_door[facing=north] 2 1 4; glass 0 2 2; torch 2 1 1"' },
+        },
+        perform: (agent, name, x, y, z, parts) => planBuilding(agent.bot, book, name, x, y, z, parts),
+    } },
+    { action: true, command: {
+        name: '!buildPlan',
+        description: `Build a plan written with !planBuilding, up to ${MOST_AT_ONCE} blocks a call, with what is in your bag. It goes on from what stands there, so call it again until it is finished, and after getting what it says is missing.`,
+        params: { 'name': { type: 'string', description: 'The plan\'s name.' } },
+        perform: asAction('buildPlan', (agent, name) => buildPlan(agent.bot, book, name)),
+    } },
+    { action: false, command: {
+        name: '!buildPlans',
+        description: 'List the building plans written down here, how far each is and what it still takes.',
+        perform: agent => buildPlans(agent.bot, book),
+    } },
+];

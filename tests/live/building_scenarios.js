@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: CC0-1.0
+// Building from a plan, on a real server of either edition (no model calls, free to run).
+//   node tests/live/building_scenarios.js [--edition=java|bedrock] [--port=55956] [--only=<regex>] [--view=all]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker (stage.js).
+//
+// A bot in survival writes a plan down and builds it with what is in its bag, with fair play, world memory and good
+// neighbor's rules on, as an agent starts. The test reads the server's blocks to check what stands there.
+import assert from 'node:assert/strict';
+import Vec3 from 'vec3';
+import rootSettings from '../../settings.js';
+import { setSettings } from '../../src/agent/settings.js';
+import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
+import { traceOf } from './trace.js';
+import { failedStep, repeated } from '../helpers/step_repeat.js';
+import { fairPlaySettings } from '../helpers/live_view.js';
+import { tempDir } from '../helpers/temp_dir.js';
+import { turnOf } from '../helpers/turn.js';
+import { cellsOf, readParts } from '../../src/agent/build_plans/plan.js';
+
+const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55956);
+const NAME = 'Mason';
+const results = [];
+const ONLY = process.argv.find(a => a.startsWith('--only='))?.split('=')[1];
+const step = async (name, fn) => {
+    if (ONLY && !new RegExp(ONLY).test(name)) return;
+    const started = Date.now();
+    const details = await repeated(fn, { trace }).catch(error => failedStep(name, error));
+    const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
+    results.push(result);
+    console.log(JSON.stringify(result));
+};
+
+const G = GROUND_Y;
+const stage = await openStage({ port });
+let bot, trace;
+try {
+    const config = { ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true, build_plans: true };
+    setSettings(config);
+    const { initBot } = await import('../../src/utils/mcdata.js');
+    const mc = await import('../../src/utils/mcdata.js');
+    const { ActionManager } = await import('../../src/agent/action_manager.js');
+    const { initModes } = await import('../../src/agent/modes.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
+    const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
+    const { installBuildPlans } = await import('../../src/agent/build_plans/install.js');
+    const { buildPlan, buildPlans, planBuilding } = await import('../../src/agent/build_plans/commands.js');
+    const { editionOf } = await import('../../src/agent/edition/index.js');
+    const skills = await import('../../src/agent/library/skills.js');
+    const cmd = stage.cmd;
+
+    bot = initBot(NAME);
+    bot.on('error', error => console.error('Bot error:', error.message));
+    await stage.join(bot);
+    trace = traceOf(bot);
+    // The parts of a CE agent that skills, reflexes and fair play use, without a model behind them.
+    const agent = {
+        name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
+        prompter: { profile: {}, getInitModes: () => ({}) },
+        openChat: () => {}, handleMessage: turnOf((source, run) => Promise.resolve(typeof run === 'function' ? run() : undefined)),
+        clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
+        requestInterrupt: () => {
+            bot.interrupt_code = true; bot.stopDigging(); bot.pathfinder.setGoal(null); bot.clearControlStates(); bot.pvp?.stop();
+        },
+        isIdle: () => !agent.actions.executing,
+    };
+    agent.actions = new ActionManager(agent);
+    initModes(agent);
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('building-memory-') });
+    assert.ok(handle, 'fair play installed');
+    assert.ok(installGoodNeighbor(agent, { config, areasDir: tempDir('building-areas-') }), 'good neighbor installed');
+    const { book } = installBuildPlans(agent, { config, planDir: tempDir('building-plans-') });
+    await stage.freezeDay();
+    await waitFor(() => handle.wiring && handle.wiring.status !== 'skipped', 12000, () => `the wiring check said: ${handle.wiring?.reason}`);
+
+    const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 10 });
+    const raw = ({ x, y, z }) => bot.blockAt(new Vec3(x, y, z)); // the test may peek; the bot may not
+    const give = async (item, count) => {
+        item = mc.blockToPlace(bot.registry, item)?.item ?? item; // plans may use Java's names, a console only its own
+        const have = () => bot.inventory.items().filter(i => i.name === item).reduce((n, i) => n + i.count, 0), before = have();
+        await cmd(`give ${NAME} ${item} ${count}`);
+        await waitFor(() => have() >= before + count, 5000, () => `the bot was not given its ${count} ${item}`);
+    };
+
+    // Level grass, open sky, the bot at the middle with nothing but tools.
+    async function reset() {
+        bot.pathfinder.setGoal(null);
+        bot.clearControlStates();
+        await cmd(`fill -16 ${G} -16 16 ${G + 14} 16 air`);
+        await cmd(`fill -16 ${G - 1} -16 16 ${G - 1} 16 grass_block`);
+        await cmd(`fill -16 ${G - 3} -16 16 ${G - 2} 16 dirt`);
+        await stage.clearEntities();
+        await cmd('difficulty peaceful');
+        await cmd(`clear ${NAME}`);
+        await cmd(`tp ${NAME} 0.5 ${G} 0.5 0 0`);
+        for (const tool of ['iron_pickaxe', 'iron_axe', 'iron_shovel']) await give(tool, 1);
+        await delay(1500);
+    }
+    /** What of a plan isn't there, by the server's blocks. */
+    const wrong = (parts, corner) => cellsOf(readParts(parts).parts, corner).cells.filter(cell => {
+        const block = raw(cell), states = editionOf(bot.registry).builderProps(block);
+        if (cell.name === 'air') return !mc.isAir(block.name);
+        return !skills.placementMatches(block.name, mc.blockToPlace(bot.registry, cell.name).block)
+            || Object.entries(cell.states).some(([key, value]) => String(states[key]) !== value);
+    }).map(cell => `${cell.name} at ${cell.x},${cell.y},${cell.z} is ${raw(cell).name}`);
+    /** Blocks above the ground that the plan doesn't have: what the bot climbed on and left. */
+    const strays = (parts, corner) => {
+        const planned = new Set(cellsOf(readParts(parts).parts, corner).cells.map(({ x, y, z }) => `${x},${y},${z}`)), found = [];
+        for (let x = -12; x <= 14; x++) for (let y = G; y <= G + 8; y++) for (let z = -12; z <= 14; z++)
+            if (!planned.has(`${x},${y},${z}`) && !mc.isAir(raw({ x, y, z }).name)) found.push(`${raw({ x, y, z }).name} ${x},${y},${z}`);
+        return found.filter(each => !/_door|bed /.test(each));
+    };
+    /** Calls the build over and over, as the model is told to, until it says it is finished or gets nowhere. */
+    async function build(name, most = 5) {
+        const said = [];
+        for (let call = 0; call < most; call++) {
+            const result = await act('test:build', () => buildPlan(bot, book, name));
+            said.push(result.text ?? result.message);
+            if (result.status === 'ok' || result.status === 'failed') return { result, said };
+        }
+        return { result: null, said };
+    }
+
+    const HUT = 'cobblestone 0 0 0 to 4 0 4; oak_planks 0 1 0 to 4 3 4 walls; oak_log[axis=y] 0 1 0 to 0 3 0; oak_log[axis=y] 4 1 0 to 4 3 0; oak_log[axis=y] 0 1 4 to 0 3 4; oak_log[axis=y] 4 1 4 to 4 3 4; '
+        + 'oak_slab[type=bottom] 0 4 0 to 4 4 4; oak_door[facing=north] 2 1 4; glass 0 2 2; glass 4 2 2; torch 1 1 1';
+
+    await step('a hut is built from its plan, floor to roof, with its door', async () => {
+        await reset();
+        const corner = { x: 4, y: G - 1, z: 2 };
+        for (const [item, count] of [['cobblestone', 25], ['oak_planks', 40], ['oak_log', 12], ['oak_slab', 25], ['oak_door', 1], ['glass', 2], ['torch', 1], ['dirt', 16]]) await give(item, count);
+        const planned = planBuilding(bot, book, 'hut', corner.x, corner.y, corner.z, HUT);
+        assert.equal(planned.status, 'ok', planned.text);
+        assert.doesNotMatch(planned.text, /short of|hold up/, planned.text);
+        const { result, said } = await build('hut');
+        assert.deepEqual(wrong(HUT, corner), [], said.join(' / '));
+        assert.equal(result?.status, 'ok', said.join(' / '));
+        assert.deepEqual(strays(HUT, corner), [], `what the bot climbed on is gone: ${said.join(' / ')}`);
+        // It isn't shut in: it can walk off.
+        const away = await act('test:walk', () => skills.goToPosition(bot, -6, G, -6, 1));
+        assert.ok(bot.entity.position.distanceTo(new Vec3(-5.5, G, -5.5)) < 3, `the bot is at ${bot.entity.position}: ${away.message}`);
+        assert.deepEqual(wrong(HUT, corner), [], 'the hut stands after the walk');
+        return { planned: planned.text, said };
+    });
+
+    await step('short of planks it says so, goes on with more, and mends a hole', async () => {
+        await reset();
+        const wall = 'oak_planks 0 0 0 to 7 2 0', corner = { x: -4, y: G, z: 5 };
+        await give('oak_planks', 10);
+        assert.match(planBuilding(bot, book, 'wall', corner.x, corner.y, corner.z, wall).text, /short of 14 oak_planks/);
+        const first = await act('test:build', () => buildPlan(bot, book, 'wall'));
+        assert.equal(first.status, 'partial', first.message);
+        assert.match(first.text ?? first.message, /10 of the 24 blocks .* are in place\. You are short of 14 oak_planks/);
+        await give('oak_planks', 24);
+        await give('dirt', 16); // the third layer is out of reach from the ground
+        const { said } = await build('wall');
+        assert.deepEqual(wrong(wall, corner), [], said.join(' / '));
+        await cmd(`fill -2 ${G} 5 -1 ${G + 1} 5 air`);
+        await delay(800);
+        const { said: mended } = await build('wall');
+        assert.deepEqual(wrong(wall, corner), [], mended.join(' / '));
+        assert.match(mended.at(-1), /Placed 4 just now/, mended.join(' / '));
+        assert.deepEqual(strays(wall, corner), [], `what the bot climbed on is gone: ${[...said, ...mended].join(' / ')}`);
+        return { said, mended, list: buildPlans(bot, book) };
+    });
+
+    await step('a room cut into a bank: what stands in the way is dug out first', async () => {
+        await reset();
+        // A bank the bot didn't see made: what it sees put up is someone's build, and stays.
+        const X = 90;
+        await cmd(`fill ${X - 4} ${G} 4 ${X + 6} ${G + 3} 12 dirt`);
+        await cmd(`tp ${NAME} ${X + 0.5} ${G} 0.5 0 0`);
+        await delay(1500);
+        const room = 'cobblestone 0 0 0 to 4 3 4 shell; air 1 1 1 to 3 2 3; air 2 1 0 to 2 2 0', corner = { x: X - 1, y: G - 1, z: 4 };
+        await give('cobblestone', 128);
+        const planned = planBuilding(bot, book, 'den', corner.x, corner.y, corner.z, room);
+        const { said } = await build('den');
+        assert.deepEqual(wrong(room, corner), [], said.join(' / '));
+        return { planned: planned.text, said };
+    });
+
+    await step('after all of that, the bot sent no command', () => {
+        stage.sentNoCommand(bot);
+    });
+    console.log(JSON.stringify({ status: 'passed', steps: results.length }));
+} catch (error) {
+    console.error(error);
+    console.log(JSON.stringify({ status: 'failed', error: error.message, passedSteps: results.length }));
+    process.exitCode = 1;
+} finally {
+    bot?.quit();
+    await stage.stop();
+    process.exit(process.exitCode ?? 0);
+}

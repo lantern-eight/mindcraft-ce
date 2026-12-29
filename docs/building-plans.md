@@ -1,0 +1,115 @@
+# Building From a Plan
+
+Ask a bot for a hut and it used to place blocks one command at a time, losing count of what it had, forgetting the
+roof after a fight, and walling itself in. Now the model writes the building down once, as a few boxes of blocks.
+The code works out every block, the order they go in and what is missing, builds it a stretch at a time, and picks it up
+where it was after a night, a restart or a creeper.
+
+- [Turning It On or Off](#turning-it-on-or-off)
+- [Writing a Plan](#writing-a-plan)
+- [How It Is Built](#how-it-is-built)
+- [What the Model Can Ask](#what-the-model-can-ask)
+- [Is It Fair?](#is-it-fair)
+- [Known Limits](#known-limits)
+- [For Developers](#for-developers)
+
+## Turning It On or Off
+
+It is **on by default**. To turn it off, in `settings.js`:
+
+```javascript
+"build_plans": false,
+```
+
+It works with fair play on or off, on Java and Bedrock. Without it the model still has `!fillBlocks` for one plain box, and
+`!placeHere` and [the building tools](block-state-tools.md) for single blocks.
+
+## Writing a Plan
+
+A plan has a name, a corner in the world, and its parts. This one is a hut with a door to the south:
+
+```
+cobblestone 0 0 0 to 4 0 4; oak_planks 0 1 0 to 4 3 4 walls; oak_slab 0 4 0 to 4 4 4;
+oak_door[facing=north] 2 1 4; glass 0 2 2; torch 1 1 1
+```
+
+- A part is a block, its first corner, `to` and its last corner. One block needs only its own spot.
+- The numbers are counted from the plan's corner: x to the east, y up, z to the south.
+- `walls` keeps only the four sides of a box, and `shell` makes it hollow.
+- A later part takes the place of an earlier one, so a door or a window goes over the wall. `air` makes an opening, and has
+  what stands there dug out.
+- A block can say [how it is turned](block-state-tools.md): `oak_slab[type=top]`, `oak_log[axis=x]`. What it doesn't say is
+  left as it comes.
+- On Bedrock, both editions' names work: `oak_door` is found as Bedrock's `wooden_door`.
+
+The answer says how many blocks there are, how large the building is, what it takes, what the bot is short of, how much
+stands in the way, and which blocks nothing would hold up. A plan with a mistake in it is not written down, and the answer
+says what is wrong.
+
+## How It Is Built
+
+`!buildPlan("hut")` builds up to 150 blocks and says how far it is. The model calls it again until it is finished.
+
+1. What stands where the plan has air is dug out, from the top down.
+2. Then the blocks go in a layer at a time from the ground, the far side of each layer first, so the bot isn't walled in.
+   Doors, torches, beds and the like come after the rest of their layer, before the roof hides them.
+3. A block with nothing to build off yet waits for the layer that holds it.
+4. For a layer over its head it climbs to a spot that looks down on it, outside the walls where it can, on dirt or
+   cobblestone from its bag. A block that won't go in from there is tried once more from higher up.
+5. What the bot climbed on is taken down again: under a roof before the roof goes on, and the rest at the end. Then what
+   failed on the way is tried once more.
+
+Nothing is kept of what was built. Each call looks at what stands there and does the rest, so it mends a hole as it would go
+on with a wall. Before it says a building is finished, it walks to two of its corners and looks again at what it has only in
+memory, so it finds what a creeper blew out of an outside wall while it was away.
+
+Short of a material it places what it has, and says how many more it needs. After six blocks in a row that won't go in it
+stops and says why.
+
+A wall three blocks high is out of reach from the ground, so the bot needs something to climb on, as a player does: a stack of
+dirt or cobblestone. With none in its bag, the answer says so.
+
+## What the Model Can Ask
+
+| Command | What it does |
+|---|---|
+| `!planBuilding(name, x, y, z, parts)` | Writes a plan down, or writes it anew, and says what it takes |
+| `!buildPlan(name)` | Builds on, up to 150 blocks, with what is in the bag |
+| `!buildPlans()` | The plans of this world, how far each is, and what it still takes |
+
+In Brain mode the Brain can ask `!buildPlans` itself before it hands out a job ([brain.md](brain.md)).
+
+## Is It Fair?
+
+Yes. Every block goes in by the same skill as any other: the bot walks there, holds the block, looks at the side it clicks
+and has to see it. Only what it has seen counts as standing. It takes nothing from the server that a player isn't shown, and
+[good neighbor](good-neighbor.md) keeps it from digging out what other people built. In cheat mode it sets the blocks with
+`/fill`, as the building tools do.
+
+## Known Limits
+
+- A plan has at most 4,000 blocks and is at most 48 long, wide and high.
+- States that placing can't give are refused: a door's hinge, a double slab.
+- A call that is stopped partway leaves what it climbed on standing. The next call for the plan takes it down, unless the bot
+  has left the game in between.
+- A hole in a wall inside a closed building is seen only once the bot goes in.
+- It doesn't fetch materials. It says what is missing, and getting it is the model's job.
+
+## For Developers
+
+All of it lives in `src/agent/build_plans/`:
+
+| File | What it holds |
+|---|---|
+| `plan.js` | Reads the parts into blocks, and finds the ones that would float. Pure |
+| `order.js` | The order: layers, the far side first, the top first to clear. Pure |
+| `build.js` | What stands, what is missing, and the building itself |
+| `climb.js` | Where to stand for a layer over the bot's head, and what it climbed on |
+| `look_over.js` | The look round before a building is called finished |
+| `plan_book.js` | The plans on disk: `bots/<name>/build_plans/<world>/plans.json`, the 30 newest |
+| `commands.js` | The three commands and what they answer |
+| `install.js` | Sets the module up |
+
+**Tests.** `tests/build_plans/*.test.js` need no server. `tests/live/building_scenarios.js` builds on a real server of either
+edition with fair play on: a hut from floor to roof, a wall short of planks that is finished and then mended, and a room cut
+into a bank.

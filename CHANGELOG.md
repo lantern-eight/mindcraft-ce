@@ -21,6 +21,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **Tokens are counted on `claude-code`.** The Claude Code CLI reports what each request read, wrote and took from its
   cache, and the bot threw that away: the page showed no tokens, and a `tokens_per_hour` limit stopped the bot because it
   couldn't be measured. Both work now. The requests still show no price, since your Claude plan pays for them.
+- **The bot builds from a plan.** The model writes a house, a wall or a bridge down once, as a few boxes of blocks, and is told
+  what it takes and what is missing. The bot then builds it a layer at a time, and goes on from what stands there after a
+  fight, a restart or a trip for more planks. `build_plans: false` turns this off
+  ([docs/building-plans.md](docs/building-plans.md)).
 - **By hand, the bot turns every block the way it is asked to.** It could turn stairs and nothing else, so doors, chests, slabs
   and logs came out as they happened to. Now it stands, looks and clicks where a player would to have a door face
   north, a slab sit at the top or a log lie along the wall, checks how the block came out, and says so when a block can't be

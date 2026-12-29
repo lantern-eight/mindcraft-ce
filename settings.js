@@ -232,6 +232,10 @@ const settings = {
     // and sows the empty farmland, and !markField, which says whose a field is. Works with fair play on or
     // off; false leaves the commands out. See docs/farming.md.
     "farming": true,
+    // Building from a plan: adds !planBuilding, which writes a building down as a few boxes of blocks and says what it takes,
+    // !buildPlan, which builds it a stretch at a time and goes on from what stands there, and !buildPlans. Works with fair
+    // play on or off; false leaves the commands out. See docs/building-plans.md.
+    "build_plans": true,
     // Stuck recovery: a walk that isn't getting anywhere tries the next thing instead of the same thing. It
     // looks round, backs out and goes round, digs its way out through plain rock by hand when it is shut in
     // with no pickaxe, and then says where it is stuck and what would help. Works with fair play on or off;

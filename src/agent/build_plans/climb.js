@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: CC0-1.0
+// Getting up to where a wall's next layer can be placed, and taking down what the bot climbed on.
+//
+//   GoalPerch                  a place to stand that looks down on a spot, in reach of it and out of its way
+//   holdInSight(bot, cell)     whether the bot sees a side to place against
+//   digOut(bot, spot)          digs one block out, and says no rather than throw
+//   climbedOn(bot, cells)      the blocks the bot's walks put down round a plan, until they are gone
+//
+// From the ground a player sees the top of a wall one block high, and no more. For the third layer they stand on
+// something. The bot's walks can put dirt and cobblestone down to climb on, and a perch as the goal makes them do it.
+import Vec3 from 'vec3';
+import pf from 'mineflayer-pathfinder';
+import * as skills from '../library/skills.js';
+import { assertActionOwner } from '../action_context.js';
+import { knownBlockAt } from '../library/look_first.js';
+import { worldQueries } from '../library/world_queries.js';
+
+const TOO_CLOSE = 1.2;     // from the spot's corner: nearer, and placing begins with a step back, off the perch
+const WITHIN = 3.2;        // from the spot's middle to the feet
+const ROUND = 6;           // blocks round a plan where what was climbed on belongs to its building
+const STANDS = [[0.5, 0.5], [0.2, 0.2], [0.2, 0.8], [0.8, 0.2], [0.8, 0.8]]; // where in a cell a walk may end
+
+const at = ({ x, y, z }) => new Vec3(x, y, z);
+const keyOf = ({ x, y, z }) => `${x},${y},${z}`;
+
+/** Whether the bot sees, as it looks now, a side of a neighbor that this spot's block can go against. */
+export function holdInSight(bot, cell, sides, isBody) {
+    return sides.some(d => {
+        const block = knownBlockAt(bot, at(cell).plus(d));
+        return isBody(block) && worldQueries(bot).seesFace(bot, block.position, new Vec3(-d.x, -d.y, -d.z));
+    });
+}
+
+/** A place to stand in reach of a spot, high enough to look down on what it is placed on. */
+export class GoalPerch extends pf.goals.GoalNear {
+    /**
+     * @param {{x:number,y:number,z:number}} cell
+     * @param {number} above - how far the feet are above the spot's floor at least; -1 has the eyes just over it
+     * @param {(x: number, y: number, z: number) => boolean} [keepOff] - spots where standing would be in the way
+     */
+    constructor(cell, above, keepOff = () => false) {
+        super(cell.x, cell.y + above, cell.z, 2);
+        Object.assign(this, { cell, above, keepOff });
+    }
+
+    isEnd({ x, y, z }) {
+        const { cell } = this, up = y - cell.y;
+        if (up < this.above || up > 2 || this.keepOff(x, y, z)) return false;
+        return STANDS.every(([dx, dz]) => {
+            const fromCorner = Math.hypot(x + dx - cell.x, z + dz - cell.z);
+            return fromCorner >= TOO_CLOSE && Math.hypot(x + dx - cell.x - 0.5, up, z + dz - cell.z - 0.5) <= WITHIN;
+        });
+    }
+}
+
+/** Climbs to a perch. Returns whether it got there; a stop still stops the skill. */
+export async function climbTo(bot, goal) {
+    const said = bot.output ?? '';
+    try {
+        return await skills.goToGoal(bot, goal) !== false;
+    } catch (error) {
+        assertActionOwner(bot);
+        if (bot.interrupt_code) throw error;
+        return false; // nothing to climb on, or no room: the placing says what it lacks
+    } finally {
+        bot.output = said;
+    }
+}
+
+/**
+ * Digs one block out. A dig that isn't allowed from where the bot stands is an answer like any other here: it is told
+ * why, and the building goes on. A stop still stops the skill.
+ */
+export async function digOut(bot, { x, y, z }) {
+    try {
+        return await skills.breakBlockAt(bot, x, y, z);
+    } catch (error) {
+        assertActionOwner(bot);
+        if (bot.interrupt_code) throw error;
+        bot.output = `${bot.output ?? ''}${error.message}\n`;
+        return false;
+    }
+}
+
+const stepsOf = new WeakMap(); // bot -> the steps it put down, by spot
+
+/**
+ * What the bot climbs on while it builds: the blocks its walks put down that aren't the plan's. A person takes such a
+ * pillar down again, and in a room it would stand in the way of what is still to come. They are kept until they are
+ * gone, so a call that was stopped leaves them to the next.
+ * @param {object} bot
+ * @param {object[]} cells - the plan's
+ * @param {{seenAt: function, isDone: function}} plan - what stands at a spot, and whether that is what the plan wants
+ */
+export function climbedOn(bot, cells, { seenAt, isDone }) {
+    if (!stepsOf.has(bot)) stepsOf.set(bot, new Map());
+    const put = stepsOf.get(bot), planned = new Map(cells.map(cell => [keyOf(cell), cell]));
+    const [x, y, z] = ['x', 'y', 'z'].map(axis => cells.reduce(([low, high], cell) => [Math.min(low, cell[axis]), Math.max(high, cell[axis])], [Infinity, -Infinity]));
+    const near = spot => [[spot.x, x], [spot.y, y], [spot.z, z]].every(([value, [low, high]]) => value >= low - ROUND && value <= high + ROUND);
+    const onPlaced = (_, block) => {
+        if (block?.position) put.set(keyOf(block.position), { x: block.position.x, y: block.position.y, z: block.position.z, name: block.name });
+    };
+    bot.on?.('blockPlaced', onPlaced);
+    return {
+        /** Those still standing, the highest first. A block set where the plan wants that very block is the plan's. */
+        left() {
+            for (const [key, spot] of put) {
+                const cell = planned.get(key), block = seenAt(bot, spot);
+                if ((cell && isDone(bot, cell)) || (block && !skills.placementMatches(block.name, spot.name))) put.delete(key); // dirt grows grass
+            }
+            return [...put.values()].filter(near).sort((a, b) => b.y - a.y);
+        },
+        /** Takes one down. Returns whether it is gone. */
+        async takeDown(spot) {
+            const { x, y, z } = spot;
+            let gone = await digOut(bot, spot);
+            assertActionOwner(bot);
+            // Behind a door that shut again it isn't in sight from outside: the bot goes right up to it, into the doorway.
+            if (!gone && !bot.interrupt_code && seenAt(bot, spot)?.name !== 'air' && await climbTo(bot, new pf.goals.GoalGetToBlock(x, y, z)))
+                gone = await digOut(bot, spot);
+            if (gone) put.delete(keyOf(spot));
+            return gone;
+        },
+        stop: () => bot.removeListener?.('blockPlaced', onPlaced),
+    };
+}

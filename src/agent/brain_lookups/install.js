@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // The Brain's look-ups: questions the agent can answer from what it knows (places, remembered blocks, chests,
-// recipes), offered to the Brain as tools of its own, so that a job it hands out names the right place and the right
+// building plans, recipes), offered to the Brain as tools of its own, so that a job it hands out names the right place and the right
 // amounts. They are the agent's commands, with their checks and their answers, whatever module added them.
 import { defineModule, runAlone } from '../framework/index.js';
 import { BRAIN_TOOLS } from '../agents/points.js';
@@ -8,7 +8,7 @@ import { executeTool, getToolDefinitions } from '../commands/tool_registry.js';
 import { toolResultText } from '../tool_result.js';
 
 // Each answers at once and changes nothing. One the agent hasn't got is left out.
-const QUESTIONS = ['places', 'recall', 'chests', 'furnaces', 'getCraftingPlan', 'getItemUses', 'searchWiki'];
+const QUESTIONS = ['places', 'recall', 'chests', 'furnaces', 'buildPlans', 'getCraftingPlan', 'getItemUses', 'searchWiki'];
 // A turn of the Brain goes on after each answer. After this many it has to decide.
 export const LOOKUPS_PER_TURN = 6;
 

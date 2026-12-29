@@ -21,6 +21,7 @@ import smelting from './smelting/index.js';
 import goodNeighbor from './neighbor/index.js';
 import explore from './explore/index.js';
 import farming from './farming/index.js';
+import buildPlans from './build_plans/index.js';
 import stuckRecovery from './recovery/index.js';
 import toolCare from './toolcare/index.js';
 import trips from './trips/index.js';
@@ -77,6 +78,7 @@ export const MODULES = Object.freeze([
     goodNeighbor,
     explore,
     farming,
+    buildPlans,
     stuckRecovery,
     toolCare,
     trips,

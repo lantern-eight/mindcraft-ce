@@ -198,6 +198,13 @@
       "order": 84
     },
     {
+      "source": "building-plans.md",
+      "target": "building-plans.md",
+      "title": "Building From a Plan",
+      "description": "A whole building written down once, then built and mended.",
+      "order": 84.5
+    },
+    {
       "source": "explore.md",
       "target": "explore.md",
       "title": "Exploring",

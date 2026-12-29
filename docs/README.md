@@ -22,7 +22,7 @@ These docs are published at [docs.mindcraft-ce.com/mindcraft-ce/](https://docs.m
 - [World memory](world-memory.md): remember seen blocks, chests, places and changes.
 - [Route planning](route-planning.md), [corridors](corridors.md), [trips](trips.md), [exploring](explore.md), [finding players](finding-players.md), [stuck recovery](stuck-recovery.md) and [tool care](tool-care.md): how the bot finds its way.
 - [Threat reflexes](threat-reflexes.md), [nights and deaths](nights-and-deaths.md) and [good-neighbor rules](good-neighbor.md): staying alive, getting through a night and past a death, and leaving other players' things alone.
-- [Chest sorting](chest-sorting.md), [storing valuables](storing-valuables.md), [smelting](smelting.md) and [farming](farming.md): chores done the way a careful player does them.
+- [Chest sorting](chest-sorting.md), [storing valuables](storing-valuables.md), [smelting](smelting.md), [farming](farming.md) and [building from a plan](building-plans.md): chores done the way a careful player does them.
 - [Tool results](tool-results.md): what the model is told after each action, and what it can look up.
 - [The failure log](failure-log.md): what your bots fail at most.
 - [Run reports](run-reports.md): how a run went, where its time went, what killed the bot, and an alarm when it is in trouble.
