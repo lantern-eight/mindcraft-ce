@@ -88,7 +88,8 @@ The file's name is the schematic's name. One comes with the bot to try it with: 
    says that the room is open, and land that hides a spot still to be built. A hillside therefore needs no levelling first.
 2. Then the blocks go in a layer at a time from the ground, from the far side of each layer along to the near one. What the bot
    knows it can build off goes first, so a floor grows out from the side that rests on the ground.
-   Doors, torches, beds and the like come after the rest of their layer, before the roof hides them.
+   Doors, torches and the like come after the rest of their layer, before the roof hides them. A bed comes before it:
+   it is placed from its foot's end, where a wall may go.
 3. A block with nothing to build off yet waits for the layer that holds it.
 4. For each block it works out first where a player could stand to place it: in reach, out of the way, and with a clear view of a
    side to build against. It goes to the nearest such place. When that is over its head it climbs on dirt or cobblestone from its
@@ -104,7 +105,8 @@ Short of a material it places what it has, and says how many more it needs. Afte
 stops and says why.
 
 A wall three blocks high is out of reach from the ground, so the bot needs something to climb on, as a player does: a stack of
-dirt or cobblestone. With none in its bag, the answer says so.
+dirt or cobblestone. With none in its bag, the answer says so. It climbs only on what it gets back: without a pickaxe that is
+dirt, since cobblestone dug by hand is gone.
 
 ## What the Model Can Ask
 

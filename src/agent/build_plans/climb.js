@@ -5,6 +5,7 @@
 //   attempt(bot, act)          does one block, and says no rather than throw
 //   digOut(bot, spot)          digs one block out so
 //   noteStep(bot, block)       tells of a block the bot put down (the module listens for them)
+//   walkAsBuilder(bot)         how the bot walks while it builds: what it climbs on, how long it looks for a way
 //   buildingNothing(bot, act)  does something with walks that put no blocks down
 //   climbedOn(bot, cells)      the blocks the bot's walks put down round a plan, until they are gone
 //
@@ -14,14 +15,15 @@
 import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import * as skills from '../library/skills.js';
-import { assertActionOwner, keepMovements } from '../action_context.js';
+import { assertActionOwner, keepMovements, onActionCleanup } from '../action_context.js';
 import { knownBlockAt } from '../library/look_first.js';
-import { setTripWay, shapeForTrip, tripIsCareful, tripWayOf } from '../library/trip_way.js';
+import { climbOnlyOn, setTripWay, shapeForTrip, tripIsCareful, tripWayOf } from '../library/trip_way.js';
 import { worldQueries } from '../library/world_queries.js';
+import { GoalStand, fits, standsFor } from './stand.js';
 
-const CLOSE_BY = 4;        // blocks: from here a step is dug out without a walk
 const ROUND = 6;           // blocks round a plan where what was climbed on belongs to its building
 
+const SIDES = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]].map(([x, y, z]) => ({ x, y, z }));
 const at = ({ x, y, z }) => new Vec3(x, y, z);
 const keyOf = ({ x, y, z }) => `${x},${y},${z}`;
 
@@ -53,6 +55,25 @@ export async function climbTo(bot, goal) {
     }
 }
 
+const THINK_MS = 6000;
+/**
+ * How the bot walks while it builds. It climbs only on what it can take back into its bag: cobblestone dug by hand is gone,
+ * and it may be what the building is of. And a long walk may look for its way for half a minute while it goes on, but round
+ * a building a way is found at once or there is none, and there is another place to stand. Returns what ends it.
+ */
+export function walkAsBuilder(bot) {
+    const { pathfinder, registry } = bot, before = pathfinder?.thinkTimeout, isLong = before > THINK_MS;
+    const getsBack = id => {
+        const tools = registry.blocksByName[registry.items[id]?.name]?.harvestTools;
+        return !tools || bot.inventory.items().some(({ type }) => tools[type]);
+    };
+    climbOnlyOn(bot, getsBack);
+    if (isLong) pathfinder.thinkTimeout = THINK_MS;
+    const end = () => { unregister(); climbOnlyOn(bot, null); if (isLong) pathfinder.thinkTimeout = before; };
+    const unregister = onActionCleanup(bot, end);
+    return end;
+}
+
 /**
  * Does something whose walks may dig and put nothing down. Taking down what it climbed on, the bot would otherwise climb on
  * something new to get at it, and that is one more to take down.
@@ -79,8 +100,13 @@ export async function attempt(bot, act) {
         return false;
     }
 }
+const AT_HAND = 6; // blocks: from there the bot turns its head to a block before it walks anywhere to see it
 /** Digs one block out. */
-export const digOut = (bot, { x, y, z }) => attempt(bot, () => skills.breakBlockAt(bot, x, y, z));
+export const digOut = (bot, spot) => attempt(bot, async () => {
+    if (bot.entity.position.distanceTo(at(spot)) < AT_HAND) await bot.lookAt(at(spot).offset(0.5, 0.5, 0.5));
+    assertActionOwner(bot);
+    return await skills.breakBlockAt(bot, spot.x, spot.y, spot.z);
+});
 
 const stepsOf = new WeakMap(); // bot -> { put: the steps it put down, by spot; building: whether it builds now }
 const stepsFor = bot => { if (!stepsOf.has(bot)) stepsOf.set(bot, { put: new Map(), building: false }); return stepsOf.get(bot); };
@@ -101,10 +127,11 @@ export function noteStep(bot, block) {
  * gone, so a call that was stopped leaves them to the next.
  * @param {object} bot
  * @param {object[]} cells - the plan's
- * @param {{seenAt: function, isDone: function}} plan - what stands at a spot, and whether that is what the plan wants
+ * @param {{seenAt: function, isDone: function, isBody: function}} plan - what stands at a spot, whether that is what the
+ *   plan wants, and whether it is a block that hides what is behind it
  */
-export function climbedOn(bot, cells, { seenAt, isDone }) {
-    const steps = stepsFor(bot), { put } = steps, planned = new Map(cells.map(cell => [keyOf(cell), cell]));
+export function climbedOn(bot, cells, { seenAt, isDone, isBody }) {
+    const steps = stepsFor(bot), { put } = steps, planned = new Map(cells.filter(({ name }) => name !== 'air').map(cell => [keyOf(cell), cell]));
     const [x, y, z] = ['x', 'y', 'z'].map(axis => cells.reduce(([low, high], cell) => [Math.min(low, cell[axis]), Math.max(high, cell[axis])], [Infinity, -Infinity]));
     const near = spot => [[spot.x, x], [spot.y, y], [spot.z, z]].every(([value, [low, high]]) => value >= low - ROUND && value <= high + ROUND);
     steps.building = true;
@@ -117,16 +144,19 @@ export function climbedOn(bot, cells, { seenAt, isDone }) {
             }
             return [...put.values()].filter(near).sort((a, b) => b.y - a.y);
         },
-        /** Takes one down, with walks that put nothing down. Returns whether it is gone. */
-        takeDown: spot => buildingNothing(bot, async () => {
-            const { x, y, z } = spot, near = new pf.goals.GoalNear(x, y, z, 3);
-            // Where no way leads to it, that is known at once; the digging would go on trying to walk there.
-            if (bot.entity.position.distanceTo(at(spot)) > CLOSE_BY && !await climbTo(bot, near)) return false;
-            let gone = await digOut(bot, spot);
+        /**
+         * Takes one down. Its walks put nothing down, unless `climbing` says that they may. Returns whether it is gone.
+         */
+        takeDown: (spot, { climbing = false } = {}) => (climbing ? act => act() : act => buildingNothing(bot, act))(async () => {
+            const { x, y, z } = spot, isBlocked = (...where) => isBody(seenAt(bot, { x: where[0], y: where[1], z: where[2] }));
+            // Where the bot sees a side of it in reach, from under it too. Where no way leads to such a place, that is known at once.
+            const sides = SIDES.filter(face => !isBlocked(x + face.x, y + face.y, z + face.z)).map(face => ({ face, point: { x: x + 0.5 + face.x / 2, y: y + 0.5 + face.y / 2, z: z + 0.5 + face.z / 2 } }));
+            if (!fits(spot, sides, bot.entity.position, { isBlocked })) {
+                const stands = standsFor(spot, sides, { isBlocked });
+                if (!stands.size || !await climbTo(bot, new GoalStand(spot, stands))) return false;
+            }
+            const gone = await digOut(bot, spot);
             assertActionOwner(bot);
-            // Behind a door that shut again it isn't in sight from outside: the bot goes right up to it, into the doorway.
-            if (!gone && !bot.interrupt_code && seenAt(bot, spot)?.name !== 'air' && await climbTo(bot, new pf.goals.GoalGetToBlock(x, y, z)))
-                gone = await digOut(bot, spot);
             if (gone) put.delete(keyOf(spot));
             return gone;
         }),

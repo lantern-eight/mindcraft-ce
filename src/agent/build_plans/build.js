@@ -24,7 +24,7 @@ import { otherHalf } from '../commands/tools/stateful_place_block.js';
 import { isNaturalTerrain, isTrunk } from '../library/natural_blocks.js';
 import { reportSkillProgress } from '../skill_progress.js';
 import { beside, keyOf, undersideOf } from './plan.js';
-import { attempt, buildingNothing, climbTo, climbedOn, digOut, holdInSight } from './climb.js';
+import { attempt, buildingNothing, climbTo, climbedOn, digOut, holdInSight, walkAsBuilder } from './climb.js';
 import { lookOver } from './look_over.js';
 import { alongFromFar, layers, topFirst } from './order.js';
 import { fits, GoalDown, GoalStand, standsFor } from './stand.js';
@@ -38,7 +38,6 @@ const FAILS_IN_A_ROW = 6;     // of blocks that failed for good: then something 
 const FIRST_FAILS = 3;        // this many that may still go in the second time weigh as much as one of those
 const HEADROOM = 1;           // blocks over the feet that stay open where the bot stands to build: its own head
 const PASSES = 3;             // over the whole plan in one stretch, for what is found on the way
-const TAKE_DOWNS = 4;         // rounds of taking down what was climbed on
 const BLOWN_THROUGH = new Set(['water', 'lava', 'grass', 'short_grass', 'tall_grass', 'snow', 'dead_bush', 'fern', 'vine']);
 const LIQUIDS = new Set(['water', 'lava', 'bubble_column']);
 const SIDES = beside({ x: 0, y: 0, z: 0 }).map(({ x, y, z }) => new Vec3(x, y, z));
@@ -291,7 +290,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         return ok;
     };
 
-    const began = Date.now(), climbed = climbedOn(bot, cells, { seenAt, isDone });
+    const began = Date.now(), climbed = climbedOn(bot, cells, { seenAt, isDone, isBody });
     /**
      * Takes down what the bot climbed on, all of it or what stands under some of the plan's blocks to come. It gets down
      * first, while there is still a way down.
@@ -299,8 +298,9 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
     const takeDown = async (under = null) => {
         const roofed = under && new Set(under.map(({ x, z }) => `${x},${z}`)), said = bot.output ?? '';
         const inTheWay = () => climbed.left().filter(({ x, z }) => !roofed || roofed.has(`${x},${z}`));
-        // More than once: one may only be in sight once another is gone.
-        for (let round = 0, gone = 1; round < TAKE_DOWNS && gone && !stopped; round++) {
+        // Over and over while that takes some away: one may only be in sight once another is gone. Walks that put nothing down
+        // do it, but for one round of them once those get no further: a last step under the eaves may take another to reach.
+        for (const climbing of [false, true, false]) for (let gone = 1; gone && !stopped;) {
             const down = new GoalDown(cells, climbed.left()), high = !down.isEnd(bot.entity.position.floored());
             if (!inTheWay().length && (under || !high)) break;
             // Digging down through what it stands on, where that will do, and else over steps of its own, which go next.
@@ -309,9 +309,10 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
             for (let some = inTheWay(); some.length && !stopped;) {
                 some = topFirst(some, bot.entity.position);
                 if (bot.interrupt_code) { stopped = 'interrupted'; break; }
-                if (await climbed.takeDown(some.shift())) gone++;
+                if (await climbed.takeDown(some.shift(), { climbing })) gone++;
                 assertActionOwner(bot);
             }
+            if (climbing) break;
         }
         bot.output = said;
     };
@@ -392,6 +393,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         return cell && isDone(bot, cell) === false ? { ok: true } : null;
     });
 
+    const walkAsBefore = walkAsBuilder(bot);
     try {
         for (let pass = 0; pass < PASSES && !stopped; pass++) {
             await build();
@@ -403,6 +405,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         await takeDown();
     } finally {
         climbed.stop();
+        walkAsBefore();
         giveWay?.();
     }
     return { ...count, failed: [...failed.values()], climbed: climbed.left(), stopped };

@@ -3,8 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
-import { climbedOn, noteStep } from '../../src/agent/build_plans/climb.js';
+import { climbedOn, noteStep, walkAsBuilder } from '../../src/agent/build_plans/climb.js';
 import { lookOver } from '../../src/agent/build_plans/look_over.js';
+import { shapeForTrip } from '../../src/agent/library/trip_way.js';
 
 const cell = { x: 0, y: 66, z: 0 };
 
@@ -45,4 +46,37 @@ test('before a plan is finished, what is only remembered is looked at again', as
     looks.length = 0;
     await lookOver(bot, cells.slice(0, 1), needsLook);
     assert.equal(looks.length, 0, 'what was seen while it built needs no second look');
+});
+
+test('a step inside the building is one still, though nothing has to go from there for the plan', () => {
+    const bot = {}, spot = { x: 0, y: 65, z: 0 };
+    const climbed = climbedOn(bot, [{ ...cell, name: 'oak_planks' }, { ...spot, name: 'air', inside: true }], { seenAt: () => ({ name: 'cobblestone' }), isDone: () => true });
+    noteStep(bot, { position: new Vec3(0, 65, 0), name: 'cobblestone' });
+    assert.equal(climbed.left().length, 1);
+    climbed.stop();
+});
+
+test('while it builds the bot climbs only on what it gets back', () => {
+    const bag = [{ type: 1 }], movements = () => ({ scafoldingBlocks: [1, 2], allow1by1towers: true });
+    const bot = { pathfinder: { thinkTimeout: 30000 }, inventory: { items: () => bag }, registry: { items: { 1: { name: 'dirt' }, 2: { name: 'cobblestone' } }, blocksByName: { dirt: {}, cobblestone: { harvestTools: { 9: true } } } } };
+    const shaped = () => { const moves = movements(); shapeForTrip(bot, moves); return moves.scafoldingBlocks; };
+    const end = walkAsBuilder(bot);
+    assert.deepEqual(shaped(), [1], 'no pickaxe: cobblestone would be lost');
+    assert.equal(bot.pathfinder.thinkTimeout, 6000);
+    bag.push({ type: 9 });
+    assert.deepEqual(shaped(), [1, 2]);
+    end();
+    bag.pop();
+    assert.deepEqual(shaped(), [1, 2]);
+    assert.equal(bot.pathfinder.thinkTimeout, 30000);
+});
+
+test('a step with something on every side of it is left where it is, without a walk', async () => {
+    const spot = { x: 0, y: 64, z: 0 }, bot = { interrupt_code: false, entity: { position: new Vec3(0.5, 64, 3.5) }, pathfinder: {}, lookAt: () => assert.fail('it looks for no side') };
+    const isShut = ({ x, y, z }) => Math.abs(x) + Math.abs(y - 64) + Math.abs(z) <= 1;
+    const climbed = climbedOn(bot, [cell], { seenAt: (_, each) => ({ name: isShut(each) ? 'dirt' : 'air' }), isDone: () => false, isBody: ({ name }) => name !== 'air' });
+    noteStep(bot, { position: new Vec3(0, 64, 0), name: 'dirt' });
+    assert.equal(await climbed.takeDown(spot), false);
+    assert.equal(climbed.left().length, 1);
+    climbed.stop();
 });

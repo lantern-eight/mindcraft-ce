@@ -46,6 +46,16 @@ export const mayDig = bot => WAYS[tripWayOf(bot)].dig;
 /** Whether the trip in flight may place blocks to get on: bridges, towers, steps. */
 export const mayBuild = bot => WAYS[tripWayOf(bot)].build;
 
+const steps = new WeakMap(); // bot -> which items its walks may put down to climb on
+/** Has the bot's walks climb only on the items `mayUse` says yes to, by id. Null puts back that any will do. */
+export function climbOnlyOn(bot, mayUse) {
+    if (mayUse) steps.set(bot, mayUse);
+    else steps.delete(bot);
+}
+
+/** Whether the bot's walks may climb on an item now, by id. */
+export const mayClimbOn = (bot, id) => steps.get(bot)?.(id) ?? true;
+
 /**
  * Shapes the pathfinder movements a walk is about to plan with to the way of the trip in flight. A trip that
  * may do anything is left as it is.
@@ -60,6 +70,7 @@ export function shapeForTrip(bot, ...movements) {
             moves.scafoldingBlocks = [];
             moves.allow1by1towers = false;
         }
+        if (steps.has(bot)) moves.scafoldingBlocks = moves.scafoldingBlocks.filter(id => mayClimbOn(bot, id));
         if (careful.has(bot)) {
             moves.allowParkour = false;
             moves.allowSprinting = false;
