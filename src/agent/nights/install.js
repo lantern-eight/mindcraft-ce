@@ -41,6 +41,7 @@ import { nightCommands } from './commands.js';
 import { createDusk, duskNews } from './dusk.js';
 import { lookInto } from './hands.js';
 import { createOutside } from './outside.js';
+import { watchLying } from './lying.js';
 import { bedOrder } from './own_bed.js';
 import { SAFE_PLACE, SHUT_IN } from './points.js';
 import { cellOf, createShelter } from './shelter.js';
@@ -142,14 +143,22 @@ function setup(ctx) {
     async function sleep() {
         if (!/overworld/.test(bot.game?.dimension ?? 'overworld')) { say('A bed blows up when you sleep here. Put it down in the overworld only.'); return false; }
         if (!await bedtime()) return false;
-        if (bedNear(bot, BED_NEAR) || !carriedBed(bot)) {
-            sleptIn = null;
-            if (!await skills.goToBed(bot)) return false;
-            await takeAlong(bot, sleptIn, { ...bedOptions, protector: ctx.ask(PROTECTOR) });
-            return true;
+        const night = watchLying(bot, { exposed: liesExposed });
+        const near = bedNear(bot, BED_NEAR) || !carriedBed(bot);
+        let slept;
+        sleptIn = null;
+        try { slept = near ? await skills.goToBed(bot) : await sleepInCarried(bot, cellOf(bot), bedOptions); } finally { night.over(); }
+        if (!slept) return false;
+        if (night.gotUp) {
+            say('The night was not skipped: that takes everybody in the world lying in a bed, and somebody is not. You lay out in the open, so you got up again to shut yourself in until morning.');
+            if (!await takeShelter()) return false;
         }
-        return await sleepInCarried(bot, cellOf(bot), bedOptions);
+        if (near) await takeAlong(bot, sleptIn, { ...bedOptions, protector: ctx.ask(PROTECTOR) });
+        return true;
     }
+
+    /** Whether mobs can come at the bot where it lies. Beside a player who told it to sleep, it lies there as it was told. */
+    const liesExposed = () => isNight(bot) && plays() && !closedRoom(bot) && inTheOpen(bot) && !(askerOf(agent).behind().asked === true && playerNear());
 
     let opened = false; // the bot had to open its shelter again before morning
 

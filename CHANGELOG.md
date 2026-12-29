@@ -21,6 +21,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   through anyone's blocks, a player's too, as few as it takes. On by default. `false` keeps it to its own and other bots'
   ([docs/good-neighbor.md](docs/good-neighbor.md#settings)).
 
+### Fixed
+
+- **A bot no longer lies in a bed in the open all night while others are up.** The night is skipped only when everybody sleeps, so
+  it lay there until a mob came. After 45 seconds it now gets up and shuts itself in, unless its bed is in a closed room
+  ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#beds)).
+
 ## [3.14.1] - 2026-12-29
 
 A bot that leaves others' blocks alone could be shut in by them for good. Now it gets itself out. Built on Mindcraft-CE's

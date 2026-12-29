@@ -19,6 +19,7 @@
 //   stay: at night in a pocket with one side open, the bot closes that side before it stays.
 //   a carried bed: put down, slept in, and back in the bag. One the bot had set up to stay comes along as well, and one
 //     that somebody else set up doesn't.
+//   a bed in the open on a night that is not skipped, as with somebody else up: it gets up again and shuts itself in.
 //   two beds: of its own and a nearer one of somebody else's the bot takes its own, and of two strangers' beds the one
 //     with no villager living by it.
 //   shelter by day: from a zombie, for a minute, and not with nothing about.
@@ -487,6 +488,28 @@ try {
             }
         });
     }
+    await step('a bed in the open on a night that is not skipped: it gets up again and shuts itself in', async () => {
+        const x = nextField();
+        await nightOn({ x, time: 14000 });
+        await stage.bed(x + 2, G, 0);
+        await bot.lookAt(new Vec3(x + 2.8, G, 0.8), true);
+        await waitFor(() => recorderOf(agent)?.view.get(x + 2, G, 1), 20000, () => 'it looked at the bed for 20 s and did not come to know it');
+        const never = percent => cmd(`gamerule ${JAVA ? 'players_sleeping_percentage' : 'playerssleepingpercentage'} ${percent}`);
+        await never(101); // as with somebody else up
+        try {
+            const night = command('!goToBed');
+            await until(() => bot.isSleeping, 20000, () => 'it did not lie down');
+            await until(() => !bot.isSleeping, 60000, () => 'it lies there still');
+            await until(() => holds(), 45000, () => 'it is not shut in');
+            await cmd('time set 0');
+            const said = await Promise.race([night, delay(60000).then(() => { throw new Error(`it never came out: ${bot.output}`); })]);
+            assert.match(String(said), /The night was not skipped/);
+            return { said: String(said).trim().split('\n').slice(-4) };
+        } finally {
+            await never(100);
+            await cmd(`fill ${x} ${G} -3 ${x + 5} ${G} 3 air`); // or the bot comes back here from its next death
+        }
+    });
     for (const own of [true, false]) {
         await step(own ? 'two beds: its own, though the other is nearer' : 'two beds: not the nearer one, which a villager lives by', async () => {
             const x = nextField(), item = JAVA ? 'red_bed' : 'bed';
