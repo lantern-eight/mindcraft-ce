@@ -9,10 +9,6 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
-## [3.14.1] - 2026-12-29
-
-A bot that leaves others' blocks alone could be shut in by them for good. Now it gets itself out. Built on Mindcraft-CE's
-commit `3870f98f`, as 3.14.0 is.
 ### Added
 
 - **A bot sees to a bed before anything big.** One without a bed is told so whenever it chooses what comes next, with how much
@@ -24,6 +20,11 @@ commit `3870f98f`, as 3.14.0 is.
 - **`break_out`, a good-neighbor rule of its own:** a bot shut in on every side with no other way out may break its way
   through anyone's blocks, a player's too, as few as it takes. On by default. `false` keeps it to its own and other bots'
   ([docs/good-neighbor.md](docs/good-neighbor.md#settings)).
+
+## [3.14.1] - 2026-12-29
+
+A bot that leaves others' blocks alone could be shut in by them for good. Now it gets itself out. Built on Mindcraft-CE's
+commit `3870f98f`, as 3.14.0 is.
 
 ### Fixed
 
