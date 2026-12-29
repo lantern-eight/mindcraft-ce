@@ -9,6 +9,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.14.1] - 2026-12-29
+
+A bot that leaves others' blocks alone could be shut in by them for good. Now it gets itself out. Built on Mindcraft-CE's
+commit `3870f98f`, as 3.14.0 is.
+
 ### Fixed
 
 - **A bot shut in by a teammate's blocks gets itself out.** One whose hole another bot had capped, or whose hut another had
@@ -5120,7 +5125,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.1...HEAD
+[3.14.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.0...v3.14.1
 [3.14.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.13.0...v3.14.0
 [3.13.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.12.0...v3.13.0
 [3.12.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.11.0...v3.12.0
