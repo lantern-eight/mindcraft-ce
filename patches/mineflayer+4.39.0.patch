@@ -1,5 +1,5 @@
 diff --git a/node_modules/mineflayer/lib/plugins/craft.js b/node_modules/mineflayer/lib/plugins/craft.js
-index fb2766a..8ab5291 100644
+index 6331617..f7d7913 100644
 --- a/node_modules/mineflayer/lib/plugins/craft.js
 +++ b/node_modules/mineflayer/lib/plugins/craft.js
 @@ -20,10 +20,11 @@ function inject (bot) {
@@ -15,8 +15,8 @@ index fb2766a..8ab5291 100644
          await bot.closeWindow(windowCraftingTable)
          windowCraftingTable = undefined
        }
-@@ -32,7 +33,7 @@ function inject (bot) {
-         bot.closeWindow(windowCraftingTable)
+@@ -33,7 +34,7 @@ function inject (bot) {
+         if (bot.currentWindow === windowCraftingTable) bot.closeWindow(windowCraftingTable)
          windowCraftingTable = undefined
        }
 -      throw new Error(err)
@@ -24,7 +24,7 @@ index fb2766a..8ab5291 100644
      }
    }
  
-@@ -40,7 +41,7 @@ function inject (bot) {
+@@ -41,7 +42,7 @@ function inject (bot) {
      if (craftingTable) {
        if (!windowCraftingTable) {
          bot.activateBlock(craftingTable)
@@ -68,10 +68,10 @@ index 325be12..ba4e494 100644
 +  }
  }
 diff --git a/node_modules/mineflayer/lib/plugins/inventory.js b/node_modules/mineflayer/lib/plugins/inventory.js
-index e57539a..7daa43d 100644
+index 4a635db..2fdadd3 100644
 --- a/node_modules/mineflayer/lib/plugins/inventory.js
 +++ b/node_modules/mineflayer/lib/plugins/inventory.js
-@@ -379,7 +379,8 @@ function inject (bot, { hideErrors }) {
+@@ -386,7 +386,8 @@ function inject (bot, { hideErrors }) {
      }
  
      window.withdraw = async (itemType, metadata, count, nbt) => {
@@ -81,7 +81,7 @@ index e57539a..7daa43d 100644
          throw new Error('Unable to withdraw, Bot inventory is full.')
        }
        const options = {
-@@ -411,16 +412,34 @@ function inject (bot, { hideErrors }) {
+@@ -418,16 +419,34 @@ function inject (bot, { hideErrors }) {
      }
    }
  
@@ -118,7 +118,7 @@ index e57539a..7daa43d 100644
      extendWindow(window)
      return window
    }
-@@ -503,6 +522,14 @@ function inject (bot, { hideErrors }) {
+@@ -510,6 +529,14 @@ function inject (bot, { hideErrors }) {
      // crafting area, including picking up the result (which consumes the
      // ingredients). Waiting for that resync on result clicks too keeps
      // follow-up clicks and close_window from racing ahead of the craft.

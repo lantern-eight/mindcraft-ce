@@ -32,6 +32,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   or a mob turns without moving, and the bot read one number for another: a player looking at a tree seemed to look at the
   sky. Asked to look where you look, it looked the wrong way until you took a step. It comes from this fork's library
   `minecraft-data`, `v3.120.0-int.6`, and is offered to PrismarineJS.
+- **On Java Edition, a block comes out as the bot's look has it.** A look up or down takes a few ticks to send, and the bot went on
+  after the first, so the server still had it looking ahead: a barrel or a piston placed looking down at the ground faced
+  sideways. It waits now until the server knows. It comes from this fork's library `mineflayer`, `v4.39.0-int.17`,
+  which also closes a crafting table only once: the second time made the bot forget a window it had opened since.
 - **Code the bot writes sees all that it prints.** `console.log('logs left:', count)` told the model "logs left:" and no
   more, and an object came out as `[object Object]`, so code that checked its own work learned nothing from it. Every value
   is there now, and an object with what is in it.
