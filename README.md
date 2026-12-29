@@ -113,7 +113,7 @@ Compared with Mindcraft-CE's `develop` branch, which it is built on:
 | "Not found" | Means there is none nearby | Means the bot hasn't seen any, and the model is told so |
 | Who the bot is | What its profile's prompts say. It answers every line of open chat, or with several bots only whispers | A companion or a helper, with a personality of its own. It tells whom a line is for, knows the people it plays with, keeps a diary and has ideas of its own; short orders take one model request. See [docs/companions.md](docs/companions.md) |
 | Several bots on one job | Each works from what it was told, and they talk it over | They share one list, on which each part has one bot or player. Amounts are counted for them, and the part of a bot that dies or leaves goes to another. See [docs/shared-projects.md](docs/shared-projects.md) |
-| Tests | About 1,900 offline tests | About 4,700 offline tests, plus live scenarios on a real server that make no model calls |
+| Tests | About 1,900 offline tests | About 5,400 offline tests, plus live scenarios on a real server that make no model calls |
 | Game editions | Java Edition only, its data and packets read where they are needed | One copy of fair play, world memory and chest sorting for Java and Bedrock: what differs by edition is asked of an edition seam. See [Built for Two Editions](#built-for-two-editions) |
 | Seeing what the bot sees | A page drawn with the blocks of Java 1.21.4 and before; on a newer version it stays empty | A page that draws the version played, on Java and Bedrock, with what it draws with taken from that version's own client. See [docs/browser-view.md](docs/browser-view.md) |
 | Fixes | | Fixes to inherited code, each listed in the [changelog](CHANGELOG.md) |
