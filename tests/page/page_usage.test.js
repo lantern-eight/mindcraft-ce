@@ -54,3 +54,9 @@ test('what was used is shown beside its limit, and requests with no price are to
     assert.match(html, /bar near"><i style="width:90%"/);
     assert.match(usageHTML({ day_cost_usd: 3 }, { usd_per_day: 0, tokens_per_hour: null }), /bar full"><i style="width:100%"/);
 });
+
+test('how much of what a role sent came from the provider\'s cache is shown where one was read', () => {
+    const { usageHTML } = panels(['usageHTML'], { LIMIT_FIELDS: [], amount: (value, unit) => `${unit}${value}` });
+    const html = usageHTML({ roles: { brain: { calls: 4, cost: 0, input: 2000, cached: 1740 }, task: { calls: 1, cost: 0, input: 900, cached: 0 } } }, {});
+    assert.equal(text(html), 'brain: 4 requests, 87% of its input from the cache · task: 1 request');
+});

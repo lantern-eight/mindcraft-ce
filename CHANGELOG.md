@@ -11,6 +11,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Added
 
+- **The MindServer page shows how much of the input came from the cache.** Beside each role's requests and cost it now says
+  "87% of its input from the cache", so you can see at a glance whether prompt caching works
+  ([docs/prompt-caching.md](docs/prompt-caching.md#checking-that-it-works)).
 - **Tokens are counted on `claude-code`.** The Claude Code CLI reports what each request read, wrote and took from its
   cache, and the bot threw that away: the page showed no tokens, and a `tokens_per_hour` limit stopped the bot because it
   couldn't be measured. Both work now. The requests still show no price, since your Claude plan pays for them.

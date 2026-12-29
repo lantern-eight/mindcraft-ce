@@ -126,8 +126,10 @@ function usageHTML(usage, limits) {
         return `<div class="usage-row"><span>${label}</span><span class="usage-amount">${amount(now, unit)}${limit === null ? '' : ` of ${unit}${limit.toLocaleString()}`}</span></div>`
             + (part === null ? '' : `<div class="bar ${part >= 100 ? 'full' : part >= 80 ? 'near' : ''}"><i style="width:${part}%"></i></div>`);
     });
+    // told only where a cache was read: many providers have none, or don't say
+    const cached = ({ cached, input }) => cached > 0 ? `, ${Math.round(100 * cached / input)}% of its input from the cache` : '';
     const roles = Object.entries(usage.roles || {}).sort((a, b) => (b[1].cost ?? 0) - (a[1].cost ?? 0) || b[1].calls - a[1].calls)
-        .map(([role, sums]) => `${esc(role)}: ${sums.calls} request${sums.calls === 1 ? '' : 's'}${sums.cost ? `, ${amount(sums.cost, '$')}` : ''}`);
+        .map(([role, sums]) => `${esc(role)}: ${sums.calls} request${sums.calls === 1 ? '' : 's'}${sums.cost ? `, ${amount(sums.cost, '$')}` : ''}${cached(sums)}`);
     const unpriced = usage.unpriced_calls ? `<p class="warn">${usage.unpriced_calls} request${usage.unpriced_calls === 1 ? '' : 's'} came with no price, so the cost is too low, and a limit in USD stops the bot. Set model_pricing, or limit tokens instead.</p>` : '';
     return rows.join('') + (roles.length ? `<div class="usage-roles">${roles.join(' · ')}</div>` : '') + unpriced;
 }

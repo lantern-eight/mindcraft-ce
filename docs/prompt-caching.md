@@ -101,10 +101,11 @@ Any other value caches as `"5m"`, with a warning.
 
 ## Checking That It Works
 
-Usage is counted per role (conversation, task, brain, and so on) and the MindServer's page shows each
-role's requests and cost. The cache's part is in the bot's [training trace](training-traces.md): in each call's `usage`,
-`cachedTokens` is the input read from the cache and `cacheWriteTokens` what was written to it. In a task of several
-steps, `cachedTokens` should soon be most of `promptTokens`. If it stays at zero:
+Usage is counted per role (conversation, task, brain, and so on). The MindServer's page shows each role's requests, its
+cost, and how much of its input came from the cache ("87% of its input from the cache"), for every provider that says so,
+the Claude Code CLI (`claude-code`) too. Call by call it is in the bot's [training trace](training-traces.md): in each
+call's `usage`, `cachedTokens` is the input read from the cache and `cacheWriteTokens` what was written to it. In a task of
+several steps, `cachedTokens` should soon be most of `promptTokens`. If the page tells of no cache:
 
 - The request may be shorter than the model's minimum for caching (512 tokens on the newest Claude models,
   up to 4,096 on some older ones). The API ignores the markers then, with no error.
