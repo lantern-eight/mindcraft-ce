@@ -262,6 +262,9 @@ const settings = {
     // Look-ups for the Brain (Brain mode): it can ask what the bot remembers, its places, chests and recipes before it hands
     // out a job, instead of sending the Task to find out. false leaves it with its supervision tools. See docs/brain.md.
     "brain_lookups": true,
+    // Past talk: adds !pastTalk, which looks up what was said before, in the bot's saved conversations, after it has left the
+    // one the model has in front of it. It makes no model call. See docs/past-talk.md.
+    "past_talk": true,
     // How things stand: with each request on native tools the model is told what is worth acting on, in a line each: a bag
     // nearly full, little food, night about to fall, tools about to break, how far home is. Nothing when nothing is.
     // false leaves it out. See docs/brain.md.

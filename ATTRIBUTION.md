@@ -420,6 +420,9 @@ No code was copied for these. They are credited because the work builds on them.
   (its commit `b1b4c157`, MIT). **An order in which every block has something to hold it, and finding the ones that never
   would before anything is built,** comes from `site-validation.js` in the [`Tvorimo/mindcraft`](https://github.com/Tvorimo/mindcraft)
   fork (its commit `42147a7d`, MIT). The ideas only, no code: `src/agent/build_plans/` is this fork's own.
+- **Searching the bot's own saved conversations by words, with what was said right before and after, no model and no
+  embeddings,** comes from `src/agent/memory/archive.js` in the [`ACaccel/mindcraft`](https://github.com/ACaccel/mindcraft)
+  fork (at its commit `36d693ad`, MIT). The idea only, no code: `src/agent/past_talk/` is this fork's own.
 
 ## What This Fork Added
 
@@ -477,6 +480,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/corridor/` (all files)
 - `src/agent/framework/` (all files), `src/agent/modules.js`, `src/agent/points.js`, `src/agent/agents/deaths.js`, `src/agent/agents/failed_jobs.js`, `src/agent/agents/hearing.js`, `src/agent/agents/points.js`, `src/agent/topography/points.js`, `src/agent/topography/chunk_source.js`, `src/agent/body/` (all files), `src/agent/action/` (all files), `src/agent/turn/` (all files), `src/agent/tick/` (all files), `src/agent/commands/points.js`, `src/models/points.js`, `src/models/model_call.js`, `src/models/openai_responses.js`, `src/utils/facts.js`
 - `src/agent/build_plans/` (all files)
+- `src/agent/past_talk/` (all files)
 - `src/agent/farming/` (all files but `visit_order.js`, which is MIT: see "Code Ported From Other Forks")
 - `src/agent/library/hit_reach.js`, `src/agent/library/printed.js`, `src/agent/library/points.js`, `src/agent/library/where.js`, `src/agent/library/had.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
   `src/agent/library/look_first.js`, `src/agent/library/path_verdicts.js`,
@@ -488,7 +492,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `src/mindcraft/server_version.js`, `src/process/exit_codes.js`, `src/mindcraft/settings_change.js`, `src/mindcraft/public/panels.js`, `src/mindcraft/public/panels_map.js`, `src/mindcraft/public/panels_route.js`, `src/mindcraft/public/panels_setup.js`, `src/mindcraft/public/panels.css`, `src/mindcraft/public/bot_page.js`, `src/mindcraft/public/bot_page.css`, `src/mindcraft/public/settings_sections.js`, `src/mindcraft/public/settings_sections.css`
 - `.github/release_notes.js`, `.github/workflows/release.yml`, `tests/release_notes.test.js`, `tests/tracked_paths.test.js`, `tests/vllm_key.test.js`, `tests/provider_params.test.js`, `tests/openai_reasoning.test.js`, `tests/openai_responses.test.js`, `tests/gym_report.test.js`, `tests/icicle_falls.test.js`, `tests/route_search.test.js`
 - `patches/apply.js`
-- `tests/fairplay/*.test.js`, `tests/perception/*.test.js`, `tests/legs/*.test.js`, `tests/memory/*.test.js`, `tests/scope/*.test.js`, `tests/framework/*.test.js`, `tests/build_plans/*.test.js`, `tests/body/*.test.js`, `tests/action/*.test.js`, `tests/turn/*.test.js`, `tests/bag_changes/*.test.js`, `tests/failure_log/*.test.js`, `tests/run_log/*.test.js`, `tests/page/*.test.js`, `tests/live_log/*.test.js`, `tests/training/*.test.js`, `tests/storage/*.test.js` (but `tests/storage/storage_keep_plan.test.js`, which is MIT), `tests/reflexes/*.test.js`, `tests/neighbor/*.test.js`, `tests/explore/*.test.js`, `tests/farming/*.test.js`, `tests/recovery/*.test.js`, `tests/toolcare/*.test.js`, `tests/trips/*.test.js`, `tests/short_tools/*.test.js`, `tests/budget/*.test.js`, `tests/corridor/*.test.js`, `tests/self_prompting/*.test.js`, `tests/smelting/*.test.js`, `tests/edition/edition.test.js`, `tests/edition/edition_metadata_lint.test.js`, `tests/edition/edition_food_lint.test.js`,
+- `tests/fairplay/*.test.js`, `tests/perception/*.test.js`, `tests/legs/*.test.js`, `tests/memory/*.test.js`, `tests/scope/*.test.js`, `tests/framework/*.test.js`, `tests/build_plans/*.test.js`, `tests/past_talk/*.test.js`, `tests/body/*.test.js`, `tests/action/*.test.js`, `tests/turn/*.test.js`, `tests/bag_changes/*.test.js`, `tests/failure_log/*.test.js`, `tests/run_log/*.test.js`, `tests/page/*.test.js`, `tests/live_log/*.test.js`, `tests/training/*.test.js`, `tests/storage/*.test.js` (but `tests/storage/storage_keep_plan.test.js`, which is MIT), `tests/reflexes/*.test.js`, `tests/neighbor/*.test.js`, `tests/explore/*.test.js`, `tests/farming/*.test.js`, `tests/recovery/*.test.js`, `tests/toolcare/*.test.js`, `tests/trips/*.test.js`, `tests/short_tools/*.test.js`, `tests/budget/*.test.js`, `tests/corridor/*.test.js`, `tests/self_prompting/*.test.js`, `tests/smelting/*.test.js`, `tests/edition/edition.test.js`, `tests/edition/edition_metadata_lint.test.js`, `tests/edition/edition_food_lint.test.js`,
   `tests/world_queries.test.js`, `tests/world_free_space.test.js`, `tests/world_unknown_block.test.js`, `tests/model_points.test.js`, `tests/agent_facts.test.js`,
   `tests/skills_missing_player.test.js`, `tests/skills_chest_kinds.test.js`, `tests/skin_command.test.js`, `tests/command_blacklist.test.js`,
   `tests/command_register.test.js`, `tests/live_jar_cache.test.js`, `tests/live_test_worlds.test.js`, `tests/live_seeded_land_lock.test.js`, `tests/bag_room.test.js`, `tests/collect_left_alone.test.js`, `tests/goto_path_search.test.js`, `tests/clear_path_search.test.js`,
@@ -553,7 +557,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/live/night_scenarios.js`, `tests/live/server_away_scenarios.js`,
   `tests/live/page_scenarios.js`,
   `tests/live/companion_scenarios.js`, `tests/live/long_play.js`, `tests/live/run_log_scenarios.js`, `tests/live/play_world_scenarios.js`, `tests/live/order_scenarios.js`, `tests/live/conversation_scenarios.js`, `tests/live/edge_scenarios.js`, `tests/live/pit_scenarios.js`, `tests/live/ravine_scenarios.js`
-- `docs/fair-play.md`, `docs/perception.md`, `docs/route-planning.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/finding-players.md`, `docs/storing-valuables.md`, `docs/farming.md`, `docs/building-plans.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,
+- `docs/fair-play.md`, `docs/perception.md`, `docs/route-planning.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/finding-players.md`, `docs/storing-valuables.md`, `docs/farming.md`, `docs/building-plans.md`, `docs/past-talk.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,
   `docs/upstream.md`, `docs/library-forks.md`, `docs/prompt-caching.md`, `docs/framework.md`, `docs/training-traces.md`, `docs/gym.md`, `docs/run-reports.md`, `docs/brain.md`
 - `README.md`, `CHANGELOG.md`, `CHANGELOG-bedrock.md`, `CHANGELOG-framework.md`, `AGENTS.md`, `CLAUDE.md`, and this file
 

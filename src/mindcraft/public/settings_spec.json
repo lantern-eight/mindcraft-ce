@@ -673,6 +673,12 @@
         "default": true,
         "description": "Look-ups for the Brain (Brain mode): it can ask what the bot remembers, its places, chests and recipes before it hands out a job, instead of sending the Task to find out. See docs/brain.md."
     },
+    "past_talk": {
+        "type": "boolean",
+        "applies": "live",
+        "default": true,
+        "description": "Past talk: adds !pastTalk, which looks up what was said before, in the bot's saved conversations, after it has left the one the model has in front of it. It makes no model call. See docs/past-talk.md."
+    },
     "situation": {
         "type": "boolean",
         "applies": "live",

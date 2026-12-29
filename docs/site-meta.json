@@ -240,6 +240,13 @@
       "order": 45
     },
     {
+      "source": "past-talk.md",
+      "target": "past-talk.md",
+      "title": "Past Talk",
+      "description": "Looking up what was said before, in the bot's own words and yours.",
+      "order": 45.5
+    },
+    {
       "source": "trips.md",
       "target": "trips.md",
       "title": "Trips",

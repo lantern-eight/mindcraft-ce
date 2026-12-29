@@ -25,6 +25,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   what it takes and what is missing. The bot then builds it a layer at a time, and goes on from what stands there after a
   fight, a restart or a trip for more planks. `build_plans: false` turns this off
   ([docs/building-plans.md](docs/building-plans.md)).
+- **The bot can look up what was said before.** Its conversation is summed up as it grows, and what the summary left out was
+  gone, though every word is on disk. Now it can search its own saved conversations: ask what you wanted built last week and it
+  finds your words, and what it answered. It makes no model call. `past_talk: false` turns this off
+  ([docs/past-talk.md](docs/past-talk.md)).
 - **By hand, the bot turns every block the way it is asked to.** It could turn stairs and nothing else, so doors, chests, slabs
   and logs came out as they happened to. Now it stands, looks and clicks where a player would to have a door face
   north, a slab sit at the top or a log lie along the wall, checks how the block came out, and says so when a block can't be
