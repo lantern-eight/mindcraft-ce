@@ -8,7 +8,11 @@ import { setSettings } from '../../src/agent/settings.js';
 import { initBot } from '../../src/utils/mcdata.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { tempDir } from '../helpers/temp_dir.js';
-import { buildPlan, buildPlans, planBuilding } from '../../src/agent/build_plans/commands.js';
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { asStructure } from '../helpers/schematic_files.js';
+import { openShelf } from '../../src/agent/build_plans/schematic_shelf.js';
+import { buildPlan, buildPlans, planBuilding, planSchematic, schematics } from '../../src/agent/build_plans/commands.js';
 import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
 import { PROTECTOR } from '../../src/agent/neighbor/points.js';
 import { answer } from '../helpers/slots.js';
@@ -246,4 +250,61 @@ test('plans are kept by world, and an unknown one is told from those there are',
     assert.match(buildPlans(bot, book), /no building plans/);
     assert.match((await buildPlan(bot, book, 'hut')).text, /Write one down first/);
     assert.equal(planName('My_big-House '), 'my big house');
+});
+
+const placedAt = order => order.filter(([what]) => what !== 'dug').map(([, where]) => where);
+const dugAt = order => order.filter(([what]) => what === 'dug').map(([, where]) => where);
+
+test('land inside a building is dug out though the plan says nothing of the room, and what someone put there is not', async () => {
+    const { bot, order } = builder({ cobblestone: 64 }, { '1,65,1': 'dirt', '1,66,1': 'grass_block', '2,65,1': 'crafting_table', '9,65,1': 'dirt' }), book = bookIn();
+    const { text } = planBuilding(bot, book, 'hut', 0, 64, 0, 'cobblestone 0 0 0 to 3 3 2 shell');
+    assert.match(text, /3 high|4 high/);
+    assert.match(text, /2 blocks stand in its way/);
+    assert.equal((await buildPlan(bot, book, 'hut')).status, 'ok');
+    assert.deepEqual(dugAt(order), ['1,66,1', '1,65,1']);
+});
+
+test('land over a spot that is to be built goes first, or the bot would never see that spot', async () => {
+    const { bot, order } = builder({ cobblestone: 64 }, { '0,64,0': 'dirt', '0,65,0': 'dirt', '0,66,0': 'grass_block' }), book = bookIn();
+    planBuilding(bot, book, 'post', 0, 64, 0, 'cobblestone 0 0 0 to 0 2 0');
+    assert.equal((await buildPlan(bot, book, 'post')).status, 'ok');
+    assert.deepEqual(order.map(([what, where]) => `${what === 'dug' ? '-' : '+'}${where}`), ['-0,66,0', '-0,65,0', '-0,64,0', '+0,64,0', '+0,65,0', '+0,66,0']);
+});
+
+test('a foundation fills what is open under the lowest layer, and nothing where the ground is', async () => {
+    const pit = Object.fromEntries([2, 3].flatMap(x => [63, ...(x === 3 ? [62] : [])].map(y => [`${x},${y},0`, 'air'])));
+    const { bot, order } = builder({ cobblestone: 64, oak_planks: 64 }, pit), book = bookIn(), floor = 'oak_planks 0 0 0 to 3 0 0; oak_planks 0 5 0 to 4 5 0; oak_planks 0 1 0 to 0 4 0';
+    assert.match(planBuilding(bot, book, 'deck', 0, 64, 0, floor).text, /falls away under it: 2 of the blocks of its lowest layer hang over open air\. Add the part "cobblestone foundation".*about 3 blocks/);
+    const { text } = planBuilding(bot, book, 'deck', 0, 64, 0, `${floor}; cobblestone foundation`);
+    assert.match(text, /16 blocks, 5 x 1 and 6 high, from \(0, 64, 0\).*3 cobblestone/);
+    assert.doesNotMatch(text, /falls away/);
+    assert.equal((await buildPlan(bot, book, 'deck')).status, 'ok');
+    assert.deepEqual(placedAt(order).slice(0, 3).sort(), ['2,63,0', '3,62,0', '3,63,0'], 'from the ground up, and none under what only sticks out higher up');
+});
+
+test('of a floor over open air the side that rests on something goes first', async () => {
+    const gap = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].flatMap(x => [60, 61, 62, 63].map(y => [`${x},${y},0`, 'air'])));
+    const { bot, order } = builder({ cobblestone: 64 }, { ...gap, '0,64,0': 'stone' }), book = bookIn();
+    planBuilding(bot, book, 'bridge', 1, 64, 0, 'cobblestone 0 0 0 to 6 0 0');
+    const { status, text } = await buildPlan(bot, book, 'bridge');
+    assert.equal(status, 'ok', text);
+    assert.deepEqual(placedAt(order), [1, 2, 3, 4, 5, 6, 7].map(x => `${x},64,0`));
+});
+
+test('a saved building is listed, planned with its door where it is asked for, and built', async () => {
+    const dir = tempDir('schematics-'), shelf = openShelf(dir), { bot } = builder({ spruce_planks: 64, spruce_door: 1 }), book = bookIn();
+    assert.match(await schematics(bot, shelf), /There are no schematics.*folder/);
+    const block = (x, y, z, name, states = {}) => ({ x, y, z, name, states }), wall = [];
+    for (const x of [0, 1, 2]) for (const y of [0, 1]) for (const z of [0, 1]) if (x !== 1 || z !== 1) wall.push(block(x, y, z, 'oak_planks'));
+    await writeFile(path.join(dir, 'Tiny_Hut.nbt'), asStructure([...wall, block(1, 0, 1, 'oak_door', { facing: 'north', half: 'lower', hinge: 'left', open: 'false', powered: 'false' }), block(1, 1, 1, 'oak_door', { facing: 'north', half: 'upper', hinge: 'left', open: 'false', powered: 'false' }), block(0, 2, 0, 'water', { level: '0' })]));
+    assert.match(await schematics(bot, shelf), /- "Tiny_Hut": 3 x 2 and 2 high, 11 blocks, its door to the south\. It takes 10 oak_planks, 1 oak_door\. Left out.*1 water/);
+    const { status, text } = await planSchematic(bot, book, shelf, 'my hut', 'tiny hut', 0, 64, 0, { door: 'east', materials: 'oak=spruce' });
+    assert.equal(status, 'ok', text);
+    assert.match(text, /11 blocks, 3 x 3 and 2 high.*10 spruce_planks, 1 spruce_door.*front door is on the east side\. Left out.*1 water/);
+    assert.match(book.find('my hut').parts, /spruce_door\[half=lower,facing=west\] 1 0 1|spruce_door\[facing=west,half=lower\] 1 0 1/);
+    const said = async (...how) => (await planSchematic(bot, book, shelf, 'x', ...how)).text;
+    assert.match(await said('castle', 0, 64, 0), /no schematic "castle".*The schematics there are: Tiny_Hut/);
+    assert.match(await said('tiny hut', 0, 64, 0, { door: 'left' }), /"left" is no side/);
+    assert.match(await said('tiny hut', 0, 64, 0, { materials: 'spruce please' }), /Can't read the materials/);
+    assert.match(await said('tiny hut', 0, 64, 0, { materials: 'oak_planks=spruce_plank' }), /none of the blocks|Left out.*spruce_plank/);
 });

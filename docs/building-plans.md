@@ -7,6 +7,7 @@ where it was after a night, a restart or a creeper.
 
 - [Turning It On or Off](#turning-it-on-or-off)
 - [Writing a Plan](#writing-a-plan)
+- [Building From a Schematic](#building-from-a-schematic)
 - [How It Is Built](#how-it-is-built)
 - [What the Model Can Ask](#what-the-model-can-ask)
 - [Is It Fair?](#is-it-fair)
@@ -41,23 +42,57 @@ oak_door[facing=north] 2 1 4; glass 0 2 2; torch 1 1 1
 - A block can say [how it is turned](block-state-tools.md): `oak_slab[type=top]`, `oak_log[axis=x]`. What it doesn't say is
   left as it comes.
 - On Bedrock, both editions' names work: `oak_door` is found as Bedrock's `wooden_door`.
+- `cobblestone foundation` fills what is open under the lowest layer down to the ground, up to eight blocks deep. On level
+  ground it adds nothing.
+- Stairs face the way they climb, as in the game: on the north side of a roof they are `facing=south`.
+- The corner's `y` is the layer the floor goes in. The ground's own `y` gives a floor level with the ground, and one more a step
+  up to the door.
 - A torch on a wall is `wall_torch[facing=east]` on Java, and takes a torch. On Bedrock it is a plain `torch`, which goes on
   whatever is beside it.
 
 The answer says how many blocks there are, how large the building is, what it takes, what the bot is short of, how much
-stands in the way, and which blocks nothing would hold up. A plan with a mistake in it is not written down, and the answer
+stands in the way, how many blocks of the lowest layer hang over open air on a slope, and which blocks nothing would hold up. A plan with a mistake in it is not written down, and the answer
 says what is wrong.
+
+## Building From a Schematic
+
+A schematic is a building somebody saved to a file. Put yours in the `schematics` folder and any bot can build it: ask for "the
+medium house from the schematics, door to the east". It needs no restart.
+
+| File | What makes it |
+|---|---|
+| `.nbt` | The game's own structure block, so no mod is needed. `/give @s structure_block`, set it to Save, and press SAVE. The file is in the world's folder under `generated/minecraft/structure` (`structures` before Minecraft 26) |
+| `.schem` | WorldEdit and FastAsyncWorldEdit: `//copy`, then `//schem save <name>` |
+| `.litematic` | Litematica |
+| `.txt` | A plan's parts as [above](#writing-a-plan), one a line, counted from any corner. Lines that begin with `#` are notes |
+
+The file's name is the schematic's name. One comes with the bot to try it with: `medium_house`, 13 by 11 and 439 blocks.
+
+- `!schematics` lists them with their size, where the front door is and what each takes.
+- `!planSchematic` writes a plan of one. It can turn it so that the door is on the side you want, use other materials
+  (`oak=spruce, cobblestone=stone_bricks`), and put a foundation under it. From there it is a plan like any other, and
+  `!buildPlan` builds it.
+- What a player can't place is left out, and the answer says so: water, lava, command blocks. Two slabs in one spot become the full
+  block. Grass blocks, farmland and paths become dirt.
+- How a fence joins its neighbors, a door's hinge and the like come by themselves, so they may differ from what was saved. What is in a
+  chest or on a sign isn't kept.
+- Save the building without the land round it, or the bot builds that too.
+- At most 48 blocks each way and 4,000 blocks. Files from before Minecraft 1.13 (`.schematic`) have to be saved again with a newer
+  WorldEdit.
 
 ## How It Is Built
 
 `!buildPlan("hut")` builds up to 150 blocks and says how far it is. The model calls it again until it is finished.
 
-1. What stands where the plan has air is dug out, from the top down.
-2. Then the blocks go in a layer at a time from the ground, the far side of each layer first, so the bot isn't walled in.
+1. What stands where the plan has air is dug out, from the top down. So is the land inside the building, whether or not the plan
+   says that the room is open, and land that hides a spot still to be built. A hillside therefore needs no levelling first.
+2. Then the blocks go in a layer at a time from the ground, from the far side of each layer along to the near one. What the bot
+   knows it can build off goes first, so a floor grows out from the side that rests on the ground.
    Doors, torches, beds and the like come after the rest of their layer, before the roof hides them.
 3. A block with nothing to build off yet waits for the layer that holds it.
-4. For a layer over its head it climbs to a spot that looks down on it, outside the walls where it can, on dirt or
-   cobblestone from its bag. A block that won't go in from there is tried once more from higher up.
+4. For a layer over its head it climbs to a spot that looks down on it, on dirt or
+   cobblestone from its bag. A tower it builds from the inside. A block with nothing under it is placed from a spot before the
+   side it goes against. One that won't go in is tried once more from higher up.
 5. What the bot climbed on is taken down again: under a roof before the roof goes on, and the rest at the end. Then what
    failed on the way is tried once more.
 
@@ -77,6 +112,8 @@ dirt or cobblestone. With none in its bag, the answer says so.
 |---|---|
 | `!planBuilding(name, x, y, z, parts)` | Writes a plan down, or writes it anew, and says what it takes |
 | `!buildPlan(name)` | Builds on, up to 150 blocks, with what is in the bag |
+| `!schematics()` | The saved buildings there are, how large each is and what it takes |
+| `!planSchematic(name, schematic, x, y, z, door, materials, foundation)` | Writes a plan of one of them. The last three may be left out |
 | `!buildPlans()` | The plans of this world, how far each is, and what it still takes |
 
 In Brain mode the Brain can ask `!buildPlans` itself before it hands out a job ([brain.md](brain.md)).
@@ -110,9 +147,12 @@ All of it lives in `src/agent/build_plans/`:
 | `climb.js` | Where to stand for a layer over the bot's head, and what it climbed on |
 | `look_over.js` | The look round before a building is called finished |
 | `plan_book.js` | The plans on disk: `bots/<name>/build_plans/<world>/plans.json`, the 30 newest |
-| `commands.js` | The three commands and what they answer |
+| `schematic_file.js` | Reads the blocks out of a `.schem`, `.nbt` or `.litematic`. Pure |
+| `schematic.js` | A saved building as a plan: what can be placed, turning it, and its blocks as parts. Pure |
+| `schematic_shelf.js` | The `schematics` folder |
+| `commands.js` | The five commands and what they answer |
 | `install.js` | Sets the module up |
 
 **Tests.** `tests/build_plans/*.test.js` need no server. `tests/live/building_scenarios.js` builds on a real server of either
-edition with fair play on: a hut from floor to roof, a wall short of planks that is finished and then mended, and a room cut
-into a bank.
+edition with fair play on: a hut from floor to roof, a wall short of planks that is finished and then mended, a room cut
+into a bank, a hut across a slope, a tower, and a shed from a schematic.

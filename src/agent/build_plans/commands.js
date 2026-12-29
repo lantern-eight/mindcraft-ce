@@ -4,6 +4,8 @@
 //   !planBuilding(name, x, y, z, parts)   writes a building down, and says what it takes
 //   !buildPlan(name)                      builds on, a stretch at a time, from what stands there
 //   !buildPlans()                         the plans here, and how far each is
+//   !schematics()                         the saved buildings there are to build from
+//   !planSchematic(name, schematic, ...)  writes a plan of one of those
 import * as mc from '../../utils/mcdata.js';
 import { asAction } from '../action/as_action.js';
 import { assertActionOwner } from '../action_context.js';
@@ -11,9 +13,10 @@ import { editionOf } from '../edition/index.js';
 import { unsettable } from '../library/turned_blocks.js';
 import { toolResult } from '../tool_result.js';
 import { askerOf } from '../turn/asker.js';
-import { cellsOf, floating, readParts } from './plan.js';
+import { cellsOf, floating, insideOf, readParts } from './plan.js';
 import { planName } from './plan_book.js';
-import { MOST_AT_ONCE, buildStretch, isBody, needs, needsClimbing, seenAt, standing } from './build.js';
+import { asParts, frontOf, quartersTo, readSwaps, sizeOf, tidy, turned } from './schematic.js';
+import { MOST_AT_ONCE, buildStretch, isBody, needs, needsClimbing, openUnder, seenAt, standing } from './build.js';
 
 const NAMED_AT_MOST = 5;
 const listed = items => Object.entries(items).sort(([, a], [, b]) => b - a).map(([item, count]) => `${count} ${item}`).join(', ');
@@ -33,15 +36,21 @@ function wrongBlock(bot, { name, states }) {
     return never.length ? `Placing ${name} by hand can't give ${never.join(', ')}. Leave that out.` : null;
 }
 
-/** Reads a plan into its blocks: `{ cells }`, or `{ error }`. */
+/**
+ * Reads a plan into its blocks: `{ cells }`, or `{ error }`. What is open under its lowest layer is filled when the plan
+ * has a foundation, and the room inside is kept free of land; both go by the ground as the bot has seen it by now.
+ */
 function readPlan(bot, text, corner) {
-    const { parts, error } = readParts(text);
+    const { parts, foundation, error } = readParts(text);
     if (error) return { error };
-    for (const part of parts) {
+    for (const part of [...parts, ...(foundation ? [{ name: foundation, states: {} }] : [])]) {
         const wrong = wrongBlock(bot, part);
         if (wrong) return { error: wrong };
     }
-    return cellsOf(parts, corner);
+    const { cells, error: tooLarge } = cellsOf(parts, corner);
+    if (tooLarge) return { error: tooLarge };
+    const under = foundation && foundation !== 'air' ? openUnder(bot, cells, foundation) : [];
+    return { cells: [...under.map(spot => ({ ...spot, name: foundation, states: {} })), ...cells, ...insideOf(cells).map(spot => ({ ...spot, name: 'air', states: {}, inside: true }))], own: cells, foundation };
 }
 
 /** What a plan still takes, in a sentence or two. */
@@ -51,19 +60,24 @@ function shortOf(bot, toPlace) {
 }
 
 const wetNote = wet => (wet ? ` ${wet} of the spots that are to be open hold water or lava, which can't be dug out: they stay as they are.` : '');
+/** How a building's lowest layer lies on the ground there. */
+function groundNote(bot, cells) {
+    const open = openUnder(bot, cells), under = new Set(open.map(({ x, z }) => `${x},${z}`)).size;
+    return under ? ` The ground falls away under it: ${under} of the blocks of its lowest layer hang over open air. Add the part "cobblestone foundation" to fill that down to the ground (about ${open.length} blocks), or move the plan.` : '';
+}
 const CLIMB = ' It is higher than you reach from the ground: bring a stack of dirt or cobblestone to climb on. You take it down again after.';
 
 /** `!planBuilding`. `by`: the player who asked for it, or null when nobody plainly did. */
 export function planBuilding(bot, book, name, x, y, z, text, by = null) {
     if (!planName(name)) return toolResult('failed', 'Give the plan a name.', 'bad_args');
     const corner = { x, y, z };
-    const { cells, error } = readPlan(bot, text, corner);
+    const { cells, own, foundation, error } = readPlan(bot, text, corner);
     if (error) return toolResult('failed', `Nothing written down. ${error}`, 'bad_args');
     const blocks = cells.filter(cell => cell.name !== 'air');
     if (!blocks.length) return toolResult('failed', 'Nothing written down: the plan has no blocks, only air. To clear a box, use !fillBlocks with "air".', 'bad_args');
     const plan = book.keep({ name, corner, parts: String(text), by });
     const now = standing(bot, cells), { total } = needs(bot, now.toPlace);
-    const ends = axis => [Math.min(...cells.map(cell => cell[axis])), Math.max(...cells.map(cell => cell[axis]))];
+    const ends = axis => [Math.min(...own.map(cell => cell[axis])), Math.max(...own.map(cell => cell[axis]))];
     const [[x1, x2], [y1, y2], [z1, z2]] = ['x', 'y', 'z'].map(ends);
     // A spot the bot hasn't seen may hold the plan up, so only what surely floats is told.
     const loose = floating(blocks, cell => { const block = seenAt(bot, cell); return !block || isBody(block); });
@@ -73,8 +87,47 @@ export function planBuilding(bot, book, name, x, y, z, text, by = null) {
         + (now.toPlace.length && needsClimbing(bot, cells) ? CLIMB : '')
         + (now.inTheWay ? ` ${now.inTheWay} blocks stand in its way and will be dug out.` : '')
         + wetNote(now.wet)
+        + (foundation ? '' : groundNote(bot, own))
         + (loose.length ? ` Nothing would hold up ${loose.length} of its blocks: ${some(loose)}. Join them to the rest, or they can't be placed.` : '')
         + ` Build it with !buildPlan("${plan.name}").`);
+}
+
+/**
+ * `!planSchematic`: writes a plan of a building somebody saved.
+ * @param {object} shelf - from openShelf
+ * @param {{door?: string, materials?: string, foundation?: string}} [how] - door: the side its front door is to be on
+ */
+export async function planSchematic(bot, book, shelf, name, schematic, x, y, z, { door = '', materials = '', foundation = '' } = {}, by = null) {
+    const { blocks: saved, error, known } = await shelf.read(schematic);
+    if (error) return toolResult('failed', `Nothing written down. ${error}${known?.length ? ` The schematics there are: ${known.join(', ')}.` : ''}`, 'bad_args');
+    const swaps = readSwaps(materials);
+    if (!swaps) return toolResult('failed', `Nothing written down. Can't read the materials "${materials}". Give what is to be used for what: "oak=spruce, cobblestone=stone_bricks".`, 'bad_args');
+    const { blocks, leftOut } = tidy(saved, { has: hasBlock(bot), swaps });
+    if (!blocks.length) return toolResult('failed', `Nothing written down. This game has none of the blocks in "${schematic}".`, 'bad_args');
+    const front = frontOf(blocks), side = String(door ?? '').trim().toLowerCase();
+    if (side && !(side in SIDES)) return toolResult('failed', `Nothing written down. "${door}" is no side. Give north, south, east or west.`, 'bad_args');
+    const now = side ? turned(blocks, quartersTo(front ?? 'south', side)) : blocks;
+    const result = planBuilding(bot, book, name, x, y, z, [asParts(now), foundation && `${foundation} foundation`].filter(Boolean).join('; '), by);
+    if (result.status !== 'ok') return result;
+    const looks = front ? ` Its front door is on the ${side || front} side.` : '';
+    return { ...result, text: `${result.text}${looks}${leftOutNote(leftOut)}` };
+}
+const SIDES = { north: true, east: true, south: true, west: true };
+/** Whether the game has a block of this name, and an item that places it. */
+const hasBlock = bot => name => { const placed = name && mc.blockToPlace(bot.registry, name); return Boolean(placed && bot.registry.itemsByName?.[placed.item]); };
+const leftOutNote = leftOut => (Object.keys(leftOut).length ? ` Left out, since nobody can place it by hand here: ${listed(leftOut)}.` : '');
+
+/** `!schematics` */
+export async function schematics(bot, shelf) {
+    const names = await shelf.names();
+    if (!names.length) return `There are no schematics. A person can put saved buildings (.schem, .nbt, .litematic) in the folder "${shelf.folder}".`;
+    const lines = await Promise.all(names.map(async name => {
+        const { blocks: saved, error } = await shelf.read(name);
+        if (error) return `- "${name}": can't be read. ${error}`;
+        const { blocks, leftOut } = tidy(saved, { has: hasBlock(bot) }), size = sizeOf(blocks), front = frontOf(blocks);
+        return `- "${name}": ${size.x} x ${size.z} and ${size.y} high, ${blocks.length} blocks${front ? `, its door to the ${front}` : ''}. It takes ${listed(needs(bot, blocks).total)}.${leftOutNote(leftOut)}`;
+    }));
+    return ['Schematics to build from, with !planSchematic:', ...lines].join('\n');
 }
 
 /** `!buildPlan` */
@@ -88,7 +141,7 @@ export async function buildPlan(bot, book, name) {
     if (error) return toolResult('failed', `The plan "${plan.name}" can't be built. ${error}`, 'bad_plan');
     const { placed, dug, failed, climbed, stopped } = await buildStretch(bot, cells, { by: plan.by });
     assertActionOwner(bot);
-    const now = standing(bot, cells);
+    const now = standing(bot, readPlan(bot, plan.parts, plan.corner).cells); // the ground under a foundation may be in sight only now
     const steps = climbed.length ? ` What you climbed on still stands: ${some(climbed, step => `${step.name} at ${spot(step)}`)}.` : '';
     if (!now.left.length) return toolResult('ok', `"${plan.name}" is finished: all ${now.blocks} blocks are in place.${placed || dug ? ` Placed ${placed} just now${dug ? ` and dug out ${dug}` : ''}.` : ''}${wetNote(now.wet)}${steps}`, null, { progressed: placed + dug > 0 });
     const did = [placed && `Placed ${placed}`, dug && `dug out ${dug}`].filter(Boolean).join(' and ') || 'Nothing placed';
@@ -119,9 +172,10 @@ export function buildPlans(bot, book) {
 /**
  * The commands.
  * @param {object} book - from createPlanBook
+ * @param {object} shelf - from openShelf
  * @returns {{command: object, action: boolean}[]}
  */
-export const planCommands = book => [
+export const planCommands = (book, shelf) => [
     { action: false, command: {
         name: '!planBuilding',
         description: 'Write down a building of any size before you build it: a house, a wall, a bridge, a tower. You give it as a few boxes of blocks, and are told what it takes and what you are short of. '
@@ -129,10 +183,11 @@ export const planCommands = book => [
         params: {
             'name': { type: 'string', description: 'A short name for it, like "hut".' },
             'x': { type: 'int', description: 'x of the plan\'s corner, its 0 0 0' },
-            'y': { type: 'int', description: 'y of the corner: the layer the floor goes in' },
+            'y': { type: 'int', description: 'y of the corner: the layer the floor goes in. For a floor level with the ground give the ground\'s own y, one below your feet; at your feet\'s y there is a step up to the door' },
             'z': { type: 'int', description: 'z of the corner' },
             'parts': { type: 'string', description: 'The parts, with a semicolon between them, counted from the corner (0 0 0, x to the east, y up, z to the south). Each is a block, its first corner, "to", its last corner, and "walls" (four sides only) or "shell" (hollow) if it isn\'t full. '
-                + 'A later part takes the place of an earlier one, and air makes an opening. A block can say how it is turned. '
+                + 'A later part takes the place of an earlier one, and air makes an opening. "cobblestone foundation" fills what is open under it on a slope. '
+                + 'A block can say how it is turned: stairs face the way they climb, so on the north side of a roof they are facing=south and on the west side facing=east; a door on the south wall is facing=north. '
                 + 'Example, a hut with a door to the south: "cobblestone 0 0 0 to 4 0 4; oak_planks 0 1 0 to 4 3 4 walls; oak_slab 0 4 0 to 4 4 4; oak_door[facing=north] 2 1 4; glass 0 2 2; torch 2 1 1"' },
         },
         perform: (agent, name, x, y, z, parts) => planBuilding(agent.bot, book, name, x, y, z, parts, askerOf(agent).soleAsker().by),
@@ -142,6 +197,26 @@ export const planCommands = book => [
         description: `Build a plan written with !planBuilding, up to ${MOST_AT_ONCE} blocks a call, with what is in your bag. It goes on from what stands there, so call it again until it is finished, and after getting what it says is missing.`,
         params: { 'name': { type: 'string', description: 'The plan\'s name.' } },
         perform: asAction('buildPlan', (agent, name) => buildPlan(agent.bot, book, name)),
+    } },
+    { action: false, command: {
+        name: '!schematics',
+        description: 'List the schematics: whole buildings somebody saved, to build from. Look here first when you are to build a house or anything large, or when a player speaks of a schematic.',
+        perform: agent => schematics(agent.bot, shelf),
+    } },
+    { action: false, command: {
+        name: '!planSchematic',
+        description: 'Write down a plan of a schematic from !schematics, to stand where you say, and be told what it takes. Then !buildPlan builds it like any other plan.',
+        params: {
+            'name': { type: 'string', description: 'A short name for the plan, like "house".' },
+            'schematic': { type: 'string', description: 'The schematic\'s name.' },
+            'x': { type: 'int', description: 'x of its north-west corner, the lowest x' },
+            'y': { type: 'int', description: 'y of its lowest layer. For a floor level with the ground give the ground\'s own y, one below your feet' },
+            'z': { type: 'int', description: 'z of its north-west corner, the lowest z' },
+            'door': { type: 'string', description: 'The side its front door is to be on: north, south, east or west. Leave it out to have it as it was saved.', optional: true, default: '' },
+            'materials': { type: 'string', description: 'What to use in place of what, like "oak=spruce, cobblestone=stone_bricks".', optional: true, default: '' },
+            'foundation': { type: 'string', description: 'A block to fill what is open under it on a slope, like "cobblestone".', optional: true, default: '' },
+        },
+        perform: (agent, name, schematic, x, y, z, door, materials, foundation) => planSchematic(agent.bot, book, shelf, name, schematic, x, y, z, { door, materials, foundation }, askerOf(agent).soleAsker().by),
     } },
     { action: false, command: {
         name: '!buildPlans',

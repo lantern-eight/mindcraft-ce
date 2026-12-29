@@ -2,6 +2,7 @@
 // Getting up to where a wall's next layer can be placed, and taking down what the bot climbed on.
 //
 //   GoalPerch                  a place to stand that looks down on a spot, in reach of it and out of its way
+//   GoalBefore                 a place to stand before a side that a block is to go against
 //   holdInSight(bot, cell)     whether the bot sees a side to place against
 //   attempt(bot, act)          does one block, and says no rather than throw
 //   digOut(bot, spot)          digs one block out so
@@ -55,8 +56,41 @@ export class GoalPerch extends pf.goals.GoalNear {
     }
 }
 
+const EYE = 1.62;
+const REACH = 4;           // from the eye to the side clicked
+/**
+ * A place to stand before one of these sides, for a block with nothing under it: a floor that reaches out over a slope or a
+ * bridge. From on top of the last block nobody sees its side; from the slope below it, or from a step out before it, they do.
+ */
+export class GoalBefore extends pf.goals.GoalNear {
+    /**
+     * @param {{x:number,y:number,z:number}} cell - the spot the block goes in
+     * @param {{x:number,y:number,z:number}[]} sides - the steps from it to the blocks it may go against
+     * @param {(x: number, y: number, z: number) => boolean} [keepOff]
+     */
+    constructor(cell, sides, keepOff = () => false) {
+        super(cell.x, cell.y, cell.z, 3);
+        Object.assign(this, { cell, sides, keepOff });
+    }
+
+    isEnd({ x, y, z }) {
+        const { cell } = this, eye = { x: x + 0.5, y: y + EYE, z: z + 0.5 };
+        const isClear = y >= cell.y + 1 || y + 2 <= cell.y || Math.hypot(x + 0.5 - cell.x, z + 0.5 - cell.z) >= TOO_CLOSE + 0.5;
+        return isClear && !this.keepOff(x, y, z) && this.sides.some(side => {
+            const off = ['x', 'y', 'z'].map(axis => eye[axis] - (cell[axis] + 0.5 + side[axis] * 0.5));
+            const before = -(off[0] * side.x + off[1] * side.y + off[2] * side.z);
+            return before > 0.3 && Math.hypot(...off) <= REACH;
+        });
+    }
+}
+
+const LOOK_AHEAD_MS = 4000;
 /** Climbs to a perch. Returns whether it got there; a stop still stops the skill. */
 export async function climbTo(bot, goal) {
+    // A walk that finds no way goes on trying for half a minute, and there are other places to stand.
+    const movements = bot.pathfinder?.movements;
+    if (movements && (await skills.searchPath(bot, movements, goal, LOOK_AHEAD_MS))?.status !== 'success') return false;
+    assertActionOwner(bot);
     const said = bot.output ?? '';
     try {
         return await skills.goToGoal(bot, goal) !== false;

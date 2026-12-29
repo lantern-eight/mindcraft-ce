@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_CELLS, cellsOf, floating, readParts } from '../../src/agent/build_plans/plan.js';
-import { farFirst, layers, topFirst } from '../../src/agent/build_plans/order.js';
+import { alongFromFar, layers, topFirst } from '../../src/agent/build_plans/order.js';
 
 const CORNER = { x: 100, y: 64, z: -20 };
 const cellsIn = text => cellsOf(readParts(text).parts, CORNER).cells;
@@ -63,8 +63,14 @@ test('walls go up a layer at a time, and what hangs on them comes after the rest
 
 test('a layer is placed from its far side, and cleared from the top and the near side', () => {
     const cells = cellsIn('stone 0 0 0 to 2 1 0'), here = { x: 99, z: -20 };
-    assert.deepEqual(farFirst(cells.filter(cell => cell.y === 64), here).map(cell => cell.x), [102, 101, 100]);
+    assert.deepEqual(alongFromFar(cells.filter(cell => cell.y === 64), here).map(cell => cell.x), [102, 101, 100]);
     assert.deepEqual(topFirst(cells, here).map(cell => [cell.x, cell.y]), [[100, 65], [101, 65], [102, 65], [100, 64], [101, 64], [102, 64]]);
+});
+
+test('the next block is the one nearest to the last, not the next farthest', () => {
+    const cells = cellsIn('stone 0 0 0 to 3 0 0; stone 0 0 3 to 3 0 3'), order = alongFromFar(cells, { x: 102, z: -18.5 });
+    assert.ok(order.every((cell, i) => !i || Math.abs(cell.x - order[i - 1].x) <= 1), JSON.stringify(order.map(({ x, z }) => [x, z])));
+    assert.deepEqual(alongFromFar([], CORNER), []);
 });
 
 test('a door and a bed written down half by half are one block each', () => {

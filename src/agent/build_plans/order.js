@@ -26,7 +26,17 @@ export function layers(cells, isFlimsy) {
 }
 
 const away = (cell, here) => (cell.x + 0.5 - here.x) ** 2 + (cell.z + 0.5 - here.z) ** 2;
-/** A layer to place, the cells farthest from the bot first. */
-export const farFirst = (cells, here) => [...cells].sort((a, b) => away(b, here) - away(a, here));
+/**
+ * A layer to place: from the cell farthest from the bot on, each time the one nearest to the last, as a player goes along a
+ * wall. By distance from the bot alone it ran from corner to corner.
+ */
+export function alongFromFar(cells, here) {
+    const left = [...cells].sort((a, b) => away(b, here) - away(a, here)), order = left.splice(0, 1);
+    while (left.length) {
+        const last = order.at(-1), steps = left.map(({ x, y, z }) => (x - last.x) ** 2 + (y - last.y) ** 2 + (z - last.z) ** 2);
+        order.push(...left.splice(steps.indexOf(Math.min(...steps)), 1));
+    }
+    return order;
+}
 /** Cells to clear, from the top down and the nearest first: those hide the ones behind them. */
 export const topFirst = (cells, here) => [...cells].sort((a, b) => b.y - a.y || away(a, here) - away(b, here));

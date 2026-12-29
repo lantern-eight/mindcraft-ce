@@ -481,6 +481,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/corridor/` (all files)
 - `src/agent/framework/` (all files), `src/agent/modules.js`, `src/agent/points.js`, `src/agent/agents/deaths.js`, `src/agent/agents/failed_jobs.js`, `src/agent/agents/hearing.js`, `src/agent/agents/points.js`, `src/agent/topography/points.js`, `src/agent/topography/chunk_source.js`, `src/agent/body/` (all files), `src/agent/action/` (all files), `src/agent/turn/` (all files), `src/agent/tick/` (all files), `src/agent/commands/points.js`, `src/models/points.js`, `src/models/model_call.js`, `src/models/openai_responses.js`, `src/utils/facts.js`
 - `src/agent/build_plans/` (all files)
+- `schematics/` (all files: the house to try it with is built from a plan of our own)
 - `src/agent/past_talk/` (all files)
 - `src/agent/farming/` (all files but `visit_order.js`, which is MIT: see "Code Ported From Other Forks")
 - `src/agent/library/hit_reach.js`, `src/agent/library/printed.js`, `src/agent/library/points.js`, `src/agent/library/where.js`, `src/agent/library/had.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
@@ -511,7 +512,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/defend_self_creeper.test.js`, `tests/avoid_enemies_creeper.test.js`, `tests/avoid_enemies_self_preservation.test.js`,
   `tests/tool_docs_once.test.js`, `tests/own_commands_in_prompt.test.js`, `tests/system_notes_in_place.test.js`,
   `tests/claude_text_requests.test.js`, `tests/claude_tool_requests.test.js`, `tests/prompt_caching.test.js`, `tests/usage_cache_writes.test.js`,
-  `tests/conversing_prompt_order.test.js`, `tests/prompt_caching_text.test.js`, `tests/prompt_layout.test.js`, `tests/turned_blocks.test.js`, `tests/fill_states.test.js`, `tests/goto_dig_check.test.js`,
+  `tests/conversing_prompt_order.test.js`, `tests/prompt_caching_text.test.js`, `tests/prompt_layout.test.js`, `tests/turned_blocks.test.js`, `tests/fill_states.test.js`, `tests/clear_box.test.js`, `tests/goto_dig_check.test.js`,
   `tests/route_map.test.js`, `tests/test_servers.test.js`, `tests/fleet_plan.test.js`, `tests/cave_routes.test.js`,
   `tests/round_check.test.js`, `tests/first_texts.test.js`, `tests/temp_dir_lint.test.js`, `tests/temp_dir_signal.test.js`, `tests/place_in_hand.test.js`, `tests/world_free_space_raw.test.js`, `tests/release_baseline.test.js`, `tests/world_block_names.test.js`, `tests/craft_equip_armor.test.js`,
   `tests/craft_recipe_choice.test.js`, `tests/door_stuck_helper.test.js`, `tests/bed_stop.test.js`,
@@ -543,7 +544,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/helpers/seeded_land.js`, `tests/helpers/cartography_service.js`, `tests/helpers/cartography_client.js`,
   `tests/helpers/loaded_feed.js`, `tests/helpers/bedrock_server.js`, `tests/helpers/test_servers.js`, `tests/helpers/fleet_plan.js`, `tests/helpers/cave_routes.js`, `tests/helpers/route_map/` (all files),
   `tests/helpers/round_check.js`, `tests/helpers/route_results.js`, `tests/helpers/release_baseline.js`, `tests/helpers/release_records.js`, `tests/release_records.test.js`, `tests/helpers/command_watch.js`, `tests/helpers/console_questions.js`, `tests/console_questions.test.js`, `tests/helpers/gym_report.js`, `tests/helpers/whole_agent.js`, `tests/helpers/long_play.js`, `tests/helpers/play_world.js`, `tests/long_play.test.js`, `tests/helpers/slots.js`, `tests/helpers/modes.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js`, `tests/helpers/wiring_trace_preload.mjs`,
-  `tests/helpers/viewer_packages.js`, `tests/helpers/small_client.js`, `tests/helpers/view_page.js`, `tests/helpers/tick_reflexes.js`, `tests/helpers/turn.js`,
+  `tests/helpers/viewer_packages.js`, `tests/helpers/schematic_files.js`, `tests/helpers/small_client.js`, `tests/helpers/view_page.js`, `tests/helpers/tick_reflexes.js`, `tests/helpers/turn.js`,
   `tests/helpers/fair_play_at_start.js`, `tests/helpers/ice_watch.js`, `tests/helpers/landed_bot.js`, `tests/helpers/slow_core.js`,
   `tests/helpers/step_repeat.js`, `tests/helpers/legs.js`, `tests/helpers/talking_agents.js`, `tests/helpers/vision.js`,
   `tests/helpers/model_stub.js`,

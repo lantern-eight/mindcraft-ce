@@ -3,6 +3,8 @@
 //
 //   readParts(text)               the parts, or what is wrong with them
 //   cellsOf(parts, corner)        the block each spot gets, the later part winning where two meet
+//   insideOf(cells)               the spots between a building's blocks that the plan says nothing of
+//   undersideOf(cells)            its lowest blocks, the ones a foundation goes under
 //   floating(cells, holds)        the blocks nothing would hold up while they are placed
 //
 // A plan is a list of parts, one a line or after a semicolon, each a block and the box it fills:
@@ -10,7 +12,8 @@
 //   cobblestone 0 0 0 to 6 0 6
 //   oak_planks 0 1 0 to 6 3 6 walls
 //   air 3 1 0 to 3 2 0
-//   oak_door[facing=south] 3 1 0
+//   oak_door[facing=north] 3 1 0
+//   cobblestone foundation
 //
 // The numbers count from the plan's corner, so the same plan can stand anywhere, and a house of 300 blocks is ten
 // lines. Pure: what blocks there are and how they stand in the world is handed in.
@@ -21,6 +24,7 @@ export const MAX_SIDE = 48;
 const SHAPES = ['solid', 'walls', 'shell'];
 
 const PART = /^([a-z0-9_:]+(?:\[[^\]]*\])?)\s+(-?\d+)[\s,]+(-?\d+)[\s,]+(-?\d+)(?:\s*(?:to|->|,)?\s*(-?\d+)[\s,]+(-?\d+)[\s,]+(-?\d+))?(?:\s+([a-z]+))?$/i;
+const FOUNDATION = /^([a-z0-9_:]+)\s+foundation$/i;
 const NEIGHBORS = [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
 /** The step to a bed's head from its foot: the way it faces. */
 const WAYS = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
@@ -32,13 +36,17 @@ export const beside = ({ x, y, z }) => NEIGHBORS.map(([dx, dy, dz]) => ({ x: x +
 /**
  * Reads a plan's parts.
  * @param {string} text
- * @returns {{parts?: {name: string, states: Object<string, string>, from: number[], to: number[], shape: string}[], error?: string}}
+ * @returns {{parts?: {name: string, states: Object<string, string>, from: number[], to: number[], shape: string}[], foundation?: string|null, error?: string}}
+ *   foundation: the block that fills what is open under the lowest layer, down to the ground
  */
 export function readParts(text) {
     const lines = String(text ?? '').split(/[;\n]+/).map(line => line.trim()).filter(Boolean);
     if (!lines.length) return { error: 'The plan has no parts. Give at least one, like "cobblestone 0 0 0 to 6 0 6".' };
-    const parts = [];
+    const parts = [], plain = name => name.replace(/\[.*$/, '').replace(/^minecraft:/i, '').toLowerCase();
+    let foundation = null;
     for (const line of lines) {
+        const under = FOUNDATION.exec(line);
+        if (under) { foundation = plain(under[1]); continue; }
         const [, block, ...rest] = PART.exec(line) ?? [];
         const states = block && statesIn(block);
         if (!states) return { error: `Can't read "${line}". A part is a block, its first corner, "to" and its other corner, and "walls" or "shell" for a hollow one: "oak_planks 0 1 0 to 6 3 6 walls".` };
@@ -46,10 +54,10 @@ export function readParts(text) {
         if (!SHAPES.includes(shape)) return { error: `"${shape}" in "${line}" is no shape. Leave it out for a full box, or give "walls" (the four sides) or "shell" (floor and ceiling too).` };
         const a = numbers.slice(0, 3), b = numbers.length === 6 ? numbers.slice(3) : a;
         if ([...a, ...b].some(n => Math.abs(n) >= MAX_SIDE)) return { error: `"${line}" reaches too far. Count from the plan's corner, which is 0 0 0, and at most ${MAX_SIDE - 1} from it.` };
-        parts.push({ name: block.replace(/\[.*$/, '').replace(/^minecraft:/i, '').toLowerCase(), states,
+        parts.push({ name: plain(block), states,
             from: a.map((n, i) => Math.min(n, b[i])), to: a.map((n, i) => Math.max(n, b[i])), shape });
     }
-    return { parts: parts.filter(part => !parts.some(other => isOtherHalf(part, other))) };
+    return { parts: parts.filter(part => !parts.some(other => isOtherHalf(part, other))), foundation };
 }
 
 // A door and a bed are written down half by half by whoever knows how the game keeps them. The half that is placed brings
@@ -86,6 +94,28 @@ export function cellsOf(parts, corner) {
         else if (/(^|_)bed$/.test(cell.name) && dx !== undefined) cells.delete(keyOf({ x: cell.x + dx, y: cell.y, z: cell.z + dz }));
     }
     return { cells: [...cells.values()] };
+}
+
+/**
+ * The spots inside a building: those with a block of the plan somewhere under them and one somewhere over them, and none
+ * named for them. A plan of walls and a roof doesn't say that the room is to be open, and in a hillside it wouldn't be.
+ * @param {object[]} cells - from cellsOf
+ */
+export function insideOf(cells) {
+    const named = new Set(cells.map(keyOf)), columns = new Map(), inside = [];
+    for (const { x, y, z, name } of cells) {
+        if (name === 'air') continue;
+        const column = columns.get(`${x},${z}`) ?? { x, z, low: y, high: y };
+        columns.set(`${x},${z}`, { x, z, low: Math.min(column.low, y), high: Math.max(column.high, y) });
+    }
+    for (const { x, z, low, high } of columns.values()) for (let y = low + 1; y < high; y++) if (!named.has(keyOf({ x, y, z }))) inside.push({ x, y, z });
+    return inside;
+}
+
+/** The blocks of a plan's lowest layer. */
+export function undersideOf(cells) {
+    const blocks = cells.filter(({ name }) => name !== 'air'), lowest = Math.min(...blocks.map(({ y }) => y));
+    return blocks.filter(({ y }) => y === lowest);
 }
 
 /**

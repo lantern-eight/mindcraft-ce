@@ -32,6 +32,7 @@
         "openai": "6.48.0",
         "prismarine-block": "github:lantern-eight/prismarine-block#v1.23.0-int.2",
         "prismarine-item": "github:lantern-eight/prismarine-item#v1.18.0-int.1",
+        "prismarine-nbt": "2.8.0",
         "replicate": "1.4.0",
         "ses": "2.2.0",
         "socket.io": "4.8.3",

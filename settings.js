@@ -233,8 +233,9 @@ const settings = {
     // off; false leaves the commands out. See docs/farming.md.
     "farming": true,
     // Building from a plan: adds !planBuilding, which writes a building down as a few boxes of blocks and says what it takes,
-    // !buildPlan, which builds it a stretch at a time and goes on from what stands there, and !buildPlans. Works with fair
-    // play on or off; false leaves the commands out. See docs/building-plans.md.
+    // !buildPlan, which builds it a stretch at a time and goes on from what stands there, and !buildPlans. !planSchematic
+    // makes a plan of a building you saved in the schematics folder, and !schematics lists those. Works with fair play on or
+    // off; false leaves the commands out. See docs/building-plans.md.
     "build_plans": true,
     // Stuck recovery: a walk that isn't getting anywhere tries the next thing instead of the same thing. It
     // looks round, backs out and goes round, digs its way out through plain rock by hand when it is shut in

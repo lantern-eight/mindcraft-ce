@@ -23,8 +23,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   couldn't be measured. Both work now. The requests still show no price, since your Claude plan pays for them.
 - **The bot builds from a plan.** The model writes a house, a wall or a bridge down once, as a few boxes of blocks, and is told
   what it takes and what is missing. The bot then builds it a layer at a time, and goes on from what stands there after a
-  fight, a restart or a trip for more planks. `build_plans: false` turns this off
-  ([docs/building-plans.md](docs/building-plans.md)).
+  fight, a restart or a trip for more planks. It needs no level ground: on a slope it digs out what is in the way and fills up
+  what is open below. `build_plans: false` turns this off ([docs/building-plans.md](docs/building-plans.md)).
+- **The bot builds your own schematics.** Save a building with a structure block, WorldEdit or Litematica, put the file in the
+  `schematics` folder, and ask for it: "build the medium house over there, with the door to the east, in spruce". The bot says
+  what it takes and builds it like any plan, by hand and from its own bag. A house to try it with is there already
+  ([docs/building-plans.md](docs/building-plans.md#building-from-a-schematic)).
 - **The bot can look up what was said before.** Its conversation is summed up as it grows, and what the summary left out was
   gone, though every word is on disk. Now it can search its own saved conversations: ask what you wanted built last week and it
   finds your words, and what it answered. It makes no model call. `past_talk: false` turns this off
