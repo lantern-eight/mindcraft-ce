@@ -131,7 +131,7 @@ export async function survey(bot, { from, box: given, most }) {
             box = found.box;
         }
     }
-    /** What is still to be looked at: spots not seen on this walk, but for those no look has shown and those walled in on every side. */
+    /** What is still to be looked at: spots not seen on this walk, but for those that look after look didn't show. */
     const toSee = () => [...spotsIn(grown(box, 1, 0))].filter(spot => !seen.isLive(spot) && (missed.get(keyOf(spot)) ?? 0) < MISSES);
     const seesFrom = eye => spot => { const aim = middle(spot); return eye.distanceTo(aim) <= FAR && isClearLine(eye, aim, seen.isBlocked); };
 
