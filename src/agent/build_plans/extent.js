@@ -4,6 +4,7 @@
 //   extentFrom(start, kindAt, most)   the box round the building one of whose blocks is `start`
 //   partsWithin(box, kindAt)          the spots in a box that belong to a building, and those nothing is known of
 //   likely(unknown, bodyAt)           what is most likely in spots nobody can see, as in the floor under a wall
+//   footing(unknown, known)           the same for the ground the outer walls stand in
 //
 // A person sees at once what is house and what is hill. Here it goes by what each block is (`kindAt`):
 //
@@ -81,9 +82,9 @@ const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /**
  * What in a box is the building. All that somebody made is. Land is where it doesn't lead out of the box on its own level: a
- * wall of sandstone ends at the corner, and a hillside goes on.
- * @returns {{own: {x: number, y: number, z: number}[], unknown: {x: number, y: number, z: number}[]}} unknown: spots nothing is
- *   known of
+ * wall of sandstone ends at the corner, and a hillside goes on, also through spots in it that nobody sees.
+ * @returns {{own: {x: number, y: number, z: number}[], unknown: {x: number, y: number, z: number}[], buried: Set<string>}} unknown:
+ *   spots nothing is known of. buried: "x,y,z" of those among them that the land outside leads to: they are most likely land too
  */
 export function partsWithin(box, kindAt) {
     const own = [], unknown = [], land = [];
@@ -93,15 +94,17 @@ export function partsWithin(box, kindAt) {
         else if (is === 'land') land.push(spot);
         else if (is !== 'open' && is !== 'tree') own.push(spot);
     }
-    const floor = own.reduce((low, { y }) => Math.min(low, y), Infinity), left = new Map(land.filter(({ y }) => y >= floor).map(spot => [keyOf(spot), spot]));
-    const leadsOut = spot => ASIDE.map(step => plus(spot, step)).some(other => !isIn(box, other) && ['land', null].includes(kindAt(other.x, other.y, other.z)));
-    const next = [...left.values()].filter(leadsOut);
+    const byKey = spots => new Map(spots.map(spot => [keyOf(spot), spot]));
+    const floor = own.reduce((low, { y }) => Math.min(low, y), Infinity), left = byKey(land.filter(({ y }) => y >= floor)), hidden = byKey(unknown), buried = new Set();
+    const leadsOut = kinds => spot => ASIDE.map(step => plus(spot, step)).some(other => !isIn(box, other) && kinds.includes(kindAt(other.x, other.y, other.z)));
+    const next = [...[...left.values()].filter(leadsOut(['land', null])), ...unknown.filter(leadsOut(['land']))];
     while (next.length) {
-        const spot = next.pop();
-        if (!left.delete(keyOf(spot))) continue;
-        next.push(...ASIDE.map(step => left.get(keyOf(plus(spot, step)))).filter(Boolean));
+        const spot = next.pop(), key = keyOf(spot);
+        if (hidden.delete(key)) buried.add(key);
+        else if (!left.delete(key)) continue;
+        next.push(...ASIDE.map(step => keyOf(plus(spot, step))).map(beside => left.get(beside) ?? hidden.get(beside)).filter(Boolean));
     }
-    return { own: [...own, ...left.values()], unknown };
+    return { own: [...own, ...left.values()], unknown, buried };
 }
 
 /**
@@ -135,4 +138,44 @@ export function likely(unknown, bodyAt) {
         }
     }
     return [...taken.values()];
+}
+
+/**
+ * What the outer walls stand on, where the ground hides it: the floor goes on under them, of the block most of the walls' feet are
+ * made of. Such a spot has a wall over it, the floor on one side and the ground on another. The floor also goes on under what
+ * stands along such a wall, and a wall goes on down where it is in the ground, as at a corner in a hillside. An unseen spot
+ * anywhere else may be a room for all anyone knows.
+ * @param {{x: number, y: number, z: number}[]} unknown - without those that are settled
+ * @param {object} known - each asked of a spot
+ * @param {(spot: object) => string|null} known.bodyAt - the block that fills it, if it is the building's; a settled one too
+ * @param {(spot: object) => boolean} known.isWhole - whether that block fills it from side to side
+ * @param {(spot: object) => boolean} known.isOpen - whether one can stand in it
+ * @param {(spot: object) => boolean} known.isGround - whether it is land, and not the building's
+ * @returns {{spot: object, like: object}[]} as from likely
+ */
+export function footing(unknown, { bodyAt, isWhole, isOpen, isGround }) {
+    const walls = new Map(), floors = new Map(), taken = new Map(), feet = new Map(); // what goes on down, what goes on sideways, and what walls stand on
+    const hidden = new Set(unknown.map(keyOf)), roundOf = spot => ASIDE.map(step => plus(spot, step));
+    const over = spot => plus(spot, { x: 0, y: 1, z: 0 }), above = spot => walls.get(keyOf(over(spot)))?.like ?? over(spot);
+    const isWall = spot => walls.has(keyOf(spot)) || bodyAt(spot), isUnderWall = spot => hidden.has(keyOf(spot)) && bodyAt(above(spot));
+    const isFloor = spot => bodyAt(spot) && isOpen(over(spot)) && !roundOf(spot).some(isOpen); // a chest or a furnace has the room beside it
+    let open = unknown;
+    /** Settles a spot, if what is round it says what it is. */
+    const isSettled = spot => {
+        const key = keyOf(spot), sides = roundOf(spot), up = above(spot);
+        if (!bodyAt(up) || !isWhole(up)) return false;
+        const isOuter = sides.some(isGround), isOnFoot = sides.some(side => taken.has(keyOf(side))), floor = sides.map(side => floors.get(keyOf(side))?.like ?? (isFloor(side) ? side : null)).filter(Boolean);
+        if (isOuter && !isOnFoot && sides.filter(isWall).length > 1 && sides.every(side => isWall(side) || isGround(side) || isUnderWall(side))) walls.set(key, { spot, like: up });
+        else if (!isOuter && floor.length > 1) floors.set(key, { spot, like: floor[0] });
+        else if (isOnFoot || (isOuter && floor.length)) taken.set(key, spot);
+        else return false;
+        return true;
+    };
+    for (let before = -1; before !== open.length;) {
+        before = open.length;
+        open = open.filter(spot => !isSettled(spot));
+    }
+    for (const spot of taken.values()) { const up = above(spot), body = bodyAt(up); feet.set(body, [...(feet.get(body) ?? []), up]); }
+    const [like] = [...feet.values()].sort((a, b) => b.length - a.length)[0] ?? [];
+    return [...walls.values(), ...floors.values(), ...[...taken.values()].map(spot => ({ spot, like }))];
 }

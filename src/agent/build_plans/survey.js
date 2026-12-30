@@ -24,7 +24,7 @@ import { WORLD_MEMORY } from '../memory/points.js';
 import { createTreeJudge } from '../neighbor/trees.js';
 import { lookAround } from '../perception/look_around.js';
 import { reportSkillProgress } from '../skill_progress.js';
-import { extentFrom, isIn, likely, partsWithin, sidesOf, spotsIn } from './extent.js';
+import { extentFrom, footing, isIn, likely, partsWithin, sidesOf, spotsIn } from './extent.js';
 import { movementsForTrip, walkAsBuilder } from './climb.js';
 import { keyOf } from './plan.js';
 import { seenAt } from './build.js';
@@ -45,6 +45,7 @@ const WHILE_INSIDE = 4;     // how much more a place in the building is worth to
 const ROUND_ABOUT = 40;     // blocks longer than the straight way a walk may be: round the house to its door
 const BESIDE = 2;           // blocks round a place there is no way to
 const AT_ITS_FEET = -0.9;   // radians: far enough down to see the ground it could step onto, below an edge too
+const DEEP = 8;             // blocks a building may stand in the ground
 const A_LAYER = 4096;       // spots read before others get a turn
 
 const LIQUIDS = /^(water|lava|bubble_column|flowing_water|flowing_lava)$/;
@@ -53,6 +54,7 @@ const WAYS = /_fence$|_fence_gate$|_wall$|^dirt_path$|^grass_path$|^farmland$|ra
 
 const at = ({ x, y, z }) => new Vec3(x, y, z);
 const middle = ({ x, y, z }) => new Vec3(x + 0.5, y + 0.5, z + 0.5);
+const isWhole = ({ shapes }) => shapes?.length === 1 && shapes[0].every((edge, i) => edge === (i < 3 ? 0 : 1));
 const isDoorway = ({ name, states }) => /_door$/.test(name) && states?.half !== 'upper';
 const grown = ({ min, max }, by, down = by, up = by) => ({ min: { x: min.x - by, y: min.y - down, z: min.z - by }, max: { x: max.x + by, y: max.y + up, z: max.z + by } });
 
@@ -70,7 +72,7 @@ function noticing(bot) {
             if (!block) return false;
             const live = block.rememberedAt === undefined, turned = live || block.stateRemembered !== false;
             const states = turned ? Object.fromEntries(Object.entries(edition.builderProps(block)).map(([key, value]) => [key, String(value)])) : null;
-            known.set(key, { name: mc.isAir(block.name) ? 'air' : mc.javaNameOf(block.name), states, live, body: block.boundingBox !== 'empty' });
+            known.set(key, { name: mc.isAir(block.name) ? 'air' : mc.javaNameOf(block.name), states, live, body: block.boundingBox !== 'empty', whole: isWhole(block) });
             return live;
         },
         of: spot => known.get(keyOf(spot)) ?? null,
@@ -222,7 +224,16 @@ export async function survey(bot, { from, box: given, most }) {
     if (found.none || found.tooLarge) return found;
     if (bot.interrupt_code) return { stopped: true };
     if (tried && !reached && !given) return { noWay: true }; // so how far the building goes is not known either
-    const { own, unknown } = partsWithin(box, seen.kindAt), parts = new Set(own.map(keyOf)), of = spot => { const { name, states } = seen.of(spot); return { name, states }; };
-    const guessed = likely(unknown, spot => (parts.has(keyOf(spot)) && seen.isFloor(spot.x, spot.y, spot.z) ? JSON.stringify(of(spot)) : null)), known = new Set(guessed.map(({ spot }) => keyOf(spot)));
-    return { box, unknown: unknown.filter(spot => !known.has(keyOf(spot))), guessed: guessed.length, blocks: [...own.map(spot => ({ ...spot, ...of(spot) })), ...guessed.map(({ spot, like }) => ({ ...spot, ...of(like) }))] };
+    const { own, unknown, buried } = partsWithin(box, seen.kindAt), as = new Map(own.map(spot => [keyOf(spot), { spot, like: spot }])); // like: where its block was seen
+    const of = spot => { const { name, states } = seen.of(spot); return { name, states }; };
+    const bodyAt = spot => { const like = as.get(keyOf(spot))?.like; return like && seen.isFloor(like.x, like.y, like.z) ? JSON.stringify(of(like)) : null; };
+    let left = unknown;
+    const settle = guesses => { for (const guess of guesses) as.set(keyOf(guess.spot), guess); left = left.filter(spot => !as.has(keyOf(spot))); };
+    settle(likely(left, bodyAt));
+    settle(footing(left, {
+        bodyAt, isWhole: spot => seen.of(as.get(keyOf(spot)).like).whole, isOpen: ({ x, y, z }) => seen.isOpen(x, y, z),
+        // Or what lies under such land.
+        isGround: ({ x, y, z }) => { let up = y; while (up < y + DEEP && seen.kindAt(x, up, z) === null) up++; return seen.kindAt(x, up, z) === 'land' && !as.has(keyOf({ x, y: up, z })); },
+    }));
+    return { box, unknown: left.filter(spot => !buried.has(keyOf(spot))), guessed: unknown.length - left.length, blocks: [...as.values()].map(({ spot, like }) => ({ ...spot, ...of(like) })) };
 }

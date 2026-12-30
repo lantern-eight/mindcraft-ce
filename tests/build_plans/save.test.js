@@ -9,7 +9,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { initBot } from '../../src/utils/mcdata.js';
 import { buildPlan, saveBuilding } from '../../src/agent/build_plans/commands.js';
-import { extentFrom, likely, partsWithin } from '../../src/agent/build_plans/extent.js';
+import { extentFrom, footing, likely, partsWithin, spotsIn } from '../../src/agent/build_plans/extent.js';
 import { watchLooks } from '../../src/agent/perception/look_around.js';
 import { cellsOf, readParts } from '../../src/agent/build_plans/plan.js';
 import { createPlanBook } from '../../src/agent/build_plans/plan_book.js';
@@ -71,6 +71,46 @@ test('the floor goes on under a wall, and a room nobody saw stays unknown', () =
     assert.deepEqual(guess([at(2, 1, 2), at(2, 2, 2)]), [at(2, 1, 2), at(2, 2, 2)], 'one spot of a wall, with its wall on both sides');
     assert.deepEqual(guess([at(2, 0, 2), at(2, 1, 2)]).length, 2, 'and then the floor under it');
     assert.deepEqual(guess([at(2, 1, 1), at(2, 1, 2), at(2, 2, 1), at(2, 2, 2)]), [], 'large enough for somebody to be in');
+});
+
+test('the outer walls stand on what they are made of, where the ground hides it', () => {
+    // A floor of planks set in the ground, a ring round it that nobody sees, and walls on the ring: a layer of cobblestone with logs in two corners.
+    const isRing = ({ x, y, z }) => y === 0 && [x, z].some(n => n === 0 || n === 4) && [x, z].every(n => n >= 0 && n <= 4), isInside = ({ x, z }) => [x, z].every(n => n > 0 && n < 4);
+    const bodyAt = spot => (spot.y === 0 ? (isInside(spot) ? 'planks' : null) : spot.y === 1 && isRing({ ...spot, y: 0 }) ? (spot.z === 0 && spot.x % 4 === 0 ? 'log' : 'cobblestone') : null);
+    const known = { bodyAt, isWhole: () => true, isOpen: spot => spot.y > 0 && !bodyAt(spot), isGround: spot => spot.y <= 0 && !isRing(spot) && !isInside(spot) };
+    const ring = [...spotsIn(box([0, 0, 0], [4, 0, 4]))].filter(isRing), found = footing(ring, known);
+    assert.equal(ring.length, 16);
+    assert.equal(found.length, 16, 'the corners too');
+    assert.deepEqual([...new Set(found.map(({ like }) => bodyAt(like)))], ['cobblestone']);
+    const door = { x: 2, y: 0, z: 4 }, isDoor = ({ x, z }) => x === door.x && z === door.z, seenThere = spot => (isDoor(spot) ? (spot.y === 0 ? 'cobblestone' : null) : bodyAt(spot));
+    assert.deepEqual([...new Set(footing(ring.filter(spot => !isDoor(spot)), { ...known, bodyAt: seenThere, isOpen: spot => spot.y > 0 && !seenThere(spot) }).map(({ like }) => bodyAt(like)))], ['cobblestone'], 'beside a doorway too');
+    const under = { x: 2, y: 0, z: 1 }, hides = ({ x, y, z }) => x === under.x && y === under.y && z === under.z; // a chest-high thing on it, by the wall
+    const furnished = { ...known, bodyAt: spot => (hides(spot) ? null : hides({ ...spot, y: spot.y - 1 }) ? 'furnace' : bodyAt(spot)) }, both = footing([...ring, under], furnished);
+    assert.equal(both.length, 17);
+    assert.equal(bodyAt(both.find(({ spot }) => hides(spot)).like), 'planks');
+    const post = [{ x: 0, y: 1, z: 0 }, { x: 0, y: 2, z: 0 }], isPost = spot => post.some(({ y }) => spot.x === 0 && spot.z === 0 && spot.y === y); // a corner of logs, three high, two of them in a hillside
+    const inHill = { ...known, bodyAt: spot => (isPost(spot) ? null : spot.x === 0 && spot.z === 0 && spot.y === 3 ? 'log' : [1, 2].includes(spot.y) && isRing({ ...spot, y: 0 }) ? 'cobblestone' : bodyAt(spot)), isGround: spot => known.isGround(spot) || (spot.y < 3 && (spot.x < 0 || spot.z < 0)) };
+    const corner = footing([...ring, ...post], inHill);
+    assert.equal(corner.length, 18);
+    assert.deepEqual(corner.filter(({ spot }) => isPost(spot)).map(({ like }) => inHill.bodyAt(like)), ['log', 'log']);
+    assert.equal(inHill.bodyAt(corner.find(({ spot }) => spot.x === 0 && spot.z === 0 && spot.y === 0).like), 'cobblestone', 'and what the corner stands on');
+    const things = [1, 2].map(x => ({ x, y: 1, z: 1 })), behind = things.map(spot => ({ ...spot, z: 0 })), below = things.map(spot => ({ ...spot, y: 0 })), isOneOf = (spots, spot) => spots.some(({ x, y, z }) => x === spot.x && y === spot.y && z === spot.z);
+    const kitchen = { ...inHill, bodyAt: spot => (isOneOf([...behind, ...below], spot) ? null : isOneOf(things, spot) ? 'furnace' : spot.y === 3 && isRing({ ...spot, y: 0 }) ? 'log' : inHill.bodyAt(spot)) }; // two furnaces in a row, in front of a wall that has the hill behind it
+    const all = footing([...ring, ...post, ...behind, ...below], kitchen);
+    assert.equal(all.length, 22, 'the wall behind them, and what it stands on');
+    assert.deepEqual(all.filter(({ spot }) => isOneOf(behind, spot)).map(({ like }) => kitchen.bodyAt(like)), ['cobblestone', 'cobblestone']);
+    assert.deepEqual(footing(ring, { ...known, isWhole: () => false }), [], 'nothing under a door or a fence');
+    assert.deepEqual(footing(ring, { ...known, isGround: () => false }), [], 'nothing up in the building, as under a roof');
+    assert.deepEqual(footing(ring, { ...known, isOpen: () => false }), [], 'and only beside a floor');
+});
+
+test('land goes on where nobody sees it, and what is in the ground is not told of as unseen', () => {
+    const known = kinds('oak_planks 0 1 0 to 4 1 4; cobblestone 0 0 0'), hidden = ({ x, y, z }) => y === 0 && x > 0 && x < 4 && z > 0 && z < 4 && !(x === 2 && z === 2);
+    const at = (x, y, z) => (y === 0 && !(x === 0 && z === 0) ? (hidden({ x, y, z }) ? null : 'land') : known(x, y, z));
+    const { own, unknown, buried } = partsWithin(box([0, 0, 0], [4, 1, 4]), at);
+    assert.equal(own.filter(({ y }) => y === 0).length, 1, 'the block of land in the middle is not the building\'s');
+    assert.equal(unknown.length, 8);
+    assert.equal(buried.size, 8);
 });
 
 // ---- The file ----
