@@ -4,6 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { agentAtWork, call } from './helpers/brain_at_work.js';
 import { toolResult } from '../src/agent/tool_result.js';
+import { loadGameData } from './helpers/digging_bot.js';
+
+loadGameData(); // for the names of items and blocks in the calls
 
 const HOLD = /^\[blocked: not_there\] This call was NOT executed: goTo\w+ did not get there/;
 
@@ -37,11 +40,12 @@ for (const mode of ['native', 'brain']) {
     });
 }
 
-test('questions, other walks and actions that find their own way go on after a failed walk', async t => {
-    const { ran, answers } = await reply(t, [walk, call('modes'), call('breakBlockAt', { x: 4, y: 63, z: 1 }), call('moveAway', { distance: 5 }), call('stay', { type: 1 })], { goToPlayer: 'blocked' });
-    assert.deepEqual(ran, ['goToPlayer', 'breakBlockAt', 'moveAway']);
+test('questions, other walks and actions that do not depend on the place go on after a failed walk', async t => {
+    const { ran, answers } = await reply(t, [walk, call('modes'), call('breakBlockAt', { x: 4, y: 63, z: 1 }),
+        call('fillBlocks', { type: 'dirt', x1: 1, y1: 64, z1: 1, x2: 2, y2: 64, z2: 2 }), call('equip', { item_name: 'iron_sword' }), call('moveAway', { distance: 5 }), call('stay', { type: 1 })], { goToPlayer: 'blocked' });
+    assert.deepEqual(ran, ['goToPlayer', 'breakBlockAt', 'fillBlocks', 'equip', 'moveAway']);
     assert.doesNotMatch(answers[1].content, /NOT executed/);
-    assert.match(answers[4].content, HOLD, 'a walk that is to no one place does not make up for it');
+    assert.match(answers[6].content, HOLD, 'a walk that is to no one place does not make up for it');
 });
 
 test('a later walk that gets there is where the rest is done', async t => {
@@ -50,6 +54,8 @@ test('a later walk that gets there is where the rest is done', async t => {
 });
 
 test('after any other action that failed, the rest of the reply goes on', async t => {
-    const { ran } = await reply(t, [call('attack', { type: 'pig', num: 1 }), call('attack', { type: 'cow', num: 1 }), call('stay', { type: 1 })], { attack: 'failed' });
-    assert.deepEqual(ran, ['attack', 'attack', 'stay']);
+    for (const first of [call('attack', { type: 'pig', num: 1 }), call('goToBed')]) {
+        const { ran } = await reply(t, [first, call('stay', { type: 1 })], { [first.name]: 'failed' });
+        assert.deepEqual(ran, [first.name, 'stay']);
+    }
 });

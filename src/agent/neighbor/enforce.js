@@ -39,6 +39,7 @@ import { runWindowMoves } from '../body/windows.js';
 import { takeTrust } from '../library/chest_rule.js';
 import { ROUTE_DIG } from '../library/route_search.js';
 import { editionOf } from '../edition/index.js';
+import { noteItemRelease } from '../hand.js';
 import { hazardOf } from './hazards.js';
 import { arrowSpeed, firstHit } from './line_of_fire.js';
 
@@ -227,8 +228,8 @@ export function guardSweeps(ctx, { sweeps, grounded = () => Boolean(ctx.bot.enti
  * loop has no refusal to read. Nothing is asked of a draw of anything but a bow in the main hand.
  *
  * The draw's start is watched on `ACTIVATE_ITEM` (a use that went out, so a draw refused is no draw), and the
- * judgment stands in the `protect` band of `DEACTIVATE_ITEM`: a draw put down never reaches the let-go, and the
- * hand's record, which watches the let-go, takes the bow as out of use all the same.
+ * judgment stands in the `protect` band of `DEACTIVATE_ITEM`: a draw put down never reaches the let-go, so the hand's
+ * record (src/agent/hand.js) is told here that the bow is out of use.
  * @param {object} ctx - the module's context: the guard is on until it stops
  * @param {{refusal: (entity: object) => object|null}} rule - from mobs.js
  * @param {object} options
@@ -259,6 +260,7 @@ export function guardShots(ctx, rule, { entitiesNear, solidAt, now = Date.now })
         bot.setQuickBarSlot((slot + 1) % 9);
         bot.setQuickBarSlot(slot);
         editionOf(bot.registry).endItemUse(bot);
+        noteItemRelease(bot);
         bot.emit?.('shot_held', { entity: target, reason });
         return undefined;
     });

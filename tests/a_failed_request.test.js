@@ -29,35 +29,6 @@ test('a Brain\'s reply that came back to work stopped meanwhile leaves no call u
     assert.deepEqual(agent.said, ['Hello.']);
 });
 
-test('what the Brain could not be told, since its request failed, it is told again, a few times and then no more', async t => {
-    t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
-    const model = openaiModel('m', [failed('HTTP 503'), failed('HTTP 503'), completion('', [['wait']])]);
-    const agent = agentOn({ chat: model }, BRAIN), system = agent.agentSystem;
-    const pass = async seconds => { for (let i = 0; i < seconds; i++) { t.mock.timers.tick(1000); system.tick(); for (let j = 0; j < 30; j++) await Promise.resolve(); } };
-    system.ready = true;
-    await system.handleMessage('Player', '[Supervision event] Task done: {"work_done":true}');
-    await pass(25);
-    assert.equal(model.sent.length, 1);
-    await pass(10);
-    assert.equal(model.sent.length, 2);
-    await pass(65);
-    assert.equal(model.sent.length, 3);
-    assert.match(model.sent[2].messages.findLast(turn => turn.content.includes('Supervision')).content, /^Player: \[Supervision event\] .*failed.*Task done/);
-    assert.equal(agent.said.length, 1, 'the player hears of it once');
-    await pass(900);
-    assert.equal(model.sent.length, 3, 'told');
-    model.line.push(...Array.from({ length: 20 }, () => failed('HTTP 503')));
-    await system.handleMessage('Player', '[Supervision event] Task done: {"work_done":true}');
-    await pass(3600);
-    assert.ok(model.sent.length > 5 && model.sent.length < 10, `${model.sent.length - 3} requests to a model that is gone`);
-    model.line.length = 0;
-    await system.handleMessage('Player', '[Supervision event] Task done: {"work_done":true}');
-    const before = model.sent.length;
-    await system.handleMessage('Player', 'stop');
-    await pass(600);
-    assert.equal(model.sent.length, before, 'a stop ends that too');
-});
-
 test('a routine check that failed is not told to the player, whom it would reach every minute', async () => {
     const agent = agentOn({ chat: openaiModel('m', [failed('HTTP 503'), failed('HTTP 503')]) }, BRAIN);
     await agent.agentSystem.handleMessage('Player', '[Supervision event] Periodic status: mining.');

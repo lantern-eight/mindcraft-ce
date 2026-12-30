@@ -4,9 +4,9 @@ The bot smelts the way a player does: it finds a furnace that isn't in use (or p
 the items and the fuel they need, shuts it, and comes back for what is done. For a long smelt it can load
 a furnace and go and do something else, and it remembers what it left smelting where.
 
-Mindcraft-CE's `smeltItem` stands at an open furnace for the whole smelt (ten minutes for sixty glass), adds fuel
+With this off, `smeltItem` stands at an open furnace for the whole smelt (ten minutes for sixty glass), adds fuel
 only to an empty fuel slot and only of one kind, takes out what someone else left in the output, and afterwards
-digs up "the nearest furnace", which may be someone else's. This feature replaces it.
+digs up "the nearest furnace", which may be someone else's.
 
 ## Turning It On
 
@@ -21,7 +21,8 @@ stock Mindcraft does, and with fair play on only the ones the bot has seen or re
 
 ## What a Smelt Does
 
-`!smeltItem("sand", 60)` and `skills.smeltItem` in model-written code both go this way.
+`!smeltItem("sand", 60)` and `skills.smeltItem` in model-written code both go this way. Code that names the furnace
+to use (`smeltItem`'s last argument) gets that furnace, the stock way.
 
 1. **What it makes.** A list of the furnace's recipes, by exact name: sand and red sand make glass, raw
    metal and ores make ingots, cobblestone makes stone, logs make charcoal, raw meat is cooked, metal gear

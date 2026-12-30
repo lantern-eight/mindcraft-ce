@@ -27,7 +27,8 @@ export function actionMessage(call, {complete = false, result} = {}) {
     if (movement(call)) return complete ? "I've reached the next spot." : "I'm heading to the next spot.";
     const messages = {
         craftRecipe: call?.arguments?.recipe_name === 'crafting_table' ? "I'm making a crafting table." : "I'm crafting what we need.",
-        smeltItem: "I'm waiting for the furnace to finish.",
+        smeltItem: "I'm waiting for the furnace to finish.", loadFurnace: "I'm loading the furnace.",
+        collectFurnace: "I'm collecting what's done in the furnaces.", furnaces: "I'm checking what's in the furnaces.",
         inventory: "I'm checking my supplies.", stats: "I'm checking how things look.",
         nearbyBlocks: "I'm looking around.", entities: "I'm checking what's nearby.",
         searchWiki: "I'm checking how to do this.", searchSkills: "I'm working out the next step.",
@@ -74,6 +75,10 @@ export const OUT_OF_IDEAS = {
     unfinished: "I'm having trouble finishing this. Is there a different way I should do it?",
     unplanned: "I couldn't work out how to do that. Is there a different way I should do it?",
 };
+
+/** The line for work the stall guard ended, by its `stallKind`. */
+export const stallMessage = stallKind => stallKind === 'no_progress' ? OUT_OF_IDEAS.no_progress
+    : stallKind === 'unreadable' ? OUT_OF_IDEAS.unfinished : OUT_OF_IDEAS.repeat;
 
 /** Whether words are one of those lines and nothing a model wrote. */
 export const isOutOfIdeas = words => Object.values(OUT_OF_IDEAS).includes(words);

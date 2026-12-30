@@ -28,8 +28,9 @@ export function responsesRequest({ model, params, history }, systemMessage, tool
     const { text, ...rest } = responsesParams(params);
     const format = responseFormat && { type: 'json_schema', name: responseFormat.json_schema.name, schema: responseFormat.json_schema.schema, strict: false };
     return {
-        // Nothing is kept there from one request to the next, so what the model thought comes along, encrypted.
-        store: false, include: ['reasoning.encrypted_content'],
+        // Nothing is kept there from one request to the next, so what the model thought comes along, encrypted. Only tool
+        // calls send it back, and without tools a model that doesn't reason (gpt-4o-mini) refuses to be asked for it.
+        store: false, ...(tools.length ? { include: ['reasoning.encrypted_content'] } : {}),
         ...rest, model, ...(systemMessage ? { instructions: systemMessage } : {}), input: history.flatMap(itemsOf),
         ...(text || format ? { text: { ...text, ...(format ? { format } : {}) } } : {}),
         // Left out, `strict` would be true, and every tool's optional arguments required.
@@ -47,6 +48,8 @@ export function readResponse(response) {
     const parts = output.filter(item => item.type === 'message').flatMap(item => item.content);
     const declined = parts.find(part => part.type === 'refusal');
     if (declined) throw refusal(`Provider declined completion: ${declined.refusal}`);
+    // A thought that came without its content can't be sent back, and then the turn goes back as plain text and calls.
+    const own = output.every(item => item.type !== 'reasoning' || item.encrypted_content) ? { provider_content: output } : {};
     return [parts.filter(part => part.type === 'output_text').map(part => part.text).join('\n'),
-        output.filter(item => item.type === 'function_call').map(call => ({ id: call.call_id, name: call.name, arguments: call.arguments, provider_content: output }))];
+        output.filter(item => item.type === 'function_call').map(call => ({ id: call.call_id, name: call.name, arguments: call.arguments, ...own }))];
 }

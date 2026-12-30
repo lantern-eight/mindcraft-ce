@@ -638,8 +638,9 @@ export async function smeltItem(bot, itemName, num=1, furnace_block=null) {
      * await skills.smeltItem(bot, "raw_iron");
      * await skills.smeltItem(bot, "beef");
      **/
-    // A module's way of smelting takes over: the smelting module's (the SMELT_WAY slot).
-    const smeltWay = ask(bot, SMELT_WAY);
+    // A module's way of smelting goes first (the SMELT_WAY slot). A caller that names the furnace gets that one, the
+    // stock way.
+    const smeltWay = furnace_block ? null : ask(bot, SMELT_WAY);
     if (smeltWay) return await smeltWay.smeltItem(bot, itemName, num);
 
     if (!mc.isSmeltable(itemName)) {
@@ -810,8 +811,7 @@ export async function clearNearestFurnace(bot, furnace_block=null) {
      * @example
      * await skills.clearNearestFurnace(bot);
      **/
-    // A module's way of smelting takes over: the smelting module's (the SMELT_WAY slot).
-    const smeltWay = ask(bot, SMELT_WAY);
+    const smeltWay = furnace_block ? null : ask(bot, SMELT_WAY);
     if (smeltWay) return await smeltWay.clearFurnace(bot);
     let furnaceBlock = furnace_block ?? world.getNearestBlock(bot, 'furnace', 32);
     if (!furnaceBlock) {
