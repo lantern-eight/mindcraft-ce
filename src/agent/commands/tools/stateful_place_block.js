@@ -5,7 +5,8 @@ import { Vec3 } from 'vec3';
 import { blockSnapshot } from './block_state.js';
 import { assertActionOwner } from '../../action_context.js';
 import { toolResult } from '../../tool_result.js';
-import { normalizeMinecraftName, placedBlockName, placingItemName } from '../../../utils/mcdata.js';
+import { blockToPlace, javaNameOf, normalizeMinecraftName } from '../../../utils/mcdata.js';
+import { unsettable } from '../../library/turned_blocks.js';
 import { editionOf } from '../../edition/index.js';
 
 const offsets = {north: [0, 0, -1], south: [0, 0, 1], east: [1, 0, 0], west: [-1, 0, 0]};
@@ -28,11 +29,11 @@ export function otherHalf(block, desired, x, y, z) {
 
 class PlaceBlockAtTool extends BaseTool {
     constructor() {
-        const properties = new CommandProperty('properties', 'Optional desired block states as strings, e.g. {"facing":"north","half":"bottom"}. In normal mode directional placement currently supports stairs facing/half.', 'object', false);
+        const properties = new CommandProperty('properties', 'Optional desired block states as strings, e.g. {"facing":"north","half":"bottom"}. By hand (outside cheat mode) a block takes the states placing it gives: which way it faces, its half, a log\'s axis.', 'object', false);
         properties.schema = {additionalProperties: {type: 'string'}};
         super(
             "placeBlockAt",
-            "Place a block at specific coordinates and verify the resulting state. Use properties to specify exact block states such as stairs facing and half. Inspect construction with inspectBlock or inspectBlocks when needed.",
+            "Place a block at specific coordinates and verify the resulting state. Use properties to specify exact block states: the facing of stairs, doors, chests or furnaces, the half of stairs and trapdoors, the type of a slab (top or bottom), the axis of a log. Inspect construction with inspectBlock or inspectBlocks when needed.",
             [
                 new CommandProperty("type", "The block type to place.", "string", true),
                 new CommandProperty("x", "The x coordinate.", "integer", true),
@@ -47,9 +48,9 @@ class PlaceBlockAtTool extends BaseTool {
         type = normalizeMinecraftName(type);
         const bot = agent.bot, pos = new Vec3(x, y, z);
         if (!/^[a-z0-9_]+$/.test(type)) throw new Error('Invalid block type.');
-        const block = bot.registry?.blocksByName?.[type] ? type : placedBlockName(type);
-        const definition = bot.registry?.blocksByName?.[block];
-        if (!definition) throw new Error(`Unknown block type: ${type}.`);
+        // Fork hook (docs/core-hooks.md, 61): by the game's own names for it, which on Bedrock may not be Java's.
+        const { block, item } = blockToPlace(bot.registry, type) ?? {};
+        if (!block) throw new Error(`Unknown block type: ${type}.`);
         if (!properties || typeof properties !== 'object' || Array.isArray(properties)) throw new Error('properties must be an object.');
         for (const [key, value] of Object.entries(properties)) {
             // Fork hook (docs/core-hooks.md, 71): the values a property may take are asked of the edition seam.
@@ -82,12 +83,14 @@ class PlaceBlockAtTool extends BaseTool {
             if (other && !other.loaded) return toolResult('failed', `Chunk not loaded at ${half.pos}, where the other half goes.`, 'unloaded');
             if (halvesMatch(before)) return toolResult('ok', `Already matches: ${JSON.stringify(before)}`);
         }
-        if (!bot.modes.isOn('cheat') && Object.keys(desired).length && (!type.endsWith('_stairs') || Object.keys(desired).some(k => !['facing', 'half'].includes(k))))
-            return toolResult('failed', 'Normal placement supports explicit facing and half only for stairs; other explicit block states are not supported.', 'unsupported_state');
+        // Fork hook (docs/core-hooks.md, 61): a block is turned by the way it is placed (library/turned_blocks.js).
+        const neverSet = bot.modes.isOn('cheat') ? [] : unsettable(javaNameOf(block), desired);
+        if (neverSet.length)
+            return toolResult('failed', `Placing ${type} by hand can't give ${neverSet.join(', ')}. Leave that out, or place it as it comes.`, 'unsupported_state');
         const actionFn = async () => {
             assertActionOwner(bot);
             if (Object.keys(desired).length && bot.modes.isOn('cheat')) {
-                if (bot.restrict_to_inventory && !bot.inventory.findInventoryItem(placingItemName(type)))
+                if (bot.restrict_to_inventory && !bot.inventory.findInventoryItem(item))
                     return toolResult('blocked', `Cannot place ${type}: restricted to current inventory.`, 'missing_item');
                 const stateList = states => Object.entries(states).map(([key, value]) => `${key}=${value}`).join(',');
                 const partner = otherHalf(block, desired, x, y, z);

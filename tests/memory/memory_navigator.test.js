@@ -412,6 +412,7 @@ test('targetOf reads a fixed spot out of a pathfinder goal, and nothing out of a
     assert.deepEqual(targetOf({ x: 5, y: 64, z: -3, rangeSq: 16 }), { x: 5, y: 64, z: -3, range: 4 });
     assert.deepEqual(targetOf({ x: 5, y: 64, z: -3 }), { x: 5, y: 64, z: -3, range: 0 });
     assert.equal(targetOf({ x: 5, y: 64, z: -3, climbsOut: true }), null, 'a climb out of a hollow may end somewhere else');
+    assert.equal(targetOf({ x: 5, y: 64, z: -3, rangeSq: 9, stands: new Set(['4,64,-3']) }), null, 'a place to stand is one of those cells, and not anywhere near the spot');
     assert.equal(targetOf({ x: 5, y: 64, z: -3, rangeSq: 4, entity: {} }), null, 'following something that moves');
     assert.equal(targetOf({ goal: { x: 5, y: 64, z: -3 } }), null, 'moving away from somewhere');
     assert.equal(targetOf({ x: 5, z: -3 }), null, 'no height given');
@@ -523,6 +524,18 @@ test('a wall the bot itself built to stay, across a way it walked before, is gon
     assert.equal(body.walked.filter(hop => hop.dug).length, 0, 'dug nothing');
     assert.equal(result.noDigging, true, 'and the rest of the trip digs nothing either');
     assert.match(said.join('\n'), /blocked near 2\d, 6\d, -?\d: oak_planks I built for Steve\./);
+    assert.match(said.join('\n'), /It is someone's/);
+});
+
+test('of a wall the bot built for nobody it doesn\'t say that somebody is to be asked', async () => {
+    const memory = laid([at(0, 0), at(40, 0), at(40, 12), at(0, 12), at(0, 0)]), wall = crossesX(22, -3, 3), said = [];
+    rememberWall(memory, 'oak_planks', { tag: 'kept' });
+    const body = legs(stand(memory, at(0, 0)), { open: (a, b) => !wall(a, b), through: () => true });
+    const result = await createNavigator({ memory, legs: body, blocksWay: blocksSolid, ownerOf: () => ({ why: 'kept', owner: null, text: 'I built it to keep' }) })
+        .follow({ x: 40, y: 64, z: 0, range: 1 }, { say: text => said.push(text) });
+    assert.deepEqual([result.reached, result.noDigging], ['end', true]);
+    assert.match(said.join('\n'), /oak_planks I built to keep\.\nIt is my own work, so I won't dig past or round it/);
+    assert.doesNotMatch(said.join('\n'), /someone's/);
 });
 
 test('blocked by someone\'s build with no other way known, it doesn\'t push through, and says why', async () => {

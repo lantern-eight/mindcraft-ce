@@ -19,6 +19,7 @@
 //     has a target, and draws it for about a second before each arrow; a player raises the shield while it
 //     draws and runs in between. That is the tell asked of the edition seam (isDrawing). Bedrock shows no
 //     draw, so there a skeleton's shots come with no tell, and the bot meets archers as before.
+//     A crossbow shows its bolt a second or two ahead, so the shield waits for the end of that (loaded_crossbow.js).
 //   - **Up until the arrow lands.** The draw ends as the arrow is loosed, and the arrow is still on its way:
 //     half a second at most across an archer's range. The shield stays up that long after the draw ends.
 //   - **Against a thrower with no tell, while it comes.** A frostbite throws its ice balls with nothing to

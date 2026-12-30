@@ -5,9 +5,10 @@ import convoManager from '../conversation.js';
 import { ask } from '../framework/index.js';
 import { HEARING } from '../perception/points.js';
 import { OUT_OF_VIEW } from '../locator/points.js';
+import { PLAYER_LOOK } from '../player_looks/points.js';
 import { savedPlacesOf } from '../points.js';
 import { Vec3 } from 'vec3';
-import { worldQueries } from '../library/world_queries.js';
+import { statesSeen, worldQueries } from '../library/world_queries.js';
 import { usesOf } from '../library/item_uses.js';
 import { lookUpOnWiki } from '../library/wiki.js';
 import { toolResult } from '../tool_result.js';
@@ -164,7 +165,9 @@ export const queryList = [
                     ? `The block at (${x}, ${y}, ${z}) has not been seen.`
                     : `The block at (${x}, ${y}, ${z}) is too far away to read.`);
             }
-            const properties = typeof block.getProperties === 'function' ? block.getProperties() : {};
+            // Fork hook (docs/core-hooks.md, 253): a block known by its name alone isn't given its default state.
+            const { properties, unsure } = statesSeen(block);
+            if (unsure) return pad(`Block at (${x}, ${y}, ${z}): ${block.name}, from memory. Which way it is turned isn't known: go where you see it and ask again.`);
             const state = Object.entries(properties).map(([key, value]) => `${key}=${value}`).join(',');
             return pad(`Block at (${x}, ${y}, ${z}): ${block.name}${state ? `[${state}]` : ''}`);
         }
@@ -216,7 +219,8 @@ export const queryList = [
             players = players.filter(p => !bots.includes(p));
 
             for (const player of players) {
-                res += `\n- Human player: ${player}`;
+                const look = ask(agent, PLAYER_LOOK)?.(player);
+                res += `\n- Human player: ${player}${look ? ` ${look}` : ''}`;
             }
             const botLine = (name) => `\n- Bot player: ${name}`;
             for (const name of bots.filter(b => seen.has(b))) res += botLine(name);

@@ -376,7 +376,8 @@ try {
         await delay(3000);
         await faceToward(bot, { x: 14.5, y: 71.6, z: 0.5 });
         await delay(500);
-        await stage.summonArcher(14.5, 70, 0.5);
+        // It stands near the end of the 16 blocks from which a skeleton notices a player, and now and then strolls off first.
+        await stage.summonArcher(14.5, 70, 0.5, { noticesFrom: 32 });
         await waitFor(() => decided('mob_safety').some(e => e.stance === 'take_cover'), 15000, () => JSON.stringify(events));
         await waitFor(() => events.some(e => e.event === 'done' && e.mode === 'mob_safety'), 15000, () => JSON.stringify(events));
         const done = events.find(e => e.event === 'done' && e.mode === 'mob_safety');

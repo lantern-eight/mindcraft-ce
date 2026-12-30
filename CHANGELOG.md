@@ -9,6 +9,83 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.16.0] - 2026-12-30
+
+Bots that build. Give one a house in a few lines or a file you saved, and it builds it block by block, on a slope too. It also
+knows where you look when you talk to it, and can look up what was said before. Built on Mindcraft-CE's commit `3870f98f`, as
+3.15.1 is.
+
+### Added
+
+- **The bot knows where you look when you speak to it.** "Dig here" and "it's over there" meant nothing to it: all it knew of a
+  player in view was the name. Now it is told where you stand, which way you look, and the block, mob or player you look at.
+  It names a block only when it has seen it itself. `player_looks: false` turns this off
+  ([docs/finding-players.md](docs/finding-players.md#where-they-look)).
+- **The MindServer page shows how much of the input came from the cache.** Beside each role's requests and cost it now says
+  "87% of its input from the cache", so you can see at a glance whether prompt caching works
+  ([docs/prompt-caching.md](docs/prompt-caching.md#checking-that-it-works)).
+- **Tokens are counted on `claude-code`.** The Claude Code CLI reports what each request read, wrote and took from its
+  cache, and the bot threw that away: the page showed no tokens, and a `tokens_per_hour` limit stopped the bot because it
+  couldn't be measured. Both work now. The requests still show no price, since your Claude plan pays for them.
+- **The bot builds from a plan.** The model writes a house, a wall or a bridge down once, as a few boxes of blocks, and is told
+  what it takes and what is missing. The bot then builds it a layer at a time, and goes on from what stands there after a
+  fight, a restart or a trip for more planks. It needs no level ground: on a slope it digs out what is in the way and fills up
+  what is open below. `build_plans: false` turns this off ([docs/building-plans.md](docs/building-plans.md)).
+- **The bot builds your own schematics.** Save a building with a structure block, WorldEdit or Litematica, put the file in the
+  `schematics` folder, and ask for it: "build the medium house over there, with the door to the east, in spruce". The bot says
+  what it takes and builds it like any plan, by hand and from its own bag. A house to try it with is there already
+  ([docs/building-plans.md](docs/building-plans.md#building-from-a-schematic)).
+- **The bot can look up what was said before.** Its conversation is summed up as it grows, and what the summary left out was
+  gone, though every word is on disk. Now it can search its own saved conversations: ask what you wanted built last week and it
+  finds your words, and what it answered. It makes no model call. `past_talk: false` turns this off
+  ([docs/past-talk.md](docs/past-talk.md)).
+- **By hand, the bot turns every block the way it is asked to.** It could turn stairs and nothing else, so doors, chests, slabs
+  and logs came out as they happened to. Now it stands, looks and clicks where a player would to have a door face
+  north, a slab sit at the top or a log lie along the wall, checks how the block came out, and says so when a block can't be
+  had that way. On Bedrock Edition it reads a door's, a piston's or a trapdoor's facing right too, and takes Java's names for
+  blocks ([docs/block-state-tools.md](docs/block-state-tools.md)).
+
+### Fixed
+
+- **A shield stops a pillager's bolts on Java Edition.** The bot held its shield up while the pillager loaded its crossbow and
+  had it down for every bolt, so with a shield it did worse than without: told to fight two pillagers with a stone sword, it
+  won one round of twelve. Now it goes at them while they load and is behind its shield when the bolt comes, and it won
+  every round ([docs/threat-reflexes.md](docs/threat-reflexes.md#the-shield)).
+- **`!fillBlocks` keeps the way a block faces when it builds by hand.** Asked for `oak_stairs[facing=north]` outside cheat
+  mode, it placed stairs turned any way, counted stairs turned any way as already there, and said it was done.
+- **On Java Edition 26.3 and 26.4 the bot sees which way others look.** The game changed the order of what it sends when a player
+  or a mob turns without moving, and the bot read one number for another: a player looking at a tree seemed to look at the
+  sky. Asked to look where you look, it looked the wrong way until you took a step. It comes from this fork's library
+  `minecraft-data`, `v3.120.0-int.6`, and is offered to PrismarineJS.
+- **What the server took back is not somebody's.** When the server undid a dig, the block that came back looked to the bot like one
+  another player had put there, and so did the ground round it: the bot then refused to dig there at all. It knows its own
+  dig now.
+- **A way blocked by the bot's own wall is told of as its own.** It said "It is someone's, ask whoever built it", and the
+  model went and asked a player to open what the bot had built itself.
+- **On Java Edition, a block comes out as the bot's look has it.** A look up or down takes a few ticks to send, and the bot went on
+  after the first, so the server still had it looking ahead: a barrel or a piston placed looking down at the ground faced
+  sideways. It waits now until the server knows. It comes from this fork's library `mineflayer`, `v4.39.0-int.17`,
+  which also closes a crafting table only once: the second time made the bot forget a window it had opened since.
+- **A job can always empty a full bag.** The Brain names the tools a job gets, and one sent to gather or build without
+  `!putInChest` had nowhere to put things when its bag was full. Every job has it now.
+- **Code the bot writes sees all that it prints.** `console.log('logs left:', count)` told the model "logs left:" and no
+  more, and an object came out as `[object Object]`, so code that checked its own work learned nothing from it. Every value
+  is there now, and an object with what is in it.
+- **The bot no longer makes up which way a block faces.** Of a block it had seen before it remembers the kind and not how it was turned,
+  and `!blockAt` and `!scanBlocks` told the model "facing north" all the same. A ladder it had put up right looked wrong to it,
+  and it set out to mend it. Now they say that it isn't known, and to go and look.
+- **The bot gets onto a ladder from the side, and off its top across a gap.** A ladder on an east or west wall it could only climb
+  from straight in front: from beside it, it ran into the ladder's edge and stood there. At the top, where the way went on over a
+  gap, it let go and slid back down, again and again. Now it walks round the edge, and jumps from the ladder's top. Both come
+  from this fork's library `mineflayer-pathfinder`, `v2.4.5-int.12`.
+- **The bot no longer freezes on the edge of a bed.** It counted as arrived with its middle still over the next block, found that it
+  wasn't where it was going, and planned the same step again without taking it, for up to a minute and a half. It comes from
+  the same version of `mineflayer-pathfinder`.
+- **The bot gets back from the edge of an eave.** Leaning out over a slab or the low side of stairs, high up, it found no way anywhere,
+  not even back onto the roof behind it. It comes from the same version of `mineflayer-pathfinder`.
+- **`!fillBlocks` clears a space by hand to the end.** Told to dig out a room, the bot walked up to every single block, and one
+  it couldn't or may not dig ended the whole job. Now it digs all it can reach from where it stands, goes round what has to
+  stay, and says what that was.
 ## [3.15.1] - 2026-12-30
 
 A bot that says what it will do gets on with it. Built on Mindcraft-CE's commit `3870f98f`, as 3.15.0 is.
@@ -5161,6 +5238,7 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
 [Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.1...HEAD
+[3.16.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.1...v3.16.0
 [3.15.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.0...v3.15.1
 [3.15.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.1...v3.15.0
 [3.14.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.0...v3.14.1

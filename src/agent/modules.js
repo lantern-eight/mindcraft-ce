@@ -21,15 +21,18 @@ import smelting from './smelting/index.js';
 import goodNeighbor from './neighbor/index.js';
 import explore from './explore/index.js';
 import farming from './farming/index.js';
+import buildPlans from './build_plans/index.js';
 import stuckRecovery from './recovery/index.js';
 import toolCare from './toolcare/index.js';
 import trips from './trips/index.js';
 import ownerNotes from './owner_notes/index.js';
 import goalKeeping from './goal_keeping/index.js';
+import pastTalk from './past_talk/index.js';
 import projects from './projects/index.js';
 import brainLookups from './brain_lookups/index.js';
 import situation from './situation/index.js';
 import findPlayers from './locator/index.js';
+import playerLooks from './player_looks/index.js';
 import bagChanges from './bag_changes/index.js';
 import failureLog from './failure_log/index.js';
 import shortTools from './short_tools/index.js';
@@ -77,17 +80,21 @@ export const MODULES = Object.freeze([
     goodNeighbor,
     explore,
     farming,
+    buildPlans,
     stuckRecovery,
     toolCare,
     trips,
     ownerNotes,
     goalKeeping,
+    pastTalk,
     // What the bots of one world do together; a part of it is a goal.
     projects,
     brainLookups,
     situation,
     // Players out of view: told of, and gone to by the locator bar.
     findPlayers,
+    // Where a player who speaks looks.
+    playerLooks,
     bagChanges,
     failureLog,
     // What a job is offered of all the tools there are.

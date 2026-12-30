@@ -16,14 +16,14 @@ These docs are published at [docs.mindcraft-ce.com/mindcraft-ce/](https://docs.m
 
 - [Commands](commands.md): how to call `!commands` in chat — arguments, quoting and where to find the list.
 - [The agent system](agent-system.md): native tools, a supervising Brain, task models and decisions.
-- [Companions and helpers](companions.md): who the bot is, whom it listens to, the people it knows, its diary and its own ideas.
+- [Companions and helpers](companions.md): who the bot is, whom it listens to, the people it knows, its diary and its own ideas. [Past talk](past-talk.md): looking up what was said before.
 - [Shared projects](shared-projects.md): how several bots and players split a job, each with a part of its own.
 - [Notes and goals](brain.md): what you tell the bot once and for all, and what it works toward.
 - [Fair play](fair-play.md) and [perception](perception.md): limit the bot to what a survival player could see.
 - [World memory](world-memory.md): remember seen blocks, chests, places and changes.
 - [Route planning](route-planning.md), [corridors](corridors.md), [trips](trips.md), [exploring](explore.md), [finding players](finding-players.md), [stuck recovery](stuck-recovery.md) and [tool care](tool-care.md): how the bot finds its way.
 - [Threat reflexes](threat-reflexes.md), [nights and deaths](nights-and-deaths.md) and [good-neighbor rules](good-neighbor.md): staying alive, getting through a night and past a death, and leaving other players' things alone.
-- [Chest sorting](chest-sorting.md), [storing valuables](storing-valuables.md), [smelting](smelting.md) and [farming](farming.md): chores done the way a careful player does them.
+- [Chest sorting](chest-sorting.md), [storing valuables](storing-valuables.md), [smelting](smelting.md), [farming](farming.md) and [building from a plan](building-plans.md): chores done the way a careful player does them.
 - [Tool results](tool-results.md): what the model is told after each action, and what it can look up.
 - [The failure log](failure-log.md): what your bots fail at most.
 - [Run reports](run-reports.md): how a run went, where its time went, what killed the bot, and an alarm when it is in trouble.

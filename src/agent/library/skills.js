@@ -16,7 +16,7 @@ import { leftAloneNote } from './left_alone.js';
 // Fork hook: what a light set down in an ice cave does to the icicles over it (see the module).
 import { litIciclesNote } from './icicles.js';
 import { lookFirst, inViewNow, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, climbedOut, lookRoundOutside, pitWayOut } from './look_first.js';
-import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
+import { clickGives, clickPoint, eyeOf, GoalPlacedAs, halfOf, isTurned, sidesFor, sidesInWords, statesIn, unsettable } from './turned_blocks.js';
 import { ask } from '../framework/index.js';
 import { climbsKnown, followWay } from './follow_way.js';
 import { DIG_DOWN_STAIRS, MEAL_CHOICE, SMELT_WAY, WAYS_TO_PLAYER } from './points.js';
@@ -46,7 +46,9 @@ const placeDelay = async () => {
 // below this health, out of 20, the bot gets away from mobs instead of fighting them
 export const RETREAT_HEALTH = 8;
 
-export function log(bot, message) {
+// Generated code gives skills.log several values, as it does console.log.
+export function log(bot, ...values) {
+    const message = values.map(String).join(' ');
     if (actionContext(bot)?.signal.aborted) {
         console.debug('Cancelled action output:', message);
         return;
@@ -487,12 +489,24 @@ export async function runCommand(bot, command) {
 // How long a /fill that got no reply is given to show its blocks.
 const FILL_SHOWS_MS = 2000;
 
+/** One block of a fill. One that may not be placed or broken from here is one that failed, and the fill goes on. */
+async function oneOfFill(bot, act) {
+    try {
+        return await act();
+    } catch (error) {
+        assertActionOwner(bot);
+        if (bot.interrupt_code) throw error;
+        log(bot, error.message);
+        return false;
+    }
+}
+
 export async function fillBlocks(bot, blockType, x1, y1, z1, x2, y2, z2) {
     assertActionOwner(bot);
     /**
      * Fill a box with one block type. With cheats this is a single /fill, otherwise every block is placed by hand from the bottom layer up. Use "air" to clear a box.
      * @param {MinecraftBot} bot, reference to the minecraft bot.
-     * @param {string} blockType, the type of block to fill with. In cheat mode it can include a block state, like "oak_stairs[facing=north]".
+     * @param {string} blockType, the type of block to fill with. It can include a block state, like "oak_stairs[facing=north]" or "oak_slab[type=top]".
      * @param {number} x1, the x coordinate of one corner of the box.
      * @param {number} y1, the y coordinate of one corner of the box.
      * @param {number} z1, the z coordinate of one corner of the box.
@@ -509,13 +523,17 @@ export async function fillBlocks(bot, blockType, x1, y1, z1, x2, y2, z2) {
     const [min_z, max_z] = [Math.floor(Math.min(z1, z2)), Math.floor(Math.max(z1, z2))];
     const volume = (max_x - min_x + 1) * (max_y - min_y + 1) * (max_z - min_z + 1);
     const block_name = blockType.split('[')[0];
-    if (block_name !== 'air' && mc.getBlockId(block_name) == null && mc.getItemId(block_name) == null) {
+    const named = mc.blockToPlace(bot.registry, block_name); // the game's own names for it (hook 244)
+    if (block_name !== 'air' && !named && mc.getBlockId(block_name) == null && mc.getItemId(block_name) == null) {
         log(bot, `Cannot fill, ${block_name} is not a block type.`);
         return false;
     }
 
     if (modeIsOn(bot, 'cheat')) {
-        const reply = await runCommand(bot, `/fill ${min_x} ${min_y} ${min_z} ${max_x} ${max_y} ${max_z} ${blockType}`);
+        // Written as this game's commands take a block and its states, in its own names (hook 244).
+        const states = statesIn(blockType), own = named?.block ?? block_name;
+        const written = states ? editionOf(bot.registry).blockInCommand(bot.registry, own, states) : blockType;
+        const reply = await runCommand(bot, `/fill ${min_x} ${min_y} ${min_z} ${max_x} ${max_y} ${max_z} ${written}`);
         if (/successfully filled [1-9]\d* block\(s\)/i.test(reply ?? '')) {
             log(bot, `Filled (${min_x}, ${min_y}, ${min_z}) to (${max_x}, ${max_y}, ${max_z}) with ${blockType}.`);
             return true;
@@ -527,7 +545,7 @@ export async function fillBlocks(bot, blockType, x1, y1, z1, x2, y2, z2) {
                 for (let x = min_x; x <= max_x; x++) {
                     for (let z = min_z; z <= max_z; z++) {
                         const block = queryBlock(bot, new Vec3(x, y, z));
-                        if (!block || block.name !== block_name) return { block, position: new Vec3(x, y, z) };
+                        if (!block || (block.name !== block_name && block.name !== own)) return { block, position: new Vec3(x, y, z) };
                     }
                 }
             }
@@ -560,27 +578,50 @@ export async function fillBlocks(bot, blockType, x1, y1, z1, x2, y2, z2) {
         log(bot, `Cannot fill ${volume} blocks by hand, the limit is ${max_volume}. Fill a smaller box.`);
         return false;
     }
+    // Fork hook (docs/core-hooks.md, 244): the states in the type are kept by hand too, as cheat mode's /fill keeps
+    // them, and a block that stands there set another way is not the one asked for.
+    const states = statesIn(blockType), edition = editionOf(bot.registry);
+    const wrong = states && Object.entries(states).find(([key, value]) => !edition.builderValues(bot.registry, named?.block ?? block_name, key)?.includes(value));
+    if (!states || wrong) {
+        log(bot, `Cannot fill, ${wrong ? `${block_name} has no state ${wrong.join('=')}` : `${blockType} is not a block type with its states`}.`);
+        return false;
+    }
+    const neverSet = unsettable(mc.javaNameOf(block_name), states);
+    if (neverSet.length) {
+        log(bot, `Cannot fill, placing ${block_name} by hand can't give ${neverSet.join(', ')}.`);
+        return false;
+    }
+    const isThere = block => Boolean(block) && [block_name, named?.block].includes(block.name) && Object.entries(states).every(([key, value]) => String(edition.builderProps(block)[key]) === value);
     let placed = 0;
     let already = 0;
     let failed = [];
     // Fork hook (docs/core-hooks.md, 80): a layer at a time from the bottom, the cells farthest from the bot first,
     // and a box to clear from the bot's own end.
     const order = block_name === 'air' ? clearOrder : fillOrder;
-    for (const [x, y, z] of order({ min_x, max_x, min_y, max_y, min_z, max_z }, () => bot.entity.position)) {
-        if (bot.interrupt_code) return false;
-        const existing = queryBlock(bot, new Vec3(x, y, z));
-        if (existing && existing.name === block_name) {
-            already++;
-            continue;
+    let cells = order({ min_x, max_x, min_y, max_y, min_z, max_z }, () => bot.entity.position);
+    for (let before = -1; placed > before;) {
+        before = placed;
+        failed = [];
+        for (const [x, y, z] of cells) {
+            if (bot.interrupt_code) return false;
+            // Of a box to clear most is air already: what isn't in view gets a look before the bot walks up to it.
+            if (block_name === 'air' && !queryBlock(bot, new Vec3(x, y, z))) await bot.lookAt(new Vec3(x + 0.5, y + 0.5, z + 0.5));
+            if (isThere(queryBlock(bot, new Vec3(x, y, z)))) {
+                already++;
+                continue;
+            }
+            const success = await oneOfFill(bot, () => placeBlock(bot, block_name, x, y, z, 'bottom', false, states));
+            if (success) placed++;
+            else if (isThere(queryBlock(bot, new Vec3(x, y, z)))) already++; // something else placed it first
+            else failed.push([x, y, z]);
         }
-        const success = await placeBlock(bot, block_name, x, y, z);
-        if (success) placed++;
-        else if (queryBlock(bot, new Vec3(x, y, z))?.name === block_name) already++; // something else placed it first
-        else failed.push(`(${x}, ${y}, ${z})`);
+        // A log laid along a row needs the one before it to be built off: what failed may go in now (hook 244).
+        if (!failed.length || !Object.keys(states).length) break;
+        cells = failed;
     }
-    log(bot, `Filled ${placed} of ${volume} blocks with ${block_name}.`
-        + (already > 0 ? ` ${already} were already ${block_name}.` : '')
-        + (failed.length > 0 ? ` Failed at ${failed.length} positions: ${failed.slice(0, 20).join(' ')}` : ''));
+    log(bot, `Filled ${placed} of ${volume} blocks with ${blockType}.`
+        + (already > 0 ? ` ${already} were already ${blockType}.` : '')
+        + (failed.length > 0 ? ` Failed at ${failed.length} positions: ${failed.slice(0, 20).map(([x, y, z]) => `(${x}, ${y}, ${z})`).join(' ')}` : ''));
     return failed.length === 0;
 }
 
@@ -2393,6 +2434,12 @@ export async function pickupNearbyItems(bot, allowDig=false) {
 }
 
 
+/** How far the bot's eye is from the nearest point of a block. */
+const eyeToBlock = (bot, { x, y, z }) => {
+    const { x: ex, y: feet, z: ez } = bot.entity.position, ey = feet + (bot.entity.eyeHeight ?? 1.62), off = (low, at) => Math.max(low - at, 0, at - low - 1);
+    return Math.hypot(off(x, ex), off(y, ey), off(z, ez));
+};
+
 export async function breakBlockAt(bot, x, y, z) {
     assertActionOwner(bot);
     /**
@@ -2425,7 +2472,8 @@ export async function breakBlockAt(bot, x, y, z) {
             return true;
         }
 
-        if (bot.entity.position.distanceTo(block.position) > 4.5) {
+        // Fork hook (docs/core-hooks.md, 251): reach counts from the eye to the block, so near its edge the feet say too little.
+        if (bot.entity.position.distanceTo(block.position) > 4.5 || eyeToBlock(bot, block.position) > 4.5) {
             let pos = block.position;
             await goToGoal(bot, new pf.goals.GoalNear(pos.x, pos.y, pos.z, 4));
         }
@@ -2457,7 +2505,11 @@ const wallVariant = name => name?.replace(/(^|_)(torch|hanging_sign|sign|banner|
 
 export const placementMatches = (actual, expected) => actual === expected ||
     (actual === 'grass_block' && expected === 'dirt') ||
-    (actual != null && actual !== expected && actual === wallVariant(expected));
+    (actual != null && actual !== expected && actual === wallVariant(expected)) || inOtherState(actual, expected);
+
+// Fork hook (docs/core-hooks.md, 61): Bedrock has blocks of their own for a repeater that is on and a furnace that
+// burns, which are one block in Java. Two slabs in one spot are a block of their own there too, but not the one asked for.
+const inOtherState = (actual, expected) => actual != null && expected != null && !/double/.test(actual + expected) && mc.javaNameOf(actual) === mc.javaNameOf(expected);
 
 /**
  * Waits, a second at most, for a bot that is dropping or still sliding: only at rest is it plain which cell it stands in.
@@ -2485,6 +2537,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
      * @param {number} z, the z coordinate of the block to place.
      * @param {string} placeOn, the preferred side of the block to place on. Can be 'top', 'bottom', 'north', 'south', 'east', 'west', or 'side'. Defaults to bottom. Will place on first available side if not possible.
      * @param {boolean} dontCheat, overrides cheat mode to place the block normally. Defaults to false.
+     * @param {Object} desiredProperties, the states a block placed by hand must have, like {facing: "north", half: "top"} for stairs, {type: "top"} for a slab or {axis: "x"} for a log. Defaults to none.
      * @returns {Promise<boolean>} true if the block was placed, false otherwise.
      * @example
      * let p = world.getPosition(bot);
@@ -2562,13 +2615,15 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
     // satisfies it without another item, click, or model recovery attempt.
     // Fork hook (docs/core-hooks.md, 71): the block's state is read through the edition seam, under the names the
     // properties were asked for in on either edition.
-    const desiredMatches = block => placementMatches(block?.name, blockType) && Object.entries(desiredProperties).every(([key, value]) => String(editionOf(bot.registry).builderProps(block)[key]) === value);
+    // Hook 61: the block and the item that places it go by the game's own names, which on Bedrock may not be Java's.
+    const named = mc.blockToPlace(bot.registry, blockType);
+    const desiredMatches = block => Boolean(block) && (placementMatches(block.name, blockType) || placementMatches(block.name, named?.block)) && Object.entries(desiredProperties).every(([key, value]) => String(editionOf(bot.registry).builderProps(block)[key]) === value);
     if (desiredMatches(targetBlock)) {
         log(bot, `${blockType} is already in place at ${target_dest}. No placement needed.`);
         return true;
     }
 
-    let item_name = mc.placingItemName(blockType);
+    let item_name = named?.item ?? mc.placingItemName(blockType);
     let block_item = bot.inventory.findInventoryItem(item_name);
     if (!block_item && bot.game.gameMode === 'creative' && !bot.restrict_to_inventory) {
         await bot.creative.setInventorySlot(36, mc.makeItem(item_name, 1)); // 36 is first hotbar slot
@@ -2584,18 +2639,24 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
     const isEmpty = block => empty_blocks.includes(mc.javaNameOf(block.name));
     // A vine holds nothing up, so a block is never placed against one.
     const noSupport = block => isEmpty(block) || block.name.includes('vine');
-    // A stair asked for with a half needs a support on that side: below for a bottom half, above for a top
-    // half, or beside it. Checked before anything in the way is broken.
-    if (Object.keys(desiredProperties).length && blockType.endsWith('_stairs')) {
-        const candidates = [new Vec3(0,-1,0), new Vec3(0,1,0), new Vec3(1,0,0), new Vec3(-1,0,0), new Vec3(0,0,1), new Vec3(0,0,-1)];
-        const supported = candidates.some(d => {
-            if (desiredProperties.half === 'top' && d.y < 0) return false;
-            if (desiredProperties.half === 'bottom' && d.y > 0) return false;
+    // Fork hook (docs/core-hooks.md, 61): a block asked for with states is turned by the way it is placed
+    // (turned_blocks.js): from which side, and looking which way. What no placing gives, or gives here, is said
+    // before anything in the way is broken.
+    const javaName = mc.javaNameOf(blockType), asked = Object.entries(desiredProperties).map(([key, value]) => `${key}=${value}`).join(', ');
+    const turned = isTurned(javaName, desiredProperties), turning = editionOf(bot.registry).turning();
+    const neverSet = unsettable(javaName, desiredProperties);
+    if (neverSet.length) {
+        log(bot, `Cannot place ${blockType} with ${neverSet.join(', ')} by hand.`);
+        return false;
+    }
+    if (turned) {
+        const all = [new Vec3(0,-1,0), new Vec3(0,1,0), new Vec3(1,0,0), new Vec3(-1,0,0), new Vec3(0,0,1), new Vec3(0,0,-1)];
+        const supported = sidesFor(javaName, desiredProperties, target_dest, all, turning).some(({ d }) => {
             const block = knownBlockAt(bot, target_dest.plus(d));
             return block && !noSupport(block);
         });
         if (!supported) {
-            log(bot, `Cannot place requested stair half at ${target_dest}: no suitable support block.`);
+            log(bot, `Cannot place ${blockType} with ${asked} at ${target_dest}: for that it needs a block to build off ${sidesInWords(javaName, desiredProperties)}.`);
             return false;
         }
     }
@@ -2635,10 +2696,8 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
     // A torch stands on a floor or hangs on a wall, never under a ceiling.
     if (mc.javaNameOf(item_name).endsWith('torch')) dirs = dirs.filter(d => d.y !== 1);
 
-    // A stair's half is set by the side it is placed against: never the floor for a top half, never the
-    // ceiling for a bottom half.
-    if (desiredProperties.half === 'top') dirs = dirs.filter(d => d.y >= 0);
-    if (desiredProperties.half === 'bottom') dirs = dirs.filter(d => d.y <= 0);
+    // Only the sides that can give the states asked for (hook 61).
+    if (turned) dirs = sidesFor(javaName, desiredProperties, target_dest, dirs, turning).map(({ d }) => d);
 
     // Only a neighbor the bot knows about, preferring one whose side it can see (look_first.js).
     // A side of a block that does something when clicked comes after the rest (look_first.js).
@@ -2713,22 +2772,21 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
         }
         ({ buildOffBlock, faceVec } = sideToPlaceAgainst(bot, target_dest, dirs, noSupport, actsWhenClicked, preferredDirs) ?? { buildOffBlock, faceVec });
     }
-    // A stair faces the way the bot looks as it clicks (stair_facing.js). With a facing asked for, the bot clicks
-    // a side from where that look faces that way, walking round to such a spot when it isn't at one.
-    const facing = item_name.endsWith('_stairs') ? desiredProperties.facing : undefined;
-    if (facing) {
-        const sides = dirs.filter(d => { const block = knownBlockAt(bot, target_dest.plus(d)); return block && !noSupport(block); })
-            .map(d => { const face = new Vec3(-d.x, -d.y, -d.z); return { d, face, point: clickPoint(target_dest.plus(d), face, desiredProperties.half) }; });
-        const fromHere = () => sides.filter(side => clicksFacing(eyeOf(bot), side.point, side.face, facing)).map(side => side.d);
+    // Hook 61: the bot clicks a side from where its look gives the states asked for, walking round to such a spot
+    // when it isn't at one.
+    if (turned) {
+        const sides = sidesFor(javaName, desiredProperties, target_dest, dirs, turning)
+            .filter(({ d }) => { const block = knownBlockAt(bot, target_dest.plus(d)); return block && !noSupport(block); });
+        const fromHere = () => sides.filter(side => clickGives(javaName, desiredProperties, eyeOf(bot), side)).map(side => side.d);
         if (sides.length && !fromHere().length) {
-            try { await goToGoal(bot, new GoalStairFacing(target_dest, facing, sides)); }
-            catch (err) { assertActionOwner(bot); log(bot, `Could not walk round to face ${facing}: ${err.message}`); }
+            try { await goToGoal(bot, new GoalPlacedAs(javaName, desiredProperties, target_dest, sides)); await comeToRest(bot, false); }
+            catch (err) { assertActionOwner(bot); log(bot, `Could not walk round to place it with ${asked}: ${err.message}`); }
         }
         assertActionOwner(bot);
         const usable = fromHere();
         const side = usable.length ? sideToPlaceAgainst(bot, target_dest, usable, noSupport, actsWhenClicked) : null;
         if (!side) {
-            log(bot, `Cannot place ${blockType} facing ${facing} at ${target_dest}: no side to place against can be clicked looking ${facing}.`);
+            log(bot, `Cannot place ${blockType} with ${asked} at ${target_dest}: found no place to stand from where it comes out so.`);
             return false;
         }
         ({ buildOffBlock, faceVec } = side);
@@ -2748,9 +2806,8 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
             releaseHand = holdHand(bot, 'place'); // the block stays in hand until it is placed: see hand.js
             reportSkillProgress(bot, `Preparing to place ${blockType} at ${target_dest}.`);
             await bot.equip(block_item, 'hand');
-            // A stair asked for with a facing or a half is clicked at the point that sets its half, looking at it.
-            const explicitStairs = Object.keys(desiredProperties).length && item_name.endsWith('_stairs');
-            const point = explicitStairs ? clickPoint(buildOffBlock.position, faceVec, desiredProperties.half) : null;
+            // A block asked for with states is clicked at the point that gives them, looking at it (hook 61).
+            const point = turned ? clickPoint(buildOffBlock.position, faceVec, halfOf(desiredProperties)) : null;
             await bot.lookAt(point ? new Vec3(point.x, point.y, point.z) : buildOffBlock.position.offset(0.5, 0.5, 0.5));
             // A click on a chest, a table, a door or a bed uses it rather than building off it, so the bot
             // sneaks for that click, as a player would. The sneak it had before is put back after: a bot
@@ -2769,8 +2826,8 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
                 // _placeBlockWithOptions is the only way to click the top or bottom
                 // of the face (half): the point the bot looked at above.
                 reportSkillProgress(bot, `Placing ${blockType} at ${target_dest}.`);
-                if (explicitStairs)
-                    await bot._placeBlockWithOptions(buildOffBlock, faceVec, {half:desiredProperties.half, swingArm:'right'});
+                if (turned)
+                    await bot._placeBlockWithOptions(buildOffBlock, faceVec, {half:halfOf(desiredProperties), swingArm:'right'});
                 else await bot.placeBlock(buildOffBlock, faceVec);
             } finally {
                 if (sneak) bot.setControlState('sneak', false);
@@ -2779,6 +2836,16 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
             // Fork hook: a light among icicles brings them down; the one who asked is told (hook 88).
             log(bot, `Placed ${blockType} at ${target_dest}.${litIciclesNote(bot, blockType, target_dest)}`);
             await new Promise(resolve => setTimeout(resolve, 200));
+            // Hook 61: what the server made of it is what counts. The state may take a moment longer than the block.
+            for (const until = Date.now() + 1000; turned; await new Promise(resolve => setTimeout(resolve, 50))) {
+                assertActionOwner(bot);
+                const placed = knownBlockAt(bot, target_dest);
+                if (!placed || desiredMatches(placed)) break;
+                if (Date.now() < until) continue;
+                const props = editionOf(bot.registry).builderProps(placed);
+                log(bot, `But it came out as ${placed.name} with ${Object.keys(desiredProperties).map(key => `${key}=${props[key]}`).join(', ')}, not ${asked}.`);
+                return false;
+            }
             return true;
         }
     } catch (err) {

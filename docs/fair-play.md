@@ -42,6 +42,7 @@ through walls.
 | **Hearing** | Sounds the server actually sent: mobs, doors, trapdoors and gates, chests and barrels opening and closing, a mob's footsteps, and explosions, reported as "zombie (north-east, close)" or "door (opened) (east, near)"; a creeper's hiss and a bow's twang are told apart from a mob's other noises, as "creeper (hissing)" and "skeleton (shooting)", and so is the scream a ghast gives before each ball. The shots of a ghast and a dragon carry ten times as far as the rest, and a blaze's and a wither's twice. A direction and a rough distance, never coordinates. Other players' footsteps aren't heard: the server never sends them |
 | **Name tags** | Players within 64 blocks whose name tag is on the bot's screen are known even through walls, unless they are sneaking. Vanilla shows name tags the same way |
 | **The locator bar** | A player on it is known by the way to them, a rough distance and whether they are well above or below, as the bar shows a person. Whoever hides from it is not. A position is never told ([finding players](finding-players.md)) |
+| **Where a player looks** | For a player in plain view who speaks: where they stand, which way they look, and the first block on that line, if the bot has seen it. Past a spot it has never seen, only the way ([where they look](finding-players.md#where-they-look)) |
 
 Details that matter:
 

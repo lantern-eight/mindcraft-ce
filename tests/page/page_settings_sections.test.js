@@ -150,7 +150,7 @@ test('the switch turns a section off and on, and the form hears of it', () => {
     assert.equal(page.values.threat_reflexes, true, 'another section is left alone');
     assert.equal(page.heard.length, 1);
     page.press();
-    assert.deepEqual(page.on(), ['chest_sorting', 'store_and_fetch', 'stash_valuables', 'smelting', 'farming']);
+    assert.deepEqual(page.on(), ['chest_sorting', 'store_and_fetch', 'stash_valuables', 'smelting', 'farming', 'build_plans']);
 });
 
 test('a mixed section goes on, off, and back to what the user had picked', () => {

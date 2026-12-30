@@ -577,11 +577,23 @@
         "default": true,
         "description": "Finding players: the bot knows of players out of its view what a person does, by the locator bar and by name tags that show through walls: which way, roughly how far, above or below. Going to a player, following one and handing one something go by it. Works with fair play on or off. See docs/finding-players.md."
     },
+    "player_looks": {
+        "type": "boolean",
+        "applies": "live",
+        "default": true,
+        "description": "Where players look: when a player in view speaks to the bot, its models are told where they stand, which way they look, and the block, mob or player they look at, so that \"dig here\" and \"over there\" mean something. A block is named only when the bot has seen it. Works with fair play on or off. See docs/finding-players.md."
+    },
     "farming": {
         "type": "boolean",
         "applies": "live",
         "default": true,
         "description": "Farming: adds !tendField, which harvests the ripe crops of the field nearest the bot, replants them and sows the empty farmland, and !markField, which says whose a field is. Works with fair play on or off. See docs/farming.md."
+    },
+    "build_plans": {
+        "type": "boolean",
+        "applies": "live",
+        "default": true,
+        "description": "Building from a plan: adds !planBuilding, which writes a building down as a few boxes of blocks and says what it takes, !buildPlan, which builds it a stretch at a time and goes on from what stands there, and !buildPlans. !planSchematic makes a plan of a building you saved in the schematics folder, and !schematics lists those. Works with fair play on or off. See docs/building-plans.md."
     },
     "stuck_recovery": {
         "type": "boolean",
@@ -666,6 +678,12 @@
         "applies": "live",
         "default": true,
         "description": "Look-ups for the Brain (Brain mode): it can ask what the bot remembers, its places, chests and recipes before it hands out a job, instead of sending the Task to find out. See docs/brain.md."
+    },
+    "past_talk": {
+        "type": "boolean",
+        "applies": "live",
+        "default": true,
+        "description": "Past talk: adds !pastTalk, which looks up what was said before, in the bot's saved conversations, after it has left the one the model has in front of it. It makes no model call. See docs/past-talk.md."
     },
     "situation": {
         "type": "boolean",

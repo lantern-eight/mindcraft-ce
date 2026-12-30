@@ -268,6 +268,19 @@ more hits than seeing all around, and the rounds lost are the mixed ones, four m
 Bedrock run of bare hands with instant turns stopped twice when a bot that died didn't come back. The Bedrock run of the old fight
 stopped after two kits: a bot that died there didn't always come back (see [Known Gaps](bedrock.md#known-gaps)).
 
+**Against pillagers** (the same arenas, the bot told to fight every kind; medians of 8 to 20 rounds):
+
+| Kit | One pillager | Two pillagers |
+|---|---|---|
+| Stone sword, Java | Won all, 6 damage, 8 s | Won all, 12 damage, 15 s |
+| Stone sword and a shield, Java | Won all, 4 damage, 8 s | Won all, 15 damage, 20 s |
+| Iron sword and armor, Java | Won all, 2 damage, 6 s | Won all, 6 damage, 10 s |
+| The same and a shield, Java | Won all, no damage, 6 s | Won all, 4 damage, 14 s |
+| Stone sword and a shield, Bedrock | Won all, 4 damage, 7 s | Won 19 of 20, 11 damage, 11 s |
+
+With the shield up while the crossbow was being loaded, and down for the bolt, a stone sword and a shield beat two
+pillagers on Java once in twelve rounds. By its own judgment the bot still takes cover from pillagers or backs away.
+
 **With a shield** (the same arenas, three runs of each round, the bot told to fight every kind; median damage
 the bot took in a round, without a shield, then with one):
 
@@ -344,6 +357,10 @@ How it is held, as a player must:
   faster than any player can; it stands instead, and lowers the shield to move or to swing.
 - **Up when the bow is drawn,** not while a skeleton holds its bow up, which it does all the while it has a
   target; and up until the arrow has landed, half a second after the draw ends.
+- **At a crossbow, for the bolt and no longer.** A pillager loads its crossbow for a second and a quarter, then stands with it
+  loaded before it shoots, and the bolt lying on it is there to see. On Java that is a second at least and two at most, so
+  the bot goes at the pillager while it loads and for most of a second after, and then stands behind its shield until the
+  bolt has come. On Bedrock a loaded one shoots after one second, every time, and the shield is up for all of it.
 - **Only when it covers every archer.** A shield covers the side it faces. With archers aiming from two
   sides, facing one turns the bot's back to the other, and it fights on unshielded instead.
 - **Against a frostbite's ice balls, while it comes nearer.** A raised shield stops an ice ball whole (16 of
@@ -714,7 +731,7 @@ instead of 100, and spent half a second on their rounds instead of four and a ha
   the bot waits for the mob to show it.
 - **The bot's own fight scope comes from the arena,** which measured one kit of armor (full iron) and up to
   three zombies, two skeletons, or four mobs mixed, on flat ground in a walled pen at night. More than that,
-  other kinds of archer (a pillager, a witch), and other ground (a cave, a ledge) were not measured, so the
+  other kinds of archer (a witch), and other ground (a cave, a ledge) were not measured, so the
   bot backs away from them as before.
 - **An order is about a kind of mob, not a place or a mob.** "Fight the zombie by the door" or "leave the
   pillagers at the outpost alone" can't be said as an order.
@@ -775,6 +792,7 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 | `moves.js` | `backOffFrom`, `retreatFrom`, `hitAndStepBack` and `takeCover`, the safe first step, the line of sight over cells the bot knows, and the guard that stops a move behind the shield |
 | `emergency.js` | The totem in the off-hand (`offHandWants`, pure), the golden apple, and what is eaten when (`chooseMeal`, pure) |
 | `shield.js` | The shield: put in the off-hand, raised and lowered as one use of the bot's hand (`src/agent/hand.js`), which mob a shot is coming from, and the eating plugin's meals made to wait for the hand |
+| `loaded_crossbow.js` | When a loaded crossbow is about to shoot |
 | `shot_beat.js` | The beat of an archer's shots heard, for a game that shows no bow drawn: when the next is due |
 | `gaze.js` | The guard on every look, for endermen, and on each step of a paced turn |
 | `glance.js` | The glance: turning toward a hit, a sound or a shot from what the bot can't see, and the notes of what it looked at |
@@ -783,7 +801,7 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 
 Outside the folder: `src/agent/action_hold.js` (the hold), `src/agent/library/path_verdicts.js` (the kept
 path verdicts), `src/agent/library/route_search.js` (`addPlaceCosts`: the prices on places that every route search pays,
-which other features can put prices on too), the `isFusing`, `isAiming`, `isAggressive`, `onHurt`, `meleeOf` and `survivalReach` questions in the edition seam, `isDrawing`, `shotBeatMs` and `raiseShield` for the shield, `airOf` and `frostOf` for the air and the frost a player sees, and
+which other features can put prices on too), the `isFusing`, `isAiming`, `isAggressive`, `onHurt`, `meleeOf` and `survivalReach` questions in the edition seam, `isDrawing`, `loadedWaitMs`, `shotBeatMs` and `raiseShield` for the shield, `airOf` and `frostOf` for the air and the frost a player sees, and
 perception's `onHeard` listener (`src/agent/perception/perception.js`), which passes a sound on with what
 `heard()` gives and never its position.
 

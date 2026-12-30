@@ -46,6 +46,22 @@ export const mayDig = bot => WAYS[tripWayOf(bot)].dig;
 /** Whether the trip in flight may place blocks to get on: bridges, towers, steps. */
 export const mayBuild = bot => WAYS[tripWayOf(bot)].build;
 
+const limits = new WeakMap(); // bot -> what its walks may put down and dig
+/**
+ * Limits what the bot's walks put down and dig, whichever way they may go. Null takes the limits away.
+ * @param {object} bot
+ * @param {{climbOn?: (id: number) => boolean, digPrice?: (block: object) => number, putPrice?: (block: object) => number}|null} what
+ *   climbOn: whether an item will do to climb on; digPrice, putPrice: what a walk pays on top to dig a block, or to put one where
+ *   this one is, in blocks walked, and 100 for never
+ */
+export function limitWalks(bot, what) {
+    if (what) limits.set(bot, what);
+    else limits.delete(bot);
+}
+
+/** Whether the bot's walks may climb on an item now, by id. */
+export const mayClimbOn = (bot, id) => limits.get(bot)?.climbOn?.(id) ?? true;
+
 /**
  * Shapes the pathfinder movements a walk is about to plan with to the way of the trip in flight. A trip that
  * may do anything is left as it is.
@@ -59,6 +75,12 @@ export function shapeForTrip(bot, ...movements) {
         if (!way.build) {
             moves.scafoldingBlocks = [];
             moves.allow1by1towers = false;
+        }
+        if (limits.has(bot)) {
+            moves.scafoldingBlocks = moves.scafoldingBlocks.filter(id => mayClimbOn(bot, id));
+            // Asked as the walk goes, so movements that outlive the limits are free of them. A copy's list is its own.
+            moves.exclusionAreasBreak = [...(moves.exclusionAreasBreak ?? []), block => limits.get(bot)?.digPrice?.(block) ?? 0];
+            moves.exclusionAreasPlace = [...(moves.exclusionAreasPlace ?? []), block => limits.get(bot)?.putPrice?.(block) ?? 0];
         }
         if (careful.has(bot)) {
             moves.allowParkour = false;

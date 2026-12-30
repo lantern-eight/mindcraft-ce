@@ -224,10 +224,19 @@ const settings = {
     // following one and handing one something go by it. Works with fair play on or off; false leaves a player out of
     // view unknown. See docs/finding-players.md.
     "find_players": true,
+    // Where players look: when a player in view speaks to the bot, its models are told where they stand, which way they look,
+    // and the block, mob or player they look at, so that "dig here" and "over there" mean something. A block is named only
+    // when the bot has seen it. Works with fair play on or off. See docs/finding-players.md.
+    "player_looks": true,
     // Farming: adds !tendField, which harvests the ripe crops of the field nearest the bot, replants them
     // and sows the empty farmland, and !markField, which says whose a field is. Works with fair play on or
     // off; false leaves the commands out. See docs/farming.md.
     "farming": true,
+    // Building from a plan: adds !planBuilding, which writes a building down as a few boxes of blocks and says what it takes,
+    // !buildPlan, which builds it a stretch at a time and goes on from what stands there, and !buildPlans. !planSchematic
+    // makes a plan of a building you saved in the schematics folder, and !schematics lists those. Works with fair play on or
+    // off; false leaves the commands out. See docs/building-plans.md.
+    "build_plans": true,
     // Stuck recovery: a walk that isn't getting anywhere tries the next thing instead of the same thing. It
     // looks round, backs out and goes round, digs its way out through plain rock by hand when it is shut in
     // with no pickaxe, and then says where it is stuck and what would help. Works with fair play on or off;
@@ -258,6 +267,9 @@ const settings = {
     // Look-ups for the Brain (Brain mode): it can ask what the bot remembers, its places, chests and recipes before it hands
     // out a job, instead of sending the Task to find out. false leaves it with its supervision tools. See docs/brain.md.
     "brain_lookups": true,
+    // Past talk: adds !pastTalk, which looks up what was said before, in the bot's saved conversations, after it has left the
+    // one the model has in front of it. It makes no model call. See docs/past-talk.md.
+    "past_talk": true,
     // How things stand: with each request on native tools the model is told what is worth acting on, in a line each: a bag
     // nearly full, little food, night about to fall, tools about to break, how far home is. Nothing when nothing is.
     // false leaves it out. See docs/brain.md.

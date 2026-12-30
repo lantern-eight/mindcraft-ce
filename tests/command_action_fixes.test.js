@@ -114,6 +114,17 @@ test('!blockAt and !scanBlocks read blocks through the query provider', async t 
     assert.doesNotMatch(scan, /oak_stairs/);
 });
 
+test('!blockAt and !scanBlocks give no facing for a block only its name is remembered of', () => {
+    const north = { name: 'ladder', rememberedAt: 1, stateRemembered: false, getProperties: () => ({ facing: 'north', waterlogged: false }) };
+    const blocks = [north, { ...north, stateRemembered: true }, { ...north, name: 'grass_block', getProperties: () => ({ snowy: false }) }];
+    const agent = { bot: { blockAt: ({ x }) => blocks[x] } }, at = x => getCommand('!blockAt').perform(agent, x, 64, 0);
+    assert.match(at(0), /ladder, from memory\. Which way it is turned isn't known/);
+    assert.match(at(1), /ladder\[facing=north,waterlogged=false\]/, 'one remembered as it was seen');
+    assert.match(at(2), /: grass_block\s*$/, 'and one that can\'t be turned is just its name');
+    const scan = getCommand('!scanBlocks').perform(agent, 0, 64, 0, 1, 64, 0);
+    assert.match(scan, /A=ladder\[from memory, turned some way\] B=ladder\[facing=north\]/);
+});
+
 test('world.scanBlocks counts blocks and draws layers', async () => {
     const { scanBlocks } = await import('../src/agent/library/world.js');
     const bot = {

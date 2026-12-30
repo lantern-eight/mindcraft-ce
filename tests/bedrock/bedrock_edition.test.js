@@ -15,6 +15,7 @@ import blockFactory from 'prismarine-block';
 import { editionOf } from '../../src/agent/edition/index.js';
 import { bedrockEdition } from '../../src/agent/bedrock/edition.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
+import { blockToPlace } from '../../src/utils/mcdata.js';
 import { buildStopsSightTable } from '../../src/agent/perception/sight.js';
 import { scanSection } from '../../src/agent/perception/block_scan.js';
 import { createPerception, soundSubject } from '../../src/agent/perception/perception.js';
@@ -176,6 +177,10 @@ test('a Bedrock shooter shows no bow drawn, only a crossbow charged or a blaze o
     assert.deepEqual(bedrockEdition.throwBand(frostbite(true)), { within: 3, until: 5 });
     assert.equal(bedrockEdition.throwBand(frostbite(false, null)), null, 'nothing to throw');
     assert.equal(bedrockEdition.throwBand(shooter('skeleton')), null);
+});
+
+test('a loaded crossbow on Bedrock is blocked from the start: it shoots a second later', () => {
+    assert.equal(bedrockEdition.loadedWaitMs('pillager'), null);
 });
 
 test('a Bedrock archer shoots on a fixed beat, quicker on hard, as the game\'s own behavior files give it', () => {
@@ -492,6 +497,23 @@ test('a Bedrock block is named in Java\'s terms for Mindcraft\'s lists, from the
     assert.equal(asJava('water_bucket'), 'water_bucket', 'an item that is no block keeps its name');
     assert.equal(bedrockEdition.javaNameOf({ version: { type: 'bedrock', minecraftVersion: '0.0.1' } }, 'snow_layer'), 'snow_layer',
         'game data with no table: the name as it is');
+});
+
+test('a block is found by Bedrock\'s name or by Java\'s, with the item that places it', () => {
+    const registry = bedrockRegistry(), named = name => blockToPlace(registry, name);
+    const same = name => ({ block: name, item: name });
+    for (const [asked, own] of [['wooden_door', 'wooden_door'], ['oak_door', 'wooden_door'], ['oak_trapdoor', 'trapdoor'], ['oak_fence_gate', 'fence_gate'], ['red_bed', 'bed'],
+        ['magma_block', 'magma'], ['minecraft:oak_planks', 'oak_planks'], ['cobblestone_stairs', 'stone_stairs']]) assert.deepEqual(named(asked), same(own), asked);
+    assert.deepEqual(named('stonecutter'), same('stonecutter_block'), 'an old name the data still has');
+    assert.deepEqual(named('snow'), same('snow'), 'a name both games have is Bedrock\'s');
+    assert.deepEqual(named('repeater'), { block: 'unpowered_repeater', item: 'repeater' });
+    assert.deepEqual(named('sugar_cane'), { block: 'reeds', item: 'sugar_cane' });
+    assert.equal(named('no_such_block'), null);
+    const java = registryFactory(GAME_VERSION);
+    assert.deepEqual(blockToPlace(java, 'oak_door'), same('oak_door'));
+    assert.deepEqual(blockToPlace(java, 'redstone'), { block: 'redstone_wire', item: 'redstone' });
+    assert.deepEqual(blockToPlace(java, 'wheat'), { block: 'wheat', item: 'wheat_seeds' });
+    assert.equal(blockToPlace(java, 'wooden_door'), null);
 });
 
 test('a Bedrock block state is drawn as the Java state it stands for', () => {

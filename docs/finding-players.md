@@ -65,15 +65,36 @@ set out with nothing to give, and `!followPlayer` goes after a player it lost.
 
 The walk is part of the action that asked for it, so `!stop` and whatever else ends an action end it too.
 
+## Where They Look
+
+"Dig here", "take that one" and "it's over there" need more than words: a person who hears them looks at whoever said them,
+and then where they look. With `player_looks` on (the default) the bot is told the same, for a minute after a player
+speaks to it:
+
+```
+When Alex last spoke to you, 3 seconds ago, they stood at (104, 64, -31), looking north and down, at oak_log (104, 63, -34).
+```
+
+| | What it goes by |
+|---|---|
+| **When** | The moment their words come in, since they turn away soon after. A bot that has its back to them then is told what it sees when it turns to them, within ten seconds ("Just after Alex last spoke") |
+| **Who** | Players, in plain view. Not another bot, and not somebody known by their name tag alone |
+| **Which way** | How their head is turned: eight ways, up or down |
+| **At what** | The first block on that line within 32 blocks, or the mob or player before it. A block only when the bot sees it or remembers it: past a spot it has never seen, the way is all it is told |
+
+`!entities` says where each player in view looks at the moment. The lines after a message go to models on native tools; one on
+text commands has `!entities`. It works with fair play on or off, and takes effect without a restart.
+
 ## By Edition
 
 Java says who is on the bar in `tracked_waypoint`, Bedrock in `player_location` and `locator_bar`, and both take a player
-who sneaks off it. That is checked on a server of each. The range of a Bedrock name tag is taken to be Java's 64 blocks.
+who sneaks off it. That is checked on a server of each. Both send how a player's head is turned, Java in steps of 1.4 degrees. The range of a Bedrock name tag is taken to be Java's 64 blocks.
 
 ## Testing
 
-`tests/locator/*.test.js` need no server. `tests/live/locator_scenarios.js` puts a second player far off, in a room under
-the ground, up on a ledge it is to follow them to, and off the bar in the middle of a walk. Its first result says which
+`tests/locator/*.test.js` and `tests/player_looks/*.test.js` need no server. `tests/live/locator_scenarios.js` puts a second
+player far off, in a room under the ground, up on a ledge it is to follow them to, and off the bar in the middle of a walk, and
+has one speak while they look at a block. Its first result says which
 packets came:
 
 ```bash
@@ -85,5 +106,6 @@ node tests/live/locator_scenarios.js --edition=bedrock   # needs Docker, for its
 
 `src/agent/locator/`: `bar.js` (what the bar says of a dot), `seek.js` (the walk), `ways_round.js` and `openings.js` (looking
 for a way up or down), `install.js` (the module) and `points.js`. When following needs a way is `src/agent/library/follow_way.js`.
+Where a player looks is `src/agent/player_looks/`.
 The packets are read in the [edition seam](edition-seam.md) (`locatorWatch`) and kept by `src/agent/told_once/`, since a server says
 once that a player is on the bar.

@@ -32,6 +32,8 @@ import { checkTold } from './told.js';
 const TAU = 2 * Math.PI;
 const WATCHING_MS = 60_000; // a cell seen this recently was being watched: a change to it is no surprise
 const SAME_SIGHT_MS = 2000;  // looks this close together show one sight coming into view, such as a wall from its top down
+/** How long after the bot dug a block out the server may still take that back. */
+const TAKEN_BACK_MS = 10_000;
 
 /**
  * @param {object} options
@@ -215,6 +217,23 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
     let placingAt = null;
     const placing = (x, y, z) => placingAt !== null && placingAt.x === x && placingAt.y === y && placingAt.z === z;
 
+    // What the bot dug out a moment ago, and whose that was. A server that finds a dig too quick, as a busy one does, puts
+    // the block back, and then nobody has built there.
+    const justDug = new Map(); // "x,y,z" -> { name, tag, owner, t }
+    const noteDug = (x, y, z) => {
+        const t = now(), name = cells.read(x, y, z);
+        for (const [key, dig] of justDug) if (t - dig.t > TAKEN_BACK_MS) justDug.delete(key);
+        if (name && name !== AIR) justDug.set(`${x},${y},${z}`, { name, tag: cells.tagOf(x, y, z), owner: cells.ownerOf(x, y, z), t });
+    };
+    /** Whether the block the bot dug out here is back. If so, it is again whose it was. */
+    const isTakenBack = (x, y, z, name, t) => {
+        const key = `${x},${y},${z}`, dig = justDug.get(key);
+        if (dig?.name !== name || t - dig.t > TAKEN_BACK_MS || cells.tagOf(x, y, z) !== 'dug') return false;
+        justDug.delete(key);
+        if (dig.tag) cells.tag(x, y, z, dig.tag, dig.owner); else cells.untag(x, y, z);
+        return true;
+    };
+
     /** The bot sees (or touches) this cell holding this block state right now. */
     function record(x, y, z, stateId) {
         const type = registry.blocksByStateId[stateId];
@@ -249,7 +268,7 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
         if (before === null && pass && name !== AIR && Math.abs(x - feet.x) < 64 && Math.abs(y - feet.y) < 64 && Math.abs(z - feet.z) < 64)
             pass.fresh.set(nearKey(feet, x, y, z), name);
         const { watched, lookedBefore } = recently(x, y, z, t);
-        if (differs && !secondHalf) noticing.noteDifference(x, y, z, before, name, place, watched, lookedBefore, pass, placing(x, y, z));
+        if (differs && !secondHalf && !(before === AIR && isTakenBack(x, y, z, name, t))) noticing.noteDifference(x, y, z, before, name, place, watched, lookedBefore, pass, placing(x, y, z));
     }
 
     function recordAt(pos) {
@@ -495,7 +514,13 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
         try { snapshot(); } catch { /* the window is gone; the look taken when it opened stands */ }
         opened = null;
     };
-    const onDug = block => { if (block?.position) { cells.tag(block.position.x, block.position.y, block.position.z, 'dug'); recordAt(block.position); } };
+    const onDug = block => {
+        if (!block?.position) return;
+        const { x, y, z } = block.position;
+        noteDug(x, y, z);
+        cells.tag(x, y, z, 'dug');
+        recordAt(block.position);
+    };
     const onPlaced = (oldBlock, newBlock) => {
         const pos = newBlock?.position ?? oldBlock?.position;
         if (!pos) return;

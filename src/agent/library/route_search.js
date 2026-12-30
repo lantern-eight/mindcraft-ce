@@ -40,6 +40,7 @@
 // leaves out what is in `bot.reserved_blocks` whichever list it is on.
 import pf from 'mineflayer-pathfinder';
 import { ask, definePipeline, defineSlot, kernelOf, run } from '../framework/index.js';
+import { mayClimbOn } from './trip_way.js';
 
 const asked = (name, about, bands) => definePipeline({ name, about, bands, sync: true });
 
@@ -131,7 +132,7 @@ function junkOf(registry) {
 proto.scaffoldingItemIds = function () {
     const ids = library.scaffoldingItemIds.call(this), first = this.scafoldingBlocks;
     if (!first.length) return ids; // movements that may not build
-    return [...new Set([...first, ...junkOf(this.bot.registry), ...ids])];
+    return [...new Set([...first, ...junkOf(this.bot.registry), ...ids])].filter(id => mayClimbOn(this.bot, id));
 };
 proto.getNeighbors = function (node) {
     let moves;

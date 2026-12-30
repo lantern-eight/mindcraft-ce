@@ -75,7 +75,9 @@ section is open, and for none otherwise.
 ## Usage
 
 What the bot's models have cost today and in this run, and the tokens of the last hour, each beside its limit when it
-has one. The costs are those the provider gives, or worked out from `model_pricing`.
+has one. The costs are those the provider gives, or worked out from `model_pricing`. Under them is what each role of the
+bot's models asked for: its requests, their cost, and how much of its input came from the provider's cache, which is
+cheaper and quicker ([prompt caching](prompt-caching.md)).
 
 The limits (`usage_budget` in the settings) can be changed here while the bot runs, and hold from its next request on: a
 bot that stopped at a limit goes on once it is raised. Leave a field empty for no limit. What you set is kept when the

@@ -400,6 +400,21 @@ function javaNamesFor(registry) {
     return javaNames.get(version);
 }
 
+// The same the other way round (see blockNamed).
+const ownNames = new Map(); // version -> Java's name -> Bedrock's names for it
+function ownNamesOf(registry) {
+    const version = registry?.version?.minecraftVersion;
+    if (!ownNames.has(version)) {
+        const names = new Map(), asJava = javaNamesFor(registry);
+        for (const own of Object.keys(registry.blocksByName)) {
+            const java = asJava?.(own)?.name;
+            if (java) names.set(java, [...names.get(java) ?? [], own]);
+        }
+        ownNames.set(version, names);
+    }
+    return ownNames.get(version);
+}
+
 // The Java state each block state is drawn as, read once per game version (see drawnState).
 const drawnStates = new Map(); // version -> translation from drawn_state.js
 function drawnStatesOf(registry) {
@@ -407,6 +422,10 @@ function drawnStatesOf(registry) {
     if (!drawnStates.has(version)) drawnStates.set(version, drawnStatesFor(version));
     return drawnStates.get(version);
 }
+
+// ---- Placing ----
+
+const TURNING = Object.freeze({ sixWayByPlace: true, trapdoorsByLook: true, gatesFaceBack: true }); // see turning
 
 // ---- Reach ----
 
@@ -539,6 +558,23 @@ export const bedrockEdition = Object.freeze({
             }
         }
         return values.size ? [...values] : null;
+    },
+
+    /**
+     * A block and its states as a Bedrock command takes them: `oak_stairs ["weirdo_direction"=3,"upside_down_bit"=true]`,
+     * with Bedrock's names and values for the states asked for in Java's. One the block doesn't have is left out.
+     */
+    blockInCommand(registry, name, states) {
+        const typed = registry.blockStatesByStateId?.[registry.blocksByName[name]?.defaultState]?.states ?? {}, pairs = [];
+        for (const [key, values] of blockStatesOf(registry, name)?.values ?? []) {
+            for (const value of values) {
+                const [javaKey, javaValue] = javaProp(name, key, value);
+                if (String(states[javaKey]) !== javaValue) continue;
+                const { type } = typed[key] ?? {};
+                pairs.push(`"${key}"=${type === 'byte' ? value === '1' : type === 'int' ? value : `"${value}"`}`);
+            }
+        }
+        return pairs.length ? `${name} [${pairs.join(',')}]` : name;
     },
 
     /**
@@ -847,8 +883,9 @@ export const bedrockEdition = Object.freeze({
      * (1.26.63), nothing it sends about a skeleton changes between its taking a target and each arrow: not the
      * `action` flag (the one Geyser shows a Java skeleton's draw to Bedrock players with), not `charged` or
      * `charge_amount`, no event. So a skeleton's shots come with no tell to raise a shield for; what a Bedrock
-     * player goes by is the beat, a shot every 3 s with its `bow` sound. A crossbow `charged`, or a blaze or
-     * ghast winding up (`charge_attack`), is read if a server sends it. A frostbite shows nothing before a throw
+     * player goes by is the beat, a shot every 3 s with its `bow` sound. A crossbow is `charged` once it is
+     * loaded, and shoots 21 or 22 ticks later (watched on a real server); a blaze or ghast winding up (`charge_attack`) is read
+     * if a server sends it. A frostbite shows nothing before a throw
      * (its arm swings as the ice ball leaves it) and throws every second or two, so one that is throwing is about to
      * throw all the while, as on Java.
      */
@@ -992,6 +1029,30 @@ export const bedrockEdition = Object.freeze({
      */
     javaNameOf(registry, name) {
         return javaNamesFor(registry)?.(name)?.name ?? name;
+    },
+
+    /**
+     * The block a name stands for, by Bedrock's name or Java's (see Java's). A name both games have for different
+     * blocks (`snow`, `stone_stairs`) is taken as Bedrock's, the one the bag and the world show. A few old names are
+     * still in the game data for blocks that go by another now (`stonecutter`, now `stonecutter_block`): the table
+     * leaves those out. Every bed is one block, whatever its color.
+     */
+    blockNamed(registry, name) {
+        const isBlock = name in registry.blocksByName;
+        if (isBlock && javaNamesFor(registry)?.(name)) return name;
+        if (name.endsWith('_bed')) return 'bed';
+        const known = ownNamesOf(registry).get(name) ?? [];
+        // A repeater is a block for on and one for off, and a furnace that burns another: the one that is placed.
+        return known.find(own => own.startsWith('unpowered_')) ?? known.find(own => own in registry.itemsByName) ?? known[0] ?? (isBlock ? name : null);
+    },
+
+    /**
+     * What Bedrock turns otherwise than Java when it is placed (turned_blocks.js), as a server was seen to: a barrel, a
+     * piston and the like go by where the player is and face up only for one who stands right by it, a block higher; a
+     * trapdoor faces the player on a wall too, not out of the wall; and a fence gate faces back at them.
+     */
+    turning() {
+        return TURNING;
     },
 
     /**
@@ -1151,6 +1212,15 @@ export const bedrockEdition = Object.freeze({
 
     /** Whom a melee hit reaches besides its target. Bedrock has no sweep: a hit reaches its target alone. */
     sweepOf() {
+        return null;
+    },
+
+    /**
+     * How long a loaded crossbow waits before it shoots, where that is worth waiting for with the shield down (see
+     * Java's answer). Never here: it is loaded for one second, always, and in the arena a shield that waited for the
+     * end of it blocked nothing, where one up from the start blocked a bolt or two a fight.
+     */
+    loadedWaitMs() {
         return null;
     },
 
