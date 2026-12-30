@@ -21,7 +21,7 @@
 // say. What the bot built for a player stays, and so does everything in a protected area.
 //
 // When that finds no way either, and the bot is held in on every side, the next try of the walk may also open what
-// other bots, or nobody it could name, placed around it (pocket.js says which blocks those are).
+// others placed around it (pocket.js says which blocks those are).
 
 import { NEVER_DUG } from '../library/last_resort.js';
 

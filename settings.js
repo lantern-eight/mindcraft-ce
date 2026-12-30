@@ -351,8 +351,9 @@ const settings = {
     // a name tag, tamed, on a lead, fenced in) and young animals. Lava, fire and TNT are kept away from whatever
     // those protect. protect_chests (with chest_sorting on): on its own idea the bot takes from and puts into only
     // its own, shared and loot chests, whatever opens the chest. close_gates: a gate or door the bot opened to walk
-    // through is shut behind it. Works with fair play on or off. See docs/good-neighbor.md.
-    "good_neighbor": { "protect_builds": true, "protect_chests": true, "protect_animals": true, "protect_players": true, "close_gates": true, "protected_areas": [] },
+    // through is shut behind it. break_out: a bot shut in on every side with no other way out breaks as few blocks as get
+    // it out, whoever placed them, and says which; false lets it break only its own and other bots'. Works with fair play on or off. See docs/good-neighbor.md.
+    "good_neighbor": { "protect_builds": true, "protect_chests": true, "protect_animals": true, "protect_players": true, "close_gates": true, "break_out": true, "protected_areas": [] },
 
     // Modules of your own, by name, set up after the built-in ones in the order listed. Each name is looked for
     // in the extra_modules/ folder at the repository's root (not committed): extra_modules/<name>/index.js or

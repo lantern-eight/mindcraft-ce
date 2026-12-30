@@ -29,8 +29,12 @@ danger there: hurt with a hostile mob in view, or with one within eight blocks.
 happens: running from a mob that is close first, and starting again when a fight cuts it short. So does a bot that is
 badly hurt (health 7 or less) with hostile mobs in view.
 
-**By day it is told that it has no bed,** once a day, while there is time to get one: `You have no bed in your inventory.`
-What it does about it is for the model to say. Only a bot that decides for itself is told: a companion, a Brain with goals
+**By day it is told to get a bed first,** each time it chooses what comes next and until it has one: that only danger, food and
+simple tools come before it, how much wool and wood is missing, and where it last saw sheep. `You have 2 white wool: 1 more of
+that color. A sheep drops one when you kill it. Sheep you know of: last seen near -30, 119, -9, 28 blocks north-west.` From the
+middle of the afternoon it reads how long it is until dark, and is told once in the middle of a job of its own too. With others
+in the world it reads that each of them needs one, since only a night everybody sleeps through is skipped. A bed counts when
+it carries it, or lives by it within 100 blocks. How it gets one is for the model to say. Only a bot that decides for itself is told: a companion, a Brain with goals
 of its own as it chooses what comes next, or a bot that prompts itself. A helper never is, nor a bot at what a player asked for.
 
 **What counts as the open:** a spot with no roof, and one with a roof that a mob can walk into from outside, such as a pocket
@@ -117,6 +121,10 @@ that it has one wherever the next night finds it. It doesn't when:
   itself, and for itself, comes along. With that rule off, any bed it slept in does,
 - its bag is full, or the bed is in a protected area.
 
+**A night that isn't skipped.** That takes everybody in the world lying in a bed. When the bot has lain in one for 45 seconds and
+the night goes on, somebody is up, and a bed in the open is no place to wait for morning: it gets up and shuts itself in. In a
+closed room it stays in bed, and so it does beside a player who told it to sleep.
+
 A bed holds the respawn point only while it stands, so after that the bot comes back at the world's spawn when it dies,
 and is told so.
 
@@ -176,6 +184,7 @@ still there is worked out from the clock.
 | `src/agent/nights/hands.js` | The small moves: standing at an edge, one block dug, one set down right beside the bot |
 | `src/agent/nights/cells.js` | What a block is to a shelter, what one is closed with, and what a closed room is |
 | `src/agent/nights/bed.js` | A carried bed put down and picked up, and the bed it slept in taken along |
+| `src/agent/nights/lying.js` | Gets the bot up from a bed in the open when the night isn't skipped |
 | `src/agent/nights/own_bed.js` | Which bed comes first of those it knows, for the `BED_CHOICE` slot (`src/agent/library/points.js`): plain code, no game |
 | `src/agent/death_recovery/install.js` | Watches the bag, the deaths and the bed, and answers `AFTER_DEATH` and `RESPAWN_BED` |
 | `src/agent/death_recovery/decide.js` | Whether to go back, and the words: plain code, no game |

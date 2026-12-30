@@ -28,6 +28,12 @@ off. A bot that is alone in its world is told nothing of it and pays nothing for
    kind of thing first.
 5. **When all is done,** one bot tells whoever asked, once.
 
+**With nobody asking,** bots that were each given the same big thing, "work toward diamond armor" say, would each go after it
+alone. So when nothing is on the list and two or more of them have had goals of their own for a while, one reads what each is
+after and is asked to put it on the list if it is one thing for all, the first steps first. Whether it is, is for its model to
+say. The others are then told once that it is there, and that a goal of theirs for the same thing can go. The same goals are
+asked about once. Helpers are left out of it.
+
 Every request to a bot's Brain shows it the list in a few lines: its own part, what is open, who has the rest, and what
 changed since it last looked.
 
@@ -41,7 +47,7 @@ New: Ben took #2 get planks.
 ```
 
 A change on the list is no request to a model of its own. A bot is asked something only when it concerns that bot: it was
-given a part, lost one, or has nothing to do while one is open.
+given a part, lost one, has nothing to do while one is open, or is after what may be on it, or belong there.
 
 ## When a Part Comes Open Again
 

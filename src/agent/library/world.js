@@ -102,7 +102,7 @@ export function scanBlocks(bot, x1, y1, z1, x2, y2, z2) {
     }
 
     const withState = (block) => {
-        // Fork hook (docs/core-hooks.md, 249): a block known by its name alone isn't given its default state.
+        // Fork hook (docs/core-hooks.md, 253): a block known by its name alone isn't given its default state.
         const { properties, unsure } = statesSeen(block);
         if (unsure) return `${block.name}[from memory, turned some way]`;
         const state = TURNS.filter(p => properties[p] !== undefined).map(p => `${p}=${properties[p]}`).join(',');

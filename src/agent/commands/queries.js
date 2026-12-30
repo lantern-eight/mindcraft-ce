@@ -165,7 +165,7 @@ export const queryList = [
                     ? `The block at (${x}, ${y}, ${z}) has not been seen.`
                     : `The block at (${x}, ${y}, ${z}) is too far away to read.`);
             }
-            // Fork hook (docs/core-hooks.md, 249): a block known by its name alone isn't given its default state.
+            // Fork hook (docs/core-hooks.md, 253): a block known by its name alone isn't given its default state.
             const { properties, unsure } = statesSeen(block);
             if (unsure) return pad(`Block at (${x}, ${y}, ${z}): ${block.name}, from memory. Which way it is turned isn't known: go where you see it and ask again.`);
             const state = Object.entries(properties).map(([key, value]) => `${key}=${value}`).join(',');

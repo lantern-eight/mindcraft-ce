@@ -228,7 +228,7 @@ export const actionsList = [
     },
     {
         name: '!putInChest',
-        everyJob: true, // Fork hook (docs/core-hooks.md, 248): a full bag may come up in any job
+        everyJob: true, // Fork hook (docs/core-hooks.md, 252): a full bag may come up in any job
         description: 'Put the given item in the nearest chest or barrel.',
         params: {
             'item_name': { type: 'ItemName', description: 'The name of the item to put in the chest.' },

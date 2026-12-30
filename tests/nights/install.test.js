@@ -14,6 +14,7 @@ import { ask, kernelOf, run } from '../../src/agent/framework/index.js';
 import { SITUATION } from '../../src/models/points.js';
 import { RESPAWN_BED } from '../../src/agent/death_recovery/points.js';
 import { BED_CHOICE } from '../../src/agent/library/points.js';
+import { WORLD_MEMORY } from '../../src/agent/memory/points.js';
 import { PROTECTOR } from '../../src/agent/neighbor/points.js';
 import { answer } from '../helpers/slots.js';
 
@@ -205,28 +206,56 @@ test('of the beds it knows, its own comes first and one beside a villager last',
 // ---- No bed ----
 
 const factsOf = (agent, role = 'brain') => run(agent, SITUATION, () => [], role);
-const NO_BED = 'You have no bed in your inventory.';
+const NO_BED = /You have no bed\. Get one before you mine/;
+const readsNoBed = (agent, role) => { const lines = factsOf(agent, role); assert.equal(lines.length, 1); assert.match(lines[0], NO_BED); return lines[0]; };
 
-test('once a day a Brain with goals of its own reads that it has no bed, as it chooses what comes next', t => {
+test('a Brain with goals of its own reads that it has no bed each time it chooses what comes next, until it has one', () => {
     const { agent, bot } = agentIn({ brain: true });
-    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
     Object.assign(bot.time, { timeOfDay: 3000, day: 4 });
     agent.agentSystem.currentDirective = { id: 'dig' };
     assert.deepEqual(factsOf(agent), [], 'not in the middle of a job');
     agent.agentSystem.currentDirective = null;
     assert.deepEqual(factsOf(agent, 'task'), []);
-    assert.deepEqual(factsOf(agent), [NO_BED]);
-    t.mock.timers.tick(61_000);
-    assert.deepEqual(factsOf(agent), [], 'once a day');
-    bot.time.day = 5;
+    readsNoBed(agent);
+    readsNoBed(agent);
+    const items = bot.inventory.items;
     bot.time.timeOfDay = 11000;
     assert.deepEqual(factsOf(agent), [], 'too late to go looking');
+    bot.inventory.items = () => [{ name: 'white_wool', count: 3 }];
+    assert.match(factsOf(agent)[0], /craft the bed now/, 'but not to craft it');
     bot.time.timeOfDay = 100;
-    const items = bot.inventory.items;
     bot.inventory.items = () => [{ name: 'white_bed', count: 1 }];
     assert.deepEqual(factsOf(agent), []);
     bot.inventory.items = items;
-    assert.deepEqual(factsOf(agent), [NO_BED]);
+    readsNoBed(agent);
+    answer(agent, RESPAWN_BED, () => ({ x: 20, y: 0, z: 0 }));
+    assert.deepEqual(factsOf(agent), [], 'it lives by one');
+    answer(agent, RESPAWN_BED, () => ({ x: 300, y: 0, z: 0 }));
+    readsNoBed(agent);
+});
+
+test('it reads where sheep are: one in view, or where it last saw some', () => {
+    const { agent, bot } = agentIn({ brain: true });
+    bot.time.timeOfDay = 3000;
+    assert.match(readsNoBed(agent), /You know of no sheep/);
+    answer(agent, WORLD_MEMORY, { things: { herdsNear: (_from, { kind }) => (kind === 'sheep' ? [{ kind, x: 30, y: 0, z: 0 }] : []) } });
+    assert.match(readsNoBed(agent), /Sheep you know of: last seen near 30, 0, 0, 30 blocks east/);
+    answer(agent, WORLD_MEMORY, { things: { herdsNear: () => [{ kind: 'sheep', x: 900, y: 0, z: 0 }] } });
+    assert.match(readsNoBed(agent), /You know of no sheep/, 'too far to be worth the walk');
+});
+
+test('in the afternoon it is told once in the middle of a job of its own', () => {
+    const { agent, bot, nights, woken } = agentIn({ brain: true });
+    agent.agentSystem.currentDirective = { id: 'dig' };
+    const look = time => { bot.time.timeOfDay = time; const now = Date.now; Date.now = () => now() + (looks += 60_000); try { nights.mode.update(); } finally { Date.now = now; } };
+    let looks = 0;
+    look(3000);
+    assert.equal(woken.length, 0);
+    look(7100);
+    look(7200);
+    assert.equal(woken.length, 1);
+    assert.match(woken[0][1], /It is dark in about 5 min and you still have no bed/);
+    assert.deepEqual(woken[0][2], { kind: 'bed' });
 });
 
 test('a bot that only does what players ask never reads it', async () => {
@@ -238,7 +267,7 @@ test('a bot that only does what players ask never reads it', async () => {
     assert.deepEqual(factsOf(alone.agent, 'conversation'), []);
     const { takeTurn } = await import('../../src/agent/turn/message.js');
     await takeTurn(alone.agent, () => Promise.resolve(assert.deepEqual(factsOf(alone.agent, 'conversation'), [])), 'Steve', 'hi');
-    await takeTurn(alone.agent, () => Promise.resolve(assert.deepEqual(factsOf(alone.agent, 'conversation'), [NO_BED])), 'system', 'go on');
+    await takeTurn(alone.agent, () => Promise.resolve(assert.equal(factsOf(alone.agent, 'conversation').length, 1)), 'system', 'go on');
 });
 
 test('by day it hides from what it hears only where that is a hostile mob', async () => {

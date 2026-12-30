@@ -69,7 +69,7 @@ test('a module names every setting it reads as it is set up, and follows every m
     assert.deepEqual([...new Set(missing)], [], 'name each in the manifest\'s settings or follows (docs/framework.md), or read it when it is needed');
 });
 
-const NEIGHBOR = { protect_builds: true, protect_chests: true, protect_animals: true, protect_players: true, close_gates: true, protected_areas: [] };
+const NEIGHBOR = { protect_builds: true, protect_chests: true, protect_animals: true, protect_players: true, close_gates: true, break_out: true, protected_areas: [] };
 /** Changes of settings, each from the settings before it: a name for each, and what it sets. */
 const CHANGES = [
     ...['farming', 'chest_sorting', 'store_and_fetch', 'stash_valuables', 'smelting', 'explore', 'trips', 'tool_care', 'stuck_recovery', 'threat_reflexes', 'world_memory', 'corridors',

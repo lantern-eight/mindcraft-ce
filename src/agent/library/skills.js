@@ -2472,7 +2472,7 @@ export async function breakBlockAt(bot, x, y, z) {
             return true;
         }
 
-        // Fork hook (docs/core-hooks.md, 247): reach counts from the eye to the block, so near its edge the feet say too little.
+        // Fork hook (docs/core-hooks.md, 251): reach counts from the eye to the block, so near its edge the feet say too little.
         if (bot.entity.position.distanceTo(block.position) > 4.5 || eyeToBlock(bot, block.position) > 4.5) {
             let pos = block.position;
             await goToGoal(bot, new pf.goals.GoalNear(pos.x, pos.y, pos.z, 4));

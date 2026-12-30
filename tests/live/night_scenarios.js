@@ -10,7 +10,7 @@
 //
 //   sealed in: the bot stands in a pit lined with someone's stone bricks on an andesite floor, closes the hole over its
 //     head with dirt, and is told to go to the surface. It has to take its own dirt down again, and nothing of the
-//     bricks; dirt it placed for a player it leaves.
+//     bricks. Dirt it placed for a player it opens too, and with `break_out` off it leaves it.
 //   held in by others: in the same pit under a lid it placed for another bot, and in a closed hut of planks nobody has
 //     said whose, it gets out through a few blocks and says which. Outside the hut, sent inside, it breaks nothing.
 //   shelter: at night, `!shelter` in flat grass with nothing in the bag, against a hillside where the floor is someone's,
@@ -19,6 +19,7 @@
 //   stay: at night in a pocket with one side open, the bot closes that side before it stays.
 //   a carried bed: put down, slept in, and back in the bag. One the bot had set up to stay comes along as well, and one
 //     that somebody else set up doesn't.
+//   a bed in the open on a night that is not skipped, as with somebody else up: it gets up again and shuts itself in.
 //   two beds: of its own and a nearer one of somebody else's the bot takes its own, and of two strangers' beds the one
 //     with no villager living by it.
 //   shelter by day: from a zombie, for a minute, and not with nothing about.
@@ -78,6 +79,7 @@ try {
     const { ask, runTogether } = await import('../../src/agent/framework/index.js');
     const { MODULES } = await import('../../src/agent/modules.js');
     const { SAFE_PLACE } = await import('../../src/agent/nights/points.js');
+    const { PROTECTOR } = await import('../../src/agent/neighbor/points.js');
     const { AFTER_DEATH } = await import('../../src/agent/agents/points.js');
     const skills = await import('../../src/agent/library/skills.js');
 
@@ -128,6 +130,14 @@ try {
         for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) if (test(rawName(x, y, z))) found.push(`${x},${y},${z}`);
         return found;
     };
+    /** The cells of the beds that stand along the middle of a field, from x0 to x1. */
+    const bedsAlong = (x0, x1) => cellsWhere(name => /(^|_)bed$/.test(name ?? ''), [x0, G, -5], [x1, G, 5]);
+    /**
+     * Waits until the bot, looking that way, knows every half of them. None under way can also mean that its look-around has not
+     * begun, and which way a bed lies differs by who set it up and by edition: so it is the beds themselves that are asked for.
+     */
+    const comesToKnow = (x0, x1) => waitFor(() => bedsAlong(x0, x1).every(cell => recorderOf(agent)?.view.get(...cell.split(',').map(Number))) && !recorderOf(agent).busy,
+        20000, () => `it looked at ${bedsAlong(x0, x1).join(' and ')} for 20 s and did not come to know the beds there: at ${spot()}, facing ${bot.entity.yaw.toFixed(1)}`);
     const spot = () => { const p = bot.entity.position; return [p.x, p.y, p.z].map(n => Number(n.toFixed(1))); };
 
     await stage.noSpawning();
@@ -202,10 +212,21 @@ try {
         });
     }
 
-    await step('sealed in by dirt it placed for a player, the bot leaves it and says it is shut in', async () => {
+    await step('sealed in by dirt it placed for a player, the bot opens it and says so', async () => {
         const pit = await sealedPit({ step: false });
         await closeUp(pit.lids, 'Steve');
         const walk = await act('test:surface', () => skills.goToSurface(bot));
+        assert.ok(bot.entity.position.y >= pit.y + 2.9, `it is out: at ${spot()}. It said: ${walk.message}`);
+        assert.match(walk.message, /I broke what someone else had placed/);
+        return { at: spot() };
+    });
+    await step('sealed in by dirt it placed for a player with break_out off, the bot leaves it and says it is shut in', async () => {
+        const pit = await sealedPit({ step: false });
+        await closeUp(pit.lids, 'Steve');
+        const rules = ask(bot, PROTECTOR), allowed = rules.breaksOut;
+        rules.breaksOut = () => false; // as the setting has it
+        let walk;
+        try { walk = await act('test:surface', () => skills.goToSurface(bot)); } finally { rules.breaksOut = allowed; }
         const [x, y, z] = pit.lids[0];
         assert.ok(/dirt|grass/.test(rawName(x, y, z)), `the lid stands. It said: ${walk.message}`);
         assert.match(walk.message, /shut in at/);
@@ -455,8 +476,7 @@ try {
             // The bot comes by, and looks away again: from here on it knows the bed from memory.
             await bot.lookAt(new Vec3(x + 2.8, G, 0.8), true);
             // A look-around takes a few seconds on a busy machine, and what it has not come to when the bot turns away is not known.
-            await delay(1500);
-            await waitFor(() => !recorderOf(agent).busy, 20000, () => 'the look-around never finished');
+            await comesToKnow(x - 5, x + 5);
             await bot.look(Math.PI / 2, 0, true);
             await delay(500);
             // Which half, and in what state: a bed is slept in at its head.
@@ -474,6 +494,28 @@ try {
             }
         });
     }
+    await step('a bed in the open on a night that is not skipped: it gets up again and shuts itself in', async () => {
+        const x = nextField();
+        await nightOn({ x, time: 14000 });
+        await stage.bed(x + 2, G, 0);
+        await bot.lookAt(new Vec3(x + 2.8, G, 0.8), true);
+        await comesToKnow(x, x + 5);
+        const never = percent => cmd(`gamerule ${JAVA ? 'players_sleeping_percentage' : 'playerssleepingpercentage'} ${percent}`);
+        await never(101); // as with somebody else up
+        try {
+            const night = command('!goToBed');
+            await until(() => bot.isSleeping, 20000, () => 'it did not lie down');
+            await until(() => !bot.isSleeping, 60000, () => 'it lies there still');
+            await until(() => holds(), 45000, () => 'it is not shut in');
+            await cmd('time set 0');
+            const said = await Promise.race([night, delay(60000).then(() => { throw new Error(`it never came out: ${bot.output}`); })]);
+            assert.match(String(said), /The night was not skipped/);
+            return { said: String(said).trim().split('\n').slice(-4) };
+        } finally {
+            await never(100);
+            await cmd(`fill ${x} ${G} -3 ${x + 5} ${G} 3 air`); // or the bot comes back here from its next death
+        }
+    });
     for (const own of [true, false]) {
         await step(own ? 'two beds: its own, though the other is nearer' : 'two beds: not the nearer one, which a villager lives by', async () => {
             const x = nextField(), item = JAVA ? 'red_bed' : 'bed';
@@ -492,7 +534,7 @@ try {
             await stage.bed(near, G, 0);
             const beds = at => cellsWhere(name => /(^|_)bed$/.test(name ?? ''), [at - 1, G, -2], [at + 1, G, 2]).length;
             // It looks about where it stands, so that it has seen both beds, and who is there.
-            for (const yaw of [-Math.PI / 2, Math.PI, Math.PI / 2, 0]) { await bot.look(yaw, -0.15, true); await delay(1000); }
+            for (const yaw of [-Math.PI / 2, Math.PI, Math.PI / 2, 0]) { await bot.look(yaw, -0.15, true); await (yaw === -Math.PI / 2 ? comesToKnow(x, far + 1) : delay(1000)); }
             assert.deepEqual([beds(near), beds(far)], [2, 2], `both beds are set up: ${bot.output}`);
             let lay = null;
             const lies = () => { lay = bot.entity.position.clone(); };

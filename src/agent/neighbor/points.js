@@ -16,6 +16,8 @@ import { defineSlot } from '../framework/index.js';
  *   broken after all (a crop in a field the bot tends), `{ hint }` to put advice in the refusal, or nothing. `own` and
  *   `owner` are as `whose` has them. Nothing in a protected area is asked about. It returns what takes the say away
  *   again.
+ * - `breaksOut()`: whether a bot held in on every side may break its way out through anyone's blocks (`break_out`). When it
+ *   may not, only its own and those it knows for another bot's.
  * Farming asks it, to let the bot harvest the fields it tends and to keep it from tilling someone's ground; stuck
  * recovery, to let a bot that is shut in take down what it built by itself; and collecting, to say why it left a block
  * alone (library/left_alone.js).
