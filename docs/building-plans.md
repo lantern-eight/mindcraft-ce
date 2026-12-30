@@ -8,6 +8,7 @@ where it was after a night, a restart or a creeper.
 - [Turning It On or Off](#turning-it-on-or-off)
 - [Writing a Plan](#writing-a-plan)
 - [Building From a Schematic](#building-from-a-schematic)
+- [Saving a Building](#saving-a-building)
 - [How It Is Built](#how-it-is-built)
 - [What the Model Can Ask](#what-the-model-can-ask)
 - [Is It Fair?](#is-it-fair)
@@ -82,6 +83,24 @@ The file's name is the schematic's name. One comes with the bot to try it with: 
 - At most 48 blocks each way and 4,000 blocks. Files from before Minecraft 1.13 (`.schematic`) have to be saved again with a newer
   WorldEdit.
 
+## Saving a Building
+
+Look at a house and say "save this as lake house". The bot walks round it and through it, looks at all of it, and writes
+`schematics/lake_house.schem`. Then you can ask for the same house somewhere else, in other wood if you like, or for this one to be
+mended after a creeper. The file is an ordinary `.schem`, so WorldEdit reads it too.
+
+- **Where the building ends** the bot works out by itself: it starts from the block you look at and takes in every block that touches it
+  and that somebody must have put there. Land, trees and water are left out, and so is what only leads up to it: a fence, a
+  path or a paved yard takes the bot to no other building. When that comes out too large or too small, give it two opposite corners.
+- **It goes by what it sees.** It breaks nothing and places nothing, and goes in through the door. What can't be seen from anywhere,
+  as the blocks under a wall, is taken to be like the blocks on both sides of it. What is still unknown is left out. The
+  answer says how many there are of each.
+- **To mend it**, `!buildPlan` with the same name puts back what is gone. What you have changed since stays: a spot that holds
+  another block now is left, and nothing is dug out.
+- A save is never written over one of your own files, and over an earlier save only when the bot is told to replace it.
+- What is in chests and on signs, pictures and armor stands aren't saved.
+- At most 48 blocks each way and 4,000 blocks, as for building.
+
 ## How It Is Built
 
 `!buildPlan("hut")` builds up to 150 blocks and says how far it is. The model calls it again until it is finished.
@@ -125,6 +144,7 @@ glass, which doesn't come back either.
 | `!buildPlan(name)` | Builds on, up to 150 blocks, with what is in the bag |
 | `!schematics()` | The saved buildings there are, how large each is and what it takes |
 | `!planSchematic(name, schematic, x, y, z, door, materials, foundation)` | Writes a plan of one of them. The last three may be left out |
+| `!saveBuilding(name, x, y, z, corner, replace)` | Looks a building over and saves it as a schematic, with a plan to mend it by. The last two may be left out |
 | `!buildPlans()` | The plans of this world, how far each is, and what it still takes |
 
 In Brain mode the Brain can ask `!buildPlans` itself before it hands out a job ([brain.md](brain.md)).
@@ -145,6 +165,8 @@ and has to see it. Only what it has seen counts as standing. It takes nothing fr
   has left the game in between.
 - Now and then a few blocks it climbed on are left standing, where it finds no way back to them. The answer says where they are.
 - A hole in a wall inside a closed building is seen only once the bot goes in.
+- A building that touches another one is saved together with it, unless you give two corners.
+- On Bedrock a saved block keeps only what a click decides about it: which way it faces, its half, its axis.
 - It doesn't fetch materials. It says what is missing, and getting it is the model's job.
 
 ## For Developers
@@ -163,10 +185,13 @@ All of it lives in `src/agent/build_plans/`:
 | `schematic_file.js` | Reads the blocks out of a `.schem`, `.nbt` or `.litematic`. Pure |
 | `schematic.js` | A saved building as a plan: what can be placed, turning it, and its blocks as parts. Pure |
 | `schematic_shelf.js` | The `schematics` folder |
-| `commands.js` | The five commands and what they answer |
+| `schematic_writer.js` | Writes blocks as a `.schem`. Pure |
+| `extent.js` | Where a building ends, and what its hidden blocks are likely to be. Pure |
+| `survey.js` | The walk round a building and through it, to see all of it |
+| `commands.js` | The six commands and what they answer |
 | `install.js` | Sets the module up |
 
 **Tests.** `tests/build_plans/*.test.js` need no server. `tests/live/building_scenarios.js` builds on a real server of either
 edition with fair play on: a hut from floor to roof, a wall short of planks that is finished and then mended, a room cut
-into a bank, a floor changed under a torch and a chest, a hut across a slope, a tower, a house from a schematic, and all of it
-in cheat mode.
+into a bank, a floor changed under a torch and a chest, a hut across a slope, a tower, a house from a schematic, a house
+looked over, saved and mended, and all of it in cheat mode.
