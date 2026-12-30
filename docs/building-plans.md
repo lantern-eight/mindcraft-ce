@@ -89,6 +89,8 @@ The file's name is the schematic's name. One comes with the bot to try it with: 
 1. What stands where the plan has air is dug out, from the top down, each block from a place where the bot sees a side of it.
    So is the land inside the building, whether or not the plan says that the room is open, and land that hides a spot still to
    be built. A hillside therefore needs no levelling first.
+   A torch hides nothing: a floor block with one on it is changed for another, and the torch goes back after: the bot picks it up when it was its last. What is shut in
+   on every side, as under a chest, it gets at through a block beside it, which goes back in too.
 2. Then the blocks go in a layer at a time from the ground, from the far side of each layer along to the near one. What the bot
    knows it can build off goes first, so a floor grows out from the side that rests on the ground.
    Doors, torches and the like come after the rest of their layer, before the roof hides them. A bed comes before it:

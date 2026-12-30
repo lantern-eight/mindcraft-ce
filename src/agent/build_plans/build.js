@@ -60,8 +60,10 @@ export const seenAt = (bot, cell) => {
     const queries = worldQueries(bot);
     return (queries.believedAt ?? queries.blockAt)(bot, at(cell));
 };
-/** Whether a block is one that another can be built off. */
-export const isBody = block => Boolean(block) && !mc.isAir(block.name) && !BLOWN_THROUGH.has(mc.javaNameOf(block.name));
+/** Whether a block has to go before another can be placed in its spot. */
+const isTaken = block => Boolean(block) && !mc.isAir(block.name) && !BLOWN_THROUGH.has(mc.javaNameOf(block.name));
+/** Whether a block is one that another can be built off, and that hides what is behind it. A torch does neither. */
+export const isBody = block => isTaken(block) && block.boundingBox !== 'empty';
 
 /** The block a plan names stands there, as the bot remembers it, but not which way it is turned. Good until it is seen. */
 export const UNSURE = 'unsure';
@@ -112,7 +114,7 @@ export function standing(bot, cells) {
     const notRight = cells.filter(cell => !is.get(cell)), left = notRight.every(isHidden) ? [] : notRight;
     const blocks = cells.filter(cell => !isAirCell(cell)).length, toPlace = left.filter(cell => !isAirCell(cell));
     // Only what is known to stand in the way is counted as something to dig out.
-    const inTheWay = left.filter(cell => { const block = seenAt(bot, cell); return isAirCell(cell) ? block !== null : isBody(block); });
+    const inTheWay = left.filter(cell => { const block = seenAt(bot, cell); return isAirCell(cell) ? block !== null : isTaken(block); });
     return { blocks, placed: blocks - toPlace.length, left, toPlace, inTheWay: inTheWay.length, wet: cells.filter(cell => is.get(cell) === WET).length, hidden: notRight.length - left.length };
 }
 
@@ -214,7 +216,7 @@ async function setByCommand(bot, cell) {
  */
 export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null } = {}) {
     const count = { placed: 0, dug: 0 }, failed = new Map(), tries = new Map();
-    let inARow = 0, stopped = null, inHand = null; // inHand: the spot it works on
+    let inARow = 0, stopped = null, inHand = null, givesWay = null; // inHand: the spot it works on; givesWay: that of a block it takes out to get at another
     const planned = new Map(cells.map(cell => [keyOf(cell), cell])), byColumn = Map.groupBy(cells, ({ x, z }) => `${x},${z}`);
     const isFlimsy = name => bot.registry.blocksByName[blockOf(bot, name)]?.boundingBox === 'empty';
     const carried = name => !(itemOf(bot, name) in needs(bot, [{ name }]).missing);
@@ -279,7 +281,9 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         const isOpen = other => SIDES.some(d => { const block = seenAt(bot, at(other).plus(d)); return Boolean(block) && !isBody(block); });
         const own = beside.map(spot => planned.get(keyOf(spot))).find(other => other && !isAirCell(other) && isDone(bot, other) === true && isOpen(other)
             && !Object.keys(other.states).length && kindOf(other.name) !== 'container' && !BREAKS.test(other.name));
-        return Boolean(own) && await digUp(own);
+        if (!own) return false;
+        givesWay = keyOf(own);
+        try { return await digUp(own); } finally { givesWay = null; }
     };
 
     /**
@@ -354,8 +358,11 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         else if (cheats(bot)) ok = await setByCommand(bot, cell);
         else {
             // What fills the spot hides the sides to build against, so it goes first. Where it may not go, that is why.
-            const isFull = () => isBody(seenAt(bot, cell)) && !isDone(bot, cell);
-            if (isFull() && !await digUp(cell) && isFull()) unseen = lastSaid();
+            const isFull = () => isTaken(seenAt(bot, cell)) && !isDone(bot, cell);
+            const empty = async () => !isFull() || await digUp(cell) || !isFull();
+            let isEmpty = await empty();
+            for (let gone = 0; !isEmpty && gone < UNCOVERED && !canDig(cell) && await uncover(cell); gone++) isEmpty = await empty();
+            if (!isEmpty) unseen = lastSaid();
             // It looks from where it got to. A walk to anywhere near the spot may lead round the whole building, and to no better a place.
             unseen ||= await getUpTo(cell) ?? (await lookFirst(bot, at(cell), () => {})).reason;
             stood = isDone(bot, cell) === true; // now that it is seen
@@ -488,7 +495,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
     const propUp = async cell => {
         const name = toClimbOn(bot)?.name;
         if (!name) return false;
-        const isFree = spot => { const block = seenAt(bot, spot), other = planned.get(keyOf(spot)); return Boolean(block) && !isBody(block) && (!other || isAirCell(other)); };
+        const isFree = spot => { const block = seenAt(bot, spot), other = planned.get(keyOf(spot)); return Boolean(block) && !isTaken(block) && (!other || isAirCell(other)); };
         for (const { x, y, z } of sidesOf(bot, cell).map(({ d }) => at(cell).plus(d)).filter(isFree).sort((a, b) => a.y - b.y)) {
             const prop = { x, y, z, name, states: {} };
             if (stopped || !holdOf(bot, prop)) continue;
@@ -537,11 +544,12 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
     /** Whether a block is known only from before this call, or not which way it is turned. */
     const needsLook = cell => { const { rememberedAt } = seenAt(bot, cell) ?? {}; return isDone(bot, cell) === UNSURE || (rememberedAt !== undefined && rememberedAt < began); };
 
-    // What the bot itself put where the plan has something else gives way to it: its torch, a wall of an older plan. Not
-    // what it built for another player, nor what may hold things.
+    // What the bot itself put where the plan has something else gives way to it: its torch, a wall of an older plan. So does a block
+    // of this plan that shuts another in, for as long as it takes that one out. Not what it built for another player, nor what may
+    // hold things.
     const giveWay = ask(bot, PROTECTOR)?.permit(({ x, y, z, name, own, owner }) => {
         const cell = own && (!owner || owner === by) && kindOf(name) !== 'container' && planned.get(keyOf({ x, y, z }));
-        return cell && isDone(bot, cell) === false ? { ok: true } : null;
+        return cell && (isDone(bot, cell) === false || keyOf(cell) === givesWay) ? { ok: true } : null;
     });
 
     const walkAsBefore = walkAsBuilder(bot, ({ name, position }) => {
@@ -557,6 +565,8 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
     try {
         for (let pass = 0; pass < PASSES && !stopped; pass++) {
             await build();
+            // What it dug a block out from under, as a torch on a floor, lies about there, and may be the only one it has.
+            if (!stopped && Object.keys(needs(bot, standing(bot, cells).toPlace).missing).length) await attempt(bot, () => skills.pickupNearbyItems(bot));
             // Before it is called finished, what the bot only remembers is looked at again.
             if (!stopped && !standing(bot, cells).left.length) await lookOver(bot, cells.filter(cell => !isAirCell(cell)), needsLook);
             if (bot.interrupt_code) stopped = 'interrupted';

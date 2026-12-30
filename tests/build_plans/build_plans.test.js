@@ -415,6 +415,40 @@ test('a spot the plan\'s own blocks shut in is got at through one of them, which
     assert.deepEqual(order.slice(before), [['dug', '1,66,1'], ['cobblestone', '1,65,1'], ['cobblestone', '1,66,1']]);
 });
 
+test('a floor block with a torch or a chest on it is changed for another, and the chest stays', async () => {
+    const floor = {};
+    for (let x = 0; x < 5; x++) for (let z = 0; z < 5; z++) floor[`${x},64,${z}`] = 'oak_planks';
+    for (let x = -1; x <= 5; x++) for (let z = -1; z <= 5; z++) floor[`${x},64,${z}`] ??= 'stone';
+    const { bot, order, world } = builder({ spruce_planks: 64, torch: 1 }, { ...floor, '1,65,1': 'torch', '3,65,3': 'chest' }), book = bookIn(), { blockAt } = bot, permits = new Set();
+    bot.blockAt = pos => { const block = blockAt(pos); return block.name === 'torch' ? { ...block, boundingBox: 'empty' } : block; };
+    // What it built to stay is dug out where the plan lets go of it, and not else.
+    answer(bot, PROTECTOR, { permit: fn => { permits.add(fn); return () => permits.delete(fn); } });
+    const dig = bot.dig;
+    bot.dig = block => ([...permits].some(say => say({ ...block.position, name: block.name, own: 'kept', owner: null })?.ok) ? dig(block) : Promise.reject(new Error(`Breaking ${block.name} refused`)));
+    planBuilding(bot, book, 'room', 0, 64, 0, 'spruce_planks 0 0 0 to 4 0 4; torch 1 1 1; chest 3 1 3');
+    const { status, text } = await buildPlan(bot, book, 'room');
+    assert.equal(status, 'ok', text);
+    assert.equal(world.get('3,65,3'), 'chest');
+    assert.deepEqual(dugAt(order).filter(spot => spot.includes(',65,')), []);
+    assert.ok(dugAt(order).length <= 26, 'each once, and one more to get at that under the chest');
+});
+
+test('a torch that drops as its floor is changed is picked up and goes back', async () => {
+    const around = {};
+    for (let x = -1; x <= 3; x++) for (let z = -1; z <= 3; z++) around[`${x},64,${z}`] = x < 0 || x > 2 || z < 0 || z > 2 ? 'stone' : 'oak_planks';
+    const { bot, bag, world } = builder({ spruce_planks: 9 }, { ...around, '1,65,1': 'torch' }), book = bookIn(), { dig, blockAt } = bot, { goto } = bot.pathfinder;
+    Object.assign(bot, { username: 'Mason', entities: {}, nearestEntity: wanted => Object.values(bot.entities).find(wanted) ?? null, on: (event, fn) => { if (event === 'playerCollect') bot.onCollect = fn; }, removeListener() {}, off() {} });
+    bot.blockAt = pos => { const block = blockAt(pos); return block.name === 'torch' ? { ...block, boundingBox: 'empty' } : block; };
+    const drop = { id: 7, name: 'item', position: new Vec3(1.5, 65, 1.5), isValid: true };
+    bot.dig = async block => { await dig(block); if (`${block.position.x},${block.position.z}` === '1,1' && world.get('1,65,1') === 'torch') { world.set('1,65,1', 'air'); bot.entities[7] = drop; } };
+    const take = () => { if (!bot.entities[7]) return; delete bot.entities[7]; bag.torch = 1; bot.onCollect?.({ username: 'Mason' }, drop); };
+    bot.pathfinder.goto = async goal => { await goto(goal); if (!goal.stands) take(); };
+    planBuilding(bot, book, 'room', 0, 64, 0, 'spruce_planks 0 0 0 to 2 0 2; torch 1 1 1');
+    const { status, text } = await buildPlan(bot, book, 'room');
+    assert.equal(status, 'ok', text);
+    assert.equal(world.get('1,65,1'), 'torch');
+});
+
 test('of a tree against the building the leaves that hide a spot are cut away, and no more', async () => {
     const leaves = {};
     for (let x = -6; x <= 6; x++) for (let y = 64; y <= 70; y++) for (let z = -6; z <= 6; z++) if (x || z || y > 64) leaves[`${x},${y},${z}`] = 'birch_leaves';

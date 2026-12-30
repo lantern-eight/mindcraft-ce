@@ -195,6 +195,19 @@ try {
         return { planned: planned.text, said };
     });
 
+    await step('a floor is changed for another under what stands on it: a torch and a chest', async () => {
+        await reset();
+        const corner = { x: 4, y: G, z: 2 }, on = 'torch 1 1 1; chest[facing=west] 3 1 3';
+        for (const [item, count] of [['oak_planks', 25], ['spruce_planks', 25], ['torch', 1], ['chest', 1], ['dirt', 16]]) await give(item, count);
+        planBuilding(bot, book, 'room', corner.x, corner.y, corner.z, `oak_planks 0 0 0 to 4 0 4; ${on}`);
+        const first = await build('room');
+        assert.equal(first.result?.status, 'ok', first.said.join(' / '));
+        const now = `spruce_planks 0 0 0 to 4 0 4; ${on}`, planned = planBuilding(bot, book, 'room', corner.x, corner.y, corner.z, now);
+        const { said } = await build('room');
+        assert.deepEqual(wrong(now, corner), [], said.join(' / '));
+        return { planned: planned.text, said };
+    });
+
     // A hillside that rises two blocks every four to the east. The bot stands on the third step, at HILL.
     const HILL = G + 3;
     const slope = async X => {
