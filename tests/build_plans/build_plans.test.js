@@ -66,7 +66,7 @@ test('a plan is written down with what it takes, what is short, and what is in i
     const { bot } = builder({ cobblestone: 5 }, { '10,65,10': 'dirt' }), book = bookIn();
     const { status, text } = planBuilding(bot, book, ' "Low Wall" ', 10, 64, 10, WALL);
     assert.equal(status, 'ok', text);
-    assert.match(text, /^The plan "low wall" is written down: 9 blocks, 4 x 1 and 3 high, from \(10, 64, 10\) to \(13, 66, 10\)\. It takes 8 cobblestone, 1 torch\. You are short of 3 cobblestone, 1 torch\. 1 blocks stand in its way/);
+    assert.match(text, /^The plan "low wall" is written down: 9 blocks, 4 x 1 and 3 high, from \(10, 64, 10\) to \(13, 66, 10\)\. It takes 8 cobblestone, 1 torch\. You are short of 3 cobblestone, 1 torch\. Get that first, or write the plan anew with less of it\. 1 blocks stand in its way/);
     assert.match(text, /!buildPlan\("low wall"\)/);
     assert.equal(book.find('low_wall').parts, WALL);
 });

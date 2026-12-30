@@ -98,7 +98,7 @@ export function planBuilding(bot, book, name, x, y, z, text, by = null) {
     const blocks = cells.filter(cell => cell.name !== 'air');
     if (!blocks.length) return toolResult('failed', 'Nothing written down: the plan has no blocks, only air. To clear a box, use !fillBlocks with "air".', 'bad_args');
     const plan = book.keep({ name, corner, parts: String(text), by });
-    const now = standing(bot, cells), { total } = needs(bot, now.toPlace);
+    const now = standing(bot, cells), { total } = needs(bot, now.toPlace), short = shortOf(bot, now.toPlace);
     const built = own.filter(cell => cell.name !== 'air'); // the spot kept open before a door is no part of its size
     const ends = axis => [Math.min(...built.map(cell => cell[axis])), Math.max(...built.map(cell => cell[axis]))];
     const [[x1, x2], [y1, y2], [z1, z2]] = ['x', 'y', 'z'].map(ends);
@@ -106,7 +106,7 @@ export function planBuilding(bot, book, name, x, y, z, text, by = null) {
     const loose = floating(blocks, cell => { const block = seenAt(bot, cell); return !block || isBody(block); });
     return toolResult('ok', `The plan "${plan.name}" is written down: ${blocks.length} blocks, ${x2 - x1 + 1} x ${z2 - z1 + 1} and ${y2 - y1 + 1} high, from ${spot({ x: x1, y: y1, z: z1 })} to ${spot({ x: x2, y: y2, z: z2 })}.`
         + (now.placed ? ` ${now.placed} are in place.` : '')
-        + (now.toPlace.length ? ` It takes ${listed(total)}.${shortOf(bot, now.toPlace)}` : '')
+        + (now.toPlace.length ? ` It takes ${listed(total)}.${short}${short && ' Get that first, or write the plan anew with less of it.'}` : '')
         + (now.toPlace.length && needsClimbing(bot, cells) ? CLIMB : '')
         + (now.inTheWay ? ` ${now.inTheWay} blocks stand in its way and will be dug out.` : '')
         + wetNote(now.wet)
