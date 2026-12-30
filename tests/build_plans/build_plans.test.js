@@ -423,6 +423,22 @@ test('of a tree against the building the leaves that hide a spot are cut away, a
     assert.ok(before - world.size <= 2 && dugAt(order).length <= 5, dugAt(order).join(' '));
 });
 
+test('a trunk that stands in front of a spot is cut where it hides it, and the rest of the tree is left', async () => {
+    const tree = {};
+    for (let y = 64; y <= 70; y++) tree[`0,${y},1`] = 'birch_log';
+    for (const spot of ['1,64,0', '-1,64,0', '0,64,-1', '0,65,0']) tree[spot] = 'stone'; // and rock on every other side
+    const { bot, order } = builder({ cobblestone: 1 }, tree), book = bookIn();
+    bot.pathfinder.goto = ({ stands }) => {
+        const [x, y, z] = [...stands][0].split(',').map(Number);
+        bot.entity.position = new Vec3(x + 0.5, y, z + 0.5);
+        return Promise.resolve();
+    };
+    planBuilding(bot, book, 'step', 0, 64, 0, 'cobblestone 0 0 0');
+    const { status, text } = await buildPlan(bot, book, 'step');
+    assert.equal(status, 'ok', text);
+    assert.ok(dugAt(order).length >= 1 && dugAt(order).length <= 2 && dugAt(order).every(spot => spot.startsWith('0,') && spot.endsWith(',1')), dugAt(order).join(' '));
+});
+
 test('with no way to where a block can be placed from, the bot walks nowhere else for it and says so', async () => {
     const { bot, order } = builder({ cobblestone: 64 }), book = bookIn(), walks = [];
     bot.entity.position = new Vec3(30.5, 64, 30.5);

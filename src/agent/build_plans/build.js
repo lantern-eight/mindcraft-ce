@@ -35,6 +35,7 @@ const UNCOVERED = 2;          // blocks taken away to get at a spot that is shut
 const TO_COME = 4;            // what it pays to put a step where the plan wants a block that isn't there yet
 const NEVER = 100, OWN_PRICE = 30; // what a walk pays to dig out a block of the building: more than any way round it, but a bot that is shut in gets out
 const BREAKS = /glass|(^|_)ice$|leaves$/; // what is dug out of a wall and doesn't come back into the bag
+const EASIEST = 24;           // places to stand, those with the least of a tree to cut, that will do for one spot
 const STANDS = 3;             // places to stand that are gone to for one try
 const FAILS_IN_A_ROW = 6;     // of blocks that failed for good: then something is wrong that the next block won't mend
 const FIRST_FAILS = 3;        // this many that may still go in the second time weigh as much as one of those
@@ -278,13 +279,21 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         return Boolean(own) && await digUp(own);
     };
 
-    /** Cuts away the leaves that hide a spot, of a tree that stands against the building. Returns whether it got to where it cut them. */
+    /**
+     * Cuts away what hides a spot of a tree that stands against the building: leaves, and the trunk where those won't do. Returns
+     * whether it got to where it cut them.
+     */
     const trim = async (cell, sides) => {
-        const mayGo = (x, y, z) => { const block = seenAt(bot, { x, y, z }); return Boolean(block) && !planned.has(keyOf({ x, y, z })) && /_leaves$/.test(mc.javaNameOf(block.name)); };
-        const { stand, leaves } = coveredBy(cell, sides, bot.entity.position, { isBlocked: isShut, mayGo }) ?? {};
-        if (!stand || !await climbTo(bot, new GoalStand(cell, new Set([stand])))) return false;
-        for (const leaf of leaves) { assertActionOwner(bot); if (mayGo(leaf.x, leaf.y, leaf.z)) await digOut(bot, leaf); }
-        return true;
+        const treeAt = (x, y, z) => { const block = seenAt(bot, { x, y, z }); return block && !planned.has(keyOf({ x, y, z })) ? mc.javaNameOf(block.name) : ''; };
+        const isLeaf = (...spot) => treeAt(...spot).endsWith('_leaves');
+        for (const mayGo of [isLeaf, (...spot) => isLeaf(...spot) || isTrunk(treeAt(...spot))]) {
+            const ways = coveredBy(cell, sides, { isBlocked: isShut, mayGo });
+            if (!ways.size || !await climbTo(bot, new GoalStand(cell, new Set([...ways.keys()].slice(0, EASIEST))))) continue;
+            const { x, y, z } = bot.entity.position.floored();
+            for (const spot of ways.get(keyOf({ x, y, z })) ?? []) { assertActionOwner(bot); if (mayGo(spot.x, spot.y, spot.z)) await digOut(bot, spot); }
+            return true;
+        }
+        return false;
     };
 
     /**
