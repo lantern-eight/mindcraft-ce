@@ -21,6 +21,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - **A walk goes up a step and through a shut door.** A house with its floor a block above the grass was closed to the bot: it opened
   a door only on level ground, so it walked round the house and gave up. Now it opens the door from below and jumps in.
+- **The bot gets down a ladder from the floor above.** A ladder's top holds a player, and the gap between it and the floor is hardly
+  wider than the bot. It stopped on the ladder's top or stepped over the gap, and after a few tries took itself to be shut in
+  upstairs, also in your house. Now it steers for the gap and slides down. It comes from this fork's library
+  `mineflayer-pathfinder`, `v2.4.5-int.13`.
 
 ## [3.16.0] - 2026-12-30
 
