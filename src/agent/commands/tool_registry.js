@@ -89,6 +89,14 @@ export function isForEveryJob(agent, name) {
     return availableTools(agent).get(name)?.command?.everyJob === true;
 }
 
+// The values a number may have, for the model that gave another: "16 to 512", "1 or more", "at least 0 and under 49".
+function rangeInWords(min, max, interval) {
+    const known = limit => Math.abs(limit) < Number.MAX_SAFE_INTEGER, from = interval[0] === '[', to = interval[1] === ']';
+    if (!known(min)) return `${max}${to ? ' or less' : ' is already too much'}`;
+    if (!known(max)) return from ? `${min} or more` : `more than ${min}`;
+    return from && to ? `${min} to ${max}` : `${from ? 'at least' : 'more than'} ${min} and ${to ? 'at most' : 'under'} ${max}`;
+}
+
 export async function executeTool(agent, name, args = {}, { ownJob = false } = {}) {
     const tool = availableTools(agent).get(name.replace(/^!/, ''));
     if (!tool) throw new Error(`Tool ${name} not found or disabled`);
@@ -111,7 +119,7 @@ export async function executeTool(agent, name, args = {}, { ownJob = false } = {
         if (original?.domain) {
             const [min, max, interval = '[)'] = original.domain;
             if ((interval[0] === '[' ? value < min : value <= min) || (interval[1] === ']' ? value > max : value >= max))
-                throw new Error(`Param '${key}' is outside its allowed range`);
+                throw new Error(`Param '${key}' is outside its allowed range: ${rangeInWords(min, max, interval)}`);
         }
         if (['BlockName', 'ItemName', 'BlockOrItemName'].includes(original?.type)) {
             value = normalizeMinecraftName(value);

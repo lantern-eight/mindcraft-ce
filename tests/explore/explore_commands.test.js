@@ -42,6 +42,7 @@ test('the two commands are actions with a direction and a distance', () => {
     assert.equal(exploreFor.name, '!exploreFor');
     assert.deepEqual(Object.keys(exploreFor.params), ['what', 'direction', 'distance']);
     assert.deepEqual(explore.params.distance.domain, [16, 512, '[]']);
+    assert.match(explore.params.distance.description, /16 to 512/);
 });
 
 test('!explore walks the way it is told, and says where it got to', async () => {
