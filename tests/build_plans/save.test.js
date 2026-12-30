@@ -10,6 +10,9 @@ import { setSettings } from '../../src/agent/settings.js';
 import { initBot } from '../../src/utils/mcdata.js';
 import { buildPlan, saveBuilding } from '../../src/agent/build_plans/commands.js';
 import { extentFrom, footing, likely, partsWithin, spotsIn } from '../../src/agent/build_plans/extent.js';
+import { installBuildPlans } from '../../src/agent/build_plans/install.js';
+import { run } from '../../src/agent/framework/index.js';
+import { INSTRUCTIONS } from '../../src/models/points.js';
 import { watchLooks } from '../../src/agent/perception/look_around.js';
 import { cellsOf, readParts } from '../../src/agent/build_plans/plan.js';
 import { createPlanBook } from '../../src/agent/build_plans/plan_book.js';
@@ -243,4 +246,12 @@ test('nothing there, or too much, is said, and nothing is saved', async () => {
     assert.deepEqual(await shelf.names(), []);
     const half = await saveBuilding(bot, book, shelf, 'half', { x: 14, y: 66, z: 12 }, { to: { x: 10, y: 64, z: 10 } });
     assert.match(half.text, /5 x 3 and 3 high/);
+});
+
+test('the Brain, which gives the work out, is told what saving a building means, and nobody else is', () => {
+    const { bot } = onlooker(STANDS), agent = { name: 'Andy', bot: Object.assign(bot, { on() {}, off() {}, removeListener() {} }), prompter: { profile: {} } };
+    installBuildPlans(agent, { config: { build_plans: true }, planDir: tempDir('plans-'), schematicDir: tempDir('schematics-') });
+    const told = role => run(agent, INSTRUCTIONS, text => text, 'You are Andy.', role);
+    assert.match(told('brain'), /^You are Andy\.\n.*saveBuilding.*not naming a place/);
+    assert.equal(told('task'), 'You are Andy.');
 });
