@@ -39,6 +39,7 @@ const EASIEST = 24;           // places to stand, those with the least of a tree
 const STANDS = 3;             // places to stand that are gone to for one try
 const FAILS_IN_A_ROW = 6;     // of blocks that failed for good: then something is wrong that the next block won't mend
 const UP_HERE = 3;            // blocks: what is this far under the bot's feet it gets at better from below
+const FAR_BELOW = 6;          // blocks under the bot's feet: more than from the ridge of a roof to its eaves
 const FIRST_FAILS = 3;        // this many that may still go in the second time weigh as much as one of those
 const HEADROOM = 1;           // blocks over the feet that stay open where the bot stands to build: its own head
 const PASSES = 3;             // over the whole plan in one stretch, for what is found on the way
@@ -331,6 +332,16 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
 
     /** The way down from the building and from what the bot climbed on, and whether it is up there. */
     const wayDown = () => { const down = new GoalDown(cells, climbed.left()); return { down, high: !down.isEnd(bot.entity.position.floored()) }; };
+    /**
+     * Gets down the way it came up, through what it stands on, when the next spot is far below. A walk to a place to stand down
+     * there would as soon build a bridge from up here to the next hill.
+     */
+    const getDownTo = async ({ y }) => {
+        if (bot.entity.position.y - y <= FAR_BELOW) return;
+        const { down, high } = wayDown();
+        if (high) await buildingNothing(bot, () => climbTo(bot, down));
+        assertActionOwner(bot);
+    };
 
     /** Does one spot. Returns whether it is right now. What the skill said on the way is kept only when it failed. */
     const doOne = async (cell, kind) => {
@@ -338,6 +349,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         tries.set(cell, (tries.get(cell) ?? 0) + 1);
         const { x, y, z } = inHand = cell;
         let ok, stood = false, unseen = null;
+        if (!cheats(bot)) await getDownTo(cell);
         if (kind === 'dug') ok = await digUp(cell);
         else if (cheats(bot)) ok = await setByCommand(bot, cell);
         else {

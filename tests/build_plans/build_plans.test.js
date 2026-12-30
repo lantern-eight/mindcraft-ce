@@ -522,6 +522,21 @@ test('a row of eaves that can\'t be put to its wall starts from a block that is 
     assert.match(text, /Placed 12 just now/);
 });
 
+test('for a spot far below, the bot gets down first with walks that build nothing', async () => {
+    const { bot } = builder({ cobblestone: 64, dirt: 64 }), book = bookIn(), walks = [], { goto } = bot.pathfinder;
+    planBuilding(bot, book, 'mast', 0, 64, 0, 'cobblestone 0 0 0 to 0 9 0');
+    bot.entity.position = new Vec3(0.5, 74, 0.5);
+    bot.pathfinder.setMovements = movements => { bot.pathfinder.movements = movements; };
+    bot.pathfinder.goto = goal => {
+        walks.push([goal.steps ? 'down' : 'to', bot.pathfinder.movements.scafoldingBlocks.length > 0]);
+        if (!goal.steps) return goto(goal);
+        bot.entity.position = new Vec3(-1.5, 64, -1.5);
+        return Promise.resolve();
+    };
+    await buildPlan(bot, book, 'mast');
+    assert.deepEqual(walks[0], ['down', false]);
+});
+
 test('up on what it climbed on, the bot takes away what lies about there before it goes down', async () => {
     const { bot, order, world } = builder({ cobblestone: 64 }), book = bookIn(), put = bot.placeBlock;
     planBuilding(bot, book, 'row', 0, 64, 0, 'cobblestone 0 0 0 to 2 0 0');
