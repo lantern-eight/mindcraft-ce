@@ -34,10 +34,14 @@ function begunOrDone(agent,action,running,goesOn=()=>agent.actions?.resume_func&
     return Promise.race([running,begun]).finally(()=>clearInterval(look));
 }
 
-// Walks to one place. What the same reply has done after one was meant to be done there.
-const GOES_THERE=/^goTo/;
-// Actions that do not depend on where the walk before them ended: other walks, and those that go to a place of their own.
-const goesByItself=call=>WALKS.test(call.name)||call.arguments?.x!==undefined;
+// Walks to one place: what the same reply asks for after one was meant to be done there. A bed is slept in, so what
+// comes after goToBed is not for beside it.
+const GOES_THERE=/^(?:goTo(?!Bed)|walkTo)/;
+// Actions that are the same wherever the bot stands, and those that find their own way to a chest, a furnace or a player.
+const ANYWHERE=new Set(['stop','stfu','restart','clearChat','setMode','setThreatRule','goal','endGoal','startConversation','endConversation','equip','consume',
+    'rememberToldPlace','forgetPlace','markRememberedChests','putAway','fetchItem','bringItem','getTool','stash','fileInbox','collectFurnace']);
+// Whether a call is of use only where the walk before it was to end. Other walks are not, nor is one with coordinates of its own.
+const forThatPlace=call=>!ANYWHERE.has(call.name)&&!WALKS.test(call.name)&&(call.arguments?.x??call.arguments?.x1)===undefined;
 
 export class TaskAgent {
     // events: where the Task tells how each tool call ended (`tool_end`), of a reply it did not use
@@ -177,7 +181,7 @@ export class TaskAgent {
                         if(!control&&isToolAction(this.agent,call.name)) {
                             // A reply that takes in what was said gets its first call done, however much is said meanwhile.
                             if(hearing?.personUnread&&!(justHeard&&!acted)) held={text:SPOKEN_TO,code:'spoken_to'};
-                            else if(strandedBy&&!goesByItself(call)) held={text:`This call was NOT executed: ${strandedBy} did not get there, so you are not where it was to be done. Make it again if it still makes sense from here.`,code:'not_there'};
+                            else if(strandedBy&&forThatPlace(call)) held={text:`This call was NOT executed: ${strandedBy} did not get there, so you are not where it was to be done. Make it again if it still makes sense from here.`,code:'not_there'};
                         }
                         if(!held) {executed++;batchExecuted++;}
                         if(held) result=toolResult('blocked',held.text,held.code);
