@@ -41,6 +41,27 @@ test('what the model thought before a call goes back with the result', async () 
     assert.deepEqual(sent[1].input, [...ASKED, THOUGHT, says('Here.'), CALL, { type: 'function_call_output', call_id: 'call_1', output: 'Placed dirt.' }]);
 });
 
+test('a thought that came without its content is not sent back: the turn goes as its text and calls', async () => {
+    const { model, sent } = openai([[{ type: 'reasoning', id: 'rs_1', summary: [] }, says('Here.'), CALL], [says('Placed.')]]);
+    const [text, calls] = await sendToolRequest(model, ASKED, 'system', TOOLS);
+    const result = { role: 'tool', tool_call_id: 'call_1', name: 'placeHere', content: 'Placed dirt.' };
+    await sendToolRequest(model, [...ASKED, toolCallMessage(text, calls), result], 'system', TOOLS);
+    assert.deepEqual(sent[1].input, [...ASKED, { role: 'assistant', content: 'Here.' }, { type: 'function_call', call_id: 'call_1', name: 'placeHere', arguments: '{"type":"dirt"}' },
+        { type: 'function_call_output', call_id: 'call_1', output: 'Placed dirt.' }]);
+});
+
+test('without tools the model\'s thoughts are not asked for, which one that does not reason would refuse', async () => {
+    const { model, sent } = openai([[says('Hi.')]]);
+    await sendToolRequest(model, ASKED, 'system');
+    assert.deepEqual([sent[0].store, 'include' in sent[0]], [false, false]);
+});
+
+test('a reply that can\'t be used can be asked for again, and a lone tab in conversation is silence', async () => {
+    const cut = { status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' }, output: [says('I w')] };
+    await assert.rejects(sendToolRequest(openai([cut]).model, ASKED, 'system', TOOLS), { name: 'BadReply' });
+    assert.deepEqual(await sendToolRequest(openai([[says('\t')]]).model, ASKED, 'system', TOOLS, null, { role: 'conversation' }), ['', []]);
+});
+
 test('a conversation other models had part in is readable to each', async () => {
     const call = (id, own) => toolCallMessage('On it.', [{ id, name: 'placeHere', arguments: { type: 'dirt' }, ...(own ? { provider_content: own } : {}) }]);
     const result = id => ({ role: 'tool', tool_call_id: id, name: 'placeHere', content: 'Placed.' });

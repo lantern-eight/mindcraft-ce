@@ -105,6 +105,15 @@ export function isDone(bot, cell) {
     return states ? wanted.every(([key, value]) => String(states[key]) === value) : UNSURE;
 }
 
+/** Whether a spot of the plan holds some other block than the plan's, and not the land's. How it is turned makes no difference. */
+export function holdsAnother(bot, cell) {
+    const block = seenAt(bot, cell);
+    return isTaken(block) && !isLand(block) && !skills.placementMatches(block.name, blockOf(bot, cell.name));
+}
+
+/** Whether the bot hasn't seen a spot and knows of nothing open beside it, as the floor under a wall. A hole there would show it. */
+export const isShutIn = (bot, cell) => !seenAt(bot, cell) && beside(cell).every(spot => { const block = seenAt(bot, spot); return !block || isBody(block); });
+
 /**
  * How a plan stands: how many of its blocks are there, which are left, and how many of its open spots hold a liquid. With nothing
  * else left, spots that are to be open and that the bot never saw, as under a roof, are told of (`hidden`) and hold nothing up.

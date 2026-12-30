@@ -1,22 +1,23 @@
 // SPDX-License-Identifier: CC0-1.0
-// Mindcraft-CE's tick reflexes as a module: what the bot does on every physics tick, whatever else moves it
-// (reflexes.js): a ghast's fireball batted back, a swooping phantom hit, the shield raised against what is shot
-// at the bot, the lava guard, the sneak held at a bridge's edge, and out of a hollow block; and no meal in a fight
-// or with a hostile in reach, unless the bot is starving. And the hand: what is
-// in use, for the hit in passing and the shield to ask before they take it (src/agent/hand.js).
+// The tick reflexes as a module: what the bot does on every physics tick, whatever else moves it (reflexes.js). A
+// ghast's fireball is batted back, a swooping phantom hit, the shield raised against what is shot at the bot; it is
+// kept out of lava, holds its sneak at a bridge's edge and gets out of a hollow block. It keeps the record of what
+// the hand is busy with (src/agent/hand.js), and passes up a meal in a fight.
 //
-// They are Mindcraft-CE's own, and on as they always were. What the module adds is where they stand: their
-// handlers and listeners are the module's, and stop with it, and they learn what the hand is doing in the bands of
-// the body's pipelines (ACTIVATE_ITEM, DEACTIVATE_ITEM, CONSUME, EAT) instead of replacing the bot's methods.
-// A module with a shield of its own answers SHIELD_BEARER, and the arrow watch stands aside.
+// What the module adds is where they stand: their handlers and listeners are the module's and stop with it, and what
+// they need to know of the hand they learn in the body's pipelines (src/agent/body/points.js). A module with a shield
+// of its own answers SHIELD_BEARER, and the arrow watch stands aside.
 import { defineModule, runAlone } from '../framework/index.js';
 import { startReflexes } from './reflexes.js';
 
+// For an action: a reflex paused while it runs, as it pauses a mode.
+export { pauseReflex, unpauseReflex } from './reflexes.js';
+
 export const tickReflexes = defineModule({
     name: 'tick_reflexes',
-    about: 'Mindcraft-CE\'s reflexes on the physics tick: fireballs, phantoms, the shield, lava, edges, hollow blocks',
-    enabled: () => true,
-    setup,
+    about: 'The reflexes on the physics tick: fireballs, phantoms, the shield, lava, edges, hollow blocks',
+    // No `enabled`: every agent has them, and each is off while its mode is (self_defense, self_preservation).
+    setup(ctx) { startReflexes(ctx, ctx.agent.bot); },
 });
 
 /**
@@ -24,13 +25,7 @@ export const tickReflexes = defineModule({
  * loop (initBot starts it, or `startTickPhase` by hand).
  * @param {object} agent
  * @param {object} [options] - the module's options, and `config`, the settings to go by
- * @returns {null} the module hands nothing out
  */
 export const installTickReflexes = (agent, options) => runAlone(tickReflexes, agent, options);
-
-function setup(ctx) {
-    startReflexes(ctx, ctx.agent.bot);
-    return null;
-}
 
 export default tickReflexes;

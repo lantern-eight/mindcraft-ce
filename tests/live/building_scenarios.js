@@ -47,7 +47,8 @@ try {
     const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const { installBuildPlans } = await import('../../src/agent/build_plans/install.js');
-    const { buildPlan, buildPlans, planBuilding, planSchematic } = await import('../../src/agent/build_plans/commands.js');
+    const { buildPlan, buildPlans, planBuilding, planSchematic, saveBuilding } = await import('../../src/agent/build_plans/commands.js');
+    const { tidy } = await import('../../src/agent/build_plans/schematic.js');
     const { editionOf } = await import('../../src/agent/edition/index.js');
     const skills = await import('../../src/agent/library/skills.js');
     const cmd = stage.cmd;
@@ -257,6 +258,44 @@ try {
         assert.deepEqual(wrong(book.find('my shed').parts, corner), [], said.join(' / '));
         assert.match(raw({ x: corner.x, y: corner.y + 1, z: corner.z + 2 }).name, /spruce_door/);
         return { planned: planned.text, said };
+    });
+
+    await step('a house that stands there is looked over, saved and mended', async () => {
+        await reset();
+        // Two rooms with a doorway between them, a roof of stairs, a fence leading off, a hill at its back and a tree at its side.
+        // It goes up where the bot has never looked: what it saw turn up it would take for somebody's, the hill too.
+        const corner = { x: 196, y: G, z: 205 }, house = 'cobblestone 0 0 0 to 8 0 5; oak_planks 0 1 0 to 8 3 5 walls; oak_planks 4 1 1 to 4 3 4; air 4 1 2 to 4 2 2; oak_log[axis=y] 0 1 0 to 0 3 0; oak_log[axis=y] 8 1 0 to 8 3 0; '
+            + 'glass 0 2 2; glass 8 2 2; glass 2 2 0; oak_door[facing=south] 6 1 0; oak_stairs[facing=south,half=bottom] 0 4 0 to 8 4 0; oak_stairs[facing=north,half=bottom] 0 4 5 to 8 4 5; '
+            + 'oak_stairs[facing=south,half=bottom] 0 5 1 to 8 5 1; oak_stairs[facing=north,half=bottom] 0 5 4 to 8 5 4; oak_planks 0 5 2 to 8 5 3; oak_planks 0 4 1 to 0 4 4; oak_planks 8 4 1 to 8 4 4; crafting_table 1 1 4; torch 7 1 4; torch 2 1 2';
+        const { cells } = cellsOf(readParts(house).parts, corner), edition = editionOf(bot.registry), blocks = cells.filter(({ name }) => name !== 'air');
+        await stage.keepLoaded(184, 192, 216, 218);
+        const put = ({ x, y, z, name, states }) => cmd(`setblock ${x} ${y} ${z} ${edition.blockInCommand(bot.registry, mc.blockToPlace(bot.registry, name).block, states)}`, 20);
+        for (const block of blocks) {
+            await put(block);
+            if (/_door$/.test(block.name)) await put({ ...block, y: block.y + 1, states: { ...block.states, half: 'upper' } });
+        }
+        await cmd(`fill 205 ${G} 207 212 ${G} 207 oak_fence`);
+        await cmd(`fill 191 ${G} 211 208 ${G + 1} 214 dirt`);
+        await stage.growOak(192, G, 207);
+        await cmd(`tp ${NAME} 200.5 ${G} 200.5 0 0`);
+        await stage.letGo();
+        await delay(2000);
+
+        const saved = await act('test:save', () => saveBuilding(bot, book, shelf, 'cottage', { x: corner.x + 1, y: G + 2, z: corner.z }));
+        assert.equal(saved.status, 'ok', saved.text ?? saved.message);
+        const { blocks: kept } = await shelf.read('cottage'), tidied = tidy(kept, { has: name => Boolean(mc.blockToPlace(bot.registry, name)) }).blocks;
+        const text = ({ x, y, z, name, states }) => `${mc.javaNameOf(name)} ${x},${y},${z}${states.facing && !/torch/.test(name) ? ` ${states.facing}` : ''}`;
+        const have = new Set(tidied.map(text)), want = new Set(blocks.map(block => text({ ...block, x: block.x - corner.x, y: block.y - corner.y, z: block.z - corner.z })));
+        assert.deepEqual({ missing: [...want].filter(each => !have.has(each)), extra: [...have].filter(each => !want.has(each)) }, { missing: [], extra: [] }, saved.text);
+        assert.match(saved.text, /front door to the north/);
+
+        // A creeper takes a corner, floor and all, and the ground under it.
+        await cmd(`fill ${corner.x + 6} ${G - 1} ${corner.z - 1} ${corner.x + 8} ${G + 3} ${corner.z + 2} air`);
+        await stage.clearEntities();
+        for (const [item, count] of [['oak_planks', 20], ['cobblestone', 16], ['oak_log', 4], ['oak_door', 1], ['glass', 2], ['dirt', 48]]) await give(item, count);
+        const { said } = await build('cottage');
+        assert.deepEqual(wrong(house, corner), [], said.join(' / '));
+        return { saved: saved.text, said };
     });
 
     if (stage.edition !== 'bedrock') await step('a torch goes on the wall it is asked for', async () => {

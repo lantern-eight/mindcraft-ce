@@ -4,7 +4,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { agentAtWork } from './helpers/brain_at_work.js';
 import { OUT_OF_IDEAS } from '../src/agent/user_messages.js';
-import convoManager from '../src/agent/conversation.js';
 
 /** An agent on text commands with no limit on them, whose model says these things in turn, and what its actions come to. */
 function atWork(t, conversation, results = []) {
@@ -49,13 +48,10 @@ test('the same command failing in the same words is warned of, then ends the ans
     assert.equal(outcome.stallKind, 'repeat');
 });
 
-test('another bot is not told, nor is anyone of what the bot does by itself', async t => {
-    t.mock.method(convoManager, 'isOtherAgent', name => name === 'Buddy');
-    for (const source of ['Buddy', 'system']) {
-        const work = atWork(t, Array(5).fill('!strike("zombie")'));
-        const outcome = await work.ask(source);
-        assert.equal(work.asked.length, 3, source);
-        assert.deepEqual(work.said, [], source);
-        assert.equal(outcome.stalled, true, source);
-    }
+test('nobody is told of what the bot does by itself', async t => {
+    const work = atWork(t, Array(5).fill('!strike("zombie")'));
+    const outcome = await work.ask('system');
+    assert.equal(work.asked.length, 3);
+    assert.deepEqual(work.said, []);
+    assert.equal(outcome.stalled, true);
 });

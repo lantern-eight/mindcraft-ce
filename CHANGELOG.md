@@ -18,6 +18,50 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   the sheep within 16 got an error in place of the sheep. In four-hour plays that was three searches in ten.
 - **A number that is refused comes with the range it may have.** The bot was told only that it was "outside its allowed range"
   and had to guess again. `!explore` also says up front that a walk is 16 to 512 blocks.
+### Added
+
+- **The bot saves a building that stands in the world.** Look at your house and say "save this as lake house". The bot walks round
+  it and through it, looks at all of it, and writes it down as a schematic. Then ask for the same house somewhere else, or for
+  this one to be mended after a creeper: it puts back what is gone and leaves alone what you changed. It takes nothing apart
+  and says what it couldn't see. The file is an ordinary `.schem`
+  ([docs/building-plans.md](docs/building-plans.md#saving-a-building)).
+
+### Fixed
+
+- **A walk goes up a step and through a shut door.** A house with its floor a block above the grass was closed to the bot: it opened
+  a door only on level ground, so it walked round the house and gave up. Now it opens the door from below and jumps in.
+- **The bot gets down a ladder from the floor above.** A ladder's top holds a player, and the gap between it and the floor is hardly
+  wider than the bot. It stopped on the ladder's top or stepped over the gap, and after a few tries took itself to be shut in
+  upstairs, also in your house. Now it steers for the gap and slides down. It comes from this fork's library
+  `mineflayer-pathfinder`, `v2.4.5-int.13`.
+## [3.17.0] - 2026-12-30
+
+Level with Mindcraft-CE again. Most of what this fork has offered there since 3.4.0 is merged, with two of its modules: smelting
+and the reflexes on the physics tick. Both projects use the one version of each now, and where they differed the better of the
+two is kept. Built on Mindcraft-CE's commit `7b436da9`.
+
+### Changed
+
+- **On text commands, a model is warned before its answer is ended.** After two commands in a row that can't be read it is told
+  how to write one, and the third ends the answer. Before, the answer ended with no warning
+  ([docs/commands.md](docs/commands.md)).
+- **When an answer to another bot gets nowhere, the bot says so in open chat,** where people see it. It said nothing before,
+  since another bot would have answered.
+- **After a walk that failed, the bot still does what is the same anywhere.** Told to go to a chest, put on armor and fetch
+  bread, it left out all of it when it couldn't get there. Now it puts the armor on and fetches the bread, and leaves out only
+  what was to be done at the chest ([docs/agent-system.md](docs/agent-system.md)).
+- **Code that names a furnace gets that furnace.** `skills.smeltItem` and `skills.clearNearestFurnace` in model-written code
+  went to a furnace of the smelting module's choice, whichever one they were given ([docs/smelting.md](docs/smelting.md)).
+- **The MindServer pages carry Mindcraft CE's name and logo.**
+
+### Fixed
+
+- **What the Brain told a job is not lost when the job fails.** A note the job hadn't read came back to the Brain when the job
+  ended, but not when it broke off with an error or at a usage limit.
+- **A bot stopped as it was about to use an item doesn't take its hand for busy.** The use never went out, but the bot had noted
+  it, and could wait for it to end before it raised its shield or ate.
+- **OpenAI models that don't reason answer requests that offer no tools.** With native tools on, `gpt-4o-mini` and others like it
+  refused them.
 
 ## [3.16.0] - 2026-12-30
 
@@ -5247,7 +5291,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.17.0...HEAD
+[3.17.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.1...v3.16.0
 [3.15.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.0...v3.15.1
 [3.15.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.1...v3.15.0

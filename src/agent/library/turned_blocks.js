@@ -89,6 +89,8 @@ const RULES = [
     [/^hopper$/, { facing: ({ face }) => (face.y ? 'down' : OPPOSITE[wayOf(face)]) }],
 ];
 const ruleOf = name => RULES.find(([names]) => names.test(name))?.[1] ?? {};
+/** Whether a click decides how a block of this name is turned. */
+export const canTurn = name => Object.keys(ruleOf(name)).length > 0;
 // States a block just placed has, whatever the click.
 const FRESH = { open: 'false', powered: 'false', waterlogged: 'false', extended: 'false', triggered: 'false', occupied: 'false', persistent: 'true' };
 // The same for some kinds of block: what inspecting one shows, and so what a model may ask for.

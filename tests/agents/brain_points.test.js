@@ -64,12 +64,11 @@ test('what a module advises after a death is told with it', async t => {
     const told = [];
     runAlone(moduleWith(ctx => ctx.provide(AFTER_DEATH, death => { told.push(death); return Promise.resolve('Don\'t go back for your things: it is night.'); })), agent);
     system.died();
-    await system.recordDeath('slain by Zombie');
+    await system.recordWorldEvent('slain by Zombie');
     system.respawned();
     t.mock.timers.tick(5000);
     for (let i = 0; i < 20; i++) await Promise.resolve();
-    assert.match(system.pendingWake.message, /slain by Zombie/);
-    assert.match(system.pendingWake.message, /Don't go back/);
+    assert.match(system.pendingWake.message, /^You died, and are back\.\nDon't go back/);
     assert.equal(told[0].times, 1);
     system.cancelTask();
 });

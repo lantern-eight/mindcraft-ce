@@ -17,9 +17,9 @@ import settings from './settings.js';
 import { isFailureReply } from '../models/failure_replies.js';
 import { hush, speak } from './speak.js';
 import { AgentSystem } from './agents/system.js';
-import { ToolStallGuard } from './agents/tool_stall_guard.js';
-import { asToolResult } from './tool_result.js';
-import { OUT_OF_IDEAS } from './user_messages.js';
+import { ToolStallGuard, UNREADABLE } from './agents/tool_stall_guard.js';
+import { asToolResult, toolResult } from './tool_result.js';
+import { stallMessage } from './user_messages.js';
 import { DecisionService } from './decisions.js';
 import { log, validateNameFormat, handleDisconnection } from './connection_handler.js';
 import { SERVER_AWAY } from '../process/exit_codes.js';
@@ -51,10 +51,6 @@ function fireAndForget(operation, label) {
     const report = error => console.error(`${label}:`, error?.message ?? error);
     try { Promise.resolve(operation()).catch(report); } catch (error) { report(error); }
 }
-
-// How many replies in a row may hold a command that can't be read, one that does not exist or lacks what it needs, before
-// the answer ends.
-const MAX_UNREADABLE = 3;
 
 export class Agent {
     legacyStopGeneration = 0;
@@ -449,10 +445,15 @@ export class Agent {
         const turn = ++this.legacyTurns;
         const ended = () => checkInterrupt() || turn < this.legacyStoppedBefore;
         let just_stopped = false;
-        // An answer that gets nowhere ends, whatever max_commands allows: the same call failing in the same words, as for
-        // a model on native tools, or replies in a row whose command can't be read.
+        // An answer whose commands get nowhere ends, whatever max_commands allows, as one on native tools does.
         const stallGuard = new ToolStallGuard(this, { isAction: name => isAction(`!${name}`, this) });
-        let unreadable = 0, stallKind = null, progressed = false;
+        let stallKind = null, progressed = false;
+        const watch = async (command_name, args, result) => {
+            const verdict = stallGuard.record({ name: command_name.slice(1), arguments: args }, result);
+            progressed ||= verdict.progressed;
+            stallKind = verdict.stallKind;
+            if (verdict.warning && !stallKind) await this.history.add('system', verdict.warning);
+        };
         for (let i=0; i<max_responses && !stallKind; i++) {
             if (ended()) break;
             let history = this.history.getHistory();
@@ -478,11 +479,13 @@ export class Agent {
                 res = truncCommandMessage(res, this); // everything after the command is ignored
                 await this.history.add(this.name, res);
                 if (ended()) break;
+                const asWritten = { command: res.slice(wordsBeforeCommand(res, this).length) };
                 
                 if (!commandExists(command_name, this)) {
-                    await this.history.add('system', `Command ${command_name} does not exist.`);
+                    const missing = `Command ${command_name} does not exist.`;
+                    await this.history.add('system', missing);
                     console.warn('Agent hallucinated command:', command_name)
-                    if (++unreadable >= MAX_UNREADABLE) stallKind = 'unreadable';
+                    await watch(command_name, asWritten, toolResult('failed', missing, UNREADABLE));
                     continue;
                 }
 
@@ -523,16 +526,9 @@ export class Agent {
 
                 if (execute_res) {
                     await this.history.add('system', readByModel(this, execute_res));
-                    if (typeof parsed === 'string') {
-                        if (++unreadable >= MAX_UNREADABLE) stallKind = 'unreadable';
-                    } else {
-                        unreadable = 0;
-                        // The guard goes by the command's own words: a note added once would make a repeat look new.
-                        const verdict = stallGuard.record({ name: command_name.slice(1), arguments: parsed.args }, asToolResult(execute_res));
-                        if (verdict.progressed) progressed = true;
-                        if (verdict.stalled) stallKind = verdict.stallKind;
-                        else if (verdict.warning) await this.history.add('system', verdict.warning);
-                    }
+                    // The guard goes by the command's own words: a note added once would make a repeat look new.
+                    if (typeof parsed === 'string') await watch(command_name, asWritten, toolResult('failed', parsed, UNREADABLE));
+                    else await watch(command_name, parsed.args, asToolResult(execute_res));
                 }
                 else {
                     // One with nothing to report can have changed what is saved all the same: !stfu ends the goal.
@@ -553,11 +549,14 @@ export class Agent {
             fireAndForget(() => this.history.save(), 'Failed to save history');
         }
 
-        // A person is told that it ended. Another bot would answer that, and nobody asked for what the bot does by itself.
-        if (stallKind && !ended() && isPerson(originOf(this, source))) {
-            const words = stallKind === 'no_progress' ? OUT_OF_IDEAS.no_progress : stallKind === 'unreadable' ? OUT_OF_IDEAS.unfinished : OUT_OF_IDEAS.repeat;
+        // Whoever asked is told that it ended. Another bot would answer that, so to one it is said in open chat, for people
+        // to see. Nobody asked for what the bot does by itself.
+        const forBot = !self_prompt && this.botListening(source);
+        if (stallKind && !ended() && (forBot || isPerson(originOf(this, source)))) {
+            const words = stallMessage(stallKind);
             await this.history.add(this.name, words);
-            fireAndForget(() => this.routeResponse(source, words), 'Error routing response');
+            if (forBot) fireAndForget(() => this.openChat(words), 'Error sending chat');
+            else fireAndForget(() => this.routeResponse(source, words), 'Error routing response');
             fireAndForget(() => this.history.save(), 'Failed to save history');
         }
         if (typeof onResult === 'function')
@@ -842,7 +841,7 @@ export class Agent {
                 const words = message.replace(/%entity\.(?:minecraft:)?(\w+)\.name/g, (_, name) => name.replaceAll('_', ' '));
                 const note = `You died at position ${death_pos_text || "unknown"} in the ${dimension} dimension with the final message: '${words}'. Your place of death is saved as 'last_death_position'. Previous actions were stopped.`;
                 try {
-                    if (this.agentSystem) await this.agentSystem.recordDeath(note);
+                    if (this.agentSystem) await this.agentSystem.recordWorldEvent(note);
                     else await this.handleMessage('system', `${note} You have respawned and can return if needed.`);
                 } catch (error) {
                     console.error('Error handling death message:', error);

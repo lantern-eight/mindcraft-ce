@@ -84,8 +84,8 @@ function readLitematic(root) {
 /**
  * The blocks of a schematic file, without its air, counted from its lowest corner.
  * @param {Buffer} buffer - the file
- * @returns {Promise<{blocks?: {x: number, y: number, z: number, name: string, states: Object<string, string>}[], error?: string}>}
- *   names and states as Java has them, the names without `minecraft:`
+ * @returns {Promise<{blocks?: {x: number, y: number, z: number, name: string, states: Object<string, string>}[], software?: string, error?: string}>}
+ *   names and states as Java has them, the names without `minecraft:`. software: what the file says it was written with
  */
 export async function readSchematic(buffer) {
     let root;
@@ -104,5 +104,5 @@ export async function readSchematic(buffer) {
     const blocks = all.filter(({ name }) => name && !NOTHING.test(name));
     if (!blocks.length) return { error: 'There are no blocks in it.' };
     const low = blocks.reduce((least, { x, y, z }) => ({ x: Math.min(least.x, x), y: Math.min(least.y, y), z: Math.min(least.z, z) }), { x: Infinity, y: Infinity, z: Infinity });
-    return { blocks: blocks.map(({ x, y, z, name, states }) => ({ x: x - low.x, y: y - low.y, z: z - low.z, name: name.replace(/^minecraft:/, ''), states })) };
+    return { blocks: blocks.map(({ x, y, z, name, states }) => ({ x: x - low.x, y: y - low.y, z: z - low.z, name: name.replace(/^minecraft:/, ''), states })), ...(root.Metadata?.Software && { software: String(root.Metadata.Software) }) };
 }
