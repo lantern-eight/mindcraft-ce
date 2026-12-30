@@ -9,6 +9,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A bot that says what it will do gets on with it.** One that told the others its plan and looked something up in the same answer
+  ("I'm off to find sheep", and what it remembers of sheep) had its turn ended by its own words. With no job and no goal yet,
+  it stood still until somebody spoke to it, minutes later. It now goes on from what it found
+  ([docs/agent-system.md](docs/agent-system.md)).
+
 ## [3.15.0] - 2026-12-30
 
 Better nights, and a crew that plans together. A bot sees to a bed before anything big, doesn't lie in one out in the open while
