@@ -20,6 +20,7 @@ import { planName } from './plan_book.js';
 import { asParts, frontOf, quartersTo, readSwaps, sizeOf, tidy, turned } from './schematic.js';
 import { MOST_AT_ONCE, buildStretch, holdsAnother, isBody, isShutIn, needs, needsClimbing, openUnder, seenAt, standing } from './build.js';
 import { sidesOf } from './extent.js';
+import { lookOver } from './look_over.js';
 import { survey } from './survey.js';
 
 const NAMED_AT_MOST = 5;
@@ -224,6 +225,16 @@ function readForBuilding(bot, plan) {
     const knows = blocks.some(cell => seenAt(bot, cell)); // else it has yet to go there
     return { ...read, others: changed.size, cells: blocks.filter(cell => !changed.has(cell) && !(knows && isShutIn(bot, cell))) };
 }
+// A mend goes on in a call of its own for each stretch: what was looked at within this long isn't gone round again.
+const LOOKED_LATELY_MS = 5 * 60_000;
+/**
+ * Goes and looks at a building that was saved, before it is mended. The bot remembers it whole, and what is gone of it shows
+ * what is gone from under that: a hole in the ground is filled before the wall over it is.
+ */
+function lookAtDamage(bot, plan) {
+    const since = Date.now() - LOOKED_LATELY_MS;
+    return lookOver(bot, readForBuilding(bot, plan).cells, cell => (seenAt(bot, cell)?.rememberedAt ?? Infinity) < since);
+}
 const othersNote = others => (others ? ` ${others} of its spots hold another block than when it was saved, and are left as they are.` : '');
 
 /** `!buildPlan` */
@@ -233,8 +244,11 @@ export async function buildPlan(bot, book, name) {
         const known = book.all().map(each => `"${each.name}"`);
         return toolResult('failed', `There is no plan "${planName(name)}" here. ${known.length ? `The plans here: ${known.join(', ')}.` : 'Write one down first with !planBuilding.'}`, 'no_plan');
     }
-    const { cells, error } = readForBuilding(bot, plan);
+    const { error } = readForBuilding(bot, plan);
     if (error) return toolResult('failed', `The plan "${plan.name}" can't be built. ${error}`, 'bad_plan');
+    if (plan.saved) await lookAtDamage(bot, plan);
+    assertActionOwner(bot);
+    const { cells } = readForBuilding(bot, plan);
     const { placed, dug, failed, climbed, stopped } = await buildStretch(bot, cells, { by: plan.by });
     assertActionOwner(bot);
     const { cells: all, others } = readForBuilding(bot, plan), now = standing(bot, all); // the ground under a foundation may be in sight only now

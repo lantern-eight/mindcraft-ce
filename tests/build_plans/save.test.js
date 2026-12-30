@@ -206,6 +206,29 @@ test('what nobody can see for the blocks round it is taken to be there still', a
     assert.match(text, /Placed 1 just now/);
 });
 
+test('a building is looked at before it is mended, so a hole in the ground under a wall is filled before the wall is', async () => {
+    // Nobody sees the ground under the corner of the floor while the corner stands.
+    const { bot, world } = onlooker(STANDS, { oak_planks: 8, cobblestone: 8, dirt: 8 }), { book, shelf } = placeOf();
+    const { blockAt } = bot, stood = new Map(world), order = [];
+    let looked = true;
+    // Until it goes there, the bot knows the building as it stood. A spot shows itself once one beside it is open.
+    bot.blockAt = pos => {
+        const spot = `${pos.x},${pos.y},${pos.z}`, isOpen = at => (looked ? world : stood).get(at)?.name === 'air';
+        if (pos.y < 64 && !isOpen(`${pos.x},${pos.y + 1},${pos.z}`)) return null;
+        const block = blockAt(pos);
+        return looked || !stood.has(spot) ? block : { ...block, name: stood.get(spot).name, rememberedAt: 1, stateRemembered: false };
+    };
+    const { goto } = bot.pathfinder, { placeBlock } = bot;
+    bot.pathfinder.goto = goal => { looked = true; return goto(goal); };
+    bot.placeBlock = (against, face) => { const { x, y, z } = against.position.plus(face); order.push(`${x},${y},${z}`); return placeBlock(against, face); };
+    await saveBuilding(bot, book, shelf, 'home', { x: 10, y: 65, z: 12 });
+    for (const y of [63, 64, 65]) world.set(`10,${y},10`, { name: 'air', states: {} });
+    looked = false;
+    const { status, text } = await buildPlan(bot, book, 'home');
+    assert.equal(status, 'ok', text);
+    assert.deepEqual(order, ['10,63,10', '10,64,10', '10,65,10']);
+});
+
 test('a plan of the same name that was written before is kept', async () => {
     const { bot } = onlooker(STANDS), { book, shelf } = placeOf();
     book.keep({ name: 'home', corner: { x: 0, y: 0, z: 0 }, parts: 'glass 0 0 0' });

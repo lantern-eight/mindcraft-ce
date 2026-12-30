@@ -97,7 +97,8 @@ mended after a creeper. The file is an ordinary `.schem`, so WorldEdit reads it 
   and what the outer walls stand on in the ground, like the walls' lowest blocks. A wall in a hillside goes on down there. What
   is still unknown is left out. The answer says how many there are of each. When the bot finds no way round the building, it
   says so and saves nothing.
-- **To mend it**, `!buildPlan` with the same name puts back what is gone. What you have changed since stays: a spot that holds
+- **To mend it**, `!buildPlan` with the same name puts back what is gone. It goes and looks at the building first, so a crater
+  is filled before the wall goes back over it. What you have changed since stays: a spot that holds
   another block now is left, and nothing is dug out. A copy you build under the same name gets a plan of its own, so this one
   stays.
 - A save is never written over one of your own files, and over an earlier save only when the bot is told to replace it.
