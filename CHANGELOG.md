@@ -9,6 +9,19 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **The bot saves a building that stands in the world.** Look at your house and say "save this as lake house". The bot walks round
+  it and through it, looks at all of it, and writes it down as a schematic. Then ask for the same house somewhere else, or for
+  this one to be mended after a creeper: it puts back what is gone and leaves alone what you changed. It takes nothing apart
+  and says what it couldn't see. The file is an ordinary `.schem`
+  ([docs/building-plans.md](docs/building-plans.md#saving-a-building)).
+
+### Fixed
+
+- **A walk goes up a step and through a shut door.** A house with its floor a block above the grass was closed to the bot: it opened
+  a door only on level ground, so it walked round the house and gave up. Now it opens the door from below and jumps in.
+
 ## [3.16.0] - 2026-12-30
 
 Bots that build. Give one a house in a few lines or a file you saved, and it builds it block by block, on a slope too. It also
