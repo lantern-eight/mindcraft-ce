@@ -69,8 +69,14 @@ export function cellReader(bot) {
 const isLeaves = block => /_leaves$|^leaves/.test(javaNameOf(block.name));
 const SKY = 24; // blocks over the bot that are looked at for a roof
 
-const feetOf = bot => { const p = bot.entity.position; return { x: Math.floor(p.x), y: Math.floor(p.y + 0.01), z: Math.floor(p.z) }; };
 const blockIn = (bot, { x, y, z }) => worldQueries(bot).believedAt(bot, new Vec3(x, y, z));
+const BED = /(^|_)bed$/;
+/** The cell the bot is in. Asleep on Bedrock Edition it reads as in the ground under its bed: the bed's cell is meant. */
+function feetOf(bot) {
+    const p = bot.entity.position, cell = { x: Math.floor(p.x), y: Math.floor(p.y + 0.01), z: Math.floor(p.z) };
+    const over = { ...cell, y: cell.y + 1 };
+    return bot.isSleeping && BED.test(blockIn(bot, over)?.name ?? '') ? over : cell;
+}
 
 /** Whether nothing but leaves is known over a cell, from `from` up. The first `seen` cells of that have to be known to be open. */
 function skyOver(bot, { x, y, z }, { from = 2, seen = 0 } = {}) {
@@ -140,7 +146,7 @@ export const inTheOpen = bot => underOpenSky(bot) || (!lampNear(bot) && leadsOut
  * unless it is only a niche. Corners it never looked into don't count against it, while they are few.
  */
 export function closedRoom(bot) {
-    const p = bot.entity.position, start = { x: Math.floor(p.x), y: Math.floor(p.y + 0.01), z: Math.floor(p.z) };
+    const start = feetOf(bot);
     const keyOf = c => `${c.x},${c.y},${c.z}`, seen = new Set([keyOf(start)]), queue = [start];
     let unknown = 0, lit = false;
     while (queue.length) {

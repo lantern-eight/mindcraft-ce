@@ -25,6 +25,8 @@ export const LIMITS = {
     dead: 3 * MINUTE,         // back from a death so long without a job
     quiet: 20 * MINUTE,       // its part got nowhere so long; and a person is asked how theirs goes
     settle: 8_000,            // a new open part is offered only after this: those who heard the request may be taking it
+    ownGoals: 45_000,         // what bots are after by themselves is looked at once it has stood this long: they are still settling in
+    askShare: 15 * MINUTE,    // and no sooner than this after the last time one was asked to put it on the list
     offer: 60_000,            // how long one bot has to take what it was offered
     sameRequest: 5 * MINUTE,  // two bots that write down what the same person asked, within this, heard one request
 };
@@ -61,8 +63,9 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
         if (!found) throw new Error(`There is no project "${id}" on the list`);
         return found;
     };
+    let shared = { written: null, at: -Infinity }; // the goals a bot was last asked to put on the list, and when
     const member = name => {
-        if (!members.has(name)) members.set(name, { inGame: false, awayAt: now(), free: false, helper: false, likes: [], diedAt: null, bag: {}, chests: new Map() });
+        if (!members.has(name)) members.set(name, { inGame: false, awayAt: now(), free: false, helper: false, likes: [], diedAt: null, bag: {}, chests: new Map(), goals: [], goalsAt: 0 });
         return members.get(name);
     };
     /** Writes down a change, for everybody to read once. `by`: who made it, and so knows of it. */
@@ -159,6 +162,7 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
             parts.forEach(readPart); // all of them can be read, before any has its number
             const project = { id: nextProject++, name: title, why: short(why), by, asker: asker ? short(asker, 40) : null, request: request ? short(request, 400) : null,
                 at: now(), closedAt: null, team: [], parts: parts.map(newPart) };
+            if (!asker) project.news = true;
             projects.push(project);
             tell(`${by} put "${title}" on the list, in ${parts.length} ${parts.length === 1 ? 'part' : 'parts'}.`, by);
             return { project, already: false };
@@ -259,11 +263,12 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
             Object.assign(known, told, { inGame, awayAt: inGame ? null : known.awayAt, free: inGame && known.free });
         },
         members: () => [...members].filter(([, { inGame }]) => inGame).map(([name]) => name),
-        /** What a bot tells of itself: whether it has nothing to do, what it carries of the items that are counted, and the chests it knows. */
-        told(name, { free = false, bag = {}, chests = [] }) {
+        /** What a bot tells of itself: whether it has nothing to do, what it carries of the items that are counted, the chests it knows, and what it is after by itself. */
+        told(name, { free = false, bag = {}, chests = [], goals = [] }) {
             const known = member(name);
             known.free = known.inGame && free;
             known.bag = bag;
+            if (JSON.stringify(goals) !== JSON.stringify(known.goals)) Object.assign(known, { goals, goalsAt: now() });
             known.chests = new Map(chests.map(({ key, at, items }) => [key, { at, items }]));
         },
         /** The items of the game that is played, by name, from now on. A part saved with a name that is none of them could never be counted: it is ticked off instead, and its words say how much. */
@@ -288,9 +293,11 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
 
         /**
          * Counts, frees what nobody is at any more, and works out who has to be told something.
-         * @returns {{kind: 'offer'|'ask'|'finished', to: string, project: object, part: object|null}[]} `offer`: an open part for
+         * @returns {{kind: 'offer'|'ask'|'finished'|'share'|'joined', to: string, project: object|null, part: object|null}[]} `offer`: an open part for
          *   a bot with nothing to do; `ask`: a person has had it for long, and `to` is the bot to ask them; `finished`: the count was
-         *   the last of a project. An offer or a question that could not be made is taken back with `unmade`.
+         *   the last of a project; `share`: nothing is on the list and several bots are after things of their own, `goals`, which `to`
+         *   is asked to look over; `joined`: a bot put something on the list by itself, and `to` has goals of its own that may be
+         *   the same. An offer or a question that could not be made is taken back with `unmade`.
          */
         sweep() {
             if (!board.members().length) return []; // as while the server is away: nobody is any slower than the others
@@ -324,6 +331,16 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
                 part.offered.push(to);
                 events.push({ kind: 'offer', to, project, part });
             }
+            for (const project of projects.filter(({ news }) => news)) {
+                delete project.news;
+                for (const [name] of withGoals()) if (!sameName(name, project.by)) events.push({ kind: 'joined', to: name, project, part: null });
+            }
+            const after = withGoals(), written = JSON.stringify(after.map(([name, { goals }]) => [name, goals]));
+            if (after.length > 1 && !open().length && written !== shared.written && at - shared.at >= LIMITS.askShare
+                && after.every(([, { goalsAt }]) => at - goalsAt >= LIMITS.ownGoals)) {
+                shared = { written, at };
+                events.push({ kind: 'share', to: after[0][0], project: null, part: null, goals: after.map(([name, { goals }]) => ({ name, goals })) });
+            }
             return events;
         },
         /** An offer or a question did not reach its bot: it is made again later. */
@@ -331,12 +348,18 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
             offers = offers.filter(offer => !(offer.part === part?.key && offer.to === to));
             if (kind === 'offer') part.offered = part.offered.filter(name => name !== to);
             if (kind === 'ask') part.askedAt = null;
+            if (kind === 'share') shared = { written: null, at: -Infinity };
         },
 
         /** What bots and the page are handed. */
-        view: () => ({ projects: projects.map(({ request: _request, ...project }) => structuredClone(project)), changes: changes.slice(-10), members: board.members() }),
+        view: () => ({ projects: projects.map(({ request: _request, news: _news, ...project }) => structuredClone(project)), changes: changes.slice(-10), members: board.members() }),
         toJSON: () => structuredClone({ version: 1, projects, changes: changes.slice(-10), nextPart, nextProject, nextChange }),
     };
+
+    /** The bots with goals of their own, by name. A helper has none: it does what it is told. */
+    function withGoals() {
+        return [...members].filter(([, { inGame, helper, goals }]) => inGame && !helper && goals.length).sort(([a], [b]) => (a < b ? -1 : 1));
+    }
 
     /** Who tells a person something about a project: the bot that wrote it down, or else one that works on it, or any. */
     function messenger(project, part) {

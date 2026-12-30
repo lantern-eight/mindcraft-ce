@@ -9,6 +9,30 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.15.0] - 2026-12-30
+
+Better nights, and a crew that plans together. A bot sees to a bed before anything big, doesn't lie in one out in the open while
+others are up, and bots after the same big thing split it between them without being asked. Built on Mindcraft-CE's commit
+`3870f98f`, as 3.14.1 is.
+
+### Added
+
+- **A bot sees to a bed before anything big.** One without a bed is told so whenever it chooses what comes next, with how much
+  wool is missing and where it last saw sheep, until it has one, and more urgently as the evening comes. Before, it read once a
+  day that it had none ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#at-nightfall)).
+- **Bots after the same big thing put it on the shared list by themselves.** When nothing is on it and several have goals of their
+  own, one is asked whether those are one thing for all of them, and the others hear when it is there. Before, only a request
+  that several of them heard got there ([docs/shared-projects.md](docs/shared-projects.md)).
+- **`break_out`, a good-neighbor rule of its own:** a bot shut in on every side with no other way out may break its way
+  through anyone's blocks, a player's too, as few as it takes. On by default. `false` keeps it to its own and other bots'
+  ([docs/good-neighbor.md](docs/good-neighbor.md#settings)).
+
+### Fixed
+
+- **A bot no longer lies in a bed in the open all night while others are up.** The night is skipped only when everybody sleeps, so
+  it lay there until a mob came. After 45 seconds it now gets up and shuts itself in, unless its bed is in a closed room
+  ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#beds)).
+
 ## [3.14.1] - 2026-12-29
 
 A bot that leaves others' blocks alone could be shut in by them for good. Now it gets itself out. Built on Mindcraft-CE's
@@ -5125,7 +5149,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.0...HEAD
+[3.15.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.1...v3.15.0
 [3.14.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.0...v3.14.1
 [3.14.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.13.0...v3.14.0
 [3.13.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.12.0...v3.13.0

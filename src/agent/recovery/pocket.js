@@ -47,15 +47,16 @@ export function pocketOf(feet, open, most = POCKET_CELLS) {
 
 /**
  * The blocks someone else placed that hold the bot in, by cell, or null when nothing does, or nothing that may be opened,
- * or when any of it stands at a player's asking.
+ * or when any of it stands at a player's asking and only bots' blocks may be opened.
  * @param {object} options
  * @param {{x: number, y: number, z: number}} options.feet
  * @param {(x: number, y: number, z: number) => {name: string, boundingBox: string}|null} options.blockAt - what the bot knows there
  * @param {(block: object) => ({why: string, owner?: string|null}|null)} options.refusal - why the bot may not break it (neighbor/points.js PROTECTOR)
  * @param {(name: string) => boolean} options.isBot - whether a block built for this one is a bot's, and not a player's
+ * @param {boolean} [options.anyones] - whether anyone's may be opened (the `break_out` rule), or only what is known for a bot's
  * @returns {Map<string, string>|null} the block's name at each cell, `x,y,z`
  */
-export function heldInBy({ feet, blockAt, refusal, isBot }) {
+export function heldInBy({ feet, blockAt, refusal, isBot, anyones = true }) {
     const open = (x, y, z) => { const block = blockAt(x, y, z); return !block || block.boundingBox !== 'block' || DOOR.test(block.name); };
     const cells = pocketOf(feet, open);
     if (!cells) return null;
@@ -70,7 +71,8 @@ export function heldInBy({ feet, blockAt, refusal, isBot }) {
             const reason = refusal(block);
             if (!reason || reason.why === 'area') continue;
             // A player had the bot built in here, or this shut: theirs to say, and the wall beside it is no way round that.
-            if (reason.owner && !isBot(reason.owner)) return null;
+            if (!anyones && reason.owner && !isBot(reason.owner)) return null;
+            if (!anyones && !reason.owner) continue;
             holding.set(key, block.name);
         }
     }

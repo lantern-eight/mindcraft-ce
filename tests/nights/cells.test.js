@@ -7,7 +7,7 @@ import { walkerBot } from '../helpers/walker_bot.js';
 import { answer } from '../helpers/slots.js';
 import { loadGameData } from '../helpers/game_data.js';
 import { PROTECTOR } from '../../src/agent/neighbor/points.js';
-import { cellReader, closedRoom, closerCount, closers, kindOf, underOpenSky } from '../../src/agent/nights/cells.js';
+import { cellReader, closedRoom, closerCount, closers, inTheOpen, kindOf, underOpenSky } from '../../src/agent/nights/cells.js';
 import { bedSpot } from '../../src/agent/nights/bed.js';
 import { kindAt } from '../../src/agent/nights/hands.js';
 
@@ -75,4 +75,13 @@ test('a bed goes where two free cells lie in a row on whole ground', () => {
     const { bot } = botIn(world => { world.set('stone', 2, 0, 0); world.set('air', -1, -1, 0); });
     const spot = bedSpot(cell => kindAt(bot, cell), { x: 0, y: 0, z: 0 });
     assert.deepEqual([spot.foot, spot.head], [{ x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: 2 }]);
+});
+
+test('asleep in the open it is in no closed room, on Bedrock Edition too, where it reads as under its bed', () => {
+    const { bot } = botIn(world => { world.fill('stone', [-8, -4, -8], [8, -2, 8]); world.set('red_bed', 0, 0, 0); });
+    bot.entity.position.y = -1;
+    assert.equal(closedRoom(bot), true, 'in the ground there, awake, it would be');
+    bot.isSleeping = true;
+    assert.equal(closedRoom(bot), false);
+    assert.equal(inTheOpen(bot), true);
 });

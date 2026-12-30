@@ -9,6 +9,8 @@
 //   - `protect_chests`: on its own idea the bot takes from and puts into only the chests that are its to use.
 //     Whose a chest is comes from chest sorting's chest book (src/agent/storage/), so this one does nothing
 //     with chest sorting off;
+//   - `break_out`: held in on every side, the bot may break its way out through anyone's blocks (asked by stuck
+//     recovery, which finds out that it is).
 //   - `close_gates`: a gate, door or trapdoor the bot opens is shut behind it (gates.js), on a walk by the
 //     walk's own step, otherwise once the bot is through it, by the mode `door_closing`. That mode, Mindcraft-CE's
 //     name, is the switch a profile has for one bot.
@@ -361,6 +363,7 @@ function setupBuildRule(ctx, rules, { blockAt, javaName, edition }) {
         whose: ({ x, y, z }) => protector.whose(Math.floor(x), Math.floor(y), Math.floor(z)),
         temporary: cell => markTemporary(bot, cell),
         permit: fn => protector.permit(fn),
+        breaksOut: () => rules.break_out === true,
     });
     // What world memory asks of the rules: whether a remembered block in the way is someone's, and whether a
     // block the bot just placed is to stay or to take down again.

@@ -34,7 +34,7 @@ function hut(change = () => {}) {
     return Object.assign(walkerBot(world, { position: [0.5, 1, 0.5] }), { output: '' });
 }
 const madeBy = owner => block => (block.name === 'oak_planks' ? { why: 'kept', owner, text: 'someone built it' } : null);
-const holding = (bot, refusal = madeBy(null)) => heldInBy({ feet: FEET, blockAt: (x, y, z) => bot.blockAt({ x, y, z }), refusal, isBot: name => name === 'Juno' });
+const holding = (bot, refusal = madeBy(null), anyones = true) => heldInBy({ feet: FEET, blockAt: (x, y, z) => bot.blockAt({ x, y, z }), refusal, anyones, isBot: name => name === 'Juno' });
 
 test('a closed hut holds a bot in; one with a door, or a hole a body fits through, does not', () => {
     assert.equal(pocketOf(FEET, openIn(hut())).length, 25);
@@ -55,19 +55,21 @@ test('a pit too deep to climb out of holds a bot in, and one it can step out of 
     assert.equal(pocketOf({ x: 0, y: -2, z: 0 }, openIn(pit(world => { world.fill('air', [1, -1, 0], [1, 0, 0]); world.set('air', 2, 0, 0); }))), null);
 });
 
-test('what may be opened: a bot\'s build and nobody\'s, never a player\'s, a protected area, or what holds things', () => {
-    assert.ok(holding(hut(), madeBy('Juno')));
-    assert.equal(holding(hut(), madeBy('Steve')), null);
+test('what may be opened: anyone\'s build, or with that off only a bot\'s, and never a protected area or what holds things', () => {
+    for (const owner of ['Juno', 'Steve', null]) assert.ok(holding(hut(), madeBy(owner)), `built for ${owner}`);
+    assert.ok(holding(hut(), madeBy('Juno'), false));
+    assert.equal(holding(hut(), madeBy('Steve'), false), null);
+    assert.equal(holding(hut(), madeBy(null), false), null, 'nobody it can name may be a player');
     assert.equal(holding(hut(), block => (block.name === 'oak_planks' ? { why: 'area', text: 'protected' } : null)), null);
     const mixed = block => (block.name === 'oak_planks' ? { why: 'kept', owner: block.position.y === 4 ? 'Steve' : 'Juno' } : null);
-    assert.equal(holding(hut(), mixed), null, 'nor the wall beside what a player had built');
+    assert.equal(holding(hut(), mixed, false), null, 'nor the wall beside what a player had built');
     const chest = holding(hut(world => world.set('chest', 3, 1, 0)), block => (/planks|chest/.test(block.name) ? { why: 'built' } : null));
     assert.ok(chest.has('3,1,1') && !chest.has('3,1,0'));
     assert.equal(holding(hut(), () => null), null, 'ground nobody placed is the walk\'s to dig already');
 });
 
 /** A walk that never finds a way, in the hut, under a stand-in for the rules. What each of its tries might have dug. */
-async function walkInHut({ owner = null, tries = 3, change } = {}) {
+async function walkInHut({ owner = null, tries = 3, change, breaksOut = true } = {}) {
     const bot = hut(change), says = new Set(), seen = [], said = [];
     const events = new EventEmitter();
     for (const name of ['on', 'off', 'once', 'emit', 'removeListener']) bot[name] = (...args) => events[name](...args);
@@ -80,7 +82,7 @@ async function walkInHut({ owner = null, tries = 3, change } = {}) {
     };
     const agent = { name: 'Bob', bot };
     agents.push(agent);
-    runAlone(defineModule({ name: 'rules', setup: ctx => ctx.provide(PROTECTOR, { whose: () => ({ own: owner ? 'kept' : null, owner }), refusal, permit: say => { says.add(say); return () => says.delete(say); } }) }), agent, { config: {} });
+    runAlone(defineModule({ name: 'rules', setup: ctx => ctx.provide(PROTECTOR, { whose: () => ({ own: owner ? 'kept' : null, owner }), refusal, breaksOut: () => breaksOut, permit: say => { says.add(say); return () => says.delete(say); } }) }), agent, { config: {} });
     installStuckRecovery(agent, { config: { stuck_recovery: true } });
     kernelOf(agent)?.reach?.('plugins');
     const goal = { x: 30, y: 1, z: 0 };
@@ -98,9 +100,9 @@ async function walkInHut({ owner = null, tries = 3, change } = {}) {
     return { seen, said: said.join('\n'), end, after: refusal(wall()) };
 }
 
-test('a walk opens what a teammate placed only once nothing else led out, says what it broke, and leaves it alone after', async () => {
+test('a walk opens what others placed only once nothing else led out, says what it broke, and leaves it alone after', async () => {
     convoManager.updateAgents([{ name: 'Juno' }]);
-    for (const owner of ['Juno', null]) {
+    for (const owner of ['Juno', 'Steve', null]) {
         const { seen, said, end, after } = await walkInHut({ owner });
         assert.equal(end, null);
         assert.deepEqual(seen, [false, false, true], `of ${owner}`);
@@ -110,8 +112,8 @@ test('a walk opens what a teammate placed only once nothing else led out, says w
     }
 });
 
-test('what stands at a player\'s asking stays, and the walk says it is shut in', async () => {
-    const { seen, end } = await walkInHut({ owner: 'Steve', tries: 9 });
+test('with that off, what stands at a player\'s asking stays, and the walk says it is shut in', async () => {
+    const { seen, end } = await walkInHut({ owner: 'Steve', tries: 9, breaksOut: false });
     assert.deepEqual(seen, [false, false]);
     assert.match(end.message, /shut in at/);
 });

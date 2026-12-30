@@ -47,7 +47,7 @@ Each rung is tried once, and then the walk is made again.
 | 1 | **Look round.** One full turn on the spot, a quarter at a time. With fair play on, the bot now knows what is beside and behind it | |
 | 2 | **Back out and go round.** The bot walks back ten blocks the way it came, and where it walks on fair legs (fair play, or `corridors` without it), they take the spot for a dead end for three minutes: the next route goes round it where it can | |
 | 3 | **Dig rock by hand.** For the rest of this walk, a route may dig plain rock without a pickaxe | **Dig rock by hand, and take down what the bot built by itself** ([below](#taking-down-its-own-blocks)) |
-| 4 | **Say so.** The walk ends, with a message that says where the bot is stuck, what it tried, and what would help | **Open what other bots placed around it**, when that holds it in on every side ([below](#held-in-by-others-blocks)) |
+| 4 | **Say so.** The walk ends, with a message that says where the bot is stuck, what it tried, and what would help | **Open what others placed around it**, when that holds it in on every side ([below](#held-in-by-others-blocks)) |
 | 5 | | **Say so** |
 
 The bot remembers the place it stuck at and the rungs it took there for five minutes. A later walk that
@@ -123,8 +123,10 @@ it there for good. So where digging rock and taking down its own blocks found no
 - **Only when it is held in on every side:** all it can walk to, without digging or building, is a spot the size of a hut's floor
   (80 cells at most) with no door. A bot that can walk about and only can't get to where it was sent, the inside of a
   locked house, say, opens nothing.
-- **Only what other bots placed, or somebody it can't name.** When any of what holds it in was built for a player, that
-  player has to say so (`!allowBreak`), and it opens nothing beside it either. Protected areas, chests, furnaces and beds stay as they are.
+- **Whoever placed them,** with the good-neighbor rule `break_out` on, as it is by default. With it off, only what it knows was
+  built for another bot; and when any of what holds it in was built for a player, that player has to say so (`!allowBreak`),
+  and it opens nothing beside it either.
+- **Never in a protected area,** and never a chest, a furnace or a bed.
 - **Only what is round it,** within two blocks of where it can stand, and for that one walk.
 - **It says what it broke:** `To get out I broke what someone else had placed: dirt at 14, 113, 0. Put it back, or tell them.`
 

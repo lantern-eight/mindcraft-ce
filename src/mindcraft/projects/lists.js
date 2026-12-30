@@ -69,7 +69,7 @@ export function createProjectLists({ socketOf, onChange = () => {}, dir = () => 
     /** Tells one bot something it answers; an offer or a question it didn't take is made again later. */
     function deliver(world, event) {
         const { board } = boards.get(world), socket = socketOf(event.to);
-        const say = { kind: event.kind, project: event.project.id, part: event.part?.id ?? null };
+        const say = { kind: event.kind, project: event.project?.id ?? null, part: event.part?.id ?? null, ...(event.goals ? { goals: event.goals } : {}) };
         if (event.kind === 'finished') { socket?.emit('projects-tell', { ...say, name: event.project.name, asker: event.project.asker }, () => {}); return; }
         if (!socket) { board.unmade(event); return; }
         socket.timeout(ackMs).emit('projects-tell', say, (error, taken) => { if ((error || !taken) && boards.get(world)?.board === board) board.unmade(event); });
@@ -177,9 +177,9 @@ export function createProjectLists({ socketOf, onChange = () => {}, dir = () => 
         },
         /** What a bot tells of itself: see board.told; `died` once after a death, `working` while it has a job. */
         told(name, given) {
-            const board = homeOf(name), { free, bag, chests, died, working } = record(given);
+            const board = homeOf(name), { free, bag, chests, goals, died, working } = record(given);
             const counts = items => Object.fromEntries(Object.entries(record(items)).filter(([, count]) => Number.isFinite(count) && count > 0));
-            board.told(name, { free: free === true, bag: counts(bag), chests: (Array.isArray(chests) ? chests : []).filter(chest => typeof chest?.key === 'string').map(({ key, at, items }) => ({ key, at: Number(at) || 0, items: counts(items) })) });
+            board.told(name, { goals: (Array.isArray(goals) ? goals : []).slice(0, 4).map(goal => text(goal, 160)).filter(Boolean), free: free === true, bag: counts(bag), chests: (Array.isArray(chests) ? chests : []).filter(chest => typeof chest?.key === 'string').map(({ key, at, items }) => ({ key, at: Number(at) || 0, items: counts(items) })) });
             if (died) board.died(name);
             if (working) board.working(name);
         },

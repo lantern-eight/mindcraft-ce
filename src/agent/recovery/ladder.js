@@ -8,7 +8,7 @@
 //
 //   stuck:    look round  ->  back out and go round  ->  dig rock by hand  ->  say so
 //   shut in:  dig rock by hand, and take down what the bot built by itself, a lid over its head first
-//             ->  held in on every side, open what other bots placed round it  ->  say so
+//             ->  held in on every side, open what others placed round it  ->  say so
 //
 // Each rung is taken once at a place. The ladder remembers the place and its rungs for a few minutes, so a
 // later walk that sticks there carries on up the ladder instead of starting at the bottom again. Where every
