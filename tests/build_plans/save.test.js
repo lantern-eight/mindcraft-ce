@@ -257,7 +257,7 @@ test('a floor that can\'t be seen from below is looked at from the head of the l
     assert.ok((await shelf.read('loft')).blocks.some(({ name }) => name === 'bookshelf'));
 });
 
-test('a place it ran out of time for finding a way to is tried again, with more time, when nothing else is left', async () => {
+test('a place it didn\'t get to is tried again, with more time to find a way, when nothing else is left', async () => {
     const { bot, went } = walker(STANDS, ({ x, y, z }, eye) => !(x === 14 && y === 65 && z === 13) || eye.x > 15), { book, shelf } = placeOf(), times = [];
     bot.pathfinder.getPathFromTo = function* (_movements, _from, _goal, { timeout }) { times.push(timeout); yield { result: { status: timeout > 5000 ? 'success' : 'timeout', path: [], cost: 1 } }; };
     const { status, text } = await saveBuilding(bot, book, shelf, 'home', { x: 10, y: 65, z: 12 });

@@ -41,7 +41,8 @@ const MISSES = 3;           // looks at a spot that didn't show it, before it is
 const BEHIND_DOOR = 40;     // what a doorway is worth with a room behind it that the bot knows nothing of, and the head of a ladder with one round it
 const AHEAD_MS = 1500;      // for finding a way to a place, before it is gone to
 const AHEAD_INSIDE_MS = 4000; // the same into a room: the way there may lead all round the house
-const LONGER = 4;           // times as long for one it ran out of time for, when nothing else is left
+const LONGER = 4;           // times as long when nothing else is left, for the places it didn't get to at first
+const WALK_MS = 60_000;     // for one walk: something in the way can keep it going to and fro
 const WHILE_INSIDE = 4;     // how much more a place in the building is worth to a bot that is in it: it needn't come in again
 const ROUND_ABOUT = 40;     // blocks longer than the straight way a walk may be: round the house to its door
 const BESIDE = 2;           // blocks round a place there is no way to
@@ -121,7 +122,7 @@ export async function survey(bot, { from, box: given, most }) {
     const seen = noticing(bot), missed = new Map(), been = new Set(), said = bot.output ?? '';
     const before = tripWayOf(bot), careful = tripIsCareful(bot), stood = new Set();
     let tried = 0, reached = 0, patience = 1;
-    const late = []; // the places no way was found to in time
+    const failed = []; // the places it didn't get to
     let box = given ?? { min: from, max: from }, found = given ? { box: given } : null;
 
     /** Reads what is in sight now of the building and round it, and works out anew how far it goes. */
@@ -178,25 +179,29 @@ export async function survey(bot, { from, box: given, most }) {
         }
     }
 
-    /** Goes to a place if there is a way: 'there', 'none', or 'late' when the time was up before one was found. Without a look ahead a walk to a spot nobody gets to goes on trying for a minute. */
+    /** Goes to a place if there is a way. Without a look ahead a walk to a spot nobody gets to goes on trying for a minute. */
     async function goTo(place, near) {
         const goal = new pf.goals.GoalNear(place.x, place.y, place.z, near), movements = movementsForTrip(bot);
-        let status = null;
-        const isThereAWay = async () => !movements || (status = (await skills.searchPath(bot, movements, goal, patience * (isIn(box, place) ? AHEAD_INSIDE_MS : AHEAD_MS)))?.status) === 'success';
+        const isThereAWay = async () => !movements || (await skills.searchPath(bot, movements, goal, patience * (isIn(box, place) ? AHEAD_INSIDE_MS : AHEAD_MS)))?.status === 'success';
         const here = keyOf(bot.entity.position.floored());
+        let timer = null;
         try {
             if (!await isThereAWay()) {
                 // It has looked at the building and may never have looked at the ground it stands on.
-                const isNew = !stood.has(here);
+                if (stood.has(here)) return false;
                 stood.add(here);
-                if (!isNew || !await lookAround(bot, { since: Date.now(), pitch: AT_ITS_FEET }) || !await isThereAWay()) return status === 'timeout' ? 'late' : 'none';
+                if (!await lookAround(bot, { since: Date.now(), pitch: AT_ITS_FEET }) || !await isThereAWay()) return false;
             }
             assertActionOwner(bot);
-            return await skills.goToGoal(bot, goal) !== false ? 'there' : 'none';
+            const start = Date.now();
+            timer = setInterval(() => { if (Date.now() - start > WALK_MS) bot.pathfinder.setGoal(null); }, 1000);
+            return await skills.goToGoal(bot, goal) !== false;
         } catch (error) {
             assertActionOwner(bot);
             if (bot.interrupt_code) throw error;
-            return 'none';
+            return false;
+        } finally {
+            clearInterval(timer);
         }
     }
 
@@ -211,20 +216,22 @@ export async function survey(bot, { from, box: given, most }) {
             await takeIn();
             if (found.none || found.tooLarge) break;
             let next = nextPlace(toSee());
-            if (!next && late.length && patience === 1) {
-                for (const key of late) been.delete(key);
+            if (!next && failed.length && patience === 1) {
+                // It knows more by now, and what stood in the way may have gone on.
+                for (const key of failed) been.delete(key);
                 patience = LONGER;
                 next = nextPlace(toSee());
             }
             if (!next) break;
             const { place, door } = next;
             been.add(keyOf(door ?? place));
-            // Where one place can't be got to, as in a neighbor's yard, those right beside it can't either.
-            const went = await goTo(place, door ? 0 : 1);
             tried++;
-            if (went === 'there') reached++;
-            else if (went === 'late') late.push(keyOf(door ?? place));
-            else if (!door) for (const near of spotsIn(grown({ min: place, max: place }, BESIDE))) been.add(keyOf(near));
+            if (await goTo(place, door ? 0 : 1)) reached++;
+            else {
+                // Where one place can't be got to, as in a neighbor's yard, those right beside it can't either.
+                const out = door ? [door] : [...spotsIn(grown({ min: place, max: place }, BESIDE))].filter(near => keyOf(near) === keyOf(place) || !been.has(keyOf(near)));
+                for (const each of out) { been.add(keyOf(each)); failed.push(keyOf(each)); }
+            }
             reportSkillProgress(bot, 'Looking the building over');
         }
     } finally {
