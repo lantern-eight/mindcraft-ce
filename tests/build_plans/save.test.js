@@ -239,6 +239,33 @@ test('a building it finds no way round is not saved from one side, unless somebo
     assert.equal((await saveBuilding(bot, book, shelf, 'home', { x: 10, y: 64, z: 10 }, { to: { x: 14, y: 66, z: 14 } })).status, 'ok');
 });
 
+/** An onlooker that gets where it walks to, and sees what `isSeen` says from there. */
+function walker(parts, isSeen) {
+    const { bot } = onlooker(parts), { blockAt } = bot, went = [];
+    bot.blockAt = pos => (isSeen(pos, bot.entity.position) ? blockAt(pos) : null);
+    bot.pathfinder.movements = {};
+    bot.pathfinder.goto = goal => { went.push(`${goal.x},${goal.y},${goal.z}`); bot.entity.position = new Vec3(goal.x + 0.5, goal.y, goal.z + 0.5); return Promise.resolve(); };
+    return { bot, went };
+}
+const LOFT = `${STANDS}; oak_planks 0 3 0 to 4 3 4; ladder 3 1 1 to 3 3 1; glass 0 4 0 to 4 5 4 walls; oak_planks 0 6 0 to 4 6 4; bookshelf 1 4 1`;
+
+test('a floor that can\'t be seen from below is looked at from the head of the ladder', async () => {
+    const isUp = ({ x, y, z }) => y > 67 && y < 70 && x > 10 && x < 14 && z > 10 && z < 14, { bot, went } = walker(LOFT, (pos, eye) => !isUp(pos) || eye.y > 66), { book, shelf } = placeOf();
+    const { status, text } = await saveBuilding(bot, book, shelf, 'loft', { x: 10, y: 65, z: 12 });
+    assert.equal(status, 'ok', text);
+    assert.ok(went.includes('13,67,11'), went.join(' '));
+    assert.ok((await shelf.read('loft')).blocks.some(({ name }) => name === 'bookshelf'));
+});
+
+test('a place it ran out of time for finding a way to is tried again, with more time, when nothing else is left', async () => {
+    const { bot, went } = walker(STANDS, ({ x, y, z }, eye) => !(x === 14 && y === 65 && z === 13) || eye.x > 15), { book, shelf } = placeOf(), times = [];
+    bot.pathfinder.getPathFromTo = function* (_movements, _from, _goal, { timeout }) { times.push(timeout); yield { result: { status: timeout > 5000 ? 'success' : 'timeout', path: [], cost: 1 } }; };
+    const { status, text } = await saveBuilding(bot, book, shelf, 'home', { x: 10, y: 65, z: 12 });
+    assert.equal(status, 'ok', text);
+    assert.match(text, /57 blocks/);
+    assert.ok(went.length && times[0] < 5000);
+});
+
 test('nothing there, or too much, is said, and nothing is saved', async () => {
     const { bot } = onlooker(STANDS), { book, shelf } = placeOf();
     assert.equal((await saveBuilding(bot, book, shelf, 'home', { x: 60, y: 64, z: 60 })).code, 'no_building');

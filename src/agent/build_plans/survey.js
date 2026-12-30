@@ -38,9 +38,10 @@ const TAKEN_IN = 0.94;      // cosine of the angle round a look (20 degrees) in 
 const SAMPLE = 240;         // spots a place is judged by, when more are left
 const PLACES = 90;          // places judged at a time, the nearest first
 const MISSES = 3;           // looks at a spot that didn't show it, before it is let be
-const BEHIND_DOOR = 40;     // what a doorway is worth with a room behind it that the bot knows nothing of
+const BEHIND_DOOR = 40;     // what a doorway is worth with a room behind it that the bot knows nothing of, and the head of a ladder with one round it
 const AHEAD_MS = 1500;      // for finding a way to a place, before it is gone to
 const AHEAD_INSIDE_MS = 4000; // the same into a room: the way there may lead all round the house
+const LONGER = 4;           // times as long for one it ran out of time for, when nothing else is left
 const WHILE_INSIDE = 4;     // how much more a place in the building is worth to a bot that is in it: it needn't come in again
 const ROUND_ABOUT = 40;     // blocks longer than the straight way a walk may be: round the house to its door
 const BESIDE = 2;           // blocks round a place there is no way to
@@ -55,6 +56,7 @@ const WAYS = /_fence$|_fence_gate$|_wall$|^dirt_path$|^grass_path$|^farmland$|ra
 const at = ({ x, y, z }) => new Vec3(x, y, z);
 const middle = ({ x, y, z }) => new Vec3(x + 0.5, y + 0.5, z + 0.5);
 const isWhole = ({ shapes }) => shapes?.length === 1 && shapes[0].every((edge, i) => edge === (i < 3 ? 0 : 1));
+const BESIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const isDoorway = ({ name, states }) => /_door$/.test(name) && states?.half !== 'upper';
 const grown = ({ min, max }, by, down = by, up = by) => ({ min: { x: min.x - by, y: min.y - down, z: min.z - by }, max: { x: max.x + by, y: max.y + up, z: max.z + by } });
 
@@ -118,7 +120,8 @@ function placesIn(box, seen) {
 export async function survey(bot, { from, box: given, most }) {
     const seen = noticing(bot), missed = new Map(), been = new Set(), said = bot.output ?? '';
     const before = tripWayOf(bot), careful = tripIsCareful(bot), stood = new Set();
-    let tried = 0, reached = 0;
+    let tried = 0, reached = 0, patience = 1;
+    const late = []; // the places no way was found to in time
     let box = given ?? { min: from, max: from }, found = given ? { box: given } : null;
 
     /** Reads what is in sight now of the building and round it, and works out anew how far it goes. */
@@ -146,10 +149,11 @@ export async function survey(bot, { from, box: given, most }) {
         const sample = left.length > SAMPLE ? left.filter((_, i) => i % Math.ceil(left.length / SAMPLE) === 0) : left, here = bot.entity.position, inside = isIn(box, here.floored());
         const places = placesIn(box, seen).filter(place => !been.has(keyOf(place))).map(place => ({ place, off: here.distanceTo(at(place)), gain: 0 }));
         for (const spot of spotsIn(box)) {
-            const door = seen.of(spot);
-            if (!door || !isDoorway(door) || been.has(keyOf(spot))) continue;
-            const behind = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => ({ x: spot.x + dx, y: spot.y, z: spot.z + dz })).find(beside => !seen.of(beside));
-            if (behind) places.push({ place: behind, door: spot, off: here.distanceTo(at(spot)), gain: BEHIND_DOOR });
+            const door = seen.of(spot), isLadder = door?.name === 'ladder', { x, y, z } = spot;
+            if (!door || !(isLadder || isDoorway(door)) || been.has(keyOf(spot)) || (isLadder && seen.of({ x, y: y + 1, z })?.name === 'ladder')) continue;
+            // From below nobody sees the floor a ladder leads up to, so no place up there is known until the bot has put its head through.
+            const behind = BESIDES.map(([dx, dz]) => ({ x: x + dx, y: isLadder ? y + 1 : y, z: z + dz })).find(beside => !seen.of(beside));
+            if (behind) places.push({ place: isLadder ? spot : behind, door: spot, off: here.distanceTo(at(spot)), gain: BEHIND_DOOR });
         }
         let best = null;
         for (const each of places.sort((a, b) => b.gain - a.gain || a.off - b.off).slice(0, PLACES)) {
@@ -174,24 +178,25 @@ export async function survey(bot, { from, box: given, most }) {
         }
     }
 
-    /** Goes to a place if there is a way. Without a look ahead a walk to a spot nobody gets to goes on trying for a minute. */
+    /** Goes to a place if there is a way: 'there', 'none', or 'late' when the time was up before one was found. Without a look ahead a walk to a spot nobody gets to goes on trying for a minute. */
     async function goTo(place, near) {
         const goal = new pf.goals.GoalNear(place.x, place.y, place.z, near), movements = movementsForTrip(bot);
-        const isThereAWay = async () => !movements || (await skills.searchPath(bot, movements, goal, isIn(box, place) ? AHEAD_INSIDE_MS : AHEAD_MS))?.status === 'success';
+        let status = null;
+        const isThereAWay = async () => !movements || (status = (await skills.searchPath(bot, movements, goal, patience * (isIn(box, place) ? AHEAD_INSIDE_MS : AHEAD_MS)))?.status) === 'success';
         const here = keyOf(bot.entity.position.floored());
         try {
             if (!await isThereAWay()) {
                 // It has looked at the building and may never have looked at the ground it stands on.
-                if (stood.has(here)) return false;
+                const isNew = !stood.has(here);
                 stood.add(here);
-                if (!await lookAround(bot, { since: Date.now(), pitch: AT_ITS_FEET }) || !await isThereAWay()) return false;
+                if (!isNew || !await lookAround(bot, { since: Date.now(), pitch: AT_ITS_FEET }) || !await isThereAWay()) return status === 'timeout' ? 'late' : 'none';
             }
             assertActionOwner(bot);
-            return await skills.goToGoal(bot, goal) !== false;
+            return await skills.goToGoal(bot, goal) !== false ? 'there' : 'none';
         } catch (error) {
             assertActionOwner(bot);
             if (bot.interrupt_code) throw error;
-            return false;
+            return 'none';
         }
     }
 
@@ -204,14 +209,21 @@ export async function survey(bot, { from, box: given, most }) {
         for (let walk = 0; walk < WALKS && !found.none && !found.tooLarge && !bot.interrupt_code; walk++) {
             await lookRound();
             await takeIn();
-            const next = found.none || found.tooLarge ? null : nextPlace(toSee());
+            if (found.none || found.tooLarge) break;
+            let next = nextPlace(toSee());
+            if (!next && late.length && patience === 1) {
+                for (const key of late) been.delete(key);
+                patience = LONGER;
+                next = nextPlace(toSee());
+            }
             if (!next) break;
             const { place, door } = next;
             been.add(keyOf(door ?? place));
             // Where one place can't be got to, as in a neighbor's yard, those right beside it can't either.
             const went = await goTo(place, door ? 0 : 1);
             tried++;
-            if (went) reached++;
+            if (went === 'there') reached++;
+            else if (went === 'late') late.push(keyOf(door ?? place));
             else if (!door) for (const near of spotsIn(grown({ min: place, max: place }, BESIDE))) been.add(keyOf(near));
             reportSkillProgress(bot, 'Looking the building over');
         }
