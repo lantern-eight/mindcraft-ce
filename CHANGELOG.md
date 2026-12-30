@@ -64,7 +64,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **The bot gets onto a ladder from the side, and off its top across a gap.** A ladder on an east or west wall it could only climb
   from straight in front: from beside it, it ran into the ladder's edge and stood there. At the top, where the way went on over a
   gap, it let go and slid back down, again and again. Now it walks round the edge, and jumps from the ladder's top. Both come
-  from this fork's library `mineflayer-pathfinder`, `v2.4.5-int.11`.
+  from this fork's library `mineflayer-pathfinder`, `v2.4.5-int.12`.
 - **The bot no longer freezes on the edge of a bed.** It counted as arrived with its middle still over the next block, found that it
   wasn't where it was going, and planned the same step again without taking it, for up to a minute and a half. It comes from
   the same version of `mineflayer-pathfinder`.
