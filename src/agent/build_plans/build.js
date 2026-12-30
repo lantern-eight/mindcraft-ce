@@ -345,7 +345,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
 
     /** Does one spot. Returns whether it is right now. What the skill said on the way is kept only when it failed. */
     const doOne = async (cell, kind) => {
-        const said = bot.output ?? '';
+        const said = bot.output ?? '', lastSaid = () => (bot.output ?? '').slice(said.length).trim().split('\n').at(-1);
         tries.set(cell, (tries.get(cell) ?? 0) + 1);
         const { x, y, z } = inHand = cell;
         let ok, stood = false, unseen = null;
@@ -353,17 +353,18 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         if (kind === 'dug') ok = await digUp(cell);
         else if (cheats(bot)) ok = await setByCommand(bot, cell);
         else {
-            // What fills the spot hides the sides to build against, so it goes first. Where it may not go, placeBlock says why.
-            if (isBody(seenAt(bot, cell)) && !isDone(bot, cell)) await digUp(cell);
+            // What fills the spot hides the sides to build against, so it goes first. Where it may not go, that is why.
+            const isFull = () => isBody(seenAt(bot, cell)) && !isDone(bot, cell);
+            if (isFull() && !await digUp(cell) && isFull()) unseen = lastSaid();
             // It looks from where it got to. A walk to anywhere near the spot may lead round the whole building, and to no better a place.
-            unseen = await getUpTo(cell) ?? (await lookFirst(bot, at(cell), () => {})).reason;
+            unseen ||= await getUpTo(cell) ?? (await lookFirst(bot, at(cell), () => {})).reason;
             stood = isDone(bot, cell) === true; // now that it is seen
             if (!stood && !unseen && holdOf(bot, cell) === false) { bot.output = said; return false; } // it waits for a block beside it
             ok = stood || (!unseen && await attempt(bot, () => skills.placeBlock(bot, cell.name, x, y, z, 'bottom', false, statesOf(bot, cell))));
         }
         assertActionOwner(bot);
         inHand = null;
-        const why = unseen ?? (bot.output ?? '').slice(said.length).trim().split('\n').at(-1);
+        const why = unseen ?? lastSaid();
         bot.output = said;
         if (ok) reportSkillProgress(bot, `${kind === 'dug' ? 'Cleared' : 'Placed'} ${cell.name} at ${x}, ${y}, ${z}.`);
         if (ok) { if (!stood) count[kind]++; inARow = 0; failed.delete(cell); isDone(bot, cell); } // asked while it is in sight, which way it is turned is kept

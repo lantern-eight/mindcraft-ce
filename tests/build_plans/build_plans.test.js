@@ -309,6 +309,7 @@ test('what the bot put down itself gives way to a plan, and what is another\'s s
     planBuilding(bot, book, 'row', 0, 64, 0, 'cobblestone 0 0 0 to 5 0 0', 'Steve');
     const { text } = await buildPlan(bot, book, 'row');
     assert.match(text, /4 of the 6 blocks/);
+    assert.match(text, /cobblestone at \(3, 64, 0\) \(Breaking chest refused\)/, 'and why');
     assert.deepEqual(order.filter(([what]) => what === 'dug').map(([, where]) => where).sort(), ['1,64,0', '2,64,0'], 'its torch, and what it built for the one who asks; not a chest, nor what is Alex\'s');
     assert.equal(permits.size, 0);
 });
