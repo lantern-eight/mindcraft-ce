@@ -315,7 +315,7 @@ export const planCommands = (book, shelf) => [
     } },
     { action: true, command: {
         name: '!saveBuilding',
-        description: 'Save a building that stands in the world as a schematic: you walk round it and through it, look at all of it, and write it to a file. After that it can be built again anywhere, and mended where it stands. Use it when a player asks you to save, copy or remember a building, or wants one just like it.',
+        description: 'Save a building that stands in the world as a schematic: you go there by yourself, walk round it and through it, look at all of it, and write it to a file. After that it can be built again anywhere, and mended where it stands. Use it when a player asks you to save, copy or remember a building, or wants one just like it.',
         params: {
             'name': { type: 'string', description: 'A short name for it, like "lake house".' },
             'x': { type: 'int', description: 'x of any block of the building, as the one the player looks at' },

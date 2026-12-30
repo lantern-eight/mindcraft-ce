@@ -92,10 +92,11 @@ mended after a creeper. The file is an ordinary `.schem`, so WorldEdit reads it 
 - **Where the building ends** the bot works out by itself: it starts from the block you look at and takes in every block that touches it
   and that somebody must have put there. Land, trees and water are left out, and so is what only leads up to it: a fence, a
   path or a paved yard takes the bot to no other building. When that comes out too large or too small, give it two opposite corners.
-- **It goes by what it sees.** It breaks nothing and places nothing, and goes in through the door. What can't be seen from anywhere,
-  as the blocks under a wall, is taken to be like the blocks on both sides of it, and what the outer walls stand on in the ground,
-  like the walls' lowest blocks. A wall in a hillside goes on down there. What is still unknown is left out. The answer says how
-  many there are of each. When the bot finds no way round the building, it says so and saves nothing.
+- **It goes by what it sees.** It breaks nothing and places nothing, goes in through the door, and goes up the ladder for the
+  floor above. What can't be seen from anywhere, as the blocks under a wall, is taken to be like the blocks on both sides of it,
+  and what the outer walls stand on in the ground, like the walls' lowest blocks. A wall in a hillside goes on down there. What
+  is still unknown is left out. The answer says how many there are of each. When the bot finds no way round the building, it
+  says so and saves nothing.
 - **To mend it**, `!buildPlan` with the same name puts back what is gone. What you have changed since stays: a spot that holds
   another block now is left, and nothing is dug out.
 - A save is never written over one of your own files, and over an earlier save only when the bot is told to replace it.
