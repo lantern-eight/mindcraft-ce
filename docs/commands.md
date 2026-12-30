@@ -35,8 +35,9 @@ Error: Param 'quantity' must be of type number.
 Invalid item type: oak_plank.
 ```
 
-A model that gets three such answers in a row ends its turn, and so does one whose command fails three times in the same words,
-also with `max_commands: -1`. The bot says that it is stuck, and waits to be told more.
+A model whose commands get it nowhere is warned, and then its turn ends, also with `max_commands: -1`: after three commands in a
+row that can't be read, and otherwise as [on native tools](agent-system.md#when-a-job-gets-nowhere). The bot says that it is
+stuck, and waits to be told more.
 
 ## Finding the commands
 

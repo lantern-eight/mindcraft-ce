@@ -55,7 +55,7 @@ export class AgentSystem {
         this.held=false;
         this.hearing=null; // with no Brain, what is said during the answer under way (hearing.js)
         this.goalSince=null;this.goalChecks=0; // since when a goal has had no job, and how often the Brain was asked about it
-        this.limited=null; // work a usage limit cut short, for when it lifts: { directive, source }
+        this.limited=null; // work a usage limit cut short, for when it lifts: { directive, source, unread }
         this.resumed=null; // the action taken up again for what the last directive has going on (`goesOn`)
         this.missed=null; // an event the Brain could not be told, since its request failed: { source, message, at, times }
         this.failedJobs=new FailedJobs(agent,near);
@@ -77,12 +77,12 @@ export class AgentSystem {
     /** The bot has died: what it was doing ends, and is kept for when the bot is back. */
     died() {
         const {currentDirective,task}=this;
-        const answering=task?.is_running&&!['system',this.agent.name].includes(task.source);
+        // With a Brain, work with no directive is a job already ended that is still winding down.
+        const answering=!this.agent.prompter.use_brain&&task?.is_running&&!['system',this.agent.name].includes(task.source);
         const cut=currentDirective??(this.goingOn()?this.lastDirective:null)??(answering?{source:task.source}:null);
         this.cancelTask('died');
         this.deaths.died(cut);
     }
-    async recordDeath(note) {this.deaths.note(note);await this.recordWorldEvent(note);}
     respawned() {this.deaths.respawned();}
     // Tells whoever was working that the bot died and is back. A Brain is always asked, since it has goals to go on
     // with; a single agent only when a death cut its answer short. A job begun meanwhile goes on undisturbed.
@@ -419,8 +419,7 @@ export class AgentSystem {
                 if(generation!==this.generation||this.task.cancelJob||this.currentDirective?.id!==directive.id) return;
                 this.resumed=this.agent.actions?.resume_func??null;
                 this.lastDirective={...directive,outcome:result.work_done?'done':result.blocked?'blocked':'paused',result,goesOn:this.resumed?result.goesOn??directive.goesOn??null:null};
-                // What the job had not read when it ended is the Brain's again: it was for this job, and the next doesn't get it.
-                const unread=this.queue.drain().map(({message})=>message);
+                const unread=this.takeUnread();
                 this.setDirective(null);this.brain.recordTaskOutcome(result);
                 if(this.agent.decisions?.enabled&&result.work_done) {
                     const goals=this.brain.goals.active().filter(g=>!g.target);
@@ -434,25 +433,26 @@ export class AgentSystem {
                 // Fixed steps that went well are what the Brain wanted, and leave it nothing to decide. A job they cut
                 // short waits on while what they began goes on.
                 const waits=directive.cut&&!this.lastDirective.goesOn;
-                if(directive.steps&&result.work_done&&!waits&&!unread.length) return;
+                if(directive.steps&&result.work_done&&!waits&&!unread) return;
                 if(result.work_done) this.failedJobs.done(directive);
                 // Which model had a job says nothing of steps that no model had a part in.
                 const hint=result.work_done||directive.steps?'':this.failedJobs.note(directive);
                 const tools=directive.steps?'':`\nRecent tools: ${JSON.stringify(this.task.lastResults)}`;
-                if(this.ready) this.wake(source,`Task ${this.lastDirective.outcome}: ${JSON.stringify(result)}${tools}${waits?`\n${cutWords(directive.cut)}`:''}${hint}${unread.length?`\nIt ended before it read this from you: ${unread.join('\n')}`:''}${unsaid&&this.fromPerson(source)?`\nNobody has told ${source} how this went.`:''}`);
+                if(this.ready) this.wake(source,`Task ${this.lastDirective.outcome}: ${JSON.stringify(result)}${tools}${waits?`\n${cutWords(directive.cut)}`:''}${hint}${unread}${unsaid&&this.fromPerson(source)?`\nNobody has told ${source} how this went.`:''}`);
             }).catch(async error=>{
                 if(generation!==this.generation||this.task.cancelJob) return;
                 console.warn('Task failed:',error.stack||error);
+                const unread=this.takeUnread();
                 if(overBudget(error)) {
                     // The job is no failure, and the Brain can't be asked either: it is told once the limit lifts.
                     this.lastDirective={...directive,outcome:'paused',result:{chat_response:error.message,limited:true}};this.setDirective(null);
-                    this.limited={directive,source};
+                    this.limited={directive,source,unread};
                     await this.reportProblem(source,error);
                     return;
                 }
                 this.lastDirective={...directive,outcome:'blocked',error:error.message};this.setDirective(null);
                 await this.reportProblem(source,error);
-                if(this.ready) this.wake(source,`Task error: ${error.message}${this.failedJobs.note(directive)}`);
+                if(this.ready) this.wake(source,`Task error: ${error.message}${this.failedJobs.note(directive)}${unread}`);
             }).finally(async()=>{
                 if(this.activeTask===active) {this.activeTask=null;this.queue.clear();}
                 await this.agent.history?.save();
@@ -460,6 +460,11 @@ export class AgentSystem {
             // Only a task that replaces this one waits for its end, so what fails there (the save, the reply) is logged.
             .catch(error=>console.error('Failed to finish up after the task:',error?.message??error));
         this.activeTask=active;
+    }
+    /** What the Brain sent to a job and the job had not read when it ended, in words for the Brain. The next job doesn't get it. */
+    takeUnread() {
+        const notes=this.queue.drain().map(({message})=>message);
+        return notes.length?`\nIt ended before it read this from you: ${notes.join('\n')}`:'';
     }
     // Asks the Brain what comes next. Events that come close together make one request: of each `kind` the latest
     // is told, and different kinds are told together, as the news of whoever waits for an answer when only one of them is.
@@ -520,7 +525,7 @@ export class AgentSystem {
         this.limited=null;
         const brain=agent.prompter.use_brain,job=limited.directive;
         const told=`The usage limit that paused you has lifted. ${job
-            ?`It cut this job short: ${job.objective}. If it is still wanted, take it up again with directTask, from how things stand now.`
+            ?`It cut this job short: ${job.objective}. If it is still wanted, take it up again with directTask, from how things stand now.${limited.unread??''}`
             :'Go on from where the conversation stopped, if it still makes sense.'}`;
         if(brain) this.wake(limited.source,told,{kind:'limit'});
         else if(!selfPrompterOf(agent).isActive()) agent.handleMessage('system',told).catch(error=>console.warn('After the usage limit:',error.message));

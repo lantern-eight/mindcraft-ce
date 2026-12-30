@@ -36,7 +36,8 @@ Text, summary, code, vision and embedding interfaces retain their contracts.
 **Several calls in one reply** are carried out in order, and the next goes on when one fails: they are mostly tries of their own,
 such as one block after another. The exception is a walk to a place (`goToPlayer`, `goToCoordinates` and the like) that did
 not get there. What the same reply was to do there is answered "NOT executed", since it would be done somewhere else. Questions,
-other walks and actions at coordinates of their own still go on, and so does the rest once a later walk gets there.
+other walks, actions at coordinates of their own and those that are the same anywhere (`equip`, `setMode`, `fetchItem`) still
+go on, and so does the rest once a later walk gets there.
 
 **Spoken to while it works,** an agent without a Brain hears it in the work under way, at its next step (`src/agent/agents/hearing.js`):
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
-// What wakes the Brain when nobody speaks to it: a death, and a goal that no job is working on.
+// What wakes the Brain when nobody speaks to it: a goal that no job is working on, a usage limit that lifts, and what this
+// fork adds to a death (brain_after_death.test.js has the rest).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -49,35 +50,6 @@ function setup(t, { brain = [], useBrain = true, config = {}, task = never } = {
     return { agent, system: agent.agentSystem, asked, said, turns, die, respawn, pass, settle };
 }
 
-test('a death wakes the Brain once the bot is back, with what happened, its job and its goals', async t => {
-    const { system, asked, die, respawn, pass } = setup(t);
-    system.brain.goals.addGoal('armor', 'a set of diamond armor');
-    await system.startDirective({ objective: 'Mine three diamonds' }, 'Player');
-    await die();
-    await pass(20);
-    assert.equal(asked.length, 0, 'a dead bot can do nothing');
-    await respawn();
-    await pass(10);
-    assert.equal(asked.length, 1);
-    assert.match(asked[0], /slain by Zombie/);
-    assert.match(asked[0], /Mine three diamonds/);
-    assert.match(asked[0], /armor/);
-});
-
-test('deaths one after another make one wake-up, which tells of each', async t => {
-    const { asked, die, respawn, pass } = setup(t);
-    for (const killer of ['Zombie', 'Skeleton', 'Creeper']) {
-        await die(`was slain by ${killer}`);
-        await respawn();
-        await pass(2);
-    }
-    assert.equal(asked.length, 0);
-    await pass(10);
-    assert.equal(asked.length, 1);
-    assert.match(asked[0], /3 times/);
-    for (const killer of ['Zombie', 'Skeleton', 'Creeper']) assert.match(asked[0], new RegExp(killer));
-});
-
 test('of two jobs that deaths close together cut short, the one given last is told', async t => {
     let cancel;
     const task = () => new Promise((_resolve, reject) => { cancel = () => reject(Object.assign(new Error('Request cancelled'), { code: 'cancelled' })); });
@@ -94,13 +66,6 @@ test('of two jobs that deaths close together cut short, the one given last is to
     assert.equal(asked.length, 1);
     assert.match(asked[0], /Build a hut/);
     assert.doesNotMatch(asked[0], /Mine three diamonds/);
-});
-
-test('a bot that keeps dying is asked about all the same, not put off for good', async t => {
-    const { asked, die, respawn, pass } = setup(t);
-    for (let i = 0; i < 8; i++) { await die(); await respawn(); await pass(4); }
-    assert.ok(asked.length >= 1, `${asked.length} requests in 32 s of dying`);
-    assert.ok(asked.length <= 3, `${asked.length} requests in 32 s of dying`);
 });
 
 test('the job a player stopped is not brought up again by a death, and nobody is asked', async t => {
@@ -123,7 +88,7 @@ test('the job a player stopped is not brought up again by a death, and nobody is
 
 test('a single agent whose answer a death cut short is asked to go on, and one that was idle is left alone', async t => {
     const heard = [];
-    const { agent, system, die, respawn, pass } = setup(t, { useBrain: false });
+    const { agent, system, turns, die, respawn, pass } = setup(t, { useBrain: false });
     agent.handleMessage = (source, text) => { heard.push([source, text]); return Promise.resolve(true); };
     await die();
     await respawn();
@@ -136,15 +101,14 @@ test('a single agent whose answer a death cut short is asked to go on, and one t
     await pass(10);
     assert.equal(heard.length, 1);
     assert.equal(heard[0][0], 'system');
-    assert.match(heard[0][1], /slain by Zombie/);
+    assert.match(heard[0][1], /^You died, and are back/);
+    assert.ok(turns.some(turn => /slain by Zombie/.test(turn.content)), 'what of is in the conversation');
 });
 
 test('Bedrock\'s name for what killed the bot is told in plain words', async t => {
-    const { asked, die, respawn, pass } = setup(t);
+    const { turns, die } = setup(t);
     await die('was blown up by %entity.creeper.name');
-    await respawn();
-    await pass(10);
-    assert.match(asked[0], /blown up by creeper/);
+    assert.ok(turns.some(turn => /blown up by creeper/.test(turn.content)));
 });
 
 test('a goal that no job works on wakes the Brain, less and less often while nothing comes of it', async t => {
@@ -270,20 +234,18 @@ test('work a usage limit cut short is not taken up over what a player has the bo
     assert.match(asked[0], /Mine three diamonds/);
 });
 
-test('players talking to each other do not undo a stop, and a word to the bot does', async t => {
-    const { agent, system, asked, pass } = setup(t);
-    let addressed = 0;
-    agent.decisions = { enabled: true, config: { min_probability: 0.8 }, triage: async () => ({ addressed }), snapshot() {} };
-    system.brain.goals.addGoal('armor', '');
-    await system.handleMessage('Steve', 'stop');
-    await system.handleMessage('Alex', 'hey Bob, nice house');
-    await pass(600);
-    assert.equal(asked.length, 0);
-    addressed = 1;
-    await system.handleMessage('Alex', 'go on with the armor');
+test('a note that a job a usage limit cut short had not read is given back with the job, once the limit lifts', async t => {
+    let fail;
+    const { system, asked, pass, settle } = setup(t);
+    t.mock.method(console, 'warn', () => {});
+    system.task.performTask = () => new Promise((_resolve, reject) => { fail = reject; });
+    await system.startDirective({ objective: 'Mine three diamonds' }, 'Player');
+    system.queue.enqueue({ source: 'Player', message: 'Leave the gold', type: 'context' });
+    fail(Object.assign(new Error('Model usage budget reached'), { code: 'budget_exhausted' }));
+    await settle();
+    await pass(3);
     assert.equal(asked.length, 1);
-    await pass(32);
-    assert.equal(asked.length, 2);
+    assert.match(asked[0], /usage limit.*Mine three diamonds.*before it read this from you: Leave the gold/s);
 });
 
 test('a restart or a cleared chat ends the work in hand and leaves the goals to be taken up; a stop holds them, over a restart too', async t => {

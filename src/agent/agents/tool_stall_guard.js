@@ -12,6 +12,8 @@ export const WALKS = /^(?:goTo|walkTo|moveAway|followPlayer|searchFor|explore)/;
 // How far onto new ground the bot has to get for a call that fails in the same words to be getting on.
 const HEADWAY = 4;
 const MAX_FAILURE_WORDS = 400;
+/** The `code` of a failed result for a command that could not be read: there is none of that name, or its arguments don't fit. */
+export const UNREADABLE = 'unreadable';
 
 function canonicalJson(value) {
     if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
@@ -38,6 +40,8 @@ export class ToolStallGuard {
         repeatStop = 5,
         failWarn = 2,
         failStop = 3,
+        unreadableWarn = 2,
+        unreadableStop = 3,
         cycleWarn = 3,
         cycleStop = 4,
         cycleMaxLength = 4,
@@ -53,6 +57,8 @@ export class ToolStallGuard {
         this.repeatStop = repeatStop;
         this.failWarn = failWarn;
         this.failStop = failStop;
+        this.unreadableWarn = unreadableWarn;
+        this.unreadableStop = unreadableStop;
         this.cycleWarn = cycleWarn;
         this.cycleStop = cycleStop;
         this.cycleMaxLength = cycleMaxLength;
@@ -64,6 +70,7 @@ export class ToolStallGuard {
         this.now = now;
         this.progress = stateFingerprint(agent);
         this.visited = new Map();
+        this.unreadable = 0; // in a row, whichever commands they were
         this.addCurrentPosition();
         this.reset();
         this.forgetFailures();
@@ -153,10 +160,24 @@ export class ToolStallGuard {
         return best;
     }
 
+    // A command that could not be read did nothing. The model has to learn how to write one, so a few in a row are enough,
+    // also when each was wrong in a way of its own. The same one again counts with questions asked in between, too.
+    recordUnreadable(call, result, key, content) {
+        const failures = this.countFailure(call, result, key, content, { changed: false, newGround: false });
+        this.unreadable++;
+        const warning = this.unreadable === this.unreadableWarn || failures === this.failWarn
+            ? 'Two of your commands could not be read. Write a command as !commandName("text", 3), with every argument it needs and a name from the list. A third that can\'t be read ends this answer.'
+            : null;
+        const stalled = this.unreadable >= this.unreadableStop || failures >= this.failStop;
+        return { warning, stalled, stallKind: stalled ? UNREADABLE : null, progressed: false };
+    }
+
     record(call, result, content = toolResultText(result)) {
         if (result?.status === 'cancelled') return { warning: null, stalled: false, stallKind: null, progressed: false };
         const signature = `${call?.name}\n${canonicalJson(call?.arguments ?? {})}`;
         const key = `${signature}\n${result?.status ?? ''}\n${result?.code ?? ''}\n${content}`;
+        if (result?.code === UNREADABLE) return this.recordUnreadable(call, result, key, content);
+        this.unreadable = 0;
         const changed = this.hasChanged(call, result);
         const newGround = this.addCurrentPosition();
         const failures = this.countFailure(call, result, key, content, { changed, newGround });

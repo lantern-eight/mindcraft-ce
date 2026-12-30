@@ -3,16 +3,16 @@
 // it. They run from the one tick loop
 // (src/utils/tick.js), which says how cheap anything here has to be.
 //
-// Mindcraft-CE's src/agent/reflexes.js, as a module of its own (index.js): each watch is the module's, through
-// its context (`ctx.own` for a tick handler, `ctx.listen` for the bot's events), and what it has to know of the
-// hand it learns where the hand is used: in the bands of the body's pipelines (body/points.js), not by
-// replacing the bot's methods.
+// Each watch is the module's (index.js), through its context: `ctx.own` for a tick handler, `ctx.listen` for the
+// bot's events. What is in the hand is learned where the hand is used, in the bands of the body's pipelines
+// (src/agent/body/points.js), and no method of the bot is replaced.
 import { Vec3 } from 'vec3';
 import { onTick } from '../../utils/tick.js';
 import { worldQueries } from '../library/world_queries.js';
 import { editionOf } from '../edition/index.js';
 import { onActionCleanup } from '../action_context.js';
 import { holdHand, itemInUse, noteItemUse, noteItemRelease } from '../hand.js';
+import { Refusal } from '../framework/index.js';
 import { ACTIVATE_ITEM, CONSUME, DEACTIVATE_ITEM, EAT } from '../body/points.js';
 import { EDGE_HOLDER, IN_FLIGHT, SHIELD_BEARER } from '../tick/points.js';
 import { getNearbyEntities } from '../library/world.js';
@@ -33,7 +33,7 @@ const localBlock = (bot, pos) => (worldQueries(bot).believedAt ?? worldQueries(b
  */
 export function startReflexes(ctx, bot) {
     if (!bot.tick_handlers) throw new Error('The tick reflexes need the tick loop from initBot (startTickPhase).');
-    const shield = { mine: false, offHand: false };
+    const shield = { raising: false, mine: false, offHand: false };
     keepHand(ctx, bot, shield);
     waitWithMeals(ctx, bot);
     watchFireballs(ctx, bot);
@@ -99,6 +99,7 @@ function watchHollows(ctx, bot) {
         bot.setControlState('jump', false);
         bot.setControlState('forward', false);
     };
+    ctx.own(letGo); // taken off the agent half way out, too
     ctx.own(onTick(bot, 'hollow blocks', () => {
         if (!reflexOn(bot, 'self_preservation') || reflexPaused(bot, 'hollow_blocks')) return letGo();
         const entity = bot.entity;
@@ -256,44 +257,47 @@ function watchSwoopers(ctx, bot) {
     }));
 }
 
-// The hand (hand.js). What the server has in use is told to hand.js where the hand is used, and not read from
-// bot.usingHeldItem: mineflayer drops that flag at any entity's status packet and when the item in the main hand
-// changes, while the server keeps the shield up. A meal or a bow started then is ignored by the server, with
-// nothing ever lowering the shield again. So, in the bands of the body's pipelines (body/points.js), whoever
-// calls them (a skill, a reflex, the model's code, the eating plugin):
-//   - an item put to use (ACTIVATE_ITEM, `hand`) is noted, and a bow drawn while the shield is up lowers the
-//     shield first;
-//   - an item let go of (DEACTIVATE_ITEM) is noted, however the call ended: an observer, so a draw put down by a
-//     band that refused the release is seen as ended too;
-//   - mineflayer's consume (CONSUME, `hand`), which starts its meal itself, not through activateItem, lowers the
-//     shield and holds the hand to the end of the meal;
-//   - a meal the eating plugin starts (EAT, `hand`) holds the hand for the whole meal: the plugin presses the
-//     button itself and waits for the server to say the meal is eaten, which can be later than a press is taken
-//     to last. When it is over so is the press.
-// `shield` is what the arrow watch below knows of the shield: whether it is up because it raised it, and whether
-// the item in use is in the off hand.
+// The hand (src/agent/hand.js). What the server has in use is told to hand.js where the hand is used, and not read
+// from bot.usingHeldItem: mineflayer drops that flag at any entity's status packet and when the item in the main
+// hand changes, while the server keeps the shield up. A meal or a bow started then is ignored by the server, with
+// nothing ever lowering the shield again. So, whoever makes the call (a skill, a reflex, the model's code, the
+// auto-eat):
+//   - an item put to use is noted, and one used in the main hand while the shield is up lowers the shield first
+//   - an item let go of is noted
+//   - mineflayer's consume starts the meal itself, not through bot.activateItem: it lowers the shield, and holds
+//     the hand to the end of the meal
+//   - the auto-eat presses the button itself and waits for the server to say the meal is eaten, which can be later
+//     than a press is taken to last: the whole meal holds the hand, and when it is over so is the press
+// `hand` is the innermost band of each, so what another module refused or stopped never gets here: the hand and the
+// shield stay as they were.
+// `shield` is what the arrow watch below knows of the shield: whether the watch is raising it right now (`raising`),
+// whether it is up because the watch raised it (`mine`), and whether the item in use is the one in the off hand
+// (`offHand`).
 function keepHand(ctx, bot, shield) {
+    // While the shield is up the server ignores another use. So when it may not be let go of, the use is refused:
+    // sent all the same, it would be taken for one under way.
     const lowerShield = () => {
         if (!shield.offHand) return;
-        try { bot.deactivateItem?.(); } catch (err) { /* nothing held */ }
+        try { bot.deactivateItem(); } catch (err) { if (err instanceof Refusal) throw err; }
+        if (shield.offHand) throw new Refusal('The shield is up and was not let go of', { code: 'shield_up' });
     };
     ctx.intercept(ACTIVATE_ITEM, 'hand', (next, offHand = false) => {
-        // a bow while the shield is up: the server would ignore it, so the shield comes down first
         if (!offHand) lowerShield();
         shield.offHand = !!offHand;
         if (!offHand) shield.mine = false;
         noteItemUse(bot, offHand);
-        return next(offHand);
+        const result = next(offHand);
+        if (offHand && shield.raising) shield.mine = true;
+        return result;
     });
-    ctx.observe(DEACTIVATE_ITEM, () => {
+    ctx.intercept(DEACTIVATE_ITEM, 'hand', next => {
         shield.mine = false;
         shield.offHand = false;
         noteItemRelease(bot);
+        return next();
     });
     ctx.intercept(CONSUME, 'hand', async (next, ...args) => {
         lowerShield();
-        shield.offHand = false;
-        shield.mine = false;
         const release = holdHand(bot, 'eat');
         try { return await next(...args); } finally { release(); }
     });
@@ -303,10 +307,9 @@ function keepHand(ctx, bot, shield) {
     });
 }
 
-// (z1) Not in a fight. A meal takes the sword out of the hand and stands the bot still for 1.6 s, and the eating
-// plugin started one at 14 food with a zombie in the bot's face. A meal waits until nothing hostile is in reach
-// and no fight is on; a bot that is starving eats all the same. The entities are read through world.js, so fair
-// play applies here too. Mindcraft-CE wrapped `bot.autoEat.eat` for this; here it stands in EAT's `moment` band.
+// (z1) Not in a fight. A meal takes the sword out of the hand and stands the bot still for 1.6 s, and the auto-eat
+// started one at 14 food with a zombie in its face. It waits until nothing hostile is in reach and no fight is on;
+// a bot that is starving eats all the same. Entity lookups go through world.js so fair play applies here too.
 function waitWithMeals(ctx, bot) {
     const attacking = () => ['action:attack', 'action:attackPlayer'].includes(ctx.agent?.actions?.currentActionLabel);
     ctx.intercept(EAT, 'moment', (next, ...args) => {
@@ -381,10 +384,14 @@ function watchProjectiles(ctx, bot, shield) {
         return found;
     };
 
+    // Whether it is down is noted where the let-go goes out (keepHand): one that was refused leaves it up, and mine.
+    const lower = () => { if (shield.mine) { try { bot.deactivateItem?.(); } catch (err) { /* refused, or nothing held */ } } };
+    // Taken off the agent, it leaves no shield up, and no record of the hand that nobody keeps any more.
+    ctx.own(() => { lower(); noteItemRelease(bot); });
+
     ctx.own(onTick(bot, 'projectiles', () => {
         if (!bot.entity || bot.health <= 0) return;
         if (shield.mine && !bot.usingHeldItem) bot.usingHeldItem = true; // mineflayer's flag fell, the shield did not
-        const lower = () => { if (shield.mine) { shield.mine = false; try { bot.deactivateItem?.(); } catch (err) { /* nothing held */ } } };
         const held = bot.inventory?.slots?.[45];
         if (!reflexOn(bot, 'self_defense') || !held || !held.name.includes('shield')) { lower(); return; }
         // Fork hook (docs/core-hooks.md, 84): a module with a shield of its own (SHIELD_BEARER: the threat
@@ -459,7 +466,10 @@ function watchProjectiles(ctx, bot, shield) {
         quiet = 0;
         if (busy_hand) return;
         if (!bot.usingHeldItem) {
-            try { bot.activateItem(true); shield.mine = true; } catch (err) { return; }
+            // it is up only once the use has gone out: a module may have stopped it (ACTIVATE_ITEM, `protect`)
+            shield.raising = true;
+            try { bot.activateItem(true); } catch (err) { return; } finally { shield.raising = false; }
+            if (!shield.mine) return;
         }
         const still = !bot.pathfinder?.isMoving?.() && !bot.targetDigBlock && !bot.getControlState?.('forward') && !bot.getControlState?.('back');
         const face = coming ? { position: coming.at } : (still ? aimer : null);

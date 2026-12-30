@@ -6,16 +6,20 @@
 // the pathfinder, mineflayer's plugins, code the model writes), so a module that stands in a band here stands in
 // the way of all of them, and no module replaces a method of the bot itself.
 //
-// Each band says what is decided there, outermost first. Below every band is the method as the bot had it at its
-// first spawn: mineflayer's, in the edition's shape (src/agent/bedrock/java_shapes.js), under Mindcraft's check
-// that the action calling it has not been cancelled (src/agent/action_context.js).
+// Each band says what is decided there, outermost first. Below every band is the method as the bot had it when the
+// pipeline was put on. For most that is its first spawn: mineflayer's method, in the edition's shape
+// (src/agent/bedrock/java_shapes.js), under Mindcraft's check that the action calling it has not been cancelled
+// (src/agent/action_context.js). For the item in the hand it is as soon as the bot's plugins are in, so that check,
+// which goes on at the first spawn, is outside them: a use a stopped action asks for is dropped before it gets to a
+// band, and is not taken for an item in use.
 import { definePipeline, defineSlot } from '../framework/index.js';
 
 const bot = agent => agent.bot;
 const pathfinder = agent => agent.bot?.pathfinder;
 
-/** A pipeline over one of the bot's methods, there from the first spawn on. */
-const ofBot = (name, method, about, bands, more = {}) => definePipeline({ name, about, bands, method: { of: bot, name: method, at: 'firstSpawn' }, ...more });
+/** A pipeline over one of the bot's methods, there from the lifetime `at` on: the first spawn, unless told otherwise. */
+const ofBot = (name, method, about, bands, { at = 'firstSpawn', ...more } = {}) =>
+    definePipeline({ name, about, bands, method: { of: bot, name: method, at }, ...more });
 
 // ---- Eyes ----
 
@@ -83,25 +87,28 @@ export const ACTIVATE_BLOCK = ofBot('activate_block', 'activateBlock', 'Uses a b
  * struck at nothing in reach), or held in use (a bow drawn, a shield raised in the off hand, a meal). Not async in
  * mineflayer, and it stays a plain call.
  * - `protect`: as for placeBlock.
- * - `hand`: what the hand is busy with (src/agent/hand.js), noted as the item goes to use (Mindcraft-CE's tick
- *   reflexes). It is the innermost band, so only a use nothing refused is noted.
+ * - `hand`: what the hand is busy with (src/agent/hand.js), noted as the item goes to use. The tick reflexes. It is
+ *   the innermost band, so a use that was refused or stopped is not noted. A raised shield is lowered first for a use
+ *   in the main hand, which is refused when the shield may not be let go of.
  */
-export const ACTIVATE_ITEM = ofBot('activate_item', 'activateItem', 'Uses the held item', ['protect', 'hand'], { sync: true });
+export const ACTIVATE_ITEM = ofBot('activate_item', 'activateItem', 'Uses the held item', ['protect', 'hand'], { sync: true, at: 'plugins' });
 /**
  * `bot.deactivateItem()`: the item in use let go of (a bow's arrow loosed, a shield lowered, a meal stopped). Not
  * async in mineflayer.
- * - `protect`: whether it may be let go of now (an arrow loosed at what is someone's: good-neighbor rules).
- * The hand's record watches it (an observer, Mindcraft-CE's tick reflexes): however the call ends, the item is
- * taken to be let go of.
+ * - `protect`: whether it may be let go of now (an arrow loosed at what is someone's: good-neighbor rules). A band that
+ *   keeps the call from going on leaves the item in use, on the server and in the hand's record. If it ends a use of
+ *   the main hand some other way (the bot turned to another slot, say), it tells the record so: `noteItemRelease`
+ *   (src/agent/hand.js).
+ * - `hand`: the hand noted as free, as the let-go goes out. The tick reflexes.
  */
-export const DEACTIVATE_ITEM = ofBot('deactivate_item', 'deactivateItem', 'Lets go of the item in use', ['protect'], { sync: true });
+export const DEACTIVATE_ITEM = ofBot('deactivate_item', 'deactivateItem', 'Lets go of the item in use', ['protect', 'hand'], { sync: true, at: 'plugins' });
 /**
  * `bot.consume()`: the food in hand eaten, to the end of the meal. mineflayer starts it itself, not through
  * `activateItem`.
- * - `hand`: the hand held for the meal (src/agent/hand.js), and a raised shield lowered first (Mindcraft-CE's
- *   tick reflexes).
+ * - `protect`: whether it may be eaten now. Nothing stands here yet.
+ * - `hand`: a raised shield lowered first, as for `activateItem`, and the hand held for the meal. The tick reflexes.
  */
-export const CONSUME = ofBot('consume', 'consume', 'Eats the food in hand', ['hand']);
+export const CONSUME = ofBot('consume', 'consume', 'Eats the food in hand', ['protect', 'hand'], { at: 'plugins' });
 /** `bot.openContainer(block)`. `reach`: as for a dig. */
 export const OPEN_CONTAINER = ofBot('open_container', 'openContainer', 'Opens a container', ['reach']);
 /** `bot.openChest(block)`. `reach`: as for a dig. */
@@ -241,16 +248,16 @@ export const EQUIP_FOR_BLOCK = definePipeline({
  * `bot.autoEat.eat(...)`: a meal the eating plugin starts on its own. A meal that is named comes as `{ food: item }`.
  * - `choose`: what is eaten, or nothing, which answers `false`. Asked whenever the bot is hungry, with food in its bag that
  *   the plugin itself would not eat too.
- * - `moment`: whether now is a time to eat: not in a fight, nothing hostile in reach; a starving bot eats anyway
- *   (Mindcraft-CE's tick reflexes). A meal passed up answers `false`.
+ * - `moment`: whether now is a time to eat: not in a fight, nothing hostile in reach; a starving bot eats anyway. The
+ *   tick reflexes. A meal passed up answers `false`.
  * - `share`: whether the hands are free for it. A meal passed up answers `false`, as the plugin's own does.
- * - `hand`: the hand held for the whole meal (src/agent/hand.js), and the use let go of when it is over
- *   (Mindcraft-CE's tick reflexes). The plugin waits for the server to say the meal is eaten, which can be later
+ * - `hand`: the hand held for the whole meal (src/agent/hand.js), and the use let go of when it is over. The tick
+ *   reflexes. The plugin waits for the server to say the meal is eaten, which can be later
  *   than a press of the button is taken to last. It is inside `share`, so a meal passed up holds nothing.
  */
 export const EAT = definePipeline({
     name: 'eat', about: 'Eats, when the eating plugin finds the bot hungry', bands: ['choose', 'moment', 'share', 'hand'],
-    method: { of: agent => agent.bot?.autoEat, name: 'eat', at: 'firstSpawn' },
+    method: { of: agent => agent.bot?.autoEat, name: 'eat', at: 'plugins' },
 });
 
 // ---- Voice ----
