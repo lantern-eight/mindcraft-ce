@@ -842,7 +842,7 @@ export class Agent {
                 const words = message.replace(/%entity\.(?:minecraft:)?(\w+)\.name/g, (_, name) => name.replaceAll('_', ' '));
                 const note = `You died at position ${death_pos_text || "unknown"} in the ${dimension} dimension with the final message: '${words}'. Your place of death is saved as 'last_death_position'. Previous actions were stopped.`;
                 try {
-                    if (this.agentSystem) await this.agentSystem.recordDeath(note);
+                    if (this.agentSystem) await this.agentSystem.recordWorldEvent(note);
                     else await this.handleMessage('system', `${note} You have respawned and can return if needed.`);
                 } catch (error) {
                     console.error('Error handling death message:', error);

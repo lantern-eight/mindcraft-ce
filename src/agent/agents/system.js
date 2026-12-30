@@ -77,12 +77,12 @@ export class AgentSystem {
     /** The bot has died: what it was doing ends, and is kept for when the bot is back. */
     died() {
         const {currentDirective,task}=this;
-        const answering=task?.is_running&&!['system',this.agent.name].includes(task.source);
+        // With a Brain, work with no directive is a job already ended that is still winding down.
+        const answering=!this.agent.prompter.use_brain&&task?.is_running&&!['system',this.agent.name].includes(task.source);
         const cut=currentDirective??(this.goingOn()?this.lastDirective:null)??(answering?{source:task.source}:null);
         this.cancelTask('died');
         this.deaths.died(cut);
     }
-    async recordDeath(note) {this.deaths.note(note);await this.recordWorldEvent(note);}
     respawned() {this.deaths.respawned();}
     // Tells whoever was working that the bot died and is back. A Brain is always asked, since it has goals to go on
     // with; a single agent only when a death cut its answer short. A job begun meanwhile goes on undisturbed.
