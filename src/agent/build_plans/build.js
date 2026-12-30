@@ -288,17 +288,17 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
     };
 
     /**
-     * Goes to where the bot sees a side to place the block against, unless it stands at such a place already. Returns false
-     * when there is no such place: something hides every side.
+     * Goes to where the bot sees a side to place the block against, unless it stands at such a place already. Returns why not
+     * when it can't: something hides every side, or there is no way to where one is seen.
      */
     const getUpTo = async cell => {
         let { known, here, stands } = waysTo(cell);
-        if (here && (!known.length || await seesHold(bot, cell))) return true;
+        if (here && (!known.length || await seesHold(bot, cell))) return null;
         let choices = stands();
         if (!choices.length && await trim(cell, known)) {
             assertActionOwner(bot);
             ({ known, here, stands } = waysTo(cell));
-            if (here && await seesHold(bot, cell)) return true;
+            if (here && await seesHold(bot, cell)) return null;
             choices = stands();
         }
         for (let gone = 0; !choices.length && gone < UNCOVERED && await uncover(cell); gone++) {
@@ -306,13 +306,16 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
             ({ known, stands } = waysTo(cell));
             choices = stands();
         }
+        let isThere = false;
         for (const places of choices) for (let gone = 0; gone < STANDS && places.size; gone++) {
             if (!await climbTo(bot, new GoalStand(cell, places))) break; // no way to any of these
-            if (!known.length || await seesHold(bot, cell)) return true;
+            isThere = true;
+            if (!known.length || await seesHold(bot, cell)) return null;
             const { x, y, z } = bot.entity.position.floored();
-            if (!places.delete(`${x},${y},${z}`)) return true;
+            if (!places.delete(`${x},${y},${z}`)) return null;
         }
-        return choices.length > 0;
+        const what = `${cell.name} at ${cell.x}, ${cell.y}, ${cell.z}`;
+        return choices.length && !isThere ? `There is no way to where ${what} could be placed from.` : `Other blocks hide every side that ${what} could be placed against.`;
     };
 
     /** Does one spot. Returns whether it is right now. What the skill said on the way is kept only when it failed. */
@@ -326,8 +329,8 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         else {
             // What fills the spot hides the sides to build against, so it goes first. Where it may not go, placeBlock says why.
             if (isBody(seenAt(bot, cell)) && !isDone(bot, cell)) await digUp(cell);
-            if (await getUpTo(cell)) unseen = (await lookFirst(bot, at(cell), climbTo)).reason;
-            else unseen = `Other blocks hide every side that ${cell.name} at ${x}, ${y}, ${z} could be placed against.`;
+            // It looks from where it got to. A walk to anywhere near the spot may lead round the whole building, and to no better a place.
+            unseen = await getUpTo(cell) ?? (await lookFirst(bot, at(cell), () => {})).reason;
             stood = isDone(bot, cell) === true; // now that it is seen
             if (!stood && !unseen && holdOf(bot, cell) === false) { bot.output = said; return false; } // it waits for a block beside it
             ok = stood || (!unseen && await attempt(bot, () => skills.placeBlock(bot, cell.name, x, y, z, 'bottom', false, statesOf(bot, cell))));

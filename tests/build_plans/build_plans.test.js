@@ -423,6 +423,17 @@ test('of a tree against the building the leaves that hide a spot are cut away, a
     assert.ok(before - world.size <= 2 && dugAt(order).length <= 5, dugAt(order).join(' '));
 });
 
+test('with no way to where a block can be placed from, the bot walks nowhere else for it and says so', async () => {
+    const { bot, order } = builder({ cobblestone: 64 }), book = bookIn(), walks = [];
+    bot.entity.position = new Vec3(30.5, 64, 30.5);
+    bot.pathfinder.goto = goal => { walks.push(goal); return Promise.reject(new Error('No path to the goal!')); };
+    planBuilding(bot, book, 'post', 0, 64, 0, 'cobblestone 0 0 0');
+    const { status, text } = await buildPlan(bot, book, 'post');
+    assert.notEqual(status, 'ok');
+    assert.match(text, /There is no way to where cobblestone at 0, 64, 0 could be placed from/);
+    assert.deepEqual([order.length, walks.filter(({ stands }) => !stands).length], [0, 0]);
+});
+
 test('a bed goes in before the walls round it, where the bot can still stand behind it', () => {
     const cells = [['oak_planks', 64], ['oak_planks', 65], ['torch', 65], ['white_bed', 65], ['torch', 64]].map(([name, y]) => ({ name, x: 0, y, z: 0 }));
     assert.deepEqual(layers(cells).flat().map(({ name, y }) => `${name} ${y}`), ['oak_planks 64', 'torch 64', 'white_bed 65', 'oak_planks 65', 'torch 65']);
