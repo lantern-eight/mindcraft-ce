@@ -10,6 +10,7 @@ import { setSettings } from '../../src/agent/settings.js';
 import { initBot } from '../../src/utils/mcdata.js';
 import { buildPlan, saveBuilding } from '../../src/agent/build_plans/commands.js';
 import { extentFrom, likely, partsWithin } from '../../src/agent/build_plans/extent.js';
+import { watchLooks } from '../../src/agent/perception/look_around.js';
 import { cellsOf, readParts } from '../../src/agent/build_plans/plan.js';
 import { createPlanBook } from '../../src/agent/build_plans/plan_book.js';
 import { openShelf } from '../../src/agent/build_plans/schematic_shelf.js';
@@ -168,6 +169,31 @@ test('a plan of the same name that was written before is kept', async () => {
     const { text } = await saveBuilding(bot, book, shelf, 'home', { x: 10, y: 65, z: 12 });
     assert.match(text, /!buildPlan\("home as it stood"\)/);
     assert.equal(book.find('home').parts, 'glass 0 0 0');
+});
+
+test('a bot that has not looked at its own feet yet looks there before it says that there is no way', async () => {
+    const hidden = new Set(['14,65,13']), { bot } = onlooker(STANDS, {}, hidden), { book, shelf } = placeOf(), looks = [], { goto } = bot.pathfinder;
+    watchLooks(bot, { getScreen: () => ({ widthDegrees: 90 }) });
+    bot.entity.yaw = 0;
+    bot.look = (yaw, pitch) => { bot.entity.yaw = yaw; looks.push(pitch); return Promise.resolve(); };
+    bot.pathfinder.movements = {};
+    bot.pathfinder.getPathFromTo = function* () { yield { result: { status: looks.length ? 'success' : 'noPath', path: [], cost: 1 } }; };
+    bot.pathfinder.goto = goal => { hidden.clear(); return goto(goal); };
+    const { status, text } = await saveBuilding(bot, book, shelf, 'home', { x: 10, y: 65, z: 12 });
+    assert.equal(status, 'ok', text);
+    assert.match(text, /57 blocks/);
+    assert.ok(looks.length && looks.every(pitch => pitch < -0.5), 'down at the ground');
+});
+
+test('a building it finds no way round is not saved from one side, unless somebody says where it ends', async () => {
+    const { bot } = onlooker(STANDS, {}, new Set(['14,65,13'])), { book, shelf } = placeOf();
+    bot.pathfinder.movements = {};
+    bot.pathfinder.getPathFromTo = function* () { yield { result: { status: 'noPath', path: [], cost: 0 } }; };
+    const { status, code, text } = await saveBuilding(bot, book, shelf, 'home', { x: 10, y: 65, z: 12 });
+    assert.equal(status, 'failed', text);
+    assert.equal(code, 'no_path');
+    assert.deepEqual(await shelf.names(), []);
+    assert.equal((await saveBuilding(bot, book, shelf, 'home', { x: 10, y: 64, z: 10 }, { to: { x: 14, y: 66, z: 14 } })).status, 'ok');
 });
 
 test('nothing there, or too much, is said, and nothing is saved', async () => {

@@ -178,6 +178,7 @@ export async function saveBuilding(bot, book, shelf, name, from, { to = null, re
     const found = await survey(bot, { from, box, most: MAX_SIDE });
     assertActionOwner(bot);
     if (found.stopped) return toolResult('cancelled', 'Nothing saved: stopped on the way.', 'interrupted');
+    if (found.noWay) return toolResult('failed', 'Nothing saved. You found no way round the building from where you stand, so you saw only one side of it. Walk up to it from another side, then save it again. Or give two opposite corners of it, to save what you can see from here.', 'no_path');
     if (found.none) return toolResult('failed', `Nothing saved. There is nothing that somebody built at ${spot(from)}, as far as you see. Give a block of its wall, or two corners.`, 'no_building');
     if (found.tooLarge) return tooLarge(`more than ${MAX_SIDE} blocks long, or goes on into something else that touches it`);
     if (found.blocks.length > MAX_CELLS) return tooLarge(`${found.blocks.length} blocks`);
