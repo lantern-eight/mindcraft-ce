@@ -103,7 +103,7 @@ try {
     /** What of a plan isn't there, by the server's blocks. */
     const wrong = (parts, corner) => cellsOf(readParts(parts).parts, corner).cells.filter(cell => {
         const block = raw(cell), states = editionOf(bot.registry).builderProps(block);
-        if (cell.name === 'air') return !mc.isAir(block.name);
+        if (cell.name === 'air') return !mc.isAir(block.name) && !(cell.half && skills.placementMatches(block.name, mc.blockToPlace(bot.registry, cell.half).block));
         return !skills.placementMatches(block.name, mc.blockToPlace(bot.registry, cell.name).block)
             || Object.entries(cell.states).some(([key, value]) => String(states[key]) !== value);
     }).map(cell => `${cell.name} at ${cell.x},${cell.y},${cell.z} is ${raw(cell).name}`);
