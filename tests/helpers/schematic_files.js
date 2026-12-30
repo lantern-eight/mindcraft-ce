@@ -3,6 +3,7 @@
 // `{ x, y, z, name, states }`, counted from 0, and gives the file's bytes.
 import { gzipSync } from 'node:zlib';
 import nbt from 'prismarine-nbt';
+import { asSchem as write } from '../../src/agent/build_plans/schematic_writer.js';
 
 const list = (type, value) => ({ type: 'list', value: { type, value } });
 const compound = value => ({ type: 'compound', value });
@@ -25,14 +26,7 @@ function numbered(blocks) {
 }
 
 /** WorldEdit's .schem. `version`: 2, or 3 with everything a level further in. */
-export function asSchem(blocks, version = 3) {
-    const { width, height, length, palette, numbers } = numbered(blocks);
-    const data = nbt.byteArray(numbers.flatMap(number => { const bytes = []; do { bytes.push((number & 0x7f) | (number > 0x7f ? 0x80 : 0)); number >>= 7; } while (number); return bytes; }).map(byte => (byte << 24) >> 24));
-    const names = compound(Object.fromEntries(palette.map((block, number) => [spelled(block), nbt.int(number)])));
-    const sides = { Version: nbt.int(version), DataVersion: nbt.int(4000), Width: nbt.short(width), Height: nbt.short(height), Length: nbt.short(length) };
-    return version === 3 ? packed({ Schematic: compound({ ...sides, Blocks: compound({ Palette: names, Data: data }) }) })
-        : packed({ ...sides, PaletteMax: nbt.int(palette.length), Palette: names, BlockData: data }, 'Schematic');
-}
+export const asSchem = (blocks, version = 3) => write(blocks, { version });
 
 /** The structure block's .nbt, air and all. `keys`: what a palette's entry calls the block and its states, which 26.4 changed. */
 export function asStructure(blocks, keys) {

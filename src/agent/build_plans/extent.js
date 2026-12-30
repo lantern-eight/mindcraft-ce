@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: CC0-1.0
+// Where a building ends, and what in it is the building's own.
+//
+//   extentFrom(start, kindAt, most)   the box round the building one of whose blocks is `start`
+//   partsWithin(box, kindAt)          the spots in a box that belong to a building, and those nothing is known of
+//
+// A person sees at once what is house and what is hill. Here it goes by what each block is (`kindAt`):
+//
+//   made   what no world makes by itself: planks, glass, bricks. The building is these, as far as they touch, corners too
+//   hung   a torch, a sign, a ladder: it belongs to the wall it is on, and leads nowhere
+//   way    a fence, a path, a field: it leads off to the next house, so it counts only inside the box of the rest
+//   land   ground, stone, sand. Also what many a wall is built of, so inside the box the lie of it decides (partsWithin)
+//   tree   a tree's trunk and leaves
+//   open   air, water, grass
+//   null   not known
+//
+// Paving, a flat layer on the ground with nothing over it, is a way too: a road of cobblestone would else join a village.
+// Pure.
+const AXES = ['x', 'y', 'z'];
+const ROUND = [-1, 0, 1].flatMap(x => [-1, 0, 1].flatMap(y => [-1, 0, 1].map(z => ({ x, y, z })))).filter(({ x, y, z }) => x || y || z);
+const FACES = ROUND.filter(({ x, y, z }) => Math.abs(x) + Math.abs(y) + Math.abs(z) === 1);
+const ASIDE = FACES.filter(({ y }) => !y);
+const NEAR = 2;     // blocks round the spot that was named, to find the building at
+
+const keyOf = ({ x, y, z }) => `${x},${y},${z}`;
+const plus = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
+/** How long each side of a box is. */
+export const sidesOf = ({ min, max }) => ({ x: max.x - min.x + 1, y: max.y - min.y + 1, z: max.z - min.z + 1 });
+export const isIn = ({ min, max }, spot, by = 0) => AXES.every(axis => spot[axis] >= min[axis] - by && spot[axis] <= max[axis] + by);
+/** Every spot of a box, from its lowest layer up. */
+export function* spotsIn({ min, max }) {
+    for (let y = min.y; y <= max.y; y++) for (let z = min.z; z <= max.z; z++) for (let x = min.x; x <= max.x; x++) yield { x, y, z };
+}
+const grow = (box, spot) => { for (const axis of AXES) { box.min[axis] = Math.min(box.min[axis], spot[axis]); box.max[axis] = Math.max(box.max[axis], spot[axis]); } };
+
+/**
+ * The box round a building.
+ * @param {{x: number, y: number, z: number}} start - one of its blocks, or a spot right beside it
+ * @param {(x: number, y: number, z: number) => string|null} kindAt - as above
+ * @param {number} most - blocks: a side longer than this ends the search
+ * @returns {{box?: {min: object, max: object}, tooLarge?: boolean, none?: boolean}} none: nothing made is there
+ */
+export function extentFrom(start, kindAt, most) {
+    const kind = spot => kindAt(spot.x, spot.y, spot.z);
+    const paved = new Map();
+    const isPaving = spot => {
+        const key = keyOf(spot);
+        if (!paved.has(key)) {
+            let over = 1;
+            while (over <= most && !['made', 'hung'].includes(kindAt(spot.x, spot.y + over, spot.z))) over++;
+            paved.set(key, over > most && kindAt(spot.x, spot.y - 1, spot.z) === 'land');
+        }
+        return paved.get(key);
+    };
+    // Whoever names a building may name the torch on it, or the grass at its foot.
+    const near = [start, ...[...spotsIn({ min: plus(start, { x: -NEAR, y: -NEAR, z: -NEAR }), max: plus(start, { x: NEAR, y: NEAR, z: NEAR }) })]
+        .sort((a, b) => far(a, start) - far(b, start))].filter(spot => kind(spot) === 'made');
+    const first = near.find(spot => !isPaving(spot)) ?? near[0];
+    if (!first) return { none: true };
+    const isFlat = isPaving(first); // a floor or a square is what was meant, then
+    const box = { min: { ...first }, max: { ...first } }, seen = new Set([keyOf(first)]), next = [first], hung = [];
+    while (next.length) {
+        const spot = next.pop();
+        for (const step of ROUND) {
+            const other = plus(spot, step), key = keyOf(other);
+            if (seen.has(key)) continue;
+            const is = kind(other);
+            if (is === 'hung' && FACES.includes(step)) { seen.add(key); hung.push(other); }
+            if (is !== 'made' || (!isFlat && isPaving(other))) continue;
+            seen.add(key);
+            next.push(other);
+            grow(box, other);
+            if (Object.values(sidesOf(box)).some(side => side > most)) return { box, tooLarge: true };
+        }
+    }
+    for (const spot of hung) if (isIn(box, spot, 1)) grow(box, spot);
+    return Object.values(sidesOf(box)).some(side => side > most) ? { box, tooLarge: true } : { box };
+}
+const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+/**
+ * What in a box is the building. All that somebody made is. Land is where it doesn't lead out of the box on its own level: a
+ * wall of sandstone ends at the corner, and a hillside goes on.
+ * @returns {{own: {x: number, y: number, z: number}[], unknown: {x: number, y: number, z: number}[]}} unknown: spots nothing is
+ *   known of
+ */
+export function partsWithin(box, kindAt) {
+    const own = [], unknown = [], land = [];
+    for (const spot of spotsIn(box)) {
+        const is = kindAt(spot.x, spot.y, spot.z);
+        if (is === null) unknown.push(spot);
+        else if (is === 'land') land.push(spot);
+        else if (is !== 'open' && is !== 'tree') own.push(spot);
+    }
+    const floor = own.reduce((low, { y }) => Math.min(low, y), Infinity), left = new Map(land.filter(({ y }) => y >= floor).map(spot => [keyOf(spot), spot]));
+    const leadsOut = spot => ASIDE.map(step => plus(spot, step)).some(other => !isIn(box, other) && ['land', null].includes(kindAt(other.x, other.y, other.z)));
+    const next = [...left.values()].filter(leadsOut);
+    while (next.length) {
+        const spot = next.pop();
+        if (!left.delete(keyOf(spot))) continue;
+        next.push(...ASIDE.map(step => left.get(keyOf(plus(spot, step)))).filter(Boolean));
+    }
+    return { own: [...own, ...left.values()], unknown };
+}
