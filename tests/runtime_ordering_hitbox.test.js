@@ -70,9 +70,7 @@ test('initBot applies the server hitbox on login once physics is injected', asyn
     assert.equal(bot.physics.playerHeight, Math.fround(1.8));
 });
 
-// The hand's bands stand in the body's pipelines (body/points.js), which are put on the bot's item methods at its
-// first spawn: the methods mineflayer's plugins add at inject_allowed are there by then.
-test('the projectile reflex\'s hand bands are on the item methods from the first spawn, added after the set-up', () => {
+test('the hand\'s pipelines wait for inject_allowed when item methods are not present yet', () => {
     const bot = new EventEmitter();
     startTickPhase(bot, 'early');
     startTickPhase(bot, 'late');
@@ -84,7 +82,6 @@ test('the projectile reflex\'s hand bands are on the item methods from the first
     bot.deactivateItem = () => calls.push(['deactivate']);
     bot.consume = async () => { calls.push(['consume']); return true; };
     bot.emit('inject_allowed');
-    bot.emit('spawn');
 
     assert.equal(typeof bot.activateItem, 'function');
     bot.activateItem(true);
@@ -92,7 +89,7 @@ test('the projectile reflex\'s hand bands are on the item methods from the first
     assert.deepEqual(calls.slice(0, 3), [['activate', true], ['deactivate'], ['activate', false]]);
 });
 
-test('consume, its band put on at the first spawn, still runs the meal', async () => {
+test('the pipeline put on consume at inject_allowed still runs the meal', async () => {
     const bot = new EventEmitter();
     startTickPhase(bot, 'early');
     startTickPhase(bot, 'late');
@@ -102,7 +99,22 @@ test('consume, its band put on at the first spawn, still runs the meal', async (
     bot.deactivateItem = () => {};
     bot.consume = async () => { consumed++; return true; };
     bot.emit('inject_allowed');
-    bot.emit('spawn');
     assert.equal(await bot.consume(), true);
     assert.equal(consumed, 1);
+});
+
+test('the auto-eat plugin\'s meals go through their pipeline from inject_allowed on', async () => {
+    const bot = new EventEmitter();
+    startTickPhase(bot, 'early');
+    startTickPhase(bot, 'late');
+    installReflexes(bot);
+    let meals = 0;
+    bot.autoEat = { eat: () => { meals++; return Promise.resolve(true); } };
+    bot.emit('inject_allowed');
+    Object.assign(bot, { food: 14, in_combat: true, entity: { position: { x: 0, y: 64, z: 0 } }, entities: {} });
+    assert.equal(await bot.autoEat.eat(), false, 'no meal in a fight');
+    assert.equal(meals, 0);
+    bot.food = 5;
+    assert.equal(await bot.autoEat.eat(), true, 'but for a starving bot');
+    assert.equal(meals, 1);
 });

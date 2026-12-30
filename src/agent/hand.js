@@ -52,14 +52,14 @@ export function takeHand(bot, what) {
     return holdHand(bot, what);
 }
 
-/** For the hand band of activateItem: an item was put to use, in the off hand (a shield) or the main hand. */
+/** For the `hand` band of activateItem: an item was put to use, in the off hand (a shield) or the main hand. */
 export function noteItemUse(bot, offHand = false) {
     const hand = handOf(bot);
     hand.using = offHand ? 'off' : 'main';
     hand.since = Date.now();
 }
 
-/** For the watch on deactivateItem: whatever was in use was let go. */
+/** For the `hand` band of deactivateItem, and whoever ends a use some other way: whatever was in use was let go. */
 export function noteItemRelease(bot) {
     const hand = handOf(bot);
     hand.using = null;
