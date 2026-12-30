@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.16.0] - 2026-12-30
+
+Bots that build. Give one a house in a few lines or a file you saved, and it builds it block by block, on a slope too. It also
+knows where you look when you talk to it, and can look up what was said before. Built on Mindcraft-CE's commit `3870f98f`, as
+3.15.1 is.
+
 ### Added
 
 - **The bot knows where you look when you speak to it.** "Dig here" and "it's over there" meant nothing to it: all it knew of a
@@ -5232,6 +5238,7 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
 [Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.1...HEAD
+[3.16.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.1...v3.16.0
 [3.15.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.0...v3.15.1
 [3.15.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.1...v3.15.0
 [3.14.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.0...v3.14.1
