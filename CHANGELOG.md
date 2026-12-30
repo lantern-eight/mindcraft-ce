@@ -9,6 +9,32 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+Mindcraft-CE's changes through its commit `7b436da9`. Nearly all of them were this fork's own fixes, taken there since 3.4.0,
+with two of its modules: smelting and the reflexes on the physics tick. Both projects use the one version of each now.
+
+### Changed
+
+- **On text commands, a model is warned before its answer is ended.** After two commands in a row that can't be read it is told
+  how to write one, and the third ends the answer. Before, the answer ended with no warning
+  ([docs/commands.md](docs/commands.md)).
+- **When an answer to another bot gets nowhere, the bot says so in open chat,** where people see it. It said nothing before,
+  since another bot would have answered.
+- **After a walk that failed, the bot still does what is the same anywhere.** Told to go to a chest, put on armor and fetch
+  bread, it left out all of it when it couldn't get there. Now it puts the armor on and fetches the bread, and leaves out only
+  what was to be done at the chest ([docs/agent-system.md](docs/agent-system.md)).
+- **Code that names a furnace gets that furnace.** `skills.smeltItem` and `skills.clearNearestFurnace` in model-written code
+  went to a furnace of the smelting module's choice, whichever one they were given ([docs/smelting.md](docs/smelting.md)).
+- **The MindServer pages carry Mindcraft CE's name and logo.**
+
+### Fixed
+
+- **What the Brain told a job is not lost when the job fails.** A note the job hadn't read came back to the Brain when the job
+  ended, but not when it broke off with an error or at a usage limit.
+- **A bot stopped as it was about to use an item doesn't take its hand for busy.** The use never went out, but the bot had noted
+  it, and could wait for it to end before it raised its shield or ate.
+- **OpenAI models that don't reason answer requests that offer no tools.** With native tools on, `gpt-4o-mini` and others like it
+  refused them.
+
 ## [3.16.0] - 2026-12-30
 
 Bots that build. Give one a house in a few lines or a file you saved, and it builds it block by block, on a slope too. It also
