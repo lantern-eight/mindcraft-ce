@@ -22,6 +22,7 @@ import { modeSayingsOf } from '../modes.js';
 import { asToolResult } from '../tool_result.js';
 import { originOf } from '../turn/origin.js';
 import { MESSAGE, REPLY, TURN } from '../turn/points.js';
+import { reasonOf } from '../user_messages.js';
 import { LOG_LINE } from './points.js';
 
 // The most of any one text that a line holds. The whole of it is in the history and the bot's output.
@@ -214,7 +215,7 @@ function watchWork(ctx, lines) {
         if (!previous) return;
         const known = last?.id === previous.id ? last : null;
         const outcome = known?.outcome ?? 'stopped';
-        const why = known?.error ?? known?.result?.chat_response ?? '';
+        const why = reasonOf(known);
         lines.add('job', { status: outcome, text: lines.text(`${previous.objective}${why ? `\n${why}` : ''}`) });
     });
     ctx.listen(events, 'interrupt', ({ what }) => lines.add('stop', { text: lines.text(what) }));

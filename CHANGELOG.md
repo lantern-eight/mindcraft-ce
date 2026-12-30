@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- **The bot remembers why a job failed.** When what stopped a job was too technical to say in the chat, its diary kept only
+  "I'm having trouble finishing this", so later in the day it no longer knew that there was no iron within 60 blocks, or which
+  way it had already looked. The diary, the live log and the recorded traces now keep the reason itself.
+
 ## [3.16.0] - 2026-12-30
 
 Bots that build. Give one a house in a few lines or a file you saved, and it builds it block by block, on a slope too. It also

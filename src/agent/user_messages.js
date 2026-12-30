@@ -78,6 +78,16 @@ export const OUT_OF_IDEAS = {
 /** Whether words are one of those lines and nothing a model wrote. */
 export const isOutOfIdeas = words => Object.values(OUT_OF_IDEAS).includes(words);
 
+/**
+ * Why a job ended as it did, for whoever keeps a record of it: what it said, or what stopped it where all it said was
+ * one of those lines, which tell a reader nothing.
+ * @param {{result?: {chat_response?: string, blocker?: string, reason?: string}, error?: string} | null} [job] - the last directive
+ */
+export function reasonOf(job) {
+    const { chat_response: words, blocker, reason } = job?.result ?? {};
+    return (isOutOfIdeas(words) && blocker) || (words ?? reason ?? job?.error ?? '');
+}
+
 export function responseProblem(error) {
     return String(error?.code || '').startsWith('budget_') ? problemMessage(error)
         : "I'm having trouble working out the next step. Please try again shortly.";

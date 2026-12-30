@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {ToolNarrator,narrationConfig} from '../src/agent/narration.js';
-import {actionMessage} from '../src/agent/user_messages.js';
+import {actionMessage, OUT_OF_IDEAS, reasonOf} from '../src/agent/user_messages.js';
 import {setSettings} from '../src/agent/settings.js';
 
 function setup(mode,extra={}) {
@@ -98,4 +98,13 @@ test('why a tool failed is said to a person who asked a bot without a Brain, and
     assert.deepEqual(await told({brain:true}),[],'the Brain reads it and answers in its own words');
     assert.deepEqual(await told({brain:false,source:'system'}),[],'nobody asked');
     assert.deepEqual(await told({brain:true,result:{...blocked,user_message:'That chest is locked.'}}),['That chest is locked.'],'words a tool has for the player');
+});
+
+test('why a job ended is what it said, or what stopped it where its words say nothing', () => {
+    assert.equal(reasonOf({result:{chat_response:'Done, 10 logs.',blocker:'none'}}),'Done, 10 logs.');
+    assert.equal(reasonOf({result:{chat_response:OUT_OF_IDEAS.unfinished,blocker:'No sheep in view.'}}),'No sheep in view.');
+    assert.equal(reasonOf({result:{chat_response:OUT_OF_IDEAS.unfinished}}),OUT_OF_IDEAS.unfinished);
+    assert.equal(reasonOf({result:{reason:'Sam is gone.'}}),'Sam is gone.');
+    assert.equal(reasonOf({error:'Out of money'}),'Out of money');
+    assert.equal(reasonOf(null),'');
 });

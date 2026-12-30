@@ -5,9 +5,12 @@ import { ownDeath } from '../agents/deaths.js';
 import { MESSAGE, REPLY } from '../turn/points.js';
 import { ME } from './book.js';
 import { originOf } from '../turn/origin.js';
+import { reasonOf } from '../user_messages.js';
 
 const TRIFLE = 0.2, SMALL = 1, BIG = 3;
 const TOLD_WITHIN_MS = 3000;
+// What stopped a job can be a whole report: its first lines say enough.
+const REASON_LENGTH = 300;
 const SPEAKERS = ['player', 'bot'];
 
 /**
@@ -29,7 +32,7 @@ export function watchDay(ctx, { add, hear }) {
             const forWhom = asker ? ` for ${asker}` : '';
             if (last.outcome === 'done' && !isShort) add({ ...about, text: `You finished${forWhom}: ${last.objective}` });
             if (last.outcome === 'blocked') {
-                const why = last.result?.chat_response ?? last.result?.reason ?? last.error;
+                const why = reasonOf(last).replace(/\s+/g, ' ').trim().slice(0, REASON_LENGTH);
                 add({ ...about, text: `You could not finish${forWhom}: ${last.objective}${why ? ` (${why})` : ''}` });
             }
         });
