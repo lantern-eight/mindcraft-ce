@@ -24,7 +24,7 @@ import { otherHalf } from '../commands/tools/stateful_place_block.js';
 import { isNaturalTerrain, isTrunk } from '../library/natural_blocks.js';
 import { reportSkillProgress } from '../skill_progress.js';
 import { beside, keyOf, undersideOf } from './plan.js';
-import { attempt, buildingNothing, climbTo, climbedOn, digOut, holdInSight, placesToDig, walkAsBuilder } from './climb.js';
+import { attempt, buildingNothing, climbTo, climbedOn, digOut, holdInSight, placesToDig, toClimbOn, walkAsBuilder } from './climb.js';
 import { lookOver } from './look_over.js';
 import { alongFromFar, layers, topFirst } from './order.js';
 import { coveredBy, fits, GoalDown, GoalStand, standsFor, wayOut } from './stand.js';
@@ -440,6 +440,35 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         return left;
     };
 
+    /**
+     * Puts down a block for this one to be built off, where none stands on a side it can go against: a stair that faces its
+     * wall can't be put to it, and in a row of eaves the first has no other beside it. It counts as one the bot climbed on, and
+     * is taken down with those. Returns whether it stands.
+     */
+    const propUp = async cell => {
+        const name = toClimbOn(bot)?.name;
+        if (!name) return false;
+        const isFree = spot => { const block = seenAt(bot, spot), other = planned.get(keyOf(spot)); return Boolean(block) && !isBody(block) && (!other || isAirCell(other)); };
+        for (const { x, y, z } of sidesOf(bot, cell).map(({ d }) => at(cell).plus(d)).filter(isFree).sort((a, b) => a.y - b.y)) {
+            const prop = { x, y, z, name, states: {} };
+            if (stopped || !holdOf(bot, prop)) continue;
+            const stands = await doOne(prop, 'placed');
+            failed.delete(prop);
+            if (stands) { count.placed--; return true; }
+        }
+        return false;
+    };
+
+    /** Places what is left with nothing to build off, once no layer is to come that could bring it. */
+    const placeBare = async some => {
+        const seen = new Set(), isBare = cell => !seen.has(cell) && !isDone(bot, cell) && carried(cell.name) && !isOverGap(cell) && holdOf(bot, cell) === false;
+        for (let left = some, cell; !stopped && (cell = left.find(isBare));) {
+            seen.add(cell);
+            if (await propUp(cell)) left = await place(left);
+            else if (!stopped && !failed.has(cell)) failed.set(cell, { cell, why: `${cell.name} at ${cell.x}, ${cell.y}, ${cell.z} has nothing to build off on the sides it can go against.` });
+        }
+    };
+
     const build = async () => {
         await clear();
         // A block whose hold comes with a layer above it waits for that one.
@@ -450,6 +479,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
             if (next.length) await takeDown(next);
             waiting = await place([...waiting, ...layer]);
         }
+        if (!cheats(bot)) await placeBare(waiting);
         outOfReach.clear();
         await takeDown();
         // With all of it standing, what failed on the way may be in sight now.

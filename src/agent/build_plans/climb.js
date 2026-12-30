@@ -9,6 +9,7 @@
 //   noteStep(bot, block)       tells of a block the bot put down (the module listens for them)
 //   walkAsBuilder(bot, prices) how the bot walks while it builds: what it climbs on and digs, how long it looks for a way
 //   buildingNothing(bot, act)  does something with walks that put no blocks down
+//   toClimbOn(bot)             the item it would climb on
 //   climbedOn(bot, cells)      the blocks the bot's walks put down round a plan, until they are gone
 //
 // From the ground a player sees the top of a wall one block high, and no more. For the third layer they stand on
@@ -48,12 +49,20 @@ async function land(bot) {
     assertActionOwner(bot);
 }
 
+/** A copy of how the bot walks, with what this trip may dig and put down; null without a pathfinder. */
+function movementsForTrip(bot) {
+    const now = bot.pathfinder?.movements, movements = now && Object.assign(Object.create(Object.getPrototypeOf(now)), now);
+    if (movements) shapeForTrip(bot, movements);
+    return movements ?? null;
+}
+/** The item in the bag that the bot would climb on, or null. */
+export const toClimbOn = bot => movementsForTrip(bot)?.getScaffoldingItem?.() ?? null;
+
 /** Goes to a place to stand, climbing where it has to. Returns whether it got there; a stop still stops the skill. */
 export async function climbTo(bot, goal) {
     await land(bot);
     // A walk that finds no way goes on trying for half a minute, and there are other places to stand.
-    const { pathfinder } = bot, now = pathfinder?.movements, movements = now && Object.assign(Object.create(Object.getPrototypeOf(now)), now), far = pathfinder?.searchRadius;
-    if (movements) shapeForTrip(bot, movements);
+    const { pathfinder } = bot, movements = movementsForTrip(bot), far = pathfinder?.searchRadius;
     const said = bot.output ?? '';
     if (pathfinder) pathfinder.searchRadius = far >= 0 ? Math.min(far, FAR_ABOUT) : FAR_ABOUT;
     try {

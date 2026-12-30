@@ -500,6 +500,28 @@ test('steps the bot has to climb for are taken down for as long as it gets some 
     assert.doesNotMatch(text, /climbed on/);
 });
 
+test('a row of eaves that can\'t be put to its wall starts from a block that is taken away after', async () => {
+    const { bot, order, world, bag } = builder({ cobblestone: 64, oak_stairs: 8, dirt: 8 }), book = bookIn();
+    bot.pathfinder.movements = { scafoldingBlocks: [registry.itemsByName.dirt.id], getScaffoldingItem() { return this.scafoldingBlocks.length && bag.dirt ? { name: 'dirt' } : null; } };
+    const put = bot.placeBlock;
+    bot.placeBlock = async (against, face) => { await put(against, face); const [name, spot] = order.at(-1), [x, y, z] = spot.split(',').map(Number); noteStep(bot, { position: new Vec3(x, y, z), name }); };
+    bot._placeBlockWithOptions = bot.placeBlock; // a turned block goes in with where on the side it is clicked
+    const read = bot.blockAt, { goto } = bot.pathfinder;
+    bot.blockAt = pos => { const block = read(pos); return block.name === 'oak_stairs' ? { ...block, getProperties: () => ({ facing: 'north', half: 'bottom' }) } : block; };
+    bot.pathfinder.goto = goal => {
+        if (!goal.stands) return goto(goal);
+        const [x, y, z] = [...goal.stands][0].split(',').map(Number);
+        bot.entity.position = new Vec3(x + 0.5, y, z + 0.5);
+        return Promise.resolve();
+    };
+    planBuilding(bot, book, 'eaves', 0, 64, 0, 'cobblestone 0 0 0 to 2 2 0; oak_stairs[facing=north] 0 2 -1 to 2 2 -1');
+    const { status, text } = await buildPlan(bot, book, 'eaves');
+    assert.equal(status, 'ok', text);
+    assert.deepEqual(order.slice(9).map(([what]) => what), ['dirt', 'oak_stairs', 'oak_stairs', 'oak_stairs', 'dug']);
+    assert.deepEqual([...world].filter(([, name]) => name === 'dirt'), []);
+    assert.match(text, /Placed 12 just now/);
+});
+
 test('a step the bot can\'t get at is not gone for again before every layer', async () => {
     const { bot, world } = builder({ cobblestone: 64 }), book = bookIn(), put = bot.placeBlock, { dig } = bot;
     planBuilding(bot, book, 'wall', 0, 64, 0, 'cobblestone 0 0 0 to 0 5 0; cobblestone 0 1 1 to 0 5 1');

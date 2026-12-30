@@ -93,7 +93,8 @@ The file's name is the schematic's name. One comes with the bot to try it with: 
    knows it can build off goes first, so a floor grows out from the side that rests on the ground.
    Doors, torches and the like come after the rest of their layer, before the roof hides them. A bed comes before it:
    it is placed from its foot's end, where a wall may go.
-3. A block with nothing to build off yet waits for the layer that holds it.
+3. A block with nothing to build off yet waits for the layer that holds it. Where no layer does, as with eaves that face away
+   from their wall, the bot puts a block of dirt or cobblestone under the row to start from, and takes it away after.
 4. For each block it works out first where a player could stand to place it: in reach, out of the way, and with a clear view of a
    side to build against. It goes to the nearest such place. When that is over its head it climbs on dirt or cobblestone from its
    bag, and a tower it builds from the inside. Where a tree stands against the building and its leaves hide the spot, it cuts
