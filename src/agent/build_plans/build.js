@@ -92,6 +92,7 @@ export function isDone(bot, cell) {
     // Inside a building only the land has to go. What someone put there stays, and a spot in a wall's hollow may never be seen.
     if (cell.inside && (!block || (!isLand(block) && !LIQUIDS.has(mc.javaNameOf(block.name))))) return true;
     if (!block) return null;
+    if (cell.half && (LIQUIDS.has(mc.javaNameOf(block.name)) || skills.placementMatches(block.name, blockOf(bot, cell.half)))) return true;
     if (isAirCell(cell)) return mc.isAir(block.name) || (LIQUIDS.has(mc.javaNameOf(block.name)) && WET);
     if (!skills.placementMatches(block.name, blockOf(bot, cell.name))) return false;
     const wanted = Object.entries(statesOf(bot, cell));

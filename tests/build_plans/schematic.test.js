@@ -95,7 +95,7 @@ test('written as a plan it makes the same blocks, in few parts, with the way to 
     assert.ok(parts.length <= 14, text);
     const { cells } = cellsOf(parts, { x: 0, y: 0, z: 0 });
     assert.deepEqual(sorted(cells.filter(({ name }) => name !== 'air')), sorted(blocks));
-    assert.deepEqual(cells.filter(({ name }) => name === 'air').map(({ x, y, z }) => [x, y, z]), [[1, 1, 3], [1, 2, 3]]);
+    assert.deepEqual(cells.filter(({ name, half }) => name === 'air' && !half).map(({ x, y, z }) => [x, y, z]), [[1, 1, 3], [1, 2, 3]]);
 });
 
 test('the shelf finds a file by its name however it is written, and says what is wrong with one', async () => {

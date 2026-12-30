@@ -75,10 +75,10 @@ const inShape = ({ from, to, shape }, x, y, z) => shape === 'solid'
 
 /**
  * The block every spot of a plan gets. A door and a bed are one block to place and take two spots, so the spot the
- * other half goes in is left out.
+ * other half goes in is one that is to be open for it: air, with `half` the name of what comes there.
  * @param {object[]} parts - from readParts
  * @param {{x: number, y: number, z: number}} corner - where 0 0 0 is in the world
- * @returns {{cells?: {x: number, y: number, z: number, name: string, states: object}[], error?: string}}
+ * @returns {{cells?: {x: number, y: number, z: number, name: string, states: object, half?: string}[], error?: string}}
  */
 export function cellsOf(parts, corner) {
     const cells = new Map();
@@ -91,10 +91,10 @@ export function cellsOf(parts, corner) {
         }
     }
     for (const cell of [...cells.values()].sort((a, b) => a.y - b.y)) {
-        if (!cells.has(keyOf(cell))) continue;
-        const [dx, dz] = WAYS[cell.states.facing] ?? [];
-        if (/_door$/.test(cell.name)) cells.delete(keyOf({ ...cell, y: cell.y + 1 }));
-        else if (/(^|_)bed$/.test(cell.name) && dx !== undefined) cells.delete(keyOf({ x: cell.x + dx, y: cell.y, z: cell.z + dz }));
+        if (cells.get(keyOf(cell)) !== cell) continue;
+        const [dx, dz] = WAYS[cell.states.facing] ?? [], { x, y, z } = cell;
+        const spot = /_door$/.test(cell.name) ? { x, y: y + 1, z } : /(^|_)bed$/.test(cell.name) && dx !== undefined ? { x: x + dx, y, z: z + dz } : null;
+        if (spot) cells.set(keyOf(spot), { ...spot, name: 'air', states: {}, half: cell.name });
     }
     return { cells: [...cells.values()] };
 }

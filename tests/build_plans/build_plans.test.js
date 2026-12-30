@@ -253,6 +253,14 @@ test('a torch on a wall takes a torch, and states a block has by itself are no t
     assert.match(text, /short of 1 oak_door\./);
 });
 
+test('what stands where the other half of a door or a bed goes is taken away first', async () => {
+    const { bot, order } = builder({ oak_door: 1 }, { '0,65,0': 'torch', '4,64,0': 'torch' }), book = bookIn();
+    assert.match(planBuilding(bot, book, 'nook', 0, 64, 0, 'oak_door 0 0 0; red_bed[facing=east] 3 0 0').text, /: 2 blocks, .*2 blocks stand in its way/);
+    const { text } = await buildPlan(bot, book, 'nook');
+    assert.deepEqual(order.slice(0, 2).map(([what]) => what), ['dug', 'dug'], text);
+    assert.deepEqual(order.slice(2), [['oak_door', '0,64,0']], text);
+});
+
 test('a job given a few actions by name can build the plan it writes down', async () => {
     const { bot } = builder({}), seen = [];
     Object.assign(bot, { on: () => {}, off: () => {}, removeListener: () => {} });

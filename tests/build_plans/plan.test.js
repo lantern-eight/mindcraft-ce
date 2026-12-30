@@ -37,9 +37,9 @@ test('a later part takes the place of an earlier one, and a door and a bed take 
     const cells = cellsIn('oak_planks 0 0 0 to 4 2 4 walls; oak_door[facing=north] 2 0 4; red_bed[facing=east] 1 0 1; stone 2 0 1');
     assert.equal(named(cells, 'oak_door'), 1);
     assert.equal(at(cells, 2, 0, 4).name, 'oak_door');
-    assert.equal(at(cells, 2, 1, 4), undefined, 'the door\'s upper half');
+    assert.deepEqual([at(cells, 2, 1, 4).name, at(cells, 2, 1, 4).half], ['air', 'oak_door'], 'the door\'s upper half');
     assert.equal(at(cells, 2, 2, 4).name, 'oak_planks');
-    assert.equal(at(cells, 2, 0, 1), undefined, 'the bed\'s head');
+    assert.deepEqual([at(cells, 2, 0, 1).name, at(cells, 2, 0, 1).half], ['air', 'red_bed'], 'the bed\'s head');
     // A door written as its two halves is one door.
     assert.equal(named(cellsIn('oak_door 0 0 0 to 0 1 0'), 'oak_door'), 1);
 });
@@ -56,7 +56,7 @@ test('blocks that nothing holds up are found, in any order they could go in', ()
 });
 
 test('walls go up a layer at a time, and what hangs on them comes after the rest of its layer', () => {
-    const cells = cellsIn('oak_door 0 0 0; torch 1 1 0; stone 2 0 0 to 2 1 0; short_grass 3 0 0');
+    const cells = cellsIn('oak_door 0 0 0; torch 1 1 0; stone 2 0 0 to 2 1 0; short_grass 3 0 0').filter(({ name }) => name !== 'air');
     const flimsy = name => name === 'short_grass';
     assert.deepEqual(layers(cells, flimsy).map(layer => layer.map(cell => cell.name).sort()), [['stone'], ['oak_door', 'short_grass'], ['stone'], ['torch']]);
 });
