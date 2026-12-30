@@ -234,6 +234,20 @@ test('work a usage limit cut short is not taken up over what a player has the bo
     assert.match(asked[0], /Mine three diamonds/);
 });
 
+test('a note that a job a usage limit cut short had not read is given back with the job, once the limit lifts', async t => {
+    let fail;
+    const { system, asked, pass, settle } = setup(t);
+    t.mock.method(console, 'warn', () => {});
+    system.task.performTask = () => new Promise((_resolve, reject) => { fail = reject; });
+    await system.startDirective({ objective: 'Mine three diamonds' }, 'Player');
+    system.queue.enqueue({ source: 'Player', message: 'Leave the gold', type: 'context' });
+    fail(Object.assign(new Error('Model usage budget reached'), { code: 'budget_exhausted' }));
+    await settle();
+    await pass(3);
+    assert.equal(asked.length, 1);
+    assert.match(asked[0], /usage limit.*Mine three diamonds.*before it read this from you: Leave the gold/s);
+});
+
 test('a restart or a cleared chat ends the work in hand and leaves the goals to be taken up; a stop holds them, over a restart too', async t => {
     for (const command of ['!restart', '!clearChat']) {
         let answer;

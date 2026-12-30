@@ -125,8 +125,8 @@ test('after the Brain stops a task, a note does not bring back an older one, and
     assert.deepEqual(started,['Gather wood','Mine iron']);
 });
 test('a note a job ends without reading goes back to the Brain, and never to the next job',async t=>{
-    const {system}=setup(t,[turn(call('wait'))]);const read=[];let finish;
-    system.task.performTask=()=>{read.push(...system.queue.drain());return new Promise(resolve=>{finish=resolve;});};
+    const {system}=setup(t,[turn(call('wait'))]);const read=[];let finish,fail;
+    system.task.performTask=()=>{read.push(...system.queue.drain());return new Promise((resolve,reject)=>{finish=resolve;fail=reject;});};
     system.onSpawn();
     await system.startDirective({objective:'Gather wood'},'Player');
     await system.apply(call('injectNote',{note:'Birch will do too'}),'Player');
@@ -136,6 +136,13 @@ test('a note a job ends without reading goes back to the Brain, and never to the
     assert.deepEqual(read,[],'the next job starts with no note of the last one');
     finish({work_done:true});await system.activeTask;
     assert.doesNotMatch(system.pendingWake.message,/before it read/);
+    // One that ends in an error is no different.
+    t.mock.method(console,'warn',()=>{});
+    await system.startDirective({objective:'Build a hut'},'Player');
+    await system.apply(call('injectNote',{note:'Out of stone'}),'Player');
+    fail(new Error('No answer'));await system.activeTask;
+    assert.match(system.pendingWake.message,/Task error: No answer\n.*before it read this from you: Out of stone/);
+    assert.equal(system.queue.hasItems(),false);
 });
 test('a note that comes as a job is winding up is no longer for that job',async t=>{
     const {system,agent}=setup(t);const started=[];let finish;
