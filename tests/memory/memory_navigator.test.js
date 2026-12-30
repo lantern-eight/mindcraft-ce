@@ -412,6 +412,7 @@ test('targetOf reads a fixed spot out of a pathfinder goal, and nothing out of a
     assert.deepEqual(targetOf({ x: 5, y: 64, z: -3, rangeSq: 16 }), { x: 5, y: 64, z: -3, range: 4 });
     assert.deepEqual(targetOf({ x: 5, y: 64, z: -3 }), { x: 5, y: 64, z: -3, range: 0 });
     assert.equal(targetOf({ x: 5, y: 64, z: -3, climbsOut: true }), null, 'a climb out of a hollow may end somewhere else');
+    assert.equal(targetOf({ x: 5, y: 64, z: -3, rangeSq: 9, stands: new Set(['4,64,-3']) }), null, 'a place to stand is one of those cells, and not anywhere near the spot');
     assert.equal(targetOf({ x: 5, y: 64, z: -3, rangeSq: 4, entity: {} }), null, 'following something that moves');
     assert.equal(targetOf({ goal: { x: 5, y: 64, z: -3 } }), null, 'moving away from somewhere');
     assert.equal(targetOf({ x: 5, z: -3 }), null, 'no height given');
