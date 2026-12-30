@@ -225,15 +225,17 @@ function readForBuilding(bot, plan) {
     const knows = blocks.some(cell => seenAt(bot, cell)); // else it has yet to go there
     return { ...read, others: changed.size, cells: blocks.filter(cell => !changed.has(cell) && !(knows && isShutIn(bot, cell))) };
 }
-// A mend goes on in a call of its own for each stretch: what was looked at within this long isn't gone round again.
-const LOOKED_LATELY_MS = 5 * 60_000;
+// A mend takes a call for each stretch. One that goes on within this long of the last doesn't go round the building again.
+const GOES_ON_MS = 5 * 60_000;
+const mending = new WeakMap(); // bot -> { name, at }: the mend that isn't finished, and when its last stretch ended
 /**
  * Goes and looks at a building that was saved, before it is mended. The bot remembers it whole, and what is gone of it shows
  * what is gone from under that: a hole in the ground is filled before the wall over it is.
  */
-function lookAtDamage(bot, plan) {
-    const since = Date.now() - LOOKED_LATELY_MS;
-    return lookOver(bot, readForBuilding(bot, plan).cells, cell => (seenAt(bot, cell)?.rememberedAt ?? Infinity) < since);
+async function lookAtDamage(bot, plan) {
+    const last = mending.get(bot), began = Date.now();
+    if (last?.name === plan.name && began - last.at < GOES_ON_MS) return;
+    await lookOver(bot, readForBuilding(bot, plan).cells, cell => (seenAt(bot, cell)?.rememberedAt ?? Infinity) < began);
 }
 const othersNote = others => (others ? ` ${others} of its spots hold another block than when it was saved, and are left as they are.` : '');
 
@@ -252,6 +254,8 @@ export async function buildPlan(bot, book, name) {
     const { placed, dug, failed, climbed, stopped } = await buildStretch(bot, cells, { by: plan.by });
     assertActionOwner(bot);
     const { cells: all, others } = readForBuilding(bot, plan), now = standing(bot, all); // the ground under a foundation may be in sight only now
+    if (plan.saved && now.left.length) mending.set(bot, { name: plan.name, at: Date.now() });
+    else mending.delete(bot);
     const steps = climbed.length ? ` What you climbed on still stands: ${some(climbed, step => `${step.name} at ${spot(step)}`)}.` : '';
     if (!now.left.length) return toolResult('ok', `"${plan.name}" is finished: all ${now.blocks} blocks are in place.${placed || dug ? ` Placed ${placed} just now${dug ? ` and dug out ${dug}` : ''}.` : ''}${wetNote(now.wet)}${hiddenNote(now.hidden)}${othersNote(others)}${steps}`, null, { progressed: placed + dug > 0 });
     const did = [placed && `Placed ${placed}`, dug && `dug out ${dug}`].filter(Boolean).join(' and ') || 'Nothing placed';
