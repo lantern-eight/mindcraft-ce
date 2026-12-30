@@ -75,6 +75,10 @@ export const OUT_OF_IDEAS = {
     unplanned: "I couldn't work out how to do that. Is there a different way I should do it?",
 };
 
+/** The line for work the stall guard ended, by its `stallKind`. */
+export const stallMessage = stallKind => stallKind === 'no_progress' ? OUT_OF_IDEAS.no_progress
+    : stallKind === 'unreadable' ? OUT_OF_IDEAS.unfinished : OUT_OF_IDEAS.repeat;
+
 /** Whether words are one of those lines and nothing a model wrote. */
 export const isOutOfIdeas = words => Object.values(OUT_OF_IDEAS).includes(words);
 

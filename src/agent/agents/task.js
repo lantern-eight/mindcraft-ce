@@ -6,7 +6,7 @@ import { asToolResult, toolResult, toolResultText } from '../tool_result.js';
 import { readByModel } from '../turn/result.js';
 import { ToolNarrator } from '../narration.js';
 import { parseObject, chatText, functionTool, validateArguments } from './structured.js';
-import { OUT_OF_IDEAS, playerNarration } from '../user_messages.js';
+import { OUT_OF_IDEAS, playerNarration, stallMessage } from '../user_messages.js';
 
 import { readFile } from 'node:fs/promises';
 import { parseBuildingSnapshot, buildingSnapshotSummary } from '../building_inspections.js';
@@ -264,7 +264,7 @@ export class TaskAgent {
                 if(handoff) return {...handoff,steps:step,usedTool,progressed:attemptProgressed};
                 if(stalled) {
                     this.events?.tell('stalled',{kind:stallKind||'stalled',blocker:stallGuard.lastFailure});
-                    const message=stallKind==='no_progress'?OUT_OF_IDEAS.no_progress:OUT_OF_IDEAS.repeat;
+                    const message=stallMessage(stallKind);
                     return {chat_response:message,steps:step,work_done:false,blocked:true,stalled:true,stallKind:stallKind||'stalled',
                         ...lastFailure(),progressed:attemptProgressed,usedTool};
                 }
