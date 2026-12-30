@@ -226,12 +226,16 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
     /**
      * What blocks a link, in words for the model, and whether it is someone's. Only what the bot remembers
      * seeing is named: a blocker it never saw is "something I can't see from here".
-     * @returns {{text: string, someones: boolean}}
+     * `own` is the bot's own work, built for nobody.
+     * @returns {{text: string, someones: boolean, own?: boolean}}
      */
     function blockerOf(from, to) {
         // Something seen put up there first, then anything remembered in the way.
         const built = wallOnLine(from, to, { solid: builtAt });
-        if (built) return { text: `${built.name} ${whoBuilt(built)}`, someones: Boolean(ownerOf(built)) };
+        if (built) {
+            const { x, y, z } = built, own = memory.cells.tagOf(x, y, z) === 'kept' && !memory.cells.ownerOf?.(x, y, z);
+            return { text: `${built.name} ${whoBuilt(built)}`, someones: Boolean(ownerOf(built)), own };
+        }
         const wall = wallOnLine(from, to);
         if (wall) {
             const owner = ownerOf(wall);
@@ -412,7 +416,8 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
             const someones = what => {
                 if (!what.someones || noDigging) return;
                 noDigging = true;
-                say('It is someone\'s, so I won\'t dig past or round it. Ask whoever built it, or go another way.');
+                say(what.own ? 'It is my own work, so I won\'t dig past or round it. I go another way.'
+                    : 'It is someone\'s, so I won\'t dig past or round it. Ask whoever built it, or go another way.');
             };
             const blockedNear = (from, to, { forMs = null, what = blockerOf(from, to) } = {}) => {
                 trail.markBlocked(from.id, to.id, { forMs });
