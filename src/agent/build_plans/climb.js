@@ -38,7 +38,9 @@ export function holdInSight(bot, cell, sides, isBody) {
 }
 
 const LOOK_AHEAD_MS = 4000;
-const FAR_ABOUT = 80;      // how much longer than the straight way a walk to a place to stand may be, with what it puts down to climb on
+// How much longer than the straight way a walk to a place to stand may be, in what the search counts. Digging out a block of its own
+// building comes to some 50, and a bot that is shut in gets out through two of them; a walk round the whole wood stays out.
+const FAR_ABOUT = 160;
 /** Goes to a place to stand, climbing where it has to. Returns whether it got there; a stop still stops the skill. */
 export async function climbTo(bot, goal) {
     // A walk that finds no way goes on trying for half a minute, and there are other places to stand.
