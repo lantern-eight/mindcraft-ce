@@ -663,6 +663,34 @@ test('a block that appears beside ground first seen long before says nothing of 
     assert.equal(memory.cells.tagOf(6, 1, 0), null, 'the planks it stands against were there before');
 });
 
+test('a block that is back because the server took the dig back was built by nobody', () => {
+    const { world, bot, memory, lookAround, notes, now } = setup(w => w.fill('grass_block', [3, 0, -3], [6, 0, 3]));
+    lookAround();
+    const dig = (x, y, z) => { world.set('air', x, y, z); bot.emit('diggingCompleted', { position: new Vec3(x, y, z) }); };
+    dig(4, 0, 0);
+    world.set('grass_block', 4, 0, 0);
+    now.advance(500);
+    lookAround();
+    assert.equal(memory.cells.read(4, 0, 0), 'grass_block');
+    assert.deepEqual([memory.cells.tagOf(4, 0, 0), memory.cells.tagOf(5, 0, 0)], [null, null]);
+    assert.deepEqual(notes(), []);
+    // Another block there is someone's, and so is the same one long after.
+    dig(4, 0, 0);
+    world.set('oak_planks', 4, 0, 0);
+    lookAround();
+    assert.equal(memory.cells.tagOf(4, 0, 0), 'built');
+    dig(4, 0, 2);
+    now.advance(60_000);
+    world.set('grass_block', 4, 0, 2);
+    lookAround();
+    assert.equal(memory.cells.tagOf(4, 0, 2), 'built');
+    // What was someone's before the dig is theirs again.
+    dig(4, 0, 2);
+    world.set('grass_block', 4, 0, 2);
+    lookAround();
+    assert.equal(memory.cells.tagOf(4, 0, 2), 'built');
+});
+
 test('a dirt wall put up while the bot watched is tagged built, its own blocks are not', () => {
     const { world, bot, memory, lookAround } = setup();
     lookAround();
