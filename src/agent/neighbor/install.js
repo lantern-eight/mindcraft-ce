@@ -65,8 +65,9 @@ export const goodNeighbor = defineModule({
         return rules.protect_builds === true || rules.protect_players === true || rules.protect_animals === true
             || rules.protect_chests === true || rules.close_gates === true;
     },
-    // What the settings mean as rules, which fair play's policy reads too.
-    shares: ['rules.js'],
+    // What the settings mean as rules, which fair play's policy reads too, and how a tree is told from what somebody
+    // built of its logs, which a building is looked over by before it is saved.
+    shares: ['rules.js', 'trees.js'],
     settings: ['good_neighbor', 'fair_play'],
     setup,
 });
