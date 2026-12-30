@@ -60,6 +60,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   after the first, so the server still had it looking ahead: a barrel or a piston placed looking down at the ground faced
   sideways. It waits now until the server knows. It comes from this fork's library `mineflayer`, `v4.39.0-int.17`,
   which also closes a crafting table only once: the second time made the bot forget a window it had opened since.
+- **A job can always empty a full bag.** The Brain names the tools a job gets, and one sent to gather or build without
+  `!putInChest` had nowhere to put things when its bag was full. Every job has it now.
 - **Code the bot writes sees all that it prints.** `console.log('logs left:', count)` told the model "logs left:" and no
   more, and an object came out as `[object Object]`, so code that checked its own work learned nothing from it. Every value
   is there now, and an object with what is in it.

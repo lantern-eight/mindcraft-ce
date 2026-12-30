@@ -143,6 +143,7 @@ and has to see it. Only what it has seen counts as standing. It takes nothing fr
 - Water and lava can't be dug out. Where the plan is open they stay, and the answer says at how many spots.
 - A call that is stopped partway leaves what it climbed on standing. The next call for the plan takes it down, unless the bot
   has left the game in between.
+- Now and then a few blocks it climbed on are left standing, where it finds no way back to them. The answer says where they are.
 - A hole in a wall inside a closed building is seen only once the bot goes in.
 - It doesn't fetch materials. It says what is missing, and getting it is the model's job.
 
@@ -167,4 +168,5 @@ All of it lives in `src/agent/build_plans/`:
 
 **Tests.** `tests/build_plans/*.test.js` need no server. `tests/live/building_scenarios.js` builds on a real server of either
 edition with fair play on: a hut from floor to roof, a wall short of planks that is finished and then mended, a room cut
-into a bank, a hut across a slope, a tower, and a shed from a schematic.
+into a bank, a floor changed under a torch and a chest, a hut across a slope, a tower, a house from a schematic, and all of it
+in cheat mode.

@@ -1,7 +1,7 @@
 # The Short Tool List
 
 On native tools every request to a model carries the list of tools it may call, with a description of each and of its
-arguments. With this fork's modules on that is some 90 tools, and it is most of what a request costs. With
+arguments. With this fork's modules on that is some 100 tools, and it is most of what a request costs. With
 `short_tool_list` on, a job is offered about 35 of them and two more: one that finds the others, and one that runs a tool
 it found.
 
@@ -43,8 +43,8 @@ Measured on the list a bot with this fork's default settings sent its Task, at f
 
 | | Tools | Characters | Tokens, about |
 |---|---|---|---|
-| All of them | 92 | 43,200 | 10,800 |
-| The short list | 39 | 16,100 | 4,000 |
+| All of them | 101 | 49,700 | 12,400 |
+| The short list | 37 | 16,200 | 4,000 |
 
 A model that needs a tool off the list makes one more request to find it, and what it finds stays in the conversation.
 
