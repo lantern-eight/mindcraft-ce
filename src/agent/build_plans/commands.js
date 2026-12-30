@@ -18,7 +18,7 @@ import { askerOf } from '../turn/asker.js';
 import { MAX_CELLS, MAX_SIDE, backwards, cellsOf, floating, insideOf, readParts, shutDoors, unhung } from './plan.js';
 import { planName } from './plan_book.js';
 import { asParts, frontOf, quartersTo, readSwaps, sizeOf, tidy, turned } from './schematic.js';
-import { MOST_AT_ONCE, buildStretch, holdsAnother, isBody, needs, needsClimbing, openUnder, seenAt, standing } from './build.js';
+import { MOST_AT_ONCE, buildStretch, holdsAnother, isBody, isShutIn, needs, needsClimbing, openUnder, seenAt, standing } from './build.js';
 import { sidesOf } from './extent.js';
 import { survey } from './survey.js';
 
@@ -197,6 +197,7 @@ export async function saveBuilding(bot, book, shelf, name, from, { to = null, re
     const far = { x: corner.x + sizeOf(blocks).x - 1, y: corner.y + sizeOf(blocks).y - 1, z: corner.z + sizeOf(blocks).z - 1 };
     return toolResult('ok', `Saved as the schematic "${file}": ${size(sizeOf(blocks))}, ${blocks.length} blocks, from ${spot(corner)} to ${spot(far)}${front ? `, its front door to the ${front}` : ''}.`
         + (found.unknown.length ? ` ${found.unknown.length} spots in it are out of sight, like ${spot(found.unknown[0])}: what is there isn't in the file.` : '')
+        + (found.guessed ? ` ${found.guessed} blocks nobody can see, as under a wall, are taken to be like those beside them.` : '')
         + (unturned ? ` Which way ${unturned} of its blocks are turned you didn't see.` : '')
         + leftOutNote(leftOut)
         + ' What is in chests and on signs, pictures and armor stands aren\'t saved.'
@@ -206,13 +207,15 @@ export async function saveBuilding(bot, book, shelf, name, from, { to = null, re
 
 /**
  * A plan's blocks for building. Of a building that was saved as it stood, only what is gone goes back in: whoever lives there may
- * have changed the rest, so a spot that holds another block now is left, and nothing is cleared.
+ * have changed the rest, so a spot that holds another block now is left, and nothing is cleared. What nobody can see for the blocks
+ * round it is there still.
  */
 function readForBuilding(bot, plan) {
     const read = readPlan(bot, plan.parts, plan.corner);
     if (!plan.saved || read.error) return { ...read, others: 0 };
     const blocks = read.cells.filter(cell => cell.name !== 'air'), changed = new Set(blocks.filter(cell => holdsAnother(bot, cell)));
-    return { ...read, others: changed.size, cells: blocks.filter(cell => !changed.has(cell)) };
+    const knows = blocks.some(cell => seenAt(bot, cell)); // else it has yet to go there
+    return { ...read, others: changed.size, cells: blocks.filter(cell => !changed.has(cell) && !(knows && isShutIn(bot, cell))) };
 }
 const othersNote = others => (others ? ` ${others} of its spots hold another block than when it was saved, and are left as they are.` : '');
 

@@ -3,6 +3,7 @@
 //
 //   extentFrom(start, kindAt, most)   the box round the building one of whose blocks is `start`
 //   partsWithin(box, kindAt)          the spots in a box that belong to a building, and those nothing is known of
+//   likely(unknown, bodyAt)           what is most likely in spots nobody can see, as in the floor under a wall
 //
 // A person sees at once what is house and what is hill. Here it goes by what each block is (`kindAt`):
 //
@@ -101,4 +102,37 @@ export function partsWithin(box, kindAt) {
         next.push(...ASIDE.map(step => left.get(keyOf(plus(spot, step)))).filter(Boolean));
     }
     return { own: [...own, ...left.values()], unknown };
+}
+
+/**
+ * What a person would say is in spots that nobody can see: the floor goes on under an inner wall, and a wall behind a chest. That
+ * is where the same block stands at both ends of the row such a spot is in. A place as high as a player is a room for all
+ * anyone knows, so there both have to be right beside it.
+ * @param {{x: number, y: number, z: number}[]} unknown
+ * @param {(spot: object) => string|null} bodyAt - the block that fills a spot of the building, or null
+ * @returns {{spot: object, like: object}[]} like: where the block stands that it is taken to be the same as
+ */
+export function likely(unknown, bodyAt) {
+    const open = new Map(unknown.map(spot => [keyOf(spot), spot])), taken = new Map();
+    const like = spot => taken.get(keyOf(spot))?.like ?? spot;
+    const endOf = (spot, step, isHigh) => {
+        let end = plus(spot, step);
+        while (!isHigh && open.has(keyOf(end))) end = plus(end, step);
+        return open.has(keyOf(end)) ? null : like(end);
+    };
+    // What is settled above a spot may settle the spot, so once more until nothing does.
+    for (let before = -1; before !== taken.size;) {
+        before = taken.size;
+        for (const [key, spot] of open) {
+            const isHigh = [1, -1].some(y => open.has(keyOf(plus(spot, { x: 0, y, z: 0 }))));
+            for (const [x, z] of [[1, 0], [0, 1]]) {
+                const here = endOf(spot, { x, y: 0, z }, isHigh), there = endOf(spot, { x: -x, y: 0, z: -z }, isHigh);
+                if (!here || !there || !bodyAt(here) || bodyAt(here) !== bodyAt(there)) continue;
+                taken.set(key, { spot, like: here });
+                open.delete(key);
+                break;
+            }
+        }
+    }
+    return [...taken.values()];
 }

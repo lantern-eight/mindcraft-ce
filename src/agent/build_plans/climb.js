@@ -50,7 +50,7 @@ async function land(bot) {
 }
 
 /** A copy of how the bot walks, with what this trip may dig and put down; null without a pathfinder. */
-function movementsForTrip(bot) {
+export function movementsForTrip(bot) {
     const now = bot.pathfinder?.movements, movements = now && Object.assign(Object.create(Object.getPrototypeOf(now)), now);
     if (movements) shapeForTrip(bot, movements);
     return movements ?? null;

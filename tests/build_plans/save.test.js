@@ -9,7 +9,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { initBot } from '../../src/utils/mcdata.js';
 import { buildPlan, saveBuilding } from '../../src/agent/build_plans/commands.js';
-import { extentFrom, partsWithin } from '../../src/agent/build_plans/extent.js';
+import { extentFrom, likely, partsWithin } from '../../src/agent/build_plans/extent.js';
 import { cellsOf, readParts } from '../../src/agent/build_plans/plan.js';
 import { createPlanBook } from '../../src/agent/build_plans/plan_book.js';
 import { openShelf } from '../../src/agent/build_plans/schematic_shelf.js';
@@ -63,6 +63,15 @@ test('what nobody saw is told of, not guessed', () => {
     assert.equal(own.length, 48 + 25);
 });
 
+test('the floor goes on under a wall, and a room nobody saw stays unknown', () => {
+    const known = kinds('cobblestone 0 0 0 to 4 0 4; oak_planks 2 1 0 to 2 2 4'), at = (x, y, z) => ({ x, y, z });
+    const guess = spots => { const hidden = new Set(spots.map(({ x, y, z }) => `${x},${y},${z}`)); return likely(spots, ({ x, y, z }) => (hidden.has(`${x},${y},${z}`) ? null : known(x, y, z) === 'made' ? `${y ? 'planks' : 'cobblestone'}` : null)).map(({ spot }) => spot); };
+    assert.deepEqual(guess([at(2, 0, 1), at(2, 0, 2)]), [at(2, 0, 1), at(2, 0, 2)]);
+    assert.deepEqual(guess([at(2, 1, 2), at(2, 2, 2)]), [at(2, 1, 2), at(2, 2, 2)], 'one spot of a wall, with its wall on both sides');
+    assert.deepEqual(guess([at(2, 0, 2), at(2, 1, 2)]).length, 2, 'and then the floor under it');
+    assert.deepEqual(guess([at(2, 1, 1), at(2, 1, 2), at(2, 2, 1), at(2, 2, 2)]), [], 'large enough for somebody to be in');
+});
+
 // ---- The file ----
 
 const cube = [{ x: 0, y: 0, z: 0, name: 'oak_stairs', states: { facing: 'north', half: 'top' } }, { x: 1, y: 0, z: 0, name: 'glass', states: {} }];
@@ -92,8 +101,8 @@ test('an earlier save is written over only when asked, and a person\'s file neve
 
 // ---- Saving one, and mending it ----
 
-/** A bot that sees everything, on level ground whose top layer is at y 63, and walks anywhere in one step. */
-function onlooker(parts, bag = {}) {
+/** A bot that sees everything but what is `hidden`, on level ground whose top layer is at y 63, and walks anywhere in one step. */
+function onlooker(parts, bag = {}, hidden = new Set()) {
     const key = ({ x, y, z }) => `${x},${y},${z}`, world = new Map(cellsOf(readParts(parts).parts, { x: 10, y: 64, z: 10 }).cells.map(cell => [key(cell), cell]));
     let held = null;
     const bot = {
@@ -101,6 +110,7 @@ function onlooker(parts, bag = {}) {
         entity: { position: new Vec3(8.5, 64, 8.5), eyeHeight: 1.62 }, waitForTicks: () => Promise.resolve(),
         inventory: { items: () => Object.entries(bag).map(([name, count]) => ({ name, count })), findInventoryItem: name => (bag[name] ? { name } : null) },
         blockAt: pos => {
+            if (hidden.has(key(pos))) return null;
             const { name, states } = world.get(key(pos)) ?? { name: pos.y < 64 ? 'dirt' : 'air', states: {} };
             return { name, position: new Vec3(pos.x, pos.y, pos.z), boundingBox: name === 'air' || name === 'torch' ? 'empty' : 'block', getProperties: () => states, diggable: true, hardness: 1, canHarvest: () => true };
         },
@@ -140,6 +150,16 @@ test('what a creeper took goes back in, and what was changed since is left', asy
     for (const [x, y, z] of gone) assert.equal(world.get(`${x},${y},${z}`).name, 'oak_planks');
     assert.equal(world.get('14,65,12').name, 'stone_bricks');
     assert.equal(world.get('12,65,12').name, 'chest');
+});
+
+test('what nobody can see for the blocks round it is taken to be there still', async () => {
+    const hidden = new Set(['12,64,11', '12,64,12', '12,64,13']), { bot, world } = onlooker(`${STANDS}; oak_planks 2 1 1 to 2 2 3`, { oak_planks: 8, dirt: 64 }, hidden), { book, shelf } = placeOf();
+    const saved = await saveBuilding(bot, book, shelf, 'home', { x: 10, y: 65, z: 12 });
+    assert.match(saved.text, /blocks nobody can see/);
+    world.set('13,65,14', { name: 'air', states: {} });
+    const { status, text } = await buildPlan(bot, book, 'home');
+    assert.equal(status, 'ok', text);
+    assert.match(text, /Placed 1 just now/);
 });
 
 test('a plan of the same name that was written before is kept', async () => {

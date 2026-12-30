@@ -260,21 +260,26 @@ try {
         return { planned: planned.text, said };
     });
 
-    await step('a house that stands there is looked over and saved, built again beside itself, and mended', async () => {
+    await step('a house that stands there is looked over, saved and mended', async () => {
         await reset();
         // Two rooms with a doorway between them, a roof of stairs, a fence leading off, a hill at its back and a tree at its side.
-        const corner = { x: -4, y: G, z: 5 }, house = 'cobblestone 0 0 0 to 8 0 5; oak_planks 0 1 0 to 8 3 5 walls; oak_planks 4 1 1 to 4 3 4; air 4 1 2 to 4 2 2; oak_log[axis=y] 0 1 0 to 0 3 0; oak_log[axis=y] 8 1 0 to 8 3 0; '
+        // It goes up where the bot has never looked: what it saw turn up it would take for somebody's, the hill too.
+        const corner = { x: 196, y: G, z: 205 }, house = 'cobblestone 0 0 0 to 8 0 5; oak_planks 0 1 0 to 8 3 5 walls; oak_planks 4 1 1 to 4 3 4; air 4 1 2 to 4 2 2; oak_log[axis=y] 0 1 0 to 0 3 0; oak_log[axis=y] 8 1 0 to 8 3 0; '
             + 'glass 0 2 2; glass 8 2 2; glass 2 2 0; oak_door[facing=south] 6 1 0; oak_stairs[facing=south,half=bottom] 0 4 0 to 8 4 0; oak_stairs[facing=north,half=bottom] 0 4 5 to 8 4 5; '
             + 'oak_stairs[facing=south,half=bottom] 0 5 1 to 8 5 1; oak_stairs[facing=north,half=bottom] 0 5 4 to 8 5 4; oak_planks 0 5 2 to 8 5 3; oak_planks 0 4 1 to 0 4 4; oak_planks 8 4 1 to 8 4 4; crafting_table 1 1 4; torch 7 1 4; torch 2 1 2';
         const { cells } = cellsOf(readParts(house).parts, corner), edition = editionOf(bot.registry), blocks = cells.filter(({ name }) => name !== 'air');
-        for (const { x, y, z, name, states } of blocks) {
-            await cmd(`setblock ${x} ${y} ${z} ${edition.blockInCommand(bot.registry, mc.blockToPlace(bot.registry, name).block, states)}`);
-            if (/_door$/.test(name)) await cmd(`setblock ${x} ${y + 1} ${z} ${edition.blockInCommand(bot.registry, mc.blockToPlace(bot.registry, name).block, { ...states, half: 'upper' })}`);
+        await stage.keepLoaded(184, 192, 216, 218);
+        const put = ({ x, y, z, name, states }) => cmd(`setblock ${x} ${y} ${z} ${edition.blockInCommand(bot.registry, mc.blockToPlace(bot.registry, name).block, states)}`, 20);
+        for (const block of blocks) {
+            await put(block);
+            if (/_door$/.test(block.name)) await put({ ...block, y: block.y + 1, states: { ...block.states, half: 'upper' } });
         }
-        await cmd(`fill 5 ${G} 7 11 ${G} 7 oak_fence`);
-        await cmd(`fill -9 ${G} 11 8 ${G + 1} 14 dirt`);
-        await stage.growOak(-8, G, 7);
-        await delay(1000);
+        await cmd(`fill 205 ${G} 207 212 ${G} 207 oak_fence`);
+        await cmd(`fill 191 ${G} 211 208 ${G + 1} 214 dirt`);
+        await stage.growOak(192, G, 207);
+        await cmd(`tp ${NAME} 200.5 ${G} 200.5 0 0`);
+        await stage.letGo();
+        await delay(2000);
 
         const saved = await act('test:save', () => saveBuilding(bot, book, shelf, 'cottage', { x: corner.x + 1, y: G + 2, z: corner.z }));
         assert.equal(saved.status, 'ok', saved.text ?? saved.message);

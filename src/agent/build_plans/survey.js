@@ -23,7 +23,8 @@ import { EYE_HEIGHT } from '../library/turned_blocks.js';
 import { WORLD_MEMORY } from '../memory/points.js';
 import { createTreeJudge } from '../neighbor/trees.js';
 import { reportSkillProgress } from '../skill_progress.js';
-import { extentFrom, isIn, partsWithin, sidesOf, spotsIn } from './extent.js';
+import { extentFrom, isIn, likely, partsWithin, sidesOf, spotsIn } from './extent.js';
+import { movementsForTrip, walkAsBuilder } from './climb.js';
 import { keyOf } from './plan.js';
 import { seenAt } from './build.js';
 import { isClearLine } from './stand.js';
@@ -37,6 +38,11 @@ const SAMPLE = 240;         // spots a place is judged by, when more are left
 const PLACES = 90;          // places judged at a time, the nearest first
 const MISSES = 3;           // looks at a spot that didn't show it, before it is let be
 const BEHIND_DOOR = 40;     // what a doorway is worth with a room behind it that the bot knows nothing of
+const AHEAD_MS = 1500;      // for finding a way to a place, before it is gone to
+const AHEAD_INSIDE_MS = 4000; // the same into a room: the way there may lead all round the house
+const WHILE_INSIDE = 4;     // how much more a place in the building is worth to a bot that is in it: it needn't come in again
+const ROUND_ABOUT = 40;     // blocks longer than the straight way a walk may be: round the house to its door
+const BESIDE = 2;           // blocks round a place there is no way to
 const A_LAYER = 4096;       // spots read before others get a turn
 
 const LIQUIDS = /^(water|lava|bubble_column|flowing_water|flowing_lava)$/;
@@ -86,12 +92,12 @@ function noticing(bot) {
     };
 }
 
-/** The places to look from, by what is known: every spot round the building and in it where a player can stand, thinned out. */
+/** The places to look from, by what is known: every spot round the building and in it where a player can stand, but for treetops, thinned out. */
 function placesIn(box, seen) {
     const { x: wide, z: long } = sidesOf(box), step = Math.max(2, Math.ceil(Math.max(wide, long) / 8)), places = [];
     for (const { x, y, z } of spotsIn(grown(box, ROUND, 5, 1))) {
         if (isIn(box, { x, y, z }) ? (x + z) % 2 : (x % step || z % step)) continue;
-        if (seen.isFloor(x, y - 1, z) && seen.isOpen(x, y, z) && seen.isOpen(x, y + 1, z)) places.push({ x, y, z });
+        if (seen.isFloor(x, y - 1, z) && seen.isOpen(x, y, z) && seen.isOpen(x, y + 1, z) && seen.kindAt(x, y - 1, z) !== 'tree') places.push({ x, y, z });
     }
     return places;
 }
@@ -100,9 +106,9 @@ function placesIn(box, seen) {
  * @param {object} bot
  * @param {{from?: object, box?: {min: object, max: object}, most: number}} what - from: a block of the building, whose end is looked
  *   for. box: what to look over, when somebody said where it ends. most: how long a side may be
- * @returns {Promise<{blocks?: object[], box?: object, unknown?: object[], none?: boolean, tooLarge?: boolean, stopped?: boolean}>}
+ * @returns {Promise<{blocks?: object[], box?: object, unknown?: object[], guessed?: number, none?: boolean, tooLarge?: boolean, stopped?: boolean}>}
  *   blocks: `{ x, y, z, name, states }` with Java's names, `states` null when nobody saw how it is turned. unknown: the spots in the
- *   box that it couldn't see
+ *   box that it couldn't see and can't say. guessed: how many of the blocks nobody can see, and are taken to be like those beside them
  */
 export async function survey(bot, { from, box: given, most }) {
     const seen = noticing(bot), missed = new Map(), been = new Set(), said = bot.output ?? '';
@@ -131,21 +137,21 @@ export async function survey(bot, { from, box: given, most }) {
 
     /** The best place to go to next, or null when none shows more. */
     function nextPlace(left) {
-        const sample = left.length > SAMPLE ? left.filter((_, i) => i % Math.ceil(left.length / SAMPLE) === 0) : left, here = bot.entity.position;
+        const sample = left.length > SAMPLE ? left.filter((_, i) => i % Math.ceil(left.length / SAMPLE) === 0) : left, here = bot.entity.position, inside = isIn(box, here.floored());
         const places = placesIn(box, seen).filter(place => !been.has(keyOf(place))).map(place => ({ place, off: here.distanceTo(at(place)), gain: 0 }));
         for (const spot of spotsIn(box)) {
             const door = seen.of(spot);
             if (!door || !isDoorway(door) || been.has(keyOf(spot))) continue;
-            const isUnknown = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => !seen.of({ x: spot.x + dx, y: spot.y, z: spot.z + dz }));
-            if (isUnknown) places.push({ place: spot, off: here.distanceTo(at(spot)), gain: BEHIND_DOOR });
+            const behind = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => ({ x: spot.x + dx, y: spot.y, z: spot.z + dz })).find(beside => !seen.of(beside));
+            if (behind) places.push({ place: behind, door: spot, off: here.distanceTo(at(spot)), gain: BEHIND_DOOR });
         }
         let best = null;
         for (const each of places.sort((a, b) => b.gain - a.gain || a.off - b.off).slice(0, PLACES)) {
             const eye = at(each.place).offset(0.5, EYE_HEIGHT, 0.5);
-            const worth = (each.gain + sample.filter(seesFrom(eye)).length) / (8 + each.off);
+            const worth = (each.gain + sample.filter(seesFrom(eye)).length) * (inside && isIn(box, each.place) ? WHILE_INSIDE : 1) / (8 + each.off);
             if (worth > (best?.worth ?? 0)) best = { ...each, worth };
         }
-        return best?.place ?? null;
+        return best;
     }
 
     /** Turns to what is left to see from here, a part of it at a time. */
@@ -162,6 +168,22 @@ export async function survey(bot, { from, box: given, most }) {
         }
     }
 
+    /** Goes to a place if there is a way. Without a look ahead a walk to a spot nobody gets to goes on trying for a minute. */
+    async function goTo(place, near) {
+        const goal = new pf.goals.GoalNear(place.x, place.y, place.z, near), movements = movementsForTrip(bot);
+        try {
+            if (movements && (await skills.searchPath(bot, movements, goal, isIn(box, place) ? AHEAD_INSIDE_MS : AHEAD_MS))?.status !== 'success') return false;
+            assertActionOwner(bot);
+            return await skills.goToGoal(bot, goal) !== false;
+        } catch (error) {
+            assertActionOwner(bot);
+            if (bot.interrupt_code) throw error;
+            return false;
+        }
+    }
+
+    const endWalks = walkAsBuilder(bot, () => 100), { pathfinder } = bot, far = pathfinder?.searchRadius;
+    if (pathfinder) pathfinder.searchRadius = ROUND_ABOUT;
     try {
         setTripWay(bot, 'walk', { careful });
         await bot.lookAt(middle(from ?? { x: (box.min.x + box.max.x) / 2, y: box.min.y, z: (box.min.z + box.max.z) / 2 }));
@@ -169,23 +191,23 @@ export async function survey(bot, { from, box: given, most }) {
         for (let walk = 0; walk < WALKS && !found.none && !found.tooLarge && !bot.interrupt_code; walk++) {
             await lookRound();
             await takeIn();
-            const place = found.none || found.tooLarge ? null : nextPlace(toSee());
-            if (!place) break;
-            been.add(keyOf(place));
-            try {
-                await skills.goToGoal(bot, new pf.goals.GoalNear(place.x, place.y, place.z, seen.of(place)?.name.endsWith('_door') ? 0 : 1));
-            } catch (error) {
-                assertActionOwner(bot);
-                if (bot.interrupt_code) throw error; // no way there: it looks from where it got to
-            }
+            const next = found.none || found.tooLarge ? null : nextPlace(toSee());
+            if (!next) break;
+            const { place, door } = next;
+            been.add(keyOf(door ?? place));
+            // Where one place can't be got to, as in a neighbor's yard, those right beside it can't either.
+            if (!await goTo(place, door ? 0 : 1) && !door) for (const near of spotsIn(grown({ min: place, max: place }, BESIDE))) been.add(keyOf(near));
             reportSkillProgress(bot, 'Looking the building over');
         }
     } finally {
         setTripWay(bot, before, { careful });
+        endWalks();
+        if (pathfinder) pathfinder.searchRadius = far;
         bot.output = said;
     }
     if (found.none || found.tooLarge) return found;
     if (bot.interrupt_code) return { stopped: true };
-    const { own, unknown } = partsWithin(box, seen.kindAt);
-    return { box, unknown, blocks: own.map(spot => { const { name, states } = seen.of(spot); return { ...spot, name, states }; }) };
+    const { own, unknown } = partsWithin(box, seen.kindAt), parts = new Set(own.map(keyOf)), of = spot => { const { name, states } = seen.of(spot); return { name, states }; };
+    const guessed = likely(unknown, spot => (parts.has(keyOf(spot)) && seen.isFloor(spot.x, spot.y, spot.z) ? JSON.stringify(of(spot)) : null)), known = new Set(guessed.map(({ spot }) => keyOf(spot)));
+    return { box, unknown: unknown.filter(spot => !known.has(keyOf(spot))), guessed: guessed.length, blocks: [...own.map(spot => ({ ...spot, ...of(spot) })), ...guessed.map(({ spot, like }) => ({ ...spot, ...of(like) }))] };
 }
