@@ -1,14 +1,13 @@
 // The usage file only serves a restart. When it can't be written, on a full disk say, the reply it counts is kept.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { UsageMeter } from '../src/models/usage.js';
+import { tempDir } from './helpers/temp_dir.js';
 
 test('a usage file that can\'t be written loses no reply, and is written again once it can be', async t => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'usage-file-'));
-    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const dir = tempDir('usage-file-');
     const warned = t.mock.method(console, 'warn', () => {});
     // A file stands where the folder would go.
     const folder = path.join(dir, 'bots'), file = path.join(folder, 'usage.json');

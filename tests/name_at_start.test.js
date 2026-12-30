@@ -10,4 +10,5 @@ test('a name is matched whole', () => {
 
 test('of several names that fit, the longest is meant', () => {
     assert.equal(nameAtStart('Cool Guy 77 drowned', ['Cool Guy', 'Cool Guy 77', 'Cool']), 'Cool Guy 77');
+    assert.equal(nameAtStart('Zombie', ['Zo']), null);
 });
