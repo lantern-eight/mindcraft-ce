@@ -358,14 +358,16 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         return ok;
     };
 
+    const outOfReach = new Set(); // the steps it couldn't get at
     const began = Date.now(), climbed = climbedOn(bot, cells, { seenAt, isDone, isBody });
     /**
      * Takes down what the bot climbed on, all of it or what stands under some of the plan's blocks to come. It gets down
-     * first, while there is still a way down.
+     * first, while there is still a way down. One it can't get at is left for the end, or until something
+     * beside it is gone: each try is a search, and in a room with no way in it may never come within reach.
      */
     const takeDown = async (under = null) => {
         const roofed = under && new Set(under.map(({ x, z }) => `${x},${z}`)), said = bot.output ?? '';
-        const inTheWay = () => climbed.left().filter(({ x, z }) => !roofed || roofed.has(`${x},${z}`));
+        const inTheWay = () => climbed.left().filter(step => (!roofed || roofed.has(`${step.x},${step.z}`)) && !outOfReach.has(keyOf(step)));
         const wayDown = () => { const down = new GoalDown(cells, climbed.left()); return { down, high: !down.isEnd(bot.entity.position.floored()) }; };
         const left = () => inTheWay().length || (!under && wayDown().high ? 1 : 0);
         // Over and over while that takes some away: one may only be in sight once another is gone.
@@ -378,7 +380,8 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
                 for (let some = inTheWay(); some.length && !stopped;) {
                     some = topFirst(some, bot.entity.position);
                     if (bot.interrupt_code) { stopped = 'interrupted'; break; }
-                    if (await climbed.takeDown(some.shift(), { climbing })) gone++;
+                    const step = some.shift();
+                    if (await climbed.takeDown(step, { climbing })) { gone++; for (const spot of beside(step)) outOfReach.delete(keyOf(spot)); }
                     assertActionOwner(bot);
                 }
                 if (climbing) break;
@@ -392,6 +395,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
             await round(true);
             await round(false);
         }
+        if (!stopped) for (const step of inTheWay()) outOfReach.add(keyOf(step));
         bot.output = said;
     };
 
@@ -446,6 +450,7 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
             if (next.length) await takeDown(next);
             waiting = await place([...waiting, ...layer]);
         }
+        outOfReach.clear();
         await takeDown();
         // With all of it standing, what failed on the way may be in sight now.
         tries.clear();
