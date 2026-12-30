@@ -3,7 +3,7 @@
 //
 //   standsFor(cell, sides, world)   every cell round a spot from where a player sees a side to click, and reaches it
 //   fits(cell, sides, feet, world)  whether the bot can do it from where it stands
-//   coveredBy(cell, sides, feet, w) what of what may go stands between the bot and the spot, at the place with the least of it
+//   coveredBy(cell, sides, feet, w) where to stand to place a block that leaves hide, and which of them to cut
 //   wayOut(cells, isBlocked)        where round and in a building one can stand and still get out of it
 //   GoalStand                       a walk to the nearest of them
 //   GoalDown                        a walk down off the building and off what the bot climbed on
@@ -99,26 +99,26 @@ export function standsFor(cell, sides, { isBlocked: asked, keepOff = () => false
 }
 
 /**
- * What hides a spot and may be taken away, as the leaves of a tree beside a roof: at the place to stand where that is least.
+ * Where to stand to place a block that leaves hide, as those of a tree beside a roof: at the place with the fewest in the way.
  * @param {{x: number, y: number, z: number}} feet - the bot's, which decides between places that are as good
- * @param {{isBlocked: function, mayGo: (x: number, y: number, z: number) => boolean}} world
- * @returns {{x: number, y: number, z: number}[]} those blocks, the nearest to the bot first; none when no such place is hidden by them alone
+ * @param {{isBlocked: function, mayGo: (x: number, y: number, z: number) => boolean}} world - mayGo: whether a leaf is there to cut
+ * @returns {{stand: string, leaves: {x: number, y: number, z: number}[]}|null} stand: "x,y,z" of the feet; leaves: those to cut from
+ *   there, the nearest to the eye first. Null when something else hides the spot too
  */
 export function coveredBy(cell, sides, feet, { isBlocked, mayGo }) {
-    const from = ({ x, y, z }) => Math.hypot(x - feet.x, y - feet.y, z - feet.z);
     const known = new Map(), goes = (x, y, z) => { const key = keyOf(x, y, z); if (!known.has(key)) known.set(key, mayGo(x, y, z)); return known.get(key); };
-    let best = [], least = Infinity;
-    for (const key of standsFor(cell, sides, { isBlocked: (x, y, z) => !goes(x, y, z) && isBlocked(x, y, z) })) {
-        const [x, y, z] = key.split(',').map(Number), eye = { x: x + 0.5, y: y + EYE_HEIGHT, z: z + 0.5 };
+    let best = null, least = Infinity;
+    for (const stand of standsFor(cell, sides, { isBlocked: (x, y, z) => !goes(x, y, z) && isBlocked(x, y, z) })) {
+        const [x, y, z] = stand.split(',').map(Number), eye = { x: x + 0.5, y: y + EYE_HEIGHT, z: z + 0.5 };
         for (const side of sides) {
-            const hides = new Map([y, y + 1].filter(up => goes(x, up, z)).map(up => [keyOf(x, up, z), { x, y: up, z }]));
-            const isShut = (...at) => { if (!goes(...at)) return isBlocked(...at); hides.set(keyOf(...at), { x: at[0], y: at[1], z: at[2] }); return false; };
+            const leaves = new Map(), isShut = (...at) => { if (!goes(...at)) return isBlocked(...at); leaves.set(keyOf(...at), { x: at[0], y: at[1], z: at[2] }); return false; };
             if (!sees([{ ...side, exact: true }], eye, isShut)) continue;
-            const score = hides.size + from({ x, y, z }) / 100;
-            if (hides.size && score < least) { least = score; best = [...hides.values()]; }
+            // The walk there cuts its own way, through the leaves where the bot is to stand as well.
+            const score = leaves.size + [y, y + 1].filter(up => goes(x, up, z)).length + Math.hypot(x - feet.x, y - feet.y, z - feet.z) / 10;
+            if (score < least) { least = score; best = { stand, leaves: [...leaves.values()] }; }
         }
     }
-    return best.sort((a, b) => from(a) - from(b));
+    return best;
 }
 
 /**

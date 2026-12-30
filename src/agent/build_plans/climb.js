@@ -18,7 +18,7 @@ import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import * as skills from '../library/skills.js';
 import { assertActionOwner, keepMovements, onActionCleanup } from '../action_context.js';
-import { knownBlockAt } from '../library/look_first.js';
+import { inViewNow, knownBlockAt } from '../library/look_first.js';
 import { limitWalks, setTripWay, shapeForTrip, tripIsCareful, tripWayOf } from '../library/trip_way.js';
 import { worldQueries } from '../library/world_queries.js';
 import { GoalStand, fits, standsFor } from './stand.js';
@@ -38,15 +38,17 @@ export function holdInSight(bot, cell, sides, isBody) {
 }
 
 const LOOK_AHEAD_MS = 4000;
+const FAR_ABOUT = 80;      // how much longer than the straight way a walk to a place to stand may be, with what it puts down to climb on
 /** Goes to a place to stand, climbing where it has to. Returns whether it got there; a stop still stops the skill. */
 export async function climbTo(bot, goal) {
     // A walk that finds no way goes on trying for half a minute, and there are other places to stand.
-    const now = bot.pathfinder?.movements, movements = now && Object.assign(Object.create(Object.getPrototypeOf(now)), now);
+    const { pathfinder } = bot, now = pathfinder?.movements, movements = now && Object.assign(Object.create(Object.getPrototypeOf(now)), now), far = pathfinder?.searchRadius;
     if (movements) shapeForTrip(bot, movements);
-    if (movements && (await skills.searchPath(bot, movements, goal, LOOK_AHEAD_MS))?.status !== 'success') return false;
-    assertActionOwner(bot);
     const said = bot.output ?? '';
+    if (pathfinder) pathfinder.searchRadius = far >= 0 ? Math.min(far, FAR_ABOUT) : FAR_ABOUT;
     try {
+        if (movements && (await skills.searchPath(bot, movements, goal, LOOK_AHEAD_MS))?.status !== 'success') return false;
+        assertActionOwner(bot);
         return await skills.goToGoal(bot, goal) !== false;
     } catch (error) {
         assertActionOwner(bot);
@@ -54,6 +56,7 @@ export async function climbTo(bot, goal) {
         return false; // nothing to climb on, or no room: the placing says what it lacks
     } finally {
         bot.output = said;
+        if (pathfinder) pathfinder.searchRadius = far;
     }
 }
 
@@ -127,12 +130,33 @@ export async function getToDig(bot, spot, isBlocked) {
     return here || (stands.size > 0 && await climbTo(bot, new GoalStand(spot, stands)));
 }
 
+/** Turns to a spot. Returns whether the bot sees now what is there, from where it stands. */
+async function turnTo(bot, spot) {
+    for (const ticks of [0, 2]) { // the head may still be on its way
+        if (ticks) await bot.waitForTicks(ticks); else await bot.lookAt(at(spot).offset(0.5, 0.5, 0.5));
+        assertActionOwner(bot);
+        if (inViewNow(knownBlockAt(bot, at(spot)))) return true;
+    }
+    return false;
+}
 const AT_HAND = 6; // blocks: from there the bot turns its head to a block before it walks anywhere to see it
-/** Digs one block out. */
-export const digOut = (bot, spot) => attempt(bot, async () => {
-    if (bot.entity.position.distanceTo(at(spot)) < AT_HAND) await bot.lookAt(at(spot).offset(0.5, 0.5, 0.5));
+/**
+ * Digs one block out.
+ * @param {((x: number, y: number, z: number) => boolean)|null} [isBlocked] - as for getToDig: the bot digs it from such a place or
+ *   not at all. Without it, it goes wherever it gets near the block
+ */
+export const digOut = (bot, spot, isBlocked = null) => attempt(bot, async () => {
+    const { x, y, z } = spot;
+    if (isBlocked) {
+        const isThere = await getToDig(bot, spot, isBlocked);
+        assertActionOwner(bot);
+        if (!isThere || !await turnTo(bot, spot)) {
+            bot.output = `${bot.output ?? ''}There is no way to where the block at ${x}, ${y}, ${z} can be dug out from.\n`;
+            return false;
+        }
+    } else if (bot.entity.position.distanceTo(at(spot)) < AT_HAND) await bot.lookAt(at(spot).offset(0.5, 0.5, 0.5));
     assertActionOwner(bot);
-    return await skills.breakBlockAt(bot, spot.x, spot.y, spot.z);
+    return await skills.breakBlockAt(bot, x, y, z);
 });
 
 const stepsOf = new WeakMap(); // bot -> { put: the steps it put down, by spot; building: whether it builds now }
@@ -175,8 +199,7 @@ export function climbedOn(bot, cells, { seenAt, isDone, isBody }) {
          * Takes one down. Its walks put nothing down, unless `climbing` says that they may. Returns whether it is gone.
          */
         takeDown: (spot, { climbing = false } = {}) => (climbing ? act => act() : act => buildingNothing(bot, act))(async () => {
-            if (!await getToDig(bot, spot, (x, y, z) => isBody(seenAt(bot, { x, y, z })))) return false;
-            const gone = await digOut(bot, spot);
+            const gone = await digOut(bot, spot, (x, y, z) => isBody(seenAt(bot, { x, y, z })));
             assertActionOwner(bot);
             if (gone) put.delete(keyOf(spot));
             return gone;

@@ -409,12 +409,18 @@ test('a spot the plan\'s own blocks shut in is got at through one of them, which
 test('of a tree against the building the leaves that hide a spot are cut away, and no more', async () => {
     const leaves = {};
     for (let x = -6; x <= 6; x++) for (let y = 64; y <= 70; y++) for (let z = -6; z <= 6; z++) if (x || z || y > 64) leaves[`${x},${y},${z}`] = 'birch_leaves';
-    const { bot, order } = builder({ cobblestone: 64 }, leaves), book = bookIn();
+    const { bot, order, world } = builder({ cobblestone: 64 }, leaves), book = bookIn(), before = world.size;
+    bot.pathfinder.goto = ({ stands }) => { // through the leaves, right to where it is to stand
+        const [x, y, z] = [...stands][0].split(',').map(Number);
+        for (const up of [0, 1]) world.delete(`${x},${y + up},${z}`);
+        bot.entity.position = new Vec3(x + 0.5, y, z + 0.5);
+        return Promise.resolve();
+    };
     planBuilding(bot, book, 'post', 0, 64, 0, 'cobblestone 0 0 0');
     const { status, text } = await buildPlan(bot, book, 'post');
     assert.equal(status, 'ok', text);
     assert.deepEqual(placedAt(order), ['0,64,0']);
-    assert.ok(dugAt(order).length <= 8, dugAt(order).join(' '));
+    assert.ok(before - world.size <= 2 && dugAt(order).length <= 5, dugAt(order).join(' '));
 });
 
 test('a bed goes in before the walls round it, where the bot can still stand behind it', () => {

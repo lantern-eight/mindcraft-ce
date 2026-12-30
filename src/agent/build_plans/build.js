@@ -24,7 +24,7 @@ import { otherHalf } from '../commands/tools/stateful_place_block.js';
 import { isNaturalTerrain, isTrunk } from '../library/natural_blocks.js';
 import { reportSkillProgress } from '../skill_progress.js';
 import { beside, keyOf, undersideOf } from './plan.js';
-import { attempt, buildingNothing, climbTo, climbedOn, digOut, getToDig, holdInSight, placesToDig, walkAsBuilder } from './climb.js';
+import { attempt, buildingNothing, climbTo, climbedOn, digOut, holdInSight, placesToDig, walkAsBuilder } from './climb.js';
 import { lookOver } from './look_over.js';
 import { alongFromFar, layers, topFirst } from './order.js';
 import { coveredBy, fits, GoalDown, GoalStand, standsFor, wayOut } from './stand.js';
@@ -32,7 +32,6 @@ import { coveredBy, fits, GoalDown, GoalStand, standsFor, wayOut } from './stand
 export const MOST_AT_ONCE = 150;
 const TRIES = 2;              // of one block in one stretch
 const UNCOVERED = 2;          // blocks taken away to get at a spot that is shut in
-const TRIMMED = 8;            // leaves cut away to get at one that a tree hides
 const TO_COME = 4;            // what it pays to put a step where the plan wants a block that isn't there yet
 const NEVER = 100, OWN_PRICE = 30; // what a walk pays to dig out a block of the building: more than any way round it, but a bot that is shut in gets out
 const BREAKS = /glass|(^|_)ice$|leaves$/; // what is dug out of a wall and doesn't come back into the bag
@@ -226,12 +225,8 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
     };
 
     const isShut = (x, y, z) => isBody(seenAt(bot, { x, y, z }));
-    /** Digs out what is in a spot of the plan, from where it can be seen and reached. */
-    const digUp = async cell => {
-        if (cheats(bot) || await getToDig(bot, cell, isShut)) return await digOut(bot, cell);
-        bot.output = `${bot.output ?? ''}There is no way to where ${seenAt(bot, cell)?.name ?? 'the block'} at ${cell.x}, ${cell.y}, ${cell.z} can be dug out from.\n`;
-        return false;
-    };
+    /** Digs out what is in a spot, from where it can be seen and reached. */
+    const digUp = spot => digOut(bot, spot, cheats(bot) ? null : isShut);
     /** Whether a side of what is in a spot is open. What lies deeper waits until that is dug out which covers it. */
     const canDig = cell => { if (cheats(bot)) return true; const { here, stands } = placesToDig(bot, cell, isShut); return here || stands.size > 0; };
 
@@ -280,17 +275,16 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         const isOpen = other => SIDES.some(d => { const block = seenAt(bot, at(other).plus(d)); return Boolean(block) && !isBody(block); });
         const own = beside.map(spot => planned.get(keyOf(spot))).find(other => other && !isAirCell(other) && isDone(bot, other) === true && isOpen(other)
             && !Object.keys(other.states).length && kindOf(other.name) !== 'container' && !BREAKS.test(other.name));
-        return Boolean(own) && await digOut(bot, own);
+        return Boolean(own) && await digUp(own);
     };
 
-    /** Cuts a leaf away that hides a spot, of a tree that stands against the building. Returns whether one is gone. */
+    /** Cuts away the leaves that hide a spot, of a tree that stands against the building. Returns whether it got to where it cut them. */
     const trim = async (cell, sides) => {
         const mayGo = (x, y, z) => { const block = seenAt(bot, { x, y, z }); return Boolean(block) && !planned.has(keyOf({ x, y, z })) && /_leaves$/.test(mc.javaNameOf(block.name)); };
-        for (const leaf of coveredBy(cell, sides, bot.entity.position, { isBlocked: isShut, mayGo })) {
-            if (await digOut(bot, leaf)) return true;
-            assertActionOwner(bot);
-        }
-        return false;
+        const { stand, leaves } = coveredBy(cell, sides, bot.entity.position, { isBlocked: isShut, mayGo }) ?? {};
+        if (!stand || !await climbTo(bot, new GoalStand(cell, new Set([stand])))) return false;
+        for (const leaf of leaves) { assertActionOwner(bot); if (mayGo(leaf.x, leaf.y, leaf.z)) await digOut(bot, leaf); }
+        return true;
     };
 
     /**
@@ -301,9 +295,10 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
         let { known, here, stands } = waysTo(cell);
         if (here && (!known.length || await seesHold(bot, cell))) return true;
         let choices = stands();
-        for (let cut = 0; !choices.length && cut < TRIMMED && await trim(cell, known); cut++) {
+        if (!choices.length && await trim(cell, known)) {
             assertActionOwner(bot);
-            ({ known, stands } = waysTo(cell));
+            ({ known, here, stands } = waysTo(cell));
+            if (here && await seesHold(bot, cell)) return true;
             choices = stands();
         }
         for (let gone = 0; !choices.length && gone < UNCOVERED && await uncover(cell); gone++) {

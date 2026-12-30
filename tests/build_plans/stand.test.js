@@ -73,15 +73,15 @@ test('where no place does all over its cell, one that does in the middle is take
     assert.ok(standsFor(cell, [middle], { ...landWith(), tight: true }).has('2,64,0'));
 });
 
-test('of the leaves that hide a spot only the few in the way of the easiest place are named, the nearest first', () => {
-    const cell = { x: 0, y: 64, z: 0 }, down = [side(cell, 0, -1, 0)], ground = landWith(), world = leaves => ({ isBlocked: (x, y, z) => ground.isBlocked(x, y, z) || leaves(x, y, z), mayGo: (x, y, z) => y > 63 && leaves(x, y, z) });
-    const feet = { x: -5.5, y: 64, z: 0.5 }, ring = (x, y, z) => y < 66 && Math.max(Math.abs(x), Math.abs(z)) === 1 || (x === 0 && z === 0 && y > 64 && y < 66);
-    const named = coveredBy(cell, down, feet, world((x, y, z) => y < 70 && (x !== 0 || y !== 64 || z !== 0)));
-    assert.ok(named.length >= 2 && named.length <= 5, JSON.stringify(named));
-    const far = ({ x, y, z }) => Math.hypot(x - feet.x, y - feet.y, z - feet.z);
-    assert.deepEqual(named, [...named].sort((a, b) => far(a) - far(b)));
-    const stone = { isBlocked: (x, y, z) => ground.isBlocked(x, y, z) || ring(x, y, z), mayGo: () => false };
-    assert.deepEqual(coveredBy(cell, down, feet, stone), [], 'stone round it is nothing to cut');
+test('of the leaves that hide a spot only those in the way of the easiest place are cut, the nearest to the eye first', () => {
+    const cell = { x: 0, y: 64, z: 0 }, down = [side(cell, 0, -1, 0)], ground = landWith(), feet = { x: -5.5, y: 64, z: 0.5 };
+    const leaf = (x, y, z) => y > 63 && y < 70 && Boolean(x || z || y > 64);
+    const { stand, leaves } = coveredBy(cell, down, feet, { isBlocked: (x, y, z) => ground.isBlocked(x, y, z) || leaf(x, y, z), mayGo: leaf });
+    assert.ok(leaves.length >= 1 && leaves.length <= 5, JSON.stringify(leaves));
+    const [x, y, z] = stand.split(',').map(Number), far = spot => Math.hypot(spot.x - x, spot.y - y - 1.1, spot.z - z);
+    assert.deepEqual(leaves, [...leaves].sort((a, b) => far(a) - far(b)));
+    const ring = (...at) => leaf(...at) && Math.max(Math.abs(at[0]), Math.abs(at[2]), at[1] - 64) === 1;
+    assert.equal(coveredBy(cell, down, feet, { isBlocked: (...at) => ground.isBlocked(...at) || ring(...at), mayGo: () => false }), null, 'stone round it is nothing to cut');
 });
 
 test('in a closed room there is no way out, and through a gap in its roof or its wall there is', () => {
