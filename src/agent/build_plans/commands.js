@@ -279,7 +279,8 @@ export function buildPlans(bot, book) {
         if (error) return `- "${plan.name}" at ${spot(plan.corner)}: can't be built. ${error}`;
         const now = standing(bot, cells), unseen = cells.filter(cell => seenAt(bot, cell) === null).length;
         return `- "${plan.name}" at ${spot(plan.corner)}: ${unseen === cells.length ? `${now.blocks} blocks; not seen from here, so go there to know how far it is`
-            : now.left.length ? `${now.placed} of ${now.blocks} blocks in place${unseen ? `, ${unseen} spots not seen` : ''}.${shortOf(bot, now.toPlace)}` : `finished, ${now.blocks} blocks`}`;
+            : now.left.length ? `${now.placed} of ${now.blocks} blocks in place${unseen ? `, ${unseen} spots not seen` : ''}.${shortOf(bot, now.toPlace)}`
+                : plan.saved ? `whole when you last saw it, ${now.blocks} blocks; !buildPlan looks at it again and mends it` : `finished, ${now.blocks} blocks`}`;
     })].join('\n');
 }
 

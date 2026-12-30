@@ -8,7 +8,7 @@ import { Vec3 } from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { initBot } from '../../src/utils/mcdata.js';
-import { buildPlan, planSchematic, saveBuilding } from '../../src/agent/build_plans/commands.js';
+import { buildPlan, buildPlans, planSchematic, saveBuilding } from '../../src/agent/build_plans/commands.js';
 import { extentFrom, footing, likely, partsWithin, spotsIn } from '../../src/agent/build_plans/extent.js';
 import { installBuildPlans } from '../../src/agent/build_plans/install.js';
 import { run } from '../../src/agent/framework/index.js';
@@ -225,6 +225,7 @@ test('a building is looked at before it is mended, so a hole in the ground under
     for (const y of [63, 64, 65]) world.set(`10,${y},10`, { name: 'air', states: {} });
     looked = false;
     savedAt = Date.now() - 1000; // the creeper came right after
+    assert.match(buildPlans(bot, book), /- "home" at \(10, 64, 10\): whole when you last saw it, 57 blocks; !buildPlan looks at it again and mends it/);
     const { status, text } = await buildPlan(bot, book, 'home');
     assert.equal(status, 'ok', text);
     assert.deepEqual(order, ['10,63,10', '10,64,10', '10,65,10']);
