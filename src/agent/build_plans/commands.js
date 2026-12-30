@@ -51,7 +51,7 @@ function readPlan(bot, text, corner) {
     const { cells, error: tooLarge } = cellsOf(parts, corner);
     if (tooLarge) return { error: tooLarge };
     const under = foundation && foundation !== 'air' ? openUnder(bot, cells, foundation) : [];
-    return { cells: [...under.map(spot => ({ ...spot, name: foundation, states: {} })), ...cells, ...insideOf(cells).map(spot => ({ ...spot, name: 'air', states: {}, inside: true }))], own: cells, foundation };
+    return { cells: [...under.map(spot => ({ ...spot, name: foundation, states: {}, under: true })), ...cells, ...insideOf(cells).map(spot => ({ ...spot, name: 'air', states: {}, inside: true }))], own: cells, foundation };
 }
 
 /** What a plan still takes, in a sentence or two. */

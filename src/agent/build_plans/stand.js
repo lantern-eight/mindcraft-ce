@@ -160,7 +160,7 @@ export class GoalDown extends pf.goals.Goal {
      */
     constructor(cells, steps) {
         super();
-        this.floor = cells.reduce((low, { y }) => Math.min(low, y), Infinity) + 1;
+        this.floor = cells.reduce((low, { y, under }) => (under ? low : Math.min(low, y)), Infinity) + 1; // not that of the foundation under it
         this.columns = new Set(cells.map(({ x, z }) => `${x},${z}`));
         this.steps = new Set(steps.map(({ x, y, z }) => keyOf(x, y, z)));
     }

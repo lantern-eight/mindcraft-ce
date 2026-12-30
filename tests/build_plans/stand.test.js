@@ -102,4 +102,6 @@ test('the way down ends on the ground beside the building or on its floor, not o
     assert.ok(!down.isEnd({ x: 2, y: 66, z: 0 }), 'its pillar');
     assert.ok(down.isEnd({ x: 2, y: 64, z: 1 }) && down.isEnd({ x: 0, y: 64, z: 0 }));
     assert.ok(down.isEnd({ x: 5, y: 68, z: 0 }), 'the hillside over it is ground too');
+    const onSlope = new GoalDown([...cells, { x: 0, y: 62, z: 0, under: true }, { x: 0, y: 61, z: 0, under: true }], []);
+    assert.ok(onSlope.isEnd({ x: 0, y: 64, z: 0 }), 'on its floor, with a foundation under that');
 });
