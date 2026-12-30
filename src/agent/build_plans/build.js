@@ -356,21 +356,31 @@ export async function buildStretch(bot, cells, { most = MOST_AT_ONCE, by = null 
     const takeDown = async (under = null) => {
         const roofed = under && new Set(under.map(({ x, z }) => `${x},${z}`)), said = bot.output ?? '';
         const inTheWay = () => climbed.left().filter(({ x, z }) => !roofed || roofed.has(`${x},${z}`));
-        // Over and over while that takes some away: one may only be in sight once another is gone. Walks that put nothing down
-        // do it, but for one round of them once those get no further: a last step under the eaves may take another to reach.
-        for (const climbing of [false, true, false]) for (let gone = 1; gone && !stopped;) {
-            const down = new GoalDown(cells, climbed.left()), high = !down.isEnd(bot.entity.position.floored());
-            if (!inTheWay().length && (under || !high)) break;
-            // Digging down through what it stands on, where that will do, and else over steps of its own, which go next.
-            if (high && !await buildingNothing(bot, () => climbTo(bot, down))) await climbTo(bot, down);
-            gone = 0;
-            for (let some = inTheWay(); some.length && !stopped;) {
-                some = topFirst(some, bot.entity.position);
-                if (bot.interrupt_code) { stopped = 'interrupted'; break; }
-                if (await climbed.takeDown(some.shift(), { climbing })) gone++;
-                assertActionOwner(bot);
+        const wayDown = () => { const down = new GoalDown(cells, climbed.left()); return { down, high: !down.isEnd(bot.entity.position.floored()) }; };
+        const left = () => inTheWay().length || (!under && wayDown().high ? 1 : 0);
+        // Over and over while that takes some away: one may only be in sight once another is gone.
+        const round = async climbing => {
+            for (let gone = 1; gone && !stopped && left();) {
+                const { down, high } = wayDown();
+                // Digging down through what it stands on, where that will do, and else over steps of its own, which go next.
+                if (high && !await buildingNothing(bot, () => climbTo(bot, down))) await climbTo(bot, down);
+                gone = 0;
+                for (let some = inTheWay(); some.length && !stopped;) {
+                    some = topFirst(some, bot.entity.position);
+                    if (bot.interrupt_code) { stopped = 'interrupted'; break; }
+                    if (await climbed.takeDown(some.shift(), { climbing })) gone++;
+                    assertActionOwner(bot);
+                }
+                if (climbing) break;
             }
-            if (climbing) break;
+        };
+        await round(false);
+        // Walks that put nothing down do it, but for a round of others once those get no further: a last step under the eaves may
+        // take another to reach. What that one leaves is reached the same way, while there is less of it each time.
+        for (let before = Infinity, now = left(); now && now < before && !stopped; now = left()) {
+            before = now;
+            await round(true);
+            await round(false);
         }
         bot.output = said;
     };

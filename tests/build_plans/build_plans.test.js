@@ -439,6 +439,31 @@ test('a bed goes in before the walls round it, where the bot can still stand beh
     assert.deepEqual(layers(cells).flat().map(({ name, y }) => `${name} ${y}`), ['oak_planks 64', 'torch 64', 'white_bed 65', 'oak_planks 65', 'torch 65']);
 });
 
+test('steps the bot has to climb for are taken down for as long as it gets some of them', async () => {
+    const { bot, world } = builder({ cobblestone: 64, dirt: 64 }), book = bookIn(), { goto } = bot.pathfinder;
+    planBuilding(bot, book, 'row', 0, 64, 0, 'cobblestone 0 0 0 to 2 0 0');
+    const put = bot.placeBlock, steps = [[-6, -6], [8, 6], [-6, 6], [8, -6], [1, -6], [1, 6]];
+    bot.placeBlock = async (against, face) => {
+        await put(against, face);
+        for (const [x, z] of steps.splice(0)) { world.set(`${x},64,${z}`, 'dirt'); noteStep(bot, { position: new Vec3(x, 64, z), name: 'dirt' }); }
+    };
+    bot.pathfinder.setMovements = movements => { bot.pathfinder.movements = movements; };
+    let canClimb = true; // once, and then the next one is out of reach until it has been down again
+    bot.pathfinder.goto = async goal => {
+        const climbs = bot.pathfinder.movements.scafoldingBlocks.length > 0;
+        if (Math.abs(goal.z ?? 0) === 6) {
+            if (!climbs) canClimb = true;
+            if (!climbs || !canClimb) throw new Error('No path to the goal!');
+            canClimb = false;
+        }
+        return await goto(goal);
+    };
+    const { status, text } = await buildPlan(bot, book, 'row');
+    assert.equal(status, 'ok', text);
+    assert.deepEqual([...world].filter(([, name]) => name === 'dirt'), []);
+    assert.doesNotMatch(text, /climbed on/);
+});
+
 test('what the bot climbed on is taken down with walks that put nothing new down', async () => {
     const { bot, order, world } = builder({ cobblestone: 64, dirt: 64 }), book = bookIn(), walks = [];
     planBuilding(bot, book, 'row', 0, 64, 0, 'cobblestone 0 0 0 to 2 0 0');
