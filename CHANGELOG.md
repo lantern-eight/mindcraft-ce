@@ -9,8 +9,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
-Mindcraft-CE's changes through its commit `7b436da9`. Nearly all of them were this fork's own fixes, taken there since 3.4.0,
-with two of its modules: smelting and the reflexes on the physics tick. Both projects use the one version of each now.
+## [3.17.0] - 2026-12-30
+
+Level with Mindcraft-CE again. Most of what this fork has offered there since 3.4.0 is merged, with two of its modules: smelting
+and the reflexes on the physics tick. Both projects use the one version of each now, and where they differed the better of the
+two is kept. Built on Mindcraft-CE's commit `7b436da9`.
 
 ### Changed
 
@@ -5263,7 +5266,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.17.0...HEAD
+[3.17.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.1...v3.16.0
 [3.15.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.0...v3.15.1
 [3.15.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.1...v3.15.0
