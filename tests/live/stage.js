@@ -311,8 +311,9 @@ async function javaStage(port) {
             await cmd(`setblock ${x} ${y} ${z} oak_sign[rotation=0]{front_text:{messages:["${text}","","",""]}}`);
         },
         /** Summons a skeleton with a bow, which shoots as any skeleton does and doesn't burn in the sun. */
-        async summonArcher(x, y, z) {
-            await cmd(`summon skeleton ${x} ${y} ${z} {PersistenceRequired:1b,equipment:{head:{id:"minecraft:leather_helmet",count:1},mainhand:{id:"minecraft:bow",count:1}}}`);
+        async summonArcher(x, y, z, { noticesFrom = null } = {}) {
+            const notices = noticesFrom ? `attributes:[{id:"minecraft:follow_range",base:${noticesFrom}d}],` : '';
+            await cmd(`summon skeleton ${x} ${y} ${z} {PersistenceRequired:1b,${notices}equipment:{head:{id:"minecraft:leather_helmet",count:1},mainhand:{id:"minecraft:bow",count:1}}}`);
         },
         /**
          * Summons a frostbite (Java Edition 26.4), in a leather helmet as the archer is: it burns in daylight as
