@@ -17,7 +17,7 @@ export function createPlanBook(baseDir, scope) {
     const fileNow = () => path.join(scopeDir(baseDir, scope()), 'plans.json');
     const read = () => readJsonFile(fileNow(), { check: data => (Array.isArray(data?.plans) ? null : 'no list of plans in it') })?.plans ?? [];
     return {
-        /** The plans for where the bot is, the newest last: `{ name, corner, parts, asOf }`, and `saved` for one of a building that stood there. */
+        /** The plans for where the bot is, the newest last: `{ name, corner, parts, asOf }`, and `saved` for one of a building that stood there, with the schematic it is in as `file`. */
         all: read,
         find: name => read().find(plan => plan.name === planName(name)) ?? null,
         /** Keeps a plan, in place of one of the same name. The oldest goes when there are too many. */

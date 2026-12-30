@@ -92,6 +92,9 @@ function hangNote(bot, cells) {
 }
 const CLIMB = ' It is higher than you reach from the ground: bring a stack of dirt or cobblestone to climb on. You take it down again after.';
 
+/** The name a new plan gets: its own, unless the plan that mends a saved building has that one. */
+const nameFor = (book, name) => (book.find(name)?.saved ? `${planName(name).slice(0, 30)} copy` : name);
+
 /** `!planBuilding`. `by`: the player who asked for it, or null when nobody plainly did. */
 export function planBuilding(bot, book, name, x, y, z, text, by = null) {
     if (!planName(name)) return toolResult('failed', 'Give the plan a name.', 'bad_args');
@@ -100,7 +103,7 @@ export function planBuilding(bot, book, name, x, y, z, text, by = null) {
     if (error) return toolResult('failed', `Nothing written down. ${error}`, 'bad_args');
     const blocks = cells.filter(cell => cell.name !== 'air');
     if (!blocks.length) return toolResult('failed', 'Nothing written down: the plan has no blocks, only air. To clear a box, use !fillBlocks with "air".', 'bad_args');
-    const plan = book.keep({ name, corner, parts: String(text), by });
+    const plan = book.keep({ name: nameFor(book, name), corner, parts: String(text), by });
     const now = standing(bot, cells), { total } = needs(bot, now.toPlace), short = shortOf(bot, now.toPlace);
     const built = own.filter(cell => cell.name !== 'air'); // the spot kept open before a door is no part of its size
     const ends = axis => [Math.min(...built.map(cell => cell[axis])), Math.max(...built.map(cell => cell[axis]))];
@@ -118,6 +121,7 @@ export function planBuilding(bot, book, name, x, y, z, text, by = null) {
         + stairsNote(own)
         + hangNote(bot, own)
         + (loose.length ? ` Nothing would hold up ${loose.length} of its blocks: ${some(loose)}. Join them to the rest, or they can't be placed.` : '')
+        + (plan.name === planName(name) ? '' : ` "${planName(name)}" is the plan of the building you saved, to mend it by, so this one has another name.`)
         + ` Build it with !buildPlan("${plan.name}").`);
 }
 
@@ -135,6 +139,8 @@ export async function planSchematic(bot, book, shelf, name, schematic, x, y, z, 
     if (!blocks.length) return toolResult('failed', `Nothing written down. This game has none of the blocks in "${schematic}".`, 'bad_args');
     const front = frontOf(blocks), side = String(door ?? '').trim().toLowerCase();
     if (side && !(side in SIDES)) return toolResult('failed', `Nothing written down. "${door}" is no side. Give north, south, east or west.`, 'bad_args');
+    const there = book.all().find(plan => plan.saved && plan.file && planName(plan.file) === planName(schematic) && plan.corner.x === x && plan.corner.y === y && plan.corner.z === z);
+    if (there && !swaps.length && (!side || side === front)) return toolResult('ok', `Nothing to write down: that is where "${schematic}" stands, and its plan is "${there.name}". !buildPlan("${there.name}") puts back what is gone of it, and leaves everything else as it is.`);
     const now = side ? turned(blocks, quartersTo(front ?? 'south', side)) : blocks;
     const result = planBuilding(bot, book, name, x, y, z, [asParts(now), foundation && `${foundation} foundation`].filter(Boolean).join('; '), by);
     if (result.status !== 'ok') return result;
@@ -193,7 +199,7 @@ export async function saveBuilding(bot, book, shelf, name, from, { to = null, re
     // The plan says what stands there now, so what is gone later can be put back. Land that is blown away from under it as well.
     const own = placeable.map(block => ({ ...block, x: block.x + corner.x, y: block.y + corner.y, z: block.z + corner.z }));
     const rests = !openUnder(bot, own).length, former = book.find(file);
-    const plan = book.keep({ name: former && !former.saved ? `${file} as it stood` : file, corner, parts: [asParts(placeable), rests && 'dirt foundation'].filter(Boolean).join('; '), by, saved: true });
+    const plan = book.keep({ name: former && !former.saved ? `${file} as it stood` : file, corner, parts: [asParts(placeable), rests && 'dirt foundation'].filter(Boolean).join('; '), by, saved: true, file });
     const unturned = found.blocks.filter(block => !block.states && canTurn(block.name)).length, front = frontOf(placeable);
     const far = { x: corner.x + sizeOf(blocks).x - 1, y: corner.y + sizeOf(blocks).y - 1, z: corner.z + sizeOf(blocks).z - 1 };
     return toolResult('ok', `Saved as the schematic "${file}": ${size(sizeOf(blocks))}, ${blocks.length} blocks, from ${spot(corner)} to ${spot(far)}${front ? `, its front door to the ${front}` : ''}.`

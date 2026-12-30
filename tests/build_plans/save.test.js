@@ -8,7 +8,7 @@ import { Vec3 } from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { initBot } from '../../src/utils/mcdata.js';
-import { buildPlan, saveBuilding } from '../../src/agent/build_plans/commands.js';
+import { buildPlan, planSchematic, saveBuilding } from '../../src/agent/build_plans/commands.js';
 import { extentFrom, footing, likely, partsWithin, spotsIn } from '../../src/agent/build_plans/extent.js';
 import { installBuildPlans } from '../../src/agent/build_plans/install.js';
 import { run } from '../../src/agent/framework/index.js';
@@ -212,6 +212,21 @@ test('a plan of the same name that was written before is kept', async () => {
     const { text } = await saveBuilding(bot, book, shelf, 'home', { x: 10, y: 65, z: 12 });
     assert.match(text, /!buildPlan\("home as it stood"\)/);
     assert.equal(book.find('home').parts, 'glass 0 0 0');
+});
+
+test('a copy built under the building\'s own name leaves the plan that mends the building', async () => {
+    const { bot } = onlooker(STANDS), { book, shelf } = placeOf();
+    await saveBuilding(bot, book, shelf, 'home', { x: 10, y: 65, z: 12 });
+    const copy = await planSchematic(bot, book, shelf, 'home', 'home', 30, 64, 10);
+    assert.equal(copy.status, 'ok', copy.text);
+    assert.match(copy.text, /!buildPlan\("home copy"\)/);
+    assert.deepEqual(book.find('home').corner, { x: 10, y: 64, z: 10 });
+    assert.deepEqual(book.find('home copy').corner, { x: 30, y: 64, z: 10 });
+    const same = await planSchematic(bot, book, shelf, 'repair', 'home', 10, 64, 10);
+    assert.match(same.text, /^Nothing to write down.*!buildPlan\("home"\) puts back what is gone/);
+    assert.equal(book.find('repair'), null);
+    assert.equal((await planSchematic(bot, book, shelf, 'other', 'home', 10, 64, 10, { materials: 'oak=spruce' })).status, 'ok');
+    assert.ok(book.find('other'), 'in other wood it is another building');
 });
 
 test('a bot that has not looked at its own feet yet looks there before it says that there is no way', async () => {

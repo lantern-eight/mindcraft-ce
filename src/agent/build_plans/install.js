@@ -13,7 +13,7 @@ import { createPlanBook } from './plan_book.js';
 import { openShelf } from './schematic_shelf.js';
 
 // The Brain gives the work out by the names of the tools, and has to know what a player who says "save my house" is after.
-const TO_THE_BRAIN = 'A player who shows you a building and asks you to save it, copy it or make a schematic of it wants saveBuilding, whatever name they give it: it writes the building to a file, and is not naming a place. planSchematic with that name and buildPlan then build it again, there or elsewhere, and buildPlan mends it after damage. To save a building you walk through it, in by its door, and break and take nothing, so give no order to stay out of it.';
+const TO_THE_BRAIN = 'A player who shows you a building and asks you to save it, copy it or make a schematic of it wants saveBuilding, whatever name they give it: it writes the building to a file, and is not naming a place. planSchematic and buildPlan then build it again elsewhere, and buildPlan with the name it was saved under mends it after damage: that puts back what is gone and changes nothing else. To save a building you walk through it, in by its door, and break and take nothing, so give no order to stay out of it.';
 
 /** Building from a plan, as a module of the agent (docs/framework.md). */
 export const buildPlansModule = defineModule({
