@@ -239,7 +239,7 @@ export async function buildPlan(bot, book, name) {
     const next = stopped === 'interrupted' ? `Stopped on the way. ${again} goes on.`
         : stopped === 'enough' ? `${again} goes on.`
             : short ? `Get those, then ${again} goes on.`
-                : `See to that, then ${again} goes on.`;
+                : failed.length ? `See to that, then ${again} goes on.` : `${again} goes on.`; // more came in sight as it was built
     return toolResult(placed + dug ? 'partial' : 'failed', `${did}. ${now.placed} of the ${now.blocks} blocks of "${plan.name}" are in place${toClear ? `, and ${toClear} spots are still to be cleared` : ''}.${wetNote(now.wet)}${short}`
         + (failed.length ? ` Could not do ${failed.length}: ${some(failed, ({ cell, why }) => `${cell.name} at ${spot(cell)}${why ? ` (${why.replace(/\.$/, '')})` : ''}`)}.${needsClimbing(bot, cells) ? CLIMB : ''}` : '')
         + `${steps} ${next}`, short ? 'missing_items' : 'unfinished', { progressed: placed + dug > 0 });
