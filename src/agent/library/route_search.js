@@ -40,6 +40,7 @@
 // leaves out what is in `bot.reserved_blocks` whichever list it is on.
 import pf from 'mineflayer-pathfinder';
 import { ask, definePipeline, defineSlot, kernelOf, run } from '../framework/index.js';
+import { stepsUpToDoors } from './door_steps.js';
 import { mayClimbOn } from './trip_way.js';
 
 const asked = (name, about, bands) => definePipeline({ name, about, bands, sync: true });
@@ -103,6 +104,9 @@ const free = () => 0;
 /** The steps the library itself offers from a cell, before any module's say: for a record of why a walk stalled. */
 export const librarySteps = (movements, node) => library.getNeighbors.call(movements, node);
 
+/** Those, and the step up into a doorway (door_steps.js). */
+const stepsFrom = (movements, node) => [...librarySteps(movements, node), ...stepsUpToDoors(movements, node)];
+
 // While the steps from a cell are listed, some two hundred cells are read for them: who answers `ROUTE_CELLS` is asked
 // once for them all.
 let listing = null, listingCells = null;
@@ -138,7 +142,7 @@ proto.getNeighbors = function (node) {
     let moves;
     listing = this;
     listingCells = ask(this.bot, ROUTE_CELLS);
-    try { moves = run(this.bot, ROUTE_STEPS, librarySteps, this, node); } finally { listing = listingCells = null; }
+    try { moves = run(this.bot, ROUTE_STEPS, stepsFrom, this, node); } finally { listing = listingCells = null; }
     if (!kernelOf(this.bot) || unpriced.has(this)) return moves;
     // Each step pays what the price of places rises by along it.
     const price = at => run(this.bot, PLACE_PRICE, free, at.x, at.y, at.z);
