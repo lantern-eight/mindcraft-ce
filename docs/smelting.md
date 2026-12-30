@@ -21,7 +21,8 @@ stock Mindcraft does, and with fair play on only the ones the bot has seen or re
 
 ## What a Smelt Does
 
-`!smeltItem("sand", 60)` and `skills.smeltItem` in model-written code both go this way.
+`!smeltItem("sand", 60)` and `skills.smeltItem` in model-written code both go this way. Code that names the furnace
+to use (`smeltItem`'s last argument) gets that furnace, the stock way.
 
 1. **What it makes.** A list of the furnace's recipes, by exact name: sand and red sand make glass, raw
    metal and ores make ingots, cobblestone makes stone, logs make charcoal, raw meat is cooked, metal gear
