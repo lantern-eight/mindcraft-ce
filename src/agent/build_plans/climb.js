@@ -132,14 +132,16 @@ export async function attempt(bot, act) {
         return false;
     }
 }
+/** The sides of a block that nothing hides, each with its middle. */
+const openSides = ({ x, y, z }, isBlocked) => SIDES.filter(face => !isBlocked(x + face.x, y + face.y, z + face.z))
+    .map(face => ({ face, point: { x: x + 0.5 + face.x / 2, y: y + 0.5 + face.y / 2, z: z + 0.5 + face.z / 2 } }));
 /**
  * From where a block can be dug out: where the bot sees a side of it in reach, from under it too.
  * @param {(x: number, y: number, z: number) => boolean} isBlocked - whether a block there hides what is behind it
  * @returns {{here: boolean, stands: Set<string>}} here: from where the bot stands; stands: else, the places to go to
  */
 export function placesToDig(bot, spot, isBlocked) {
-    const { x, y, z } = spot;
-    const sides = SIDES.filter(face => !isBlocked(x + face.x, y + face.y, z + face.z)).map(face => ({ face, point: { x: x + 0.5 + face.x / 2, y: y + 0.5 + face.y / 2, z: z + 0.5 + face.z / 2 } }));
+    const sides = openSides(spot, isBlocked);
     const here = fits(spot, sides, bot.entity.position, { isBlocked });
     return { here, stands: here || !sides.length ? new Set() : standsFor(spot, sides, { isBlocked }) };
 }
@@ -147,6 +149,14 @@ export function placesToDig(bot, spot, isBlocked) {
 export async function getToDig(bot, spot, isBlocked) {
     const { here, stands } = placesToDig(bot, spot, isBlocked);
     return here || (stands.size > 0 && await climbTo(bot, new GoalStand(spot, stands)));
+}
+
+const WIDE = 0.8; // from the bot's middle to that of a block that may hold it up
+const holdsUp = ({ entity: { position: feet } }, { x, y, z }) => y < feet.y && Math.abs(x + 0.5 - feet.x) < WIDE && Math.abs(z + 0.5 - feet.z) < WIDE;
+/** Goes from on top of a block to where it can be dug out from beside it. */
+async function stepOff(bot, spot, isBlocked) {
+    const stands = standsFor(spot, openSides(spot, isBlocked), { isBlocked, keepOff: (x, y, z) => x === spot.x && z === spot.z && y > spot.y });
+    return stands.size > 0 && await climbTo(bot, new GoalStand(spot, stands)) && !holdsUp(bot, spot);
 }
 
 /** Turns to a spot. Returns whether the bot sees now what is there, from where it stands. */
@@ -216,9 +226,12 @@ export function climbedOn(bot, cells, { seenAt, isDone, isBody }) {
         },
         /**
          * Takes one down. Its walks put nothing down, unless `climbing` says that they may. Returns whether it is gone.
+         * `aside`: one that holds the bot up is taken once it has stepped off it, or stays.
          */
-        takeDown: (spot, { climbing = false } = {}) => (climbing ? act => act() : act => buildingNothing(bot, act))(async () => {
-            const gone = await digOut(bot, spot, (x, y, z) => isBody(seenAt(bot, { x, y, z })));
+        takeDown: (spot, { climbing = false, aside = false } = {}) => (climbing ? act => act() : act => buildingNothing(bot, act))(async () => {
+            const isBlocked = (x, y, z) => isBody(seenAt(bot, { x, y, z }));
+            if (aside && holdsUp(bot, spot) && !await stepOff(bot, spot, isBlocked)) return false;
+            const gone = await digOut(bot, spot, isBlocked);
             assertActionOwner(bot);
             if (gone) put.delete(keyOf(spot));
             return gone;

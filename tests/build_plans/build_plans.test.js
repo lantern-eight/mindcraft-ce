@@ -522,6 +522,31 @@ test('a row of eaves that can\'t be put to its wall starts from a block that is 
     assert.match(text, /Placed 12 just now/);
 });
 
+test('up on what it climbed on, the bot takes away what lies about there before it goes down', async () => {
+    const { bot, order, world } = builder({ cobblestone: 64 }), book = bookIn(), put = bot.placeBlock;
+    planBuilding(bot, book, 'row', 0, 64, 0, 'cobblestone 0 0 0 to 2 0 0');
+    bot.placeBlock = async (against, face) => {
+        await put(against, face);
+        if (order.length < 3) return;
+        for (let x = 0; x <= 8; x++) { world.set(`${x},69,5`, 'dirt'); noteStep(bot, { position: new Vec3(x, 69, 5), name: 'dirt' }); }
+        bot.entity.position = new Vec3(0.5, 70, 5.5);
+    };
+    const { goto } = bot.pathfinder;
+    bot.pathfinder.goto = goal => {
+        if (goal.steps) { bot.entity.position = new Vec3(0.5, 64, 6.5); return Promise.resolve(); } // down
+        if (goal.y !== 69) return goto(goal);
+        // It walks along the row as far as that goes, and gets up there from nowhere.
+        const isUp = bot.entity.position.y > 68, row = [...goal.stands].find(stand => { const [x, y, z] = stand.split(',').map(Number); return isUp && y === 70 && world.get(`${x},${y - 1},${z}`) === 'dirt'; });
+        if (!row) return Promise.reject(new Error('No path to the goal!'));
+        const [x, y, z] = row.split(',').map(Number);
+        bot.entity.position = new Vec3(x + 0.5, y, z + 0.5);
+        return Promise.resolve();
+    };
+    const { text } = await buildPlan(bot, book, 'row');
+    const dug = order.filter(([what]) => what === 'dug').map(([, spot]) => Number(spot.split(',')[0]));
+    assert.deepEqual(dug, [8, 7, 6, 5, 4, 3, 2, 1], text);
+});
+
 test('a step the bot can\'t get at is not gone for again before every layer', async () => {
     const { bot, world } = builder({ cobblestone: 64 }), book = bookIn(), put = bot.placeBlock, { dig } = bot;
     planBuilding(bot, book, 'wall', 0, 64, 0, 'cobblestone 0 0 0 to 0 5 0; cobblestone 0 1 1 to 0 5 1');
@@ -535,7 +560,7 @@ test('a step the bot can\'t get at is not gone for again before every layer', as
     bot.dig = block => { if (block.name !== 'dirt') return dig(block); tries++; return Promise.reject(new Error('Digging aborted')); };
     const { text } = await buildPlan(bot, book, 'wall');
     assert.match(text, /all 11 blocks are in place.*What you climbed on still stands: dirt at \(0, 64, 1\)/);
-    assert.ok(tries > 0 && tries <= 6, String(tries));
+    assert.ok(tries > 0 && tries <= 9, String(tries));
 });
 
 test('what the bot climbed on is taken down with walks that put nothing new down', async () => {

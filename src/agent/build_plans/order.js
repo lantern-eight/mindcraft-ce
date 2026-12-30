@@ -41,5 +41,7 @@ export function alongFromFar(cells, here) {
     }
     return order;
 }
+/** What was climbed on, from up there: the farthest from where the bot goes down again first, or it would cut its own way to those. */
+export const farFirst = (cells, from) => [...cells].sort((a, b) => away(b, from) - away(a, from) || b.y - a.y);
 /** Cells to clear, from the top down and the nearest first: those hide the ones behind them. */
 export const topFirst = (cells, here) => [...cells].sort((a, b) => b.y - a.y || away(a, here) - away(b, here));
