@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.15.0] - 2026-12-30
+
+Better nights, and a crew that plans together. A bot sees to a bed before anything big, doesn't lie in one out in the open while
+others are up, and bots after the same big thing split it between them without being asked. Built on Mindcraft-CE's commit
+`3870f98f`, as 3.14.1 is.
+
 ### Added
 
 - **A bot sees to a bed before anything big.** One without a bed is told so whenever it chooses what comes next, with how much
@@ -5143,7 +5149,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.0...HEAD
+[3.15.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.1...v3.15.0
 [3.14.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.14.0...v3.14.1
 [3.14.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.13.0...v3.14.0
 [3.13.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.12.0...v3.13.0
