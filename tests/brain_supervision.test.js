@@ -11,7 +11,8 @@ import {Goals} from '../src/agent/goals/goals.js';
 import {getCommand} from '../src/agent/commands/index.js';
 import {setSettings} from '../src/agent/settings.js';
 import {ActionManager} from '../src/agent/action_manager.js';
-import {kernelOf,runAlone} from '../src/agent/framework/index.js';
+import {defineModule,kernelOf,runAlone} from '../src/agent/framework/index.js';
+import {BRAIN_TOOLS} from '../src/agent/agents/points.js';
 import {selfPrompting} from '../src/agent/self_prompting/index.js';
 import {Replay} from '../src/models/replay.js';
 import {sendToolRequest} from '../src/models/_tool_request.js';
@@ -238,6 +239,29 @@ test('a Brain that says what it will do and then only waits is told nothing is u
     await system.handleMessage('Player','Go and stand on the gold block.');
     assert.deepEqual(started,['Find the gold block']);assert.equal(counts().brainCalls,2);assert.deepEqual(said,[]);
     assert.ok(system.brain.message_history.some(m=>m.role==='tool'&&/nothing will wake you/.test(m.content)));
+});
+// A lookup, as brain_lookups offers them.
+const looks=agent=>runAlone(defineModule({name:'looks',about:'A lookup',setup:ctx=>{ctx.register(BRAIN_TOOLS,{name:'look',description:'Look something up.',properties:{},perform:()=>'Sheep near 3, 64, 9.'});}}),agent);
+test('a Brain that says what it will do and looks something up goes on from what it found',async t=>{
+    const {system,agent,said,counts}=setup(t,[turn(call('say',{message:"I'm off to find sheep."}),call('look')),turn(call('directTask',{objective:'Find sheep'}))]);
+    looks(agent);const started=[];system.task.performTask=objective=>{started.push(objective);return new Promise(()=>{});};
+    await system.handleMessage('Player','You are a crew. Decide among yourselves.');
+    assert.deepEqual(started,['Find sheep']);assert.equal(counts().brainCalls,2);assert.deepEqual(said.map(s=>s[1]),["I'm off to find sheep."]);
+});
+test('it is asked that once: a Brain with nothing to do is left alone',async t=>{
+    const {system,agent,said,counts}=setup(t,[turn(call('say',{message:'I have eight bread.'}),call('look')),turn(call('say',{message:'Anything else?'}),call('look'))]);
+    looks(agent);await system.handleMessage('Player','What do you have?');
+    assert.equal(counts().brainCalls,2);assert.deepEqual(said.map(s=>s[1]),['I have eight bread.','Anything else?']);
+});
+test('words end a turn as ever with a goal to wake it, with a job under way, and with nothing looked up',async t=>{
+    for(const at of ['goal','job','alone']) {
+        const {system,agent,counts}=setup(t,[turn(call('say',{message:'On it.'}),...(at==='alone'?[]:[call('look')]))]);
+        looks(agent);system.task.performTask=()=>new Promise(()=>{});
+        if(at==='goal') system.brain.goals.addGoal('stone','Mine sixty stone');
+        if(at==='job') await system.startDirective({objective:'Mine sixty stone'},'Player');
+        await system.handleMessage('Player','How is it going?');
+        assert.equal(counts().brainCalls,1,at);
+    }
 });
 test('an answer written beside a wait once the job is done is asked for again, and reaches the player',async t=>{
     const {system,said,counts}=setup(t,[turn(call('directTask',{objective:'Look in the chest'})),['It holds four bread.',[call('wait')]],turn(call('say',{message:'It holds four bread.'}))],

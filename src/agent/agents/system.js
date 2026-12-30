@@ -237,7 +237,7 @@ export class AgentSystem {
         }
         if(interrupted()||!decision) return false;
         if(decision.operations) {
-            let errorText='',terminal=false,turnedDown=false;
+            let errorText='',terminal=false,turnedDown=false,spoke=false;
             // What a Brain writes beside a wait goes to nobody. With no job under way that loses the answer to a
             // finished job, or leaves one it only said it would start ("I'll look around first"), and no event will
             // come. It is told so, once a turn. A job this same reply stops is no longer under way.
@@ -257,7 +257,8 @@ export class AgentSystem {
                     else if(call.name==='wait'&&unheard&&(!this.currentDirective||named('stopTask'))) {
                         told=true;result='No job is under way, so nothing will wake you, and what you wrote was not sent to the player.';
                     }
-                    else if(['directTask','injectNote','say','wait'].includes(call.name)||brainToolsOf(this.agent).find(t=>t.function.name===call.name)?.ends) terminal=true;
+                    else if(call.name==='say') spoke=true;
+                    else if(['directTask','injectNote','wait'].includes(call.name)||brainToolsOf(this.agent).find(t=>t.function.name===call.name)?.ends) terminal=true;
                 } catch(error) {result=`Error: ${error.message}`;errorText=result;}
                 this.toolResult(call,result);
             }
@@ -267,9 +268,16 @@ export class AgentSystem {
                 console.warn('Brain could not proceed:',errorText);
                 if(this.fromPerson(source)) await this.say(source,OUT_OF_IDEAS.unplanned);
             }
+            // Words end a turn. But a Brain that looks something up beside them ("I'm off to find sheep", and what it remembers
+            // of sheep) means to go on from what it finds, and with no job and no goal nothing would wake it again. Asked once.
+            const goesOn=spoke&&!terminal&&!told&&!this.currentDirective&&!this.commanded()&&!this.brain.goals.active().length
+                &&decision.operations.some(call=>!['say','stopTask'].includes(call.name));
+            if(spoke&&!goesOn) terminal=true;
             if(!errorText&&(!terminal||turnedDown)&&!interrupted()) {
+                const what=goesOn?'What you said has been sent, so do not say it again. No job is under way and nothing will wake you: if there is something for you to do, give the job now with directTask. If not, wait.'
+                    :'Assign concrete work, answer the player, or wait if no work remains.';
                 if(steps+1<(settings.agent_max_steps??50))
-                    return await this.assess(source,'Continue from these supervision-tool results. Assign concrete work, answer the player, or wait if no work remains.',interrupted,attempt,steps+1,told);
+                    return await this.assess(source,`Continue from these supervision-tool results. ${what}`,interrupted,attempt,steps+1,told||goesOn);
                 if(this.fromPerson(source)) await this.say(source,OUT_OF_IDEAS.unfinished);
             }
             return Boolean(this.currentDirective);
