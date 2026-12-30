@@ -41,8 +41,16 @@ const LOOK_AHEAD_MS = 4000;
 // How much longer than the straight way a walk to a place to stand may be, in what the search counts. Digging out a block of its own
 // building comes to some 50, and a bot that is shut in gets out through two of them; a walk round the whole wood stays out.
 const FAR_ABOUT = 160;
+const FALL_TICKS = 60;
+/** Waits for a bot that is falling to land: from the air no way leads anywhere, and every place would count as out of reach. */
+async function land(bot) {
+    for (let ticks = 0; ticks < FALL_TICKS && bot.entity.onGround === false && !bot.entity.isInWater && bot.entity.velocity?.y < -0.1 && !bot.interrupt_code; ticks++) await bot.waitForTicks(1);
+    assertActionOwner(bot);
+}
+
 /** Goes to a place to stand, climbing where it has to. Returns whether it got there; a stop still stops the skill. */
 export async function climbTo(bot, goal) {
+    await land(bot);
     // A walk that finds no way goes on trying for half a minute, and there are other places to stand.
     const { pathfinder } = bot, now = pathfinder?.movements, movements = now && Object.assign(Object.create(Object.getPrototypeOf(now)), now), far = pathfinder?.searchRadius;
     if (movements) shapeForTrip(bot, movements);

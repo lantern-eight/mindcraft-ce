@@ -439,6 +439,18 @@ test('a trunk that stands in front of a spot is cut where it hides it, and the r
     assert.ok(dugAt(order).length >= 1 && dugAt(order).length <= 2 && dugAt(order).every(spot => spot.startsWith('0,') && spot.endsWith(',1')), dugAt(order).join(' '));
 });
 
+test('a bot that is falling lands before it looks for a way', async () => {
+    const { bot } = builder({ cobblestone: 1 }), book = bookIn(), { pathfinder } = bot, { goto } = pathfinder;
+    Object.assign(bot.entity, { position: new Vec3(20.5, 70, 20.5), onGround: false, isInWater: false, velocity: new Vec3(0, -0.6, 0) });
+    let ticks = 0;
+    bot.waitForTicks = () => { if (++ticks === 5) Object.assign(bot.entity, { onGround: true, velocity: new Vec3(0, 0, 0) }); return Promise.resolve(); };
+    pathfinder.goto = goal => { assert.ok(bot.entity.onGround, 'it walks off from the ground'); return goto(goal); };
+    planBuilding(bot, book, 'post', 0, 64, 0, 'cobblestone 0 0 0');
+    const { status, text } = await buildPlan(bot, book, 'post');
+    assert.equal(status, 'ok', text);
+    assert.ok(ticks >= 5);
+});
+
 test('with no way to where a block can be placed from, the bot walks nowhere else for it and says so', async () => {
     const { bot, order } = builder({ cobblestone: 64 }), book = bookIn(), walks = [];
     bot.entity.position = new Vec3(30.5, 64, 30.5);
