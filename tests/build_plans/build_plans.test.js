@@ -270,7 +270,7 @@ test('a job given a few actions by name can build the plan it writes down', asyn
     } } };
     installBuildPlans(agent, { config: { build_plans: true }, planDir: tempDir('plans-'), schematicDir: tempDir('schematics-') });
     await new TaskAgent(agent).performTask('Build a hut', '', { tools: ['placeHere'] });
-    for (const name of ['planBuilding', 'buildPlan', 'placeHere']) assert.ok(seen[0].includes(name), name);
+    for (const name of ['planBuilding', 'buildPlan', 'putInChest', 'placeHere']) assert.ok(seen[0].includes(name), name);
     assert.ok(!seen[0].includes('fillBlocks'), 'the other actions are left out still');
 });
 
