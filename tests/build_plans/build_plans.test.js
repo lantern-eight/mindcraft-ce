@@ -449,6 +449,18 @@ test('a torch that drops as its floor is changed is picked up and goes back', as
     assert.equal(world.get('1,65,1'), 'torch');
 });
 
+test('on the edge of a block with nothing under it and no way out, the bot puts a block under itself', async () => {
+    const { bot, order, world } = builder({ cobblestone: 1, dirt: 4 }, { '20,70,20': 'stone' }), book = bookIn(), { pathfinder } = bot;
+    Object.assign(bot.entity, { position: new Vec3(19.8, 71, 20.5), onGround: true });
+    const isHeld = () => world.get('19,70,20') === 'dirt';
+    pathfinder.movements = { getScaffoldingItem: () => ({ name: 'dirt' }), scafoldingBlocks: [] };
+    pathfinder.getPathFromTo = function* () { yield { result: { status: isHeld() || bot.entity.position.y === 64 ? 'success' : 'noPath', path: [], cost: 1 } }; };
+    planBuilding(bot, book, 'post', 0, 64, 0, 'cobblestone 0 0 0');
+    const { status, text } = await buildPlan(bot, book, 'post');
+    assert.equal(status, 'ok', text);
+    assert.deepEqual(order, [['dirt', '19,70,20'], ['cobblestone', '0,64,0']]);
+});
+
 test('of a tree against the building the leaves that hide a spot are cut away, and no more', async () => {
     const leaves = {};
     for (let x = -6; x <= 6; x++) for (let y = 64; y <= 70; y++) for (let z = -6; z <= 6; z++) if (x || z || y > 64) leaves[`${x},${y},${z}`] = 'birch_leaves';

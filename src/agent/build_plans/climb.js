@@ -58,6 +58,16 @@ function movementsForTrip(bot) {
 /** The item in the bag that the bot would climb on, or null. */
 export const toClimbOn = bot => movementsForTrip(bot)?.getScaffoldingItem?.() ?? null;
 
+/**
+ * Puts a block under a bot that stands on the edge of one, over a spot with nothing in it: from there it can neither climb nor
+ * build, and with a long drop below, no way leads out. Returns whether it stands on one now.
+ */
+async function putUnder(bot) {
+    const { x, y, z } = bot.entity.position.floored().offset(0, -1, 0), name = toClimbOn(bot)?.name;
+    if (!name || !bot.entity.onGround || knownBlockAt(bot, new Vec3(x, y, z))?.boundingBox !== 'empty') return false;
+    return await attempt(bot, () => skills.placeBlock(bot, name, x, y, z, 'bottom'));
+}
+
 /** Goes to a place to stand, climbing where it has to. Returns whether it got there; a stop still stops the skill. */
 export async function climbTo(bot, goal) {
     await land(bot);
@@ -66,7 +76,8 @@ export async function climbTo(bot, goal) {
     const said = bot.output ?? '';
     if (pathfinder) pathfinder.searchRadius = far >= 0 ? Math.min(far, FAR_ABOUT) : FAR_ABOUT;
     try {
-        if (movements && (await skills.searchPath(bot, movements, goal, LOOK_AHEAD_MS))?.status !== 'success') return false;
+        const isWay = async () => (await skills.searchPath(bot, movements, goal, LOOK_AHEAD_MS))?.status === 'success';
+        if (movements && !await isWay() && !(await putUnder(bot) && await isWay())) return false;
         assertActionOwner(bot);
         return await skills.goToGoal(bot, goal) !== false;
     } catch (error) {
