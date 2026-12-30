@@ -105,7 +105,8 @@ that is already present succeeds without using another item or retrying it.
 Brain requires native tools. It manages goals and calls `directTask`,
 `injectNote`, `stopTask`, `say` and `wait`, and `quickAction` for a
 [short order](companions.md#short-orders) it carries out itself. Goal bookkeeping continues to a
-handoff or reply. Task executes tools and returns with `taskDone`/`taskBlocked`.
+handoff or reply. A reply ends the turn, unless the Brain looked something up or noted something beside it with no job
+and no goal of its own: it is then asked, once, whether there is a job to give, since nothing would wake it. Task executes tools and returns with `taskDone`/`taskBlocked`.
 Directives carry IDs, objectives, briefings, constraints, source players, tool
 grants and model IDs. `requestTools` only expands grants within normal permissions.
 
