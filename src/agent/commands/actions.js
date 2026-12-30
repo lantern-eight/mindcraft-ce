@@ -336,7 +336,8 @@ export const actionsList = [
     },
     {
         name: '!fillBlocks',
-        description: 'Fill a box between two corners with one block type, or clear it with "air". Much faster than newAction for simple shapes like floors, walls and pillars.',
+        // Fork hook (docs/core-hooks.md, 254): says that the box is solid.
+        description: 'Fill a whole box between two corners with one block type, or clear it with "air". The box comes out solid, all the way through: right for one floor, one wall or a pillar, and much faster there than newAction. For anything with a room, a door or stairs inside, like a house or a tower, use planBuilding if you have it.',
         params: {
             'type': { type: 'string', description: 'The block type to fill with. It can have a block state, like oak_slab[type=top].' },
             'x1': { type: 'int', description: 'x coordinate of the first corner' },
