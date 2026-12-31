@@ -458,3 +458,12 @@ test('modules loaded together on a bot already in the world are all set up or no
     kernel.load([first, second(false)]);
     assert.deepEqual(seen, ['first told of the spawn', 'second told of the spawn']);
 });
+
+test('a module\'s lists are its own: those it was described with can still be changed', () => {
+    const settings = ['one'], shares = ['thing.js'];
+    const module = defineModule({ name: 'lists', settings, shares, setup() {} });
+    settings.push('two');
+    shares.push('other.js');
+    assert.deepEqual([module.settings, module.shares], [['one'], ['thing.js']]);
+    assert.ok(Object.isFrozen(module.settings));
+});

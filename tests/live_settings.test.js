@@ -20,6 +20,9 @@ import { INSTRUCTIONS } from '../src/models/points.js';
 import { OPEN_CHAT } from '../src/agent/turn/points.js';
 import { wholeModuleAgent, moduleListing } from './helpers/whole_module_agent.js';
 import { tempDir } from './helpers/temp_dir.js';
+import { SIGNED, strictProvider } from './helpers/strict_providers.js';
+import { BrainAgent } from '../src/agent/agents/brain.js';
+import { MessageQueue } from '../src/agent/message_queue.js';
 
 const repository = process.cwd();
 const spec = JSON.parse(readFileSync('src/mindcraft/public/settings_spec.json', 'utf8'));
@@ -99,6 +102,33 @@ test('models and prompts change on the prompter in use, with its running state a
     end();
 });
 
+test('a Brain whose model becomes another provider\'s goes on with its conversation', async () => {
+    for (const key of ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY']) process.env[key] ??= 'test-key-not-used';
+    const { agent, change, end } = await playing({ use_function_calling: true, use_brain_agent: true, brain_model: 'google/gemini-test' }, { cooldown: 0 });
+    agent.prompter.withFresh = messages => messages; // how the bot is comes from the world, which this one has none of
+    const brain = new BrainAgent(agent, new MessageQueue());
+    /** Puts a stand-in for its API behind the Brain's model, and has the Brain answer twice: a message, then a result. */
+    const answers = async name => {
+        const { model, sent } = strictProvider(name, [['wait']]);
+        Object.assign(agent.prompter.brain_model, name === 'claude' ? { anthropic: model.anthropic } : { genAI: model.genAI });
+        for (const message of ['Steve: hello', 'Go on.']) {
+            const { operations } = await brain.processRequest('Steve', message);
+            for (const call of operations) brain.recordToolResult(call, 'Waiting.');
+        }
+        return JSON.stringify(sent);
+    };
+    const signed = { claude: JSON.stringify(SIGNED.claude), gemini: SIGNED.gemini };
+    assert.ok((await answers('gemini')).includes(signed.gemini));
+    await change({ brain_model: 'anthropic/claude-test' });
+    const toClaude = await answers('claude');
+    assert.ok(toClaude.includes(signed.claude) && !toClaude.includes(signed.gemini));
+    await change({ brain_model: 'google/gemini-test' });
+    const toGemini = await answers('gemini');
+    assert.ok(toGemini.includes(signed.gemini) && !toGemini.includes(signed.claude));
+    assert.equal(brain.message_history.filter(turn => turn.role === 'assistant').length, 6, 'one conversation');
+    end();
+});
+
 test('a limit that was reached holds the bot back no longer once it is raised, whatever else it was told', async () => {
     const { agent, change, end } = await playing({ usage_budget: { usd_per_session: 1 } });
     const { usage } = agent.prompter;
@@ -118,6 +148,28 @@ test('replies without a price stop a limit in USD no longer once the prices are 
     assert.equal(usage.available(), false);
     await change({ model_pricing: { input_per_million: 1, output_per_million: 1 } });
     assert.equal(usage.available(), true);
+    end();
+});
+
+test('replies without a price go on stopping a limit in USD after a change that is not of the models', async () => {
+    const { agent, change, end } = await playing({ usage_budget: { usd_per_session: 1 } });
+    const { usage } = agent.prompter;
+    usage.record({ usage: { prompt_tokens: 10 } });
+    await change({ num_examples: 2 }, { conversing: 'You are $NAME.' });
+    assert.throws(() => usage.assertAvailable());
+    await change({}, { model: 'ollama/second' });
+    assert.doesNotThrow(() => usage.assertAvailable());
+    end();
+});
+
+test('last_profile.json has the profile in use, never one that was refused', async t => {
+    const { agent, change, end } = await playing();
+    const kept = () => JSON.parse(readFileSync('bots/Fairy/last_profile.json', 'utf8')).conversing;
+    await change({}, { conversing: 'First.' });
+    assert.equal(kept(), 'First.');
+    t.mock.method(agent.liveSettings, '_renewModules', () => { throw new Error('no such map'); });
+    await assert.rejects(change({}, { conversing: 'Second.' }), /no such map/);
+    assert.equal(kept(), 'First.');
     end();
 });
 
@@ -169,6 +221,8 @@ test('the server is asked for another view distance, at once or as the bot joins
     agent.joined = true;
     await change({ bot_view_distance: 0 });
     assert.deepEqual(asked, [{ viewDistance: 'far' }]);
+    await change({ bot_view_distance: null });
+    assert.deepEqual(asked[1], { viewDistance: 8 }, 'left empty, it is what a bot that starts with none gets');
     end();
     const bedrock = await playing({ minecraft_edition: 'bedrock' });
     Object.assign(bedrock.agent, { joined: true, spawned: true });

@@ -9,6 +9,24 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+Built on Mindcraft-CE's commit `257f13a9`, which has this fork's MindServer page, live settings and browser view in it.
+
+### Changed
+
+- **The page's Save dialog shows the world as it is saved,** with the server's address and what the edition fills in.
+- **Saving a setting leaves alone what it has nothing to do with.** A change that isn't about the models no longer asks the models'
+  prices again, and a profile that was refused is not written to `last_profile.json`.
+
+### Fixed
+
+- **Keys and logins stay out of the page's logs.** What a bot printed could hold an API key or a sign-in code, and everyone with
+  the page open saw it.
+- **A bot goes on with its conversation when its model becomes another provider's.** What one provider's model thought is sent
+  back to that provider alone. The others refused the whole conversation over it.
+- **The activity log and the recorded traces say how a tool call of the Brain really went.** They guessed from the words of its
+  result.
+- **A page that lost its connection asks again for the logs that are open,** where they stood still until it was loaded anew.
+
 ## [3.18.0] - 2026-12-31
 
 Bots that save your buildings. Point one at your house and it writes it down, builds the same again somewhere else, or mends it

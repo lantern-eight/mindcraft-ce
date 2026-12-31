@@ -32,7 +32,7 @@ import { createHowNear } from './how_near.js';
 import { createProjectLists, serveProjects } from './projects/lists.js';
 import { checkSetup } from './setup_check.js';
 import { tryModels } from './try_models.js';
-import { knownSecrets, scrubber } from '../utils/secrets.js';
+import { knownSecrets, scrubber, withoutSecretFields } from '../utils/secrets.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -41,6 +41,7 @@ const AGENT_ROOM = 'mindcraft:agents';
 
 let io;
 let server;
+let bind_host = null;
 const agent_connections = Object.create(null);
 const howNear = createHowNear(() => agent_connections);
 let projects_dir = null;
@@ -138,6 +139,13 @@ export function setupProblems() {
     return checking_setup;
 }
 
+// Every key and password the agents' settings have had while this MindServer runs. A bot's output.log goes further back
+// than its settings do, so one that was replaced must stay hidden.
+const seen_secrets = new Set();
+function learnSecrets(settings) {
+    for (const secret of knownSecrets(rootSettings, settings)) seen_secrets.add(secret);
+}
+
 function emitToControl(event, ...args) {
     if (io) io.to(CONTROL_ROOM).emit(event, ...args);
 }
@@ -145,7 +153,8 @@ function emitToControl(event, ...args) {
 /**
  * Saves all the agents as the session of this name. The session's world is worked out from the agents' settings
  * on every save, the first agent's server, so that it follows their settings as they are edited. A `world` given
- * with a save from the page is put over it for that save.
+ * with a save from the page is put over it for that save. A server that is searched for (a port of -1) is saved as that,
+ * not as the one found: a world opened to the LAN has another port each time.
  */
 function saveSessionNow(name, world = null) {
     if (pending_agent_ops.size > 0) throw new Error('An agent operation is in progress.');
@@ -468,8 +477,10 @@ class AgentConnection {
         this.viewer_available = null;
         this.viewer_error = null;
         this.log = new BotLog(); // what it does, line by line (bot_logs.js)
+        learnSecrets(settings);
     }
     setSettings(settings) {
+        learnSecrets(settings);
         this.settings = settings;
         this.server = null;
         this.view_on = !!settings.render_bot_view;
@@ -622,7 +633,7 @@ function isAgentSocketAuthorized(socket, agentName) {
 
 export function createMindServer(host_public = false, port = 8080, options = {}) {
     const controlToken = resolveControlToken(host_public);
-    const host = resolveMindServerBindHost(host_public);
+    const host = bind_host = resolveMindServerBindHost(host_public);
     const app = express();
     server = http.createServer(app);
     // Only its own page is answered (isAllowedRequest), sockets and files alike: without a token, everyone who gets in
@@ -1049,7 +1060,11 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             if (!controlAuthorized() && !requireAgent(agentName, callback)) return;
             const conn = agentConnection(agentName);
             if (conn) {
-                if (!controlAuthorized()) conn.running = { settings: conn.latest, server: conn.server }; // the agent's own process, as it starts
+                // the agent's own process asks as it starts, and plays with what it is told here
+                if (!controlAuthorized()) {
+                    conn.running = { settings: conn.latest, server: conn.server };
+                    learnSecrets(conn.latest); // keys.json too, as it is now
+                }
                 // a change on its way to the agent is shown as made, so that a form opened meanwhile doesn't send it back undone.
                 // `settings` is what the bot connects with, `entered` the version and port as they were set, null
                 // for one left to the edition: a form shows and sends back those
@@ -1164,6 +1179,7 @@ export function createMindServer(host_public = false, port = 8080, options = {})
                         const before = agent.settings;
                         const now = workedOut(settingsForNow(spec, running.settings, settings), running.server);
                         agent.changing = settings;
+                        learnSecrets(settings); // its process may print them before it answers
                         const answer = await answerOf(agent.socket, 'apply-settings', now, changed.live);
                         agent.changing = null;
                         if (answer?.success === false) return rejectError(callback, answer.error);
@@ -1555,9 +1571,10 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             const agent = agentConnection(agentName);
             if (!agent) return callback?.({ error: `Agent '${typeof agentName === 'string' ? agentName : '?'}' not found.` });
             const { text, size } = endOf(path.join(sessions.dirs.bots, agentName, 'output.log'), undefined, options?.since);
+            learnSecrets(agent.settings);
             callback?.({
                 on: agent.settings?.live_log === true, lines: agent.log.list(),
-                output: scrubber(knownSecrets(rootSettings, agent.settings))(text), output_size: size,
+                output: withoutSecretFields(scrubber([...seen_secrets])(text)), output_size: size,
             });
         });
 
@@ -1698,6 +1715,7 @@ export function closeMindServer() {
     }
     agent_listeners.clear();
     projectLists.close();
+    seen_secrets.clear();
     for (const group of Object.keys(bot_messages)) delete bot_messages[group];
     Object.assign(session, { name: null, saved: null, world: null, autosave: false, autosave_error: null, busy: false, loading: false });
     closeFirehose();
@@ -1705,6 +1723,7 @@ export function closeMindServer() {
     const closing = io;
     io = null;
     server = null;
+    bind_host = null;
     return new Promise(resolve => {
         if (!closing) resolve();
         else closing.close(() => resolve());
@@ -1713,4 +1732,6 @@ export function closeMindServer() {
 
 export const getIO = () => io;
 export const getServer = () => server;
+/** The address the MindServer listens on, or null when there is none. */
+export const getBindHost = () => bind_host;
 export const numStateListeners = () => agent_listeners.size;

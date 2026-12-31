@@ -6,7 +6,7 @@ brings a change this fork already has, and goes in cleanly. Each pull request sa
 
 How a fix is made and offered is in [AGENTS.md](../AGENTS.md), "Fixes to Inherited Code".
 
-*On Mindcraft-CE's `develop` through `7b436da9`.* A line is removed once its fix is merged
+*On Mindcraft-CE's `develop` through `257f13a9`.* A line is removed once its fix is merged
 upstream. A fix that is declined stays on `main`, and its line says so.
 
 ## Mindcraft-CE
@@ -18,7 +18,6 @@ it holds the fix and nothing else.
 | Pull request | Fix |
 |---|---|
 | [#322](https://github.com/mindcraft-ce/mindcraft-ce/pull/322) | A bot started at its usage limit uses its embedding model again once the limit lifts. **Closed** by this fork: Mindcraft-CE doesn't count embeddings against a limit, so there none is ever held back. This fork counts them and needs the fix, which can be offered again with the counting |
-| [#326](https://github.com/mindcraft-ce/mindcraft-ce/pull/326) | The MindServer page as this fork has it, with settings that change while a bot plays and the browser view. A feature, not a fix |
 
 ## Libraries
 

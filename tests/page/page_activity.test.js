@@ -34,3 +34,14 @@ test('a call of the run being recorded has thumbs, with the one that was given m
     assert.doesNotMatch(lineHTML('Andy', { ...call, id: 'a.1' }), /<button/, 'not one from before the bot last started');
     assert.doesNotMatch(lineHTML('Andy', { ...call, id: 'b.2', rate: false }), /<button/);
 });
+
+test('a page that was cut off asks again for the logs that are open', () => {
+    const on = {}, asked = [];
+    const botLines = { Andy: new Map(), Bea: new Map() };
+    const nothing = () => {};
+    const { startPanels } = panels(['startPanels'], { botLines, socket: { on: (name, fn) => { on[name] = fn; } }, loadLog: n => asked.push(n),
+        isPanelOpen: (n, key) => n === 'Andy' && key === 'log', onPanelState: nothing, onBotLine: nothing, startMaps: nothing, startRoutes: nothing, startSetup: nothing, startProjects: nothing });
+    startPanels();
+    on.connect();
+    assert.deepEqual(asked, ['Andy']);
+});
