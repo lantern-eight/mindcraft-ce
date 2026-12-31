@@ -18,6 +18,11 @@ it holds the fix and nothing else.
 | Pull request | Fix |
 |---|---|
 | [#322](https://github.com/mindcraft-ce/mindcraft-ce/pull/322) | A bot started at its usage limit uses its embedding model again once the limit lifts. **Closed** by this fork: Mindcraft-CE doesn't count embeddings against a limit, so there none is ever held back. This fork counts them and needs the fix, which can be offered again with the counting |
+| [#341](https://github.com/mindcraft-ce/mindcraft-ce/pull/341) | `!searchForEntity` takes a range under 32 blocks |
+| [#342](https://github.com/mindcraft-ce/mindcraft-ce/pull/342) | `console.log` in the model's code shows the model every value it was given, not only the first |
+| [#343](https://github.com/mindcraft-ce/mindcraft-ce/pull/343) | `!fillBlocks` keeps the facing and the half asked for. Mindcraft-CE's `placeBlock` turns nothing else, so this fork's stays the wider one |
+| [#344](https://github.com/mindcraft-ce/mindcraft-ce/pull/344) | `attackEntity` gives up on a mob it can't get to, and says so |
+| [#345](https://github.com/mindcraft-ce/mindcraft-ce/pull/345) | The tokens of requests through the Claude Code CLI are counted |
 
 ## Libraries
 

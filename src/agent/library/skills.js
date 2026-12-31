@@ -2097,8 +2097,9 @@ export async function attackEntity(bot, entity, kill=true) {
             // itself: a stand-in stays where it is, and the bot stood over that spot, swinging, the mob a few blocks off.
             const known = asKnown();
             if (inView() && bot.pvp.target && bot.pvp.target !== known) bot.pvp.attack(known);
-            // A mob behind a fence, or across a gap, may stay just out of reach with no way nearer.
-            if (withinAttackReach(bot, known ?? entity) || bot.entity.position.distanceTo(getting_on.from) > 0.5) {
+            // A mob behind a fence, or across a gap, may stay just past what the combat plugin hits, with no way nearer.
+            const mob = known ?? entity, hittable = withinAttackReach(bot, mob) && bot.entity.position.distanceTo(mob.position) <= bot.pvp.attackRange;
+            if (hittable || bot.entity.position.distanceTo(getting_on.from) > 0.5) {
                 getting_on = { at: Date.now(), from: bot.entity.position.clone() };
             } else if (Date.now() - getting_on.at > OUT_OF_REACH_MS) {
                 await bot.pvp.stop();

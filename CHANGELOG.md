@@ -35,6 +35,8 @@ Built on Mindcraft-CE's commit `257f13a9`, which has this fork's MindServer page
 - **On Bedrock, a bed the bot can't click no longer ends its process.** It was a bed behind a wall or out of reach: the bot
   dropped out of the world three seconds later and had to join again. It comes from this fork's library `mineflayer`,
   `v4.39.0-int.18`.
+- **A mob half a block out of reach is given up too, with fair play off.** The bot took any mob within five blocks for one it could
+  hit, where its fight hits within three and a half, and stood in front of the ones between until its time ran out.
 - **Keys and logins stay out of the page's logs.** What a bot printed could hold an API key or a sign-in code, and everyone with
   the page open saw it.
 - **A bot goes on with its conversation when its model becomes another provider's.** What one provider's model thought is sent
