@@ -9,6 +9,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.19.0] - 2026-12-31
+
 Built on Mindcraft-CE's commit `257f13a9`, which has this fork's MindServer page, live settings and browser view in it.
 
 ### Added
@@ -30,9 +32,10 @@ Built on Mindcraft-CE's commit `257f13a9`, which has this fork's MindServer page
 
 - **The bot gets down from a tree.** After felling a trunk from up in it, it could be left on the last log, four blocks over the
   grass, and stay there: no walk drops more than three blocks, and it took the log for part of someone's build. One bot
-  stood on such a log for an hour. Now a bot with no other way out, by digging either, hops down, first where that costs a heart and a half at
-  most, then as far as its health stands ([docs/stuck-recovery.md](docs/stuck-recovery.md#a-longer-drop)). And what is left of
-  a tree it was felling still counts as that tree.
+  stood on such a log for an hour. Now a bot with no other way out, by digging either, hops down: first
+  where that costs a heart and a half at most, then as far as its health stands
+  ([docs/stuck-recovery.md](docs/stuck-recovery.md#a-longer-drop)). And what is left of a tree it was felling still counts as
+  that tree.
 - **On Bedrock, a bed the bot can't click no longer ends its process.** It was a bed behind a wall or out of reach: the bot
   dropped out of the world three seconds later and had to join again. It comes from this fork's library `mineflayer`,
   `v4.39.0-int.18`.
@@ -5336,7 +5339,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.18.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.19.0...HEAD
+[3.19.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.18.0...v3.19.0
 [3.18.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.17.0...v3.18.0
 [3.17.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.1...v3.16.0
