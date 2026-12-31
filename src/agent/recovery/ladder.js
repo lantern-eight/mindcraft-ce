@@ -7,9 +7,11 @@
 // a little and try another way, and when nothing else is left they dig, and then they say they are stuck.
 //
 //   stuck:    look round  ->  back out and go round  ->  dig rock by hand  ->  say so
-//   shut in:  take a longer drop  ->  dig rock by hand, and take down what the bot built by itself, a lid over its
-//             head first  ->  take the longest drop it can stand  ->  held in on every side, open what others placed
+//   shut in:  dig rock by hand, and take down what the bot built by itself, a lid over its head first  ->  take a
+//             longer drop  ->  take the longest drop it can stand  ->  held in on every side, open what others placed
 //             round it  ->  say so
+//
+// The drops come after the digging: over a cave a longer drop always leads on, down to where no way leads out.
 //
 // Each rung is taken once at a place. The ladder remembers the place and its rungs for a few minutes, so a
 // later walk that sticks there carries on up the ladder instead of starting at the bottom again. Where every
@@ -32,7 +34,7 @@ const TRAIL_STEP = 2;               // blocks between two points of the trail
 const TRAIL_MAX = 256;              // points kept
 const JUMP = 16;                    // a move this long between two looks at the bot is no walk: the trail starts over
 
-export const RUNGS = { stuck: ['look', 'backOut', 'dig'], shutIn: ['drop', 'digOut', 'dropFar', 'breakOut'] };
+export const RUNGS = { stuck: ['look', 'backOut', 'dig'], shutIn: ['digOut', 'drop', 'dropFar', 'breakOut'] };
 // The rungs that dig, and how far each goes: out of a place that shuts it in, the bot also takes down its own blocks,
 // and then those of others that hold it in.
 const DIGS = { dig: 1, digOut: 2, breakOut: 3 };
@@ -193,7 +195,7 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
                     const others = why === 'shutIn' && canDig ? heldIn(bot) : null;
                     const fall = why === 'shutIn' ? falls(bot) : {};
                     const rungs = RUNGS[why].filter(name => (name !== 'breakOut' || others) && (!DIGS[name] || canDig)
-                        && (!DROPS.has(name) || fall[name] > 0) && (name !== 'dropFar' || goal?.onFoot !== true));
+                        && (!DROPS.has(name) || (fall[name] > 0 && goal?.onFoot !== true)));
                     let rung = rungs.find(name => !place.taken.has(name));
                     // Every rung was taken here by a walk before this one: this one goes as far as that one did.
                     const digsTo = Math.max(0, ...rungs.map(name => DIGS[name] ?? 0)), fallsTo = Math.max(0, ...rungs.map(name => fall[name] ?? 0));

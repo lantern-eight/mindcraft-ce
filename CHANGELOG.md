@@ -30,7 +30,7 @@ Built on Mindcraft-CE's commit `257f13a9`, which has this fork's MindServer page
 
 - **The bot gets down from a tree.** After felling a trunk from up in it, it could be left on the last log, four blocks over the
   grass, and stay there: no walk drops more than three blocks, and it took the log for part of someone's build. One bot
-  stood on such a log for an hour. Now a bot with no other way out hops down, first where that costs a heart and a half at
+  stood on such a log for an hour. Now a bot with no other way out, by digging either, hops down, first where that costs a heart and a half at
   most, then as far as its health stands ([docs/stuck-recovery.md](docs/stuck-recovery.md#a-longer-drop)). And what is left of
   a tree it was felling still counts as that tree.
 - **On Bedrock, a bed the bot can't click no longer ends its process.** It was a bed behind a wall or out of reach: the bot

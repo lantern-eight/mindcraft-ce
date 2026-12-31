@@ -45,8 +45,8 @@ Each rung is tried once, and then the walk is made again.
 
 | | Stuck | Shut in |
 |---|---|---|
-| 1 | **Look round.** One full turn on the spot, a quarter at a time. With fair play on, the bot now knows what is beside and behind it | **Take a longer drop**, one that costs a heart and a half at most ([below](#a-longer-drop)) |
-| 2 | **Back out and go round.** The bot walks back ten blocks the way it came, and where it walks on fair legs (fair play, or `corridors` without it), they take the spot for a dead end for three minutes: the next route goes round it where it can | **Dig rock by hand, and take down what the bot built by itself** ([below](#taking-down-its-own-blocks)) |
+| 1 | **Look round.** One full turn on the spot, a quarter at a time. With fair play on, the bot now knows what is beside and behind it | **Dig rock by hand, and take down what the bot built by itself** ([below](#taking-down-its-own-blocks)) |
+| 2 | **Back out and go round.** The bot walks back ten blocks the way it came, and where it walks on fair legs (fair play, or `corridors` without it), they take the spot for a dead end for three minutes: the next route goes round it where it can | **Take a longer drop**, one that costs a heart and a half at most ([below](#a-longer-drop)) |
 | 3 | **Dig rock by hand.** For the rest of this walk, a route may dig plain rock without a pickaxe | **Take the longest drop its health stands** |
 | 4 | **Say so.** The walk ends, with a message that says where the bot is stuck, what it tried, and what would help | **Open what others placed around it**, when that holds it in on every side ([below](#held-in-by-others-blocks)) |
 | 5 | | **Say so** |
@@ -71,15 +71,18 @@ meanwhile.
 
 A walk drops three blocks at most, the deepest fall that costs no health. On the last log of a trunk it has felled, four
 blocks over the grass, or on a ledge, that leaves the bot with no way at all, where a player hops down. So a bot that is
-shut in may fall further, for that one walk:
+shut in, and finds no way by digging either, may fall further, for that one walk:
 
 - **First a little:** up to six blocks, which costs three points of health, a heart and a half.
-- **After digging found no way either, as far as its health stands:** up to fifteen blocks for a bot in full health.
+- **Then as far as its health stands:** up to fifteen blocks for a bot in full health.
 - **It keeps seven points of health at least.** A bot hurt worse than that takes a shorter drop or none.
 
 The route still has to lead on from where the bot comes down, onto ground it has seen. With fair play on, the hold that keeps
 a bot from walking off a high edge ([fair-play.md](fair-play.md)) lets go for as far as that walk may drop. A trip told not to
 dig may drop too.
+
+Digging comes first because over a cave a longer drop always leads on: down, to where no way leads out. A look for a way out
+of a cave on foot takes no such drop at all.
 
 ## Digging Rock by Hand
 

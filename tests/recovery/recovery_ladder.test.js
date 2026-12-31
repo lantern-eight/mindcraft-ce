@@ -118,20 +118,20 @@ test('shut in, a lid over the bot\'s head is opened before the walk is made agai
     assert.deepEqual(order, []);
 });
 
-test('shut in up high, the walk takes a longer drop before it digs, and the longest it can stand only after', async () => {
+test('shut in up high where digging finds no way, the walk takes a longer drop, and then the longest it can stand', async () => {
     const { bot, ladder, handDig, log } = standIn({ falls: { drop: 6, dropFar: 15 } });
     const tries = [];
     const watch = then => goal => { bot.pathfinder.goal = goal; tries.push([bot.falls.at(-1) ?? 0, handDig.allowed(bot)]); return then(goal); };
-    const walk = script(bot, watch(shutIn(bot)), watch(arrives(bot)));
+    const walk = script(bot, watch(shutIn(bot)), watch(shutIn(bot)), watch(arrives(bot)));
     await ladder.walk(bot, walk.goal, log, walk.go);
-    assert.deepEqual(tries, [[0, false], [6, false]], 'a drop that costs little, and nothing dug');
+    assert.deepEqual(tries, [[0, false], [0, true], [6, true]], 'digging comes first: over a cave a drop leads only further down');
     assert.equal(bot.falls.at(-1), 0, 'the next walk drops no further than any other');
     assert.match(bot.output.join('\n'), /a longer drop: taking one of up to 6 blocks/);
 
     tries.length = 0;
     const down = script(bot, watch(shutIn(bot)));
     await assert.rejects(ladder.walk(bot, down.goal, log, down.go), /nothing leads out, not even a drop of 15 blocks, and digging rock/);
-    assert.deepEqual(tries, [[0, false], [6, false], [6, true], [15, true]]);
+    assert.deepEqual(tries, [[0, false], [0, true], [6, true], [15, true]]);
     assert.equal(bot.falls.at(-1), 0);
 });
 
@@ -149,6 +149,12 @@ test('a later walk from the same height goes as far at once as the one before it
     const walk = script(kept.bot, shutIn(kept.bot));
     await assert.rejects(kept.ladder.walk(kept.bot, walk.goal, kept.log, walk.go), /nothing leads out on foot, not even a drop of 6 blocks, and this trip was told not to dig/);
     assert.equal(walk.calls, 2);
+
+    // A look for a way out on foot ends there instead: what comes after it digs up, not down.
+    const out = standIn({ falls: { drop: 6, dropFar: 15 } }), look = script(out.bot, shutIn(out.bot));
+    look.goal.onFoot = true;
+    await assert.rejects(out.ladder.walk(out.bot, look.goal, out.log, look.go), /nothing leads out on foot, and this walk digs no rock/);
+    assert.equal(look.calls, 1);
 });
 
 test('a dig made between two tries of a walk is made under what that walk may dig, and only while it lasts', async () => {

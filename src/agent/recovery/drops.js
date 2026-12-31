@@ -3,8 +3,7 @@
 //
 // A walk drops three blocks at most, the deepest fall that costs no health. On top of a felled trunk, or on a ledge
 // four blocks up, that leaves a bot with no way at all, where a player hops down and loses half a heart. So a walk that finds no
-// way may fall further, twice over: first as far as costs little, and after digging found no way either, as far as the bot's
-// health stands. It never falls further than leaves it a few hearts: a bot badly hurt waits, or digs.
+// way, by digging either, may fall further, twice over: first as far as costs little, then as far as the bot's health stands. It never falls further than leaves it a few hearts: a bot badly hurt waits, or digs.
 
 const FREE_FALL = 3;        // blocks a fall costs nothing for; each one more takes a point of health (half a heart)
 const LITTLE = 3;           // points of health the first such drop may cost
