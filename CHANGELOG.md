@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.18.0] - 2026-12-31
+
+Bots that save your buildings. Point one at your house and it writes it down, builds the same again somewhere else, or mends it
+after a creeper. Bots also remember why a job failed, and get in at a raised door and down a ladder. Built on Mindcraft-CE's
+commit `7b436da9`, as 3.17.0 is.
+
 ### Added
 
 - **The bot saves a building that stands in the world.** Look at your house and say "save this as lake house". The bot walks round
@@ -5293,7 +5299,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.17.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.18.0...HEAD
+[3.18.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.17.0...v3.18.0
 [3.17.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.1...v3.16.0
 [3.15.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.0...v3.15.1
