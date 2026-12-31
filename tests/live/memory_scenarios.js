@@ -361,7 +361,7 @@ try {
 
     await step('a search for sheep that finds none says where it last saw some and how far that is, walks nowhere, and forgets them once it saw them gone', async () => {
         const FLOCK = [[-14, 14], [-15, 15]], FAR = 60;
-        await stage.keepLoaded(16, -8, FAR + 8, 8);
+        await stage.keepLoaded(-16, -8, FAR + 8, 16);
         await fill([21, 69, -3], [FAR + 4, 69, 3], 'stone');
         await fill([21, 70, -3], [FAR + 4, 74, 3], 'air');
         const search = range => act('action:searchForEntity', () => skills.goToNearestEntity(bot, 'sheep', 4, range)).then(({ text }) => text);
@@ -381,8 +381,9 @@ try {
             assert.match(told, /Could not find any sheep in 45 blocks\. But you remember seeing sheep: 2 at -1[4-6], 70, 1[4-6] \(7\d blocks west\), (just now|a minute ago)\./, told);
             assert.ok(bot.entity.position.distanceTo(stood) < 1, 'it stayed where it was');
 
-            // The flock is gone when it comes to look.
+            // The flock is gone when it comes to look, and so is what is left lying of it for a second.
             await stage.clearEntities();
+            await delay(1500);
             await toMiddle();
             await lookRound(bot, settled);
             const after = await search(45);
