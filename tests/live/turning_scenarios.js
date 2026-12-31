@@ -21,6 +21,7 @@
 //  10. The gap of 4 and a bridge round it, the bot too hungry to sprint: it goes by the bridge, on no sprint, and
 //      sprints back once it has eaten.
 //  11. A gap of four blocks with nothing but netherrack in the bag: bridged with it.
+//  12. Down a ladder from the floor above, as in a house of two storeys: from in front of it and from both sides.
 //
 // Each must succeed in any view and at any turn speed: slower is fine, a fall or a stall is not. Run it with
 // MC_TEST_TURN=instant (and MC_TEST_VIEW=all) to compare: tests/helpers/live_view.js reads both. Each scene is
@@ -404,6 +405,43 @@ try {
             for (let y = G; y < TOP; y++) if (rawName(10, y, Z) !== 'ladder') changed.push(`10,${y},${Z}:${rawName(10, y, Z)}`);
             assert.deepEqual(changed, [], `the hatch and the ladder are as built: ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
             return trip;
+        });
+    }
+
+    // ---- 12. Down a ladder from the floor above ----
+    {
+        const Z = 1200, TOP = G + 5;
+        // The ladder ends level with the floor above, and the wall it hangs on goes on up behind it.
+        await build(-4, Z - 6, 20, Z + 6, [
+            `fill 7 ${G} ${Z - 3} 13 ${TOP} ${Z + 1} stone`,
+            `fill 7 ${TOP + 1} ${Z + 1} 13 ${TOP + 3} ${Z + 1} stone`,
+            `fill 10 ${G} ${Z} 10 ${TOP} ${Z} ${stage.block('ladder', { facing: 'north' })}`,
+        ]);
+        await placeAt(10, G, Z, 0);
+        await cmd(`clear ${NAME}`);
+        await settled();
+
+        await step('12: down a ladder from the floor above, from in front of it and from both sides, nothing dug', async () => {
+            await placeAt(10, G, Z, 0);
+            const seconds = [];
+            for (const [side, x, z] of [['in front', 10, Z - 2], ['west', 8, Z], ['east', 12, Z]]) {
+                // First to the ladder's head: from the foot of the shaft, the floor up there is out of sight.
+                const head = await walk({ x: 10, y: TOP + 1, z: Z - 1 }, { deadlineMs: 60000 });
+                assert.ok(head.left <= 0.9, `on the way up the ladder it stopped ${head.left} blocks short: ${JSON.stringify(head)}\n  ${head.routes.join('\n  ')}`);
+                await settled();
+                const up = await walk({ x, y: TOP + 1, z }, { deadlineMs: 60000 });
+                assert.ok(up.left <= 0.9, `on the way up to the spot ${side} it stopped ${up.left} blocks short: ${JSON.stringify(up)}\n  ${up.routes.join('\n  ')}`);
+                await settled();
+                // A walk is over within a block of its end: here, on the ladder's lowest rung.
+                const down = await walk({ x: 10, y: G, z: Z }, { deadlineMs: 60000 });
+                assert.ok(down.left <= 1.2, `from ${side} it stopped ${down.left} blocks short of the ladder's foot: ${JSON.stringify(down)}\n  ${down.routes.join('\n  ')}`);
+                assert.equal(head.damage + up.damage + down.damage, 0, `it took no fall from ${side}: ${JSON.stringify(down)}`);
+                seconds.push(`${side} ${down.seconds}`);
+            }
+            const changed = [];
+            for (let y = G; y <= TOP; y++) if (rawName(10, y, Z) !== 'ladder') changed.push(`10,${y},${Z}:${rawName(10, y, Z)}`);
+            assert.deepEqual(changed, [], 'the ladder is as built');
+            return { seconds };
         });
     }
 

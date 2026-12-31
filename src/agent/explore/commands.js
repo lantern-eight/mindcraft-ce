@@ -16,7 +16,7 @@ const STATUS = { explored: 'ok', found: 'ok', known: 'ok', blocked: 'blocked', i
 
 const DIRECTION = { type: 'string', description: 'Which way: north, south, east, west, north-east, north-west, '
     + 'south-east or south-west; or "on" to keep going the way you were exploring (a new way if you weren\'t).' };
-const DISTANCE = { type: 'int', description: 'How far to go from here, in blocks.', domain: [16, 512, '[]'] };
+const DISTANCE = { type: 'int', description: 'How far to go from here, in blocks: 16 to 512.', domain: [16, 512, '[]'] };
 
 /**
  * @param {object} options

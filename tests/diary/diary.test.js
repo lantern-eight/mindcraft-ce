@@ -8,6 +8,7 @@ import { Vec3 } from 'vec3';
 import { ask, kernelOf, run } from '../../src/agent/framework/index.js';
 import { SITUATION } from '../../src/models/points.js';
 import { AgentSystem } from '../../src/agent/agents/system.js';
+import { OUT_OF_IDEAS } from '../../src/agent/user_messages.js';
 import { brainToolsOf } from '../../src/agent/agents/brain.js';
 import { offerMessage, sayReply } from '../../src/agent/turn/message.js';
 import { WORLD_MEMORY } from '../../src/agent/memory/points.js';
@@ -125,6 +126,21 @@ test('a gift is of the day it was given on, however many of them one day of the 
     await dawn();
     assert.match(asked[0].text, /- Sam: Gave you 3 bread$/m);
     assert.match(asked[1].text, /- Sam: Gave you 2 apple$/m);
+});
+
+test('a job with nothing left to try is written down with what stopped it, not with its stock words', t => {
+    const { diary, end } = setup(t);
+    end('blocked', 'Find iron', 'system', { chat_response: OUT_OF_IDEAS.unfinished, blocker: 'No iron_ore within 60 blocks:\nit is all forest here.', blocked: true });
+    end('blocked', 'Find coal', 'system', { chat_response: OUT_OF_IDEAS.unfinished, blocked: true });
+    end('blocked', 'Find gold', 'system', { chat_response: 'I found no cave.', blocker: 'Path not found.', blocked: true });
+    end('blocked', 'Find clay', 'system', { chat_response: OUT_OF_IDEAS.repeat, blocker: 'x'.repeat(2000), blocked: true });
+    const texts = diary.today().map(entry => entry.text);
+    assert.deepEqual(texts.slice(0, 3), [
+        'You could not finish: Find iron (No iron_ore within 60 blocks: it is all forest here.)',
+        `You could not finish: Find coal (${OUT_OF_IDEAS.unfinished})`,
+        'You could not finish: Find gold (I found no cave.)',
+    ]);
+    assert.ok(texts[3].length < 400, 'a long report is cut');
 });
 
 test('short orders carried out are no part of the day, and one that failed is told with its reason', async t => {

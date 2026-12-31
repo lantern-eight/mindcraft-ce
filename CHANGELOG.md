@@ -9,6 +9,39 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.18.0] - 2026-12-31
+
+Bots that save your buildings. Point one at your house and it writes it down, builds the same again somewhere else, or mends it
+after a creeper. Bots also remember why a job failed, and get in at a raised door and down a ladder. Built on Mindcraft-CE's
+commit `7b436da9`, as 3.17.0 is.
+
+### Added
+
+- **The bot saves a building that stands in the world.** Look at your house and say "save this as lake house". The bot walks round
+  it and through it, looks at all of it, and writes it down as a schematic. Then ask for the same house somewhere else, or for
+  this one to be mended after a creeper: it puts back what is gone and leaves alone what you changed. It takes nothing apart
+  and says what it couldn't see. The file is an ordinary `.schem`
+  ([docs/building-plans.md](docs/building-plans.md#saving-a-building)).
+
+### Fixed
+
+- **A walk goes up a step and through a shut door.** A house with its floor a block above the grass was closed to the bot: it opened
+  a door only on level ground, so it walked round the house and gave up. Now it opens the door from below and jumps in.
+- **The bot gets down a ladder from the floor above.** A ladder's top holds a player, and the gap between it and the floor is hardly
+  wider than the bot. It stopped on the ladder's top or stepped over the gap, and after a few tries took itself to be shut in
+  upstairs, also in your house. Now it steers for the gap and slides down. It comes from this fork's library
+  `mineflayer-pathfinder`, `v2.4.5-int.13`.
+- **The bot remembers why a job failed.** When what stopped a job was too technical to say in the chat, its diary kept only
+  "I'm having trouble finishing this", so later in the day it no longer knew that there was no iron within 60 blocks, or which
+  way it had already looked. The diary, the live log and the recorded traces now keep the reason itself.
+- **The bot can look for a mob close by.** `!searchForEntity` turned down any range under 32 blocks, so a bot that asked for
+  the sheep within 16 got an error in place of the sheep. In four-hour plays that was three searches in ten.
+- **A number that is refused comes with the range it may have.** The bot was told only that it was "outside its allowed range"
+  and had to guess again. `!explore` also says up front that a walk is 16 to 512 blocks.
+- **A ghast's fireball from behind is sent back too.** The bot turned to it only when it was near, and swung while still turning,
+  so the ball went off to the side: with the view all around on Bedrock, about one in four. Now the bot starts to turn sooner,
+  the further it has to.
+
 ## [3.17.0] - 2026-12-30
 
 Level with Mindcraft-CE again. Most of what this fork has offered there since 3.4.0 is merged, with two of its modules: smelting
@@ -5266,7 +5299,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.17.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.18.0...HEAD
+[3.18.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.17.0...v3.18.0
 [3.17.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.1...v3.16.0
 [3.15.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.0...v3.15.1

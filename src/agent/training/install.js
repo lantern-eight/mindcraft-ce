@@ -23,6 +23,7 @@ import { DECISION, MODEL_CALL, MODEL_USAGE } from '../../models/points.js';
 import { MESSAGE, REPLY, TURN } from '../turn/points.js';
 import { ACTION } from '../action/points.js';
 import { modeSayingsOf } from '../modes.js';
+import { reasonOf } from '../user_messages.js';
 import { originOf } from '../turn/origin.js';
 import { ownDeath } from '../agents/deaths.js';
 import { TraceRecorder } from './recorder.js';
@@ -170,7 +171,7 @@ function watchAgentSystem(ctx, traces, inbound) {
                 directiveId: directive.id,
                 // A directive that left without a recorded outcome was stopped. One whose Task threw is an error.
                 outcome: !done ? 'stopped' : done.error ? 'error' : done.outcome,
-                steps: done?.result?.steps ?? null, summary: done?.result?.chat_response ?? done?.error ?? '',
+                steps: done?.result?.steps ?? null, summary: reasonOf(done),
                 state: traces.botState(),
             });
         };

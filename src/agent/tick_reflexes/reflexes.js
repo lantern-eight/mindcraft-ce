@@ -148,6 +148,16 @@ function watchHollows(ctx, bot) {
 function watchFireballs(ctx, bot) {
     const balls = new Map(); // entity id -> what is known of it
     const REACT = 9.5; // blocks from the eyes, as worked out, at which the bot stops and turns to the ghast
+    // Fork hook (docs/core-hooks.md, 256): the bot turns no faster than a player (fair play), and a ball goes the way it
+    // faces as it hits. So a ball that comes from the side or from behind is turned to from further off.
+    const TURN = Math.PI / 20; // radians a tick: 180 degrees a second
+    const TOP = 1.9; // blocks a tick, which a ball comes near before it arrives
+    const reactFrom = back_to => {
+        const { position, yaw } = bot.entity;
+        const off = Math.atan2(position.x - back_to.x, position.z - back_to.z) - yaw;
+        const ticks = Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) / TURN;
+        return Math.max(REACT, HIT_REACH + (ticks + 2) * TOP);
+    };
     // Fork hook (docs/core-hooks.md, 226): fair play's reach guard judges a swing at a ball by the place worked out here.
     ctx.provide(IN_FLIGHT, entity => balls.get(entity?.id)?.at ?? null);
     ctx.listen(bot, 'entitySpawn', (entity) => {
@@ -160,7 +170,7 @@ function watchFireballs(ctx, bot) {
             const distance = other.position.offset(0, 2, 0).distanceTo(from);
             if (distance < nearest) { shooter = other; nearest = distance; }
         }
-        balls.set(entity.id, { entity, from, seen: from.clone(), at: from.clone(), dir: null, speed: 0.1, shooter, looked: 0, swung: false, server: Infinity, done: false, began: 0 });
+        balls.set(entity.id, { entity, from, seen: from.clone(), at: from.clone(), dir: null, speed: 0.1, shooter, looked: 0, swung: false, server: Infinity, done: false, began: 0, within: 0 });
     });
     ctx.listen(bot, 'entityGone', (entity) => { if (entity) balls.delete(entity.id); });
     ctx.own(onTick(bot, 'fireballs', () => {
@@ -169,11 +179,13 @@ function watchFireballs(ctx, bot) {
         const seen = new Set(knownEntities(bot).map(entity => entity.id));
         const eye = bot.entity.position.offset(0, 1.62, 0);
         const middle = bot.entity.position.offset(0, 0.9, 0);
-        let coming = null, coming_distance = REACT;
+        // where a ball is sent back to: the ghast that shot it, or the place it came from
+        const backTo = ({ shooter, from }) => shooter && shooter.isValid !== false && seen.has(shooter.id) ? shooter.position.offset(0, (shooter.height ?? 4) / 2, 0) : from;
+        let coming = null, coming_distance = Infinity;
         for (const [id, ball] of balls) {
             const entity = ball.entity;
             if (entity.isValid === false) { balls.delete(id); continue; }
-            ball.speed = Math.min(1.9, (ball.speed + 0.1) * 0.95);
+            ball.speed = Math.min(TOP, (ball.speed + 0.1) * 0.95);
             const pos = entity.position;
             if (pos.x !== ball.seen.x || pos.y !== ball.seen.y || pos.z !== ball.seen.z) {
                 // word from the server: where it is, and from the last two places which way it is going
@@ -207,18 +219,16 @@ function watchFireballs(ctx, bot) {
             }
             const distance = ball.at.distanceTo(eye);
             if (ball.began && Date.now() - ball.began > 2500) { ball.done = true; continue; } // never let one hold the bot for long
-            if (distance < coming_distance) { coming = ball; coming_distance = distance; }
+            if (distance < Math.min(ball.within || reactFrom(backTo(ball)), coming_distance)) { coming = ball; coming_distance = distance; }
         }
         if (!coming) return;
-        if (!coming.began) coming.began = Date.now();
+        if (!coming.began) { coming.began = Date.now(); coming.within = Math.max(REACT, coming_distance + 1); }
         // stand still, and keep whoever is walking the bot from walking it on. Sneak is left as it is: at the end
         // of a bridge it is what holds the bot on
         if (bot.pathfinder) bot.pathfinder.holdUntil = performance.now() + 200;
         for (const key of ['forward', 'back', 'left', 'right', 'sprint', 'jump']) bot.setControlState(key, false);
         if (bot.entity.onGround) { bot.entity.velocity.x = 0; bot.entity.velocity.z = 0; }
-        const shooter = coming.shooter;
-        const back_to = shooter && shooter.isValid !== false && seen.has(shooter.id) ? shooter.position.offset(0, (shooter.height ?? 4) / 2, 0) : coming.from;
-        try { bot.lookAt(back_to, true)?.catch?.(() => {}); } catch (err) { /* gone already */ }
+        try { bot.lookAt(backTo(coming), true)?.catch?.(() => {}); } catch (err) { /* gone already */ }
         if (coming.looked >= 1 && hitDistance(eye, coming.entity, coming.at) <= HIT_REACH) {
             try { bot.attack(coming.entity); coming.swung = true; } catch (err) { /* gone already */ }
         }
