@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {ToolNarrator,narrationConfig} from '../src/agent/narration.js';
-import {actionMessage, OUT_OF_IDEAS, reasonOf} from '../src/agent/user_messages.js';
+import {actionMessage, OUT_OF_IDEAS, reasonOf, stallMessage} from '../src/agent/user_messages.js';
 import {setSettings} from '../src/agent/settings.js';
 
 function setup(mode,extra={}) {
@@ -104,6 +104,7 @@ test('why a job ended is what it said, or what stopped it where its words say no
     assert.equal(reasonOf({result:{chat_response:'Done, 10 logs.',blocker:'none'}}),'Done, 10 logs.');
     assert.equal(reasonOf({result:{chat_response:OUT_OF_IDEAS.unfinished,blocker:'No sheep in view.'}}),'No sheep in view.');
     assert.equal(reasonOf({result:{chat_response:OUT_OF_IDEAS.unfinished}}),OUT_OF_IDEAS.unfinished);
+    for(const kind of ['unreadable','no_progress','repeat']) assert.equal(reasonOf({result:{chat_response:stallMessage(kind),blocker:'No such command.'}}),'No such command.');
     assert.equal(reasonOf({result:{reason:'Sam is gone.'}}),'Sam is gone.');
     assert.equal(reasonOf({error:'Out of money'}),'Out of money');
     assert.equal(reasonOf(null),'');

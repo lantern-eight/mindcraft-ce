@@ -9,15 +9,6 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
-### Fixed
-
-- **The bot remembers why a job failed.** When what stopped a job was too technical to say in the chat, its diary kept only
-  "I'm having trouble finishing this", so later in the day it no longer knew that there was no iron within 60 blocks, or which
-  way it had already looked. The diary, the live log and the recorded traces now keep the reason itself.
-- **The bot can look for a mob close by.** `!searchForEntity` turned down any range under 32 blocks, so a bot that asked for
-  the sheep within 16 got an error in place of the sheep. In four-hour plays that was three searches in ten.
-- **A number that is refused comes with the range it may have.** The bot was told only that it was "outside its allowed range"
-  and had to guess again. `!explore` also says up front that a walk is 16 to 512 blocks.
 ### Added
 
 - **The bot saves a building that stands in the world.** Look at your house and say "save this as lake house". The bot walks round
@@ -34,6 +25,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   wider than the bot. It stopped on the ladder's top or stepped over the gap, and after a few tries took itself to be shut in
   upstairs, also in your house. Now it steers for the gap and slides down. It comes from this fork's library
   `mineflayer-pathfinder`, `v2.4.5-int.13`.
+- **The bot remembers why a job failed.** When what stopped a job was too technical to say in the chat, its diary kept only
+  "I'm having trouble finishing this", so later in the day it no longer knew that there was no iron within 60 blocks, or which
+  way it had already looked. The diary, the live log and the recorded traces now keep the reason itself.
+- **The bot can look for a mob close by.** `!searchForEntity` turned down any range under 32 blocks, so a bot that asked for
+  the sheep within 16 got an error in place of the sheep. In four-hour plays that was three searches in ten.
+- **A number that is refused comes with the range it may have.** The bot was told only that it was "outside its allowed range"
+  and had to guess again. `!explore` also says up front that a walk is 16 to 512 blocks.
+
 ## [3.17.0] - 2026-12-30
 
 Level with Mindcraft-CE again. Most of what this fork has offered there since 3.4.0 is merged, with two of its modules: smelting
