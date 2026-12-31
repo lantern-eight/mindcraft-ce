@@ -8,8 +8,8 @@
 // A hosted model is PAID FOR, and hours of it add up: ask before running it. --usd= ends the play once that much is spent.
 //
 // It leaves a folder under server_data/plays/: the world and the bots' own folders every half hour and at the end, and a
-// scorecard. Ctrl-C, or a file named `stop` in that folder, ends it early, with all of that written. The bots'
-// traces go to training/ as always. Run it from the repository's folder. On Java it needs Node 22, Java 25 and a
+// scorecard. Ctrl-C, or a file named `stop` in that folder, ends it early, with all of that written, and is the way to end
+// one with --minutes=none. The bots' traces go to training/ as always. Run it from the repository's folder. On Java it needs Node 22, Java 25 and a
 // server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it needs Docker.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -58,7 +58,7 @@ const profiles = profileFiles.map((file, i) => {
 });
 const names = profiles.map(({ name }) => name);
 if (new Set(names).size < names.length) throw new Error(`Each bot needs a name of its own, not ${names.join(', ')}`);
-const minutes = number('minutes', 60), saveEvery = number('save-every', 30), nudgeAfter = number('nudge-after', 60);
+const minutes = option('minutes') === 'none' ? Infinity : number('minutes', 60), saveEvery = number('save-every', 30), nudgeAfter = number('nudge-after', 60);
 const usd = option('usd') === 'none' ? Infinity : number('usd', 2);
 const seed = option('seed', from?.play.seed ?? '2026');
 // --goals=<file.json> has a goal for each bot by name, for bots that are not to do the same.
@@ -70,13 +70,13 @@ const rules = option('rules') ? json(option('rules')) : [];
 
 const id = `${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}-${edition}-${randomBytes(2).toString('hex')}`;
 const folder = new PlayFolder(path.resolve(option('out', path.join('server_data', 'plays', id))), {
-    edition, seed, minutes, from: option('from'), limitUsd: Number.isFinite(usd) ? usd : null,
+    edition, seed, minutes: Number.isFinite(minutes) ? minutes : null, from: option('from'), limitUsd: Number.isFinite(usd) ? usd : null,
 }, names.map((name, i) => ({ name, label: option('label', option('name') ? name : from?.players[i].label ?? name), goal: goalOf(name) })));
 const { play } = folder;
 
 let started = Date.now();
 const say = text => console.log(`${span((Date.now() - started) / MINUTE).padStart(8)}  ${text}`);
-console.log(`${names.join(', ')} ${alone ? 'plays' : 'play'} ${edition} for ${minutes} min, ${Number.isFinite(usd) ? `for at most $${usd}` : 'with no limit on what it spends'}. In ${folder.dir}`);
+console.log(`${names.join(', ')} ${alone ? 'plays' : 'play'} ${edition} ${Number.isFinite(minutes) ? `for ${minutes} min` : 'until it is stopped'}, ${Number.isFinite(usd) ? `for at most $${usd}` : 'with no limit on what it spends'}. In ${folder.dir}`);
 
 let world = null, agents = [], stopping = null;
 const spent = () => play.players.reduce((sum, { spentUsd }) => sum + spentUsd, 0);

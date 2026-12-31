@@ -17,7 +17,8 @@ Built on Mindcraft-CE's commit `257f13a9`, which has this fork's MindServer page
   where the bot last saw some, up to twice as far off as it was asked to look: "you remember seeing sheep: 4 at 80, 64, 3 (80
   blocks east), 10 minutes ago". The bot doesn't walk there by itself, since the flock may have moved: the model decides
   ([docs/world-memory.md](docs/world-memory.md)).
-- **Each bot of a long play can be given a goal of its own** (`--goals=` of `tests/live/long_play.js`).
+- **Each bot of a long play can be given a goal of its own** (`--goals=` of `tests/live/long_play.js`), and `--minutes=none` lets
+  a play go on until it is stopped.
 
 ### Changed
 
