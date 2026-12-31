@@ -32,6 +32,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   the sheep within 16 got an error in place of the sheep. In four-hour plays that was three searches in ten.
 - **A number that is refused comes with the range it may have.** The bot was told only that it was "outside its allowed range"
   and had to guess again. `!explore` also says up front that a walk is 16 to 512 blocks.
+- **A ghast's fireball from behind is sent back too.** The bot turned to it only when it was near, and swung while still turning,
+  so the ball went off to the side: with the view all around on Bedrock, about one in four. Now the bot starts to turn sooner,
+  the further it has to.
 
 ## [3.17.0] - 2026-12-30
 

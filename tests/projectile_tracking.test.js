@@ -132,3 +132,30 @@ test('a fireball is swung at once it is within a player\'s reach, and not before
     assert.ok(from.length >= 2, `swings: ${from.length}`);
     assert.ok(from.every(distance => distance <= 3.2), `each from within reach: ${from.map(d => d.toFixed(1))}`);
 });
+
+test('a fireball from behind is turned to in time to be sent back where it came from, at a player\'s turning speed', () => {
+    const bot = reflexBot(), { entity } = bot, toGhast = -Math.PI / 2;
+    sightProvider(bot, new Set());
+    const off = () => Math.abs(Math.atan2(Math.sin(toGhast - entity.yaw), Math.cos(toGhast - entity.yaw)));
+    let asked = false;
+    bot.lookAt = () => { asked = true; return Promise.resolve(); };
+    const facing = [];
+    bot.attack = () => facing.push(off());
+    entity.yaw = toGhast + Math.PI * 0.75; // three eighths of a turn away
+    flyFireball(bot, () => {
+        if (asked) entity.yaw += Math.sign(Math.sin(toGhast - entity.yaw)) * Math.min(off(), Math.PI / 20);
+        asked = false;
+    });
+    assert.ok(facing.length >= 2, `swings: ${facing.length}`);
+    assert.ok(facing[0] < Math.PI / 6, `it faced ${Math.round(facing[0] * 57.3)} degrees off at its first swing`);
+});
+
+test('a fireball the bot faces already doesn\'t stop it any sooner', () => {
+    const bot = reflexBot();
+    sightProvider(bot, new Set());
+    bot.entity.yaw = -Math.PI / 2;
+    let where = null, first = null;
+    bot.lookAt = () => { first ??= where.x; return Promise.resolve(); };
+    flyFireball(bot, now => { where = now; });
+    assert.ok(first < 11, `it stopped with the ball ${first.toFixed(1)} blocks off`);
+});

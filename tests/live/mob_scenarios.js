@@ -1039,8 +1039,8 @@ try {
         const ticked = () => {
             tick++;
             for (const ball of balls.values()) {
-                const { x } = ball.entity.position;
-                if (!ball.gone && x !== ball.x) { ball.x = x; tell(ball, `at ${x.toFixed(1)}`); }
+                const { x, z } = ball.entity.position;
+                if (!ball.gone && x !== ball.x) { ball.x = x; tell(ball, `at ${x.toFixed(1)}, ${z.toFixed(1)}`); }
                 if (ball.gone) continue;
                 const view = worldQueries(bot).entities(bot).some(e => e.id === ball.entity.id);
                 if (view !== ball.view) { ball.view = view; tell(ball, `${view ? 'in' : 'out of'} view, facing ${Math.round(bot.entity.yaw * 57.3)}`); }
@@ -1051,7 +1051,7 @@ try {
             const by = IN_FLIGHT && ask(bot, IN_FLIGHT)?.(entity);
             try {
                 const answer = attack.call(bot, entity, ...rest);
-                tell(balls.get(entity.id), `swung${by ? ` at ${by.x.toFixed(1)}` : ''}`);
+                tell(balls.get(entity.id), `swung${by ? ` at ${by.x.toFixed(1)}` : ''}, facing ${Math.round(bot.entity.yaw * 57.3)}`);
                 return answer;
             } catch (error) {
                 tell(balls.get(entity.id), `not let swing${by ? ` at ${by.x.toFixed(1)}` : ''}: ${error.message.slice(0, 60)}`);
