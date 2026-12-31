@@ -193,7 +193,7 @@ seconds later, so there a save can be up to a minute old.
 | Option | What it does |
 |---|---|
 | `--profile=<file>[,<file>]` | The bot's profile, or one for each bot. With `--from=`, those they had, when not given |
-| `--minutes=60` | How long it plays |
+| `--minutes=60` | How long it plays. `none`: until you stop it. Its traces stop at 2000 MB for each start of a bot, unless `training.maxRunMb` in a `--settings=` file says more |
 | `--usd=2` | What the play may spend. A request that comes back with no price counts as a cent, so give `--usd=none` for a model on your own computer |
 | `--edition=java\|bedrock`, `--seed=2026` | The game and the world. The same seed is the same land, so plays can be compared |
 | `--name=<bot>`, `--label=<text>` | For one bot: its name, if not the profile's, and what the scorecard calls the play |

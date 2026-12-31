@@ -380,6 +380,8 @@ function startPanels() {
         }
     });
     socket.on('bot-log', onBotLine);
+    // what a bot did while the page was cut off went to nobody here
+    socket.on('connect', () => { for (const n of Object.keys(botLines)) if (isPanelOpen(n, 'log')) loadLog(n); });
     startMaps();
     startRoutes();
     startSetup();

@@ -13,7 +13,7 @@
 //
 // Everything here is text built from the store. Nothing reads the live world.
 import { whereFrom } from '../library/where.js';
-import { isCrop, isHerdAnimal, kindOf } from './kinds.js';
+import { herdName, isCrop, isHerdAnimal, kindOf } from './kinds.js';
 import { confirm, parseWhere, seenSpot } from './told.js';
 import { loadPlaces } from './places.js';
 import { scopeDir } from '../scope/files.js';
@@ -78,6 +78,27 @@ function placeLine(memory, here, place, t = Date.now()) {
     const where = place.distance !== undefined && place.distance <= 4 ? 'you are here' : whereFrom(here, place.spot ?? centre);
     const spot = place.spot ?? { x: Math.round(centre.x), y: place.min.y, z: Math.round(centre.z) };
     return `- ${label} near ${Math.floor(spot.x)}, ${Math.floor(spot.y)}, ${Math.floor(spot.z)}: ${contents || 'nothing remembered there'} (${where})`;
+}
+
+const AT_HAND = 12; // blocks: a herd remembered this near was looked for just now
+
+/**
+ * Where the bot last saw animals of a kind, for a search that found none about (the LAST_SEEN slot, library/points.js).
+ * The spots come nearest first, with how long ago that was and how to go and look.
+ * @param {object} memory - from openMemory
+ * @param {{x:number,y:number,z:number}} here - where the bot is
+ * @param {string} kind - the animal's name
+ * @param {number} within - how far off, in blocks
+ * @returns {string|null} null when it remembers none there
+ */
+export function lastSeenText(memory, here, kind, within, { limit = 3, now = Date.now } = {}) {
+    const herds = memory.things.herdsNear(here, { kind: herdName(String(kind).toLowerCase()), maxDistance: within, limit: limit + 5 })
+        .filter(herd => herd.distance > AT_HAND).slice(0, limit);
+    if (!herds.length) return null;
+    const spots = herds.map(herd => `${herd.count} at ${herd.x}, ${herd.y}, ${herd.z} (${whereFrom(here, herd)}), ${ago(now() - herd.lastSeen)}`);
+    const [{ x, y, z }] = herds;
+    return `But you remember seeing ${kind}: ${spots.join('; ')}. They may have moved a little since. To check, go to the nearest with `
+        + `!goToCoordinates(${x}, ${y}, ${z}, 3) and search again there.`;
 }
 
 /**

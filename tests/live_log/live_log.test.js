@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { run, runAlone } from '../../src/agent/framework/index.js';
 import { ACTION } from '../../src/agent/action/points.js';
 import liveLog, { wakeIn } from '../../src/agent/live_log/index.js';
-import { modeSayingsOf } from '../../src/agent/modes.js';
+import { inTurnOf, modeSayingsOf, say } from '../../src/agent/modes.js';
 import { answerPage } from '../../src/agent/page/points.js';
 import { installTrainingTraces, listRuns, readRun } from '../../src/agent/training/index.js';
 import { tempDir } from '../helpers/temp_dir.js';
@@ -83,11 +83,13 @@ test('keys, passwords in addresses and endless texts never reach the log', async
 test('a mode that acts without a word is told of by its name', async t => {
     const { agent, lines } = logged(t, { mode: 'native' });
     const act = label => run(agent, ACTION, async () => ({ success: true }), label, async () => {});
-    await act('mode:self_defense');
-    modeSayingsOf(agent.bot.modes).tell('said', { message: 'Eating bread.' });
-    await act('mode:eating');
+    agent.shut_up = true;
+    await inTurnOf('self_defense', () => act('mode:self_defense'));
+    await inTurnOf('eating', () => { say(agent, 'Eating bread.'); return act('mode:eating'); });
     await act('action:dig');
-    assert.deepEqual(shown(lines()).slice(1), [['mode', null, 'self defense'], ['mode', null, 'Eating bread.']]);
+    await inTurnOf('unstuck', () => say(agent, 'I\'m stuck!')); // and does nothing about it
+    await inTurnOf('hunting', () => act('mode:hunting'));
+    assert.deepEqual(shown(lines()).slice(1), [['mode', null, 'self defense'], ['mode', null, 'Eating bread.'], ['mode', null, 'I\'m stuck!'], ['mode', null, 'hunting']]);
 });
 
 test('what a mode says, a goal, a stop and a death are lines too', async t => {
@@ -128,4 +130,25 @@ test('what woke the Brain is read from its turn, and a player\'s message is no w
 test('it runs only when its setting is on', () => {
     assert.equal(liveLog.enabled({ live_log: true }), true);
     assert.equal(liveLog.enabled({}), false);
+});
+
+test('a call of the Brain\'s that was not carried out, or went wrong, says so', async t => {
+    const { agent, lines } = logged(t, { replies: { brain: [
+        ['', [call('directTask', {}, 'a'), call('say', { message: 'On my way.' }, 'b')]], ['', [call('say', { message: 'What was it?' }, 'c')]]] } });
+    t.mock.method(console, 'warn', () => {});
+    await agent.handleMessage('Steve', 'get wood');
+    const tools = lines().filter(line => line.type === 'tool');
+    assert.deepEqual(tools.map(line => [line.name, line.status]), [['directTask', 'failed'], ['say', 'blocked'], ['say', 'ok']]);
+});
+
+test('a call of the Brain\'s made after a stop is cancelled, and one whose words begin like a failure is not one', async t => {
+    const { agent, lines } = logged(t);
+    let stopped = false;
+    agent.agentSystem.apply = () => { stopped = true; return Promise.resolve('Failed goals: none.'); };
+    agent.agentSystem.brain.processRequest = () => Promise.resolve({ operations: [call('viewGoals', {}, 'a'), call('wait', {}, 'b')] });
+    const statuses = () => lines().filter(line => line.type === 'tool').map(line => line.status);
+    await agent.agentSystem.assess('Steve', 'hi', () => stopped); // stopped once the first has begun
+    assert.deepEqual(statuses(), ['ok', 'cancelled']);
+    await agent.agentSystem.assess('Steve', 'hi', () => stopped); // and while the Brain was still answering
+    assert.deepEqual(statuses(), ['ok', 'cancelled', 'cancelled', 'cancelled']);
 });

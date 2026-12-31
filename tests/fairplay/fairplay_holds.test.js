@@ -271,9 +271,10 @@ test('the pacer stopped in the middle of a slide lets go of the sneak it held, a
 // ---- Walking at a deadly edge ----
 
 /** Walks east off the end of a block, the keys held, for a while: where the bot is, and what was pressed. */
-async function walkOff({ floor, health = 20, sprint = false }) {
+async function walkOff({ floor, health = 20, sprint = false, pathfinder }) {
     const { bot, tick, move, pressed } = landedBot({ floor, x: 5.2, speed: sprint ? 0.25 : 0.05 });
     bot.health = health;
+    if (pathfinder) bot.pathfinder = pathfinder;
     const seen = [];
     for (let i = 0; i < 40; i++) {
         bot.setControlState('forward', true);
@@ -298,6 +299,15 @@ test('it walks off a drop it can take, and not at the health it would die of it'
     const floor = [...LIP, ...[6, 7, 8, 9, 10].map(x => [x, 5, 65])]; // four and a bit down: one health
     assert.ok((await walkOff({ floor })).bot.entity.position.y < 70);
     stays((await walkOff({ floor, health: 1 })).bot, 'with one health left');
+});
+
+test('a walk with no other way out steps off as high as it may drop, and only while it is on its way', async () => {
+    const floor = [...LIP, ...[6, 7, 8, 9, 10].map(x => [x, 5, 60])]; // nine down
+    const walk = { goal: {}, movements: { maxDropDown: 10 } };
+    stays((await walkOff({ floor })).bot, 'on any other walk');
+    assert.ok((await walkOff({ floor, pathfinder: walk })).bot.entity.position.y < 69);
+    stays((await walkOff({ floor, pathfinder: { ...walk, goal: null } })).bot, 'with no walk under way');
+    stays((await walkOff({ floor, pathfinder: walk, health: 6 })).bot, 'at the health it would die of it');
 });
 
 test('a drop into water is no deadly one', async () => {

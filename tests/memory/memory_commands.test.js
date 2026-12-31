@@ -19,7 +19,7 @@ import { savedPlacesOf } from '../../src/agent/points.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
 import { installWorldMemory, placeBank } from '../../src/agent/memory/install.js';
-import { namePlace, namePlaceCommand, placesCommand, placesText, recallCommand, recallText, rememberToldPlaceCommand, withNotes } from '../../src/agent/memory/commands.js';
+import { lastSeenText, namePlace, namePlaceCommand, placesCommand, placesText, recallCommand, recallText, rememberToldPlaceCommand, withNotes } from '../../src/agent/memory/commands.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { actionsOver } from '../helpers/actions.js';
 import { readByModel } from '../../src/agent/turn/result.js';
@@ -61,6 +61,19 @@ function filled() {
     now.advance(600_000);
     return { memory, now };
 }
+
+test('a search that found no animal is told where the bot last saw some, as far off as was asked, and not of a herd right here', () => {
+    const { memory, now } = filled();
+    const seen = (kind, within) => lastSeenText(memory, HERE, kind, within, { now });
+    memory.things.setHerds(6, 4, 0, [{ kind: 'cow', count: 1, x: 100, y: 64, z: 3 }]);
+    assert.equal(seen('cow', 64), 'But you remember seeing cow: 4 at 40, 64, 3 (40 blocks east), 10 minutes ago. They may have moved a little since. '
+        + 'To check, go to the nearest with !goToCoordinates(40, 64, 3, 3) and search again there.');
+    assert.match(seen('cow', 128), /: 4 at 40, 64, 3 \(40 blocks east\), 10 minutes ago; 1 at 100, 64, 3 \(100 blocks east\), just now\. They/);
+    assert.equal(seen('cow', 32), null, 'farther off than was asked');
+    assert.equal(seen('sheep', 512), null);
+    memory.things.setHerds(0, 4, 0, [{ kind: 'pig', count: 2, x: 5, y: 64, z: 3 }]);
+    assert.equal(seen('pig', 64), null, 'it looked round here just now');
+});
 
 test('!recall answers for a block, a thing, a kind, an item, an animal, a crop, a place and changes', () => {
     const { memory, now } = filled();

@@ -10,7 +10,7 @@ import { MessageQueue } from '../message_queue.js';
 import settings from '../settings.js';
 import { getToolDefinitions } from '../commands/tool_registry.js';
 import { carryOut } from '../commands/tool_call.js';
-import { toolResultText } from '../tool_result.js';
+import { asToolResult, toolResultText } from '../tool_result.js';
 import { isOutOfIdeas, OUT_OF_IDEAS, responseProblem } from '../user_messages.js';
 import { Facts } from '../../utils/facts.js';
 import { Deaths, deathNews } from './deaths.js';
@@ -38,8 +38,8 @@ const TELL_AGAIN_MS=30000;
 const TOLD_AGAIN=4;
 // What the agent system tells of its work (`events`, src/utils/facts.js), each where it happens, for whoever
 // listens (the training recorder): `directive` ({ previous, current, last }) whenever the directive being worked
-// on changes; `interrupt` ({ what }) when work is stopped from outside the Brain; `brain_tool` ({ call, result })
-// when a Brain tool's result goes back to the Brain; `goal` ({ op, name, target, verified, error }) from the
+// on changes; `interrupt` ({ what }) when work is stopped from outside the Brain; `brain_tool` ({ call, result, status })
+// when a Brain tool's result goes back to the Brain, with how it went (src/agent/tool_result.js); `goal` ({ op, name, target, verified, error }) from the
 // goals; and from the Task and here, `tool_end` ({ call, result, ms, ran, args }) when a tool's result goes into the
 // conversation (`ran` and `args`: the tool that ran and what it was given, when it is another than the one called), `stalled` ({ kind, blocker }) when the
 // Task ends work that got nowhere, with the last failure's words, and `reply_dropped` ({ role, reason }) when a model's
@@ -233,7 +233,7 @@ export class AgentSystem {
         if(interrupted()&&decision) {
             this.events.tell('reply_dropped',{role:'brain',reason:'interrupted'});
             // The reply is in the conversation, and a provider refuses one with a call that has no result.
-            for(const call of decision.operations??[]) this.toolResult(call,'Cancelled before execution.');
+            for(const call of decision.operations??[]) this.toolResult(call,'Cancelled before execution.','cancelled');
         }
         if(interrupted()||!decision) return false;
         if(decision.operations) {
@@ -244,12 +244,13 @@ export class AgentSystem {
             const named=name=>decision.operations.some(call=>call.name===name);
             const unheard=!told&&source!=='system'&&Boolean(decision.text?.trim())&&!['directTask','injectNote','say'].some(named);
             for(const call of decision.operations) {
-                if(interrupted()) {this.toolResult(call,'Cancelled before execution.');continue;}
-                if(errorText) {this.toolResult(call,'NOT executed: an earlier supervision tool failed. Reassess its error first.');continue;}
-                let result,made=false;
+                if(interrupted()) {this.toolResult(call,'Cancelled before execution.','cancelled');continue;}
+                if(errorText) {this.toolResult(call,'NOT executed: an earlier supervision tool failed. Reassess its error first.','blocked');continue;}
+                let result,status='ok',made=false;
                 try {
                     result=await carryOut(this.agent,call,{by:'brain',stopped:()=>Boolean(interrupted()),perform:call=>{made=true;return this.apply(call,source,interrupted,steps);}});
-                    if(result&&typeof result==='object') result=toolResultText(result); // from a module, in the call's place
+                    if(typeof result==='object'&&result) {status=asToolResult(result).status;result=toolResultText(result);} // from a module, in the call's place
+                    else if(result===false) status='cancelled'; // stopped on the way to a new job
                     // stopTask alone does not end the turn: a Brain that stops the work and then waits to be told it
                     // stopped has not yet given the job that takes its place.
                     // A call that something else answered in its place was not made: the Brain has that answer to go on from.
@@ -259,8 +260,8 @@ export class AgentSystem {
                     }
                     else if(call.name==='say') spoke=true;
                     else if(['directTask','injectNote','wait'].includes(call.name)||brainToolsOf(this.agent).find(t=>t.function.name===call.name)?.ends) terminal=true;
-                } catch(error) {result=`Error: ${error.message}`;errorText=result;}
-                this.toolResult(call,result);
+                } catch(error) {result=`Error: ${error.message}`;errorText=result;status='failed';}
+                this.toolResult(call,result,status);
             }
             await this.agent.history?.save();
             if(errorText&&!this.currentDirective&&!interrupted()) {
@@ -552,9 +553,9 @@ export class AgentSystem {
         if(reply&&!decision.reply&&interrupted()) this.events.tell('reply_dropped',{role:'rp',reason:'interrupted'});
         if(reply&&!interrupted()) {await this.say(source,reply);await this.agent.history.save();}
     }
-    // A Brain tool's result goes back to the Brain, as a line of text.
-    toolResult(call,result) {
-        this.events.tell('brain_tool',{call,result:String(result)});
+    /** Hands the Brain the result of one of its tools. The words alone don't say how it went, so whoever listens is told. */
+    toolResult(call,result,status='ok') {
+        this.events.tell('brain_tool',{call,result:String(result),status});
         this.brain.recordToolResult(call,result);
     }
     async say(source,text,transform=false) {

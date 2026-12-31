@@ -24,7 +24,7 @@ function fightingBot(target, onAttack) {
         entities: { [target.id]: target },
         inventory: { items: () => [] },
         stops: 0,
-        pvp: { attacking: false, attack(entity) { this.attacking = true; onAttack(entity); }, stop() { this.attacking = false; bot.stops++; } },
+        pvp: { attackRange: 3.5, attacking: false, attack(entity) { this.attacking = true; onAttack(entity); }, stop() { this.attacking = false; bot.stops++; } },
         pathfinder: { movements: null, setMovements() {} },
         nearestEntity: () => null,
     };
@@ -115,7 +115,7 @@ async function fightFor(t, seconds, start) {
 
 test('a mob that stays out of reach, with no way nearer, is given up, and the bot says so', async t => {
     // A cow in a pen, knocked back by the first hit to where the bot at the fence can't reach it.
-    const target = { ...zombie(), position: new Vec3(7, 64, 0) };
+    const target = { ...zombie(), position: new Vec3(4.2, 64, 0) };
     const bot = fightingBot(target, () => {});
     const ended = await fightFor(t, 60, () => attackEntity(bot, target, true));
     assert.deepEqual(ended, { won: false }, 'it does not stand there for good');

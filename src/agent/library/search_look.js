@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
-// How a skill that searches asks whether to look around first (the SEARCH_LOOK slot, points.js).
+// What a skill that searches asks of the modules: whether to look around first (the SEARCH_LOOK slot, points.js), and
+// what is remembered of what it didn't find (LAST_SEEN).
 import { ask } from '../framework/index.js';
-import { PLAYER_SEEK, SEARCH_LOOK } from './points.js';
+import { LAST_SEEN, PLAYER_SEEK, SEARCH_LOOK } from './points.js';
 import { getPlayerEntity, getPlayerEntry } from './world.js';
 
 /**
@@ -14,6 +15,19 @@ export async function lookBeforeSearch(bot, nearest) {
     const look = ask(bot, SEARCH_LOOK);
     if (!look) return false;
     return Boolean(await look(bot, nearest ?? null));
+}
+
+/**
+ * What a search that found no mob of a kind says of the ones the bot remembers (the LAST_SEEN slot), as far off as twice
+ * the range it looked in: a sentence to go after its own, or nothing.
+ * @param {object} bot
+ * @param {string} kind - the mob's name
+ * @param {number} range - how far the search looked, in blocks
+ * @returns {string}
+ */
+export function lastSeenNear(bot, kind, range) {
+    const known = ask(bot, LAST_SEEN)?.(kind, range * 2);
+    return known ? ` ${known}` : '';
 }
 
 /**

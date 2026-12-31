@@ -65,8 +65,8 @@ test('a reply that can\'t be used can be asked for again, and a lone tab in conv
 test('a conversation other models had part in is readable to each', async () => {
     const call = (id, own) => toolCallMessage('On it.', [{ id, name: 'placeHere', arguments: { type: 'dirt' }, ...(own ? { provider_content: own } : {}) }]);
     const result = id => ({ role: 'tool', tool_call_id: id, name: 'placeHere', content: 'Placed.' });
-    const turns = [...ASKED, call('a', [{ type: 'tool_use', id: 'a', name: 'placeHere', input: {} }]), result('a'), call('b', [{ functionCall: {} }]), result('b'),
-        call('c', [THOUGHT, { ...CALL, call_id: 'c' }]), result('c'), { role: 'system', content: 'It is night.' }];
+    const turns = [...ASKED, call('a', { from: 'claude', content: [{ type: 'tool_use', id: 'a', name: 'placeHere', input: {} }] }), result('a'), call('b', { from: 'gemini', content: [{ functionCall: {} }] }), result('b'),
+        call('c', { from: 'openai', content: [THOUGHT, { ...CALL, call_id: 'c' }] }), result('c'), { role: 'system', content: 'It is night.' }];
     const { model, sent } = openai([[says('Done.')]]);
     await sendToolRequest(model, turns, 'system', TOOLS);
     const plain = id => [{ role: 'assistant', content: 'On it.' }, { type: 'function_call', call_id: id, name: 'placeHere', arguments: '{"type":"dirt"}' }, { type: 'function_call_output', call_id: id, output: 'Placed.' }];

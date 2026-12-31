@@ -9,9 +9,6 @@ export function isOpenAI(url) {
     try { return !url || /^([a-z]+\.)?api\.openai\.com$/.test(new URL(url).hostname); } catch { return false; }
 }
 
-/** Whether what a turn kept of its model's own (`provider_content`) came from here. Claude's blocks have types too. */
-export const isResponsesContent = own => Array.isArray(own) && own.some(item => item?.type === 'function_call');
-
 // A turn of the conversation, as items of a request's input.
 function itemsOf(turn) {
     if (turn.role === 'tool') return [{ type: 'function_call_output', call_id: turn.tool_call_id, output: turn.content }];
@@ -38,7 +35,7 @@ export function responsesRequest({ model, params, history }, systemMessage, tool
     };
 }
 
-/** A response as its text and its tool calls. One that can't be used throws. */
+/** A response as its text, its tool calls, and its items when they can be sent back. One that can't be used throws. */
 export function readResponse(response) {
     const { output, status, incomplete_details: incomplete, error } = response ?? {};
     if (error || status === 'failed') throw new Error(`Provider returned no completion: ${error?.message ?? status}`);
@@ -49,7 +46,7 @@ export function readResponse(response) {
     const declined = parts.find(part => part.type === 'refusal');
     if (declined) throw refusal(`Provider declined completion: ${declined.refusal}`);
     // A thought that came without its content can't be sent back, and then the turn goes back as plain text and calls.
-    const own = output.every(item => item.type !== 'reasoning' || item.encrypted_content) ? { provider_content: output } : {};
+    const whole = output.every(item => item.type !== 'reasoning' || item.encrypted_content);
     return [parts.filter(part => part.type === 'output_text').map(part => part.text).join('\n'),
-        output.filter(item => item.type === 'function_call').map(call => ({ id: call.call_id, name: call.name, arguments: call.arguments, ...own }))];
+        output.filter(item => item.type === 'function_call').map(call => ({ id: call.call_id, name: call.name, arguments: call.arguments })), whole ? output : null];
 }

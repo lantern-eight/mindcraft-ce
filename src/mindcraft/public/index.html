@@ -1427,13 +1427,16 @@
         }
 
         // The world a session is saved with is the MindServer's to work out: the first agent's server, again on every
-        // save and autosave. So the dialog shows it, as it is now, and has nothing to edit that the next save would undo
+        // save and autosave. So the dialog shows it, as it is now, and has nothing to edit that the next save would undo.
+        // It is saved as it was set, so a server that is searched for is shown as that, not as the one found
         async function openSaveDialog() {
-            const first = currentAgents[0] ? (await askSettings(currentAgents[0].name)).settings : null;
+            const { settings, entered } = currentAgents[0] ? await askSettings(currentAgents[0].name) : {};
+            // what was left to the edition is shown as what the edition gives
+            const first = settings ? { ...settings, ...Object.fromEntries(Object.entries(entered ?? {}).filter(([, value]) => value != null)) } : null;
             if (saveDialog.open) return; // clicked again while the first was asked for
             byId('saveName').value = sessionState.name ?? '';
             byId('saveWorld').textContent = first
-                ? [`${first.host ?? '?'}:${first.port ?? '?'}`, first.minecraft_version, first.auth].filter(Boolean).join(' · ')
+                ? [first.port === -1 ? `${first.host ?? '?'}, port searched for` : `${first.host ?? '?'}:${first.port ?? '?'}`, first.minecraft_version, first.auth].filter(Boolean).join(' · ')
                 : 'unknown';
             byId('saveStatus').textContent = '';
             byId('saveStatus').classList.remove('error');

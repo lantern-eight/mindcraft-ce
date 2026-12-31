@@ -16,8 +16,9 @@
 // A tree once recognized stays one for the session, log by log: after its lowest logs are cut, its
 // leaves start to fall, and the bot must still be able to finish it. A bare trunk no wider than a tree's,
 // whose top the bot hasn't seen, is taken for a tree too: from the foot of a tree, through a player's
-// screen, the canopy is out of sight. A "not a tree" is kept only a few seconds, since the bot may yet see
-// more of it.
+// screen, the canopy is out of sight. And a bare log right by a spot where a log of such a tree stood is what is
+// left of that tree: a piece of its trunk the bot had not seen yet when it took the tree for one. A "not a tree" is
+// kept only a few seconds, since the bot may yet see more of it.
 import { besideTrees, isCanopy, isEmpty } from '../library/natural_blocks.js';
 
 const MAX_LOGS = 160;        // a giant 2x2 spruce or jungle tree, branches included, stays under this
@@ -44,7 +45,7 @@ export function createTreeJudge({ read, own = () => false, now = Date.now }) {
     function judge(x, y, z, name) {
         const logs = [[x, y, z]];
         const seen = new Set([key(x, y, z)]);
-        let leaves = 0, minY = y, bare = true;
+        let leaves = 0, minY = y, bare = true, leftOver = false;
         const canopy = [];
         for (let i = 0; i < logs.length && bare; i++) {
             const [lx, ly, lz] = logs[i];
@@ -67,13 +68,14 @@ export function createTreeJudge({ read, own = () => false, now = Date.now }) {
                     continue;
                 }
                 // Another kind of log beside it is two trees growing close, as in any forest.
+                if (isEmpty(block.name) && trees.has(k)) leftOver = true;
                 if (block.name.endsWith('_log') || isEmpty(block.name) || besideTrees(block.name) || own(nx, ny, nz)) continue;
                 bare = false;
                 break;
             }
         }
         if (bare) leaves = canopy.filter(at => at > minY).length;
-        if (bare && leaves >= MIN_LEAVES) return { tree: true, sure: true, logs };
+        if (bare && (leftOver || leaves >= MIN_LEAVES)) return { tree: true, sure: true, logs };
         // A bare trunk running up out of sight is taken for a tree, as a player at its foot would take it,
         // when it is no wider than a tree's trunk (2 by 2): a wall of logs is wider. The canopy can't be
         // seen from the foot of a tree through a player's screen. This is not kept: once the bot has seen

@@ -26,7 +26,7 @@ import { askerOf } from '../turn/asker.js';
 import { shapeForTrip } from '../library/trip_way.js';
 import { OPEN_BLOCK } from '../body/points.js';
 import { RESULT } from '../turn/points.js';
-import { ROUTE_MEMORY, TRAVEL_GUIDE } from '../library/points.js';
+import { LAST_SEEN, ROUTE_MEMORY, TRAVEL_GUIDE } from '../library/points.js';
 import { SAVED_PLACES } from '../points.js';
 import { MAP_SOURCE } from '../topography/points.js';
 import { createPerception } from '../perception/perception.js';
@@ -36,7 +36,7 @@ import { PAGE_REQUESTS } from '../page/points.js';
 import * as skills from '../library/skills.js';
 import pf from 'mineflayer-pathfinder';
 import { takeWaypoints } from './waypoints.js';
-import { goToPlace, memoryList, tellWaypoint, withNotes } from './commands.js';
+import { goToPlace, lastSeenText, memoryList, tellWaypoint, withNotes } from './commands.js';
 import { adoptFormerScope } from '../scope/files.js';
 import { moveKindOf } from './kinds.js';
 import { createNavigator, pathfinderLegs, targetOf } from './navigator.js';
@@ -259,6 +259,11 @@ function setup(ctx) {
     if (agent.memory_bank) ctx.provide(SAVED_PLACES, placeBank(() => handle[STORE], agent.memory_bank));
     // What a trip routed over Cartography's map asks of memory: places on the way, bridges, how it ended.
     ctx.provide(ROUTE_MEMORY, routeMemory(() => handle[STORE]));
+    // What a search for a mob says when none is about.
+    ctx.provide(LAST_SEEN, (kind, within) => {
+        const memory = handle[STORE], here = bot.entity?.position;
+        return memory && here ? lastSeenText(memory, here, kind, within) : null;
+    });
     // What Cartography's map is fed where the server's own chunks may not be sent: what the bot has seen.
     ctx.provide(MAP_SOURCE, new MemoryColumns({ getMemory: () => handle[STORE] }));
 

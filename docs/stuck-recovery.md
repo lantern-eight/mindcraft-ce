@@ -8,6 +8,7 @@ are stuck. Stuck recovery makes every walk the bot's skills make do the same, on
 - [Turning It On](#turning-it-on)
 - [The Two Ways a Walk Stops](#the-two-ways-a-walk-stops)
 - [The Ladder](#the-ladder)
+- [A Longer Drop](#a-longer-drop)
 - [Digging Rock by Hand](#digging-rock-by-hand)
 - [Taking Down Its Own Blocks](#taking-down-its-own-blocks)
 - [Held In by Others' Blocks](#held-in-by-others-blocks)
@@ -44,9 +45,9 @@ Each rung is tried once, and then the walk is made again.
 
 | | Stuck | Shut in |
 |---|---|---|
-| 1 | **Look round.** One full turn on the spot, a quarter at a time. With fair play on, the bot now knows what is beside and behind it | |
-| 2 | **Back out and go round.** The bot walks back ten blocks the way it came, and where it walks on fair legs (fair play, or `corridors` without it), they take the spot for a dead end for three minutes: the next route goes round it where it can | |
-| 3 | **Dig rock by hand.** For the rest of this walk, a route may dig plain rock without a pickaxe | **Dig rock by hand, and take down what the bot built by itself** ([below](#taking-down-its-own-blocks)) |
+| 1 | **Look round.** One full turn on the spot, a quarter at a time. With fair play on, the bot now knows what is beside and behind it | **Dig rock by hand, and take down what the bot built by itself** ([below](#taking-down-its-own-blocks)) |
+| 2 | **Back out and go round.** The bot walks back ten blocks the way it came, and where it walks on fair legs (fair play, or `corridors` without it), they take the spot for a dead end for three minutes: the next route goes round it where it can | **Take a longer drop**, one that costs a heart and a half at most ([below](#a-longer-drop)) |
+| 3 | **Dig rock by hand.** For the rest of this walk, a route may dig plain rock without a pickaxe | **Take the longest drop its health stands** |
 | 4 | **Say so.** The walk ends, with a message that says where the bot is stuck, what it tried, and what would help | **Open what others placed around it**, when that holds it in on every side ([below](#held-in-by-others-blocks)) |
 | 5 | | **Say so** |
 
@@ -65,6 +66,23 @@ While a rung is carried out, the bot's stuck recovery is in hand: the ladder hol
 on), stand aside instead of taking the bot for stuck and moving it off partway through a look round or a walk
 back. The flag goes back to whatever held it before once the rung is done, or to nobody if the action was stopped
 meanwhile.
+
+## A Longer Drop
+
+A walk drops three blocks at most, the deepest fall that costs no health. On the last log of a trunk it has felled, four
+blocks over the grass, or on a ledge, that leaves the bot with no way at all, where a player hops down. So a bot that is
+shut in, and finds no way by digging either, may fall further, for that one walk:
+
+- **First a little:** up to six blocks, which costs three points of health, a heart and a half.
+- **Then as far as its health stands:** up to fifteen blocks for a bot in full health.
+- **It keeps seven points of health at least.** A bot hurt worse than that takes a shorter drop or none.
+
+The route still has to lead on from where the bot comes down, onto ground it has seen. With fair play on, the hold that keeps
+a bot from walking off a high edge ([fair-play.md](fair-play.md)) lets go for as far as that walk may drop. A trip told not to
+dig may drop too.
+
+Digging comes first because over a cave a longer drop always leads on: down, to where no way leads out. A look for a way out
+of a cave on foot takes no such drop at all.
 
 ## Digging Rock by Hand
 
@@ -135,12 +153,14 @@ it there for good. So where digging rock and taking down its own blocks found no
 The walk's own messages, in the action's output:
 
 - `Stuck: backed out to try another way.`
+- `No way on from here but a longer drop: taking one of up to 6 blocks if it leads out.`
 - `No way out of here on foot: digging rock by hand, or taking down what I built, where nothing else leads out.` or
   `Still stuck: digging rock by hand where nothing else gets on.`
 - `Still shut in on every side: opening as little as gets me out of what others placed around me.`
 - When no rung is left, the walk fails with one of:
   - `shut in at x, y, z: nothing leads out, and digging rock by hand and taking down what I built found no way
-    either. A pickaxe or blocks to build with would get out, or another place to go`
+    either. A pickaxe or blocks to build with would get out, or another place to go`. After drops were tried it says
+    `nothing leads out, not even a drop of 15 blocks`
   - `stuck at x, y, z: looked round, backed out and tried another way, and dug by hand where that was
     possible. It needs a pickaxe or blocks to build with, or another place to go`
 
@@ -170,6 +190,7 @@ The walk's own messages, in the action's output:
 | `src/agent/recovery/install.js` | Turns it on for an agent, by its setting: the ladder as the walk's last resorts, its say over the bot's own blocks at the `PROTECTOR` slot, opening a lid over the bot's head, holding `handlesStuck` (`src/agent/action/stuck_hold.js`) while a rung runs |
 | `src/agent/recovery/ladder.js` | The ladder: watches a walk, tells stuck from shut in, takes the next rung, remembers the place |
 | `src/agent/recovery/hand_dig.js` | Which rock may be dug by hand, at what price, and for which walk, and whether that walk may take down the bot's own blocks |
+| `src/agent/recovery/drops.js` | How far a bot that is shut in may drop, by its health, and letting a walk's routes drop that far |
 | `src/agent/recovery/pocket.js` | Whether the bot is held in on every side, and by which blocks of others |
 | `src/agent/library/last_resort.js` | The seam beside `skills.js`: `walkWith`, which every walk is made through, and `wastedDigPrice`, the price of digging a block the tools can't harvest. With nothing installed both leave stock behavior as it is |
 
@@ -180,11 +201,12 @@ It is a module on the agent's list (`src/agent/modules.js`, [framework.md](frame
 
 - `tests/recovery/recovery_ladder.test.js`: the order of the rungs, the place remembered, what is left alone.
 - `tests/action/action_stuck_hold.test.js`: the flag held while a rung runs and given back after.
+- `tests/recovery/recovery_drops.test.js`: how far by what health, and a real route off a log four, six and nine blocks up.
 - `tests/recovery/recovery_pocket.test.js`: what counts as held in, which blocks may be opened, and a walk that opens them last.
 - `tests/recovery/recovery_hand_dig.test.js`: which blocks, for which walk, and a walk through `goToPosition` that digs
   out and one that doesn't.
 - Live, on both editions: `tests/live/travel_scenarios.js` (shut in by stone with and without stuck recovery,
   cobblestone left standing, and stuck against deep snow up to "says it is stuck") and
-  `tests/live/legs_scenarios.js`, scene 10 (a stone pit with empty hands, fair play on), and
+  `tests/live/legs_scenarios.js`, scenes 10 (a stone pit with empty hands, fair play on), 10b and 10c (left on a log four and nine blocks up), and
   `tests/live/night_scenarios.js` (sealed in by dirt the bot placed itself, for a player and for another bot, and in a hut
   somebody closed).

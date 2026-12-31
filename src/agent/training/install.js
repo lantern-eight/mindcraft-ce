@@ -185,12 +185,7 @@ function watchAgentSystem(ctx, traces, inbound) {
             traces.event('interrupt', { by: !message ? 'system' : message.asked ? 'model' : message.from, what });
         });
         // The Brain's own tools hand it each result as a line of text, whose first words say how the call went.
-        ctx.listen(system.events, 'brain_tool', ({ call, result }) => {
-            const text = String(result);
-            const status = text.startsWith('Error:') ? 'failed' : text.startsWith('NOT executed') ? 'blocked'
-                : text.startsWith('Cancelled') ? 'cancelled' : 'ok';
-            traces.toolEnd(call, { status, text });
-        });
+        ctx.listen(system.events, 'brain_tool', ({ call, result, status }) => traces.toolEnd(call, { status, text: String(result) }));
         ctx.listen(system.events, 'tool_end', ({ call, result, ms, ran }) => traces.toolEnd(call, result, ms, ran));
         ctx.listen(system.events, 'goal', fact => traces.event('goal', { ...fact }));
         ctx.listen(system.events, 'reply_dropped', ({ role, reason }) => traces.replyDropped(role, reason));

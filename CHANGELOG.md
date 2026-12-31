@@ -9,6 +9,46 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.19.0] - 2026-12-31
+
+Built on Mindcraft-CE's commit `257f13a9`, which has this fork's MindServer page, live settings and browser view in it.
+
+### Added
+
+- **A search for a mob thinks of the ones the bot has seen.** `!searchForEntity` looks first. When there is none about, it says
+  where the bot last saw some, up to twice as far off as it was asked to look: "you remember seeing sheep: 4 at 80, 64, 3 (80
+  blocks east), 10 minutes ago". The bot doesn't walk there by itself, since the flock may have moved: the model decides
+  ([docs/world-memory.md](docs/world-memory.md)).
+- **Each bot of a long play can be given a goal of its own** (`--goals=` of `tests/live/long_play.js`), and `--minutes=none` lets
+  a play go on until it is stopped.
+
+### Changed
+
+- **The page's Save dialog shows the world as it is saved,** with the server's address and what the edition fills in.
+- **Saving a setting leaves alone what it has nothing to do with.** A change that isn't about the models no longer asks the models'
+  prices again, and a profile that was refused is not written to `last_profile.json`.
+
+### Fixed
+
+- **The bot gets down from a tree.** After felling a trunk from up in it, it could be left on the last log, four blocks over the
+  grass, and stay there: no walk drops more than three blocks, and it took the log for part of someone's build. One bot
+  stood on such a log for an hour. Now a bot with no other way out, by digging either, hops down: first
+  where that costs a heart and a half at most, then as far as its health stands
+  ([docs/stuck-recovery.md](docs/stuck-recovery.md#a-longer-drop)). And what is left of a tree it was felling still counts as
+  that tree.
+- **On Bedrock, a bed the bot can't click no longer ends its process.** It was a bed behind a wall or out of reach: the bot
+  dropped out of the world three seconds later and had to join again. It comes from this fork's library `mineflayer`,
+  `v4.39.0-int.18`.
+- **A mob half a block out of reach is given up too, with fair play off.** The bot took any mob within five blocks for one it could
+  hit, where its fight hits within three and a half, and stood in front of the ones between until its time ran out.
+- **Keys and logins stay out of the page's logs.** What a bot printed could hold an API key or a sign-in code, and everyone with
+  the page open saw it.
+- **A bot goes on with its conversation when its model becomes another provider's.** What one provider's model thought is sent
+  back to that provider alone. The others refused the whole conversation over it.
+- **The activity log and the recorded traces say how a tool call of the Brain really went.** They guessed from the words of its
+  result.
+- **A page that lost its connection asks again for the logs that are open,** where they stood still until it was loaded anew.
+
 ## [3.18.0] - 2026-12-31
 
 Bots that save your buildings. Point one at your house and it writes it down, builds the same again somewhere else, or mends it
@@ -5299,7 +5339,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.18.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.19.0...HEAD
+[3.19.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.18.0...v3.19.0
 [3.18.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.17.0...v3.18.0
 [3.17.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.15.1...v3.16.0
