@@ -15,6 +15,7 @@ import { isWaterBlock } from '../library/skills.js';
 import { fairLegsOf } from '../legs/points.js';
 import { PROTECTOR } from '../neighbor/points.js';
 import { createHandDig } from './hand_dig.js';
+import { allowFall, fallsFor } from './drops.js';
 import { createLadder } from './ladder.js';
 import { heldInBy } from './pocket.js';
 import convoManager from '../conversation.js';
@@ -114,7 +115,7 @@ function setup(ctx) {
         return heldInBy({ feet: { x, y, z }, blockAt: (...cell) => knownBlockAt(bot, new Vec3(...cell)), refusal: protector.refusal, isBot, anyones: protector.breaksOut?.() === true });
     };
     const handDig = createHandDig({ javaNameOf, whose: (bot, cell) => ask(bot, PROTECTOR)?.whose?.(cell) ?? null });
-    const ladder = createLadder({ handDig, openLid: bot => openLid(bot, handDig), heldIn, shun: (bot, spot) => fairLegsOf(bot)?.shun?.(spot.x, spot.y, spot.z), holdStuck: stuckHolder(ctx.agent) });
+    const ladder = createLadder({ handDig, openLid: bot => openLid(bot, handDig), heldIn, falls: fallsFor, allowFall, shun: (bot, spot) => fairLegsOf(bot)?.shun?.(spot.x, spot.y, spot.z), holdStuck: stuckHolder(ctx.agent) });
     ctx.provide(LAST_RESORTS, {
         walk: (bot, goal, log, go) => ladder.walk(bot, goal, log, go),
         digPrice: (bot, block) => handDig.price(bot, block),

@@ -12,11 +12,11 @@ const tick = (ms = 2) => new Promise(resolve => setTimeout(resolve, ms));
 const named = (name, message = name) => Object.assign(new Error(message), { name });
 
 // A bot that stands at x 0 and notes what is asked of it. Its pathfinder's own goto (the walk back) arrives at once.
-function standIn({ mayDig, holdStuck, openLid } = {}) {
+function standIn({ mayDig, holdStuck, openLid, falls } = {}) {
     const bot = new EventEmitter();
     Object.assign(bot, {
         entity: { position: new Vec3(0, 64, 0), yaw: 0, onGround: true },
-        output: [], looks: [], backedTo: [], shunned: [],
+        output: [], falls: [], looks: [], backedTo: [], shunned: [],
         look: async yaw => { bot.looks.push(yaw); bot.entity.yaw = yaw; },
         pathfinder: {
             goal: null,
@@ -26,7 +26,8 @@ function standIn({ mayDig, holdStuck, openLid } = {}) {
     });
     const handDig = createHandDig();
     const clock = { t: 1_000_000 };
-    const ladder = createLadder({ handDig, shun: (b, spot) => bot.shunned.push(spot), now: () => clock.t, sampleMs: 1, ...(mayDig ? { mayDig } : {}), ...(holdStuck ? { holdStuck } : {}), ...(openLid ? { openLid } : {}) });
+    const ladder = createLadder({ handDig, shun: (b, spot) => bot.shunned.push(spot), now: () => clock.t, sampleMs: 1, ...(mayDig ? { mayDig } : {}), ...(holdStuck ? { holdStuck } : {}), ...(openLid ? { openLid } : {}),
+        ...(falls ? { falls: () => falls, allowFall: (b, blocks) => { bot.falls.push(blocks); return () => bot.falls.push(0); } } : {}) });
     const log = (b, text) => bot.output.push(text);
     return { bot, handDig, ladder, log, clock };
 }
@@ -115,6 +116,39 @@ test('shut in, a lid over the bot\'s head is opened before the walk is made agai
     const stuck = script(bot, sticksAt(bot, 14));
     await assert.rejects(ladder.walk(bot, stuck.goal, log, stuck.go), /stuck at/);
     assert.deepEqual(order, []);
+});
+
+test('shut in up high, the walk takes a longer drop before it digs, and the longest it can stand only after', async () => {
+    const { bot, ladder, handDig, log } = standIn({ falls: { drop: 6, dropFar: 15 } });
+    const tries = [];
+    const watch = then => goal => { bot.pathfinder.goal = goal; tries.push([bot.falls.at(-1) ?? 0, handDig.allowed(bot)]); return then(goal); };
+    const walk = script(bot, watch(shutIn(bot)), watch(arrives(bot)));
+    await ladder.walk(bot, walk.goal, log, walk.go);
+    assert.deepEqual(tries, [[0, false], [6, false]], 'a drop that costs little, and nothing dug');
+    assert.equal(bot.falls.at(-1), 0, 'the next walk drops no further than any other');
+    assert.match(bot.output.join('\n'), /a longer drop: taking one of up to 6 blocks/);
+
+    tries.length = 0;
+    const down = script(bot, watch(shutIn(bot)));
+    await assert.rejects(ladder.walk(bot, down.goal, log, down.go), /nothing leads out, not even a drop of 15 blocks, and digging rock/);
+    assert.deepEqual(tries, [[0, false], [6, false], [6, true], [15, true]]);
+    assert.equal(bot.falls.at(-1), 0);
+});
+
+test('a later walk from the same height goes as far at once as the one before it did, and one told not to dig may drop', async () => {
+    const { bot, ladder, handDig, log } = standIn({ falls: { drop: 6, dropFar: 15 } });
+    const slow = async () => { throw named('Timeout', 'Took to long to decide path to goal!'); };
+    const first = script(bot, shutIn(bot), shutIn(bot), shutIn(bot), slow);
+    await assert.rejects(ladder.walk(bot, first.goal, log, first.go), /Took to long/);
+    let last = null;
+    const again = script(bot, shutIn(bot), async goal => { bot.pathfinder.goal = goal; last = [bot.falls.at(-1), handDig.allowed(bot)]; bot.pathfinder.goal = null; });
+    await ladder.walk(bot, again.goal, log, again.go);
+    assert.deepEqual(last, [15, true]);
+
+    const kept = standIn({ mayDig: () => false, falls: { drop: 6 } });
+    const walk = script(kept.bot, shutIn(kept.bot));
+    await assert.rejects(kept.ladder.walk(kept.bot, walk.goal, kept.log, walk.go), /nothing leads out on foot, not even a drop of 6 blocks, and this trip was told not to dig/);
+    assert.equal(walk.calls, 2);
 });
 
 test('a dig made between two tries of a walk is made under what that walk may dig, and only while it lasts', async () => {

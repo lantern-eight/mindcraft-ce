@@ -234,6 +234,24 @@ test('a tree is free to fell, and stays a tree while it is felled', () => {
     assert.equal(refusal(0, 3, 0), null, 'a half-felled trunk');
 });
 
+test('a piece of a felled tree\'s trunk the bot had not seen before is still that tree\'s', () => {
+    const world = fixtureWorld();
+    oak(world, 0, 0, { height: 6 });
+    let below = true;
+    const { refusal } = protectorFor(world, { hidden: (x, y) => below && y <= 2 });
+    assert.equal(refusal(0, 3, 0), null, 'up in the tree, with its foot out of sight');
+    // The trunk over the hidden piece is cut, and the bot stands on what is left of it, the leaves out of its reach.
+    world.fill('air', [0, 3, 0], [0, 6, 0]);
+    world.fill('air', [-1, 3, -1], [1, 5, 1]);
+    below = false;
+    assert.equal(refusal(0, 2, 0), null);
+    world.set('oak_log', 9, 1, 0);
+    assert.equal(refusal(9, 1, 0)?.why, 'not a tree', 'a log where no tree stood');
+    world.set('glass', 1, 2, 0);
+    world.fill('oak_log', [3, 1, 0], [3, 2, 0]);
+    assert.equal(refusal(3, 2, 0)?.why, 'not a tree');
+});
+
 test('a log cabin is not a tree, even under a tree\'s leaves', () => {
     const world = fixtureWorld();
     world.fill('stone', [-8, -1, -8], [8, -1, 8]);

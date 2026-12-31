@@ -7,8 +7,9 @@
 // a little and try another way, and when nothing else is left they dig, and then they say they are stuck.
 //
 //   stuck:    look round  ->  back out and go round  ->  dig rock by hand  ->  say so
-//   shut in:  dig rock by hand, and take down what the bot built by itself, a lid over its head first
-//             ->  held in on every side, open what others placed round it  ->  say so
+//   shut in:  take a longer drop  ->  dig rock by hand, and take down what the bot built by itself, a lid over its
+//             head first  ->  take the longest drop it can stand  ->  held in on every side, open what others placed
+//             round it  ->  say so
 //
 // Each rung is taken once at a place. The ladder remembers the place and its rungs for a few minutes, so a
 // later walk that sticks there carries on up the ladder instead of starting at the bottom again. Where every
@@ -31,10 +32,11 @@ const TRAIL_STEP = 2;               // blocks between two points of the trail
 const TRAIL_MAX = 256;              // points kept
 const JUMP = 16;                    // a move this long between two looks at the bot is no walk: the trail starts over
 
-export const RUNGS = { stuck: ['look', 'backOut', 'dig'], shutIn: ['digOut', 'breakOut'] };
+export const RUNGS = { stuck: ['look', 'backOut', 'dig'], shutIn: ['drop', 'digOut', 'dropFar', 'breakOut'] };
 // The rungs that dig, and how far each goes: out of a place that shuts it in, the bot also takes down its own blocks,
 // and then those of others that hold it in.
 const DIGS = { dig: 1, digOut: 2, breakOut: 3 };
+const DROPS = new Set(['drop', 'dropFar']);
 
 const near = (a, b, within) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= within;
 const spotOf = p => ({ x: p.x, y: p.y, z: p.z });
@@ -70,6 +72,10 @@ async function turnRound(bot) {
  *   this the bot saw before it closed the hole
  * @param {(bot: object) => Map<string, string>|null} [options.heldIn] - the blocks of others that hold the bot in on
  *   every side and may be opened (pocket.js), or null
+ * @param {(bot: object) => {drop?: number, dropFar?: number}} [options.falls] - how many blocks the bot may fall on each
+ *   of the two rungs that drop, as its health is now (drops.js); a rung left out is not taken
+ * @param {(bot: object, blocks: number) => () => void} [options.allowFall] - lets the routes of this walk drop that far;
+ *   returns what puts it back
  * @param {(bot: object, spot: {x: number, y: number, z: number}) => void} [options.shun] - has later routes go
  *   round a spot, where the bot's legs can
  * @param {(bot: object) => boolean} [options.mayDig] - whether the trip in flight may dig its way
@@ -79,7 +85,7 @@ async function turnRound(bot) {
  * @param {number} [options.sampleMs] - how often the trail looks where the bot is
  * @returns {{walk: Function, placeOf: Function}}
  */
-export function createLadder({ handDig, lookRound = turnRound, openLid = async () => {}, heldIn = () => null, shun = () => {}, mayDig = tripMayDig, holdStuck = () => () => {}, now = Date.now, sampleMs = 250 }) {
+export function createLadder({ handDig, lookRound = turnRound, openLid = async () => {}, heldIn = () => null, falls = () => ({}), allowFall = () => () => {}, shun = () => {}, mayDig = tripMayDig, holdStuck = () => () => {}, now = Date.now, sampleMs = 250 }) {
     const places = new WeakMap();   // bot -> { spot, taken: Set of rungs, spent, at }: the place it last stuck at, and whether a walk digging there got nowhere
     const trails = new WeakMap();   // bot -> the spots it walked over lately, oldest first
 
@@ -169,6 +175,8 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
      */
     async function walk(bot, goal, log, go) {
         let digging = 0;        // how far this walk digs from here on (DIGS)
+        let falling = 0;        // the longest drop it takes from here on, where it is more than any walk's
+        let putBackFall = () => {};
         try {
             for (;;) {
                 const why = await attempt(bot, go);
@@ -183,21 +191,24 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
                     // Some walks leave rock alone, whatever the trip may do: a look for a way out on foot, before one is dug.
                     const canDig = mayDig(bot) && goal?.onFoot !== true;
                     const others = why === 'shutIn' && canDig ? heldIn(bot) : null;
-                    const rungs = RUNGS[why].filter(name => name !== 'breakOut' || others);
-                    let rung = rungs.find(name => !place.taken.has(name) && (!DIGS[name] || canDig));
-                    // Every rung was taken here by a walk before this one: this one digs, as that one was doing.
-                    const last = rungs.at(-1);
-                    if (!rung && digging < DIGS[last] && !place.spent && canDig) rung = last;
+                    const fall = why === 'shutIn' ? falls(bot) : {};
+                    const rungs = RUNGS[why].filter(name => (name !== 'breakOut' || others) && (!DIGS[name] || canDig)
+                        && (!DROPS.has(name) || fall[name] > 0) && (name !== 'dropFar' || goal?.onFoot !== true));
+                    let rung = rungs.find(name => !place.taken.has(name));
+                    // Every rung was taken here by a walk before this one: this one goes as far as that one did.
+                    const digsTo = Math.max(0, ...rungs.map(name => DIGS[name] ?? 0)), fallsTo = Math.max(0, ...rungs.map(name => fall[name] ?? 0));
+                    if (!rung && !place.spent && (digging < digsTo || falling < fallsTo)) rung = rungs.at(-1);
+                    const noDrop = falling ? `, not even a drop of ${falling} blocks` : '';
                     if (!rung && !canDig) {
                         throw new Error(why === 'shutIn'
-                            ? `shut in at ${cellText(here)}: nothing leads out on foot, and this ${goal?.onFoot ? 'walk digs no rock' : 'trip was told not to dig'}`
+                            ? `shut in at ${cellText(here)}: nothing leads out on foot${noDrop}, and this ${goal?.onFoot ? 'walk digs no rock' : 'trip was told not to dig'}`
                             : `stuck at ${cellText(here)}: looked round, backed out and tried another way, and this ${goal?.onFoot ? 'walk digs no rock' : 'trip was told not to dig'}`);
                     }
                     if (!rung) {
                         if (!place.spent) Object.assign(place, { spent: true, up: goal?.climbsOut === true, at: now() });
                         const needs = wanting(bot);
                         throw new Error(why === 'shutIn'
-                            ? `shut in at ${cellText(here)}: nothing leads out, and digging rock by hand and taking down what I built found no way either. ${needs ? `${needs[0].toUpperCase()}${needs.slice(1)} would get out, or another place to go` : 'Its pickaxe and blocks found no way: it needs another place to go'}`
+                            ? `shut in at ${cellText(here)}: nothing leads out${noDrop}, and digging rock by hand and taking down what I built found no way either. ${needs ? `${needs[0].toUpperCase()}${needs.slice(1)} would get out, or another place to go` : 'Its pickaxe and blocks found no way: it needs another place to go'}`
                             : `stuck at ${cellText(here)}: looked round, backed out and tried another way, and dug by hand where that was possible. It needs ${needs ? `${needs}, or ` : ''}another place to go`);
                     }
                     place.taken.add(rung);
@@ -211,14 +222,22 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
                             moved = await backOut(bot, here);
                             if (moved) log(bot, 'Stuck: backed out to try another way.');
                         } else {
-                            handDig.allowFor(bot, goal, { ownBlocks: rung !== 'dig', others: rung === 'breakOut' ? others : null });
-                            digging = DIGS[rung];
-                            log(bot, rung === 'breakOut'
+                            // What the rungs under this one allow, this one does too: they may have been taken by a walk before it.
+                            const upTo = rungs.slice(0, rungs.indexOf(rung) + 1);
+                            const digs = Math.max(digging, ...upTo.map(name => DIGS[name] ?? 0)), drop = Math.max(falling, ...upTo.map(name => fall[name] ?? 0));
+                            if (digs > digging) handDig.allowFor(bot, goal, { ownBlocks: digs >= DIGS.digOut, others: digs === DIGS.breakOut ? others : null });
+                            if (drop > falling) { putBackFall(); putBackFall = allowFall(bot, drop); }
+                            const digsMore = digs > digging && digs >= DIGS.digOut;
+                            digging = digs;
+                            falling = drop;
+                            log(bot, DROPS.has(rung)
+                                ? `No way on from here but a longer drop: taking one of up to ${drop} blocks if it leads out.`
+                                : rung === 'breakOut'
                                 ? 'Still shut in on every side: opening as little as gets me out of what others placed around me.'
                                 : why === 'shutIn'
                                 ? 'No way out of here on foot: digging rock by hand, or taking down what I built, where nothing else leads out.'
                                 : 'Still stuck: digging rock by hand where nothing else gets on.');
-                            if (rung !== 'dig') await openLid(bot);
+                            if (digsMore) await openLid(bot);
                             moved = true;
                         }
                     } finally {
@@ -230,6 +249,7 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
         } finally {
             const opened = handDig.opened?.(bot) ?? [];
             handDig.stop(bot);
+            putBackFall();
             if (opened.length) log(bot, `To get out I broke what someone else had placed: ${opened.join('; ')}. Put it back, or tell them.`);
         }
     }

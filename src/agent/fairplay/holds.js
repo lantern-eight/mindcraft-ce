@@ -11,9 +11,10 @@
 //
 // One edge is held at with the keys pressed as well: over a fall that would kill, or cost a good part of its health. A walk
 // along a ledge cuts a corner by a hand's breadth, a fight chases a pig past the rim, and a player holds sneak there and
-// walks on. No route steps off such an edge, so nothing the bot means to do is stopped by it. The same goes for a step down
-// at such a speed that the body would fly past the ledge it leads to: sneaking slows it, and slow enough it takes the step. And
-// for the end of a vine, which lets a body that slides down it fall.
+// walks on. Only a walk with no other way out takes such a fall (recovery/drops.js), and how far that one may drop counts
+// here too, so nothing the bot means to do is stopped by it. The same goes for a step down at such a speed that the body
+// would fly past the ledge it leads to: sneaking slows it, and slow enough it takes the step. And for the end of a vine,
+// which lets a body that slides down it fall.
 //
 // A jump is reckoned to its end as well, before it is made and while it lasts: a sprinting jump up onto a ledge one block
 // wide flies over it. Where a slower one lands, sneak is held through it. Where none does, the bot is told (`leapKills`) and
@@ -131,7 +132,10 @@ export function createHolds(ctx, { press, asked, wait }) {
     };
     // Would a body come down in this column, from the feet at y, with more harm done than a walk may do itself?
     const fallsHard = (cx, cz, y) => {
-        const top = Math.floor(y - 0.001), most = SAFE_FALL + Math.min((bot.health ?? 20) - 1, BAD_FALL);
+        const left = (bot.health ?? 20) - 1, { goal, movements } = bot.pathfinder ?? {};
+        // The walk's own measure counts down to the block landed on, one more than the fall.
+        const most = Math.max(SAFE_FALL + Math.min(left, BAD_FALL), goal ? Math.min(SAFE_FALL + left, movements?.maxDropDown ?? 0) : 0);
+        const top = Math.floor(y - 0.001);
         for (let down = 0; down <= FALL_LOOK; down++) {
             const block = bot.blockAt(new Vec3(cx, top - down, cz));
             if (!block) return false; // a part of the world that has not come yet

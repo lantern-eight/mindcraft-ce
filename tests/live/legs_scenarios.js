@@ -27,6 +27,9 @@
 //   9b. A wall of snow blocks across a corridor, with empty hands. The bot digs through it.
 //   9c. Snow three layers deep in under low leaves. The bot clears the snow it has no room to stand on.
 //  10. A stone pit with the bot at its bottom and nothing in its hands. It digs its way out by hand.
+//  10b. A log left of a felled trunk, four blocks over the grass under a tree's leaves, with the bot on top of it. A
+//      walk drops three blocks at most, so it hops down only because stuck recovery lets it.
+//  10c. The same nine blocks up. It takes the fall it can stand once nothing else led out.
 //  11. A corridor a block wide that bends, the bot short of the bend, never having looked round it. It walks
 //      up to the bend and on round it.
 //  12. The bot on a pillar it stands on beside a mass of stone, with the goal on top of the mass. It bridges or
@@ -826,6 +829,47 @@ try {
                 kernelOf(agent)?.remove('stuck_recovery');
             }
         });
+    }
+
+    // ---- 10b and 10c. Left up in a tree ----
+    {
+        // The last log of a trunk whose lower half is felled, with the bot on it, leaves all round over its head and
+        // nothing but air beside it. It holds planks and a crafting table, as a bot that has just cut its wood does.
+        const { installStuckRecovery } = await import('../../src/agent/recovery/install.js');
+        const { kernelOf } = await import('../../src/agent/framework/index.js');
+        for (const [name, Z, up, least] of [['10b: on a log four blocks over the grass, the bot hops down and walks on', 1040, 4, 18],
+            ['10c: on a log nine blocks up, it takes the fall it can stand', 1070, 9, 12]]) {
+            const leaves = stage.block('oak_leaves', { persistent: true });
+            await build(4, Z - 10, 30, Z + 10, [
+                `fill 12 ${G + up + 2} ${Z - 2} 16 ${G + up + 4} ${Z + 2} ${leaves}`,
+                `fill 14 ${G + up + 2} ${Z} 14 ${G + up + 3} ${Z} oak_log`,
+                `setblock 14 ${G + up - 1} ${Z} oak_log`,
+            ]);
+            await step(name, async () => {
+                assert.ok(installStuckRecovery(agent, { config: { stuck_recovery: true } }), 'stuck recovery is installed');
+                try {
+                    await cmd(`clear ${NAME}`);
+                    await stage.healing?.(false);
+                    await placeAt(0, Z);
+                    await cmd(`give ${NAME} oak_planks 5`);
+                    await stage.dropIn(bot, 14.5, G + up, Z + 0.5);
+                    await settled();
+                    assert.equal(Math.floor(bot.entity.position.y + 0.01), G + up, 'it stands on the log');
+                    const before = bot.health;
+                    const trip = await walkAlive({ x: 24, y: G, z: Z }, { deadlineMs: 60000 });
+                    if (STORY || trip.left > 2) console.log(`scene ${name.split(':')[0]} story (G ${G}):\n  ${trip.text}\n  ${trip.story.join('\n  ')}`);
+                    assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+                    assert.match(trip.text, /a longer drop/, 'an ordinary walk found no way');
+                    assert.equal(rawName(14, G + up - 1, Z), 'oak_log', 'the log stands');
+                    assert.ok(bot.health >= least - (20 - before), `it lost ${before - bot.health} health`);
+                    const { story, ...rest } = trip;
+                    return { ...rest, health: [before, bot.health] };
+                } finally {
+                    kernelOf(agent)?.remove('stuck_recovery');
+                    await stage.healing?.(true);
+                }
+            });
+        }
     }
 
     // ---- 11. Round the bend of a corridor ----

@@ -11,6 +11,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 Built on Mindcraft-CE's commit `257f13a9`, which has this fork's MindServer page, live settings and browser view in it.
 
+### Added
+
+- **A search for a mob thinks of the ones the bot has seen.** `!searchForEntity` looks first. When there is none about, it says
+  where the bot last saw some, up to twice as far off as it was asked to look: "you remember seeing sheep: 4 at 80, 64, 3 (80
+  blocks east), 10 minutes ago". The bot doesn't walk there by itself, since the flock may have moved: the model decides
+  ([docs/world-memory.md](docs/world-memory.md)).
+- **Each bot of a long play can be given a goal of its own** (`--goals=` of `tests/live/long_play.js`).
+
 ### Changed
 
 - **The page's Save dialog shows the world as it is saved,** with the server's address and what the edition fills in.
@@ -19,6 +27,11 @@ Built on Mindcraft-CE's commit `257f13a9`, which has this fork's MindServer page
 
 ### Fixed
 
+- **The bot gets down from a tree.** After felling a trunk from up in it, it could be left on the last log, four blocks over the
+  grass, and stay there: no walk drops more than three blocks, and it took the log for part of someone's build. One bot
+  stood on such a log for an hour. Now a bot with no other way out hops down, first where that costs a heart and a half at
+  most, then as far as its health stands ([docs/stuck-recovery.md](docs/stuck-recovery.md#a-longer-drop)). And what is left of
+  a tree it was felling still counts as that tree.
 - **Keys and logins stay out of the page's logs.** What a bot printed could hold an API key or a sign-in code, and everyone with
   the page open saw it.
 - **A bot goes on with its conversation when its model becomes another provider's.** What one provider's model thought is sent

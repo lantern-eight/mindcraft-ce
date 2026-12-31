@@ -73,7 +73,8 @@ Details that matter:
   would place what is in hand instead, and a block placed meanwhile is placed sneaking. On Bedrock Edition, where
   the server moves the player, the slide goes on when the bot sets its own speed to nothing, and so does the hold.
   With a key pressed, on a walk or in a fight, it holds sneak only where the next step has nothing under it but a fall that
-  would kill it or cost five health or more (not water, a vine or a ladder). A route takes no such step, so what the hold
+  would kill it or cost five health or more (not water, a vine or a ladder). Only a walk with no other way
+  out takes such a step ([stuck-recovery.md](stuck-recovery.md#a-longer-drop)), and there the hold lets go, so what it
   stops is a corner cut too close. It reckons with where a step down at a run would land it, past a narrow ledge or on it,
   and with the end of a vine it slides down. A jump is reckoned to its end before it is made:
   one that would fly over the ledge it is for is made sneaking, which is shorter, and one that lands nowhere is not made.
@@ -147,6 +148,7 @@ play, and routes are planned over every loaded block, as stock Mindcraft does.
 - A skill that searches (`!collectBlocks`, `!searchForBlock`, `!searchForEntity`, `!attack`) looks round
   first when it found nothing, or only something more than a step or two away, unless the bot has looked
   every way from about there in the last fifteen seconds. What the bot saw before, memory already answers.
+  `!searchForEntity` that still finds none says where the bot last saw some ([world-memory.md](world-memory.md)).
 - A long walk along a [corridor](corridors.md) looks round before it picks its way, and again where a leg of
   it failed, so the land far off is known on every side, not only the side the bot happened to face.
 - Gathering picks up only the drops the bot can see. When a block it broke gave nothing, the bot looks at

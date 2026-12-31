@@ -160,7 +160,8 @@ There is no test of the ground under the trunk, so a tree the bot has started fe
 once recognized stays one for the session, log by log, so the bot can finish it after its leaves have started
 to fall. From the foot of a tree, through a player's screen, the canopy is out of sight; so a bare trunk no
 wider than a tree's (2 by 2) whose top the bot hasn't seen is taken for a tree, as a player at its foot would
-take it, until the bot sees its top bare.
+take it, until the bot sees its top bare. A bare log right beside a spot where a log of a recognized tree stood is what is
+left of that tree.
 
 ## Players and Animals
 
