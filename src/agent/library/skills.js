@@ -9,7 +9,7 @@ import { ateLately, pickedUpLately, threwAway, throwing, toldOfPickups } from '.
 import { walkWith, walkHandlesStuck, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
-import { findPlayer, lookBeforeSearch } from './search_look.js';
+import { findPlayer, lastSeenNear, lookBeforeSearch } from './search_look.js';
 import { sparedBy } from './mob_rule.js';
 import { chestRefusal } from './chest_rule.js';
 import { leftAloneNote } from './left_alone.js';
@@ -4903,7 +4903,8 @@ export async function goToNearestEntity(bot, entityType, min_distance=2, range=6
     await lookBeforeSearch(bot, world.getNearestEntityWhere(bot, entity => entity.name === entityType, range)?.position);
     let entity = world.getNearestEntityWhere(bot, entity => entity.name === entityType, range);
     if (!entity) {
-        log(bot, `Could not find any ${entityType} in ${range} blocks.`);
+        // Fork hook (docs/core-hooks.md, 257): with where it last saw some, up to twice as far off.
+        log(bot, `Could not find any ${entityType} in ${range} blocks.${lastSeenNear(bot, entityType, range)}`);
         return false;
     }
     let distance = bot.entity.position.distanceTo(entity.position);

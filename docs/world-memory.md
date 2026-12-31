@@ -94,6 +94,17 @@ IN CONTAINERS YOU LOOKED INTO
 
 With fair play on, searches such as `!searchForBlock` use the same memory, for every kind of block.
 
+A mob is searched for among the ones about now, since animals wander. When `!searchForEntity` finds none, its answer says where
+the bot last saw some, up to three flocks and up to twice as far off as it searched:
+
+```
+Could not find any sheep in 48 blocks. But you remember seeing sheep: 4 at 80, 64, 3 (80 blocks east), 10 minutes ago. They
+may have moved a little since. To check, go to the nearest with !goToCoordinates(80, 64, 3, 3) and search again there.
+```
+
+The bot doesn't walk there by itself: whether to go is the model's to decide. A flock within 12 blocks is left out, having just
+been looked for, and one whose spot the bot sees empty is forgotten.
+
 ### Places a Player Told It Of
 
 Players tell each other where things are: "the village is at 300, -120", read off the debug screen or a

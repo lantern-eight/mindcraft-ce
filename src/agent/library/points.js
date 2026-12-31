@@ -67,6 +67,16 @@ export const DROP_LOOK = defineSlot({ name: 'drop_look', about: 'Looks for the d
 export const SEARCH_LOOK = defineSlot({ name: 'search_look', about: 'Looks around before a search acts on what it found' });
 
 /**
+ * Where the bot last saw a kind of mob, for a search that found none: `(kind, within) => string|null`, in words for the
+ * model, with every spot at most `within` blocks off, or null when it knows of none there.
+ *
+ * goToNearestEntity finds only what is about now. A player who sees no sheep thinks of the ones they passed. It is
+ * told and not walked to: they may have moved on, and whether to go and look is the model's to decide. World memory
+ * answers. Asked through `lastSeenNear` (search_look.js).
+ */
+export const LAST_SEEN = defineSlot({ name: 'last_seen', about: 'Where the bot last saw a kind of mob, in words' });
+
+/**
  * A way of going to a player who is out of view: `async (username) => entity|null`, their entity once the bot sees them.
  *
  * goToPlayer, followPlayer and giveToPlayer know a player only while they are in view. A person who sees nobody looks
