@@ -47,6 +47,8 @@ the `isEnd` fix), so those parts are not in the patch here. The patch here ports
 - A block that holds the bot up by its edge, with a drop beside it, is dug from the middle of it. This one is this fork's own too.
 - A route handed over while the bot is on its way begins at the step nearest to it, but never past a step up it has yet to
   take, nor past the block a jump leaves from. This one is this fork's own too.
+- A swimming bot treads water while it digs, with its head out where it can reach the block from there. Where it can't,
+  it sinks to the bottom if that is near enough to dig from, and keeps its depth if it isn't. This one is this fork's own too.
 
 Where the two differ by design: the pin digs on through sand and gravel and digs again what falls in, where
 Mindcraft-CE's copy waits for the falling block to land; the pin keeps its path through any block change that
