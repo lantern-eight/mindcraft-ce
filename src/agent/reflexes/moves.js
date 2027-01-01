@@ -39,6 +39,7 @@ const TURNS = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2]; // stra
 const STEP_MS = 50;
 const PAST_IT = 1.5; // blocks on from where a dash got stuck: past it
 const HELD_MS = 600; // a dash that gets nowhere for this long is held up by something the bot hasn't seen
+const NO_WAY_MS = 1000; // with no path found, one is asked for again after this long: the pathfinder doesn't look again by itself
 
 const floorOf = p => ({ x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) });
 const yawTo = (from, to) => Math.atan2(-(to.x - from.x), -(to.z - from.z));
@@ -411,8 +412,8 @@ export async function retreatFrom(bot, { from, to = 16, maxMs = 6000, done = () 
 
     // Round what the dash got stuck at, by the pathfinder, until the bot is past it with the way straight on open again:
     // past it, not merely with a way to dash, or it would dash back into the dead end the path leads out of. Each new
-    // goal stops the bot, so it is aimed again only when the path is over, or when a threat has moved and has gained a
-    // block on the bot since.
+    // goal stops the bot, so it is aimed again only when the path is over, when none was found for a while, or when a
+    // threat has moved and has gained a block on the bot since.
     const goRound = async stuck => {
         let aimed = null;
         while (!(ended = finished())) {
@@ -423,8 +424,9 @@ export async function retreatFrom(bot, { from, to = 16, maxMs = 6000, done = () 
             const walking = bot.pathfinder.isMoving?.() ?? false;
             if (aimed && walking) aimed.walked = true;
             const moved = aimed && (aimed.at.length !== threats.length || threats.some((point, i) => flat(aimed.at[i], point) > 2));
-            if (!aimed || (aimed.walked && !walking) || (moved && distance() < aimed.distance - 1)) {
-                aimed = { at: threats.map(point => ({ ...point })), distance: distance(), walked: false };
+            const noWay = aimed && !aimed.walked && Date.now() - aimed.time > NO_WAY_MS;
+            if (!aimed || (aimed.walked && !walking) || noWay || (moved && distance() < aimed.distance - 1)) {
+                aimed = { at: threats.map(point => ({ ...point })), time: Date.now(), distance: distance(), walked: false };
                 bot.pathfinder.setMovements(escapeMovements(bot));
                 bot.pathfinder.setGoal(awayGoal(threats, to), true);
                 paths++;

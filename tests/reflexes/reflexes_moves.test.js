@@ -198,6 +198,21 @@ test('a dash held up by something the bot has not seen hands over to the pathfin
     } finally { stop(); }
 });
 
+test('with no way round found the bot asks again after a moment, and does not stand there until its time is up', async () => {
+    const cells = {};
+    for (const [x, z] of [[1, 0], [1, 1], [1, -1], [0, 1], [0, -1]]) for (const y of [64, 65]) cells[`${x},${y},${z}`] = 'stone';
+    const route = [];
+    const { bot, goals, stop } = runner(world(cells), { route });
+    const { setGoal } = bot.pathfinder;
+    // The creeper leaves the one way out free only after the first search.
+    bot.pathfinder.setGoal = goal => { if (goals.length === 1 && goal) route.push([0.5, 4.5], [20.5, 4.5]); setGoal(goal); };
+    try {
+        const outcome = await retreatFrom(bot, { from: () => [creeperWest], to: 14, maxMs: 8000 });
+        assert.equal(outcome.ended, 'far enough', JSON.stringify(outcome));
+        assert.equal(goals.length, 2);
+    } finally { stop(); }
+});
+
 // A bot standing on open ground with a shield in the off-hand, writing down what it does.
 function guardedBot() {
     const did = [];
