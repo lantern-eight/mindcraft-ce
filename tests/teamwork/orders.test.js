@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BRAIN_TOOLS } from '../../src/agent/agents/points.js';
+import { installGoalKeeping } from '../../src/agent/goal_keeping/install.js';
 import { attach } from '../helpers/attach.js';
 import { calls, settled, team } from '../helpers/team.js';
 
@@ -54,12 +55,64 @@ test('a newer order leaves the older one a goal, and the lead reads of both', as
     assert.equal(openOrders(Tess).length, 2, 'told again it is the same one');
 });
 
+/** Gives each bot a tool, `quick`, for a short order: a walk that takes so many seconds. */
+const walks = (seconds = 0) => ({ also({ agent }) {
+    attach(agent, ctx => ctx.register(BRAIN_TOOLS, { name: 'quick', description: 'Comes.', ends: true, perform: async (_agent, _args, { source }) => {
+        await agent.agentSystem.startSteps([{ action: 'goToPlayer', args: { player_name: source } }], source);
+        return 'Under way.';
+    } }));
+    const done = { work_done: true, results: [] };
+    agent.agentSystem.task.performSteps = () => (seconds ? new Promise(resolve => setTimeout(() => resolve(done), seconds * 1000)) : Promise.resolve(done));
+} });
+const wool = ['directTask', { objective: 'Get 3 wool' }];
+
+test('an order that comes while the Brain is at the one before is kept apart from it', async t => {
+    const replies = [calls(['quick', {}]), calls(wool)];
+    const { Andy, Tess, pass } = await team(t, { Andy: {}, Tess: { lead: 'Andy', replies: {
+        brain: () => new Promise(resolve => setTimeout(() => resolve(replies.shift() ?? calls(['wait'])), 4000)),
+    } } }, walks(10));
+    await Andy.use('tell', order('come here'));
+    await Andy.use('tell', order('get 3 wool'));
+    await pass(60);
+    assert.deepEqual(Andy.noted(), ['Tess told you: "Done: come here"']);
+    assert.deepEqual(openOrders(Tess), ['get 3 wool']);
+});
+
+test('an order is not done with its first short step while there is more to it', async t => {
+    for (const seconds of [0, 10]) {
+        t.mock.timers.reset();
+        const { Andy, Tess, pass } = await team(t, { Andy: {}, Tess: { lead: 'Andy', replies: { brain: [calls(['quick', {}], wool)] } } }, walks(seconds));
+        await Andy.use('tell', order('get 3 wool'));
+        await pass(20);
+        assert.match(Tess.asked().at(-1), /Task done/);
+        assert.deepEqual(Andy.noted(), []);
+        assert.deepEqual(openOrders(Tess), ['get 3 wool']);
+    }
+});
+
+test('an order told again is not done because it was the last time', async t => {
+    const { Andy, Tess, pass } = await team(t, { Andy: {}, Tess: { lead: 'Andy', replies: { brain: [calls(['quick', {}]), calls(['wait'])] } } }, walks());
+    await Andy.use('tell', order('come here'));
+    await pass(300);
+    assert.match(await Andy.use('tell', order('come here')), /^Tess has it/);
+    await settled();
+    assert.deepEqual(openOrders(Tess), ['come here']);
+});
+
+test('a lead\'s order is no idea of the helper\'s own: it is not asked whether it still wants it, and can wait until it is asked for', async t => {
+    for (const putOff of [false, true]) {
+        t.mock.timers.reset();
+        const replies = putOff ? [calls(['updateGoal', { name: 'guard the gate', wait_for: 'asked' }])] : [];
+        const { Andy, Tess, pass } = await team(t, { Andy: {}, Tess: { lead: 'Andy', replies: { brain: replies } } }, { also: ({ agent }) => installGoalKeeping(agent, { config: { goal_keeping: true } }) });
+        await Andy.use('tell', order('guard the gate'));
+        await pass(3 * 3600, 30);
+        assert.deepEqual(Tess.asked().filter(text => /still what you want|nobody asked/.test(text)), []);
+        assert.equal(Tess.goals.getGoal('guard the gate').status, putOff ? 'waiting' : 'active');
+    }
+});
+
 test('a short order carried out in the same reply is done with its last step', async t => {
-    const comes = agent => ({ name: 'quick', description: 'Comes.', perform: async (_agent, _args, { source }) => { await agent.agentSystem.startSteps([{ action: 'goToPlayer', args: { player_name: source } }], source); return 'Under way.'; }, ends: true });
-    const { Andy, Tess, pass } = await team(t, { Andy: {}, Tess: { lead: 'Andy', replies: { brain: [calls(['quick', {}])] } } }, { also: ({ agent }) => {
-        attach(agent, ctx => ctx.register(BRAIN_TOOLS, comes(agent)));
-        agent.agentSystem.task.performSteps = () => Promise.resolve({ work_done: true, results: [] });
-    } });
+    const { Andy, Tess, pass } = await team(t, { Andy: {}, Tess: { lead: 'Andy', replies: { brain: [calls(['quick', {}])] } } }, walks());
     await Andy.use('tell', order('come here'));
     await pass(10);
     assert.deepEqual(openOrders(Tess), []);

@@ -105,15 +105,15 @@ const updateGoalTool = goals => ({
     perform(agent, { name, steps, done = [], note, wait_for: waitFor }) {
         const goal = goals.getGoal(name);
         if (!goal) throw new Error(goals.notAGoal(name));
-        const wait = waitFor === undefined ? null : readWait(waitFor), by = agent.agentSystem.answering();
+        const wait = waitFor === undefined ? null : readWait(waitFor), asked = Boolean(agent.agentSystem.said);
         if (waitFor !== undefined && !wait) throw new Error(`A goal can wait for ${FORMS}, not "${waitFor}"`);
-        if (wait?.asked && !goal.asker && !by) throw new Error(NOBODY_ASKS);
+        if (wait?.asked && !goal.asker && !asked) throw new Error(NOBODY_ASKS);
         if (steps) goals.plan(name, steps);
         for (const step of done) {
             if (!goals.markChecklistItem(name, step)) throw new Error(`The goal has no step "${step}". Its steps: ${goal.check_list.map(item => item.description).join('; ') || 'none'}`);
         }
         if (note?.trim()) goals.addNote(name, note);
-        if (wait) goals.wait(name, waitFor, { own: !by });
+        if (wait) goals.wait(name, waitFor, { own: !asked });
         return goals.listFormattedGoal(name);
     },
 });

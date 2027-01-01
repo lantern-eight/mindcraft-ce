@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: CC0-1.0
 // What a helper has been told to do by its lead. Each order is a goal of the helper's (`goal.order`: when it was given), so what
 // keeps its goals going carries the order too: its Brain reads it with every request and is asked about it while nothing is under
-// way. It ends as any goal does, done or removed, and either way the lead is told.
+// way. It is a goal the lead asked for (`asker`), in the words each job for it carries (`asked_for`, a job's `asked`), and by
+// those a job is told to be for it. It ends as any goal does, done or removed, and either way the lead is told.
+import { saidBy } from '../agents/job_limits.js';
 import { soundsLikeAnOrder } from '../quick_actions/orders.js';
 
 const LONGEST = 160, LONGEST_WHY = 160, PRIORITY = 2; // as what a player asks for on the project list
@@ -24,11 +26,11 @@ export function keepOrders(ctx, { lead, report }) {
     const { agent, bot } = ctx;
     const system = agent.agentSystem, { goals } = system.brain;
     let ended = null;   // the order that ended last: { text, at, state, since, why }
-    let answering = null; // the order its Brain is answering now: its goal
-    const jobs = new Map(); // job -> the order its Brain gave it for, while answering that
     let quiet = false; // no order that ends now is told of
 
     const open = () => goals.listGoals().filter(goal => goal.order && goal.status !== 'completed');
+    /** The open order that was given in these words, `{ who, text }`. */
+    const orderOf = said => (said?.who === lead ? open().findLast(goal => goal.asked_for === said.text) : undefined);
     const whyNot = order => {
         const { lastDirective: last } = system;
         const why = last?.outcome === 'blocked' && last.startedAt >= order.at ? last.result?.reason ?? last.result?.chat_response ?? last.error : null;
@@ -44,16 +46,17 @@ export function keepOrders(ctx, { lead, report }) {
         ended = { text: goal.name, at: goal.order.at, state: op === 'complete' ? 'done' : 'given up', since: Date.now(), why };
         report(op === 'complete' ? `Done: ${goal.name}` : `Not done, and given up: ${goal.name}${why ? `. ${why}` : ''}`);
     });
-    // A short order is carried out in the reply to it, and when that goes well nobody asks the Brain again.
-    ctx.listen(system.events, 'directive', ({ current, last }) => {
-        if (current && answering) jobs.set(current.id, answering);
-        if (current) return;
-        const goal = jobs.get(last?.id);
-        jobs.clear();
-        if (!goal || !last.steps || last.outcome !== 'done' || !open().includes(goal)) return;
+    // A short order is carried out in the reply to it, and when that goes well nobody asks the Brain again. It is done once
+    // nothing more comes of that reply: another job can be behind the steps, or still be about to be given.
+    function endShort() {
+        const { currentDirective: now, lastDirective: last, said } = system;
+        if (!last?.steps || last.own || last.outcome !== 'done') return;
+        const goal = orderOf(last.asked);
+        if (!goal || last.startedAt < goal.order.at || [said, now?.asked, last.next?.asked].some(asked => orderOf(asked) === goal)) return;
         if (last.goesOn) end(goal, 'begun', () => goals.complete(goal.id, bot)); // a follow has no end to tell of
         else goals.complete(goal.id, bot);
-    });
+    }
+    ctx.listen(system.events, 'directive', ({ current }) => { if (!current) endShort(); });
     /** Takes an order off its goals without a word to the lead. */
     function end(goal, state, off) {
         quiet = true;
@@ -77,8 +80,8 @@ export function keepOrders(ctx, { lead, report }) {
             if (!ordered) return await answer();
             const goal = goals.addGoal(plainOrder(text, agent.name), `An order of ${lead}'s.`, PRIORITY);
             goal.order ??= { at: Date.now() };
-            answering = goal;
-            try { return await answer(); } finally { if (answering === goal) answering = null; }
+            Object.assign(goal, { asker: lead, asked_for: saidBy(lead, text).text });
+            try { return await answer(); } finally { endShort(); }
         },
         /** What its lead reads of its orders: those open, or else the last one. */
         told() {
