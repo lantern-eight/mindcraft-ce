@@ -3,9 +3,9 @@
 //
 // It keeps what the bot itself saw: its bag as it was just before a death, where it stood, what the server said killed
 // it, and the bed it last slept in. Once the bot is back, whoever decides what comes next is told what happened (the
-// AFTER_DEATH slot, src/agent/agents/points.js), and this answers with what was lost, whether to go back for it
-// (decide.js) and why. Until it is there, or the things are gone, each request to a model says how far they are and how
-// long they lie there (trip.js). It starts nothing itself: the words are for the Brain.
+// AFTER_DEATH slot, src/agent/agents/points.js), and this answers with what was lost, what fetching it takes and what
+// speaks against it (decide.js). Until it is there, or the things are gone, each request to a model says how far they
+// are and how long they lie there (trip.js). It starts nothing itself: the words are for the Brain.
 import path from 'node:path';
 import { defineModule, runAlone } from '../framework/index.js';
 import { ownDeath } from '../agents/deaths.js';
@@ -24,7 +24,7 @@ import { TripBack } from './trip.js';
 /** Death recovery, as a module of the agent (docs/framework.md). */
 export const deathRecovery = defineModule({
     name: 'death_recovery',
-    about: 'What a death took, and whether to go back for it',
+    about: 'What a death took, and what fetching it takes',
     enabled: config => config.death_recovery === true,
     settings: ['death_recovery'],
     shares: ['decide.js'], // what a death took, worked out the same way for the run log
@@ -64,7 +64,7 @@ function setup(ctx) {
     const deaths = [];      // newest last
     let dying = null;       // the death whose bot is not back yet
     let open = [];          // the deaths nobody has been told of yet
-    let back = null;        // the way back to its things the bot was told of (trip.js), until that is over
+    let back = null;        // the way back to its things, when nothing speaks against it (trip.js), until that is over
     let diedGoingBack = false;
     let said = null;        // the last death message: { mob, at }
     let missed = null;      // the bed a respawn missed, until it is told

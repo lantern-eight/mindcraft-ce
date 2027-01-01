@@ -70,7 +70,7 @@ await playNights(async field => {
             await stage.clearEntities();
         }
     }
-    await step('told after a death by day: what was lost and where, and to go back for it, which it does in time', async () => {
+    await step('told after a death by day: what was lost and where, and that there is time to fetch it, which it does', async () => {
         const lost = () => /[^.]*you lost[^.]*\./.exec(reads())?.[0]; // what it reads of the things on its way
         let line;
         const text = await dieAndAsk({ time: 'noon', away: [20, 0], then: async () => {
@@ -86,19 +86,19 @@ await playNights(async field => {
             await waitFor(() => !lost(), 5000, () => `nothing more is said of them, and it reads ${lost()}`);
         } });
         assert.match(text, /What you lost: 1 iron_pickaxe, 20 dirt\. It was dropped at 20, -60, 0 \(overworld\)/);
-        assert.match(text, /Go back for it now, before anything else: it is \d+ blocks away, about \d+ s on foot, and lies there for 4 min \d+ s more, so there is time/);
+        assert.match(text, /\nIt is \d+ blocks away, about \d+ s on foot, and lies there for 4 min \d+ s more, so there is time\./);
         assert.match(line, /The things you lost lie \d+ blocks [a-z-]+, at 20, -60, 0: about \d+ s on foot, and they lie there for 4 min/);
         return { text, line };
     });
-    await step('told after a death at night by a zombie: not to go back', async () => {
+    await step('told after a death at night by a zombie: what it takes, and what speaks against it', async () => {
         const text = await dieAndAsk({ time: 18000, away: [-24, 0], zombie: true });
         assert.match(text, /What you lost: 1 iron_pickaxe, \d+ dirt/);
-        assert.match(text, /Do not go back for it: it is night, and the zombie that killed you is still there/);
+        assert.match(text, /\nIt is \d+ blocks away, about \d+ s on foot, and lies there for 4 min \d+ s more\. It is night, you died there to a mob \(zombie\), and you carry nothing to fight with\./);
         return { text };
     });
-    await step('told after a death in a world that keeps the bag: nothing to go back for', async () => {
+    await step('told after a death in a world that keeps the bag: nothing was dropped', async () => {
         const text = await dieAndAsk({ time: 'noon', away: [0, 30], keep: true });
-        assert.match(text, /nothing to go back for: nothing was dropped/);
+        assert.match(text, /^Nothing was dropped/);
         return { text };
     });
 

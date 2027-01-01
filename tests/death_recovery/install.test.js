@@ -55,7 +55,7 @@ test('off by its setting, and quiet when nobody died', () => {
     assert.equal(told(), null);
 });
 
-test('a death by day: what was lost, where, and to go back for it', async () => {
+test('a death by day: what was lost, where, and that there is time to fetch it', async () => {
     const { bot, carry, die, back, told, clock } = standIn();
     carry({ iron_pickaxe: 1, dirt: 20 });
     bot.entity.position = new Vec3(40.5, 60, 0.5);
@@ -67,16 +67,16 @@ test('a death by day: what was lost, where, and to go back for it', async () => 
     const text = told();
     assert.match(text, /Health 1, food 20\./, 'something was waiting for it, and it lives');
     assert.match(text, /What you lost: 1 iron_pickaxe, 20 dirt\. It was dropped at 40, 60, 0 \(overworld\)/);
-    assert.match(text, /Go back for it now/);
+    assert.match(text, /so there is time\./);
     assert.match(text, /You have nothing on you/);
     assert.equal(told(), null, 'told once');
 
-    // It dies again on the way: let it go.
+    // It dies again on the way.
     bot.entity.position = new Vec3(20.5, 64, 0.5);
     carry({ stick: 1 });
     die();
     back();
-    assert.match(told(), /Do not go back for it: you had been told to go back for it and died before you got there/);
+    assert.match(told(), /more\. You died there on your way back to what you had lost before\./);
 });
 
 test('a bot that went off elsewhere and dies there has not died on its way back', () => {
@@ -85,12 +85,12 @@ test('a bot that went off elsewhere and dies there has not died on its way back'
     bot.entity.position = new Vec3(20.5, 64, 0.5);
     die();
     back();
-    assert.match(told(), /Go back for it now/);
+    assert.match(told(), /so there is time\./);
     bot.entity.position = new Vec3(-30.5, 64, 0.5);
     carry({ iron_axe: 1 });
     die();
     back();
-    assert.match(told(), /What you lost: 1 iron_axe.*\nGo back for it now/);
+    assert.match(told(), /What you lost: 1 iron_axe.*\n.*so there is time\./);
 });
 
 test('a bot that got back to its drops and dies later is not taken for one on its way', async () => {
@@ -99,7 +99,7 @@ test('a bot that got back to its drops and dies later is not taken for one on it
     bot.entity.position = new Vec3(40.5, 60, 0.5);
     die();
     back();
-    assert.match(told(), /Go back for it now/);
+    assert.match(told(), /so there is time\./);
     bot.entity.position = new Vec3(38.5, 60, 0.5);
     await wait(1100);
     clock.t += 60_000;
@@ -107,7 +107,7 @@ test('a bot that got back to its drops and dies later is not taken for one on it
     carry({ bread: 20 });
     die();
     back();
-    assert.match(told(), /Go back for it now/);
+    assert.match(told(), /so there is time\./);
 });
 
 test('on the other side of a portal it is not at its things, nor does it die on the way to them', async () => {
@@ -128,7 +128,7 @@ test('on the other side of a portal it is not at its things, nor does it die on 
     carry({ iron_axe: 1 });
     die();
     back(new Vec3(20.5, 64, 0.5));
-    assert.match(told(), /Go back for it now/);
+    assert.match(told(), /so there is time\./);
 });
 
 test('each request says how far its things are and how long they lie there, until it is there', async () => {
@@ -158,7 +158,7 @@ test('of a pile not worth the way nothing more is said', () => {
     bot.entity.position = new Vec3(40.5, 64, 0.5);
     die();
     back();
-    assert.match(told(), /You can go back for it/);
+    assert.match(told(), /so there is time\. Nothing in it is hard to get again\./);
     assert.deepEqual(run(bot, SITUATION, () => [], 'task'), []);
     assert.equal(ask(bot, LOST_THINGS)(), null);
 });
@@ -174,7 +174,7 @@ test('at night a mob\'s kill is not gone back to, and of a run of deaths the one
     back();
     const text = told();
     assert.match(text, /What you lost: 1 iron_sword/);
-    assert.match(text, /Do not go back for it: it is night, and the zombie that killed you is still there/);
+    assert.match(text, /more\. It is night, you died there to a mob \(zombie\), and you carry nothing to fight with\./);
     assert.match(text, /It is night for 4 min 33 s more/);
 });
 
@@ -188,12 +188,12 @@ test('what killed another player whose name begins like the bot\'s killed only t
     assert.doesNotMatch(told(), /zombie/i);
 });
 
-test('a world that keeps the bag: nothing to go back for', () => {
+test('a world that keeps the bag: nothing was dropped', () => {
     const { carry, die, back, told } = standIn();
     carry({ dirt: 20 });
     die();
     back(undefined, { dirt: 20 });
-    assert.match(told(), /nothing to go back for: nothing was dropped/);
+    assert.match(told(), /^Nothing was dropped/);
 });
 
 test('the bed it slept in is remembered over a restart, until a respawn misses it', async () => {

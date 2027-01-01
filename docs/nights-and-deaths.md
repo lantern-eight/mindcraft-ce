@@ -209,19 +209,21 @@ and is told so.
 
 Once the bot is back in the world, whoever decides what comes next (the Brain, or the one model of a bot without a
 Brain) is told what happened ([agent-system.md](agent-system.md#what-wakes-the-brain-unasked)). With `death_recovery`
-on, that message says what the bot lost, where it lies, and whether to go back for it:
+on, that message says what the bot lost, where it lies, what fetching it takes, and what the bot has now:
 
 > What you lost: 1 iron_pickaxe, 34 cobblestone, 3 bread. It was dropped at 40, 60, 0 (overworld).
-> Go back for it now, before anything else: it is 41 blocks away, about 30 s on foot, and lies there for 4 min 50 s more, so there is time.
+> It is 41 blocks away, about 30 s on foot, and lies there for 4 min 50 s more, so there is time.
 > You have nothing on you. Health 20, food 20. It is day.
 
-Whether to go is worked out in code, so a weak model doesn't walk an empty-handed bot back to the zombies that killed it.
-It says **do not go back**, and which of these it was, when:
+These are facts, and the model decides. What speaks against going is worked out in code and said there too, so that no model
+has to think of it before it walks an empty-handed bot back to the zombies that killed it:
 
-| Why not | Told from |
+> It is 24 blocks away, about 20 s on foot, and lies there for 4 min 50 s more. It is night, you died there to a mob (zombie), and you carry nothing to fight with.
+
+| What speaks against it | Told from |
 |---|---|
 | Nothing was dropped: the bag was empty, or the world keeps it | The bag just before the death, against the one the bot came back with |
-| The bot was told to go back for its things before, and died before it got there | Its last death |
+| It died there on its way back to what it had lost before | Its last death |
 | They lie in another dimension | Where it died, and where it is |
 | They will be gone before it could be there with 30 seconds to spare. Drops last 5 minutes | The clock, and the way at 1.6 blocks a second in a straight line, which is what bots make of it over real ground |
 | It is night, and a mob killed it there | The death message, and the time of day |
@@ -229,14 +231,13 @@ It says **do not go back**, and which of these it was, when:
 | It died twice within 16 blocks of there in 10 minutes | Its last deaths |
 
 Of a pile with nothing in it but what lies about everywhere (dirt, stone, wood, leaves, flowers, seeds and the like), it
-says that the bot can go back for it, and that nothing in it is hard to get again. A name it doesn't know counts as worth
-the way.
+says that nothing in it is hard to get again. A name it doesn't know counts as worth the way.
 
 Of several deaths in a row, the one that took the most is the one told of. The words are all it does: it starts no walk
-by itself, and the model may decide otherwise.
+by itself.
 
-**On the way.** When there is something worth going back for, each request to a model ends with how that stands, until the
-bot is there or the time is up:
+**On the way.** When there is something worth the way and nothing speaks against it, each request to a model ends with how
+that stands, until the bot is there or the time is up:
 
 > The things you lost lie 48 blocks north, at 40, 60, 0, your bed among them: about 30 s on foot, and they lie there for 3 min 40 s more.
 
@@ -256,7 +257,7 @@ way, and it needs to sleep in one again.
 |---|---|---|
 | `nights` | `true` | `!shelter`, for `!goToBed` the bot's own bed first and a carried one, the bot's own bed taken along in the morning, and what happens [at nightfall](#at-nightfall). With a Brain that has a job or a goal, one request a night |
 | `sleep_by_itself` | `true` | [To bed by itself](#to-bed-by-itself) as the night falls. Needs `nights`. No request |
-| `death_recovery` | `true` | Says after a death what was lost, and whether to go back for it. No request of its own |
+| `death_recovery` | `true` | Says after a death what was lost, what fetching it takes and what speaks against it. No request of its own |
 
 ## Is It Fair?
 
@@ -285,7 +286,7 @@ still there is worked out from the clock.
 | `src/agent/nights/beds.js` | What the bot knows of beds: whose each is, which it would sleep in, and the one it has for tonight. It answers the `BED_CHOICE` slot (`src/agent/library/points.js`) |
 | `src/agent/nights/own_bed.js` | Which bed comes first, and a bed in words: plain code, no game |
 | `src/agent/death_recovery/install.js` | Watches the bag, the deaths and the bed, and answers `AFTER_DEATH`, `RESPAWN_BED`, `RECENT_DEATHS` and `LOST_THINGS` |
-| `src/agent/death_recovery/decide.js` | Whether to go back, and the words: plain code, no game |
+| `src/agent/death_recovery/decide.js` | What fetching it takes and what speaks against it, in words: plain code, no game |
 | `src/agent/death_recovery/trip.js` | The way back to what was lost: whether the bot is on it, and the line about it: plain code, no game |
 | `src/agent/death_recovery/killer.js` | Which mob a death message names, on either edition |
 | `src/agent/library/night.js` | Whether it is night, and for how long |

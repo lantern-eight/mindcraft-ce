@@ -160,11 +160,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   nothing came of it, and so does each of its notes. A goal of the bot's own that nothing came of for an hour is asked about,
   once: keep it, change it or drop it. What a player asked for stays until it is done
   ([docs/brain.md](docs/brain.md#goals)).
-- **After a death the bot knows whether it has time to fetch its things.** The word that it may go back says how long the walk takes,
-  by the pace bots really make over rough ground: "it is 114 blocks away, about 1 min 10 s on foot, and lies there for 4 min 50 s
-  more, so there is time". On the way each request to the model keeps the time left in view, and that its bed lies there
-  too. The reminder that it has no bed waits until the trip is over, so that it no longer turns round for wool with
-  its bed in sight. And of a pile of dirt and leaves it reads that nothing in it is hard to get again
+- **After a death the bot knows whether it has time to fetch its things.** It is told how long the walk takes, by the pace bots
+  really make over rough ground: "It is 114 blocks away, about 1 min 10 s on foot, and lies there for 4 min 50 s more, so there is
+  time." What speaks against going is said as a fact too, and no longer as an order to go or to let it be: "It is night, you
+  died there to a mob (zombie), and you carry nothing to fight with." On the way each request to the model keeps the time left
+  in view, and that its bed lies there too. The reminder that it has no bed waits until the trip is over, so that it no longer
+  turns round for wool with its bed in sight. And of a pile of dirt and leaves it reads that nothing in it is hard to get again
   ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#after-a-death)).
 - **`!lookAround` says what the bot saw.** It answered only that it had looked, so a second call mostly followed. Now it says who is about
   and where, how the land lies on each side ("north woods, 24 higher; east water"), which chests, beds and workplaces stand there

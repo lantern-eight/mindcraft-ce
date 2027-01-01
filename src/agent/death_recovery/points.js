@@ -17,7 +17,7 @@ export const RESPAWN_BED = defineSlot({ name: 'respawn_bed', about: 'The bed the
 export const RECENT_DEATHS = defineSlot({ name: 'recent_deaths', about: 'Where the bot died lately, and what killed it', fallback: () => [] });
 
 /**
- * What a death took and the bot was told to go back for, until it is there or the things are gone: `() => {spot,
+ * What a death took and the bot has time to fetch, until it is there or the things are gone: `() => {spot,
  * going}|null`. `going` is whether the bot is on its way to them. Nights asks it, to keep the word about a missing bed
  * until that is over. With no answer there is nothing to go back for.
  */

@@ -285,9 +285,9 @@ const settings = {
     // What the bot noticed along the way, as with world_memory on: how many lines of it the Task and the Brain are each told at a
     // time, once, the rarest and nearest first. What is over that is named, and !recall has it. 0 for none. See docs/brain.md.
     "notes_per_call": 5,
-    // What to do about a death. Once the bot is back, it works out what it lost and where, and tells the model whether to go
-    // back for it: not when the drops would be gone before it got there, when a mob killed it there and it is night, or when
-    // it died there twice. It also remembers the bed it comes back at. No model calls of its own. See docs/nights-and-deaths.md.
+    // What a death took. Once the bot is back, the model is told what it lost and where, how long fetching it takes and how long
+    // it lies there, and what speaks against it: the drops would be gone first, a mob killed it there and it is night, or it
+    // died there twice. It also remembers the bed it comes back at. No model calls of its own. See docs/nights-and-deaths.md.
     "death_recovery": true,
     // Getting through the night. !shelter shuts the bot in until morning (a pocket in a hillside, a pit with a lid, or walls), and
     // !goToBed also uses a bed it carries, and takes the bot's own bed along afterwards. A bot with goals of its own is told by

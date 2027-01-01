@@ -33,7 +33,7 @@ export class TripBack {
         this.there ||= arrived;
     }
 
-    /** Whether the bot is on its way, just told to go, or at the spot picking its things up. */
+    /** Whether the bot is on its way, just told of them, or at the spot picking its things up. */
     going(now) { return now < this.until && now - this.nearerAt <= GOING_MS; }
 
     /** Whether a bot that dies here now died on its way. One that went off somewhere else did not. */

@@ -403,7 +403,7 @@ THE LIFE: the bot's own moments
 | `src/agent/diary/points.js` | The slot `DIARY`: the bot's diary of the world it is in |
 | `src/agent/storage/points.js` | Slots `STORER`, `FETCHER`, `OWN_CHESTS` |
 | `src/agent/budget/points.js` | The slot `BUDGET_VOICE`: who says that a usage limit was reached, asked where a refused request would be told |
-| `src/agent/death_recovery/points.js` | Slots `RESPAWN_BED`, the bed the bot comes back at when it dies, as far as it knows, `RECENT_DEATHS`, where it died lately and what killed it, and `LOST_THINGS`, what it was told to go back for after a death, and whether it is on its way |
+| `src/agent/death_recovery/points.js` | Slots `RESPAWN_BED`, the bed the bot comes back at when it dies, as far as it knows, `RECENT_DEATHS`, where it died lately and what killed it, and `LOST_THINGS`, what a death took that it has time to fetch, and whether it is on its way |
 | `src/models/points.js` | What the agent asks of models, each a pipeline: `INSTRUCTIONS` (bands `notes`, `character`), the standing instructions of a request, for each role; `SITUATION` (`memory`, `facts`), lines on how things stand, sent after the conversation for one request alone; `MODEL_CALL` (band `record`), each request a model is sent (the prompter's tool requests and every plain completion), until its answer; `MODEL_USAGE` (`count`), what the usage meter counts of each answer, inside the request it belongs to; `DECISION` (`record`), each typed decision asked of the decision service |
 
 Each point's own file says what it is handed, what it answers, and what each band decides.

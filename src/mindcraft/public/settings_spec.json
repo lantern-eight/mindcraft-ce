@@ -629,7 +629,7 @@
         "type": "boolean",
         "applies": "live",
         "default": true,
-        "description": "After a death, tell the model what was lost and where, and whether to go back for it"
+        "description": "After a death, tell the model what was lost and where, how long fetching it takes, and what speaks against it"
     },
     "nights": {
         "type": "boolean",
