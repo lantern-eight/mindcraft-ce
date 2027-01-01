@@ -58,6 +58,17 @@ test('a tool the Brain has not got is answered with how to have it done',async t
     await assert.rejects(system.apply(call('startConversation',{player_name:'Sam',message:'hi'}),'Player'),/To say something yourself, call say\./);
     await assert.rejects(system.apply(call('fly'),'Player'),/Unknown Brain tool 'fly'\. You have: .*directTask.*say/);
 });
+test('a job that may look for a mob may attack it, and a tool asked for by its skill\'s name is found',async t=>{
+    const {system,agent}=setup(t,[turn(call('directTask',{objective:'Find a cow and eat',tools:['searchForEntity','consume']})),turn(call('wait'))]);
+    const replies=[turn(call('requestTools',{names:['attackNearest','skills.collectBlock','!craftRecipe','fly']})),turn(call('taskDone',{summary:'done'}))],offered=[];
+    agent.prompter.requestTools=(_history,_prompt,tools)=>{offered.push(tools.map(tool=>tool.function.name));return Promise.resolve(replies.shift());};
+    const results=[];system.events.on('tool_end',({call:{name},result})=>results.push([name,result.text]));
+    await system.handleMessage('Player','Get something to eat');await system.activeTask;
+    assert.ok(offered[0].includes('attack'),offered[0].join());
+    assert.ok(!offered[0].includes('collectBlocks'),'the list still counts for the rest');
+    assert.deepEqual(results[0],['requestTools','Available: attack, collectBlocks, craftRecipe. Unavailable: fly.']);
+    assert.ok(offered[1].includes('collectBlocks')&&offered[1].includes('craftRecipe'));
+});
 test('taskDone does not imply an inventory goal is fulfilled without the required items',async t=>{
     const {system}=setup(t);
     const goal=system.brain.goals.addGoal('logs','get wood',1,[],{item:'oak_log',count:5});
