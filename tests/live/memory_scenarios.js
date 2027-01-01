@@ -360,17 +360,23 @@ try {
         }
     });
 
-    await step('far from it all the bot is told where it remembers sheep, a bed, iron in a chest and a vein of ore; it walks nowhere, and forgets the sheep once it saw them gone', async () => {
-        const FLOCK = [[-14, 14], [-15, 15]], STORE = [3, 70, 3], FAR = 60;
+    await step('far from it all the bot is told where it remembers sheep, a villager, a furnace, a bed, iron in a chest and a vein of ore, and the places it knows; it walks nowhere, and forgets the sheep once it saw them gone', async () => {
+        const FLOCK = [[-14, 14], [-15, 15]], STORE = [3, 70, 3], FURNACE = [3, 70, -3], FAR = 60;
         await stage.keepLoaded(-16, -8, FAR + 8, 16);
         await fill([21, 69, -3], [FAR + 4, 69, 3], 'stone');
         await fill([21, 70, -3], [FAR + 4, 74, 3], 'air');
         await fill([FAR - 8, 69, 1], [FAR - 6, 69, 2], 'iron_ore');
         await set(STORE, 'chest');
         await stage.putInSlot(...STORE, 0, 'iron_ingot', 30);
-        const search = range => act('action:searchForEntity', () => skills.goToNearestEntity(bot, 'sheep', 4, range)).then(({ text }) => text);
+        await set(FURNACE, 'furnace');
+        const told = (label, skill) => act(label, skill).then(({ text }) => text);
+        const search = range => told('action:searchForEntity', () => skills.goToNearestEntity(bot, 'sheep', 4, range));
         try {
             for (const [x, z] of FLOCK) await stage.summonStill('sheep', x, 70, z);
+            // In a pen, for the edition whose villagers can't be made to stand still.
+            await fill([6, 70, 14], [8, 70, 16], 'oak_fence');
+            await set([7, 70, 15], 'air');
+            await stage.summonVillager(7, 70, 15, { job: 'mason' });
             await toMiddle();
             await delay(1000);
             await lookRound(bot, settled);
@@ -382,8 +388,14 @@ try {
             await delay(2000);
             await settled();
             const stood = bot.entity.position.clone();
-            const told = await search(24);
-            assert.match(told, /Could not find any sheep in 24 blocks\. You remember 2 at -1[4-6], 70, 1[4-6]: 7\d blocks west, seen (just now|a minute ago)\./, told);
+            const sheep = await search(24);
+            assert.match(sheep, /Could not find any sheep in 24 blocks\. You remember 2 \([a-z_ ,0-9]+\) at -1[4-6], 70, 1[4-6]: 7\d blocks west, seen (just now|a minute ago)\./, sheep);
+            const furnace = await told('action:searchForBlock', () => skills.goToNearestBlock(bot, 'furnace', 2, 32));
+            assert.match(furnace, /Could not find any furnace in 32 blocks\. You remember one at 3, 70, -3: 5\d blocks west, seen [^;]*\./, furnace);
+            const villager = await told('action:showVillagerTrades', () => skills.showVillagerTrades(bot, -1));
+            assert.match(villager, /No villagers found nearby\. You remember one at 7, 70, 15: 5\d blocks west, seen [^;]*\./, villager);
+            const places = readByModel(agent, await getCommand('!goToPlace', agent).perform(agent, 'base'));
+            assert.match(places, /You don't know a place called "base"\. The nearest places you know: [^\n]*\bfurnace\b/, places);
             await settled();
             const bed = youRemember(bot, { thing: 'bed' }, { range: 32 });
             assert.match(bed, new RegExp(`^ You remember ${NAMES.bed} at -[345], 70, [234]: 6\\d blocks west, seen [^;]*\\.$`), bed);
@@ -399,7 +411,7 @@ try {
             await lookRound(bot, settled);
             const after = await search(45);
             assert.doesNotMatch(after, /You remember/, after);
-            return { told, bed, iron };
+            return { sheep, furnace, villager, places, bed, iron };
         } finally {
             await stage.clearEntities();
             await toMiddle();
