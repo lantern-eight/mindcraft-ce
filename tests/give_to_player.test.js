@@ -147,14 +147,26 @@ test('a player on a pillar is measured horizontally, so a 3-block gap is still a
 
 test('someone down in a hole has it dropped in from near the rim', async () => {
     assert.deepEqual(giveStandingPlan(1.8, { lowered: true }), { action: 'toss', distance: 1.8 });
-    for (const [distance, action] of [[1, 'backoff'], [3.2, 'approach']]) assert.equal(giveStandingPlan(distance, { lowered: true }).action, action);
-    // Two deep: the head is below the ground the bot stands on, and it looks at the hole.
-    const { bot, player } = makeBot({ playerPos: new Vec3(1.8, 62, 0) });
+    for (const [distance, action] of [[1, 'backoff'], [1.9, 'approach']]) assert.equal(giveStandingPlan(distance, { lowered: true }).action, action);
+    // Two deep, and the player at the far side of it: the bot looks over the middle of the hole.
+    const { bot, player } = makeBot({ playerPos: new Vec3(1.7, 62, 0.2) });
     const looks = [];
-    bot.lookAt = async at => { looks.push(at.y); };
+    bot.lookAt = async at => { looks.push([at.x, at.y > 64.3 && at.y < 64.6, at.z]); };
     bot.onToss = (bot, entity) => bot.emit('playerCollect', player, entity);
     assert.equal(await giveToPlayer(bot, 'dirt', 'SmokeTester', 3, { collectTimeoutMs: 100, pollMs: 10 }), true, bot.output);
-    assert.deepEqual(looks, [64]);
+    assert.deepEqual(looks, [[1.5, true, 0.5]], 'and a little above it');
+});
+
+test('it throws once its head is there, up and down too', async () => {
+    const { bot, player } = makeBot();
+    // As mineflayer turns: the server hears of a look a step each tick, unless it is forced, and the look is over once the
+    // left-right angle is there.
+    let asked = 0, sent = 1.5, thrownAt = null;
+    bot.lookAt = async (at, force) => { asked = Math.atan2(at.y - 65.62, 3); if (force) sent = asked; };
+    bot.waitForTicks = async ticks => { for (let n = 0; n < ticks; n++) sent += Math.max(-0.15, Math.min(0.15, asked - sent)); };
+    bot.onToss = (bot, entity) => { thrownAt = sent; bot.emit('playerCollect', player, entity); };
+    assert.equal(await giveToPlayer(bot, 'dirt', 'SmokeTester', 3, { collectTimeoutMs: 100, pollMs: 10 }), true, bot.output);
+    assert.ok(Math.abs(thrownAt - asked) < 0.01, `it threw at ${thrownAt.toFixed(2)}, meant ${asked.toFixed(2)}`);
 });
 
 test('too close in means stepping back to toss range, not backing off to five blocks', () => {

@@ -3270,7 +3270,9 @@ const GIVE_STAND_LEVEL = { min: 2.6, max: 3.6, approach: 3.2, backoff: 2.9 };
 // below them it sails over the top, and from 2.5 blocks off it comes down on it.
 const GIVE_STAND_ELEVATED = { min: 2.2, max: 3.5, approach: 2.5, backoff: 2.5 };
 // One down in a hole gets it from the rim: from three blocks off it comes down short of the hole, and is out of their reach.
-const GIVE_STAND_LOWERED = { min: 1.3, max: 2, approach: 3.2, backoff: 1.5 };
+// From there it drops in when it is thrown at a point a little above the hole: `above` blocks up for each block it is off.
+// Lower it comes down on the near rim, higher it may fly over.
+const GIVE_STAND_LOWERED = { min: 1.3, max: 1.8, approach: 3.2, backoff: 1.5, above: 0.28 };
 const GIVE_COLLECT_TIMEOUT_MS = 10000;
 const GIVE_POLL_MS = 100;
 const GIVE_LOOKS = 5;     // looks at a player before a throw, walks between them included, before it is given up
@@ -3363,18 +3365,20 @@ async function handOver(bot, player, itemType, username, requested, { timeoutMs,
     // the bot is at their feet, and a 1-block throw carries the stack right over the pillar.
     // Recheck once after moving: a 3D GoalFollow can stop short of the horizontal toss distance
     // when the player is above the bot.
-    const planFor = target => {
-        const { x, y, z } = bot.entity.position;
-        const horizontal = Math.hypot(x - target.position.x, z - target.position.z);
-        return giveStandingPlan(horizontal, { elevated: target.position.y > y + 1.2, lowered: target.position.y < y - 1.2 });
+    const isLowered = spot => spot.y < bot.entity.position.y - 1.2;
+    // The middle of the hole, wherever in it they stand.
+    const middleOf = spot => new Vec3(Math.floor(spot.x) + 0.5, bot.entity.position.y, Math.floor(spot.z) + 0.5);
+    const gapTo = spot => Math.hypot(bot.entity.position.x - spot.x, bot.entity.position.z - spot.z);
+    const overHole = hole => hole.offset(0, GIVE_STAND_LOWERED.above * gapTo(hole), 0);
+    const planFor = ({ position }) => {
+        const lowered = isLowered(position);
+        return giveStandingPlan(gapTo(lowered ? middleOf(position) : position), { elevated: position.y > bot.entity.position.y + 1.2, lowered });
     };
     // Fork hook (docs/core-hooks.md, 50): who is asked for by name is another object from one moment to the next. Out of view
     // a player is a memory of where they stood, and turning to that spot brings them into view as they are. So after each
     // look the bot goes by who it sees then: it throws when it faces them where they are, and looks or walks again when
     // they turn out to stand elsewhere.
     const eyesOf = target => target.position.offset(0, target.eyeHeight ?? Math.min(target.height ?? 1.62, 1.62), 0);
-    // What is thrown at the head of someone down in a hole lands before it. Over the hole, it drops in.
-    const aimOver = eyes => new Vec3(eyes.x, Math.max(eyes.y, bot.entity.position.y), eyes.z);
     let ready = false, last = player.position.clone(), moves = 0;
     for (let looks = 0; looks < GIVE_LOOKS && !ready && !bot.interrupt_code; looks++) {
         await told?.near(bot.entity.position.distanceTo(last));
@@ -3396,9 +3400,9 @@ async function handOver(bot, player, itemType, username, requested, { timeoutMs,
         // Aim at the player's eyes rather than their feet, so the arc still reaches them when they
         // stand on a block or a pillar. One who dropped out of view on the way is looked for where they last were.
         const aimed = (current?.position ?? last).clone();
-        await bot.lookAt(aimOver(current ? eyesOf(current) : aimed.offset(0, 1.62, 0)));
-        // The server throws an item the way it last heard the bot face, and hears of a paced turn's last step with the
-        // next movement packet.
+        // Forced: mineflayer calls another look done while the head is still on its way up or down.
+        await bot.lookAt(isLowered(aimed) ? overHole(middleOf(aimed)) : current ? eyesOf(current) : aimed.offset(0, 1.62, 0), true);
+        // The server throws an item the way it last heard the bot face, and hears of a turn with the next movement packet.
         await bot.waitForTicks?.(2);
         assertActionOwner(bot);
         player = world.getPlayerEntity(bot, username);

@@ -721,18 +721,20 @@ const walk = [
         return { stood };
     } },
     { name: 'giveToPlayer: hand items to another player down in a hole', async run() {
-        // Thrown from as far off as on level ground, some throws come down short of the hole and stay out there.
+        // Thrown from as far off as on level ground, some throws come down short of the hole and stay out there. Two blocks
+        // off and looking up, the bot throws from where it stands, and its head has a long way to go down first.
         const got = () => friend.inventory.items().filter(item => item.name === 'cobblestone').reduce((sum, item) => sum + item.count, 0);
-        for (const [deep, dx, dz] of [[2, 4, -5], [2, 5, -3], [2, 6, -1], [3, 4, 1], [3, 5, 3], [3, 6, 5]]) {
+        for (const [deep, dx, dz] of [[2, 0, -7], [2, 4, -5], [2, 5, -3], [2, 6, -1], [3, 4, 1], [3, 5, 3], [3, 6, 5], [3, 0, 7]]) {
             await put(bot, -2, 0, dz);
             await cmd(`fill ${xyz(at(dx, -deep, dz))} ${xyz(at(dx, -1, dz))} air`);
             await friendAt(dx, -deep, dz);
             await cmd(`clear ${FRIEND}`);
             await waitFor(() => got() === 0, 3000, () => 'the other player\'s inventory was not emptied');
             await give('cobblestone', 2);
+            await bot.look(-Math.PI / 2, 1.4, true);
             const given = await withinTime(skills.giveToPlayer(bot, 'cobblestone', FRIEND, 2), 60000, 'giveToPlayer');
             const stood = Math.hypot(bot.entity.position.x - friend.entity.position.x, bot.entity.position.z - friend.entity.position.z).toFixed(2);
-            assert.ok(given, `${deep} deep, ${dx} blocks off: ${said()}; the bot stood ${stood} blocks from them`);
+            assert.ok(given, `${deep} deep, ${dx + 2} blocks off: ${said()}; the bot stood ${stood} blocks from them`);
             await waitFor(() => got() === 2, 3000, () => `the other player holds ${got()} of the 2; ${said()}`);
         }
     } },
