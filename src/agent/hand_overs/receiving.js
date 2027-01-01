@@ -93,7 +93,7 @@ export function createReceiving(ctx) {
         const isDown = wait.thrown && Date.now() - wait.thrown >= LIES_MS, sees = isDown ? cameDown : giver;
         const seen = sees(), t = Date.now();
         if (isDown && seen) {
-            void takesAMoment(() => stepToward(bot, seen, STEP_MS));
+            void takesAMoment(mine => stepToward(bot, seen, STEP_MS, () => wait !== mine));
         } else if (!seen && t - wait.turned > TURNS_MS) {
             wait.turned = t;
             void takesAMoment(mine => lookAround(bot, { since: t, stop: () => wait !== mine || isAtWork() || Boolean(sees()) }));

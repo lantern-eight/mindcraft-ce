@@ -121,6 +121,21 @@ test('it steps up to what landed out of its reach, and not to what lay there bef
     assert.equal(await pass(1), true, 'and its own walk does not take it elsewhere meanwhile');
 });
 
+test('a step up to what landed ends with the wait: a zombie in view, and the keys are let go of at once', async t => {
+    const { bot, hears, pass } = setup(t);
+    const keys = {};
+    bot.setControlState = (key, on) => { keys[key] = on; };
+    hears(BREAD);
+    await pass(1);
+    bot.entities[8] = { id: 8, name: 'item', type: 'object', position: new Vec3(3, 64, 0) };
+    hears({ thrown: true });
+    await pass(1.5);
+    assert.deepEqual(keys, { sneak: true, forward: true });
+    bot.entities[3] = { id: 3, type: 'hostile', name: 'zombie', position: new Vec3(0, 64, 9), metadata: [] };
+    assert.equal(await pass(0.2), false);
+    assert.deepEqual(keys, { sneak: false, forward: false });
+});
+
 test('through a player\'s screen it turns round to who comes, and again to what came down behind it', async t => {
     const { agent, bot, hears, pass } = setup(t);
     const sees = ({ position }) => (position.x < 0) === (Math.sin(bot.entity.yaw) > 0);

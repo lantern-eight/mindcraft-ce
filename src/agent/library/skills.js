@@ -2344,9 +2344,11 @@ class GoalPickUp extends pf.goals.GoalFollow {
 // item that slid to the back of a notch in a wall can sit just out of reach of a bot stopped at the near edge of
 // the cell beside it. A player walks on into the wall; so does the bot, for a moment, looking at the item.
 // It sneaks while it does, which keeps it from stepping off an edge, and a wall simply stops it.
-export async function stepToward(bot, item, maxMs = 800) {
+// `stop`: whether it is to end before it is there.
+export async function stepToward(bot, item, maxMs = 800, stop = () => false) {
     await bot.lookAt(item.position.offset(0, 0.1, 0), true);
     await sneakUntil(bot, 'forward', () => {
+        if (stop()) return true;
         const dx = item.position.x - bot.entity.position.x, dz = item.position.z - bot.entity.position.z;
         return !bot.entities[item.id] || dx * dx + dz * dz < 0.25; // on top of it: nowhere further to go
     }, maxMs);
