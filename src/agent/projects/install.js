@@ -24,7 +24,7 @@ import { askServer, onChange } from '../server_talk.js';
 import { isMine, openProjects, partLine, partsOfPeople, projectLines } from './lines.js';
 import { withoutAsking } from './manners.js';
 import { projectTools } from './tools.js';
-import { watchUsed } from './used.js';
+import { placeKey, watchUsed, withBuckets } from './used.js';
 
 const LOOK_EVERY_MS = 5000;
 const COMPANY_KEPT_MS = 10 * 60_000; // a bot that restarts is still company: the tools stay as they are, and with them what a provider keeps of the prompt
@@ -149,15 +149,14 @@ function setup(ctx) {
             if (planned.has(goal.id) && planned.get(goal.id) !== steps) quietly('projects-do', { op: 'moved', part: goal.part });
             planned.set(goal.id, steps);
         }
-        const counted = new Set(view.projects.flatMap(project => project.parts).filter(part => part.item && (part.state !== 'done' || part.kept)).map(part => part.item));
+        const counted = new Set(view.projects.flatMap(project => project.parts).filter(part => part.item && (part.state !== 'done' || part.kept || part.used)).map(part => part.item));
         const only = items => Object.fromEntries(Object.entries(items ?? {}).filter(([item]) => counted.has(item)));
-        const dimension = String(bot.game?.dimension ?? '');
-        const chests = counted.size ? (ctx.ask(OWN_CHESTS)?.list() ?? []).filter(chest => chest.items && Number.isFinite(chest.at)).map(({ x, y, z, at, items }) => ({ key: `${dimension}:${x},${y},${z}`, at, items: only(items) })) : [];
+        const chests = counted.size ? (ctx.ask(OWN_CHESTS)?.list() ?? []).filter(chest => chest.items && Number.isFinite(chest.at)).map(({ at, items, ...place }) => ({ key: placeKey(bot, place), at, items: only(withBuckets(items)) })) : [];
         // A helper's order is split between it and its lead already.
         const own = goals.active().filter(goal => !goal.part && !goal.order).slice(0, 4).map(({ name, goal_description: about }) => (about ? `${name}: ${about}` : name).slice(0, 160));
-        const tell = { free: isFree(), goals: own, bag: only(used.bag ?? everythingHad(bot)), used: only(spent), chests, working: Boolean(system.currentDirective) && !died, died };
+        const tell = { free: isFree(), goals: own, bag: only(used.bag ?? withBuckets(everythingHad(bot) ?? {})), used: only(spent.used), down: only(spent.down), up: only(spent.up), chests, working: Boolean(system.currentDirective) && !died, died };
         died = false;
-        tellOfSelf(tell, { anew: Object.keys(tell.used).length > 0 });
+        tellOfSelf(tell, { anew: ['used', 'down', 'up'].some(what => Object.keys(tell[what]).length > 0) });
     });
     const isFree = () => system.isFree() && !goals.active().length;
     ctx.register(WAKES, { name: 'offer', when: () => (withOthers() ? 'a part of a shared project is offered to you' : null) });

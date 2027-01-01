@@ -9,6 +9,7 @@ import { readJsonFile, scopeDir, writeFileAtomic } from '../../agent/scope/files
 const SWEEP_MS = 5000, SAVE_MS = 1000, ACK_MS = 3000;
 const SAME_LINE_MS = 5000; // every bot near a person tells of the same line
 const MOST_ITEMS = 10_000;
+const MOST_CELLS = 256; // of one item, told at a time
 const PAGE = 'The owner';  // whom the bots read a change made on the page as made by
 
 const text = (value, length = 300) => (typeof value === 'string' ? value.slice(0, length) : '');
@@ -177,9 +178,10 @@ export function createProjectLists({ socketOf, onChange = () => {}, dir = () => 
         },
         /** What a bot tells of itself: see board.told; `died` once after a death, `working` while it has a job. */
         told(name, given) {
-            const board = homeOf(name), { free, bag, used, chests, goals, died, working } = record(given);
+            const board = homeOf(name), { free, bag, used, down, up, chests, goals, died, working } = record(given);
             const counts = items => Object.fromEntries(Object.entries(record(items)).filter(([, count]) => Number.isFinite(count) && count > 0));
-            board.told(name, { goals: (Array.isArray(goals) ? goals : []).slice(0, 4).map(goal => text(goal, 160)).filter(Boolean), free: free === true, bag: counts(bag), used: counts(used), chests: (Array.isArray(chests) ? chests : []).filter(chest => typeof chest?.key === 'string').map(({ key, at, items }) => ({ key, at: Number(at) || 0, items: counts(items) })) });
+            const cells = items => Object.fromEntries(Object.entries(record(items)).map(([item, those]) => [item, (Array.isArray(those) ? those : []).filter(cell => cell && text(cell, 80) === cell).slice(0, MOST_CELLS)]));
+            board.told(name, { down: cells(down), up: cells(up), goals: (Array.isArray(goals) ? goals : []).slice(0, 4).map(goal => text(goal, 160)).filter(Boolean), free: free === true, bag: counts(bag), used: counts(used), chests: (Array.isArray(chests) ? chests : []).filter(chest => typeof chest?.key === 'string').map(({ key, at, items }) => ({ key, at: Number(at) || 0, items: counts(items) })) });
             if (died) board.died(name);
             if (working) board.working(name);
         },

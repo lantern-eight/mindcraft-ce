@@ -93,6 +93,11 @@ and a starter kit with a bed and food in it can be finished. They count for one 
 to a player counts as used once the player picks it up. What a death took, what was thrown away and what went into a chest no bot may
 use are counted no more.
 
+**What is taken along again counts once.** A bed put down for the night is used, and in the bag again in the morning. So the list keeps
+where the things a part had were set up, and when a bot has one of those in its bag, whichever bot that is, it is no longer among the
+used ones. That goes for a shelter's blocks, scaffolding and poured out water too, and holds over a restart. A full bucket counts as a
+bucket as well. Where things stand is for the count alone: no bot and no page is told.
+
 The list carries only what a bot knows or somebody said: words, an amount, a place somebody named. Where things lie is
 never on it, with [fair play](fair-play.md) on or off.
 

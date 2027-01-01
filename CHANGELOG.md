@@ -205,8 +205,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **`!searchForBlock` says how far it looked.** Asked for more than 128 blocks it looked 128 and then said "Could not find any sand in
   400 blocks".
 - **A part of a shared project can be finished with things that are used up.** Wool made into beds and beef that was eaten were counted no
-  more, so a starter kit of both stayed open for a whole play. What the bots brought in and then used stays counted now. What a death
-  took, what was thrown away and what went into a chest no bot may use are not
+  more, so a starter kit of both stayed open for a whole play. What the bots brought in and then used stays counted now. A bed
+  put down for the night and taken along in the morning counts once. What a death took, what was thrown away and what went into a
+  chest no bot may use are not counted
   ([docs/shared-projects.md](docs/shared-projects.md#what-is-counted-and-what-it-knows)).
 - **A bot without a bed is told where it last saw sheep.** The note on its first needs said "You know of no sheep" with a flock in its
   memory, unless one stood within 48 blocks.

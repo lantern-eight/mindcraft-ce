@@ -8,11 +8,11 @@
 //
 // A project: { id, name, why, by, asker, request, at, closedAt, parts, team }. `asker` is the person who asked for it, or
 // null for a bot's own idea; `request` their words; `team` the bots that work or worked on it.
-// A part: { id, key, text, item, count, place, state, who, person, since, movedAt, had, used, note, given, left, offered, reopened, askedAt }.
+// A part: { id, key, text, item, count, place, state, who, person, since, movedAt, had, used, laid, note, given, left, offered, reopened, askedAt }.
 // - `state`: 'open', 'taken', 'done' or 'stuck' (open to others, with why in `note`).
 // - `who` has it, or did it; `person`: that is a person. `given`: somebody else gave it to them.
 // - `had`: how many of the item were counted for it, those the bots `used` since included, and `kept`, once it is done, how many of those are still
-//   there (counting.js). `movedAt`: when it last got anywhere.
+//   there. `laid`: where some of the used ones stand, which is nobody's to read (counting.js). `movedAt`: when it last got anywhere.
 // - `reopened`: how often it came open again after somebody had it.
 // - `left`: the bots that gave it up, `offered`: those it was offered to since it was last open.
 import { randomUUID } from 'node:crypto';
@@ -48,7 +48,7 @@ export const partName = part => `#${part.id} ${part.item && !part.text.includes(
  */
 export function createBoard({ now = Date.now, saved = null } = {}) {
     let projects = [], changes = [], nextPart = 1, nextProject = 1, nextChange = 1;
-    const members = new Map(); // bot -> { inGame, awayAt, free, helper, likes, diedAt, bag, used, chests }, `used`: what it used since it was last counted
+    const members = new Map(); // bot -> { inGame, awayAt, free, helper, likes, diedAt, bag, used, down, up, chests }, `used`, `down` and `up`: what it used since it was last counted, where it set some of that up, and from where it has something again
     const lastCount = new Map(); // item -> what was in each bag and chest when it was last counted
     let itemNames = [];        // of the game that is played; none known, any name will do
     let offers = [];           // { part (key), to, at }: made and neither taken nor over
@@ -65,9 +65,10 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
         if (!found) throw new Error(`There is no project "${id}" on the list`);
         return found;
     };
+    const nothing = () => ({ used: {}, down: {}, up: {} });
     let shared = { written: null, at: -Infinity }; // the goals a bot was last asked to put on the list, and when
     const member = name => {
-        if (!members.has(name)) members.set(name, { inGame: false, awayAt: now(), free: false, helper: false, likes: [], diedAt: null, bag: {}, used: {}, chests: new Map(), goals: [], goalsAt: 0 });
+        if (!members.has(name)) members.set(name, { inGame: false, awayAt: now(), free: false, helper: false, likes: [], diedAt: null, bag: {}, ...nothing(), chests: new Map(), goals: [], goalsAt: 0 });
         return members.get(name);
     };
     /** Writes down a change, for everybody to read once. `by`: who made it, and so knows of it. */
@@ -87,26 +88,27 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
         if (count !== null && !named) throw new Error('A part with a count needs the item that is counted');
         return { text: words, item: named, count: named ? count ?? 1 : null, place: short(place, 80) || null };
     }
-    const newPart = given => ({ id: nextPart++, key: randomUUID(), ...readPart(given), state: 'open', who: null, person: false, since: now(), movedAt: now(), had: 0, used: 0,
+    const newPart = given => ({ id: nextPart++, key: randomUUID(), ...readPart(given), state: 'open', who: null, person: false, since: now(), movedAt: now(), had: 0, used: 0, laid: [],
         note: null, given: false, left: [], offered: [], reopened: 0, askedAt: null });
 
     /** Counts what the bots that work on it carry and the chests they know, as last seen, for every part that is an amount. */
     function count() {
-        const counted = projects.flatMap(project => project.parts.map(part => ({ project, part }))).filter(({ project, part }) => part.item && (!project.closedAt || part.kept));
+        const counted = projects.flatMap(project => project.parts.map(part => ({ project, part }))).filter(({ project, part }) => part.item && (!project.closedAt || part.kept || part.laid?.length));
         const told = [...members].filter(([, { inGame }]) => inGame), chests = new Map();
         for (const [, known] of members) for (const [key, chest] of known.chests) if (!(chests.get(key)?.at >= chest.at)) chests.set(key, chest);
         for (const item of new Set(counted.map(({ part }) => part.item))) {
             const stores = new Map([...told.map(([name, { bag }]) => [`bag:${name}`, bag[item] ?? 0]), ...[...chests].map(([key, chest]) => [`chest:${key}`, chest.items[item] ?? 0])]);
             const parts = counted.filter(({ part }) => part.item === item).map(({ project, part }) => ({ part,
                 reach: new Set(project.team.flatMap(name => [`bag:${name}`, ...[...(members.get(name)?.chests.keys() ?? [])].map(key => `chest:${key}`)])) }));
-            const used = new Map([...members].map(([name, known]) => [name, known.used[item] ?? 0]));
-            for (const [part, had] of countParts(parts, stores, lastCount.get(item) ?? new Map(), used)) {
+            const used = [...members].map(([bot, known]) => ({ bot, amount: known.used[item] ?? 0, cells: known.down[item] ?? [] }));
+            const up = [...members.values()].flatMap(known => known.up[item] ?? []);
+            for (const [part, had] of countParts(parts, stores, lastCount.get(item) ?? new Map(), used, up)) {
                 if (had > part.had) part.movedAt = now();
                 part.had = had;
             }
             lastCount.set(item, stores);
         }
-        for (const [, known] of members) known.used = {};
+        for (const [, known] of members) Object.assign(known, nothing());
     }
 
     /** A part is done: `by` whom, and `how` in words when it was not counted. Answers whether that was the last of its project. */
@@ -232,7 +234,7 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
             }
             const { project, part } = find(partId), { item } = part;
             Object.assign(part, readPart({ text: part.text, item: part.item, count: part.count, place: part.place, ...given }), { reopened: 0, movedAt: now() });
-            if (part.item !== item) part.used = 0;
+            if (part.item !== item) Object.assign(part, { used: 0, laid: [] });
             count();
             tell(`${by} changed ${partName(part)}${part.count ? `, ${part.count} in all` : ''}.`, by);
             return { project, part };
@@ -268,12 +270,17 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
             Object.assign(known, told, { inGame, awayAt: inGame ? null : known.awayAt, free: inGame && known.free });
         },
         members: () => [...members].filter(([, { inGame }]) => inGame).map(([name]) => name),
-        /** What a bot tells of itself: whether it has nothing to do, what it carries of the items that are counted and what it used of them since it last told, the chests it knows, and what it is after by itself. */
-        told(name, { free = false, bag = {}, used = {}, chests = [], goals = [] }) {
+        /**
+         * What a bot tells of itself: whether it has nothing to do, what it carries of the items that are counted, the chests it knows, and what
+         * it is after by itself. And since it last told, what it used of those items, in which cells it set some of that up, and from which
+         * cells it has something in its bag.
+         */
+        told(name, { free = false, bag = {}, used = {}, down = {}, up = {}, chests = [], goals = [] }) {
             const known = member(name);
             known.free = known.inGame && free;
             known.bag = bag;
             for (const [item, count] of Object.entries(used)) known.used[item] = (known.used[item] ?? 0) + count;
+            for (const [cells, told] of [[known.down, down], [known.up, up]]) for (const [item, more] of Object.entries(told)) cells[item] = [...(cells[item] ?? []), ...more];
             if (JSON.stringify(goals) !== JSON.stringify(known.goals)) Object.assign(known, { goals, goalsAt: now() });
             known.chests = new Map(chests.map(({ key, at, items }) => [key, { at, items }]));
         },
@@ -284,7 +291,7 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
             for (const { part } of each()) {
                 if (!part.item || !notAnItem(part.item, names)) continue;
                 const { item, count: amount } = part;
-                Object.assign(part, { item: null, count: null, had: 0, used: 0, kept: 0, text: `${short(part.text, 250)} (${amount} ${item.replace(/_/g, ' ')})`, movedAt: now() });
+                Object.assign(part, { item: null, count: null, had: 0, used: 0, kept: 0, laid: [], text: `${short(part.text, 250)} (${amount} ${item.replace(/_/g, ' ')})`, movedAt: now() });
                 tell(`${partName(part)} is not counted any more: this game has no item "${item}".`);
             }
         },
@@ -358,7 +365,7 @@ export function createBoard({ now = Date.now, saved = null } = {}) {
         },
 
         /** What bots and the page are handed. */
-        view: () => ({ projects: projects.map(({ request: _request, news: _news, ...project }) => structuredClone(project)), changes: changes.slice(-10), members: board.members() }),
+        view: () => ({ projects: projects.map(({ request: _request, news: _news, ...project }) => structuredClone({ ...project, parts: project.parts.map(({ laid: _laid, ...part }) => part) })), changes: changes.slice(-10), members: board.members() }),
         toJSON: () => structuredClone({ version: 1, projects, changes: changes.slice(-10), nextPart, nextProject, nextChange }),
     };
 
