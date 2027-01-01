@@ -90,6 +90,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **The training traces say how each reflex came out.** A `mode` event has what the threat reflexes said, which it left out before,
   and a new field, `ended`: "Took cover from the pillager (covered)."
   ([docs/training-traces.md](docs/training-traces.md)). The page's log of a bot shows the threat reflexes' words too.
+- **A bot that waits looks about.** By its bed for the evening, in `!stay`, beside the player it follows or at its furnace it used to
+  stare one way, and in plays it was hit from behind while it waited for the night. It now turns its head every two to three
+  seconds, and has looked every way within about ten, but never away from a hostile mob in view
+  ([docs/threat-reflexes.md](docs/threat-reflexes.md#the-glance)).
 
 ### Fixed
 

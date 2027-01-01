@@ -14,7 +14,7 @@ import { getCommand } from '../../src/agent/commands/index.js';
 import { ask, kernelOf, run } from '../../src/agent/framework/index.js';
 import { SITUATION } from '../../src/models/points.js';
 import { RESPAWN_BED } from '../../src/agent/death_recovery/points.js';
-import { BED_CHOICE, LAST_SEEN } from '../../src/agent/library/points.js';
+import { BED_CHOICE, LAST_SEEN, WAITING_LOOK } from '../../src/agent/library/points.js';
 import { WORLD_MEMORY } from '../../src/agent/memory/points.js';
 import { PROTECTOR } from '../../src/agent/neighbor/points.js';
 import { readJsonFile, scopeDir, writeJsonFile } from '../../src/agent/scope/files.js';
@@ -195,12 +195,14 @@ async function toBed(options, prepare = () => {}, given = () => {}) {
     const made = agentIn(options), { agent, bot } = made, walks = [];
     bot.time.timeOfDay = 12000;
     bot.pathfinder.goto = goal => { walks.push(goal); return Promise.resolve(); };
+    let looks = 0;
+    answer(agent, WAITING_LOOK, () => { looks++; });
     prepare(bot);
     given(agent);
     const night = setTimeout(() => { bot.time.timeOfDay = 12600; }, 2000), started = Date.now();
     const said = await getCommand('!goToBed', agent).perform(agent);
     clearTimeout(night);
-    return { ...made, said, walks, waited: Date.now() - started };
+    return { ...made, said, walks, looks, waited: Date.now() - started };
 }
 
 test('in the evening it looks for a bed, and for room for the one it carries, before it waits for the night', async () => {
@@ -214,13 +216,13 @@ test('in the evening it looks for a bed, and for room for the one it carries, be
     assert.ok(cramped.waited < 1500, `it waited ${cramped.waited} ms`);
 });
 
-test('thunder without rain is no thunderstorm, and it waits for the night', async () => {
+test('thunder without rain is no thunderstorm, and it waits for the night, looking about', async () => {
     for (const isRaining of [false, true]) {
-        const { bot, said, waited } = await toBed({ build: world => { world.set('red_bed', 2, 0, 0, { part: 'foot', facing: 'south' }); world.set('red_bed', 2, 0, 1, { part: 'head', facing: 'south' }); } },
+        const { bot, said, looks, waited } = await toBed({ build: world => { world.set('red_bed', 2, 0, 0, { part: 'foot', facing: 'south' }); world.set('red_bed', 2, 0, 1, { part: 'head', facing: 'south' }); } },
             each => { Object.assign(each, { thunderState: 0.6, isRaining, isSleeping: false, sleep: () => Promise.reject(new Error('not tonight')) }); });
         assert.match(said, /You could not sleep: not tonight/);
         assert.equal(bot.time.timeOfDay, isRaining ? 12000 : 12600);
-        assert.equal(waited > 1900, !isRaining);
+        assert.deepEqual([waited > 1900, looks >= 3], [!isRaining, !isRaining]);
     }
 });
 

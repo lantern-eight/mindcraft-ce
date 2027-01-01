@@ -10,7 +10,7 @@ import { ateLately, pickedUpLately, threwAway, throwing, toldOfPickups } from '.
 import { walkWith, walkHandlesStuck, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
-import { findPlayer, lookBeforeSearch, lookWhereLast, youRemember } from './search_look.js';
+import { findPlayer, lookBeforeSearch, lookWhereLast, lookWhileWaiting, youRemember } from './search_look.js';
 import { isAsked, lookOf, mobAsked } from './sheep.js';
 import { sparedBy } from './mob_rule.js';
 import { chestRefusal } from './chest_rule.js';
@@ -414,6 +414,7 @@ export async function wait(bot, milliseconds) {
     
     while (timeLeft > 0) {
         if (bot.interrupt_code) return false;
+        lookWhileWaiting(bot); // fork hook (docs/core-hooks.md, 291)
         
         let waitTime = Math.min(2000, timeLeft);
         await new Promise(resolve => setTimeout(resolve, waitTime));
@@ -5180,6 +5181,7 @@ export async function followEntity(bot, target, distance=4, seconds=-1, label=nu
             await new Promise(resolve => setTimeout(resolve, 500));
             // interrupted while waiting: no new goal is set, or the bot would go on following under whatever interrupted it
             if (bot.interrupt_code) break;
+            lookWhileWaiting(bot); // fork hook (docs/core-hooks.md, 291)
             // Fork hook (docs/core-hooks.md, 198): to a player there is no way to, a way is looked for (follow_way.js).
             if (await way?.stuck()) {
                 await way.search();
@@ -5606,6 +5608,7 @@ export async function stay(bot, seconds=30, strict=false) {
             floating = head_in_water;
             bot.setControlState('jump', floating);
         }
+        lookWhileWaiting(bot); // fork hook (docs/core-hooks.md, 291)
         await new Promise(resolve => setTimeout(resolve, floating ? 100 : 500));
     }
     if (floating) bot.setControlState('jump', false);

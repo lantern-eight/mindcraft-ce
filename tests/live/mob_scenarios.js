@@ -89,6 +89,7 @@ try {
     const { editionOf } = await import('../../src/agent/edition/index.js');
     const skills = await import('../../src/agent/library/skills.js');
     const world = await import('../../src/agent/library/world.js');
+    const { looksOf } = await import('../../src/agent/perception/look_around.js');
     const { ask } = await import('../../src/agent/framework/index.js');
     const { IN_FLIGHT } = await import('../../src/agent/tick/points.js');
     const { worldQueries } = await import('../../src/agent/library/world_queries.js');
@@ -608,6 +609,32 @@ try {
             assert.ok(outcome.ends[0].at > 0, `the fight outlasts the wall: ${JSON.stringify(outcome)}`);
             return outcome;
         } finally { bot.off('threat_reflex', onDone); bot.off('entityDead', onFall); }
+    });
+
+    // ---- Waiting ----
+
+    // A bot that stands and waits has one side in view. It looks about, so that nothing comes up behind it unseen, but
+    // never away from a mob it has in view.
+    await step('told to stay, the bot looks every way in turn, and keeps its eyes on a zombie behind glass', async () => {
+        await reset({ facing: -90 });
+        const faced = () => Math.round(bot.entity.yaw * 180 / Math.PI), ways = new Set(), from = Date.now();
+        const watch = setInterval(() => ways.add(((Math.round(faced() / 45) % 8) + 8) % 8), 100);
+        await act('action:stay', () => skills.stay(bot, 14));
+        clearInterval(watch);
+        const left = looksOf(bot)?.unseen({ since: from }) ?? [];
+        assert.equal(left.length, 0, `it never looked ${left.join(', ')} (of eight, from north by west); it faced ${[...ways].join(', ')}`);
+        if (LIVE_VIEW !== 'all') assert.ok(ways.size >= 3, `it faced ${[...ways].join(', ')}`);
+        await cmd('fill 7 70 -1 9 72 1 glass');
+        await cmd('fill 8 70 0 8 71 0 air');
+        await faceExactly(bot, -Math.PI / 2, 0);
+        await stage.summon('zombie', 8.5, 70, 0.5);
+        await waitFor(() => world.getNearbyEntities(bot, 16).some(mob => mob.name === 'zombie' && mob.lastSeenAt === undefined), 5000, () => 'the zombie is not in view');
+        const off = [];
+        const looks = setInterval(() => { if (!world.getNearbyEntities(bot, 16).some(mob => mob.name === 'zombie' && mob.lastSeenAt === undefined)) off.push(faced()); }, 100);
+        await act('action:stay', () => skills.stay(bot, 8));
+        clearInterval(looks);
+        assert.deepEqual(off, [], 'it looked away from the zombie');
+        return { ways: [...ways] };
     });
 
     // ---- The frostbite and the Freezing effect ----

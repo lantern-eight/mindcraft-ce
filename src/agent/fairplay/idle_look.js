@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// The idle look-around: where the bot looks while it has nothing to do.
+// The look-around: where the bot looks while it has nothing to do, and while it waits for something.
 //
 // Mindcraft's `idle_staring` stares at the nearest mob within ten blocks, or looks a random way every two to
 // twelve seconds. Seeing all around that is only for show. Through a player's screen it is the only time an
@@ -17,6 +17,9 @@
 //     look off their eyes in any case);
 //   - gives way to a glance (reflexes/glance.js), which holds the head for a moment, and, through a player's
 //     screen, holds still while a hostile mob is in view: the reflexes judge by what is on the screen.
+// A bot that waits by its bed, beside a player or at its furnace isn't idle, and has as little to look at. Its look
+// (createWaitingLook) turns every two to three seconds to the way it has looked at least lately, and holds still for the
+// same things, and while it walks, since the walk steers the head.
 // The shape of the gaze, the budget of looks and the floor on head turns are ideas from winnerspiros's
 // mindcraft fork (ATTRIBUTION.md); the code is this fork's own.
 import * as world from '../library/world.js';
@@ -34,6 +37,42 @@ const REST_MS = 30_000;             // and for how long
 const TURN_FLOOR_MS = 600;          // the least time between two turns of the head
 const WANDER_NARROW_MS = [1000, 2500]; // between looks about, through a player's screen: the circle in a few seconds
 const WANDER_WIDE_MS = [2000, 12000];  // seeing all around, as the stock mode does
+const WAITING_MS = [2000, 3000];       // and while the bot waits for something
+const ANOTHER_WAIT_MS = 5000;          // not asked for this long, and what comes is another wait
+
+const seesNarrow = bot => Boolean(looksOf(bot)?.getScreen());
+const held = (bot, t) => (looksOf(bot)?.holdUntil ?? 0) > t; // a glance has the head
+// A hostile mob in view: the reflexes have the bot's eyes. Through a player's screen any turn, even
+// toward it, can turn another off the screen that they need to see.
+const watchesMob = bot => world.getNearbyEntities(bot, HOSTILE_WITHIN).some(e => e.lastSeenAt === undefined
+    && bot.registry?.entitiesByName?.[e.name]?.type === 'hostile');
+
+function lookWhereStalest(bot, random) {
+    const stalest = stalestHeading(bot);
+    if (stalest) bot.look(stalest.yaw, -0.35 + random() * 0.4, false);
+    return Boolean(stalest);
+}
+
+/**
+ * The look about of a bot that waits (the WAITING_LOOK slot), asked at least every two seconds while the wait lasts. The first
+ * look comes two to three seconds into a wait, so that a short one leaves the bot facing what it is at.
+ * @param {object} [options]
+ * @param {() => number} [options.now]
+ * @param {() => number} [options.random]
+ * @returns {(bot: object) => void}
+ */
+export function createWaitingLook({ now = Date.now, random = Math.random } = {}) {
+    let next = 0, asked = -Infinity;
+    return bot => {
+        if (!bot.entity?.position || !seesNarrow(bot)) return;
+        const t = now(), later = () => t + WAITING_MS[0] + random() * (WAITING_MS[1] - WAITING_MS[0]);
+        if (t - asked > ANOTHER_WAIT_MS) next = later();
+        asked = t;
+        if (t < next || held(bot, t) || bot.pathfinder?.isMoving?.() || watchesMob(bot)) return;
+        lookWhereStalest(bot, random);
+        next = later();
+    };
+}
 
 /**
  * @param {object} [options]
@@ -42,7 +81,7 @@ const WANDER_WIDE_MS = [2000, 12000];  // seeing all around, as the stock mode d
  * @param {(bot: object) => boolean} [options.narrow] - whether the bot sees through a screen
  * @returns {{mode: object}}
  */
-export function createIdleLook({ now = Date.now, random = Math.random, narrow = bot => Boolean(looksOf(bot)?.getScreen()) } = {}) {
+export function createIdleLook({ now = Date.now, random = Math.random, narrow = seesNarrow } = {}) {
     const between = ([lo, hi]) => lo + random() * (hi - lo);
     let target = null;        // { id, phase: 'hold' | 'away', until }
     const budgets = new Map(); // mob id -> { looks, restUntil }
@@ -62,10 +101,7 @@ export function createIdleLook({ now = Date.now, random = Math.random, narrow = 
     }
 
     function lookAbout(bot) {
-        if (narrow(bot)) {
-            const stalest = stalestHeading(bot);
-            if (stalest) { bot.look(stalest.yaw, -0.35 + random() * 0.4, false); return; }
-        }
+        if (narrow(bot) && lookWhereStalest(bot, random)) return;
         bot.look(random() * Math.PI * 2, (random() * Math.PI / 2) - Math.PI / 4, false);
     }
 
@@ -92,14 +128,11 @@ export function createIdleLook({ now = Date.now, random = Math.random, narrow = 
             const bot = agent.bot;
             if (!bot?.entity?.position) return;
             const t = now();
-            if ((looksOf(bot)?.holdUntil ?? 0) > t) return; // a glance has the head
+            if (held(bot, t)) return;
             // Mobs and players in view, live (not one that just slipped out of sight), never an enderman.
             const mobs = world.getNearbyEntities(bot, WITHIN)
                 .filter(e => e !== bot.entity && isAlive(bot, e) && e.name !== 'enderman' && e.lastSeenAt === undefined);
-            // A hostile mob in view: the reflexes have the bot's eyes. Through a player's screen any turn, even
-            // toward it, can turn another off the screen that they need to see.
-            if (narrow(bot) && world.getNearbyEntities(bot, HOSTILE_WITHIN).some(e => e.lastSeenAt === undefined
-                && bot.registry?.entitiesByName?.[e.name]?.type === 'hostile')) return;
+            if (narrow(bot) && watchesMob(bot)) return;
             for (const id of budgets.keys()) if (!mobs.some(m => m.id === id) && t >= (budgets.get(id).restUntil || 0)) budgets.delete(id);
 
             if (target?.phase === 'hold') {

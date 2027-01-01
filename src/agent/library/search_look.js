@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: CC0-1.0
 // What a skill that searches asks of the modules: whether to look around first (the SEARCH_LOOK slot, points.js), where a
-// mob it didn't find was last seen or heard (LAST_KNOWN), and what is remembered of what it didn't find (LAST_SEEN).
+// mob it didn't find was last seen or heard (LAST_KNOWN), and what is remembered of what it didn't find (LAST_SEEN). And what
+// one that waits asks of them: to look about meanwhile (WAITING_LOOK).
 import { ask } from '../framework/index.js';
-import { LAST_KNOWN, LAST_SEEN, PLAYER_SEEK, SEARCH_LOOK } from './points.js';
+import { LAST_KNOWN, LAST_SEEN, PLAYER_SEEK, SEARCH_LOOK, WAITING_LOOK } from './points.js';
 import { isAsked, mobAsked, woolAmong, woolCounts } from './sheep.js';
 import { whereFrom } from './where.js';
 import { getNearbyEntities, getPlayerEntity, getPlayerEntry } from './world.js';
@@ -17,6 +18,15 @@ export async function lookBeforeSearch(bot, nearest) {
     const look = ask(bot, SEARCH_LOOK);
     if (!look) return false;
     return Boolean(await look(bot, nearest ?? null));
+}
+
+/**
+ * For every loop that waits for something, once a round, whatever the round's length up to two seconds: looks about now and
+ * then, when a module's way says to. It takes no time, and a wait that has only begun isn't disturbed.
+ * @param {object} bot
+ */
+export function lookWhileWaiting(bot) {
+    ask(bot, WAITING_LOOK)?.(bot);
 }
 
 /**

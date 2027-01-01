@@ -78,6 +78,15 @@ export const SEARCH_LOOK = defineSlot({ name: 'search_look', about: 'Looks aroun
 export const LAST_KNOWN = defineSlot({ name: 'last_known', about: 'Turns to where a mob was last seen or heard, and says where that was' });
 
 /**
+ * A look about while the bot waits: `(bot) => void`, asked again and again for as long as the wait lasts.
+ *
+ * A bot that stands by its bed, beside a player or at its furnace sees one side only, and what comes from another reaches it
+ * unseen. Fair play answers with a turn of the head every few seconds (fairplay/idle_look.js). Asked through
+ * `lookWhileWaiting` (search_look.js).
+ */
+export const WAITING_LOOK = defineSlot({ name: 'waiting_look', about: 'Looks about while the bot waits for something' });
+
+/**
  * Where the bot remembers something, for a search or a "you have none" that came up empty: `(what, options) =>
  * string|null`, a sentence for the model, or null when it remembers none.
  *

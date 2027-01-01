@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: CC0-1.0
 // The idle look-around that fair play puts in idle_staring's place: a look at a mob is held, then turned away
 // from, then come back to, a few times; with nothing to look at, the bot turns to the way it has looked at
-// least lately; a glance has the head while it lasts.
+// least lately; a glance has the head while it lasts. And the look about of a bot that waits for something.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
-import { createIdleLook } from '../../src/agent/fairplay/idle_look.js';
+import { createIdleLook, createWaitingLook } from '../../src/agent/fairplay/idle_look.js';
 import { watchLooks, looksOf } from '../../src/agent/perception/look_around.js';
 import { screenOf } from '../../src/agent/perception/sight.js';
 
@@ -25,7 +25,7 @@ function idler({ mobs = [], narrow = true } = {}) {
     watchLooks(bot, { getScreen: () => (narrow ? screenOf(bot.entity.yaw, bot.entity.pitch, 70) : null), now });
     const { mode } = createIdleLook({ now, random: () => 0.5 });
     const agent = { bot };
-    return { bot, did, step: ms => { t += ms; mode.update(agent); }, advance: ms => { t += ms; } };
+    return { bot, did, now, step: ms => { t += ms; mode.update(agent); }, advance: ms => { t += ms; } };
 }
 
 test('a mob in view is looked at, held, looked away from, and after a few looks left alone', () => {
@@ -88,4 +88,65 @@ test('a glance has the head while it holds, and turns never come closer than 600
     step(100);
     step(100);
     assert.equal(did.length, 1, 'not again within 600 ms');
+});
+
+// ---- While the bot waits for something ----
+
+function waiter(options) {
+    const made = idler(options), look = createWaitingLook({ now: made.now, random: () => 0.5 });
+    const at = [];
+    return { ...made, at, wait(ms, round = 500) {
+        for (let gone = 0; gone < ms; gone += round) { const before = made.did.length; look(made.bot); if (made.did.length > before) at.push(made.now()); made.advance(round); }
+    } };
+}
+
+test('a bot that waits turns its head every two to three seconds, and has looked every way within ten', () => {
+    const { bot, did, at, wait } = waiter();
+    wait(2000);
+    assert.equal(did.length, 0, 'a short wait leaves it facing what it is at');
+    wait(28_000);
+    assert.ok(did.length >= 9 && did.length <= 14, `${did.length} looks in half a minute`);
+    assert.ok(at.slice(1).every((t, i) => t - at[i] >= 2000 && t - at[i] <= 3500), `${at.map(t => t - at[0])}`);
+    assert.equal(looksOf(bot).unseen({ freshMs: 11_000 }).length, 0);
+});
+
+test('a wait whose rounds are two seconds long is looked about in too', () => {
+    const { did, wait } = waiter();
+    wait(30_000, 2000);
+    assert.ok(did.length >= 6, `${did.length} looks`);
+});
+
+test('a bot that waits keeps its eyes on a hostile mob in view, and looks on once it is gone', () => {
+    const zombie = { id: 5, name: 'zombie', type: 'hostile', height: 1.95, position: new Vec3(3.5, 64, -6.5) };
+    const { bot, did, wait } = waiter({ mobs: [zombie] });
+    bot.registry.entitiesByName = { zombie: { type: 'hostile' } };
+    wait(20_000);
+    assert.equal(did.length, 0);
+    delete bot.entities[5];
+    wait(1000);
+    assert.equal(did.length, 1);
+});
+
+test('no look about while a glance has the head, while the bot walks, or seeing all around', () => {
+    const glancing = waiter();
+    looksOf(glancing.bot).holdUntil = glancing.now() + 10_000;
+    glancing.wait(9000);
+    assert.equal(glancing.did.length, 0);
+    const walking = waiter();
+    walking.bot.pathfinder = { isMoving: () => true };
+    walking.wait(9000);
+    assert.equal(walking.did.length, 0);
+    const wide = waiter({ narrow: false });
+    wide.wait(9000);
+    assert.equal(wide.did.length, 0);
+});
+
+test('a wait that begins later is a new one, and is left alone at first too', () => {
+    const { did, advance, wait } = waiter();
+    wait(1000);
+    advance(60_000);
+    wait(2000);
+    assert.equal(did.length, 0);
+    wait(1000);
+    assert.equal(did.length, 1);
 });

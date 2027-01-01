@@ -31,6 +31,7 @@ import { foodCarried } from '../library/had.js';
 import { CLEAR_MORNING, DUSK, EVENING, NIGHT_ENDS, NIGHT_NEARS, isNight, msToMorning, timeOfDay } from '../library/night.js';
 import { youRemember } from '../library/search_look.js';
 import { whereFrom } from '../library/where.js';
+import { lookWhileWaiting } from '../library/search_look.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
 import { execute } from '../modes.js';
@@ -163,6 +164,7 @@ function setup(ctx) {
             if (bot.interrupt_code) return false;
             if (ate) continue;
             if (bedTakesIt()) return true;
+            lookWhileWaiting(bot);
             await new Promise(resolve => setTimeout(resolve, 500));
         }
     }

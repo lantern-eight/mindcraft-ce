@@ -17,7 +17,7 @@ import { NEWS } from '../turn/points.js';
 import { FETCHER } from '../storage/points.js';
 import { WORLD_MEMORY } from '../memory/points.js';
 import { editionOf } from '../edition/index.js';
-import { lookBeforeSearch } from '../library/search_look.js';
+import { lookBeforeSearch, lookWhileWaiting } from '../library/search_look.js';
 import { scopeOf } from '../scope/scope.js';
 import { scopeDir } from '../scope/files.js';
 import { loadJobs } from './jobs.js';
@@ -74,6 +74,7 @@ function setup(ctx) {
         blockAt: (bot, pos) => worldQueries(bot).blockAt(bot, pos),
         editionOf,
         lookAround: lookBeforeSearch,
+        lookWhileWaiting,
         jobs,
         saveJobs,
         // Furnaces world memory last saw holding an empty bucket (a lava load leaves one in the fuel slot):

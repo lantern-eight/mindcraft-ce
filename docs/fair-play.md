@@ -300,7 +300,7 @@ corridors use it with fair play off too. Fair play is the rules on top of it, in
 | `fair_bot.js`, `code_runner.js` | The stand-in bot and the compartment for model-written code |
 | `commands.js` | The "not found means not seen" sentence added to an empty-handed search. `!recall` comes with world memory |
 | `walking_gaze.js` | Where the bot looks while it walks, so that the ground ahead of its feet is on screen |
-| `idle_look.js` | Where the bot looks with nothing to do, in the place of Mindcraft's `idle_staring` |
+| `idle_look.js` | Where the bot looks with nothing to do, in the place of Mindcraft's `idle_staring`, and while it waits for something |
 | `missing_drop.js` | Looking round for a drop that didn't come into view |
 | `index.js`, `install.js` | The module ([framework.md](framework.md)): when it is on, and everything here put at its points for one agent |
 | `wiring_check.js` | The check at each spawn that a buried block is unknown to `world.js`, so a wiring mistake can't fail open |

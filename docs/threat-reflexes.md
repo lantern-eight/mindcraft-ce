@@ -644,6 +644,13 @@ enderman's eyes, and seen by perception and world memory. The idle look-around g
   behind and was then turned on and killed leaves nothing unseen to back away from.
 - **Seeing all around,** there is nothing to turn for, and the glance does nothing.
 
+A glance answers something the bot heard or felt, and a creeper makes no sound as it comes. So a bot that stands somewhere looks
+about as well. Idle, it does so every second or two. Waiting for something (by its bed for the evening, in `!stay` or a wait, beside
+the player it follows, at its furnace) it turns every two to three seconds to the way it has looked at least lately, and has
+looked every way within about ten. It doesn't turn while it walks, while a glance has the head, or away from a hostile mob in
+view within 24 blocks. Before, a wait had it stare one way: in plays bots waiting by a bed for the night were hit
+from behind by what had walked up to them. This is fair play's ([`idle_look.js`](fair-play.md)).
+
 ## Danger Zones
 
 A player who saw pillagers by a tower walks round it the next time, and doesn't walk back into the spot a

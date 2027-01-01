@@ -46,9 +46,9 @@ import { ACTION, CODE_RUNNER } from '../action/points.js';
 import { RESULT } from '../turn/points.js';
 import { lookAroundCommand, lookBeforeSearching, turnToLast, watchLooks } from '../perception/look_around.js';
 import { lookForMissingDrop } from './missing_drop.js';
-import { createIdleLook } from './idle_look.js';
+import { createIdleLook, createWaitingLook } from './idle_look.js';
 import { IN_FLIGHT, MODES } from '../tick/points.js';
-import { ATTACK_REACH, DIG_DOWN_STAIRS, DROP_LOOK, FACE_BEFORE_HIT, LAST_KNOWN, SEARCH_LOOK } from '../library/points.js';
+import { ATTACK_REACH, DIG_DOWN_STAIRS, DROP_LOOK, FACE_BEFORE_HIT, LAST_KNOWN, SEARCH_LOOK, WAITING_LOOK } from '../library/points.js';
 import { withSearchHint } from './commands.js';
 import { asAction } from '../action/as_action.js';
 import { WORLD_MEMORY } from '../memory/points.js';
@@ -275,6 +275,8 @@ function setup(ctx) {
         ctx.provide(SEARCH_LOOK, lookBeforeSearching);
         // And one that wants a mob turns to where it last saw or heard one.
         ctx.provide(LAST_KNOWN, (who, kind, options) => turnToLast(who, handle.perception, kind, options));
+        // And one that waits looks about meanwhile.
+        ctx.provide(WAITING_LOOK, createWaitingLook());
         // And gathering looks where a block was when its drop didn't come, stepping over to the hole if need be:
         // a drop out of view is never picked up.
         ctx.provide(DROP_LOOK, lookForMissingDrop);

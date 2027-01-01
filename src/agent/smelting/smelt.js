@@ -52,6 +52,7 @@ const listOf = parts => parts.length <= 1 ? parts.join('') : `${parts.slice(0, -
  * @param {(bot: object, nearest: object|null) => Promise<boolean>} [deps.lookAround] - looks round before a
  *   search when it should (library/search_look.js): under a player's screen, a furnace behind the bot isn't
  *   known until it turns
+ * @param {(bot: object) => void} [deps.lookWhileWaiting] - looks about while it waits by its furnace, asked once a round
  * @param {object} [deps.timing] - `smeltMs` (one item), `slackMs` (added to a wait), `limitPerItemMs`,
  *   `limitExtraMs` (the whole smelt's time limit), `watchMs` (how often the bot glances while it waits),
  *   and `hands` (options for furnace_hands.js)
@@ -65,7 +66,7 @@ const listOf = parts => parts.length <= 1 ? parts.join('') : `${parts.slice(0, -
  * @param {() => number} [deps.now]
  * @param {(ms: number) => Promise<void>} [deps.sleep]
  */
-export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround = async () => false, timing = {}, jobs = () => null,
+export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround = async () => false, lookWhileWaiting = () => {}, timing = {}, jobs = () => null,
     saveJobs = () => {}, knownBuckets = () => [], fetchItem = async () => null, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
     const { smeltMs = SMELT_MS, slackMs = 2000, limitPerItemMs = 12000, limitExtraMs = 30000, watchMs = 1000,
         hands: handOptions = {} } = timing;
@@ -602,11 +603,14 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
         const sawLit = new Set();
         while (now() < until) {
             if (bot.interrupt_code) return 'interrupted';
+            lookWhileWaiting(bot);
             await sleep(Math.max(1, Math.min(watchMs, until - now())));
             if (bot.interrupt_code) return 'interrupted';
             for (const site of sites) {
                 if (!site.at || site.fresh) continue;
-                const seen = edition.furnaceOf(blockAt(bot, site.at));
+                const block = blockAt(bot, site.at);
+                if (block?.rememberedAt !== undefined) continue; // out of view, and it glows or not as it did when last seen
+                const seen = edition.furnaceOf(block);
                 if (seen?.lit) sawLit.add(site);
                 else if (seen && sawLit.has(site)) return site;
             }
