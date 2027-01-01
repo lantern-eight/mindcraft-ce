@@ -81,7 +81,7 @@ however much the bot remembers.
 | `!namePlace(name)` | Names the place the bot is standing in. A place that already has a name keeps it, and the new name is a spot of its own beside it |
 | `!rememberHere(name)`, `!goToRememberedPlace(name)` | As before, now kept in world memory |
 | `!rememberToldPlace(name, where)` | Remembers a place a player gave the position of: `"300 64 -120"`, or `"300 -120"` when they gave no height |
-| `!goToPlace(name)` | Walks to any place it knows by name: found, named or told |
+| `!goToPlace(name)` | Walks to any place it knows by name: found, named or told. A name it doesn't know is answered with the three nearest places it does, named or not, and what is at each |
 | `!forgetPlace(name)` | Forgets a told place it hasn't seen, when a player takes it back |
 
 An answer says where, how far and which way, how long ago, and, when the trail joins the bot to the spot,
@@ -492,6 +492,7 @@ log(bot, `There is no crafting table within 16 blocks.${youRemember(bot, { block
 | `{ thing: 'bed' }` | Every block of a kind in `kinds.js`: `bed`, `container`, `workstation`, `portal` and the rest |
 | `{ item: 'iron_ingot' }`, `{ item: [...] }` | Items in the containers it looked into and may take from |
 | `{ crop: 'wheat' }`, `{ crop: [...] }` | Crops, by their plants' names: how many were ripe, in the fields it may pick (`BLOCK_OWNER`), a field at a time |
+| `{ place: 'base' }` | For a name the bot doesn't know: the nearest places it does know, named or not, and what is at each |
 
 | `options` | What it does |
 |---|---|

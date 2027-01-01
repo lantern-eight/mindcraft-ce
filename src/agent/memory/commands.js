@@ -54,29 +54,32 @@ function walkText(memory, here, target) {
     return route ? `, about ${Math.max(1, Math.round(route.seconds))} seconds on foot by a way you know` : '';
 }
 
-const contentsOf = items => Object.entries(items).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([name, n]) => `${name} ${n}`).join(', ');
+/** "chest 4, furnace 2, red_bed 1", the most first: all of it, or the first `most` kinds and how many more there are. */
+function contentsOf(items, most = Infinity) {
+    const kinds = Object.entries(items).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, n]) => `${name} ${n}`);
+    return kinds.slice(0, most).join(', ') + (kinds.length > most ? ` and ${kinds.length - most} other kinds` : '');
+}
 
-/** What a place holds, as "chest 4, furnace 2, red_bed 1", from the things remembered inside its box. */
-function placeContents(memory, place) {
+/** What a place holds, as `contentsOf` says it, from the things remembered inside its box. */
+function placeContents(memory, place, most) {
     const counts = {};
     for (const thing of memory.things.within(place.min, place.max)) {
         if (thing.kind !== 'ore') counts[thing.name] = (counts[thing.name] ?? 0) + 1;
     }
-    return contentsOf(counts);
+    return contentsOf(counts, most);
 }
 
 /** "300, ?, -120": a told spot as it was said, with an unknown height as "?". */
 const toldAt = spot => `${Math.floor(spot.x)}, ${spot.y === null ? '?' : Math.floor(spot.y)}, ${Math.floor(spot.z)}`;
 const teller = place => (place.told?.by ? `told by ${place.told.by}` : 'told');
 
-function placeLine(memory, here, place, t = Date.now()) {
+function placeLine(memory, here, place, t = Date.now(), most = Infinity) {
     if (place.kind === 'told') {
         // Only what was said, and that it hasn't been seen: nothing here may pass for something seen.
         return `- "${place.name}" (${teller(place)} ${ago(t - place.told.at)}, not seen yet) at ${toldAt(place.spot)}: ${whereFrom(here, place.spot)}`;
     }
     const label = place.name ? `"${place.name}"${place.told ? ` (${teller(place)}, since seen)` : ''}` : 'an unnamed site';
-    const contents = placeContents(memory, place);
+    const contents = placeContents(memory, place, most);
     const centre = { x: (place.min.x + place.max.x) / 2, y: (place.min.y + place.max.y) / 2, z: (place.min.z + place.max.z) / 2 };
     const where = place.distance !== undefined && place.distance <= 4 ? 'you are here' : whereFrom(here, place.spot ?? centre);
     const spot = place.spot ?? { x: Math.round(centre.x), y: place.min.y, z: Math.round(centre.z) };
@@ -103,12 +106,25 @@ function whatIsAt(lead, what) {
     return lead.count === 1 ? lead.name : `${lead.count} ${lead.name}`;
 }
 
+const KINDS_TOLD = 6; // of what is at a place, where several are told in one sentence
+
+/**
+ * The nearest places the bot knows, named or not, and what is at each, as a sentence for a name it doesn't know; or null.
+ * A site with no name and nothing left at it is no place to go to.
+ */
+function nearestPlaces(memory, here, { limit = 3, now = Date.now } = {}) {
+    const known = memory.places.near(here, { limit: Infinity }).filter(place => place.name || placeContents(memory, place));
+    if (!known.length) return null;
+    const lines = known.slice(0, limit).map(place => placeLine(memory, here, place, now(), KINDS_TOLD).slice('- '.length));
+    return `The nearest places you know: ${lines.join('; ')}.${known.length > limit ? ' !places lists more.' : ''}`;
+}
+
 /**
  * Where the bot remembers what a search came up without, as a sentence (the LAST_SEEN slot, library/points.js). What can be
  * asked, and how, is said at `youRemember` (library/search_look.js).
  * @param {object} memory - from openMemory
  * @param {{x:number,y:number,z:number}} here - where the bot is
- * @param {{mob?: string, block?: string|string[], thing?: string, item?: string|string[], crop?: string|string[]}} what
+ * @param {{mob?: string, block?: string|string[], thing?: string, item?: string|string[], crop?: string|string[], place?: string}} what
  * @param {object} [options] - `range`, `limit`, `first` and `note`, as `youRemember` takes them
  * @param {(chest: {name, position}) => boolean} [options.mayTake] - whether the bot may take things out of a container
  * @param {(plant: {x, y, z, name}) => boolean} [options.mayPick] - whether the bot may pick a crop
@@ -116,6 +132,7 @@ function whatIsAt(lead, what) {
  * @returns {string|null} null when it remembers none
  */
 export function lastSeenText(memory, here, what, { range = -1, limit = 3, first = null, note = null, mayTake = () => true, mayPick = () => true, chestOwnerOf = () => null, now = Date.now } = {}) {
+    if (what.place) return nearestPlaces(memory, here, { limit, now });
     const t = now();
     const leads = what.mob ? mobLeads(memory, here, what.mob, t)
         : what.item ? holderLeads(memory, here, listed(what.item)).filter(({ name, ...position }) => mayTake({ name, position }))
@@ -309,7 +326,7 @@ export async function goToPlace(agent, name, { goTo, settle = async () => {} }) 
     const memory = memoryOf(agent);
     if (!memory) return OFF;
     const place = memory.places.byName(name);
-    if (!place) return `You don't know a place called "${String(name).trim()}". !places lists the ones you know.`;
+    if (!place) return `You don't know a place called "${String(name).trim()}". ${nearestPlaces(memory, agent.bot.entity.position) ?? 'You know of no place yet.'}`;
     const centre = { x: Math.floor((place.min.x + place.max.x) / 2) + 0.5, y: place.min.y, z: Math.floor((place.min.z + place.max.z) / 2) + 0.5 };
     const spot = place.spot ?? centre;
     const reached = await goTo(agent.bot, spot);

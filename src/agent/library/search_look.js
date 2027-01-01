@@ -30,6 +30,7 @@ export async function lookBeforeSearch(bot, nearest) {
  * @param {string} [what.thing] - any block of a kind world memory keeps (memory/kinds.js): 'bed', 'container', 'workstation'
  * @param {string|string[]} [what.item] - items, in the chests and furnaces the bot looked into and may take from
  * @param {string|string[]} [what.crop] - crops, by their plants' names: how many were ripe in the fields the bot may pick
+ * @param {string} [what.place] - a place's name the bot doesn't know: the nearest places it does know, and what is at each
  * @param {object} [options]
  * @param {number} [options.range] - how far the search looked, in blocks. A block, a thing or a field nearer than that is left
  *   out: the search knows of it, and passed it over

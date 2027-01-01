@@ -19,8 +19,8 @@ import { savedPlacesOf } from '../../src/agent/points.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
 import { installWorldMemory, placeBank } from '../../src/agent/memory/install.js';
-import { namePlace, namePlaceCommand, placesCommand, placesText, recallCommand, recallText, rememberToldPlaceCommand, withNotes } from '../../src/agent/memory/commands.js';
-import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { goToPlace, lastSeenText, namePlace, namePlaceCommand, placesCommand, placesText, recallCommand, recallText, rememberToldPlaceCommand, withNotes } from '../../src/agent/memory/commands.js';
+import { STORE, recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { actionsOver } from '../helpers/actions.js';
 import { readByModel } from '../../src/agent/turn/result.js';
 import { tempDir } from '../helpers/temp_dir.js';
@@ -111,6 +111,28 @@ test('!recall says whose each remembered chest is, when it is handed a way to as
     // A way of asking that fails says nothing, and the answer still comes.
     const broken = recallText(memory, HERE, 'chest', { now, chestOwnerOf: () => { throw new Error('no book'); } });
     assert.match(broken, /^REMEMBERED chest \(nearest first\)\n- at 20, 64, 2: [^;]*; inside/);
+});
+
+test('a name the bot doesn\'t know is answered with the nearest places it does know, named or not, and what is at each', async () => {
+    const nothing = openMemory({ baseDir: tempDir('recall-'), scope: 'world:nowhere/overworld' });
+    const bot = { entity: { position: HERE } }, goTo = () => assert.fail('it walks nowhere');
+    const ask = memory => goToPlace({ bot, worldMemory: { [STORE]: memory } }, ' base ', { goTo });
+    assert.equal(await ask(nothing), 'You don\'t know a place called "base". You know of no place yet.');
+    assert.equal(lastSeenText(nothing, HERE, { place: 'base' }), null);
+
+    const { memory } = filled();
+    const site = 'an unnamed site near 22, 64, 4: chest 2, furnace 1, oak_door 1, red_bed 1 (22 blocks east)';
+    assert.equal(await ask(memory), `You don't know a place called "base". The nearest places you know: ${site}.`);
+    assert.equal(lastSeenText(memory, HERE, { place: 'base' }), `The nearest places you know: ${site}.`);
+
+    memory.places.remember('mine', { x: -50, y: 30, z: 0 });
+    memory.places.tell('village', { x: 300, y: null, z: 0 }, { by: 'Steve' });
+    memory.places.tell('island', { x: 900, y: null, z: 0 });
+    memory.places.noteThing({ x: 0, y: 64, z: -80 });       // where a chest stood once
+    assert.match(await ask(memory), new RegExp(`The nearest places you know: ${site.replace(/[()]/g, '\\$&')}; "mine" near -50, 30, 0: nothing remembered there \\(61 blocks west\\); `
+        + '"village" \\(told by Steve [^,]*, not seen yet\\) at 300, \\?, 0: 300 blocks east\\. !places lists more\\.$'));
+    for (const [i, name] of ['loom', 'bell', 'lectern', 'grindstone'].entries()) memory.places.noteThing(memory.things.see({ x: 24, y: 64, z: 4 + i }, name).thing);
+    assert.match(await ask(memory), /: chest 2, bell 1, furnace 1, grindstone 1, lectern 1, loom 1 and 2 other kinds \(/);
 });
 
 test('!places lists what is where, and !namePlace names the place the bot stands in', () => {

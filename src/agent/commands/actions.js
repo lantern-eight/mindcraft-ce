@@ -1,5 +1,6 @@
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
+import { youRemember } from '../library/search_look.js';
 import settings from '../settings.js';
 import convoManager from '../conversation.js';
 import { selfPrompterOf } from '../self_prompting/points.js';
@@ -192,7 +193,7 @@ export const actionsList = [
         perform: runAsAction(async (agent, name) => {
             const pos = savedPlacesOf(agent).recallPlace(name);
             if (!pos) {
-                skills.log(agent.bot, `No location named "${name}" saved.`);
+                skills.log(agent.bot, `No location named "${name}" saved.${youRemember(agent.bot, { place: name })}`); // Fork hook (docs/core-hooks.md, 272)
                 return false;
             }
             return await skills.goToPosition(agent.bot, pos[0], pos[1], pos[2], 1);
