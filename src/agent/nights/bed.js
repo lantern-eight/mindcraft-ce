@@ -166,11 +166,13 @@ export async function pickUp(bot, bed, { say, left }) {
     if (!isGone() && bot.entity.position.distanceTo(bed) > 3) await skills.goToPosition(bot, bed.x, bed.y, bed.z, 2);
     const block = known(bot, bed);
     if (isBed(block)) {
-        const halves = halvesOf(block).map(({ x, z }) => ({ x: x + 0.5, z: z + 0.5 }));
+        const halves = halvesOf(block).map(({ x, z }) => ({ x: x + 0.5, z: z + 0.5 })), its = new Set();
+        // What lay by the bed once is the bed, wherever water takes it.
+        const isIt = ({ id, position }) => { if (halves.some(half => flat(half, position) <= BY_THE_BED)) its.add(id); return its.has(id); };
         await lookInto(bot, bed, { x: 0.5, y: 0.3, z: 0.5 });
         await digOut(bot, bed);
         await wait(300);
-        await skills.pickupNearbyItems(bot, false, { only: ({ position }) => bedsCarried(bot) === had && halves.some(half => flat(half, position) <= BY_THE_BED) });
+        await skills.pickupNearbyItems(bot, false, { only: item => bedsCarried(bot) === had && isIt(item) });
     }
     left(null);
     if (isBed(block) && bedsCarried(bot) === had && !isBed(known(bot, bed))) say('You took your bed down, but did not get it into your bag.');

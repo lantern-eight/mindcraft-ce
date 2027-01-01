@@ -111,6 +111,13 @@ test('of the beds that lie about it picks up its own only, and says so when it d
     assert.match(gone.said, /not get it into your bag/);
 });
 
+test('its own bed is still its own when it has drifted off on water', async () => {
+    const { bot, walked, bag } = bySetBed([{ id: 1, at: [1.5, 0, 0.5] }]), { goto } = bot.pathfinder;
+    bot.pathfinder.goto = () => { Object.assign(bot.pathfinder, { goto }); bot.entities[1].position = new Vec3(1.5, 0, 4.5); return Promise.reject(new Error('it is not there')); };
+    await pickUp(bot, { x: 0, y: 0, z: 0 }, { say() {}, left() {} });
+    assert.deepEqual([walked, bag.length], [[1], 1]);
+});
+
 /** Goes to sleep in the bed it carries, which stands where it goes, or can't be put there. `lies`: what comes of lying down. */
 async function sleepInIt({ stands = true, lies = () => Promise.resolve() } = {}) {
     const { bot } = bySetBed([{ id: 1, at: [1.5, 0, 0.5] }]), said = [], blockAt = bot.blockAt;
