@@ -19,9 +19,8 @@ import { toolResult } from '../tool_result.js';
 import { botHands } from './bot_hands.js';
 import { shelfHands } from './shelf_hands.js';
 import { handOver } from './hand_over.js';
-import { craftRecipe } from '../library/skills.js';
-import * as world from '../library/world.js';
-import { carriedTool, craftOrder, craftPlan, fetchOrder, isLog, isPlanks, planksOf, readKind, readMaterial, SHAPES } from './tool_kit.js';
+import { carriedTool, craftOrder, craftPlan, fetchOrder, readKind, readMaterial, SHAPES } from './tool_kit.js';
+import { countsOf, craftTool, tableNear } from './craft_tool.js';
 import { chestsAround, forgetGone, labelOf, ownerLabel, purposesOn, real } from './commands.js';
 import { LOOT, ME, SHARED } from './chest_book.js';
 import { isSortable } from './chests.js';
@@ -365,9 +364,6 @@ export async function bringHere(bot, playerText, itemText, num, deps = {}) {
 }
 
 const an = name => (/^[aeiou]/.test(name) ? `an ${name}` : `a ${name}`);
-/** The bag's counts by name. */
-const countsOf = bot => bagOf(bot).reduce((acc, item) => ({ ...acc, [item.name]: (acc[item.name] ?? 0) + item.count }), {});
-const sumWhere = (counts, test) => Object.entries(counts).reduce((n, [name, count]) => n + (test(name) ? count : 0), 0);
 /** A fetch's lines, less its advice to hand the item over: the tool is for the bot. */
 const fetchLines = result => result.text.split('\n').filter(line => !/hand it over with !givePlayer/.test(line));
 
@@ -380,7 +376,7 @@ const fetchLines = result => result.text.split('\n').filter(line => !/hand it ov
  * @param {object} deps - as for fetchHere, plus `craft(bot, name, times)` and `tableNear(bot)` to stand in for the game
  */
 export async function getToolHere(bot, kindText, materialText, deps = {}) {
-    const env = { craft: craftRecipe, tableNear: b => Boolean(world.getNearestBlock(b, 'crafting_table', 16)), ...real, ...deps };
+    const env = { tableNear, ...real, ...deps };
     const kind = readKind(kindText), material = readMaterial(materialText);
     if (!kind) return toolResult('failed', `"${kindText}" is not a tool: say ${Object.keys(SHAPES).join(', ')}.`);
     if (!material) return toolResult('failed', `"${materialText}" is not a material: say wooden, stone, golden, iron, diamond, netherite, or "any".`);
@@ -420,41 +416,9 @@ export async function getToolHere(bot, kindText, materialText, deps = {}) {
         return toolResult('failed', [...lines, `To craft ${an(`${m}_${kind}`)} you need a free slot in your bag: put things away (!putAway) first.`].join('\n'));
     }
     for (const { name, count } of chosen.plan.fetch) lines.push(...fetchLines(await fetchHere(bot, name, count, deps)));
-    // Planks from logs, sticks from planks, a table from planks, then the tool: what a player does at the table.
-    const [headCount, stickCount] = SHAPES[kind];
-    const sticksShort = Math.max(0, stickCount - (countsOf(bot).stick ?? 0));
-    const tableShort = !env.tableNear(bot) && !(countsOf(bot).crafting_table > 0);
-    const planksNeeded = (m === 'wooden' ? headCount : 0) + (sticksShort ? 2 : 0) + (tableShort ? 4 : 0);
-    // Each step must come out, or the next has nothing to work with: the first that doesn't is the answer.
-    const make = async (name, times, made = () => carriedOf(bot, name) > 0) => {
-        const mark = String(bot.output ?? '').length;
-        await env.craft(bot, name, times);
-        // The server's copy of the bag comes a moment after the craft: look again for a second or two.
-        for (let tries = 0; tries < 10 && !made(); tries++) await new Promise(resolve => setTimeout(resolve, 200));
-        if (made()) return null;
-        const said = String(bot.output ?? '').slice(mark).trim().split('\n').filter(Boolean).at(-1);
-        return `Could not craft ${name}${said ? `: ${said.replace(/\.+$/, '')}` : ''}.`;
-    };
-    const tool = `${m}_${kind}`;
-    const steps = [];
-    let planksShort = planksNeeded - sumWhere(countsOf(bot), isPlanks);
-    let planksBefore = sumWhere(countsOf(bot), isPlanks);
-    for (const [log, n] of Object.entries(countsOf(bot)).filter(([name]) => isLog(name))) {
-        if (planksShort <= 0) break;
-        const times = Math.min(n, Math.ceil(planksShort / 4));
-        const enough = planksBefore + 4 * times;
-        steps.push([planksOf(log), times, () => sumWhere(countsOf(bot), isPlanks) >= enough]);
-        planksBefore = enough;
-        planksShort -= 4 * times;
-    }
-    if (sticksShort) steps.push(['stick', 1, () => (countsOf(bot).stick ?? 0) >= stickCount]);
-    if (tableShort) steps.push(['crafting_table', 1, () => carriedOf(bot, 'crafting_table') > 0 || env.tableNear(bot)]);
-    steps.push([tool, 1]);
-    for (const [name, times, made] of steps) {
-        const problem = await make(name, times, made);
-        if (problem) return toolResult('failed', [...lines, problem].join('\n'));
-    }
-    return toolResult('ok', [...lines, `Crafted ${an(tool)}.`].join('\n'));
+    const problem = await craftTool(bot, kind, m, env);
+    if (problem) return toolResult('failed', [...lines, problem].join('\n'));
+    return toolResult('ok', [...lines, `Crafted ${an(`${m}_${kind}`)}.`].join('\n'));
 }
 
 /**

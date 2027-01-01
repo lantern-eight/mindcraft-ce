@@ -596,6 +596,7 @@ The code is in `src/agent/storage/`.
 | `inbox.js` | Files the inbox: takes a bagful out, puts it away, returns what fits nowhere, goes back for more. Touches no game |
 | `hand_over.js` | Hands an item to a player for `!bringItem`: looks round for them when they are out of view, then gives it as `!givePlayer` does, and says whether it was taken |
 | `tool_kit.js` | What a tool takes to craft, what the bag and the chests are short of, and which material "any" tries first. A pure function |
+| `craft_tool.js` | Crafts a tool from what the bag holds, a craft at a time |
 | `stow_commands.js` | `!putAway`, `!fetchItem`, `!bringItem`, `!getTool` and `!fileInbox`, and the text of their results |
 | `install.js` | Turns it on for an agent, from the `chest_sorting` setting. Opens and saves the chest book, answers good-neighbor rules with the rule for one chest (the `CHEST_RULE` slot, `library/points.js`), and `!recall` with whose a chest is (the `CHEST_OWNERS` slot, `memory/points.js`) |
 
