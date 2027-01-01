@@ -68,7 +68,7 @@ test('a bot as it ships has nothing to say of itself but what waits for the Brai
 test('a setting that does nothing says what it needs, while it is on', () => {
     const { settingIdle, section } = sections();
     const idle = (key, given, profile = {}, id = null) => settingIdle({ ...defaults(), ...given }, profile, key, id && section(id));
-    assert.equal(idle('store_and_fetch', { chest_sorting: false }), 'Does nothing while chest_sorting is off');
+    for (const key of ['store_and_fetch', 'share_chests']) assert.equal(idle(key, { chest_sorting: false, [key]: true }), 'Does nothing while chest_sorting is off');
     assert.equal(idle('store_and_fetch', { chest_sorting: false, store_and_fetch: false }), '');
     assert.equal(idle('fair_play_custom', { fair_play_custom: { ores_through_walls: true } }), 'Does nothing unless fair_play is custom');
     assert.equal(idle('fair_play_custom', { fair_play: 'custom', fair_play_custom: { ores_through_walls: true } }), '');

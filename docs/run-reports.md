@@ -148,8 +148,8 @@ each. `--usd=` is for all of them together, and the scorecard sets them side by 
 others play on, and the play ends when all of them have. A profile's
 [character](companions.md#who-the-bot-is) makes them different people.
 
-With [good-neighbor rules](good-neighbor.md) on, a bot leaves a chest shut on its own idea until someone says whose it is. For a
-crew that lives together, `protect_chests` can be turned off with `--settings=`.
+They [share the chests](chest-sorting.md#chests-of-bots-that-play-together) they put down (`share_chests`, which is off elsewhere).
+`{"share_chests": false}` in the file of `--settings=` leaves each of them its own.
 
 Give each bot models whose [training rules](training-traces.md) are alike: what one says is in the other's traces.
 

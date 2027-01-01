@@ -199,6 +199,10 @@ const settings = {
     // chest_sorting on, which keeps whose each chest is; false leaves the commands out. See
     // docs/chest-sorting.md.
     "store_and_fetch": true,
+    // Shared chests: bots of this MindServer that play in one world take from and put into each other's chests. Each tells
+    // the others, through the MindServer, of the chests it put down itself; a chest of a player's, or put down for one, is
+    // never shared. Needs chest_sorting on, for each bot that is to share. See docs/chest-sorting.md.
+    "share_chests": false,
     // Storing valuables: between two jobs the bot puts diamonds and other valuables away by itself, in a chest at its home
     // or, far from it, in one camp chest it comes back to. Before a trip from home it leaves behind what it need not carry.
     // With a player it asks first. Needs store_and_fetch on. false leaves it to the model. See docs/storing-valuables.md.

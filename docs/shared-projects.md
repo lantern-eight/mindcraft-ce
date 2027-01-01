@@ -83,7 +83,9 @@ concerned is told. The section is there once two bots share a world, or a list h
 ## What Is Counted, and What It Knows
 
 An amount is what is in the bags of all the bots in the world, and in the chests they may use as one of them last saw
-them. A chest that two bots know counts once, and two parts of 150 stone need 300 between them. What a player carries isn't counted, since no bot can see it.
+them: each its own and everyone's, and with `share_chests` [each other's](chest-sorting.md#chests-of-bots-that-play-together).
+A chest that two bots know counts once, and two parts of 150 stone need 300 between them. What a player carries isn't
+counted, since no bot can see it.
 
 The list carries only what a bot knows or somebody said: words, an amount, a place somebody named. Where things lie is
 never on it, with [fair play](fair-play.md) on or off.

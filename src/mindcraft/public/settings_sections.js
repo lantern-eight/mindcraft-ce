@@ -13,7 +13,7 @@
 // A setting that comes with a merge and is not listed yet is shown under Other.
 const SETTING_SECTIONS = [
     { id: 'rules', title: 'Rules and memory', about: 'What it may know and do, and what it remembers of the world',
-        keys: ['fair_play', 'fair_play_custom', 'good_neighbor', 'world_memory', 'blocked_actions', 'restrict_to_inventory'] },
+        keys: ['fair_play', 'fair_play_custom', 'good_neighbor', 'share_chests', 'world_memory', 'blocked_actions', 'restrict_to_inventory'] },
     { id: 'travel', title: 'Getting around', about: 'Long walks, exploring, finding players, and getting unstuck', flips: true,
         keys: ['corridors', 'trips', 'explore', 'find_players', 'stuck_recovery', 'tool_care', 'corridors_custom', 'topography_handback'] },
     { id: 'work', title: 'Chests and work', about: 'Sorting, putting away, valuables, smelting and fields', flips: true,
@@ -57,6 +57,7 @@ const SETTING_NEEDS = {
     fair_play_custom: [{ key: 'fair_play', is: 'custom' }],
     corridors_custom: [{ key: 'corridors', is: true }],
     store_and_fetch: [{ key: 'chest_sorting', is: true }],
+    share_chests: [{ key: 'chest_sorting', is: true }],
     sleep_by_itself: [{ key: 'nights', is: true }],
     stash_valuables: [{ key: 'store_and_fetch', is: true }],
     stash_limits: [{ key: 'stash_valuables', is: true }],

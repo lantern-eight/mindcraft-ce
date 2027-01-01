@@ -161,7 +161,7 @@ function setup(ctx) {
         console.log(`[stash] Home is now ${at.x}, ${at.y}, ${at.z}.`);
     }
     const at = ({ x, y, z }) => `${x}, ${y}, ${z}`;
-    const chestWords = spot => (atHome(spot) ? `your chest at home (${at(spot)})` : `your camp chest at ${at(spot)}`);
+    const chestWords = spot => (spot.by ? `${spot.by}'s chest at ${at(spot)}` : atHome(spot) ? `your chest at home (${at(spot)})` : `your camp chest at ${at(spot)}`);
 
     // ---- Putting away ----
 
@@ -183,7 +183,7 @@ function setup(ctx) {
         await bot.armorManager?.equipAll?.();
 
         const words = [];
-        let target = spot.kind === 'chest' ? cell(spot.at) : null;
+        let target = spot.kind === 'chest' ? { ...cell(spot.at), by: spot.at.by } : null;
         if (spot.kind !== 'new' && spot.blocks > 3 && !await hands.goTo(spot.at, 3) && wayTo(me(), spot.at) > NEAR)
             return { ok: false, text: '' };
         const newChest = async () => {

@@ -315,7 +315,7 @@ code the model writes.
 
 | Chest | A player asked | The bot's own idea |
 |---|---|---|
-| The bot's own, or shared | Taken from and put into | Taken from and put into |
+| The bot's own, shared, or [another bot's that shares it](chest-sorting.md#chests-of-bots-that-play-together) | Taken from and put into | Taken from and put into |
 | `loot` (a player said it is a found chest) | Taken from and put into | Taken from only |
 | A player's | Taken from and put into | Left shut: the result says to ask that player |
 | Nobody has said whose | Taken from and put into | Left shut: the result says to ask a player whether it may |

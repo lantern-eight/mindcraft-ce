@@ -18,6 +18,9 @@
 // else; the book only adds what was said about the ones found. So only a chest with something to say
 // has an entry, and "owner unknown" is simply a chest with none.
 //
+// A chest that another bot put down and shares (mates.js) is that bot's. The book is told of those by the bots themselves,
+// and keeps none of them: what was said about a chest stands over it, as the word of somebody nearer.
+//
 // Whose a chest is goes by the latest word, whoever says it. A change of owner sets the permission
 // back to that owner's default, because "always sort it" was the old owner's word.
 //
@@ -34,12 +37,20 @@ export const ME = 'me', SHARED = 'shared', LOOT = 'loot';
 const WORDS = [ME, SHARED, LOOT];
 /** Is this owner one of the words, and so no player? Unknown (null) is neither. */
 export const isOwnerWord = owner => WORDS.includes(lower(owner));
+/** The owner of a chest that a bot shares with the others: its name with a sign before it that no name in the game has. */
+const SHARED_BY = '@';
+export const sharedBy = name => SHARED_BY + name;
+export const isMates = owner => typeof owner === 'string' && owner.startsWith(SHARED_BY);
+/** An owner's name, whether or not that bot shares the chest. */
+export const nameOf = owner => (isMates(owner) ? owner.slice(SHARED_BY.length) : owner);
+/** Whether the chests of this owner are the bot's to use whenever it likes: its own, everyone's, and those a mate shares. */
+export const isFree = owner => owner === ME || owner === SHARED || isMates(owner);
 /** The sorting permissions. */
 export const SORTING = Object.freeze(['always', 'asked', 'never']);
 
 const keyOf = (x, y, z) => `${x},${y},${z}`;
 const cellOf = p => ({ x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) });
-const lower = owner => (owner == null ? null : String(owner).toLowerCase());
+const lower = owner => (owner == null ? null : String(nameOf(owner)).toLowerCase());
 
 /** Are these the same owner? Names are compared without regard to capitals; unknown matches unknown. */
 export const sameOwner = (a, b) => lower(a) === lower(b);
@@ -47,13 +58,17 @@ export const sameOwner = (a, b) => lower(a) === lower(b);
 /** How a chest of this owner may be sorted when nobody has said: the bot's own always, the rest when asked. */
 export const defaultSorting = owner => (sameOwner(owner, ME) ? 'always' : 'asked');
 
+const NO_MATES = Object.freeze({ at: () => null, drop: () => {}, list: () => [] });
+
 /**
  * @param {object} options
  * @param {string} options.scope - which world and dimension, from `scopeOf` in scope/scope.js; one book per scope
  * @param {() => number} [options.now]
  * @param {number} [options.history] - how many changes are remembered per chest
+ * @param {object} [options.mates] - the chests other bots share with this one in that world and dimension (mates.js):
+ *   `at(x, y, z)`, `drop(x, y, z)` and `list()`
  */
-export function createChestBook({ scope, now = Date.now, history = 5 } = {}) {
+export function createChestBook({ scope, now = Date.now, history = 5, mates = NO_MATES } = {}) {
     if (!scope) throw new Error('A chest book needs a scope (server/world/dimension)');
     const byCell = new Map();   // "x,y,z" -> entry. A double chest is under both of its cells
     let dirty = false;
@@ -92,6 +107,28 @@ export function createChestBook({ scope, now = Date.now, history = 5 } = {}) {
         return null;
     }
 
+    /** The chest a mate shares that this one is, going by either of its halves, or null. */
+    function matesChest(chest) {
+        for (const cell of [cellOf(chest), chest.also ? cellOf(chest.also) : null].filter(Boolean)) {
+            const told = mates.at(cell.x, cell.y, cell.z);
+            if (told && (!chest.name || told.name === chest.name)) return told;
+        }
+        return null;
+    }
+    /** Whose a chest is: what was said of it, and a mate's that shares it when nobody else was named. */
+    function ownerNow(entry, chest) {
+        const said = entry?.owner ?? null, told = matesChest(chest);
+        return told && (said === null || sameOwner(said, told.by)) ? sharedBy(told.by) : said;
+    }
+    /** All that is known of a chest, as a copy, or null when that is nothing. */
+    function known(entry, chest) {
+        const owner = ownerNow(entry, chest);
+        if (entry) return owner === null ? copy(entry) : { ...copy(entry), owner };
+        if (owner === null) return null;
+        const { x, y, z, also, name } = matesChest(chest);
+        return { x, y, z, also: also ?? null, name, owner };
+    }
+
     /** The entry to write to: the one there is, moved to where the chest is now, or a new one. */
     function entryFor(chest) {
         const here = cellOf(chest), other = chest.also ? cellOf(chest.also) : null;
@@ -121,18 +158,17 @@ export function createChestBook({ scope, now = Date.now, history = 5 } = {}) {
         get size() { return all().length; },
         get dirty() { return dirty; },
 
-        /** The entry filed under a cell (either cell of a double chest), or null. */
+        /** What is known of the chest at a cell (either cell of a double chest), or null. */
         at(x, y, z) {
-            const entry = byCell.get(keyOf(Math.floor(x), Math.floor(y), Math.floor(z)));
-            return entry ? copy(entry) : null;
+            const cell = cellOf({ x, y, z }), entry = byCell.get(keyOf(cell.x, cell.y, cell.z)) ?? null;
+            return known(entry, { ...cell, name: entry?.name });
         },
-        /** The entry for a chest as found (`{x, y, z, also, name}`), or null when nothing was said about it. */
-        of(chest) {
-            const entry = find(chest);
-            return entry ? copy(entry) : null;
-        },
-        /** Whose the chest is: a player's name, "shared", "me", "loot", or null when nobody has said. */
-        ownerOf: chest => find(chest)?.owner ?? null,
+        /** What is known of a chest as found (`{x, y, z, also, name}`), or null when nothing was said about it. */
+        of: chest => known(find(chest), chest),
+        /** Whose the chest is: a player's name, "shared", "me", "loot", a mate's that shares it (`isMates`), or null when nobody has said. */
+        ownerOf: chest => ownerNow(find(chest), chest),
+        /** The chests the bot's mates share with it, each `{x, y, z, also, name, owner}`, without those somebody else was named for. */
+        matesChests: () => mates.list().map(chest => book.of(chest)).filter(chest => isMates(chest.owner)),
         /** What a player said the chest is for (a copy), [] for "anything", or null when nobody has said. */
         holdsOf(chest) {
             const holds = find(chest)?.holds;
@@ -217,6 +253,7 @@ export function createChestBook({ scope, now = Date.now, history = 5 } = {}) {
          */
         dropCell(x, y, z) {
             const cell = cellOf({ x, y, z });
+            mates.drop(cell.x, cell.y, cell.z);
             const entry = byCell.get(keyOf(cell.x, cell.y, cell.z));
             if (!entry) return false;
             unindex(entry);
@@ -241,7 +278,7 @@ export function createChestBook({ scope, now = Date.now, history = 5 } = {}) {
         },
         /** A name as the book already spells it, so "alice" and "Alice" are one owner. */
         spell(name) {
-            return all().find(entry => sameOwner(entry.owner ?? null, name))?.owner ?? name;
+            return all().find(entry => sameOwner(entry.owner ?? null, name))?.owner ?? mates.list().find(({ by }) => sameOwner(by, name))?.by ?? name;
         },
 
         toJSON() {

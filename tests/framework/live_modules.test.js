@@ -76,6 +76,8 @@ const CHANGES = [
         'owner_notes', 'goal_keeping', 'shared_projects', 'brain_lookups', 'situation', 'bag_changes', 'failure_log', 'short_tool_list', 'death_recovery', 'nights', 'sleep_by_itself', 'safety_back', 'defend_friends', 'run_log', 'live_log',
         'addressing', 'people', 'diary', 'wishes', 'quick_actions']
         .flatMap(key => [[`${key} off`, { [key]: false }], [`${key} on`, { [key]: true }]]),
+    ['share_chests on', { share_chests: true }],
+    ['share_chests off', { share_chests: false }],
     ['a helper', { agent_mode: 'helper' }],
     ['neither a companion nor a helper', { agent_mode: '' }],
     ['a companion', { agent_mode: 'companion' }],

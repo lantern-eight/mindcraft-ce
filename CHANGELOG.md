@@ -73,6 +73,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   enough it always goes ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#to-bed-by-itself)).
 - **When somebody else goes to bed, the bot comes out of its shelter to lie down as well.** It waited in there until morning, and they
   with it, since a night is skipped only with everybody in bed.
+- **Bots that play together can use each other's chests** (`share_chests`, off by default, on in long plays). Each tells the others of the
+  chests it put down itself, and they read "Cora's, shared with you" and take from them and fill them like shared ones. Only the bot that
+  put a chest down can share it, and never one of a player's. In plays no bot ever took anything from another's chest: nobody had said
+  whose it was ([docs/chest-sorting.md](docs/chest-sorting.md#chests-of-bots-that-play-together)).
 - **A long play can have one sleeper skip the night** for all its bots (`--one-sleeper` of `tests/live/long_play.js`,
   [docs/run-reports.md](docs/run-reports.md#a-long-play)).
 

@@ -90,7 +90,7 @@ try {
         process.once(signal, () => { stopping = `it was stopped (${signal})`; });
     }
     folder.lend(Object.fromEntries((from?.players ?? []).map(({ bot }, i) => [names[i], bot])));
-    agents = await startAgents({ profiles, dir: folder.dir, spawnMs: 180_000, settings: { init_message: '', load_memory: true, ...given,
+    agents = await startAgents({ profiles, dir: folder.dir, spawnMs: 180_000, settings: { init_message: '', load_memory: true, share_chests: true, ...given,
         ...world.settings, mindserver_port: page ?? await freePort(),
         training: { ...rootSettings.training, maxRunMb: 2000, ...given.training, capture: true, rules: [...rules, ...(given.training?.rules ?? rootSettings.training?.rules ?? [])] } } });
     await delay(5000);

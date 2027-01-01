@@ -99,6 +99,14 @@ test('far from home one camp is made, and a second find goes into it', async t =
     assert.deepEqual(walks, [[1, 64, 0]], 'the next call walks from there');
 });
 
+test('the chest of a bot it plays with is used and named as that bot\'s, and makes no home', async t => {
+    const { agent, known, calls } = agentIn(t, { bag: { diamond: 2 }, chests: [{ x: 6, y: 64, z: 0, own: false, by: 'Cora' }] });
+    const result = await calls(...digs);
+    assert.match(result.text, /You put 2 diamonds away in Cora's chest at 6, 64, 0\./);
+    assert.equal(known.length, 1);
+    assert.equal(agent.memory_bank.recallPlace('home'), undefined);
+});
+
 test('near home it walks back, empties the bag, and returns to its digging', async t => {
     const { held, walks, known, calls } = agentIn(t, { bag: { diamond: 1, gravel: 40, iron_pickaxe: 1 }, home: [40, 64, 0], chests: [{ x: 41, y: 64, z: 0 }] });
     await calls('collectBlocks', { type: 'stone', num: 4 });

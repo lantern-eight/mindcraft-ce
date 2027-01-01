@@ -45,7 +45,8 @@ beside it. After a try that failed it waits ten minutes, and one after a try tha
   [what it packs](chest-sorting.md#putting-away-and-fetching) and what the job names.
 
 It carries one chest for this. Without one it makes one, of three logs or eight planks and a crafting table. With no wood
-either, the model is told so once. Only chests of its own and shared ones are used, never a player's, an unclaimed one or loot.
+either, the model is told so once. Only chests of its own and shared ones are used, [those of bots it plays with](chest-sorting.md#chests-of-bots-that-play-together)
+among them, never a player's, an unclaimed one or loot.
 
 ## With a Player
 

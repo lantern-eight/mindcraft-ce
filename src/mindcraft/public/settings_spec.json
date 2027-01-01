@@ -535,6 +535,12 @@
         "default": true,
         "description": "Putting away and fetching: adds !putAway, which puts what the bot carries into the chests where those things belong (keeping its best tools, armour, food and torches), and !fetchItem, which takes an item out of the chests it remembers holding it. Uses only its own, shared and, when a player asks, players' chests. Needs chest_sorting on. See docs/chest-sorting.md."
     },
+    "share_chests": {
+        "type": "boolean",
+        "applies": "live",
+        "default": false,
+        "description": "Shared chests: bots of this MindServer that play in one world take from and put into each other's chests. Each tells the others, through the MindServer, of the chests it put down itself; a chest of a player's, or put down for one, is never shared. Needs chest_sorting on, for each bot that is to share. See docs/chest-sorting.md."
+    },
     "stash_valuables": {
         "type": "boolean",
         "applies": "live",

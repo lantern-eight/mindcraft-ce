@@ -29,7 +29,7 @@ import * as world from '../library/world.js';
 import { worldQueries } from '../library/world_queries.js';
 import { ago, pathfinderLegs } from '../memory/index.js';
 import { botHands } from './bot_hands.js';
-import { LOOT, ME, SHARED, SORTING, isOwnerWord, sameOwner } from './chest_book.js';
+import { isMates, isOwnerWord, LOOT, ME, nameOf, sameOwner, SHARED, SORTING } from './chest_book.js';
 import { chestsFrom, isShelf, isSortable, SORTABLE } from './chests.js';
 import { GROUPS, groupOf as groupByName, grouper } from './item_groups.js';
 import { APPROVED, poolsFor } from './permit.js';
@@ -54,8 +54,9 @@ const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
 
 // ---- Words ----
 
-/** "Alice's", "shared", "loot", "your own", "owner unknown": whose a chest is, as the model reads it. */
-export const ownerLabel = owner => (owner === ME ? 'your own' : owner === SHARED ? 'shared' : owner === LOOT ? 'loot' : owner === null ? 'owner unknown' : `${owner}'s`);
+/** "Alice's", "shared", "loot", "your own", "Cora's, shared with you", "owner unknown": whose a chest is, as the model reads it. */
+export const ownerLabel = owner => (owner === ME ? 'your own' : owner === SHARED ? 'shared' : owner === LOOT ? 'loot' : owner === null ? 'owner unknown'
+    : `${nameOf(owner)}'s${isMates(owner) ? ', shared with you' : ''}`);
 /** What loot means, said where a chest is marked or listed, so the model need not remember. */
 const LOOT_MEANS = 'a found chest: you may take from it freely, and never put things in it';
 const ownerText = owner => (owner === LOOT ? `loot (${LOOT_MEANS})` : ownerLabel(owner));
@@ -63,7 +64,7 @@ const ownerText = owner => (owner === LOOT ? `loot (${LOOT_MEANS})` : ownerLabel
 function countOf(n, owner) {
     const word = owner === SHARED ? 'shared ' : owner === LOOT ? 'loot ' : '';
     const chests = `${n} ${word}${plural(n, 'chest')}`;
-    return word ? chests : `${chests} ${owner === ME ? 'of your own' : owner === null ? 'with no known owner' : `of ${owner}'s`}`;
+    return word ? chests : `${chests} ${owner === ME ? 'of your own' : owner === null ? 'with no known owner' : `of ${nameOf(owner)}'s`}`;
 }
 export const SORTING_TEXT = { always: 'may always be sorted', asked: 'sorted only when asked', never: 'never sorted' };
 
@@ -422,8 +423,8 @@ function ownIdeaRefusal(owner, env, { one = null, many = null }) {
     const it = one ? 'it' : 'them';
     if (owner === null) return `Nobody has said whose ${one ? `the ${one}` : many} ${one ? 'is' : 'are'}, and only a player can say it. Ask one, and mark ${it} with what they say.`;
     const loot = sameOwner(owner, LOOT);
-    const subject = one ? `The ${one} is` : `${many.charAt(0).toUpperCase()}${many.slice(1)} are`;
-    return `${subject} ${loot ? 'loot, as a player said' : `${owner}'s`}: only a player can change what is said of ${it}. ${loot ? 'Ask one.' : `Ask ${owner}.`}`;
+    const subject = one ? `The ${one} is` : `${many.charAt(0).toUpperCase()}${many.slice(1)} are`, name = nameOf(owner);
+    return `${subject} ${loot ? 'loot, as a player said' : `${name}'s`}: only ${isMates(owner) ? `${name} or a player` : 'a player'} can change what is said of ${it}. ${loot ? 'Ask one.' : `Ask ${name}.`}`;
 }
 
 function readMarking(bot, ownerText, sortingText, env) {
