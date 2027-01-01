@@ -102,6 +102,36 @@ test('the hold ends on its own after its longest time', async () => {
     assert.equal(heldFrom(agent, 'action:x'), null);
 });
 
+test('a hold that lasts is there again when one set over it ends, and lets through no more meanwhile', async () => {
+    const agent = makeAgent();
+    const long = holdActions(agent, { lets: label => label.startsWith('mode:'), reason: 'in bed', maxMs: 5000, lasts: true });
+    holdActions(agent, { lets: () => true, reason: 'a creeper is close by', maxMs: 40 });
+    const short = holdActions(agent, { lets: label => label === 'mode:creeper_safety', reason: 'backing off' });
+    assert.equal(heldFrom(agent, 'mode:self_defense'), 'backing off');
+    const command = agent.actions.runAction('action:goToPlayer', () => Promise.resolve(true));
+    short.release();
+    await delay(60);
+    assert.deepEqual([heldFrom(agent, 'action:goToPlayer'), heldFrom(agent, 'mode:self_defense')], ['in bed', null]);
+    holdActions(agent, { lets: () => true, reason: 'a creeper is close by', maxMs: 40 });
+    assert.equal(heldFrom(agent, 'action:goToPlayer'), 'in bed');
+    long.release();
+    assert.equal(heldFrom(agent, 'action:goToPlayer'), null, 'over, also with another over it');
+    assert.equal((await command).success, true);
+});
+
+test('who waits on a hold can be turned down with its reason, and who comes after waits', async () => {
+    const agent = makeAgent();
+    const hold = holdActions(agent, { lets: () => false, reason: 'in bed' });
+    const first = agent.actions.runAction('action:goToPlayer', () => Promise.resolve(true));
+    await delay(10);
+    hold.turnDown();
+    assert.match((await first).text, /goToPlayer was not started: in bed\./);
+    const second = agent.actions.runAction('action:goToPlayer', () => Promise.resolve(true));
+    await delay(10);
+    hold.release();
+    assert.equal((await second).success, true);
+});
+
 test('every reflex below the holder is skipped while it holds, and runs again after', async () => {
     const agent = makeAgent();
     agent.task = null;

@@ -772,6 +772,9 @@ sets a **hold** (`src/agent/action_hold.js`, core hook 23):
 The errands held near a creeper use a hold of their own kind, renewed each round while the creeper is close,
 that lets everything through but the errands, and never replaces a reflex's hold.
 
+A hold that is to last for minutes, as while the bot [lies in bed](nights-and-deaths.md#to-bed-by-itself), is set with `lasts`. A
+reflex's hold then goes over it for its moment, and the long one is in force again after that.
+
 ## Telling the Model
 
 When a move interrupts what the bot was doing, the model gets one line saying why, for example:
