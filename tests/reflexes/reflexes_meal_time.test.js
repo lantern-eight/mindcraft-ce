@@ -9,7 +9,9 @@ import { createMealTime, installMealTime, KEEPS_OFF } from '../../src/agent/refl
 import { MEAL_TIME } from '../../src/agent/tick/points.js';
 import { initModes } from '../../src/agent/modes.js';
 import { ask } from '../../src/agent/framework/index.js';
+import { startTickPhase } from '../../src/utils/tick.js';
 import { attach } from '../helpers/attach.js';
+import { installReflexes } from '../helpers/tick_reflexes.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 
 function at(start = 100_000) {
@@ -95,8 +97,9 @@ test('with the food at its mouth the bot eats on while a mob is some way off, an
 const stops = [];
 afterEach(() => { for (const stop of stops.splice(0)) stop(); });
 
-// A bot with an eating plugin whose meal lasts until it is cancelled, or is told to end.
-function standIn(mobs, more = {}) {
+// A bot with an eating plugin whose meal lasts until it is cancelled, or is told to end. `first` sets up what stands before
+// the threat reflexes' modules.
+function standIn(mobs, more = {}, first = () => {}) {
     const bot = new EventEmitter();
     let over = null;
     Object.assign(bot, {
@@ -109,6 +112,7 @@ function standIn(mobs, more = {}) {
         },
         ...more,
     });
+    first(bot);
     stops.push(attach(bot, ctx => { installMealTime(ctx, { mobs: () => mobs, busy: () => false }); return ctx.stop; }));
     return bot;
 }
@@ -134,6 +138,36 @@ test('a starving bot eats all the same, and a golden apple is for just then', as
     void hurt.autoEat.eat({ food: { name: 'golden_apple' } });
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual([starving.meals, hurt.meals], [['bread'], ['golden_apple']]);
+});
+
+test('with the tick reflexes on the bot too, one rule says when to eat', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: 100_000 });
+    const withBoth = more => {
+        const at = { id: 1, name: 'zombie', type: 'hostile', metadata: {}, height: 1.95, position: new Vec3(3, 64, 0) };
+        let agent = null;
+        const bot = standIn([zombie(3)], {
+            entities: { 1: at }, usingHeldItem: false, setControlState() {}, getControlState: () => false, look: async () => {}, lookAt: async () => {},
+            activateItem() {}, deactivateItem() {}, consume: async () => {}, ...more,
+        }, self => { startTickPhase(self, 'early'); startTickPhase(self, 'late'); agent = installReflexes(self); });
+        return { bot, agent };
+    };
+    const eats = async bot => {
+        const meal = bot.autoEat.eat({ food: { name: 'bread' } });
+        await new Promise(resolve => setImmediate(resolve));
+        bot.autoEat.cancelEat();
+        return await meal === 'put down';
+    };
+    const { bot } = withBoth();
+    for (let s = 0; s < 8; s++) { assert.equal(await eats(bot), false, `${s} s`); t.mock.timers.tick(1000); }
+    assert.equal(await eats(bot), true, 'a zombie that never came');
+
+    const walledIn = withBoth({ blockAt: position => {
+        const open = position.x === 0 && position.z === 0 && [64, 65].includes(position.y);
+        return { name: open ? 'air' : 'stone', position, boundingBox: open ? 'empty' : 'block', shapes: open ? [] : [[0, 0, 0, 1, 1, 1]] };
+    } });
+    assert.equal(await eats(walledIn.bot), true, 'behind stone on every side');
+    walledIn.agent.actions = { currentActionLabel: 'action:attack' };
+    assert.equal(await eats(walledIn.bot), false, 'in an attack it was told to make');
 });
 
 test('the meal that heals goes by the answer, a zombie six blocks off', async t => {

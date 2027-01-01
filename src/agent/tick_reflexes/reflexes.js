@@ -14,7 +14,7 @@ import { onActionCleanup } from '../action_context.js';
 import { holdHand, itemInUse, noteItemUse, noteItemRelease } from '../hand.js';
 import { Refusal } from '../framework/index.js';
 import { ACTIVATE_ITEM, CONSUME, DEACTIVATE_ITEM, EAT } from '../body/points.js';
-import { EDGE_HOLDER, IN_FLIGHT, SHIELD_BEARER } from '../tick/points.js';
+import { EDGE_HOLDER, IN_FLIGHT, MEAL_TIME, SHIELD_BEARER } from '../tick/points.js';
 import { getNearbyEntities } from '../library/world.js';
 import { hitDistance, HIT_REACH } from '../library/hit_reach.js';
 import { isHostile } from '../library/mobs.js';
@@ -332,7 +332,8 @@ function waitWithMeals(ctx, bot) {
     ctx.intercept(EAT, 'moment', (next, ...args) => {
         if (bot.food > 6 && bot.entity) {
             if (bot.in_combat || attacking()) return false;
-            if (getNearbyEntities(bot, 6).some(entity => entity !== bot.entity && isHostile(entity))) return false;
+            // Fork hook (docs/core-hooks.md, 290): which mobs keep the bot from a meal is a module's to say, when one answers.
+            if (!ctx.ask(MEAL_TIME) && getNearbyEntities(bot, 6).some(entity => entity !== bot.entity && isHostile(entity))) return false;
         }
         return next(...args);
     });
