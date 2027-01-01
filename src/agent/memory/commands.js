@@ -9,7 +9,7 @@
 //   !namePlace(name)  names the place it is standing in
 //   !rememberToldPlace(name, where)   a place a player told it of, kept apart until seen (told.js)
 //   !goToPlace(name)  walks to a place, told or seen (registered as an action when memory is set up)
-// Change notes are also added to the result of the action during which they were noticed, once each.
+// What it noticed along the way is told in passing as well, once (news.js).
 //
 // Everything here is text built from the store. Nothing reads the live world.
 import { whereFrom } from '../library/where.js';
@@ -28,7 +28,6 @@ import { blockLeads, cropLeads, holderLeads, mobLeads } from './leads.js';
 import { ask } from '../framework/index.js';
 import { CHEST_OWNERS, FIELD_OWNERS } from './points.js';
 import { askerOf } from '../turn/asker.js';
-import { withLines } from '../turn/result.js';
 
 export const ago = ms => {
     const seconds = Math.round(ms / 1000);
@@ -359,19 +358,6 @@ export function namePlace(memory, here, name) {
     if (site && place.id === site.id) return `This place is now called "${label}".`;
     if (site?.name && site.name.toLowerCase() !== label.toLowerCase()) return `Saved this spot as "${label}". "${site.name}" nearby keeps its name.`;
     return `There is no known site here, so this spot is saved as "${label}".`;
-}
-
-/**
- * Adds any change notes not yet shown to a result (its words, or the result itself), so the model hears of them
- * once, in passing.
- */
-export function withNotes(result, memory) {
-    if (!memory || result == null || (typeof result !== 'object' && typeof result !== 'string')) return result;
-    const notes = memory.changes.fresh();
-    if (!notes.length) return result;
-    const add = text => (typeof text === 'string' ? withLines(text, notes.map(note => note.text)) : text);
-    if (typeof result === 'string') return add(result);
-    return { ...result, text: add(result.text), message: add(result.message) };
 }
 
 const memoryOf = storeOf;

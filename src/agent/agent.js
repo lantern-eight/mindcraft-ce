@@ -24,7 +24,7 @@ import { DecisionService } from './decisions.js';
 import { log, validateNameFormat, handleDisconnection } from './connection_handler.js';
 import { SERVER_AWAY } from '../process/exit_codes.js';
 import { listModules, startModules, endModules, endModulesNow } from './modules.js';
-import { readByModel } from './turn/result.js';
+import { readByModel, withNews } from './turn/result.js';
 import { pushPositionIfMoved } from './topography/service.js';
 import { Feed } from './topography/feed.js';
 import { chunkSourceFor } from './topography/chunk_source.js';
@@ -525,7 +525,7 @@ export class Agent {
                 used_command = true;
 
                 if (execute_res) {
-                    await this.history.add('system', readByModel(this, execute_res));
+                    await this.history.add('system', withNews(this, 'conversation', readByModel(this, execute_res)));
                     // The guard goes by the command's own words: a note added once would make a repeat look new.
                     if (typeof parsed === 'string') await watch(command_name, asWritten, toolResult('failed', parsed, UNREADABLE));
                     else await watch(command_name, parsed.args, asToolResult(execute_res));

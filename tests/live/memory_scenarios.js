@@ -24,7 +24,7 @@ import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { fairPlaySettings, lookRound } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
-import { readByModel } from '../../src/agent/turn/result.js';
+import { asRead } from '../helpers/news.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { handling } from '../helpers/turn.js';
 
@@ -134,7 +134,7 @@ try {
     assert.ok(storeOf(agent), 'world memory is on');
     const memory = () => storeOf(agent);
     // An action's result as the model reads it: with what the modules add in passing (src/agent/turn/result.js).
-    const act = async (label, fn) => readByModel(agent, await agent.actions.runAction(label, fn, { timeout: 1 }));
+    const act = async (label, fn) => asRead(agent, await agent.actions.runAction(label, fn, { timeout: 1 }));
     const recall = what => getCommand('!recall', agent).perform(agent, what);
     /** Lets the recorder finish the look-around it is in, and any it starts right after. */
     const settled = async () => { await delay(400); await waitFor(() => !recorderOf(agent).busy, 20000, () => 'the look-around never finished'); await delay(300); };
@@ -325,7 +325,7 @@ try {
         assert.equal(memory().places.at({ x: 1, y: 70, z: 52 }), null, 'nothing is filed under the told spot');
 
         // The command's answer as the model reads it: that the told place was seen is a note, added there.
-        const result = readByModel(agent, await getCommand('!goToPlace', agent).perform(agent, 'lookout'));
+        const result = asRead(agent, await getCommand('!goToPlace', agent).perform(agent, 'lookout'));
         const p = bot.entity.position;
         assert.ok(Math.hypot(p.x, p.z - 50) <= 3, `it walked there: ${p}`);
         assert.match(result, /Seen "lookout", which you were told of, at 0, 70, 50\. It is the site where you saw chest 1\./, result);
@@ -394,7 +394,7 @@ try {
             assert.match(furnace, /Could not find any furnace in 32 blocks\. You remember one at 3, 70, -3: 5\d blocks west, seen [^;]*\./, furnace);
             const villager = await told('action:showVillagerTrades', () => skills.showVillagerTrades(bot, -1));
             assert.match(villager, /No villagers found nearby\. You remember one at 7, 70, 15: 5\d blocks west, seen [^;]*\./, villager);
-            const places = readByModel(agent, await getCommand('!goToPlace', agent).perform(agent, 'base'));
+            const places = asRead(agent, await getCommand('!goToPlace', agent).perform(agent, 'base'));
             assert.match(places, /You don't know a place called "base"\. The nearest places you know: [^\n]*\bfurnace\b/, places);
             await settled();
             const bed = youRemember(bot, { thing: 'bed' }, { range: 32 });

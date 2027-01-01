@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: CC0-1.0
-// A tool that broke in the bot's hand, told once with the next result the model reads.
+// A tool that broke in the bot's hand, told once in passing (NEWS, src/agent/turn/points.js).
 //
 // A player hears their pickaxe break. In the bag's counts it is only gone, as if it had been put away or lost, and a bot
 // goes back to look for it. So the hand's slot is watched: a tool on its last use, in a hand that was just at work, and then
 // nothing there.
 import { ACTIVATE_BLOCK, ACTIVATE_ITEM, ATTACK } from '../body/points.js';
-import { RESULT } from '../turn/points.js';
-import { withLines } from '../turn/result.js';
+import { NEWS } from '../turn/points.js';
 import { usesLeft } from './choose.js';
 
 const LAST_USES = 2; // a hit with an axe or a hoe takes two uses at once
@@ -43,8 +42,5 @@ export function watchBroken(ctx) {
             queueMicrotask(() => { if (bot.inventory.selectedItem !== before) broken.push(before.name); });
         });
     });
-    ctx.intercept(RESULT, 'notes', (next, text) => {
-        const words = next(text);
-        return broken.length ? withLines(words, broken.splice(0).map(name => lineFor(name, bot.inventory.items()))) : words;
-    });
+    ctx.register(NEWS, { name: 'tool_care', fresh: () => broken.splice(0).map(name => lineFor(name, bot.inventory.items())) });
 }

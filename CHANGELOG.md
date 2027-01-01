@@ -11,6 +11,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Added
 
+- **The Brain hears what the bot noticed while it was working.** A furnace that is done, a tool that broke, a place that has changed and a
+  safety mode that is on again were told under the next tool result, which during a job only the Task reads. Each of them now has it once, under
+  what it reads next. The new setting `notes_per_call` (5) limits how many lines of what it noticed go to each at a time
+  ([docs/brain.md](docs/brain.md#in-passing)).
 - **The bot sees what color a sheep is.** `!entities`, `!recall` and the answers of a search say it ("sheep x4 (3 white, 1 gray)"), and
   which are shorn. `!attack`, `!searchForEntity`, `!exploreFor` and `!recall` take a color with it: `!attack("white sheep", 3)`. A bed takes
   three wool of one color, and the bot hunted for it without knowing.
@@ -35,8 +39,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   "You don't know a place called "base". The nearest places you know: an unnamed site near 22, 64, 4: chest 2, furnace 1, red_bed 1
   (22 blocks east)." In plays bots asked `!goToPlace` for "base" and the like, and no bot had ever named one.
   `!forgetPlace` answers the same way.
-- **The bot is told when a tool breaks.** The result of what it was doing says so, and what is left: "Your iron_pickaxe wore out and
-  broke. You still have: stone_pickaxe."
+- **The bot is told when a tool breaks,** and what is left: "Your iron_pickaxe wore out and broke. You still have: stone_pickaxe."
 - **A new stone pickaxe is made where the old one wears out.** Before a dig goes on through rock, a bot whose stone pickaxe is nearly
   worn out makes the next one from what it carries: three stones and two sticks, or the planks or logs for them, at a table nearby
   or the one in its bag. Shut in with no pickaxe to spare it does the same, before it digs rock by hand

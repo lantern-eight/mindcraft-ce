@@ -12,7 +12,7 @@ import { initModes, registerMode } from '../../src/agent/modes.js';
 import { LONGEST_MS, SAFETY, installSafetyBack } from '../../src/agent/safety_back/index.js';
 import { SELF_PROMPTER, NO_SELF_PROMPTING } from '../../src/agent/self_prompting/points.js';
 import { takeTurn } from '../../src/agent/turn/message.js';
-import { readByModel } from '../../src/agent/turn/result.js';
+import { asRead } from '../helpers/news.js';
 import { Facts } from '../../src/utils/facts.js';
 import { attach } from '../helpers/attach.js';
 
@@ -69,11 +69,11 @@ test('a longer job has it back after five minutes, and the model is told once', 
     // Switching off what is off already doesn't make it longer.
     assert.equal(await switches('mob_safety', false), 'Mode mob_safety is already off.');
     assert.equal(isOn('mob_safety'), false);
-    assert.equal(readByModel(agent, 'Dug.'), 'Dug.');
+    assert.equal(asRead(agent, 'Dug.'), 'Dug.');
     t.mock.timers.tick(1000);
     assert.equal(isOn('mob_safety'), true);
-    assert.match(readByModel(agent, 'Dug.'), /\[On again after 5 minutes: mob_safety\]/);
-    assert.equal(readByModel(agent, 'Dug.'), 'Dug.');
+    assert.match(asRead(agent, 'Dug.'), /\[On again after 5 minutes: mob_safety\]/);
+    assert.equal(asRead(agent, 'Dug.'), 'Dug.');
     // It may be switched off again, for as long.
     assert.match(await switches('mob_safety', false), /now off/);
     t.mock.timers.tick(LONGEST_MS);

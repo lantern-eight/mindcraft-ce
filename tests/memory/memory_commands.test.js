@@ -19,15 +19,18 @@ import { savedPlacesOf } from '../../src/agent/points.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
 import { installWorldMemory, placeBank } from '../../src/agent/memory/install.js';
-import { goToPlace, lastSeenText, namePlace, namePlaceCommand, placesCommand, placesText, recallCommand, recallText, rememberToldPlaceCommand, withNotes } from '../../src/agent/memory/commands.js';
+import { goToPlace, lastSeenText, namePlace, namePlaceCommand, placesCommand, placesText, recallCommand, recallText, rememberToldPlaceCommand } from '../../src/agent/memory/commands.js';
 import { STORE, recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { newsOf } from '../../src/agent/memory/news.js';
+import { NEWS } from '../../src/agent/turn/points.js';
 import { actionsOver } from '../helpers/actions.js';
-import { readByModel } from '../../src/agent/turn/result.js';
+import { attach } from '../helpers/attach.js';
+import { asRead } from '../helpers/news.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { answerPage } from '../../src/agent/page/points.js';
 
 // The handle's public keys: its parts, and the questions code outside memory asks (docs/world-memory.md).
-const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'withNotes', 'save',
+const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'save',
     'isOpen', 'dir', 'blockAt', 'seenOpen', 'tagOf', 'ownerOf', 'belongsToSomeone', 'nearestBlocks', 'lookedAt', 'hasCells', 'herdsNear', 'eachCell',
     'contentsAt', 'thingsWithin', 'findItem', 'placeAt', 'placeNamed', 'placesNear', 'home', 'isOwn', 'ownThings', 'fieldsNear', 'viewTakenIn'];
 
@@ -156,22 +159,19 @@ test('!places lists what is where, and !namePlace names the place the bot stands
     assert.match(placesText(empty, HERE), /^You don't know of any places yet\./);
 });
 
-test('a change note is added to an action result once, and never when there is none', () => {
+test('a place that has changed is told once to the model at work and once to the Brain', () => {
     const { memory, now } = filled();
+    const agent = { bot: { entity: { position: HERE } } };
+    attach(agent, ctx => ctx.register(NEWS, { name: 'memory', fresh: () => newsOf(memory) }));
     const result = { success: true, text: 'You have reached the base.', message: 'You have reached the base.' };
-    assert.equal(withNotes(result, memory), result, 'nothing noticed: the result is untouched');
+    assert.equal(asRead(agent, result), result, 'nothing noticed: the result is untouched');
     memory.changes.see({ x: 20, y: 64, z: 2, before: 'chest', after: 'air', place: 1, lookedBefore: true });
     now.advance(2000);
     memory.changes.settle();
-    assert.equal(withNotes(result, memory).text, 'You have reached the base.\nNoticed at a site near 20, 64, 2: Gone: chest 1.');
-    assert.equal(withNotes(result, memory), result, 'each note is passed on once');
-    assert.equal(withNotes(result, null), result);
-    assert.equal(withNotes('plain text', memory), 'plain text');
-    // A result with no words of its own still carries the note: it is the next thing the model reads.
-    memory.changes.see({ x: 20, y: 64, z: 2, before: 'air', after: 'chest', place: 1, lookedBefore: true });
-    now.advance(2000);
-    memory.changes.settle();
-    assert.match(withNotes('', memory), /^Noticed at a site near 20, 64, 2: /);
+    assert.equal(asRead(agent, result).text, 'You have reached the base.\nNoticed at a site near 20, 64, 2: Gone: chest 1.');
+    assert.equal(asRead(agent, result), result, 'each note is passed on once');
+    assert.equal(asRead(agent, 'Periodic status', 'brain'), 'Periodic status\nNoticed at a site near 20, 64, 2: Gone: chest 1.');
+    assert.deepEqual(newsOf(null), [], 'with no world open there is nothing to tell');
 });
 
 test('saved places live in world memory, behind the same calls the old place bank had', () => {
@@ -313,15 +313,11 @@ test('with fair play off, world_memory still records only what was in view, and 
         bot.chat('/time set day');
         assert.deepEqual(said, ['/time set day']);
         assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done');
-        // What memory has to add to a result (withNotes) is added where the model reads one, and not to an
-        // action's own result, which a mode's or a reflex's action would throw away.
-        const withNotes = handle.withNotes;
-        handle.withNotes = text => `${text} (noted)`;
-        try {
-            assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done');
-            assert.equal(readByModel(agent, 'done'), 'done (noted)');
-            assert.deepEqual(readByModel(agent, { status: 'ok', text: 'done', message: 'done' }), { status: 'ok', text: 'done (noted)', message: 'done (noted)' });
-        } finally { handle.withNotes = withNotes; }
+        // What memory has to tell goes under what a model reads, and not under an action's own result, which a
+        // mode's or a reflex's action would throw away.
+        storeOf(agent).changes.note('The mill is gone.');
+        assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done');
+        assert.equal(asRead(agent, 'done'), 'done\nThe mill is gone.');
     } finally {
         bot.emit('end');
     }

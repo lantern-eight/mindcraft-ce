@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: CC0-1.0
-// A tool that broke in the bot's hand is told once, with the next result the model reads (src/agent/toolcare/broke.js). One
+// A tool that broke in the bot's hand is told once, under what the model reads next (src/agent/toolcare/broke.js). One
 // that was put away, thrown out or moved is not.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { installToolCare } from '../../src/agent/toolcare/install.js';
-import { readByModel } from '../../src/agent/turn/result.js';
+import { asRead } from '../helpers/news.js';
 import { giveBag, thing } from '../helpers/tool_bag.js';
 
 const moment = () => new Promise(resolve => setImmediate(resolve));
@@ -22,7 +22,7 @@ async function holding(tool, others = []) {
     bot.attack = () => { setImmediate(bot.wear); };
     const agent = { bot };
     installToolCare(agent, { config: { tool_care: true } });
-    return { bot, dig: () => bot.dig(), read: () => readByModel(agent, 'Done.') };
+    return { bot, dig: () => bot.dig(), read: () => asRead(agent, 'Done.') };
 }
 
 test('a pickaxe that breaks in a dig is told once, with what is left of the kind', async () => {

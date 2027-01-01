@@ -420,6 +420,7 @@ All of it lives in `src/agent/memory/`:
 | `places.js` | Sites found, named or told |
 | `told.js` | Places a player told the bot of: reading the position, and seeing the spot |
 | `changes.js` | Which differences are worth a note, and the notes |
+| `news.js` | What memory has to tell the models in passing ([brain.md](brain.md#in-passing)) |
 | `kinds.js` | **The one file that knows what a chest, a door or a crop is,** by name pattern |
 | `block_state.js` | Block states to named properties and back, through the [edition seam](edition-seam.md) (`src/agent/edition/`), since each edition of the game numbers states its own way |
 | `store.js` | Opens the five layers for one world and saves them together, timing each (`memory.timings`) |
@@ -551,7 +552,6 @@ holds nothing else:
 | `viewTakenIn` | Whether memory has taken in all that is in view where the bot stands |
 | `perception`, `navigator`, `scope` | Memory's perception, the navigator (null without the pathfinder), and the world and dimension |
 | `rules` | The rules of sight memory records under |
-| `withNotes(result)` | A result's words with any change the bot noticed along the way added, once each. Memory adds them to the result the model reads (the `result` pipeline, [framework.md](framework.md#pipelines)) |
 | `save({budgetMs})` | Saves what changed, the cells within `budgetMs`; memory saves on a timer and when the bot leaves, so this is for a host that needs it sooner |
 
 **Tests.** `tests/memory/*.test.js` cover each layer and the recorder on hand-built worlds.

@@ -9,7 +9,7 @@ import { installSmelting } from '../../src/agent/smelting/install.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
 import { existsSync } from 'node:fs';
 import { actionsOver } from '../helpers/actions.js';
-import { readByModel } from '../../src/agent/turn/result.js';
+import { asRead } from '../helpers/news.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
 const SCOPE = 'world/overworld';
@@ -114,8 +114,8 @@ test('installed, it adds its commands, and a furnace that should be done is said
     // An action nobody reads the result of (a mode's, a reflex's) does not use the news up.
     const unread = await agent.actions.runAction('mode:torch_placing', async () => {});
     assert.equal(unread.message, 'Done.');
-    assert.equal(readByModel(agent, 'Done.'), 'Done.\nThe glass in the furnace at 3, 64, 0 should be done (!collectFurnace).');
-    assert.equal(readByModel(agent, 'Done.'), 'Done.', 'said once');
+    assert.equal(asRead(agent, 'Done.'), 'Done.\nThe glass in the furnace at 3, 64, 0 should be done (!collectFurnace).');
+    assert.equal(asRead(agent, 'Done.'), 'Done.', 'said once');
     assert.ok(existsSync(scopeDir(dir, 'world:seed2/overworld')), 'and that it was said is kept');
 });
 

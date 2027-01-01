@@ -56,3 +56,9 @@ With `nights` on, each is also told of [the bed it has for the night](nights-and
 a bot that decides for itself what comes next is told by day, until it has one, that it [has no bed](nights-and-deaths.md#at-nightfall).
 
 When none of it is so, nothing is said. The lines are sent for that request alone and are never kept in the conversation.
+
+## In passing
+
+What happens or comes into view while the bot is busy is told once, under whatever its models read next: a furnace that is done, a tool that broke, a safety mode that is on again, a place that is not as it [remembers](world-memory.md) it. It wakes nobody. The Task reads it under the result of a tool and the Brain under its next message, so each hears of it once, whichever asks first, and it stays in the conversation.
+
+`notes_per_call` (5) is how many lines of what it noticed each is told at a time, the rarest and nearest first. What there is no room for is named in one more line, and `!recall` has it. `0` leaves all of it out but what has happened: the furnace and the safety mode.

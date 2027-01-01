@@ -238,13 +238,18 @@ reason.
 in its place, or keep it waiting; one that waits asks `how.stopped()` as it does, since a stop has nothing else to end
 then. A query passes it too, which starts no action. A mode or a reflex never does, and goes on while a call waits.
 
-**What a module tells the model in passing goes in the result the model reads:** `RESULT` in
+**What a module adds to a result goes in the result the model reads:** `RESULT` in
 `src/agent/turn/points.js`, run by `readByModel` (`src/agent/turn/result.js`) where a command's result goes
-into the conversation and where a tool's result becomes the model's message. Its bands are `news`, `notes` and
-`hint`. A result whose words code parses again is not run through it: a building inspection's grid
-(`inspectBuilding`) is handed on as it is, and what a module has to tell waits for the next result. It is not
-the action pipeline, because an action's result is not always read: a mode's or a reflex's
-is thrown away, and a note told once would be lost with it.
+into the conversation and where a tool's result becomes the model's message. A result whose words code parses
+again is not run through it: a building inspection's grid (`inspectBuilding`) is handed on as it is. It is not
+the action pipeline, because an action's result is not always read: a mode's or a reflex's is thrown away.
+
+**What a module has to tell the models in passing, it registers with `NEWS`** (`src/agent/turn/points.js`): a
+furnace that is done, a place that has changed. It is no result's own, and nobody is woken for it. A note is handed
+over once and told once to each reader, under what that one reads next (`withNews`, `src/agent/turn/result.js`): a
+result for the Task or a bot with no Brain, the next message for the Brain. So the Brain hears what came up while it
+was not asked, and neither hears anything twice. Of what the bot came across there is a limit to a call
+(`notes_per_call`), and the rarest and nearest go first (`src/agent/turn/news.js`).
 
 **Every message that comes in is a pipeline as well:** `MESSAGE` in `src/agent/turn/points.js`, run once
 where the message comes in: in `agent.receiveMessage` for a player's chat (translated, before it goes into
@@ -334,7 +339,8 @@ THE TURN: a message comes in, and the model answers it
     the bot acts               ACTION    guard                 agent.actions.runAction
     the bot's body moves       LOOK, DIG, GOTO, CHAT, ...      mineflayer's own methods
     a stock skill asks         SMELT_WAY, WORLD_QUERIES, ...   "is there another way to do this?"
-  the result is read           RESULT    news > notes > hint   readByModel
+  the result is read           RESULT    hint                  readByModel
+    and under it               NEWS                            withNews: for the Brain, its next message
   the bot says something       REPLY     words                 agent.routeResponse, agent.openChat
   ... and the model is asked again, until it calls nothing
 
@@ -365,7 +371,7 @@ THE LIFE: the bot's own moments
 
 | Where | What is there |
 |---|---|
-| `src/agent/turn/points.js` | Pipelines `MESSAGE` (band `answer`), `TURN` (`turn`), `REPLY` (`words`) and `RESULT` (`news`, `notes`, `hint`); the slots `OPEN_CHAT`, whether a line of open chat is for this bot, and `ASKER` |
+| `src/agent/turn/points.js` | Pipelines `MESSAGE` (band `answer`), `TURN` (`turn`), `REPLY` (`words`) and `RESULT` (`hint`); the registry `NEWS`, who has something to tell the models in passing, once each; the slots `OPEN_CHAT`, whether a line of open chat is for this bot, and `ASKER` |
 | `src/agent/points.js` | The slot `SAVED_PLACES`: where the places saved by name are kept (`!rememberHere`, the bot's last death), asked by the commands, the history and the agent system. World memory answers; with no answer, the agent's own bank |
 | `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER`: what runs the code the model writes, with Mindcraft-CE's `compile()` contract |
 | `src/agent/commands/points.js` | The registry `COMMANDS`; the slot `TOOL_OFFER`: which tools a job is offered on native tools, and what a call to one of the module's own stands for; the pipeline `TOOL_CALL` (bands `review`, `record`): each call a model makes of a tool, until its result |
@@ -519,7 +525,7 @@ there that you would run yourself.
 | `src/agent/action/stuck_hold.js` | `stuckHolder`: holds the agent's stuck handling while a module's walk gets the bot unstuck by itself |
 | `src/agent/commands/points.js`, `src/agent/tick/points.js`, `src/agent/agents/points.js`, `src/agent/page/points.js` | The registries: the commands the model has, the modes, the Brain's tools, and what the MindServer page may ask |
 | `src/agent/turn/points.js` | The pipelines of a turn: a message that comes in, the agent's turn at it, what the bot says, and a result as the model reads it |
-| `src/agent/turn/message.js`, `src/agent/turn/result.js`, `src/agent/turn/origin.js`, `src/agent/turn/asker.js` | `offerMessage`, `takeTurn` and `sayReply`, which run the message's, the turn's and the reply's pipelines; `readByModel`, which runs the result's; who a message is from; who is behind what the bot is doing |
+| `src/agent/turn/message.js`, `src/agent/turn/result.js`, `src/agent/turn/origin.js`, `src/agent/turn/asker.js` | `offerMessage`, `takeTurn` and `sayReply`, which run the message's, the turn's and the reply's pipelines; `readByModel`, which runs the result's, and `withNews`, which puts the news under what a model reads next; who a message is from; who is behind what the bot is doing |
 | `src/agent/turn/interruption.js` | `tellOfInterruption`: whether the model is told that a mode or a reflex cut its action short, and in what words |
 | `src/agent/perception/points.js` | What the bot may know: the rules of sight in force, what it perceives and what it hears, answered by fair play (and by world memory, for what it perceives) |
 | `src/agent/topography/points.js`, `src/agent/topography/chunk_source.js` | The map feed's question to the modules, and `chunkSourceFor`, which settles which chunks an agent's map is fed |

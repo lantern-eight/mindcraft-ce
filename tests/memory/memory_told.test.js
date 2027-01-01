@@ -12,8 +12,9 @@ import { createPlaces, loadPlaces } from '../../src/agent/memory/places.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { placeBank } from '../../src/agent/memory/install.js';
 import { checkTold, parseWhere, seenSpot } from '../../src/agent/memory/told.js';
-import { goToPlace, placesText, recallText, tellPlace, withNotes } from '../../src/agent/memory/commands.js';
+import { goToPlace, placesText, recallText, tellPlace } from '../../src/agent/memory/commands.js';
 import { STORE, recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { newsOf } from '../../src/agent/memory/news.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { turnOf } from '../helpers/turn.js';
 
@@ -190,7 +191,7 @@ test('!goToPlace walks to a told place, with no height when none was said, and s
     const settle = () => { memory.cells.write(20, 63, 0, 'grass_block'); checkTold(memory, bot.entity.position); };
     assert.deepEqual(await goToPlace(agent, 'village', { goTo, settle }), { arrived: true, text: 'You are at "village".' });
     assert.deepEqual(trips[0], { x: 20, y: null, z: 0 });
-    assert.match(withNotes({ text: 'You are at "village".' }, memory).text, /\nSeen "village", which Steve told you of, at 20, 64, 0\.$/);
+    assert.deepEqual(newsOf(memory).map(({ what }) => what), ['Seen "village", which Steve told you of, at 20, 64, 0.']);
 
     assert.match((await goToPlace(agent, 'cave', { goTo })).text, /^You are where you were told "cave" is, but you haven't seen the spot itself yet/);
     assert.deepEqual(await goToPlace(agent, 'cave', { goTo: () => false }), { arrived: false, text: 'Could not reach "cave".' });

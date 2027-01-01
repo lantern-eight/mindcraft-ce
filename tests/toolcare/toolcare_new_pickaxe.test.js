@@ -10,7 +10,6 @@ import registryFactory from 'prismarine-registry';
 import Vec3 from 'vec3';
 import { installToolCare } from '../../src/agent/toolcare/install.js';
 import { pickaxeKeeper } from '../../src/agent/toolcare/new_pickaxe.js';
-import { readByModel } from '../../src/agent/turn/result.js';
 import { digDown, goToPosition } from '../../src/agent/library/skills.js';
 import { readyToDig } from '../../src/agent/library/dig_tool.js';
 import { DIG_DOWN_STAIRS } from '../../src/agent/library/points.js';
@@ -18,6 +17,7 @@ import { GAME_VERSION } from '../helpers/game_version.js';
 import { diggingBot, loadGameData } from '../helpers/digging_bot.js';
 import { fixtureWorld } from '../helpers/fixture_world.js';
 import { answer } from '../helpers/slots.js';
+import { asRead } from '../helpers/news.js';
 import { giveBag, thing } from '../helpers/tool_bag.js';
 
 const registry = registryFactory(GAME_VERSION);
@@ -148,9 +148,9 @@ test('stairs down wear out one stone pickaxe after another, and the iron one is 
     assert.deepEqual(bag.uses('iron_pickaxe'), [240]);
     assert.equal(bag.uses('stone_pickaxe').length, 1, 'the old one is used up, not carried about');
     assert.match(bot.output, /^Your stone_pickaxe was nearly worn out, so you made a new stone_pickaxe\.\nDug down 20 blocks/);
-    // What broke is told with the result the model reads, once.
-    assert.equal(readByModel(agent, 'Dug.'), 'Dug.\nYour stone_pickaxe wore out and broke. You still have: iron_pickaxe, stone_pickaxe.');
-    assert.equal(readByModel(agent, 'Dug.'), 'Dug.');
+    // What broke is told under what the model reads next, once.
+    assert.equal(asRead(agent, 'Dug.'), 'Dug.\nYour stone_pickaxe wore out and broke. You still have: iron_pickaxe, stone_pickaxe.');
+    assert.equal(asRead(agent, 'Dug.'), 'Dug.');
 });
 
 test('stairs down end where there is no pickaxe to spare, with uses left to get out by', async t => {

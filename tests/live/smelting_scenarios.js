@@ -24,7 +24,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
-import { readByModel } from '../../src/agent/turn/result.js';
+import { asRead } from '../helpers/news.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { turnOf } from '../helpers/turn.js';
 
@@ -95,7 +95,7 @@ try {
     const ownChest = async (x, y, z) => assert.match(
         await agent.handleMessage('Alice', () => getCommand('!markChest', agent).perform(agent, x, y, z, NAME, 'same')), /is now|was already/);
     // An action's result as the model reads it: with what the modules add in passing (src/agent/turn/result.js).
-    const act = async (label, fn) => readByModel(agent, await agent.actions.runAction(label, fn, { timeout: 10 }));
+    const act = async (label, fn) => asRead(agent, await agent.actions.runAction(label, fn, { timeout: 10 }));
     const counts = () => world.getInventoryCounts(bot);
     const rawBlock = (x, y, z) => bot.blockAt(new Vec3(x, y, z)); // the test may peek; the bot may not
     const rawName = (x, y, z) => rawBlock(x, y, z)?.name;

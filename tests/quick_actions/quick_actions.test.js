@@ -6,7 +6,7 @@ import { EventEmitter } from 'node:events';
 import { AgentSystem } from '../../src/agent/agents/system.js';
 import { brainToolsOf } from '../../src/agent/agents/brain.js';
 import { COMMANDS } from '../../src/agent/commands/points.js';
-import { RESULT } from '../../src/agent/turn/points.js';
+import { NEWS } from '../../src/agent/turn/points.js';
 import { askerOf } from '../../src/agent/turn/asker.js';
 import { installQuickActions } from '../../src/agent/quick_actions/install.js';
 import { toolResult } from '../../src/agent/tool_result.js';
@@ -161,7 +161,8 @@ test('what each step came to is told to those who listen, and read by the Brain 
     const { agent, system, asked, pass } = setup(t);
     const told = [];
     system.events.on('tool_end', ({ call, result, ms }) => told.push([call.name, call.arguments, result.status, typeof ms]));
-    attach(agent, ctx => ctx.intercept(RESULT, 'notes', (next, text) => `${next(text)} [The chest here is gone.]`));
+    const news = ['The chest here is gone.'];
+    attach(agent, ctx => ctx.register(NEWS, { name: 'test', fresh: () => news.splice(0) }));
     await system.apply(quick(['givePlayer', { num: 2, item_name: 'bread', player_name: 'Sam' }]), 'Sam');
     assert.equal(system.currentDirective.objective, 'givePlayer(Sam, bread, 2)', 'in the command\'s own order');
     await pass(1000);

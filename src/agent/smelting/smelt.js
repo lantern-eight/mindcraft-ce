@@ -959,9 +959,8 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
     }
 
     /**
-     * A line for each job that should be done by now and that the bot hasn't been told about, once. Goes on
-     * the next result the model reads, so a bot busy with something else is reminded, as a player glances
-     * at the time.
+     * A line for each job that should be done by now and that hasn't been told of, once. It goes under what the models
+     * read next (NEWS, src/agent/turn/points.js), so a bot busy with something else is reminded.
      */
     function readyNotes(bot) {
         const book = jobs(bot);

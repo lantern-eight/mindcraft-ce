@@ -3,7 +3,7 @@ import { carryOut } from '../commands/tool_call.js';
 import { toolCallMessage, supportsToolImages } from '../../models/_tool_request.js';
 import settings from '../settings.js';
 import { asToolResult, toolResult, toolResultText } from '../tool_result.js';
-import { readByModel } from '../turn/result.js';
+import { readByModel, withNews } from '../turn/result.js';
 import { ToolNarrator } from '../narration.js';
 import { parseObject, chatText, functionTool, validateArguments } from './structured.js';
 import { OUT_OF_IDEAS, playerNarration, stallMessage } from '../user_messages.js';
@@ -242,11 +242,13 @@ export class TaskAgent {
                     const snapshot=visionSettings(this.agent.prompter.profile, settings).buildingTools && call.name === 'inspectBuilding' && result.status === 'ok' ? parseBuildingSnapshot(toolResultText(result), {summaries:true}) : null;
                     // A building inspection is a grid that is parsed again, here and at each later request (to
                     // shorten the older ones), so nothing is added under it: what the modules have to tell the
-                    // model waits for the next result (RESULT, src/agent/turn/points.js).
+                    // model waits for the next result (RESULT and NEWS, src/agent/turn/points.js).
                     // The stall guard goes by the tool's own words: a note added once would make a repeat look new.
                     const ownContent=snapshot ? buildingSnapshotSummary(snapshot) : toolResultText(result);
                     if(!snapshot) result=readByModel(this.agent,result);
-                    const content=toolResultText(result);
+                    // The news is in what this model reads alone (Fork hook, docs/core-hooks.md, 273): the Brain, which is
+                    // handed the last results, hears the same news itself.
+                    const content=snapshot ? toolResultText(result) : withNews(this.agent,this.requestRole,toolResultText(result));
                     const recordedContent=snapshot ? ownContent : content;
                     if(!control&&!held) {
                         const verdict=stallGuard.record(call,result,ownContent);

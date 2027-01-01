@@ -274,6 +274,9 @@ const settings = {
     // nearly full, little food, night about to fall, tools about to break, how far home is. Nothing when nothing is.
     // false leaves it out. See docs/brain.md.
     "situation": true,
+    // What the bot noticed along the way, as with world_memory on: how many lines of it the Task and the Brain are each told at a
+    // time, once, the rarest and nearest first. What is over that is named, and !recall has it. 0 for none. See docs/brain.md.
+    "notes_per_call": 5,
     // What to do about a death. Once the bot is back, it works out what it lost and where, and tells the model whether to go
     // back for it: not when the drops would be gone before it got there, when a mob killed it there and it is night, or when
     // it died there twice. It also remembers the bed it comes back at. No model calls of its own. See docs/nights-and-deaths.md.

@@ -2,6 +2,7 @@ import { Goals, checklistItem } from '../goals/goals.js';
 import { toolCallMessage } from '../../models/_tool_request.js';
 import { parseObject, functionTool } from './structured.js';
 import { kernelOf } from '../framework/index.js';
+import { withNews } from '../turn/result.js';
 
 /** How what the Brain is told unasked begins, and a routine check on a running job. */
 export const SUPERVISION='[Supervision event]';
@@ -49,7 +50,9 @@ export class BrainAgent {
     async processRequest(source,message) {
         const checkIn=message.startsWith(CHECK_IN);
         const task=this.agent.agentSystem?.currentDirective;
-        this.message_history.push({role:'user',content:`${source}: ${message}\nGoals:\n${this.goals.listFormattedGoals()}\nCurrent task: ${task?.objective||'none'}\nRecent outcome: ${this.lastOutcome||'none'}`});
+        const content=`${source}: ${message}\nGoals:\n${this.goals.listFormattedGoals()}\nCurrent task: ${task?.objective||'none'}\nRecent outcome: ${this.lastOutcome||'none'}`;
+        // Fork hook (docs/core-hooks.md, 273): what the bot has to tell in passing goes under the next message.
+        this.message_history.push({role:'user',content:withNews(this.agent,'brain',content)});
         if(this.message_history.length>80) {
             const next=this.message_history.findIndex((m,i)=>i>=this.message_history.length-40&&m.role==='user');
             if(next>0) this.message_history=this.message_history.slice(next);

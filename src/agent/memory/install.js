@@ -25,7 +25,7 @@ import { BLOCK_OWNER, CHEST_OWNERS, FIELD_OWNERS, GIVEN_UP, PLACEMENT_KIND, WAY_
 import { askerOf } from '../turn/asker.js';
 import { shapeForTrip } from '../library/trip_way.js';
 import { OPEN_BLOCK } from '../body/points.js';
-import { RESULT } from '../turn/points.js';
+import { NEWS } from '../turn/points.js';
 import { chestRefusal } from '../library/chest_rule.js';
 import { LAST_SEEN, ROUTE_MEMORY, TRAVEL_GUIDE } from '../library/points.js';
 import { SAVED_PLACES } from '../points.js';
@@ -37,7 +37,8 @@ import { PAGE_REQUESTS } from '../page/points.js';
 import * as skills from '../library/skills.js';
 import pf from 'mineflayer-pathfinder';
 import { takeWaypoints } from './waypoints.js';
-import { goToPlace, lastSeenText, memoryList, tellWaypoint, withNotes } from './commands.js';
+import { goToPlace, lastSeenText, memoryList, tellWaypoint } from './commands.js';
+import { newsOf } from './news.js';
 import { adoptFormerScope } from '../scope/files.js';
 import { moveKindOf } from './kinds.js';
 import { createNavigator, pathfinderLegs, targetOf } from './navigator.js';
@@ -185,8 +186,6 @@ function setup(ctx) {
     const handle = {
         [STORE]: null, [RECORDER]: null,
         perception: null, navigator: null, scope: null, rules,
-        /** The action result with any change the bot noticed along the way added, once each. */
-        withNotes: result => withNotes(result, handle[STORE]),
         /** Saves what the bot remembers. The timer's saves get a few milliseconds and carry on next time. */
         save({ budgetMs = 8 } = {}) {
             try {
@@ -239,8 +238,8 @@ function setup(ctx) {
         if (outcome === 'done') handle[RECORDER]?.opened(args[0], result);
     });
 
-    // Any change the bot noticed along the way is added to the next result the model reads, once.
-    ctx.intercept(RESULT, 'notes', (next, text) => handle.withNotes(next(text)));
+    // What the bot noticed along the way is told in passing, once.
+    ctx.register(NEWS, { name: 'world_memory', fresh: () => newsOf(handle[STORE]) });
 
     // The model's ways to ask what the bot remembers (memory's !recall passes the questions put as a spot on to the
     // map's !mapRecall), and its places. A told place is one a player told the bot of: only a player can tell (the

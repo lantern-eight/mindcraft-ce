@@ -9,13 +9,13 @@ import { ActionManager } from '../../src/agent/action_manager.js';
 import { initModes } from '../../src/agent/modes.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { createKernel, followBot, defineModule, defineSlot, ask, Refusal } from '../../src/agent/framework/index.js';
-import { MESSAGE, RESULT } from '../../src/agent/turn/points.js';
+import { MESSAGE, NEWS } from '../../src/agent/turn/points.js';
 import { originOf } from '../../src/agent/turn/origin.js';
-import { readByModel } from '../../src/agent/turn/result.js';
 import { ACTION } from '../../src/agent/action/points.js';
 import { COMMANDS } from '../../src/agent/commands/points.js';
 import { MODES } from '../../src/agent/tick/points.js';
 import { CHAT } from '../../src/agent/body/points.js';
+import { asRead } from '../helpers/news.js';
 import { handling } from '../helpers/turn.js';
 
 // ---- The module: a curfew. At night the bot goes home and does nothing else, unless a player says otherwise ----
@@ -53,12 +53,12 @@ const curfew = defineModule({
             if (inForce() && label !== 'mode:test_curfew') throw new Refusal('It is night, and the house rule is to stay in.', { code: 'curfew' });
             return next(label, ...rest);
         });
-        // The result the model reads: it is told once that night fell.
-        ctx.intercept(RESULT, 'news', (next, text) => {
-            if (!inForce() || told) return next(text);
+        // What the models read next: each is told once that night fell.
+        ctx.register(NEWS, { name: 'curfew', fresh() {
+            if (!inForce() || told) return [];
             told = true;
-            return `${next(text)}\nNight has fallen: the curfew is in force.`;
-        });
+            return ['Night has fallen: the curfew is in force.'];
+        } });
         // The body: nothing is said in chat under the curfew.
         ctx.intercept(CHAT, 'filter', (next, message) => {
             if (inForce()) throw new Refusal('quiet at night');
@@ -117,14 +117,14 @@ test('one module stands in the turn, the tick, the body and the bot\'s life, thr
     t.after(() => kernel.dispose());
     const listing = kernel.describe();
     for (const line of [/^curfew +on$/m, /^spawn +curfew$/m, /^curfew +curfew$/m, /^message +answer: curfew$/m, /^action +guard: curfew$/m,
-        /^result +news: curfew$/m, /^chat +filter: curfew$/m, /^commands +curfew: !testCurfew$/m, /^modes +curfew: test_curfew$/m])
+        /^news +curfew: curfew$/m, /^chat +filter: curfew$/m, /^commands +curfew: !testCurfew$/m, /^modes +curfew: test_curfew$/m])
         assert.match(listing, line, 'the kernel\'s listing says where the module stands');
 
     // By day the module is in nobody's way.
     assert.equal(ask(agent, CURFEW)(), false);
     assert.equal(await agent.handleMessage('Steve', 'hello'), 'model');
     assert.equal((await act(agent, done)).status, 'ok');
-    assert.equal(readByModel(agent, 'Collected 3 oak_log.'), 'Collected 3 oak_log.');
+    assert.equal(asRead(agent, 'Collected 3 oak_log.'), 'Collected 3 oak_log.');
     bot.chat('Good morning!');
     await bot.modes.update();
     assert.deepEqual([done, said, kernel.module('curfew').handle.home()], [['acted'], ['Good morning!'], false]);
@@ -135,8 +135,8 @@ test('one module stands in the turn, the tick, the body and the bot\'s life, thr
     assert.equal(getCommand('!testCurfew', agent).perform(agent), 'The curfew is in force.');
     const refused = await act(agent, done);
     assert.deepEqual([refused.status, refused.code, refused.text], ['blocked', 'curfew', 'It is night, and the house rule is to stay in.']);
-    assert.equal(readByModel(agent, refused).text, 'It is night, and the house rule is to stay in.\nNight has fallen: the curfew is in force.');
-    assert.equal(readByModel(agent, 'Nothing to do.'), 'Nothing to do.', 'told once');
+    assert.equal(asRead(agent, refused).text, 'It is night, and the house rule is to stay in.\nNight has fallen: the curfew is in force.');
+    assert.equal(asRead(agent, 'Nothing to do.'), 'Nothing to do.', 'told once');
     bot.chat('Anyone about?');
     await bot.modes.update();
     assert.deepEqual([done, said, kernel.module('curfew').handle.home()], [['acted'], ['Good morning!'], true], 'only the mode\'s walk home was let through');

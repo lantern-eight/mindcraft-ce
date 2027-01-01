@@ -6,7 +6,6 @@
 // They work on the module's own smelting, not on what answers the SMELT_WAY slot: that promises only the two
 // stock skills, so another module may answer it with those alone.
 import { asAction } from '../action/as_action.js';
-import { withLines } from '../turn/result.js';
 
 /**
  * The commands, as `{action, command}` for the COMMANDS registry.
@@ -38,16 +37,4 @@ export function smeltingCommands(way) {
             perform: agent => way.furnacesText(agent.bot),
         } },
     ];
-}
-
-/**
- * Adds the "should be done" lines to a result the model is about to read, the way fair play adds what world
- * memory noticed. Each job is mentioned once.
- */
-export function withReadyNotes(result, notes) {
-    if (!notes.length || result == null) return result;
-    const add = text => (typeof text === 'string' ? withLines(text, notes) : text);
-    if (typeof result === 'string') return add(result);
-    if (typeof result !== 'object') return result;
-    return { ...result, text: add(result.text), message: add(result.message) };
 }
