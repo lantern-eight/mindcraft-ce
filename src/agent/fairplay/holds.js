@@ -242,7 +242,9 @@ export function createHolds(ctx, { press, asked, wait }) {
     };
     // And the jump it is about to make, as the keys are or sneaking?
     const leap = (sneaking, down = held) => {
-        const way = keysPoint(down), sprints = down('sprint') && down('forward'), much = sneaking ? SNEAK_PUSH : 1;
+        // From a stand a Bedrock player's sprint starts too late to push the jump on.
+        const sprints = down('sprint') && down('forward') && Math.hypot(slide.x, slide.z) >= (bot.physics?.sprintStartSpeed ?? 0);
+        const way = keysPoint(down), much = sneaking ? SNEAK_PUSH : 1;
         const on = times(way, GROUND_PUSH * much + (sprints ? LEAP_ON : 0));
         return comesDown(bot.entity.position, { x: slide.x + on.x, y: LEAP_UP, z: slide.z + on.z }, times(way, AIR_PUSH * much), GROUND_KEEPS);
     };

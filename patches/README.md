@@ -130,6 +130,9 @@ These are the rules it goes by, and with them it puts right about ten:
 - A slide gets slower and slower and is never cut short. So the pathfinder's stop, which takes a Java bot's speed from it,
   leaves a Bedrock bot its slide.
 - The tick a player stands up on goes at sneaking speed, with no edge holding it, and a sprint starts on the next.
+- A sprint that starts on the tick after the player moved by less than a ten-thousandth of a block starts a tick late, and a
+  jump on that tick goes a third of a block less far. The bot can't know it moved so little. So Mineflayer asks for a sprint
+  from a standstill on the tick after the bot sets off, when it always starts, and the step here knows it does.
 - A sneaking player goes at sneaking speed with the sprint key held too, keeps 0.025 of a block of its body on the block it
   stands on, and has stopped the way an edge holds it.
 - A sprint goes on along a wall for as long as the player goes more along it than into it.

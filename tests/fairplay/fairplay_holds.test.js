@@ -398,6 +398,16 @@ test('a jump that comes down nowhere is not made', async () => {
     stays(bot, 'forty ticks on');
 });
 
+test('from a stand a jump gets no push from its sprint on Bedrock: a gap it would need one for is not jumped', () => {
+    for (const [edition, physics, keys] of [['Java', {}, 'forward+jump+sprint'], ['Bedrock', { sprintStartSpeed: 3e-5 }, 'forward+jump+sprint+sneak']]) {
+        const { bot, tick, pressed } = landedBot({ floor: [...LIP, [9, 5], [10, 5], [11, 5]], x: 5.5, speed: 0 });
+        bot.physics = physics;
+        for (const key of ['forward', 'sprint', 'jump']) bot.setControlState(key, true);
+        tick();
+        assert.equal(pressed(), keys, edition);
+    }
+});
+
 test('a bot that comes down at a run on the last of a ledge lands sneaking, and stays on it', async () => {
     const { bot, tick, move, pressed } = landedBot({ floor: LIP, x: 5.5, speed: 0.2 });
     bot.entity.position.y = 70.6;

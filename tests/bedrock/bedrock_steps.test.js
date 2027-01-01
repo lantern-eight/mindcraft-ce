@@ -19,15 +19,15 @@ const STEP = 0.05;         // what its step is shortened by at a time, at an edg
 const SPRINT = 1.3;        // times as hard, that a sprint pushes
 
 // A bot on stone that is there where `ground(x, z)` says so, up to y 0, with walls where `wall(x, z)` does. `tick(...keys)`
-// takes one tick with those keys held, and gives where the bot is and how fast it goes on.
+// takes one tick with those keys held, and gives where the bot is and how fast it goes on. `sent` has what went to the server.
 function walker(t, { ground = () => true, wall = () => false } = {}) {
     const registry = registryFactory(`bedrock_${BEDROCK_VERSION}`);
     const Block = require('prismarine-block')(registry);
-    const bot = new EventEmitter();
+    const bot = new EventEmitter(), sent = [];
     Object.assign(bot, {
         registry, jumpTicks: 0, jumpQueued: false, fireworkRocketDuration: 0, inventory: { slots: [] },
         entity: { position: new Vec3(0.5, 0, 0.5), velocity: new Vec3(0, 0, 0), onGround: true, yaw: 0, pitch: 0 },
-        _client: Object.assign(new EventEmitter(), { queue() {} }),
+        _client: Object.assign(new EventEmitter(), { queue: (name, packet) => { if (name === 'player_auth_input') sent.push(packet); } }),
         blockAt(at) {
             const cell = at.floored();
             const solid = cell.y < 0 ? ground(cell.x, cell.z) : wall(cell.x, cell.z);
@@ -48,7 +48,7 @@ function walker(t, { ground = () => true, wall = () => false } = {}) {
         return { x, y, z, vx: velocity.x, vz: velocity.z, speed: Math.hypot(velocity.x, velocity.z) };
     };
     tick(); // it comes to stand
-    return { bot, tick };
+    return { bot, tick, sent };
 }
 const near = (actual, expected, what) => assert.ok(Math.abs(actual - expected) < 1e-6, `${what}: ${actual}, not ${expected}`);
 const step = (name, run) => test(name, { skip: needsBedrockLibraries }, run);
@@ -89,6 +89,24 @@ step('a Bedrock player that stands up moves at sneaking speed for that tick, and
     const first = upright * 0.3;
     near(tick('forward', 'sprint').speed, first, 'the tick it stands up on');
     near(tick('forward', 'sprint').speed, first * SLIDE_KEEPS + upright * SPRINT, 'the tick after');
+});
+
+step('from a standstill a Bedrock player sets off for one tick, and asks for its sprint on the next', t => {
+    const upright = walker(t).tick('forward').speed;
+    const relative = value => Math.round(value / upright * 100) / 100;
+    const startsAfter = still => {
+        const { tick, sent } = walker(t);
+        for (let i = 0; i < 5; i++) tick('forward', 'sprint');
+        for (let i = 0; i < still; i++) tick();
+        sent.length = 0;
+        const speeds = [tick('forward', 'sprint'), tick('forward', 'sprint')].map(({ speed }) => relative(speed));
+        return { speeds, asked: sent.findIndex(({ input_data }) => input_data.includes('start_sprinting')) };
+    };
+    const sliding = { speeds: [SPRINT, SPRINT * SLIDE_KEEPS + SPRINT].map(speed => relative(speed * upright)), asked: 0 };
+    const standing = { speeds: [1, SLIDE_KEEPS + SPRINT].map(speed => relative(speed * upright)), asked: 1 };
+    assert.deepEqual(startsAfter(12), sliding, 'it slides still');
+    assert.deepEqual(startsAfter(16), standing, 'it slides too slowly to see');
+    assert.deepEqual(startsAfter(60), standing, 'it stands');
 });
 
 step('a Bedrock player sprints on along a wall for as long as it goes more along it than into it', t => {

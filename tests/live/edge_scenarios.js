@@ -300,7 +300,9 @@ try {
     await step('4: the same landing with a jump up to the side next: it stays on while it turns, and makes the jump', async () =>
         tries(6, async n => {
             const landed = await landOnEdge(n);
-            // Asked for as the pathfinder asks, every tick: a look the way the jump goes, and the keys.
+            // Asked for as the pathfinder asks, every tick: a look the way the jump goes, and the keys. A Bedrock bot that
+            // stands jumps with no push from its sprint, too short for this one, so there the jump is asked for once it moves.
+            const setsOff = () => bot.registry.type === 'bedrock' && Math.hypot(bot.entity.velocity.x, bot.entity.velocity.z) < 0.01;
             const story = [];
             let lowest = Infinity, waited = 0;
             const jumped = await everyTick(() => {
@@ -311,7 +313,7 @@ try {
                 void bot.look(NORTH, 0);
                 bot.setControlState('forward', true);
                 bot.setControlState('sprint', true);
-                bot.setControlState('jump', true);
+                bot.setControlState('jump', !setsOff());
                 return undefined;
             }, 3, { first: true });
             const on = await everyTick(() => {

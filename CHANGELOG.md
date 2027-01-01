@@ -314,8 +314,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   also where a wall stood before it: under the lid of a pool it pushed on there until its air ran out.
 - **On Bedrock the bot is where it takes itself to be.** The server moves a Bedrock player itself, from the keys the bot says it holds,
   and says nothing until the two are half a block apart. The bot reckoned some of its steps otherwise: two keys at once, the end
-  of a slide, standing up from a sneak, a sprint along a wall. So at the rim of a cliff it could take itself to stand while it was
-  over the edge, and it fell.
+  of a slide, standing up from a sneak, a sprint from a standstill or along a wall. So at the rim of a cliff it could take itself
+  to stand while it was over the edge, and it fell, or its jump over a gap came down short.
 - **The bot no longer digs away the block that holds it up at an edge.** With its feet over the edge of a block and a drop beside it,
   a route down through that block had it dig there, and it fell beside it. It gets to the middle of the block first.
 - **The bot holds on at every deadly edge it walks along.** It sneaks where its next step would take it off one. Across the corner of a
