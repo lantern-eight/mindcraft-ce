@@ -378,6 +378,34 @@ test('a leg that stops getting on down in a hollow is stopped soon and climbs ba
     assert.ok(leftOf(bot, 808, 8) <= NEAR, 'and the trip goes on');
 });
 
+test('a bot that has climbed about as high as it came down from, and is still in the cave, goes on climbing', async () => {
+    // The cave goes up as far as the shelf the bot came down from, twenty blocks in under the hill. Taken for out there,
+    // the bot went back to the daylight by the way it remembered, down through the whole cave.
+    const bot = stoodBot(), legs = fairLegsOf(bot);
+    let release = null;
+    bot.pathfinder.setGoal = goal => { if (goal === null) release?.(); };
+    const { walk } = land();
+    const from = bot.entity.position.clone(), walks = [], inCave = from.offset(0, -3, 20);
+    legs.underground = () => (bot.entity.position.z === inCave.z ? 'stone' : null);
+    const intoHollow = async (b, goal) => {
+        walks.push(goal);
+        if (walks.length === 1) {
+            let step = 0;
+            const pace = setInterval(() => { step++; b.entity.position = from.offset(0, -6, step % 2 ? 12 : 22); }, 2);
+            await new Promise(resolve => { release = resolve; });
+            clearInterval(pace);
+            throw new Error('The goal was changed before it could be completed!');
+        }
+        if (walks.length === 2) { b.entity.position = inCave.clone(); return; }
+        if (walks.length === 3) { b.entity.position = from.clone(); return; }
+        return walk(b, goal);
+    };
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: intoHollow, survey: landAt(1), watchMs: 1, hollowMs: 20, stillMs: 5000 });
+    assert.ok(walks[1] instanceof GoalOut && walks[2] instanceof GoalOut, `the walk after the first climb is another climb: ${walks.slice(1, 3).map(goal => goal.constructor.name)}`);
+    assert.deepEqual(longWalkEndsOf(bot).map(end => end.why).slice(0, 2), ['stillDown', 'climbedBack']);
+    assert.ok(leftOf(bot, 808, 8) <= NEAR, 'and the trip goes on');
+});
+
 test('a climb back out of a hollow that is stopped at the bottom shuns nothing: the way down is the way up', async () => {
     const bot = stoodBot(), legs = fairLegsOf(bot);
     let release = null;
@@ -413,6 +441,16 @@ test('a climb out of a hollow has arrived at any open ground about as high as th
     assert.ok(goal.heuristic({ x: 9, y: 50, z: 8 }) > goal.heuristic({ x: 60, y: 56, z: 60 }), 'higher up is nearer, wherever it is');
     // A step up dug through rock by hand costs a route 95: going down six blocks to the foot of a waterfall is less.
     assert.ok(goal.heuristic({ x: 9, y: 50, z: 8 }) - goal.heuristic({ x: 9, y: 56, z: 8 }) < 95, 'and a way round by lower ground is weighed before a stair dug where the bot stands');
+});
+
+test('a spot to look up from is no lower than the floor of the hollow: a way further down is no way to look for one out', () => {
+    // A cave goes on down from the hollow's floor, and a drop is the cheapest step there is: bots looking round for a
+    // way up went from one ledge to the next below it, fifty blocks down, and did not get out again.
+    const goal = new GoalLookout([{ x: 0.5, y: 60, z: 0.5 }], 10, 60);
+    assert.ok(goal.isEnd({ x: 12, y: 60, z: 0 }), 'across the floor');
+    assert.ok(goal.isEnd({ x: 12, y: 66, z: 0 }), 'up on a ledge');
+    assert.ok(goal.isEnd({ x: 12, y: 58, z: 0 }), 'a step or two down: no floor is level');
+    assert.ok(!goal.isEnd({ x: 12, y: 54, z: 0 }), 'not down the next drop');
 });
 
 test('the trip keeps in mind the hollow it is down in: no leg sets out from the bottom, and a climb that fell short is made again', async () => {

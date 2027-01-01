@@ -221,10 +221,13 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
     const dugOn = () => { if (climb) climb.until = Date.now() + backMs; };
     // The hollow the bot is down in, for as long as it is well under where it came down from. It is the trip's, not
     // the leg's: a leg that sets out from the bottom would take the bottom for where it began, and the bot would
-    // walk its rounds down there. Low ground farther off than a hollow reaches is another place: the bot walked out.
+    // walk its rounds down there. As high as that but still in under the ground, the bot is in the hollow's cave, away
+    // from where it came down: not out. Low ground farther off than a hollow reaches is another place: it walked out.
     const downIn = () => {
         const { rim } = trip.hollow ?? {}, here = bot.entity.position;
-        if (rim && (rim.y - here.y < HOLLOW || Math.hypot(rim.x - here.x, rim.z - here.z) > WALKED_OUT)) trip.hollow = null;
+        if (!rim) return null;
+        const up = rim.y - here.y < HOLLOW && (!legs.underground?.() || rim.distanceTo(here) <= LOW_APART);
+        if (up || Math.hypot(rim.x - here.x, rim.z - here.z) > WALKED_OUT) trip.hollow = null;
         return trip.hollow;
     };
     const wentDown = (rim, low = []) => {
@@ -263,7 +266,8 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             // The way out is up, and the way the bot faces as it walks shows it the floor: so it looks up, from here
             // and then from other spots down there, and takes a way on foot as soon as it sees one. Only with none
             // does it dig its way.
-            const looked = [];
+            const looked = [], floor = bot.entity.position.y;
+            const lookout = apart => new GoalLookout(looked, apart, floor);
             while (lookUp && climb && looked.length < LOOKOUTS) {
                 climb.until = Date.now() + backMs;
                 looked.push(bot.entity.position.clone());
@@ -271,7 +275,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
                 await climbTo(out({ onFoot: true }));
                 if (!downIn()) break;
                 // The next spot well away from the others, or half as far where it knows of none so far off.
-                if (!(await climbTo(new GoalLookout(looked, LOOKOUTS_APART))) && !(await climbTo(new GoalLookout(looked, LOOKOUTS_APART / 2)))) break;
+                if (!(await climbTo(lookout(LOOKOUTS_APART))) && !(await climbTo(lookout(LOOKOUTS_APART / 2)))) break;
             }
             if (downIn()) await climbTo(out());
         } catch (error) {
@@ -319,7 +323,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
                 }
                 if (!back?.out) {
                     // No way back out on foot, or none left to try: up and out, when the daylight is well above.
-                    if (mouth) wentDown(mouth, [bot.entity.position.clone()]);
+                    if (mouth && mouth.y - bot.entity.position.y >= HOLLOW) wentDown(mouth, [bot.entity.position.clone()]);
                     if (downIn()) continue;
                     why = 'underground';
                     break;

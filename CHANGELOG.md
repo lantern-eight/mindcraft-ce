@@ -360,6 +360,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   spot nearest the goal it had found so far. That could be the back of a cave twenty blocks under the slope the bot stood on, with no way
   on and a wall to climb behind it. A hollow beside the way now counts for more than the few blocks it is nearer
   ([docs/corridors.md](docs/corridors.md#down-in-a-hollow)).
+- **A bot down in a hollow doesn't go farther down to look for a way up.** With none in sight it walks to other spots and looks up from
+  there, and the nearest was often down the next drop: bots went from a cave's mouth to fifty blocks under it that way, and stayed.
+- **A climb out of a hollow goes on until the bot is in the open.** As high as it had come down from, but still inside the hill, it
+  counted as out, and then walked back to the daylight by the way it knew: down through the whole cave.
 
 ## [3.19.0] - 2026-12-31
 
