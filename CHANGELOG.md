@@ -215,8 +215,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   about 110 blocks for ten levels. Now it lets go at the edge: about 30 blocks, in half a minute. Where a step opens into a cave,
   it goes slowly and stays on the step.
 - **A bot that looks out of its shelter in the morning stays in it.** Through the first hole it saw a zombie, and its own reflexes
-  sent it out to run or fight, hurt as it was. Now nothing starts while it looks, and it shuts the hole again; only being hit ends
-  that. It waits half a minute into the day before it looks out, since at sunrise the night's mobs are all still there, and it
+  sent it out to run or fight, hurt as it was. Now no fight and no run of its own starts while it looks, and it shuts the hole again;
+  only being hit ends that. It waits half a minute into the day before it looks out, since at sunrise the night's mobs are all still there, and it
   hears a mob that stands on its lid ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#shelter)).
 - **A bed goes where there is room for it, head and foot.** A bed put down facing a wall failed with a word about the foot's
   cell, which was free. Now the bot turns the bed the way there is room for its head, says where both halves are, and when there

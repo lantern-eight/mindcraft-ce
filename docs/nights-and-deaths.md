@@ -133,9 +133,10 @@ its own for the lid, since stone dug by hand gives none.
   blocks in the last 25, and one right over its lid counts by its sound alone. Then it opens one block, looks out, and shuts the
   hole again on a mob within ten blocks. After three minutes of that the command ends with the bot still shut in, and says so.
   It comes out by itself later, and a job that needs a walk opens the shelter at once.
-- **It doesn't jump out at what it sees through the hole.** While it looks out, no fight, no run and no job starts, and the hole is
-  shut again in a moment. Being hit ends that: then the bot fights or runs as always. And when it means to run from a mob with
-  its own hole only just open round it, it shuts itself in again.
+- **It doesn't jump out at what it sees through the hole.** While it looks out, no fight, no run and nothing else it does by
+  itself starts, but for getting out of lava or up for air, and the hole is shut again in a moment. Being hit ends that: then the
+  bot fights or runs as always. A job it is given starts all the same. And when it means to run from a mob with its own hole only
+  just open round it, it shuts itself in again.
 - **A hurt bot eats in there.** Health comes back by itself only at a hunger of 18 and over, and takes hunger for it. So with a
   heart or more missing and food enough in the bag to get there, it eats, and goes on while it heals. It keeps the last piece, and
   golden apples. It does the same before it goes to bed.
