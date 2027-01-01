@@ -194,6 +194,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   `bots/<name>/earlier_memories.json` ([docs/agent-system.md](docs/agent-system.md#brain-task-and-rp)).
 - **Claude no longer wonders in a bot's memory what "_" means.** The request for a memory summary had no message of its own, so the
   API's placeholder went with it, and now and then the model answered that.
+- **A job whose parts the model ran together is taken apart.** Claude sometimes ends the objective with a tag and writes the
+  briefing, the constraints and "replace the old job" after it, all in the one text. The job then ran with a garbled objective,
+  or didn't replace the old one. And since the model saw its own call again, it wrote most of the next ones the same way: a
+  few plays had long runs of them. Now every call is put right as it comes in, for all tools and providers
+  ([docs/agent-system.md](docs/agent-system.md)).
 
 ## [3.19.0] - 2026-12-31
 

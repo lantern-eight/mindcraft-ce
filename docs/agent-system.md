@@ -22,7 +22,8 @@ most twice in a row; after that the request fails. The line is sent after the co
 neither it nor the unusable reply is kept in the conversation. A refusal, a wrong key, a model that doesn't exist, a
 usage limit and a cancelled request are not asked again. A lone tab from the single agent is no empty reply: it is how its
 prompt has it say nothing. A bad argument in a call that can be read is no failed reply: the tool answers with what is
-wrong.
+wrong. Arguments written into the text of another, as tags (`Get wood.</objective>\n<parameter name="briefing">…`), are
+taken apart first (`src/models/argument_tags.js`), and the model sees its call as it was meant.
 
 **A conversation that is too long for the model** is asked about with its older half left out, again if need be, for that
 request alone. The conversation itself keeps all of it.
