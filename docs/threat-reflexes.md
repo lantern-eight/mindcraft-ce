@@ -118,10 +118,14 @@ within 16 blocks and in its sight.
 | In creative or spectator mode | Nothing: the bot takes no damage |
 
 **The first step doesn't wait for a path search.** If the ground straight away from the creeper is open and
-safe, the bot sprints that way at once, and keeps going while it stays safe; where it isn't, the pathfinder
-takes over. Choosing the way is a decision, so it reads blocks through world.js, which under fair play means
-what the bot has seen. It never steps into lava or fire or off a drop of more than 2 blocks, and the
-pathfinder's part of the escape is held to the same drop. Nothing it does pauses `self_preservation`.
+safe, the bot sprints that way at once, and keeps going while it stays safe. It goes as a player runs: up a block with a
+jump, down one or two, over slabs, and past a tree or a wall's end on one side and then straight on again. Where it gets
+stuck the pathfinder takes over, until the bot is past that spot and can sprint on. Choosing the way is a decision, so it
+reads blocks through world.js, which under fair play means what the bot has seen: two blocks ahead. Of those only the last
+half may be unknown, as the ground past the edge of a step down is until the bot gets there, and what is above its head
+over a step, which it can't see while it looks at the ground. It never steps into lava, fire
+or water, or off a drop of more than 2 blocks, and the pathfinder's part of the escape is held to the same drop. Nothing it
+does pauses `self_preservation`.
 
 **Turning at a player's speed** (fair play's `turn_speed`), the turn to run takes up to a second, most of a
 fuse. A player doesn't stand still for it, and nor does the bot: it backs away on the keys while its head
@@ -167,8 +171,11 @@ mob), the bot doesn't try it again for 30 s. It backs out of the mob's range ins
 blocks and the bot has half its health and food to sprint on. And a move that took the bot nowhere holds nothing back after
 it: what the bot was doing goes on at once.
 
-Moving away goes through the same moves as the creeper reflex: a straight sprint first where the way is
-safe, then the pathfinder, toward wherever is farthest from all of them. Leaving ends when the bot is far
+Moving away goes through the same moves as the creeper reflex: a straight sprint away from all of them wherever the way is
+safe, and the pathfinder round what is in the way. A path is planned again when it is over, or when a mob has moved and has
+gained a block on the bot, not each time one has moved: every new goal stops the bot for a moment. How the run went is in the behavior log
+and the training trace's `mode` event: "Ran from the zombie (far enough: from 4 to 16 blocks off in 3.9 s, 19 run, 1 path)."
+Leaving ends when the bot is far
 enough, or, seeing all around, when all of them have been out of its view for 2 s (they have lost it too).
 Through a player's screen the bot backs away facing the way out, so their being out of view says nothing:
 it goes by distance, and looks back when it stops (the glance). A mob that chases (a zombie, a spider) is
@@ -327,7 +334,8 @@ longer holds, and the mob reflex deals with it as with any mob (cover from an ar
 
 **One owner per threat.** The mob reflex and the fight share claims: the one that takes a mob keeps it for
 5 s, so they don't take turns over it, each stopping the other. A fight doesn't hold back a crowd retreat or
-an urgent move (low health, a mob aiming); a retreat does hold back the fight from the mobs it ran from. Cover doesn't, once it is over: an archer the gear
+an urgent move (low health, a mob aiming); a retreat does hold back the fight from the mobs it ran from, unless its time ran out with
+them still near. Cover doesn't, once it is over: an archer the gear
 takes on is the fight's to have again, and only when the fight finds no way to it is it hidden from anew.
 
 **With a bow and arrows**, the fight shoots what a sword doesn't answer, from where the bot stands: an archer

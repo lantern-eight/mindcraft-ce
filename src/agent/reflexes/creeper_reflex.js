@@ -42,7 +42,7 @@ import { PERCEPTION } from '../perception/points.js';
 import { SHUT_AGAIN } from '../nights/points.js';
 import { createThreatPicture } from './picture.js';
 import { bestWeapon, blockTheBlast, decideThreat, fitToHit, hitsNeeded } from './decide.js';
-import { backOffFrom, hitAndStepBack } from './moves.js';
+import { accountOf, backOffFrom, hitAndStepBack } from './moves.js';
 
 export const MODE_NAME = 'creeper_safety';
 const BALL_FLIES_MS = 3000; // from a ghast's shot to the end of its ball's flight, from as far off as it shoots
@@ -224,7 +224,7 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
                         to: decision.distance, report,
                     });
                     ended = outcome.hit ? 'hit and stepped back' : outcome.ended;
-                    log(bot, outcome.hit ? 'Hit the creeper and stepped back.' : `Backed off from the creeper (${outcome.ended}).`);
+                    log(bot, outcome.hit ? 'Hit the creeper and stepped back.' : `Backed off from the creeper (${accountOf(outcome)}).`);
                     await faceIt(bot, decision.key, outcome.ended);
                     return;
                 }
@@ -240,7 +240,7 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
                     guard: blastGuard(bot, decision.key),
                 });
                 ended = outcome.ended;
-                log(bot, `${leaving ? 'Left the creeper behind' : 'Backed off from the creeper'} (${outcome.ended}).`);
+                log(bot, `${leaving ? 'Left the creeper behind' : 'Backed off from the creeper'} (${accountOf(outcome)}).`);
                 if (!leaving) await faceIt(bot, decision.key, outcome.ended);
             }, { timeout: 1 });
         } finally {

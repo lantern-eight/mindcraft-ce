@@ -29,7 +29,7 @@ import { editionOf } from '../edition/index.js';
 import { describeDirection } from '../perception/perception.js';
 import { looksOf } from '../perception/look_around.js';
 import { decideMobThreat, explainsHit, isMelee, ordersAfterGivingUp, shotTargets } from './mob_decide.js';
-import { backAwayFacing, retreatFrom, takeCover } from './moves.js';
+import { accountOf, backAwayFacing, retreatFrom, takeCover } from './moves.js';
 import { say } from '../modes.js';
 import { headOf, inBowShot, mobsAround, mobInView, ordersFor, selfOf } from './mobs.js';
 import { CLAIM_MS } from './claims.js';
@@ -190,7 +190,7 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
                             : await retreatFrom(bot, { from, to: decision.distance, report, done: () => !narrowView(agent) && lostSight(), guard: archerGuard(bot) });
                     }
                     ended = outcome.ended;
-                    log(bot, `${decision.cover ? 'Took cover' : 'Backed away'} from the ${spoken(decision.name)} (${ended}).`);
+                    log(bot, `${decision.cover ? 'Took cover' : 'Backed away'} from the ${spoken(decision.name)} (${accountOf(outcome)}).`);
                     return;
                 }
                 // Out of the bot's view means out of the mobs' only when the bot sees all around: through a
@@ -199,7 +199,7 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
                 const outcome = await retreatFrom(bot, { from, to: decision.distance, report, maxMs: decision.stance === 'flee' ? 10000 : 8000,
                     done: () => !narrowView(agent) && lostSight() });
                 ended = outcome.ended;
-                log(bot, `${decision.stance === 'flee' ? 'Ran' : 'Backed away'} from ${whatOf(decision)} (${ended}).`);
+                log(bot, `${decision.stance === 'flee' ? 'Ran' : 'Backed away'} from ${whatOf(decision)} (${accountOf(outcome)}).`);
             }, { timeout: 1 });
         } finally {
             clearInterval(seeing);
@@ -210,9 +210,10 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
             // A mob it backed away from stays its own for a while, so the fight doesn't walk the bot straight back.
             // One that aims is let go of: where the bot's gear takes it on, this reflex leaves it to the fight, and
             // the fight leaves alone what another reflex has. Kept, neither did a thing for as long as it was, and
-            // the bot stood in the open being shot at, its shield down.
+            // the bot stood in the open being shot at, its shield down. So is one it didn't get clear of in the time it
+            // had: it is at the bot's heels, and nobody may have it but a reflex that has just given up on it.
             for (const id of ids) {
-                if (decision.stance === 'take_cover') claims.release(`id:${id}`, MODE_NAME);
+                if (decision.stance === 'take_cover' || ended === 'out of time') claims.release(`id:${id}`, MODE_NAME);
                 else claims.claim(`id:${id}`, MODE_NAME, CLAIM_MS);
             }
             hold.release(wentNowhere ? 0 : HOLD_AFTER_MS);

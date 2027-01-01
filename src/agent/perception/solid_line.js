@@ -7,7 +7,7 @@ const CUBE = [[0, 0, 0, 1, 1, 1]];
 
 // The boxes a block fills, each as [x0, y0, z0, x1, y1, z1] from the block's corner. A solid block that doesn't say is a
 // whole one.
-const boxesOf = block => (Array.isArray(block.shapes) ? block.shapes : block.boundingBox === 'block' ? CUBE : []);
+export const boxesOf = block => (Array.isArray(block.shapes) ? block.shapes : block.boundingBox === 'block' ? CUBE : []);
 
 /**
  * Where along the segment from `a` to `b` (0 at its start, 1 at its end) it first enters the box, or null if it misses

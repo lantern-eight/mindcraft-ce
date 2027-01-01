@@ -407,6 +407,19 @@ test('an archer the bot can\'t walk to, with the gear to take it on: once the bo
     }
 });
 
+test('a zombie the bot could not get clear of in time is not kept from the fight', async () => {
+    const { agent, bot, installed } = makeAgent(null, { stride: 0.02 }); // hardly faster than standing, as in deep snow
+    const [one, other] = put(bot, zombie(4), zombie(4, 3));
+    const ends = [];
+    bot.on('threat_reflex', event => { if (event.event === 'done') ends.push(event.ended); });
+    await agent.bot.modes.update();
+    delete bot.entities[other.id];
+    for (let i = 0; i < 100 && !ends.length; i++) await delay(100);
+    assert.deepEqual(ends, ['out of time']);
+    assert.equal(installed.claims.ownerOf(`id:${one.id}`), null);
+    bot.stopWalking();
+});
+
 test('hurt and with a zombie coming, the bot backs away instead of fighting', async () => {
     const { agent, bot, installed } = makeAgent();
     bot.health = 8;

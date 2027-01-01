@@ -967,6 +967,63 @@ try {
         }
     });
 
+    // How a run away went, by where the bot was each tenth of a second from its first step to its end: a player
+    // sprints 5.6 blocks a second on the flat, and a zombie comes on at 2.3.
+    const runOver = async ground => {
+        await reset({ facing: 90 });
+        for (const line of ground) await cmd(line);
+        await lookAbout();
+        await faceExactly(bot, Math.PI / 2, 0); // west, where the zombie will be
+        assert.match(await order('zombies', 'flee', 0, 16), /back away from zombies to 16 blocks/);
+        const track = [];
+        let goals = 0;
+        const aimed = goal => { if (goal) goals++; };
+        const sampling = setInterval(() => track.push({ at: performance.now(), position: bot.entity.position.clone() }), 100);
+        bot.on('goal_updated', aimed);
+        try {
+            act('action:stay', () => skills.stay(bot, -1));
+            await delay(500);
+            await stage.summon('zombie', -5.5, 70, 0.5);
+            await waitFor(() => events.some(e => e.event === 'done' && e.mode === 'mob_safety'), 20000, () => JSON.stringify(events));
+            const from = events.find(e => e.event === 'step' && e.mode === 'mob_safety').at, done = events.find(e => e.event === 'done' && e.mode === 'mob_safety');
+            const run = track.filter(({ at }) => at >= from && at <= done.at);
+            const strides = run.slice(1).map((t, i) => flat(t.position, run[i].position)), seconds = (done.at - from) / 1000;
+            const zombie = raw('zombie')[0];
+            return { ended: done.ended, seconds: Number(seconds.toFixed(1)), speed: Number((strides.reduce((sum, d) => sum + d, 0) / seconds).toFixed(1)),
+                standing: Number((strides.filter(d => d < 0.1).length / strides.length).toFixed(2)), goals, damage,
+                off: zombie ? Number(flat(bot.entity.position, zombie.position).toFixed(1)) : null, climbed: Number((Math.max(...run.map(t => t.position.y)) - 70).toFixed(1)) };
+        } finally {
+            clearInterval(sampling);
+            bot.off('goal_updated', aimed);
+            await agent.actions.stop();
+            await order('zombies', 'default', 0, 0);
+        }
+    };
+
+    await step('running from a zombie over hills, steps up and down every few blocks, the bot gets clear of it', async () => {
+        // Patches of ground three blocks wide, each at most two higher or lower than the next, as a hillside is, all
+        // about but for a lane from where the bot stands to where the zombie comes.
+        const hill = (i, j) => Math.max(0, Math.min(4, Math.round(1.4 + 1.3 * Math.sin(i * 1.1 + 0.4 * j) + 1.1 * Math.cos(j * 1.3 - 0.5 * i))));
+        const patches = [];
+        for (let i = -5; i < 12; i++) for (let j = -8; j <= 8; j++) {
+            const [x, z, high] = [i * 3 - 1, j * 3 - 1, hill(i, j)];
+            if (high && !(j === 0 && i <= 0)) patches.push(`fill ${x} 70 ${z} ${x + 2} ${69 + high} ${z + 2} grass_block`);
+        }
+        const run = await runOver(patches);
+        // By where the two are, not by what the bot believes: out of its sight, the zombie is taken to come on behind it.
+        assert.ok(run.off >= 16, `it got ${run.off} blocks off: ${JSON.stringify(run)}`);
+        assert.ok(run.speed >= 3.5, `it ran ${run.speed} blocks a second: ${JSON.stringify(run)}`);
+        assert.ok(run.goals <= 5, `it stopped for ${run.goals} plans: ${JSON.stringify(run)}`);
+        return run;
+    });
+
+    await step('running from a zombie with walls and trees in the way, the bot goes round them and gets clear of it', async () => {
+        const run = await runOver(['fill 5 70 -2 5 71 2 stone', 'fill 10 70 1 10 74 1 oak_log', 'fill 12 70 -4 12 71 0 stone', 'fill 17 70 -1 18 71 4 stone', 'fill 22 70 -3 22 74 -3 oak_log', 'fill 23 70 0 23 71 1 stone']);
+        assert.equal(run.ended, 'far enough', JSON.stringify(run));
+        assert.ok(run.speed >= 3.5, `it ran ${run.speed} blocks a second: ${JSON.stringify(run)}`);
+        return run;
+    });
+
     await step('told to ignore skeletons: one aiming at the bot sends it nowhere', async () => {
         await reset();
         await order('skeletons', 'ignore', 0, 0);

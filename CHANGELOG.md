@@ -145,6 +145,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   ([docs/threat-reflexes.md](docs/threat-reflexes.md#what-the-mob-reflex-does)).
 - **A bot floating with its head out of the water no longer swims up again and again.** The drowning reflex went off every 0.3
   seconds until the air had visibly come back. It now waits for the air.
+- **The bot runs from a mob over hills and past trees without stopping to plan.** Its sprint away ended for good at the first
+  step up, step down or tree within two blocks, or turned off along it and never straight on again; the rest went by the
+  pathfinder, which stopped for a new plan each time the mob had moved two blocks. In plays the bot got away at 2.5 blocks a
+  second, no faster than the zombie behind it. It now sprints up and down steps and round what is in the way, and leaves the
+  pathfinder only what it gets stuck at. A mob still at its heels when its time is up is the fight's to have at once; the bot used to stand
+  there for up to five seconds ([docs/threat-reflexes.md](docs/threat-reflexes.md#what-the-creeper-reflex-does)).
 - **The bot turns to a shot again where its last look showed who fired it.** A glance at a sound that showed nothing is not made again
   for a while. It counted so even with the mob there to be seen, unless that mob made another sound in view, so a second
   ghast or skeleton shooting from the same side went unheeded until it hit
