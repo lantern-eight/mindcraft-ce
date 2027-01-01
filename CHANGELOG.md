@@ -292,6 +292,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   other where there is room, and the bot picks up only its own ([docs/nights-and-deaths.md](docs/nights-and-deaths.md)).
 - **A job that ends as the night falls is no decision to stay out.** The bot took it for one, and then didn't dig in by itself all night
   ([docs/nights-and-deaths.md](docs/nights-and-deaths.md)).
+- **A bot looking for the way up to a player it follows goes to them once it is up there.** It asked for a route only at the end of each
+  walk of its search. One of those can lead up the very stair it was looking for, and the bot went down again or stood at the top for over a
+  minute ([docs/finding-players.md](docs/finding-players.md)).
 
 ## [3.19.0] - 2026-12-31
 

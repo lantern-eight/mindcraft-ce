@@ -10,6 +10,8 @@ const STUCK_MS = 4000;       // no nearer for this long, and the pathfinder is a
 const GAIN = 1;              // blocks nearer that count
 const STAYS = 3;             // blocks the player may move and still count as staying put
 const MOVED = 2;             // blocks the player moves before a route to them is asked for again
+const ON_LEVEL = 3;          // the bot is up (or down) with them when its feet are less than this from theirs in height
+const WALKED = 3;            // and blocks it walks there before it asks for a route again
 const LOOK_MS = 500;
 const ROUTE_MS = 3000;       // how long the pathfinder may look for a route before there is taken to be none
 const SEARCH_ROUTE_MS = 1500; // and at each stop of a search: beside the way up it is a short one
@@ -86,14 +88,18 @@ export function followWay(bot, username, { distance, until, route }) {
      * Looks for a way until there is one, or none is to be found, or it isn't needed, and goes that way: the caller goes on
      * following. Where the pathfinder has a whole route it is walked in legs. The follow loop's own search begins anew with
      * every turn they or the bot take, and a long one never came to its end.
+     *
+     * A route is asked for at every stop, and on the way too when they move, and when the bot is on their level: the walk it is on may
+     * lead up the very stair it is looking for, and down again on the other side.
      */
     async function search() {
-        let asking = false, asked = where();
+        let asking = false, asked = where(), askedFrom = spot(bot.entity.position);
         const askRoute = async () => {
             const to = where();
             if (!to) return;
             asking = true;
             asked = spot(to);
+            askedFrom = spot(bot.entity.position);
             try {
                 const found = await route(to, SEARCH_ROUTE_MS);
                 way = found?.status === 'success' ? { path: found.path ?? [], to: asked } : null;
@@ -102,9 +108,11 @@ export function followWay(bot, username, { distance, until, route }) {
         const near = () => { const to = where(); return Date.now() >= until || Boolean(to && up(to)); };
         const over = () => Boolean(way) || near();
         const next = waysTo(username, { over });
+        const isWorthAsking = to => !asked || apart(to, asked) >= MOVED
+            || (Math.abs(to.y - bot.entity.position.y) < ON_LEVEL && apart(bot.entity.position, askedFrom) >= WALKED);
         const watch = setInterval(() => {
             const to = where();
-            if (bot.interrupt_code || asking || way || !to || (asked && apart(to, asked) < MOVED)) return;
+            if (bot.interrupt_code || asking || way || !to || !isWorthAsking(to)) return;
             askRoute().catch(error => console.warn('[follow] No answer about a route:', error.message));
         }, LOOK_MS);
         let more = true;

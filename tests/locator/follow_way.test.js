@@ -120,6 +120,26 @@ test('the search is over once they are near, once there is a route after they mo
     }
 });
 
+test('once the bot is up on their level it asks for the route there and then, in the middle of a walk to somewhere else', async t => {
+    let up = false;
+    const w = below(t, { route: () => (up ? 'success' : 'noPath'), spot: async (world, over) => {
+        // A walk that gets nowhere, and takes a minute over it.
+        for (let i = 0; i < 120 && !over(); i++) {
+            if (i === 10) world.bot.entity.position = new Vec3(0, 68, 6);  // on the stair, still well below
+            if (i === 20) { world.bot.entity.position = new Vec3(0, 71, 9); up = true; }
+            t.mock.timers.tick(500);
+            await Promise.resolve();
+            if (i < 20) assert.equal(world.routes, 0);
+            world.lasted = i;
+        }
+        return true;
+    } });
+    await w.way.search();
+    assert.ok(w.walked, 'it goes the way there is');
+    assert.ok(w.lasted < 25, `after ${w.lasted / 2} seconds`);
+    assert.equal(w.spots, 1);
+});
+
 test('an interrupt ends it, and leaves nothing listening', async t => {
     const w = below(t, { spot: world => { world.bot.interrupt_code = true; return true; } });
     await w.way.search();
