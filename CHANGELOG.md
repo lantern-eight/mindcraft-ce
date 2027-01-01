@@ -82,6 +82,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   whose it was ([docs/chest-sorting.md](docs/chest-sorting.md#chests-of-bots-that-play-together)).
 - **A long play can have one sleeper skip the night** for all its bots (`--one-sleeper` of `tests/live/long_play.js`,
   [docs/run-reports.md](docs/run-reports.md#a-long-play)).
+- **A bot knows when it has no pickaxe or no weapon.** Each request says so, as it does of food, and what the wood and stone in
+  the bag are enough for: "You have no pickaxe and no weapon. Your bag is enough for a wooden pickaxe". In plays, bots that had lost
+  their tools went without for hours, with the wood for new ones in the bag
+  ([docs/brain.md](docs/brain.md#how-things-stand)).
+- **A bot with nothing left to do knows it, and hears of the morning.** In plays, bots finished the first part of what they were
+  asked for, decided to wait, and stood about for hours: with no goal left nothing ever asked them again. Now the Brain is told
+  so as its last job or goal ends, together with what a player last asked for, in the player's own words. Once a night is over
+  it is told that too, when it has nothing under way. That is one request a day of the game at most, and none for a bot that was only
+  ever told "hi" ([docs/agent-system.md](docs/agent-system.md#what-wakes-the-brain-unasked)).
 
 ### Changed
 
@@ -105,6 +114,17 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   stare one way, and in plays it was hit from behind while it waited for the night. It now turns its head every two to three
   seconds, and has looked every way within about ten, but never away from a hostile mob in view
   ([docs/threat-reflexes.md](docs/threat-reflexes.md#the-glance)).
+- **A bot no longer takes its own caution for somebody's order.** In plays, bots gave themselves jobs with a limit ("stay within 60
+  blocks", "nothing below y 90"), took it for a rule someone had set, and waited for a permission nobody was there to give: one
+  starved with sheep just past its line, one never dug for diamonds. Now the model that does a job is told that the limits are the
+  bot's own, or which player asked for the job and in what words, and the memory keeps only the rules a player set, with that
+  player's name. A goal no player has to do with can no longer wait until it is asked for
+  ([docs/agent-system.md](docs/agent-system.md#brain-task-and-rp)).
+- **The list of goals says only what still holds.** A finished goal drops off it after a day of the game, and when the bot dies: one
+  bot read "Wood tools (completed)" for ten hours after it had lost them. An open goal says how old it is and for how long
+  nothing came of it, and so does each of its notes. A goal of the bot's own that nothing came of for an hour is asked about,
+  once: keep it, change it or drop it. What a player asked for stays until it is done
+  ([docs/brain.md](docs/brain.md#goals)).
 
 ### Fixed
 
