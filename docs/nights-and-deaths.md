@@ -209,7 +209,7 @@ Brain) is told what happened ([agent-system.md](agent-system.md#what-wakes-the-b
 on, that message says what the bot lost, where it lies, and whether to go back for it:
 
 > What you lost: 1 iron_pickaxe, 34 cobblestone, 3 bread. It was dropped at 40, 60, 0 (overworld).
-> Go back for it now, before anything else: it is 41 blocks away, and lies there for 4 min 50 s more.
+> Go back for it now, before anything else: it is 41 blocks away, about 30 s on foot, and lies there for 4 min 50 s more, so there is time.
 > You have nothing on you. Health 20, food 20. It is day.
 
 Whether to go is worked out in code, so a weak model doesn't walk an empty-handed bot back to the zombies that killed it.
@@ -220,13 +220,26 @@ It says **do not go back**, and which of these it was, when:
 | Nothing was dropped: the bag was empty, or the world keeps it | The bag just before the death, against the one the bot came back with |
 | The bot was told to go back for its things before, and died before it got there | Its last death |
 | They lie in another dimension | Where it died, and where it is |
-| They will be gone before it could be there with 30 seconds to spare. Drops last 5 minutes | The clock, and the way at a slow walk |
+| They will be gone before it could be there with 30 seconds to spare. Drops last 5 minutes | The clock, and the way at 1.6 blocks a second in a straight line, which is what bots make of it over real ground |
 | It is night, and a mob killed it there | The death message, and the time of day |
 | It is night, and it holds nothing to fight with, whatever killed it | Its bag |
 | It died twice within 16 blocks of there in 10 minutes | Its last deaths |
 
+Of a pile with nothing in it but what lies about everywhere (dirt, stone, wood, leaves, flowers, seeds and the like), it
+says that the bot can go back for it, and that nothing in it is hard to get again. A name it doesn't know counts as worth
+the way.
+
 Of several deaths in a row, the one that took the most is the one told of. The words are all it does: it starts no walk
 by itself, and the model may decide otherwise.
+
+**On the way.** When there is something worth going back for, each request to a model ends with how that stands, until the
+bot is there or the time is up:
+
+> The things you lost lie 48 blocks north, at 40, 60, 0, your bed among them: about 30 s on foot, and they lie there for 3 min 40 s more.
+
+When they would be gone before it gets there, that is what the line says, and once they are, a bot that was on its way
+reads so for a minute. The word about a missing bed ([At Nightfall](#at-nightfall)) waits while the bot is on its way: that is right after it was
+told, as long as it gets nearer, and for a minute at the spot.
 
 **The bed it comes back at.** The bot remembers the last bed it slept in, or set its respawn point with, for each world,
 over restarts. When it comes back somewhere else after a death, it is told so: the bed is gone or something is in the
@@ -266,8 +279,9 @@ still there is worked out from the clock.
 | `src/agent/nights/company.js` | Who is in bed and who is not, as far as a player knows, and what its nights showed: whether it does any good that the bot lies down. Plain code |
 | `src/agent/nights/beds.js` | What the bot knows of beds: whose each is, which it would sleep in, and the one it has for tonight. It answers the `BED_CHOICE` slot (`src/agent/library/points.js`) |
 | `src/agent/nights/own_bed.js` | Which bed comes first, and a bed in words: plain code, no game |
-| `src/agent/death_recovery/install.js` | Watches the bag, the deaths and the bed, and answers `AFTER_DEATH`, `RESPAWN_BED` and `RECENT_DEATHS` |
+| `src/agent/death_recovery/install.js` | Watches the bag, the deaths and the bed, and answers `AFTER_DEATH`, `RESPAWN_BED`, `RECENT_DEATHS` and `LOST_THINGS` |
 | `src/agent/death_recovery/decide.js` | Whether to go back, and the words: plain code, no game |
+| `src/agent/death_recovery/trip.js` | The way back to what was lost: whether the bot is on it, and the line about it: plain code, no game |
 | `src/agent/death_recovery/killer.js` | Which mob a death message names, on either edition |
 | `src/agent/library/night.js` | Whether it is night, and for how long |
 

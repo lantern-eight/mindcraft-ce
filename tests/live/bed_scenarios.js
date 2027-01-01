@@ -32,11 +32,13 @@ await playNights(async field => {
     const { act, command, ends, reads, setsUp, until, cellsWhere, bedsAlong, comesToKnow, spot, holds, carries } = field;
     const { flatLand, nightOn, nextField, leavesBehind, withFriend, daysPass, hurtAndHungry } = field;
     const { AFTER_DEATH } = await import('../../src/agent/agents/points.js');
+    const { LOST_THINGS } = await import('../../src/agent/death_recovery/points.js');
+    const { lookAround } = await import('../../src/agent/perception/look_around.js');
 
     // ---- Told after a death ----
     const SPAWN = { x: 0, z: 0 };
-    /** The bot dies `away` from where it comes back ([x, z]), with a pickaxe and some dirt, and is asked about it. */
-    async function dieAndAsk({ time, away, zombie = false, keep = false }) {
+    /** The bot dies `away` from where it comes back ([x, z]), with a pickaxe and some dirt, and is asked about it. `then` is done while its things still lie there. */
+    async function dieAndAsk({ time, away, zombie = false, keep = false, then = () => {} }) {
         await flatLand(SPAWN);
         await cmd(`setworldspawn ${SPAWN.x} ${G} ${SPAWN.z}`);
         await cmd(`gamerule ${stage.edition === 'java' ? 'keep_inventory' : 'keepinventory'} ${keep}`);
@@ -58,6 +60,7 @@ await playNights(async field => {
             const text = await ask(bot, AFTER_DEATH)({ notes: [], times: 1, cut: null });
             trace.note(`told ${text}`);
             assert.ok(text, 'it says something of the death');
+            await then();
             return text;
         } finally {
             await cmd(`gamerule ${stage.edition === 'java' ? 'keep_inventory' : 'keepinventory'} false`);
@@ -66,11 +69,25 @@ await playNights(async field => {
             await stage.clearEntities();
         }
     }
-    await step('told after a death by day: what was lost and where, and to go back for it', async () => {
-        const text = await dieAndAsk({ time: 'noon', away: [20, 0] });
+    await step('told after a death by day: what was lost and where, and to go back for it, which it does in time', async () => {
+        const lost = () => /[^.]*you lost[^.]*\./.exec(reads())?.[0]; // what it reads of the things on its way
+        let line;
+        const text = await dieAndAsk({ time: 'noon', away: [20, 0], then: async () => {
+            line = lost();
+            assert.equal(ask(bot, LOST_THINGS)().going, true);
+            const hasIt = () => bot.inventory.items().some(item => item.name === 'iron_pickaxe');
+            await act('test:back', async () => {
+                await skills.goToPosition(bot, 20, G, 0, 1);
+                // They lie scattered, and one behind it is not in view: it looks round, as an idle bot does.
+                for (let round = 0; round < 3 && !hasIt(); round++) { await lookAround(bot, { since: Date.now() }); await skills.pickupNearbyItems(bot); }
+            });
+            await waitFor(hasIt, 5000, () => `it picks its things up, and is at ${bot.entity.position}`);
+            await waitFor(() => !lost(), 5000, () => `nothing more is said of them, and it reads ${lost()}`);
+        } });
         assert.match(text, /What you lost: 1 iron_pickaxe, 20 dirt\. It was dropped at 20, -60, 0 \(overworld\)/);
-        assert.match(text, /Go back for it now, before anything else: it is \d+ blocks away, and lies there for 4 min \d+ s more/);
-        return { text };
+        assert.match(text, /Go back for it now, before anything else: it is \d+ blocks away, about \d+ s on foot, and lies there for 4 min \d+ s more, so there is time/);
+        assert.match(line, /The things you lost lie \d+ blocks [a-z-]+, at 20, -60, 0: about \d+ s on foot, and they lie there for 4 min/);
+        return { text, line };
     });
     await step('told after a death at night by a zombie: not to go back', async () => {
         const text = await dieAndAsk({ time: 18000, away: [-24, 0], zombie: true });

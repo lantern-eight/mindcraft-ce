@@ -13,7 +13,7 @@ import { ActionManager } from '../../src/agent/action_manager.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { ask, kernelOf, run } from '../../src/agent/framework/index.js';
 import { SITUATION } from '../../src/models/points.js';
-import { RESPAWN_BED } from '../../src/agent/death_recovery/points.js';
+import { LOST_THINGS, RESPAWN_BED } from '../../src/agent/death_recovery/points.js';
 import { BED_CHOICE, LAST_SEEN, WAITING_LOOK } from '../../src/agent/library/points.js';
 import { WORLD_MEMORY } from '../../src/agent/memory/points.js';
 import { PROTECTOR } from '../../src/agent/neighbor/points.js';
@@ -518,6 +518,22 @@ test('in the afternoon it is told once in the middle of a job of its own', () =>
     assert.equal(woken.length, 1);
     assert.match(woken[0][1], /It is dark in about 5 min and you still have no bed/);
     assert.deepEqual(woken[0][2], { kind: 'bed' });
+});
+
+test('on its way back to what it lost in a death it is not told, and is once that is over', () => {
+    const { agent, bot, nights, woken } = agentIn({ brain: true });
+    let going = true, looks = 0;
+    answer(agent, LOST_THINGS, () => ({ going }));
+    const look = time => { bot.time.timeOfDay = time; const now = Date.now; Date.now = () => now() + (looks += 60_000); try { nights.mode.update(); } finally { Date.now = now; } };
+    bot.time.timeOfDay = 7000;
+    assert.deepEqual(factsOf(agent), []);
+    agent.agentSystem.currentDirective = { id: 'fetch' };
+    look(7100);
+    assert.equal(woken.length, 0);
+    going = false;
+    look(7200);
+    assert.equal(woken.length, 1);
+    assert.match(woken[0][1], /you still have no bed/);
 });
 
 test('a bot that only does what players ask never reads it', async () => {

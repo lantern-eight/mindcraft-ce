@@ -2,27 +2,30 @@
 // Whether the bot goes back for what it dropped, and what the Brain is told of it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advice, decide, inWords, itemsInWords, lostItems } from '../../src/agent/death_recovery/decide.js';
+import { advice, decide, inWords, itemsInWords, lostItems, onFoot, worthTheWay } from '../../src/agent/death_recovery/decide.js';
 import { mobIn } from '../../src/agent/death_recovery/killer.js';
 
 const NOW = 10_000_000;
 const died = (more = {}) => ({ at: NOW - 10_000, spot: { x: 30, y: 64, z: 0 }, dimension: 'overworld', mob: null, lost: { iron_pickaxe: 1 }, ...more });
 const ask = (death, more = {}) => decide({ death, others: [death], now: NOW, here: { x: 0, y: 64, z: 0 }, dimension: 'overworld', night: false, emptyHanded: true, ...more });
 
-test('by day, with the drops near, it goes back, and says how long is left', () => {
+test('by day, with the drops near, it goes back, and says how long the walk takes and how long is left', () => {
     const answer = ask(died({ mob: 'zombie' }));
     assert.equal(answer.go, true);
-    assert.match(answer.why, /30 blocks away, and lies there for 4 min 50 s more/);
+    assert.equal(answer.why, 'it is 30 blocks away, about 20 s on foot, and lies there for 4 min 50 s more, so there is time.');
+    assert.equal(onFoot(114), 'about 1 min 10 s on foot');
+    assert.equal(onFoot(2), 'about 10 s on foot');
 });
 
 test('it does not go back for nothing, into another dimension, or for what will be gone', () => {
     assert.match(ask(died({ lost: {} })).why, /nothing was dropped/);
     assert.match(ask(died({ dimension: 'the_nether' })).why, /another dimension \(the_nether\)/);
     assert.match(ask(died({ at: NOW - 301_000 })).why, /gone for a while/);
-    // 30 blocks take 10 s; with half a minute to spare that needs 40 s.
-    assert.equal(ask(died({ at: NOW - 255_000 })).go, true, '45 s left');
-    assert.match(ask(died({ at: NOW - 265_000 })).why, /will be gone in 35 s, before you could be there/);
-    assert.match(ask(died({ spot: { x: 900, y: 64, z: 0 } })).why, /900 blocks away and will be gone in/);
+    // 30 blocks take 19 s; with half a minute to spare that needs 49 s.
+    assert.equal(ask(died({ at: NOW - 250_000 })).go, true, '50 s left');
+    assert.match(ask(died({ at: NOW - 255_000 })).why, /30 blocks away, about 20 s on foot, and will be gone in 45 s, before you could be there/);
+    assert.match(ask(died({ spot: { x: 900, y: 64, z: 0 } })).why, /900 blocks away, about 9 min 20 s on foot, and will be gone in/);
+    assert.equal(ask(died({ spot: { x: 400, y: 64, z: 0 } })).go, true);
 });
 
 test('at night it does not go back to a mob, nor anywhere with empty hands', () => {
@@ -60,6 +63,13 @@ test('the words name what was lost, dearest first, where, and what to do', () =>
     assert.match(missed, /You did not come back at your bed at 5, 64, 5, but at 100, 70, -4/);
     assert.equal(inWords(160_000), '2 min 40 s');
     assert.equal(inWords(59_600), '1 min');
+});
+
+test('a pile with nothing in it but what lies about everywhere is not one to drop everything for', () => {
+    assert.equal(worthTheWay({ dirt: 64, oak_leaves: 3, leaf_litter: 2, feather: 1, oak_log: 12, cobblestone: 90, wheat_seeds: 4, red_tulip: 1 }), false);
+    for (const name of ['bread', 'white_wool', 'coal', 'raw_iron', 'wooden_pickaxe', 'white_bed', 'bed', 'a_thing_of_a_newer_version']) assert.equal(worthTheWay({ dirt: 64, [name]: 1 }), true, name);
+    const death = died({ lost: { dirt: 20, feather: 1 } });
+    assert.match(advice(death, ask(death)), /\nYou can go back for it: it is 30 blocks away, .*so there is time\. Nothing in it is hard to get again\.$/);
 });
 
 test('the mob in a death message is found on both editions, and nobody else is taken for one', () => {

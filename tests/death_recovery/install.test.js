@@ -4,10 +4,11 @@ import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
-import { ask, kernelOf } from '../../src/agent/framework/index.js';
+import { ask, kernelOf, run } from '../../src/agent/framework/index.js';
 import { AFTER_DEATH } from '../../src/agent/agents/points.js';
 import { installDeathRecovery } from '../../src/agent/death_recovery/install.js';
-import { RECENT_DEATHS, RESPAWN_BED } from '../../src/agent/death_recovery/points.js';
+import { LOST_THINGS, RECENT_DEATHS, RESPAWN_BED } from '../../src/agent/death_recovery/points.js';
+import { SITUATION } from '../../src/models/points.js';
 import { answer } from '../helpers/slots.js';
 import { WORLD_QUERIES } from '../../src/agent/library/points.js';
 import { tempDir } from '../helpers/temp_dir.js';
@@ -80,7 +81,7 @@ test('a death by day: what was lost, where, and to go back for it', async () => 
 
 test('a bot that went off elsewhere and dies there has not died on its way back', () => {
     const { bot, carry, die, back, told } = standIn();
-    carry({ dirt: 20 });
+    carry({ bread: 20 });
     bot.entity.position = new Vec3(20.5, 64, 0.5);
     die();
     back();
@@ -94,7 +95,7 @@ test('a bot that went off elsewhere and dies there has not died on its way back'
 
 test('a bot that got back to its drops and dies later is not taken for one on its way', async () => {
     const { bot, carry, die, back, told, clock } = standIn();
-    carry({ dirt: 20 });
+    carry({ bread: 20 });
     bot.entity.position = new Vec3(40.5, 60, 0.5);
     die();
     back();
@@ -103,10 +104,42 @@ test('a bot that got back to its drops and dies later is not taken for one on it
     await wait(1100);
     clock.t += 60_000;
     bot.entity.position = new Vec3(90.5, 60, 0.5);
-    carry({ dirt: 20 });
+    carry({ bread: 20 });
     die();
     back();
     assert.match(told(), /Go back for it now/);
+});
+
+test('each request says how far its things are and how long they lie there, until it is there', async () => {
+    const { bot, carry, die, back, told, clock } = standIn();
+    const facts = (role = 'task') => run(bot, SITUATION, () => [], role), things = () => ask(bot, LOST_THINGS)();
+    carry({ iron_pickaxe: 1, white_bed: 1 });
+    bot.entity.position = new Vec3(0.5, 64, -99.5);
+    die();
+    back();
+    assert.deepEqual([facts(), things()], [[], null], 'not before it was told');
+    told();
+    clock.t += 20_000;
+    bot.entity.position = new Vec3(0.5, 64, -51.5);
+    await wait(1100);
+    assert.deepEqual(facts(), ['The things you lost lie 48 blocks north, at 0, 64, -100, your bed among them: about 30 s on foot, and they lie there for 4 min 40 s more.']);
+    assert.deepEqual(facts('rp'), []);
+    assert.equal(things().going, true);
+    bot.entity.position = new Vec3(0.5, 64, -93.5);
+    await wait(1100);
+    assert.deepEqual(facts(), [], 'there');
+    assert.equal(things().going, true, 'and picking them up');
+});
+
+test('of a pile not worth the way nothing more is said', () => {
+    const { bot, carry, die, back, told } = standIn();
+    carry({ dirt: 20 });
+    bot.entity.position = new Vec3(40.5, 64, 0.5);
+    die();
+    back();
+    assert.match(told(), /You can go back for it/);
+    assert.deepEqual(run(bot, SITUATION, () => [], 'task'), []);
+    assert.equal(ask(bot, LOST_THINGS)(), null);
 });
 
 test('at night a mob\'s kill is not gone back to, and of a run of deaths the one that took something is told', () => {

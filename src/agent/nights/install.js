@@ -25,6 +25,7 @@ import { holdActions, holdKind } from '../action_hold.js';
 import { GOTO } from '../body/points.js';
 import { isCompanion, isHelper } from '../character/mode.js';
 import { COMMANDS } from '../commands/points.js';
+import { LOST_THINGS } from '../death_recovery/points.js';
 import { editionOf } from '../edition/index.js';
 import { homeOf } from '../home.js';
 import { isAlive } from '../library/alive.js';
@@ -512,6 +513,8 @@ function setup(ctx) {
     function lacksBed() {
         const time = timeOfDay(bot);
         if (time === null || time >= DUSK || !plays() || carriedBed(bot)) return false;
+        // What it lost is gone in minutes, and sheep are not.
+        if (ctx.ask(LOST_THINGS)?.()?.going) return false;
         // Too late to go looking for sheep, though not to craft one.
         if (time >= EVENING && !helper() && (mostWool(bot.inventory.items())?.count ?? 0) < WOOL) return false;
         return !(beds.own()?.blocks <= BED_NEAR);

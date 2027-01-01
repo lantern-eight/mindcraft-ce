@@ -125,6 +125,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   nothing came of it, and so does each of its notes. A goal of the bot's own that nothing came of for an hour is asked about,
   once: keep it, change it or drop it. What a player asked for stays until it is done
   ([docs/brain.md](docs/brain.md#goals)).
+- **After a death the bot knows whether it has time to fetch its things.** The word that it may go back says how long the walk takes,
+  by the pace bots really make over rough ground: "it is 114 blocks away, about 1 min 10 s on foot, and lies there for 4 min 50 s
+  more, so there is time". On the way each request to the model keeps the time left in view, and that its bed lies there
+  too. The reminder that it has no bed waits until the trip is over, so that it no longer turns round for wool with
+  its bed in sight. And of a pile of dirt and leaves it reads that nothing in it is hard to get again
+  ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#after-a-death)).
 
 ### Fixed
 
