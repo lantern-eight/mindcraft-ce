@@ -144,7 +144,17 @@ play, and routes are planned over every loaded block, as stock Mindcraft does.
 - A creeper's hiss or an explosion close by also reaches the [creeper reflex](threat-reflexes.md) the
   moment it is heard, with the same direction and distance band and nothing more.
 - Through a player's screen, `!entities` says that only what is in front is listed, and `!lookAround`
-  turns the bot round to look every way, three or four looks, each held a moment so world memory sees it.
+  turns the bot round to look every way, three or four looks, each held a moment so world memory sees it. It
+  answers with what came on screen:
+
+  > Looked around.<br>
+  > About: 3 sheep (the nearest 24 blocks north-east), 1 zombie 30 blocks west.<br>
+  > Land: north woods, 24 higher; east water; south open land, water 112 blocks off; west hidden by what stands close.<br>
+  > Standing there: 1 chest 12 blocks east, 1 bed 14 blocks east.
+
+  The land is [the far, rough half of sight](perception.md), out to 160 blocks. In a cave, with next to none in view,
+  nothing is said of it. What stands there comes from [world memory](world-memory.md), when that is on. Another module
+  adds its line at the point `LOOK_ROUND` ([framework.md](framework.md)).
 - A skill that searches (`!collectBlocks`, `!searchForBlock`, `!searchForEntity`, `!attack`) looks round
   first when it found nothing, or only something more than a step or two away, unless the bot has looked
   every way from about there in the last fifteen seconds. What the bot saw before, memory already answers.
@@ -301,6 +311,7 @@ corridors use it with fair play off too. Fair play is the rules on top of it, in
 | `commands.js` | The "not found means not seen" sentence added to an empty-handed search. `!recall` comes with world memory |
 | `walking_gaze.js` | Where the bot looks while it walks, so that the ground ahead of its feet is on screen |
 | `idle_look.js` | Where the bot looks with nothing to do, in the place of Mindcraft's `idle_staring`, and while it waits for something |
+| `round.js` | What `!lookAround` answers: who came on screen, and how the land lies on each side |
 | `missing_drop.js` | Looking round for a drop that didn't come into view |
 | `index.js`, `install.js` | The module ([framework.md](framework.md)): when it is on, and everything here put at its points for one agent |
 | `wiring_check.js` | The check at each spawn that a buried block is unknown to `world.js`, so a wiring mistake can't fail open |

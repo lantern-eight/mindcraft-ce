@@ -12,7 +12,7 @@
 // What it noticed along the way is told in passing as well, once (news.js).
 //
 // Everything here is text built from the store. Nothing reads the live world.
-import { whereFrom } from '../library/where.js';
+import { byKind, whereFrom } from '../library/where.js';
 import { ago } from '../library/how_long.js';
 import { mobAsked, woolCounts } from '../library/sheep.js';
 import { javaName } from '../edition/java_names.js';
@@ -147,6 +147,19 @@ export function lastSeenText(memory, here, what, { range = -1, limit = 3, first 
         return `${whatIsAt(lead, what)} at ${lead.x}, ${lead.y}, ${lead.z}: ${[whereFrom(here, what.mob ? lead : middleOf(lead)), when, ownerOf(lead), note?.(lead)].filter(Boolean).join(', ')}`;
     });
     return `You remember ${spots.join('; ')}.`;
+}
+
+const LANDMARKS = ['container', 'workstation', 'bed', 'portal', 'spawner'];
+const LANDMARK_KINDS = 5; // the most told of, the nearest first
+
+/**
+ * What stands about that the bot has seen since a look round began (LOOK_ROUND, perception/points.js): chests, workplaces,
+ * beds, portals. Ores and doors are left out, which there can be a great many of.
+ * @returns {string|null}
+ */
+export function landmarksText(memory, here, since) {
+    const seen = memory.things.list({ kinds: LANDMARKS }).filter(thing => thing.lastSeen >= since);
+    return seen.length ? `Standing there: ${byKind(seen.map(thing => ({ name: thing.name, position: middleOf(thing) })), here, LANDMARK_KINDS)}.` : null;
 }
 
 /**

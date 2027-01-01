@@ -213,13 +213,16 @@ try {
     await step('!lookAround turns the bot round, and what was behind it is known after', async () => {
         await reset();
         await cmd('setblock 2 70 6 gold_block');
-        await waitFor(() => rawName(2, 70, 6) === 'gold_block', 5000);
+        await cmd('setblock -3 70 5 chest');
+        await stage.summonStill('pig', 5.5, 70, 7.5);
+        await waitFor(() => rawName(2, 70, 6) === 'gold_block' && rawName(-3, 70, 5) === 'chest', 5000);
         await delay(1000);
         assert.equal(sees(at(2, 70, 6)), null);
-        const said = await getCommand('!lookAround', agent).perform(agent);
-        assert.match(String(said), /Looked around \(\d looks\)/);
+        const said = String(await getCommand('!lookAround', agent).perform(agent));
+        assert.match(said, /Looked around\.\nAbout: .*1 pig 9 blocks south-east/);
+        assert.match(said, /Standing there: .*1 chest 6 blocks south-west/);
         assert.equal(remembers(2, 70, 6), 'gold_block', 'world memory saw it as the bot turned');
-        return { said: String(said).trim() };
+        return { said };
     });
 
     await step('an enderman behind the bot: turning round toward its eyes never stares, and it never turns on the bot', async () => {

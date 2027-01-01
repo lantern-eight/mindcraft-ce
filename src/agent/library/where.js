@@ -23,3 +23,20 @@ export function whereWithHeight(here, to) {
     const where = whereFrom(here, to), up = to.y - here.y;
     return Math.abs(up) < LEVEL || / (above|below)$/.test(where) ? where : `${where}, ${up > 0 ? 'above' : 'below'}`;
 }
+
+/**
+ * What there is of each kind and where its nearest is, the nearest kind first: "3 sheep (the nearest 24 blocks
+ * north-east), 1 zombie 30 blocks west". Somebody with a name of their own goes by that.
+ * @param {{name: string, username?: string, position: {x: number, y: number, z: number}}[]} things
+ * @param {{x: number, y: number, z: number}} here
+ * @param {number} most - how many kinds
+ */
+export function byKind(things, here, most) {
+    const awayOf = ({ position }) => Math.hypot(position.x - here.x, position.y - here.y, position.z - here.z);
+    const kinds = Map.groupBy([...things].sort((a, b) => awayOf(a) - awayOf(b)), thing => thing.username ?? thing.name);
+    return [...kinds].slice(0, most).map(([kind, [nearest, ...others]]) => {
+        const where = whereFrom(here, nearest.position);
+        if (nearest.username) return `${kind} ${where}`;
+        return others.length ? `${others.length + 1} ${kind} (the nearest ${where})` : `1 ${kind} ${where}`;
+    }).join(', ');
+}

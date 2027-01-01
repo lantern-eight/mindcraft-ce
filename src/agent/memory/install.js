@@ -20,7 +20,7 @@ import { routeMemory } from './route_memory.js';
 import { MemoryColumns } from './map_feed.js';
 import { fromAbove } from './from_above.js';
 import { ask, defineModule, runAlone } from '../framework/index.js';
-import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
+import { LOOK_ROUND, PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { BLOCK_OWNER, CHEST_OWNERS, FIELD_OWNERS, GIVEN_UP, PLACEMENT_KIND, WAY_PRICE, WORLD_MEMORY } from './points.js';
 import { askerOf } from '../turn/asker.js';
 import { shapeForTrip } from '../library/trip_way.js';
@@ -37,7 +37,7 @@ import { PAGE_REQUESTS } from '../page/points.js';
 import * as skills from '../library/skills.js';
 import pf from 'mineflayer-pathfinder';
 import { takeWaypoints } from './waypoints.js';
-import { goToPlace, lastSeenText, memoryList, tellWaypoint } from './commands.js';
+import { goToPlace, landmarksText, lastSeenText, memoryList, tellWaypoint } from './commands.js';
 import { newsOf } from './news.js';
 import { adoptFormerScope } from '../scope/files.js';
 import { moveKindOf } from './kinds.js';
@@ -268,6 +268,12 @@ function setup(ctx) {
     ctx.provide(LAST_SEEN, (what, options) => {
         const memory = handle[STORE], here = bot.entity?.position;
         return memory && here ? lastSeenText(memory, here, what, { ...options, mayTake, mayPick, chestOwnerOf, fieldOwnerOf }) : null;
+    });
+    // And a look round, of what it saw standing there.
+    ctx.intercept(LOOK_ROUND, 'places', (next, look) => {
+        const memory = handle[STORE], here = bot.entity?.position;
+        const landmarks = memory && here ? landmarksText(memory, here, look.since) : null;
+        return landmarks ? [landmarks, ...next(look)] : next(look);
     });
     // What Cartography's map is fed where the server's own chunks may not be sent: what the bot has seen.
     ctx.provide(MAP_SOURCE, new MemoryColumns({ getMemory: () => handle[STORE] }));

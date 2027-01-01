@@ -63,10 +63,10 @@ How sight works (what is see-through, the screen, name tags) is told in
 | `solid_line.js` | Whether blocks stand on a straight line, by the boxes they really fill: what stops an arrow, not what stops the eye. Pure |
 | `block_scan.js` | A fast read of chunk data, for `perception.js` and world memory's recorder |
 | `perception.js` | **The boundary.** The one place that reads raw world data; it returns only what touch, sight, memory and hearing allow |
-| `skyline.js` | The far, rough half of sight: for each 16-block piece of land in view, how high its ground stands and whether it is water |
+| `skyline.js` | The far, rough half of sight: for each 16-block piece of land in view, how high its ground stands, whether it is water, and whether trees stand on it |
 | `ground.js` | What kind of ground a block is at that scale: ground, water, lava, or nothing a walk reckons with |
 | `look_around.js` | Which ways the bot has looked lately, and turning to the ones it hasn't, or to where a mob was last seen or heard |
-| `points.js` | The slots other modules ask at: the rules of sight in force, the bot's perception, and what it hears ([framework.md](framework.md#slots)) |
+| `points.js` | The slots other modules ask at: the rules of sight in force, the bot's perception, and what it hears ([framework.md](framework.md#slots)); and the pipeline a look round's answer goes through |
 
 It imports only the [edition seam](edition-seam.md), which tells it how block states are numbered, how a chunk
 section lists its blocks and which sounds the server sends, and the framework, for its slots. It imports nothing from fair play, world memory or

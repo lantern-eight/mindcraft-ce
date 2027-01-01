@@ -163,14 +163,20 @@ export async function turnToLast(bot, perception, kind, { fits, found = () => fa
 }
 
 /**
- * The model's !lookAround, as an action: turns round, and says how many looks it took.
+ * The model's !lookAround, as an action: turns round, and says what it saw.
+ * @param {object} bot
+ * @param {object} [options]
+ * @param {{look: () => void, lines: () => string[]}} [options.round] - takes in what is on screen at each look (fairplay/round.js)
+ * @param {(since: number) => string[]} [options.more] - what else there is to tell, a line each, of a look begun then
  * @returns {Promise<string>}
  */
-export async function lookAroundCommand(bot) {
+export async function lookAroundCommand(bot, { round = null, more = () => [] } = {}) {
     if (!looksOf(bot)?.getScreen()) return 'You see all around you already.';
+    const since = Date.now();
+    round?.look(); // the way it faces already
     // Every way afresh, whatever was looked at before: the model asked.
-    const looks = await lookAround(bot, { since: Date.now() });
-    return looks ? `Looked around (${looks} looks). What you saw is in !entities, !nearbyBlocks and your memory.` : 'You have just looked every way.';
+    await lookAround(bot, { since, each: round?.look });
+    return ['Looked around.', ...round?.lines() ?? [], ...more(since)].join('\n');
 }
 
 /** The heading looked at least lately: where an idle look goes next. */

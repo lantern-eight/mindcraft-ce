@@ -28,6 +28,7 @@ const UNDER_TREES = 32;  // how far down through leaves and trunks the ground is
 const EYE = 1.62;
 const GROUND_KEPT_MS = 60_000;  // how long a piece's ground, once read, is taken to stand as it was
 const GROUNDS_KEPT = 4096;
+const TREE = /_(leaves|log|stem)$|^(leaves|log)/;
 // A piece counts as seen when the line to it clears the land between by this much of a slope: the land is
 // sampled a piece at a time, and a ridge between samples shouldn't flicker a peak in and out of view.
 const CLEARS = 0.02;
@@ -37,10 +38,11 @@ const CLEARS = 0.02;
  * @param {object} options
  * @param {{x: number, y: number, z: number}} options.eye
  * @param {(px: number, pz: number) => {y: number, wet: number}|null} options.groundAt - the ground of the piece
- *   (px, pz), in pieces: its height and whether it is water (1) or not (0); null where the land isn't loaded
+ *   (px, pz), in pieces: its height, whether it is water (1) or not (0), and whether trees stand on it (`wooded`);
+ *   null where the land isn't loaded
  * @param {object|null} [options.screen] - the screen the bot faces (sight.js `screenOf`), or null for all around
  * @param {number} [options.range] - blocks
- * @returns {{tx: number, tz: number, y: number, wet: number}[]}
+ * @returns {{tx: number, tz: number, y: number, wet: number, wooded?: number}[]}
  */
 export function skylineFrom({ eye, groundAt, screen = null, range = RANGE }) {
     const reach = Math.floor(range / PIECE), ex = Math.floor(eye.x / PIECE), ez = Math.floor(eye.z / PIECE);
@@ -78,22 +80,21 @@ export function skylineFrom({ eye, groundAt, screen = null, range = RANGE }) {
                 const between = ground(px, pz);
                 if (between && slopeTo(px, pz, between.y) > slope + CLEARS) clear = false;
             }
-            if (clear) seen.push({ tx: ex + dx, tz: ez + dz, y: there.y, wet: there.wet });
+            if (clear) seen.push({ tx: ex + dx, tz: ez + dz, ...there });
         }
     }
     return seen;
 }
 
 /**
- * Makes the far view of a bot: called with the corridor map, it writes in each piece of land the bot sees
- * from where it stands, as a survey made from far off.
+ * The skyline of a bot: each call answers the pieces of land it sees now, from where it stands and the way it faces.
  * @param {object} bot
  * @param {object} options
  * @param {() => object|null} options.getPerception - for the screen the bot faces now
  * @param {number} [options.range]
- * @returns {(bot: object, map: object) => void}
+ * @returns {() => {tx: number, tz: number, y: number, wet: number, wooded: number}[]}
  */
-export function farView(bot, { getPerception, range = RANGE } = {}) {
+export function skyline(bot, { getPerception, range = RANGE } = {}) {
     const kindOf = groundKinds(name => bot.registry?.blocksByName?.[name]?.boundingBox === 'block');
     const at = new Vec3(0, 0, 0);
     const nameAt = (x, y, z) => { at.x = x; at.y = y; at.z = z; return bot.blockAt(at, false)?.name ?? null; };
@@ -106,10 +107,11 @@ export function farView(bot, { getPerception, range = RANGE } = {}) {
         while (y > DEEPEST && (nameAt(x, y, z) ?? 'air') === 'air') y -= COARSE;
         if (y <= DEEPEST) return null;
         y = Math.min(TOP, y + COARSE - 1);
-        for (let down = 0; down < COARSE + UNDER_TREES && y > DEEPEST; down++, y--) {
-            const kind = kindOf(nameAt(x, y, z) ?? 'air');
-            if (kind === GROUND) return { y: y + 1, wet: 0 };
-            if (kind === WET || kind === MOLTEN) return { y, wet: kind === WET ? 1 : 0 };
+        for (let down = 0, wooded = 0; down < COARSE + UNDER_TREES && y > DEEPEST; down++, y--) {
+            const name = nameAt(x, y, z) ?? 'air', kind = kindOf(name);
+            if (TREE.test(name)) wooded = 1;
+            if (kind === GROUND) return { y: y + 1, wet: 0, wooded };
+            if (kind === WET || kind === MOLTEN) return { y, wet: kind === WET ? 1 : 0, wooded };
         }
         return null;
     };
@@ -124,11 +126,22 @@ export function farView(bot, { getPerception, range = RANGE } = {}) {
         if (ground) grounds.set(key, { at: now, ground });
         return ground;
     };
-    return (b, map) => {
-        const position = b.entity?.position;
-        if (!position) return;
-        const eye = { x: position.x, y: position.y + (b.entity.eyeHeight ?? EYE), z: position.z };
-        const screen = getPerception()?.screenNow?.() ?? null;
-        for (const piece of skylineFrom({ eye, groundAt, screen, range })) map.survey(piece.tx, piece.tz, { far: true, y: piece.y, wet: piece.wet });
+    return () => {
+        const position = bot.entity?.position;
+        if (!position) return [];
+        const eye = { x: position.x, y: position.y + (bot.entity.eyeHeight ?? EYE), z: position.z };
+        return skylineFrom({ eye, groundAt, screen: getPerception()?.screenNow?.() ?? null, range });
     };
+}
+
+/**
+ * Makes the far view of a bot: called with the corridor map, it writes in each piece of land the bot sees
+ * from where it stands, as a survey made from far off.
+ * @param {object} bot
+ * @param {object} options - as `skyline` takes them
+ * @returns {(bot: object, map: object) => void}
+ */
+export function farView(bot, options) {
+    const inView = skyline(bot, options);
+    return (_bot, map) => { for (const { tx, tz, y, wet } of inView()) map.survey(tx, tz, { far: true, y, wet }); };
 }

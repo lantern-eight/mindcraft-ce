@@ -118,6 +118,6 @@ test('!lookAround looks every way afresh, even right after a look round', async 
     await lookAround(bot, quick);
     const before = turns.length;
     const said = await lookAroundCommand(bot);
-    assert.match(said, /^Looked around \(\d looks\)/);
+    assert.equal(said, 'Looked around.', 'with nobody to take in what is on screen');
     assert.ok(turns.length > before);
 });

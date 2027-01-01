@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // Where the agent's modules meet over what the bot may know (docs/framework.md).
-import { defineSlot } from '../framework/index.js';
+import { definePipeline, defineSlot } from '../framework/index.js';
 
 /**
  * The rules of sight the bot plays under (rules.js `sightRules`, with whatever else the policy holds). Fair play
@@ -24,3 +24,11 @@ export const PERCEPTION = defineSlot({ name: 'perception', about: 'What the bot 
  * through every world and dimension. With no answer the bot goes by sight alone.
  */
 export const HEARING = defineSlot({ name: 'hearing', about: 'What the bot hears: each sound as it comes, and the sounds heard lately in words' });
+
+/**
+ * What else a look round tells (the !lookAround command), after who is about and how the land lies: `({ since })`
+ * answers lines of text, each short, of what the bot saw since then. A module puts its lines before those of `next(look)`,
+ * so the bands are read in their order.
+ * - `places`: what stands about that is worth walking to. `openings`: ways on that are no open land, such as a cave.
+ */
+export const LOOK_ROUND = definePipeline({ name: 'look_round', about: 'What a look round tells, line by line', bands: ['places', 'openings'], sync: true });

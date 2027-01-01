@@ -131,6 +131,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   too. The reminder that it has no bed waits until the trip is over, so that it no longer turns round for wool with
   its bed in sight. And of a pile of dirt and leaves it reads that nothing in it is hard to get again
   ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#after-a-death)).
+- **`!lookAround` says what the bot saw.** It answered only that it had looked, so a second call mostly followed. Now it says who is about
+  and where, how the land lies on each side ("north woods, 24 higher; east water"), and which chests, beds and workplaces stand there
+  ([docs/fair-play.md](docs/fair-play.md#what-changes-for-the-model)).
 - **A bot may take down one block of its own build when it names it.** A wall it had put in the wrong place, or its own bed,
   stayed for good: "refused: I built it to keep". Now `!breakBlockAt` breaks it, one block at a time. What it built for a player is
   still that player's, protected areas stay closed, and no walk digs through the bot's own house

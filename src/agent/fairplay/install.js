@@ -27,7 +27,7 @@
 //      isn't, fair play is not in the way and every action is refused (wiring_check.js).
 // With `fair_play: "off"` (the default when the setting is absent) nothing is installed.
 import { cameraIsFair } from './vision_rule.js';
-import { ask, defineModule, Refusal, runAlone } from '../framework/index.js';
+import { ask, defineModule, Refusal, run, runAlone } from '../framework/index.js';
 import { resolvePolicy } from './policy.js';
 import { makeChatGuard, guardChat } from './chat_guard.js';
 import { createPerception } from '../perception/perception.js';
@@ -52,7 +52,9 @@ import { ATTACK_REACH, DIG_DOWN_STAIRS, DROP_LOOK, FACE_BEFORE_HIT, LAST_KNOWN, 
 import { withSearchHint } from './commands.js';
 import { asAction } from '../action/as_action.js';
 import { WORLD_MEMORY } from '../memory/points.js';
-import { HEARING, PERCEPTION, SIGHT_RULES } from '../perception/points.js';
+import { HEARING, LOOK_ROUND, PERCEPTION, SIGHT_RULES } from '../perception/points.js';
+import { createRound } from './round.js';
+import { skyline } from '../perception/skyline.js';
 import { fairLegsOf } from '../legs/points.js';
 import { scopeOf } from '../scope/scope.js';
 import { COMMANDS } from '../commands/points.js';
@@ -346,7 +348,7 @@ function setup(ctx) {
     ctx.at('spawn', onSpawn);
 
     // Through a player's screen, a way for the model to have the bot turn round and look.
-    if (narrowView) ctx.register(COMMANDS, lookAroundCommandSpec, { action: true });
+    if (narrowView) ctx.register(COMMANDS, lookAroundCommandSpec(skyline(bot, { getPerception: () => handle.perception })), { action: true });
 
     // The idle look-around in place of the stock one, in the same place and under the same name, keeping its
     // switch: it looks about the whole circle in turn, and at mobs as a person does, not at one forever.
@@ -366,10 +368,12 @@ function setup(ctx) {
 }
 
 // !lookAround: an action, so that it takes over from what the bot was doing, as turning round does.
-const lookAroundCommandSpec = {
+const lookAroundCommandSpec = landInView => ({
     name: '!lookAround',
-    description: 'Turn round and look every way. You see only what is in front of you; this looks at the rest, so it is known in !entities, !nearbyBlocks and searches.',
+    description: 'Turn round and look every way: who is about, how the land lies, what stands there. You see only what is in front of you; this looks at the rest, so that searches know of it.',
     // What an action says is what it logs.
-    perform: asAction('lookAround', async agent => skills.log(agent.bot, await lookAroundCommand(agent.bot))),
-};
+    perform: asAction('lookAround', async agent => skills.log(agent.bot, await lookAroundCommand(agent.bot, {
+        round: createRound(agent.bot, landInView), more: since => run(agent, LOOK_ROUND, () => [], { since }),
+    }))),
+});
 
