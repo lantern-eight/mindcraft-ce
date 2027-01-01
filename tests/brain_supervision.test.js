@@ -376,6 +376,7 @@ test('the same job in other words, or more about it, goes to the one under way, 
     for(const [now,next] of [
         ['Shelter for the night right here, then stay in until morning','Stay in the shelter right here until morning, then report'],
         ['Kill the zombie in front of you, then eat','Kill the zombie in front of you and the skeleton behind it, then eat'],
+        ['Убей зомби перед собой, потом поешь','Убей зомби перед собой и скелета за ним, потом поешь'],
     ]) {
         const {system,begun,notes,counts}=await atWork(t,now);
         const result=await system.startDirective({objective:next,briefing:'Health is 9.',constraints:'Do not chase.'},'Player');

@@ -27,9 +27,9 @@ import { isOwnPrompting, isPerson, originOf } from '../turn/origin.js';
 const GOAL_WAIT_MS = 30000;
 const LONGEST_GOAL_WAIT_MS = 240000;
 
-/** How much two texts have the same words, from 0 to 1. */
+/** How much two texts have the same words, from 0 to 1, in any language that writes spaces between them. */
 const likeness = (a,b) => {
-    const tokens=s=>new Set(String(s).toLowerCase().split(/\W+/).filter(w=>w.length>2));
+    const tokens=s=>new Set(String(s).toLowerCase().split(/[^\p{L}\p{M}\p{N}_]+/u).filter(w=>w.length>2));
     const x=tokens(a),y=tokens(b);
     return x.size&&y.size?[...x].filter(w=>y.has(w)).length/Math.max(x.size,y.size):Number(a===b);
 };
