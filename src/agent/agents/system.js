@@ -99,6 +99,7 @@ export class AgentSystem {
         const answering=!this.agent.prompter.use_brain&&task?.is_running&&!['system',this.agent.name].includes(task.source);
         const cut=currentDirective??(this.goingOn()?this.lastDirective:null)??(answering?{source:task.source}:null);
         this.cancelTask('died');
+        this.brain.goals.forgetFinished();
         this.deaths.died(cut&&{...cut,cut:waitingFor(cut)});
     }
     respawned() {this.deaths.respawned();}

@@ -37,7 +37,6 @@ function setup(ctx) {
         return full;
     };
     ctx.listen(system.events, 'directive', ({ current }) => { if (!current) closeFulfilled(); });
-    ctx.listen(ctx.bot, 'death', () => goals.forgetFinished());
     const stillGoals = watchStillGoals(goals, ctx.bot);
     ctx.every(LOOK_EVERY_MS, () => {
         // The end of a job tells what it closed. What the bag got in another way would leave the Brain waiting for nothing.

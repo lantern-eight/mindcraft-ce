@@ -21,12 +21,12 @@ test('a finished goal is read out for a day of the game, and then no more', asyn
     assert.equal(goals.listGoals().length, 2, 'it is kept for whoever wants to see them all');
 });
 
-test('a death ends what a finished goal says, and no open goal', async t => {
-    const { bot, goals, update } = goalsAtWork(t);
+test('a death ends what a finished goal says, and no open goal, with goal keeping on or off', t => {
+    const { system, goals } = goalsAtWork(t, { keeping: false });
     for (const name of ['wood tools', 'diamonds', 'gift']) goals.addGoal(name);
     goals.complete('wood tools');
-    await update({ name: 'gift', wait_for: 'player Sam' });
-    bot.emit('death');
+    goals.wait('gift', 'player Sam');
+    system.died();
     const text = goals.listFormattedGoals();
     assert.doesNotMatch(text, /wood tools/);
     assert.match(text, /diamonds \(active/);

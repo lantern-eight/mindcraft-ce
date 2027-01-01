@@ -17,10 +17,11 @@ const settle = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(
  * @param {any[]} [options.replies] - what the Brain answers, in turn: `[text, calls]`. After those, it waits
  * @param {any[]} [options.jobs] - how its jobs end, in turn: a result of the Task. After those, each is done
  * @param {object} [options.profile]
+ * @param {boolean} [options.keeping] - whether goal keeping is on
  * @returns {{bot: object, system: object, goals: object, asked: string[], update: (args: object) => Promise<string>,
  *   pass: (seconds: number) => Promise<void>}} `bot.bag = items` fills its bag; `asked` is what the Brain was told
  */
-export function goalsAtWork(t, { job = false, replies = [], jobs = [], profile = {} } = {}) {
+export function goalsAtWork(t, { job = false, replies = [], jobs = [], profile = {}, keeping = true } = {}) {
     t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
     setSettings({ agent_max_steps: 8, max_messages: 100, brain_check_in_seconds: job ? 0 : 60 });
     const asked = [];
@@ -33,7 +34,7 @@ export function goalsAtWork(t, { job = false, replies = [], jobs = [], profile =
     const system = agent.agentSystem = new AgentSystem(agent);
     system.task.performTask = () => Promise.resolve(jobs.shift() ?? { work_done: true, chat_response: 'Done.' });
     system.onSpawn();
-    installGoalKeeping(agent, { config: { goal_keeping: true } });
+    installGoalKeeping(agent, { config: { goal_keeping: keeping } });
     installCharacter(agent, { config: {}, profile });
     if (job) system.setDirective({ id: 'job', objective: 'Dig', source: 'system' });
     const update = args => system.apply(call('updateGoal', args), 'Player');
