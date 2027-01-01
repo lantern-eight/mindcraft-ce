@@ -48,6 +48,7 @@ const SEARCHES = [
     ['collectBlock for a crop', bot => skills.collectBlock(bot, 'wheat', 2), { blocks: ['wheat'] }, {}, /Blocker: No reachable wheat found nearby\./, { crop: 'wheat' }, 64],
     ['useToolOn a block', bot => skills.useToolOn(bot, 'shears', 'pumpkin'), { blocks: ['pumpkin'] }, SHEARS, /Could not find any pumpkin\./, { block: 'pumpkin' }, 64],
     ['useToolOn a liquid', bot => skills.useToolOn(bot, 'bucket', 'lava'), { blocks: ['lava'] }, { bucket: 1 }, /Could not find any source lava\./, { block: 'lava' }, 64],
+    ['showVillagerTrades', bot => skills.showVillagerTrades(bot, 99), { mobs: ['villager'] }, {}, /No villagers found nearby\./, { mob: 'villager' }],
     ['useToolOn an animal', bot => skills.useToolOn(bot, 'shears', 'sheep'), { mobs: ['sheep'] }, SHEARS, /Could not find any sheep\./, { mob: 'sheep' }],
 ];
 

@@ -5819,7 +5819,7 @@ async function findAndGoToVillager(bot, id) {
             villager_list += villager.baby ? `${entity.id}: baby villager\n` : `${entity.id}: ${world.getVillagerProfession(entity)}\n`;
         }
         if (villager_list === "Available villagers:\n") {
-            log(bot, "No villagers found nearby.");
+            log(bot, `No villagers found nearby.${youRemember(bot, { mob: 'villager' })}`);
             return null;
         }
         log(bot, villager_list);
