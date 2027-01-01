@@ -163,7 +163,7 @@ active, and while a goal is. `brain_check_in_seconds: 0` disables timed checks.
 - **A word from its lead,** for a [helper](companions.md#a-helper-and-its-lead). What the helper says back wakes nobody.
 - **A short order that failed,** that cut a job short, or whose follow ended by itself. One that went well is not told, unless
   it was the Brain's own idea and nothing is left to do after it.
-- **The last goal, when the bag fulfils it** outside a job, as when a player hands the bot what it was after.
+- **The last goal, when the bag fulfils it** outside a job, as when a player hands the bot what it was after. When the Brain is at something just then, it is told once that is over.
 - **The morning,** once a night, when nothing is under way and nothing was asked of the Brain since nightfall. A bot that never had a job or a
   goal is left alone, so one that was only told "hi" costs nothing. A [helper](companions.md#who-the-bot-is) is told only when it was in a
   shelter or in bed on an order.

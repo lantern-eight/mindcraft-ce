@@ -36,12 +36,22 @@ function setup(ctx) {
         for (const goal of full) goals.complete(goal.id, ctx.bot);
         return full;
     };
-    ctx.listen(system.events, 'directive', ({ current }) => { if (!current) closeFulfilled(); });
+    let closed = null; // the goal closed last that the Brain is still to hear of
+    ctx.listen(system.events, 'directive', ({ current, last }) => {
+        if (current) return;
+        const full = closeFulfilled();
+        // The end of a job is told, and the Brain sees then what it closed. Of a short order that went well it hears nothing.
+        if (last?.steps && last.outcome === 'done' && !last.own) closed = full.at(-1)?.name ?? closed;
+    });
     const stillGoals = watchStillGoals(goals, ctx.bot);
     ctx.every(LOOK_EVERY_MS, () => {
-        // The end of a job tells what it closed. What the bag got in another way would leave the Brain waiting for nothing.
-        const closed = closeFulfilled();
-        if (closed.length && system.runsDry() && system.isFree()) system.wake('system', `Done: your goal "${closed.at(-1).name}", its items are in your bag. ${system.nothingUnderWay()}`, { kind: 'goal_closed' });
+        // With nothing else to come the Brain would wait for a goal that is done. It is told once it is at nothing.
+        closed = closeFulfilled().at(-1)?.name ?? closed;
+        if (system.currentDirective || !system.runsDry()) closed = null;
+        else if (closed && system.isFree()) {
+            system.wake('system', `Done: your goal "${closed}", its items are in your bag. ${system.nothingUnderWay()}`, { kind: 'goal_closed' });
+            closed = null;
+        }
         const still = stillGoals({ idle: system.held });
         if (still.length) system.wake('system', still.map(question).join('\n'), { kind: 'goal_still' });
         const news = goals.waiting().map(goal => resumed(goals, goal, ctx.bot)).filter(Boolean);

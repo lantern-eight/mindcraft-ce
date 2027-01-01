@@ -90,6 +90,32 @@ test('a last goal that closes by itself, as when a player hands over its items, 
     }
 });
 
+test('one that closes while the Brain is at something, or with a short order, is told of after that, unless there is more to do by then', async t => {
+    for (const how of ['busy', 'short order', 'more to do']) {
+        t.mock.timers.reset();
+        const { bot, system, goals, asked, pass } = goalsAtWork(t);
+        const wool = () => { bot.bag = [{ name: 'white_wool', count: 3 }]; };
+        goals.addGoal('wool', '', 1, [], { item: 'white_wool', count: 3 });
+        if (how === 'short order') {
+            system.task.performSteps = () => { wool(); return Promise.resolve({ work_done: true, results: [] }); };
+            system.said = { who: 'Sam', text: 'take this' };
+            await system.startSteps([{ action: 'goToPlayer', args: { player_name: 'Sam' } }], 'Sam');
+            system.said = null;
+        } else {
+            system.agent.prompting = 1;
+            wool();
+            await pass(10);
+            assert.equal(goals.getGoal('wool').status, 'completed');
+            assert.equal(asked.length, 0);
+            if (how === 'more to do') goals.addGoal('house');
+            system.agent.prompting = 0;
+        }
+        await pass(10);
+        assert.equal(asked.length, how === 'more to do' ? 0 : 1, how);
+        if (asked.length) assert.match(asked[0], /your goal "wool"/);
+    }
+});
+
 test('what a person asked for comes back in their own words when no goal is left, once', async t => {
     const aim = 'Get yourself full diamond armor. Get a bed and food first.';
     const { system, goals, asked, pass } = goalsAtWork(t, { replies: [
