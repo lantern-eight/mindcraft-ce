@@ -6,13 +6,14 @@
 // one on the spot, and stops when there is nothing to make it from. So here, before each step of such a job (the DIG_TOOL
 // slot, src/agent/library/points.js):
 //   - with a cheap pickaxe in the bag that isn't nearly worn, or a dear one with plenty of uses, it digs on;
-//   - else a new stone one is made, when the bag holds what it takes;
+//   - else a new stone one is made, when the bag holds what it takes. A job after those very blocks, with a good iron one and
+//     none worn out, makes it only from wood it can spare: the last planks may be for what the bot is to make next;
 //   - else a way through rock ends there, and says why and what the bag is short of. Asked for again at that place, it goes on
 //     with the iron one: whoever asks knows now what it costs. A job after those very blocks does so at once. Both stop
 //     before it breaks.
 // A walk, and a dig up to the surface, never ask: they use whatever there is. Stuck recovery asks before it digs rock by hand.
 import { countsOf, craftTool, tableNear } from '../storage/craft_tool.js';
-import { craftPlan, isMaking } from '../storage/tool_kit.js';
+import { craftPlan, isLog, isMaking, isPlanks } from '../storage/tool_kit.js';
 import { dropsOf } from '../library/bag_room.js';
 import { knownBlockAt } from '../library/look_first.js';
 import { timedDig } from '../library/mining.js';
@@ -26,6 +27,7 @@ import { isCheap, isKept, isWorn, usesLeft } from './choose.js';
 const KIND = 'pickaxe', MATERIAL = 'stone', NEW = `${MATERIAL}_${KIND}`;
 const ENOUGH = 64; // of one thing, to see what else a pickaxe is short of
 const FAILED_MS = 60000; // how long a craft that didn't come out is not tried again
+const SPARE_PLANKS = 16; // of planks, or logs for them: with this much wood left over, some can be spared
 const STONES_FROM = 6; // the most steps dug with what there is to get the stones for a new one
 const AGAIN_MS = 300000, AGAIN_NEAR = 16; // within what time and distance a dig that ended is the same one asked for again
 const TABLE_SPACE = 3; // how near an open cell has to be for a table to go there: one further off may be behind rock
@@ -36,9 +38,13 @@ const GO_ON = Object.freeze({ stop: null, made: false });
 /** What a new pickaxe is short of: stones and wood, each in words, or null when the bag has enough of it. */
 function shortOf(bot, near) {
     const counts = countsOf(bot), table = near(bot);
-    const missing = more => craftPlan(KIND, MATERIAL, { ...counts, ...more }, {}, { table }).missing;
+    const woodless = Object.fromEntries(Object.entries(counts).filter(([name]) => !isPlanks(name) && !isLog(name)));
+    const lacks = have => craftPlan(KIND, MATERIAL, have, {}, { table }).missing;
+    const missing = more => lacks({ ...counts, ...more });
     return {
         stones: missing({ oak_planks: ENOUGH }), wood: missing({ cobblestone: ENOUGH }),
+        /** Whether it takes no planks, or plenty are left. */
+        sparesWood: !lacks(woodless) || !missing({ oak_planks: (counts.oak_planks ?? 0) - SPARE_PLANKS }),
         /** Whether what this block drops is all that is short. */
         isGivenBy: block => dropsOf(bot, block).some(name => !missing({ [name]: ENOUGH })),
     };
@@ -114,7 +120,8 @@ export function pickaxeKeeper(bot, { tableNear: near = tableNear, craft, goBack 
         if (pickaxes.some(item => !isWorn(item) && !isKept(item))) { borrowed = 0; told = null; return GO_ON; }
 
         const short = shortOf(bot, near), isShort = Boolean(short.stones || short.wood);
-        const spent = pickaxes.find(item => isWorn(item) && isCheap(item));
+        const spent = pickaxes.find(item => isWorn(item) && isCheap(item)), isAble = pickaxes.some(item => !isWorn(item));
+        if (wanted && isAble && !spent && !short.sparesWood) return GO_ON;
         const isFull = bot.inventory.emptySlotCount?.() === 0;
         let why;
         if (isShort) {
@@ -130,7 +137,6 @@ export function pickaxeKeeper(bot, { tableNear: near = tableNear, craft, goBack 
             }
             why = `Making a new ${NEW} failed: ${failed.why}`;
         }
-        const isAble = pickaxes.some(item => !isWorn(item));
         if (!pickaxes.length || (wanted && (spent || isAble)) || (isAble && isAskedAgain())) return GO_ON;
         told = { at: now(), spot: bot.entity.position.clone(), action: actions() };
         return { stop: `${aboutPickaxes(pickaxes)}. ${why}${aboutAsking(pickaxes)}`, made: false };

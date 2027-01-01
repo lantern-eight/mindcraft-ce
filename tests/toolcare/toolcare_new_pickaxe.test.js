@@ -86,6 +86,20 @@ test('a job after the very blocks uses the iron one, and stops before it breaks'
     assert.deepEqual(await ore.ready(block('iron_ore'), true), { stop: null, made: true }, 'ore a stone one gets is worth a new one');
 });
 
+test('a job after the very blocks with a good iron one makes a cheap one only when the wood can be spared', async () => {
+    const made = async (...things) => (await keeperWith([...things, STONES()]).ready(STONE, true)).made;
+    const planks = count => thing('oak_planks', { count }), logs = count => thing('spruce_log', { count });
+    assert.equal(await made(IRON(), planks(8)), false, 'what is there may be for something else');
+    assert.equal(await made(IRON(), planks(17)), false);
+    assert.equal(await made(IRON(), planks(2), logs(4)), true, 'plenty is left over');
+    assert.equal(await made(IRON(), thing('stick', { count: 2 })), true, 'it takes no more wood');
+    assert.equal(await made(IRON(), WORN(), planks(8)), true, 'the one it worked with is worn out');
+    assert.equal(await made(thing('iron_pickaxe', { left: 12 }), planks(8)), true, 'and so is the iron one');
+    assert.equal((await keeperWith([IRON(), planks(8), STONES()]).ready()).made, true, 'a way through rock takes a cheap one');
+    const noTable = keeperWith([IRON(), thing('stick', { count: 2 }), planks(8), STONES()], { table: false });
+    assert.deepEqual(await noTable.ready(STONE, true), { stop: null, made: false }, 'a table takes wood too');
+});
+
 test('with no pickaxe at all one is made, and without the makings it is left to the dig to say so', async () => {
     const able = keeperWith([STONES(), thing('stick', { count: 2 })]);
     assert.deepEqual(await able.ready(), { stop: null, made: true });

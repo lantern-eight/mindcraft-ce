@@ -56,7 +56,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   ([docs/threat-reflexes.md](docs/threat-reflexes.md#lava-and-water)).
 - **A new stone pickaxe is made where the old one wears out.** Before a dig goes on through rock, a bot whose stone pickaxe is nearly
   worn out makes the next one from what it carries: three stones and two sticks, or the planks or logs for them, at a table nearby
-  or the one in its bag. Shut in with no pickaxe to spare it does the same, before it digs rock by hand
+  or the one in its bag. Asked to collect stone with a good iron pickaxe, it takes the wood for a cheap one only where plenty is left
+  over. Shut in with no pickaxe to spare it makes one too, before it digs rock by hand
   ([docs/tool-care.md](docs/tool-care.md#the-next-stone-pickaxe)).
 - **The bot says who keeps the night from being skipped.** That takes everybody in the world lying in a bed. Where it only said that
   somebody wasn't, it now says "Not in bed: Tess.", as far as a player can know it. A helper reads that it has no bed

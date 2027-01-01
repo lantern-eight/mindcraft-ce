@@ -68,8 +68,9 @@ wooden, stone, copper or golden one that isn't nearly worn out, or a dear one wi
    Whether that is worth it is for the model to say. Asked for again within five minutes, no more than 16 blocks from there, the
    dig goes on with the iron pickaxe, until that is nearly worn out too: its last uses are kept, as those of any tool.
 
-A job that is after the blocks themselves (`!collectBlocks`) goes on with the iron pickaxe, and stops only before it breaks. A
-full bag has no room for a new pickaxe: the old one is used up first, which leaves its slot. And a craft that didn't come out
+A job that is after the blocks themselves (`!collectBlocks`) goes on with the iron pickaxe, and stops only before it breaks. With
+a good iron one and no cheap one worn out, it makes a stone one only when that takes no planks, or leaves at least 16 (a log counts
+as four): the last of the wood may be for what the bot is to make next. A full bag has no room for a new pickaxe: the old one is used up first, which leaves its slot. And a craft that didn't come out
 is not tried again for a minute.
 
 **Nothing of this stands between the bot and a way out.** A walk, and a block it is told to break by its place, never ask.
