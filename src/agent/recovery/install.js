@@ -16,7 +16,7 @@ import { LAST_RESORTS } from '../library/points.js';
 import { isWaterBlock } from '../library/skills.js';
 import { fairLegsOf } from '../legs/points.js';
 import { PROTECTOR } from '../neighbor/points.js';
-import { createHandDig, PLAIN_ROCK } from './hand_dig.js';
+import { createHandDig, isWithoutTool, PLAIN_ROCK } from './hand_dig.js';
 import { allowFall, fallsFor } from './drops.js';
 import { createLadder } from './ladder.js';
 import { heldInBy } from './pocket.js';
@@ -100,10 +100,14 @@ async function openLid(bot, handDig) {
     });
 }
 
-/** Makes a pickaxe for the rock around the bot, when it has none to spare and the bag holds what one takes. */
-async function makePickaxe(bot) {
+/**
+ * Makes a pickaxe for the rock around the bot, when it has none to spare and the bag holds what one takes. With `ifNone`, only
+ * where the walk would dig some of that rock by hand, and not in water: what it puts down there, a table too, may be washed away.
+ */
+async function makePickaxe(bot, { ifNone = false } = {}) {
     const feet = bot.entity.position.offset(0, 0.01, 0).floored();
     const around = [feet, feet.offset(0, 1, 0)].flatMap(cell => NEXT_TO.map(([x, y, z]) => knownBlockAt(bot, cell.offset(x, y, z))));
+    if (ifNone && (bot.entity.isInWater || !around.some(block => PLAIN_ROCK.has(javaNameOf(block?.name ?? '')) && isWithoutTool(bot, block)))) return false;
     return (await readyToDig(bot, around, { wanted: true })).made;
 }
 

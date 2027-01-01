@@ -22,7 +22,8 @@
 // Before the first rung that digs, a bot with no pickaxe to spare makes one, when its bag holds what that takes, and tries
 // the walk again with it: what goes by hand would take it ten times as long.
 // Deep in the rock a walk needs no rung to dig by hand: where the bot's last pickaxe broke on its own stair, a search finds the
-// whole world up that stair and never that there is no way (hand_dig.js).
+// whole world up that stair and never that there is no way (hand_dig.js). There too it makes a pickaxe first if it can, as the
+// walk sets out and again when the one it had is gone.
 // A trip told it may not dig (library/trip_way.js) has no digging rung: it says it is stuck instead.
 
 import pf from 'mineflayer-pathfinder';
@@ -43,15 +44,18 @@ export const RUNGS = { stuck: ['look', 'backOut', 'dig'], shutIn: ['digOut', 'dr
 // and then those of others that hold it in.
 const DIGS = { dig: 1, digOut: 2, breakOut: 3 };
 const DROPS = new Set(['drop', 'dropFar']);
-// How a walk by hand, deep in rock, ends with nothing wrong: it is stopped at ore, which it took for stone until it saw it, or a
-// search is out of time, as most are down there, before the bot has dug two blocks nearer. The way it had is then planned
+// How a walk that digs by hand ends with nothing wrong: it takes itself off ore, which it took for stone until it saw it, or a
+// search is out of time, as most are deep in rock, before the bot has dug two blocks nearer. The way it had is then planned
 // again from where it has got to. Given up, the trip went on in hops at whatever height the bot was at: a tunnel (library/skills.js).
-const DIGS_ON = new Set(['PathStopped', 'Timeout']);
+// A walk that somebody stopped (PathStopped) is none of these: it is over.
+const DIGS_ON = new Set(['CannotHarvest', 'Timeout']);
+export const DIGS_ON_MOST = 8;      // such ends in a row, with the bot no nearer and no higher, before the walk is given up
 
 const near = (a, b, within) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= within;
 const spotOf = p => ({ x: p.x, y: p.y, z: p.z });
 const cellText = p => `${Math.floor(p.x)}, ${Math.floor(p.y)}, ${Math.floor(p.z)}`;
 const holds = (bot, test) => Boolean(bot.inventory?.items?.().some(test));
+const isPickaxe = item => item.name.endsWith('_pickaxe');
 /** What would get the bot out, of what it doesn't hold: a model told it needs what it has goes for the wrong thing. */
 function wanting(bot) {
     // What the pathfinder would build with: its own count leaves out what the bot is collecting.
@@ -60,7 +64,7 @@ function wanting(bot) {
         ? movements.countScaffoldingItems() > 0
         : holds(bot, item => (movements?.scafoldingBlocks ?? []).includes(item.type));
     return [
-        !holds(bot, item => item.name.endsWith('_pickaxe')) && 'a pickaxe',
+        !holds(bot, isPickaxe) && 'a pickaxe',
         !building && 'blocks to build with',
     ].filter(Boolean).join(' or ');
 }
@@ -75,7 +79,8 @@ async function turnRound(bot) {
 
 /**
  * @param {object} options
- * @param {{allowFor: Function, allowUnderRock?: Function, isUnderRock?: Function, isByHand?: Function, stop: Function}} options.handDig - digging rock by hand (hand_dig.js)
+ * @param {{allowFor: Function, allowUnderRock: Function, isUnderRock: Function, isByHand: Function, hasTool: Function, take: Function, stop: Function}} options.handDig -
+ *   digging rock by hand (hand_dig.js)
  * @param {(bot: object) => Promise<void>} [options.lookRound] - looks all round from where the bot stands
  * @param {(bot: object) => Promise<void>} [options.openLid] - digs the block right over the bot's head, when the bot
  *   set it there by itself: no route goes straight up through a block, since what is over it is out of sight, and
@@ -86,8 +91,8 @@ async function turnRound(bot) {
  *   of the two rungs that drop, as its health is now (drops.js); a rung left out is not taken
  * @param {(bot: object, blocks: number) => () => void} [options.allowFall] - lets the routes of this walk drop that far;
  *   returns what puts it back
- * @param {(bot: object) => Promise<boolean>} [options.makePickaxe] - makes a pickaxe to dig out with when the bag has none
- *   to spare and holds what it takes; whether it did
+ * @param {(bot: object, what: {ifNone: boolean}) => Promise<boolean>} [options.makePickaxe] - makes a pickaxe to dig out with
+ *   when the bag has none to spare, or with `ifNone` none at all that a walk uses, and holds what it takes; whether it did
  * @param {(bot: object, spot: {x: number, y: number, z: number}) => void} [options.shun] - has later routes go
  *   round a spot, where the bot's legs can
  * @param {(bot: object) => boolean} [options.mayDig] - whether the trip in flight may dig its way
@@ -150,21 +155,41 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
         return true;
     }
 
+    /** Whether a walk may dig its way. Some leave rock alone, whatever the trip may do: a look for a way out on foot, before one is dug. */
+    const canDigOn = (bot, goal) => mayDig(bot) && goal?.onFoot !== true;
+    /** Whether a walk to this goal digs rock by hand from its start, where it is deep in some. One that gets away from something has no time for it. */
+    const canDigDeep = (bot, goal) => canDigOn(bot, goal) && !(goal instanceof pf.goals.GoalInvert);
+
+    /** How far the bot has got on a walk that digs by hand: asked after each end of it, whether it is nearer or higher than ever. */
+    function getsOn(bot, goal) {
+        const away = () => goal?.heuristic?.(bot.entity.position.floored()) ?? 0;
+        let nearest = away(), highest = bot.entity.position.y;
+        return () => {
+            const near = away(), { y } = bot.entity.position, isOn = near <= nearest - 1 || y >= highest + 1;
+            nearest = Math.min(nearest, near);
+            highest = Math.max(highest, y);
+            return isOn;
+        };
+    }
+
     /**
-     * One try at the walk. Resolves to null when the bot arrived, or to why it didn't: 'stuck' or 'shutIn', or 'digsOn'
-     * for one deep in rock that only came to an end in its digging (DIGS_ON).
+     * One try at the walk. Resolves to null when the bot arrived, or to why it didn't: 'stuck' or 'shutIn', 'byHand' for one
+     * that has just begun to dig rock by hand, or 'digsOn' for one that does and only came to an end in its digging
+     * (DIGS_ON), with the pathfinder's `error`. `hand.begins` is set to what ends the try for the first of these.
      */
-    async function attempt(bot, go) {
-        let first = null, count = 0, stuckAt = null, live = true, dug = false;
+    async function attempt(bot, go, hand) {
+        let first = null, count = 0, stuckAt = null, live = true, dug = false, begun = false;
         const onDug = () => { dug = true; };
+        // Out of the pathfinder's own handling of the reset, or of the dig, before its goal is taken away.
+        const end = () => setImmediate(() => { if (live) bot.pathfinder.setGoal(null); });
+        hand.begins = () => { begun = true; end(); };
         const onReset = reason => {
             if (reason !== 'stuck' || stuckAt) return;
             const here = bot.entity.position;
             if (!first || !near(first, here, SAME_PLACE)) { first = spotOf(here); count = 0; }
             if (++count < STUCK_LIMIT) return;
             stuckAt = spotOf(here);
-            // Out of the pathfinder's own handling of the reset before its goal is taken away.
-            setImmediate(() => { if (live) bot.pathfinder.setGoal(null); });
+            end();
         };
         const sampler = setInterval(() => mark(bot), sampleMs);
         sampler.unref?.();
@@ -176,12 +201,15 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
             return null;
         } catch (error) {
             if (bot.interrupt_code) throw error;
-            if (stuckAt) return 'stuck';
-            if (error?.name === 'NoPath') return 'shutIn';
-            if (dug && DIGS_ON.has(error?.name) && handDig.isByHand?.(bot)) return 'digsOn';
+            if (error?.name === 'PathStopped') throw error;
+            if (stuckAt) return { why: 'stuck' };
+            if (begun) return { why: 'byHand' };
+            if (error?.name === 'NoPath') return { why: 'shutIn' };
+            if (dug && DIGS_ON.has(error?.name) && handDig.isByHand(bot)) return { why: 'digsOn', error };
             throw error;
         } finally {
             live = false;
+            hand.begins = null;
             clearInterval(sampler);
             bot.off('path_reset', onReset);
             bot.off('diggingCompleted', onDug);
@@ -196,18 +224,37 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
         let digging = 0;        // how far this walk digs from here on (DIGS)
         let falling = 0;        // the longest drop it takes from here on, where it is more than any walk's
         let putBackFall = () => {};
-        // Some walks leave rock alone, whatever the trip may do: a look for a way out on foot, before one is dug.
-        const canDig = mayDig(bot) && goal?.onFoot !== true;
+        const canDig = canDigOn(bot, goal);
+        // What the walk may dig in the middle of which this one is made, as the one to a table is: put back after it.
+        const held = handDig.take(bot);
+        const hand = { begins: null }, isOn = getsOn(bot, goal);
+        let said = false, stays = 0; // whether the walk has told that it digs by hand, and its ends in its digging with the bot no further
+        /** Makes a pickaxe where the walk has none to go on with. Whether it did. */
+        const makeOne = async () => {
+            if (!await makePickaxe(bot, { ifNone: true })) return false;
+            handDig.hasTool(bot);
+            return true;
+        };
         try {
-            if (canDig && !(goal instanceof pf.goals.GoalInvert)) { // one that gets away from something has no time for either
-                if (handDig.isUnderRock?.(bot)) await makePickaxe(bot);
-                handDig.allowUnderRock?.(bot, goal, () => log(bot, 'No pickaxe: digging rock by hand where no other way is shorter.'));
+            if (canDigDeep(bot, goal)) {
+                if (handDig.isUnderRock(bot)) await makePickaxe(bot, { ifNone: true });
+                handDig.allowUnderRock(bot, goal, () => hand.begins?.());
             }
             for (;;) {
-                const why = await attempt(bot, go);
+                const ended = await attempt(bot, go, hand);
                 // Arrived: whatever was tried on the way worked, and the place is like any other again.
-                if (!why) { places.delete(bot); return; }
-                if (why === 'digsOn') continue;
+                if (!ended) { places.delete(bot); return; }
+                const { why, error } = ended;
+                if (why === 'byHand' || why === 'digsOn') {
+                    stays = isOn() ? 0 : stays + 1;
+                    if (stays > DIGS_ON_MOST) throw error ?? new Error(`no nearer after digging by hand at ${cellText(bot.entity.position)}`);
+                    if (!await makeOne() && !said) {
+                        said = true;
+                        if (!digging) log(bot, `No pickaxe${holds(bot, isPickaxe) ? ' to spare' : ''}: digging rock by hand where no other way is shorter.`);
+                    }
+                    if (bot.interrupt_code) throw new Error('interrupted');
+                    continue;
+                }
                 const here = spotOf(bot.entity.position);
                 const place = placeAt(bot, here, goal?.climbsOut === true);
                 // A place given up on lapses on its own clock, however many walks end there meanwhile.
@@ -274,8 +321,8 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
                 }
             }
         } finally {
-            const opened = handDig.opened?.(bot) ?? [];
-            handDig.stop(bot);
+            const opened = handDig.opened(bot);
+            handDig.stop(bot, held);
             putBackFall();
             if (opened.length) log(bot, `To get out I broke what someone else had placed: ${opened.join('; ')}. Put it back, or tell them.`);
         }

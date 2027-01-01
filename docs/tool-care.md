@@ -74,7 +74,8 @@ as four): the last of the wood may be for what the bot is to make next. A full b
 is not tried again for a minute.
 
 **Nothing of this stands between the bot and a way out.** A walk, and a block it is told to break by its place, never ask.
-Shut in with no pickaxe to spare, it makes one first when it has what that takes ([stuck recovery](stuck-recovery.md)).
+Shut in with no pickaxe to spare, or deep in rock with none it may use on it, the bot makes one before it digs by hand, when it
+has what that takes ([stuck recovery](stuck-recovery.md#digging-rock-by-hand)).
 
 ## A Tool That Broke
 
@@ -89,7 +90,7 @@ goes for whatever breaks in its hand at work: digging, hitting, tilling.
   is down to its last uses, even when the walk would need it.
 - On a walk, with nothing in the bag but worn tools, the choice is no tool, and the pathfinder digs with whatever the bot
   holds.
-- A walk makes no new pickaxe on its way, and digs rock with the iron one when the stone one is nearly worn out.
+- A walk makes no new pickaxe while it has one it may use: it digs rock with the iron one when the stone one is nearly worn out.
 
 ## Code Layout
 

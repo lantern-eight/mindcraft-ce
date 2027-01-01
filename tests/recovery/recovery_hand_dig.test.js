@@ -14,7 +14,10 @@ import { wastedDigPrice, walkWith, NEVER_DUG } from '../../src/agent/library/las
 import { createHandDig, HAND_DIG_PRICE, PLAIN_ROCK, HAND_DIG_MOST } from '../../src/agent/recovery/hand_dig.js';
 import pf from 'mineflayer-pathfinder';
 import { installStuckRecovery } from '../../src/agent/recovery/install.js';
+import { DIG_TOOL } from '../../src/agent/library/points.js';
+import { LEGS } from '../../src/agent/legs/points.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
+import { answer } from '../helpers/slots.js';
 import { pathfinderBot } from '../helpers/pathfinder_bot.js';
 
 const version = '1.21.11';
@@ -151,9 +154,54 @@ test('a walk deep in rock says once that it digs by hand, with the first rock it
     tool = null;
     handDig.noteByHand(bot, blockOf('dirt'));
     assert.deepEqual(said, [], 'dirt is dug by hand anyway');
+    assert.equal(handDig.isByHand(bot), false);
     handDig.noteByHand(bot, blockOf('stone'));
     handDig.noteByHand(bot, blockOf('stone'));
     assert.deepEqual(said, ['by hand']);
+    assert.equal(handDig.isByHand(bot), true);
+    handDig.hasTool(bot);
+    assert.equal(handDig.isByHand(bot), false);
+    handDig.noteByHand(bot, blockOf('stone'));
+    assert.deepEqual(said, ['by hand', 'by hand'], 'and again once the tool it got is gone too');
+});
+
+test('what a walk may dig is put back after another made in the middle of it', () => {
+    const handDig = createHandDig({ isUnderRock: () => true });
+    const goal = {}, bot = { pathfinder: { goal } };
+    handDig.allowUnderRock(bot, goal);
+    const held = handDig.take(bot);
+    assert.equal(handDig.price(bot, blockOf('stone')), NEVER_DUG);
+    handDig.stop(bot, held);
+    assert.equal(handDig.price(bot, blockOf('stone')), HAND_DIG_PRICE);
+});
+
+// An agent whose bot is on its walk to a goal, in a stair it dug: `over` names the blocks over its head from the nearest up, and its legs
+// take it for deep in rock while `legs.rock` is set.
+function stairBot(over, legs = { rock: 'stone' }) {
+    const goal = {}, feet = new Vec3(0, 50, 0);
+    const bot = {
+        registry, goal, entity: { position: feet.offset(0.5, 0, 0.5) }, inventory: { items: () => [] },
+        pathfinder: { goal, bestHarvestTool: () => null },
+        blockAt: at => Object.assign(blockOf(at.x === 0 && at.z === 0 && at.y >= 50 ? ['air', 'air', ...over][at.y - 50] ?? 'air' : 'stone'), { position: at.clone() }),
+    };
+    const agent = { bot };
+    answer(agent, LEGS, () => ({ underground: () => legs.rock }));
+    return agent;
+}
+
+test('a walk deep in rock asks for a pickaxe only with none that it may use, and not in water', async () => {
+    loadGameData();
+    for (const [what, tool, isInWater, asks] of [['empty hands', null, false, 1], ['a good iron pickaxe', 'iron_pickaxe', false, 0], ['in water', null, true, 0]]) {
+        const agent = stairBot(['stone']), bot = Object.assign(agent.bot, { on() {}, off() {} });
+        bot.entity.isInWater = isInWater;
+        bot.pathfinder.bestHarvestTool = () => (tool ? { type: registry.itemsByName[tool].id } : null);
+        bot.pathfinder.setGoal = () => {};
+        let asked = 0;
+        answer(agent, DIG_TOOL, async () => { asked++; return { stop: null, made: false }; });
+        installStuckRecovery(agent, { config: { stuck_recovery: true } });
+        await walkWith(bot, bot.goal, () => {}, async () => {});
+        assert.equal(asked, asks, what);
+    }
 });
 
 test('a bot shut in by solid rock digs its way up by hand, a stair of whole blocks', () => {

@@ -58,7 +58,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A new stone pickaxe is made where the old one wears out.** Before a dig goes on through rock, a bot whose stone pickaxe is nearly
   worn out makes the next one from what it carries: three stones and two sticks, or the planks or logs for them, at a table nearby
   or the one in its bag. Asked to collect stone with a good iron pickaxe, it takes the wood for a cheap one only where plenty is left
-  over. Shut in with no pickaxe to spare it makes one too, before it digs rock by hand
+  over. Shut in, or deep in rock, with no pickaxe to spare it makes one too, before it digs by hand
   ([docs/tool-care.md](docs/tool-care.md#the-next-stone-pickaxe)).
 - **The bot says who keeps the night from being skipped.** That takes everybody in the world lying in a bed. Where it only said that
   somebody wasn't, it now says "Not in bed: Tess.", as far as a player can know it. A helper reads that it has no bed
@@ -181,8 +181,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - **A bot whose last pickaxe breaks deep in the rock digs on by hand.** It stood in its stair instead, trying one way after another, for as
   long as the walk lasted: the stair behind it led out, so it never counted as shut in, which is when it used to dig by hand. Deep in the rock it
-  now makes a stone pickaxe if it carries what that takes, and otherwise goes on by hand where that is shorter than walking round, past ore it
-  comes upon and for as long as the climb takes ([docs/stuck-recovery.md](docs/stuck-recovery.md#digging-rock-by-hand)).
+  now makes a stone pickaxe where the last one broke, if it carries what that takes, and otherwise goes on by hand where that is shorter than
+  walking round, past ore it comes upon and for as long as it gets nearer or higher. Ore that its tools would waste is left whole by every walk,
+  one of `!goToXZ` or to a player too, and a walk that is stopped because the bot is hurt is over
+  ([docs/stuck-recovery.md](docs/stuck-recovery.md#digging-rock-by-hand)).
 - **Digging a stair by hand is no dead end.** A walk that gets no nearer for a minute leaves that spot for another way. Three blocks of stone
   by hand, one step up, take over twenty seconds, so a bot with no pickaxe left its own half-dug stair every other minute and began another
   beside it. The seconds such a block takes don't count toward the minute any more ([docs/route-planning.md](docs/route-planning.md)).
