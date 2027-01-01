@@ -597,7 +597,7 @@ const withinLimit = (command, limitMs) => [
     `${command} & run=$!`,
     `( sleep ${Math.ceil(limitMs / 1000)}; : > "$tmp/late"; kill $run; sleep 20; kill -9 $run ) > /dev/null 2>&1 & guard=$!`,
     'wait $run; code=$?',
-    'kill $guard 2> /dev/null',
+    '{ kill $guard; wait $guard; } 2> /dev/null', // waited for here, or the shell says later that it was ended, in the middle of the log
     '[ ! -e "$tmp/late" ] || echo "[tail] [fleet] ended: past its time limit"',
 ];
 // A machine whose Docker doesn't answer can't start a Bedrock server: every Bedrock run there would fail at once
