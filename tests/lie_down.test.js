@@ -40,6 +40,20 @@ test('with no word from the server the game\'s own error stands', async () => {
     await assert.rejects(lieDown(bot, bed, skills), { message: 'bot is not sleeping' });
 });
 
+test('a click the server lets go by without a word is made once more', async () => {
+    const { bot, skills } = sleeper();
+    let clicks = 0;
+    const silent = () => Promise.reject(new Error('bot did not sleep'));
+    bot.sleep = () => { clicks++; return clicks === 2 ? Promise.resolve() : silent(); };
+    assert.equal(await lieDown(bot, bed, skills), true);
+    clicks = 2;
+    await assert.rejects(lieDown(bot, bed, skills), { message: 'bot did not sleep' });
+    assert.equal(clicks, 4, 'and then it is left');
+    bot.sleep = () => { clicks++; bot.interrupt_code = true; return silent(); };
+    await assert.rejects(lieDown(bot, bed, skills));
+    assert.equal(clicks, 5, 'nor is it by a bot that was stopped');
+});
+
 test('a bed in view is got into from where the bot stands, one it can\'t see from a spot it can', async () => {
     const seen = sleeper({ refuses: false });
     assert.equal(await lieDown(seen.bot, bed, seen.skills), true);

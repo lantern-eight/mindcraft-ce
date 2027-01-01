@@ -195,6 +195,7 @@ a spot it says so at once. Earlier it says how long it is until dusk.
 
 **What keeps it awake is said as the game says it:** "You may not rest now; there are monsters nearby", "This bed is occupied",
 "You may not rest now; the bed is too far away". The bot gets into a bed only from where it sees it, so it walks round a wall.
+And when the server says nothing at all to the click, as a Bedrock one does now and then, it clicks once more.
 
 **The bed it slept in comes along.** Once it is morning the bot takes down the bed it got out of and puts it in its bag, so
 that it has one wherever the next night finds it. It doesn't when:

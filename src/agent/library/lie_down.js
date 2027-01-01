@@ -6,6 +6,8 @@ import { inViewNow, knownBlockAt } from './look_first.js';
 import { standInViewOf } from './use_on_spot.js';
 
 const FROM_BED = 2.5; // blocks from the eye to the bed's middle: a bed takes nobody who stands over three from it
+const CLICKS = 2;     // a Bedrock server lets a click go by now and then, without a word: a player clicks again
+const NO_ANSWER = /^bot (did not sleep|is not sleeping)/; // mineflayer's word for that, on either edition
 
 /**
  * @param {object} bot
@@ -19,9 +21,14 @@ export async function lieDown(bot, bed, { goToGoal, log }) {
     let said = null;
     const over = editionOf(bot.registry).onBedRefusal(bot, text => { said = text; });
     try {
-        await bot.sleep(bed);
-        return true;
-    } catch (error) {
-        throw said ? new Error(said, { cause: error }) : error;
+        for (let click = 1; ; click++) {
+            try { await bot.sleep(bed); return true; }
+            catch (error) {
+                if (bot.isSleeping) return true;
+                if (said) throw new Error(said, { cause: error });
+                if (!NO_ANSWER.test(error.message) || click === CLICKS || bot.interrupt_code) throw error;
+                console.log('The server said nothing to the click on the bed. Once more.');
+            }
+        }
     } finally { over(); }
 }
