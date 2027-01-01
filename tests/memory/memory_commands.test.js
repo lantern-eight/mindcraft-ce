@@ -24,6 +24,7 @@ import { goToPlace, lastSeenText, namePlace, namePlaceCommand, placesCommand, pl
 import { STORE, recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { newsOf } from '../../src/agent/memory/news.js';
 import { NEWS } from '../../src/agent/turn/points.js';
+import { SIGHT_KINDS } from '../../src/agent/memory/sight_kinds.js';
 import { actionsOver } from '../helpers/actions.js';
 import { attach } from '../helpers/attach.js';
 import { asRead } from '../helpers/news.js';
@@ -190,6 +191,12 @@ test('a place that has changed is told once to the model at work and once to the
     assert.equal(asRead(agent, result), result, 'each note is passed on once');
     assert.equal(asRead(agent, 'Periodic status', 'brain'), 'Periodic status\nNoticed at a site near 20, 64, 2: Gone: chest 1.');
     assert.deepEqual(newsOf(null), [], 'with no world open there is nothing to tell');
+    // Of all there is to tell it goes first.
+    memory.changes.see({ x: 20, y: 64, z: 2, before: 'furnace', after: 'air', place: 1, lookedBefore: true });
+    now.advance(2000);
+    memory.changes.settle();
+    const rarest = Math.max(...SIGHT_KINDS.flatMap(({ rarity }) => (typeof rarity === 'number' ? [rarity] : [])));
+    assert.ok(newsOf(memory)[0].rarity > rarest, `over ${rarest}`);
 });
 
 test('saved places live in world memory, behind the same calls the old place bank had', () => {
