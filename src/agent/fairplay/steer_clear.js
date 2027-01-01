@@ -6,7 +6,6 @@
 // touches its cell. A player sees it coming and holds another key for a moment: so do the keys of the walk (turn_speed.js).
 //
 // What the walk goes straight into is its own doing: a route through a berry bush has no other way.
-import { Vec3 } from 'vec3';
 import { editionOf } from '../edition/index.js';
 import { javaNameOfBlock } from '../library/no_ground.js';
 
@@ -24,13 +23,14 @@ const PUSH = { ground: 0.13, air: 0.026 }, KEEPS = { ground: 0.546, air: 0.91 };
  * How far to turn the keys from a heading, for the next two moves not to touch anything that pricks: 0 where they don't.
  * @param {object} bot
  * @param {number} yaw - the heading
+ * @param {{at: function}} blocks - the blocks round the bot (blocks_once.js)
  * @returns {number} in radians, positive to the left
  */
-export function turnClear(bot, yaw) {
+export function turnClear(bot, yaw, blocks) {
     const { position: { x, y, z }, velocity, onGround } = bot.entity, where = onGround ? 'ground' : 'air';
     if (typeof bot.blockAt !== 'function' || !velocity) return 0;
     const pricks = (cx, cz) => [0, 1].some(up => {
-        const block = bot.blockAt(new Vec3(cx, y + 0.01 + up, cz));
+        const block = blocks.at(cx, y + 0.01 + up, cz);
         return editionOf(bot.registry).hurtsAt(block) === 'touch' || HURTS_TOO.has(javaNameOfBlock(bot, block));
     });
     const touches = (px, pz, half) => [-half, half].some(dx => [-half, half].some(dz => pricks(px + dx, pz + dz)));

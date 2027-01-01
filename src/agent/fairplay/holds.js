@@ -26,9 +26,9 @@
 // long as either wants it.
 //
 // It hears of each turn of the head, and of each key as it changes: the keys are let go between game ticks as often
-// as on one, and the very next move already slides.
+// as on one, and the very next move already slides. A key set again as it is changes nothing, and the pathfinder sets each
+// of its keys on every tick.
 
-import { Vec3 } from 'vec3';
 import { editionOf } from '../edition/index.js';
 import { isNoGround, javaNameOfBlock } from '../library/no_ground.js';
 import { ACTIVATE_BLOCK, ACTIVATE_ENTITY, ACTIVATE_ENTITY_AT, GENERIC_PLACE, PLACE_BLOCK, PLACE_BLOCK_WITH_OPTIONS, USE_ON } from '../body/points.js';
@@ -85,9 +85,10 @@ const WAIT_TICKS = 60;
  * @param {object} options
  * @param {(down: boolean) => void} options.press - sets the sneak key itself, past the keys asked for
  * @param {() => boolean} options.asked - whether anything else has sneak held
+ * @param {{at: function}} options.blocks - the blocks round the bot (blocks_once.js)
  * @param {(ms: number) => Promise<void>} options.wait - waits a game tick
  */
-export function createHolds(ctx, { press, asked, wait }) {
+export function createHolds(ctx, { press, asked, blocks, wait }) {
     const bot = ctx.bot;
     ctx.provide(EDGE_HOLDER, true); // so nothing else has to
     let turns = 0;            // turns of the head under way
@@ -97,6 +98,7 @@ export function createHolds(ctx, { press, asked, wait }) {
     let placing = false;      // a placement is under way: the edge's hold lasts until its click is out
     let stopped = false;
     let slide = { x: 0, z: 0 }; // the speed the bot is sliding with, a tick
+    let weighed = null;       // the movement keys the edge was last weighed with
 
     const held = control => Boolean(bot.getControlState?.(control) ?? bot.controlState?.[control]);
     const setKey = () => press(onLadder || atEdge || asked());
@@ -119,7 +121,7 @@ export function createHolds(ctx, { press, asked, wait }) {
     const wide = shape => shape[3] - shape[0] >= 0.5 && shape[5] - shape[2] >= 0.5;
     const landsWell = (cx, cz, below) => {
         for (let down = 0; down <= SAFE_FALL; down++) {
-            const block = bot.blockAt(new Vec3(cx, below - down, cz));
+            const block = blocks.at(cx, below - down, cz);
             if (FALLS_INTO.has(javaNameOfBlock(bot, block)) || isNoGround(bot, block)) return false;
             if (block?.boundingBox === 'block' && (block.shapes?.some(wide) ?? true)) return true;
         }
@@ -142,7 +144,7 @@ export function createHolds(ctx, { press, asked, wait }) {
         const most = Math.max(SAFE_FALL + Math.min(left, BAD_FALL), goal ? Math.min(SAFE_FALL + left, movements?.maxDropDown ?? 0) : 0);
         const top = Math.floor(y - 0.001);
         for (let down = 0; down + fallen <= FALL_LOOK; down++) {
-            const block = bot.blockAt(new Vec3(cx, top - down, cz));
+            const block = blocks.at(cx, top - down, cz);
             if (!block) return false; // a part of the world that has not come yet
             const name = javaNameOfBlock(bot, block);
             if (name === 'lava') return true;
@@ -179,7 +181,7 @@ export function createHolds(ctx, { press, asked, wait }) {
     // What the keys held add to its speed with the next move. From a stand at the very rim that alone carries it off.
     const keyPush = () => times(keysPoint(), GROUND_PUSH);
 
-    const solid = (cx, cy, cz) => { const block = bot.blockAt(new Vec3(cx, cy, cz)); return block?.boundingBox === 'block' && (block.shapes?.some(wide) ?? true); };
+    const solid = (cx, cy, cz) => { const block = blocks.at(cx, cy, cz); return block?.boundingBox === 'block' && (block.shapes?.some(wide) ?? true); };
     const under = (x, z, half = HALF_WIDTH) => [Math.floor(x - half + EDGE), Math.floor(x + half - EDGE)].flatMap(cx => [Math.floor(z - half + EDGE), Math.floor(z + half - EDGE)].map(cz => [cx, cz]));
     const stands = (x, y, z) => under(x, z).some(([cx, cz]) => solid(cx, Math.floor(y - 0.001), cz));
     const isWall = (cx, y, cz) => solid(cx, Math.floor(y + 0.01), cz) || solid(cx, Math.floor(y + 1), cz);
@@ -276,7 +278,7 @@ export function createHolds(ctx, { press, asked, wait }) {
     // Slides it down the last of a vine or a ladder, with such a fall under it? One lets go of it the moment it ends.
     const slidesOverHardFall = ({ x, y, z }) => {
         const cx = Math.floor(x), cy = Math.floor(y), cz = Math.floor(z);
-        const climbable = at => HELD_BY_SNEAKING.has(javaNameOfBlock(bot, bot.blockAt(new Vec3(cx, at, cz))));
+        const climbable = at => HELD_BY_SNEAKING.has(javaNameOfBlock(bot, blocks.at(cx, at, cz)));
         return climbable(cy) && !climbable(cy - 1) && fallsHard(cx, cz, cy);
     };
     const flies = () => bot.game?.gameMode === 'creative' || bot.game?.gameMode === 'spectator';
@@ -286,8 +288,10 @@ export function createHolds(ctx, { press, asked, wait }) {
         setKey();
     };
     const slideOver = () => Math.hypot(slide.x, slide.z) < (editionOf(bot.registry).serverMovesPlayer() ? STANDING_THERE : STANDING);
+    const moveKeys = () => MOVE_KEYS.filter(held).join();
     const watchEdge = () => {
         const entity = bot.entity;
+        weighed = moveKeys();
         if (stopped || !entity || typeof bot.blockAt !== 'function') return holdEdge(false);
         slide = { x: entity.velocity?.x || 0, z: entity.velocity?.z || 0 };
         if (entity.isInWater) return holdEdge(false);
@@ -330,8 +334,8 @@ export function createHolds(ctx, { press, asked, wait }) {
         turnEnds() { turns--; if (turns <= 0) holdLadder(false); },
         /** A key is about to be pressed, by whatever sets the bot's keys: a player lets go of a ladder to climb it. */
         keyPressed(control) { if (MOVE_KEYS.includes(control)) holdLadder(false); },
-        /** A key was pressed or let go. */
-        keyChanged(control) { if (MOVE_KEYS.includes(control)) watchEdge(); },
+        /** A key was set, to what it was or not. */
+        keySet(control) { if (MOVE_KEYS.includes(control) && moveKeys() !== weighed) watchEdge(); },
         /** Once a game tick, after the keys for the next move are set. */
         tick() {
             watchEdge();

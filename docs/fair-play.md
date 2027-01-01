@@ -308,6 +308,7 @@ corridors use it with fair play off too. Fair play is the rules on top of it, in
 | `reach_guard.js` | Reach and line of sight for clicking, digging, placing and hitting |
 | `dig_aim.js` | Where the crosshair goes to dig a block: the nearest part of it in view, as a player aims |
 | `turn_speed.js` | Every turn of the head at a player's speed, and the walk on the keys while it comes round |
+| `blocks_once.js` | The blocks round the bot for the two below, each asked of the world once a tick |
 | `steer_clear.js` | The keys of a walk that keep its side off what pricks or burns beside the way |
 | `holds.js` | The sneak that keeps a bot with no key held on a ladder or at an edge, and a walking one off a deadly drop: the one place that holds and lets go of it |
 | `hungry_legs.js` | No sprint for a bot too hungry to: the key held up, and routes that count on none |

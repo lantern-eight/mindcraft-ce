@@ -87,6 +87,28 @@ test('keys let go between ticks: the very next move already holds sneak', async 
     assert.equal(pressed(), '', 'let go once it stands');
 });
 
+test('keys set again as they are take no look at the world, and a tick of a walk takes each block once', async () => {
+    const open = []; for (let bx = 0; bx < 16; bx++) for (let bz = 0; bz < 12; bz++) open.push([bx, bz]);
+    for (const [where, floor] of [['in the open', open], ['along a ledge over a deadly drop', open.filter(([, bz]) => bz >= 5)]]) {
+        const { bot, tick, move, pressed } = landedBot({ floor, x: 2.5, speed: 0 });
+        bot.entity.position.z = 5.4; // a part of it beside the ledge, and a push to its left away from it
+        const { blockAt } = bot, seen = [];
+        bot.blockAt = at => { seen.push(at.floored().toString()); return blockAt(at); };
+        const walk = () => { void bot.look(-Math.PI / 2 - 0.05, 0); for (const [key, down] of [['forward', true], ['sprint', true], ['jump', false]]) bot.setControlState(key, down); };
+        walk();
+        for (let i = 0; i < 30; i++) {
+            tick();
+            await move();
+            assert.equal(pressed(), 'forward+sprint', `${where}, tick ${i + 1}`);
+            seen.length = 0;
+            walk();
+            assert.equal(seen.length, 0, `${where}, tick ${i + 1}: the keys are as they were`);
+            tick();
+            assert.equal(seen.length, new Set(seen).size, `${where}, tick ${i + 1}: ${seen.length} looks at ${new Set(seen).size} blocks`);
+        }
+    }
+});
+
 test('a key pressed between ticks lets the edge go at once: a jump off it is a whole one', async () => {
     const { bot, tick, pressed } = landedBot({ floor: LIP, ...LANDED });
     tick();
