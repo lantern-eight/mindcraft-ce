@@ -163,18 +163,14 @@ test('with the reflexes running, a bridging sneak dropped with the bot over the 
     assert.equal(bot.controlState.sneak, false, 'no sneak left held for the walk after it');
 });
 
-test('a bot whose speed is set to nothing goes on being held where the server moves the player itself', async () => {
-    // The pathfinder's stop. A Bedrock server has the player sliding on all the same.
+test('the end of a slide still counts where the server moves the player itself: there no speed is too slow to move', () => {
     for (const [edition, expected] of [['bedrock', 'sneak'], ['java', '']]) {
-        const { bot, tick, pressed } = landedBot({ floor: LIP, ...LANDED });
+        const { bot, tick, pressed } = landedBot({ floor: LIP, x: 6.295, speed: 0.002 });
         if (edition === 'bedrock') bot.registry = Object.create(bot.registry, { version: { value: { type: 'bedrock', minecraftVersion: BEDROCK_VERSION } } });
-        bot.setControlState('forward', true);
-        tick();
-        bot.clearControlStates();
-        bot.entity.velocity.x = 0;
         tick();
         assert.equal(pressed(), expected, edition);
-        for (let i = 0; i < 12; i++) tick();
+        bot.entity.velocity.x = 0.0003;
+        tick();
         assert.equal(pressed(), '', `${edition}: let go when the slide is over`);
     }
 });

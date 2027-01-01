@@ -1,5 +1,5 @@
 diff --git a/node_modules/mineflayer-pathfinder/index.js b/node_modules/mineflayer-pathfinder/index.js
-index 39a99e0..3499d2f 100644
+index 39a99e0..2e9587e 100644
 --- a/node_modules/mineflayer-pathfinder/index.js
 +++ b/node_modules/mineflayer-pathfinder/index.js
 @@ -42,6 +42,11 @@ function inject (bot) {
@@ -83,6 +83,26 @@ index 39a99e0..3499d2f 100644
        // A node whose own cell is still filled to the top has no spot to stand on yet: its last block is being
        // dug (toBreak is emptied as each dig starts, before the block is gone), or a block was put there since
        // the route was planned. The top of that block is the cell above, and every later partial path update
+@@ -573,15 +595,15 @@ function inject (bot) {
+     bot.clearControlStates()
+     backingToEdge = false
+ 
++    // A Bedrock server moves the player itself, from the keys alone: there it slides on to a stop, whatever speed the bot
++    // gives itself here, and a bot that took itself to have stopped was a third of a block away from it, at an edge past it.
++    if (bot.registry.type === 'bedrock') return
++
+     // Force horizontal velocity to 0 (otherwise inertia can move us too far)
+     // Kind of cheaty, but the server will not tell the difference
+     bot.entity.velocity.x = 0
+     bot.entity.velocity.z = 0
+ 
+-    // A Bedrock server does tell the difference: it checks every move the client reports, refuses a jump like this
+-    // one and sends the player back. So on Bedrock the bot stays where it stopped.
+-    if (bot.registry.type === 'bedrock') return
+-
+     const blockX = Math.floor(bot.entity.position.x) + 0.5
+     const blockZ = Math.floor(bot.entity.position.z) + 0.5
+ 
 @@ -834,6 +856,20 @@ function inject (bot) {
    }
  

@@ -5,8 +5,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
 import pf from 'mineflayer-pathfinder';
-import { pathfinderBot } from './helpers/pathfinder_bot.js';
+import { pathfinderBot, VERSION } from './helpers/pathfinder_bot.js';
+import { BEDROCK_VERSION } from './helpers/game_version.js';
 
+const BEDROCK = `bedrock_${BEDROCK_VERSION}`;
 const flat = (x, y) => y <= 69 ? 'stone' : 'air';
 
 test('stop() with nothing to stop leaves the keys, the speed and the place of the bot alone', t => {
@@ -77,3 +79,24 @@ test('a stop forced mid-placement leaves the bot not building', async t => {
     assert.equal(bot.pathfinder.isBuilding(), false);
     assert.equal(bot.pathfinder.isMoving(), false);
 });
+
+// A Java server takes the client's word for where the player is, so a stop may take the bot's speed from it. A Bedrock server
+// moves the player itself, which slides on to a stop: a bot that took itself to have stopped would be up to a third of a block
+// from where the server has it, and at an edge that is the whole of its footing.
+for (const [edition, version] of [['Java', VERSION], ['Bedrock', BEDROCK]]) {
+    test(`a walk that is stopped ${edition === 'Java' ? 'ends where the bot is' : 'leaves the bot its slide'} on ${edition}`, async t => {
+        const bot = pathfinderBot({ version, blocks: flat, position: new Vec3(0.5, 70, 0.5) });
+        t.after(() => bot.end());
+        bot.pathfinder.setGoal(new pf.goals.GoalBlock(8, 70, 0));
+        for (let tick = 0; tick < 100 && bot.entity.position.x < 3; tick++) await bot.tick();
+        assert.ok(bot.entity.velocity.x > 0.05, `it walks, at ${bot.entity.velocity.x}`);
+        let stopped = false;
+        bot.on('path_stop', () => { stopped = true; });
+        bot.pathfinder.stop();
+        for (let tick = 0; tick < 30 && !stopped; tick++) await bot.tick();
+        assert.ok(stopped);
+        assert.equal(bot.getControlState('forward'), false);
+        if (edition === 'Java') assert.equal(bot.entity.velocity.x, 0);
+        else assert.ok(bot.entity.velocity.x > 0.02, `it slides on, at ${bot.entity.velocity.x}`);
+    });
+}

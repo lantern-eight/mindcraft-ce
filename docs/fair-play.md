@@ -71,7 +71,7 @@ Details that matter:
   a campfire, a spike, brittle ice (`src/agent/library/no_ground.js`, the list the staircase of `!digDown` goes by
   too). A step down a hillside is no edge. A click on a chest or a door waits for the slide to end, as sneaking
   would place what is in hand instead, and a block placed meanwhile is placed sneaking. On Bedrock Edition, where
-  the server moves the player, the slide goes on when the bot sets its own speed to nothing, and so does the hold.
+  the server moves the player, a slide gets slower and slower and goes on a little longer, and so does the hold.
   With a key pressed, on a walk or in a fight, it holds sneak only where the next step has nothing under it but a fall that
   would kill it or cost five health or more (not water, a vine or a ladder). Only a walk with no other way
   out takes such a step ([stuck-recovery.md](stuck-recovery.md#a-longer-drop)), and there the hold lets go, so what it

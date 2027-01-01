@@ -227,7 +227,8 @@ function watchFireballs(ctx, bot) {
         // of a bridge it is what holds the bot on
         if (bot.pathfinder) bot.pathfinder.holdUntil = performance.now() + 200;
         for (const key of ['forward', 'back', 'left', 'right', 'sprint', 'jump']) bot.setControlState(key, false);
-        if (bot.entity.onGround) { bot.entity.velocity.x = 0; bot.entity.velocity.z = 0; }
+        // A server that moves the player itself has it slide on to a stop, whatever speed the bot takes itself to have
+        if (bot.entity.onGround && !editionOf(bot.registry).serverMovesPlayer()) { bot.entity.velocity.x = 0; bot.entity.velocity.z = 0; }
         try { bot.lookAt(backTo(coming), true)?.catch?.(() => {}); } catch (err) { /* gone already */ }
         if (coming.looked >= 1 && hitDistance(eye, coming.entity, coming.at) <= HIT_REACH) {
             try { bot.attack(coming.entity); coming.swung = true; } catch (err) { /* gone already */ }

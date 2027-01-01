@@ -48,8 +48,9 @@ const HELD_BY_SNEAKING = new Set(['ladder', 'vine', 'twisting_vines', 'twisting_
 // it, so the whole slide is about 2.2 times the next tick's move. Three times is past where it ends.
 const SLIDE = 3;
 const GROUND_KEEPS = 0.546, AIR_KEEPS = 0.91;
-// Slower than this the game counts a body as standing.
-const STANDING = 0.003;
+// Slower than this the game counts a body as standing. A server that moves the player itself never does: there a slide is over
+// when what is left of it is less than a thousandth of a block.
+const STANDING = 0.003, STANDING_THERE = 0.0004;
 const GRAVITY = 0.08, FALL_KEEPS = 0.98; // what a fall gains a tick, and how much of it the air leaves
 const HALF_WIDTH = 0.3;
 const TALL = 1.8;
@@ -263,23 +264,17 @@ export function createHolds(ctx, { press, asked, wait }) {
         atEdge = on;
         setKey();
     };
-    const readSlide = entity => {
-        const x = entity.velocity?.x || 0, z = entity.velocity?.z || 0;
-        if (x !== 0 || z !== 0) slide = { x, z };
-        // The pathfinder stops the bot by setting its speed to nothing. Where the server moves the player itself,
-        // the player there slides on all the same, so the speed the bot had is what counts, wearing off as it does.
-        else if (!editionOf(bot.registry).serverMovesPlayer()) slide = { x: 0, z: 0 };
-    };
+    const slideOver = () => Math.hypot(slide.x, slide.z) < (editionOf(bot.registry).serverMovesPlayer() ? STANDING_THERE : STANDING);
     const watchEdge = () => {
         const entity = bot.entity;
         if (stopped || !entity || typeof bot.blockAt !== 'function') return holdEdge(false);
-        readSlide(entity);
+        slide = { x: entity.velocity?.x || 0, z: entity.velocity?.z || 0 };
         if (entity.isInWater) return holdEdge(false);
         if (!entity.onGround) return holdEdge(!flies() && ((!held('jump') && slidesOverHardFall(entity.position)) || landsBetterSneaking()));
         // A jump goes its whole way, as the sneak would cut it short, but for one that has to be cut short.
         if (held('jump')) return holdEdge(!flies() && leapNeedsSneak());
         if (MOVE_KEYS.some(held)) return holdEdge(!flies() && (overHardFall(entity.position) || overHardFall(entity.position, keyPush()) || stepsOverHardFall(entity.position)));
-        if (Math.hypot(slide.x, slide.z) < STANDING) return holdEdge(placing && atEdge);
+        if (slideOver()) return holdEdge(placing && atEdge);
         const { x, y, z } = entity.position;
         holdEdge((placing && atEdge) || !footingAt(x + slide.x * SLIDE, y, z + slide.z * SLIDE));
     };
@@ -320,8 +315,6 @@ export function createHolds(ctx, { press, asked, wait }) {
         tick() {
             watchEdge();
             sneaked = atEdge;
-            const keeps = bot.entity?.onGround ? GROUND_KEEPS : AIR_KEEPS;
-            slide = { x: slide.x * keeps, z: slide.z * keeps };
         },
         /**
          * Whether a jump with these keys ends in a deadly fall, sneaking or not. Not the keys held now: those are up while the

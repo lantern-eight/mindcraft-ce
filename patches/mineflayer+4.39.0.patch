@@ -1,3 +1,21 @@
+diff --git a/node_modules/mineflayer/lib/bedrock_plugins/client_input.js b/node_modules/mineflayer/lib/bedrock_plugins/client_input.js
+index 695fdf6..b4dd09d 100644
+--- a/node_modules/mineflayer/lib/bedrock_plugins/client_input.js
++++ b/node_modules/mineflayer/lib/bedrock_plugins/client_input.js
+@@ -333,8 +333,12 @@ function inject (bot) {
+         if (!bot._glideSent) { if (!flags.includes('jumping')) flags.push('jumping'); if (!flags.includes('want_up')) flags.push('want_up'); if (!flags.includes('start_jumping')) flags.push('start_jumping'); bot._glideSent = true }
+       }
+     }
++    // The server moves a player who stands up at sneaking speed for one tick more, and only then starts a sprint. So does the
++    // bot's own step: otherwise each time it stood up it got a tenth of a block ahead of the server, which allows half a
++    // block before it says so, and at an edge the server had the player fall where the bot took itself to stand.
++    const standsUp = !cs.sneak && prev.sneak
+     for (const k of Object.keys(prev)) prev[k] = cs[k]
+-    return { vector: { x, z }, flags, controls: cs }
++    return { vector: { x, z }, flags, controls: standsUp ? { ...cs, standsUp } : cs }
+   }
+ 
+   // mineflayer fires 'move' each time it tells the server where the bot is and which way it faces, which on Java is every
 diff --git a/node_modules/mineflayer/lib/plugins/craft.js b/node_modules/mineflayer/lib/plugins/craft.js
 index 6331617..f7d7913 100644
 --- a/node_modules/mineflayer/lib/plugins/craft.js
