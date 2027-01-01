@@ -22,6 +22,7 @@ import { everythingHad } from '../library/had.js';
 import { isNight } from '../library/night.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
+import { whereFrom } from '../library/where.js';
 import { execute } from '../modes.js';
 import { savedPlacesOf } from '../points.js';
 import { selfPrompterOf } from '../self_prompting/points.js';
@@ -217,7 +218,14 @@ function setup(ctx) {
     function noChest(going) {
         if (toldNoChest || hands.canHaveChest()) return '';
         toldNoChest = true;
-        return `You carry ${inWords(going.counts)} and have no chest to put it in, nor the wood for one (3 logs make one).`;
+        const far = nearestChest();
+        return `You carry ${inWords(going.counts)} and have no chest ${far && 'near '}to put it in, nor the wood for one (3 logs make one).${far}`;
+    }
+
+    /** Which of the chests it may use is nearest, as a sentence with a space before it, or nothing. */
+    function nearestChest() {
+        const [chest] = chests().list().toSorted((a, b) => wayTo(me(), a) - wayTo(me(), b));
+        return chest ? ` The nearest you may use is ${chestWords(chest)}: ${whereFrom(me(), chest)}.` : '';
     }
 
     /** Runs `store` as the bot's action. Null when it was cut short. */
@@ -356,7 +364,7 @@ function setup(ctx) {
             asked = null;
             try {
                 const { ok, text } = await store(going);
-                return toolResult(ok ? 'ok' : 'failed', text || `You could not put ${inWords(going.counts)} away now: ${darkOut() ? 'it is night' : hands.canHaveChest() ? 'the way to the chest failed' : 'you have no chest, nor the wood for one (3 logs)'}.`);
+                return toolResult(ok ? 'ok' : 'failed', text || `You could not put ${inWords(going.counts)} away now: ${darkOut() ? 'it is night' : hands.canHaveChest() ? 'the way to the chest failed' : 'you have no chest near, nor the wood for one (3 logs)'}.${nearestChest()}`);
             } finally { busy = false; }
         }, { timeout: 10 }),
     }, { action: true });

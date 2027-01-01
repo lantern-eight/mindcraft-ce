@@ -199,6 +199,14 @@ test('with no chest and no wood it is said once, and not tried again and again',
     assert.equal(held.get('diamond'), 2);
 });
 
+test('with its chests too far off and no wood for a new one it is told where the nearest is', async t => {
+    const { agent, held, calls } = agentIn(t, { bag: { diamond: 2 }, wood: false, home: [300, 64, 0], chests: [{ x: 301, y: 64, z: 0 }, { x: -700, y: 64, z: 0, by: 'Cora', own: false }] });
+    assert.match((await calls(...digs)).text, /You carry 2 diamonds and have no chest near to put it in, nor the wood for one \(3 logs make one\)\. The nearest you may use is your chest at home \(301, 64, 0\): 301 blocks east\./);
+    const asked = await agent.handleMessage('Alice', () => getCommand('!stash', agent).perform(agent));
+    assert.match(asked, /You could not put 2 diamonds away now: you have no chest near, nor the wood for one \(3 logs\)\. The nearest you may use is your chest at home/);
+    assert.equal(held.get('diamond'), 2);
+});
+
 test('not with a mob near, not hurt, and not at night in the open', async t => {
     for (const change of [{ hostileNear: () => true }, { health: 6 }, { time: { timeOfDay: 15000 } }]) {
         const { bot, known, calls } = agentIn(t, { bag: { diamond: 2 }, ...change });
