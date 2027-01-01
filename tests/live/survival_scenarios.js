@@ -433,6 +433,31 @@ try {
         await after();
     });
 
+    // ---- Digging from the water ----
+    // A pool seven by seven and ten deep in dirt that stands three blocks over the water. The bot starts afloat in its middle.
+    await byWater('deep: sent up a bank three high from deep water, the bot digs its way in afloat', async () => {
+        const x = 30, z = 1300, top = G + 10, bank = top + 3; // the first cells over the water and over the dirt
+        await build(x - 12, z - 12, x + 12, z + 12, [
+            `fill ${x - 7} ${G} ${z - 7} ${x + 7} ${bank - 1} ${z + 7} dirt`,
+            `fill ${x - 3} ${G} ${z - 3} ${x + 3} ${bank - 1} ${z + 3} air`,
+            `fill ${x - 3} ${G} ${z - 3} ${x + 3} ${top - 1} ${z + 3} water`]);
+        await ready(x - 10, z);
+        await stage.dropIn(bot, x + 0.5, top - 1, z + 0.5);
+        const started = Date.now();
+        let sank = 0, lowestAir = 20;
+        const seen = () => ({ seconds: round1((Date.now() - started) / 1000), sank: round1(sank), lowestAir });
+        const isOut = () => {
+            sank = Math.max(sank, top - 1 - bot.entity.position.y);
+            lowestAir = Math.min(lowestAir, bot.oxygenLevel ?? 20);
+            return isAshore() && bot.entity.position.y > top - 0.5;
+        };
+        const walk = command('goToCoordinates', () => skills.goToPosition(bot, x + 5, bank, z, 1));
+        await waitFor(isOut, 60000, () => `${JSON.stringify(seen())} ${told()}`).finally(() => agent.actions.stop());
+        await walk;
+        assert.ok(sank < 2 && lowestAir >= 15, `it sank as it dug: ${JSON.stringify(seen())}`);
+        return seen();
+    });
+
     // ---- A bucket through a doorway ----
     // A pool three by three, sunk one into the floor, under a roof and walled two high on every side with
     // cobblestone (which a walk with no pickaxe doesn't dig). The way in is a doorway one wide in its west wall, at
