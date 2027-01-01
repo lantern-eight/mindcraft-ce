@@ -47,9 +47,10 @@ const held = (bot, t) => (looksOf(bot)?.holdUntil ?? 0) > t; // a glance has the
 const watchesMob = bot => world.getNearbyEntities(bot, HOSTILE_WITHIN).some(e => e.lastSeenAt === undefined
     && bot.registry?.entitiesByName?.[e.name]?.type === 'hostile');
 
+// Nobody waits for the turn. One that is cut off halfway, as its action is stopped, rejects, and unheard that would end the bot's process.
 function lookWhereStalest(bot, random) {
     const stalest = stalestHeading(bot);
-    if (stalest) bot.look(stalest.yaw, -0.35 + random() * 0.4, false);
+    if (stalest) bot.look(stalest.yaw, -0.35 + random() * 0.4, false)?.catch(() => {});
     return Boolean(stalest);
 }
 

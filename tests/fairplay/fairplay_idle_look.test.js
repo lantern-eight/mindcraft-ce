@@ -110,6 +110,19 @@ test('a bot that waits turns its head every two to three seconds, and has looked
     assert.equal(looksOf(bot).unseen({ freshMs: 11_000 }).length, 0);
 });
 
+test('a look cut off as the wait is stopped bothers nobody', async () => {
+    const { bot, did, wait } = waiter(), turn = bot.look, unheard = [];
+    // As the bot's actions have it: a turn takes a while, and each step of it is refused once its action is stopped.
+    bot.look = (...to) => { turn(...to); return Promise.reject(new Error('Stopped: a stop was asked for.')); };
+    const hear = reason => unheard.push(reason.message);
+    process.on('unhandledRejection', hear);
+    wait(6000);
+    await new Promise(resolve => setImmediate(resolve));
+    process.off('unhandledRejection', hear);
+    assert.ok(did.length > 0);
+    assert.deepEqual(unheard, []);
+});
+
 test('a wait whose rounds are two seconds long is looked about in too', () => {
     const { did, wait } = waiter();
     wait(30_000, 2000);
