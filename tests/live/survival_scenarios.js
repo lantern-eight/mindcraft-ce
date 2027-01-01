@@ -400,7 +400,7 @@ try {
         await float();
         const said = await command('goToSurface', () => skills.goToSurface(bot));
         await waitFor(isAshore, 3000, () => `${said} | ${told()}`);
-        assert.match(said, /the surface at y=-?\d+\.\n[^]*Out of the water, at \(/);
+        assert.match(said, /the surface at y=-?\d+: out of the water, at \(/);
         return { said: said.trim().slice(-200) };
     });
 
@@ -429,7 +429,7 @@ try {
         await lake(sea);
         await float(sea);
         const said = await command('goToSurface', () => skills.goToSurface(bot));
-        assert.match(said, /Afloat, no shore in view/, `${said} | ${told()}`);
+        assert.match(said, /the surface at y=-?\d+: afloat, no shore in view\./, `${said} | ${told()}`);
         await after();
     });
 
