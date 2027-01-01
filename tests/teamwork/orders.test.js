@@ -24,7 +24,7 @@ test('an order is a goal of the helper from when it hears it, and what is no ord
 test('an order done is told once, with no model asked', async t => {
     const { Andy, Tess, pass } = await team(t, { Andy: {}, Tess: { lead: 'Andy', replies: { brain: [calls(['completeGoal', { name: 'get 3 wool' }])] } } });
     await Andy.use('tell', order('get 3 wool'));
-    await pass(300);
+    await pass(120);
     assert.deepEqual(Andy.noted(), ['Tess told you: "Done: get 3 wool"']);
     assert.deepEqual(Andy.asked(), []);
     assert.match(Andy.told(), /Last order: "get 3 wool", done \d+ min ago\./);

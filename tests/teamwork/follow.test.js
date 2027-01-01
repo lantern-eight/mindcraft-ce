@@ -117,6 +117,7 @@ test('the order to follow is no goal to be asked about while the follow goes on 
     sees(false);
     await pass(1200);
     assert.equal(Tess.asked().length, 2, 'the order, and that the follow ended');
+    assert.equal(Andy.noted().at(-1), 'Tess told you: "I lost sight of you, and have nothing to do."');
 });
 
 test('a stop, and a job at someone\'s word, end a follow that is lost', async t => {

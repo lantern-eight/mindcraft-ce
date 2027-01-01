@@ -94,6 +94,8 @@ Both need [Brain mode](agent-system.md#brain-task-and-rp). The lead needs no set
 
 **A follow goes on after it was lost.** A helper that follows its lead and loses sight of it goes on following once the lead is in view again. When the lead tells that it is within 128 blocks, the helper walks there first: after half a minute, and then ever more rarely, up to every ten minutes, if it doesn't get there. What its Brain does about it goes first. A stop ends this, and so does anything else the helper is set to at someone's word. Meanwhile both read of it: "Tess, your helper: lost sight of you 5 min ago, 92 blocks north."
 
+**With nothing to do it says so.** After three minutes with no work under way and no goal to come, the helper tells its lead "I have nothing to do." When nothing comes of it, it says so again after six minutes, then twelve, and at last once an hour. It is a note like its answers, so no model is asked and nobody is woken. Work given to it starts that over.
+
 **Each knows how the other is.** The lead's Brain reads one line for each helper with every request, and the helper's one for its lead:
 
 > Tess, your helper: nothing to do for 58 min, 92 blocks north, no bed, no pickaxe, no weapon. Last order: "get 3 wool", done 58 min ago.

@@ -4,8 +4,11 @@ import { INSTRUCTIONS } from '../../models/points.js';
 import { asksSomething } from '../bot_talk.js';
 import { HAD_ALREADY } from '../addressing/points.js';
 import convoManager from '../conversation.js';
+import { SHUT_IN } from '../nights/points.js';
 import { offerMessage } from '../turn/message.js';
-import { REPLY } from '../turn/points.js';
+import { isOwnPrompting, originOf } from '../turn/origin.js';
+import { REPLY, TURN } from '../turn/points.js';
+import { createAsking } from './asking.js';
 import { keepFollowing } from './follow.js';
 import { helperText } from './lines.js';
 import { isOrder, keepOrders } from './orders.js';
@@ -19,16 +22,31 @@ const HUSHED = 'A player told me to be quiet. I do nothing until a player speaks
  * @param {object} channel - as leader.js has it, `lead`, whom the bot helps, and `whereIsLead`, what that told of itself last
  */
 export function helps(ctx, { lead, say, mirror, whereIsLead }) {
-    const { agent } = ctx;
+    const { agent, bot } = ctx;
+    const system = agent.agentSystem;
     let asked = false; // whether its lead's last line wants an answer
     let had = [];      // the last lines its lead told it
 
     const told = helperText(lead);
     ctx.intercept(INSTRUCTIONS, 'character', (next, text, role) => next(SPEAKERS.has(role) ? `${text}\n${told}` : text, role));
 
-    const orders = keepOrders(ctx, { lead, report: text => { say(lead, text).catch(error => console.warn(`Telling ${lead}:`, error.message)); mirror(lead, text); } });
+    let answering = 0; // turns at what someone said to it
+    const asking = createAsking();
+    ctx.intercept(TURN, 'turn', async (next, source, ...rest) => {
+        if (isOwnPrompting(originOf(agent, source))) return await next(source, ...rest);
+        answering++;
+        asking.spokenTo();
+        try { return await next(source, ...rest); } finally { answering--; }
+    });
+    const isAnswering = () => answering > 0;
+    ctx.listen(system.events, 'directive', ({ current }) => { if (current && isAnswering()) asking.given(); });
 
-    const follow = keepFollowing(ctx, { lead, whereIsLead });
+    const tell = text => { say(lead, text).catch(error => console.warn(`Telling ${lead}:`, error.message)); mirror(lead, text); };
+    const orders = keepOrders(ctx, { lead, report: tell });
+    const follow = keepFollowing(ctx, { lead, whereIsLead, isAnswering });
+    /** Whether it could do something and has nothing: no work under way, no goal still to come, and nobody stopped it or went to rest. */
+    const isIdle = () => bot.health > 0 && !bot.isSleeping && !ctx.ask(SHUT_IN)?.() && !system.held && !agent.shut_up && !system.currentDirective && !system.commanded()
+        && system.brain.goals.listGoals().every(({ status }) => status === 'completed');
 
     // What it says while nobody spoke to it is for its lead too.
     ctx.intercept(REPLY, 'words', async (next, to, text) => {
@@ -52,7 +70,9 @@ export function helps(ctx, { lead, say, mirror, whereIsLead }) {
             if (await offerMessage(agent, lead, text)) return;
             asked = asksSomething(text);
             agent.storeMessage(lead, text);
-            await orders.heard(text, more?.order ?? isOrder(text, agent.name), () => agent.answerMessage(lead, text));
+            const ordered = more?.order ?? isOrder(text, agent.name);
+            if (ordered) asking.given();
+            await orders.heard(text, ordered, () => agent.answerMessage(lead, text));
         },
         orders: () => orders.told(),
         follows: follow.whom,
@@ -60,6 +80,9 @@ export function helps(ctx, { lead, say, mirror, whereIsLead }) {
         /** What its Brain reads of this with each request. */
         lines: () => [follow.line()].filter(Boolean),
         /** To be called every few seconds: what it takes up by itself. */
-        look: () => follow.look(),
+        look() {
+            follow.look();
+            if (asking.due(isIdle() && convoManager.otherAgentInGame(lead))) tell(follow.lost() ? 'I lost sight of you, and have nothing to do.' : 'I have nothing to do.');
+        },
     };
 }

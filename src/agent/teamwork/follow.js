@@ -3,8 +3,6 @@
 // as soon as they see whom they followed, or have heard where that is. So an endless follow that ends because the lead is out of
 // sight is kept in mind, and begun again when the lead is near. Its Brain is told of it, as of any work that fails, and goes first.
 // A stop ends it, and so does whatever the helper is set to at someone's word.
-import { TURN } from '../turn/points.js';
-import { isOwnPrompting, originOf } from '../turn/origin.js';
 import { ACTION } from '../action/points.js';
 import { SHUT_IN } from '../nights/points.js';
 import { getPlayerEntity } from '../library/world.js';
@@ -18,19 +16,20 @@ const CLOSE = 3;
 
 /**
  * @param {object} ctx - the module's context
- * @param {{lead: string, whereIsLead: () => {state: object|null, at: number}|null}} options - `whereIsLead`: what its lead told of
- *   itself last (state.js), and when
+ * @param {object} options
+ * @param {string} options.lead
+ * @param {() => {state: object|null, at: number}|null} options.whereIsLead - what its lead told of itself last (state.js), and when
+ * @param {() => boolean} options.isAnswering - whether its Brain is at what someone said to it
  * @returns {{whom: () => string|null, lost: () => {whom: string, since: number}|null, line: () => string|null, look: () => void}}
  *   `whom`: whom it follows, `lost`: whom it has lost sight of, and when, `line`: that for its Brain, `look`: to be called every
  *   few seconds: goes on with the follow when it is time
  */
-export function keepFollowing(ctx, { lead, whereIsLead }) {
+export function keepFollowing(ctx, { lead, whereIsLead, isAnswering }) {
     const { agent, bot } = ctx;
     const system = agent.agentSystem;
     let follow = null;  // the follow under way: { args, since }
     let lost = null;    // the one to go on with: { args, since, triedAt }
     let tries = 0;
-    let asked = 0;      // turns at what someone said to it
 
     const isFollow = ({ player_name: whom, seconds = -1 }) => String(whom).toLowerCase() === lead.toLowerCase() && seconds === -1;
     function lose(args) {
@@ -47,13 +46,8 @@ export function keepFollowing(ctx, { lead, whereIsLead }) {
     });
     ctx.observe(ACTION, ({ args: [label], result }) => { if (label === 'action:followPlayer' && result?.status === 'failed' && follow) lose(follow.args); });
 
-    ctx.intercept(TURN, 'turn', async (next, source, ...rest) => {
-        if (isOwnPrompting(originOf(agent, source))) return await next(source, ...rest);
-        asked++;
-        try { return await next(source, ...rest); } finally { asked--; }
-    });
     ctx.listen(system.events, 'directive', ({ current }) => {
-        if (current && asked && !current.steps?.some(({ action, args }) => action === 'followPlayer' && isFollow(args))) lost = null;
+        if (current && isAnswering() && !current.steps?.some(({ action, args }) => action === 'followPlayer' && isFollow(args))) lost = null;
     });
     ctx.listen(system.events, 'brain_tool', ({ call }) => { if (call.name === 'stopTask') lost = null; });
 
