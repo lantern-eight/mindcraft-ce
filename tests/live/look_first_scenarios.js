@@ -392,9 +392,12 @@ try {
     let toolCare = null;
     const held = name => bot.inventory.items().filter(item => item.name === name);
     const used = name => held(name).map(item => item.durabilityUsed ?? 0);
-    const wornStair = async (x, makings) => {
+    const withToolCare = () => {
         toolCare ??= installToolCare(agent, { config: { tool_care: true } });
         assert.ok(toolCare, 'tool care is in place');
+    };
+    const wornStair = async (x, makings) => {
+        withToolCare();
         await reset({ facing: -90, x }); // east
         await cmd(`clear ${NAME}`);
         await stage.giveWorn(NAME, 'stone_pickaxe', 131 - 16);
@@ -428,6 +431,21 @@ try {
         const out = await act('test:surface', () => skills.goToSurface(bot));
         assert.equal(feet().y, 70, `${told}\n${out.text}`);
         return { blocks, text: result.text.trim(), iron: used('iron_pickaxe')[0] };
+    });
+
+    await step('digDown with tool care, shut in by rock with the iron pickaxe alone, stops before the first step and says so', async () => {
+        withToolCare();
+        await reset({ x: 170 });
+        // What is under the step it would take is out of sight here.
+        await cmd('fill 170 62 0 170 63 0 air');
+        await cmd(`tp ${NAME} 170.5 62 0.5 -90 0`);
+        await delay(1500);
+        const unseen = new Vec3(171, 61, 0);
+        assert.ok(feet().y === 62 && !knownBlockAt(bot, unseen), `the scene: at ${feet()}, and ${unseen} is ${knownBlockAt(bot, unseen)?.name}`);
+        const { result, blocks } = await dugBy(() => skills.digDown(bot, 10));
+        assert.deepEqual([feet().y, blocks, used('iron_pickaxe')], [62, 0, [0]], result.text);
+        assert.match(result.text, /Dug down 0 blocks.*\(your iron_pickaxe \(250 uses left\) is kept for the ore that needs it\. A new stone_pickaxe takes .*Asked for again, the dig goes on with your iron_pickaxe\)/);
+        return { text: result.text.trim() };
     });
 
     await step('after all of that, the bot issued no command of its own', () => {

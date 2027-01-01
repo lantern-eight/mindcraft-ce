@@ -4994,7 +4994,7 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
         const ready = await readyToDig(bot, ahead);
         if (ready.stop) {
             reason = ready.stop;
-            tools_known = toolRemembered(bot, ...ahead.map(cell => queryBlock(bot, cell)));
+            tools_known = toolRemembered(bot, ...ahead);
             no_pickaxe = true;
             break;
         }

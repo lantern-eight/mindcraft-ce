@@ -14,10 +14,11 @@ import { run } from '../../src/agent/framework/index.js';
 import { ACTION } from '../../src/agent/action/points.js';
 import { digDown, goToPosition } from '../../src/agent/library/skills.js';
 import { readyToDig } from '../../src/agent/library/dig_tool.js';
-import { DIG_DOWN_STAIRS } from '../../src/agent/library/points.js';
+import { DIG_DOWN_STAIRS, LAST_SEEN } from '../../src/agent/library/points.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { diggingBot, loadGameData } from '../helpers/digging_bot.js';
 import { fixtureWorld } from '../helpers/fixture_world.js';
+import { underFairPlay } from '../helpers/under_fair_play.js';
 import { answer } from '../helpers/slots.js';
 import { asRead } from '../helpers/news.js';
 import { giveBag, thing } from '../helpers/tool_bag.js';
@@ -165,8 +166,8 @@ test('the bot goes back to where it dug, and says when there is no way', async (
     assert.equal(asked.length, 1, 'a gathering job walks to its next block itself');
 });
 
-/** A bot with tool care, in rock thirty deep, whose tools wear as it digs. */
-function minerWith(t, things, { table = true } = {}) {
+/** A bot with tool care, in rock thirty deep, whose tools wear as it digs. `fair`: it knows only of the rock it has seen. */
+function minerWith(t, things, { table = true, fair = false } = {}) {
     loadGameData();
     const world = fixtureWorld({ min: [-6, -16, -6], max: [34, 30, 6] });
     world.fill('stone', [-6, -16, -6], [34, 20, 6]);
@@ -177,6 +178,7 @@ function minerWith(t, things, { table = true } = {}) {
     bot.output = '';
     const agent = { bot };
     installToolCare(agent, { config: { tool_care: true }, deps: { craft: bag.craft, tableNear: () => table, goBack: () => Promise.resolve(true) } });
+    if (fair) underFairPlay(t, bot, world);
     answer(bot, DIG_DOWN_STAIRS, true);
     t.after(() => answer(bot, DIG_DOWN_STAIRS, null));
     return { agent, bot, bag, world, y: () => bot.entity.position.y };
@@ -202,6 +204,21 @@ test('stairs down end where there is no pickaxe to spare, with uses left to get 
         assert.deepEqual(bag.uses('iron_pickaxe'), [240]);
         assert.ok(bag.uses('stone_pickaxe')[0] > 4);
         assert.equal(bot.output.match(/A new stone_pickaxe takes 2 planks/g)?.length, 1, `said once: ${bot.output}`);
+    }
+});
+
+test('where a stair ends for want of a pickaxe, it is said which chest holds one, whatever of the rock ahead is unseen', async t => {
+    for (const fair of [true, false]) for (const [things, dug] of [[[IRON()], 0], [[thing('stone_pickaxe', { left: 24 }), IRON()], 5]]) {
+        const { bot, world, y } = minerWith(t, things, { fair });
+        // Shut in by rock, so that what is under the next step is out of sight from the first.
+        world.fill('stone', [-6, 21, -6], [34, 26, 6]);
+        world.fill('air', [0, 21, 0], [0, 22, 0]);
+        answer(bot, LAST_SEEN, ({ item }) => (item.includes('stone_pickaxe') ? 'You remember 1 stone_pickaxe in the chest at 9, 64, 9.' : null));
+        t.after(() => answer(bot, LAST_SEEN, null));
+        assert.equal(await digDown(bot, 20), false);
+        const told = `fair ${fair}, at ${y()}: ${bot.output}`;
+        assert.ok(dug ? y() < 21 : y() === 21, told);
+        assert.match(bot.output, /is kept for the ore that needs it\. A new stone_pickaxe takes .*\)\. You remember 1 stone_pickaxe in the chest at 9, 64, 9\.\n/, told);
     }
 });
 
