@@ -299,11 +299,12 @@ export function createHolds(ctx, { press, asked, blocks, wait }) {
     };
     const slideOver = () => Math.hypot(slide.x, slide.z) < (serverMovesIt() ? STANDING_THERE : STANDING);
     const keysNow = () => WEIGHED_KEYS.filter(held).join();
+    const slideNow = () => ({ x: bot.entity?.velocity?.x || 0, z: bot.entity?.velocity?.z || 0 });
     const watchEdge = () => {
         const entity = bot.entity;
         weighed = keysNow();
         if (stopped || !entity || typeof bot.blockAt !== 'function') return holdEdge(false);
-        slide = { x: entity.velocity?.x || 0, z: entity.velocity?.z || 0 };
+        slide = slideNow();
         if (entity.isInWater) return holdEdge(false);
         if (!entity.onGround) return holdEdge(!flies() && ((!held('jump') && slidesOverHardFall(entity.position)) || landsBetterSneaking()));
         // A jump goes its whole way, as the sneak would cut it short, but for one that has to be cut short.
@@ -319,6 +320,7 @@ export function createHolds(ctx, { press, asked, blocks, wait }) {
         settling = true;
         sneaked = atEdge;
         sprinted = held('sprint') && serverMovesIt() && (sprinted || startsSprint());
+        slide = slideNow();
     };
     if (bot.tick_handlers) ctx.own(onTick(bot, 'move made', moved, { phase: 'early' }));
 

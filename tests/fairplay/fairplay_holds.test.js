@@ -439,6 +439,16 @@ test('a jump that comes down nowhere is not made', async () => {
     stays(bot, 'forty ticks on');
 });
 
+test('a jump over a gap that takes a run-up is made on the first tick the bot is fast enough for it', () => {
+    const { bot, tick, pressed } = landedBot({ floor: [...LIP, [9, 5], [10, 5], [11, 5]], x: 5.9, speed: 0 });
+    const jump = () => { void bot.look(-Math.PI / 2, 0); for (const key of ['forward', 'sprint', 'jump']) bot.setControlState(key, true); };
+    tick(jump);
+    assert.equal(pressed(), '', 'from a stand it would fall short');
+    bot.entity.velocity.x = 0.2;
+    tick(jump);
+    assert.equal(pressed(), 'forward+jump+sprint');
+});
+
 test('a jump refused at the rim leaves the bot held there: with every key up it would slide off', async () => {
     const { bot, tick, move, pressed } = landedBot({ floor: LIP, ...LANDED });
     const seen = [];
