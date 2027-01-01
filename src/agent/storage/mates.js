@@ -7,6 +7,7 @@
 // is in, each time that changes, so a chest it dug up, or that turned out to be a player's, is no longer among them.
 //
 // What it hears says only whose a chest is. The bot still has to see the chest, or remember it, like any other.
+import { onChange } from '../server_talk.js';
 import { ME, SHARED } from './chest_book.js';
 
 const keyOf = (x, y, z) => `${x},${y},${z}`;
@@ -44,15 +45,11 @@ const told = ({ x, y, z, also, name }) => ({ x, y, z, also: also ? { x: also.x, 
  * @returns {{tell: () => void}} `tell`, for after a change of the book
  */
 export function shareChests(ctx, { book, mates, socket }) {
-    let last = null;
     const hear = shared => { if (typeof shared?.scope === 'string' && Array.isArray(shared.chests)) mates.hear(shared, ctx.agent.name); };
+    const tellOthers = onChange(mine => { socket.emit('chests-told', mine, hear); });
     const tell = () => {
         const { scope, list } = book();
-        const mine = { scope, chests: [ME, SHARED].flatMap(owner => list({ owner })).filter(({ madeBy }) => madeBy === ME).map(told) };
-        const written = JSON.stringify(mine);
-        if (written === last) return;
-        last = written;
-        socket.emit('chests-told', mine, hear);
+        tellOthers({ scope, chests: [ME, SHARED].flatMap(owner => list({ owner })).filter(({ madeBy }) => madeBy === ME).map(told) });
     };
     ctx.listen(socket, 'chests', hear);
     ctx.at('scope', tell); // in a bot that plays already this happens at once
