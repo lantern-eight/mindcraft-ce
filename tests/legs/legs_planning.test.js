@@ -1329,6 +1329,29 @@ test('a shaft dug down to a goal below, or a climb up toward one far off and hig
     assert.equal(legs.deadEnds().length, 1, 'no nearer a goal on the flat');
 });
 
+test('digging on by hand, seconds a block, is getting on and no dead end; standing there is one', () => {
+    const { bot, legs, now, lookAround } = setup();
+    lookAround();
+    bot.pathfinder.setGoal(near(200, 40, 0));
+    const wait = ms => { for (let t = 0; t < ms; t += 500) { now.advance(500); legs.check(); } };
+    // Three blocks to each step of a stair, and eight seconds to each block: under four blocks nearer in a minute and a half.
+    for (let step = 0; step < 4; step++) {
+        bot.moveTo(0.5 + step, 1 + step, 0.5);
+        for (let block = 0; block < 3; block++) {
+            bot.targetDigBlock = { name: 'stone' };
+            legs.check();
+            wait(8000);
+            bot.targetDigBlock = null;
+            bot.emit('diggingCompleted', {});
+            wait(500);
+        }
+    }
+    assert.deepEqual(legs.deadEnds(), [], 'no dead end on the way up');
+    // Begun over and over and never done, it leads nowhere.
+    for (let dig = 0; dig < 10; dig++) { bot.targetDigBlock = { name: 'stone' }; wait(7000); bot.targetDigBlock = null; wait(500); }
+    assert.equal(legs.deadEnds().length, 1);
+});
+
 test('a minute of short walks that each reach their goal is work in one place, not a dead end', () => {
     // As tending a field goes: a walk of a few blocks, its goal reached, then the next a few blocks off.
     const { bot, legs, now, lookAround } = setup();

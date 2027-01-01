@@ -235,7 +235,8 @@ assume I can walk there, and look when I get to it."
   mountain's face. When a minute goes by without the bot getting four blocks nearer than it was, the spot
   where it got nearest costs more to step in for three minutes, and the route is planned again: it goes round.
   A walk that reaches its goal starts the minute over: short walks about one place, each to its goal, are work
-  there. Along [a way it remembers walking](world-memory.md) a dead end costs nothing: a tunnel it worked its way
+  there. So is a stair dug by hand, at seven seconds and more a block: that time doesn't count, once the block is dug.
+  Along [a way it remembers walking](world-memory.md) a dead end costs nothing: a tunnel it worked its way
   up through for minutes is where it got no nearer, and is still the way back down.
 - **When the route is planned again for something it has just seen, it keeps to the way it was going.** Steps on
   the route given up cost a quarter less, so the new route goes round what changed and carries on, unless

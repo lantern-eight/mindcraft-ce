@@ -1984,13 +1984,23 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // goal below went nowhere on the flat, and a climb toward a goal far off and high up gained a block in 3D for
     // every ten climbed, and both were taken for dead ends and left for a longer way round. A hop along a way the bot
     // remembers walking (`movements.knownWay`, memory/navigator.js) pays nothing for one: it leads through, and whether
-    // the way is one to follow was settled before (`shunnedAt`).
+    // the way is one to follow was settled before (`shunnedAt`). The seconds a block takes by hand don't count, once it is
+    // dug: three of them make a step up, so a bot that digs its stair so gets four blocks nearer in some two minutes.
+    const SLOW_DIG_MS = 2000;
     const DEAD_END_MS = 60_000, DEAD_END_RADIUS = 6, DEAD_END_FOR = 180_000, DEAD_END_PRICE = 20, NEARER = 4;
     let deadWatch = null;           // the goal watched, since when, how far off it was then, and the nearest since
     const deadEnds = [];            // { x, y, z, until }
+    let digUnderWay = null;         // the block being dug now, and since when
+    const slowDigSoFar = () => (digUnderWay && clock() - digUnderWay.at >= SLOW_DIG_MS ? clock() - digUnderWay.at : 0);
+    const onDug = () => {
+        if (deadWatch) deadWatch.at += slowDigSoFar();
+        digUnderWay = null;
+    };
+    bot.on('diggingCompleted', onDug);
     // Watches the bot's going: true when it has just found a dead end.
     function watchForDeadEnd() {
-        const here = bot.entity?.position, goal = bot.pathfinder?.goal;
+        const here = bot.entity?.position, goal = bot.pathfinder?.goal, digs = bot.targetDigBlock ?? null;
+        if (digs !== (digUnderWay?.block ?? null)) digUnderWay = digs && { block: digs, at: clock() };
         if (!here || !goal || goal.entity || typeof goal.x !== 'number' || typeof goal.z !== 'number') return false;
         const gy = typeof goal.y === 'number' ? goal.y : null;
         const flat = Math.hypot(goal.x - here.x, goal.z - here.z), rise = gy === null ? 0 : Math.abs(gy - here.y);
@@ -2002,7 +2012,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             return false;
         }
         if (left < deadWatch.best) Object.assign(deadWatch, { best: left, x: here.x, y: here.y, z: here.z });
-        if (t - deadWatch.at < DEAD_END_MS) return false;
+        if (t - deadWatch.at - slowDigSoFar() < DEAD_END_MS) return false;
         if (deadEnds.length >= 32) deadEnds.shift();
         deadEnds.push({ x: Math.floor(deadWatch.x), y: Math.floor(deadWatch.y), z: Math.floor(deadWatch.z), until: t + DEAD_END_FOR });
         deadWatch = null;
@@ -3285,6 +3295,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             for (const [event, listener] of worldListeners) bot.off(event, listener);
             bot.off('blockUpdate', onBlockChange);
             bot.off('physicsTick', onTick);
+            bot.off('diggingCompleted', onDug);
             for (const [event, listener] of pathEvents) bot.off(event, listener);
             bot.off('path_update', onNoWay);
             bot.off('path_update', lakeShutsIn);

@@ -183,6 +183,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   long as the walk lasted: the stair behind it led out, so it never counted as shut in, which is when it used to dig by hand. Deep in the rock it
   now makes a stone pickaxe if it carries what that takes, and otherwise goes on by hand where that is shorter than walking round
   ([docs/stuck-recovery.md](docs/stuck-recovery.md#digging-rock-by-hand)).
+- **Digging a stair by hand is no dead end.** A walk that gets no nearer for a minute leaves that spot for another way. Three blocks of stone
+  by hand, one step up, take over twenty seconds, so a bot with no pickaxe left its own half-dug stair every other minute and began another
+  beside it. The seconds such a block takes don't count toward the minute any more ([docs/route-planning.md](docs/route-planning.md)).
 - **An animal that walks on is remembered once.** World memory counts animals by 16-block cubes. One that had crossed into the next was
   counted in both, unless the bot could see the ground it had left.
 - **"Nearby Bot Players" are the bots that are near.** It named every bot in the game, also one 500 blocks away. Those are named on a line
