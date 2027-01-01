@@ -356,6 +356,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         lava: new Map(),            // cell number -> lava seen round it (lavaNear)
         wet: new Map(),             // cell number -> water known beside it (waterNear)
         rockAround: undefined,      // what the bot takes unseen cells for while it is underground (see deepRock)
+        rockUnder: undefined,       // what it takes those well under it for once it is not any more (see rockUnder)
         kit: undefined,             // what the bot holds to get out of a hole with: { tool, blocks } (handy)
         pits: new Map(),            // cell number -> whether the cell is at the bottom of a pit (inPit)
         cellX: NaN, cellY: NaN, cellZ: NaN, freshUntil: -Infinity, news: -1, stale: true,
@@ -416,6 +417,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         v.lava.clear();
         v.wet.clear();
         v.rockAround = undefined;
+        v.rockUnder = undefined;
         v.kit = undefined;
         v.pits.clear();
         v.stale = false;
@@ -750,6 +752,14 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // hollow and back out, and bots spent whole trips at the foot of a mountain doing that.
     function deepRock() {
         if (view.rockAround !== undefined) return view.rockAround;
+        const rock = rockRoundBot();
+        if (rock) {
+            const { x, y, z } = bot.entity.position;
+            lastDeep = { x, y, z, rock, dimension: bot.game?.dimension };
+        }
+        return rock;
+    }
+    function rockRoundBot() {
         view.rockAround = null;              // while it is worked out: the cells looked at here are judged without it
         const p = bot.entity?.position;
         if (!p) return null;
@@ -779,6 +789,29 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                     }
         }
         return null;
+    }
+    // Where the bot was underground last: what lay round it there, and under that, is rock still. A bot that digs its way up
+    // from a cave comes to where daylight falls in, through a hole or through the water of a pond it digs under, and from
+    // there on the land beyond it may be open. Not the land it came up through: with that open ground too, the way on led back
+    // down its stair and through the foot of the hill, and each time it was down there it was underground again and came
+    // back up. So as long as it is near that spot and not under the open sky, a cell STILL_DEEP blocks under it or more is
+    // what it was. A bot that has walked out of the hill sees the land fall away before it, and takes it for what it looks.
+    const STILL_DEEP = 4, STILL_DEEP_NEAR = 16;
+    let lastDeep = null;
+    function rockUnder(y) {
+        if (view.rockUnder === undefined) {
+            view.rockUnder = null;
+            const p = bot.entity?.position;
+            if (lastDeep && p && lastDeep.dimension === bot.game?.dimension
+                && Math.max(Math.abs(p.x - lastDeep.x), Math.abs(p.y - lastDeep.y), Math.abs(p.z - lastDeep.z)) <= STILL_DEEP_NEAR
+                && !underOpenSky(Math.floor(p.x), Math.floor(p.y) + 1, Math.floor(p.z))) view.rockUnder = { top: Math.floor(lastDeep.y) - STILL_DEEP, rock: lastDeep.rock };
+        }
+        return view.rockUnder && y <= view.rockUnder.top ? view.rockUnder.rock : null;
+    }
+    // Full daylight, as straight down from the sky: what falls through water or in from the side is less.
+    function underOpenSky(x, y, z) {
+        const light = edition?.lightAt(bot, new Vec3(x, y, z)) ?? null;
+        return light ? light.sky === 15 : !roofOver(x, y, z);
     }
     // How far from the bot natural ground is looked for when it touches none: across the largest dungeon room
     // from its middle, and a little way out of a gap in its wall.
@@ -925,7 +958,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                 : openBeyond(x, y, z)
                 ?? ((walls = walledIn(x, y, z)) ? earthCell(x, y, z, walls)
                 : shadowNoted(x, y, z) ?? shadowOf(x, y, z)
-                ?? ((walls = deepRock() ?? caveRock(x, y, z)) ? Object.assign(earthCell(x, y, z, walls), { deep: true })
+                ?? ((walls = deepRock() ?? caveRock(x, y, z) ?? rockUnder(y)) ? Object.assign(earthCell(x, y, z, walls), { deep: true })
                 : emptyCell(x, y, z, true)));
         }
         if (listed) view.cache.set(number, block);
@@ -960,6 +993,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (shadowOf(x, y, z)) return 'shadow';
         if (deepRock()) return 'deepRock';
         if (caveRock(x, y, z)) return 'caveRock';
+        if (rockUnder(y)) return 'rockUnder';
         return 'open';
     }
 

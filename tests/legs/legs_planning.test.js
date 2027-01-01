@@ -567,6 +567,33 @@ test('rock taken for rock only because the bot is underground is open ground aga
     for (const x of [16, 20]) assert.ok(legs.believed(x, 2, 0).unseen, `far in, never seen: open ground again (${x})`);
 });
 
+test('coming up out of the deep rock to where daylight falls in, what lies well under it is still rock', () => {
+    // A bot digs its way up from a cave and breaks through to the daylight, or under a pond the light falls through. The
+    // land beyond at its own height may be open. What it came up through isn't: taken for open ground too, the way on
+    // led back down the whole stair and out through the hill's foot.
+    const { world, legs, lookAround, standAt } = setup(w => {
+        w.fill('stone', [-30, -12, -30], [40, 14, 30]);
+        w.fill('air', [-1, -9, -1], [1, -7, 1]);
+        w.fill('air', [0, -9, 0], [0, 3, 0]);
+        w.fill('air', [-1, 3, -1], [1, 5, 1]);
+    }, { position: [0.5, -9, 0.5] });
+    lookAround();
+    standAt(1.5, 3, 0.5);
+    lookAround();
+    assert.equal(legs.underground(), 'stone');
+    world.fill('air', [2, 4, 0], [4, 14, 0]);
+    standAt(1.5, 3, 0.5);
+    lookAround();
+    assert.equal(legs.underground(), null, 'daylight falls in beside it');
+    assert.ok(legs.believed(25, 3, 0).unseen, 'at its height the land beyond is open');
+    assert.ok(legs.believed(25, 0, 0).unseen, 'and a little under it');
+    for (const y of [-2, -8]) assert.equal(legs.believed(25, y, 0).boundingBox, 'block', `rock down at ${y}`);
+    world.fill('air', [-3, 6, -3], [4, 14, 3]);
+    standAt(1.5, 3, 0.5);
+    lookAround();
+    assert.ok(legs.believed(25, -8, 0).unseen, 'under the open sky a valley may lie there');
+});
+
 test('underground, a tunnel the bot sees run on to the edge of its sight goes on past it, in rock', () => {
     // A straight tunnel in a mass of stone, longer than the bot can see. Taken for rock where the bot's sight gave
     // out, the far half of a tunnel was solid, and a route to its end went back the way the bot came and dug

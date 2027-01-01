@@ -186,6 +186,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **Digging a stair by hand is no dead end.** A walk that gets no nearer for a minute leaves that spot for another way. Three blocks of stone
   by hand, one step up, take over twenty seconds, so a bot with no pickaxe left its own half-dug stair every other minute and began another
   beside it. The seconds such a block takes don't count toward the minute any more ([docs/route-planning.md](docs/route-planning.md)).
+- **A bot near the top of its stair doesn't go back down it to look for a way through the hill.** Where the first daylight fell in, through a
+  hole or the water of a pond, all the land it hadn't seen counted as open ground again, the inside of the hill under it too. A bot digging by
+  hand walked down the whole stair for that, found rock, and climbed back, over and over. What lies well under where it was last deep in the rock
+  stays rock until it is out under the open sky ([docs/route-planning.md](docs/route-planning.md)).
 - **An animal that walks on is remembered once.** World memory counts animals by 16-block cubes. One that had crossed into the next was
   counted in both, unless the bot could see the ground it had left.
 - **"Nearby Bot Players" are the bots that are near.** It named every bot in the game, also one 500 blocks away. Those are named on a line
