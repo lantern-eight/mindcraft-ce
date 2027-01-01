@@ -63,7 +63,7 @@ export function foodValues(itemsByName) {
  *
  * And a meal is over when the food is let go of, as on Java when the item in hand changes. The server never says so, and the
  * adapter's `consume` waits four seconds for its word, then lets go of whatever is in use by then. Its wait ends with a
- * `usedItem`, so it is given one.
+ * `usedItem`, so it is given one that names no item: the meal then answers null, and nothing was eaten.
  */
 export function oneMealAtATime(bot) {
     const { consume, deactivateItem } = bot;
@@ -153,8 +153,7 @@ export function bedrockEater(bot, { log = console.log, now = Date.now, slowMealM
         try {
             await bot.equip(food, 'hand');
             step = `eating ${food.name}`;
-            await bot.consume();
-            return true;
+            return await bot.consume() !== null; // null: put down half eaten
         } catch (error) {
             // A meal can be cut short: the bot is hit, a skill takes the hand back, the food is gone. That
             // is no error. The bot is still hungry, and looks again in a second.

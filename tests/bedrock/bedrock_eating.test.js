@@ -362,3 +362,18 @@ test('food let go of in the middle of a meal ends the meal there, and the next o
     assert.deepEqual(await second, { itemId: 5 });
     assert.deepEqual(did, ['eat', 'let go', 'let go', 'eat', 'let go']);
 });
+
+test('food put down in the middle of a meal is not told as eaten', async () => {
+    const { bot, eater } = hungryBot({ holding: ['bread'] });
+    bot.consume = () => new Promise(resolve => bot.once('usedItem', resolve)); // as the adapter waits
+    oneMealAtATime(bot);
+    const begins = () => new Promise(resolve => setImmediate(resolve));
+    const putDown = eater.eat({ food: bot.inventory.items()[0] });
+    await begins();
+    eater.cancelEat();
+    assert.equal(await putDown, false);
+    const eaten = eater.eat({ food: bot.inventory.items()[0] });
+    await begins();
+    bot.emit('usedItem', { itemId: 1 });
+    assert.equal(await eaten, true);
+});
