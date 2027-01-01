@@ -218,6 +218,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   counted one of them: "Ben received 1 of 3 bread; 2 still on the ground near you." with all three picked up.
 - **Beside another bot, a bot sees to its own night.** One without a bed stood out in the open all night next to one that had dug itself
   in, as it stays beside a player, who would tell it what to do.
+- **A shelter the bot was stopped at doesn't keep it from its bed.** It took itself for shut in from then on, and didn't go to bed by
+  itself any more.
 - **On Bedrock the bot hears a mob that only stands there.** A Bedrock server leaves a mob's moos and groans to the player's own
   game, so the bot never heard the witch over its shelter or the cow behind the hill. It makes them up now as the game does
   ([docs/bedrock.md](docs/bedrock.md)).

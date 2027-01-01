@@ -29,7 +29,7 @@ await playNights(async field => {
         bot.on('sleep', lies);
         config.sleep_by_itself = true;
         await daysPass(true);
-        const liesDown = (ms = 45000) => until(() => seen.lay !== null, ms, () => `it did not lie down, and reads "${reads()}"`);
+        const liesDown = (ms = 45000) => until(() => seen.lay !== null, ms, () => `it did not lie down by ${bot.time.timeOfDay}, and reads "${reads()}". It is at ${agent.actions.currentActionLabel || 'nothing'}, and stands like this: ${JSON.stringify({ ...night.view(), known: night.company.known })}`);
         const sleepsThrough = async ms => {
             await liesDown(ms);
             await until(() => bot.time.timeOfDay < 12000 && (seen.day ??= bot.time.timeOfDay) !== null && !bot.isSleeping && agent.isIdle(), 40000, () => 'it is not up in the morning');

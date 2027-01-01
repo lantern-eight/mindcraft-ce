@@ -265,8 +265,15 @@ export function createShelter(bot, { mark, say, outside = { saw() {}, near: () =
     }
 
     return {
-        /** What the bot is in, for the prompt and the walks: { kind, closed, inside } or null. `closed` while it is shut in there. */
-        get now() { return state && { kind: state.kind, closed: state.closed && skills.isSheltered(bot), inside: state.inside }; },
+        /**
+         * What the bot is in or at work on, for the prompt, the walks and its bed: { kind, closed, inside } or null, as with one
+         * it has left without opening it or was stopped at part way. `closed` while it is shut in there.
+         */
+        get now() {
+            const shut = Boolean(state) && skills.isSheltered(bot);
+            if (!shut && !working && !(state?.closed && words(state.inside) === words(cellOf(bot)))) return null;
+            return state && { kind: state.kind, closed: state.closed && shut, inside: state.inside };
+        },
         /** Whether the bot is shut in by what it placed, with nothing of the shelter's own under way. */
         get holds() { return Boolean(state) && !working && state.placed.length > 0 && skills.isSheltered(bot); },
         forget() { state = null; opened = null; working = false; },

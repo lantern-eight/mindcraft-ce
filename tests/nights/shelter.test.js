@@ -90,7 +90,17 @@ test('one it found closed and has left is not one it is shut in', async () => {
     assert.equal(ask(agent, SHUT_IN)(), true);
     bot.entity.position = new Vec3(5.5, 0, 5.5);
     assert.equal(ask(agent, SHUT_IN)(), false);
-    assert.equal(nights.shelter.now.closed, false);
+    assert.equal(nights.shelter.now, null);
+});
+
+test('nor is one it was stopped at part way', async () => {
+    const { agent, bot, nights } = inAHole();
+    let under = null;
+    bot.placeBlock = async () => { under = nights.shelter.now; await agent.actions.stop(); };
+    await agent.actions.runAction('action:shelter', () => nights.shelter.make());
+    assert.equal(under?.closed, false, 'while it is at it, it is');
+    await wait(200);
+    assert.equal(nights.shelter.now, null);
 });
 
 test('of walls, one whole side is taken down to get out by', async () => {
