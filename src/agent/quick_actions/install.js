@@ -24,6 +24,7 @@ const MOST_STEPS = 4;
 export const quickActions = defineModule({
     name: 'quick_actions',
     about: 'Lets the Brain carry out simple orders itself, without the Task',
+    shares: ['orders.js'],
     enabled: config => config.quick_actions === true,
     settings: ['quick_actions', 'agent_mode'],
     setup,

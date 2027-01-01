@@ -90,11 +90,13 @@ Both need [Brain mode](agent-system.md#brain-task-and-rp). The lead needs no set
 - **A line in open chat** that calls the helper by name, or everyone, reaches it as well ("Tess, come here").
 - **What the helper answers** is a note that the lead's Brain reads with the next thing it is told. It wakes nobody, so the two can't keep each other talking all night.
 
+**An order stays with the helper until it is done.** The lead's Brain says whether what it tells is something to do; of a line in chat it is told from the words. An order becomes a goal of the helper's, so its Brain reads it with every request and is asked about it while nothing is under way. A newer order leaves the older ones standing. When one is done or given up, the lead gets a note: "Done: get 3 wool", or "Not done, and given up: get 3 wool", with what stood in the way. A `stop` from the lead takes its orders back.
+
 **Each knows how the other is.** The lead's Brain reads one line for each helper with every request, and the helper's one for its lead:
 
-> Tess, your helper: nothing to do for 58 min, 92 blocks north, no bed, no pickaxe, no weapon.
+> Tess, your helper: nothing to do for 58 min, 92 blocks north, no bed, no pickaxe, no weapon. Last order: "get 3 wool", done 58 min ago.
 
-It is what the other would say if asked: what it is at and since when, where it is, whether it is in bed or shut in a shelter, and of a helper whether it is badly hurt and has no bed, pickaxe, weapon or food. Each bot tells this of itself. When the last word from it is more than a minute and a half old the line says how old, and after ten minutes there is no line.
+It is what the other would say if asked: what it is at and since when, where it is, whether it is in bed or shut in a shelter, and of a helper whether it is badly hurt, whether it has no bed, pickaxe, weapon or food, and how its orders stand. Each bot tells this of itself. When the last word from it is more than a minute and a half old the line says how old, and after ten minutes there is no line.
 
 None of it goes through the game's chat. With `chat_bot_messages` (on by default) it is shown there, as `(To tess) get 3 wool`.
 

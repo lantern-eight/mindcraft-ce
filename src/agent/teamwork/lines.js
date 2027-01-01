@@ -6,7 +6,7 @@ const FRESH_MS = 90_000, OLDEST_MS = 10 * 60_000, HURT = 10;
 
 /** What a helper is told of whom it helps, with its standing instructions. */
 export const helperText = lead => `You help ${lead}, another bot, who leads. What ${lead} tells you counts as what a player asks of you, and a person's word goes first. `
-    + `What you answer ${lead} reaches ${lead} alone, and wakes nobody.`;
+    + `What you answer ${lead} reaches ${lead} alone, and wakes nobody. What ${lead} has you do is among your goals already, older orders beside newer ones, until you complete or remove it, and ${lead} is told which.`;
 
 /** "40 s", "12 min", "3 h". */
 export function forHowLong(ms) {
@@ -18,12 +18,22 @@ function doingWords({ kind, what, since }, me, now) {
     const long = forHowLong(Math.max(0, now - since));
     switch (kind) {
         case 'dead': return 'dead';
-        case 'stopped': return `stopped by a player ${long} ago`;
+        case 'stopped': return `told to stop ${long} ago`;
         case 'follow': return `following ${what === me ? 'you' : what ?? 'a player'} for ${long}`;
         case 'job': return `${what ? `at "${what}"` : 'at a job'} for ${long}`;
         case 'goals': return `no job under way for ${long}`;
         default: return `nothing to do for ${long}`;
     }
+}
+
+/** "Last order: "get 3 wool", not done after 12 min.", with a space before it; nothing when none was given. */
+function orderWords(orders, now) {
+    if (!orders?.length) return '';
+    const words = orders.map(({ text, at, state, since, waits, why }) => `"${text}", ${{
+        open: `not done after ${forHowLong(Math.max(0, now - at))}${waits ? `, waits for: ${waits}` : ''}`, done: `done ${forHowLong(Math.max(0, now - since))} ago`,
+        'given up': `given up ${forHowLong(Math.max(0, now - since))} ago${why ? ` (${why})` : ''}`, stopped: 'stopped by you',
+    }[state]}`);
+    return ` ${words.length > 1 ? 'Orders' : 'Last order'}: ${words.join('; ')}.`;
 }
 
 /**
@@ -44,10 +54,11 @@ export function teamLine(name, what, told, { me, here, dimension, now, inGame, n
     if (!inGame) return `${name}, ${what}, is not in the game.`;
     const age = now - (told?.at ?? -Infinity), { state } = told ?? {};
     if (!state || age > OLDEST_MS) return null;
+    const then = age > FRESH_MS ? now - age : now;
     const where = state.dimension === dimension ? whereFrom(here, state.at) : `in the ${state.dimension.replace(/^.*:/, '').replace(/^the_/, '').replaceAll('_', ' ')}`;
     const rests = { bed: 'in bed', shelter: 'shut in a shelter' }[state.rests];
     return `${name}, ${what}${age > FRESH_MS ? `, as of ${forHowLong(age)} ago` : ''}: ${[
-        rests, doingWords(state.doing, me, age > FRESH_MS ? now - age : now), where,
+        rests, doingWords(state.doing, me, then), where,
         ...(needs ? [state.health <= HURT && state.health > 0 && `health ${state.health} of 20`, ...state.lacks.map(thing => `no ${thing}`)] : []),
-    ].filter(Boolean).join(', ')}.`;
+    ].filter(Boolean).join(', ')}.${needs ? orderWords(state.orders, then) : ''}`;
 }

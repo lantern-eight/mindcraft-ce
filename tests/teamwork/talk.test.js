@@ -16,7 +16,7 @@ test('a lead has a tool to tell its helper something, and nobody else has one', 
 
 test('what its lead tells it wakes the helper, and the answer is a note that wakes nobody', async t => {
     const { Andy, Tess, pass } = await team(t, { Andy: {}, Tess: { lead: 'Andy', replies: { brain: [say('I have two wool. I get one more.')] } } });
-    assert.equal(await Andy.use('tell', { to: 'Tess', message: 'get 3 wool' }), 'Tess has it.');
+    assert.equal(await Andy.use('tell', { to: 'Tess', message: 'get 3 wool', order: false }), 'Tess has it.');
     await settled();
     assert.deepEqual(Tess.asked(), ['Andy: get 3 wool']);
     await pass(300);

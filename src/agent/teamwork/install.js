@@ -54,7 +54,8 @@ function setup(ctx) {
     });
     const tell = onChange(given => { socket.emit('team-told', given); }, { againMs: TELL_AGAIN_MS });
     ctx.at('firstSpawn', life => {
-        const tellOfSelf = () => { if (lead || leader.hasHelpers()) tell({ lead, state: state() }); };
+        const tellOfSelf = () => { if (lead || leader.hasHelpers()) tell({ lead, state: withOrders(state()) }); };
+        const withOrders = now => (now && helper ? { ...now, orders: helper.orders() } : now);
         life.every(TELL_EVERY_MS, tellOfSelf);
         tellOfSelf();
     });

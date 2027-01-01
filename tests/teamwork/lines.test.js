@@ -17,7 +17,7 @@ test('a helper with nothing to do, far off and with nothing', () => {
 test('what each is at, in words', () => {
     const since = NOW - 3 * MINUTE;
     for (const [doing, words] of [[{ kind: 'job', what: 'Get 3 wool' }, 'at "Get 3 wool" for 3 min'], [{ kind: 'follow', what: 'Andy' }, 'following you for 3 min'], [{ kind: 'follow', what: 'Sam' }, 'following Sam for 3 min'],
-        [{ kind: 'goals' }, 'no job under way for 3 min'], [{ kind: 'stopped' }, 'stopped by a player 3 min ago'], [{ kind: 'dead' }, 'dead']])
+        [{ kind: 'goals' }, 'no job under way for 3 min'], [{ kind: 'stopped' }, 'told to stop 3 min ago'], [{ kind: 'dead' }, 'dead']])
         assert.equal(line({ doing: { what: null, ...doing, since } }), `Tess, your helper: ${words}, 92 blocks north.`);
     assert.match(line({ rests: 'bed' }), /: in bed, nothing to do/);
     assert.match(line({ rests: 'shelter' }), /: shut in a shelter, nothing to do/);
@@ -27,6 +27,16 @@ test('its health is told when it is hurt, and what it lacks only to whom it help
     assert.match(line({ health: 6 }), /, health 6 of 20\./);
     assert.doesNotMatch(line({ health: 11 }), /health/);
     assert.equal(line({ health: 6, lacks: ['bed'] }, { needs: false }), 'Tess, your helper: nothing to do for 58 min, 92 blocks north.');
+});
+
+test('its last order, or those that are open', () => {
+    const at = NOW - 12 * MINUTE, since = NOW - MINUTE, orders = (...each) => line({ orders: each }).replace(/^.*north\./, '');
+    assert.equal(orders(), '');
+    assert.equal(orders({ text: 'get 3 wool', at, state: 'open' }), ' Last order: "get 3 wool", not done after 12 min.');
+    assert.equal(orders({ text: 'get 3 wool', at, state: 'open', waits: 'morning' }, { text: 'come here', at: since, state: 'open' }), ' Orders: "get 3 wool", not done after 12 min, waits for: morning; "come here", not done after 1 min.');
+    assert.equal(orders({ text: 'get 3 wool', at, since, state: 'done' }), ' Last order: "get 3 wool", done 1 min ago.');
+    assert.equal(orders({ text: 'get 3 wool', at, since, state: 'given up', why: 'no sheep' }), ' Last order: "get 3 wool", given up 1 min ago (no sheep).');
+    assert.equal(orders({ text: 'get 3 wool', at, since, state: 'stopped' }), ' Last order: "get 3 wool", stopped by you.');
 });
 
 test('one in another dimension is told as there, with no distance', () => {
@@ -71,5 +81,5 @@ test('a helper stopped by a player is told as that', async t => {
     const { Andy, Tess, pass } = await team(t, { Andy: {}, Tess: { lead: 'Andy', replies: { brain: [calls(['directTask', { objective: 'Get wool' }])] } } });
     await Tess.hears('stop');
     await pass(65);
-    assert.match(Andy.told(), /: stopped by a player 1 min ago, right here/);
+    assert.match(Andy.told(), /: told to stop 1 min ago, right here/);
 });

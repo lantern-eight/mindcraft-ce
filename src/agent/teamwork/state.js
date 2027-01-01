@@ -17,6 +17,7 @@ const LONGEST = 120;
  * @property {'bed'|'shelter'|null} rests - whether it lies in a bed, or is shut in for the night
  * @property {number} health
  * @property {string[]} lacks - of `bed`, `pickaxe`, `weapon` and `food`
+ * @property {object[]} [orders] - a helper's, those open or else the last: `{text, at, state, since, waits, why}` (orders.js)
  */
 
 /**

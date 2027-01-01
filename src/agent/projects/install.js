@@ -150,7 +150,8 @@ function setup(ctx) {
         const only = items => Object.fromEntries(Object.entries(items ?? {}).filter(([item]) => counted.has(item)));
         const dimension = String(bot.game?.dimension ?? '');
         const chests = counted.size ? (ctx.ask(OWN_CHESTS)?.list() ?? []).filter(chest => chest.items && Number.isFinite(chest.at)).map(({ x, y, z, at, items }) => ({ key: `${dimension}:${x},${y},${z}`, at, items: only(items) })) : [];
-        const own = goals.active().filter(goal => !goal.part).slice(0, 4).map(({ name, goal_description: about }) => (about ? `${name}: ${about}` : name).slice(0, 160));
+        // A helper's order is split between it and its lead already.
+        const own = goals.active().filter(goal => !goal.part && !goal.order).slice(0, 4).map(({ name, goal_description: about }) => (about ? `${name}: ${about}` : name).slice(0, 160));
         const tell = { free: isFree(), goals: own, bag: only(everythingHad(bot)), chests, working: Boolean(system.currentDirective) && !died, died };
         died = false;
         tellOfSelf(tell);

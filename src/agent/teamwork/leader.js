@@ -28,26 +28,27 @@ export function leads(ctx, { say, mirror }) {
         const last = told.get(name);
         return last && Date.now() - last.at < SAME_MS && saysTheSame(without(last.text, name), without(text, name)) ? last : null;
     };
-    async function tell(name, text) {
+    async function tell(name, text, more = null) {
         const before = told.get(name);
         told.set(name, { text, at: Date.now() }); // at once: the same may be said in chat while this is on its way
-        try { await say(name, text); } catch (error) { told.set(name, before); throw error; }
+        try { await say(name, text, more); } catch (error) { told.set(name, before); throw error; }
         convoManager.talk.say(text);
     }
 
     const tool = () => ({
         name: 'tell',
-        description: `Tell your helper something: what it should do, or anything it should know. It reads it at once, and only it does. What it answers comes to you as a note, with the next thing you are told.`,
-        properties: { to: { type: 'string', enum: names() }, message: { type: 'string' } },
+        description: 'Tell your helper something: what it should do, or anything it should know. It reads it at once, and only it does. What it answers comes to you as a note, with the next thing you are told.',
+        properties: { to: { type: 'string', enum: names() }, message: { type: 'string' },
+            order: { type: 'boolean', description: 'Whether it is something to do. An order is a goal of your helper\'s until it is done or given up, and you are told which.' } },
         required: ['to', 'message'],
         ends: true,
-        async perform(_agent, { to, message }) {
+        async perform(_agent, { to, message, order = null }) {
             if (!names().includes(to)) throw new Error(`${to} is no helper of yours. You have: ${names().join(', ')}`);
             const text = message.trim();
             if (!text) throw new Error('tell needs a message');
             const before = toldBefore(to, text);
             if (before) return `Not sent: ${to} had this from you ${forHowLong(Date.now() - before.at)} ago.`;
-            await tell(to, text);
+            await tell(to, text, { order });
             await agent.history.add(agent.name, `(To ${to}) ${text}`);
             mirror(to, text);
             return `${to} has it.`;

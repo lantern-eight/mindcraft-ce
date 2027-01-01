@@ -7,6 +7,7 @@ import convoManager from '../conversation.js';
 import { offerMessage } from '../turn/message.js';
 import { REPLY } from '../turn/points.js';
 import { helperText } from './lines.js';
+import { isOrder, keepOrders } from './orders.js';
 
 const SPEAKERS = new Set(['brain', 'rp']);
 const LINES_KEPT = 10;
@@ -24,8 +25,11 @@ export function helps(ctx, { lead, say, mirror }) {
     const told = helperText(lead);
     ctx.intercept(INSTRUCTIONS, 'character', (next, text, role) => next(SPEAKERS.has(role) ? `${text}\n${told}` : text, role));
 
+    const orders = keepOrders(ctx, { lead, report: text => { say(lead, text).catch(error => console.warn(`Telling ${lead}:`, error.message)); mirror(lead, text); } });
+
+    // What it says while nobody spoke to it is for its lead too.
     ctx.intercept(REPLY, 'words', async (next, to, text) => {
-        if (to !== lead || convoManager.inConversation(lead) || !convoManager.otherAgentInGame(lead)) return await next(to, text);
+        if (![lead, 'system', agent.name].includes(to) || convoManager.inConversation() || !convoManager.otherAgentInGame(lead)) return await next(to, text);
         if (agent.shut_up || !(asked || convoManager.talk.isNews(text))) return null;
         try { await say(lead, text); } catch (error) { console.warn(`Telling ${lead}:`, error.message); return await next(to, text); }
         asked = false;
@@ -39,13 +43,14 @@ export function helps(ctx, { lead, say, mirror }) {
 
     return {
         /** Its lead says something to it. */
-        async hear(text) {
+        async hear(text, more) {
             had = [...had, text].slice(-LINES_KEPT);
             if (agent.shut_up) { await say(lead, HUSHED); return; }
             if (await offerMessage(agent, lead, text)) return;
             asked = asksSomething(text);
             agent.storeMessage(lead, text);
-            await agent.answerMessage(lead, text);
+            await orders.heard(text, more?.order ?? isOrder(text, agent.name), () => agent.answerMessage(lead, text));
         },
+        orders: () => orders.told(),
     };
 }
