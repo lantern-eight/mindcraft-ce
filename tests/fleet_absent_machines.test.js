@@ -80,7 +80,7 @@ test('a run whose machine could not be reached never began, however long ssh too
 });
 
 test('runs go to the other machines when one stops answering in the middle of a round, down to the last run', async () => {
-    const { round, near, takeDown } = setup({ seconds: 2 });
+    const { round, near, takeDown } = setup({ seconds: 2, nearRuns: 1 }); // one at a time, so that some are left for the far one
     let gone = false;
     const { code, out, runs } = await round(['--scene=java:pit_scenarios:4', '--look-again=1'], said => {
         if (!gone && said.includes('over 180 slots')) { gone = true; takeDown(); }
