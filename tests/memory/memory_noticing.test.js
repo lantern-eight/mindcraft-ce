@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createCells, cubeKey, memoryStorage } from '../../src/agent/memory/cells.js';
 import { createChanges } from '../../src/agent/memory/changes.js';
 import { kindOf } from '../../src/agent/memory/kinds.js';
-import { createNoticing, herdsIn, nearKey } from '../../src/agent/memory/noticing.js';
+import { createHerdCount, createNoticing, herdsIn, nearKey } from '../../src/agent/memory/noticing.js';
 import { createPlaces } from '../../src/agent/memory/places.js';
 import { createThings } from '../../src/agent/memory/things.js';
 
@@ -149,4 +149,19 @@ test('a flock of sheep is kept with how many have which wool', () => {
     const sheep = (x, wool) => ({ name: 'sheep', position: { x, y: 64, z: 1 }, wool });
     const [{ herds: [flock] }] = herdsIn([sheep(1, 'white'), sheep(2, 'gray'), sheep(3, 'white'), sheep(4, 'shorn'), sheep(5, null)]).values();
     assert.deepEqual(flock, { kind: 'sheep', count: 5, wool: { white: 2, gray: 1, shorn: 1 }, x: 3, y: 64, z: 1 });
+});
+
+test('a sheep seen in another cube is taken out of the flock it was counted in, and only out of the count it is in', () => {
+    const { things } = store(), count = createHerdCount(things);
+    const sheep = (id, x, wool) => ({ id, name: 'sheep', position: { x, y: 64, z: 1 }, wool });
+    const look = (...animals) => count(animals, {});
+    const flocks = () => things.herdsNear({ x: 0, y: 64, z: 0 }).map(({ count: n, wool, x }) => [n, wool, x]);
+    look(sheep(1, 12, 'white'), sheep(2, 13, 'gray'), sheep(3, 14, 'white'));
+    look(sheep(3, 17, 'white'));
+    assert.deepEqual(flocks(), [[2, { white: 1, gray: 1 }, 13], [1, { white: 1 }, 17]], 'the two left behind, out of view, are still remembered');
+    look(sheep(2, 15, 'gray'), sheep(3, 17, 'white'));   // the cube is counted afresh, with the first sheep out of view
+    look(sheep(1, 40, 'white'));
+    assert.deepEqual(flocks(), [[1, { gray: 1 }, 15], [1, { white: 1 }, 17], [1, { white: 1 }, 40]], 'it was in no count by then');
+    look(sheep(2, 41, 'shorn'), sheep(1, 40, 'white'));
+    assert.deepEqual(flocks(), [[1, { white: 1 }, 17], [2, { shorn: 1, white: 1 }, 40]], 'as it looked when it was counted');
 });

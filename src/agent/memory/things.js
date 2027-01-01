@@ -368,6 +368,19 @@ export function createThings({ scope, now = Date.now, kindOf = defaultKindOf, ma
             dirty = true;
         },
 
+        /** Takes one animal out of the herd of its kind in a cube, with the look it was counted with. */
+        takeFromHerd(cx, cy, cz, { kind, wool = null }) {
+            const key = keyOf(cx, cy, cz), group = herds.get(key) ?? [];
+            const herd = group.find(one => one.kind === kind);
+            if (!herd) return;
+            const left = { ...herd, count: herd.count - 1, ...(herd.wool?.[wool] && { wool: { ...herd.wool, [wool]: herd.wool[wool] - 1 } }) };
+            if (left.wool?.[wool] === 0) delete left.wool[wool];
+            const others = group.map(one => (one === herd ? left : one)).filter(one => one.count > 0);
+            if (others.length) herds.set(key, others);
+            else herds.delete(key);
+            dirty = true;
+        },
+
         /** Herds the bot remembers, nearest first. With `wool`, a look of sheep, a flock counts as many as have it, if any. */
         herdsNear(from, { maxDistance = Infinity, kind = null, wool = null, limit = 20 } = {}) {
             const out = [];

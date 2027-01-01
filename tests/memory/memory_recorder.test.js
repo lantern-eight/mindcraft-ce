@@ -559,6 +559,18 @@ test('fields and herds are kept per cube from what is in view', () => {
     assert.equal(memory.things.herdsNear({ x: 0, y: 1, z: 0 }).length, 0);
 });
 
+test('a cow that walks on is counted where it is now, also when the spot it left can\'t be seen', () => {
+    // Over the low wall the bot sees a cow's back, and not the ground the cow stands on.
+    const { memory, lookAround, bot } = setup(w => { w.fill('stone', [10, 1, -8], [10, 1, 8]); },
+        { entities: [{ id: 1, type: 'animal', name: 'cow', position: new Vec3(14.5, 1, -4.5), height: 1.4, width: 0.9 }] });
+    const cows = () => memory.things.herdsNear({ x: 0, y: 1, z: 0 }).map(herd => [herd.count, herd.x]);
+    lookAround();
+    assert.deepEqual(cows(), [[1, 14]]);
+    bot.entities[1].position = new Vec3(17.5, 1, -4.5); // into the next cube
+    lookAround();
+    assert.deepEqual(cows(), [[1, 17]]);
+});
+
 test('a Bedrock villager is remembered as a villager', () => {
     const { memory, lookAround } = setup(() => {},
         { entities: [{ id: 1, type: 'npc', name: 'villager_v2', position: new Vec3(5.5, 1, -4.5), height: 1.9, width: 0.6 }] });

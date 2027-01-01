@@ -27,7 +27,7 @@ import { woolOf } from '../library/sheep.js';
 import { propsOfState } from './block_state.js';
 import { AIR, OTHER_NAME, cubeKey } from './cells.js';
 import { isCrop, herdName, isHerdAnimal, isRipe, isShelf, kindOf, moveKindOf, partnerOffset, startsPlace } from './kinds.js';
-import { createNoticing, herdsIn, nearKey } from './noticing.js';
+import { createHerdCount, createNoticing, nearKey } from './noticing.js';
 import { checkTold } from './told.js';
 
 const TAU = 2 * Math.PI;
@@ -83,6 +83,7 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
     const props = new Map();   // state id -> properties by name
     const propsFor = stateId => { let p = props.get(stateId); if (p === undefined) props.set(stateId, p = propsOfState(registry, stateId)); return p; };
     const noticing = createNoticing(memory, kindFor);
+    const countHerds = createHerdCount(things);
 
     // Which cells the bot has been watching, so that a difference at a cell it was looking at is not
     // reported as news: it happened in front of it.
@@ -353,22 +354,22 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
     }
 
     // Animals in view, per cube. A remembered herd whose spot is in view with no such animal near it has
-    // moved on, and is forgotten; one whose spot can't be seen from here is left as it was remembered.
+    // moved on, and is forgotten; one whose spot can't be seen from here is left as it was remembered,
+    // less the animals seen elsewhere by now.
     function finishPass() {
         noticing.spreadAppeared(pass);
         if (pass.fresh.size) earlierLooks.push({ fresh: pass.fresh, feet: pass.feet, ended: now() });
         const animals = [];
         for (const entity of perception.entities()) {
-            if (isHerdAnimal(entity.name) && entity.position) animals.push({ name: herdName(entity.name), position: entity.position, wool: woolOf(bot, entity) });
+            if (isHerdAnimal(entity.name) && entity.position) animals.push({ id: entity.id, name: herdName(entity.name), position: entity.position, wool: woolOf(bot, entity) });
         }
-        const herds = herdsIn(animals);
         const how = { from: pass.crumb, day: bot.time?.day ?? null };
+        const herds = countHerds(animals, how);
         for (const herd of things.herdsNear(feet, { maxDistance: radius })) {
             const key = cubeKey(herd.x >> 4, herd.y >> 4, herd.z >> 4);
             if (herds.has(key) || !sight.canSeePoint(eye, { x: herd.x + 0.5, y: herd.y + 0.5, z: herd.z + 0.5 }, looking)) continue;
             things.setHerds(herd.x >> 4, herd.y >> 4, herd.z >> 4, [], how);
         }
-        for (const { cx, cy, cz, herds: seen } of herds.values()) things.setHerds(cx, cy, cz, seen, how);
         forgetOldLooks(now());
         // What this look took in may include the spot of a place a player told the bot of.
         checkTold(memory, bot.entity.position);

@@ -129,6 +129,36 @@ export function createNoticing({ cells, things, changes, places }, kindFor) {
     return { isMine, noteDifference, spreadAppeared, noteFields };
 }
 
+/** The cube a position is in. */
+const cubeAt = p => ({ cx: Math.floor(p.x) >> 4, cy: Math.floor(p.y) >> 4, cz: Math.floor(p.z) >> 4 });
+
+const MOST_COUNTED = 1000; // animals followed from cube to cube: past that, the one seen longest ago is let go
+
+/**
+ * Keeps the herds of the cubes a look saw animals in, and each animal in one herd: seen in another cube, it is taken out of
+ * the herd it was counted in. The spot it left may be out of view, and then nothing else says that it is gone from there.
+ * @param {object} things - the store's things
+ * @returns {(animals: object[], how: {from: number|null, day: number|null}) => Map<string, object>} takes the animals in view,
+ *   as `herdsIn` does, each with its `id`, and answers as that does
+ */
+export function createHerdCount(things) {
+    const counted = new Map();   // an animal's id -> the cube it was last counted in, and as what; the one seen last at the end
+    return (animals, how) => {
+        const herds = herdsIn(animals);
+        // The herds of these cubes are counted afresh, so whoever was in them before is in no herd.
+        for (const [id, { key }] of counted) if (herds.has(key)) counted.delete(id);
+        for (const { id, name: kind, position, wool } of animals) {
+            const was = counted.get(id), { cx, cy, cz } = cubeAt(position);
+            if (was) things.takeFromHerd(was.cx, was.cy, was.cz, was);
+            counted.delete(id);
+            counted.set(id, { key: cubeKey(cx, cy, cz), cx, cy, cz, kind, wool });
+        }
+        while (counted.size > MOST_COUNTED) counted.delete(counted.keys().next().value);
+        for (const { cx, cy, cz, herds: seen } of herds.values()) things.setHerds(cx, cy, cz, seen, how);
+        return herds;
+    };
+}
+
 /**
  * Herd animals seen in a look, grouped per cube: for each cube, one herd per kind of animal, at the middle of them
  * (rounded down, so it stays inside their cube).
@@ -139,8 +169,7 @@ export function createNoticing({ cells, things, changes, places }, kindFor) {
 export function herdsIn(animals) {
     const groups = new Map();
     for (const { name, position: p, wool } of animals) {
-        const cx = Math.floor(p.x) >> 4, cy = Math.floor(p.y) >> 4, cz = Math.floor(p.z) >> 4;
-        const key = cubeKey(cx, cy, cz);
+        const { cx, cy, cz } = cubeAt(p), key = cubeKey(cx, cy, cz);
         const group = groups.get(key) ?? groups.set(key, { cx, cy, cz, kinds: new Map() }).get(key);
         const herd = group.kinds.get(name) ?? group.kinds.set(name, { kind: name, count: 0, x: 0, y: 0, z: 0 }).get(name);
         herd.count++; herd.x += p.x; herd.y += p.y; herd.z += p.z;
