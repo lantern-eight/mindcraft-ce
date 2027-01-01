@@ -72,8 +72,9 @@ Details that matter:
   too). A step down a hillside is no edge. A click on a chest or a door waits for the slide to end, as sneaking
   would place what is in hand instead, and a block placed meanwhile is placed sneaking. On Bedrock Edition, where
   the server moves the player, a slide gets slower and slower and goes on a little longer, and so does the hold.
-  With a key pressed, on a walk or in a fight, it holds sneak only where the next step has nothing under it but a fall that
-  would kill it or cost five health or more (not water, a vine or a ladder). Only a walk with no other way
+  With a key pressed, on a walk or in a fight, it holds sneak only where one of its next two steps has nothing under it but a
+  fall that would kill it or cost five health or more (not water, a vine or a ladder). Ground its side only touches, or that
+  holds no more than a hair of its body, is nothing under it. Only a walk with no other way
   out takes such a step ([stuck-recovery.md](stuck-recovery.md#a-longer-drop)), and there the hold lets go, so what it
   stops is a corner cut too close. It reckons with where a step down at a run would land it, past a narrow ledge or on it,
   and with the end of a vine it slides down. A jump is reckoned to its end before it is made:

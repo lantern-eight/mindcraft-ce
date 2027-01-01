@@ -55,6 +55,9 @@ const GRAVITY = 0.08, FALL_KEEPS = 0.98; // what a fall gains a tick, and how mu
 const HALF_WIDTH = 0.3;
 const TALL = 1.8;
 const EDGE = 0.001;     // a body that touches the next block is not over it
+// Of a block, that a walking body needs of it on the ground to count as standing. A sneaking Bedrock player keeps as much, and
+// with less a turn of the head partway through the move takes it off.
+const FOOTING = 0.025;
 // A fall of this many blocks onto good ground does no harm. Each block more costs one health, and a hair's breadth
 // more than a block costs as much as the whole.
 const SAFE_FALL = 3;
@@ -147,13 +150,11 @@ export function createHolds(ctx, { press, asked, wait }) {
         }
         return true;
     };
-    // Is the body about to be over such a fall and nothing else? One column of its footprint that holds it is enough: a walk
-    // along a ledge has the rim beside it all the way.
-    const overHardFall = ({ x, y, z }, push = { x: 0, z: 0 }) => {
-        const { x: atX, z: atZ } = goesTo(x, y, z, (slide.x + push.x) * AHEAD, (slide.z + push.z) * AHEAD);
-        const across = v => new Set([Math.floor(v - HALF_WIDTH), Math.floor(v + HALF_WIDTH)]);
+    // Is a body here over such a fall and nothing else? One column of its footprint that holds it is enough, if it has that much
+    // of the body: a walk along a ledge has the rim beside it all the way.
+    const offEdge = (x, y, z, footing) => {
         let hard = false;
-        for (const cx of across(atX)) for (const cz of across(atZ)) {
+        for (const [cx, cz] of under(x, z, HALF_WIDTH + EDGE - footing)) {
             // A wall beside it is no footing: the body doesn't get over that.
             if (isWall(cx, y, cz)) continue;
             if (!fallsHard(cx, cz, y)) return false;
@@ -161,6 +162,12 @@ export function createHolds(ctx, { press, asked, wait }) {
         }
         return hard;
     };
+    // And is it about to be? After the next move counts as much as after the one behind it: across the corner of a hole there
+    // is ground again two moves on. The next move is a short one where the bot has just stood up (Bedrock).
+    const overHardFall = ({ x, y, z }, push = { x: 0, z: 0 }, footing = EDGE) => [SNEAK_PUSH, 1, AHEAD].some(ticks => {
+        const at = goesTo(x, y, z, (slide.x + push.x) * ticks, (slide.z + push.z) * ticks);
+        return offEdge(at.x, y, at.z, footing);
+    });
     // Which way the keys held push it, one block long, or no way at all.
     const keysPoint = (down = held) => {
         const { yaw = 0 } = bot.entity, ahead = Number(down('forward')) - Number(down('back')), left = Number(down('left')) - Number(down('right'));
@@ -273,7 +280,7 @@ export function createHolds(ctx, { press, asked, wait }) {
         if (!entity.onGround) return holdEdge(!flies() && ((!held('jump') && slidesOverHardFall(entity.position)) || landsBetterSneaking()));
         // A jump goes its whole way, as the sneak would cut it short, but for one that has to be cut short.
         if (held('jump')) return holdEdge(!flies() && leapNeedsSneak());
-        if (MOVE_KEYS.some(held)) return holdEdge(!flies() && (overHardFall(entity.position) || overHardFall(entity.position, keyPush()) || stepsOverHardFall(entity.position)));
+        if (MOVE_KEYS.some(held)) return holdEdge(!flies() && (overHardFall(entity.position) || overHardFall(entity.position, keyPush(), FOOTING) || stepsOverHardFall(entity.position)));
         if (slideOver()) return holdEdge(placing && atEdge);
         const { x, y, z } = entity.position;
         holdEdge((placing && atEdge) || !footingAt(x + slide.x * SLIDE, y, z + slide.z * SLIDE));

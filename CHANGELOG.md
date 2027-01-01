@@ -313,6 +313,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   and says nothing until the two are half a block apart. The bot reckoned some of its steps otherwise: two keys at once, the end
   of a slide, standing up from a sneak, a sprint along a wall. So at the rim of a cliff it could take itself to stand while it was
   over the edge, and it fell.
+- **The bot holds on at every deadly edge it walks along.** It sneaks where its next step would take it off one. Across the corner of a
+  hole, or with its side against a block past the hole, it took that for ground under it and walked in.
 
 ## [3.19.0] - 2026-12-31
 

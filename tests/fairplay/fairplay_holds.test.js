@@ -467,6 +467,45 @@ test('beside a wall the rim is held all the same: the wall is no footing', async
     stays(bot, 'forty ticks on');
 });
 
+test('ground it only touches is no footing: a hole one block wide is held at, pressed against the wall beside it', async () => {
+    // A wall along its side, and past the hole the ground beside it, level with the ledge: the body slides by that, touching.
+    const beside = [[4, 6, 70], [5, 6, 70], [6, 6], [7, 6], [7, 5]];
+    const { bot, tick, move } = landedBot({ floor: [...LIP, ...beside], x: 6.28, speed: 0 });
+    Object.assign(bot.entity.position, { z: 5.7 });
+    for (let i = 0; i < 20; i++) {
+        bot.entity.yaw = -Math.PI / 2;
+        for (const key of ['forward', 'sprint']) bot.setControlState(key, i % 8 > 4);
+        tick();
+        await move();
+    }
+    stays(bot, 'twenty ticks on');
+});
+
+test('across the corner of a hole the next move counts, not only where the one after it ends', async () => {
+    // Ground to the north-west and to the south-east, and the corner between them: a body across it with no speed is over the
+    // holes after one move to the south-east, and would be on the ground again after two.
+    const { bot, tick, move } = landedBot({ floor: [[3, 5], [4, 6]], x: 4.29, speed: 0 });
+    Object.assign(bot.entity.position, { z: 5.525 });
+    bot.entity.yaw = -3 * Math.PI / 4;
+    for (let i = 0; i < 12; i++) {
+        bot.setControlState('forward', i % 4 === 0);
+        await move();
+        tick();
+    }
+    stays(bot, 'three presses on');
+});
+
+test('a hair of the body on the rim is no footing to walk on: a turn of the head partway through the move takes it off', async () => {
+    const { bot, tick, move } = landedBot({ floor: LIP, x: 6.298, speed: 0 });
+    bot.entity.yaw = Math.PI; // along the rim
+    tick();
+    bot.setControlState('forward', true);
+    bot.entity.yaw += 0.05;
+    await move();
+    await move();
+    stays(bot, 'a step on');
+});
+
 test('a jump under a low roof is cut short, and not made over a deadly gap it would clear in the open', async () => {
     const gap = [...LIP, ...[8, 9, 10].map(x => [x, 5])], roof = [4, 5, 6, 7, 8, 9].map(x => [x, 5, 72]);
     for (const [floor, crosses] of [[gap, true], [[...gap, ...roof], false]]) {

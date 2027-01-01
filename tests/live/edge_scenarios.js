@@ -18,6 +18,8 @@
 //      chest, which places it.
 //   7. After all of it the bot walks off along the strip: nothing it held is left held.
 //   8. A walk at full sprint down a step onto a strip one block wide that crosses its way.
+//   9. Keys pressed for a moment, any of them, over and over, on a ragged ledge with holes and walls: --seconds= says for how
+//      long, --seed= which keys.
 //
 // Each is repeated, and every try must stay on. --guard=off takes the bot's own sneak away (the presses that no
 // scene asked for), and scenes 2 to 5 must then fail: that they do shows the slide is a real one.
@@ -450,6 +452,54 @@ try {
                 const arrived = Math.hypot(p.x - EDGE - 0.5, p.z - Z + 6.5) < 1.5;
                 return { lowest: Number(lowest.toFixed(2)), arrived, x: Number(p.x.toFixed(2)), left: pressed(), stayed: arrived && lowest > FEET - 0.05, story };
             }));
+    }
+
+    // ---- 9. Any key, for a moment, at any rim ----
+    {
+        // # stands, W is a wall on it, . is a hole. From most of them a step off along a wall has ground right beside it.
+        const Z = 800, LEDGE = [
+            '.#.#.#.',
+            '#W#W#W#',
+            '.#.#.#.',
+            '###.###',
+            '.##W##.',
+            '..###..',
+        ];
+        const cells = LEDGE.flatMap((row, dz) => [...row].map((cell, dx) => ({ cell, x: dx, z: Z + dz }))).filter(({ cell }) => cell !== '.');
+        const spots = cells.filter(({ cell }) => cell === '#');
+        await build(-4, Z - 4, 12, Z + 8, cells.flatMap(({ cell, x, z }) => [`setblock ${x} ${H} ${z} stone`, ...(cell === 'W' ? [`fill ${x} ${H + 1} ${z} ${x} ${H + 2} ${z} stone`] : [])]));
+        await step('9: any key pressed for a moment, over and over, on a ragged ledge: it never comes off', async () => {
+            let draw = Number(option('seed') ?? 1);
+            const any = list => { draw = (draw * 48271) % 2147483647; return list[draw % list.length]; };
+            const WAYS = [['forward', 'sprint'], ['forward'], ['forward', 'left', 'sprint'], ['forward', 'right', 'sprint'], ['left'], ['right'], ['back'], ['back', 'left']];
+            const until = Date.now() + Number(option('seconds') ?? 60) * 1000, ticks = [], falls = [];
+            let keys = [], left = 0, pulses = 0;
+            const press = () => {
+                if (left-- <= 0) {
+                    keys = keys.length ? [] : any(WAYS);
+                    left = any([1, 1, 2, 3, 5, 8]);
+                    if (keys.length) pulses++;
+                    if (keys.length && any([true, false])) void bot.look(any([0, 0.8, 1.6, 2.4, 3.1, -0.8, -1.6, -2.4]), 0);
+                }
+                for (const key of ['forward', 'back', 'left', 'right', 'sprint']) bot.setControlState(key, keys.includes(key));
+            };
+            while (Date.now() < until) {
+                const from = any(spots);
+                await putDown(from.x + 0.5, FEET, from.z + 0.5);
+                keys = [];
+                ticks.length = 0;
+                const fell = await everyTick(() => {
+                    ticks.push(`${bot.entity.position.x.toFixed(3)},${bot.entity.position.y.toFixed(2)},${(bot.entity.position.z - Z).toFixed(3)} v ${bot.entity.velocity.x.toFixed(3)},${bot.entity.velocity.z.toFixed(3)} yaw ${bot.entity.yaw.toFixed(2)} ${pressed()}`);
+                    if (bot.entity.position.y < FEET - 0.05) return true;
+                    press();
+                    return undefined;
+                }, 10, { first: true });
+                if (fell) falls.push(ticks.slice(-25));
+            }
+            bot.clearControlStates();
+            assert.equal(falls.length, 0, `${falls.length} falls in ${pulses} presses\n  ${falls.slice(0, 4).map(fall => fall.join('\n  ')).join('\n\n  ')}`);
+            return { pulses };
+        });
     }
 
     await step('after all of that, the bot issued no command of its own', () => {
