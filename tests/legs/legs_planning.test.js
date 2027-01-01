@@ -1287,6 +1287,30 @@ test('a hop along a way the bot has walked is not charged for a dead end on it: 
     assert.ok(pushed[2] <= before[2] + 1, `and one that may dig its way past a blockage (${pushed})`);
 });
 
+test('a way past a blockage is looked for only as far round as its path may go', async () => {
+    // A way home is closed by a few blocks that are dear to dig, and a path past them may be a dozen blocks long. The
+    // search used to look over all the open land round about before it paid for the digging, and ran out of time there.
+    const { bot, lookAround } = setup(w => { w.fill('dirt', [6, 1, -3], [12, 4, 3]); w.fill('air', [9, 1, 0], [9, 2, 0]); w.fill('bedrock', [-9, 1, -1], [-7, 4, 1]); });
+    lookAround();
+    const planned = [], search = bot.pathfinder.getPathFromTo;
+    bot.pathfinder.getPathFromTo = function* (...asked) {
+        for (const found of search.apply(bot.pathfinder, asked)) {
+            if (found.result.status !== 'partial') planned.push(found.result);
+            yield found;
+        }
+    };
+    const walked = [];
+    bot.pathfinder.goto = async goal => { walked.push(goal); };
+    const walking = pathfinderLegs(bot);
+    assert.equal(await walking.pushThrough({ x: 9, y: 1, z: 0 }, 4000, 20), true, 'the way through the dirt is found');
+    assert.ok(planned[0].visitedNodes < 1500, `after ${planned[0].visitedNodes} cells`);
+    assert.equal(walked.length, 1);
+    // Where there is no way, that is known as soon.
+    assert.equal(await walking.pushThrough({ x: -8, y: 2, z: 0 }, 4000, 12), false);
+    assert.equal(planned[1].status, 'noPath');
+    assert.ok(planned[1].visitedNodes < 1500, `after ${planned[1].visitedNodes} cells`);
+});
+
 test('a shaft dug down to a goal below, or a climb up toward one far off and high, gets nearer it, and is no dead end', () => {
     // On the flat the bot goes nowhere: only counting up and down shows it getting nearer.
     const { bot, legs, now, lookAround } = setup();

@@ -34,6 +34,8 @@ const REJOIN_MS = 3000;
 // `detourLimit` times the stretch of the way it stands in for, and no more. A path longer than that (round the
 // far end of a wall, under it) is no way back onto the old way, and the trip is left to ordinary travel.
 const PUSH_SLACK = 8;
+// The search for such a path measures in straight lines between cells, and the bot stands somewhere within one.
+const WITHIN_SLACK = 2;
 // A hop the quick check couldn't plan, with nothing remembered in the way, is checked once more with this much
 // thinking time before the link is marked blocked; and then only for UNSEEN_BLOCK_MS. See `follow`.
 const RECHECK_MS = 1500;
@@ -635,6 +637,15 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
     };
 }
 
+/** Leaves a search for a path from `from` to `to` only the steps one of at most `atMost` blocks can go by. */
+function keepWithin(movements, from, to, atMost) {
+    if (!Number.isFinite(atMost)) return;
+    const steps = movements.getNeighbors;
+    movements.getNeighbors = function (node) {
+        return steps.call(this, node).filter(step => dist(from, step) + dist(step, to) <= atMost + WITHIN_SLACK);
+    };
+}
+
 /**
  * The real legs: the bot's pathfinder.
  * @param {object} bot - the mineflayer bot, with the pathfinder plugin loaded
@@ -717,6 +728,9 @@ export function pathfinderLegs(bot, { hopTimeoutMs = 120000, shapeMovements = ()
         // `atMost` is the longest path the walk may take, in blocks: any length when left out.
         async pushThrough(point, budgetMs, atMost = Infinity) {
             const movements = careful();
+            // Digging is dear, so a search free to go anywhere looks over all the open land round about before it pays
+            // for the few blocks in the way, and runs out of time on ground no path this short comes to.
+            keepWithin(movements, bot.entity.position.clone(), point, atMost);
             const path = await plan(movements, point, budgetMs);
             if (!path || lengthOf(path) > atMost) return false;
             try { await go(movements, point); return true; } catch (error) {

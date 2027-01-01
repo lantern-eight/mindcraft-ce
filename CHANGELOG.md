@@ -371,6 +371,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   ([docs/route-planning.md](docs/route-planning.md)).
 - **Water the bot has shut out is gone from its stair.** It let a pond in at the top of a stair, plugged the hole and walked off before the
   water had run off, and on its way home it still took those steps to be under water and looked for another way down.
+- **A few blocks in the way home are dug in good time.** What the bot had put down against the water at the top of its stair, or sand that fell
+  in, closed the way down. Digging there is dear, and the search for a way past looked over all the open land round about first and ran
+  out of time, though it takes no long way round. It now looks no farther than it would go
+  ([docs/world-memory.md](docs/world-memory.md)).
 
 ## [3.19.0] - 2026-12-31
 

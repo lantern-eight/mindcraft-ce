@@ -235,7 +235,8 @@ Nothing new to ask for. Every command and skill that walks does this by itself.
   a little further along, as a player digs round a plugged stair and joins it lower down.
 - **A path past a blockage is a short one.** It may be about half as long again as the stretch of the way it
   stands in for, and a few blocks more. A longer one (round the far end of a wall, under it) is not a way
-  back onto the old way, and the trip is left to ordinary travel from where the bot stands.
+  back onto the old way, and the trip is left to ordinary travel from where the bot stands. The search looks
+  no farther round than such a path can go, so a few blocks that are dear to dig are paid for in good time.
 - **A blocked stretch is avoided** for a day, or until the bot walks it again, when the bot remembers what
   blocks it; for ten minutes when it doesn't, since nothing known stands there.
 
