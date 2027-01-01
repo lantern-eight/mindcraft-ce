@@ -149,7 +149,6 @@ export async function playNights(scenes, { without = [] } = {}) {
 
         // ---- Nights ----
         const JAVA = stage.edition === 'java';
-        const daysPass = on => cmd(`gamerule ${JAVA ? 'advance_time' : 'dodaylightcycle'} ${on}`);
         const mobsSpawn = on => cmd(`gamerule ${JAVA ? 'spawn_mobs' : 'domobspawning'} ${on}`);
         const holds = () => skills.isSheltered(bot);
         const until = async (test, ms, what) => { await waitFor(test, ms, () => `${what()}. It is at ${spot()}, health ${bot.health}. It said: ${bot.output}`); };
@@ -236,7 +235,7 @@ export async function playNights(scenes, { without = [] } = {}) {
             bot, agent, night, config, stage, cmd, trace, told, step, JAVA, BED, skills, ask, // the bot and its world
             act, command, ends, until, setsUp, // what it is told to do
             rawName, cellsWhere, bedsAlong, comesToKnow, spot, holds, carries, reads, // what came of it
-            flatLand, nightOn, nextField, leavesBehind, withFriend, daysPass, mobsSpawn, hurtAndHungry, // what it is put into
+            flatLand, nightOn, nextField, leavesBehind, withFriend, daysPass: stage.daysPass, mobsSpawn, hurtAndHungry, // what it is put into
         });
     } catch (error) {
         console.error(error);

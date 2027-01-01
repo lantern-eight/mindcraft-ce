@@ -14,13 +14,12 @@
 //   4. Sam takes a part in chat; the bots leave it alone, and it is Sam's to close.
 //   5. One bot dies and does nothing more, another leaves: a third takes over the parts of both, the page's too.
 //   6. When all of it is done, Sam is told, once.
-import { rmSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
+import { rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { io } from 'socket.io-client';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
-import { joinWitness, startAgents } from '../helpers/whole_agent.js';
+import { joinWitness, recordedProfiles, startAgents } from '../helpers/whole_agent.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { createReport } from './bedrock_fixture.js';
 
@@ -63,13 +62,7 @@ try {
     await stage.noSpawning();
     await stage.clearEntities();
 
-    const profiles = Object.entries(RECORDED).map(([name, replies]) => {
-        const transcript = path.join(dir, `replies-${name}.json`);
-        writeFileSync(transcript, JSON.stringify(replies));
-        rmSync(`bots/${name}`, { recursive: true, force: true }); // this script's own bots: nothing kept from its last run
-        return { name, model: { api: 'replay', model: transcript }, embedding: false, cooldown: 0, tool_narration: 'none', use_function_calling: true, use_brain_agent: true, use_rp_agent: false,
-            modes: { torch_placing: false, item_collecting: false, hunting: false, elbow_room: false, idle_staring: false }, likes: name === CAL ? ['cooking'] : [] };
-    });
+    const profiles = recordedProfiles(RECORDED, dir, name => ({ likes: name === CAL ? ['cooking'] : [] }));
     agents = await startAgents({ profiles, dir, spawnMs: 180000, settings: {
         ...stage.settings, ...fairPlaySettings(), mindserver_port: MIND_PORT, init_message: '', chat_ingame: true, num_examples: 0, max_messages: 200, load_memory: false,
         allow_insecure_coding: false, addressing: true, world_memory: true, chest_sorting: true, shared_projects: true, wishes: false,

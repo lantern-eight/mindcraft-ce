@@ -9,7 +9,7 @@
 // holds no `bot` for it; whatever the scene needs of the agent's player is typed into the server's console.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import Vec3 from 'vec3';
 import { io } from 'socket.io-client';
@@ -128,6 +128,23 @@ export async function startAgents({ profiles, settings, dir, spawnMs = 60000 }) 
         throw error;
     }
     return agents;
+}
+
+/**
+ * Profiles for a script's own bots that answer from recorded replies (src/models/replay.js), with a Brain and no reflex that
+ * moves them for no reason. What they kept of the script's last run goes.
+ * @param {Record<string, object[]>} recorded - each bot's replies, by its name
+ * @param {string} dir - a folder to write them in
+ * @param {(name: string) => object} [more] - what else is in that bot's profile, or in place of what is here
+ */
+export function recordedProfiles(recorded, dir, more = () => ({})) {
+    return Object.entries(recorded).map(([name, replies]) => {
+        const transcript = path.join(dir, `replies-${name}.json`);
+        writeFileSync(transcript, JSON.stringify(replies));
+        rmSync(`bots/${name}`, { recursive: true, force: true });
+        return { name, model: { api: 'replay', model: transcript }, embedding: false, cooldown: 0, tool_narration: 'none', use_function_calling: true, use_brain_agent: true, use_rp_agent: false,
+            modes: { torch_placing: false, item_collecting: false, hunting: false, elbow_room: false, idle_staring: false }, ...more(name) };
+    });
 }
 
 /**

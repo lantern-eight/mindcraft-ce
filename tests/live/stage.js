@@ -34,7 +34,7 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  *   `cmd(line)`, which types a line into the server's console and gives the server a moment; `join(bot)`;
  *   `dropIn(bot, x, y, z)`;
  *   `block(name, states)`;
- *   `keepLoaded`, `letGo`, `netherRoom`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`, `noRandomTicks`,
+ *   `keepLoaded`, `letGo`, `netherRoom`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `daysPass`, `noSpawning`, `noRandomTicks`,
  *   `summonStill`, `summonArcher`, `summonAiming`, `keepAiming`, `summonFrostbite`, `summonGhast`, `wear`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
  *   `summonVillager`, `summonGrown`, `summonOwned`, `door`, `bed`, `sign`, `doubleChest`, `summon`, `summonTogether`, `litCreeper`,
  *   `hitBy`, `hurt`, `healing`, `onBlast`, `onShieldBlock`;
@@ -211,6 +211,8 @@ async function javaStage(port) {
         async clearEffects(name) { await cmd(`effect clear ${name}`); },
         /** Holds the world at noon. */
         async freezeDay() { await cmd('gamerule advance_time false'); await cmd('time set noon'); },
+        /** Whether the clock goes on by itself. */
+        async daysPass(on) { await cmd(`gamerule advance_time ${on}`); },
         /** Stops the world making mobs of its own. */
         async noSpawning() { await cmd('gamerule spawn_mobs false'); },
         /** Stops plants growing and everything else the world does to a block now and then. */
@@ -486,6 +488,7 @@ async function bedrockStage() {
         async clearEntities() { await cmd('kill @e[type=!player]'); },
         async clearEffects(name) { await cmd(`effect ${name} clear`); },
         async freezeDay() { await cmd('gamerule dodaylightcycle false'); await cmd('time set noon'); },
+        async daysPass(on) { await cmd(`gamerule dodaylightcycle ${on}`); },
         async noSpawning() { await cmd('gamerule domobspawning false'); },
         async noRandomTicks() { await cmd('gamerule randomtickspeed 0'); },
         // A Bedrock console can't take a mob's wits or its speed. It can slow every mob of the kind until none
