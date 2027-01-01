@@ -149,6 +149,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - **An animal that walks on is remembered once.** World memory counts animals by 16-block cubes. One that had crossed into the next was
   counted in both, unless the bot could see the ground it had left.
+- **"Nearby Bot Players" are the bots that are near.** It named every bot in the game, also one 500 blocks away. Those are named on a line
+  of their own now.
 - **`!goToPlace` says it failed when it did not get there.** An unknown name, or a place it couldn't reach, counted as done.
   So did `!goToXZ` and `!goToXYZ` with a way of going there isn't.
 - **On Bedrock the bot remembers a furnace that burns as a furnace,** with what it saw in it. Bedrock gives a burning one a name of its
