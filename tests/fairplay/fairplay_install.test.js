@@ -12,6 +12,7 @@ import { worldQueries } from '../../src/agent/library/world_queries.js';
 import { withAction } from '../../src/agent/action_context.js';
 import { withinAttackReach } from '../../src/agent/library/attack_reach.js';
 import { ask } from '../../src/agent/framework/index.js';
+import { KEY_WALK } from '../../src/agent/body/points.js';
 import { DIG_DOWN_STAIRS } from '../../src/agent/library/points.js';
 import { installFairPlay, lockModes, watchPermissions } from '../../src/agent/fairplay/install.js';
 import { fairPlayAsAtStart } from '../helpers/fair_play_at_start.js';
@@ -388,6 +389,17 @@ test('installed, digDown digs a staircase, unless the rules of sight see all rou
     assert.equal(ask(seeing.bot, DIG_DOWN_STAIRS), false, 'a bot that sees all round can read what is under the floor');
     seeing.bot.emit('end');
     assert.equal(ask({}, DIG_DOWN_STAIRS), false, 'with no fair play, the shaft');
+});
+
+test('installed, the keys keep a walk to its way while the head turns, and say so where the head turns at once instead', () => {
+    const answers = custom => {
+        const { bot } = fairAgent(() => {}, { fair_play: 'custom', fair_play_custom: custom, host: 'localhost', port: 1 });
+        const steered = ask(bot, KEY_WALK)(1);
+        ask(bot, KEY_WALK)(null);
+        bot.emit('end');
+        return steered;
+    };
+    assert.deepEqual([answers({}), answers({ turn_speed: 'instant' })], [true, false]);
 });
 
 test('a new dimension gets its own perception on respawn', () => {

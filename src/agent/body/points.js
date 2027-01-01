@@ -194,13 +194,13 @@ export const USE_ON = ofBot('use_on', 'useOn', 'Uses the held item on a mob', ['
 export const CONTROL = ofBot('control', 'setControlState', 'Presses a movement key, or lets it go', ['hold', 'steer'], { sync: true });
 
 /**
- * Walks toward a heading on the movement keys, whichever way the bot faces: `(yaw|null) => void`.
+ * Walks toward a heading on the movement keys, whichever way the bot faces: `(yaw|null) => boolean`.
  *
  * With the head turning at a player's speed, a move that walks without the pathfinder (a reflex backing away
  * while it turns to run) would go the way the bot faces, not the way it means to go. Called with a yaw, the
  * bot's forward key is traded each tick for the keys that go that way, until it is called with null, or until
- * the pathfinder walks somewhere and looks its own way. With no answer the head turns at once, and forward is
- * the way the bot means to go already.
+ * the pathfinder walks somewhere and looks its own way. It answers false, or nobody answers, where the head turns
+ * at once: forward is the way the bot means to go then, for as long as nothing else turns the head.
  */
 export const KEY_WALK = defineSlot({ name: 'key_walk', about: 'Walks toward a heading on the keys while the head turns at a player\'s speed' });
 

@@ -378,7 +378,7 @@ export async function retreatFrom(bot, { from, to = 16, maxMs = 6000, done = () 
     // each new goal. Something in the way is run past on one side, and straight on again once it can. Returns where it
     // got stuck; null when it ended for another reason.
     const dash = async () => {
-        let heading = null, moved = null;
+        let heading = null, moved = null, steered = false;
         try {
             while (!(ended = finished())) {
                 if (guard && await guarding()) return null; // behind the shield; the move goes on after
@@ -391,11 +391,12 @@ export async function retreatFrom(bot, { from, to = 16, maxMs = 6000, done = () 
                 const along = heading && away ? heading.x * away.x + heading.z * away.z : 0;
                 const keep = same && (turned ? next?.turn !== 0 && along > -0.1 : along > 0.7);
                 if (!keep && !next) return here;
-                if (!keep) {
-                    heading = next;
+                if (!keep) heading = next;
+                // Where the keys go by the head, whoever turned it since (a glance, a fireball batted back) turned the run too.
+                if (!keep || !steered) {
                     // At the ground three blocks ahead, not level: the cells looked at before each stride stay on screen.
                     bot.lookAt(bot.entity.position.offset(heading.x * 3, 0, heading.z * 3), true)?.catch?.(() => {});
-                    walkToward(Math.atan2(-heading.x, -heading.z));
+                    steered = Boolean(walkToward(Math.atan2(-heading.x, -heading.z)));
                 }
                 bot.setControlState('sprint', true);
                 bot.setControlState('forward', true);

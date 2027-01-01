@@ -213,6 +213,18 @@ test('with no way round found the bot asks again after a moment, and does not st
     } finally { stop(); }
 });
 
+test('a dash goes on the way it was going after something else has turned the head, where the keys go by the head', async () => {
+    for (const answered of [false, true]) {
+        const { bot, stop } = runner(world());
+        if (answered) answer(bot, KEY_WALK, () => false); // fair play whose head turns at once
+        const glance = setInterval(() => { void bot.lookAt(new Vec3(creeperWest.x, 65, creeperWest.z)); }, 300);
+        try {
+            const outcome = await retreatFrom(bot, { from: () => [creeperWest], to: 14, maxMs: 5000 });
+            assert.equal(outcome.ended, 'far enough', JSON.stringify(outcome));
+        } finally { stop(); clearInterval(glance); }
+    }
+});
+
 // A bot standing on open ground with a shield in the off-hand, writing down what it does.
 function guardedBot() {
     const did = [];

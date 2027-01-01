@@ -255,7 +255,8 @@ function setup(ctx) {
     tiltWalkingLook(ctx, { getScreen: () => handle.perception?.screenNow?.() ?? null });
     // Every turn of the head at the policy's speed, a step each game tick, so no look is a free look round. And
     // a move that walks as it turns can ask for the keys that take it the way it means to go.
-    ctx.provide(KEY_WALK, paceLooks(ctx, { getSpeed: () => policy.turn_speed }).walkToward);
+    const { walkToward } = paceLooks(ctx, { getSpeed: () => policy.turn_speed });
+    ctx.provide(KEY_WALK, yaw => { walkToward(yaw); return policy.turn_speed !== 'instant'; });
     // A bot too hungry to sprint walks until it has eaten, and its routes count on no sprint.
     if (!policy.sprint_when_hungry) walkWhenHungry(ctx);
 
