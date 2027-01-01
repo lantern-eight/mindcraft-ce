@@ -3,9 +3,12 @@
 // the cell beyond it, the way the player looks as they place it.
 
 const WAYS = [['south', 0, 1], ['north', 0, -1], ['east', 1, 0], ['west', -1, 0]];
-// What a block put in its cell takes the place of.
-const GIVES_WAY = /^(air|cave_air|void_air|grass|short_grass|tall_grass|fern|dead_bush|snow)$/;
-export const givesWay = name => GIVES_WAY.test(name);
+// What a bed can take the place of: the game's own list of blocks that give way to another (its tag `replaceable`), less lava
+// and fire.
+const GIVES_WAY = new Set(['air', 'cave_air', 'void_air', 'water', 'bubble_column', 'snow', 'grass', 'short_grass', 'tall_grass',
+    'short_dry_grass', 'tall_dry_grass', 'fern', 'large_fern', 'dead_bush', 'bush', 'red_shrub', 'leaf_litter', 'vine', 'glow_lichen', 'resin_clump',
+    'seagrass', 'tall_seagrass', 'crimson_roots', 'warped_roots', 'nether_sprouts', 'hanging_roots']);
+export const givesWay = name => GIVES_WAY.has(name);
 const closed = block => block?.boundingBox === 'block';
 
 export const isBedName = name => name === 'bed' || Boolean(name?.endsWith('_bed'));

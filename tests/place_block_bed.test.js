@@ -4,9 +4,10 @@
 // halves are. With no such way it places nothing and says what is in the way.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import minecraftData from 'minecraft-data';
 import { Vec3 } from 'vec3';
 import { placeBlock } from '../src/agent/library/skills.js';
-import { bestWays, waysToLie } from '../src/agent/library/bed_room.js';
+import { bestWays, givesWay, waysToLie } from '../src/agent/library/bed_room.js';
 import { WORLD_QUERIES } from '../src/agent/library/world_queries.js';
 import { answer } from './helpers/slots.js';
 import { pathfinderBot } from './helpers/pathfinder_bot.js';
@@ -96,7 +97,7 @@ test('with the spot in view and the ground under it not, it looks down before it
 });
 
 test('the way chosen can be slept in, has ground under the head, and is the one the bot stands right for', () => {
-    const named = { '1,70,0': 'grass', '0,70,1': 'oak_planks', '0,70,-1': 'poppy', '-1,70,0': 'air' };
+    const named = { '1,70,0': 'leaf_litter', '0,70,1': 'oak_planks', '0,70,-1': 'poppy', '-1,70,0': 'air' };
     const blockAt = ({ x, y, z }) => {
         const name = named[`${x},${y},${z}`] ?? (y < 70 && x < 1 ? 'stone' : 'air');
         return { name, boundingBox: ['stone', 'oak_planks'].includes(name) ? 'block' : 'empty' };
@@ -113,4 +114,12 @@ test('the way chosen can be slept in, has ground under the head, and is the one 
     named['1,71,0'] = 'air';
     const dark = waysToLie(FOOT, cell => (cell.x === 1 && cell.y === 70 ? null : blockAt(cell)));
     assert.deepEqual(bestWays(dark, FOOT, new Vec3(-2.5, 70, 0.5)).map(({ facing }) => facing), ['west', 'east'], 'a cell it has not seen comes last, and is tried');
+});
+
+test('a bed takes the place of what the game lets one take, and of nothing else', () => {
+    const { blocksByName } = minecraftData('1.21.11');
+    const gives = Object.keys(blocksByName).filter(givesWay);
+    // The game's tag `replaceable`, less lava, fire and what no world has lying about.
+    assert.deepEqual(gives.sort(), ['air', 'bubble_column', 'bush', 'cave_air', 'crimson_roots', 'dead_bush', 'fern', 'glow_lichen', 'hanging_roots', 'large_fern', 'leaf_litter',
+        'nether_sprouts', 'resin_clump', 'seagrass', 'short_dry_grass', 'short_grass', 'snow', 'tall_dry_grass', 'tall_grass', 'tall_seagrass', 'vine', 'void_air', 'warped_roots', 'water']);
 });

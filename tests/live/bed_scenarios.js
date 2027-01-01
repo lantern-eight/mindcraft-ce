@@ -7,11 +7,12 @@
 // bedtime_scenarios.js's.
 //
 //   a bed set up where its head has no room every way, and where it has none at all: which way it lies, and what is said.
+//     Leaf litter and shallow water make room for it.
 //   going to bed: with no room right beside the bot for the bed it carries, in the evening, it goes to where there is some
 //     and waits there. A bed walled off on the near side it walks round to, and from one the server refuses it says why.
 //     Hurt and hungry with meat in the bag, it eats before it lies down.
-//   a carried bed: put down, slept in, and back in the bag. One the bot had set up to stay comes along as well, and one
-//     that somebody else set up doesn't.
+//   a carried bed: put down, slept in, and back in the bag, also by a bot that stands in shallow water. One the bot had set
+//     up to stay comes along as well, and one that somebody else set up doesn't.
 //   its own bed out of sight, set up and never slept in: it reads of it as night comes, is told of it when it asks for a
 //     shelter, and goes there. Farther off it is told where that is. And its chest and its bed are the "base" it walks to.
 //   two beds: of its own and a nearer one of somebody else's the bot takes its own, and of two strangers' beds the one
@@ -102,21 +103,24 @@ await playNights(async field => {
     });
 
     // ---- Beds ----
-    for (const [what, lay, places, states] of [
+    /** Changes a field with the bot elsewhere, so that it finds the place as it is and has watched nobody build it. */
+    const layFirst = async (x, lay) => { await stage.keepLoaded(x - 16, -16, x + 16, 16); await lay(x); };
+    for (const [what, lay, places, states, dy = 0] of [
         ['with a wall behind the spot: it lies along the wall', x => cmd(`fill ${x + 3} ${G} -2 ${x + 3} ${G + 1} 2 stone`), true],
         ['facing a drop: its head lies over it', x => cmd(`fill ${x + 3} ${G - 2} -1 ${x + 4} ${G - 1} 1 air`), true, { facing: 'east' }],
         ['with no room for its head: it stays in the bag, and the answer says what is in the way', async x => {
             for (const [dx, dz] of [[3, 0], [2, 1], [2, -1]]) await cmd(`setblock ${x + dx} ${G} ${dz} stone`);
             await cmd(`setblock ${x + 1} ${G} 0 oak_planks`);
         }, false],
+        ['on leaf litter', x => cmd(`fill ${x + 1} ${G} -1 ${x + 3} ${G} 1 leaf_litter`), true],
+        ['in shallow water', x => cmd(`fill ${x + 1} ${G - 1} -1 ${x + 3} ${G - 1} 1 water`), true, undefined, -1],
     ]) {
         if (states && !JAVA) continue; // Bedrock wants ground under both halves
         await step(`a bed set up ${what}`, async () => {
             const x = nextField();
+            await layFirst(x, lay);
             await nightOn({ x, time: 1000, items: [`${BED} 1`] });
-            await lay(x);
-            await delay(1000);
-            const { success, message } = await act('action:placeHere', () => skills.placeBlock(bot, BED, x + 2, G, 0, 'bottom', false, states));
+            const { success, message } = await act('action:placeHere', () => skills.placeBlock(bot, BED, x + 2, G + dy, 0, 'bottom', false, states));
             await delay(600);
             const beds = cellsWhere(name => /(^|_)bed$/.test(name ?? ''), [x - 1, G - 2, -3], [x + 5, G + 1, 3]);
             const halves = [...message.matchAll(/\((-?\d+), (-?\d+), (-?\d+)\)/g)].map(([, ...cell]) => cell.join());
@@ -145,6 +149,26 @@ await playNights(async field => {
         } finally { await daysPass(false); }
     });
 
+    await step('a carried bed in shallow water: it is taken to where there are dry leaves, and slept in there', async () => {
+        const x = nextField();
+        await layFirst(x, async () => {
+            await cmd(`fill ${x - 11} ${G - 1} -11 ${x + 11} ${G - 1} 11 water`);
+            await cmd(`fill ${x + 5} ${G - 1} -1 ${x + 7} ${G - 1} 1 grass_block`);
+            await cmd(`fill ${x + 5} ${G} -1 ${x + 7} ${G} 1 leaf_litter`);
+        });
+        await nightOn({ x, time: 14000, items: [`${BED} 1`] });
+        await daysPass(true);
+        let lay = null;
+        const lies = () => { lay = bot.entity.position.clone(); };
+        bot.once('sleep', lies);
+        try {
+            const said = await ends(command('!goToBed'));
+            assert.match(String(said), /woken up/);
+            assert.ok(lay && lay.y > G - 0.5 && Math.abs(lay.x - x - 6.5) < 2.5, `it lay at ${lay}: ${said}`);
+            assert.equal(carries(/bed$/), 1, `the bed is back in the bag: ${said}`);
+            return { lay: [lay.x, lay.y, lay.z], said: String(said).trim().split('\n').slice(-3) };
+        } finally { bot.removeListener('sleep', lies); await daysPass(false); }
+    });
     await step('a carried bed on ground with no room beside the bot, asked for in the evening: it goes where there is some first', async () => {
         const x = nextField();
         await nightOn({ x, time: 12100, items: [`${BED} 1`] });

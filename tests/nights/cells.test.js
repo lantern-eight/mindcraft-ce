@@ -105,6 +105,15 @@ test('a bed goes a few steps off from one that stands there, and beside it only 
     assert.ok(spotsFor(shutIn).length > 0);
 });
 
+test('a bed in the bag goes on dry ground: among ferns, and not in water', () => {
+    const isWet = (bot, { foot, head }) => [foot, head].some(cell => bot.blockAt(cell).name === 'water');
+    const pond = world => world.fill('water', [-8, 0, -8], [8, 0, 8]);
+    const { bot } = botIn(world => { pond(world); world.fill('fern', [5, 0, 5], [6, 0, 6]); });
+    assert.ok(spotsFor(bot).length > 0);
+    assert.ok(spotsFor(bot).every(spot => !isWet(bot, spot)));
+    assert.deepEqual(spotsFor(botIn(pond).bot), []);
+});
+
 test('on a slope the place for a bed is a few steps off, and not under something', () => {
     // Steps up to the east, each a block deep, and down to the west, with one ledge two steps wide three up the slope.
     const { bot } = botIn(world => {

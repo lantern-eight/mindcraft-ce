@@ -188,7 +188,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   hears a mob that stands on its lid ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#shelter)).
 - **A bed goes where there is room for it, head and foot.** A bed put down facing a wall failed with a word about the foot's
   cell, which was free. Now the bot turns the bed the way there is room for its head, says where both halves are, and when there
-  is no room on any side it says what stands in the way.
+  is no room on any side it says what stands in the way. Grass, leaf litter, vines, shallow water and whatever else a block can
+  take the place of are no hindrance.
 - **A block that is to face some way is not turned down for ground out of view.** With the spot in view and the ground under it just
   below what it saw, the bot said that there was nothing to build off. It looks down first now.
 - **Going to bed doesn't wait for nothing.** With a bed in its bag and no room for it beside the bot, `!goToBed` stood there until

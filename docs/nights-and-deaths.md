@@ -157,7 +157,7 @@ want of knowing.
 
 `!goToBed` goes to a bed within 32 blocks. With none there, it puts down the bed the bot carries, sleeps, and picks it up
 again. With none in the bag either it walks to a bed of its own within 100 blocks. And when it knows of none nearer, it says where
-it remembers some, its own first. A bed takes two cells in a row with ground under both and nothing over them: where the bot stands there may be no
+it remembers some, its own first. A bed takes two cells in a row with ground under both and nothing over them, and no water in them: where the bot stands there may be no
 room for that, so it looks for such a spot within eight blocks and walks there. It keeps four blocks from any other bed where it
 can, and in the morning picks up its own only: bots that sleep side by side all take theirs down at the same moment.
 

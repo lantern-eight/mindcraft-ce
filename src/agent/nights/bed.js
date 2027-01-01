@@ -6,6 +6,7 @@ import { bestWays, givesWay, isBedName, waysToLie } from '../library/bed_room.js
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
 import { javaNameOf } from '../../utils/mcdata.js';
+import { kindOf } from './cells.js';
 import { digOut, known, lookAbout, lookInto } from './hands.js';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -44,8 +45,8 @@ const CELLS_AROUND = (() => {
 
 /**
  * The places round the bot where its bed can go and be slept in, as far as it knows the ground: two free cells in a row, with
- * ground under both and nothing right over them. The nearest first, then those right beside another bed, and last those with no
- * room at the foot's end to place it from.
+ * ground under both and nothing right over them, and no water in them, where the bot can't sleep on Bedrock. The nearest first,
+ * then those right beside another bed, and last those with no room at the foot's end to place it from.
  * @param {object} bot
  * @param {{x: number, y: number, z: number}} here - the cell the bot stands in
  * @returns {Generator<{foot: Vec3, head: Vec3, facing: string}>}
@@ -54,11 +55,11 @@ export function* bedSpots(bot, here) {
     const seen = new Map(), nameOf = block => javaNameOf(block.name);
     const blockAt = cell => { const key = `${cell}`; if (!seen.has(key)) seen.set(key, known(bot, cell)); return seen.get(key); };
     const others = bedsNear(bot, 2 * AROUND).map(({ position }) => position), isBeside = cell => others.some(bed => flat(bed, cell) < APART && Math.abs(bed.y - cell.y) <= UP_DOWN);
-    const beside = [], cramped = [];
+    const beside = [], cramped = [], isDry = cell => kindOf(blockAt(cell)) !== 'fluid';
     for (const step of CELLS_AROUND) {
         const foot = step.plus(here), block = blockAt(foot);
-        if (!block || !givesWay(nameOf(block)) || blockAt(foot.offset(0, -1, 0))?.boundingBox !== 'block') continue;
-        const [best] = bestWays(waysToLie(foot, blockAt, nameOf), foot, bot.entity.position);
+        if (!block || !givesWay(nameOf(block)) || !isDry(foot) || blockAt(foot.offset(0, -1, 0))?.boundingBox !== 'block') continue;
+        const [best] = bestWays(waysToLie(foot, blockAt, nameOf).filter(({ head }) => isDry(head)), foot, bot.entity.position);
         if (!best?.seen || !best.sleeps || !best.stands) continue;
         const spot = { foot, head: best.head, facing: best.facing };
         if (!best.opens) cramped.push(spot); else if (isBeside(foot) || isBeside(best.head)) beside.push(spot); else yield spot;
@@ -82,7 +83,7 @@ export async function goToSpot(bot, here, say) {
         assertActionOwner(bot);
         if (bot.interrupt_code || ++tries >= TRIES) break;
     }
-    say(`There is no room within ${AROUND} blocks for the bed you carry: it takes two free cells in a row, on flat ground.`);
+    say(`There is no room within ${AROUND} blocks for the bed you carry: it takes two free cells in a row, on flat, dry ground.`);
     return null;
 }
 
