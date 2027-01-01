@@ -15,15 +15,21 @@ test('wool is counted by color, over all its stacks', () => {
 test('it says what is missing', () => {
     assert.match(tell([]), /It takes 3 wool of one color, and 3 planks\. A sheep drops one/);
     assert.match(tell([wool('white', 2), wool('pink', 2), { name: 'oak_log', count: 1 }]), /You have 2 white wool: 1 more of that color\. A sheep/);
-    assert.match(tell([wool('white', 3)]), /You have the wool, and need 3 planks: craft the bed now/);
-    assert.match(tell([wool('white', 3), { name: 'oak_planks', count: 3 }]), /You have the wool and the wood: craft the bed now/);
+    assert.match(tell([wool('white', 3)]), /You have the wool, and need 3 planks: a crafting table makes a bed of them/);
+    assert.match(tell([wool('white', 3), { name: 'oak_planks', count: 3 }]), /You have the wool and the wood: a crafting table makes a bed of them/);
 });
 
-test('it presses as the day goes, and speaks for the others where there are some', () => {
-    assert.match(tell([]), /^You have no bed\. Get one before you mine/);
-    assert.match(tell([], { time: 7000 }), /^It is dark in about 5 min and you still have no bed\. Get one/);
+test('it says how long it is until dark as the day goes, and speaks for the others where there are some', () => {
+    assert.match(tell([]), /^You have no bed\. Without one a night is 10 minutes shut in a hole, and with one it is over in seconds\. It takes 3 wool/);
+    assert.match(tell([], { time: 7000 }), /^It is dark in about 5 min and you still have no bed\. Without one/);
     assert.doesNotMatch(tell([]), /everybody sleeps/);
     assert.match(tell([], { company: true }), /each of you needs a bed of their own/);
+});
+
+test('it tells what is so, and gives no orders', () => {
+    for (const items of [[], [wool('white', 1)], [wool('white', 3)], [wool('white', 3), { name: 'oak_log', count: 1 }]]) for (const time of [1000, 8000]) {
+        assert.doesNotMatch(tell(items, { time, company: true }), /\b(get|craft|look|go|before you|now)\b/i);
+    }
 });
 
 test('with a bed of its own too far off for a night, it says so in place of having none', () => {

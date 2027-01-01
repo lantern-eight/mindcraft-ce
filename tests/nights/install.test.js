@@ -239,7 +239,7 @@ test('of the beds it knows, its own comes first and one beside a villager last',
 // ---- No bed ----
 
 const factsOf = (agent, role = 'brain') => run(agent, SITUATION, () => [], role);
-const NO_BED = /You have no bed\. Get one before you mine/;
+const NO_BED = /You have no bed\. Without one a night is/;
 const readsNoBed = (agent, role) => { const lines = factsOf(agent, role); assert.equal(lines.length, 1); assert.match(lines[0], NO_BED); return lines[0]; };
 
 test('a Brain with goals of its own reads that it has no bed each time it chooses what comes next, until it has one', () => {
@@ -255,7 +255,7 @@ test('a Brain with goals of its own reads that it has no bed each time it choose
     bot.time.timeOfDay = 11000;
     assert.deepEqual(factsOf(agent), [], 'too late to go looking');
     bot.inventory.items = () => [{ name: 'white_wool', count: 3 }];
-    assert.match(factsOf(agent)[0], /craft the bed now/, 'but not to craft it');
+    assert.match(factsOf(agent)[0], /You have the wool/, 'but not to craft it');
     bot.time.timeOfDay = 100;
     bot.inventory.items = () => [{ name: 'white_bed', count: 1 }];
     assert.deepEqual(factsOf(agent), []);

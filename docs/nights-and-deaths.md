@@ -29,15 +29,16 @@ danger there: hurt with a hostile mob in view, or with one within eight blocks.
 happens: running from a mob that is close first, and starting again when a fight cuts it short. So does a bot that is
 badly hurt (health 7 or less) with hostile mobs in view.
 
-**By day it is told to get a bed first,** each time it chooses what comes next and until it has one: that only danger, food and
-simple tools come before it, how much wool and wood is missing, and where it last saw sheep. `You have 2 white wool: 1 more of
-that color. A sheep drops one when you kill it. Sheep you know of: last seen near -30, 119, -9, 28 blocks north-west.` From the
-middle of the afternoon it reads how long it is until dark, and is told once in the middle of a job of its own too. With others
-in the world it reads that each of them needs one, since only a night everybody sleeps through is skipped. With
-a bed of its own out there, it reads where that stands in place of having none: "You have a bed 75 blocks east, at 75, 64, 0."
-Farther off than 400 blocks that is no bed for tonight, and it reads what another takes as well. How it gets one is for the model to say. Only a bot that decides for itself is told: a companion, a Brain with goals
-of its own as it chooses what comes next, or a bot that prompts itself. A bot at what a player asked for never is. A helper
-reads, where others play, that it has no bed and that a night is skipped only when everybody lies in one.
+**By day it is told that it has no bed,** each time it chooses what comes next and until it has one: what a night is like with and
+without, how much wool and wood is missing, and where it last saw sheep. `You have no bed. Without one a night is 10 minutes shut in a
+hole, and with one it is over in seconds. You have 2 white wool: 1 more of that color. A sheep drops one when you kill it. Sheep you
+know of: last seen near -30, 119, -9, 28 blocks north-west.` From the middle of the afternoon it reads how long it is until dark, and is
+told once in the middle of a job of its own too. With others in the world it reads that each of them needs one, since only a night
+everybody sleeps through is skipped. With a bed of its own out there, it reads where that stands in place of having none: "You have a bed
+75 blocks east, at 75, 64, 0." Farther off than 400 blocks that is no bed for tonight, and it reads what another takes as well. These are
+facts, and what comes of them is for the model to say. Only a bot that decides for itself is told: a companion, a Brain with goals of its
+own as it chooses what comes next, or a bot that prompts itself. A bot at what a player asked for never is. A helper reads, where others
+play, that it has no bed and that a night is skipped only when everybody lies in one.
 
 **What counts as the open:** a spot with no roof, and one with a roof that a mob can walk into from outside, such as a pocket
 in a hillside with one side open. Leaves are no roof: under a tree is in the open. A hut with its door shut, a roofed spot

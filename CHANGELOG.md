@@ -67,6 +67,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   for plain stone until it broke, and then the last uses of the others. Now it stops before that, and says why, what a new stone
   pickaxe takes, and what of it the bot carries. Iron ore, gold, redstone and diamonds still get the iron one, and so does stone
   the bot was asked to collect, until that pickaxe is nearly worn out too.
+- **What a bot with no bed reads is no order any more.** "Get one before you mine, build or explore any further" is now what a night is like
+  without one and with one. What is missing for a bed, and where sheep are, it reads as before
+  ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#at-nightfall)).
 
 ### Fixed
 
