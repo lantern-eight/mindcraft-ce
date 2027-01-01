@@ -291,6 +291,55 @@ try {
         return { text: result.text.trim() };
     });
 
+    /** Runs `dig` and tells how many blocks it took, how long, and how far the bot dropped at a time at most. */
+    const dugBy = async dig => {
+        let blocks = 0, stood = bot.entity.position.y, furthest = 0;
+        const onDug = () => { blocks++; };
+        const watch = () => {
+            furthest = Math.max(furthest, stood - bot.entity.position.y);
+            if (bot.entity.onGround) stood = bot.entity.position.y;
+        };
+        bot.on('diggingCompleted', onDug);
+        bot.on('physicsTick', watch);
+        const started = Date.now();
+        try {
+            const result = await act('test:dig', dig);
+            const seconds = Number(((Date.now() - started) / 1000).toFixed(1));
+            await delay(1500); // a slide or a fall it is still in
+            return { result, blocks, seconds, fell: Number(furthest.toFixed(1)) };
+        } finally {
+            bot.off('diggingCompleted', onDug);
+            bot.off('physicsTick', watch);
+        }
+    };
+
+    await step('digDown ten levels in plain stone is a stair one block wide, each step taken at once', async () => {
+        await reset({ facing: -90, x: 20 }); // east
+        const start = feet();
+        const { result, blocks, seconds, fell } = await dugBy(() => skills.digDown(bot, 10));
+        const told = `${blocks} blocks in ${seconds} s, fell ${fell}: ${result.text.trim()}`;
+        assert.equal(start.y - feet().y, 10, told);
+        assert.ok(blocks <= 33, told);
+        assert.ok(seconds < 60, told);
+        assert.equal(bot.health, 20, told);
+        return { blocks, seconds };
+    });
+
+    await step('digDown out at the brink of a cave stays on its step, and goes down along the wall', async () => {
+        // The stair comes out at the fourth step. All the land from there on is hollow, down to y 57.
+        await reset({ facing: -90, x: 60 }); // east
+        await cmd('fill 65 57 -12 72 68 12 air');
+        await delay(800);
+        const start = feet();
+        const { result, blocks, seconds, fell } = await dugBy(() => skills.digDown(bot, 8));
+        const told = `${blocks} blocks in ${seconds} s, fell ${fell}, at ${bot.entity.position}: ${result.text.trim()}`;
+        assert.ok(fell <= 3, told);
+        assert.equal(bot.health, 20, told);
+        assert.equal(rawName(64, 67, 0), 'air', `the scene: the stair came out into the cave. ${told}`);
+        assert.ok(start.y - feet().y >= 8, told);
+        return { blocks, seconds, fell };
+    });
+
     // A hanging spike falls with the block it hangs from, so it is no ground for the step that digs that block. A
     // hollow with a roof two blocks thick, a spike under every block of it, and a drop of nine to its floor, all round
     // the one column the bot stands on: whichever way the staircase goes, its first step goes into the roof, and the
@@ -305,22 +354,14 @@ try {
             await cmd(`fill ${mid} 59 0 ${mid} 67 0 stone`);
             await delay(800);
             assert.equal(rawName(mid + 2, 67, 0), spike, 'the scene: a spike hangs under the second step');
-            // How far it drops at a time, from where it last stood.
-            let stood = bot.entity.position.y, furthest = 0;
-            const watch = () => {
-                furthest = Math.max(furthest, stood - bot.entity.position.y);
-                if (bot.entity.onGround) stood = bot.entity.position.y;
-            };
-            bot.on('physicsTick', watch);
-            let result;
-            try { result = await act('test:dig', () => skills.digDown(bot, 2)); await delay(1500); } finally { bot.off('physicsTick', watch); }
-            const seen = `${result.text.trim()}\nfell ${furthest.toFixed(1)}, health ${bot.health}, at ${bot.entity.position}`;
-            assert.ok(furthest <= 3, `it fell: ${seen}`);
+            const { result, fell } = await dugBy(() => skills.digDown(bot, 2));
+            const seen = `${result.text.trim()}\nfell ${fell}, health ${bot.health}, at ${bot.entity.position}`;
+            assert.ok(fell <= 3, `it fell: ${seen}`);
             assert.equal(bot.health, 20, seen);
             const opened = [];
             for (let x = -7; x <= 7; x++) for (let z = -7; z <= 7; z++) if ((x || z) && rawName(mid + x, 68, z) === 'air') opened.push(`${x},${z}`);
             assert.ok(opened.length, `the scene: the staircase opened the roof of the hollow. ${seen}`);
-            return { opened, fell: furthest, text: result.text.trim() };
+            return { opened, fell, text: result.text.trim() };
         });
     }
 
