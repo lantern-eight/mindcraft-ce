@@ -699,11 +699,12 @@ const walk = [
     } },
     { name: 'giveToPlayer: hand items to another player', async run() {
         // The player stands still, so the stack has to land within its reach: once off to one side of the
-        // bot's way to it, once straight ahead.
+        // bot's way to it, once straight ahead, and once at the far corner of its block, where a walk counted in
+        // whole blocks ends too far off.
         const got = () => friend.inventory.items().filter(item => item.name === 'cobblestone').reduce((sum, item) => sum + item.count, 0);
         const flat = (a, b) => Number(Math.hypot(a.x - b.x, a.z - b.z).toFixed(2));
         const stood = [];
-        for (const [dx, dz] of [[5, 4], [6, 0]]) {
+        for (const [dx, dz] of [[5, 4], [6, 0], [6.45, 1.45]]) {
             await put(bot, 0, 0, 0);
             await friendAt(dx, 0, dz);
             await cmd(`clear ${FRIEND}`);
