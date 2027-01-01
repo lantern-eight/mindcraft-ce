@@ -403,3 +403,9 @@ test('it can do what the bot has the commands for now, not only those there when
     await pass(1000);
     assert.deepEqual(ran.map(([name]) => name), ['shelter']);
 });
+
+test('a Brain that calls one of its simple actions as a tool is told of quickAction', async t => {
+    const { system } = setup(t);
+    await assert.rejects(system.apply(call('goToPlayer', { player_name: 'Sam' }), 'Sam'), /Unknown Brain tool 'goToPlayer'\. quickAction does it\./);
+    await assert.rejects(system.apply(call('collectBlocks', {}), 'Sam'), /It is for a job: give one with directTask\./);
+});

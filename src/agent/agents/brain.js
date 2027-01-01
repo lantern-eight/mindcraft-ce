@@ -27,9 +27,9 @@ export const brainTools=[
 
 const added = new WeakMap(); // kernel -> what its modules added, in order: a tool, or { name, tools }
 
-const moduleTool = ({ name, description, properties = {}, required, ends = false, perform }) => {
+const moduleTool = ({ name, description, properties = {}, required, ends = false, covers = null, perform }) => {
     if (typeof perform !== 'function') throw new TypeError(`The Brain tool ${name} needs a perform function`);
-    return { ...functionTool(name, description, properties, required), ends, perform };
+    return { ...functionTool(name, description, properties, required), ends, covers, perform };
 };
 
 /** Adds a module's tool, or its tools, to its agent's Brain (BRAIN_TOOLS, points.js), and returns what takes it out again. */
@@ -51,6 +51,8 @@ const OWN_WAY={startConversation:'say'};
 /** What to tell a Brain that calls a tool it has not got: how to have it done instead, or which tools it has. */
 export function notABrainTool(agent,name) {
     if(Object.hasOwn(OWN_WAY,name)) return `Unknown Brain tool '${name}'. To say something yourself, call ${OWN_WAY[name]}.`;
+    const other=brainToolsOf(agent).find(tool=>tool.covers?.(name)); // core hook 102: a module's tool that does it
+    if(other) return `Unknown Brain tool '${name}'. ${other.function.name} does it.`;
     if(getToolDefinitions(agent).some(tool=>tool.function.name===name)) return `Unknown Brain tool '${name}'. It is for a job: give one with directTask.`;
     return `Unknown Brain tool '${name}'. You have: ${brainToolsOf(agent).map(tool=>tool.function.name).join(', ')}.`;
 }

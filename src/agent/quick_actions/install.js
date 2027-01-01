@@ -53,6 +53,7 @@ function quickAction(agent) {
         properties: { steps: { type: 'array', items: { type: 'object', properties: { action: { type: 'string', enum: [...known.keys()] }, args: { type: 'object' } }, required: ['action'] } } },
         required: ['steps'],
         ends: true,
+        covers: name => known.has(name),
         async perform(_agent, { steps }, { source, interrupted }) {
             const checked = readSteps(steps, known);
             const { begun, cut } = await agent.agentSystem.startSteps(checked, source, { interrupted, staysWith: checked.every(({ beside }) => beside) });
