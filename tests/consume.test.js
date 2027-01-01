@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: CC0-1.0
 // What !consume says: why something isn't eaten, before the bot tries, and what a meal gave.
 import test from 'node:test';
 import assert from 'node:assert/strict';

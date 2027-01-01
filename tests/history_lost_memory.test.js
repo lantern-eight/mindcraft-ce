@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: CC0-1.0
 // A summary far shorter than the long memory it would replace has lost most of it: it is asked for again. And the
 // memories replaced lately stay on disk.
 import test from 'node:test';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: CC0-1.0
 // Which slot of the hotbar is in hand after a death: the server's is the first, so the bot's must be too.
 import test from 'node:test';
 import assert from 'node:assert/strict';
