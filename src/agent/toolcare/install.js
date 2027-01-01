@@ -13,6 +13,7 @@
 import { defineModule, runAlone } from '../framework/index.js';
 import { EQUIP_FOR_BLOCK, HARVEST_TOOL } from '../body/points.js';
 import { chooseDigTool, enchantsOf, isWorn, usesLeft } from './choose.js';
+import { watchBroken } from './broke.js';
 
 export const toolCare = defineModule({
     name: 'tool_care',
@@ -35,6 +36,7 @@ export const installToolCare = (agent, options) => runAlone(toolCare, agent, opt
 
 function setup(ctx) {
     const choose = toolChooser(ctx.bot);
+    watchBroken(ctx);
     // The pathfinder's own choice, the fastest tool, is never asked for.
     ctx.intercept(HARVEST_TOOL, 'choose', (_fastest, block) => choose(block));
     ctx.intercept(EQUIP_FOR_BLOCK, 'choose', async (fastest, block, ...options) => {

@@ -36,6 +36,12 @@ For each block a walk would dig, from what is in the bot's bag:
 A dig the bot is told to make (`!collectBlocks`, `!digDown`, `!breakBlockAt`) is chosen the same way, except ore with an
 enchanted tool in the bag that gets it: that is what Fortune and Silk Touch are for, and there the fastest tool digs.
 
+## A Tool That Broke
+
+In the counts of the bag a broken tool is only gone, as if it had been lost or put away, and a bot would go and look for it. So
+the next result says it, once: `Your iron_pickaxe wore out and broke. You still have: stone_pickaxe.` That goes for whatever
+breaks in its hand at work: digging, hitting, tilling.
+
 ## Limits
 
 - A tool is worn by its uses left, not by what it is: a bot that carries only one pickaxe stops using it when it
@@ -48,6 +54,7 @@ enchanted tool in the bag that gets it: that is what Fortune and Silk Touch are 
 | File | What it does |
 |---|---|
 | `src/agent/toolcare/choose.js` | The choice: which item of the bag digs a block on a walk. Touches nothing in the game |
+| `src/agent/toolcare/broke.js` | Notices a tool that broke in the hand, and tells it with the next result |
 | `src/agent/toolcare/install.js` | Puts the choice in the place of the pathfinder's `bestHarvestTool` once the bot has spawned, and of `bot.tool.equipForBlock`, and keeps the answer for each kind of block while the bag stays the same |
 
 It is a module on the agent's list (`src/agent/modules.js`, [framework.md](framework.md)). Item wear and enchantments are read
@@ -57,5 +64,6 @@ from mineflayer's items, which read them the same way on both editions.
 
 - `tests/toolcare/toolcare_choose.test.js`: worn tools, plain before enchanted, and the pathfinder answered in its place,
   with real items and blocks from the game's data.
+- `tests/toolcare/toolcare_broke.test.js`: a tool that broke is told once, and one that was moved is not.
 - Live, on both editions: `tests/live/travel_scenarios.js`, the shut-in scene with tools in the bag (the plain
   pickaxe digs and the enchanted one is kept; a worn pickaxe is left be and the bot digs out by hand).

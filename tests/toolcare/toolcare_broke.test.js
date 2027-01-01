@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: CC0-1.0
+// A tool that broke in the bot's hand is told once, with the next result the model reads (src/agent/toolcare/broke.js). One
+// that was put away, thrown out or moved is not.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { installToolCare } from '../../src/agent/toolcare/install.js';
+import { readByModel } from '../../src/agent/turn/result.js';
+import { giveBag, thing } from '../helpers/tool_bag.js';
+
+const moment = () => new Promise(resolve => setImmediate(resolve));
+/**
+ * A bot with a tool in hand, and what the model reads of a result after. A dig or a hit uses the tool once, and the server
+ * says so a moment after it.
+ */
+async function holding(tool, others = []) {
+    const bot = Object.assign(new EventEmitter(), { output: '', entity: { effects: {} }, pathfinder: { bestHarvestTool: () => null }, tool: { equipForBlock: () => Promise.resolve() } });
+    giveBag(bot, [tool, ...others]);
+    await bot.equip(tool);
+    // The block goes first, then the tool, and only then is the dig over for who asked for it.
+    bot.dig = () => new Promise(resolve => setImmediate(() => { bot.emit('diggingCompleted', {}); bot.wear(); resolve(); }));
+    bot.attack = () => { setImmediate(bot.wear); };
+    const agent = { bot };
+    installToolCare(agent, { config: { tool_care: true } });
+    return { bot, dig: () => bot.dig(), read: () => readByModel(agent, 'Done.') };
+}
+
+test('a pickaxe that breaks in a dig is told once, with what is left of the kind', async () => {
+    const { dig, read } = await holding(thing('iron_pickaxe', { left: 2 }), [thing('stone_pickaxe'), thing('stone_axe')]);
+    await dig();
+    assert.equal(read(), 'Done.', 'it has a use left');
+    await dig();
+    assert.equal(read(), 'Done.\nYour iron_pickaxe wore out and broke. You still have: stone_pickaxe.');
+    assert.equal(read(), 'Done.');
+});
+
+test('a sword that breaks in a fight is told too', async () => {
+    const { bot, read } = await holding(thing('stone_sword', { left: 1 }));
+    bot.attack();
+    await moment();
+    assert.equal(read(), 'Done.\nYour stone_sword wore out and broke. You have no other sword.');
+});
+
+test('a tool that leaves the hand another way has not broken', async () => {
+    for (const leave of [
+        ({ bot }) => bot.inventory.updateSlot(36, null), // no work was done with it
+        ({ bot }) => { // a click took it: the slot empties, then it is on the cursor
+            const held = bot.heldItem;
+            bot.emit('diggingCompleted', {});
+            bot.inventory.updateSlot(36, null);
+            bot.inventory.selectedItem = held;
+        },
+        async ({ bot, dig }) => { bot.currentWindow = {}; await dig(); }, // it went into a chest
+    ]) {
+        const { read, ...at } = await holding(thing('iron_pickaxe', { left: 1 }));
+        await leave(at);
+        await moment();
+        assert.equal(read(), 'Done.');
+    }
+    const fresh = await holding(thing('iron_pickaxe'));
+    await fresh.dig();
+    fresh.bot.inventory.updateSlot(36, null);
+    assert.equal(fresh.read(), 'Done.', 'one with uses left was taken or lost');
+});

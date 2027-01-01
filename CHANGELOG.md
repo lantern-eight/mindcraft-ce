@@ -35,6 +35,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   "You don't know a place called "base". The nearest places you know: an unnamed site near 22, 64, 4: chest 2, furnace 1, red_bed 1
   (22 blocks east)." In plays bots asked `!goToPlace` for "base" and the like, and no bot had ever named one.
   `!forgetPlace` answers the same way.
+- **The bot is told when a tool breaks.** The result of what it was doing says so, and what is left: "Your iron_pickaxe wore out and
+  broke. You still have: stone_pickaxe."
 
 ### Changed
 
