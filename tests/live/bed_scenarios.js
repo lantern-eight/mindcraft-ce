@@ -17,6 +17,7 @@
 //     shelter, and goes there. Farther off it is told where that is. And its chest and its bed are the "base" it walks to.
 //   two beds: of its own and a nearer one of somebody else's the bot takes its own, and of two strangers' beds the one
 //     with no villager living by it.
+//   a second player who lies in the one bed about: it puts down its own.
 //   a second player who is up: the night isn't skipped, so the bot gets up from a bed in the open, shuts itself in, and
 //     says who was not in bed.
 //   told after a death: the bot dies with things in its bag, by day of nothing in particular and at night of a zombie, and
@@ -334,7 +335,26 @@ await playNights(async field => {
         } finally { await daysPass(false); await cmd(`fill ${x} ${G} -3 ${x + 5} ${G} 3 air`); }
     });
 
-    // The scene with a second player comes last (night_field.js).
+    // The scenes with a second player come last (night_field.js).
+    await step('the one bed near by with a player in it: it sleeps in the one it carries', async () => await withFriend(async friend => {
+        const x = nextField();
+        await nightOn({ x, time: 14000, items: [`${BED} 1`] });
+        await stage.bed(x + 4, G, 0);
+        await cmd(`tp ${FRIEND} ${x + 5.5} ${G} 0.5`);
+        await bot.lookAt(new Vec3(x + 4.8, G, 0.8), true);
+        await comesToKnow(x, x + 6);
+        try {
+            const stands = bedsAlong(x, x + 6), heads = stands.map(cell => friend.blockAt(new Vec3(...cell.split(',').map(Number)))).filter(block => block.getProperties().part === 'head' || block.getProperties().head_piece_bit);
+            await friend.sleep(heads[0]);
+            await delay(2000);
+            await daysPass(true);
+            const said = await ends(command('!goToBed'));
+            assert.match(String(said), /woken up/);
+            assert.doesNotMatch(String(said), /occupied|no longer available|Could not/);
+            assert.deepEqual([bedsAlong(x - 10, x + 10), carries(/bed$/)], [stands, 1], 'theirs stands, and its own is back in the bag');
+            return { said: String(said).trim().split('\n').slice(-3) };
+        } finally { await daysPass(false); await cmd(`fill ${x} ${G} -3 ${x + 6} ${G} 3 air`); }
+    }));
     await step('a night with somebody else up: it says who is not in bed', async () => await withFriend(async () => {
         const x = nextField(), heard = [];
         let over = null;

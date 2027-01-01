@@ -8,6 +8,7 @@
 //   alone: with a bed in the bag, and with its own forty blocks off, it lies down as the night falls, and the night is over.
 //   a zombie close by, which can't get at it: it doesn't lie down, and reads why.
 //   at what a player asked for: it lies down once that is done.
+//   at a job of its own, one call after another: the next one waits until it is up in the morning.
 //   a player who goes to bed late: on a night it knows nothing of it goes first, gets up again when that was for nothing and
 //     shuts itself in, and comes out to lie down when they do.
 //   the nights after one like that: it lies down once they do.
@@ -99,6 +100,28 @@ await playNights(async field => {
                 return seen;
             });
         } finally { given = true; agent.taskAgent = null; }
+    });
+
+    await step('in the middle of a job of its own: what it starts next waits until the morning', async () => {
+        const x = nextField();
+        await nightOn({ x, time: 12300, items: [`${BED} 1`] });
+        agent.taskAgent = { is_running: true, source: 'system' };
+        let over = false;
+        const answers = [], work = () => act('action:stay', async () => { bot.modes.pause('unstuck'); for (let n = 0; n < 10 && !bot.interrupt_code; n++) await delay(200); return !bot.interrupt_code; });
+        const job = (async () => { while (!over) answers.push({ at: bot.time.timeOfDay, ...await work() }); })();
+        try {
+            return await evening(async ({ seen, liesDown }) => {
+                await liesDown();
+                inTime(seen);
+                await until(() => bot.time.timeOfDay < 12000 && !bot.isSleeping, 40000, () => 'the night is not over');
+                over = true;
+                await job;
+                const cut = answers.filter(({ success }) => !success);
+                assert.deepEqual(cut.map(({ message }) => message.match(/^Stopped by nights: [^.]*\./)?.[0]), ['Stopped by nights: the night falls, and you go to bed by yourself.']);
+                assert.ok(answers.at(-1).at > 12000 && answers.at(-1).success, `the one after that began in the evening, and was done in the morning: ${JSON.stringify(answers.slice(-2))}`);
+                return { ...seen, calls: answers.length };
+            });
+        } finally { over = true; agent.taskAgent = null; }
     });
 
     /** An evening with a player who stays up nine blocks off. `liesToo`: they lie down after all, in a bed of their own. */
