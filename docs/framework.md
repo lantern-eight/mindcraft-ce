@@ -286,9 +286,9 @@ and asks at the points of the bot the search is for, and no module puts anything
 
 ## Registries
 
-A registry is a list the agent keeps that modules add entries to. There are four: the commands the model has,
-the modes, which are what the bot does unasked, the tools of the Brain, which supervises in Brain mode, and what the
-MindServer page may ask of the bot.
+A registry is a list the agent keeps that modules add entries to. There are five: the commands the model has,
+the modes, which are what the bot does unasked, the tools of the Brain, which supervises in Brain mode, what the
+MindServer page may ask of the bot, and who has something to tell the models in passing.
 
 ```js
 import { COMMANDS } from '../commands/points.js';
@@ -304,6 +304,7 @@ ctx.register(MODES, { name: 'tidying', description: 'Tidies when idle.', interru
 | `MODES` | `src/agent/tick/points.js` | `before` or `after` names the mode it goes next to; the list's order is the modes' priority, tried from the top at every tick. `replace: true` to take a name over from the mode that has it, and its place when none is given |
 | `PAGE_REQUESTS` | `src/agent/page/points.js` | None. `answer(agent, args)` answers data for the page, or throws why not; `state(agent)`, when there is one, is small data that goes with the bot's state each second a page is open |
 | `BRAIN_TOOLS` | `src/agent/agents/points.js` | None. An entry with `ends: true` ends the Brain's turn. `covers(name, args)` says whether it does what a job's tool of that name does with these arguments: a Brain that calls that one is told of it. `perform(agent, args, { source, step, interrupted })` answers the words the Brain goes on from. Tools that come and go while the bot plays are one entry, `{ name, tools }` |
+| `NEWS` | `src/agent/turn/points.js` | None. `fresh()` answers the notes that have come up since it was last asked (see "What a module has to tell the models in passing" above). `name` is for the log, and no name is taken: two entries may share one |
 
 - **A module's entries are its own.** They leave the list when the module is taken off the agent, and what one
   had replaced is back.
@@ -526,9 +527,10 @@ there that you would run yourself.
 | `src/agent/action/points.js` | The pipeline every action runs through, and what each band decides; and the slot for what runs the code the model writes |
 | `src/agent/action/as_action.js` | `asAction`: makes a module's command one of the bot's actions |
 | `src/agent/action/stuck_hold.js` | `stuckHolder`: holds the agent's stuck handling while a module's walk gets the bot unstuck by itself |
-| `src/agent/commands/points.js`, `src/agent/tick/points.js`, `src/agent/agents/points.js`, `src/agent/page/points.js` | The registries: the commands the model has, the modes, the Brain's tools, and what the MindServer page may ask |
+| `src/agent/commands/points.js`, `src/agent/tick/points.js`, `src/agent/agents/points.js`, `src/agent/page/points.js`, `src/agent/turn/points.js` | The registries: the commands the model has, the modes, the Brain's tools, what the MindServer page may ask, and who has something to tell in passing |
 | `src/agent/turn/points.js` | The pipelines of a turn: a message that comes in, the agent's turn at it, what the bot says, and a result as the model reads it |
 | `src/agent/turn/message.js`, `src/agent/turn/result.js`, `src/agent/turn/origin.js`, `src/agent/turn/asker.js` | `offerMessage`, `takeTurn` and `sayReply`, which run the message's, the turn's and the reply's pipelines; `readByModel`, which runs the result's, and `withNews`, which puts the news under what a model reads next; who a message is from; who is behind what the bot is doing |
+| `src/agent/turn/news.js` | What has come up and who has read it: the lines each of the models has still to be told (`newsFor`) |
 | `src/agent/turn/interruption.js` | `tellOfInterruption`: whether the model is told that a mode or a reflex cut its action short, and in what words |
 | `src/agent/perception/points.js` | What the bot may know: the rules of sight in force, what it perceives and what it hears, answered by fair play (and by world memory, for what it perceives) |
 | `src/agent/topography/points.js`, `src/agent/topography/chunk_source.js` | The map feed's question to the modules, and `chunkSourceFor`, which settles which chunks an agent's map is fed |
