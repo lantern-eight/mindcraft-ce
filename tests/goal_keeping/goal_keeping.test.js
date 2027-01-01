@@ -16,7 +16,8 @@ test('a goal is given steps, which are ticked off, and notes, and reads back wit
     await update({ name: 'armor', steps: ['find diamonds', 'mine 24', 'craft', 'enchant'] });
     assert.deepEqual(goals.getGoal('armor').check_list.map(step => step.completed), [true, false, false, false], 'a new plan keeps what is done');
     await assert.rejects(update({ name: 'armor', done: ['fly'] }), /no step "fly".*find diamonds/);
-    await assert.rejects(update({ name: 'boat', note: 'x' }), /Unknown goal/);
+    await assert.rejects(update({ name: 'boat', note: 'x' }), /Unknown goal: boat\. Your open goals: "armor"/);
+    await assert.rejects(update({ name: 'mine 24 diamonds', note: 'x' }), /It is a step of the goal "armor"/);
 });
 
 test('notes are kept to the latest few', async t => {

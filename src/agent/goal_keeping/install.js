@@ -104,7 +104,7 @@ const updateGoalTool = goals => ({
     required: ['name'],
     perform(agent, { name, steps, done = [], note, wait_for: waitFor }) {
         const goal = goals.getGoal(name);
-        if (!goal) throw new Error(`Unknown goal: ${name}`);
+        if (!goal) throw new Error(goals.notAGoal(name));
         const wait = waitFor === undefined ? null : readWait(waitFor), by = agent.agentSystem.answering();
         if (waitFor !== undefined && !wait) throw new Error(`A goal can wait for ${FORMS}, not "${waitFor}"`);
         if (wait?.asked && !goal.asker && !by) throw new Error(NOBODY_ASKS);
