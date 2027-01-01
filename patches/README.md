@@ -45,6 +45,8 @@ the `isEnd` fix), so those parts are not in the patch here. The patch here ports
   after it are moved to the spots to stand on, as a finished dig moves them.
 - On Bedrock a stop leaves the bot the speed it has (see Prismarine-physics below). This one is this fork's own.
 - A block that holds the bot up by its edge, with a drop beside it, is dug from the middle of it. This one is this fork's own too.
+- A route handed over while the bot is on its way begins at the step nearest to it, but never past a step up it has yet to
+  take, nor past the block a jump leaves from. This one is this fork's own too.
 
 Where the two differ by design: the pin digs on through sand and gravel and digs again what falls in, where
 Mindcraft-CE's copy waits for the falling block to land; the pin keeps its path through any block change that

@@ -386,6 +386,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   over its eyes and out of its sight, and fair play refused that each time until it gave up. The pond then ran down the whole stair: bots
   spent the rest of their trip in the water there. It now clicks a side it can see, and another when one doesn't take the block
   ([docs/route-planning.md](docs/route-planning.md)).
+- **A bot below a ledge it has to jump on from climbs it first.** A search that took more than an instant handed over its route with
+  the step up left out, as the bot was a little nearer to the one after it. It then kept jumping at the far side of a gap from a block
+  too low, for up to a minute.
 - **A few blocks in the way home are dug in good time.** What the bot had put down against the water at the top of its stair, or sand that fell
   in, closed the way down. Digging there is dear, and the search for a way past looked over all the open land round about first and ran
   out of time, though it takes no long way round. It now looks no farther than it would go
