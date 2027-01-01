@@ -51,7 +51,7 @@ function quickAction(agent) {
         description: `Do something simple yourself, at once, without the Task: one to ${count(MOST_STEPS)} steps, each an action and its args, done in order until one fails. `
             + 'Use it for a short order such as "come here"; use directTask for anything that takes looking, choosing or gathering. It takes the place of a job under way. '
             + 'To stop following or staying, call stopTask. '
-            + `You are told only if it fails or cut a job short. The actions:\n${words.join('\n')}`,
+            + `You are told if it fails or cut a job short, and when it was your own idea, once nothing is left to do. The actions:\n${words.join('\n')}`,
         properties: { steps: { type: 'array', items: { type: 'object', properties: { action: { type: 'string', enum: [...known.keys()] }, args: { type: 'object' } }, required: ['action'] } } },
         required: ['steps'],
         ends: true,

@@ -62,6 +62,7 @@ test('what the Brain can do itself, and how, is in the tool\'s words', t => {
     assert.match(description, /shelter\(\): Does shelter\./);
     assert.doesNotMatch(description, /goToBed|collectBlocks|And more/);
     assert.match(description, /stop following or staying[^.]*stopTask/);
+    assert.match(description, /told if it fails or cut a job short, and when it was your own idea, once nothing is left to do\./);
     assert.deepEqual(parameters.required, ['steps']);
 });
 
