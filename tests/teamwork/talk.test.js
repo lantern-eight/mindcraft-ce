@@ -129,6 +129,20 @@ test('a helper that a player told to be quiet says so, and does nothing', async 
     assert.match(Andy.noted().join(), /Tess told you: "A player told me to be quiet/);
 });
 
+test('told to be quiet, a helper reports to its lead and not in chat', async t => {
+    for (const quiet of [false, true]) {
+        t.mock.timers.reset();
+        const { Andy, Tess, pass } = await team(t, { Andy: {}, Tess: { lead: 'Andy' } }, { config: { chat_bot_messages: true } });
+        await Andy.use('tell', { to: 'Tess', message: 'get 3 wool', order: true });
+        await pass(10);
+        Tess.agent.shut_up = quiet;
+        Tess.goals.complete('get 3 wool', Tess.bot);
+        await pass(5);
+        assert.deepEqual(Andy.noted().filter(note => note.includes('Done')), ['Tess told you: "Done: get 3 wool"']);
+        assert.deepEqual(Tess.said, quiet ? [] : ['(To Andy) Done: get 3 wool']);
+    }
+});
+
 test('a bot that is no helper has no lead, and one that stops being a helper is none of its lead\'s any more', async t => {
     const { Andy, Tess, pass } = await team(t, { Andy: {}, Tess: { lead: 'Andy' }, Mia: { lead: 'Andy', agent_mode: 'companion' } });
     await assert.rejects(Andy.use('tell', { to: 'Mia', message: 'come here' }), /Mia is no helper of yours\. You have: Tess/);

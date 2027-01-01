@@ -105,7 +105,7 @@ Both need [Brain mode](agent-system.md#brain-task-and-rp). The lead needs no set
 
 It is what the other would say if asked: what it is at and since when, where it is, whether it is in bed or shut in a shelter, and of a helper whether it is badly hurt, whether it has no bed, pickaxe, weapon or food, and how its orders stand. Each bot tells this of itself. When the last word from it is more than a minute and a half old the line says how old, and after ten minutes there is no line.
 
-None of it goes through the game's chat. With `chat_bot_messages` (on by default) it is shown there, as `(To tess) get 3 wool`.
+None of it goes through the game's chat. With `chat_bot_messages` (on by default) it is shown there, as `(To tess) get 3 wool`, but not by a bot that a player told to be quiet.
 
 A bot can have several helpers. It can't be the helper of its own helper.
 

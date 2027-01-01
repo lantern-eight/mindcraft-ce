@@ -36,7 +36,7 @@ function setup(ctx) {
     const lead = leadOf(config, profile), socket = ctx.options.socket ?? serverProxy.getSocket();
     if (!agent.agentSystem || !agent.prompter?.use_brain || !socket?.on) return;
     const say = (to, text, more = null) => askServer(socket, 'team-say', { to, text, more });
-    const mirror = (to, text) => { if (config.chat_bot_messages) agent.openChat(`(To ${to}) ${text}`).catch(error => console.warn('Showing what was said to a bot:', error.message)); };
+    const mirror = (to, text) => { if (config.chat_bot_messages && !agent.shut_up) agent.openChat(`(To ${to}) ${text}`).catch(error => console.warn('Showing what was said to a bot:', error.message)); };
     const leader = leads(ctx, { say, mirror });
     let ofLead = null; // how its lead is, as it told it: { state, at }
     const helper = lead ? helps(ctx, { lead, say, mirror, whereIsLead: () => ofLead }) : null;
