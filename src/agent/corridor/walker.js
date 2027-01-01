@@ -42,7 +42,7 @@ import { fairLegsOf } from '../legs/points.js';
 import { onLongWalk, setOnLongWalk, placeOf, deepGoal, wayBack, lastOpen, backToDaylight, daylightWatch, stopWalk, noteEnd } from '../legs/long_walk.js';
 import { createTileMap, tileOf, tileKey, neighborsOf, TILE } from './tiles.js';
 import { planField } from './field.js';
-import { GoalRegion } from './leg_goal.js';
+import { GoalRegion, HOLLOW } from './leg_goal.js';
 import { GoalOut, GoalLookout } from './out_goal.js';
 import { reasonsNow, handBackWatch, handBackText } from './hand_back.js';
 
@@ -64,7 +64,6 @@ const LOOKOUTS = 6;          // spots a climb out looks up from before it digs r
 const LOOKOUTS_APART = 10;   // and how far apart they are, across
 const OUT_TRIES = 3;         // climbs out of one hollow before the walk goes on from the bottom of it
 const GLANCE_MS = 1000;      // how often the bot takes in the land far off as it walks
-const HOLLOW = 5;            // blocks under where a leg began at which the bot is down in a hollow
 const HOLLOW_ACROSS = 48;    // blocks from where the bot came down that a hollow is taken to reach
 const WALKED_OUT = 80;       // and this far off across, the bot is no longer in it, however low it stands
 const LOW_APART = 8;         // blocks between the spots of a hollow that are kept, and from where the leg began
@@ -396,13 +395,13 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             // beside a hollow the bot has climbed out of. There the low ground is known for what it is, and a leg that
             // could end on it would lead straight back down.
             const byHollow = tile => trip.outOf.some(rim => Math.hypot((tile.tx + 0.5) * TILE - rim.x, (tile.tz + 0.5) * TILE - rim.z) <= HOLLOW_ACROSS);
-            const region = new GoalRegion(aim, accepts, (tile, guessed) => map.groundOf(tile.tx, tile.tz, { guessed: guessed || byHollow(tile) }));
-            const low = [];
             // A leg interrupted down in a hollow (a reflex took the bot, or whoever sent it called it off for a moment)
             // is followed by one that sets out from there. Where the bot is down from is then where that first one began.
             const rim = trip.cameDown && trip.cameDown.y - start.y >= HOLLOW && Math.hypot(trip.cameDown.x - start.x, trip.cameDown.z - start.z) <= HOLLOW_ACROSS
                 ? trip.cameDown : start;
             trip.cameDown = null;
+            const region = new GoalRegion(aim, accepts, (tile, guessed) => map.groundOf(tile.tx, tile.tz, { guessed: guessed || byHollow(tile) }), { began: rim.y });
+            const low = [];
             const leg = legOn = { began, goal: region, markAt: began, nearest: region.across({ x: Math.floor(start.x), z: Math.floor(start.z) }), highest: start.y, rim, low,
                 aimGround: map.groundOf(aim.tx, aim.tz, { guessed: true }), downSince: null, inTheOpen: !legs.underground?.() };
             inHollow = false;

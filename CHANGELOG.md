@@ -356,6 +356,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A jump stopped short over a deadly drop is steered back to the ledge.** Where a block got in its way and the bot hung in the air
   beside the ledge it came from, it let go of every key and fell, though a few more ticks of pushing would have put it back on. Now it
   pushes for anything it can still come down on.
+- **A long walk keeps out of the caves under a hill it has to climb.** A search for the way that ran out of time sent the bot to the
+  spot nearest the goal it had found so far. That could be the back of a cave twenty blocks under the slope the bot stood on, with no way
+  on and a wall to climb behind it. A hollow beside the way now counts for more than the few blocks it is nearer
+  ([docs/corridors.md](docs/corridors.md#down-in-a-hollow)).
 
 ## [3.19.0] - 2026-12-31
 

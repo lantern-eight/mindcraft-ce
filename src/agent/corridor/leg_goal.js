@@ -11,12 +11,18 @@
 // that may end anywhere in a tile ends in the hole, since dropping in is the shortest way there. So a cell
 // counts only when it is no more than PIT blocks under where the tile's ground stands, as far as the map
 // knows it, and the search is steered at the ground of the tile aimed at, not at the columns it stands in.
+// Nor is the search steered down into a hollow on the way: ground well under both where the leg began and the ground of
+// the tile aimed at. A search that runs out of time walks to the cell it found nearest, and a cave mouth that goes in
+// under the hill counts as nearer it with every step across: there is no way on from there, and the climb back out is
+// by steps cut by hand. So each block down in a hollow counts for more than the block it is to climb.
 // The map changes while a leg is walked, as the land far off comes into view, so what was asked of it is
 // asked again when the walk says so (`fresh`).
 import pf from 'mineflayer-pathfinder';
 import { TILE, tileOf, tileKey } from './tiles.js';
 
 const PIT = 8;  // blocks under a tile's ground that a cell may lie and still be on it
+export const HOLLOW = 5;    // blocks under both where a leg began and the ground it is steered at where a hollow begins
+const HOLLOW_PRICE = 2;     // and what each block farther down counts for on top of the climb
 
 export class GoalRegion extends pf.goals.Goal {
     /**
@@ -25,14 +31,18 @@ export class GoalRegion extends pf.goals.Goal {
      * @param {(tile: {tx: number, tz: number}, guessed?: boolean) => number|null} [groundOf] - where a
      *   tile's ground stands, or null when the map doesn't know; with `guessed`, a guess will do
      *   (tiles.js `groundOf`)
+     * @param {object} [options]
+     * @param {number} [options.began] - how high the leg began; left out, no ground counts as a hollow
      */
-    constructor(aim, accepts, groundOf = () => null) {
+    constructor(aim, accepts, groundOf = () => null, { began = -Infinity } = {}) {
         super();
         this.aim = aim;
         this.accepts = accepts;
         this.groundOf = groundOf;
+        this.began = began;
         this.floors = new Map();  // tile key -> the lowest a cell in it may lie, or null, as last asked
         this.steered = undefined; // the floor the search is steered at: the aim's, guessed where not known
+        this.hollow = -Infinity;  // the height under which a cell is down in a hollow
         // The middle of the tile aimed at: where the leg is headed, for whatever asks a goal where it is.
         this.x = aim.tx * TILE + TILE / 2;
         this.z = aim.tz * TILE + TILE / 2;
@@ -55,14 +65,17 @@ export class GoalRegion extends pf.goals.Goal {
     /**
      * How far a cell is from the ground of the tile aimed at: across, and then up, for a cell that lies under
      * that ground. A search that can't finish walks to the cell it found nearest, so the foot of a gorge that
-     * runs in under a high tile must not count as beside it: it is as far off as the climb out.
+     * runs in under a high tile must not count as beside it: it is as far off as the climb out, and farther when it
+     * is down in a hollow.
      */
     heuristic(node) {
         if (this.steered === undefined) {
             const ground = this.groundOf(this.aim, true);
             this.steered = ground === null ? null : ground - PIT;
+            this.hollow = ground === null ? -Infinity : Math.min(ground, this.began) - HOLLOW;
         }
-        return this.across(node) + (this.steered === null ? 0 : Math.max(0, this.steered - node.y));
+        return this.across(node) + (this.steered === null ? 0 : Math.max(0, this.steered - node.y))
+            + Math.max(0, this.hollow - node.y) * HOLLOW_PRICE;
     }
 
     /** The lowest a cell in a tile may lie and still be on its ground; null when the map doesn't know. */

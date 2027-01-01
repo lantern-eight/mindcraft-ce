@@ -123,7 +123,9 @@ A goal more than 96 blocks off starts it.
    blocks under where the map has that ground (the middle of what was seen of it) is the bottom of a pit, a
    cave or a ravine, and doesn't count. The leg's search is steered the same way: when it can't finish, the
    bot walks to the spot it found nearest, and a spot under the ground of the tile aimed at is as far off
-   as the climb out of it. Where the map can only guess how high that tile stands, the guess steers.
+   as the climb out of it. Down in a [hollow](#down-in-a-hollow) beside the way each block counts for three, so a
+   cave mouth that goes in under the tile is not taken for nearer than the slope the bot stands on. Where the map can
+   only guess how high that tile stands, the guess steers.
 4. The crossings it made are marked walked, and it starts again from 1.
 
 Between legs the bot also asks whether it has come near a way it remembers walking

@@ -184,6 +184,24 @@ test('a leg is steered at the ground of the tile aimed at, not at what lies unde
     assert.ok(!late.isEnd({ x: 36, y: 45, z: 8 }));
 });
 
+test('a leg is not steered down into a hollow beside its way for a few blocks nearer across', async () => {
+    // The bot stands on a shelf at 79 under a hill whose ground is at 102, and a cave mouth below the shelf goes in
+    // under the hill, its floor at 60. A search that ran out of time ended at the back of the cave.
+    const tile = { tx: 2, tz: 0 }, steered = began => new GoalRegion(tile, t => t.tx >= 2, () => 102, { began });
+    const shelf = { x: 3, y: 79, z: 8 }, cave = { x: 24, y: 60, z: 8 };
+    assert.ok(steered(79.5).heuristic(cave) > steered(79.5).heuristic(shelf), 'the shelf is as near as any spot in the cave');
+    assert.ok(steered(undefined).heuristic(cave) < steered(undefined).heuristic(shelf), 'though across, and up, the cave is the nearer');
+    // Lower ground that the way leads down to is no hollow, nor is a dip, nor where the bot set out from.
+    const down = new GoalRegion(tile, t => t.tx >= 2, () => 62, { began: 79.5 });
+    assert.equal(down.heuristic(cave), down.across(cave));
+    assert.equal(steered(79.5).heuristic({ x: 24, y: 75, z: 8 }), 8 + 19, 'a dip on the way counts for the climb');
+    assert.equal(steered(60).heuristic(cave), 8 + 34, 'a bot that sets out from down there is steered up as before');
+    // The walk tells each leg how high it began.
+    const bot = stoodBot(), { walk } = land(), began = [];
+    await walkCorridor(bot, goalAt(408, 8), () => {}, { walk: (b, goal) => { began.push(goal.began); return walk(b, goal); }, ...FAST });
+    assert.ok(began.length > 0 && began.every(y => y === 1), `${began}`);
+});
+
 test('no corridor without fair legs, for a goal that follows an entity, near by, deep down, or inside a leg', async () => {
     const { walk } = land();
     assert.equal(await walkCorridor(stoodBot({ legs: false }), goalAt(808, 8), () => {}, { walk, ...FAST }), 0);
