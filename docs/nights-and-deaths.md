@@ -67,6 +67,12 @@ or knows that one put there it leaves to them.
 Why it isn't in bed stands with [the bed it has](#the-bed-for-tonight) in what the model reads, and in the word at nightfall: "You carry a
 bed. You could not go to sleep with a zombie 7 blocks away." Until then it reads that it lies down by itself.
 
+**What a model starts meanwhile waits** until the bot is up again. It reads so, in the result of the job that was cut short and with each
+request. Otherwise the next call of that job would take it out of bed a moment later. It is let go on when the bot has lain there for 45
+seconds and the night goes on all the same. What a player asks for doesn't wait, and a call that did is turned down then, so that it
+doesn't cut in on that. A bot with no Brain reads what a player says between two calls, so the one that waits is turned down for that
+as well.
+
 **With others in the world** a night is skipped when everybody lies in bed, or with fewer where the world is set so, and nobody is told
 which it is. So it goes to bed with the rest on a night it knows nothing of: bots that play together all do, and their night is over. When it
 lay there for nothing, somebody stays up, and it lets them be for three nights. When a night is skipped with somebody up, fewer are enough,

@@ -579,6 +579,87 @@ test('a mob close by is waited out for a while, and then the Brain is told of it
     assert.equal(await look(12900), 1, 'and to bed after all, once it is gone');
 });
 
+/** A bot that lies down by itself, and lies there until `wakes`. `begins`: sets it going, `doing`: what an action under way is called. */
+function asleepByItself(options = {}) {
+    const made = bedtimeOf(options), { agent, bot, nights } = made;
+    bot.sleep = () => { bot.isSleeping = true; return Promise.resolve(); };
+    bot.wake = () => { bot.isSleeping = false; return Promise.resolve(); };
+    return {
+        ...made, wakes: () => { bot.isSleeping = false; },
+        async begins() {
+            bot.time.timeOfDay = 12600;
+            nights.mode.update();
+            for (let n = 0; n < 100 && !bot.isSleeping; n++) await new Promise(resolve => setTimeout(resolve, 20));
+            assert.equal(bot.isSleeping, true);
+        },
+        doing: () => agent.actions.currentActionLabel,
+    };
+}
+const after = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+test('what a model starts waits while the bot is in bed by itself, and the job that was cut short says why', async () => {
+    const { agent, begins, wakes, doing, reads } = asleepByItself();
+    agent.taskAgent = { is_running: true, source: 'system' };
+    const cut = agent.actions.runAction('action:collectBlocks', () => new Promise(() => {}));
+    await after(20);
+    await begins();
+    assert.match((await cut).message, /^Stopped by nights: .*you go to bed/);
+    let began = false;
+    const next = agent.actions.runAction('action:collectBlocks', () => { began = true; return Promise.resolve(true); });
+    await after(700);
+    assert.deepEqual([began, doing()], [false, 'mode:nights']);
+    assert.match(reads(), /You lie in bed.*What you start waits until you are up again/);
+    wakes();
+    assert.equal((await next).success, true);
+});
+
+test('what a player asks for takes it out of bed at once, and a call that waits does not cut in on that', async () => {
+    const { agent, begins, doing } = asleepByItself();
+    agent.taskAgent = { is_running: true, source: 'system' };
+    await begins();
+    let waited = null;
+    void agent.actions.runAction('action:collectBlocks', () => Promise.resolve(true)).then(result => { waited = result; });
+    await after(100);
+    assert.equal(waited, null);
+    agent.taskAgent = { is_running: true, source: 'Steve' };
+    const come = agent.actions.runAction('action:goToPlayer', () => after(300));
+    await after(150);
+    assert.equal(doing(), 'action:goToPlayer');
+    assert.match(waited.message, /collectBlocks was not started: something else came first/);
+    assert.equal((await come).success, true);
+});
+
+test('a bot with no Brain hears in bed what a player says: what it was about to do is turned down for it', async () => {
+    const { agent, begins } = asleepByItself();
+    agent.prompter.use_brain = false;
+    agent.taskAgent = { is_running: true, source: 'system' };
+    await begins();
+    const waits = agent.actions.runAction('action:collectBlocks', () => Promise.resolve(true));
+    await after(50);
+    agent.agentSystem = { hearing: { personUnread: true } };
+    const refused = await waits;
+    assert.equal(refused.success, false);
+    assert.match(refused.message, /collectBlocks was not started: the bot is on its way to bed by itself, or in it/);
+    agent.agentSystem.hearing.personUnread = false;
+    assert.equal((await agent.actions.runAction('action:goToPlayer', () => Promise.resolve(true))).success, true, 'and what it starts after that is for them');
+});
+
+test('once it has lain there for nothing for a while, a model\'s call waits no longer, and it goes to bed no more that night', async () => {
+    const { agent, bot, begins, doing, look } = asleepByItself();
+    joinedByTess(bot);
+    agent.taskAgent = { is_running: true, source: 'system' };
+    await begins();
+    const next = agent.actions.runAction('action:collectBlocks', () => Promise.resolve(true));
+    await after(1200);
+    assert.equal(doing(), 'mode:nights');
+    const now = Date.now;
+    Date.now = () => now() + 46_000;
+    assert.equal((await next).success, true);
+    bot.isSleeping = false;
+    await look(13600);
+    assert.equal(bot.isSleeping, false);
+});
+
 test('asked for a shelter in the evening with a bed to be had, it names the bed first, once, and digs in when asked again', async () => {
     const { agent, bot, nights } = agentIn();
     let made = 0;

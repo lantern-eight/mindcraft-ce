@@ -45,7 +45,8 @@ Before that: Successfully killed cow.
 - **One that runs out of time** says what it had done as well.
 - What a stopped action still says late is in no result, not even the next one's.
 
-A mode or a reflex hands its words over as it starts: `runAction(label, fn, { why })` (`src/agent/action_runtime.js`).
+A mode or a reflex hands its words over as it starts: `runAction(label, fn, { why })` (`src/agent/action_runtime.js`). One that says
+nothing in chat can have them in its `why`, as the one that goes to bed by itself does.
 
 ## What an Item Is Good For
 

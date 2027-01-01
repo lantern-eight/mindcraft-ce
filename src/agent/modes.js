@@ -519,7 +519,7 @@ export async function execute(mode, agent, func, timeout=-1) {
     try {
         code_return = await agent.actions.runAction(`mode:${mode.name}`, async () => {
             await func();
-        }, { timeout, cutIn, why: turnOfMode()?.said });
+        }, { timeout, cutIn, why: turnOfMode()?.said || mode.why }); // `why`: what a mode that says nothing in chat gives for it
     } finally {
         // A mode that throws must not stay marked active, or the controller never
         // runs it again and the bot sits idle while the mode believes it is busy.

@@ -21,6 +21,7 @@ import path from 'node:path';
 import { defineModule, runAlone } from '../framework/index.js';
 import { SITUATION } from '../../models/points.js';
 import { assertActionOwner } from '../action_context.js';
+import { spokenToWhile } from '../agents/hearing.js';
 import { holdActions, holdKind } from '../action_hold.js';
 import { WAKES } from '../agents/points.js';
 import { GOTO } from '../body/points.js';
@@ -70,12 +71,15 @@ const BED_KNOWN = 400;      // how far off its own bed is one it has for the nig
 const LOOK_MS = 1000;       // how often the night is looked at
 const BED_LOOK_MS = 5000;   // and for a bed to go to by itself
 const MORNING_LOOK_MS = 5000;
+const TO_BED_MS = 5 * 60_000; // the longest what others start waits while it goes to bed by itself and lies there
+const HEAR_MS = 250;        // and how often it is looked whether somebody speaks to it meanwhile
 const SHEEP_FAR = 200;     // how far off a sheep it remembers is worth telling of
 const SETTLED_MS = 1000;    // after a respawn, before anything is done about it
 const CLOSING_MS = 7000;    // the longest a shelter being closed holds off the fight
 const LOOKING_MS = 15_000;  // and one being opened for a look out, with the time it takes to dig through a stone by hand
 const LONG_STAY_S = 30;    // a stay shorter than this is a wait for something, and no place to spend the night
 const KEPT_IN_MS = 60_000;  // how long lesser reflexes are kept from leaving a safe place, each time it is said
+const FOR_THE_NIGHT = /^action:(shelter|goToBed)$/;
 const READ_BY = new Set(['brain', 'task', 'conversation']); // who decides what the bot does, and who does it
 const HURT = 10, DIRE = 7;  // health
 const NEAR = 8, ABOUT = 16; // blocks to a hostile: close, and about
@@ -219,7 +223,7 @@ function setup(ctx) {
         if (!place) return { slept: false, why: lastWord(bot) };
         if (!await untilItTakesIt()) return { slept: false };
         let up = null; // who was up when the bot had lain there for a while, and when it would be morning
-        const night = watchLying(bot, { exposed: liesExposed, goesOn: () => { if (isNight(bot)) up = { who: company.whoIsUp(), morning: Date.now() + msToMorning(bot) }; } });
+        const night = watchLying(bot, { exposed: liesExposed, goesOn: () => { if (onItsWay) { onItsWay.long = true; onItsWay.held.release(); } if (isNight(bot)) up = { who: company.whoIsUp(), morning: Date.now() + msToMorning(bot) }; } });
         let came;
         sleptIn = null;
         try { came = await (isCarried ? sleepInCarried(bot, place, bedOptions) : lieIn(bot, place, say)); }
@@ -341,11 +345,8 @@ function setup(ctx) {
     const atSomething = () => atWork() && Boolean(agent.actions?.currentActionLabel?.startsWith('mode:'));
     // Who asked can't always be told: the MindServer page's user is no player. Only the bot's own idea is not a job, nor what a mode is at.
     // Whoever asked and has gone to rest for the night themselves misses nothing until the morning.
-    function forPlayer() {
-        if (!atWork() || atSomething()) return false;
-        const { asked, by } = askerOf(agent).behind();
-        return asked !== false && !ctx.ask(ASKER_RESTS)(by);
-    }
+    const isAsked = () => { const { asked, by } = askerOf(agent).behind(); return asked !== false && !ctx.ask(ASKER_RESTS)(by); };
+    const forPlayer = () => atWork() && !atSomething() && isAsked();
     /** Whether it goes to bed by itself now, or will in a while: 'go', 'soon' or null. */
     function toBed() {
         const time = timeOfDay(bot);
@@ -357,10 +358,25 @@ function setup(ctx) {
         return due;
     }
     let whyAwake = null; // why it is not in the bed it has, tonight
+    let onItsWay = null; // to bed by itself, or in it: the hold on what is started meanwhile, whether it lies there `long`, whether a player spoke to it
+    /**
+     * Goes to bed by itself. What a model starts meanwhile waits until it is up again, or has lain there for so long that the night
+     * must be going on for others. What a player asks for doesn't wait.
+     */
     async function goToBed() {
+        const held = holdActions(agent, { lets: label => label.startsWith('mode:') || FOR_THE_NIGHT.test(label) || Boolean(onItsWay?.isSpokenTo) || isAsked(),
+            reason: 'the bot is on its way to bed by itself, or in it', maxMs: TO_BED_MS, kind: 'to bed', lasts: true });
+        const way = onItsWay = { held, long: false, isSpokenTo: false };
         let night = null; // none when it was cut short
-        await run(async () => { const came = await sleep({ reach: BED_FAR, unasked: true }); if (!bot.interrupt_code) night = came; });
-        bedtime.tried({ cutShort: !night });
+        await run(async () => { const came = await sleep({ reach: BED_FAR, unasked: true }); if (!bot.interrupt_code) night = came; },
+            'the night falls, and you go to bed by yourself. What you start waits until you are up again');
+        // A call that waited is not to cut in on what the bot was called away for.
+        if (!night && !way.long) held.turnDown('something else came first');
+        held.release();
+        onItsWay = null;
+        const layLong = !night && way.long;
+        if (layLong) company.notSkipped();
+        bedtime.tried({ cutShort: !night && !layLong });
         whyAwake = night && !night.slept ? night.why ?? 'You could not get to your bed.' : null;
         if (night) dusk.tried({ safe: night.slept });
     }
@@ -468,7 +484,7 @@ function setup(ctx) {
                 if (standing && blocksTo(standing) <= ABOUT) return void run(() => pickUp(bot, standing, bedOptions));
             }
             // At something for the night already.
-            if (/^action:(shelter|goToBed)$/.test(agent.actions?.currentActionLabel ?? '')) { dusk.decided(); return; }
+            if (FOR_THE_NIGHT.test(agent.actions?.currentActionLabel ?? '')) { dusk.decided(); return; }
             if (lateWithNoBed()) brain()?.wake('system', noBed(), { kind: 'bed' });
             if (toBed() === 'go') return void goToBed();
             const due = dusk.due(view());
@@ -481,7 +497,14 @@ function setup(ctx) {
             }
         },
     };
-    const run = work => execute(mode, agent, work).catch(error => console.warn(`[nights] ${error.stack ?? error}`));
+    const run = (work, why = null) => { mode.why = why; return execute(mode, agent, work).catch(error => console.warn(`[nights] ${error.stack ?? error}`)); };
+    // A bot with no Brain reads what is said to it between two calls, so the one that waits is ended for that.
+    ctx.every(HEAR_MS, () => {
+        if (!onItsWay || !spokenToWhile(agent)) return;
+        onItsWay.isSpokenTo = true;
+        onItsWay.held.turnDown();
+    });
+    ctx.own(() => onItsWay?.held.release());
     // After the fights and the runs: those come first.
     ctx.register(MODES, mode, { after: 'aggression' });
 
@@ -586,6 +609,7 @@ function setup(ctx) {
     ctx.intercept(SITUATION, 'facts', (next, role) => {
         if (!bot.entity) return next(role);
         const bed = bedLine(role), lines = [...next(role), ...bed ? [bed] : []];
+        if (onItsWay && !onItsWay.long) return [...lines, `${bot.isSleeping ? 'You lie in bed for the night.' : 'You are on your way to bed for the night, by yourself.'} What you start waits until you are up again.`];
         if (!(shelter.holds || shelter.now?.closed || (mode.active && isNight(bot)))) return lines;
         const minutes = Math.max(1, Math.round(msToMorning(bot) / 60000));
         if (!msToMorning(bot)) {
