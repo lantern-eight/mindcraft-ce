@@ -55,6 +55,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   400 blocks".
 - **A bot without a bed is told where it last saw sheep.** The note on its first needs said "You know of no sheep" with a flock in its
   memory, unless one stood within 48 blocks.
+- **Digging stairs down takes each step at the first try.** The bot crept up to the edge of the step it had dug and stood there,
+  as sneaking keeps a player from walking off one. It took that step for impossible, tried the other ways round, and dug
+  about 110 blocks for ten levels. Now it lets go at the edge: about 30 blocks, in half a minute. Where a step opens into a cave,
+  it goes slowly and stays on the step.
 
 ## [3.19.0] - 2026-12-31
 
