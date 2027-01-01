@@ -254,7 +254,7 @@ test('hurt by day, it stays in until it is better', async t => {
     ahead = 70_000;
     await wait(700);
     assert.equal(nights.shelter.now?.closed, true, 'over a minute, and its health is not back');
-    bot.health = 17;
+    bot.health = 16.3;
     assert.equal(await hiding, true);
     assert.match(bot.output, /You hid for 1 min, and you are out again\. Health 17/);
 });

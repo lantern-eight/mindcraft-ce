@@ -186,7 +186,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - **A bot that is nearly dead no longer takes itself for dead.** With less than half a heart left it read "Health: 0 / 20", said
   it was dead and did nothing about it, one for more than two and a half hours. Health is now rounded up, as the game draws
-  its hearts, and only a dead bot has 0. The MindServer page shows the same.
+  its hearts, and only a dead bot has 0. The MindServer page shows the same, and so does what a bot is told after a night in a
+  shelter, after a death and on a long walk.
 
 ## [3.19.0] - 2026-12-31
 

@@ -9,6 +9,7 @@ import path from 'node:path';
 import { defineModule, runAlone } from '../framework/index.js';
 import { ownDeath } from '../agents/deaths.js';
 import { AFTER_DEATH } from '../agents/points.js';
+import { shownHealth } from '../library/health.js';
 import { isNight, msToMorning } from '../library/night.js';
 import * as world from '../library/world.js';
 import { readJsonFile, scopeDir, writeJsonFile } from '../scope/files.js';
@@ -150,7 +151,7 @@ function setup(ctx) {
         const items = carried();
         return [
             total(items) ? `You have ${total(items)} ${total(items) === 1 ? 'thing' : 'things'} on you.` : 'You have nothing on you.',
-            `Health ${Math.round(bot.health)}, food ${Math.round(bot.food)}.`,
+            `Health ${shownHealth(bot.health)}, food ${Math.round(bot.food)}.`,
             night ? `It is night for ${inWords(msToMorning(bot))} more.` : 'It is day.',
         ].join(' ');
     }

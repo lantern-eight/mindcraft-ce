@@ -61,8 +61,10 @@ test('a death by day: what was lost, where, and to go back for it', async () => 
     await wait(300);
     die('Bob was slain by Zombie', { emptiedFirst: true });
     back();
+    bot.health = 0.4;
     clock.t += 5000;
     const text = told();
+    assert.match(text, /Health 1, food 20\./, 'something was waiting for it, and it lives');
     assert.match(text, /What you lost: 1 iron_pickaxe, 20 dirt\. It was dropped at 40, 60, 0 \(overworld\)/);
     assert.match(text, /Go back for it now/);
     assert.match(text, /You have nothing on you/);

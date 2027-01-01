@@ -16,6 +16,7 @@
 import pf from 'mineflayer-pathfinder';
 import { assertActionOwner } from '../action_context.js';
 import { isAlive } from '../library/alive.js';
+import { shownHealth } from '../library/health.js';
 import { CLEAR_MORNING, EVENING, timeOfDay } from '../library/night.js';
 import * as skills from '../library/skills.js';
 import { setTripWay, tripWayOf } from '../library/trip_way.js';
@@ -385,7 +386,7 @@ export function createShelter(bot, { mark, say, outside = { saw() {}, near: () =
             }
             const when = night ? 'It is morning' : `You hid for ${Math.max(1, Math.round((Date.now() - started) / 60_000))} min`;
             const about = outside.near();
-            if (out) say(`${when}, and you are out again. Health ${Math.round(bot.health)}.${night ? '' : ' Look what is about.'}`);
+            if (out) say(`${when}, and you are out again. Health ${shownHealth(bot.health)}.${night ? '' : ' Look what is about.'}`);
             else say(`${when}, but ${about ? `a ${about.name.replaceAll('_', ' ')} is close outside` : 'something hostile is close outside'}. You are still shut in and safe. You come out by yourself once it is gone, and any job that needs a walk opens the shelter at once.`);
             return true;
         },
