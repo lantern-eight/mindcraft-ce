@@ -181,6 +181,15 @@ test('a hand-over that comes to nothing lets the other bot go at once', async t 
     assert.deepEqual(said.map(([, , word]) => word), [{ item: 'bread', count: 3 }, { over: true }]);
 });
 
+test('and so does one that is stopped on the way', async t => {
+    const { bot, said } = setup(t);
+    bot.bag = { bread: 3 };
+    bot.entities[2].position = new Vec3(3, 64, 0);
+    bot.lookAt = () => Promise.reject(new Error('Action cancelled'));
+    await assert.rejects(giveToPlayer(bot, 'bread', 'Ada', 3), /Action cancelled/);
+    assert.deepEqual(said.map(([, , word]) => word), [{ item: 'bread', count: 3 }, { over: true }]);
+});
+
 const dir = tempDir('hand-overs-');
 const server = createMindServer(false, 0, { bots_dir: path.join(dir, 'bots'), sessions_dir: path.join(dir, 'sessions') });
 await once(server, 'listening');

@@ -3351,6 +3351,14 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
         log(bot, `You only have ${available} ${itemType}; giving ${requested}.`);
     }
 
+    // Fork hook (docs/core-hooks.md, 281): another bot is told, and waits for it until this is over, however it ends.
+    const told = ask(bot, HAND_OVER)?.(player.username, itemType, requested) ?? null;
+    try { return await handOver(bot, player, itemType, username, requested, { timeoutMs, pollMs, told }); }
+    finally { told?.over(); }
+}
+
+/** The hand-over itself, to a player who was found: into range, the throw, and the wait for them to pick it up. */
+async function handOver(bot, player, itemType, username, requested, { timeoutMs, pollMs, told }) {
     // Measure the gap horizontally: a player two blocks up a pillar is only 1 block away in 3D when
     // the bot is at their feet, and a 1-block throw carries the stack right over the pillar.
     // Recheck once after moving: a 3D GoalFollow can stop short of the horizontal toss distance
@@ -3368,8 +3376,6 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
     // What is thrown at the head of someone down in a hole lands before it. Over the hole, it drops in.
     const aimOver = eyes => new Vec3(eyes.x, Math.max(eyes.y, bot.entity.position.y), eyes.z);
     let ready = false, last = player.position.clone(), moves = 0;
-    // Fork hook (docs/core-hooks.md, 281): another bot is told, and waits for it.
-    const told = ask(bot, HAND_OVER)?.(player.username, itemType, requested) ?? null;
     for (let looks = 0; looks < GIVE_LOOKS && !ready && !bot.interrupt_code; looks++) {
         await told?.near(bot.entity.position.distanceTo(last));
         let current = world.getPlayerEntity(bot, username);
@@ -3400,7 +3406,6 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
         ready = Boolean(player) && planFor(player).action === 'toss' && player.position.distanceTo(aimed) < GIVE_AIM_OFF;
     }
     if (!ready) {
-        told?.over();
         log(bot, player ? `Could not get into tossing range of ${username}.` : `You lost sight of ${username} before you could hand it over.`);
         return false;
     }
@@ -3476,7 +3481,6 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
         bot.off('entitySpawn', trackDrop);
         bot.off('itemDrop', trackDrop);
         bot.off('playerCollect', onCollect);
-        told?.over();
     }
 
     if (received >= requested) {
