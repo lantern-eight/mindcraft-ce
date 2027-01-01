@@ -589,6 +589,17 @@ const holdSlot = slot => {
         ...(slow ? takeCore(slow, { busy: `echo "slot busy"; exit ${SLOT_BUSY}` }) : []),
     ];
 };
+// A run past its time limit is ended on its own machine, by the shell that started it. Closing the connection ends nothing
+// there: a script that hung went on, and its slot stayed taken for every round after. The log it has by then comes back.
+const WAIT_LONGER_MS = 2 * 60000; // for the log, before the connection is given up too
+/** The lines that run a command to its end or to its time limit, and leave its exit code in `code`. They go after holdSlot's. */
+const withinLimit = (command, limitMs) => [
+    `${command} & run=$!`,
+    `( sleep ${Math.ceil(limitMs / 1000)}; : > "$tmp/late"; kill $run; sleep 20; kill -9 $run ) > /dev/null 2>&1 & guard=$!`,
+    'wait $run; code=$?',
+    'kill $guard 2> /dev/null',
+    '[ ! -e "$tmp/late" ] || echo "[tail] [fleet] ended: past its time limit"',
+];
 // A machine whose Docker doesn't answer can't start a Bedrock server: every Bedrock run there would fail at once
 // with Docker's error. The first one to find that out takes the machine out of the round's Bedrock runs, and its
 // run goes back in the queue for another machine. Its Java runs go on.
@@ -678,6 +689,7 @@ async function runScene(job, slot) {
     const key = sceneKey(job);
     const args = [...job.args, ...portArgs, `--fleet-slot=${mapPort(slot)}`, `--fleet-weight=${job.weight}`];
     const file = `tests/live/${job.scene}.js`;
+    const limitMs = Number(option('scene-minutes', slow ? 120 : 40)) * 60000;
     const script = [
         'set -u',
         ...holdSlot(slot),
@@ -693,8 +705,7 @@ async function runScene(job, slot) {
         // A Bedrock slot's server is put back to its fresh world and started, as before each route: between
         // rounds it may be stopped, and a fresh world leaves nothing from the last run for the scene to meet.
         ...(edition === 'bedrock' ? ['if [ -n "${BEDROCK_TEST_RESET:-}" ]; then sh -c "$BEDROCK_TEST_RESET" || { echo "exit 3 (the reset failed)"; exit 3; }; sleep 15; fi'] : []),
-        `node ${file} ${args.map(quote).join(' ')} > server_data/fleet-logs/${tag}.log 2>&1`,
-        'code=$?',
+        ...withinLimit(`node ${file} ${args.map(quote).join(' ')} > server_data/fleet-logs/${tag}.log 2>&1`, limitMs),
         'echo "exit $code"',
         `grep '^{' server_data/fleet-logs/${tag}.log | tail -100`,
         // The end of the log too when it failed, for a failure that printed no result of its own.
@@ -703,7 +714,7 @@ async function runScene(job, slot) {
         'exit $code',
     ].join('\n');
     const started = Date.now();
-    const { code, out } = await onMachine(machine, script, Number(option('scene-minutes', slow ? 120 : 40)) * 60000);
+    const { code, out } = await onMachine(machine, script, limitMs + WAIT_LONGER_MS);
     if (foundBusy(code, out)) return 'busy';
     if (lostToDocker(slot, { code, ms: Date.now() - started, text: out }, job.label)) return null;
     const minutes = ((Date.now() - started) / 60000).toFixed(1);
@@ -729,6 +740,8 @@ async function run(job, slot) {
     // a Windows machine running the tests under WSL the two share their ports.
     const portArgs = edition === 'java' ? [`--port=${30000 + 10 * n}`, `--map-port=${8260 + n}`] : [`--map-port=${8360 + n}`];
     const args = [`--contender=${contender}`, `--routes=${job.route}`, '--runs=1', ...portArgs, ...passOn, `--out=server_data/fleet-logs/${tag}.json`];
+    // Both legs at their time limits, and the server's start and the tear-down besides.
+    const limitMs = 2 * deadlineFor(ROUTES.find(r => r.name === job.route)) + (slow ? 30 : 10) * 60000;
     const script = [
         'set -u',
         ...holdSlot(slot),
@@ -738,17 +751,14 @@ async function run(job, slot) {
         ...gameVersion(job),
         ...(modelKey && edition === 'java' ? [`export ${modelKey.key}=${quote(modelKey.value)}`] : []),
         'mkdir -p server_data/fleet-logs',
-        `node ${SCRIPTS[edition]} ${args.map(quote).join(' ')} > server_data/fleet-logs/${tag}.log 2>&1`,
-        'code=$?',
+        ...withinLimit(`node ${SCRIPTS[edition]} ${args.map(quote).join(' ')} > server_data/fleet-logs/${tag}.log 2>&1`, limitMs),
         `cat server_data/fleet-logs/${tag}.json 2>/dev/null || echo '{}'`,
         `rm -f server_data/fleet-logs/${tag}.json`,
         shipLog(`server_data/fleet-logs/${tag}.log`),
         'exit $code',
     ].join('\n');
     const started = Date.now();
-    // Both legs at their time limits, and the server's start and the tear-down besides.
-    const limitMs = 2 * deadlineFor(ROUTES.find(r => r.name === job.route)) + (slow ? 30 : 10) * 60000;
-    const { code, out } = await onMachine(machine, script, limitMs);
+    const { code, out } = await onMachine(machine, script, limitMs + WAIT_LONGER_MS);
     if (foundBusy(code, out)) return 'busy';
     let trips = [];
     const result = out.split(LOG_START)[0];

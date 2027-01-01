@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // A fleet round (tests/live/fleet.js) with a machine that doesn't answer: it is left out, said so, and taken on once
-// it is back. Played with a stand-in for ssh, which runs what it is given on this computer unless the machine is down.
+// it is back. And a run that hangs on a machine that does. Played with a stand-in for ssh, which runs what it is given on
+// this computer unless the machine is down.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -103,4 +104,17 @@ test('a machine whose Docker does not answer takes no more Bedrock runs, of a sc
     assert.match(out, new RegExp(`${far}'s Docker isn't answering`));
     assert.deepEqual(trips.map(trip => [trip.machine, trip.arrived, trip.error]), Array(6).fill([near, true, undefined]));
     assert.deepEqual(runs.map(run => [run.machine, run.passed]), Array(2).fill([near, true]));
+});
+
+test('a run that hangs is ended on its machine when its time is up, its log comes back, and its slot is free again', async () => {
+    const { round, dir } = setup({ only: ['far'] }), pid = path.join(dir, 'pid');
+    writeFileSync(path.join(dir, 'tests/live/pit_scenarios.js'), `import { writeFileSync } from 'node:fs';\nwriteFileSync('${pid}', String(process.pid));\n`
+        + 'console.log("the last thing it did");\nsetInterval(() => {}, 1000);');
+    const { code, out, runs } = await round(['--scene=java:pit_scenarios:1', '--scene-minutes=0.03']);
+    assert.notEqual(code, 0);
+    assert.match(runs[0].why, /the last thing it did/, out);
+    assert.match(out, /past its time limit/);
+    assert.match(readFileSync(path.join(dir, runs[0].log), 'utf8'), /the last thing it did/);
+    assert.throws(() => process.kill(Number(readFileSync(pid, 'utf8')), 0), { code: 'ESRCH' });
+    assert.ok(!existsSync(path.join(dir, 'mindcraft-fleet-slot-8261')), 'its slot is let go');
 });
