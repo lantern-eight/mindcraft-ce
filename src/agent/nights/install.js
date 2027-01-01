@@ -489,7 +489,8 @@ function setup(ctx) {
         const events = agent.agentSystem?.events;
         if (!events) return;
         life.listen(events, 'brain_tool', () => { dusk.decided(); morning.asked(); });
-        life.listen(events, 'directive', () => dusk.decided());
+        // Short steps of its own (`own`) are the Brain's through a tool, which tells of itself, or work that goes on by itself.
+        life.listen(events, 'directive', ({ current }) => { if (current && !current.own) dusk.decided(); });
     });
 
     const morning = createMorning();

@@ -292,6 +292,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **Each bot gets its own bed back in the morning.** Two that slept side by side took their beds down at the same moment, and one of them
   picked up both. The other had none for the next night, and no night was skipped. A bed the bot carries now goes four blocks from any
   other where there is room, and the bot picks up only its own ([docs/nights-and-deaths.md](docs/nights-and-deaths.md)).
+- **A job that ends as the night falls is no decision to stay out.** The bot took it for one, and then didn't dig in by itself all night
+  ([docs/nights-and-deaths.md](docs/nights-and-deaths.md)).
 
 ## [3.19.0] - 2026-12-31
 

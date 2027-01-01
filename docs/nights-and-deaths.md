@@ -21,6 +21,7 @@ that is out in the open as the sun goes down has the night brought up:
 2. **When it has decided nothing half a minute later,** and the bot is still in the open, the bot sees to it by itself:
    it sleeps where it can (a bed near, the one it carries, or its own within 48 blocks), and
    otherwise shuts itself in. A bot without a Brain, or with nothing to do, goes straight to this, and asks no model anything.
+   A job given is a decision. One that ends is none, nor is a follow that a helper takes up again by itself.
 
 It leaves a job a player asked for alone, finishes what it is at by itself (setting a torch), and doesn't dig itself in
 beside a player or by a lamp, unless it is in

@@ -380,16 +380,17 @@ test('!goToBed walks to a bed of its own a minute away, and of one farther it sa
 
 /** A bot with the setting on and a bed two blocks off that turns it down each time, and a look at the night at a time of day, `seconds` after the last one. */
 function bedtimeOf(options = {}) {
-    let ahead = 0, tries = 0;
+    let ahead = 0, tries = 0, acts = 0;
     Date.now = () => realNow() + ahead;
     const made = agentIn({ brain: true, byItself: true, build: world => setBed(world, 2), ...options }), { agent, bot, nights } = made;
     Object.assign(bot, { isSleeping: false, sleep: () => { tries++; return Promise.reject(new Error('not tonight')); } });
     return {
-        ...made, tries: () => tries, reads: () => factsOf(agent, 'task').join(' '),
+        ...made, tries: () => tries, acts: () => acts, reads: () => factsOf(agent, 'task').join(' '),
         async look(time, seconds = 2) {
             ahead += seconds * 1000;
             bot.time.timeOfDay = time;
             nights.mode.update();
+            if (nights.mode.active) acts++;
             while (nights.mode.active) await new Promise(resolve => setTimeout(resolve, 20));
             return tries;
         },
@@ -438,6 +439,17 @@ test('whoever asked for the work in hand and has gone to rest is no reason to st
     resting = 'Tess';
     assert.match(reads(), /by yourself/);
     assert.equal(await look(12700), 1);
+});
+
+test('a job given is a decision about the night, and one that ended or was taken up again by itself is none', async () => {
+    const given = { id: 'dig', source: 'system' }, again = { id: 'on', source: 'Tess', steps: [{ action: 'followPlayer' }], own: true };
+    for (const [told, decided] of [[{ current: given }, true], [{ current: again }, false], [{ current: null, last: given }, false]]) {
+        const { agent, look, acts } = bedtimeOf({ byItself: false, build: () => {} });
+        await look(12100);
+        agent.agentSystem.events.emit('directive', told);
+        await look(13100, 40);
+        assert.equal(acts(), decided ? 0 : 1, JSON.stringify(told));
+    }
 });
 
 /** Puts Tess in the bot's world and view: up, or lying at `bed`. */
