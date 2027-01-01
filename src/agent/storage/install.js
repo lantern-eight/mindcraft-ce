@@ -183,7 +183,7 @@ function setup(ctx) {
     // nobody can say whose a chest is, and those skills stay as they came.
     if (goodNeighborRules(config).protect_chests) {
         ctx.provide(CHEST_RULE, {
-            refusal: (block, way) => chestUseRefusal(agent.bot, block.position, way, { ...deps, book: bookNow(), name: agent.name, ...behind() }),
+            refusal: ({ name, position: { x, y, z } }, way) => chestUseRefusal(agent.bot, { x, y, z, name }, way, { ...deps, book: bookNow(), name: agent.name, ...behind() }),
         });
     }
 

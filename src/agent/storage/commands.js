@@ -698,14 +698,15 @@ async function withChestAt(bot, pos, env, use, way = null) {
  * Why the bot may not use the chest at a spot now, for the chest skills that pick the nearest chest and know
  * nothing of owners (library/chest_rule.js). The same rule as !takeFromChestAt and !putInChestAt.
  * @param {object} bot
- * @param {{x: number, y: number, z: number}} pos
+ * @param {{x: number, y: number, z: number, name?: string}} pos - with the block's name, for a chest the bot remembers and is
+ *   too far from to look up
  * @param {'take'|'put'} way
  * @param {object} deps - as the commands take them, with the chest `book` and who is behind the bot (`asked`)
  * @returns {string|null} the refusal as a sentence for the model, or null when the bot may, or knows no chest there
  */
 export function chestUseRefusal(bot, pos, way, deps = {}) {
     const env = { ...real, ...deps };
-    const chest = chestAt(bot, pos, env);
+    const chest = chestAt(bot, pos, env) ?? (isSortable(pos.name) ? pos : null);
     if (!chest) return null;
     const owner = env.book.ownerOf(chest);
     const allowed = useOne(owner, { asked: env.asked }, way);

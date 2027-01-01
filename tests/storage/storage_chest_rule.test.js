@@ -58,6 +58,20 @@ test('the rule for one chest, from the chest book: refused only on the bot\'s ow
     assert.equal(chestUseRefusal(bot, at(9), 'take', alone), null, 'no chest the bot knows of there: nothing to refuse');
 });
 
+test('a chest too far off to look up is judged by the book, when the one asking names it', () => {
+    const { bot, room } = fakeChestBot({ chests: { '0,64,0': row(27) } });
+    const book = createChestBook({ scope: 'test' });
+    book.mark(found('200,64,0'), { owner: 'me' });
+    book.mark(found('210,64,0'), { owner: 'Alice' });
+    const alone = { ...roomDeps(room), book, name: 'Keeper', asked: false };
+    const far = (x, name = 'chest') => ({ x, y: 64, z: 0, name });
+    assert.equal(chestUseRefusal(bot, far(200), 'take', alone), null);
+    assert.match(chestUseRefusal(bot, far(210), 'take', alone), /^The chest at 210, 64, 0 is Alice's/);
+    assert.match(chestUseRefusal(bot, far(220), 'take', alone), /^Nobody has said whose the chest at 220, 64, 0 is/);
+    assert.equal(chestUseRefusal(bot, far(210), 'take', { ...alone, asked: true }), null, 'a player asked');
+    assert.equal(chestUseRefusal(bot, far(220, 'furnace'), 'take', alone), null, 'the book keeps chests alone');
+});
+
 // One agent for the installer tests: commands are registered once for the whole file.
 function agentIn(room, bot, name) {
     bot.on = () => {};
@@ -82,6 +96,8 @@ test('chest sorting installs the rule under good_neighbor.protect_chests, and wh
     // The bot prompting itself.
     await agent.handleMessage('system', async () => {
         assert.match(chestRefusal(bot, chest, 'take'), /^Nobody has said whose the chest at 0, 64, 0 is/);
+        assert.match(chestRefusal(bot, { name: 'chest', position: { x: 300, y: 64, z: 0 } }, 'take'), /^Nobody has said whose the chest at 300, 64, 0 is/,
+            'nor whose one is that it only remembers');
     });
     // A player asking.
     await agent.handleMessage('Alice', async () => {

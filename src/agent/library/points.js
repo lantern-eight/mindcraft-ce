@@ -118,7 +118,8 @@ export const MOB_RULE = defineSlot({ name: 'mob_rule', about: 'Which players and
  * The chest skills the bot came with (takeFromChest, putInChest) use whichever chest is nearest and know nothing
  * of owners, and generated code calls them directly. Under good-neighbor rules (`protect_chests`) chest sorting
  * answers from its chest book, which knows whose each chest is; the good-neighbor module holds every opening's
- * window to the same answer. Stock behavior uses every chest. Asked through `chestRefusal` (chest_rule.js).
+ * window to the same answer. A name and a position are enough to ask with, so a chest the bot only remembers is judged
+ * too. Stock behavior uses every chest. Asked through `chestRefusal` (chest_rule.js).
  */
 export const CHEST_RULE = defineSlot({ name: 'chest_rule', about: 'Whether a chest is the bot\'s to take from or put into' });
 
