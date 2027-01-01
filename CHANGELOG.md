@@ -342,7 +342,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **The bot no longer digs away the block that holds it up at an edge.** With its feet over the edge of a block and a drop beside it,
   a route down through that block had it dig there, and it fell beside it. It gets to the middle of the block first.
 - **The bot holds on at every deadly edge it walks along.** It sneaks where its next step would take it off one. Across the corner of a
-  hole, or with its side against a block past the hole, it took that for ground under it and walked in.
+  hole, or with its side against a block past the hole, it took that for ground under it and walked in. And on Bedrock it
+  reckons with the move that ends a sprint, which goes the way the keys besides forward point.
 - **A sprint past a cactus no longer brushes it.** Round a corner into a way one block wide the bot drifted to the side while its head
   still came round, now and then far enough to touch the cactus there. It holds another key for a moment now, as it does past berry
   bushes and fire ([docs/fair-play.md](docs/fair-play.md)).

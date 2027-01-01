@@ -33,11 +33,14 @@ import { editionOf } from '../edition/index.js';
 import { isNoGround, javaNameOfBlock } from '../library/no_ground.js';
 import { ACTIVATE_BLOCK, ACTIVATE_ENTITY, ACTIVATE_ENTITY_AT, GENERIC_PLACE, PLACE_BLOCK, PLACE_BLOCK_WITH_OPTIONS, USE_ON } from '../body/points.js';
 import { EDGE_HOLDER } from '../tick/points.js';
+import { onTick } from '../../utils/tick.js';
 
 const TICK_MS = 50;
 // The ways a body can be steered in the air.
 const STEERS = [['forward', 'sprint'], ['forward', 'left', 'sprint'], ['forward', 'right', 'sprint'], ['left'], ['right'], ['back', 'left'], ['back', 'right'], ['back']];
 export const MOVE_KEYS = ['forward', 'back', 'left', 'right', 'jump'];
+// And those that decide which way the next move goes.
+const WEIGHED_KEYS = [...MOVE_KEYS, 'sprint'];
 
 // What a player stays put on by holding sneak: a ladder and the vines, by Java's names. Scaffolding is left out, as
 // sneaking on it goes down.
@@ -98,9 +101,11 @@ export function createHolds(ctx, { press, asked, blocks, wait }) {
     let placing = false;      // a placement is under way: the edge's hold lasts until its click is out
     let stopped = false;
     let slide = { x: 0, z: 0 }; // the speed the bot is sliding with, a tick
-    let weighed = null;       // the movement keys the edge was last weighed with
+    let weighed = null;       // the keys the edge was last weighed with
+    let sprinted = false;     // the last move was made with the sprint key held, on a server that moves the player itself
 
     const held = control => Boolean(bot.getControlState?.(control) ?? bot.controlState?.[control]);
+    const serverMovesIt = () => editionOf(bot.registry).serverMovesPlayer();
     const setKey = () => press(onLadder || atEdge || asked());
 
     // ---- On a ladder ----
@@ -177,9 +182,12 @@ export function createHolds(ctx, { press, asked, blocks, wait }) {
         const x = -Math.sin(yaw) * ahead - Math.cos(yaw) * left, z = -Math.cos(yaw) * ahead + Math.sin(yaw) * left, length = Math.hypot(x, z);
         return length ? { x: x / length, z: z / length } : { x: 0, z: 0 };
     };
+    // A Bedrock player ends a sprint by letting go of forward. So with the sprint key let go of the client leaves forward out of
+    // that one move (mineflayer's client_input.js), and the bot goes the way its other keys point.
+    const nextMovePoints = (down = held) => keysPoint(key => down(key) && !(key === 'forward' && sprinted && !down('sprint')));
     const times = (way, much) => ({ x: way.x * much, z: way.z * much });
     // What the keys held add to its speed with the next move. From a stand at the very rim that alone carries it off.
-    const keyPush = () => times(keysPoint(), GROUND_PUSH);
+    const keyPush = () => times(nextMovePoints(), GROUND_PUSH);
 
     const solid = (cx, cy, cz) => { const block = blocks.at(cx, cy, cz); return block?.boundingBox === 'block' && (block.shapes?.some(wide) ?? true); };
     const under = (x, z, half = HALF_WIDTH) => [Math.floor(x - half + EDGE), Math.floor(x + half - EDGE)].flatMap(cx => [Math.floor(z - half + EDGE), Math.floor(z + half - EDGE)].map(cz => [cx, cz]));
@@ -243,13 +251,13 @@ export function createHolds(ctx, { press, asked, blocks, wait }) {
         }
         return comesDown({ x, y, z }, { ...slide, y: -GRAVITY * FALL_KEEPS }, held('forward') ? times(slide, AIR_PUSH / speed) : { x: 0, z: 0 }, AIR_KEEPS, 0).hard;
     };
+    // From a stand a Bedrock player's sprint starts a move late.
+    const startsSprint = () => Math.hypot(slide.x, slide.z) >= (bot.physics?.sprintStartSpeed ?? 0);
     // And the jump it is about to make, as the keys are or sneaking?
     const leap = (sneaking, down = held) => {
-        // From a stand a Bedrock player's sprint starts too late to push the jump on.
-        const sprints = down('sprint') && down('forward') && Math.hypot(slide.x, slide.z) >= (bot.physics?.sprintStartSpeed ?? 0);
-        const way = keysPoint(down), much = sneaking ? SNEAK_PUSH : 1;
-        const on = times(way, GROUND_PUSH * much + (sprints ? LEAP_ON : 0));
-        return comesDown(bot.entity.position, { x: slide.x + on.x, y: LEAP_UP, z: slide.z + on.z }, times(way, AIR_PUSH * much), GROUND_KEEPS);
+        const sprints = down('sprint') && down('forward') && startsSprint(), much = sneaking ? SNEAK_PUSH : 1;
+        const on = times(nextMovePoints(down), GROUND_PUSH * much + (sprints ? LEAP_ON : 0));
+        return comesDown(bot.entity.position, { x: slide.x + on.x, y: LEAP_UP, z: slide.z + on.z }, times(keysPoint(down), AIR_PUSH * much), GROUND_KEEPS);
     };
     const leapNeedsSneak = () => leap(false).hard && !leap(true).hard;
     // And the jump it is in, with some keys held: where it ends.
@@ -287,11 +295,11 @@ export function createHolds(ctx, { press, asked, blocks, wait }) {
         atEdge = on;
         setKey();
     };
-    const slideOver = () => Math.hypot(slide.x, slide.z) < (editionOf(bot.registry).serverMovesPlayer() ? STANDING_THERE : STANDING);
-    const moveKeys = () => MOVE_KEYS.filter(held).join();
+    const slideOver = () => Math.hypot(slide.x, slide.z) < (serverMovesIt() ? STANDING_THERE : STANDING);
+    const keysNow = () => WEIGHED_KEYS.filter(held).join();
     const watchEdge = () => {
         const entity = bot.entity;
-        weighed = moveKeys();
+        weighed = keysNow();
         if (stopped || !entity || typeof bot.blockAt !== 'function') return holdEdge(false);
         slide = { x: entity.velocity?.x || 0, z: entity.velocity?.z || 0 };
         if (entity.isInWater) return holdEdge(false);
@@ -303,6 +311,9 @@ export function createHolds(ctx, { press, asked, blocks, wait }) {
         const { x, y, z } = entity.position;
         holdEdge((placing && atEdge) || !footingAt(x + slide.x * SLIDE, y, z + slide.z * SLIDE));
     };
+
+    // Heard before anything sets a key for the next move. A test's bot may have no tick loop.
+    if (bot.tick_handlers) ctx.own(onTick(bot, 'end of a sprint', () => { sprinted = held('sprint') && serverMovesIt() && (sprinted || startsSprint()); }, { phase: 'early' }));
 
     // ---- Clicks ----
 
@@ -335,7 +346,7 @@ export function createHolds(ctx, { press, asked, blocks, wait }) {
         /** A key is about to be pressed, by whatever sets the bot's keys: a player lets go of a ladder to climb it. */
         keyPressed(control) { if (MOVE_KEYS.includes(control)) holdLadder(false); },
         /** A key was set, to what it was or not. */
-        keySet(control) { if (MOVE_KEYS.includes(control) && moveKeys() !== weighed) watchEdge(); },
+        keySet(control) { if (WEIGHED_KEYS.includes(control) && keysNow() !== weighed) watchEdge(); },
         /** Once a game tick, after the keys for the next move are set. */
         tick() {
             watchEdge();

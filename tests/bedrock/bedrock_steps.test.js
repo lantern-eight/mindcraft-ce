@@ -5,51 +5,14 @@
 // 1.26.60, read from what it put right when it was let allow no difference.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
-import { createRequire } from 'node:module';
-import { Vec3 } from 'vec3';
-import registryFactory from 'prismarine-registry';
 import { needsBedrockLibraries } from '../helpers/bedrock_libraries.js';
-import { BEDROCK_VERSION } from '../helpers/game_version.js';
+import { bedrockWalker as walker } from '../helpers/bedrock_walker.js';
 
-const require = createRequire(import.meta.url);
 const SLIDE_KEEPS = 0.546; // of its speed, that a body on ordinary ground has left after a tick
 const KEEPS = 0.025;       // of a block, that a sneaking player's body keeps on the one it stands on
 const STEP = 0.05;         // what its step is shortened by at a time, at an edge
 const SPRINT = 1.3;        // times as hard, that a sprint pushes
 
-// A bot on stone that is there where `ground(x, z)` says so, up to y 0, with walls where `wall(x, z)` does. `tick(...keys)`
-// takes one tick with those keys held, and gives where the bot is and how fast it goes on. `sent` has what went to the server.
-function walker(t, { ground = () => true, wall = () => false } = {}) {
-    const registry = registryFactory(`bedrock_${BEDROCK_VERSION}`);
-    const Block = require('prismarine-block')(registry);
-    const bot = new EventEmitter(), sent = [];
-    Object.assign(bot, {
-        registry, jumpTicks: 0, jumpQueued: false, fireworkRocketDuration: 0, inventory: { slots: [] },
-        entity: { position: new Vec3(0.5, 0, 0.5), velocity: new Vec3(0, 0, 0), onGround: true, yaw: 0, pitch: 0 },
-        _client: Object.assign(new EventEmitter(), { queue: (name, packet) => { if (name === 'player_auth_input') sent.push(packet); } }),
-        blockAt(at) {
-            const cell = at.floored();
-            const solid = cell.y < 0 ? ground(cell.x, cell.z) : wall(cell.x, cell.z);
-            return Object.assign(new Block(registry.blocksByName[solid ? 'stone' : 'air'].id, 0, 0), { position: cell });
-        },
-    });
-    let now = Date.now(), send;
-    t.mock.method(Date, 'now', () => now);
-    t.mock.method(globalThis, 'setInterval', fn => { send = fn; return { unref() {} }; });
-    require('mineflayer/lib/bedrock_plugins/client_input.js')(bot);
-    bot.emit('spawn');
-    const controls = Object.keys(bot.controlState);
-    const tick = (...keys) => {
-        for (const control of controls) bot.setControlState(control, keys.includes(control));
-        now += 50;
-        send();
-        const { position: { x, y, z }, velocity } = bot.entity;
-        return { x, y, z, vx: velocity.x, vz: velocity.z, speed: Math.hypot(velocity.x, velocity.z) };
-    };
-    tick(); // it comes to stand
-    return { bot, tick, sent };
-}
 const near = (actual, expected, what) => assert.ok(Math.abs(actual - expected) < 1e-6, `${what}: ${actual}, not ${expected}`);
 const step = (name, run) => test(name, { skip: needsBedrockLibraries }, run);
 
