@@ -745,6 +745,27 @@ test('daylight the bot has seen stays near for a few steps on, and far in it tak
     assert.equal(legs.underground(), null, 'back where the sample reaches the light');
 });
 
+test('where there is no sky, whether the bot is deep in rock is for the roof over it to say', () => {
+    // The Nether and the End have no sky light. One edition answers none in every cell, the other full light where its
+    // server sent nothing, and a high hall and a hollow deep in the rock get the same answer.
+    const rooms = w => {
+        w.fill('netherrack', [-12, 1, -12], [12, 14, 12]);
+        w.fill('air', [-2, 1, -2], [2, 3, 2]);
+    };
+    for (const sky of [0, 15]) {
+        const edition = { ...javaEdition, lightAt: () => ({ block: 0, sky }) };
+        for (const dimension of ['the_nether', 'minecraft:the_nether', 'the_end', 'overworld']) {
+            const told = [[[30.5, 1, 30.5], 'in the open'], [[0.5, 1, 0.5], 'in the hollow']].map(([position]) => {
+                const { bot, legs, lookAround } = setup(rooms, { position, edition });
+                bot.game.dimension = dimension;
+                lookAround();
+                return legs.underground() !== null;
+            });
+            assert.deepEqual(told, dimension === 'overworld' ? [sky === 0, sky === 0] : [false, true], `${dimension}, sky ${sky}`);
+        }
+    }
+});
+
 test('past the part of a cave the bot sees from outside is rock, as it is to a bot inside; past a built room, open ground', () => {
     // A hill with a wide chamber in it, and the bot on open ground outside, looking in at the mouth with a
     // narrow view: it sees a wedge of the chamber, and the rest of it lies to either side, out of view.

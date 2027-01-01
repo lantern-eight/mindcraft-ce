@@ -43,6 +43,8 @@
 //  16. An ice crystal in shallow water, less than half a block high, with the bot standing on it. It walks off
 //      through the water to the firm ground.
 //  17. A stone tunnel shut off from the daylight. It is dark to the bot, and no longer once it has set a torch down.
+//  18. The Nether and the End, which have no sky. Having looked about under a high roof, or none, the bot takes itself for out
+//      in the open, and in a small hollow in the rock for deep in it.
 //
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
@@ -91,6 +93,7 @@ try {
     const { silence } = await import('../helpers/slots.js');
     const skills = await import('../../src/agent/library/skills.js');
     const { onBrittleIce } = await import('../../src/agent/library/brittle_ice.js');
+    const { editionOf } = await import('../../src/agent/edition/index.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
@@ -1274,6 +1277,50 @@ try {
             await act('test:torch', () => skills.placeBlock(bot, 'torch', 6, G, Z, 'bottom'));
             assert.equal(rawName(6, G, Z), 'torch', 'the torch stands');
             await waitFor(() => dark() === false, 10000, () => 'the tunnel is still dark by the torch');
+        });
+    }
+
+    // ---- 18. Where there is no sky ----
+    {
+        // A hall in the Nether with its roof 34 blocks over the floor, a floor of end stone in the void of the End, and in each a
+        // hollow three blocks wide in the middle of ten blocks of rock.
+        const HALL = { x: 0, y: 50, z: 0 }, CELL = { x: 48, y: 50, z: 0 }, FLOOR = { x: 400, y: 60, z: 0 }, LUMP = { x: 448, y: 60, z: 0 };
+        const mass = ({ x, y, z }, rock) => `fill ${x - 11} ${y - 10} ${z - 11} ${x + 11} ${y + 12} ${z + 11} ${rock}`;
+        const hollow = ({ x, y, z }) => `fill ${x - 1} ${y} ${z - 1} ${x + 1} ${y + 2} ${z + 1} air`;
+        const SPOTS = [
+            { in: stage.nether, name: 'the_nether', at: HALL, where: 'a high hall', isDeep: false },
+            { in: stage.nether, name: 'the_nether', at: CELL, where: 'a hollow', isDeep: true },
+            { in: stage.end, name: 'the_end', at: FLOOR, where: 'the open', isDeep: false },
+            { in: stage.end, name: 'the_end', at: LUMP, where: 'a hollow', isDeep: true },
+        ];
+        await step('18: in the Nether and the End, the bot is deep in rock in a hollow of it, and not in the open', async () => {
+            const build = { [stage.nether]: [
+                `fill ${HALL.x - 13} ${HALL.y - 2} ${HALL.z - 13} ${HALL.x + 13} ${HALL.y + 35} ${HALL.z + 13} netherrack`,
+                `fill ${HALL.x - 12} ${HALL.y} ${HALL.z - 12} ${HALL.x + 12} ${HALL.y + 33} ${HALL.z + 12} air`,
+                mass(CELL, 'netherrack'), hollow(CELL),
+            ], [stage.end]: [`fill ${FLOOR.x - 8} ${FLOOR.y - 1} ${FLOOR.z - 8} ${FLOOR.x + 8} ${FLOOR.y - 1} ${FLOOR.z + 8} end_stone`, mass(LUMP, 'end_stone'), hollow(LUMP)] };
+            for (const { in: dimension, at } of SPOTS) await stage.keepLoadedIn(dimension, at.x, at.y, at.z);
+            for (const [dimension, commands] of Object.entries(build)) for (const command of commands) await cmd(`execute in ${dimension} run ${command}`);
+            const found = [];
+            try {
+                for (const { in: dimension, name, at, where, isDeep } of SPOTS) {
+                    await cmd(`execute in ${dimension} run tp ${NAME} ${at.x + 0.5} ${at.y} ${at.z + 0.5}`);
+                    await waitFor(() => bot.game.dimension === name && bot.entity.position.distanceTo(new Vec3(at.x + 0.5, at.y, at.z + 0.5)) < 1, 30000, () => `it never came to ${where} of ${name}: ${bot.game.dimension} ${bot.entity.position}`);
+                    await delay(4000);
+                    await settled();
+                    // It knows a roof once it has seen one: a look about, level and then up.
+                    for (const pitch of [0, Math.PI / 3]) for (let turn = 0; turn < 4; turn++) {
+                        await bot.look(turn * Math.PI / 2, pitch, true);
+                        await delay(400);
+                    }
+                    found.push({ name, where, isDeep, sky: editionOf(bot.registry).lightAt(bot, bot.entity.position.offset(0, 1, 0))?.sky, underground: handle.legs.underground() });
+                }
+            } finally {
+                await cmd(`execute in overworld run tp ${NAME} 0.5 ${G} 0.5`);
+                await waitFor(() => bot.game.dimension === 'overworld', 30000, () => 'it never came back');
+            }
+            for (const spot of found) assert.equal(spot.underground !== null, spot.isDeep, `in ${spot.where} of ${spot.name}: ${JSON.stringify(found)}`);
+            return { found };
         });
     }
 

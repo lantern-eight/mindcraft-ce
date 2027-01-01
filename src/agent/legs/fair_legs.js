@@ -764,11 +764,11 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const p = bot.entity?.position;
         if (!p) return null;
         const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
-        // Under something first: no sky light where its head is, or, where the edition has no light to give, a
+        // Under something first: no sky light where its head is, or, where there is none to go by, a
         // roof seen over its head. With nothing seen round it, as in a narrow view, there is nothing to go on but
         // that.
-        const light = edition?.lightAt(bot, new Vec3(x, y + 1, z)) ?? null;
-        const under = light ? light.sky === 0 : roofOver(x, y + 1, z);
+        const sky = skyLightAt(x, y + 1, z);
+        const under = sky === null ? roofOver(x, y + 1, z) : sky === 0;
         if (!under) { if (daylit(x, y + 1, z)) daylightSeen = { x, y: y + 1, z }; return null; }
         if (daylightNear(x, y + 1, z)) return null;
         // The rock it is in: what it stands on, or else the first natural ground it touches.
@@ -810,9 +810,16 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     }
     // Full daylight, as straight down from the sky: what falls through water or in from the side is less.
     function underOpenSky(x, y, z) {
-        const light = edition?.lightAt(bot, new Vec3(x, y, z)) ?? null;
-        return light ? light.sky === 15 : !roofOver(x, y, z);
+        const sky = skyLightAt(x, y, z);
+        return sky === null ? !roofOver(x, y, z) : sky === 15;
     }
+    // The sky's light in a cell, or null where there is none to go by: the edition has no light to give, or the dimension has
+    // no sky. In the Nether and the End an edition may answer the same for every cell, a high hall and a hollow deep in the
+    // rock alike; whether a cell is in the open there is for the roof over it to say.
+    function skyLightAt(x, y, z) {
+        return NO_SKY.test(bot.game?.dimension ?? '') ? null : edition?.lightAt(bot, new Vec3(x, y, z))?.sky ?? null;
+    }
+    const NO_SKY = /^(minecraft:)?(the_)?(nether|end)$/;
     // How far from the bot natural ground is looked for when it touches none: across the largest dungeon room
     // from its middle, and a little way out of a gap in its wall.
     const ROCK_REACH = 8;
@@ -821,7 +828,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // DAYLIGHT_REACH blocks each way, at head height and a few blocks up, seen and open (air, water: something light
     // passes). The edition knows the sky light of each cell (Java's server sends it, Bedrock's is worked out from
     // the blocks, as the game does), so it is any of them with sky light at all, as a player sees the light fall in.
-    // Only where the edition has no light to give is it any of them with no roof seen over it; leaves, glass and
+    // Only where there is no such light to go by (skyLightAt) is it any of them with no roof seen over it; leaves, glass and
     // ice aren't a roof (LETS_DAYLIGHT). The bot's own cell
     // is one of them, so with nothing else seen it comes to what is over its head. A wide overhang has a roof over
     // every open cell a few blocks round, so the look reaches twelve blocks: a player under one sees the daylight
@@ -845,8 +852,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     const daylit = (cx, cy, cz) => {
         const cell = seenAt(cx, cy, cz);
         if (!cell || cell.boundingBox === 'block') return false;
-        const light = edition?.lightAt(bot, new Vec3(cx, cy, cz)) ?? null;
-        return light ? light.sky > 0 : !roofOver(cx, cy, cz);
+        const sky = skyLightAt(cx, cy, cz);
+        return sky === null ? !roofOver(cx, cy, cz) : sky > 0;
     };
     function daylightNear(x, y, z) {
         const kept = daylightSeen;
