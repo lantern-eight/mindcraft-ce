@@ -13,7 +13,7 @@
 // someone else's.
 import { Vec3 } from 'vec3';
 import { youRemember } from '../library/search_look.js';
-import { SPEED, cleanName, inputsFor, isBurningLog, kindName, kindsFor, productOf } from '../library/furnace_recipes.js';
+import { SPEED, cleanName, fuelsOf, inputsFor, isBurningLog, kindName, kindsFor, productOf } from '../library/furnace_recipes.js';
 import { LAVA, SMELT_MS, fuelPer, itemsFrom, nextFuel, planFuel } from './fuel.js';
 import { furnaceHands } from './furnace_hands.js';
 import { holdsOnly, leftToLoad, stillInFurnace } from './jobs.js';
@@ -259,7 +259,7 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
             const got = await attempt(new Vec3(job.x, job.y, job.z));
             if (got) return got;
         }
-        if (have === 0) return failed(`I have no ${input} to smelt.`);
+        if (have === 0) return failed(`I have no ${input} to smelt.${youRemember(bot, { item: input })}`);
         const known = async range => {
             for (const block of fastestFirst(bot, knownFurnaces(bot, range, kinds)).filter(block => !tried.has(keyOf(block.position)))) {
                 if (bot.interrupt_code) return null;
@@ -272,7 +272,7 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
         await lookAround(bot, knownFurnaces(bot, NEAR_RANGE, kinds)[0]?.position ?? null);
         const near = await known(NEAR_RANGE);
         if (near) return near;
-        if (!hasFuel) return failed(noFuelFor(input));
+        if (!hasFuel) return failed(noFuelFor(bot, input));
         // Its own, the fastest kind it carries.
         const carried = kinds.find(kind => countOf(bot, kind) > 0);
         if (carried && !bot.interrupt_code) {
@@ -294,8 +294,8 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
     }
 
     /** Why nothing can be smelted without fuel, and for logs, how some of them can be it. */
-    const noFuelFor = input => `I have no fuel to smelt ${input}, and no free furnace near has any: coal, charcoal, planks and logs burn, and lava from a cauldron.`
-        + (isBurningLog(input) ? ' Smelt fewer than all my logs, and the rest can be the fuel.' : '');
+    const noFuelFor = (bot, input) => `I have no fuel to smelt ${input}, and no free furnace near has any: coal, charcoal, planks and logs burn, and lava from a cauldron.`
+        + (isBurningLog(input) ? ' Smelt fewer than all my logs, and the rest can be the fuel.' : '') + youRemember(bot, { item: fuelsOf(bot.registry) });
 
     /**
      * One visit to an open furnace: take out what is done, then add fuel and up to `more` of the input,
@@ -392,7 +392,7 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
         const believed = group.reduce((n, job) => n + stillInFurnace(job), 0);
         if (have + believed === 0) {
             const far = book?.list({ from: bot.entity.position, input }).find(job => stillInFurnace(job) > 0);
-            say(`I have no ${input} to smelt${far ? ` here. I left some in the ${kindName(far.kind)} at ${where(far)}, ${blocksTo(bot, far)} blocks away` : ''}.`);
+            say(`I have no ${input} to smelt${far ? ` here. I left some in the ${kindName(far.kind)} at ${where(far)}, ${blocksTo(bot, far)} blocks away.` : `.${youRemember(bot, { item: input })}`}`);
             return null;
         }
         // A lava farm near: a bucket of its lava is the first fuel.
@@ -470,7 +470,7 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
         }
         if (plan.covers < toFuel) {
             target = inside + spare + plan.covers;
-            if (target === 0) return giveUp(noFuelFor(input));
+            if (target === 0) return giveUp(noFuelFor(bot, input));
             notes.push(`I had fuel for only ${target}.`);
         }
 

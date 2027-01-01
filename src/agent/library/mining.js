@@ -2,7 +2,7 @@ import pf from 'mineflayer-pathfinder';
 import { actionContext, assertActionOwner, cancellable, keepMovements } from '../action_context.js';
 import { toolResult } from '../tool_result.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
-import { lookBeforeSearch } from './search_look.js';
+import { lookBeforeSearch, toolRemembered } from './search_look.js';
 // Fork hook (docs/core-hooks.md, 31): stop, or make room, when the bag can't take a block's drop.
 import { makeRoomFor, takeRoomNotes } from './bag_room.js';
 import { readyToDig } from './dig_tool.js';
@@ -207,6 +207,7 @@ export async function collectBlocks(bot, type, requested, {find, pickup, liquid,
                 await bot.tool.equipForBlock(block);
                 if (bot.game.gameMode !== 'creative' && !block.canHarvest(bot.heldItem?.type)) {
                     blocker = `Missing the required tool to harvest ${block.name}.`;
+                    known = toolRemembered(bot, block); // fork hook 271
                     break;
                 }
                 report(`Mining ${block.name}; collected ${broken} of ${requested}.`);

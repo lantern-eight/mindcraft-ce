@@ -135,6 +135,20 @@ test('a furnace remembered too far off to go to is told, whether none is near or
     assert.deepEqual(asked.map(([what, range]) => [what.block.includes('blast_furnace'), range]), [[true, 64], [true, 32], [true, 64]], 'any furnace that smelts it will do');
 });
 
+test('with nothing to smelt or nothing to burn, the chests that hold some are told of', async () => {
+    const without = async inventory => {
+        const t = setup({ inventory, furnaces: [{ at: [3, 64, 0] }] }), asked = [];
+        t.bot.registry.itemsByName = { coal: {}, oak_log: {}, dirt: {}, raw_iron: {} };
+        answer(t.bot, LAST_SEEN, what => { asked.push(what); return 'You remember 5 in the chest at 90, 64, 0.'; });
+        assert.equal(await t.smeltItem(t.bot, 'raw_iron', 3), false);
+        return [t.said(), asked];
+    };
+    assert.deepEqual(await without({ coal: 1 }), ['I have no raw_iron to smelt. You remember 5 in the chest at 90, 64, 0.', [{ item: 'raw_iron' }]]);
+    const [said, asked] = await without({ raw_iron: 3 });
+    assert.match(said, /I have no fuel to smelt raw_iron, .* lava from a cauldron\. You remember 5 in the chest at 90, 64, 0\.$/);
+    assert.deepEqual(asked, [{ item: ['coal', 'oak_log'] }]);
+});
+
 test('stopped while it waits: the furnace is left working, and the bot says what is in it', async () => {
     const t = setup({ inventory: { sand: 20, coal: 3 }, furnaces: [{ at: [3, 64, 0] }] });
     const sleep = t.sleep;

@@ -6,9 +6,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { getCommand } from '../../src/agent/commands/index.js';
+import { LAST_SEEN } from '../../src/agent/library/points.js';
 import { installStorage } from '../../src/agent/storage/install.js';
 import { carriedTool, craftPlan, planksOf, readKind, readMaterial } from '../../src/agent/storage/tool_kit.js';
 import { fakeChestBot, stack } from '../helpers/fake_chest_bot.js';
+import { answer } from '../helpers/slots.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { turnOf } from '../helpers/turn.js';
 
@@ -41,6 +43,8 @@ test('crafting plans what to fetch: the head, then planks or logs for the sticks
     const short = craftPlan('pickaxe', 'diamond', { diamond: 1 }, { diamond: 1, stick: 4 }, { table: true });
     assert.equal(short.possible, false);
     assert.match(short.missing, /3 diamond/);
+    assert.deepEqual(['diamond', 'oak_log'].map(short.lacks), [true, false]);
+    assert.deepEqual(['diamond', 'oak_log', 'birch_planks'].map(craftPlan('axe', 'wooden', {}, {}).lacks), [false, true, true]);
 });
 
 // ---- The command, in a fake room ----
@@ -119,4 +123,14 @@ test('nothing to make it from says what it needs', async () => {
     assert.match(text, /^No diamond sword in your bag or the chests you may use, and not enough to craft one: it needs 2 diamond\.$/, text);
     assert.match(await during('!getTool', 'pickaxe', 'netherite'), /netherite is made at a smithing table/);
     assert.match(await during('!getTool', 'trident', 'any'), /is not a tool/);
+});
+
+test('a tool and its makings in chests farther off than it fetches from are told of', async () => {
+    const asked = [];
+    answer(agent, LAST_SEEN, ({ item }) => { asked.push(item); return 'You remember 1 diamond_sword in the chest at 300, 64, 0.'; });
+    assert.match(await during('!getTool', 'sword', 'diamond'), /it needs 2 diamond\. You remember 1 diamond_sword in the chest at 300, 64, 0\.$/);
+    assert.deepEqual(asked.pop().toSorted(), ['diamond', 'diamond_sword', 'netherite_sword']);
+    await during('!getTool', 'hoe', 'golden');
+    assert.deepEqual(asked.pop().toSorted(), ['gold_ingot', 'golden_hoe']);
+    answer(agent, LAST_SEEN, null);
 });

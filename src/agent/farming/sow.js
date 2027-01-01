@@ -14,11 +14,11 @@ import Vec3 from 'vec3';
 import { assertActionOwner } from '../action_context.js';
 import { editionOf } from '../edition/index.js';
 import { inViewNow } from '../library/look_first.js';
-import { lookBeforeSearch } from '../library/search_look.js';
+import { lookBeforeSearch, youRemember } from '../library/search_look.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
 import { toolResult } from '../tool_result.js';
-import { CROPS, bestHoe, cropOf } from './crops.js';
+import { CROPS, HOES, bestHoe, cropOf } from './crops.js';
 import { ME, mayTend } from './field_book.js';
 import { fieldBox, findField } from './field.js';
 import { GROUND_RANGE, TWO_STROKES, WEEDS, chooseGround, planBySeenWater } from './ground.js';
@@ -60,11 +60,18 @@ function fieldsNear(bot, read, range) {
     return fields;
 }
 
+/** Where the bot remembers what it could sow: in the chests it may take from, and ripe in the fields it may pick. */
+function seedsRemembered(bot, wanted) {
+    const rows = wanted ? [cropOf(wanted)] : CROPS.filter(row => !row.fruit);
+    return youRemember(bot, { item: rows.map(row => row.seed) }, { limit: 2 }) + youRemember(bot, { crop: rows.map(row => row.block) }, { limit: 1 });
+}
+
 /** What the bot says when there is nowhere to till. */
-function nowhereText(why) {
+function nowhereText(bot, why) {
     if (why === 'no_water') {
         return `You see no water within ${GROUND_RANGE} blocks. Farmland dries out without water within 4 blocks of it, at its level or one above: `
-            + 'go near water (or place some), look around, then try again.';
+            + 'go near water (or place some), look around, then try again.'
+            + youRemember(bot, { block: 'water' }, { range: GROUND_RANGE });
     }
     return `You see no free soil within 4 blocks of the water near you: grass or dirt with room above it, not a path, a build or `
         + 'a field you may not tend. Go to other water, or clear some ground, then try again.';
@@ -94,11 +101,11 @@ export async function sowField(bot, { seed = null, size = 9, book, behind = {}, 
             + `Sow ${cropOf(seed).seed} on farmland with room around it instead: !tendField("${cropOf(seed).seed}") sows a field's empty farmland.`, 'bad_args');
     }
     const hoe = bestHoe(bot.inventory.items());
-    if (!hoe) return toolResult('failed', 'You have no hoe to till the ground with. Get one (!getTool("hoe", "any")), then try again.', 'no_hoe');
+    if (!hoe) return toolResult('failed', `You have no hoe to till the ground with. Get one (!getTool("hoe", "any")), then try again.${youRemember(bot, { item: HOES })}`, 'no_hoe');
     const sowing = seedFor(bot, seed);
     if (!sowing) {
         const text = seed ? `You have no ${cropOf(seed).seed} to sow.` : 'You have no seeds to sow (wheat_seeds, carrot, potato or beetroot_seeds).';
-        return toolResult('failed', `${text} Bare farmland turns back to dirt, so you till only what you can sow. Get some seeds first.`, 'no_seed');
+        return toolResult('failed', `${text} Bare farmland turns back to dirt, so you till only what you can sow. Get some seeds first.${seedsRemembered(bot, seed)}`, 'no_seed');
     }
     const wanted = Math.max(1, Math.min(MAX_SOW, Math.floor(Number(size) || 9), counts(bot)[sowing] ?? 0));
 
@@ -126,7 +133,7 @@ export async function sowField(bot, { seed = null, size = 9, book, behind = {}, 
         // Water or soil may be about, out of sight: look round once, as a player would.
         if (await lookBeforeSearch(bot, null)) choice = await bySeenWater();
     }
-    if (!choice.cells.length) return toolResult('blocked', nowhereText(choice.why), choice.why);
+    if (!choice.cells.length) return toolResult('blocked', nowhereText(bot, choice.why), choice.why);
 
     const { target, whose } = choice;
     const owner = target

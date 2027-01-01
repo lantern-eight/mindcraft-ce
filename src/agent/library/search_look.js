@@ -55,6 +55,16 @@ export function youRemember(bot, what, options = {}) {
     return known ? ` ${known}` : '';
 }
 
+/**
+ * For a bot that carries no tool a block can be mined with: where it remembers one, as `youRemember` says it.
+ * @param {object} bot
+ * @param {object} block
+ * @returns {string} the sentence, with a space before it, or nothing
+ */
+export function toolRemembered(bot, block) {
+    return youRemember(bot, { item: Object.keys(block.harvestTools ?? {}).map(id => bot.registry.items[id]?.name).filter(Boolean) });
+}
+
 const IN_VIEW = 64; // blocks: as far as a mob is told one from another
 const ONE_FLOCK = 16; // blocks: a mob seen this near a remembered place is one of those remembered there
 

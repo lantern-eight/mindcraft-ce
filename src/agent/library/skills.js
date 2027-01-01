@@ -10,7 +10,7 @@ import { ateLately, pickedUpLately, threwAway, throwing, toldOfPickups } from '.
 import { walkWith, walkHandlesStuck, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
-import { findPlayer, lookBeforeSearch, lookWhereLast, lookWhileWaiting, youRemember } from './search_look.js';
+import { findPlayer, lookBeforeSearch, lookWhereLast, lookWhileWaiting, toolRemembered, youRemember } from './search_look.js';
 import { isAsked, lookOf, mobAsked } from './sheep.js';
 import { sparedBy } from './mob_rule.js';
 import { chestRefusal } from './chest_rule.js';
@@ -27,6 +27,7 @@ import { standInViewOf } from './use_on_spot.js';
 import { editionOf } from '../edition/index.js';
 import { isNoGround, javaNameOfBlock } from './no_ground.js';
 import { collectBlocks, blockTypes, ripens, timedDig } from './mining.js';
+import { fuelsOf } from './furnace_recipes.js';
 import { opening } from './windows.js';
 import { bedsToTry } from './bed_choice.js';
 import { lieDown } from './lie_down.js';
@@ -698,7 +699,7 @@ export async function smeltItem(bot, itemName, num=1, furnace_block=null) {
     // asked before the furnace is opened: no window is opened for nothing
     let inv_counts = world.getInventoryCounts(bot);
     if (!inv_counts[itemName] || inv_counts[itemName] < num) {
-        log(bot, `You do not have enough ${itemName} to smelt.`);
+        log(bot, `You do not have enough ${itemName} to smelt.${youRemember(bot, { item: itemName })}`);
         if (placedFurnace)
             await collectBlock(bot, 'furnace', 1);
         return false;
@@ -743,7 +744,7 @@ export async function smeltItem(bot, itemName, num=1, furnace_block=null) {
         if (!furnace.fuelItem()) {
             let fuel = mc.getSmeltingFuel(bot);
             if (!fuel) {
-                log(bot, `You have no fuel to smelt ${itemName}, you need coal, charcoal, or wood.`);
+                log(bot, `You have no fuel to smelt ${itemName}, you need coal, charcoal, or wood.${youRemember(bot, { item: fuelsOf(bot.registry) })}`);
                 return false;
             }
             log(bot, `Using ${fuel.name} as fuel.`);
@@ -751,7 +752,7 @@ export async function smeltItem(bot, itemName, num=1, furnace_block=null) {
             const put_fuel = Math.ceil(num / mc.getFuelSmeltOutput(fuel.name));
 
             if (fuel.count < put_fuel) {
-                log(bot, `You don't have enough ${fuel.name} to smelt ${num} ${itemName}; you need ${put_fuel}.`);
+                log(bot, `You don't have enough ${fuel.name} to smelt ${num} ${itemName}; you need ${put_fuel}.${youRemember(bot, { item: fuelsOf(bot.registry) })}`);
                 return false;
             }
             await furnace.putFuel(fuel.type, null, put_fuel);
@@ -2512,7 +2513,7 @@ export async function breakBlockAt(bot, x, y, z) {
             await bot.tool.equipForBlock(block);
             const itemId = bot.heldItem ? bot.heldItem.type : null;
             if (!block.canHarvest(itemId)) {
-                log(bot, `Don't have right tools to break ${block.name}.`);
+                log(bot, `Don't have right tools to break ${block.name}.${toolRemembered(bot, block)}`);
                 return false;
             }
         }
@@ -2661,7 +2662,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
         block_item = bot.inventory.findInventoryItem(item_name);
     }
     if (!block_item) {
-        log(bot, `Don't have any ${item_name} to place.`);
+        log(bot, `Don't have any ${item_name} to place.${youRemember(bot, { item: item_name })}`);
         return false;
     }
 
@@ -2940,7 +2941,7 @@ export async function equip(bot, itemName) {
             item = bot.inventory.findInventoryItem(itemName);
         }
         else {
-            log(bot, `You do not have any ${itemName} to equip.`);
+            log(bot, `You do not have any ${itemName} to equip.${youRemember(bot, { item: itemName })}`);
             return false;
         }
     }
@@ -3191,7 +3192,7 @@ export async function consume(bot, itemName="") {
             log(bot, `You ate ${name} by yourself a moment ago, and have none left. Your hunger is at ${bot.food} of 20.`);
             return true;
         }
-        log(bot, `You do not have any ${name} to eat.`);
+        log(bot, `You do not have any ${name} to eat.${name ? youRemember(bot, { item: name }) : ''}`);
         return false;
     }
     const before = inventoryCount(bot, item.name);
@@ -3287,7 +3288,7 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
     }
     const available = inventoryCount(bot, itemType);
     if (available === 0) {
-        log(bot, `You do not have any ${itemType} to give ${username}.`);
+        log(bot, `You do not have any ${itemType} to give ${username}.${youRemember(bot, { item: itemType })}`);
         return false;
     }
     const requested = num === -1 ? available : Math.min(num, available);
@@ -6329,7 +6330,7 @@ export async function useToolOn(bot, toolName, targetName, found=null, outcome=n
     if (found?.entity) targetName = found.entity.name ?? found.entity.username ?? 'entity';
     if (toolName !== 'hand' && bot.game?.gameMode !== 'creative' &&
         !bot.inventory.slots.some(slot => slot?.name === toolName)) {
-        log(bot, `You do not have any ${toolName} to use.`);
+        log(bot, `You do not have any ${toolName} to use.${youRemember(bot, { item: toolName })}`);
         return false;
     }
 
@@ -6556,7 +6557,7 @@ export async function useToolOnBlock(bot, toolName, block, outcome=null) {
     const filling = toolName === 'bucket' && (block.name === 'water' || block.name === 'lava');
     if (filling) {
         if (!bot.inventory.items().some(item => item.name === 'bucket')) {
-            log(bot, 'You do not have an empty bucket.');
+            log(bot, `You do not have an empty bucket.${youRemember(bot, { item: 'bucket' })}`);
             return false;
         }
         const filled = await fillBucketFrom(bot, block);

@@ -10,6 +10,7 @@
 // on the same rules (never jumping onto the farmland), and a plant's stage is read only from a plant in view.
 // Each click goes through the reach rule.
 import { assertActionOwner } from '../action_context.js';
+import { youRemember } from '../library/search_look.js';
 import { toolResult } from '../tool_result.js';
 import { cropOfBlock } from './crops.js';
 import { fieldBox, findField } from './field.js';
@@ -42,7 +43,7 @@ export async function boneMealField(bot, { count = Infinity, book, behind = {}, 
         return toolResult('blocked', 'You use bone meal only when a player asks: crops ripen on their own, and bone meal is hard to come by.', 'not_asked');
     }
     const have = () => counts(bot).bone_meal ?? 0;
-    if (!have()) return toolResult('failed', 'You have no bone_meal. !compost makes it from spare seeds at a composter.', 'missing_items');
+    if (!have()) return toolResult('failed', `You have no bone_meal. !compost makes it from spare seeds at a composter.${youRemember(bot, { item: 'bone_meal' })}`, 'missing_items');
 
     const read = blockReader(bot);
     const { start, how } = await findStart(bot, memory);

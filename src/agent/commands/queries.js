@@ -10,6 +10,7 @@ import { savedPlacesOf } from '../points.js';
 import { Vec3 } from 'vec3';
 import { statesSeen, worldQueries } from '../library/world_queries.js';
 import { usesOf } from '../library/item_uses.js';
+import { youRemember } from '../library/search_look.js';
 import { woolAmong, woolCounts, woolOf } from '../library/sheep.js';
 import { lookUpOnWiki } from '../library/wiki.js';
 import { toolResult } from '../tool_result.js';
@@ -325,7 +326,7 @@ export const queryList = [
 
             // Generate crafting plan
             try {
-                let craftingPlan = mc.getDetailedCraftingPlan(target_item, quantity, curr_inventory);
+                let craftingPlan = mc.getDetailedCraftingPlan(target_item, quantity, curr_inventory, { elsewhere: names => youRemember(bot, { item: names }) }); // Fork hook (docs/core-hooks.md, 271)
                 craftingPlan = prefixMessage + craftingPlan;
                 return pad(craftingPlan);
             } catch (error) {

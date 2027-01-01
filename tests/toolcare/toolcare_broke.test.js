@@ -5,7 +5,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { installToolCare } from '../../src/agent/toolcare/install.js';
+import { LAST_SEEN } from '../../src/agent/library/points.js';
 import { asRead } from '../helpers/news.js';
+import { answer } from '../helpers/slots.js';
 import { giveBag, thing } from '../helpers/tool_bag.js';
 
 const moment = () => new Promise(resolve => setImmediate(resolve));
@@ -22,7 +24,7 @@ async function holding(tool, others = []) {
     bot.attack = () => { setImmediate(bot.wear); };
     const agent = { bot };
     installToolCare(agent, { config: { tool_care: true } });
-    return { bot, dig: () => bot.dig(), read: () => asRead(agent, 'Done.') };
+    return { agent, bot, dig: () => bot.dig(), read: () => asRead(agent, 'Done.') };
 }
 
 test('a pickaxe that breaks in a dig is told once, with what is left of the kind', async () => {
@@ -39,6 +41,14 @@ test('a sword that breaks in a fight is told too', async () => {
     bot.attack();
     await moment();
     assert.equal(read(), 'Done.\nYour stone_sword wore out and broke. You have no other sword.');
+});
+
+test('with none of its kind left, a chest that holds one is told of', async () => {
+    const { agent, dig, read } = await holding(thing('iron_pickaxe', { left: 1 }), [thing('stone_axe')]), asked = [];
+    answer(agent, LAST_SEEN, ({ item }) => { asked.push(...item); return 'You remember 1 stone_pickaxe in the chest at 40, 64, 0.'; });
+    await dig();
+    assert.equal(read(), 'Done.\nYour iron_pickaxe wore out and broke. You have no other pickaxe. You remember 1 stone_pickaxe in the chest at 40, 64, 0.');
+    assert.ok(asked.includes('diamond_pickaxe') && !asked.includes('stone_axe'), asked.join());
 });
 
 test('a tool that leaves the hand another way has not broken', async () => {

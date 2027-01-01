@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // A skill that looked for a block, a workplace, a chest, a field or a villager near and found none says where the bot remembers one
-// farther off. With one near it uses that, and asks nothing; with none remembered it only says it found none.
+// farther off. With one near it uses that, and asks nothing; with none remembered it only says it found none. One that lacks an
+// item says which chests hold some, in the same way.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
@@ -15,6 +16,7 @@ const skills = await import('../src/agent/library/skills.js');
 const { composting } = await import('../src/agent/farming/compost.js');
 const { tendField } = await import('../src/agent/farming/tend.js');
 const { boneMealField } = await import('../src/agent/farming/bone_meal.js');
+const { sowField } = await import('../src/agent/farming/sow.js');
 
 const noPath = () => Object.assign(new Error('No path to the goal!'), { name: 'NoPath' });
 const KNOWN = 'You remember one at 800, 64, 0: 800 blocks east, seen an hour ago.';
@@ -123,6 +125,70 @@ test('a recipe that lacks something says which chests hold some, and of nothing 
     assert.deepEqual(asked, [[{ item: ['iron_ingot', 'stick'] }, {}]]);
     assert.match(await lacking(null), /You are missing: 3 iron_ingot, 1 stick\.\s*$/);
 });
+
+const PICKAXES = ['wooden_pickaxe', 'stone_pickaxe', 'iron_pickaxe'];
+/** Rock in front of the bot, which its hand gets nothing from. */
+function facingRock(bot) {
+    const at = new Vec3(1, 64, 0), rock = { name: 'stone', type: mc.getBlockId('stone'), position: at, diggable: true, hardness: 1.5, boundingBox: 'block',
+        harvestTools: Object.fromEntries(PICKAXES.map(name => [mc.getItemId(name), true])), canHarvest: () => false, getProperties: () => ({}) };
+    bot.blockAt = pos => (pos.floored().equals(at) ? rock : null);
+    bot.findBlocks = () => [at];
+    bot.tool = { equipForBlock: () => Promise.resolve() };
+    bot.pathfinder.goto = () => Promise.resolve();
+}
+/** A furnace beside the bot, with nothing in it. */
+function besideFurnace(bot) {
+    const at = new Vec3(1, 64, 0), furnace = { name: 'furnace', type: mc.getBlockId('furnace'), position: at, getProperties: () => ({}) };
+    bot.blockAt = pos => (pos.floored().equals(at) ? furnace : null);
+    bot.findBlocks = () => [at];
+    bot.openFurnace = () => Promise.resolve({ inputItem: () => null, outputItem: () => null, fuelItem: () => null, close() {} });
+}
+const besideSam = bot => {
+    const sam = { id: 9, type: 'player', username: 'Sam', position: new Vec3(3, 64, 0), height: 1.8, width: 0.6 };
+    bot.players.Sam = { username: 'Sam', entity: sam };
+    bot.entities[9] = sam;
+};
+const onGrass = bot => { bot.blockAt = pos => ({ name: 'air', type: 0, position: pos.floored(), boundingBox: 'empty', getProperties: () => ({}) }); };
+const noField = { book: { whose: () => null } };
+const SOWN = { seeds: ['wheat_seeds', 'carrot', 'potato', 'beetroot_seeds'], crops: ['wheat', 'carrots', 'potatoes', 'beetroots'] };
+/** Each thing a bot can lack: what it does, what it carries, what is about it, what it says, and what it then asks of memory. */
+const LACKS = [
+    ['equip', bot => skills.equip(bot, 'shield'), {}, null, /You do not have any shield to equip\./, [{ item: 'shield' }]],
+    ['placeBlock', bot => skills.placeBlock(bot, 'torch', 2, 64, 0), {}, onGrass, /Don't have any torch to place\./, [{ item: 'torch' }]],
+    ['consume', bot => skills.consume(bot, 'bread'), {}, null, /You do not have any bread to eat\./, [{ item: 'bread' }]],
+    ['giveToPlayer', bot => skills.giveToPlayer(bot, 'bread', 'Sam', 2), {}, besideSam, /You do not have any bread to give Sam\./, [{ item: 'bread' }]],
+    ['useToolOn', bot => skills.useToolOn(bot, 'shears', 'sheep'), {}, null, /You do not have any shears to use\./, [{ item: 'shears' }]],
+    ['useToolOnBlock', bot => skills.useToolOnBlock(bot, 'bucket', { name: 'water', position: new Vec3(1, 64, 0) }), {}, null, /You do not have an empty bucket\./, [{ item: 'bucket' }]],
+    ['breakBlockAt', bot => skills.breakBlockAt(bot, 1, 64, 0), {}, facingRock, /Don't have right tools to break stone\./, [{ item: PICKAXES }]],
+    ['collectBlock', bot => skills.collectBlock(bot, 'stone', 2), {}, facingRock, /Blocker: Missing the required tool to harvest stone\./, [{ item: PICKAXES }]],
+    ['smeltItem with too little to smelt', bot => skills.smeltItem(bot, 'raw_iron', 4), { raw_iron: 1, coal: 1 }, besideFurnace, /You do not have enough raw_iron to smelt\./, [{ item: 'raw_iron' }]],
+    ['smeltItem with no fuel', bot => skills.smeltItem(bot, 'raw_iron', 1), { raw_iron: 1 }, besideFurnace, /You have no fuel to smelt raw_iron, you need coal, charcoal, or wood\./, ['coal', 'oak_log', 'oak_planks']],
+    ['smeltItem with too little fuel', bot => skills.smeltItem(bot, 'raw_iron', 20), { raw_iron: 20, coal: 1 }, besideFurnace, /You don't have enough coal to smelt 20 raw_iron; you need 3\./, ['coal', 'oak_log', 'oak_planks']],
+    ['the composter', compost, {}, null, /You have no wheat_seeds\./, [{ item: 'wheat_seeds' }]],
+    ['boneMealField', field(boneMealField, noField), {}, null, /You have no bone_meal\. !compost makes it from spare seeds at a composter\./, [{ item: 'bone_meal' }]],
+    ['sowField with no hoe', field(sowField, noField), { wheat_seeds: 4 }, null, /You have no hoe to till the ground with\. .*, then try again\./, ['stone_hoe', 'iron_hoe']],
+    ['sowField with nothing to sow', field(sowField, noField), { stone_hoe: 1 }, null, /You have no seeds to sow .* Get some seeds first\./, [{ item: SOWN.seeds }, { crop: SOWN.crops }]],
+    ['sowField with none of the seed', field(sowField, { ...noField, seed: 'carrot' }), { stone_hoe: 1, wheat_seeds: 4 }, null, /You have no carrot to sow\. .* Get some seeds first\./, [{ item: ['carrot'] }, { crop: ['carrots'] }]],
+    ['sowField with no water', field(sowField, noField), { stone_hoe: 1, wheat_seeds: 4 }, null, /You see no water within 12 blocks\. .*, then try again\./, [{ block: 'water' }]],
+];
+const IN_CHEST = 'You remember 3 in the chest at 40, 64, 0: 40 blocks east, looked into an hour ago.';
+
+for (const [name, work, items, about, lacks, asks] of LACKS) {
+    test(`${name}: which chests hold what it lacks, and nothing more when none does`, async () => {
+        const asked = [];
+        const saidWith = async known => {
+            const bot = botWith({ items });
+            about?.(bot);
+            answer(bot, LAST_SEEN, what => { asked.push(what); return asked.length === 1 ? known : null; });
+            await work(bot);
+            return bot.output;
+        };
+        assert.match(await saidWith(IN_CHEST), new RegExp(`${lacks.source} ${IN_CHEST}`));
+        if (typeof asks[0] === 'string') for (const item of asks) assert.ok(asked[0].item.includes(item), item); // a whole kind of item, whatever the game version has of it
+        else assert.deepEqual(asked, asks);
+        assert.match(await saidWith(null), new RegExp(`${lacks.source}\\s*$`));
+    });
+}
 
 test('with nothing known of the item to take, a chest the bot remembers is told', async () => {
     const bot = botWith(), asked = [];

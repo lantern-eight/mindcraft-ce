@@ -882,7 +882,8 @@ export function initializeLoopingItems() {
 /**
  * Gets a detailed plan for crafting an item considering current inventory
  */
-export function getDetailedCraftingPlan(targetItem, count = 1, current_inventory = {}) {
+// Fork hook (docs/core-hooks.md, 271): `elsewhere(names)` says which chests hold some of what is missing, with a space before it.
+export function getDetailedCraftingPlan(targetItem, count = 1, current_inventory = {}, { elsewhere = () => '' } = {}) {
     initializeLoopingItems();
     const itemIsValid = getItemId(targetItem) != null;
     if (!targetItem || count <= 0 || !itemIsValid) {
@@ -894,14 +895,15 @@ export function getDetailedCraftingPlan(targetItem, count = 1, current_inventory
         const available = current_inventory[targetItem] || 0;
         if (available >= count) return "You have all required items already in your inventory!";
         const smelt = smeltedFrom(targetItem, current_inventory); // Fork hook (docs/core-hooks.md)
-        if (smelt) return `${targetItem} comes out of a furnace. For ${count - available} more, ${smelt}.`;
-        return `${targetItem} is a base item, you need to find ${count - available} more in the world`;
+        if (smelt) return `${targetItem} comes out of a furnace. For ${count - available} more, ${smelt}.${elsewhere([targetItem])}`;
+        const known = elsewhere([targetItem]);
+        return `${targetItem} is a base item, you need to find ${count - available} more in the world${known && `.${known}`}`;
     }
 
     const inventory = { ...current_inventory };
     const leftovers = {};
     const plan = craftItem(targetItem, count, inventory, leftovers);
-    return formatPlan(targetItem, plan, inventory);
+    return formatPlan(targetItem, plan, inventory, elsewhere);
 }
 
 // Fork hook (docs/core-hooks.md): how a base item is had from a furnace, as the end of a sentence, with what the bot has
@@ -984,7 +986,7 @@ function craftItem(item, count, inventory, leftovers, crafted = { required: {}, 
     return crafted;
 }
 
-function formatPlan(targetItem, { required, steps, leftovers }, inventory = {}) {
+function formatPlan(targetItem, { required, steps, leftovers }, inventory = {}, elsewhere = () => '') {
     const lines = [];
 
     if (Object.keys(required).length > 0) {
@@ -993,6 +995,8 @@ function formatPlan(targetItem, { required, steps, leftovers }, inventory = {}) 
             const smelt = smeltedFrom(item, inventory);
             lines.push(`- ${count} ${item}${smelt ? `: ${smelt}` : ''}`);
         });
+        const known = elsewhere([targetItem, ...Object.keys(required)]); // Fork hook (docs/core-hooks.md, 271)
+        if (known) lines.push(known.trim());
         lines.push('\nOnce you have these items, here\'s your crafting plan:');
     } else {
         lines.push('You have all items required to craft this item!');

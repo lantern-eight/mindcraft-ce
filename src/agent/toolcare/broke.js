@@ -5,6 +5,7 @@
 // goes back to look for it. So the hand's slot is watched: a tool on its last use, in a hand that was just at work, and then
 // nothing there.
 import { ACTIVATE_BLOCK, ACTIVATE_ITEM, ATTACK } from '../body/points.js';
+import { youRemember } from '../library/search_look.js';
 import { NEWS } from '../turn/points.js';
 import { usesLeft } from './choose.js';
 
@@ -16,10 +17,12 @@ const KINDS = ['pickaxe', 'axe', 'shovel', 'hoe', 'sword'];
 /** What kind of tool it is: "pickaxe" for an iron_pickaxe, and the name itself for a tool there is one of. */
 const kindOf = name => KINDS.find(kind => name.endsWith(`_${kind}`)) ?? name;
 
-/** What broke, in a line, with what the bag still has of the kind. */
-function lineFor(name, items) {
-    const kind = kindOf(name), left = [...new Set(items.map(item => item.name).filter(other => kindOf(other) === kind))];
-    return `Your ${name} wore out and broke. ${left.length ? `You still have: ${left.join(', ')}.` : `You have no other ${kind}.`}`;
+/** What broke, in a line, with what the bag still has of the kind, or else which chests hold one. */
+function lineFor(bot, name) {
+    const kind = kindOf(name), isOfIt = other => kindOf(other) === kind;
+    const left = [...new Set(bot.inventory.items().map(item => item.name).filter(isOfIt))];
+    return `Your ${name} wore out and broke. ${left.length ? `You still have: ${left.join(', ')}.`
+        : `You have no other ${kind}.${youRemember(bot, { item: Object.keys(bot.registry.itemsByName).filter(isOfIt) })}`}`;
 }
 
 /** @param {object} ctx - the module's context */
@@ -42,5 +45,5 @@ export function watchBroken(ctx) {
             queueMicrotask(() => { if (bot.inventory.selectedItem !== before) broken.push(before.name); });
         });
     });
-    ctx.register(NEWS, { name: 'tool_care', fresh: () => broken.splice(0).map(name => lineFor(name, bot.inventory.items())) });
+    ctx.register(NEWS, { name: 'tool_care', fresh: () => broken.splice(0).map(name => lineFor(bot, name)) });
 }

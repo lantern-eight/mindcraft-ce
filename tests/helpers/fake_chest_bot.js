@@ -136,7 +136,7 @@ export function fakeChestBot({ chests = {}, pockets = [], sizes = {}, serverSize
         currentWindow: null,
         registry: {
             // The game's own items, as a real registry has them: a name that is no item is not one here either.
-            itemsByName: new Proxy({}, { get: (_, name) => (ITEM_NAMES.has(name) ? { id: name, name, stackSize: clientSize(name) } : undefined) }),
+            itemsByName: Object.fromEntries([...ITEM_NAMES].map(name => [name, { id: name, name, stackSize: clientSize(name) }])),
             foodsByName: { bread: {}, apple: {}, cooked_beef: {} },
         },
         inventory: {

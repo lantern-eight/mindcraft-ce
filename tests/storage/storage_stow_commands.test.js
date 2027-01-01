@@ -5,10 +5,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { getCommand } from '../../src/agent/commands/index.js';
+import { LAST_SEEN } from '../../src/agent/library/points.js';
 import { installStorage } from '../../src/agent/storage/install.js';
 import { fakeChestBot, stack } from '../helpers/fake_chest_bot.js';
 import { ask } from '../../src/agent/framework/index.js';
+import { createChestBook } from '../../src/agent/storage/chest_book.js';
 import { FETCHER } from '../../src/agent/storage/points.js';
+import { putAwayHere } from '../../src/agent/storage/stow_commands.js';
+import { answer } from '../helpers/slots.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { turnOf } from '../helpers/turn.js';
 
@@ -198,4 +202,18 @@ test('a chest a player called loot is fetched from on the bot\'s own idea too, a
     assert.deepEqual(room.contents('6,64,0'), held, 'nothing went into it');
     const named = await during('Alice', '!putAway', 'gold_ingot', 'loot', 16);
     assert.deepEqual(room.contents('6,64,0'), held, `not even asked for by name: ${named}`);
+});
+
+test('with no chest near to put things in, the ones farther off are told of, those the bot may fill first', async () => {
+    const book = createChestBook({ scope: 'world:1/overworld' }), asked = [];
+    const chest = x => ({ name: 'chest', x, y: 64, z: 0, also: null });
+    book.mark(chest(90), { owner: 'me' });
+    book.mark(chest(50), { owner: 'Alice' });
+    answer(bot, LAST_SEEN, (what, options) => { asked.push([what, options]); return 'You remember one at 90, 64, 0.'; });
+    const { text } = await putAwayHere(bot, 'bread', 'any', 16, { book, name: 'Keeper', nearestBlocks: () => [] });
+    assert.equal(text, 'You know no chest within 16 blocks that you may put things in (your own or shared ones). Nothing was put away. You remember one at 90, 64, 0.');
+    const [[what, { range, first }]] = asked;
+    assert.deepEqual([what, range], [{ block: ['chest', 'trapped_chest', 'barrel'] }, 16]);
+    assert.deepEqual([90, 50, 70].map(x => first(chest(x))), [true, false, false]);
+    answer(bot, LAST_SEEN, null);
 });

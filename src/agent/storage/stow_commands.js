@@ -15,6 +15,7 @@
 // What the bot believes is in a chest comes from world memory: what it saw the last time it looked. A
 // chest it has never looked into is opened to see. Nothing here knows of a chest the bot has not seen.
 import { assertActionOwner } from '../action_context.js';
+import { youRemember } from '../library/search_look.js';
 import { toolResult } from '../tool_result.js';
 import { botHands } from './bot_hands.js';
 import { shelfHands } from './shelf_hands.js';
@@ -23,7 +24,7 @@ import { carriedTool, craftOrder, craftPlan, fetchOrder, readKind, readMaterial,
 import { countsOf, craftTool, tableNear } from './craft_tool.js';
 import { chestsAround, forgetGone, labelOf, ownerLabel, purposesOn, real } from './commands.js';
 import { LOOT, ME, SHARED } from './chest_book.js';
-import { isSortable } from './chests.js';
+import { isSortable, SORTABLE } from './chests.js';
 import { grouper } from './item_groups.js';
 import { editionOf } from '../edition/index.js';
 import { cleanName, keepPlan } from './keep_plan.js';
@@ -136,6 +137,12 @@ function chestsToPutIn(bot, items, whose, distance, env, { meantOnly = false, gr
     return { chests, leftOut: leftOutText(allowed.left) };
 }
 
+/** Where the bot remembers chests farther off than it looked for one to put things in: those it may fill come first. */
+function chestsFarther(bot, whose, distance, env) {
+    const mayFill = chest => putInto([chest], env.book, { whose, asked: env.asked ?? null }).usable.length > 0;
+    return youRemember(bot, { block: [...SORTABLE] }, { range: Math.min(distance, PUT_RANGE), first: mayFill });
+}
+
 /** What a round of putting away did, as lines for the model: where things went, what is still carried, what was skipped. */
 function storedLines(report) {
     const stored = sumOf(report.stored.flatMap(({ items }) => Object.entries(items).map(([name, count]) => ({ name, count }))));
@@ -171,7 +178,7 @@ export async function putAwayHere(bot, whatText, whoseText, distance, deps = {})
     const { chests, leftOut } = chestsToPutIn(bot, plan.store, whose, distance, env);
     if (!chests.length) {
         return toolResult('failed', `You know no chest within ${distance} blocks that you may put things in${whose === ANY ? ' (your own or shared ones)' : ''}. `
-            + `Nothing was put away.${leftOut ? `\n${leftOut}` : ''}`);
+            + `Nothing was put away.${chestsFarther(bot, whose, distance, env)}${leftOut ? `\n${leftOut}` : ''}`);
     }
     const report = await putAway(chests, {
         items: plan.store, hands: hands(bot, env), from: here(bot), stackSize: sizeOf(bot),
@@ -407,8 +414,10 @@ export async function getToolHere(bot, kindText, materialText, deps = {}) {
     const plans = craftOrder(material).map(m => ({ m, plan: craftPlan(kind, m, countsOf(bot), stored, { table: env.tableNear(bot) }) }));
     const chosen = plans.find(({ plan }) => plan.possible);
     if (!chosen) {
-        const lacking = plans.at(-1)?.plan.missing;
-        return toolResult('failed', [...lines, `No ${wanted} in your bag or the chests you may use${lacking ? `, and not enough to craft one: it needs ${lacking}` : ''}${material === 'netherite' ? ' (netherite is made at a smithing table, not crafted)' : ''}.`].join('\n'));
+        const { missing: lacking, lacks } = plans.at(-1)?.plan ?? {};
+        const helps = name => carriedTool([{ name }], kind, material) || lacks?.(name);
+        return toolResult('failed', [...lines, `No ${wanted} in your bag or the chests you may use${lacking ? `, and not enough to craft one: it needs ${lacking}` : ''}${material === 'netherite' ? ' (netherite is made at a smithing table, not crafted)' : ''}.`
+            + youRemember(bot, { item: Object.keys(bot.registry.itemsByName).filter(helps) })].join('\n'));
     }
     const { m } = chosen;
     // What is crafted lands in the bag: with no slot free, the crafting table hands nothing back.

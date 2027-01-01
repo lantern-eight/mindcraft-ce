@@ -137,8 +137,10 @@ an hour ago three times in ten, so a flock seen just now goes before a nearer on
 is left out, having just been looked for, and one whose spot the bot sees empty is forgotten. Items are told with the chest or
 furnace the bot saw them in, and only of chests it may take from, under [good-neighbor rules](good-neighbor.md).
 `!searchForEntity`, `!searchForBlock`, `!attack`, `!collectBlocks` and `!useOn` say it. So do crafting and smelting without a table
-or a furnace near, a recipe that lacks something, the composter, trading, and the chest commands. Any skill or module can: see
-[For Developers](#for-developers). Of a block, only places past the range the search looked in are told, and of a chest, whose it is.
+or a furnace near, a recipe that lacks something, the composter, trading, and the chest commands. What the bot lacks is answered the
+same way: the thing it was to place, wear, eat, hand over or use, the right tool for a block, what to smelt and the fuel for it, the
+seeds and the hoe for a field, what a building plan takes. Any skill or module can: see [For Developers](#for-developers).
+Of a block, only places past the range the search looked in are told, and of a chest, whose it is.
 
 ### Places a Player Told It Of
 

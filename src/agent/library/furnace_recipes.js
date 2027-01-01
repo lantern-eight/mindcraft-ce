@@ -154,6 +154,9 @@ export function fuelPer(name) {
     return 0;
 }
 
+/** The names of all that burns in a furnace, of the items of a game version. */
+export const fuelsOf = registry => Object.keys(registry.itemsByName).filter(name => fuelPer(name) > 0);
+
 /**
  * What a furnace makes of an item: `sand` gives `glass`, `oak_log` gives `charcoal`; null for an item a
  * furnace doesn't change.

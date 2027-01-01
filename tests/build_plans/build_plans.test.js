@@ -16,6 +16,7 @@ import { layers } from '../../src/agent/build_plans/order.js';
 import { noteStep } from '../../src/agent/build_plans/climb.js';
 import { tripWayOf } from '../../src/agent/library/trip_way.js';
 import { buildPlan, buildPlans, planBuilding, planSchematic, schematics } from '../../src/agent/build_plans/commands.js';
+import { LAST_SEEN } from '../../src/agent/library/points.js';
 import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
 import { PROTECTOR } from '../../src/agent/neighbor/points.js';
 import { answer } from '../helpers/slots.js';
@@ -109,6 +110,15 @@ test('what stands in the way is dug out, and a stop leaves the rest for the next
     bot.interrupt_code = false;
     assert.equal((await buildPlan(bot, book, 'room')).status, 'ok');
     assert.match(buildPlans(bot, book), /- "room" at \(0, 64, 0\): finished, 16 blocks/);
+});
+
+test('what a plan is short of is told with the chests that hold some of it', async () => {
+    const { bot } = builder({ cobblestone: 5 }), book = bookIn(), asked = [];
+    const known = 'You remember 9 cobblestone in the chest at 40, 64, 0.';
+    answer(bot, LAST_SEEN, what => { asked.push(what); return known; });
+    assert.match(planBuilding(bot, book, 'wall', 10, 64, 10, WALL).text, new RegExp(`or write the plan anew with less of it\\. ${known} Build it with`));
+    assert.match((await buildPlan(bot, book, 'wall')).text, new RegExp(`You are short of 3 cobblestone, 1 torch\\. ${known} Get those, then`));
+    assert.deepEqual(asked, Array(2).fill({ item: ['cobblestone', 'torch'] }));
 });
 
 test('nothing goes over a block the bag is short of, which it would shut in', async () => {

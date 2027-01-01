@@ -79,8 +79,8 @@ export function carriedTool(bag, kind, material) {
  * @param {Object<string, number>} stored - the chests' counts by name, as the bot believes them
  * @param {object} [extra]
  * @param {boolean} [extra.table] - whether a crafting table is near or carried
- * @returns {{possible: boolean, fetch: {name: string, count: number}[], missing: string|null}}
- *   what to fetch first, in order, and when it can't be done, what is lacking
+ * @returns {{possible: boolean, fetch: {name: string, count: number}[], missing: string|null, lacks?: (name: string) => boolean}}
+ *   what to fetch first, in order, and when it can't be done, what is lacking, in words and as a test of an item's name
  */
 export function craftPlan(kind, material, have, stored, { table = false } = {}) {
     const [headCount, stickCount] = SHAPES[kind];
@@ -114,14 +114,14 @@ export function craftPlan(kind, material, have, stored, { table = false } = {}) 
 
     if (material !== 'wooden') {
         const short = Math.max(0, headCount - total(have, isHead));
-        if (short && take(isHead, short) > 0) return { possible: false, fetch: [], missing: `${headCount} ${material === 'stone' ? 'cobblestone' : headName(material)}` };
+        if (short && take(isHead, short) > 0) return { possible: false, fetch: [], missing: `${headCount} ${material === 'stone' ? 'cobblestone' : headName(material)}`, lacks: isHead };
     }
     const planksShort = Math.max(0, planksNeeded - total(have, isPlanks) - 4 * total(have, isLog));
     if (planksShort) {
         const fromPlanks = Math.min(planksShort, total(stored, isPlanks));
         const stillShort = planksShort - fromPlanks;
         if (fromPlanks) take(isPlanks, fromPlanks);
-        if (stillShort && take(isLog, Math.ceil(stillShort / 4)) > 0) return { possible: false, fetch: [], missing: `${planksNeeded} planks (or logs)` };
+        if (stillShort && take(isLog, Math.ceil(stillShort / 4)) > 0) return { possible: false, fetch: [], missing: `${planksNeeded} planks (or logs)`, lacks: name => isPlanks(name) || isLog(name) };
     }
     return { possible: true, fetch, missing: null };
 }

@@ -304,7 +304,7 @@ export function markRemembered(bot, placeText, beyond, whoseText, deps = {}) {
     let place = null;
     if (!anywhere) {
         place = env.placeNamed?.(placeName) ?? null;
-        if (!place) return toolResult('failed', `You know no place called "${placeName}". !places lists the places you know, and !namePlace names the one you stand in.`);
+        if (!place) return toolResult('failed', `You know no place called "${placeName}". !places lists the places you know, and !namePlace names the one you stand in.${youRemember(bot, { place: placeName })}`);
         if (!place.min || !place.max) return toolResult('failed', `You have not seen "${place.name}" yet, so you know of no chest in it.`);
     }
     const feet = bot.entity?.position ?? { x: 0, y: 0, z: 0 };
@@ -346,7 +346,7 @@ export function forgetGone(bot, env) {
     }
 }
 
-const NONE_HERE = distance => `You don't see or remember a chest or barrel within ${distance} blocks of you.`;
+const noneHere = (bot, distance) => `You don't see or remember a chest or barrel within ${distance} blocks of you.${youRemember(bot, { block: [...SORTABLE] }, { range: distance })}`;
 
 /** "3 iron_ingot, 1 diamond_pickaxe; one slot free": what a shelf held when last seen from in front. */
 function shelfContentsText(seen) {
@@ -378,7 +378,7 @@ export function chestsText(bot, distance, deps = {}) {
     const env = { ...real, now: Date.now, ...deps };
     forgetGone(bot, env);
     const chests = chestsAround(bot, distance, env, { shelves: true });
-    if (!chests.length) return NONE_HERE(distance);
+    if (!chests.length) return noneHere(bot, distance);
     const t = env.now();
     const lines = chests.map(chest => {
         const entry = env.book.of(chest);
@@ -614,7 +614,7 @@ export async function sortChestsHere(bot, whoseText, distance, deps = {}) {
     }
     forgetGone(bot, env);
     const chests = chestsAround(bot, distance, env);
-    if (!chests.length) return toolResult('failed', NONE_HERE(distance));
+    if (!chests.length) return toolResult('failed', noneHere(bot, distance));
     const picked = poolsFor(chests, env.book, { whose, asked: env.asked ?? null });
     if (!picked.pools.length) {
         const none = whose === APPROVED ? 'No chest you can see from here may be sorted without being asked.'

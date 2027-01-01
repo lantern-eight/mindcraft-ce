@@ -12,6 +12,7 @@ import { asAction } from '../action/as_action.js';
 import { stuckHolder } from '../action/stuck_hold.js';
 import { assertActionOwner } from '../action_context.js';
 import { editionOf } from '../edition/index.js';
+import { youRemember } from '../library/search_look.js';
 import { canTurn, placedStates, unsettable } from '../library/turned_blocks.js';
 import { toolResult } from '../tool_result.js';
 import { askerOf } from '../turn/asker.js';
@@ -63,6 +64,8 @@ function shortOf(bot, toPlace) {
     const { missing } = needs(bot, toPlace);
     return Object.keys(missing).length ? ` You are short of ${listed(missing)}.` : '';
 }
+/** Which chests hold some of it, of those the bot may take from. */
+const heldElsewhere = (bot, toPlace) => youRemember(bot, { item: Object.keys(needs(bot, toPlace).missing) });
 
 const wetNote = wet => (wet ? ` ${wet} of the spots that are to be open hold water or lava, which can't be dug out: they stay as they are.` : '');
 const hiddenNote = hidden => (hidden ? ` ${hidden} of the spots that are to be open are out of sight, so what is there isn't known.` : '');
@@ -113,7 +116,7 @@ export function planBuilding(bot, book, name, x, y, z, text, by = null) {
     const loose = floating(blocks, cell => { const block = seenAt(bot, cell); return !block || isBody(block); });
     return toolResult('ok', `The plan "${plan.name}" is written down: ${blocks.length} blocks, ${x2 - x1 + 1} x ${z2 - z1 + 1} and ${y2 - y1 + 1} high, from ${spot({ x: x1, y: y1, z: z1 })} to ${spot({ x: x2, y: y2, z: z2 })}.`
         + (now.placed ? ` ${now.placed} are in place.` : '')
-        + (now.toPlace.length ? ` It takes ${listed(total)}.${short}${short && ' Get that first, or write the plan anew with less of it.'}` : '')
+        + (now.toPlace.length ? ` It takes ${listed(total)}.${short}${short && ' Get that first, or write the plan anew with less of it.'}${heldElsewhere(bot, now.toPlace)}` : '')
         + (now.toPlace.length && needsClimbing(bot, cells) ? CLIMB : '')
         + (now.inTheWay ? ` ${now.inTheWay} blocks stand in its way and will be dug out.` : '')
         + wetNote(now.wet)
@@ -265,7 +268,7 @@ export async function buildPlan(bot, book, name) {
         : stopped === 'enough' ? `${again} goes on.`
             : short ? `Get those, then ${again} goes on.`
                 : failed.length ? `See to that, then ${again} goes on.` : `${again} goes on.`; // more came in sight as it was built
-    return toolResult(placed + dug ? 'partial' : 'failed', `${did}. ${now.placed} of the ${now.blocks} blocks of "${plan.name}" are in place${toClear ? `, and ${toClear} spots are still to be cleared` : ''}.${wetNote(now.wet)}${short}`
+    return toolResult(placed + dug ? 'partial' : 'failed', `${did}. ${now.placed} of the ${now.blocks} blocks of "${plan.name}" are in place${toClear ? `, and ${toClear} spots are still to be cleared` : ''}.${wetNote(now.wet)}${short}${heldElsewhere(bot, now.toPlace)}`
         + (failed.length ? ` Could not do ${failed.length}: ${some(failed, ({ cell, why }) => `${cell.name} at ${spot(cell)}${why ? ` (${why.replace(/\.$/, '')})` : ''}`)}.${needsClimbing(bot, cells) ? CLIMB : ''}` : '')
         + `${steps} ${next}`, short ? 'missing_items' : 'unfinished', { progressed: placed + dug > 0 });
 }

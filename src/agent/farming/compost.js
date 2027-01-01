@@ -139,7 +139,7 @@ export function composting({ world: w = world, skills: s = skills, blockAt = (bo
         const chance = compostChance(item);
         if (!chance) return toolResult('failed', `A composter doesn't take ${item}. Seeds, crops, leaves, saplings and flowers go in.`, 'bad_args');
         const held = countOf(bot, item);
-        if (!held) return toolResult('failed', `You have no ${item}.`, 'missing_items');
+        if (!held) return toolResult('failed', `You have no ${item}.${youRemember(bot, { item })}`, 'missing_items');
         const edition = editionOf(bot.registry);
         const nearest = () => w.getNearestBlocksWhere(bot, block => block?.name === 'composter', COMPOSTER_RANGE, 1)?.[0];
         // Under a narrowed view the bot looks round first, as a player does, when none is in view.
