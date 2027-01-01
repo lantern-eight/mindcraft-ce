@@ -16,6 +16,7 @@ import { createPerception } from '../../src/agent/perception/perception.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { wayPriceAt } from '../../src/agent/legs/fair_legs.js';
 import { fairLegsOf } from '../../src/agent/legs/points.js';
+import { pathfinderLegs } from '../../src/agent/memory/navigator.js';
 import { putOnLegs } from '../helpers/legs.js';
 import { isClearPath, isEasyPath } from '../../src/agent/library/world.js';
 import { attach } from '../helpers/attach.js';
@@ -1258,6 +1259,32 @@ test('a pocket the bot goes round in for a minute, no nearer the goal, is a dead
     assert.equal(cost(), before, 'three minutes on, it is ground like any other');
     for (let s = 0; s <= 60; s += 5) { bot.moveTo(0.5 + s / 5, 1, 0.5); now.advance(5000); legs.check(); }
     assert.deepEqual(legs.deadEnds(), [], 'walking toward the goal finds no dead end');
+});
+
+test('a hop along a way the bot has walked is not charged for a dead end on it: it is planned as quickly as before', async () => {
+    // Bots worked their way up out of a cave for minutes, at one height, and that was taken for a dead end. On the
+    // way home the same tunnel cost twenty a step, and a hop's search looked over all the land round it until its time was up.
+    const { bot, legs, now, lookAround } = setup(w => { w.fill('stone', [1, 1, -2], [14, 3, 2]); w.fill('air', [1, 1, 0], [14, 2, 0]); });
+    for (const x of [0.5, 4.5, 8.5, 12.5]) { bot.moveTo(x, 1, 0.5); now.advance(1000); lookAround(); }
+    const planned = [], search = bot.pathfinder.getPathFromTo;
+    bot.pathfinder.getPathFromTo = function* (...asked) {
+        for (const found of search.apply(bot.pathfinder, asked)) {
+            if (found.result.status !== 'partial') planned.push([found.result.status, found.result.visitedNodes, Math.round(found.result.cost)]);
+            yield found;
+        }
+    };
+    const walking = pathfinderLegs(bot), hop = { x: 9, y: 1, z: 0 };
+    bot.moveTo(4.5, 1, 0.5);
+    await walking.canWalkTo(hop, 60_000);
+    const before = planned.pop();
+    bot.pathfinder.setGoal(near(200, 1, 0));
+    for (let s = 0; s <= 60; s += 5) { now.advance(5000); legs.check(); }
+    assert.deepEqual(legs.deadEnds(), [[4, 1, 0]]);
+    await walking.canWalkTo(hop, 60_000);
+    assert.deepEqual(planned.pop(), before, 'a hop that only walks');
+    await walking.pushThrough(hop, 60_000, 0);
+    const pushed = planned.pop();
+    assert.ok(pushed[2] <= before[2] + 1, `and one that may dig its way past a blockage (${pushed})`);
 });
 
 test('a shaft dug down to a goal below, or a climb up toward one far off and high, gets nearer it, and is no dead end', () => {

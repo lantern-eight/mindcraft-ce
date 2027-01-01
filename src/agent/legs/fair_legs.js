@@ -1959,7 +1959,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                 if (number >= 0) view.dark.set(number, dark);
             }
             if (dark) move.cost += DARK_PRICE;
-            if (deadEnds.length && inDeadEnd(move.x, move.y, move.z)) move.cost += DEAD_END_PRICE;
+            if (deadEnds.length && !movements.knownWay && inDeadEnd(move.x, move.y, move.z)) move.cost += DEAD_END_PRICE;
             if (keptWay?.has(`${move.x},${move.y},${move.z}`)) move.cost *= WAY_KEPT;
         }
         return neighbors;
@@ -1979,7 +1979,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // A goal reached does: short walks about one place, each to its goal, are work there. Nearer is nearer on the
     // flat, or nearer the goal's height when it has one, each counted on its own: a shaft dug straight down to a
     // goal below went nowhere on the flat, and a climb toward a goal far off and high up gained a block in 3D for
-    // every ten climbed, and both were taken for dead ends and left for a longer way round.
+    // every ten climbed, and both were taken for dead ends and left for a longer way round. A hop along a way the bot
+    // remembers walking (`movements.knownWay`, memory/navigator.js) pays nothing for one: it leads through, and whether
+    // the way is one to follow was settled before (`shunnedAt`).
     const DEAD_END_MS = 60_000, DEAD_END_RADIUS = 6, DEAD_END_FOR = 180_000, DEAD_END_PRICE = 20, NEARER = 4;
     let deadWatch = null;           // the goal watched, since when, how far off it was then, and the nearest since
     const deadEnds = [];            // { x, y, z, until }

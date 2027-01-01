@@ -364,6 +364,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   there, and the nearest was often down the next drop: bots went from a cave's mouth to fifty blocks under it that way, and stayed.
 - **A climb out of a hollow goes on until the bot is in the open.** As high as it had come down from, but still inside the hill, it
   counted as out, and then walked back to the daylight by the way it knew: down through the whole cave.
+- **A bot that had trouble on its way up goes home down the same stair.** Where it had got no nearer its goal for a minute, its routes
+  keep off for three minutes. That held for the way it had walked there itself too, so right after a hard climb out of a cave it took its own
+  stair for blocked and dug a new shaft beside it, 300 blocks. Following a way it knows now pays nothing for such a place
+  ([docs/route-planning.md](docs/route-planning.md)).
 
 ## [3.19.0] - 2026-12-31
 

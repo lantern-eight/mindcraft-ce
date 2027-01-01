@@ -650,8 +650,11 @@ export function pathfinderLegs(bot, { hopTimeoutMs = 120000, shapeMovements = ()
     // For following the trail: no digging and no placing. The trail is ground the bot walked, so a
     // hop that needs either means the way has changed, and that should be noticed, not dug through.
     // Doors and gates are still opened; the pathfinder does that by itself.
+    // `knownWay` has fair legs price nothing for a dead end on it: that the bot once got no nearer some goal there says
+    // nothing about a way it has walked from end to end, and a hop priced at twenty a step is found too late.
     const strict = () => {
         const movements = new pf.Movements(bot);
+        movements.knownWay = true;
         movements.canDig = false;
         movements.scafoldingBlocks = [];
         movements.allow1by1towers = false;
@@ -667,6 +670,7 @@ export function pathfinderLegs(bot, { hopTimeoutMs = 120000, shapeMovements = ()
         }
         movements.placeCost = 2;
         movements.digCost = 10;
+        movements.knownWay = true;
         // A trip told to only walk, or only dig, or only build gets past it that way.
         shapeMovements(movements);
         return movements;
