@@ -355,6 +355,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A swimming bot no longer sinks while it digs.** A walk that had to dig its way out of the water let go of every key for it. In
   deep water the bot sank out of reach of the block, and the dig was never done, with its air running out. It treads water
   now, with its head out where it can. Under a roof it still digs from the bottom where that is near enough, which is faster.
+- **On Bedrock a dig from the water with the head out of it is done when the block is gone.** The bot reckoned it as slow as one
+  under water, and went on for seven seconds after the server had broken a block of dirt.
 - **On Bedrock the bot is where it takes itself to be.** The server moves a Bedrock player itself, from the keys the bot says it holds,
   and says nothing until the two are half a block apart. The bot reckoned some of its steps otherwise: two keys at once, the end
   of a slide, standing up from a sneak, a sprint from a standstill or along a wall. So at the rim of a cliff it could take itself

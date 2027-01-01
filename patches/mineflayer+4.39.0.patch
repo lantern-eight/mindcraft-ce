@@ -35,6 +35,22 @@ index 695fdf6..bb14b2f 100644
    }
  
    // mineflayer fires 'move' each time it tells the server where the bot is and which way it faces, which on Java is every
+diff --git a/node_modules/mineflayer/lib/bedrock_plugins/digging.js b/node_modules/mineflayer/lib/bedrock_plugins/digging.js
+index 5bbe7d8..265792b 100644
+--- a/node_modules/mineflayer/lib/bedrock_plugins/digging.js
++++ b/node_modules/mineflayer/lib/bedrock_plugins/digging.js
+@@ -19,7 +19,10 @@ function inject (bot) {
+         // Java-parity args so tool enchantments (Efficiency), being underwater, being airborne and status effects
+         // (Haste/Mining Fatigue) all factor into the predicted break time, keeping the fixed-tick break loop in sync
+         // with the server instead of always using the bare tool time.
+-        const inWater = !!(bot.entity && bot.entity.isInWater)
++        // Water slows a dig only with the eyes under it, as on Java: a bot afloat with its head out digs at the speed of
++        // one in the air.
++        const eyes = bot.entity && bot.blockAt(bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0))
++        const inWater = ['water', 'flowing_water'].includes(eyes?.name)
+         const notOnGround = !!(bot.entity && bot.entity.onGround === false)
+         const heldEnch = (bot.heldItem && bot.heldItem.enchants) || []
+         let headEnch = []
 diff --git a/node_modules/mineflayer/lib/plugins/craft.js b/node_modules/mineflayer/lib/plugins/craft.js
 index 6331617..f7d7913 100644
 --- a/node_modules/mineflayer/lib/plugins/craft.js

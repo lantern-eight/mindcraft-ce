@@ -103,6 +103,8 @@ material is `incorrect_for_wooden_tool` is dug at its tool's speed.
 On Bedrock Edition the bot's own step for the tick it stands up on is told so (`standsUp`), for the rule
 Prismarine-physics has for it below. This one is this fork's own.
 
+On Bedrock a dig is slowed by water only with the bot's eyes under it, as on Java. This one is this fork's own too.
+
 ## Prismarine-block 1.23.0
 
 Modern block materials can describe tool-tier restrictions such as
