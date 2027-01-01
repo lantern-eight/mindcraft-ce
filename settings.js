@@ -228,6 +228,10 @@ const settings = {
     // following one and handing one something go by it. Works with fair play on or off; false leaves a player out of
     // view unknown. See docs/finding-players.md.
     "find_players": true,
+    // Hand-overs: a bot that another bot of this MindServer brings something stands still for it, for 15 seconds at the most and
+    // not in danger, and picks it up. Without it bots at work walk away from what they are handed. Nothing changes for people.
+    // Works with fair play on or off. See docs/shared-projects.md.
+    "hand_overs": true,
     // Where players look: when a player in view speaks to the bot, its models are told where they stand, which way they look,
     // and the block, mob or player they look at, so that "dig here" and "over there" mean something. A block is named only
     // when the bot has seen it. Works with fair play on or off. See docs/finding-players.md.

@@ -108,6 +108,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A part of a shared project that came open again more than once says so:** "#1 gather wool, 0 of 9 white wool (came open again 2
   times)". In plays two parts that could not be finished were taken and given up a dozen times, and each bot that took one thought it
   was the first ([docs/shared-projects.md](docs/shared-projects.md#when-a-part-comes-open-again)).
+- **A bot that is brought something by another waits for it** (`hand_overs`, on by default). It stands still for 15 seconds at the most,
+  unless it is in danger, picks up what is thrown, and goes on with its job from where it was. In plays 21 of 58 hand-overs between bots
+  worked, and in most of the others the one it was for was at work and had walked on. Nothing changes for people
+  ([docs/shared-projects.md](docs/shared-projects.md#handing-things-over)).
 - **A long play can have one sleeper skip the night** for all its bots (`--one-sleeper` of `tests/live/long_play.js`,
   [docs/run-reports.md](docs/run-reports.md#a-long-play)).
 - **A bot knows when it has no pickaxe or no weapon.** Each request says so, as it does of food, and what the wood and stone in

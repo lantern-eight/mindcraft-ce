@@ -1563,6 +1563,14 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             callback(typeof playerName === 'string' ? await howNear(playerName) : null);
         });
 
+        // a bot tells another that it brings it something, or that this is over (src/agent/hand_overs/): what the other one answers, or null
+        socket.on('hand-over', (agentName, word, callback) => {
+            if (!curAgentName || !requireAgent(curAgentName) || typeof callback !== 'function') return;
+            const other = agentConnection(agentName);
+            if (!other?.socket || !other.in_game || agentName === curAgentName) return callback(null);
+            other.socket.timeout(500).emit('hand-over', curAgentName, word, (error, answer) => callback(error ? null : answer));
+        });
+
         // the shared project lists: what a bot does to its world's, and what the page changes (projects/lists.js)
         const botOf = () => (curAgentName && requireAgent(curAgentName) ? curAgentName : null);
         serveProjects(socket, projectLists, { botOf, mayControl: requireControl });

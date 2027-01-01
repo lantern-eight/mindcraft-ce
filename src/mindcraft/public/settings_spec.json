@@ -583,6 +583,12 @@
         "default": true,
         "description": "Finding players: the bot knows of players out of its view what a person does, by the locator bar and by name tags that show through walls: which way, roughly how far, above or below. Going to a player, following one and handing one something go by it. Works with fair play on or off. See docs/finding-players.md."
     },
+    "hand_overs": {
+        "type": "boolean",
+        "applies": "live",
+        "default": true,
+        "description": "Hand-overs: a bot that another bot of this MindServer brings something stands still for it, for 15 seconds at the most and not in danger, and picks it up. Without it bots at work walk away from what they are handed. Nothing changes for people. Works with fair play on or off. See docs/shared-projects.md."
+    },
     "player_looks": {
         "type": "boolean",
         "applies": "live",

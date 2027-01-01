@@ -100,6 +100,22 @@ never on it, with [fair play](fair-play.md) on or off.
 > What a bot used is known from its bag getting smaller with nothing thrown, put away or lost. A part that falls short of its amount all
 > the same can be ticked off by the bot that has it, which then says where the items went.
 
+## Handing Things Over
+
+A person who is brought something sees it coming, stands still and picks it up. A bot is at work on something else and walks on, and
+what was meant for it lands in the grass behind it. So a bot that hands something to another (`!givePlayer`, `!bringItem`) has it told:
+
+- **The other one stands still,** from when the giver is within 24 blocks, and turns to it. What it was at goes on afterwards from where
+  it was. A dig under way is finished first.
+- **It picks up what is thrown,** and steps up to what lies out of its reach.
+- **For 15 seconds at the most,** and half of any minute however much is brought. Not in danger (a hostile mob in view within 16 blocks, or just hurt), at a reflex of
+  its own, in bed, shut in for the night, or with something of its own to hand over.
+
+The giver reads what arrived: "Ben received 3 bread." or "Ben received 0 of 3 bread; 3 still on the ground near you."
+
+A person is told nothing, and nothing changes for them. It is a module of its own, whether the bots share a project or not:
+`hand_overs: false` turns it off.
+
 ## Which Bots Share One
 
 - **One list for each world on a server.** The bots of one MindServer share it. They can run in one Mindcraft or join from
@@ -114,7 +130,8 @@ never on it, with [fair play](fair-play.md) on or off.
 
 `tests/projects/*.test.js` need no server. `tests/live/project_scenarios.js` has three bots and a player on a real server, on
 recorded replies: one request makes one project, no part has two owners, logs are counted over bags and a chest, the
-player's part is left alone, and a third bot takes over from one that died and one that left.
+player's part is left alone, and a third bot takes over from one that died and one that left. Hand-overs are
+`tests/hand_overs/*.test.js`, and two steps of `tests/live/crew_scenarios.js`: a bot is brought bread as it walks off, and as it digs.
 
 ```bash
 node tests/live/project_scenarios.js                     # needs MC_TEST_JAVA and MC_TEST_SERVER_JAR
@@ -128,3 +145,6 @@ with `board.js` (the list and its rules), `counting.js` (how much there is for e
 words mean). The bot's end is `src/agent/projects/`: `install.js` (the module), `lines.js` (what the Brain reads),
 `tools.js` (`shareProject` and `projectPart`), `amounts.js` (which parts are an amount of something), `used.js` (what the bot used of its things) and `manners.js` (what is
 not asked of a player). The section of the page is `src/mindcraft/public/panels_projects.js`.
+
+Hand-overs are `src/agent/hand_overs/`: `install.js` (the module, and what it tells another bot through the MindServer) and
+`receiving.js` (what a bot does that is brought something).

@@ -8,6 +8,9 @@
 //   1. Both have a bed in the bag: both lie down as the night falls, and the night is over.
 //   2. One has no bed: the other lies there for nothing, and both are shut in and whole in the morning.
 //   3. The next evening both have one: the one that never lay for nothing goes first, the other joins, and the night is over.
+//   4. One hands the other bread while that walks off on a job of its own, four ways: it stops for it, has it, and gets where
+//      it was going.
+//   5. The same while it digs.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
@@ -130,6 +133,53 @@ try {
         await delay(2000);
         assert.deepEqual(agents.map(learned), Array(2).fill({ withoutAll: false, nightsOff: 0 }));
         return { before, at, story: story() };
+    });
+
+    // ---- Handing over ----
+
+    await cmd('time set noon');
+    await stage.daysPass(false);
+    const carries = (agent, item) => agent.state.inventory.counts[item] ?? 0;
+    const does = async (agent, name, params) => { const { result, error } = await agent.ask('run-command', { name, params, from: agent.name }); return String(result ?? error); };
+    /** Both on fresh ground, with Ada six blocks west of Ben and holding five loaves of bread. */
+    async function sideBySide(x) {
+        await cmd(`clear ${ADA}`);
+        await cmd(`clear ${BEN}`);
+        await cmd(`tp ${BEN} ${x + 0.5} ${G} 0.5 -90 0`);
+        await cmd(`tp ${ADA} ${x - 5.5} ${G} 0.5 -90 0`);
+        await cmd(`give ${ADA} bread 5`);
+        await waitFor(() => carries(ada, 'bread') === 5 && carries(ben, 'bread') === 0, 15000, doing);
+        await delay(2000);
+    }
+    /** Ben is at a job, and Ada brings him three loaves in the middle of it. Gives what came of both. */
+    async function broughtWhile(job, soon) {
+        const at = job();
+        await delay(soon);
+        const began = Date.now(), given = await does(ada, 'givePlayer', { player_name: BEN, item_name: 'bread', num: 3 });
+        const tookS = (Date.now() - began) / 1000;
+        await waitFor(() => carries(ben, 'bread') === 3, 5000, () => `he has ${carries(ben, 'bread')} bread: ${given}`);
+        assert.match(given, /Ben received 3 bread\./);
+        return { tookS, job: await at };
+    }
+
+    await step('handed bread while it walks off on a job of its own: it stops for it, and gets where it was going', async () => {
+        const took = [];
+        for (const [i, [dx, dz]] of [[60, 0], [30, 45], [-45, 30], [20, -50]].entries()) {
+            const x = 1400 + 200 * i;
+            await sideBySide(x);
+            const { tookS, job } = await broughtWhile(() => does(ben, 'goToCoordinates', { x: x + dx, y: G, z: dz, closeness: 2 }), 1000);
+            assert.match(job, /You have reached/);
+            took.push(tookS);
+        }
+        return { took };
+    });
+
+    await step('handed bread while it digs: it has it, and digs on', async () => {
+        const x = 2400;
+        await sideBySide(x);
+        const { tookS, job } = await broughtWhile(() => does(ben, 'collectBlocks', { type: 'dirt', num: 12 }), 3000);
+        await waitFor(() => carries(ben, 'dirt') >= 12, 5000, () => `he has ${carries(ben, 'dirt')} dirt: ${job}`);
+        return { tookS, job };
     });
 } catch (error) {
     process.exitCode = 1;

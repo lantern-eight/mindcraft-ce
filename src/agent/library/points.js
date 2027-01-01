@@ -107,6 +107,16 @@ export const LAST_SEEN = defineSlot({ name: 'last_seen', about: 'Where the bot r
 export const PLAYER_SEEK = defineSlot({ name: 'player_seek', about: 'Goes to a player who is out of view until the bot sees them' });
 
 /**
+ * Another bot about to be handed something: `(username, item, count) => { near: async (blocks) => void, over: () => void } | null`.
+ *
+ * giveToPlayer walks up to whoever it is for and throws from three blocks off. A person sees the bot come and waits for it; a
+ * bot is at work on something else, and walks on. With an answer the other one is told: `near` is called before each look at
+ * them, with how far off they are, and `over` once all is done. The `hand_overs` module answers (src/agent/hand_overs/), with
+ * null for anybody who is no bot of the same MindServer.
+ */
+export const HAND_OVER = defineSlot({ name: 'hand_over', about: 'Has another bot wait for what it is about to be handed' });
+
+/**
  * Other spots to try for a way to a player: `(username, { over }) => async () => boolean`. What it returns goes on to the
  * next spot and looks round there, and answers whether the walk to them is worth another try. It has `begun` set once it
  * has gone looking, and `where()`, the spot the player is known to be at, or null. A player who is not about over or

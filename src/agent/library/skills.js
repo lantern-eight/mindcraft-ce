@@ -23,7 +23,7 @@ import { lookFirst, inViewNow, knownBlockAt, sideToPlaceAgainst, landed, lookUp,
 import { clickGives, clickPoint, eyeOf, GoalPlacedAs, halfOf, isTurned, sidesFor, sidesInWords, statesIn, unsettable } from './turned_blocks.js';
 import { ask } from '../framework/index.js';
 import { climbsKnown, followWay } from './follow_way.js';
-import { DIG_DOWN_STAIRS, MEAL_CHOICE, SMELT_WAY, WAYS_TO_PLAYER } from './points.js';
+import { DIG_DOWN_STAIRS, HAND_OVER, MEAL_CHOICE, SMELT_WAY, WAYS_TO_PLAYER } from './points.js';
 import { standInViewOf } from './use_on_spot.js';
 import { editionOf } from '../edition/index.js';
 import { isNoGround, javaNameOfBlock } from './no_ground.js';
@@ -2344,7 +2344,7 @@ class GoalPickUp extends pf.goals.GoalFollow {
 // item that slid to the back of a notch in a wall can sit just out of reach of a bot stopped at the near edge of
 // the cell beside it. A player walks on into the wall; so does the bot, for a moment, looking at the item.
 // It sneaks while it does, which keeps it from stepping off an edge, and a wall simply stops it.
-async function stepToward(bot, item, maxMs = 800) {
+export async function stepToward(bot, item, maxMs = 800) {
     await bot.lookAt(item.position.offset(0, 0.1, 0), true);
     await sneakUntil(bot, 'forward', () => {
         const dx = item.position.x - bot.entity.position.x, dz = item.position.z - bot.entity.position.z;
@@ -3358,7 +3358,10 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
     // What is thrown at the head of someone down in a hole lands before it. Over the hole, it drops in.
     const aimOver = eyes => new Vec3(eyes.x, Math.max(eyes.y, bot.entity.position.y), eyes.z);
     let ready = false, last = player.position.clone(), moves = 0;
+    // Fork hook (docs/core-hooks.md, 281): another bot is told, and waits for it.
+    const told = ask(bot, HAND_OVER)?.(player.username, itemType, requested) ?? null;
     for (let looks = 0; looks < GIVE_LOOKS && !ready && !bot.interrupt_code; looks++) {
+        await told?.near(bot.entity.position.distanceTo(last));
         let current = world.getPlayerEntity(bot, username);
         if (current) {
             const plan = planFor(current);
@@ -3387,6 +3390,7 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
         ready = Boolean(player) && planFor(player).action === 'toss' && player.position.distanceTo(aimed) < GIVE_AIM_OFF;
     }
     if (!ready) {
+        told?.over();
         log(bot, player ? `Could not get into tossing range of ${username}.` : `You lost sight of ${username} before you could hand it over.`);
         return false;
     }
@@ -3459,6 +3463,7 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
         bot.off('entitySpawn', trackDrop);
         bot.off('itemDrop', trackDrop);
         bot.off('playerCollect', onCollect);
+        told?.over();
     }
 
     if (received >= requested) {
