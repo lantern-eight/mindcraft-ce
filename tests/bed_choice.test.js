@@ -62,3 +62,15 @@ test('it walks to three beds at most', async () => {
     assert.equal(await goToBed(bot), false);
     assert.deepEqual([slept, went], [[], [3, 6, 9]]);
 });
+
+test('asked for one bed it lies down in that one, and in no other', async () => {
+    const free = botWith([3, 6]);
+    answer(free.bot, BED_CHOICE, beds => beds);
+    assert.equal(await goToBed(free.bot, [{ x: 5, y: 64, z: 0 }, { x: 6, y: 64, z: 0 }]), true);
+    assert.deepEqual(free.slept, [6]);
+    const taken = botWith([3, 6], [6]);
+    answer(taken.bot, BED_CHOICE, beds => beds);
+    assert.equal(await goToBed(taken.bot, [{ x: 6, y: 64, z: 0 }]), false);
+    assert.deepEqual([taken.slept, taken.went], [[], [6]]);
+    assert.match(taken.bot.output, /no longer available/);
+});

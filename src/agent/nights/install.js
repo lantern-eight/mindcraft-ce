@@ -48,7 +48,7 @@ import { askerOf } from '../turn/asker.js';
 import { isPerson, originOf } from '../turn/origin.js';
 import { isHostile } from '../../utils/mcdata.js';
 import { HELPER_NEED, LATE, WOOL, bedNeed, mostWool } from './bed_need.js';
-import { bedNear, carriedBed, goToSpot, isBed, pickUp, sleepInCarried, takeAlong } from './bed.js';
+import { bedNear, carriedBed, goToSpot, halvesOf, isBed, isTaken, lastWord, lieIn, pickUp, sleepInCarried, takeAlong } from './bed.js';
 import { BED_NEAR, VIEW, createBeds } from './beds.js';
 import { createBedtime } from './bedtime.js';
 import { closedRoom, closerCount, gapsOf, inTheOpen, lampNear, openWays, underOpenSky } from './cells.js';
@@ -95,8 +95,7 @@ export const installNights = (agent, options) => runAlone(nights, agent, options
 
 function setup(ctx) {
     const { agent, bot } = ctx;
-    let said = null; // the last thing said of the night
-    const say = text => { said = text; skills.log(bot, text); };
+    const say = text => { skills.log(bot, text); return text; };
     const mark = cell => ctx.ask(PROTECTOR)?.temporary?.(cell);
     // What still cuts in on a shelter being closed: what kills in there too.
     const URGENT = new Set(['mode:lava_safety', 'mode:drowning_safety', 'mode:self_preservation', 'mode:creeper_safety']);
@@ -153,12 +152,12 @@ function setup(ctx) {
     };
     /** Whether a bed takes the bot by now: at night, and in a thunderstorm, which is thunder with rain. */
     const bedTakesIt = () => timeOfDay(bot) === null || isNight(bot) || Boolean(bot.isRaining && bot.thunderState > 0);
-    /** Whether it is too early to go to bed. Says how long it is until then. */
-    function tooEarly() {
+    /** What makes now no time to go to bed, such as how long it is until then. Null when it is one. */
+    function notNow() {
+        if (!/overworld/.test(bot.game?.dimension ?? 'overworld')) return 'A bed blows up when you sleep here. Put it down in the overworld only.';
         const time = timeOfDay(bot);
-        if (bedTakesIt() || (time >= EVENING && time < NIGHT_ENDS)) return false;
-        say(`A bed takes you only at night, or in a thunderstorm. ${time < EVENING ? `In ${untilEvening()} it is evening, and you can wait by a bed for the night.` : 'It is morning.'}`);
-        return true;
+        if (bedTakesIt() || (time >= EVENING && time < NIGHT_ENDS)) return null;
+        return `A bed takes you only at night, or in a thunderstorm. ${time < EVENING ? `In ${untilEvening()} it is evening, and you can wait by a bed for the night.` : 'It is morning.'}`;
     }
     /** Waits by the bed, or by the place for it, for the last minutes of the day, and eats there when it is hurt. False when it is stopped. */
     async function untilItTakesIt() {
@@ -175,54 +174,57 @@ function setup(ctx) {
         }
     }
 
-    /** Goes to a bed that stands, and says whose it is. False when it can't be reached, or is no longer there. */
+    const placeOf = ({ x, y, z }) => `${Math.floor(x)}, ${Math.floor(y)}, ${Math.floor(z)}`;
+    /** Goes to a bed that stands, and says whose it is. Its cells, or null when it can't be reached, is no longer there or has somebody in it. */
     async function goTo(bed) {
         if (blocksTo(bed) > BED_NEAR || !isBed(known(bot, bed)) || (!bedTakesIt() && blocksTo(bed) > 3)) {
             const arrived = await skills.goToPosition(bot, bed.x, bed.y, bed.z, 2);
             assertActionOwner(bot);
-            if (!arrived || bot.interrupt_code) return false;
+            if (!arrived || bot.interrupt_code) return null;
         }
-        if (!isBed(known(bot, bed))) { say(`The bed at ${Math.floor(bed.x)}, ${Math.floor(bed.y)}, ${Math.floor(bed.z)} is gone.`); return false; }
+        const block = known(bot, bed), cells = isBed(block) ? halvesOf(block) : null;
+        if (!cells || isTaken(bot, cells)) { say(cells ? `Somebody lies in the bed at ${placeOf(bed)}.` : `The bed at ${placeOf(bed)} is gone.`); return null; }
         if (beds.whoseOf(bed)) say(beds.words(bed));
-        return true;
-    }
-    /** The bed it will lie in: one it stands by now, or the place for the one it carries. Null with none to be had, which it says. */
-    async function findBed({ reach, unasked }) {
-        const choices = beds.choices(reach, { unasked });
-        if (!choices.length) {
-            say(`Could not find a bed to sleep in: you know of none within ${BED_NEAR} blocks, and carry none.${youRemember(bot, { thing: 'bed' }, { range: BED_NEAR, first: beds.isOwn, note: beds.ownerOf })}`);
-        }
-        for (const bed of choices) {
-            if (bed.kind === 'bag') {
-                const spot = await goToSpot(bot, cellOf(bot), say);
-                if (spot) return { spot };
-            } else if (await goTo(bed)) return { near: bed };
-            if (bot.interrupt_code) return null;
-        }
-        return null;
+        return cells;
     }
 
     /**
      * @param {object} [how]
      * @param {number} [how.reach] - how far it walks to a bed of its own
      * @param {boolean} [how.unasked] - it does so by itself, and then not in a bed that it knows for a player's
+     * @returns {Promise<import('./bed.js').Night>} with no `why` for a sleep that was stopped
      */
     async function sleep({ reach = BED_WALK, unasked = false } = {}) {
-        if (!/overworld/.test(bot.game?.dimension ?? 'overworld')) { say('A bed blows up when you sleep here. Put it down in the overworld only.'); return false; }
-        if (tooEarly()) return false;
+        const not = notNow();
+        if (not) return { slept: false, why: say(not) };
+        const choices = beds.choices(reach, { unasked });
+        if (!choices.length) {
+            return { slept: false, why: say(`Could not find a bed to sleep in: you know of none ${bedNear(bot, BED_NEAR) ? 'that is free ' : ''}within ${BED_NEAR} blocks, and carry none.${youRemember(bot, { thing: 'bed' }, { range: BED_NEAR, first: beds.isOwn, note: beds.ownerOf })}`) };
+        }
+        let why = null; // what the bed it wanted most said, or what goes for all of them
+        for (const bed of choices) {
+            const night = await sleepIn(bed);
+            if (night.slept) return night;
+            if (bot.interrupt_code) return { slept: false };
+            why = night.over ? night.why : why ?? night.why;
+            if (night.over) break;
+        }
+        return { slept: false, why };
+    }
+
+    /** Goes to one of its choices, waits there for the night where it has to, and lies in it until morning. @returns {Promise<import('./bed.js').Night>} */
+    async function sleepIn(bed) {
         // The bed first, and the place for one it carries: without them there is nothing to wait for.
-        const bed = await findBed({ reach, unasked });
-        if (!bed) return false;
-        const { near, spot } = bed;
-        if (!await untilItTakesIt()) return false;
+        const isCarried = bed.kind === 'bag', place = await (isCarried ? goToSpot(bot, cellOf(bot), say) : goTo(bed));
+        if (!place) return { slept: false, why: lastWord(bot) };
+        if (!await untilItTakesIt()) return { slept: false };
         let up = null; // who was up when the bot had lain there for a while, and when it would be morning
         const night = watchLying(bot, { exposed: liesExposed, goesOn: () => { if (isNight(bot)) up = { who: company.whoIsUp(), morning: Date.now() + msToMorning(bot) }; } });
-        let slept = false;
+        let came;
         sleptIn = null;
-        try { slept = near ? await skills.goToBed(bot) : await sleepInCarried(bot, spot, bedOptions); }
-        catch (error) { assertActionOwner(bot); say(`You could not sleep: ${error.message}.`); }
+        try { came = await (isCarried ? sleepInCarried(bot, place, bedOptions) : lieIn(bot, place, say)); }
         finally { night.over(); }
-        if (!slept) return false;
+        if (!came.slept) return came;
         if (up && (night.gotUp || Date.now() > up.morning - 30_000)) {
             notSkipped = true;
             company.notSkipped();
@@ -232,10 +234,10 @@ function setup(ctx) {
             say('You lay out in the open, so you got up again to shut yourself in until morning.');
             await stoodUp(() => ['solid', 'other'].includes(kindAt(bot, cellOf(bot))));
             assertActionOwner(bot);
-            if (!await takeShelter()) return false;
+            if (!await takeShelter()) return { slept: false, why: lastWord(bot), over: true };
         }
-        if (near) await takeAlong(bot, sleptIn, { ...bedOptions, protector: ctx.ask(PROTECTOR) });
-        return true;
+        if (!isCarried) await takeAlong(bot, sleptIn, { ...bedOptions, protector: ctx.ask(PROTECTOR) });
+        return { slept: true };
     }
 
     /** Whether mobs can come at the bot where it lies. Beside a player who told it to sleep, it lies there as it was told. */
@@ -308,14 +310,14 @@ function setup(ctx) {
         return await skills.stay(bot, seconds, strict);
     }
 
-    for (const { command, options } of nightCommands({ shelter: shelterAsked, sleep: () => sleep(), stay })) ctx.register(COMMANDS, command, options);
+    for (const { command, options } of nightCommands({ shelter: shelterAsked, sleep: async () => (await sleep()).slept, stay })) ctx.register(COMMANDS, command, options);
 
     /** Whether a bed is the way through this night: one takes the bot, and with others in the world it does some good. */
     const hasBedNow = () => isNight(bot) && !hostiles(NEAR).length && company.counts() && beds.choices(BED_FAR).length > 0;
     /** What the bot does by itself: a bed when one will take it, a shelter otherwise. Whether it got through. */
     async function getThrough() {
         if (hasBedNow()) {
-            try { if (await sleep({ reach: BED_FAR })) return true; }
+            try { if ((await sleep({ reach: BED_FAR })).slept) return true; }
             catch (error) {
                 if (bot.interrupt_code) throw error;
                 say(`You could not sleep: ${error.message}.`);
@@ -356,12 +358,11 @@ function setup(ctx) {
     }
     let whyAwake = null; // why it is not in the bed it has, tonight
     async function goToBed() {
-        let ended = false, slept = false;
-        said = null;
-        await run(async () => { slept = await sleep({ reach: BED_FAR, unasked: true }); ended = !bot.interrupt_code; });
-        bedtime.tried({ cutShort: !ended });
-        whyAwake = ended && !slept ? said ?? 'You could not get to your bed.' : null;
-        if (ended) dusk.tried({ safe: slept });
+        let night = null; // none when it was cut short
+        await run(async () => { const came = await sleep({ reach: BED_FAR, unasked: true }); if (!bot.interrupt_code) night = came; });
+        bedtime.tried({ cutShort: !night });
+        whyAwake = night && !night.slept ? night.why ?? 'You could not get to your bed.' : null;
+        if (night) dusk.tried({ safe: night.slept });
     }
     /** The bed the bot has for tonight within `reach`, in words, and that it goes there by itself where it does. */
     function bedTonight(reach) {
@@ -383,7 +384,7 @@ function setup(ctx) {
             try { await skills.goToPosition(bot, home.x, home.y, home.z, 2); } catch (error) { if (bot.interrupt_code) throw error; }
         }
         if (hasBedNow()) {
-            try { if (await sleep({ reach: BED_FAR })) return; } catch (error) { if (bot.interrupt_code) throw error; }
+            try { if ((await sleep({ reach: BED_FAR })).slept) return; } catch (error) { if (bot.interrupt_code) throw error; }
         }
         if (!isSafe()) await shelter.make();
     }

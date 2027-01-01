@@ -5855,7 +5855,7 @@ export async function useDoor(bot, door_pos=null) {
 
 const latestSleeps = new WeakMap();
 
-export async function goToBed(bot) {
+export async function goToBed(bot, only = null) {
     assertActionOwner(bot);
     /**
      * Sleep in the nearest bed.
@@ -5875,10 +5875,11 @@ export async function goToBed(bot) {
         return !foot && state.occupied !== true && !state.occupied_bit;
     };
     // Fork hook (docs/core-hooks.md, 215): which bed to try first, and which after that. The nearest alone by itself.
-    const beds = bedsToTry(bot, count => world.getNearestBlocksWhere(bot, freeBed, 32, count));
-    if (!beds.length) {
+    // `only`: the cells of the one bed to sleep in, for a caller that has chosen.
+    const beds = bedsToTry(bot, count => world.getNearestBlocksWhere(bot, freeBed, 32, count), only);
+    if (!beds.length && only) log(bot, `The bed is no longer available.`);
+    else if (!beds.length) {
         log(bot, `Could not find a bed to sleep in.${youRemember(bot, { thing: 'bed' }, { range: 32 })}`); // Fork hook (docs/core-hooks.md, 271)
-        return false;
     }
     let bed = null;
     for (const { position: loc } of beds) {

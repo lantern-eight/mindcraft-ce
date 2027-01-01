@@ -310,7 +310,7 @@ test('a Brain with goals of its own reads that it has no bed each time it choose
 const remembering = ({ own = [], villagers = [] }) => ({
     isOwn: ({ x }) => own.some(bed => bed.x === x), ownThings: () => own, herdsNear: (_from, { kind }) => (kind === 'villager' ? villagers : []),
 });
-const setBed = (world, x, z = 0) => { world.set('red_bed', x, 0, z, { part: 'foot', facing: 'south' }); world.set('red_bed', x, 0, z + 1, { part: 'head', facing: 'south' }); };
+const setBed = (world, x, z = 0, { taken = false } = {}) => { world.set('red_bed', x, 0, z, { part: 'foot', facing: 'south' }); world.set('red_bed', x, 0, z + 1, { part: 'head', facing: 'south', occupied: taken }); };
 const FAR = { x: 75, y: 0, z: 0, also: { x: 75, y: 0, z: 1 } };
 
 test('from when the night is near, whoever decides reads of the bed it has: in the bag, standing near, or a walk away', () => {
@@ -385,6 +385,41 @@ test('!goToBed walks to a bed of its own a minute away, and of one farther it sa
     assert.match(far.said, /you know of none within 32 blocks, and carry none\. You remember one\./);
     assert.deepEqual(asked, [[{ thing: 'bed' }, true, 'your own']]);
     assert.ok(far.waited < 1500, `it waited ${far.waited} ms`);
+});
+
+// ---- A bed with somebody in it ----
+
+/** What `!goToBed` says at night, and the beds it tries to lie down in, by their x. `lies`: what comes of lying down in one. */
+async function atNight(build, { prepare = () => {}, lies = () => Promise.resolve() } = {}) {
+    const beds = [], { said } = await toBed({ build }, bot => {
+        Object.assign(bot, { isSleeping: false, sleep: block => { beds.push(block.position.x); return lies(block.position.x); } });
+        bot.pathfinder.goto = goal => { bot.entity.position.set(goal.x + 0.5, 0, goal.z + 1.5); return Promise.resolve(); };
+        bot.time.timeOfDay = 13000;
+        prepare(bot);
+    });
+    return { said, beds };
+}
+
+test('with somebody in the one bed near by, !goToBed puts down the bed it carries', async () => {
+    const { said, beds } = await atNight(world => setBed(world, 2, 0, { taken: true }), { prepare: bot => { Object.assign(bot.inventory, { items: () => BED, findInventoryItem: () => null }); } });
+    assert.doesNotMatch(said, /Could not find a bed/);
+    assert.match(said, /Don't have any red_bed to place/, 'it gets as far as putting its own down');
+    assert.deepEqual(beds, []);
+});
+
+test('with somebody in the one bed it knows, and none in its bag, it says that there is none to be had', async () => {
+    const { said, beds } = await atNight(world => setBed(world, 2, 0, { taken: true }));
+    assert.match(said, /Could not find a bed to sleep in: you know of none that is free within 32 blocks, and carry none/);
+    assert.deepEqual(beds, []);
+});
+
+test('a bed that turns it down for somebody in it is left for the next, and a word about the night is the end of it', async () => {
+    const two = world => { setBed(world, 2); setBed(world, 5); };
+    const taken = await atNight(two, { lies: x => (x === 2 ? Promise.reject(new Error('This bed is occupied')) : Promise.resolve()) });
+    assert.deepEqual(taken.beds, [2, 5]);
+    assert.match(taken.said, /This bed is occupied.*You have woken up/s);
+    const unsafe = await atNight(two, { lies: () => Promise.reject(new Error('You may not rest now; there are monsters nearby')) });
+    assert.deepEqual(unsafe.beds, [2]);
 });
 
 // ---- To bed by itself ----
@@ -506,6 +541,14 @@ test('nor does it take the bed it saw a player in', async () => {
     const { bot, look } = bedtimeOf();
     bot.emit('entitySleep', joinedByTess(bot, new Vec3(2.5, 0.2, 1.5)));
     assert.equal(await look(12600), 0);
+});
+
+test('with somebody in its own bed it lies down in no player\'s beside it', async () => {
+    const { agent, bot, look, reads } = bedtimeOf({ build: world => { setBed(world, 2, 0, { taken: true }); setBed(world, 5); } });
+    answer(agent, PROTECTOR, { whose: ({ x }) => ({ own: x === 2 }) });
+    bot.emit('entitySleep', joinedByTess(bot, new Vec3(5.5, 0.2, 1.5)));
+    assert.equal(await look(12600), 0);
+    assert.doesNotMatch(reads(), /by yourself/);
 });
 
 test('by itself it takes the bed in its bag before one that isn\'t its own, and none that a player put there', async () => {

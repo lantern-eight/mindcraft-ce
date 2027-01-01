@@ -3,6 +3,7 @@
 import Vec3 from 'vec3';
 import { assertActionOwner } from '../action_context.js';
 import { bestWays, givesWay, isBedName, waysToLie } from '../library/bed_room.js';
+import { inViewNow } from '../library/look_first.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
 import { javaNameOf } from '../../utils/mcdata.js';
@@ -25,6 +26,9 @@ export function halvesOf(block) {
     const toOther = state.part === 'head' || Boolean(state.head_piece_bit) ? -1 : 1;
     return [{ x, y, z }, { x: x + d.x * toOther, y, z: z + d.z * toOther }];
 }
+/** Whether the bot sees that somebody lies in the bed at these cells. What it remembers of one out of its view may be over. */
+export const isTaken = (bot, cells) => cells.map(cell => known(bot, cell)).some(block => isBed(block) && inViewNow(block)
+    && (block.getProperties?.().occupied === true || Boolean(block.getProperties?.().occupied_bit)));
 /** The beds the bot knows of, nearest first. Both halves of a bed are among them. */
 export const bedsNear = (bot, within, count = 64) => world.getNearestBlocksWhere(bot, isBed, within, count);
 /** The nearest of them, or null. */
@@ -87,27 +91,48 @@ export async function goToSpot(bot, here, say) {
     return null;
 }
 
+/** The last thing that was said of what the bot is at, or null. */
+export const lastWord = bot => String(bot.output ?? '').trim().split('\n').pop() || null;
+
+/**
+ * @typedef {object} Night - how it went in a bed
+ * @property {boolean} slept - until morning
+ * @property {string|null} [why] - what kept it from that, in a sentence
+ * @property {boolean} [over] - whether that goes for any bed, as with monsters nearby, and not for this one alone
+ */
+const OF_THIS_BED = /occupied|obstructed|too ?far/i; // what a server says of one bed
+
+/** Sleeps in the bed at these cells. @returns {Promise<Night>} */
+export async function lieIn(bot, cells, say) {
+    try {
+        const slept = await skills.goToBed(bot, cells);
+        return { slept, why: slept ? null : lastWord(bot) };
+    } catch (error) {
+        assertActionOwner(bot);
+        return { slept: false, why: say(`You could not sleep: ${error.message}.`), over: !OF_THIS_BED.test(error.message) };
+    }
+}
+
 /**
  * Sleeps in the bed the bot carries.
  * @param {object} bot
  * @param {{foot: Vec3, head: Vec3, facing: string}} spot - where it goes
  * @param {object} options
  * @param {(cell: object) => void} options.mark - says that what goes in a cell is the bot's to take down again
- * @param {(text: string) => void} options.say
+ * @param {(text: string) => string} options.say
  * @param {(bed: object|null) => void} options.left - told where the bed stands while it is out of the bag
- * @returns {Promise<boolean>} whether it slept until morning
+ * @returns {Promise<Night>}
  */
 export async function sleepInCarried(bot, { foot, head, facing }, { mark, say, left }) {
     mark(foot); mark(head);
     const placed = await skills.placeBlock(bot, carriedBed(bot).name, foot.x, foot.y, foot.z, 'bottom', true, { facing });
     assertActionOwner(bot);
-    if (!placed && !isBed(known(bot, foot))) return false;
+    const set = known(bot, foot);
+    if (!placed && !isBed(set)) return { slept: false, why: lastWord(bot) };
     left(foot);
-    let slept = false;
-    try { slept = await skills.goToBed(bot); }
-    catch (error) { assertActionOwner(bot); say(`You could not sleep: ${error.message}.`); }
+    const night = await lieIn(bot, isBed(set) ? halvesOf(set) : [foot, head], say);
     await pickUp(bot, foot, { say, left });
-    return slept;
+    return night;
 }
 
 /**

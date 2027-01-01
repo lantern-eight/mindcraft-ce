@@ -7,12 +7,13 @@ import * as world from '../library/world.js';
 import { WORLD_MEMORY } from '../memory/points.js';
 import { PROTECTOR } from '../neighbor/points.js';
 import { villagerOf } from '../../utils/mcdata.js';
-import { bedsNear, carriedBed, halvesOf } from './bed.js';
+import { bedsNear, carriedBed, halvesOf, isTaken } from './bed.js';
 import { bedOrder, bedWords, standingOf } from './own_bed.js';
 
 export const BED_NEAR = 32; // blocks: how far the bot looks for a bed
 export const VIEW = 32;     // and sees a player in bed, or getting up
 const VILLAGE = 64;         // how far round the bot it matters where villagers live
+const NEAR_ONES = 3;        // of the beds that near, how many it may go to in turn
 const IN_IT = 2;            // from somebody who lies down to the bed they lie in
 
 /**
@@ -75,19 +76,32 @@ export function createBeds(ctx) {
         return [set && standing(cellsOf(set)), back && (now ? isBedName(now) : !carriedBed(bot)) && standing([back])].filter(Boolean).sort((a, b) => a.blocks - b.blocks)[0] ?? null;
     }
 
+    /** The beds near that it sees nobody in, its own first and somebody's last. */
+    function freeNear() {
+        const listed = new Set(), free = [];
+        for (const block of inOrder(bedsNear(bot, BED_NEAR))) {
+            const cells = halvesOf(block);
+            if (free.length === NEAR_ONES || cells.some(cell => listed.has(keyOf(cell)))) continue;
+            for (const cell of cells) listed.add(keyOf(cell));
+            if (!isTaken(bot, cells)) free.push(standing(cells));
+        }
+        return free;
+    }
+
     /**
-     * The beds the bot can sleep in, the one to take first at the front: one near that it knows for nobody's, the one it
+     * The beds the bot can sleep in, the one to take first at the front: those near that it knows for nobody's, the one it
      * carries, its own a walk away, and somebody's last. Going to bed unasked it has one of its own before any other, since who set
      * that up may come to sleep in it, and never one it knows that a player sleeps in or put there.
      * @param {number} reach - how far it would walk to its own, in blocks
      * @param {{unasked?: boolean}} [how]
      */
     function choices(reach, { unasked = false } = {}) {
-        const [near] = inOrder(bedsNear(bot, BED_NEAR)), here = near && standing(halvesOf(near)), far = own();
-        const isFar = far && far.blocks <= reach && !here?.cells.some(cell => keyOf(cell) === keyOf(far));
-        const isPlayers = here?.cells.some(cell => playersOf(cell) || putThere(cell));
-        const isLate = here?.kind === 'other' && (unasked || Boolean(whoseOf(here)));
-        return [here && !isLate && here, carriedBed(bot) && { kind: 'bag' }, isFar && far, isLate && !(unasked && isPlayers) && here].filter(Boolean);
+        const near = freeNear(), far = own();
+        const isFar = far && far.blocks <= reach && !isTaken(bot, far.cells) && !near.some(bed => bed.cells.some(cell => keyOf(cell) === keyOf(far)));
+        const isPlayers = bed => bed.cells.some(cell => playersOf(cell) || putThere(cell));
+        const isLate = bed => bed.kind === 'other' && (unasked || Boolean(whoseOf(bed)));
+        return [...near.filter(bed => !isLate(bed)), carriedBed(bot) && { kind: 'bag' }, isFar && far,
+            ...near.filter(bed => isLate(bed) && !(unasked && isPlayers(bed)))].filter(Boolean);
     }
 
     const words = bed => bedWords(bed.kind === 'bag' ? bed : { ...bed, whose: whoseOf(bed) }, bot.entity.position);

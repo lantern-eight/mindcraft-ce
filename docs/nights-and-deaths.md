@@ -164,7 +164,7 @@ can, and in the morning picks up its own only: bots that sleep side by side all 
 
 ### Which Bed
 
-Of the beds it has seen or remembers, and that nobody is in, it goes to these in turn:
+Of the beds it has seen or remembers it goes to these in turn, without those it sees somebody in:
 
 1. the bed it comes back at after a death,
 2. a bed it put down itself, and for itself,
@@ -176,8 +176,9 @@ Of the beds it has seen or remembers, and that nobody is in, it goes to these in
 With none but the last two near, the one it carries comes first, and then its own farther off. When it does go to such a bed, it says
 whose it is.
 
-When it can't get to one, or somebody lies in it by the time it is there, it tries the next, three at most. Which bed it put
-down itself is known with world memory on, and with the good-neighbor rules on.
+When it can't get to one, or somebody lies in it by the time it is there, it tries the next, of those near three at most. What goes
+for every bed, such as monsters nearby, ends it. Which bed it put down itself is known with world memory on, and with the
+good-neighbor rules on.
 
 ### Taking It Along
 

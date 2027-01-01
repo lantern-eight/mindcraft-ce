@@ -9,7 +9,7 @@ import { loadGameData } from '../helpers/game_data.js';
 await loadGameData();
 const { default: minecraftData } = await import('minecraft-data');
 const registry = minecraftData('1.21.4');
-const { halvesOf, pickUp, takeAlong } = await import('../../src/agent/nights/bed.js');
+const { halvesOf, pickUp, sleepInCarried, takeAlong } = await import('../../src/agent/nights/bed.js');
 
 const bedAt = (x, y, z, state) => ({ name: 'red_bed', position: new Vec3(x, y, z), getProperties: () => state });
 
@@ -68,10 +68,10 @@ test('with the rule for builds off any bed it slept in comes along', async () =>
     assert.equal((await wake({ rule: false })).dug.length, 1);
 });
 
-/** Takes the bed down whose foot is at 0, 0, 0 and its head at 1, 0, 0, with beds lying about as items, each `{ id, at }`. Answers which it went for, and what it said. */
-async function takeDown(lying) {
+/** A bot beside a bed whose foot is at 0, 0, 0 and its head at 1, 0, 0, with beds lying about as items, each `{ id, at }`. `walked`: which of those it went for, `bag`: what it picked up. */
+function bySetBed(lying) {
     const entities = Object.fromEntries(lying.map(({ id, at }) => [id, { id, name: 'item', position: new Vec3(...at) }]));
-    const walked = [], said = [], bag = [];
+    const walked = [], bag = [];
     let dug = false, target = null;
     const bot = Object.assign(new EventEmitter(), {
         username: 'Bob', version: '1.21.4', registry, game: { minY: -64 }, entity: { position: new Vec3(0.5, 0, 1.5), effects: {} },
@@ -91,6 +91,11 @@ async function takeDown(lying) {
             },
         },
     });
+    return { bot, walked, bag };
+}
+/** Takes that bed down. Answers which bed it went for, and what it said. */
+async function takeDown(lying) {
+    const { bot, walked, bag } = bySetBed(lying), said = [];
     await pickUp(bot, { x: 0, y: 0, z: 0 }, { say: text => said.push(text), left: () => {} });
     return { walked, said: said.join(' '), beds: bag.length };
 }
@@ -104,4 +109,27 @@ test('of the beds that lie about it picks up its own only, and says so when it d
     const gone = await takeDown([{ id: 2, at: [-3.5, 0, 0.5] }]);
     assert.deepEqual(gone.walked, []);
     assert.match(gone.said, /not get it into your bag/);
+});
+
+/** Goes to sleep in the bed it carries, which stands where it goes, or can't be put there. `lies`: what comes of lying down. */
+async function sleepInIt({ stands = true, lies = () => Promise.resolve() } = {}) {
+    const { bot } = bySetBed([{ id: 1, at: [1.5, 0, 0.5] }]), said = [], blockAt = bot.blockAt;
+    Object.assign(bot, {
+        isSleeping: false, sleep: lies, chat() {}, findBlocks: ({ matching }) => [new Vec3(0, 0, 0), new Vec3(1, 0, 0)].filter(cell => matching(bot.blockAt(cell))),
+        modes: { isOn: name => name === 'cheat', exists: () => true, pause() {} },
+        ...(stands ? {} : { blockAt: p => (p.y === 0 ? { name: 'air', position: p, boundingBox: 'empty' } : blockAt(p)) }),
+    });
+    const pickedUp = bot.inventory.items;
+    let inBag = [{ name: 'red_bed', count: 1 }];
+    bot.inventory = { items: () => [...inBag, ...pickedUp()], slots: [], findInventoryItem: () => null };
+    const night = await sleepInCarried(bot, { foot: new Vec3(0, 0, 0), head: new Vec3(1, 0, 0), facing: 'east' }, { mark() {}, left() { inBag = []; }, say: text => { said.push(text); return text; } });
+    return { night, said: said.join(' ') };
+}
+
+test('what kept it awake in the bed it carries is told, and not that it picked that up again', async () => {
+    const monsters = await sleepInIt({ lies: () => Promise.reject(new Error('You may not rest now; there are monsters nearby')) });
+    assert.match(monsters.said, /picked your bed up again/);
+    assert.deepEqual([monsters.night.slept, monsters.night.why], [false, 'You could not sleep: You may not rest now; there are monsters nearby.']);
+    const none = await sleepInIt({ stands: false });
+    assert.deepEqual([none.night.slept, none.night.why], [false, "Don't have any red_bed to place."], 'and where it could not be put down, what its hands said');
 });
