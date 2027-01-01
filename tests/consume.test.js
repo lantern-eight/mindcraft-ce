@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { consume } from '../src/agent/library/skills.js';
 
-const FOODS = Object.fromEntries(Object.entries({ bread: 5, beef: 3, cooked_beef: 8, potato: 1, baked_potato: 5, golden_apple: 4 })
+const FOODS = Object.fromEntries(Object.entries({ bread: 5, beef: 3, cooked_beef: 8, potato: 1, baked_potato: 5, golden_apple: 4, honey_bottle: 6, salmon_bucket: 2 })
     .map(([name, foodPoints]) => [name, { name, foodPoints }]));
 
 /** A bot with one of each of these, which eats as the game does: the server's word on its hunger comes after the meal. */
@@ -28,15 +28,17 @@ function eater(items, { food = 10, gameMode = 'survival' } = {}) {
 }
 
 test('what is no food is not tried, since using it does something else', async () => {
-    const bot = eater(['egg']);
+    const bot = eater(['egg', 'salmon_bucket']);
     assert.equal(await consume(bot, 'egg'), false);
     assert.match(bot.output, /egg can't be eaten or drunk/);
+    assert.equal(await consume(bot, 'salmon_bucket'), false, 'the game data has it among the foods');
     assert.deepEqual(bot.tried, []);
 });
 
 test('a full bot is told that it is full, and does not try', async () => {
-    const bot = eater(['bread', 'golden_apple', 'milk_bucket'], { food: 20 });
+    const bot = eater(['bread', 'golden_apple', 'milk_bucket', 'honey_bottle'], { food: 20 });
     assert.equal(await consume(bot, 'bread'), false);
+    assert.equal(await consume(bot, 'honey_bottle'), false, 'mineflayer refuses it');
     assert.match(bot.output, /You are full/);
     assert.deepEqual(bot.tried, []);
     assert.equal(await consume(bot, 'golden_apple'), true, 'one can be eaten for what else it does');

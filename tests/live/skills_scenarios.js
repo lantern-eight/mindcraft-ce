@@ -450,6 +450,23 @@ const walk = [
             await delay(1000);
         }
     } },
+    { name: 'consume: what a full bot can have all the same', async run() {
+        // The game lets a full player have all of these, and on Java mineflayer refuses all but the milk. Chorus fruit takes
+        // who eats it somewhere else, so it is last.
+        const had = [], refused = [];
+        for (const name of ['milk_bucket', 'honey_bottle', 'suspicious_stew', 'ominous_bottle', 'chorus_fruit']) {
+            await give(name, 1);
+            assert.equal(bot.food, 20);
+            bot.output = '';
+            const ok = await withinTime(skills.consume(bot, name), 20000, `consume ${name}`);
+            await delay(800);
+            assert.equal(count(name), ok ? 0 : 1, `${name}: ${ok} ${said()}`);
+            if (!ok) assert.match(bot.output, new RegExp(`You are full: .* so you can't have ${name} now`));
+            (ok ? had : refused).push(name);
+        }
+        assert.deepEqual(refused, stage.edition === 'java' ? ['honey_bottle', 'suspicious_stew', 'ominous_bottle', 'chorus_fruit'] : []);
+        return { had, refused };
+    } },
     { name: 'consume: a bucket with a fish in it is no food, and a hungry bot leaves it alone too', async run() {
         await give('salmon_bucket', 1);
         assert.equal(await withinTime(skills.consume(bot, 'salmon_bucket'), 20000, 'consume'), false, said());

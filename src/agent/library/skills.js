@@ -3174,17 +3174,16 @@ export async function viewChest(bot) {
     return true;
 }
 
-// What is drunk and fills nobody, and what the game lets a player with a full stomach have all the same.
+// What is drunk and fills nobody.
 const DRINKS = ['potion', 'milk_bucket', 'ominous_bottle'];
-const HAD_WHEN_FULL = [...DRINKS, 'golden_apple', 'enchanted_golden_apple', 'chorus_fruit', 'honey_bottle', 'suspicious_stew'];
 const foodTable = bot => editionOf(bot.registry).foodsOf(bot.registry); // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
 
 /** Why the bot can't eat or drink this now, or null. What isn't food would be used some other way: an egg is thrown. */
 function whyNotConsumed(bot, name) {
     const foods = foodTable(bot);
     if (Object.keys(foods).length && !foods[name] && !DRINKS.includes(name)) return `${name} can't be eaten or drunk from your hand.`;
-    if (bot.food >= 20 && !HAD_WHEN_FULL.includes(name) && bot.game?.gameMode !== 'creative')
-        return `You are full: your hunger is at 20 of 20, so you can't eat ${name} now.`;
+    if (bot.food >= 20 && !editionOf(bot.registry).hadWhenFull().includes(name) && bot.game?.gameMode !== 'creative')
+        return `You are full: your hunger is at 20 of 20, so you can't have ${name} now.`;
     return null;
 }
 

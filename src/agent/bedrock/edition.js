@@ -1362,6 +1362,11 @@ export const bedrockEdition = Object.freeze({
         return FOODS.get(registry);
     },
 
+    /** What a bot with a full stomach can eat or drink all the same: all that the game lets a player have. */
+    hadWhenFull() {
+        return [...java.hadWhenFull(), 'honey_bottle', 'suspicious_stew', 'ominous_bottle', 'chorus_fruit'];
+    },
+
     /** The name of every item somebody can have in their bag: Bedrock's data has more names than that (item_names.js). */
     itemNames(registry) {
         return Object.keys(registry?.itemsByName ?? {}).filter(isHeldName);

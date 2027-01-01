@@ -226,6 +226,7 @@ test('Bedrock\'s food table, which its game data lacks, is Java\'s for the items
     assert.ok(!foods.wheat && !foods.wheat_seeds, 'wheat is no food');
     assert.ok(foods.salmon && registry.itemsByName.salmon_bucket && !foods.salmon_bucket, 'and no bucket with a fish in it');
     assert.equal(bedrockEdition.foodsOf(registry), foods, 'read once');
+    assert.deepEqual(bedrockEdition.hadWhenFull().filter(name => !foods[name]), ['potion', 'milk_bucket', 'ominous_bottle'], 'a full bot can have these, and some food');
 });
 
 test('Bedrock answers every question the edition seam asks', () => {

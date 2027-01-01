@@ -1273,6 +1273,15 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * What a bot with a full stomach can eat or drink all the same, by item name. The game lets a player have a few
+     * more, which mineflayer refuses there.
+     * @returns {string[]}
+     */
+    hadWhenFull() {
+        return ['potion', 'milk_bucket', 'golden_apple', 'enchanted_golden_apple'];
+    },
+
+    /**
      * The name of every item somebody can have in their bag. Java's game data lists those, and the air of an empty slot.
      * @param {object} registry - the bot's game data
      * @returns {string[]}
