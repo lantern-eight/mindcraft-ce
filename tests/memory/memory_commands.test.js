@@ -156,6 +156,23 @@ test('!places lists what is where, and !namePlace names the place the bot stands
     assert.equal(memory.places.byName('home').kind, 'found', 'a named site keeps its name too');
 
     const empty = openMemory({ baseDir: tempDir('recall-'), scope: SCOPE });
+
+test('a village is answered as such', () => {
+    const { memory, now } = filled();
+    const recall = what => recallText(memory, HERE, what, { now });
+    assert.match(recall('village'), /^You don't remember any "village"/);
+    for (const [name, x] of [['oak_door', 120], ['white_bed', 124], ['bell', 130]]) {
+        memory.cells.write(x, 64, 0, name);
+        memory.places.noteThing(memory.things.see({ x, y: 64, z: 0 }, name).thing);
+    }
+    assert.equal(recall('village'), 'VILLAGES YOU HAVE SEEN (nearest first)\n- a village near 125, 64, 0: bell 1, oak_door 1, white_bed 1 (125 blocks east)');
+    assert.match(placesText(memory, HERE, { now }), /- a village near 125, 64, 0/);
+});
+    memory.places.noteOpening({ x: 90, y: 70, z: 0 });
+    now.advance(120_000);
+    assert.equal(recall('caves'), 'CAVE OPENINGS YOU HAVE SEEN (nearest first)\n- at 0, 64, -40: 40 blocks north, seen 2 minutes ago, going down\n- at 90, 70, 0: 90 blocks east, seen 2 minutes ago');
+    assert.equal(recall('cave'), recall('cave_openings'));
+});
     assert.match(placesText(empty, HERE), /^You don't know of any places yet\./);
 });
 

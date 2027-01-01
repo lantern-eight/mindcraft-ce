@@ -4,7 +4,7 @@
 // The model never sees the store itself. It asks short questions and gets short answers, so the prompt
 // stays small however much the bot remembers:
 //   !recall(what)     a block name, a kind of thing ("chest", "door"), an item ("iron": what is in the
-//                     chests it opened), an animal, a crop, a place name, or "changes"
+//                     chests it opened), an animal, a crop, a place name, "village", or "changes"
 //   !places           the places it knows, near and far, and what is at each
 //   !namePlace(name)  names the place it is standing in
 //   !rememberToldPlace(name, where)   a place a player told it of, kept apart until seen (told.js)
@@ -25,6 +25,7 @@ import settings from '../settings.js';
 import { storeOf } from './handle.js';
 import { placeCalled } from './home.js';
 import { blockLeads, cropLeads, holderLeads, mobLeads } from './leads.js';
+import { isVillage } from './villages.js';
 import { ask } from '../framework/index.js';
 import { CHEST_OWNERS, FIELD_OWNERS } from './points.js';
 import { askerOf } from '../turn/asker.js';
@@ -78,7 +79,7 @@ function placeLine(memory, here, place, t = Date.now(), most = Infinity) {
         // Only what was said, and that it hasn't been seen: nothing here may pass for something seen.
         return `- "${place.name}" (${teller(place)} ${ago(t - place.told.at)}, not seen yet) at ${toldAt(place.spot)}: ${whereFrom(here, place.spot)}`;
     }
-    const label = place.name ? `"${place.name}"${place.told ? ` (${teller(place)}, since seen)` : ''}` : 'an unnamed site';
+    const label = place.name ? `"${place.name}"${place.told ? ` (${teller(place)}, since seen)` : ''}` : isVillage(memory, place) ? 'a village' : 'an unnamed site';
     const contents = placeContents(memory, place, most);
     const centre = { x: (place.min.x + place.max.x) / 2, y: (place.min.y + place.max.y) / 2, z: (place.min.z + place.max.z) / 2 };
     const where = place.distance !== undefined && place.distance <= 4 ? 'you are here' : whereFrom(here, place.spot ?? centre);
@@ -181,6 +182,11 @@ export function recallText(memory, here, what, { limit = 5, now = Date.now, owne
         sections.push(`PLACE\n${placeLine(memory, here, place, t)}${walk}`);
     }
 
+    if (/^villages?$/.test(key)) {
+        const villages = memory.places.near(here, { limit: Infinity }).filter(one => one.kind !== 'told' && one.id !== place?.id && isVillage(memory, one));
+        if (villages.length) sections.push(`VILLAGES YOU HAVE SEEN (nearest first)\n${villages.slice(0, limit).map(village => placeLine(memory, here, village, t, KINDS_TOLD)).join('\n')}`);
+    }
+
     const { kind: animal, wool } = mobAsked(key);
     if (isHerdAnimal(animal) || key === 'animals') {
         const herds = memory.things.herdsNear(here, { kind: key === 'animals' ? null : animal, wool, limit });
@@ -228,7 +234,7 @@ export function recallText(memory, here, what, { limit = 5, now = Date.now, owne
 
     if (sections.length) return sections.join('\n');
     return `You don't remember any "${query}". You remember every block you have seen, things like chests and doors, what was in `
-        + 'the containers you looked into, places, fields, animals, and "changes". Explore to see more.';
+        + 'the containers you looked into, places, villages, fields, animals, and "changes". Explore to see more.';
 }
 
 /** Text for !places. */
@@ -387,7 +393,7 @@ const SPOT = /^\s*(-?\d+)\s*[\s,]\s*(-?\d+)\s*$/;
 export const recallCommand = {
     name: '!recall',
     description: 'Ask what you remember, however far away: a block type ("sand", "iron_ore"), a kind of thing ("chest", "door", "bed"), '
-        + 'an item to find in the containers you looked into ("iron"), an animal, a crop, a place name, or "changes" for what you noticed had changed. '
+        + 'an item to find in the containers you looked into ("iron"), an animal, a crop, a place name, "village", or "changes" for what you noticed had changed. '
         + 'With the map on, a spot as "x z" tells what the ground there was like.',
     params: { 'what': { type: 'string', description: 'What to recall.' } },
     perform: (agent, what) => {

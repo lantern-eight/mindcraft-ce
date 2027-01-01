@@ -59,6 +59,6 @@ When none of it is so, nothing is said. The lines are sent for that request alon
 
 ## In passing
 
-What happens or comes into view while the bot is busy is told once, under whatever its models read next: a furnace that is done, a tool that broke, a safety mode that is on again, a place that is not as it [remembers](world-memory.md) it. It wakes nobody. The Task reads it under the result of a tool and the Brain under its next message, so each hears of it once, whichever asks first, and it stays in the conversation.
+What happens or comes into view while the bot is busy is told once, under whatever its models read next: a furnace that is done, a tool that broke, a safety mode that is on again, a place that is not as it [remembers](world-memory.md) it, and [what a player would remark on](world-memory.md#what-comes-into-view): a village, a vein of ore ("You came across 12 iron_ore at 31, 52, -7: 14 blocks north, below"). It wakes nobody. The Task reads it under the result of a tool and the Brain under its next message, so each hears of it once, whichever asks first, and it stays in the conversation.
 
-`notes_per_call` (5) is how many lines of what it noticed each is told at a time, the rarest and nearest first. What there is no room for is named in one more line, and `!recall` has it. `0` leaves all of it out but what has happened: the furnace and the safety mode.
+`notes_per_call` (5) is how many lines of what it noticed each is told at a time, the rarest and nearest first. What there is no room for is named in one more line, and `!recall` has it. `0` leaves all of it out but what has happened: the furnace, the tool and the safety mode.

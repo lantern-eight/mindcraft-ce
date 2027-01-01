@@ -15,3 +15,11 @@ export function whereFrom(here, to) {
     const direction = flat < 1.5 ? (to.y > here.y ? 'above' : 'below') : names[index];
     return `${Math.round(distance)} blocks ${direction}`;
 }
+
+const LEVEL = 4; // blocks up or down that still read as the same level
+
+/** As `whereFrom`, and whether it lies above or below where that says something: "12 blocks north, below". */
+export function whereWithHeight(here, to) {
+    const where = whereFrom(here, to), up = to.y - here.y;
+    return Math.abs(up) < LEVEL || / (above|below)$/.test(where) ? where : `${where}, ${up > 0 ? 'above' : 'below'}`;
+}

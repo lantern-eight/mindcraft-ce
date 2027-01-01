@@ -15,6 +15,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   safety mode that is on again were told under the next tool result, which during a job only the Task reads. Each of them now has it once, under
   what it reads next. The new setting `notes_per_call` (5) limits how many lines of what it noticed go to each at a time
   ([docs/brain.md](docs/brain.md#in-passing)).
+- **The bot says what it came across.** A vein of ore, a village, a chest or a bed that isn't its own, a portal, a monster spawner, lava
+  and the like are told in one short line when they first come into view: "You came across 12 iron_ore at 31, 52, -7: 14 blocks
+  north, below." What lies together is one note, told once for as long as world memory lasts. What is worth a word is one list,
+  a line for each kind ([docs/world-memory.md](docs/world-memory.md#what-comes-into-view)). `!recall("village")` and `!places`
+  know a village from a lone house.
 - **The bot sees what color a sheep is.** `!entities`, `!recall` and the answers of a search say it ("sheep x4 (3 white, 1 gray)"), and
   which are shorn. `!attack`, `!searchForEntity`, `!exploreFor` and `!recall` take a color with it: `!attack("white sheep", 3)`. A bed takes
   three wool of one color, and the bot hunted for it without knowing.

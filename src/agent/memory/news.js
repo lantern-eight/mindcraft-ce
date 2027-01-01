@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // What world memory has to tell the models in passing (NEWS, src/agent/turn/points.js): the places that are not as the bot
-// remembers them (changes.js).
+// remembers them (changes.js), and what came into its view that a player would remark on (sights.js).
 
 const CHANGE = 10; // how rare a change is beside what comes into view: it goes before all of that
 
@@ -10,5 +10,9 @@ function changeNews({ text, where }) {
     return { what: text, rarity: CHANGE, name: 'changes', line: (_whats, here) => ({ text, distance: distance(here) }) };
 }
 
-/** The notes that have come up since this was last asked, of the memory open now. Each is handed out once. */
-export const newsOf = memory => memory?.changes.fresh().map(changeNews) ?? [];
+/**
+ * The notes that have come up since this was last asked, each handed out once.
+ * @param {object|null} memory - the memory open now
+ * @param {object|null} recorder - the recorder filling it
+ */
+export const newsOf = (memory, recorder) => [...memory?.changes.fresh().map(changeNews) ?? [], ...recorder?.sights.fresh() ?? []];

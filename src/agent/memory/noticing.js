@@ -12,6 +12,8 @@
 // (`earlier`), whose first-seen cells still count, the cube being gone over and the feet the look began at.
 import { AIR, OWN_BLOCK_TAGS, cubeKey } from './cells.js';
 import { isCrop, wasBuilt } from './kinds.js';
+import { isOwn } from './home.js';
+import { isVillage } from './villages.js';
 
 const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
@@ -34,6 +36,16 @@ export function createNoticing({ cells, things, changes, places }, kindFor) {
     };
 
     /**
+     * Is this a place the bot knows its way about, so that a thing it never saw there is worth a note: one it named, or where
+     * something of its own stands? A site it only came across has more to it at every turn, and so has a village.
+     */
+    const isHome = id => {
+        const place = id === null ? null : places.get(id);
+        if (!place || !(place.name || things.within(place.min, place.max).some(thing => isOwn({ cells }, thing)))) return false;
+        return !isVillage({ cells, things }, place);
+    };
+
+    /**
      * A cell holds something other than memory had: updates whose block it is and tells the change notes.
      * @param {string|null} before - what memory had (null: never seen)
      * @param {string} after - what the bot sees now
@@ -42,6 +54,7 @@ export function createNoticing({ cells, things, changes, places }, kindFor) {
      * @param {boolean} lookedBefore - the bot had looked over this cube on an earlier visit
      * @param {object|null} pass - the look-around in progress
      * @param {boolean} placing - the bot is placing a block in this very cell
+     * @returns {string|null} what it was counted as (changes.js), or null when it is no change to tell of
      */
     function noteDifference(x, y, z, before, after, place, watched, lookedBefore, pass, placing) {
         // A double chest, a bed or a door is one thing in two cells. Once its first cell has been seen
@@ -58,8 +71,8 @@ export function createNoticing({ cells, things, changes, places }, kindFor) {
             cells.untag(x, y, z);
         }
         const mine = isMine(x, y, z, after);
-        const what = was === after ? null
-            : changes.see({ x, y, z, before: was, after, mine, watched, lookedBefore, place });
+        const isNewThing = before === null && lookedBefore && Boolean(kindFor(after)) && isHome(place);
+        const what = was === after ? null : changes.see({ x, y, z, before: was, after, mine, watched, lookedBefore: isNewThing, place });
         if (pass && (what === 'appeared' || what === 'replaced')) pass.appeared.push(x, y, z);
         // Someone else put this block here. Unlike a note, this is kept whether or not the bot watched it
         // happen, and for any block, dirt included: good-neighbor rules leave such blocks alone.
@@ -68,6 +81,7 @@ export function createNoticing({ cells, things, changes, places }, kindFor) {
             pass?.built.push(x, y, z);
         }
         if (before && isCrop(before) && pass?.cube) pass.cube.crops.add(before);
+        return what;
     }
 
     // The bot knows a block appeared only where it had seen empty space, which is the row of a new wall

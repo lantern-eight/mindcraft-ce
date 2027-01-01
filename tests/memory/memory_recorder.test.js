@@ -800,3 +800,51 @@ test('what the bot sets up, opens and sleeps in is used then, and what it only s
     bot.emit('blockPlaced', null, { position: new Vec3(-3, 1, 0) });
     assert.deepEqual(used(-3, 0), { at: now(), day: 4 });
 });
+
+/** The names of the sights that have come up (sights.js), once the time has passed for them to. */
+const sightsOf = ({ now, recorder }) => { now.advance(10_000); return recorder.sights.fresh().map(({ name }) => name); };
+
+test('what comes into view for the first time is a sight, and what someone has put up since is a change instead', () => {
+    const at = setup(w => w.fill('iron_ore', [5, 1, -6], [7, 2, -6]));
+    at.lookAround();
+    assert.deepEqual(sightsOf(at), ['iron_ore']);
+    at.now.advance(5 * 60_000);
+    at.world.set('diamond_ore', 3, 1, 3);
+    at.lookAround();
+    assert.match(at.notes()[0], /New: diamond_ore 1\./);
+    assert.deepEqual(sightsOf(at), []);
+});
+
+test('a chest the bot places is no sight', () => {
+    const at = setup();
+    at.lookAround();
+    at.world.set('chest', 3, 1, 3, { facing: 'north' });
+    at.bot.emit('blockPlaced', null, at.bot.blockAt(new Vec3(3, 1, 3)));
+    at.world.set('chest', 3, 2, 3, { facing: 'north' });
+    at.bot.emit('blockPlaced', null, at.bot.blockAt(new Vec3(3, 2, 3)));
+    at.lookAround();
+    assert.deepEqual(sightsOf(at), []);
+});
+
+test('one more thing in a place is worth a note where the bot knows its way about, and not at a site it came across', () => {
+    const build = w => { w.set('chest', 3, 1, 3, { facing: 'north' }); w.fill('stone', [5, 1, -8], [5, 9, 12]); w.set('barrel', 7, 1, 3); };
+    const comeBack = (makeItsOwn = () => {}) => {
+        const at = setup(build);
+        at.lookAround();
+        assert.deepEqual(sightsOf(at), ['chest']);
+        makeItsOwn(at);
+        at.now.advance(5 * 60_000);
+        at.bot.moveTo(12.5, 1, 3.5);
+        at.lookAround();
+        assert.ok(at.memory.things.get(7, 1, 3), 'the barrel behind the wall is in view now');
+        return [at.notes(), sightsOf(at)];
+    };
+    assert.deepEqual(comeBack(), [[], []]);
+    assert.deepEqual(comeBack(({ memory }) => memory.places.remember('base', { x: 3, y: 1, z: 3 })), [['Noticed at base: First seen: barrel 1.'], []]);
+    const furnished = comeBack(({ world, bot }) => {
+        world.set('furnace', 2, 1, 3, { facing: 'north' });
+        bot.emit('blockPlaced', null, bot.blockAt(new Vec3(2, 1, 3)));
+    });
+    assert.match(furnished[0].join(), /^Noticed .*First seen: barrel 1\.$/);
+    assert.deepEqual(furnished[1], []);
+});

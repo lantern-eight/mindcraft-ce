@@ -239,7 +239,7 @@ function setup(ctx) {
     });
 
     // What the bot noticed along the way is told in passing, once.
-    ctx.register(NEWS, { name: 'world_memory', fresh: () => newsOf(handle[STORE]) });
+    ctx.register(NEWS, { name: 'world_memory', fresh: () => newsOf(handle[STORE], handle[RECORDER]) });
 
     // The model's ways to ask what the bot remembers (memory's !recall passes the questions put as a spot on to the
     // map's !mapRecall), and its places. A told place is one a player told the bot of: only a player can tell (the

@@ -54,7 +54,7 @@ forget.
 | **Contents** | What was in a container, taken when the bot opens it and again when it closes it. A shelf has no lid: what stands on it is taken whenever its front is in view, and a shelf seen only from behind, beside or above is one of unknown contents | "chest: iron_ingot 30, bread 6". With chest sorting on, `!recall` adds whose a chest is, from its chest book: a player's, the bot's own, shared, loot, or `unclaimed` |
 | **Fields and herds** | Per area: how many plants of a crop and how many were ripe; which animals and how many, sheep by color | "wheat x12, 5 ripe", "cow x4", "sheep x3 (2 white, 1 shorn)". With farming on, `!recall` adds whose a field is, from its field book |
 | **Trail** | Where the bot has walked, as spots joined by links it can route over and walk again | "about 40 seconds on foot by a way you know" |
-| **Places** | Sites it found (things a player uses, close together), spots it was told the name of, and places a player told it the position of | "the base: chest 4, furnace 2, red_bed 1" |
+| **Places** | Sites it found (things a player uses, close together), villages among them, spots it was told the name of, and places a player told it the position of | "the base: chest 4, furnace 2, red_bed 1" |
 | **Changes** | Short notes for when a place is not as it remembers it | "Gone: chest 2. New: oak_planks 42" |
 
 How it behaves:
@@ -76,7 +76,7 @@ however much the bot remembers.
 
 | Command | What it does |
 |---|---|
-| `!recall(what)` | What the bot remembers, nearest first. `what` can be a block type (`sand`, `iron_ore`), a kind of thing (`chest`, `door`, `bed`, `containers`), an item (`iron`, answered from the containers it opened and the shelves whose fronts it saw), an animal (`cow`), a crop (`wheat`), a place name, or `changes` |
+| `!recall(what)` | What the bot remembers, nearest first. `what` can be a block type (`sand`, `iron_ore`), a kind of thing (`chest`, `door`, `bed`, `containers`), an item (`iron`, answered from the containers it opened and the shelves whose fronts it saw), an animal (`cow`), a crop (`wheat`), a place name, `village`, or `changes` |
 | `!places` | The places it knows, nearest first, and what is at each |
 | `!namePlace(name)` | Names the place the bot is standing in. A place that already has a name keeps it, and the new name is a spot of its own beside it |
 | `!rememberHere(name)`, `!goToRememberedPlace(name)` | As before, now kept in world memory |
@@ -257,7 +257,7 @@ gathered into one note per place:
 
 > Noticed at the base: Gone: chest 2. New: oak_planks 42, glass 6.
 
-A note is added once to the result of the action the bot was doing when it noticed, and kept in a short
+A note is told once [in passing](brain.md#in-passing), and kept in a short
 log that `!recall("changes")` shows. It states what was seen and carries no instruction.
 
 | What the bot sees | Reported? |
@@ -266,13 +266,37 @@ log that `!recall("changes")` shows. It states what was seen and carries no inst
 | A block where the bot had seen empty space | Yes: it appeared |
 | More of the same kind of block, first seen in the same look (or one that ended up to two seconds before it) and touching one that appeared | Yes, counted with it: it is the rest of the new wall |
 | Any other block the bot simply had not seen before | No. It is newly seen, not changed |
-| A chest, door or other thing it never recorded, in a place it had looked over on an earlier visit | Yes, as "first seen" |
+| A chest, door or other thing it never recorded, in a place it had looked over on an earlier visit and knows its way about: one with a name, or with something of its own in it | Yes, as "first seen". At a site it only came across, or in a village, there is more to see at every turn, and that is no change |
 | What the bot dug or placed itself | No |
 | A change that happened while the bot was watching that spot: it had that very cell in view under a minute ago, and standing still in front of it all along counts | No |
 | Crops, leaves, grass, snow, fire, water, lava and falling sand changing | No. They change by themselves |
 
 Small differences are dropped as noise: a note needs a thing (a chest, a door) or at least eight blocks.
 A double chest, a bed or a door counts once, though it fills two cells.
+
+### What Comes Into View
+
+A player remarks on what comes into view: ore in a cave wall, a village over the hill, lava. So does the bot, once,
+[in passing](brain.md#in-passing):
+
+> You came across 12 iron_ore at 31, 52, -7: 14 blocks north, below.
+>
+> You came across a village at 140, 68, 22: 31 blocks east.
+
+- **The kinds are one list,** in `sight_kinds.js`: ore; sites with chests, beds, doors or workplaces; villages; portals and
+  monster spawners; lava; obsidian, amethyst, sculk; rails and cobwebs; the blocks of the structures of the Nether, the End and
+  the sea; bee nests, pumpkins, melons and sugar cane. A line says what belongs to it, how far apart parts
+  of one sight may lie, how rare it is, and its words. To have the bot tell of something else, add a line.
+- **What lies together is one sight:** a vein, a lava lake, a village. More of it coming into view later is no news, so a bot
+  digging along ore or walking through a cave hears of it once. Several sights of a kind share a line: "41 coal_ore in 3
+  places, the nearest at 20, 64, 0".
+- **It is told once, for as long as memory lasts.** What memory holds some of already, near by, is no news, after a restart either.
+- **The bot's own blocks are none,** nor is what someone put up where it had looked before: that is a change.
+- **It is told as it stands when it is read.** A vein dug out by then is left out.
+- **Only what was in view counts,** and only what it is, how many and where. The notes give no advice and wake nobody.
+
+A site is a village when houses stand there (three doors, beds or workplaces that aren't the bot's) and there is a bell or
+there are two villagers about. `!places` and `!recall("village")` say so too.
 
 ### Who Changed a Cell
 
@@ -421,6 +445,10 @@ All of it lives in `src/agent/memory/`:
 | `told.js` | Places a player told the bot of: reading the position, and seeing the spot |
 | `changes.js` | Which differences are worth a note, and the notes |
 | `news.js` | What memory has to tell the models in passing ([brain.md](brain.md#in-passing)) |
+| `sight_kinds.js` | **The one list of what is worth a word when it comes into view,** a line for each kind |
+| `sights.js` | What came into view, what lies together as one, each told once |
+| `villages.js` | What makes a site a village |
+| `boxes.js` | The boxes round cells that lie together |
 | `kinds.js` | **The one file that knows what a chest, a door or a crop is,** by name pattern |
 | `block_state.js` | Block states to named properties and back, through the [edition seam](edition-seam.md) (`src/agent/edition/`), since each edition of the game numbers states its own way |
 | `store.js` | Opens the five layers for one world and saves them together, timing each (`memory.timings`) |

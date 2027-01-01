@@ -16,6 +16,7 @@
 //      a shelf's whenever its front is in view: a shelf's items are on show, not behind a lid.
 //   6. Tag what the bot digs and places, so its own work is never reported back to it as a change.
 //   7. After each look-around, check whether the bot has now seen a place a player told it of (told.js).
+//   8. Hand over what it sees for the first time, for what is worth a word in passing (sights.js).
 //
 // The look-around is spread over many short slices (a few milliseconds each), so it never holds up the
 // bot's own movement. Nothing runs while the bot stands still and no block near it changes.
@@ -28,6 +29,7 @@ import { propsOfState } from './block_state.js';
 import { AIR, OTHER_NAME, cubeKey } from './cells.js';
 import { isCrop, herdName, isHerdAnimal, isRipe, isShelf, kindOf, moveKindOf, partnerOffset, startsPlace } from './kinds.js';
 import { createHerdCount, createNoticing, nearKey } from './noticing.js';
+import { createSights } from './sights.js';
 import { checkTold } from './told.js';
 
 const TAU = 2 * Math.PI;
@@ -85,6 +87,7 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
     const propsFor = stateId => { let p = props.get(stateId); if (p === undefined) props.set(stateId, p = propsOfState(registry, stateId)); return p; };
     const noticing = createNoticing(memory, kindFor);
     const countHerds = createHerdCount(things);
+    const sights = createSights(memory, { now });
 
     // Which cells the bot has been watching, so that a difference at a cell it was looking at is not
     // reported as news: it happened in front of it.
@@ -271,7 +274,9 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
         if (before === null && pass && name !== AIR && Math.abs(x - feet.x) < 64 && Math.abs(y - feet.y) < 64 && Math.abs(z - feet.z) < 64)
             pass.fresh.set(nearKey(feet, x, y, z), name);
         const { watched, lookedBefore } = recently(x, y, z, t);
-        if (differs && !secondHalf && !(before === AIR && isTakenBack(x, y, z, name, t))) noticing.noteDifference(x, y, z, before, name, place, watched, lookedBefore, pass, placing(x, y, z));
+        const change = differs && !secondHalf && !(before === AIR && isTakenBack(x, y, z, name, t))
+            ? noticing.noteDifference(x, y, z, before, name, place, watched, lookedBefore, pass, placing(x, y, z)) : null;
+        if (before === null && name !== AIR && !secondHalf && !change) sights.saw(x, y, z, name);
     }
 
     function recordAt(pos) {
@@ -612,6 +617,8 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
 
     return {
         view, tick, canWalkStraight, recordAt, attach,
+        /** What has come into view that the bot's models are to hear of in passing (sights.js). */
+        sights,
         /**
          * Tells the recorder of a container the bot opened: `(block, window)`. Whoever hosts the recorder calls it
          * for every open (an observer of the bot's openBlock, src/agent/body/points.js); a recorder that is not
@@ -648,6 +655,7 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
             timer = null;
             for (const [event, listener] of listeners) bot.off?.(event, listener);
             listening = false;
+            sights.close();
         },
     };
 }
