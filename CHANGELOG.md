@@ -132,6 +132,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   check with the blocks' real shapes answers both: an archer that can't hit the bot is left alone, and only what stops an arrow
   is cover. Cover that does nothing twice is not tried a third time
   ([docs/threat-reflexes.md](docs/threat-reflexes.md#what-the-mob-reflex-does)).
+- **A bot floating with its head out of the water no longer swims up again and again.** The drowning reflex went off every 0.3
+  seconds until the air had visibly come back. It now waits for the air.
 - **Every reflex talks at the modes' pace.** The drowning, lava and freezing reflexes and the field tending mode said each line in
   chat with no limit, and a server kicked a bot for spam over it: six times "Running out of air!" in two seconds.
 

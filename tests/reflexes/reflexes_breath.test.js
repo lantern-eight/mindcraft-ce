@@ -124,6 +124,31 @@ test('under a lid, the idle mode swims at the first bubble lost, and not on a fu
     assert.deepEqual(ran, ['mode:drowning_safety']);
 });
 
+test('with its head out again the bot waits for the air to come back: one swim, and not one a round', async () => {
+    const cells = pond({ '0,63,0': 'air' });
+    let t = 0, swims = 0;
+    const breath = createBreath({ now: () => t, walk: () => Promise.resolve(true), swim: () => { swims++; return Promise.resolve(true); } });
+    const bot = {
+        oxygenLevel: 20, entity: { position: { ...bottom, offset() { return this; } }, yaw: 0 }, game: { gameMode: 'survival' },
+        blockAt: () => ({ name: 'air', boundingBox: 'empty' }),
+        modes: { behavior_log: '', flushBehaviorLog() { return ''; } },
+    };
+    answer(bot, WORLD_QUERIES, { believedAt: (_bot, pos) => cells(pos) });
+    const agent = {
+        bot, shut_up: true, isIdle: () => true, handleMessage() {},
+        actions: { currentActionLabel: '', async runAction(label, fn) { await fn(); return {}; } },
+    };
+    const rounds = async (air, ms) => { for (const end = t + ms; t < end;) { t += 300; bot.oxygenLevel = air(); breath.round(agent); await new Promise(resolve => setImmediate(resolve)); } };
+    breath.round(agent);
+    await rounds(() => 15, 300);
+    assert.equal(swims, 1);
+    await rounds(() => 15, 3000); // floating with its head out, the air not risen yet
+    assert.equal(swims, 1, 'not again while the air stands still');
+    let air = 15;
+    await rounds(() => (air -= 0.5), 600); // under again, and going down
+    assert.equal(swims, 2, 'again once the air goes down again');
+});
+
 test('in open water, the idle mode leaves the first bubbles to jumping and swims at 16', async () => {
     const lidless = {};
     for (let x = 0; x <= 2; x++) for (let z = 0; z <= 2; z++) lidless[`${x},63,${z}`] = 'air';
