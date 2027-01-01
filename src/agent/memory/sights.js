@@ -4,7 +4,7 @@
 // The recorder hands over each block the bot sees for the first time. What lies together is one sight, by the kinds of
 // sight_kinds.js: a vein, a lava lake, a village. It is told once, a moment after the first of it came into view, as it then
 // stands; more of it coming into view later is no news. Nor is what memory already holds some of, so what was told
-// yesterday is not told again after a restart. The bot's own blocks are none, and neither is what someone has put up since
+// yesterday is not told again after a restart. A house the bot knew is told of once more when it turns out to stand in a village. The bot's own blocks are none, and neither is what someone has put up since
 // it last looked: that is a change (changes.js). What an answer names is no news any more to the one who reads that answer.
 //
 // Only what was in view is told, and only what it is, how many and where.
@@ -103,10 +103,25 @@ export function createSights(memory, { now = Date.now } = {}) {
         return false;
     };
 
+    /** Whether a place the bot knew before is a village by what it has seen there since, and was none without that. */
+    function isVillageSince({ cells: seen }) {
+        const place = memory.places.at(middleOf(seen[0]), { raw: true });
+        return Boolean(place) && isVillage(memory, place) && !isVillage(memory, place, seen);
+    }
+
+    /** What a sight is by now: its kind, a VILLAGE, or still what the bot knew before. */
+    function whatNow(group) {
+        const isKnownOne = group.toldAs === KNOWN;
+        if (group.kind === SITE && (isKnownOne ? isVillageSince(group) : isVillage(memory, group))) return VILLAGE;
+        return isKnownOne ? KNOWN : group.kind;
+    }
+
     /** The note of a sight that has something to tell by now, or null. */
     function noteOf(group, t) {
-        if (!group.grown || group.toldAs === KNOWN || group.toldAs === VILLAGE) return null;
-        const as = group.kind === SITE && isVillage(memory, group) ? VILLAGE : group.kind, { wait = WAIT, most = wait } = as;
+        if (!group.grown || group.toldAs === VILLAGE) return null;
+        const as = whatNow(group);
+        if (as === KNOWN) return null;
+        const { wait = WAIT, most = wait } = as;
         const said = group.said?.as === as ? group.said.text : null;
         if (!said && t - group.last < wait && t - group.since < most) return null;
         group.grown = false;

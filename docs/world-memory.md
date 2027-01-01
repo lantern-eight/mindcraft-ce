@@ -292,8 +292,8 @@ A player remarks on what comes into view: ore in a cave wall, a village over the
 - **What lies together is one sight:** a vein, a lava lake, a village. More of it coming into view later is no news, so a bot
   digging along ore or walking through a cave hears of it once. Several sights of a kind share a line: "41 coal_ore in 3
   places, the nearest at 20, 64, 0".
-- **It is told once, for as long as memory lasts.** What memory holds some of already, near by, is no news, after a restart either.
-  Nor is what an answer has just named: of a chest `!lookAround` tells of, the model that reads the answer hears no more, and the
+- **It is told once, for as long as memory lasts.** What memory holds some of already, near by, is no news, after a restart either:
+  only a house the bot knew is told of once more, when it turns out to stand in a village. Nor is what an answer has just named: of a chest `!lookAround` tells of, the model that reads the answer hears no more, and the
   other one is told in passing.
 - **The bot's own blocks are none,** nor is what someone put up where it had looked before: that is a change.
 - **It is told as it stands when it is read.** A vein dug out by then is left out.

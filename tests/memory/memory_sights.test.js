@@ -20,7 +20,7 @@ function world({ baseDir = tempDir('sights-') } = {}) {
     const see = (name, ...cells) => {
         for (const [x, y, z] of cells) {
             const before = memory.cells.write(x, y, z, name);
-            if (startsPlace(kindOf(name))) memory.things.see({ x, y, z }, name);
+            if (startsPlace(kindOf(name))) memory.places.noteThing(memory.things.see({ x, y, z }, name).thing);
             if (before === null) sights.saw(x, y, z, name);
         }
     };
@@ -90,6 +90,25 @@ test('what memory has some of already is no news, so not after a restart either'
     assert.deepEqual(told(), []);
     see('red_bed', [90, 64, 0]);
     assert.deepEqual(told(), ['You came across red_bed at 90, 64, 0: 90 blocks east.']);
+});
+
+test('a house known before that turns out to stand in a village is told of as that, and a village known before is not', () => {
+    const first = world();
+    first.see('oak_door', [10, 64, 0]);
+    assert.equal(first.told().length, 1);
+    first.memory.save();
+    const second = world({ baseDir: first.baseDir });
+    second.see('oak_door', [20, 64, 0]);
+    assert.deepEqual(second.told(), [], 'two houses');
+    second.see('white_bed', [24, 64, 0]);
+    second.see('bell', [30, 64, 0]);
+    assert.deepEqual(second.told(), ['You came across a village at 20, 64, 0: 20 blocks east.']);
+    second.see('oak_door', [44, 64, 0], [60, 64, 0]);
+    assert.deepEqual(second.told(), []);
+    second.memory.save();
+    const third = world({ baseDir: first.baseDir });
+    third.see('oak_door', [76, 64, 0], [80, 64, 0], [84, 64, 0]);
+    assert.deepEqual(third.told(), [], 'the far end of it, with the bell out of reach');
 });
 
 test('the bot\'s own blocks are no sight, and keep nobody else\'s from being one', () => {
