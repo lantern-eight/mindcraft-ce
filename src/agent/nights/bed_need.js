@@ -13,6 +13,9 @@ export const LATE = 7000; // the time of day from which it is told that time run
 
 const plain = name => name.replace(/_/g, ' ');
 
+/** What a helper reads of it: it starts nothing by itself, and who it plays with can't skip a night without it. */
+export const HELPER_NEED = 'You have no bed. With others in the world a night is skipped only when everybody lies in one.';
+
 /** The wool the bot has most of in one color, which is what counts for a bed: `{ name, count }`, or null. */
 export function mostWool(items) {
     const counts = new Map();

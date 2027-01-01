@@ -22,7 +22,8 @@
 //     and waits there. A bed walled off on the near side it walks round to, and from one the server refuses it says why.
 //   a carried bed: put down, slept in, and back in the bag. One the bot had set up to stay comes along as well, and one
 //     that somebody else set up doesn't.
-//   a bed in the open on a night that is not skipped, as with somebody else up: it gets up again and shuts itself in.
+//   a bed in the open on a night that is not skipped, as with somebody else up: it gets up again and shuts itself in. With
+//     a second player in the world who is up, it says that it is them.
 //   two beds: of its own and a nearer one of somebody else's the bot takes its own, and of two strangers' beds the one
 //     with no villager living by it.
 //   coming out in the morning: with zombies at the rim of its pit, or a witch on the lid, the bot ends up shut in and alive.
@@ -36,6 +37,7 @@ import { readFileSync } from 'node:fs';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
+import { editionOf } from '../../src/agent/edition/index.js';
 import { recorderOf } from '../../src/agent/memory/handle.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { traceOf } from './trace.js';
@@ -810,6 +812,35 @@ try {
             await cmd('difficulty easy');
             await cmd('time set noon');
             await stage.clearEntities();
+        }
+    });
+
+    // The scene with a second player comes last: joining makes the second bot the one the game data is read from.
+    await step('a night with somebody else up: it says who is not in bed', async () => {
+        const x = nextField(), FRIEND = 'Tess', heard = [];
+        const friend = initBot(FRIEND);
+        friend.on('error', error => console.error('Second bot error:', error.message));
+        let over = null;
+        try {
+            await stage.join(friend);
+            over = editionOf(bot.registry).onSleepers(bot, count => heard.push(count));
+            await nightOn({ x, time: 14000 });
+            await cmd(`tp ${FRIEND} ${x - 12.5} ${G} 0.5`);
+            await stage.bed(x + 2, G, 0);
+            await bot.lookAt(new Vec3(x + 2.8, G, 0.8), true);
+            await comesToKnow(x, x + 5);
+            const night = command('!goToBed');
+            await until(() => bot.isSleeping, 20000, () => 'it did not lie down');
+            await until(() => holds(), 90000, () => 'it did not get up and shut itself in');
+            await cmd('time set 1000');
+            const said = await Promise.race([night, delay(60000).then(() => { throw new Error(`it never came out: ${bot.output}`); })]);
+            assert.match(String(said), /The night was not skipped: that takes everybody in the world lying in a bed\. Not in bed: Tess\./);
+            assert.ok(heard.some(({ asleep, of }) => asleep === 1 && of === 2), `the game's own count: ${JSON.stringify(heard)}`);
+            return { heard, said: String(said).trim().split('\n').slice(-4) };
+        } finally {
+            over?.();
+            friend.quit();
+            await cmd(`fill ${x} ${G} -3 ${x + 5} ${G} 3 air`);
         }
     });
 } catch (error) {

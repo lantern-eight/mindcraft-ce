@@ -35,7 +35,8 @@ that color. A sheep drops one when you kill it. Sheep you know of: last seen nea
 middle of the afternoon it reads how long it is until dark, and is told once in the middle of a job of its own too. With others
 in the world it reads that each of them needs one, since only a night everybody sleeps through is skipped. A bed counts when
 it carries it, or lives by it within 100 blocks. How it gets one is for the model to say. Only a bot that decides for itself is told: a companion, a Brain with goals
-of its own as it chooses what comes next, or a bot that prompts itself. A helper never is, nor a bot at what a player asked for.
+of its own as it chooses what comes next, or a bot that prompts itself. A bot at what a player asked for never is. A helper
+reads, where others play, that it has no bed and that a night is skipped only when everybody lies in one.
 
 **What counts as the open:** a spot with no roof, and one with a roof that a mob can walk into from outside, such as a pocket
 in a hillside with one side open. Leaves are no roof: under a tree is in the open. A hut with its door shut, a roofed spot
@@ -134,6 +135,9 @@ that it has one wherever the next night finds it. It doesn't when:
 the night goes on, somebody is up, and a bed in the open is no place to wait for morning: it gets up and shuts itself in. In a
 closed room it stays in bed, and so it does beside a player who told it to sleep.
 
+Afterwards it says who was up, as far as a player can know: "Not in bed: Tess." It goes by the list of who is in the world, by
+whom it sees in a bed, and by the game's own count as people lie down: "1/3 players sleeping".
+
 A bed holds the respawn point only while it stands, so after that the bot comes back at the world's spawn when it dies,
 and is told so.
 
@@ -194,6 +198,7 @@ still there is worked out from the clock.
 | `src/agent/nights/cells.js` | What a block is to a shelter, what one is closed with, and what a closed room is |
 | `src/agent/nights/bed.js` | A carried bed put down and picked up, and the bed it slept in taken along |
 | `src/agent/nights/lying.js` | Gets the bot up from a bed in the open when the night isn't skipped |
+| `src/agent/nights/company.js` | Who is in bed and who is not, as far as a player knows. Plain code |
 | `src/agent/nights/own_bed.js` | Which bed comes first of those it knows, for the `BED_CHOICE` slot (`src/agent/library/points.js`): plain code, no game |
 | `src/agent/death_recovery/install.js` | Watches the bag, the deaths and the bed, and answers `AFTER_DEATH` and `RESPAWN_BED` |
 | `src/agent/death_recovery/decide.js` | Whether to go back, and the words: plain code, no game |

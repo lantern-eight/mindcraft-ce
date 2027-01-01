@@ -668,6 +668,17 @@ export const bedrockEdition = Object.freeze({
         return () => bot._client?.off?.('text', listener);
     },
 
+    /** As on Java. A Bedrock server sends the two numbers, which the game shows to those in bed. */
+    onSleepers(bot, hear) {
+        const listener = ({ nbt }) => {
+            const value = name => nbt?.find?.(entry => entry.name === name)?.value;
+            const asleep = value('sleepingPlayerCount'), of = value('overworldPlayerCount');
+            if (asleep !== undefined && of !== undefined) hear({ asleep, of });
+        };
+        bot._client?.on?.('level_event_generic', listener);
+        return () => bot._client?.off?.('level_event_generic', listener);
+    },
+
     /**
      * As on Java, with Bedrock's sections: a section never made is all air, and only the first layer
      * counts, because that is the layer `readStateId` reads.

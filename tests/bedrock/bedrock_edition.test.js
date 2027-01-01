@@ -773,19 +773,24 @@ test('the operator level comes from the permissions a Bedrock server gives', () 
     assert.equal(bot.listenerCount('abilities'), 0);
 });
 
-test('Bedrock says in a chat line why a bed takes nobody', () => {
+test('Bedrock says in a chat line why a bed takes nobody, and sends how many lie in one', () => {
     const bot = Object.assign(listeningBot(), { registry: { language: { 'tile.bed.notSafe': 'You may not rest now, there are monsters nearby' } } });
     const line = (...pieces) => bot._client.emit('text', { type: 'json', message: `${JSON.stringify({ rawtext: [{ text: '§7' }, ...pieces] })}\n` });
-    const refusals = [];
-    const stop = bedrockEdition.onBedRefusal(bot, text => refusals.push(text));
+    const refusals = [], counts = [];
+    const stops = [bedrockEdition.onBedRefusal(bot, text => refusals.push(text)), bedrockEdition.onSleepers(bot, count => counts.push(count))];
     bot._client.emit('text', { type: 'chat', message: 'the "tile.bed.notSafe" line' });
     bot._client.emit('text', { type: 'translation' });
     line({ translate: 'tile.bed.respawnSet' });
     line({ translate: 'tile.bed.notSafe' });
     line({ translate: 'tile.bed.obstructed' }); // one the game data has no sentence for
     assert.deepEqual(refusals, ['You may not rest now, there are monsters nearby', 'tile.bed.obstructed']);
-    stop();
-    assert.equal(bot._client.listenerCount('text'), 0);
+    const numbers = values => ({ nbt: Object.entries(values).map(([name, value]) => ({ type: 'int', name, value })) });
+    bot._client.emit('level_event_generic', numbers({ ableToSleep: 1, overworldPlayerCount: 2, sleepingPlayerCount: 1 }));
+    bot._client.emit('level_event_generic', numbers({ size: 3 }));
+    bot._client.emit('level_event_generic', {});
+    assert.deepEqual(counts, [{ asleep: 1, of: 2 }]);
+    for (const stop of stops) stop();
+    assert.equal(bot._client.listenerCount('text') + bot._client.listenerCount('level_event_generic'), 0);
 });
 
 test('Bedrock leaves a player placed are told from grown ones by their persistent bit', { skip: needsBedrockLibraries }, () => {

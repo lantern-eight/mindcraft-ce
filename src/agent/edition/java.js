@@ -492,6 +492,21 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * Calls `hear({ asleep, of })` as the game says how many lie in bed, of how many it counts: each time somebody lies
+     * down or gets up at night. Java writes "1/3 players sleeping" over the hotbar.
+     * @returns {() => void} stops listening
+     */
+    onSleepers(bot, hear) {
+        const listener = message => {
+            if (message?.translate !== 'sleep.players_sleeping') return;
+            const [asleep, of] = (message.with ?? []).map(part => Number(String(part)));
+            hear({ asleep, of });
+        };
+        bot.on?.('message', listener);
+        return () => bot.removeListener?.('message', listener);
+    },
+
+    /**
      * What a chunk section can say about its blocks without reading them all, or null when there is no
      * section to ask. A scan uses it to skip sections that can hold nothing it wants.
      *

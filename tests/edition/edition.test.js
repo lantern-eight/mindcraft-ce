@@ -203,16 +203,19 @@ test('the operator level comes from the status a Java server sets on the bot its
     assert.equal(bot._client.listenerCount('entity_status'), 0);
 });
 
-test('Java says over the hotbar why a bed takes nobody', () => {
+test('Java says over the hotbar why a bed takes nobody, and how many lie in one', () => {
     const bot = Object.assign(new EventEmitter(), { registry: minecraftData(GAME_VERSION) });
     const line = (translate, text, parts = []) => bot.emit('message', { translate, with: parts, toString: () => text });
-    const refusals = [];
-    const stop = javaEdition.onBedRefusal(bot, text => refusals.push(text));
+    const refusals = [], counts = [];
+    const stops = [javaEdition.onBedRefusal(bot, text => refusals.push(text)), javaEdition.onSleepers(bot, count => counts.push(count))];
     line('chat.type.text', '<Tess> hello', ['Tess', 'hello']);
     line('block.minecraft.set_spawn', 'Respawn point set');
     line('block.minecraft.bed.not_safe', 'You may not rest now; there are monsters nearby');
+    line('sleep.players_sleeping', '1/3 players sleeping', [{ toString: () => '1' }, { toString: () => '3' }]);
+    line('sleep.skipping_night', 'Sleeping through this night');
     assert.deepEqual(refusals, ['You may not rest now; there are monsters nearby']);
-    stop();
+    assert.deepEqual(counts, [{ asleep: 1, of: 3 }]);
+    for (const stop of stops) stop();
     assert.equal(bot.listenerCount('message'), 0);
 });
 

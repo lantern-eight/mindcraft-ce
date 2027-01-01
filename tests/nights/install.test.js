@@ -24,7 +24,7 @@ const { installNights } = await import('../../src/agent/nights/install.js');
 const agents = [];
 afterEach(() => { for (const agent of agents.splice(0)) kernelOf(agent)?.remove('nights'); });
 
-function agentIn({ brain = false, goals = 1, held = false, entities = [], build = () => {} } = {}) {
+function agentIn({ brain = false, goals = 1, held = false, mode = null, entities = [], build = () => {} } = {}) {
     const world = fixtureWorld();
     world.fill('grass_block', [-8, -1, -8], [8, -1, 8]);
     build(world);
@@ -42,7 +42,7 @@ function agentIn({ brain = false, goals = 1, held = false, entities = [], build 
     agent.isIdle = () => !agent.actions.executing;
     withModes(agent);
     agents.push(agent);
-    const nights = installNights(agent, { config: { nights: true } });
+    const nights = installNights(agent, { config: { nights: true, ...(mode && { agent_mode: mode }) } });
     return { agent, bot, world, nights, woken };
 }
 
@@ -300,6 +300,23 @@ test('a bot that only does what players ask never reads it', async () => {
     const { takeTurn } = await import('../../src/agent/turn/message.js');
     await takeTurn(alone.agent, () => Promise.resolve(assert.deepEqual(factsOf(alone.agent, 'conversation'), [])), 'Steve', 'hi');
     await takeTurn(alone.agent, () => Promise.resolve(assert.equal(factsOf(alone.agent, 'conversation').length, 1)), 'system', 'go on');
+});
+
+test('a helper reads that it has no bed where others play, and is not told to get one', () => {
+    const helper = agentIn({ brain: true, goals: 0, mode: 'helper' });
+    helper.bot.time.timeOfDay = 3000;
+    helper.bot.players = { Bob: {} };
+    assert.deepEqual(factsOf(helper.agent), [], 'with nobody else in the world');
+    helper.bot.players.Steve = {};
+    assert.deepEqual(factsOf(helper.agent), ['You have no bed. With others in the world a night is skipped only when everybody lies in one.']);
+    assert.deepEqual(factsOf(helper.agent, 'task'), []);
+    helper.bot.time.timeOfDay = 11000;
+    assert.equal(factsOf(helper.agent).length, 1, 'in the evening too');
+    helper.agent.agentSystem.currentDirective = { id: 'dig' };
+    helper.nights.mode.update();
+    assert.equal(helper.woken.length, 0, 'and it is no reason to ask a model');
+    helper.bot.inventory.items = () => BED;
+    assert.deepEqual(factsOf(helper.agent), []);
 });
 
 test('by day it hides from what it hears only where that is a hostile mob', async () => {
