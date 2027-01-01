@@ -90,6 +90,21 @@ test('a place with room at the foot\'s end to put the bed down from comes before
     assert.equal(bot.blockAt(behind).name, 'air', `its foot at ${first.foot}, its head at ${first.head}`);
 });
 
+test('a bed goes a few steps off from one that stands there, and beside it only where there is no other room', () => {
+    const beside = world => { world.set('red_bed', 2, 0, 0); world.set('red_bed', 2, 0, 1); };
+    const { bot } = botIn(beside);
+    const gap = ({ foot, head }) => Math.min(...[foot, head].flatMap(cell => [0, 1].map(z => Math.hypot(cell.x - 2, cell.z - z))));
+    const spots = spotsFor(bot), last = spots.findLastIndex(spot => gap(spot) >= 4);
+    assert.ok(last > 0);
+    assert.ok(spots.slice(0, last + 1).every(spot => gap(spot) >= 4), 'every place away from it comes first');
+    const { bot: shutIn } = botIn(world => {
+        world.fill('stone', [-8, 0, -8], [8, 3, 8]);
+        world.fill('air', [0, 0, 0], [3, 2, 1]);
+        beside(world);
+    });
+    assert.ok(spotsFor(shutIn).length > 0);
+});
+
 test('on a slope the place for a bed is a few steps off, and not under something', () => {
     // Steps up to the east, each a block deep, and down to the west, with one ledge two steps wide three up the slope.
     const { bot } = botIn(world => {

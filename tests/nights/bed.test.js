@@ -2,13 +2,14 @@
 // The bed the bot slept in comes along: its own only, and only when it carries none.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import Vec3 from 'vec3';
 import { loadGameData } from '../helpers/game_data.js';
 
 await loadGameData();
 const { default: minecraftData } = await import('minecraft-data');
 const registry = minecraftData('1.21.4');
-const { halvesOf, takeAlong } = await import('../../src/agent/nights/bed.js');
+const { halvesOf, pickUp, takeAlong } = await import('../../src/agent/nights/bed.js');
 
 const bedAt = (x, y, z, state) => ({ name: 'red_bed', position: new Vec3(x, y, z), getProperties: () => state });
 
@@ -65,4 +66,42 @@ test('it stays with a bed in the bag, with no room for it, and where it may not 
 
 test('with the rule for builds off any bed it slept in comes along', async () => {
     assert.equal((await wake({ rule: false })).dug.length, 1);
+});
+
+/** Takes the bed down whose foot is at 0, 0, 0 and its head at 1, 0, 0, with beds lying about as items, each `{ id, at }`. Answers which it went for, and what it said. */
+async function takeDown(lying) {
+    const entities = Object.fromEntries(lying.map(({ id, at }) => [id, { id, name: 'item', position: new Vec3(...at) }]));
+    const walked = [], said = [], bag = [];
+    let dug = false, target = null;
+    const bot = Object.assign(new EventEmitter(), {
+        username: 'Bob', version: '1.21.4', registry, game: { minY: -64 }, entity: { position: new Vec3(0.5, 0, 1.5), effects: {} },
+        inventory: { items: () => bag, slots: [] }, entities, interrupt_code: false, output: '',
+        blockAt: p => (p.y === 0 && p.z === 0 && (p.x === 0 || p.x === 1) && !dug ? bedAt(p.x, 0, 0, { part: p.x ? 'head' : 'foot', facing: 'east' }) : { name: 'air', position: p, boundingBox: 'empty' }),
+        lookAt: async () => {}, canDigBlock: () => true, digTime: () => 10, dig: () => { dug = true; return Promise.resolve(); },
+        nearestEntity: wanted => (target = Object.values(entities).filter(wanted).sort((a, b) => a.position.distanceTo(bot.entity.position) - b.position.distanceTo(bot.entity.position))[0] ?? null),
+        pathfinder: {
+            movements: null, bestHarvestTool: () => null, setGoal() {}, isMoving: () => false, setMovements(movements) { this.movements = movements; },
+            goto() {
+                const item = target;
+                walked.push(item.id);
+                bag.push({ name: 'red_bed', count: 1 });
+                bot.emit('playerCollect', { username: 'Bob' }, item);
+                delete entities[item.id];
+                return Promise.resolve();
+            },
+        },
+    });
+    await pickUp(bot, { x: 0, y: 0, z: 0 }, { say: text => said.push(text), left: () => {} });
+    return { walked, said: said.join(' '), beds: bag.length };
+}
+
+test('of the beds that lie about it picks up its own only, and says so when it doesn\'t get it', async () => {
+    const both = await takeDown([{ id: 1, at: [1.5, 0, 0.5] }, { id: 2, at: [-3.5, 0, 0.5] }]);
+    assert.deepEqual([both.walked, both.beds], [[1], 1]);
+    assert.match(both.said, /picked your bed up/);
+    const beside = await takeDown([{ id: 1, at: [1.5, 0, 0.5] }, { id: 2, at: [1.5, 0, 1.9] }]);
+    assert.equal(beside.beds, 1, 'one that lies right beside it stays too, once it has a bed');
+    const gone = await takeDown([{ id: 2, at: [-3.5, 0, 0.5] }]);
+    assert.deepEqual(gone.walked, []);
+    assert.match(gone.said, /not get it into your bag/);
 });

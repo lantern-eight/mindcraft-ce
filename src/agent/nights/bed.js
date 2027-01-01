@@ -9,9 +9,11 @@ import { javaNameOf } from '../../utils/mcdata.js';
 import { digOut, known, lookAbout, lookInto } from './hands.js';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const isBed = block => isBedName(block?.name);
 /** The bed in the bag, or null. */
 export const carriedBed = bot => bot.inventory.items().find(item => isBedName(item.name)) ?? null;
+const bedsCarried = bot => bot.inventory.items().reduce((sum, { name, count }) => sum + (isBedName(name) ? count : 0), 0);
 const FACING = { south: { x: 0, z: 1 }, west: { x: -1, z: 0 }, north: { x: 0, z: -1 }, east: { x: 1, z: 0 } };
 const BY_NUMBER = ['south', 'west', 'north', 'east']; // Bedrock's `direction`
 /** The two cells of a bed, the given half's first. A bed faces from its foot to its head. */
@@ -29,6 +31,8 @@ export const bedNear = (bot, within) => bedsNear(bot, within, 1)[0] ?? null;
 
 const AROUND = 8, UP_DOWN = 3; // blocks: how far from where it stands the bot takes its bed to a place for it
 const TRIES = 3;               // places it tries
+const APART = 4;               // blocks to another bed, so that each bot gets its own back into its bag
+const BY_THE_BED = 2;          // blocks: how near to where it stood a bed that was taken down lies
 /** The steps to every cell that near, the nearest first, without those straight over and under the bot. */
 const CELLS_AROUND = (() => {
     const steps = [];
@@ -40,7 +44,8 @@ const CELLS_AROUND = (() => {
 
 /**
  * The places round the bot where its bed can go and be slept in, as far as it knows the ground: two free cells in a row, with
- * ground under both and nothing right over them. The nearest first, and last those with no room at the foot's end to place it from.
+ * ground under both and nothing right over them. The nearest first, then those right beside another bed, and last those with no
+ * room at the foot's end to place it from.
  * @param {object} bot
  * @param {{x: number, y: number, z: number}} here - the cell the bot stands in
  * @returns {Generator<{foot: Vec3, head: Vec3, facing: string}>}
@@ -48,15 +53,17 @@ const CELLS_AROUND = (() => {
 export function* bedSpots(bot, here) {
     const seen = new Map(), nameOf = block => javaNameOf(block.name);
     const blockAt = cell => { const key = `${cell}`; if (!seen.has(key)) seen.set(key, known(bot, cell)); return seen.get(key); };
-    const cramped = [];
+    const others = bedsNear(bot, 2 * AROUND).map(({ position }) => position), isBeside = cell => others.some(bed => flat(bed, cell) < APART && Math.abs(bed.y - cell.y) <= UP_DOWN);
+    const beside = [], cramped = [];
     for (const step of CELLS_AROUND) {
         const foot = step.plus(here), block = blockAt(foot);
         if (!block || !givesWay(nameOf(block)) || blockAt(foot.offset(0, -1, 0))?.boundingBox !== 'block') continue;
         const [best] = bestWays(waysToLie(foot, blockAt, nameOf), foot, bot.entity.position);
         if (!best?.seen || !best.sleeps || !best.stands) continue;
         const spot = { foot, head: best.head, facing: best.facing };
-        if (best.opens) yield spot; else cramped.push(spot);
+        if (!best.opens) cramped.push(spot); else if (isBeside(foot) || isBeside(best.head)) beside.push(spot); else yield spot;
     }
+    yield* beside;
     yield* cramped;
 }
 
@@ -126,17 +133,19 @@ export async function takeAlong(bot, bed, { say, left, protector }) {
     finally { over?.(); }
 }
 
-/** Takes a bed the bot put down back into its bag. */
+/** Takes a bed the bot put down back into its bag, and no other that lies about: whoever slept beside it takes theirs down at the same moment. */
 export async function pickUp(bot, bed, { say, left }) {
     assertActionOwner(bot);
-    const block = known(bot, bed);
+    const block = known(bot, bed), had = bedsCarried(bot);
     if (isBed(block)) {
+        const halves = halvesOf(block).map(({ x, z }) => ({ x: x + 0.5, z: z + 0.5 }));
         if (bot.entity.position.distanceTo(block.position) > 3) await skills.goToPosition(bot, bed.x, bed.y, bed.z, 2);
         await lookInto(bot, bed, { x: 0.5, y: 0.3, z: 0.5 });
         await digOut(bot, bed);
         await wait(300);
-        await skills.pickupNearbyItems(bot);
+        await skills.pickupNearbyItems(bot, false, { only: ({ position }) => bedsCarried(bot) === had && halves.some(half => flat(half, position) <= BY_THE_BED) });
     }
     left(null);
-    if (carriedBed(bot)) say('You picked your bed up again. When you die you do not come back here: a bed holds your respawn point only while it stands.');
+    if (isBed(block) && bedsCarried(bot) === had && !isBed(known(bot, bed))) say('You took your bed down, but did not get it into your bag.');
+    else if (carriedBed(bot)) say('You picked your bed up again. When you die you do not come back here: a bed holds your respawn point only while it stands.');
 }

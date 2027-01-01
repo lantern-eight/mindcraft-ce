@@ -2387,12 +2387,13 @@ function rememberUnreached(bot, ids) {
 const PICKED_UP_JUST_MS = 5000;
 const ATE_JUST_MS = 15000;
 
-export async function pickupNearbyItems(bot, allowDig=false) {
+export async function pickupNearbyItems(bot, allowDig=false, { only = null } = {}) {
     assertActionOwner(bot);
     /**
      * Pick up nearby dropped items with bounded navigation and cancellation.
      * @param {MinecraftBot} bot, reference to the Minecraft bot.
      * @param {boolean} allowDig, allow digging or placing blocks to reach an item that walking can't get close to. Defaults to false.
+     * @param {{only?: (item: object) => boolean}} options, `only`: which items are meant, asked before each. Defaults to all.
      * @returns {Promise<boolean>} true if the bot picked up at least one item, false otherwise.
      * @example
      * await skills.pickupNearbyItems(bot);
@@ -2432,7 +2433,7 @@ export async function pickupNearbyItems(bot, allowDig=false) {
         while (Date.now() < deadline && !bot.interrupt_code) {
             assertActionOwner(bot);
             const nearest = world.getNearestEntityWhere(bot, entity => entity.name === 'item' &&
-                (attempts.get(entity.id) || 0) < TRIES && !gaveUpOn(bot, entity) && !threwAway(bot, entity), 8);
+                (attempts.get(entity.id) || 0) < TRIES && !gaveUpOn(bot, entity) && !threwAway(bot, entity) && (!only || only(entity)), 8);
             if (!nearest) break;
             const tries = attempts.get(nearest.id) || 0;
             attempts.set(nearest.id, tries + 1);
