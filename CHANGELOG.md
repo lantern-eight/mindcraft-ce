@@ -33,6 +33,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **On Bedrock the bot remembers a furnace that burns as a furnace,** with what it saw in it. Bedrock gives a burning one a name of its
+  own, so it was forgotten when it lit or went out, and `!recall furnace` didn't know one last seen burning.
 - **`!searchForBlock` looks round again before it says there is none,** as the other searches do. A merge had lost that, so under fair play
   it went by what was in front of the bot and what it remembered.
 - **`!searchForBlock` says how far it looked.** Asked for more than 128 blocks it looked 128 and then said "Could not find any sand in

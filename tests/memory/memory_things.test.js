@@ -385,3 +385,24 @@ test('another edition\'s names are judged as the Java names they stand for, and 
     }
     assert.equal(isCrop('beetroot'), false, 'without the translation the other name means nothing here');
 });
+
+test('a block that another edition gives a second name while it burns is found by the name it is asked for', () => {
+    translateNamesWith(name => (name === 'lit_furnace' ? { name: 'furnace' } : null));
+    try {
+        const things = createThings({ scope: 'world:lit/overworld' });
+        things.see({ x: 5, y: 64, z: 0 }, 'lit_furnace');
+        things.see({ x: 9, y: 64, z: 0 }, 'furnace');
+        assert.deepEqual(things.nearest(['furnace'], HERE, { limit: 5 }).map(thing => thing.name), ['lit_furnace', 'furnace']);
+        assert.equal(things.within({ x: 0, y: 60, z: -2 }, { x: 10, y: 70, z: 2 }, { names: ['furnace'] }).length, 2);
+        assert.equal(things.count('furnace'), 2);
+        things.setContents({ x: 5, y: 64, z: 0 }, [{ name: 'iron_ingot', count: 3 }]);
+        things.see({ x: 5, y: 64, z: 0 }, 'furnace');
+        assert.equal(things.count('furnace'), 2, 'gone out, it is the same furnace');
+        assert.equal(things.get(5, 64, 0).name, 'furnace');
+        things.seeCell({ x: 5, y: 64, z: 0 }, 'lit_furnace');
+        assert.deepEqual([things.get(5, 64, 0).name, things.get(5, 64, 0).provenance], ['lit_furnace', 'observed']);
+        assert.equal(things.get(5, 64, 0).contents.items.iron_ingot, 3, 'with what the bot saw in it');
+        things.seeCell({ x: 5, y: 64, z: 0 }, 'dirt');
+        assert.equal(things.count('furnace'), 1);
+    } finally { translateNamesWith(null); }
+});

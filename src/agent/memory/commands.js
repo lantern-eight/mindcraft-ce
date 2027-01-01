@@ -14,6 +14,7 @@
 // Everything here is text built from the store. Nothing reads the live world.
 import { whereFrom } from '../library/where.js';
 import { mobAsked, woolCounts } from '../library/sheep.js';
+import { javaName } from '../edition/java_names.js';
 import { isCrop, isHerdAnimal, kindOf } from './kinds.js';
 import { confirm, parseWhere, seenSpot } from './told.js';
 import { loadPlaces } from './places.js';
@@ -98,7 +99,7 @@ function whatIsAt(lead, what) {
     if (what.item) return `${listed(what.item).filter(item => lead.items[item]).map(item => `${lead.items[item]} ${item}`).join(', ')} in the ${lead.name}`;
     if (what.crop) return `${lead.count} ripe ${lead.name}`;
     const asked = listed(what.block ?? []);
-    if (asked.length === 1 && asked[0] === lead.name) return lead.count === 1 ? 'one' : lead.count;
+    if (asked.length === 1 && javaName(asked[0]) === javaName(lead.name)) return lead.count === 1 ? 'one' : lead.count;
     return lead.count === 1 ? lead.name : `${lead.count} ${lead.name}`;
 }
 

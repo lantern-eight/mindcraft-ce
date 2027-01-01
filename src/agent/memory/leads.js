@@ -60,7 +60,7 @@ function together(spots) {
 function grouped(spots) {
     const byName = new Map();
     for (const spot of spots) {
-        const name = spot.name.replace(PLAIN, '');
+        const name = javaName(spot.name).replace(PLAIN, '');
         byName.set(name, [...byName.get(name) ?? [], spot]);
     }
     return [...byName.values()].flatMap(together)
