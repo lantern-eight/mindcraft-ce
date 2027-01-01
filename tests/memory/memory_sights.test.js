@@ -128,6 +128,18 @@ test('houses with people or a bell are a village, told of once', () => {
     assert.equal(memory.things.count('oak_door'), 6);
 });
 
+test('a place of which more keeps coming into view is told of once there is no more, or after a while', () => {
+    const walkUp = (...names) => {
+        const { see, told } = world(), notes = [];
+        for (const [i, name] of names.entries()) { see(name, [30 + 6 * i, 64, 0]); notes.push(...told({ after: 6000 })); }
+        return notes;
+    };
+    assert.deepEqual(walkUp('oak_door', 'oak_door', 'white_bed', 'composter', 'bell'), ['You came across a village at 30, 64, 0: 30 blocks east.'],
+        'a village is known for one at once, and its first house was not told of by itself');
+    assert.deepEqual(walkUp(...Array(5).fill('oak_door')), []);
+    assert.deepEqual(walkUp(...Array(9).fill('oak_door')), ['You came across 7 oak_door at 30, 64, 0: 30 blocks east.']);
+});
+
 test('a house that turns out to stand in a village is told of again, as that', () => {
     const { memory, see, told } = world();
     see('oak_door', [30, 64, 0]);

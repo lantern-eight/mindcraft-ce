@@ -84,6 +84,7 @@ export function createSights(memory, { now = Date.now } = {}) {
         group.more += other.more;
         group.toldAs ??= other.toldAs;
         group.since = Math.min(group.since, other.since);
+        group.last = Math.max(group.last, other.last);
         group.grown = true;
     }
 
@@ -101,9 +102,10 @@ export function createSights(memory, { now = Date.now } = {}) {
 
     /** The note of a sight that has something to tell by now, or null. */
     function noteOf(group, t) {
-        if (!group.grown || group.toldAs === KNOWN || group.toldAs === VILLAGE || t - group.since < (group.kind.wait ?? WAIT)) return null;
+        if (!group.grown || group.toldAs === KNOWN || group.toldAs === VILLAGE) return null;
+        const as = group.kind === SITE && isVillage(memory, group) ? VILLAGE : group.kind, { wait = WAIT, most = wait } = as;
+        if (t - group.last < wait && t - group.since < most) return null;
         group.grown = false;
-        const as = group.kind === SITE && isVillage(memory, group) ? VILLAGE : group.kind;
         if (group.toldAs === as) return null;
         group.toldAs = as;
         const { kind } = group, names = group.cells.map(({ name }) => javaName(name));
@@ -119,7 +121,7 @@ export function createSights(memory, { now = Date.now } = {}) {
             const kind = kindFor(name), cell = { x, y, z, name };
             if (!kind || isOwn(cell)) return;
             const all = groups.get(kind) ?? [], near = all.filter(group => gapTo(group, cell) <= kind.gap);
-            const fresh = { kind, ...boxOf(cell), cells: [cell], more: 0, since: now(), toldAs: null, grown: true };
+            const fresh = { kind, ...boxOf(cell), cells: [cell], more: 0, since: now(), last: now(), toldAs: null, grown: true };
             if (!near.length && isKnown(kind, cell)) fresh.toldAs = KNOWN;
             const group = near[0] ?? fresh;
             for (const other of near.length ? [...near.slice(1), fresh] : []) join(group, other);

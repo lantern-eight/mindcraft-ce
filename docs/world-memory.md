@@ -296,7 +296,8 @@ A player remarks on what comes into view: ore in a cave wall, a village over the
 - **Only what was in view counts,** and only what it is, how many and where. The notes give no advice and wake nobody.
 
 A site is a village when houses stand there (three doors, beds or workplaces that aren't the bot's) and there is a bell or
-there are two villagers about. `!places` and `!recall("village")` say so too.
+there are two villagers about. `!places` and `!recall("village")` say so too. It is told of at once. Any other site waits until no more
+of it has come into view for eight seconds, and no longer than forty: the first house seen of a village is not told of by itself.
 
 A way into a cave is found by looking in from outside: open cells the bot saw for the first time under natural ground, in
 which there is little daylight left, seven blocks or more from the open sky. So an overhang, a hollow or a house is none, and

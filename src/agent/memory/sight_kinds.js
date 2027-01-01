@@ -2,14 +2,15 @@
 // The kinds of thing a player would remark on as they come into view, and what is said of each (sights.js). To have the bot
 // tell of another, add a line.
 //
-// A line is `{ of, gap, rarity, words, name, wait, framed }`:
+// A line is `{ of, gap, rarity, words, name, wait, most, framed }`:
 //   of      the blocks: names, a pattern or a test, of the Java name with no `deepslate_` before it
 //   gap     how many blocks may lie between two parts of one sight: a vein, a lake, a village is told of once
 //   rarity  how much a player would make of it, 1 to 10: where there is too much to tell, the rarest go first. A number, or
 //           `names => number` of what was seen
 //   words   `(blocks, places, nearest) => text`, what it is called; without it, the names of its blocks and how many
 //   name    what to ask !recall for, where that is not the name of its block
-//   wait    ms from the first of it seen until it is told, for what comes into view bit by bit
+//   wait    ms from the last of it seen until it is told, for what comes into view bit by bit
+//   most    ms from the first of it seen until it is told, more of it in view or not: `wait`, when left out
 //   framed  it stands in a frame, and in a frame of the bot's own blocks it is the bot's own
 import { kindOf, startsPlace } from './kinds.js';
 
@@ -20,7 +21,7 @@ const several = (one, many) => (_blocks, places) => (places > 1 ? `${places} ${m
 const LAKE = 8; // blocks of lava seen together: a lake, not a trickle
 
 /** What someone lives by, or did: chests, beds, doors, workplaces. Where people live it is a VILLAGE (villages.js). */
-export const SITE = { of: name => startsPlace(kindOf(name)), gap: 24, wait: 8000,
+export const SITE = { of: name => startsPlace(kindOf(name)), gap: 24, wait: 8000, most: 40_000,
     rarity: names => (names.some(name => /chest$|barrel$|shulker_box$/.test(name)) ? 7 : names.some(name => /(^|_)bed$/.test(name)) ? 6 : 4) };
 export const VILLAGE = { rarity: 8, name: 'village', words: several('a village', 'villages') };
 /** A way into the rock (cave_openings.js). */
