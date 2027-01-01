@@ -79,9 +79,9 @@ export function riskyLines(results) {
         const legs = ['there', 'back'].map(leg => [leg, trips.filter(trip => trip.leg === leg)]);
         // The way back is only walked by a trip that got there, so it is counted of those.
         const [there, back] = legs.map(([leg, walked]) => `${leg} ${walked.filter(trip => trip.arrived).length} of ${leg === 'there' ? runs : walked.length}`);
-        lines.push(`${name}: arrived ${there}, ${back}; deaths ${total(trip => trip.deaths ?? 0)}, long falls ${total(trip => trip.falls?.length ?? 0)}${iceText(trips)}`);
-        for (const trip of trips.filter(trip => !trip.arrived || trip.falls?.length)) {
-            const what = [trip.error ?? (trip.arrived ? '' : trip.deaths ? 'died' : `missed by ${trip.left}`), trip.falls?.length ? `long falls ${trip.falls.length}` : ''].filter(Boolean).join(', ');
+        lines.push(`${name}: arrived ${there}, ${back}; deaths ${total(trip => trip.deaths ?? 0)}, ${fallsText(trips)}${iceText(trips)}`);
+        for (const trip of trips.filter(trip => !trip.arrived || fellHard(trip).length)) {
+            const what = [trip.error ?? (trip.arrived ? '' : trip.deaths ? 'died' : `missed by ${trip.left}`), fellHard(trip).length ? fallsText([trip]) : ''].filter(Boolean).join(', ');
             lines.push(`  run ${trip.run} ${trip.leg ?? ''}: ${what}`, `    ${trip.log}`);
         }
     }
@@ -97,6 +97,17 @@ export function triesLines(runs) {
         steps.set(name, { made: sum.made + tries.made, passed: sum.passed + tries.passed });
     }
     return [...steps].map(([name, { made, passed }]) => `passed ${passed} of ${made} tries: ${name}`);
+}
+
+const fellHard = trip => (trip.falls ?? []).filter(fall => !fall.inWater);
+
+/**
+ * The drops of five blocks and more of a group of trips. A route plans one into deep water, as a player jumps off a cliff
+ * into a lake, and it hurts nobody: those are told apart, as dives.
+ */
+export function fallsText(trips) {
+    const hard = trips.flatMap(fellHard).length, dives = trips.flatMap(trip => trip.falls ?? []).length - hard;
+    return `long falls ${hard}${dives ? `, dives ${dives}` : ''}`;
 }
 
 /** What the ice did on a group of trips, for the end of its line: nothing where no trip met any (ice_watch.js). */

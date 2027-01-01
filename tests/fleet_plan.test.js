@@ -274,13 +274,14 @@ test('a round of the risky ones is told as so many of all the runs, with each st
     const failed = { passed: false, steps: [{ name: 'a pillar', status: 'failed' }], why: 'a pillar: no dirt' };
     const lines = riskyLines([
         scene(1), scene(2, failed), scene(3, failed), scene(4, { passed: false, why: 'the server ended' }),
-        trip(1, 'there'), trip(1, 'back', { falls: [{}] }), trip(2, 'there', { arrived: false, deaths: 1 }), trip(3, undefined, { arrived: undefined, error: 'no result', falls: undefined }),
+        trip(1, 'there', { falls: [{ inWater: true }] }), trip(1, 'back', { falls: [{}] }), trip(2, 'there', { arrived: false, deaths: 1 }), trip(3, undefined, { arrived: undefined, error: 'no result', falls: undefined }),
     ]).join('\n');
     assert.match(lines, /bedrock neighbor_scenarios \(narrow\): passed 1 of 4/);
     assert.match(lines, /failed 2 of 4: a pillar\n {4}log-2\n {4}log-3/);
     assert.match(lines, /failed 1 of 4: the server ended/);
-    assert.match(lines, /bedrock highland: arrived there 1 of 3, back 1 of 1; deaths 1, long falls 1/, 'a run with no result is a run that did not arrive');
+    assert.match(lines, /bedrock highland: arrived there 1 of 3, back 1 of 1; deaths 1, long falls 1, dives 1/, 'a run with no result is a run that did not arrive');
     assert.match(lines, /run 1 back: long falls 1\n {4}trip-1/);
+    assert.doesNotMatch(lines, /run 1 there/, 'a dive into water is no trouble');
     assert.match(lines, /run 2 there: died/);
     assert.deepEqual(riskyLines([]), []);
 });

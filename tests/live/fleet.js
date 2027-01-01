@@ -134,7 +134,7 @@
 // after the round, by the next round to start here (or --prune), unless it holds a file named `keep` (--keep
 // makes one); route maps (server_data/route-maps/) go after 30 days the same way. On the machines, a log that
 // never came back (its connection dropped) goes after a week, and a trip's world left by a killed run after a
-// day. The table at the end is summarize()'s (routing_meter.js), by edition, plus deaths and long falls.
+// day. The table at the end is summarize()'s (routing_meter.js), by edition, plus deaths, long falls and dives into water.
 import { spawn, spawnSync } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
 import { cpSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
@@ -146,7 +146,7 @@ import { slowAsked, takeCore, countCores, LET_GO } from '../helpers/slow_core.js
 import { RECORD_TRIPS } from '../helpers/route_results.js';
 import { CONTENDERS, ROUTES, routeIsOn, deadlineFor, seedOf, summarize } from './routing_meter.js';
 import { VIEWS, RISKY_RUNS, OLDER_JAVA } from './live_suites.js';
-import { suiteJobs, olderJavaJobs, riskyJobs, riskyLines, triesLines, iceText, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer, landPlan, byRoom, readUnit, neverBegan } from '../helpers/fleet_plan.js';
+import { suiteJobs, olderJavaJobs, riskyJobs, riskyLines, triesLines, fallsText, iceText, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer, landPlan, byRoom, readUnit, neverBegan } from '../helpers/fleet_plan.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -1127,9 +1127,8 @@ function printTable(all) {
         for (const [key, row] of Object.entries(table)) {
             const group = trips.filter(trip => `${trip.route}/${trip.leg}` === key);
             const deaths = group.reduce((sum, trip) => sum + (trip.deaths ?? 0), 0);
-            const falls = group.reduce((sum, trip) => sum + (trip.falls?.length ?? 0), 0);
             const secs = value => String(value ?? '-').padStart(4);
-            console.log(`  ${key.padEnd(20)} arrived ${row.arrived.padEnd(6)} median ${secs(row.seconds)} s  all ${secs(row.allSeconds)} s  slowest tenth ${secs(row.slowSeconds)} s  walked ${secs(row.walked)}  deaths ${deaths}  long falls ${falls}${iceText(group)}`);
+            console.log(`  ${key.padEnd(20)} arrived ${row.arrived.padEnd(6)} median ${secs(row.seconds)} s  all ${secs(row.allSeconds)} s  slowest tenth ${secs(row.slowSeconds)} s  walked ${secs(row.walked)}  deaths ${deaths}  ${fallsText(group)}${iceText(group)}`);
         }
         const failed = trips.filter(trip => trip.error);
         if (failed.length) console.log(`  runs with no trip: ${failed.map(trip => `${trip.route} ${trip.run} on ${trip.machine} (${trip.error.slice(0, 60)})`).join('; ')}`);
