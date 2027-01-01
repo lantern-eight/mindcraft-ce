@@ -73,11 +73,15 @@ its own for the lid, since stone dug by hand gives none.
 - **Each cell is looked at before it is dug.** What lies inside a hill or under the ground the bot can't know, so a plan
   only says where to begin. A pit is dug from its rim, and its floor is in view before the bot steps in. A cave, water,
   lava or someone's block there ends that plan, and another place is tried, up to four.
-- **It comes out when the coast is clear.** Undead that stand in the shade, spiders and creepers are still about in the
-  morning. So the bot stays in while it knows of a hostile close by: one it saw in the last 20 seconds, or heard within ten
-  blocks in the last 15. Then it opens one block, looks out, and shuts the hole again on a mob within ten blocks. After
-  three minutes of that the command ends with the bot still shut in, and says so. It comes out by itself later, and a job
-  that needs a walk opens the shelter at once.
+- **It comes out when the coast is clear.** At sunrise most of the night's mobs are still about, and a zombie takes a while to
+  burn, so the bot waits half a minute into the day first. Undead that stand in the shade, spiders and creepers are about
+  for longer. So it stays in while it knows of a hostile close by: one it saw in the last 20 seconds, or heard within ten
+  blocks in the last 25, and one right over its lid counts by its sound alone. Then it opens one block, looks out, and shuts the
+  hole again on a mob within ten blocks. After three minutes of that the command ends with the bot still shut in, and says so.
+  It comes out by itself later, and a job that needs a walk opens the shelter at once.
+- **It doesn't jump out at what it sees through the hole.** While it looks out, no fight, no run and no job starts, and the hole is
+  shut again in a moment. Being hit ends that: then the bot fights or runs as always. And when it means to run from a mob with
+  its own hole only just open round it, it shuts itself in again.
 - **Not with a mob on it.** The bot runs from a hostile within eight blocks first, and says so when it can't get away
   from one. A pit it is driven off from is gone on with when it is back at it. While the last blocks go in, a fight waits,
   unless the bot is hit.

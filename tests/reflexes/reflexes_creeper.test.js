@@ -17,6 +17,7 @@ import { GAME_VERSION } from '../helpers/game_version.js';
 import { answer } from '../helpers/slots.js';
 import { HEARING } from '../../src/agent/perception/points.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { SHUT_AGAIN } from '../../src/agent/nights/points.js';
 
 const registry = minecraftData(GAME_VERSION);
 const SWELL = registry.entitiesByName.creeper.metadataKeys.indexOf('swell_dir');
@@ -58,6 +59,7 @@ function makeBot() {
             bot.entity.position = bot.entity.position.plus(away.scaled(0.3));
         }
     }, 50);
+    timer.unref(); // a test that fails before it calls stopWalking still lets the file end
     bot.stopWalking = () => clearInterval(timer);
     return bot;
 }
@@ -156,6 +158,19 @@ test('a lit creeper 2 blocks away: the hold goes up first, then the bot sprints 
     const step = events.find(e => e.event === 'step');
     assert.equal(step.how, 'dash', 'the first step needed no path search');
     assert.ok(heldFrom(agent, 'mode:self_defense'), 'held for a moment after');
+    bot.stopWalking();
+});
+
+test('in a shelter it has just opened, it shuts that again rather than back off from a lit creeper', async () => {
+    const { agent, bot, installed } = makeAgent();
+    answer(agent, SHUT_AGAIN, () => Promise.resolve(true));
+    const ended = [];
+    bot.on('threat_reflex', event => { if (event.event === 'done') ended.push(event.ended); });
+    bot.entities[7] = creeper(-1.5, true);
+    installed.creeper.round(agent);
+    await waitUntil(() => ended.length, 3000);
+    assert.equal(bot.entity.position.x, 0.5);
+    assert.deepEqual(ended, ['shut in']);
     bot.stopWalking();
 });
 

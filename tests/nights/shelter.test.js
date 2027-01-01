@@ -10,8 +10,9 @@ import { withModes } from '../helpers/modes.js';
 import { loadGameData } from '../helpers/game_data.js';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { ask, defineModule, kernelOf, runAlone } from '../../src/agent/framework/index.js';
-import { SHUT_IN } from '../../src/agent/nights/points.js';
+import { SHUT_AGAIN, SHUT_IN } from '../../src/agent/nights/points.js';
 import { RESPAWN_BED } from '../../src/agent/death_recovery/points.js';
+import { CLEAR_MORNING } from '../../src/agent/library/night.js';
 
 await loadGameData();
 const { installNights } = await import('../../src/agent/nights/install.js');
@@ -20,7 +21,7 @@ const { createOutside, HEARD_MS, SEEN_MS } = await import('../../src/agent/night
 const agents = [];
 afterEach(() => { for (const agent of agents.splice(0)) kernelOf(agent)?.remove('nights'); });
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-const NIGHT = 18000, MORNING = 500;
+const NIGHT = 18000, MORNING = 1000;
 
 /** A bot at night in a hole two deep, with dirt to close it over its head. It digs and sets blocks at once. */
 function inAHole({ build = () => {} } = {}) {
@@ -163,6 +164,69 @@ test('with a mob in view through the first hole, it shuts that again', async () 
     assert.equal(nights.outside.near().name, 'creeper');
 });
 
+/** A mob at the rim, in view once the hole over the bot is open. */
+const atTheRim = (bot, name = 'zombie') => { bot.entities[7] = { id: 7, type: 'hostile', name, isValid: true, height: 1.95, width: 0.6, position: new Vec3(1.5, 0, 0.5), metadata: [] }; };
+/** The bot opens its lid on a mob in the morning, and a moment later a reflex means to run from it. What became of the two. */
+async function opensOnAMob({ meanwhile = () => {} } = {}) {
+    const at = await shutIn();
+    const { agent, bot, world, nights } = at;
+    let fled = null;
+    bot.dig = block => {
+        world.set('air', block.position.x, block.position.y, block.position.z);
+        atTheRim(bot);
+        meanwhile(bot);
+        setTimeout(() => { fled = agent.actions.runAction('mode:mob_safety', async () => { await Promise.resolve(); }); }, 100);
+    };
+    bot.time.timeOfDay = MORNING;
+    const coming = agent.actions.runAction('action:shelter', () => nights.shelter.stay());
+    await wait(1500);
+    return { ...at, coming, fled: await fled, lid: () => world.getStateId(0, 0, 0) };
+}
+
+test('while it looks out, a run or a fight waits, and the hole is shut again', async () => {
+    const { agent, nights, fled, lid } = await opensOnAMob();
+    assert.equal(fled.success, false);
+    assert.match(fled.message, /the bot is looking out of its shelter/);
+    assert.notEqual(lid(), 0, 'the lid is back');
+    assert.equal(nights.shelter.now.closed, true);
+    assert.equal(agent.actions.currentActionLabel, 'action:shelter', 'and it waits on in there');
+    await agent.actions.stop();
+});
+
+test('hit as it looks out, the run is let through', async () => {
+    const { fled } = await opensOnAMob({ meanwhile: bot => { bot.health -= 3; } });
+    assert.equal(fled.success, true);
+});
+
+test('a reflex that gets through shuts the shelter again while the bot still stands in it', async () => {
+    const { agent, bot, world, nights } = await shutIn();
+    const shut = ask(agent, SHUT_AGAIN);
+    assert.equal(await shut(), false, 'nothing is open');
+    await nights.shelter.open();
+    assert.equal(world.getStateId(0, 0, 0), 0);
+    atTheRim(bot);
+    assert.equal(await shut(), true);
+    assert.notEqual(world.getStateId(0, 0, 0), 0, 'the lid is back');
+    assert.equal(nights.shelter.holds, true, 'and it comes out of it as out of any');
+    await nights.shelter.open();
+    zombieBeside(bot);
+    assert.equal(await shut(), false, 'not with one of them in there');
+    delete bot.entities[7];
+    bot.entity.position = new Vec3(0.5, 0, 0.5);
+    assert.equal(await shut(), false, 'nor once it is out');
+});
+
+test('after a night it stays in until the sun has done its work', async () => {
+    const { bot, dug, nights } = await shutIn();
+    bot.time.timeOfDay = 100;
+    const night = nights.shelter.stay();
+    await wait(800);
+    assert.deepEqual(dug, []);
+    bot.time.timeOfDay = CLEAR_MORNING;
+    assert.equal(await night, true);
+    assert.equal(dug.length, 1);
+});
+
 test('hurt by day, it stays in until it is better', async t => {
     const { bot, nights } = await shutIn();
     bot.time.timeOfDay = 3000;
@@ -185,6 +249,7 @@ test('what is outside: seen or heard close by, for a while, and not what is far 
     const outside = createOutside({ now: () => now, hostile: name => name === 'zombie' || name === 'creeper' });
     outside.heard(groan('near', 'east, near'));
     outside.heard(groan('close', 'east, below, close'));
+    outside.heard(groan('close', 'above, close'));
     outside.heard({ subject: 'cow', distance: 'close', text: 'east, close' });
     outside.saw([{ name: 'creeper', up: -9 }]);
     assert.equal(outside.near(), null);
@@ -197,4 +262,12 @@ test('what is outside: seen or heard close by, for a while, and not what is far 
     assert.equal(outside.near().name, 'creeper');
     now += 1;
     assert.equal(outside.near(), null);
+});
+
+test('what stands on the lid is heard right over the bot, and counts', () => {
+    const outside = createOutside({ hostile: name => name === 'witch' });
+    outside.heard({ subject: 'witch', distance: 'very close', text: 'below, very close' });
+    assert.equal(outside.near(), null, 'one in a cave under it does not');
+    outside.heard({ subject: 'witch', distance: 'very close', text: 'above, very close' });
+    assert.equal(outside.near().name, 'witch');
 });

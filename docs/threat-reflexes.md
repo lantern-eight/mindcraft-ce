@@ -165,6 +165,7 @@ were last seen, the bot stopped "far enough" with the zombies still coming, unde
 
 A bot that is shut in on every side, as in a [shelter for the night](nights-and-deaths.md#shelter), backs away from nothing
 until something hits it: with fair play off it knows of the mobs outside its walls, and there is nowhere to go.
+One that has just opened its shelter, and still stands in it, shuts it again in place of running.
 
 ## The Fight
 

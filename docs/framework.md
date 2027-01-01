@@ -372,7 +372,7 @@ THE LIFE: the bot's own moments
 | `src/agent/page/points.js` | The registry `PAGE_REQUESTS`: what the MindServer page may ask of the bot |
 | `src/agent/training/points.js` | Slots `RATE_CALL`, which rates a tool call in the run being recorded, asked by the live log, and `RUN_RECORD`, which writes an event of a module's own into that run |
 | `src/agent/live_log/points.js` | The slot `LOG_LINE`: puts a line of a module's own in the live log |
-| `src/agent/nights/points.js` | The slots `SHUT_IN`: whether the bot is shut in a shelter for the night; and `SAFE_PLACE`: gets the bot somewhere safe while no model can decide for it, which the usage limit asks for |
+| `src/agent/nights/points.js` | The slots `SHUT_IN`: whether the bot is shut in a shelter for the night; `SHUT_AGAIN`: shuts a shelter the bot has just opened and still stands in, which the run from a mob tries first; and `SAFE_PLACE`: gets the bot somewhere safe while no model can decide for it, which the usage limit asks for |
 | `src/agent/locator/points.js` | The slot `OUT_OF_VIEW`: the players the bot knows of without seeing them, in words |
 | `src/agent/player_looks/points.js` | The slot `PLAYER_LOOK`: where a player in view stands, which way they look, and at what, in words |
 | `src/agent/agents/points.js` | The registry `BRAIN_TOOLS`: the tools the Brain has; the slot `AFTER_DEATH`: what to do about a death, told to whoever decides what comes next |

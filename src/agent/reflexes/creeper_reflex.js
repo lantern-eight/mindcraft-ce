@@ -39,6 +39,7 @@ import { looksOf } from '../perception/look_around.js';
 import { say } from './mobs.js';
 import { ask } from '../framework/index.js';
 import { PERCEPTION } from '../perception/points.js';
+import { SHUT_AGAIN } from '../nights/points.js';
 import { createThreatPicture } from './picture.js';
 import { bestWeapon, blockTheBlast, decideThreat, fitToHit, hitsNeeded } from './decide.js';
 import { backOffFrom, hitAndStepBack } from './moves.js';
@@ -209,6 +210,12 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
         let result, ended = null;
         try {
             result = await agent.actions.runAction(`mode:${MODE_NAME}`, async () => {
+                // Still in the shelter it has opened, the bot is out of its sight, and of its blast, with the hole shut again.
+                if (await ask(agent, SHUT_AGAIN)()) {
+                    ended = 'shut in';
+                    log(bot, 'You shut your shelter again, out of the creeper\'s reach. You come out by yourself once it is clear.');
+                    return;
+                }
                 if (decision.stance === 'hit_and_step_back') {
                     const id = picture.creepers(selfOf(bot)).find(c => c.key === picture.resolve(decision.key))?.id;
                     const outcome = await hitAndStepBack(bot, {

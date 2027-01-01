@@ -22,6 +22,7 @@
 //   a bed in the open on a night that is not skipped, as with somebody else up: it gets up again and shuts itself in.
 //   two beds: of its own and a nearer one of somebody else's the bot takes its own, and of two strangers' beds the one
 //     with no villager living by it.
+//   coming out in the morning: with zombies at the rim of its pit, or a witch on the lid, the bot ends up shut in and alive.
 //   shelter by day: from a zombie, for a minute, and not with nothing about.
 //   by itself: at nightfall with nobody to decide, and back from a death at night with nothing, with mobs coming up as they
 //     do in any world: it has to be alive in the morning.
@@ -370,7 +371,7 @@ try {
         assert.ok(holds(), `it is still shut in, at ${spot()}: ${bot.output}`);
         assert.ok(bot.health >= 20, `nothing got at it: health ${bot.health}`);
         await stage.clearEntities();
-        await cmd('time set 23990');
+        await cmd('time set 590');
         await daysPass(true);
         const result = await Promise.race([making, delay(60000).then(() => { throw new Error(`it is not out in the morning: at ${spot()}, ${bot.output}`); })]);
         await daysPass(false);
@@ -434,6 +435,79 @@ try {
             assert.equal(holds(), false);
             return { looks, said: String(said).trim().split('\n').slice(-2) };
         } finally { bot.off('diggingCompleted', dug); }
+    });
+    // ---- Coming out of a pit ----
+    /** Shut in its pit in flat grass, at night. Where the lid is: the ground's top layer. `hurt`: it goes in like that. */
+    async function inItsPit({ hurt = 0 } = {}) {
+        const x = nextField();
+        await nightOn({ x });
+        if (hurt) {
+            await stage.healing(false);
+            await stage.hurt(NAME, hurt);
+            await until(() => bot.health <= 20 - hurt, 5000, () => 'it is not hurt');
+        }
+        const making = command('!shelter');
+        await until(() => holds() && night.shelter.now?.closed, 45000, () => 'it is not shut in');
+        assert.equal(night.shelter.now.kind, 'pit');
+        const { inside } = night.shelter.now;
+        return { making, lid: { x: inside.x, y: inside.y + 2, z: inside.z } };
+    }
+    const wholeAgain = async () => {
+        await stage.giveEffect(NAME, 'instant_health', 1, 5);
+        await until(() => bot.health === 20, 5000, () => 'it is not whole again');
+    };
+    const ends = (making, ms) => Promise.race([making, delay(ms).then(() => { throw new Error(`it is still in there: ${bot.output}`); })]);
+    for (const hit of [false, true]) {
+        await step(`in the morning, badly hurt, with zombies at the rim of its pit${hit ? ', and hit as it looks out' : ''}: the lid goes back on`, async () => {
+            const { making, lid } = await inItsPit({ hurt: 14 });
+            // One on either side, in the shade, so that the sun leaves them be. It is not to hear them: this is about what it sees.
+            for (const side of [-1, 1]) {
+                await cmd(`setblock ${lid.x + side} ${G + 2} ${lid.z} stone`);
+                await stage.summonStill('zombie', lid.x + side + 0.5, G, lid.z + 0.5);
+            }
+            const { heard } = night.outside;
+            night.outside.heard = () => {};
+            let looks = 0, died = false, ran = 0;
+            const dug = () => { looks++; if (hit && looks === 1) stage.hurt(NAME, 1).catch(() => {}); };
+            const onDeath = () => { died = true; }, onReflex = ({ event }) => { if (event === 'decided') ran++; };
+            bot.on('diggingCompleted', dug); bot.on('death', onDeath); bot.on('threat_reflex', onReflex);
+            try {
+                await cmd('time set 1000');
+                await until(() => looks > 0, 45000, () => 'it never looked out');
+                await delay(8000);
+                assert.ok(!died && holds(), `it is shut in again, ${died ? 'dead' : 'alive'}, at ${spot()}, after ${ran} runs: ${bot.output}`);
+                await stage.clearEntities();
+                night.outside.forget();
+                await until(() => !holds() && bot.entity.position.y >= G - 0.1, 60000, () => 'it did not come out');
+                await ends(making, 5000);
+                return { looks, ran, health: bot.health };
+            } finally {
+                night.outside.heard = heard;
+                bot.off('diggingCompleted', dug); bot.off('death', onDeath); bot.off('threat_reflex', onReflex);
+                await stage.healing(true);
+                await wholeAgain();
+            }
+        });
+    }
+    await step('in the morning with a witch on the lid: it hears her, and the lid stays shut until she is gone', async () => {
+        const { making, lid } = await inItsPit();
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) await cmd(`setblock ${lid.x + dx} ${G} ${lid.z + dz} oak_fence`);
+        await stage.summon('witch', lid.x + 0.5, G, lid.z + 0.5);
+        const times = [], started = Date.now();
+        const { heard } = night.outside;
+        night.outside.heard = sound => { if (/witch/.test(sound.subject)) times.push([Math.round((Date.now() - started) / 1000), sound.text]); heard(sound); };
+        try {
+            await until(() => night.outside.near()?.name === 'witch', 60000, () => `it did not hear the witch: ${JSON.stringify(times)}`);
+            await cmd('time set 1000');
+            for (let i = 0; i < 40; i++) {
+                assert.ok(holds() && bot.health >= 20, `after ${i} s in the morning it is ${holds() ? 'shut in' : 'open'}, health ${bot.health}. It heard ${JSON.stringify(times)}`);
+                await delay(1000);
+            }
+            await stage.clearEntities();
+            const said = await ends(making, 90000);
+            assert.match(String(said), /It is morning, and you are out again/);
+            return { times, said: String(said).trim().split('\n').slice(-2) };
+        } finally { night.outside.heard = heard; }
     });
     await step('shelter, and told to go somewhere: it opens it and goes', async () => {
         const x = nextField();
@@ -507,7 +581,7 @@ try {
             await until(() => bot.isSleeping, 20000, () => 'it did not lie down');
             await until(() => !bot.isSleeping, 60000, () => 'it lies there still');
             await until(() => holds(), 45000, () => 'it is not shut in');
-            await cmd('time set 0');
+            await cmd('time set 1000');
             const said = await Promise.race([night, delay(60000).then(() => { throw new Error(`it never came out: ${bot.output}`); })]);
             assert.match(String(said), /The night was not skipped/);
             return { said: String(said).trim().split('\n').slice(-4) };
@@ -595,8 +669,7 @@ try {
         assert.match(String(said), /shut yourself in.*You hid for/s);
         const after = bot.health;
         assert.ok(after > before, `its health came back: from ${before} to ${after}`);
-        await stage.giveEffect(NAME, 'instant_health', 1, 5); // the scenes after it start whole
-        await until(() => bot.health === 20, 5000, () => 'it is not whole again');
+        await wholeAgain();
         return { before, after, said: String(said).trim().split('\n').slice(-2) };
     });
 
@@ -605,7 +678,7 @@ try {
         await nightOn({ x: nextField(), time: 12600 });
         await until(() => holds(), 75000, () => `it did nothing about the night, which it saw as ${JSON.stringify(night.view())}`);
         const inside = spot();
-        await cmd('time set 100');
+        await cmd('time set 1000');
         await until(() => bot.entity.position.y >= G - 0.1, 30000, () => 'it did not come out in the morning');
         return { inside, out: spot() };
     });
@@ -637,7 +710,7 @@ try {
             await mobsSpawn(false);
             await cmd('time set 23900');
             await until(() => bot.time.timeOfDay < 12000, 20000, () => 'morning never came');
-            await until(() => bot.entity.position.y >= G - 0.1 && !holds(), 60000, () => 'it did not come out in the morning');
+            await until(() => bot.entity.position.y >= G - 0.1 && !holds(), 90000, () => 'it did not come out in the morning');
             // Where a world is thick with mobs a bare-handed bot can lose a life or two on its way to safety.
             assert.ok(dead <= 3, `it died ${dead} times more before it was safe`);
             return { deaths: dead, seconds, inside };

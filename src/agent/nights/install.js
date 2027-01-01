@@ -21,7 +21,7 @@ import { COMMANDS } from '../commands/points.js';
 import { RESPAWN_BED } from '../death_recovery/points.js';
 import { isAlive } from '../library/alive.js';
 import { foodCarried } from '../library/had.js';
-import { DUSK, EVENING, NIGHT_ENDS, isNight, msToMorning, timeOfDay } from '../library/night.js';
+import { CLEAR_MORNING, DUSK, EVENING, NIGHT_ENDS, isNight, msToMorning, timeOfDay } from '../library/night.js';
 import { whereFrom } from '../library/where.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
@@ -43,7 +43,7 @@ import { kindAt, lookInto } from './hands.js';
 import { createOutside } from './outside.js';
 import { stoodUp, watchLying } from './lying.js';
 import { bedOrder } from './own_bed.js';
-import { SAFE_PLACE, SHUT_IN } from './points.js';
+import { SAFE_PLACE, SHUT_AGAIN, SHUT_IN } from './points.js';
 import { cellOf, createShelter } from './shelter.js';
 
 export const MODE_NAME = 'nights';
@@ -55,6 +55,7 @@ const HAS_A_BED = 100;     // blocks: a bed it lives by this near is one it can 
 const SHEEP_FAR = 200;     // how far off a sheep it remembers is worth telling of
 const SETTLED_MS = 1000;    // after a respawn, before anything is done about it
 const CLOSING_MS = 7000;    // the longest a shelter being closed holds off the fight
+const LOOKING_MS = 15_000;  // and one being opened for a look out, with the time it takes to dig through a stone by hand
 const LONG_STAY_S = 30;    // a stay shorter than this is a wait for something, and no place to spend the night
 const KEPT_IN_MS = 60_000;  // how long lesser reflexes are kept from leaving a safe place, each time it is said
 const HURT = 10, DIRE = 7;  // health
@@ -79,12 +80,14 @@ function setup(ctx) {
     const mark = cell => ctx.ask(PROTECTOR)?.temporary?.(cell);
     // What still cuts in on a shelter being closed: what kills in there too.
     const URGENT = new Set(['mode:lava_safety', 'mode:drowning_safety', 'mode:self_preservation', 'mode:creeper_safety']);
-    const hold = () => {
+    // And while it looks out of one. From a lit creeper, as from any mob, the hole shut again is the best cover there is.
+    const INSIDE = new Set(['mode:lava_safety', 'mode:drowning_safety']);
+    const hold = ({ looking = false } = {}) => {
         const whole = bot.health;
         const held = holdActions(agent, {
             // Hit in there, something has come in with it, and is fought.
-            lets: label => URGENT.has(label) || label.startsWith('action:') || bot.health < whole,
-            reason: 'the bot is closing its shelter', maxMs: CLOSING_MS,
+            lets: label => (looking ? INSIDE : URGENT).has(label) || label.startsWith('action:') || bot.health < whole,
+            reason: `the bot is ${looking ? 'looking out of' : 'closing'} its shelter`, maxMs: looking ? LOOKING_MS : CLOSING_MS,
         });
         return () => held.release();
     };
@@ -93,6 +96,7 @@ function setup(ctx) {
     const shelter = createShelter(bot, { mark, say, hold, outside });
     const dusk = createDusk();
     ctx.provide(SHUT_IN, () => Boolean(shelter.now?.closed || shelter.holds));
+    ctx.provide(SHUT_AGAIN, () => shelter.shutAgain());
     askerOf(agent); // who is being answered is kept from the first ask on
 
     // ---- The two things a bot can do about a night ----
@@ -324,7 +328,7 @@ function setup(ctx) {
             if (now - lookedAt < LOOK_MS || !bot.entity || !(bot.health > 0)) return;
             lookedAt = now;
             if (shelter.now) outside.saw(hostiles(NEAR).map(mob => ({ name: mob.name, up: mob.up })));
-            const morning = timeOfDay(bot) !== null && timeOfDay(bot) < EVENING;
+            const time = timeOfDay(bot), morning = time !== null && time >= CLEAR_MORNING && time < EVENING;
             if (morning && agent.isIdle?.()) {
                 // Left shut in, or with its bed still standing, by something that has ended since.
                 if (shelter.holds && !stays && !outside.near()) return void run(() => shelter.leave());
@@ -424,7 +428,8 @@ function setup(ctx) {
         if (!(shelter.holds || shelter.now?.closed || (mode.active && isNight(bot)))) return lines;
         const minutes = Math.max(1, Math.round(msToMorning(bot) / 60000));
         if (!msToMorning(bot)) {
-            const about = outside.near();
+            const about = outside.near(), time = timeOfDay(bot);
+            if (!about && (time >= NIGHT_ENDS || time < CLEAR_MORNING)) return [...lines, 'You are shut in a shelter. It is getting light, and you come out by yourself within a minute: at sunrise most of the night\'s mobs are still about.'];
             return [...lines, about
                 ? `You are shut in, out of reach of the ${about.name.replaceAll('_', ' ')} close outside, and come out by yourself once it is gone. A job that needs a walk opens the shelter at once.`
                 : 'You are shut in for a moment, out of reach of the mobs outside.'];

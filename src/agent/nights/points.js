@@ -6,6 +6,12 @@ import { defineSlot } from '../framework/index.js';
 export const SHUT_IN = defineSlot({ name: 'shut_in', about: 'Whether the bot is shut in a shelter for the night', fallback: () => false });
 
 /**
+ * Shuts the shelter the bot has just opened, while it still stands in it: `async () => boolean`, whether it is shut in now.
+ * The quickest way there is to get away from what waits outside, for a reflex that would run from it. Nights provides it.
+ */
+export const SHUT_AGAIN = defineSlot({ name: 'shut_again', about: 'Shuts the shelter the bot has just opened, while it stands in it', fallback: () => Promise.resolve(false) });
+
+/**
  * Getting the bot somewhere safe for a while in which no model decides anything (a usage limit that is reached):
  * `{ needed, safe, go, over }`. `needed()`: whether anything can hurt it where it plays. `safe()`: whether it lies in a bed, or
  * is shut in. `go()`: goes home if that is near, and to bed or into a shelter, and stays there, by day too. `over()`: it may

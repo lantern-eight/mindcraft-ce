@@ -16,6 +16,8 @@ import { followedTo, FOLLOW_PER_S } from '../../src/agent/reflexes/mob_reflex.js
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { watchLooks } from '../../src/agent/perception/look_around.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { answer } from '../helpers/slots.js';
+import { SHUT_AGAIN } from '../../src/agent/nights/points.js';
 
 const registry = minecraftData(GAME_VERSION);
 const MOB_FLAGS = registry.entitiesByName.zombie.metadataKeys.indexOf('mob_flags');
@@ -190,6 +192,31 @@ test('hits from a zombie that then comes into view and is killed are its own: th
         await waitUntil(() => agent.actions.currentActionLabel === 'mode:mob_safety', 3000);
         assert.equal(agent.actions.currentActionLabel, 'mode:mob_safety', 'hits from the west, a zombie dead to the east');
         await waitUntil(() => !agent.actions.executing && !installed.mob.mode.active, 9000);
+    } finally {
+        bot.stopWalking();
+    }
+});
+
+test('in a shelter it has just opened, it shuts that again rather than run', async () => {
+    const { agent, bot, installed } = makeAgent();
+    try {
+        let shut = true;
+        const ended = [];
+        bot.on('threat_reflex', event => { if (event.event === 'done') ended.push(event.ended); });
+        answer(agent, SHUT_AGAIN, () => Promise.resolve(shut));
+        installed.mob.hits.push({ at: Date.now(), direction: { x: -1, z: 0 }, explained: true });
+        bot.health = 5;
+        put(bot, zombie(3));
+        installed.mob.round(agent);
+        await waitUntil(() => ended.length, 3000);
+        assert.deepEqual([bot.entity.position.x, bot.entity.position.z], [0.5, 0.5], 'it ran nowhere');
+        assert.deepEqual(ended, ['shut in']);
+        assert.equal(installed.mob.hits.length, 0, 'the hit it shut itself in from sends it nowhere any more');
+        shut = false;
+        installed.mob.round(agent);
+        await waitUntil(() => bot.entity.position.x < 0, 3000);
+        assert.ok(bot.entity.position.x < 0, 'with nothing to shut, it runs');
+        await waitUntil(() => !agent.actions.executing && !installed.mob.mode.active, 12000);
     } finally {
         bot.stopWalking();
     }

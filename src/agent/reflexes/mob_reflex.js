@@ -30,6 +30,8 @@ import { decideMobThreat, explainsHit, isMelee, ordersAfterGivingUp, shotTargets
 import { backAwayFacing, retreatFrom, takeCover } from './moves.js';
 import { inBowShot, mobsAround, mobInView, ordersFor, say, selfOf } from './mobs.js';
 import { CLAIM_MS } from './claims.js';
+import { ask } from '../framework/index.js';
+import { SHUT_AGAIN } from '../nights/points.js';
 import { shotComing, shotWindow } from './shield.js';
 
 export const MODE_NAME = 'mob_safety';
@@ -135,6 +137,12 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
         let result, ended = null;
         try {
             result = await agent.actions.runAction(`mode:${MODE_NAME}`, async () => {
+                // Still in the shelter it has opened, the bot is out of their reach as soon as the hole is shut again.
+                if (await ask(agent, SHUT_AGAIN)()) {
+                    ended = 'shut in';
+                    log(bot, `You shut your shelter again, out of reach of ${whatOf(decision)}. You come out by yourself once it is clear.`);
+                    return;
+                }
                 if (decision.stance === 'take_cover') {
                     await shield?.ready(); // a carried shield in the off-hand, for a back-out with no cover near
                     const id = ids[0];
@@ -175,6 +183,8 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
             clearInterval(seeing);
             mode.active = false;
             for (const hit of answered) { const i = hits.indexOf(hit); if (i >= 0) hits.splice(i, 1); }
+            // And shut in again, those from before are over with: kept, they would send it out through the lid it has just set.
+            if (ended === 'shut in') hits.length = 0;
             // A mob it backed away from stays its own for a while, so the fight doesn't walk the bot straight back.
             // One that aims is let go of: where the bot's gear takes it on, this reflex leaves it to the fight, and
             // the fight leaves alone what another reflex has. Kept, neither did a thing for as long as it was, and
