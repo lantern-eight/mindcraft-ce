@@ -202,7 +202,7 @@ export async function collectBlocks(bot, type, requested, {find, pickup, liquid,
                 if (room.stop) { blocker = room.stop; break; }
                 if (room.moved) continue; // it went to empty its bag: back to the block first
                 const ready = await readyToDig(bot, [block], { wanted: true }); // fork hook 258
-                if (ready.stop) { blocker = `${ready.stop}.`; break; }
+                if (ready.stop) { blocker = `${ready.stop}.`; known = toolRemembered(bot, block); break; } // and fork hook 271
                 if (ready.made) continue; // it may have stepped aside to make a pickaxe
                 await bot.tool.equipForBlock(block);
                 if (bot.game.gameMode !== 'creative' && !block.canHarvest(bot.heldItem?.type)) {

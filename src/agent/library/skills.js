@@ -3922,11 +3922,11 @@ export async function goToGoal(bot, goal) {
     if (knownWay?.handBack) return false;
 
     // the blocks a search wanted to dig and could not, for want of a tool, and how often: said when no path is found
-    const no_tool = new Map();
+    const no_tool = new Map(); // block name -> { block, times }
     // each search, and the walk, moves one of the ROUTE_WAYS
     const movementsFor = (way, overrides) => {
         const movements = routeMovements(bot, way, overrides,
-            block => no_tool.set(block.name, (no_tool.get(block.name) ?? 0) + 1));
+            block => no_tool.set(block.name, { block, times: (no_tool.get(block.name)?.times ?? 0) + 1 }));
         keepToWay(knownWay, movements);
         // Fork hook (docs/core-hooks.md, 42): a trip told to only walk, or only dig, or only build, plans that way.
         shapeForTrip(bot, movements);
@@ -3966,9 +3966,9 @@ export async function goToGoal(bot, goal) {
             if (destructivePath?.status === 'success') {
                 log(bot, `Found destructive path.`);
             } else {
-                const blocked = [...no_tool].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name]) => name);
+                const blocks = [...no_tool.values()].sort((a, b) => b.times - a.times).slice(0, 4).map(({ block }) => block), blocked = blocks.map(block => block.name);
                 log(bot, `Path not found, but attempting to navigate anyway using destructive movements.` +
-                    (blocked.length ? ` You have no tool that can mine ${blocked.join(', ')}, so no path digs through ${blocked.length > 1 ? 'them' : 'it'}.` : ''));
+                    (blocked.length ? ` You have no tool that can mine ${blocked.join(', ')}, so no path digs through ${blocked.length > 1 ? 'them' : 'it'}.${toolRemembered(bot, ...blocks)}` : '')); // Fork hook (docs/core-hooks.md, 271)
             }
         }
     }
@@ -4633,7 +4633,8 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
     const horizSides = [new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 0, 1), new Vec3(0, 0, -1)];
     const wetBeside = (position) => sides.some(side => isLiquid(queryBlock(bot, position.plus(side))));
     // may this cell be opened: seen, nothing liquid known against it, and a block the bot's tools can take in reasonable time
-    const no_tool = new Set(); // what this step could not open for want of a tool
+    const no_tool = new Map(); // what this step could not open for want of a tool: block name -> block
+    let tools_known = ''; // Fork hook (docs/core-hooks.md, 271): where the bot remembers one, if that is what it ended on
     const canOpen = (position) => {
         const block = queryBlock(bot, position);
         if (!block || isLiquid(block)) return false;
@@ -4642,7 +4643,7 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
         if (!block.diggable || block.hardness < 0 || block.hardness > 10) return false; // bedrock, obsidian in the way
         const types = held_types();
         if (!block.harvestTools || types.some(type => block.harvestTools[type])) return true;
-        no_tool.add(block.name);
+        no_tool.set(block.name, block);
         return false;
     };
     // what is under a cell: how far a bot standing in it would fall, -1 when that is not onto safe ground, and null
@@ -4885,6 +4886,7 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
         const ready = await readyToDig(bot, ahead.map(cell => queryBlock(bot, cell)));
         if (ready.stop) {
             reason = ready.stop;
+            tools_known = toolRemembered(bot, ...ahead.map(cell => queryBlock(bot, cell)));
             no_pickaxe = true;
             break;
         }
@@ -4909,7 +4911,8 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
         // not here: one block over, preferring a column that can go down from there, avoiding wet roofs and visited cells
         if (sidesteps >= 24) {
             reason = 'no safe way further down was found from here';
-            if (no_tool.size) reason += `, and you have no tool that can mine ${[...no_tool].join(', ')}`;
+            if (no_tool.size) reason += `, and you have no tool that can mine ${[...no_tool.keys()].join(', ')}`;
+            tools_known = toolRemembered(bot, ...no_tool.values());
             break;
         }
         const scoreLevel = (dir) => {
@@ -4933,14 +4936,15 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
             break;
         }
         if (!stepped) {
-            reason = no_tool.size ? `you have no tool that can mine ${[...no_tool].join(', ')}` : 'lava, water or a drop is on every side';
+            reason = no_tool.size ? `you have no tool that can mine ${[...no_tool.keys()].join(', ')}` : 'lava, water or a drop is on every side';
+            tools_known = toolRemembered(bot, ...no_tool.values());
             break;
         }
         sidesteps = bot.entity.position.y < feet.y ? 0 : sidesteps + 1;
     }
     if (bot.interrupt_code) reason = 'interrupted';
     const lower = Math.round(start_y - bot.entity.position.y);
-    log(bot, `Dug down ${lower} blocks to ${bot.entity.position.floored()} (${reason}).`);
+    log(bot, `Dug down ${lower} blocks to ${bot.entity.position.floored()} (${reason}).${bot.interrupt_code ? '' : tools_known}`);
     console.log(`${bot.username}: dug down ${lower} blocks to ${bot.entity.position.floored()} toward (${x}, ${y}, ${z}): ${reason}`);
     return lava_left_open || no_pickaxe ? null : lower;
 }

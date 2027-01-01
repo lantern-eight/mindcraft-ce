@@ -11,6 +11,7 @@ import * as world from '../src/agent/library/world.js';
 import * as skills from '../src/agent/library/skills.js';
 import { isBabyPiglin, isHarmless, isHostile, isNeutral, noteAggro } from '../src/agent/library/mobs.js';
 import { WORLD_QUERIES } from '../src/agent/library/world_queries.js';
+import { LAST_SEEN } from '../src/agent/library/points.js';
 import { answer } from './helpers/slots.js';
 import { setSettings } from '../src/agent/settings.js';
 import { initBot } from '../src/utils/mcdata.js';
@@ -365,9 +366,10 @@ test('goToGoal names blocks it has no tool to dig when a path fails', async () =
         },
     };
     const goal = { isEnd: () => false, heuristic: () => 3 };
+    answer(bot, LAST_SEEN, ({ item }) => `You remember 1 ${item} in the chest at 9, 64, 9.`);
     // goToGoal rethrows NoPath; it is caught here to inspect the log.
     let threw = false;
     try { await skills.goToGoal(bot, goal); } catch (err) { threw = err.name === 'NoPath'; }
     assert.equal(threw, true);
-    assert.match(bot.output, /no tool that can mine stone/);
+    assert.match(bot.output, /no tool that can mine stone, so no path digs through it\. You remember 1 wooden_pickaxe in the chest at 9, 64, 9\./);
 });

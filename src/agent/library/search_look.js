@@ -56,13 +56,14 @@ export function youRemember(bot, what, options = {}) {
 }
 
 /**
- * For a bot that carries no tool a block can be mined with: where it remembers one, as `youRemember` says it.
+ * For a bot that carries no tool it can mine any of these blocks with: where it remembers one, as `youRemember` says it.
  * @param {object} bot
- * @param {object} block
+ * @param {...object} blocks
  * @returns {string} the sentence, with a space before it, or nothing
  */
-export function toolRemembered(bot, block) {
-    return youRemember(bot, { item: Object.keys(block.harvestTools ?? {}).map(id => bot.registry.items[id]?.name).filter(Boolean) });
+export function toolRemembered(bot, ...blocks) {
+    const tools = new Set(blocks.flatMap(block => Object.keys(block?.harvestTools ?? {})));
+    return youRemember(bot, { item: [...tools].map(id => bot.registry.items[id]?.name).filter(Boolean) });
 }
 
 const IN_VIEW = 64; // blocks: as far as a mob is told one from another

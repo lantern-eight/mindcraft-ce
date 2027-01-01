@@ -42,8 +42,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   a field, whose it is. Each command looks its own 16 to 64 blocks off and then said there was none. Asked to take something, it
   hears which chests hold it.
 - **A bot that lacks an item is told which chest holds some,** as a recipe is: what it was to place, wear, eat, hand over or use, a
-  tool for the block, something to smelt or to burn, seeds or a hoe, what `!getTool`, `!getCraftingPlan` and a building plan come up short
-  of, and another tool of the kind when one breaks. `!putAway` and `!stash` with no chest near name the nearest ones farther off.
+  tool for the block or for the way down or through, something to smelt or to burn, seeds or a hoe, what `!getTool`,
+  `!getCraftingPlan` and a building plan come up short of, and another tool of the kind when one breaks. `!putAway` and `!stash` with
+  no chest near name the nearest ones farther off.
 - **A place the bot doesn't know by name is answered with the nearest ones it does know,** named or not, and what is at each:
   "You don't know a place called "base". The nearest places you know: an unnamed site near 22, 64, 4: chest 2, furnace 1, red_bed 1
   (22 blocks east)." In plays bots asked `!goToPlace` for "base" and the like, and no bot had ever named one.
