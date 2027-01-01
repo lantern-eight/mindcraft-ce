@@ -23,7 +23,7 @@ import { nightsOf } from './crew_nights.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const G = GROUND_Y;
-const ADA = 'Ada', BEN = 'Ben';
+const IVY = 'Ivy', OTTO = 'Otto';
 const { attempt, summary } = createReport();
 const only = arg('only') && new RegExp(arg('only'));
 const step = async (name, play) => { if (!only || only.test(name)) await attempt(name, play); };
@@ -46,12 +46,12 @@ try {
     await cmd('weather clear 1000000');
     await cmd('difficulty easy');
     await stage.clearEntities();
-    agents = await startAgents({ profiles: recordedProfiles({ [ADA]: WAITS, [BEN]: WAITS }, dir), dir, spawnMs: 180000, settings: {
+    agents = await startAgents({ profiles: recordedProfiles({ [IVY]: WAITS, [OTTO]: WAITS }, dir), dir, spawnMs: 180000, settings: {
         ...stage.settings, ...fairPlaySettings(), mindserver_port: Number(arg('mind-port') || 8093), init_message: '', num_examples: 0, max_messages: 200, load_memory: false,
         allow_insecure_coding: false,
     } });
-    const [ada, ben] = agents;
-    await waitFor(() => agents.every(agent => agent.state), 30000, () => ada.log.slice(-3000));
+    const [ivy, otto] = agents;
+    await waitFor(() => agents.every(agent => agent.state), 30000, () => ivy.log.slice(-3000));
     builder.quit();
 
     // ---- Nights ----
@@ -72,7 +72,7 @@ try {
 
     await step('one without a bed: the other goes to bed for nothing, and both are shut in until the morning', async () => {
         await evening(600, [[`${BED} 1`, 'dirt 16'], ['dirt 16']]);
-        await waitFor(() => learned(ada).nightsOff > 0, 90000, () => `${ADA} did not find out that it lay there for nothing. ${doing()}\n${story().join('\n')}`);
+        await waitFor(() => learned(ivy).nightsOff > 0, 90000, () => `${IVY} did not find out that it lay there for nothing. ${doing()}\n${story().join('\n')}`);
         const shutIn = agent => /^(dirt|grass)/.test(agent.state.surroundings.firstBlockAboveHead);
         await waitFor(() => agents.every(shutIn), 120000, () => `not both are shut in: ${agents.map(agent => agent.state.surroundings.firstBlockAboveHead)}. ${doing()}\n${story().join('\n')}`);
         const night = agents.map(timeOf);
@@ -81,14 +81,14 @@ try {
         await waitFor(() => agents.every(agent => timeOf(agent) < 12000 && agent.state.action.isIdle), 90000, () => `not both are out. ${doing()}\n${story().join('\n')}`);
         assert.deepEqual(agents.map(agent => agent.state.gameplay.health), [20, 20]);
         assert.deepEqual(agents.map(learned), [{ withoutAll: false, nightsOff: 3 }, { withoutAll: false, nightsOff: 0 }]);
-        assert.equal(beds(ada), 1);
+        assert.equal(beds(ivy), 1);
         nothingSaid();
         return { night, story: story() };
     });
 
     await step('both with a bed again: the other goes first, and the one that lay for nothing joins', async () => {
         await evening(900, [[`${BED} 1`], [`${BED} 1`]]);
-        const before = learned(ada);
+        const before = learned(ivy);
         const at = await skipped(90000);
         assert.ok(at < 13600, `the night was skipped at ${at}`);
         await delay(2000);
@@ -103,24 +103,24 @@ try {
     await stage.daysPass(false);
     const carries = (agent, item) => agent.state.inventory.counts[item] ?? 0;
     const does = async (agent, name, params) => { const { result, error } = await agent.ask('run-command', { name, params, from: agent.name }); return String(result ?? error); };
-    /** Both on fresh ground, with Ada six blocks west of Ben and holding five loaves of bread. */
+    /** Both on fresh ground, with Ivy six blocks west of Otto and holding five loaves of bread. */
     async function sideBySide(x) {
-        await cmd(`clear ${ADA}`);
-        await cmd(`clear ${BEN}`);
-        await cmd(`tp ${BEN} ${x + 0.5} ${G} 0.5 -90 0`);
-        await cmd(`tp ${ADA} ${x - 5.5} ${G} 0.5 -90 0`);
-        await cmd(`give ${ADA} bread 5`);
-        await waitFor(() => carries(ada, 'bread') === 5 && carries(ben, 'bread') === 0, 15000, doing);
+        await cmd(`clear ${IVY}`);
+        await cmd(`clear ${OTTO}`);
+        await cmd(`tp ${OTTO} ${x + 0.5} ${G} 0.5 -90 0`);
+        await cmd(`tp ${IVY} ${x - 5.5} ${G} 0.5 -90 0`);
+        await cmd(`give ${IVY} bread 5`);
+        await waitFor(() => carries(ivy, 'bread') === 5 && carries(otto, 'bread') === 0, 15000, doing);
         await delay(2000);
     }
-    /** Ben is at a job, and Ada brings him three loaves in the middle of it. Gives what came of both. */
+    /** Otto is at a job, and Ivy brings him three loaves in the middle of it. Gives what came of both. */
     async function broughtWhile(job, soon) {
         const at = job();
         await delay(soon);
-        const began = Date.now(), given = await does(ada, 'givePlayer', { player_name: BEN, item_name: 'bread', num: 3 });
+        const began = Date.now(), given = await does(ivy, 'givePlayer', { player_name: OTTO, item_name: 'bread', num: 3 });
         const tookS = (Date.now() - began) / 1000;
-        await waitFor(() => carries(ben, 'bread') === 3, 5000, () => `he has ${carries(ben, 'bread')} bread and she ${carries(ada, 'bread')}: ${given}`);
-        assert.match(given, /Ben received 3 bread\./);
+        await waitFor(() => carries(otto, 'bread') === 3, 5000, () => `they have ${carries(otto, 'bread')} bread and the giver ${carries(ivy, 'bread')}: ${given}`);
+        assert.match(given, /Otto received 3 bread\./);
         return { tookS, job: await at };
     }
 
@@ -129,7 +129,7 @@ try {
         for (const [i, [dx, dz]] of [[60, 0], [30, 45], [-45, 30], [20, -50]].entries()) {
             const x = 1400 + 200 * i;
             await sideBySide(x);
-            const { tookS, job } = await broughtWhile(() => does(ben, 'goToCoordinates', { x: x + dx, y: G, z: dz, closeness: 2 }), 1000);
+            const { tookS, job } = await broughtWhile(() => does(otto, 'goToCoordinates', { x: x + dx, y: G, z: dz, closeness: 2 }), 1000);
             assert.match(job, /You have reached/);
             took.push(tookS);
         }
@@ -139,8 +139,8 @@ try {
     await step('handed bread while it digs: it has it, and digs on', async () => {
         const x = 2400;
         await sideBySide(x);
-        const { tookS, job } = await broughtWhile(() => does(ben, 'collectBlocks', { type: 'dirt', num: 12 }), 3000);
-        await waitFor(() => carries(ben, 'dirt') >= 12, 5000, () => `he has ${carries(ben, 'dirt')} dirt: ${job}`);
+        const { tookS, job } = await broughtWhile(() => does(otto, 'collectBlocks', { type: 'dirt', num: 12 }), 3000);
+        await waitFor(() => carries(otto, 'dirt') >= 12, 5000, () => `he has ${carries(otto, 'dirt')} dirt: ${job}`);
         return { tookS, job };
     });
 
@@ -157,13 +157,13 @@ try {
             let thrown = false;
             const puts = (async () => {
                 while (!thrown) {
-                    await cmd(`tp @e[type=item] ${beside(ben.state.gameplay.position, ada.state.gameplay.position, side)}`);
+                    await cmd(`tp @e[type=item] ${beside(otto.state.gameplay.position, ivy.state.gameplay.position, side)}`);
                     await delay(200);
                 }
             })();
-            const brought = broughtWhile(() => does(ben, 'goToCoordinates', { x, y: G, z, closeness: 2 }), 1000);
+            const brought = broughtWhile(() => does(otto, 'goToCoordinates', { x, y: G, z, closeness: 2 }), 1000);
             brought.catch(() => {}); // told below
-            try { await waitFor(() => carries(ada, 'bread') === 2, 30000, doing); } finally { thrown = true; await puts; }
+            try { await waitFor(() => carries(ivy, 'bread') === 2, 30000, doing); } finally { thrown = true; await puts; }
             const { tookS, job } = await brought;
             assert.match(job, /You have reached/);
             took.push(tookS);

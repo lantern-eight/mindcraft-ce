@@ -134,6 +134,23 @@ test('what a bot used of its things stays counted, and what it lost, put away or
     assert.equal(await then({}), '4');
 });
 
+test('the same used a second time is told again, though the bag reads as it did', async t => {
+    const { crew } = projectCrew(t, { Ada: {}, Ben: {} });
+    await crew.Ada.use('shareProject', beds);
+    await crew.Ada.use('projectPart', { part: 1, do: 'take' });
+    crew.Ada.system.held = crew.Ben.system.held = true;
+    // All within the five seconds from one telling to the next.
+    const then = (...counts) => {
+        for (const count of counts) { crew.Ada.bot.bag = { white_wool: count }; t.mock.timers.tick(1000); }
+        t.mock.timers.tick(5000 - 1000 * counts.length);
+        return crew.Ada.told().match(/#1 gather wool, (\d+) of 9/)[1];
+    };
+    assert.equal(then(3), '3');
+    assert.equal(then(2), '3');
+    assert.equal(then(3, 2), '4');
+    assert.equal(then(3, 2), '5');
+});
+
 test('a goal the bag fulfils ticks the part off, a goal that is removed gives it back, and one completed by the Brain is done', async t => {
     const { crew, lists } = projectCrew(t, { Ada: {}, Ben: {} });
     await crew.Ada.use('shareProject', beds);
