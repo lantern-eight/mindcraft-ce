@@ -145,6 +145,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   ([docs/threat-reflexes.md](docs/threat-reflexes.md#what-the-mob-reflex-does)).
 - **A bot floating with its head out of the water no longer swims up again and again.** The drowning reflex went off every 0.3
   seconds until the air had visibly come back. It now waits for the air.
+- **The bot turns to a shot again where its last look showed who fired it.** A glance at a sound that showed nothing is not made again
+  for a while. It counted so even with the mob there to be seen, unless that mob made another sound in view, so a second
+  ghast or skeleton shooting from the same side went unheeded until it hit
+  ([docs/threat-reflexes.md](docs/threat-reflexes.md#the-glance)).
 - **The bot sees a fight through.** A mob knocked back or round a corner for a single moment was out of view, which ended the fight:
   the bot called the zombie fought off and stood there as it walked back. In plays about a third of the fights were followed by
   another with the same kind of mob within six seconds. The bot now keeps after it where it last saw it for a second and a half,

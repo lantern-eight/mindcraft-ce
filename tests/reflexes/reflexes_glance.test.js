@@ -76,6 +76,21 @@ test('a look that showed what made the sound is no reason not to look again', ()
     assert.equal(looks.length, 2, 'it was seen there, and shoots again from out of view');
 });
 
+test('a look that showed the mob is forgotten though it makes no other sound: the next one there turns the bot too', () => {
+    const { bot, agent, glance, looks } = scene();
+    const skeletonAt = (x, z) => ({ id: 7, name: 'skeleton', type: 'hostile', position: new Vec3(x, 64, z) });
+    glance.hear(agent, heard('skeleton (shooting)', 'west', 'near'));
+    bot.entities = { 7: skeletonAt(0.5, 12.5) };
+    glance.tick(agent);
+    glance.hear(agent, heard('skeleton (shooting)', 'west', 'near'));
+    assert.equal(looks.length, 1, 'one in view to the south says nothing of the west');
+    bot.entities = { 7: skeletonAt(-11.5, 0.5) };
+    glance.tick(agent);
+    bot.entities = {}; // it falls, or goes out of view
+    glance.hear(agent, heard('skeleton (shooting)', 'west', 'near'));
+    assert.equal(looks.length, 2, JSON.stringify(glance.notes()));
+});
+
 test('a sound waits for a dig to finish and for a walk to stop; a hit doesn\'t wait for the dig', () => {
     const { bot, agent, glance, looks, advance } = scene();
     bot.targetDigBlock = { name: 'stone' };
