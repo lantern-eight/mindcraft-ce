@@ -209,4 +209,5 @@ still there is worked out from the clock.
 | `src/agent/death_recovery/killer.js` | Which mob a death message names, on either edition |
 | `src/agent/library/night.js` | Whether it is night, and for how long |
 
-Tests: `tests/nights/*.test.js`, `tests/death_recovery/*.test.js`, and live on both editions `tests/live/night_scenarios.js`.
+Tests: `tests/nights/*.test.js`, `tests/death_recovery/*.test.js`, and live on both editions `tests/live/night_scenarios.js`
+(shelters and mornings) and `tests/live/bed_scenarios.js` (beds, who is in one, and what is said after a death).
