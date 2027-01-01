@@ -63,6 +63,25 @@ test('at the top of the water, the bot goes on to the nearest shore it can stand
     assert.match(bot.output, /Out of the water, at \(14, 11, 0\)/);
 });
 
+test('the search for a shore far out on the water gives way to the rest of the game', async () => {
+    loadGameData();
+    const world = fixtureWorld({ min: [-50, 60, -50], max: [50, 70, 50] });
+    world.fill('stone', [-50, 60, -50], [50, 60, 50]).fill('water', [-50, 61, -50], [50, 64, 50]);
+    for (const bob of [0, 1]) {
+        const { bot } = walkingBot(world, [0.5, 64 + bob, 0.5]);
+        let reads = 0, since = 0, most = 0, searching = true;
+        const { blockAt } = bot;
+        bot.blockAt = at => { reads++; most = Math.max(most, ++since); return blockAt(at); };
+        const game = () => { since = 0; if (searching) setImmediate(game); };
+        game();
+        assert.equal(await goAshore(bot), false);
+        searching = false;
+        assert.match(bot.output, /Afloat, no shore in view/);
+        assert.ok(most <= 1000, `${most} blocks looked at in one go`);
+        assert.ok(reads <= 20000, `${reads} blocks looked at`);
+    }
+});
+
 test('at the top of its bob, its feet over the water, a swimmer is at the surface', async () => {
     const { bot, goals } = walkingBot(lake(), [0.5, 10, 0.5]);
     bot.entity.position = new Vec3(0.5, 11.02, 0.5);

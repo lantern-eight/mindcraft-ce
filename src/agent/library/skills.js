@@ -3830,20 +3830,27 @@ export const isInWater = (bot) => Boolean(bot.entity.isInWater) || isWaterBlock(
     || (!bot.entity.onGround && isWaterBlock(queryBlock(bot, bot.entity.position.offset(0, -1, 0))));
 
 // The nearest place in view to stand on out of the water, a low one before a high one. null when there is none.
-function nearestShore(bot) {
+async function nearestShore(bot) {
     const feet = bot.entity.position.floored();
+    const at = (dx, y, dz) => queryBlock(bot, new Vec3(feet.x + dx, y, feet.z + dz));
+    // Most of a lake is open water, and two blocks tell it. What hangs higher over it is out of a swimmer's reach.
+    const level = isWaterBlock(at(0, feet.y, 0)) ? feet.y : feet.y - 1;
+    const isOpenWater = (dx, dz) => isWaterBlock(at(dx, level, dz)) && at(dx, level + 1, dz)?.boundingBox !== 'block';
     let best = null, least = Infinity;
     const look = (dx, dz) => {
+        if (isOpenWater(dx, dz)) return;
         const spot = columnTop(bot, feet.x + dx, feet.z + dz, feet.y + SHORE_UP, feet.y - SHORE_DOWN, true);
         if (!spot || isWaterBlock(queryBlock(bot, spot)) || NO_SHORE.includes(queryBlock(bot, spot.offset(0, -1, 0)).name)) return;
         const cost = Math.hypot(dx, dz) + CLIMB_COST * Math.max(0, spot.y - feet.y - SHORE_LEVEL);
         if (cost < least) { best = spot; least = cost; }
     };
-    // square by square outward, until the next is farther off than what was found
-    for (let r = 0; r <= SHORE_REACH && r < least; r++) {
+    // Square by square outward, until the next is farther off than what was found. They are thousands of blocks, so the game
+    // runs on between one and the next.
+    for (let r = 0; r <= SHORE_REACH && r < least && !bot.interrupt_code; r++) {
         for (let side = -r; side <= r; side++) {
             for (const [dx, dz] of [[side, -r], [side, r], [-r, side], [r, side]]) look(dx, dz);
         }
+        await new Promise(resolve => setImmediate(resolve));
     }
     return best;
 }
@@ -3859,7 +3866,8 @@ export async function goAshore(bot) {
      **/
     if (!isInWater(bot)) return true;
     // Fork hook (docs/core-hooks.md, 27): looks round for one it doesn't know of.
-    const shore = nearestShore(bot) ?? (await lookBeforeSearch(bot, null) ? nearestShore(bot) : null);
+    const shore = await nearestShore(bot) ?? (await lookBeforeSearch(bot, null) ? await nearestShore(bot) : null);
+    if (bot.interrupt_code) return false;
     if (!shore) {
         log(bot, 'Afloat, no shore in view.');
         return false;
