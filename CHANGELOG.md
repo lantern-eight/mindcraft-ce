@@ -207,6 +207,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A hurt bot heals overnight.** It sat in its shelter with meat in its bag, too hungry for its health to come back and not hungry
   enough to eat by itself, and came out as hurt as it went in. Now it eats in there when that brings its health back, and before it
   goes to bed, and keeps the last piece ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#shelter)).
+- **What a bot hands over is counted whole.** Part of a stack is thrown one by one, and the pieces run together on the ground. The bot
+  counted one of them: "Ben received 1 of 3 bread; 2 still on the ground near you." with all three picked up.
 - **On Bedrock the bot hears a mob that only stands there.** A Bedrock server leaves a mob's moos and groans to the player's own
   game, so the bot never heard the witch over its shelter or the cow behind the hill. It makes them up now as the game does
   ([docs/bedrock.md](docs/bedrock.md)).
