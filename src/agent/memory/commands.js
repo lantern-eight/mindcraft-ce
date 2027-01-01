@@ -22,7 +22,7 @@ import { topographyList } from '../commands/topography.js';
 import { terrainUnavailableMessage } from '../topography/service.js';
 import settings from '../settings.js';
 import { storeOf } from './handle.js';
-import { blockLeads, holderLeads, mobLeads } from './leads.js';
+import { blockLeads, cropLeads, holderLeads, mobLeads } from './leads.js';
 import { ask } from '../framework/index.js';
 import { CHEST_OWNERS, FIELD_OWNERS } from './points.js';
 import { askerOf } from '../turn/asker.js';
@@ -96,6 +96,7 @@ const colorsOf = ({ wool }) => (wool ? ` (${woolCounts(wool)})` : '');
 function whatIsAt(lead, what) {
     if (what.mob) return `${lead.count === 1 ? 'one' : lead.count}${mobAsked(what.mob).wool ? '' : colorsOf(lead)}`;
     if (what.item) return `${listed(what.item).filter(item => lead.items[item]).map(item => `${lead.items[item]} ${item}`).join(', ')} in the ${lead.name}`;
+    if (what.crop) return `${lead.count} ripe ${lead.name}`;
     const asked = listed(what.block ?? []);
     if (asked.length === 1 && asked[0] === lead.name) return lead.count === 1 ? 'one' : lead.count;
     return lead.count === 1 ? lead.name : `${lead.count} ${lead.name}`;
@@ -106,16 +107,18 @@ function whatIsAt(lead, what) {
  * asked, and how, is said at `youRemember` (library/search_look.js).
  * @param {object} memory - from openMemory
  * @param {{x:number,y:number,z:number}} here - where the bot is
- * @param {{mob?: string, block?: string|string[], thing?: string, item?: string|string[]}} what
+ * @param {{mob?: string, block?: string|string[], thing?: string, item?: string|string[], crop?: string|string[]}} what
  * @param {object} [options] - `range`, `limit`, `first` and `note`, as `youRemember` takes them
  * @param {(chest: {name, position}) => boolean} [options.mayTake] - whether the bot may take things out of a container
+ * @param {(plant: {x, y, z, name}) => boolean} [options.mayPick] - whether the bot may pick a crop
  * @returns {string|null} null when it remembers none
  */
-export function lastSeenText(memory, here, what, { range = -1, limit = 3, first = null, note = null, mayTake = () => true, now = Date.now } = {}) {
+export function lastSeenText(memory, here, what, { range = -1, limit = 3, first = null, note = null, mayTake = () => true, mayPick = () => true, now = Date.now } = {}) {
     const t = now();
     const leads = what.mob ? mobLeads(memory, here, what.mob, t)
         : what.item ? holderLeads(memory, here, listed(what.item)).filter(({ name, ...position }) => mayTake({ name, position }))
-            : blockLeads(memory, here, what.thing ? { kind: what.thing } : { names: listed(what.block) }, { beyond: range, enough: first ? Infinity : limit }).leads;
+            : what.crop ? cropLeads(memory, here, listed(what.crop), { beyond: range, mayPick })
+                : blockLeads(memory, here, what.thing ? { kind: what.thing } : { names: listed(what.block) }, { beyond: range, enough: first ? Infinity : limit }).leads;
     if (!leads.length) return null;
     if (first) leads.sort((a, b) => Boolean(first(b)) - Boolean(first(a)));
     const spots = leads.slice(0, limit).map(lead => {

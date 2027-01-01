@@ -260,11 +260,13 @@ function setup(ctx) {
     if (agent.memory_bank) ctx.provide(SAVED_PLACES, placeBank(() => handle[STORE], agent.memory_bank));
     // What a trip routed over Cartography's map asks of memory: places on the way, bridges, how it ended.
     ctx.provide(ROUTE_MEMORY, routeMemory(() => handle[STORE]));
-    // What a search that found none says of the ones the bot remembers. Of chests, only the ones it may take from.
+    // What a search that found none says of the ones the bot remembers. Of chests, only the ones it may take from, and of
+    // fields the ones it may pick.
     const mayTake = chest => !chestRefusal(bot, chest, 'take');
+    const mayPick = plant => !ask(bot, BLOCK_OWNER)(plant);
     ctx.provide(LAST_SEEN, (what, options) => {
         const memory = handle[STORE], here = bot.entity?.position;
-        return memory && here ? lastSeenText(memory, here, what, { ...options, mayTake }) : null;
+        return memory && here ? lastSeenText(memory, here, what, { ...options, mayTake, mayPick }) : null;
     });
     // What Cartography's map is fed where the server's own chunks may not be sent: what the bot has seen.
     ctx.provide(MAP_SOURCE, new MemoryColumns({ getMemory: () => handle[STORE] }));

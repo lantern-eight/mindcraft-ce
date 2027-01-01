@@ -29,9 +29,10 @@ export async function lookBeforeSearch(bot, nearest) {
  * @param {string|string[]} [what.block] - blocks. An ore's deepslate form goes with it
  * @param {string} [what.thing] - any block of a kind world memory keeps (memory/kinds.js): 'bed', 'container', 'workstation'
  * @param {string|string[]} [what.item] - items, in the chests and furnaces the bot looked into and may take from
+ * @param {string|string[]} [what.crop] - crops, by their plants' names: how many were ripe in the fields the bot may pick
  * @param {object} [options]
- * @param {number} [options.range] - how far the search looked, in blocks. A block or a thing nearer than that is left out:
- *   the search knows of it, and passed it over
+ * @param {number} [options.range] - how far the search looked, in blocks. A block, a thing or a field nearer than that is left
+ *   out: the search knows of it, and passed it over
  * @param {number} [options.limit] - how many places at most
  * @param {(spot: {name, x, y, z, distance}) => boolean} [options.first] - the places to name before the rest: the bot's own beds
  * @param {(spot: object) => string|null} [options.note] - a few words to say with a place ("a villager's")

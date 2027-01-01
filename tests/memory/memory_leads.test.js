@@ -10,6 +10,7 @@ import { tempDir } from '../helpers/temp_dir.js';
 import { initModes } from '../../src/agent/modes.js';
 import { CHEST_RULE } from '../../src/agent/library/points.js';
 import { youRemember } from '../../src/agent/library/search_look.js';
+import { BLOCK_OWNER } from '../../src/agent/memory/points.js';
 import { withSearchHint } from '../../src/agent/fairplay/commands.js';
 import { lastSeenText, recallText } from '../../src/agent/memory/commands.js';
 import { storeOf } from '../../src/agent/memory/handle.js';
@@ -118,6 +119,28 @@ test('sheep are told with their colors, and can be asked for by one', () => {
     assert.match(recall('gray sheep'), /^ANIMALS YOU REMEMBER\n- sheep x1 \(gray\) near 40, 64, 0: [^\n]*$/);
 });
 
+test('ripe crops are told as one field each, without the young ones and without those the bot may not pick', () => {
+    const { memory, ask, pass, write } = remembering();
+    const field = (crop, count, ripe, [x1, z1], [x2, z2]) => {
+        memory.things.setField(x1 >> 4, 4, z1 >> 4, crop, { count, ripe, min: { x: x1, y: 64, z: z1 }, max: { x: x2, y: 64, z: z2 } });
+        write(crop, [x1, 64, z1], [x2, 64, z2]);
+    };
+    field('wheat', 20, 12, [100, 0], [111, 4]);
+    field('wheat', 10, 8, [112, 0], [116, 4]);       // the same field, in the next part of the world
+    field('carrots', 9, 9, [0, -60], [2, -58]);
+    field('potatoes', 9, 0, [0, 30], [2, 32]);
+    pass(HOUR);
+    assert.equal(ask({ crop: 'wheat' }), 'You remember 20 ripe wheat at 100, 64, 0: 100 blocks east, seen an hour ago.');
+    assert.equal(ask({ crop: ['wheat', 'carrots', 'potatoes'] }), 'You remember 9 ripe carrots at 0, 64, -58: 58 blocks north, seen an hour ago; '
+        + '20 ripe wheat at 100, 64, 0: 100 blocks east, seen an hour ago.');
+    assert.equal(ask({ crop: 'potatoes' }), null, 'nothing there is ripe');
+    assert.equal(ask({ crop: 'wheat' }, { range: 128 }), null, 'the search looked there, and passed it over');
+    const asked = [];
+    const mayPick = plant => { asked.push(plant.name); return plant.name !== 'carrots'; };
+    assert.match(ask({ crop: ['wheat', 'carrots'] }, { mayPick }), /^You remember 20 ripe wheat at [^;]*$/);
+    assert.deepEqual([...new Set(asked)].sort(), ['carrots', 'wheat'], 'asked of a plant of each field');
+});
+
 test('items are told with the chest they are in, by their whole name, and only for a chest the bot may take from', () => {
     const { memory, see, ask, pass } = remembering();
     see('chest', [20, 64, 0], [40, 64, 0]);
@@ -168,5 +191,9 @@ test('a skill asks through youRemember, with the rule over chests in force; with
         assert.match(youRemember(bot, { item: 'iron_ingot' }), /^ You remember 90 iron_ingot .*; 120 iron_ingot /);
         answer(agent, CHEST_RULE, { refusal: (block, way) => (way === 'take' && block.position.x === 90 ? "It is Alice's." : null) });
         assert.match(youRemember(bot, { item: 'iron_ingot' }), /^ You remember 120 iron_ingot in the chest at 120, 1, 5: [^;]*\.$/);
+        things.setField(1, 0, 1, 'wheat', { count: 9, ripe: 9, min: { x: 20, y: 1, z: 20 }, max: { x: 22, y: 1, z: 22 } });
+        assert.match(youRemember(bot, { crop: 'wheat' }), /^ You remember 9 ripe wheat at 20, 1, 20: [^;]*\.$/);
+        answer(agent, BLOCK_OWNER, cell => (cell.name === 'wheat' && cell.x === 20 ? { why: 'made' } : null));
+        assert.equal(youRemember(bot, { crop: 'wheat' }), '');
     } finally { bot.emit('end'); }
 });

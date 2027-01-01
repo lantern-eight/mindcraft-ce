@@ -45,7 +45,8 @@ The Brain hands out jobs, but for a [short order](companions.md#short-orders), a
 With `situation` (on by default) each request on native tools ends with what is worth acting on, in a line each:
 
 - the bag is full or nearly full,
-- there is little or no food left,
+- there is little or no food left, and with none, where the bot remembers some: in the chests it may take from, and ripe in a
+  field it may pick,
 - night falls within three minutes, or how long it still lasts,
 - tools that are about to break,
 - how far home is, when it is more than 32 blocks off in the Overworld and a place named `home` or `base` is saved

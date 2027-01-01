@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: CC0-1.0
 // Leads: the places where the bot remembers something, for the answers that name a few of them (commands.js).
 //
-// What lies together is one place to go to: the ore of a vein, the logs of a wood, a flock. So it is one lead, with how
-// many there are, and an answer of a few lines names that many places.
+// What lies together is one place to go to: the ore of a vein, the logs of a wood, a flock, a field. So it is one lead,
+// with how many there are, and an answer of a few lines names that many places.
 //
 // A lead is `{ name, count, x, y, z, distance, lastSeen, from }`: the block of it nearest the bot, or where a flock stood;
 // when any of it was last seen (0 when that isn't known); and the trail crumb it was seen from, if one is kept.
+import { javaName } from '../edition/java_names.js';
 import { herdName, kindOf } from './kinds.js';
 import { mobAsked } from '../library/sheep.js';
 
 const VEIN_GAP = 3;      // blocks on each axis between two blocks of one vein: the rock hides the ones between
+const FIELD_GAP = 3;     // and between two parts of one field: a ditch of water, a path
 const FLOCK = 16;        // blocks: animals this near a flock belong to it
 const SAME_LOOK_MS = 60_000; // and were seen with it when it was within this long
 const AT_HAND = 12;      // blocks: a flock remembered this near was looked for just now
@@ -119,6 +121,37 @@ export function mobLeads(memory, here, words, t) {
         flock.wool = sumOf(flock.wool, herd.wool);
     }
     return leads;
+}
+
+const AXES = ['x', 'y', 'z'];
+const eachAxis = value => Object.fromEntries(AXES.map(axis => [axis, value(axis)]));
+
+/**
+ * Where the bot saw ripe crops, a field at a time, nearest first. Each lead is the plant's spot nearest the bot, with how
+ * many were ripe as `count`. A field is remembered in parts, by the 16-block cubes it lies across, and here they are one.
+ * @param {string[]} crops - the plants' block names, as either edition has them
+ * @param {object} [options]
+ * @param {number} [options.beyond] - only fields farther off than this
+ * @param {(plant: {x, y, z, name}) => boolean} [options.mayPick] - whether the bot may pick a plant, asked of one of each part
+ */
+export function cropLeads(memory, here, crops, { beyond = -1, mayPick = () => true } = {}) {
+    const wanted = new Set(crops.map(javaName));
+    const plantIn = ({ crop, min }) => memory.cells.nearest([crop], min, { limit: 1 })[0] ?? { ...min, name: crop };
+    const apart = (a, b) => Math.max(...AXES.map(axis => Math.max(a.min[axis] - b.max[axis], b.min[axis] - a.max[axis])));
+    let fields = [];
+    for (const seen of memory.things.fieldsNear(here, { limit: Infinity })) {
+        const { crop, ripe, min, max, lastSeen, from } = seen;
+        if (!ripe || !min || !wanted.has(javaName(crop)) || !mayPick(plantIn(seen))) continue;
+        const part = { name: crop, count: ripe, min, max, lastSeen, from };
+        const joined = fields.filter(field => field.name === crop && apart(field, part) <= FIELD_GAP);
+        fields = [...fields.filter(field => !joined.includes(field)), joined.reduce((whole, field) => ({ ...field, count: whole.count + field.count,
+            min: eachAxis(axis => Math.min(whole.min[axis], field.min[axis])), max: eachAxis(axis => Math.max(whole.max[axis], field.max[axis])),
+            lastSeen: Math.max(whole.lastSeen, field.lastSeen) }), part)];
+    }
+    return fields.map(field => {
+        const spot = eachAxis(axis => Math.min(Math.max(Math.floor(here[axis]), field.min[axis]), field.max[axis]));
+        return { ...field, ...spot, distance: Math.hypot(...AXES.map(axis => spot[axis] + 0.5 - here[axis])) };
+    }).filter(field => field.distance > beyond).sort((a, b) => a.distance - b.distance);
 }
 
 /** The containers the bot saw any of these items in, nearest first, each with how many of them as `items`, seen at `lastSeen`. */

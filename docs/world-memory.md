@@ -489,10 +489,11 @@ log(bot, `There is no crafting table within 16 blocks.${youRemember(bot, { block
 | `{ block: 'oak_log' }`, `{ block: ['chest', 'barrel'] }` | Blocks, by the names of the game in play |
 | `{ thing: 'bed' }` | Every block of a kind in `kinds.js`: `bed`, `container`, `workstation`, `portal` and the rest |
 | `{ item: 'iron_ingot' }`, `{ item: [...] }` | Items in the containers it looked into and may take from |
+| `{ crop: 'wheat' }`, `{ crop: [...] }` | Crops, by their plants' names: how many were ripe, in the fields it may pick (`BLOCK_OWNER`), a field at a time |
 
 | `options` | What it does |
 |---|---|
-| `range` | How far the search looked. A block or a thing nearer than that is left out: the search passed it over |
+| `range` | How far the search looked. A block, a thing or a field nearer than that is left out: the search passed it over |
 | `limit` | How many places at most: 3 when left out |
 | `first(spot)` | The places to name before the rest, the bot's own beds say. A spot has a `name`, `x`, `y`, `z` and `distance` |
 | `note(spot)` | A few words to say with a place: `"a villager's"` |

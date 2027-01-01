@@ -21,6 +21,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   places, each with its distance and how long ago that was, and a flock seen just now before a nearer one from hours ago. It
   named only what was within twice its range. World memory now gives the same sentence for blocks, beds, chests, workplaces and
   items in the chests the bot may take from, to any skill or module that asks ([docs/world-memory.md](docs/world-memory.md#what-a-search-adds)).
+- **A bot with no food is told where it remembers some:** "You carry no food. You remember 5 bread in the chest at 40, 64, 0: 40
+  blocks east, looked into 10 minutes ago." Ripe crops count too. Only chests it may take from and fields it may pick are named
+  ([docs/brain.md](docs/brain.md#how-things-stand)).
 
 ### Changed
 

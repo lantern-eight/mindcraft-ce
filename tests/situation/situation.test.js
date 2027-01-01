@@ -6,6 +6,8 @@ import { situationLines } from '../../src/agent/situation/lines.js';
 import { installSituation } from '../../src/agent/situation/install.js';
 import { run } from '../../src/agent/framework/index.js';
 import { SITUATION } from '../../src/models/points.js';
+import { LAST_SEEN } from '../../src/agent/library/points.js';
+import { answer } from '../helpers/slots.js';
 
 const fine = { freeSlots: 20, food: 12, timeOfDay: 3000, dimension: 'overworld', worn: [], here: { x: 0, y: 64, z: 0 }, home: null };
 const lines = given => situationLines({ ...fine, ...given });
@@ -50,4 +52,24 @@ test('it is read off the bot, for whoever decides or acts, and never stops a req
     assert.equal(told('rp'), '');
     bot.inventory = null;
     assert.doesNotThrow(() => told('brain'));
+});
+
+test('with no food in the bag it says where the bot remembers some, in chests and in fields, and never asks with food at hand', () => {
+    const asked = [], items = [{ name: 'rotten_flesh', count: 3 }];
+    const bot = { inventory: { items: () => items, emptySlotCount: () => 20 }, time: { timeOfDay: 3000 }, game: { dimension: 'overworld' },
+        entity: { position: { x: 0, y: 64, z: 0 } }, autoEat: { opts: { bannedFood: ['rotten_flesh'] } } };
+    const agent = { name: 'Andy', bot, memory_bank: { recallPlace: () => undefined } };
+    installSituation(agent, { config: { situation: true }, foods: () => ({ bread: 5, apple: 4, rotten_flesh: 4 }) });
+    const told = () => run(agent, SITUATION, () => [], 'task').join('\n');
+    assert.equal(told(), 'You carry no food.');
+    const known = { item: 'You remember 5 bread in the chest at 40, 64, 0.', crop: 'You remember 12 ripe wheat at 0, 64, 90.' };
+    answer(agent, LAST_SEEN, (what, { limit }) => { asked.push([what, limit]); return known[Object.keys(what)[0]]; });
+    assert.equal(told(), `You carry no food. ${known.item} ${known.crop}`);
+    assert.deepEqual(asked, [[{ item: ['bread', 'apple'] }, 2], [{ crop: ['wheat', 'carrots', 'potatoes', 'beetroots', 'sweet_berry_bush'] }, 1]]);
+    known.item = null;
+    assert.equal(told(), `You carry no food. ${known.crop}`);
+    items.push({ name: 'bread', count: 1 });
+    asked.length = 0;
+    assert.equal(told(), 'You have 1 piece of food left.');
+    assert.deepEqual(asked, []);
 });
