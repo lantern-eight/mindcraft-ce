@@ -39,11 +39,19 @@ export class Goals {
         const named=this.goals.filter(g=>g.name===name);
         return this.goals.find(g=>g.id===name)??named.findLast(g=>g.status!=='completed')??named.at(-1);
     }
+    /** What to say of a name that no goal has: the goal it is a step of, or else the goals there are. */
+    notAGoal(name) {
+        const plain=text=>String(text??'').trim().toLowerCase(),asked=plain(name),open=this.goals.filter(g=>g.status!=='completed');
+        const isStep=({description})=>{const step=plain(description);return Boolean(step&&asked)&&(step.startsWith(asked)||asked.startsWith(step));};
+        const whole=open.find(g=>g.check_list.some(isStep));
+        if(whole) return `Unknown goal: ${name}. It is a step of the goal "${whole.name}".`;
+        return `Unknown goal: ${name}. ${open.length?`Your open goals: ${open.map(g=>`"${g.name}"`).join(', ')}.`:'You have no open goal.'}`;
+    }
     complete(name,bot) {
         const goal=this.getGoal(name);
         const target=goal?.target??null;
         try {
-            if(!goal) throw new Error(`Unknown goal: ${name}`);
+            if(!goal) throw new Error(this.notAGoal(name));
             if(goal.target) {
                 const held=heldCount(bot,goal.target.item);
                 if(!this.isFulfilled(goal,bot)) throw new Error(`Goal needs ${goal.target.count} ${goal.target.item}; inventory has ${held}${goal.had>held?`, and ${goal.had} were counted among everyone`:''}`);

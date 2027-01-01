@@ -240,6 +240,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **`!consume` says why something isn't eaten, and what a meal gave.** An egg was thrown and called "Consumed egg.". Now it is said to
   be no food, and a bot that is full hears so before it tries. A meal ends with "Your hunger is at 14 of 20, up from 11", and raw meat
   with what it gives cooked.
+- **A goal the bot has under no such name is answered with the goals it has.** "Unknown goal: Get a bed" left the Brain guessing. Now it
+  reads that this is a step of the goal "settle in", or which goals are open.
 - **Raw chicken is food.** A bot with nothing else to eat was told that it carries no food. Now it reads "Your only food is 3 raw
   chicken, which can make you ill.", and decides for itself. Its own meals still leave raw chicken for when it starves.
 - **On Bedrock a bot that asks for a `white_bed` gets a bed.** Bedrock has one bed for every color, so crafting, placing or
