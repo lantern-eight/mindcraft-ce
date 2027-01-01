@@ -107,6 +107,21 @@ ore's deepslate form is the same ore.
 
 With fair play on, searches such as `!searchForBlock` use the same memory, for every kind of block.
 
+### Home
+
+"Home" and "base" are where the bot lives, whether or not anyone gave them a name. A place saved by either name is it, always.
+With none saved it is worked out from what the bot set up itself, and for itself: a chest, a furnace and a bed, two of them at
+least, within 24 blocks of each other. So `!goToPlace("home")`, `!goToRememberedPlace("base")` and `!recall("home")` have an
+answer, and every part of the bot that asks where home is has the same one: the [lines about how things
+stand](brain.md#how-things-stand), [the word at nightfall](nights-and-deaths.md#at-nightfall) and
+[storing valuables](storing-valuables.md).
+
+- **Of several such spots it is the one used last:** where the bot last set something of it up, opened it or slept in it. Seeing
+  it counts for nothing.
+- **An old camp is no home.** One the bot has not used for three days of the game, while it used things of its own elsewhere, and
+  one it has since moved its bed away from, is none. Then the bot has no home, and says so.
+- **What a player had it build is theirs,** and a chest it found is nobody's home.
+
 ### What a Search Adds
 
 A search looks only so far, and animals wander, so a mob is searched for among the ones about now. When it finds none, even
@@ -411,6 +426,7 @@ All of it lives in `src/agent/memory/`:
 | `recorder.js` | **The only part that touches the game.** Writes what the bot sees and does into the store |
 | `noticing.js` | What a cell the recorder read means: a difference worth a note, whose work a block is, a new build spreading to the blocks touching it, fields and herds. Handed names and positions, never the game |
 | `leads.js` | The places where something is remembered, what lies together as one: for `!recall` and for what a search adds |
+| `home.js` | Where the bot lives, by the chest, the furnace and the bed it set up for itself, and which things are its own: plain code over the store |
 | `navigator.js` | **The only part that drives the pathfinder.** Chooses where a trip ends and each hop along the trail |
 | `commands.js` | What the model can ask, and how the answers read |
 | `index.js` | **What code outside the folder may use:** installing it, and the pieces a host can put together its own way |
@@ -526,7 +542,10 @@ holds nothing else:
 | `lookedAt(cx, cy, cz)`, `hasCells(cx, cy, cz)`, `eachCell(cx, cy, cz, visit)` | When a 16-block cube was last looked over, whether any of it is remembered, and each cell remembered in it |
 | `contentsAt(x, y, z)` | What a container held when the bot last looked in |
 | `thingsWithin(min, max, {kinds, names})`, `findItem(query, from)`, `fieldsNear(from)`, `herdsNear(from, {kind, maxDistance})` | Things in a box, containers holding an item, fields of crops, and animals and villagers |
-| `placeNamed(name)` | A place the bot knows by name, with its bounds once it has seen it |
+| `placeNamed(name)` | A place the bot knows by name, with its bounds once it has seen it. "Home" or "base" with none saved is the one [worked out](#home) |
+| `home()` | Where the bot lives, by what it set up for itself: `{x, y, z, has}`, with what of it stands there. Ask `homeOf` of `src/agent/home.js`, which goes by a saved place first and works with world memory off |
+| `isOwn({x, y, z, also})` | Whether the bot set a thing up itself, and for itself |
+| `ownThings(from, {kinds, limit})` | The things of some kinds (`kinds.js`) that are its own, nearest first: `{kinds: ['bed']}` |
 | `placeAt(point)` | The place a point is in; never one the bot was only told of |
 | `placesNear(point, options)` | Places the bot knows of, nearest first; one it was only told of has the kind `told` |
 | `viewTakenIn` | Whether memory has taken in all that is in view where the bot stands |

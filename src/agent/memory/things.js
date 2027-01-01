@@ -82,6 +82,7 @@ export function createThings({ scope, now = Date.now, kindOf = defaultKindOf, ma
         if (thing.state) out.state = { ...thing.state };
         if (thing.also) out.also = { ...thing.also };
         if (thing.contents) out.contents = { ...thing.contents, items: { ...thing.contents.items } };
+        if (thing.used) out.used = { ...thing.used };
         return out;
     }
 
@@ -216,6 +217,14 @@ export function createThings({ scope, now = Date.now, kindOf = defaultKindOf, ma
                 dropHalf(thing, x, y, z);
             }
             return copy(thing);
+        },
+
+        /** The bot uses the thing at a cell: it has just set it up, opened it or slept in it. Seeing one is no use of it. */
+        use(pos, { day = null } = {}) {
+            const { x, y, z } = cellOf(pos), thing = byKey.get(keyOf(x, y, z));
+            if (!thing) return;
+            thing.used = { at: now(), day };
+            dirty = true;
         },
 
         /** A player says there is something here. Kept as unverified until the bot sees it. */

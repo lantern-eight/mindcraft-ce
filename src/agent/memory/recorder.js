@@ -32,6 +32,7 @@ import { checkTold } from './told.js';
 
 const TAU = 2 * Math.PI;
 const WATCHING_MS = 60_000; // a cell seen this recently was being watched: a change to it is no surprise
+const IN_BED = 3; // blocks: a bot that lies down does so in a bed this near
 const SAME_SIGHT_MS = 2000;  // looks this close together show one sight coming into view, such as a wall from its top down
 /** How long after the bot dug a block out the server may still take that back. */
 const TAKEN_BACK_MS = 10_000;
@@ -496,12 +497,17 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
 
     // ---- Containers, and the bot's own digging and placing ----
 
+    /** Of the things it uses, the last ones tell where the bot lives (home.js). */
+    const used = pos => things.use(pos, { day: bot.time?.day ?? null });
+    const onSleep = () => { const bed = bot.entity && things.nearest(null, bot.entity.position, { kinds: ['bed'], maxDistance: IN_BED })[0]; if (bed) used(bed); };
+
     function snapshot() {
         if (!opened) return;
         const window = opened.window;
         const items = window.containerItems().map(item => ({ name: item.name, count: item.count }));
         const slots = Number.isInteger(window.inventoryStart) ? window.inventoryStart : null;
         recordAt(opened.pos); // the bot has its hands on it: make sure memory has the container itself
+        used(opened.pos);
         things.setContents(opened.pos, items, { slots, freeSlots: slots === null ? null : slots - window.containerItems().length });
     }
 
@@ -530,6 +536,7 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
         cells.tag(pos.x, pos.y, pos.z, tag, owner);
         placingAt = { x: Math.floor(pos.x), y: Math.floor(pos.y), z: Math.floor(pos.z) };
         try { recordAt(pos); } finally { placingAt = null; }
+        used(pos);
     };
     const onBlockUpdate = (oldBlock, newBlock) => {
         const pos = (newBlock ?? oldBlock)?.position;
@@ -553,7 +560,7 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
     const listenForDigs = () => { bot.off?.('diggingCompleted', onDug); if (listening) bot.on?.('diggingCompleted', onDug); };
     const onDeath = () => { trail.breakStretch(); queueMicrotask(listenForDigs); };
     const listeners = [['move', onMove], ['windowClose', onWindowClose], ['diggingCompleted', onDug], ['blockPlaced', onPlaced],
-        ['blockUpdate', onBlockUpdate], ['blockEntityData', onBlockEntityData], ['chunkColumnLoad', onChunkLoad], ['death', onDeath]];
+        ['blockUpdate', onBlockUpdate], ['blockEntityData', onBlockEntityData], ['chunkColumnLoad', onChunkLoad], ['death', onDeath], ['sleep', onSleep]];
 
     // ---- What perception is told the bot remembers ----
     //

@@ -23,6 +23,7 @@ import { topographyList } from '../commands/topography.js';
 import { terrainUnavailableMessage } from '../topography/service.js';
 import settings from '../settings.js';
 import { storeOf } from './handle.js';
+import { placeCalled } from './home.js';
 import { blockLeads, cropLeads, holderLeads, mobLeads } from './leads.js';
 import { ask } from '../framework/index.js';
 import { CHEST_OWNERS, FIELD_OWNERS } from './points.js';
@@ -175,7 +176,7 @@ export function recallText(memory, here, what, { limit = 5, now = Date.now, owne
             : 'You have not noticed any place changing.';
     }
 
-    const place = memory.places.byName(query);
+    const place = placeCalled(memory, query);
     if (place) {
         const walk = place.kind === 'told' ? '' : walkText(memory, here, { ...(place.spot ?? place.min), from: place.crumb });
         sections.push(`PLACE\n${placeLine(memory, here, place, t)}${walk}`);
@@ -334,7 +335,7 @@ export async function goToPlace(agent, name, { goTo, settle = async () => {} }) 
     const memory = memoryOf(agent);
     const ended = (arrived, text) => ({ arrived, text });
     if (!memory) return ended(false, OFF);
-    const place = memory.places.byName(name);
+    const place = placeCalled(memory, name);
     if (!place) return ended(false, `You don't know a place called "${String(name).trim()}". ${nearestPlaces(memory, agent.bot.entity.position) ?? 'You know of no place yet.'}`);
     const centre = { x: Math.floor((place.min.x + place.max.x) / 2) + 0.5, y: place.min.y, z: Math.floor((place.min.z + place.max.z) / 2) + 0.5 };
     const spot = place.spot ?? centre;

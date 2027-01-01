@@ -28,6 +28,9 @@ test('with no world open, every question answers as if nothing were remembered',
     assert.deepEqual(handle.herdsNear({ x: 0, y: 0, z: 0 }), []);
     assert.equal(handle.placeNamed('home'), null);
     assert.equal(handle.placeAt({ x: 0, y: 0, z: 0 }), null);
+    assert.equal(handle.home(), null);
+    assert.equal(handle.isOwn({ x: 0, y: 0, z: 0 }), false);
+    assert.deepEqual(handle.ownThings({ x: 0, y: 0, z: 0 }, { kinds: ['bed'] }), []);
     assert.deepEqual(handle.placesNear({ x: 0, y: 0, z: 0 }), []);
     assert.equal(handle.viewTakenIn, true, 'nothing to wait for');
 });

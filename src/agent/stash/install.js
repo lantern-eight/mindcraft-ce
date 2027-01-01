@@ -16,6 +16,7 @@ import { getItemCraftingRecipes, isHostile } from '../../utils/mcdata.js';
 import { asAction } from '../action/as_action.js';
 import { COMMANDS, TOOL_CALL } from '../commands/points.js';
 import { RESPAWN_BED } from '../death_recovery/points.js';
+import { homeOf, placeOf } from '../home.js';
 import { isAlive } from '../library/alive.js';
 import { everythingHad } from '../library/had.js';
 import { isNight } from '../library/night.js';
@@ -152,11 +153,7 @@ function setup(ctx) {
 
     // ---- Where ----
 
-    const placeNamed = name => {
-        const place = savedPlacesOf(agent)?.recallPlace?.(name);
-        return Array.isArray(place) ? { x: place[0], y: place[1], z: place[2] } : null;
-    };
-    const home = () => (inOverworld() ? placeNamed('home') ?? placeNamed('base') : null);
+    const home = () => (inOverworld() ? homeOf(agent) : null);
     const atHome = spot => { const at = home(); return Boolean(at && spot) && wayTo(at, spot) <= AT_HOME; };
     async function settleHome(at) {
         savedPlacesOf(agent).rememberPlace('home', at.x, at.y, at.z);
@@ -263,7 +260,7 @@ function setup(ctx) {
 
     async function aheadOf(call) {
         const first = jobSeen !== jobNow();
-        const to = whereTo(call, placeNamed), base = home();
+        const to = whereTo(call, name => placeOf(agent, name)), base = home();
         const goesHome = Boolean(to && base) && !to.blocks && wayTo(to, base) <= AT_HOME;
         if (goesHome && !atHome(me())) {
             const got = await emptyCamp();

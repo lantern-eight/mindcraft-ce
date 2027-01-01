@@ -780,3 +780,23 @@ test('a block the bot places is tagged as the placement is judged: kept for whoe
     assert.equal(memory.cells.tagOf(0, 1, 3), 'placed');
     assert.equal(memory.cells.ownerOf(0, 1, 3), null);
 });
+
+test('what the bot sets up, opens and sleeps in is used then, and what it only sees is not', () => {
+    const { bot, world, memory, recorder, lookAround, now } = setup(w => {
+        w.set('chest', 3, 1, 3, { facing: 'north' });
+        w.set('red_bed', 1, 1, -2, { facing: 'east', part: 'foot' });
+        w.set('red_bed', 2, 1, -2, { facing: 'east', part: 'head' });
+    });
+    bot.time = { day: 4 };
+    lookAround();
+    const used = (x, z) => memory.things.get(x, 1, z).used;
+    assert.deepEqual([used(3, 3), used(1, -2)], [undefined, undefined]);
+    recorder.opened({ position: new Vec3(3, 1, 3) }, { containerItems: () => [], inventoryStart: 27 });
+    assert.deepEqual(used(3, 3), { at: now(), day: 4 });
+    now.advance(60_000);
+    bot.emit('sleep');
+    assert.deepEqual(used(1, -2), { at: now(), day: 4 });
+    world.set('furnace', -3, 1, 0, { facing: 'south' });
+    bot.emit('blockPlaced', null, { position: new Vec3(-3, 1, 0) });
+    assert.deepEqual(used(-3, 0), { at: now(), day: 4 });
+});

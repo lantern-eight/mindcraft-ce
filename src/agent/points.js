@@ -11,5 +11,8 @@ import { ask, defineSlot } from './framework/index.js';
  */
 export const SAVED_PLACES = defineSlot({ name: 'saved_places', about: 'Keeps the places saved by name' });
 
+/** The names a home is saved by, the first one first. */
+export const HOMES = ['home', 'base'];
+
 /** Where an agent's saved places are kept. Ask when they are needed: the module that answers may come and go. */
 export const savedPlacesOf = agent => ask(agent, SAVED_PLACES) ?? agent.memory_bank;

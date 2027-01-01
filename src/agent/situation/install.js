@@ -7,11 +7,10 @@ import { foodCarried, foodNames } from '../library/had.js';
 import { timeOfDay } from '../library/night.js';
 import { youRemember } from '../library/search_look.js';
 import { isWorn, usesLeft } from '../toolcare/choose.js';
-import { savedPlacesOf } from '../points.js';
+import { homeOf } from '../home.js';
 import { situationLines } from './lines.js';
 
 const ROLES = new Set(['brain', 'task', 'conversation']);
-const HOMES = ['home', 'base'];
 const FOOD_CROPS = ['wheat', 'carrots', 'potatoes', 'beetroots', 'sweet_berry_bush']; // what a player picks to eat, or to bake
 
 /** How things stand, as a module of the agent (docs/framework.md). */
@@ -53,11 +52,3 @@ function lookAt({ agent, bot }, foods) {
 
 /** Where the bot remembers food it may take: in the chests it looked into, and ripe in a field. */
 const foodElsewhere = (bot, foods) => youRemember(bot, { item: foodNames(bot, foods) }, { limit: 2 }) + youRemember(bot, { crop: FOOD_CROPS }, { limit: 1 });
-
-function homeOf(agent) {
-    for (const name of HOMES) {
-        const place = savedPlacesOf(agent)?.recallPlace(name);
-        if (place) return { name, x: place[0], y: place[1], z: place[2] };
-    }
-    return null;
-}

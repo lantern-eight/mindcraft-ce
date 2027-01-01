@@ -5,6 +5,7 @@ import settings from '../settings.js';
 import convoManager from '../conversation.js';
 import { selfPrompterOf } from '../self_prompting/points.js';
 import { savedPlacesOf } from '../points.js';
+import { placeOf } from '../home.js';
 import { serverProxy } from '../mindserver_proxy.js';
 import { toolResult } from '../tool_result.js';
 import { spokenToWhile } from '../agents/hearing.js'; // fork hook (docs/core-hooks.md, 240)
@@ -191,12 +192,12 @@ export const actionsList = [
         description: 'Go to a saved location.',
         params: {'name': { type: 'string', description: 'The name of the location to go to.' }},
         perform: runAsAction(async (agent, name) => {
-            const pos = savedPlacesOf(agent).recallPlace(name);
-            if (!pos) {
-                skills.log(agent.bot, `No location named "${name}" saved.${youRemember(agent.bot, { place: name })}`); // Fork hook (docs/core-hooks.md, 272)
+            const place = placeOf(agent, name); // Fork hook (docs/core-hooks.md, 272), and where the bot remembers others below
+            if (!place) {
+                skills.log(agent.bot, `No location named "${name}" saved.${youRemember(agent.bot, { place: name })}`);
                 return false;
             }
-            return await skills.goToPosition(agent.bot, pos[0], pos[1], pos[2], 1);
+            return await skills.goToPosition(agent.bot, place.x, place.y, place.z, 1);
         })
     },
     {

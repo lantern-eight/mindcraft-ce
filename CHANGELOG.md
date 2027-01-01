@@ -44,6 +44,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **The bot says who keeps the night from being skipped.** That takes everybody in the world lying in a bed. Where it only said that
   somebody wasn't, it now says "Not in bed: Tess.", as far as a player can know it. A helper reads that it has no bed
   ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#taking-it-along)).
+- **The bot knows where its home is without being told.** With no place saved as "home" or "base" it is where its own chest, furnace and
+  bed stand together, two of them at least, and of several such spots the one it used last. An old camp is none. `!goToPlace("home")` and
+  `!goToRememberedPlace("base")` walk there, `!recall("home")` says what is at it, and what the bot reads at each request, at
+  nightfall and when it puts its valuables away goes by it too. In plays no bot ever saved one, so all of that read "none"
+  ([docs/world-memory.md](docs/world-memory.md#home)).
 - **A long play can have one sleeper skip the night** for all its bots (`--one-sleeper` of `tests/live/long_play.js`,
   [docs/run-reports.md](docs/run-reports.md#a-long-play)).
 

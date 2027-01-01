@@ -49,8 +49,8 @@ With `situation` (on by default) each request on native tools ends with what is 
   field it may pick,
 - night falls within three minutes, or how long it still lasts,
 - tools that are about to break,
-- how far home is, when it is more than 32 blocks off in the Overworld and a place named `home` or `base` is saved
-  (`!rememberHere`, `!namePlace`).
+- how far home is, when it is more than 32 blocks off in the Overworld: a place saved as `home` or `base` (`!rememberHere`,
+  `!namePlace`), or else [where its own chest, furnace and bed stand](world-memory.md#home).
 
 With `nights` on, a bot that decides for itself what comes next is also told, until it has one, that it
 [has no bed](nights-and-deaths.md#at-nightfall).

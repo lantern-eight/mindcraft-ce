@@ -38,6 +38,8 @@ test('tools about to break are named', () => assert.match(lines({ worn: [{ name:
 test('home is told when it is a walk away', () => {
     assert.match(lines({ home: { name: 'home', x: -140, y: 64, z: 0 } })[0], /home is 140 blocks west/i);
     assert.deepEqual(lines({ home: { name: 'home', x: -10, y: 64, z: 0 } }), []);
+    assert.deepEqual(lines({ home: { name: 'home', x: -140, y: 64, z: 0, has: ['chest', 'bed', 'furnace'] } }), ['Your home, with your chest, bed and furnace, is 140 blocks west.'],
+        'one nobody named says how it is known');
 });
 
 test('it is read off the bot, for whoever decides or acts, and never stops a request', () => {

@@ -32,8 +32,8 @@ beside it. After a try that failed it waits ten minutes, and one after a try tha
 
 ## Where It Goes
 
-- **Home** is the place saved as "home" (or "base"). It is never moved. With none saved, a chest of the bot's own
-  becomes home, or else its bed. With neither, it puts a chest down where it is and saves that spot.
+- **Home** is the place saved as "home" (or "base"), and it is never moved. With none saved it is [where the bot's own chest,
+  furnace and bed stand](world-memory.md#home). Without those, a chest of the bot's own becomes home, or else its bed. With neither, it puts a chest down where it is and saves that spot.
 - **Near home** it walks back, puts away what it need not carry (only the valuables, in the middle of a job), and
   returns to where it was.
 - **Far from home**, it puts a chest down where it is: a camp, for valuables alone. Later finds go into the same one. There is

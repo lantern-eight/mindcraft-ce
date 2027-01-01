@@ -2,6 +2,7 @@
 // How things stand with the bot, in the words of someone who looked and judged: the bag is nearly full, there are two
 // pieces of food left, night falls in three minutes. The raw numbers are in the bot's stats and inventory; what is
 // said here is what is worth acting on, and nothing when nothing is.
+import { ownAt } from '../home.js';
 import { NIGHT_ENDS, NIGHT_FALLS } from '../library/night.js';
 import { whereFrom } from '../library/where.js';
 
@@ -22,7 +23,7 @@ const minutes = ticks => { const count = Math.max(1, Math.round(ticks / TICKS_A_
  * @param {string} now.dimension
  * @param {{name: string, left: number}[]} now.worn - tools on their last uses
  * @param {{x: number, y: number, z: number}} now.here
- * @param {{name: string, x: number, y: number, z: number}|null} now.home
+ * @param {{name: string, x: number, y: number, z: number, has?: string[]}|null} now.home - as `homeOf` gives it (home.js)
  * @returns {string[]}
  */
 export function situationLines({ freeSlots, food, foodKnown = '', timeOfDay, dimension, worn, here, home }) {
@@ -37,6 +38,6 @@ export function situationLines({ freeSlots, food, foodKnown = '', timeOfDay, dim
         else if (timeOfDay < NIGHT_FALLS && NIGHT_FALLS - timeOfDay <= SOON) lines.push(`It will be night in about ${minutes(NIGHT_FALLS - timeOfDay)}.`);
     }
     if (worn.length) lines.push(`About to break: ${worn.map(({ name, left }) => `${name} (${left} uses left)`).join(', ')}.`);
-    if (home && Math.hypot(home.x - here.x, home.z - here.z) > HOME_FAR) lines.push(`Your ${home.name} is ${whereFrom(here, home)}.`);
+    if (home && Math.hypot(home.x - here.x, home.z - here.z) > HOME_FAR) lines.push(`Your ${home.name}${home.has ? `, with ${ownAt(home)},` : ''} is ${whereFrom(here, home)}.`);
     return lines;
 }
