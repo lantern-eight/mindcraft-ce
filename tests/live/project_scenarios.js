@@ -11,9 +11,10 @@
 //   2. A free bot that heard nothing of it takes the part it likes, unasked by anyone.
 //   3. Logs are counted in the bags of all and in a chest one of them filled, each once, and the part ticks itself
 //      off, with no request to a model for it. The one that became planks on the way stays counted.
-//   4. Sam takes a part in chat; the bots leave it alone, and it is Sam's to close.
-//   5. One bot dies and does nothing more, another leaves: a third takes over the parts of both, the page's too.
-//   6. When all of it is done, Sam is told, once.
+//   4. A bed one of them sets up and takes along again counts once each time, and so it does when another takes it.
+//   5. Sam takes a part in chat; the bots leave it alone, and it is Sam's to close.
+//   6. One bot dies and does nothing more, another leaves: a third takes over the parts of both, the page's too.
+//   7. When all of it is done, Sam is told, once.
 import { rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { io } from 'socket.io-client';
@@ -42,7 +43,7 @@ const TELL = brain('is done\\. Tell Sam|all of .*Tell Sam', [call('say', { messa
 const RECORDED = {
     [ADA]: [...together('A house for Sam', 0), TELL, WAIT],
     [BEN]: [...together('Somewhere to live', 300),
-        brain('is open: #3', [part(3, 'take'), part(3, 'done')]), brain('is open: #5', [part(5, 'take'), part(5, 'done')]),
+        brain('is open: #3', [part(3, 'take'), part(3, 'done')]), brain('is open: #6', [part(6, 'take'), part(6, 'done')]),
         TELL, WAIT],
     [CAL]: [brain('is open: #3', [part(3, 'take')]), TELL, WAIT],
 };
@@ -134,9 +135,35 @@ try {
         return { requestsMeanwhile: agents.map((agent, i) => calls(agent) - asked[i]) };
     });
 
+    await step('a bed that is set up and taken along again counts once, whoever takes it', async () => {
+        const BED = stage.edition === 'java' ? 'red_bed' : 'bed', { world, projects: [{ id }] } = await board();
+        await ask('change-projects', world, { op: 'extend', project: id, parts: [{ what: 'a bed for each of you', item: BED, count: 3, who: holder.name }] });
+        const beds = agent => agent.state.inventory.counts[BED] ?? 0, run = (name, params) => holder.ask('run-command', { name, params, from: holder.name });
+        const counts = async (agent, carried, why) => {
+            await waitFor(() => beds(agent) === carried, 30000, () => `${why}: ${agent.log.slice(-3000)}`);
+            await delay(11000);
+            assert.ok(await partIs(5, { had: 1, state: 'taken' }), `${why}: ${JSON.stringify((await parts()).find(each => each.id === 5))}`);
+        };
+        await cmd(`give ${holder.name} ${BED} 1`);
+        await counts(holder, 1, 'in the bag');
+        for (let night = 0; night < 2; night++) {
+            const { result } = await run('placeHere', { type: BED }), [x, y, z] = /at \((-?\d+), (-?\d+), (-?\d+)\)/.exec(String(result)).slice(1).map(Number);
+            await counts(holder, 0, 'set up');
+            await run('breakBlockAt', { x, y, z });
+            await run('goToCoordinates', { x, y, z, closeness: 0 }); // onto what fell
+            await counts(holder, 1, 'in the bag again');
+        }
+        await run('placeHere', { type: BED });
+        await counts(holder, 0, 'set up again');
+        await cmd(`fill -12 ${G} -12 12 ${G} 12 air replace ${BED}`);
+        await cmd(`give ${second.name} ${BED} 1`);
+        await counts(second, 1, 'with the other');
+        await ask('change-projects', world, { op: 'drop', part: 5 });
+    });
+
     await step('what a dead bot and one that left had to do is taken over', async () => {
         await ask('change-projects', (await board()).world, { op: 'extend', project: (await board()).projects[0].id, parts: [{ what: 'light the yard', who: ADA }] });
-        await waitFor(() => openGoals(ada).includes('#5 light the yard'), 10000, () => `goals: ${openGoals(ada)}`);
+        await waitFor(() => openGoals(ada).includes('#6 light the yard'), 10000, () => `goals: ${openGoals(ada)}`);
         await cmd(`give ${BEN} cobblestone 8`); // and Ben has nothing left to do
         if (second !== ben) await cmd(`give ${second.name} cobblestone 8`);
         await until(() => partIs(2, { state: 'done' }), 20000, 'the cobblestone was not counted');
@@ -144,8 +171,8 @@ try {
         cal.leave();
         await cmd(`kill ${ADA}`);
         await delay(120000);
-        assert.ok(await partIs(5, { who: ADA }) && await partIs(3, { who: CAL }), 'they were given time to come back to it');
-        await until(async () => await partIs(3, { state: 'done', who: BEN }) && await partIs(5, { state: 'done', who: BEN }), 240000, 'nobody took over');
+        assert.ok(await partIs(6, { who: ADA }) && await partIs(3, { who: CAL }), 'they were given time to come back to it');
+        await until(async () => await partIs(3, { state: 'done', who: BEN }) && await partIs(6, { state: 'done', who: BEN }), 240000, 'nobody took over');
         return { afterS: Math.round((Date.now() - diedAt) / 1000) };
     });
 
