@@ -15,7 +15,6 @@ import { createBot as createMineflayerBot } from 'mineflayer';
 import { pathfinder } from 'mineflayer-pathfinder';
 import { plugin as pvp } from 'mineflayer-pvp';
 import { plugin as collectblock } from 'mineflayer-collectblock';
-import armorManager from 'mineflayer-armor-manager';
 import { guardBotActions } from '../action_context.js';
 import { javaShapes, keepOpensHeard, recipesLikeGameData } from './java_shapes.js';
 import { bedrockEater, oneMealAtATime } from './eating.js';
@@ -25,6 +24,7 @@ import './edition.js'; // fair play, world memory and chest sorting read Bedrock
 import { bedrockNamesFor } from './names.js';
 import { loadReflectMetadataForLockdown } from './lockdown_ready.js';
 import { translateNamesWith } from '../edition/java_names.js';
+import { armorPlugin } from '../../utils/armor_pickup.js';
 import { startBotWatches } from '../../utils/bot_watches.js';
 
 const require = createRequire(import.meta.url);
@@ -293,7 +293,7 @@ export function initBedrockBot(username, settings, useGameData, { createBot = cr
     bot.loadPlugin(pathfinder);
     bot.loadPlugin(pvp);
     bot.loadPlugin(collectblock);
-    bot.loadPlugin(armorManager);
+    bot.loadPlugin(armorPlugin);
     bot.loadPlugin(javaShapes); // where the adapter's answers have another shape than on Java
     // A block placed under itself in mid-jump waits until the bot is clear of it. Bedrock's placing pauses 120 ms
     // after its look before the click goes out: about three game ticks. It turns to the face clicked first, as

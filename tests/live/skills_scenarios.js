@@ -271,6 +271,18 @@ const walk = [
         const head = bot.inventory.slots[bot.getEquipmentDestSlot('head')];
         assert.equal(head?.name, 'iron_helmet', `the bot wears ${head?.name} on its head; ${said()}`);
     } },
+    { name: 'armor the bot picks up goes on by itself', async run() {
+        await give('iron_helmet', 1);
+        await delay(1000);
+        const worn = () => bot.inventory.slots[bot.getEquipmentDestSlot('head')]?.name ?? null;
+        assert.ok(await withinTime(skills.discard(bot, 'iron_helmet'), 30000, 'discard'), said());
+        assert.equal(worn(), null, 'thrown away');
+        await delay(2500); // the game keeps what was just thrown from being picked up
+        const lies = Object.values(bot.entities).find(entity => droppedName(entity) === 'iron_helmet')?.position;
+        // None lies there when it fell at the bot's feet: the bot has it again already.
+        if (lies) await withinTime(skills.goToPosition(bot, lies.x, lies.y, lies.z, 0), 30000, 'goToPosition');
+        await waitFor(() => worn() === 'iron_helmet', 8000, () => `the bot wears ${worn()}, and holds ${count('iron_helmet')} helmets; ${said()}`);
+    } },
     { name: 'putInChest, viewChest, takeFromChest', async run() {
         await setblock(3, 0, -2, 'chest'); await give('cobblestone', 8);
         assert.ok(await withinTime(skills.putInChest(bot, 'cobblestone', 5), 30000, 'putInChest'), said());
