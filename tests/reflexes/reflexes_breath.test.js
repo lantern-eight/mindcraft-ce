@@ -110,7 +110,7 @@ test('under a lid, the idle mode swims at the first bubble lost, and not on a fu
     const ran = [];
     const agent = {
         bot, shut_up: true, isIdle: () => true, handleMessage() {},
-        actions: { currentActionLabel: '', async runAction(label, fn) { ran.push(label); await fn(); return {}; } },
+        actions: { currentActionLabel: '', async runAction(label, fn, { why }) { ran.push([label, why]); await fn(); return {}; } },
     };
     breath.round(agent);
     t += 750; breath.round(agent);
@@ -121,7 +121,7 @@ test('under a lid, the idle mode swims at the first bubble lost, and not on a fu
     await new Promise(resolve => setTimeout(resolve, 10));
     assert.deepEqual(swims, [{ x: 0, y: 62, z: 0 }], 'straight to the hole, through open water');
     assert.equal(walks.length, 0);
-    assert.deepEqual(ran, ['mode:drowning_safety']);
+    assert.deepEqual(ran, [['mode:drowning_safety', 'Running out of air! Swimming up.']]);
 });
 
 test('with its head out again the bot waits for the air to come back: one swim, and not one a round', async () => {

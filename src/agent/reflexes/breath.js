@@ -210,12 +210,13 @@ export function createBreath({ now = Date.now, walk = goToGoal, swim = swimTo } 
         const bot = agent.bot;
         mode.active = true;
         const interrupted = agent.actions.currentActionLabel;
-        say(agent, 'Running out of air! Swimming up.');
+        const line = 'Running out of air! Swimming up.';
+        say(agent, line);
         let result, got = false;
         try {
             result = await agent.actions.runAction(`mode:${MODE_NAME}`, async () => {
                 got = await swimForAir(bot, walk, swim);
-            }, { timeout: 1 });
+            }, { timeout: 1, why: line });
         } finally {
             mode.active = false;
         }

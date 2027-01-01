@@ -242,7 +242,7 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
                 ended = outcome.ended;
                 log(bot, `${leaving ? 'Left the creeper behind' : 'Backed off from the creeper'} (${accountOf(outcome)}).`);
                 if (!leaving) await faceIt(bot, decision.key, outcome.ended);
-            }, { timeout: 1 });
+            }, { timeout: 1, why: line });
         } finally {
             mode.active = false;
             if (decision.key !== 'explosion') picture.noteBackOff(decision.key);

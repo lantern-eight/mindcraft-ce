@@ -146,7 +146,7 @@ export function createFightReflex({ claims, orders = null, shield = null, noCove
                 const name = last.name.replace(/_/g, ' ');
                 log(bot, ended === 'gone' ? `Fought off the ${name}.`
                     : ended === 'lost sight' ? `Lost sight of the ${name}; it may still be alive.` : `Stopped fighting the ${name} (${ended}).`);
-            }, { timeout: -1 });
+            }, { timeout: -1, why: line });
         } finally {
             mode.active = false;
             claims.claim(`id:${last.id}`, MODE_NAME, 1000); // a moment more, so nothing snatches it as it falls
@@ -175,7 +175,7 @@ export function createFightReflex({ claims, orders = null, shield = null, noCove
                 else ended = await shootFlyers(bot, LOW_HEALTH);
                 // One the bow couldn't finish is left to the rest of the reflexes for a while.
                 if (ended !== 'gone' && ended !== 'done') unreachable.set(pick.id, now() + UNREACHABLE_MS);
-            }, { timeout: -1 });
+            }, { timeout: -1, why: line });
         } finally {
             mode.active = false;
         }

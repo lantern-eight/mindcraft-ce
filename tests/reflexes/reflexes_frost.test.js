@@ -56,7 +56,7 @@ function frozenBot({ carried = [], worn = {} } = {}) {
     const agent = {
         bot, shut_up: true, isIdle: () => idle, self_prompter: { isActive: () => false }, last_sender: null,
         handleMessage: (_role, text) => told.push(text),
-        actions: { currentActionLabel: '', async runAction(label, fn) { ran.push(label); await fn(); return {}; } },
+        actions: { currentActionLabel: '', async runAction(label, fn, { why }) { ran.push(label); told.why = why; await fn(); return {}; } },
     };
     return { bot, agent, told, ran, slots, bag, busy: label => { idle = !label; agent.actions.currentActionLabel = label ?? ''; } };
 }
@@ -76,6 +76,7 @@ test('the mode puts a carried leather piece on as the freeze starts, tells the m
     assert.equal(slots[8].name, 'leather_boots');
     assert.ok(bag.some(item => item.name === 'iron_boots'), 'the iron boots are in the bag');
     assert.match(told[0], /interrupted by freezing_safety: I was freezing and put on my leather boots/);
+    assert.match(told.why, /freezing/i, 'for the result of what it stops');
     // Still under the effect, thawed by the leather: nothing more, and the iron boots stay off.
     busy(null);
     bot.freeze(0);

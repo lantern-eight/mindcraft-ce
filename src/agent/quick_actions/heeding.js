@@ -25,7 +25,7 @@ export function heedOrders(ctx) {
         listening++;
         // A short order in hand is soon over, and could not be taken up where it was; a reflex keeps the bot alive.
         const job = system.currentDirective?.steps ? null : system.currentDirective;
-        if (job && !system.ownIdea()) agent.actions.stop().catch(error => console.warn('Stopping to listen:', error.message));
+        if (job && !system.ownIdea()) agent.actions.stop(`Stopped: ${source} spoke to you.`).catch(error => console.warn('Stopping to listen:', error.message));
         try {
             return await next(source, message, ...rest);
         } finally {

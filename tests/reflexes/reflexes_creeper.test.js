@@ -177,7 +177,7 @@ test('in a shelter it has just opened, it shuts that again rather than back off 
 test('told to flee creepers, the bot leaves one it sees at 6 blocks before it lights, and says why', async () => {
     const { agent, bot, installed, messages } = makeAgent();
     assert.match(installed.orders.give('creepers', 'flee').text, /back away from creepers to 22 blocks/);
-    agent.actions.runAction('action:collectBlocks', () => new Promise(() => {}));
+    const work = agent.actions.runAction('action:collectBlocks', () => new Promise(() => {}));
     await delay(10);
     bot.entities[7] = creeper(-5.5, false);
     installed.creeper.round(agent);
@@ -186,6 +186,7 @@ test('told to flee creepers, the bot leaves one it sees at 6 blocks before it li
     await waitUntil(() => !agent.actions.executing, 12000);
     assert.ok(bot.entity.position.x + 5.5 >= 20, `ended ${bot.entity.position.x + 5.5} blocks away`);
     assert.match(messages[0], /A creeper is near \(west, close\); leaving it behind, as I was told to\./);
+    assert.equal((await work).message, 'Stopped by creeper_safety: A creeper is near (west, close); leaving it behind, as I was told to.');
     bot.stopWalking();
 });
 

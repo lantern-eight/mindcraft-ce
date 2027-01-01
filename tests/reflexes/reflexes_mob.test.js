@@ -320,13 +320,14 @@ for (const view of ['all around', 'through a player\'s screen']) {
 
 test('the model is told once per threat, however often the crowd comes back', async () => {
     const { agent, bot, installed, messages } = makeAgent();
-    agent.actions.runAction('action:collectBlocks', () => new Promise(() => {}));
+    const work = agent.actions.runAction('action:collectBlocks', () => new Promise(() => {}));
     await delay(10);
     const crowd = put(bot, zombie(-3.5), zombie(-4.5, 2.5));
     installed.mob.round(agent);
     await waitUntil(() => messages.length > 0 && !agent.actions.executing, 9000);
     assert.equal(messages.length, 1);
     assert.match(messages[0], /interrupted by mob_safety: Two zombies are coming at me \(west, very close\); backing away from them\./);
+    assert.equal((await work).message, 'Stopped by mob_safety: Two zombies are coming at me (west, very close); backing away from them.');
     agent.actions.runAction('action:collectBlocks', () => new Promise(() => {}));
     await waitUntil(() => agent.actions.executing, 3000);
     await delay(1600); // the hold after the move
@@ -440,7 +441,7 @@ test('armed, the built-in order fights two zombies one after the other, without 
     const [near, far] = put(bot, zombie(-3.5), zombie(-5.5, 2.5));
     installed.mob.round(agent);
     assert.equal(agent.actions.executing, false, 'no crowd retreat');
-    agent.actions.runAction('action:collectBlocks', () => new Promise(() => {}));
+    const work = agent.actions.runAction('action:collectBlocks', () => new Promise(() => {}));
     await delay(10);
     await installed.fight.round(agent);
     await waitUntil(() => agent.actions.currentActionLabel === 'mode:self_defense', 3000);
@@ -454,6 +455,7 @@ test('armed, the built-in order fights two zombies one after the other, without 
     bot.health = 9; // under the order's minimum: the fight stops, and the crowd rules are back
     await waitUntil(() => !agent.actions.executing, 3000);
     assert.match(messages[0], /Fighting the zombie \(west, very close\), as I was told to\./, 'the model is told once, as it ends');
+    assert.equal((await work).message, 'Stopped by self_defense: Fighting the zombie (west, very close), as I was told to.');
     bot.stopWalking();
 });
 

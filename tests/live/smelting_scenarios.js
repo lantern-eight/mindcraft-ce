@@ -241,7 +241,7 @@ try {
         await agent.actions.stop();
         const result = await running;
         assert.notEqual(result.status, 'ok', result.text);
-        // A stopped action's result is "Action cancelled", and what it says after that is dropped, so the
+        // A stopped action's result ends with what it had said until then, and what it says after that is dropped, so the
         // furnace itself is the check: still loaded and working, with no window left open.
         await delay(2500);
         assert.equal(bot.currentWindow ?? null, null);

@@ -156,7 +156,7 @@ export function createFrost({ now = Date.now } = {}) {
                 if (!item) return;
                 await bot.equip(item, wear.slot);
                 done = wornOf(bot)[wear.slot] === wear.item; // what is on is what counts, not that the call came back
-            }, { timeout: 1 });
+            }, { timeout: 1, why: line });
         } catch (error) {
             say(agent, `Could not put on my ${spoken(wear.item)}: ${error.message}`);
         } finally {

@@ -200,7 +200,7 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
                     done: () => !narrowView(agent) && lostSight() });
                 ended = outcome.ended;
                 log(bot, `${decision.stance === 'flee' ? 'Ran' : 'Backed away'} from ${whatOf(decision)} (${accountOf(outcome)}).`);
-            }, { timeout: 1 });
+            }, { timeout: 1, why: line });
         } finally {
             clearInterval(seeing);
             mode.active = false;
