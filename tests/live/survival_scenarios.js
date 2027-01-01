@@ -555,8 +555,8 @@ try {
         await waitFor(() => bot.food <= 13, 40000, () => `food still at ${bot.food}`);
         await stage.clearEffects(NAME);
         await cmd(`give ${NAME} iron_sword 1`);
+        await faceToward(bot, { x, y: G + 1, z: Z + 0.5 }); // before it is there: a bot that fights it turns its own head
         if (kind === 'cow') await stage.summonGrown(kind, x, G, Z + 0.5); else await stage.summon(kind, x, G, Z + 0.5);
-        await faceToward(bot, { x, y: G + 1, z: Z + 0.5 });
         const meals = [], consume = bot.consume, fallen = new Set(), onFall = entity => fallen.add(entity.id);
         bot.on('entityDead', onFall);
         bot.consume = (...args) => {
