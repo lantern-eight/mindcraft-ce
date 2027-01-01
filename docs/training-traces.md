@@ -194,7 +194,7 @@ One line per thing that happened: `{seq, ts, type, …}`. `seq` counts from 1.
 | `directive_end` | `directiveId`, `outcome`, `steps`, `summary`, `state` | `outcome` is `done`, `blocked`, `paused`, `stopped` or `error`. `done` is what the Task said of its own work: nothing checked it |
 | `goal` | `op`, `name`, `target`, `verified` | `op` is `add`, `complete` or `remove`. For a goal with an inventory target, `verified` is whether the bag held it when completion was claimed |
 | `death` | `message`, `pos` | |
-| `mode` | `name`, `what` | A reflex acted without the model (fled, ate, defended). Written as its action ends; `what` is what the modes said since the last `mode` line |
+| `mode` | `name`, `what`, `ended` | A reflex acted without the model (fled, ate, defended). Written as its action ends; `what` is what the modes and the reflexes said since the last `mode` line, and `ended` is how the action came out in its own words, up to 300 characters, where it says: "Took cover from the pillager (covered)." |
 | `memory_saved` | `hash` | The memory summary was rewritten; `hash` is a blob of the new one |
 | `interrupt` | `by`, `what` | Work was stopped from outside the Brain: by a player's message (their name), by a tool the model called that ends its work (`model`: `stfu`, `restart`; its `stop` only halts the bot, so it interrupts nothing), or by the game (`system`) |
 | `sample` | `pos`, `dim`, `biome`, `health`, `food`, `bag`, `activity`, `action`, `asking`, `job`, `usd`, `time`, … | How the bot stands, every ten seconds. `time` is what the time since the last one went on, in milliseconds for each activity ([run reports](run-reports.md)) |

@@ -25,7 +25,7 @@
 // edge they think is there. The climb itself, a step of walking, reads the cells the body is in.
 import Vec3 from 'vec3';
 import { tellOfInterruption } from '../turn/interruption.js';
-import settings from '../settings.js';
+import { say } from '../modes.js';
 import { worldQueries } from '../library/world_queries.js';
 import { holdActions } from '../action_hold.js';
 
@@ -231,10 +231,4 @@ export function createLavaEscape({ now = Date.now, climb = climbOutOfLava } = {}
     }
 
     return { mode, round };
-}
-
-function say(agent, message) {
-    agent.bot.modes.behavior_log += message + '\n';
-    if (agent.shut_up || !settings.narrate_behavior) return;
-    agent.openChat(message);
 }

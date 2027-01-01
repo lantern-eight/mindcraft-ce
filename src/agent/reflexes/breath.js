@@ -33,7 +33,7 @@
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import { tellOfInterruption } from '../turn/interruption.js';
-import settings from '../settings.js';
+import { say } from '../modes.js';
 import { worldQueries } from '../library/world_queries.js';
 import { goToGoal } from '../library/skills.js';
 import { editionOf } from '../edition/index.js';
@@ -420,10 +420,4 @@ function standingDigTime(bot, block, offGround = false) {
     if (!block?.digTime) return Infinity;
     const tool = bot.pathfinder?.bestHarvestTool?.(block) ?? null;
     return block.digTime(tool?.type ?? null, false, true, offGround, [], bot.entity.effects ?? {});
-}
-
-function say(agent, message) {
-    agent.bot.modes.behavior_log += message + '\n';
-    if (agent.shut_up || !settings.narrate_behavior) return;
-    agent.openChat(message);
 }

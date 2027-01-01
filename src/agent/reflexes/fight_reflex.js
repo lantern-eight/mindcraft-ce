@@ -38,7 +38,8 @@ import { bestWeapon } from './decide.js';
 import { editionOf } from '../edition/index.js';
 import { handBusy, takeHand } from '../hand.js';
 import { fightMelee } from './melee.js';
-import { faceForShot, inBowShot, mobsAround, mobInView, ordersFor, say, selfOf } from './mobs.js';
+import { say } from '../modes.js';
+import { faceForShot, inBowShot, mobsAround, mobInView, ordersFor, selfOf } from './mobs.js';
 import { CLAIM_MS } from './claims.js';
 import { shotComing, shotWindow } from './shield.js';
 

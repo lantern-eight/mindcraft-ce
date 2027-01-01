@@ -196,15 +196,18 @@ function watchAgentSystem(ctx, traces, inbound) {
 
 // A mode is a reflex that acts without the model (fleeing, eating, defending). Each runs as an action labelled
 // `mode:<name>`, and says what it is doing (modes.js, `say`). It is recorded as its action ends, with what the
-// modes said since the last one was recorded.
+// modes said since the last one was recorded, and with the end of what the action itself reported: how it came out
+// ("Took cover from the pillager (covered).").
+const ENDED_CHARS = 300;
 function watchModes(ctx, traces) {
     const modes = ctx.agent.bot?.modes;
     if (!modes || typeof modes !== 'object') return;
     let said = '';
     ctx.listen(modeSayingsOf(modes), 'said', ({ message }) => { said += `${message}\n`; });
-    ctx.observe(ACTION, ({ args: [label] }) => {
+    ctx.observe(ACTION, ({ args: [label], result }) => {
         if (typeof label !== 'string' || !label.startsWith('mode:')) return;
-        traces.event('mode', { name: label.slice(5), what: said.trim() });
+        const ended = String(result?.message ?? '').trim().slice(-ENDED_CHARS);
+        traces.event('mode', { name: label.slice(5), what: said.trim(), ...(ended ? { ended } : {}) });
         said = '';
     });
 }

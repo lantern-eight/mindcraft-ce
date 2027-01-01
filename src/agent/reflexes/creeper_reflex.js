@@ -36,7 +36,7 @@ import { log } from '../library/skills.js';
 import { editionOf } from '../edition/index.js';
 import { describeDirection } from '../perception/perception.js';
 import { looksOf } from '../perception/look_around.js';
-import { say } from './mobs.js';
+import { say } from '../modes.js';
 import { ask } from '../framework/index.js';
 import { PERCEPTION } from '../perception/points.js';
 import { SHUT_AGAIN } from '../nights/points.js';

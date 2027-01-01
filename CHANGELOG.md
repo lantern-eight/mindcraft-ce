@@ -87,6 +87,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **What a bot with no bed reads is no order any more.** "Get one before you mine, build or explore any further" is now what a night is like
   without one and with one. What is missing for a bed, and where sheep are, it reads as before
   ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#at-nightfall)).
+- **The training traces say how each reflex came out.** A `mode` event has what the threat reflexes said, which it left out before,
+  and a new field, `ended`: "Took cover from the pillager (covered)."
+  ([docs/training-traces.md](docs/training-traces.md)). The page's log of a bot shows the threat reflexes' words too.
 
 ### Fixed
 
@@ -129,6 +132,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   check with the blocks' real shapes answers both: an archer that can't hit the bot is left alone, and only what stops an arrow
   is cover. Cover that does nothing twice is not tried a third time
   ([docs/threat-reflexes.md](docs/threat-reflexes.md#what-the-mob-reflex-does)).
+- **Every reflex talks at the modes' pace.** The drowning, lava and freezing reflexes and the field tending mode said each line in
+  chat with no limit, and a server kicked a bot for spam over it: six times "Running out of air!" in two seconds.
 
 ## [3.19.0] - 2026-12-31
 

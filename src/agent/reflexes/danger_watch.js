@@ -21,7 +21,7 @@ import * as world from '../library/world.js';
 import { editionOf } from '../edition/index.js';
 import { describeDirection } from '../perception/perception.js';
 import { pointFromSound, slackOfBand } from './picture.js';
-import { say } from './mobs.js';
+import { say } from '../modes.js';
 
 // By both editions' names: an evoker is `evocation_illager` on Bedrock.
 const ILLAGERS = new Set(['pillager', 'vindicator', 'evoker', 'evocation_illager', 'illusioner', 'ravager']);
