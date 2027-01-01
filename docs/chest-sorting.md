@@ -101,6 +101,7 @@ keeps a small "chest book" of what it was told: for each chest, whose it is and 
 |---|---|
 | On its own idea | The bot's own, `always` |
 | While doing what a player asked | That player's, `asked` |
+| With nobody but bots in the game, and no person having asked | The bot's own, `always`, also when it was told what to do from the MindServer page or by another bot |
 | When it cannot tell who is behind it | No owner yet. The bot is told to ask or say |
 | Against a chest already standing, making a double chest | Whose that chest already was |
 

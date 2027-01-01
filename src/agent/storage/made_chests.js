@@ -5,6 +5,8 @@
 // was placed:
 //   - on the bot's own idea: it is the bot's own, and may always be sorted;
 //   - while doing what a player asked: it is that player's, and sorted only when asked;
+//   - with nobody but bots in the game, and no person having asked: it is the bot's own. There is nobody else it could
+//     be for, whoever set the bot on its way;
 //   - when the code cannot tell who is behind it: it has no owner yet, and the model is asked to say.
 // The second is a guess, and it leans the safe way. If it is wrong, the bot will not tidy a chest it
 // could have. Leaning the other way, it would rearrange a player's chest without being asked. Each
@@ -25,8 +27,8 @@ const SAY_SO = 'say so with !markChest';
  * The bot has placed a block. When it is a chest, writes down whose it is.
  * @param {object} book - the chest book
  * @param {object} block - the block as it stands now, with `name`, `position` and `getProperties()`
- * @param {{asked?: boolean|null, by?: string|null}} [behind] - who is behind what the bot is doing
- *   (see asker.js)
+ * @param {{asked?: boolean|null, by?: string|null, onlyBots?: boolean}} [behind] - who is behind what the bot is
+ *   doing (see asker.js). `onlyBots`: no person asked for it, and none is in the game
  * @returns {string|null} what to tell the model, or null when there is nothing to tell
  */
 export function chestPlaced(book, block, behind = {}) {
@@ -52,15 +54,15 @@ export function chestPlaced(book, block, behind = {}) {
             + `Ask whose the double chest is, and ${SAY_SO}.`;
     }
 
-    if (behind.asked === true && behind.by) {
+    if (behind.asked === true && behind.by && !behind.onlyBots) {
         book.mark(chest, { owner: behind.by, by: behind.by, madeBy: ME });
         const owner = book.ownerOf(chest);
         return `The ${labelOf(chest)} is noted as ${ownerLabel(owner)}, because you placed it while doing what ${behind.by} asked: `
             + `it is ${SORTING_TEXT[book.sortingOf(chest)]}. If ${behind.by} meant it for you or for someone else, ${SAY_SO}.`;
     }
-    if (behind.asked === false) {
+    if (behind.asked === false || behind.onlyBots) {
         book.mark(chest, { owner: ME, madeBy: ME });
-        return `The ${labelOf(chest)} is noted as your own, because you placed it on your own idea: it ${SORTING_TEXT[book.sortingOf(chest)]}. `
+        return `The ${labelOf(chest)} is noted as your own, because you placed it ${behind.asked === false ? 'on your own idea' : 'and only bots are in the game'}: it ${SORTING_TEXT[book.sortingOf(chest)]}. `
             + `If it is for a player, ${SAY_SO}.`;
     }
     book.mark(chest, { madeBy: ME });
@@ -85,7 +87,8 @@ export function chestDug(book, block) {
  * @param {object} ctx - the module's context: its bot is watched
  * @param {object} options
  * @param {() => object} options.book - the chest book for the world the bot is in now
- * @param {() => {asked?: boolean|null, by?: string|null}} [options.behind] - who is behind what the bot is doing
+ * @param {() => {asked?: boolean|null, by?: string|null, onlyBots?: boolean}} [options.behind] - who is behind what the
+ *   bot is doing, as chestPlaced takes it
  * @param {() => void} [options.save] - writes the book down after a change
  * @param {(text: string) => void} [options.say] - adds a line to the result of what the bot is doing
  * @param {(...args: any[]) => void} [options.warn]

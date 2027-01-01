@@ -10,6 +10,7 @@ import { kernelOf } from '../../src/agent/framework/index.js';
 import { fakeChestBot } from '../helpers/fake_chest_bot.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { turnOf } from '../helpers/turn.js';
+import convoManager from '../../src/agent/conversation.js';
 
 const row = (size, stacks = []) => Array.from({ length: size }, (_, i) => stacks[i] ?? null);
 const posOf = id => Object.fromEntries(id.split(',').map((n, i) => ['xyz'[i], Number(n)]));
@@ -91,6 +92,23 @@ test('a chest the bot places is written down as it is placed, and one it digs up
     bot.emit('diggingCompleted', { name: 'air', position: { x: 12, y: 64, z: 0 } });
     assert.equal(book().of(found('12,64,0')), null);
     assert.equal(book().dirty, false, 'each change was saved as it happened');
+});
+
+test('a chest placed where only bots play is the bot\'s own, unless a person asked for it', async t => {
+    const placed = { name: 'chest', position: { x: 14, y: 64, z: 0 }, getProperties: () => ({ facing: 'north', type: 'single' }) };
+    const ownerWhen = async (source, ...inGame) => {
+        bot.players = Object.fromEntries(['Sorter', ...inGame].map(name => [name, { username: name }]));
+        await agent.handleMessage(source, () => bot.emit('blockPlaced', null, placed));
+        return book().ownerOf(found('14,64,0'));
+    };
+    convoManager.updateAgents([{ name: 'Sorter', in_game: true }, { name: 'Cora', in_game: true }]);
+    t.after(() => { convoManager.updateAgents([]); delete bot.players; });
+
+    assert.equal(await ownerWhen('ADMIN', 'Cora'), 'me', 'set on its way from the page');
+    assert.equal(await ownerWhen('Cora', 'Cora'), 'me', 'asked by another bot');
+    assert.equal(await ownerWhen('ADMIN', 'Cora', 'Alice'), null, 'it may be for Alice');
+    assert.equal(await ownerWhen('Cora', 'Cora', 'Alice'), 'Cora');
+    assert.equal(await ownerWhen('Alice', 'Cora'), 'Alice', 'Alice asked, and has left since');
 });
 
 // Last in the file: it takes chest sorting off the agent the tests above share.

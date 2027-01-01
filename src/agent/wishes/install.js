@@ -7,7 +7,7 @@ import { ask, defineModule, runAlone } from '../framework/index.js';
 import { isCompanion } from '../character/mode.js';
 import { DIARY } from '../diary/points.js';
 import { MESSAGE } from '../turn/points.js';
-import { isOwnPrompting, originOf } from '../turn/origin.js';
+import { isOwnPrompting, onlyBotsPlay, originOf } from '../turn/origin.js';
 import { readLikes } from '../../utils/likes.js';
 import { company, diaryIdea, someIdeas } from './ideas.js';
 import { watchOwnTime } from './own_time.js';
@@ -46,8 +46,7 @@ function setup(ctx) {
     const offers = new Map();         // an idea from the diary -> how often it was given
     const startOver = () => { freeSince = null; passed = 0; };
 
-    const isAlone = () => !Object.values(bot.players ?? {}).some(({ username }) => username !== agent.name && originOf(agent, username) === 'player');
-    const waitNow = () => Math.max(Math.min(waits.first * 2 ** passed, waits.longest), isAlone() ? waits.alone : 0);
+    const waitNow = () => Math.max(Math.min(waits.first * 2 ** passed, waits.longest), onlyBotsPlay(agent) ? waits.alone : 0);
 
     ctx.observe(MESSAGE, ({ args: [source] }) => { if (!isOwnPrompting(originOf(agent, source))) startOver(); });
     ctx.listen(system.events, 'directive', ({ current }) => { if (current) startOver(); });

@@ -172,6 +172,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   seconds to end first, unless the bot has under 6 health.
 - **Every reflex talks at the modes' pace.** The drowning, lava and freezing reflexes and the field tending mode said each line in
   chat with no limit, and a server kicked a bot for spam over it: six times "Running out of air!" in two seconds.
+- **A chest a bot puts down where only bots play is its own.** Told what to do from the MindServer page or by another bot, it didn't know
+  whom the chest was for, and wrote down no owner. Then it was not allowed to use it on its own idea. With a person in the
+  game, or one who asked, nothing changes ([docs/chest-sorting.md](docs/chest-sorting.md#whose-chests-it-sorts)).
 
 ## [3.19.0] - 2026-12-31
 

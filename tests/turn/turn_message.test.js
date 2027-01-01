@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import convoManager from '../../src/agent/conversation.js';
 import { MESSAGE } from '../../src/agent/turn/points.js';
-import { originOf, isOwnPrompting } from '../../src/agent/turn/origin.js';
+import { originOf, isOwnPrompting, onlyBotsPlay } from '../../src/agent/turn/origin.js';
 import { askerOf } from '../../src/agent/turn/asker.js';
 import { kernelOf } from '../../src/agent/framework/index.js';
 import { attach } from '../helpers/attach.js';
@@ -31,6 +31,17 @@ test('who a message is from: a player, another bot, the bot itself, the system, 
         assert.equal(originOf({ ...agent, bot: { players: { ADMIN: {} } } }, 'ADMIN'), 'player', 'unless a player of that name is in the game');
         for (const source of ['', null, undefined, 7, {}]) assert.equal(originOf(agent, source), 'unknown');
         assert.deepEqual(['player', 'bot', 'self', 'system', 'admin', 'unknown'].map(isOwnPrompting), [false, false, true, true, false, false]);
+    } finally { convoManager.updateAgents([]); }
+});
+
+test('whether only bots play: never told before the bot knows who is in the game', () => {
+    const agent = { name: 'Bot' }, inGame = (...names) => ({ ...agent, bot: { players: Object.fromEntries(names.map(name => [name, {}])) } });
+    convoManager.updateAgents([{ name: 'Bot', in_game: true }, { name: 'OtherBot', in_game: true }]);
+    try {
+        assert.equal(onlyBotsPlay(inGame('Bot')), true);
+        assert.equal(onlyBotsPlay(inGame('Bot', 'OtherBot')), true);
+        for (const person of ['Steve', 'ADMIN']) assert.equal(onlyBotsPlay(inGame('Bot', 'OtherBot', person)), false, person);
+        assert.equal(onlyBotsPlay(agent), false);
     } finally { convoManager.updateAgents([]); }
 });
 
