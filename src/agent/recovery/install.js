@@ -12,6 +12,7 @@ import { javaNameOf } from '../../utils/mcdata.js';
 import { knownBlockAt } from '../library/look_first.js';
 import { readyToDig } from '../library/dig_tool.js';
 import { timedDig } from '../library/mining.js';
+import { isNaturalTerrain } from '../library/natural_blocks.js';
 import { LAST_RESORTS } from '../library/points.js';
 import { isWaterBlock } from '../library/skills.js';
 import { fairLegsOf } from '../legs/points.js';
@@ -61,18 +62,19 @@ function isInHole(bot) {
     return true;
 }
 
-const ROCK_OVER = 24; // blocks over the bot that are looked at for rock
+const GROUND_OVER = 24; // blocks over the bot that are looked at for the land it is under
 /**
  * Whether the bot is deep in the land's own rock, in a cave or in a stair it dug: with no daylight near, as its legs have
- * it. One that was so still is for as long as it knows of rock over its head: the last steps of its way out.
+ * it. One that was so still is for as long as it knows of the land's ground over its head, rock or the soil on it: the last
+ * steps of its way out, which have rock beside them yet.
  */
 function isUnderRock(bot, was = false) {
     if (fairLegsOf(bot)?.underground?.() != null) return true;
     if (!was) return false;
     const head = bot.entity.position.offset(0, 1.01, 0).floored();
-    for (let up = 1; up <= ROCK_OVER; up++) {
+    for (let up = 1; up <= GROUND_OVER; up++) {
         const block = knownBlockAt(bot, head.offset(0, up, 0));
-        if (block?.name && PLAIN_ROCK.has(javaNameOf(block.name))) return true;
+        if (block?.boundingBox === 'block' && isNaturalTerrain(javaNameOf(block.name))) return true;
     }
     return false;
 }

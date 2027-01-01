@@ -189,6 +189,28 @@ function stairBot(over, legs = { rock: 'stone' }) {
     return agent;
 }
 
+test('a stair that comes up under the soil is dug on through the last of the rock beside it', () => {
+    // No rock over the bot any more and daylight near, but the next step up still goes through stone: stopped there, the walk
+    // ended a few blocks short of the grass.
+    loadGameData();
+    const now = Date.now;
+    let clock = now();
+    Date.now = () => clock;
+    try {
+        for (const [over, digs] of [[['dirt', 'grass_block'], true], [[], false], [['oak_leaves'], false]]) {
+            const legs = { rock: 'stone' }, agent = stairBot(over, legs), { bot } = agent;
+            const { handDig } = installStuckRecovery(agent, { config: { stuck_recovery: true } });
+            handDig.allowUnderRock(bot, bot.goal);
+            assert.equal(handDig.price(bot, blockOf('stone')), HAND_DIG_PRICE);
+            legs.rock = null;
+            clock += 2000;
+            assert.equal(handDig.price(bot, blockOf('stone')) === HAND_DIG_PRICE, digs, `under ${over[0] ?? 'the sky'}`);
+        }
+    } finally {
+        Date.now = now;
+    }
+});
+
 test('a walk deep in rock asks for a pickaxe only with none that it may use, and not in water', async () => {
     loadGameData();
     for (const [what, tool, isInWater, asks] of [['empty hands', null, false, 1], ['a good iron pickaxe', 'iron_pickaxe', false, 0], ['in water', null, true, 0]]) {

@@ -96,7 +96,7 @@ punches out. The bot does that, and only that:
   stair it dug, prices the rock on its way as soon as it has no pickaxe for it. A pickaxe breaks down there, with the stair
   the bot came by behind it: that stair leads out to the whole world, so no search would ever end with no way out, which is
   what the ladder waits for. The bot digs on by hand where that is shorter than walking round, a block at a time, until it
-  has no rock over it. What counts as deep in rock is what the legs have as
+  has neither rock nor soil over it. What counts as deep in rock is what the legs have as
   [underground](route-planning.md#what-a-route-is-planned-over).
 - **Past ore, and searches out of time.** A walk that digs by hand goes on when it has to take itself off ore it took for stone, or
   a search runs out of time, as long as it has dug a block since: given up for that, the trip went on in hops at the height
@@ -225,7 +225,7 @@ It is a module on the agent's list (`src/agent/modules.js`, [framework.md](frame
 - `tests/action/action_stuck_hold.test.js`: the flag held while a rung runs and given back after.
 - `tests/recovery/recovery_drops.test.js`: how far by what health, and a real route off a log four, six and nine blocks up.
 - `tests/recovery/recovery_pocket.test.js`: what counts as held in, which blocks may be opened, and a walk that opens them last.
-- `tests/recovery/recovery_hand_dig.test.js`: which blocks, for which walk, when a pickaxe is asked for,
+- `tests/recovery/recovery_hand_dig.test.js`: which blocks, for which walk, how far up under the soil, when a pickaxe is asked for,
   and a walk through `goToPosition` that digs out and one that doesn't.
 - `tests/goto_dig_check.test.js` and `tests/goto_told_to_stop.test.js`: every walk takes itself off a block it would waste, and one
   told to stop ends there.
