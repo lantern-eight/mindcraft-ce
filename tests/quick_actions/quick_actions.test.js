@@ -36,6 +36,7 @@ function setup(t, { replies = [], results = {}, config = {}, blocked = [] } = {}
     stand('goToPlayer', { player_name: { type: 'string', description: 'Who.' }, closeness: { type: 'float', description: 'How close.', domain: [0, Infinity] } });
     stand('givePlayer', { player_name: { type: 'string', description: 'Who.' }, item_name: { type: 'string', description: 'What.' }, num: { type: 'int', description: 'How many.' } });
     stand('followPlayer', { player_name: { type: 'string', description: 'Who.' }, follow_dist: { type: 'float', description: 'How far.', optional: true }, seconds: { type: 'int', description: 'How long.', optional: true } });
+    stand('stay', { type: { type: 'int', description: 'How long.' } });
     stand('shelter', {}); // another module's, there when that one is on
     const system = agent.agentSystem = new AgentSystem(agent);
     system.onSpawn();
@@ -113,14 +114,12 @@ test('a player\'s stop ends it, and what it was to do next is not done', async t
 });
 
 test('a stay it gives no time for ends by itself, so the bot does not stand there for good', async t => {
-    const { agent, system, ran, pass } = setup(t);
-    attach(agent, ctx => ctx.register(COMMANDS, { name: '!stay', description: 'Stays.', params: { type: { type: 'int', description: 'Seconds.' } },
-        perform: (_agent, seconds) => { ran.push(['stay', seconds]); return Promise.resolve(toolResult('ok', 'Stayed.')); } }, { action: true, replace: true }));
+    const { system, ran, pass } = setup(t);
     await system.apply(quick(['stay', {}]), 'Sam');
     await pass(500);
     await system.apply(quick(['stay', { type: -1 }]), 'Sam');
     await pass(500);
-    assert.deepEqual(ran, [['stay', 300], ['stay', -1]]);
+    assert.deepEqual(ran.map(([name, seconds]) => [name, seconds]), [['stay', 300], ['stay', -1]]);
 });
 
 test('a stop while the job before it winds down is not walked over', async t => {
@@ -289,6 +288,18 @@ test('a job does not wait for a short order that lasts all night', async t => {
     assert.match(await system.apply(call('directTask', { objective: 'Get away from the creeper' }), 'Sam'), /replaces[^]*shelter/);
     await pass(1000);
     assert.equal(system.currentDirective.objective, 'Get away from the creeper');
+});
+
+test('how long a job waits for a follow or a stay goes by the time it was given', async t => {
+    for (const [action, args, begins] of [['followPlayer', { player_name: 'Sam', seconds: 300 }, 'at once'], ['followPlayer', { player_name: 'Sam', seconds: 10 }, 'after it'], ['stay', { type: 10 }, 'after it'], ['stay', {}, 'at once'], ['stay', { type: -1 }, 'at once']]) {
+        t.mock.timers.reset();
+        const { agent, system } = setup(t, { results: { [action]: () => new Promise(resolve => {
+            agent.actions.stop = () => { resolve(toolResult('cancelled', 'Action cancelled', 'interrupted')); return Promise.resolve(); };
+        }) } });
+        await system.apply(quick([action, args]), 'Sam');
+        await settle();
+        assert.match(await system.apply(call('directTask', { objective: 'Get wood' }), 'Sam'), begins === 'at once' ? /^Task assigned/ : /^It begins once this is done/, `${action} ${JSON.stringify(args)}`);
+    }
 });
 
 test('a follow that never finds its person, or loses them later, is told to the Brain', async t => {
