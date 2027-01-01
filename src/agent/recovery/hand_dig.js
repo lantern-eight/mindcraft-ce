@@ -67,7 +67,7 @@ export const PLAIN_ROCK = new Set([
  * @param {(bot: object, was?: boolean) => boolean} [options.isUnderRock] - whether the bot is deep in the rock, or, where it
  *   was, still has some over it
  * @param {() => number} [options.now]
- * @returns {{allowFor: Function, allowUnderRock: Function, noteByHand: Function, stop: Function, allowed: Function, takesDown: Function, noteDug: Function, opened: Function, digFor: Function, price: Function}}
+ * @returns {{allowFor: Function, allowUnderRock: Function, noteByHand: Function, isByHand: Function, stop: Function, allowed: Function, takesDown: Function, noteDug: Function, opened: Function, digFor: Function, price: Function}}
  */
 export function createHandDig({ javaNameOf = name => name, whose = () => null, isUnderRock = () => false, now = Date.now } = {}) {
     // The one walk each bot may dig rock by hand on: its goal, and whether it may take down the bot's own blocks,
@@ -115,6 +115,11 @@ export function createHandDig({ javaNameOf = name => name, whose = () => null, i
             if (block.canHarvest(tool?.type ?? null)) return;
             walk.tell();
             walk.tell = null;
+        },
+        /** Whether the bot's walk deep in rock has come to dig by hand. */
+        isByHand(bot) {
+            const walk = walks.get(bot);
+            return walk?.tell === null && walk.under;
         },
         /** Notes a block the bot has dug, when it is one of those others placed. */
         noteDug(bot, position) {

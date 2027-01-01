@@ -107,6 +107,29 @@ test('deep in rock, a walk makes a pickaxe and digs by hand from its start; one 
     }
 });
 
+test('deep in rock, a walk by hand that stops at ore or runs out of time to plan goes on, as long as it digs on', async () => {
+    // What was taken for stone turns out to be ore, which no hand digs: the walk is stopped there. And a search is long done
+    // with its time before a stair dug by hand is two blocks higher. Given up for that, the walk went on at the height it was at.
+    const stone = { name: 'stone', canHarvest: () => false };
+    const { bot, ladder, handDig, log } = standIn({ isUnderRock: () => true });
+    const ends = (error, digs = 1) => async goal => {
+        bot.pathfinder.goal = goal;
+        for (let i = 0; i < digs; i++) { handDig.noteByHand(bot, stone); bot.emit('diggingCompleted', stone); }
+        await tick();
+        bot.pathfinder.goal = null;
+        if (error) throw named(error);
+    };
+    const walk = script(bot, ends('PathStopped'), ends('Timeout', 3), ends('PathStopped'), ends(null));
+    await ladder.walk(bot, walk.goal, log, walk.go);
+    assert.equal(walk.calls, 4);
+    assert.deepEqual(bot.output, ['No pickaxe: digging rock by hand where no other way is shorter.'], 'said once for the whole walk');
+    const idle = script(bot, ends('Timeout'), ends('Timeout', 0));
+    await assert.rejects(ladder.walk(bot, idle.goal, log, idle.go), /Timeout/, 'not one that digs nothing');
+    assert.equal(idle.calls, 2);
+    const other = script(bot, ends('GoalChanged'));
+    await assert.rejects(ladder.walk(bot, other.goal, log, other.go), /GoalChanged/, 'nor one that was given another goal');
+});
+
 test('shut in, the walk may also take down what the bot built by itself; stuck, it may not, until it is shut in too', async () => {
     const own = { x: 1, y: 65, z: 0, name: 'dirt', own: 'kept', owner: null };
     const { bot, ladder, handDig, log } = standIn();

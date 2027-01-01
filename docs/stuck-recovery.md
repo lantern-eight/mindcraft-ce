@@ -95,7 +95,9 @@ punches out. The bot does that, and only that:
   stair it dug, prices the rock on its way as soon as it has no pickaxe for it. A pickaxe breaks down there, with the stair
   the bot came by behind it: that stair leads out to the whole world, so no search would ever end with no way out, which is
   what the ladder waits for. The bot digs on by hand where that is shorter than walking round, a block at a time, until it
-  has no rock over it. Under the open face of a hill it doesn't: it takes the inside of a hill it hasn't seen for open ground,
+  has no rock over it. Such a walk also goes on when it is stopped at ore it took for stone, or a search runs out of time,
+  as long as it has dug a block since: given up for that, the trip went on in hops at the height the bot was at, and
+  tunnelled along under the hill. Under the open face of a hill it doesn't dig by hand: it takes the inside of a hill it hasn't seen for open ground,
   and would dig on and on toward it, by hand.
 - **Only the rock the land is made of:** stone, deepslate, granite, diorite, andesite, tuff, calcite,
   dripstone, sandstone, red sandstone, terracotta, sulfur, potent sulfur, cinnabar, netherrack, basalt, smooth basalt, blackstone and end

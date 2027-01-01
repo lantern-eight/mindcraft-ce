@@ -43,6 +43,10 @@ export const RUNGS = { stuck: ['look', 'backOut', 'dig'], shutIn: ['digOut', 'dr
 // and then those of others that hold it in.
 const DIGS = { dig: 1, digOut: 2, breakOut: 3 };
 const DROPS = new Set(['drop', 'dropFar']);
+// How a walk by hand, deep in rock, ends with nothing wrong: it is stopped at ore, which it took for stone until it saw it, or a
+// search is out of time, as most are down there, before the bot has dug two blocks nearer. The way it had is then planned
+// again from where it has got to. Given up, the trip went on in hops at whatever height the bot was at: a tunnel (library/skills.js).
+const DIGS_ON = new Set(['PathStopped', 'Timeout']);
 
 const near = (a, b, within) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= within;
 const spotOf = p => ({ x: p.x, y: p.y, z: p.z });
@@ -71,7 +75,7 @@ async function turnRound(bot) {
 
 /**
  * @param {object} options
- * @param {{allowFor: Function, allowUnderRock?: Function, isUnderRock?: Function, stop: Function}} options.handDig - digging rock by hand (hand_dig.js)
+ * @param {{allowFor: Function, allowUnderRock?: Function, isUnderRock?: Function, isByHand?: Function, stop: Function}} options.handDig - digging rock by hand (hand_dig.js)
  * @param {(bot: object) => Promise<void>} [options.lookRound] - looks all round from where the bot stands
  * @param {(bot: object) => Promise<void>} [options.openLid] - digs the block right over the bot's head, when the bot
  *   set it there by itself: no route goes straight up through a block, since what is over it is out of sight, and
@@ -146,9 +150,13 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
         return true;
     }
 
-    /** One try at the walk. Resolves to null when the bot arrived, or to why it didn't: 'stuck' or 'shutIn'. */
+    /**
+     * One try at the walk. Resolves to null when the bot arrived, or to why it didn't: 'stuck' or 'shutIn', or 'digsOn'
+     * for one deep in rock that only came to an end in its digging (DIGS_ON).
+     */
     async function attempt(bot, go) {
-        let first = null, count = 0, stuckAt = null, live = true;
+        let first = null, count = 0, stuckAt = null, live = true, dug = false;
+        const onDug = () => { dug = true; };
         const onReset = reason => {
             if (reason !== 'stuck' || stuckAt) return;
             const here = bot.entity.position;
@@ -161,6 +169,7 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
         const sampler = setInterval(() => mark(bot), sampleMs);
         sampler.unref?.();
         bot.on('path_reset', onReset);
+        bot.on('diggingCompleted', onDug);
         try {
             mark(bot);
             await go();
@@ -169,11 +178,13 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
             if (bot.interrupt_code) throw error;
             if (stuckAt) return 'stuck';
             if (error?.name === 'NoPath') return 'shutIn';
+            if (dug && DIGS_ON.has(error?.name) && handDig.isByHand?.(bot)) return 'digsOn';
             throw error;
         } finally {
             live = false;
             clearInterval(sampler);
             bot.off('path_reset', onReset);
+            bot.off('diggingCompleted', onDug);
         }
     }
 
@@ -196,6 +207,7 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
                 const why = await attempt(bot, go);
                 // Arrived: whatever was tried on the way worked, and the place is like any other again.
                 if (!why) { places.delete(bot); return; }
+                if (why === 'digsOn') continue;
                 const here = spotOf(bot.entity.position);
                 const place = placeAt(bot, here, goal?.climbsOut === true);
                 // A place given up on lapses on its own clock, however many walks end there meanwhile.
