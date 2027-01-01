@@ -2240,9 +2240,40 @@ test('a walk that finds no way with a hole still to plug puts the block in by ha
     }
 });
 
+test('a plug at the head of a route goes against a side of the hole that is turned to the bot, and another when that fails', () => {
+    // A stair up under a frozen pond broke into it over the bot's head. The block under the hole had its top over the bot's
+    // eyes, where nobody can click, and every route began with a plug against it, for as long as plugs were tried. The
+    // hole stayed open, and the pond ran down the whole stair.
+    const build = w => {
+        w.fill('dirt', [-12, 1, -8], [12, 13, 8]);
+        w.fill('water', [-12, 14, -8], [12, 15, 8]);
+        w.fill('air', [0, 10, 0], [0, 12, 0]);
+    };
+    const { world, bot, legs, lookAround } = setup(build, { position: [0.4, 10, 0.5] });
+    bot.inventory.items = () => [{ type: world.registry.itemsByName.dirt.id, name: 'dirt', count: 16 }];
+    lookAround();
+    bot.pathfinder.setGoal(near(6, 10, 0, 0));
+    const id = name => world.registry.blocksByName[name].id, hole = new Vec3(1, 12, 0);
+    world.set('air', 1, 12, 0);
+    bot.emit('blockUpdate', { type: id('dirt'), name: 'dirt', position: hole }, { type: id('air'), name: 'air', position: hole });
+    world.set('water', 1, 12, 0);
+    bot.emit('blockUpdate', { type: id('air'), name: 'air', position: hole }, { type: id('water'), name: 'water', position: hole });
+    const plugOf = () => {
+        const path = [{ hash: '-1,10,0', x: -0.5, y: 10, z: 0.5, cost: 1, remainingBlocks: 0, toBreak: [], toPlace: [] }];
+        bot.emit('path_update', { status: 'success', path });
+        const [{ x, y, z, dx, dy, dz }] = path[0].toPlace;
+        assert.deepEqual([x + dx, y + dy, z + dz], [1, 12, 0], 'into the hole');
+        return [dx + 0, dy + 0, dz + 0]; // no -0
+    };
+    assert.deepEqual(plugOf(), [-1, 0, 0], 'against the wall at the back of it, not the top of the block under it');
+    bot.emit('path_reset', 'place_error');
+    assert.notDeepEqual(plugOf(), [-1, 0, 0], 'that came to nothing: another side');
+    legs.stop();
+});
+
 test('a plug the bot has no view of the side for goes in against another side of the hole', async () => {
-    // The hole is over a block whose top is higher than the bot's eye: under fair play that side can't be clicked
-    // from here, and the wall at the back of the hole can.
+    // The wall at the back of the hole is turned to the bot, and can't be clicked all the same: something the bot doesn't
+    // know of is before it, say. The wall at the side of the hole can.
     const build = w => {
         w.fill('dirt', [-12, 1, -8], [12, 13, 8]);
         w.fill('water', [-12, 14, -8], [12, 15, 8]);
@@ -2257,7 +2288,7 @@ test('a plug the bot has no view of the side for goes in against another side of
     bot.equip = async () => {};
     bot.placeBlock = async (against, face) => {
         clicked.push([face.x, face.y, face.z]);
-        if (!perception.seesFace(against.position, face)) throw Object.assign(new Error('no view of that side'), { code: 'fair_play_reach' });
+        if (clicked.length === 1 || !perception.seesFace(against.position, face)) throw Object.assign(new Error('no view of that side'), { code: 'fair_play_reach' });
         const at = against.position.plus(face);
         world.set('dirt', at.x, at.y, at.z);
         bot.emit('blockUpdate', { type: water, position: at }, { type: dirt, name: 'dirt', position: at });
@@ -2275,7 +2306,7 @@ test('a plug the bot has no view of the side for goes in against another side of
         bot.emit('blockUpdate', { type: air, position: hole }, { type: water, name: 'water', position: hole });
         bot.emit('path_update', { status: 'noPath', path: [], cost: 0 });
         await waitUntil(() => legs.replanWhy.plugged || ended);
-        assert.deepEqual(clicked[0], [0, 1, 0], 'the block under the hole was tried first');
+        assert.deepEqual(clicked[0], [-1, 0, 0], 'the wall at the back was tried first, not the top of the block under it');
         assert.equal(legs.replanWhy.plugged, 1, `the hole is shut (clicked: ${JSON.stringify(clicked)})`);
         assert.equal(ended, null, 'and the walk goes on');
     } finally {

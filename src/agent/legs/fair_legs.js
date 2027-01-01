@@ -2136,6 +2136,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (fresh && stuckSteps.size >= 64) stuckSteps.delete(stuckSteps.keys().next().value);
             stuckSteps.set(key, { tries: fresh ? 1 : seen.tries + 1, at: fresh ? clock() : seen.tries + 1 >= STUCK_TRIES ? clock() : seen.at });
         }
+        if (reason === 'place_error' && plug) plug.missed++;
         route = null;
     };
     function wasStuckOn(node, move) {
@@ -2448,7 +2449,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     const recentDigs = new Map();   // "x,y,z" -> { at, ice, wet, swum, over }: when a route dug it, whether it was ice, whether running water was known beside it, whether the bot's head was under water, and whether it dug down into it
     const breaches = new Map();     // "x,y,z" -> { at, x, y, z, shut, shutAt, openTo }: when water came in by it, where, whether and when a block shut it, and up to what height that ground is open to digging again
     const ranOff = new Map();       // "x,y,z" -> the hole that let water run into the cell (noteRunning)
-    let plug = null;                // { key, at, until, over }: the hole still to plug, and whether the bot dug down into it
+    let plug = null;                // { key, at, until, over, missed }: the hole still to plug, whether the bot dug down into it, and how many plugs of a route came to nothing
     const cellKey = at => `${at.x},${at.y},${at.z}`;
     function watchBreach(before, now) {
         const at = now.position, p = bot.entity?.position;
@@ -2482,7 +2483,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         breaches.set(key, { at: clock(), x: at.x, y: at.y, z: at.z });
         // One hole at a time: a new one takes the place of one there is no putting a block into from here.
         if (bot.pathfinder?.movements?.getScaffoldingItem?.() && !(plug && plugFor(plug.at))) {
-            plug = { key, at: { x: at.x, y: at.y, z: at.z }, until: clock() + PLUG_WAIT_MS, over: dug.over };
+            plug = { key, at: { x: at.x, y: at.y, z: at.z }, until: clock() + PLUG_WAIT_MS, over: dug.over, missed: 0 };
         }
         lastReplan = { step: 0, from: 'breach', to: key };
         replan(clock(), 'breach');
@@ -2548,9 +2549,11 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (!p || clock() > plug.until) { plug = null; return; }
         if (!Array.isArray(path) || !path.length) return;
         // Where the block goes is worked out from where the bot is now: it may have been in the cell when the
-        // water came, and what it would have put the block against may have fallen since.
-        const place = plugFor(plug.at);
-        if (!place) return;
+        // water came, and what it would have put the block against may have fallen since. A side the block didn't go in
+        // against is not the one to try again first.
+        const sides = plugSides(plug.at);
+        if (!sides.length) return;
+        const place = sides[plug.missed % sides.length];
         const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
         // A vector, as the pathfinder's own steps are: it measures along the route with them (min, max, distances)
         // when a block changes near it, and a plain object there threw and stopped the bot's whole process.
@@ -2617,7 +2620,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Where to put a block into the cell `at`: the first of its sides that will hold one, or null (plugSides).
     const plugFor = at => plugSides(at)[0] ?? null;
     // The sides a block can go into the cell `at` against: each a solid block the bot has seen beside it, as the
-    // pathfinder lists a placement ({ x, y, z } of the block placed against, { dx, dy, dz } the face). None when
+    // pathfinder lists a placement ({ x, y, z } of the block placed against, { dx, dy, dz } the face). Those turned to
+    // the bot's eye come first: nobody clicks the top of a block that is over their eyes, as the one under a hole
+    // in the roof is. None when
     // the bot has no block to place, stands in the cell, is through the hole (throughHole), or has nothing to put one against within reach.
     function plugSides(at) {
         const p = bot.entity.position, eye = p.y + (bot.entity.eyeHeight ?? 1.62);
@@ -2634,7 +2639,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (against.unseen || against.boundingBox !== 'block') continue;
             sides.push({ x: at.x + dx, y: at.y + dy, z: at.z + dz, dx: -dx, dy: -dy, dz: -dz });
         }
-        return sides;
+        const inFront = (d, cell, from) => d === 0 || (d > 0 ? from > cell : from < cell + 1);
+        const facesEye = side => inFront(side.dx, at.x, p.x) && inFront(side.dy, at.y, eye) && inFront(side.dz, at.z, p.z);
+        return [...sides.filter(facesEye), ...sides.filter(side => !facesEye(side))];
     }
     // Was water seen coming in a short while ago by this cell, or by one near it (BREACH_NEAR blocks to any side)
     // at this height, a block up or down? Then the lake is right there, and the cell is not dug: a player who

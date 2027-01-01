@@ -312,7 +312,9 @@ assume I can walk there, and look when I get to it."
   the new route starts with a step that puts a block into that cell (against a solid block it has seen,
   within reach) before it goes anywhere; once the plug is in, it is planned once more. Where the block goes
   is worked out as each route is taken up, for a few seconds: a bot that stood in the cell as the water came
-  plugs it once it has stepped back, and a block the server refused is tried again. A walk that ends with no
+  plugs it once it has stepped back, and a block the server refused is tried again, against another side of the hole. A side
+  turned to the bot's eye comes first: under a hole in its roof, the top of the block below is over its eyes, and nobody can
+  click it from there. A walk that ends with no
   way found, so with no route for the plug to go on, puts it in by hand, against the first side of the hole that
   is in the bot's view, and plans again. For ten minutes after, the cell is not dug again, nor is any block within eight blocks of it at that height, a block over it or two
   under it: the bot saw the lake come in there, so it knows a lake is there, as a player who just plugged such
