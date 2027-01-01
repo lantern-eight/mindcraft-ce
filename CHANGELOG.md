@@ -56,6 +56,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **`!goToBed` walks to the bot's own bed up to 100 blocks away,** says whose bed it goes to when that is a villager's or a player's,
   and with none in reach where it remembers some. It looked 32 blocks and said there was none. A bed that is somebody's comes
   after the one the bot carries ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#which-bed)).
+- **The bot goes to bed by itself as the night falls** (`sleep_by_itself`, on by default), with the bed in its bag or one it knows within
+  48 blocks, and goes on in the morning. No model is asked: slept through, a night is over in seconds, and in plays bots with a bed
+  spent it in a pit. It leaves what a player asked for alone, and lets a fight or a mob near by come to an end first. When it can't
+  sleep, the model reads why, and the night goes on as before. With others in the world it goes too: bots that play together all do, and
+  skip the night. After one that wasn't skipped it lets somebody else go first for three nights, and where one sleeper turns out to be
+  enough it always goes ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#to-bed-by-itself)).
+- **When somebody else goes to bed, the bot comes out of its shelter to lie down as well.** It waited in there until morning, and they
+  with it, since a night is skipped only with everybody in bed.
 - **A long play can have one sleeper skip the night** for all its bots (`--one-sleeper` of `tests/live/long_play.js`,
   [docs/run-reports.md](docs/run-reports.md#a-long-play)).
 

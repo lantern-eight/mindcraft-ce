@@ -330,7 +330,7 @@ export function createShelter(bot, { mark, say, outside = { saw() {}, near: () =
          * outside it waits on for a few minutes, and is then still shut in.
          * @returns {Promise<boolean>} whether it stayed as long as it meant to
          */
-        async stay({ hiding = false } = {}) {
+        async stay({ hiding = false, called = () => false } = {}) {
             for (const mode of ['unstuck', 'hunting', 'torch_placing', 'item_collecting', 'elbow_room']) bot.modes?.pause?.(mode);
             const inside = state?.inside ?? cellOf(bot);
             const started = Date.now();
@@ -351,6 +351,11 @@ export function createShelter(bot, { mark, say, outside = { saw() {}, near: () =
                         health = bot.health;
                     }
                     if (Date.now() - due >= WAIT_OUT_MS) break;
+                }
+                if (!isDay() && called() && !outside.near() && !guest()) {
+                    working = true;
+                    try { if (await getOut()) { say('Somebody else lies in bed now, so you came out of your shelter to lie down as well.'); return true; } } finally { working = false; }
+                    health = bot.health;
                 }
                 // Hunger takes health as well, and nothing in here is to blame for it.
                 const hurt = bot.health < health && bot.food > 0;

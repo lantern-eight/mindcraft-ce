@@ -3,6 +3,7 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import path from 'node:path';
 import Vec3 from 'vec3';
 import { fixtureWorld } from '../helpers/fixture_world.js';
 import { walkerBot } from '../helpers/walker_bot.js';
@@ -16,15 +17,19 @@ import { RESPAWN_BED } from '../../src/agent/death_recovery/points.js';
 import { BED_CHOICE, LAST_SEEN } from '../../src/agent/library/points.js';
 import { WORLD_MEMORY } from '../../src/agent/memory/points.js';
 import { PROTECTOR } from '../../src/agent/neighbor/points.js';
+import { readJsonFile, scopeDir, writeJsonFile } from '../../src/agent/scope/files.js';
+import { scopeOf } from '../../src/agent/scope/scope.js';
 import { answer } from '../helpers/slots.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 await loadGameData();
 const { installNights } = await import('../../src/agent/nights/install.js');
 
 const agents = [];
-afterEach(() => { for (const agent of agents.splice(0)) kernelOf(agent)?.remove('nights'); });
+const realNow = Date.now;
+afterEach(() => { Date.now = realNow; for (const agent of agents.splice(0)) kernelOf(agent)?.remove('nights'); });
 
-function agentIn({ brain = false, goals = 1, held = false, mode = null, entities = [], build = () => {} } = {}) {
+function agentIn({ dir = null, brain = false, goals = 1, held = false, mode = null, byItself = false, entities = [], build = () => {} } = {}) {
     const world = fixtureWorld();
     world.fill('grass_block', [-8, -1, -8], [8, -1, 8]);
     build(world);
@@ -42,7 +47,7 @@ function agentIn({ brain = false, goals = 1, held = false, mode = null, entities
     agent.isIdle = () => !agent.actions.executing;
     withModes(agent);
     agents.push(agent);
-    const nights = installNights(agent, { config: { nights: true, ...(mode && { agent_mode: mode }) } });
+    const nights = installNights(agent, { config: { nights: true, sleep_by_itself: byItself, ...(mode && { agent_mode: mode }) }, dir: dir ?? tempDir('nights-') });
     return { agent, bot, world, nights, woken };
 }
 
@@ -338,6 +343,120 @@ test('!goToBed walks to a bed of its own a minute away, and of one farther it sa
     assert.match(far.said, /you know of none within 32 blocks, and carry none\. You remember one\./);
     assert.deepEqual(asked, [[{ thing: 'bed' }, true, 'your own']]);
     assert.ok(far.waited < 1500, `it waited ${far.waited} ms`);
+});
+
+// ---- To bed by itself ----
+
+/** A bot with the setting on and a bed two blocks off that turns it down each time, and a look at the night at a time of day, `seconds` after the last one. */
+function bedtimeOf(options = {}) {
+    let ahead = 0, tries = 0;
+    Date.now = () => realNow() + ahead;
+    const made = agentIn({ brain: true, byItself: true, build: world => setBed(world, 2), ...options }), { agent, bot, nights } = made;
+    Object.assign(bot, { isSleeping: false, sleep: () => { tries++; return Promise.reject(new Error('not tonight')); } });
+    return {
+        ...made, tries: () => tries, reads: () => factsOf(agent, 'task').join(' '),
+        async look(time, seconds = 2) {
+            ahead += seconds * 1000;
+            bot.time.timeOfDay = time;
+            nights.mode.update();
+            while (nights.mode.active) await new Promise(resolve => setTimeout(resolve, 20));
+            return tries;
+        },
+    };
+}
+
+test('with a bed near by it lies down by itself as the night falls, and the Brain hears of the night only when that fails, with why', async () => {
+    const { look, woken, reads } = bedtimeOf();
+    assert.equal(await look(12100), 0);
+    assert.match(reads(), /^There is a bed 2 blocks .* You lie down in it by yourself as the night falls\.$/);
+    assert.equal(woken.length, 0, 'there is nothing to decide');
+    assert.equal(await look(12550), 1);
+    assert.match(reads(), /^There is a bed 2 blocks .*\. You could not sleep: not tonight\.$/);
+    assert.equal(await look(12700, 60), 1, 'once a night');
+    assert.equal(woken.length, 1);
+    assert.match(woken[0][1], /There is a bed .*You could not sleep: not tonight\. Home:/);
+});
+
+test('with the setting off the Brain is told of the night, and decides', async () => {
+    const { look, woken, reads } = bedtimeOf({ byItself: false });
+    assert.equal(await look(12100), 0);
+    assert.equal(woken.length, 1);
+    assert.match(reads(), /^There is a bed 2 blocks \S+, at 2, 0, \d\.$/);
+    assert.equal(await look(12550), 0);
+});
+
+test('it leaves what a player asked for only when that is done, and its own work at once', async () => {
+    const { agent, look, reads } = bedtimeOf();
+    agent.isIdle = () => false;
+    agent.taskAgent = { is_running: true, source: 'Steve' };
+    assert.equal(await look(12600), 0);
+    assert.doesNotMatch(reads(), /by yourself/);
+    agent.taskAgent.source = 'system';
+    assert.equal(await look(12700), 1);
+});
+
+/** Puts Tess in the bot's world and view: up, or lying at `bed`. */
+function joinedByTess(bot, bed = null) {
+    const tess = { id: 9, name: 'player', type: 'player', username: 'Tess', position: bed ?? new Vec3(-5.5, 0, 0.5), height: bed ? 0.2 : 1.8, width: bed ? 0.2 : 0.6, isValid: true, metadata: [] };
+    bot.entities[9] = tess;
+    bot.players = { Bob: {}, Tess: { username: 'Tess', entity: tess } };
+    return tess;
+}
+
+test('with a player in the world it goes first by itself on a night it knows nothing of', async () => {
+    const { bot, look, reads } = bedtimeOf();
+    joinedByTess(bot);
+    assert.match(reads(), /You lie down in it by yourself as the night falls/);
+    assert.equal(await look(12600), 1);
+});
+
+test('what a night showed is kept per world, for the next start', async () => {
+    const dir = tempDir('nights-'), first = bedtimeOf({ dir }), file = path.join(scopeDir(dir, scopeOf(first.bot, {})), 'company.json');
+    joinedByTess(first.bot);
+    for (const time of [12600, 0]) { first.bot.time.timeOfDay = time; first.bot.emit('time'); }
+    assert.deepEqual(readJsonFile(file), { withoutAll: true, nightsOff: 0 });
+    writeJsonFile(file, () => ({ withoutAll: false, nightsOff: 2 }));
+    const { bot, look, reads } = bedtimeOf({ dir });
+    const tess = joinedByTess(bot);
+    assert.equal(await look(12600), 0);
+    assert.match(reads(), /The last time you lay down with others in the world the night was not skipped, so you lie down by yourself once one of them does\. goToBed is for going first\./);
+    bot.emit('entitySleep', tess);
+    assert.match(reads(), /You lie down in it by yourself as soon as you can/);
+    assert.equal(await look(12700), 1);
+});
+
+test('nor does it take the bed it saw a player in', async () => {
+    const { bot, look } = bedtimeOf();
+    bot.emit('entitySleep', joinedByTess(bot, new Vec3(2.5, 0.2, 1.5)));
+    assert.equal(await look(12600), 0);
+});
+
+test('by itself it takes the bed in its bag before one that isn\'t its own, and none that a player put there', async () => {
+    const { agent, bot, look, reads } = bedtimeOf();
+    const items = bot.inventory.items;
+    bot.inventory.items = () => BED;
+    assert.match(reads(), /^You carry a bed\. You lie down in it by yourself/);
+    answer(agent, PROTECTOR, { whose: () => ({ own: true }) });
+    await look(12000, 6);
+    assert.match(reads(), /^You have a bed 2 blocks .* You lie down in it by yourself/);
+    answer(agent, PROTECTOR, { whose: () => ({}) });
+    answer(agent, WORLD_MEMORY, { tagOf: () => 'built' });
+    bot.inventory.items = items;
+    assert.equal(await look(12600, 6), 0);
+    assert.match(reads(), /^There is a bed .*: somebody else put it there\.$/);
+});
+
+test('a mob close by is waited out for a while, and then the Brain is told of it', async () => {
+    const { bot, look, woken, reads } = bedtimeOf();
+    bot.entities[77] = { id: 77, name: 'zombie_villager', type: 'hostile', position: bot.entity.position.offset(-7, 0, 0), height: 1.95, width: 0.6, isValid: true, metadata: [] };
+    await look(12550);
+    await look(12600, 10);
+    assert.equal(woken.length, 0);
+    assert.equal(await look(12800, 12), 0);
+    assert.match(reads(), /You could not go to sleep with a zombie villager 7 blocks away\.$/);
+    assert.equal(woken.length, 1);
+    delete bot.entities[77];
+    assert.equal(await look(12900), 1, 'and to bed after all, once it is gone');
 });
 
 test('asked for a shelter in the evening with a bed to be had, it names the bed first, once, and digs in when asked again', async () => {

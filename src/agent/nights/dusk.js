@@ -23,6 +23,7 @@ const SOON_MS = 2_000;   // and after one that a mob cut short
  * @property {boolean} forPlayer - at work on what someone asked for
  * @property {boolean} [atSomething] - a mode of the bot's own is at something, which is done in a moment
  * @property {boolean} company - a player near, or a lamp
+ * @property {boolean} [toBed] - it goes to bed by itself in a moment (bedtime.js)
  * @property {boolean} asks - whether there is a Brain to tell
  */
 
@@ -40,12 +41,13 @@ export function createDusk({ now = Date.now } = {}) {
         tried({ safe = false, cutShort = false } = {}) { triedAt = cutShort ? now() - AGAIN_MS + SOON_MS : now(); if (safe) bare = false; },
         forget() { toldAt = null; bare = false; },
         /** @param {View} view @returns {'tell'|'act'|null} what is due now */
-        due({ time, plays, open, danger, dire = false, forPlayer, atSomething = false, company, asks }) {
+        due({ time, plays, open, danger, dire = false, forPlayer, atSomething = false, company, toBed = false, asks }) {
             if (time === null) return null;
             if (time < DUSK || time >= NIGHT_ENDS) { toldAt = null; bare = false; return null; }
             if (!plays || !open) return null;
             const dark = time >= NIGHT_FALLS, again = now() - triedAt >= AGAIN_MS;
             if ((bare || dire) && dark) return again ? 'act' : null;
+            if (toBed) return null;
             if (toldAt === null) { toldAt = now(); if (asks) return 'tell'; }
             if (!dark || !again || now() - toldAt < DECIDE_MS || decidedAt >= toldAt) return null;
             return (forPlayer || atSomething || company) && !danger ? null : 'act';
@@ -59,7 +61,7 @@ const away = place => `at ${at(place)}, ${Math.round(place.blocks)} blocks away`
 /**
  * What the Brain is told at nightfall.
  * @param {object} facts
- * @param {string|null} facts.bed - the bed the bot has for the night, in a sentence
+ * @param {string|null} facts.bed - the bed the bot has for the night, and whether it goes there by itself or why it is not in it
  * @param {{x, y, z, blocks}|null} facts.home
  * @param {number} facts.blocks - blocks to build with
  * @param {number} facts.food - things to eat

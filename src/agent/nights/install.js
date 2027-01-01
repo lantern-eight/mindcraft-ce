@@ -5,14 +5,18 @@
 //     closes the pocket the bot stands in first.
 //   - The mode `nights`: at nightfall in the open the Brain is told once, and when it decides nothing, or the bot has
 //     come back from a death at night with nothing, the bot sleeps or shelters by itself (dusk.js).
+//   - With `sleep_by_itself` a bot that has a bed is in it as the night falls, whoever decides for it otherwise
+//     (bedtime.js): the night is over in seconds then. The mode sees to that as well.
 //   - A shelter (shelter.js) the bot is shut in is opened before it walks anywhere, whoever sends it.
 //   - By day a bot that decides for itself reads that it has no bed, and what is missing for one, until it has one
 //     (bed_need.js). In the afternoon it is told once, in the middle of a job of its own too. A helper reads that it has none
 //     where others play, since a night is skipped only with everybody in bed.
-//   - When a night isn't skipped, it says who is not in bed, as far as it can know (company.js).
+//   - When a night isn't skipped, it says who is not in bed, as far as it can know. What its nights showed of the others is kept
+//     per world, in a small file (company.js).
 //   - While it is shut in for the night, a request to a model says so, so that nobody sends it out for want of knowing.
 //
 // Everything it decides by it knows as a player does: what it has seen, what it carries, the time of day.
+import path from 'node:path';
 import { defineModule, runAlone } from '../framework/index.js';
 import { SITUATION } from '../../models/points.js';
 import { assertActionOwner } from '../action_context.js';
@@ -34,12 +38,15 @@ import { PROTECTOR } from '../neighbor/points.js';
 import { BED_CHOICE } from '../library/points.js';
 import { WORLD_MEMORY } from '../memory/points.js';
 import { HEARING } from '../perception/points.js';
+import { readJsonFile, scopeDir, writeJsonFile } from '../scope/files.js';
+import { scopeOf } from '../scope/scope.js';
 import { MODES } from '../tick/points.js';
 import { askerOf } from '../turn/asker.js';
 import { isHostile } from '../../utils/mcdata.js';
 import { HELPER_NEED, LATE, WOOL, bedNeed, mostWool } from './bed_need.js';
 import { bedNear, carriedBed, goToSpot, isBed, pickUp, sleepInCarried, takeAlong } from './bed.js';
 import { BED_NEAR, VIEW, createBeds } from './beds.js';
+import { createBedtime } from './bedtime.js';
 import { closedRoom, closerCount, gapsOf, inTheOpen, lampNear, openWays, underOpenSky } from './cells.js';
 import { nightCommands } from './commands.js';
 import { createCompany } from './company.js';
@@ -56,6 +63,7 @@ const BED_FAR = 48;         // blocks: how far it walks to a bed it knows by its
 const BED_WALK = 100;       // and when it is told to go to bed
 const BED_KNOWN = 400;      // how far off its own bed is one it has for the night: farther, and the night is over before it is there
 const LOOK_MS = 1000;       // how often the night is looked at
+const BED_LOOK_MS = 5000;   // and for a bed to go to by itself
 const SHEEP_FAR = 200;     // how far off a sheep it remembers is worth telling of
 const SETTLED_MS = 1000;    // after a respawn, before anything is done about it
 const CLOSING_MS = 7000;    // the longest a shelter being closed holds off the fight
@@ -71,7 +79,7 @@ export const nights = defineModule({
     name: 'nights',
     about: 'Gets the bot through the night: a bed, a shelter, and a word to the Brain at dusk',
     enabled: config => config.nights === true,
-    settings: ['nights', 'agent_mode'],
+    settings: ['nights', 'sleep_by_itself', 'agent_mode'],
     follows: ['fair_play'],
     setup,
 });
@@ -81,7 +89,8 @@ export const installNights = (agent, options) => runAlone(nights, agent, options
 
 function setup(ctx) {
     const { agent, bot } = ctx;
-    const say = text => skills.log(bot, text);
+    let said = null; // the last thing said of the night
+    const say = text => { said = text; skills.log(bot, text); };
     const mark = cell => ctx.ask(PROTECTOR)?.temporary?.(cell);
     // What still cuts in on a shelter being closed: what kills in there too.
     const URGENT = new Set(['mode:lava_safety', 'mode:drowning_safety', 'mode:self_preservation', 'mode:creeper_safety']);
@@ -99,7 +108,7 @@ function setup(ctx) {
     // By what the game says it is: a cow lowing, a villager or a door outside is nothing to hide from.
     const outside = createOutside({ hostile: name => isHostile({ name, type: bot.registry?.entitiesByName?.[name]?.type }) });
     const shelter = createShelter(bot, { mark, say, hold, outside });
-    const dusk = createDusk();
+    const dusk = createDusk(), bedtime = createBedtime();
     ctx.provide(SHUT_IN, () => Boolean(shelter.now?.closed || shelter.holds));
     ctx.provide(SHUT_AGAIN, () => shelter.shutAgain());
     askerOf(agent); // who is being answered is kept from the first ask on
@@ -112,7 +121,12 @@ function setup(ctx) {
     ctx.listen(bot, 'sleep', () => { sleptIn = bedNear(bot, 3); });
 
     const others = () => Object.keys(bot.players ?? {}).filter(name => name !== bot.username);
-    const company = createCompany({ names: others });
+    const companyFile = () => path.join(scopeDir(ctx.options.dir ?? `./bots/${agent.name}/nights`, scopeOf(bot, ctx.config)), 'company.json');
+    const company = createCompany({ names: others, lies: () => bot.isSleeping === true, learned(known) {
+        try { writeJsonFile(companyFile(), () => known); } catch (error) { console.warn('[nights] What the night showed could not be saved:', error.message); }
+    } });
+    ctx.at('scope', () => company.recall(readJsonFile(companyFile())));
+    ctx.listen(bot, 'time', () => company.clock(bot));
     ctx.own(editionOf(bot.registry).onSleepers(bot, company.counted));
     const beds = createBeds(ctx);
     ctx.provide(BED_CHOICE, beds.inOrder);
@@ -165,8 +179,8 @@ function setup(ctx) {
         return true;
     }
     /** The bed it will lie in: one it stands by now, or the place for the one it carries. Null with none to be had, which it says. */
-    async function findBed(reach) {
-        const choices = beds.choices(reach);
+    async function findBed({ reach, unasked }) {
+        const choices = beds.choices(reach, { unasked });
         if (!choices.length) {
             say(`Could not find a bed to sleep in: you know of none within ${BED_NEAR} blocks, and carry none.${youRemember(bot, { thing: 'bed' }, { range: BED_NEAR, first: beds.isOwn, note: beds.ownerOf })}`);
         }
@@ -180,12 +194,16 @@ function setup(ctx) {
         return null;
     }
 
-    /** @param {number} [reach] - how far it walks to a bed of its own */
-    async function sleep(reach = BED_WALK) {
+    /**
+     * @param {object} [how]
+     * @param {number} [how.reach] - how far it walks to a bed of its own
+     * @param {boolean} [how.unasked] - it does so by itself, and then not in a bed that it knows for a player's
+     */
+    async function sleep({ reach = BED_WALK, unasked = false } = {}) {
         if (!/overworld/.test(bot.game?.dimension ?? 'overworld')) { say('A bed blows up when you sleep here. Put it down in the overworld only.'); return false; }
         if (tooEarly()) return false;
         // The bed first, and the place for one it carries: without them there is nothing to wait for.
-        const bed = await findBed(reach);
+        const bed = await findBed({ reach, unasked });
         if (!bed) return false;
         const { near, spot } = bed;
         if (!await untilItTakesIt()) return false;
@@ -199,6 +217,7 @@ function setup(ctx) {
         if (!slept) return false;
         if (up && (night.gotUp || Date.now() > up.morning - 30_000)) {
             notSkipped = true;
+            company.notSkipped();
             say(`The night was not skipped: that takes everybody in the world lying in a bed. ${up.who}`);
         }
         if (night.gotUp) {
@@ -225,7 +244,7 @@ function setup(ctx) {
         }
         if (closedRoom(bot)) { say('You are in a closed room: it is as safe as a shelter. Stay in it until morning, or sleep if there is a bed.'); return true; }
         if (!await shelter.make()) return false;
-        opened = !await shelter.stay({ hiding: byDay });
+        opened = !await shelter.stay({ hiding: byDay, called: isCalled });
         return !opened;
     }
 
@@ -238,7 +257,7 @@ function setup(ctx) {
     async function shelterAsked() {
         const time = timeOfDay(bot), evening = time !== null && time >= EVENING && time < NIGHT_ENDS;
         const free = evening && !offered && !notSkipped && plays() && bot.health > HURT && !hostiles(ABOUT).length && askerOf(agent).behind().asked !== true;
-        const bed = free ? beds.tonight(BED_FAR) : null;
+        const bed = free ? bedTonight(BED_FAR) : null;
         if (!bed) return await takeShelter();
         offered = true;
         say(`${bed} With goToBed you wait by it until dark and sleep until morning, and in a shelter you wait the whole night. You are not shut in yet: use shelter again for that.`);
@@ -283,16 +302,60 @@ function setup(ctx) {
 
     for (const { command, options } of nightCommands({ shelter: shelterAsked, sleep: () => sleep(), stay })) ctx.register(COMMANDS, command, options);
 
+    /** Whether a bed is the way through this night: one takes the bot, and with others in the world it does some good. */
+    const hasBedNow = () => isNight(bot) && !hostiles(NEAR).length && company.counts() && beds.choices(BED_FAR).length > 0;
     /** What the bot does by itself: a bed when one will take it, a shelter otherwise. Whether it got through. */
     async function getThrough() {
-        if (isNight(bot) && !hostiles(NEAR).length && beds.choices(BED_FAR).length) {
-            try { if (await sleep(BED_FAR)) return true; }
+        if (hasBedNow()) {
+            try { if (await sleep({ reach: BED_FAR })) return true; }
             catch (error) {
                 if (bot.interrupt_code) throw error;
                 say(`You could not sleep: ${error.message}.`);
             }
         }
         return await takeShelter();
+    }
+
+    // ---- To bed by itself, as the night falls ----
+
+    const goesByItself = () => ctx.config.sleep_by_itself === true && mode.on;
+    let bedSeen = { at: -Infinity, bed: null };
+    /** The bed it would go to by itself, looked for every few seconds. */
+    function bedByItself() {
+        if (Date.now() - bedSeen.at > BED_LOOK_MS) bedSeen = { at: Date.now(), bed: beds.choices(BED_FAR, { unasked: true })[0] ?? null };
+        return bedSeen.bed;
+    }
+    /** Whether somebody else has gone to bed and the bot can lie down for that, out of its shelter too. */
+    const isCalled = () => goesByItself() && company.calls() && !bedtime.isSpent && !forPlayer() && Boolean(bedByItself());
+    const atWork = () => !agent.isIdle?.();
+    const atSomething = () => atWork() && Boolean(agent.actions?.currentActionLabel?.startsWith('mode:'));
+    // Who asked can't always be told: the MindServer page's user is no player. Only the bot's own idea is not a job, nor what a mode is at.
+    const forPlayer = () => atWork() && !atSomething() && askerOf(agent).behind().asked !== false;
+    /** Whether it goes to bed by itself now, or will in a while: 'go', 'soon' or null. */
+    function toBed() {
+        const time = timeOfDay(bot);
+        if (!goesByItself() || time === null || time < EVENING || time >= NIGHT_ENDS || !plays() || bot.isSleeping) return null;
+        const [mob] = hostiles(inTheOpen(bot) ? ABOUT : NEAR);
+        const due = bedtime.due({ time, bed: bedByItself(), counts: company.counts(), called: company.calls(), forPlayer: forPlayer(), busy: atSomething(),
+            near: Boolean(mob || (shelter.holds && outside.near())), shutIn: Boolean(shelter.now || shelter.holds) });
+        if (mob && bedtime.isHeldUp) whyAwake ??= `You could not go to sleep with a ${mob.name.replaceAll('_', ' ')} ${Math.round(mob.blocks)} blocks away.`;
+        return due;
+    }
+    let whyAwake = null; // why it is not in the bed it has, tonight
+    async function goToBed() {
+        let ended = false, slept = false;
+        said = null;
+        await run(async () => { slept = await sleep({ reach: BED_FAR, unasked: true }); ended = !bot.interrupt_code; });
+        bedtime.tried({ cutShort: !ended });
+        whyAwake = ended && !slept ? said ?? 'You could not get to your bed.' : null;
+        if (ended) dusk.tried({ safe: slept });
+    }
+    /** The bed the bot has for tonight within `reach`, in words, and that it goes there by itself where it does. */
+    function bedTonight(reach) {
+        const bed = goesByItself() && (!bedtime.isOver || isCalled()) && !forPlayer() ? bedByItself() : null;
+        if (whyAwake || !bed) return [beds.tonight(reach), whyAwake].filter(Boolean).join(' ') || null;
+        return `${beds.words(bed)} ${company.counts() ? `You lie down in it by yourself ${isNight(bot) ? 'as soon as you can' : 'as the night falls'}.`
+            : 'The last time you lay down with others in the world the night was not skipped, so you lie down by yourself once one of them does. goToBed is for going first.'}`;
     }
 
     // ---- With no model to decide ----
@@ -306,8 +369,8 @@ function setup(ctx) {
         if (home && blocksTo(home) > 3 && blocksTo(home) <= BED_FAR && !hostiles(NEAR).length) {
             try { await skills.goToPosition(bot, home.x, home.y, home.z, 2); } catch (error) { if (bot.interrupt_code) throw error; }
         }
-        if (isNight(bot) && !hostiles(NEAR).length && beds.choices(BED_FAR).length) {
-            try { if (await sleep(BED_FAR)) return; } catch (error) { if (bot.interrupt_code) throw error; }
+        if (hasBedNow()) {
+            try { if (await sleep({ reach: BED_FAR })) return; } catch (error) { if (bot.interrupt_code) throw error; }
         }
         if (!isSafe()) await shelter.make();
     }
@@ -348,15 +411,12 @@ function setup(ctx) {
         const time = timeOfDay(bot);
         if (time === null || time < DUSK || !plays()) return { time, plays: plays(), open: false };
         const about = hostiles(ABOUT);
-        const working = !agent.isIdle?.();
         return {
-            time, plays: true, asks: Boolean(brain()),
+            time, plays: true, asks: Boolean(brain()), toBed: Boolean(toBed()),
             open: !skills.isSheltered(bot) && !bot.isSleeping && inTheOpen(bot),
             danger: (bot.health <= HURT && about.length > 0) || (about[0]?.blocks ?? Infinity) <= NEAR,
             dire: bot.health <= DIRE && about.length > 0,
-            // Who asked can't always be told: the MindServer page's user is no player. Only the bot's own idea is not a job.
-            forPlayer: working && askerOf(agent).behind().asked !== false,
-            atSomething: working && Boolean(agent.actions?.currentActionLabel?.startsWith('mode:')),
+            forPlayer: forPlayer(), atSomething: atSomething(),
             company: playerNear() || lampNear(bot),
         };
     }
@@ -364,7 +424,7 @@ function setup(ctx) {
     function facts() {
         const home = homeOf(agent);
         return {
-            bed: beds.tonight(BED_KNOWN), home: home && { ...home, blocks: blocksTo(home) }, blocks: closerCount(bot), food: foodCarried(bot),
+            bed: bedTonight(BED_KNOWN), home: home && { ...home, blocks: blocksTo(home) }, blocks: closerCount(bot), food: foodCarried(bot),
             hostiles: hostiles(ABOUT), player: playerNear(), byItself: mode.on,
             openTo: underOpenSky(bot) ? [] : openWays(bot),
         };
@@ -385,7 +445,7 @@ function setup(ctx) {
             lookedAt = now;
             if (shelter.now) outside.saw(hostiles(NEAR).map(mob => ({ name: mob.name, up: mob.up })));
             const time = timeOfDay(bot), morning = time !== null && time >= CLEAR_MORNING && time < EVENING;
-            if (morning) { company.forget(); notSkipped = offered = false; }
+            if (morning) { company.forget(); bedtime.forget(); notSkipped = offered = false; whyAwake = null; }
             if (morning && agent.isIdle?.()) {
                 // Left shut in, or with its bed still standing, by something that has ended since.
                 if (shelter.holds && !stays && !outside.near()) return void run(() => shelter.leave());
@@ -394,6 +454,7 @@ function setup(ctx) {
             // At something for the night already.
             if (/^action:(shelter|goToBed)$/.test(agent.actions?.currentActionLabel ?? '')) { dusk.decided(); return; }
             if (lateWithNoBed()) brain()?.wake('system', noBed(), { kind: 'bed' });
+            if (toBed() === 'go') return void goToBed();
             const due = dusk.due(view());
             if (due === 'tell') brain()?.wake('system', duskNews(facts()), { kind: 'dusk' });
             if (due === 'act') {
@@ -475,7 +536,7 @@ function setup(ctx) {
     /** The bed the bot has for the night, for whoever decides, from when the night is near: or, by day, that it has none. */
     function bedLine(role) {
         const time = timeOfDay(bot), nears = time !== null && time >= NIGHT_NEARS && time < NIGHT_ENDS;
-        const tonight = nears && READ_BY.has(role) && plays() && !bot.isSleeping && !notSkipped ? beds.tonight(BED_KNOWN) : null;
+        const tonight = nears && READ_BY.has(role) && plays() && !bot.isSleeping && !notSkipped ? bedTonight(BED_KNOWN) : null;
         return tonight ?? (wantsBed(role) ? noBed() : null);
     }
 
@@ -505,5 +566,5 @@ function setup(ctx) {
         const how = shelter.now?.closed ? 'You are shut in a shelter for the night, and safe there.' : 'You are making yourself safe for the night.';
         return [...lines, `${how} It is morning in about ${minutes} min. Any job that needs a walk opens it: give one before morning only if it can't wait.`];
     });
-    return { shelter, outside, dusk, mode, getThrough, view, facts };
+    return { shelter, outside, company, dusk, mode, getThrough, view, facts };
 }

@@ -77,14 +77,17 @@ export function createBeds(ctx) {
 
     /**
      * The beds the bot can sleep in, the one to take first at the front: one near that it knows for nobody's, the one it
-     * carries, its own a walk away, and somebody's last.
+     * carries, its own a walk away, and somebody's last. Going to bed unasked it has one of its own before any other, since who set
+     * that up may come to sleep in it, and never one it knows that a player sleeps in or put there.
      * @param {number} reach - how far it would walk to its own, in blocks
+     * @param {{unasked?: boolean}} [how]
      */
-    function choices(reach) {
+    function choices(reach, { unasked = false } = {}) {
         const [near] = inOrder(bedsNear(bot, BED_NEAR)), here = near && standing(halvesOf(near)), far = own();
         const isFar = far && far.blocks <= reach && !here?.cells.some(cell => keyOf(cell) === keyOf(far));
-        const isSomebodys = here?.kind === 'other' && Boolean(whoseOf(here));
-        return [here && !isSomebodys && here, carriedBed(bot) && { kind: 'bag' }, isFar && far, isSomebodys && here].filter(Boolean);
+        const isPlayers = here?.cells.some(cell => playersOf(cell) || putThere(cell));
+        const isLate = here?.kind === 'other' && (unasked || Boolean(whoseOf(here)));
+        return [here && !isLate && here, carriedBed(bot) && { kind: 'bag' }, isFar && far, isLate && !(unasked && isPlayers) && here].filter(Boolean);
     }
 
     const words = bed => bedWords(bed.kind === 'bag' ? bed : { ...bed, whose: whoseOf(bed) }, bot.entity.position);

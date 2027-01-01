@@ -13,7 +13,8 @@ is about what helps it past both without a person watching.
 
 ## At Nightfall
 
-With `nights` on, a bot that is out in the open as the sun goes down has the night brought up:
+A bot that has a bed is in it as the night falls, [by itself](#to-bed-by-itself), and nobody is asked. With `nights` on, any other
+that is out in the open as the sun goes down has the night brought up:
 
 1. **The Brain is told, once a night,** when it has a job or a goal to decide about: [the bed it
    has](#the-bed-for-tonight), its [home](world-memory.md#home), its blocks and food, the hostile mobs in view, and what it can do about it.
@@ -43,6 +44,32 @@ play, that it has no bed and that a night is skipped only when everybody lies in
 **What counts as the open:** a spot with no roof, and one with a roof that a mob can walk into from outside, such as a pocket
 in a hillside with one side open. Leaves are no roof: under a tree is in the open. A hut with its door shut, a roofed spot
 with a lamp near and a tunnel deep in the ground are not.
+
+### To Bed by Itself
+
+A night slept through is over in seconds, so with `sleep_by_itself` on the bot goes to bed as the night falls, whoever decides for it
+otherwise, and goes on in the morning with what it was at. It takes a bed of its own near by, or the one in its bag, or else the best of
+[those it knows](#which-bed) within 48 blocks, and sets out in time to be there. It builds no shelter first. A bed it saw a player sleep in
+or knows that one put there it leaves to them.
+
+| It doesn't, or not yet | What comes of it |
+|---|---|
+| It is at what a player asked for | It goes once that is done, if it is still night |
+| It is in a fight, on the run, or a hostile mob is within 16 blocks (8 with a roof over it) | It waits up to 20 seconds. Then the night goes on as below, and it goes to bed once the mob is gone, unless it is shut in by then |
+| The last time it lay down with others in the world, the night wasn't skipped | For three nights it lets one of them go first, and shelters meanwhile |
+| It tried and couldn't | The night goes on as below |
+
+Why it isn't in bed stands with [the bed it has](#the-bed-for-tonight) in what the model reads, and in the word at nightfall: "You carry a
+bed. You could not go to sleep with a zombie 7 blocks away." Until then it reads that it lies down by itself.
+
+**With others in the world** a night is skipped when everybody lies in bed, or with fewer where the world is set so, and nobody is told
+which it is. So it goes to bed with the rest on a night it knows nothing of: bots that play together all do, and their night is over. When it
+lay there for nothing, somebody stays up, and it lets them be for three nights. When a night is skipped with somebody up, fewer are enough,
+and from then on it always goes. **Whenever somebody else lies down while it is up, it goes too,** out of its shelter when it knows of no mob
+close by, since they wait for it. That is up to three times a night. It says nothing of this in the chat. What it found out is kept per world, in
+`bots/<name>/nights/<world>/company.json`.
+
+With `sleep_by_itself` off, or the mode `nights` turned off, it goes to bed when it is told to, or when nobody decides.
 
 ### The Bed for Tonight
 
@@ -111,9 +138,10 @@ its own for the lid, since stone dug by hand gives none.
   from one. A pit it is driven off from is gone on with when it is back at it. While the last blocks go in, a fight waits,
   unless the bot is hit.
 - **A mob that drops in with it is fought** where they stand, with the walls left up.
-- **It is opened again:** in the morning, when something the bot can't see hurts it in there, when such a fight goes badly,
-  and before any walk the bot is sent on. Of walls it takes down one whole side. The blocks it closes itself in with are its
-  own to take down ([good-neighbor.md](good-neighbor.md#the-bots-own-blocks)). Whatever stops it part way, it is not locked in.
+- **It is opened again:** in the morning, when somebody else [goes to bed](#to-bed-by-itself), when something the bot can't see
+  hurts it in there, when such a fight goes badly, and before any walk the bot is sent on. Of walls it takes down one whole
+  side. The blocks it closes itself in with are its own to take down ([good-neighbor.md](good-neighbor.md#the-bots-own-blocks)).
+  Whatever stops it part way, it is not locked in.
 - **Opened before morning, it is not the end of the night.** The bot looks for safety again as soon as it can.
 - **A closed room will do.** Behind shut doors, with a lamp, the bot stays as it is.
 
@@ -206,6 +234,7 @@ way, and it needs to sleep in one again.
 | Setting | Default | What it does |
 |---|---|---|
 | `nights` | `true` | `!shelter`, for `!goToBed` the bot's own bed first and a carried one, the bot's own bed taken along in the morning, and what happens [at nightfall](#at-nightfall). With a Brain that has a job or a goal, one request a night |
+| `sleep_by_itself` | `true` | [To bed by itself](#to-bed-by-itself) as the night falls. Needs `nights`. No request |
 | `death_recovery` | `true` | Says after a death what was lost, and whether to go back for it. No request of its own |
 
 ## Is It Fair?
@@ -221,6 +250,7 @@ still there is worked out from the clock.
 |---|---|
 | `src/agent/nights/install.js` | The commands, the mode, the word at dusk and the one about a bed, and the way out before a walk |
 | `src/agent/nights/dusk.js` | When the night is told of and when the bot acts, and the words: plain code, no game |
+| `src/agent/nights/bedtime.js` | When a bot with a bed goes to it by itself: plain code, no game |
 | `src/agent/nights/plan.js` | The three ways to shelter, over what is known of the cells around: plain code, no game |
 | `src/agent/nights/shelter.js` | Making a shelter, staying in it, and getting out |
 | `src/agent/nights/outside.js` | What is known to wait outside, seen or heard: plain code, no game |
@@ -229,7 +259,7 @@ still there is worked out from the clock.
 | `src/agent/nights/bed.js` | A carried bed put down and picked up, and the bed it slept in taken along |
 | `src/agent/nights/lying.js` | Gets the bot up from a bed in the open when the night isn't skipped |
 | `src/agent/nights/meal.js` | What a hurt bot eats while it is shut in or waits by its bed |
-| `src/agent/nights/company.js` | Who is in bed and who is not, as far as a player knows. Plain code |
+| `src/agent/nights/company.js` | Who is in bed and who is not, as far as a player knows, and what its nights showed: whether it does any good that the bot lies down. Plain code |
 | `src/agent/nights/beds.js` | What the bot knows of beds: whose each is, which it would sleep in, and the one it has for tonight. It answers the `BED_CHOICE` slot (`src/agent/library/points.js`) |
 | `src/agent/nights/own_bed.js` | Which bed comes first, and a bed in words: plain code, no game |
 | `src/agent/death_recovery/install.js` | Watches the bag, the deaths and the bed, and answers `AFTER_DEATH` and `RESPAWN_BED` |
@@ -238,4 +268,5 @@ still there is worked out from the clock.
 | `src/agent/library/night.js` | Whether it is night, and for how long |
 
 Tests: `tests/nights/*.test.js`, `tests/death_recovery/*.test.js`, and live on both editions `tests/live/night_scenarios.js`
-(shelters and mornings) and `tests/live/bed_scenarios.js` (beds, who is in one, and what is said after a death).
+(shelters and mornings), `tests/live/bed_scenarios.js` (beds, who is in one, and what is said after a death) and
+`tests/live/bedtime_scenarios.js` (to bed by itself).

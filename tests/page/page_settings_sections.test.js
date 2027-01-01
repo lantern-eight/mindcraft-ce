@@ -193,11 +193,11 @@ test('what was not applied leaves the picks as they were', () => {
     page.flick('nights');
     page.discard();
     page.press();
-    assert.deepEqual(page.on(), ['threat_reflexes', 'safety_back', 'defend_friends', 'death_recovery']);
+    assert.deepEqual(page.on(), ['threat_reflexes', 'safety_back', 'defend_friends', 'sleep_by_itself', 'death_recovery']);
     page.flick('nights'); // and closed like that
     const again = form('alive', allOff(first, 'alive'), { stored });
     again.press();
-    assert.deepEqual(again.on(), ['threat_reflexes', 'safety_back', 'defend_friends', 'death_recovery']);
+    assert.deepEqual(again.on(), ['threat_reflexes', 'safety_back', 'defend_friends', 'sleep_by_itself', 'death_recovery']);
 });
 
 test('picks are forgotten once the section is applied with any of it on', () => {
@@ -208,12 +208,12 @@ test('picks are forgotten once the section is applied with any of it on', () => 
     const page = form('alive', {}, { stored });
     page.press();
     page.press();
-    assert.equal(page.on().length, 5);
+    assert.equal(page.on().length, 6);
     page.press();
     page.apply();
     const again = form('alive', allOff(first, 'alive'), { stored });
     again.press();
-    assert.equal(again.on().length, 5);
+    assert.equal(again.on().length, 6);
 });
 
 test('picks kept from before do not come back in a section that has been all on since', () => {
@@ -221,7 +221,7 @@ test('picks kept from before do not come back in a section that has been all on 
     const page = form('alive', {}, { stored });
     page.press();
     page.press();
-    assert.equal(page.on().length, 5);
+    assert.equal(page.on().length, 6);
 });
 
 test('a setting flicked by hand is a new pick, and the old ones are forgotten', () => {
@@ -231,7 +231,7 @@ test('a setting flicked by hand is a new pick, and the old ones are forgotten', 
     page.flick('nights');
     page.flick('nights');
     page.press();
-    assert.equal(page.on().length, 5);
+    assert.equal(page.on().length, 6);
 });
 
 test('without the browser\'s storage the picks last as long as the page', () => {
@@ -241,7 +241,7 @@ test('without the browser\'s storage the picks last as long as the page', () => 
     page.apply();
     page.openPicks('agent-', page.values); // the dialog, opened again
     page.press();
-    assert.deepEqual(page.on(), ['threat_reflexes', 'safety_back', 'defend_friends', 'death_recovery']);
+    assert.deepEqual(page.on(), ['threat_reflexes', 'safety_back', 'defend_friends', 'sleep_by_itself', 'death_recovery']);
 });
 
 test('the search finds a setting by any words of its name or what it is, however they are written', () => {

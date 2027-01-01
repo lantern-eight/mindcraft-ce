@@ -625,6 +625,12 @@
         "default": true,
         "description": "Shelter or sleep at night: the !shelter command, a word to the model at dusk, and doing it by itself when nobody decides"
     },
+    "sleep_by_itself": {
+        "type": "boolean",
+        "applies": "live",
+        "default": true,
+        "description": "To bed by itself: with a bed in its bag or one it knows within 48 blocks, the bot is in it as the night falls, without asking a model. Not in the middle of what a player asked for, and after a night that others stayed up in, only once one of them lies down, for three nights. See docs/nights-and-deaths.md."
+    },
     "safety_back": {
         "type": "boolean",
         "applies": "live",

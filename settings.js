@@ -279,10 +279,15 @@ const settings = {
     // it died there twice. It also remembers the bed it comes back at. No model calls of its own. See docs/nights-and-deaths.md.
     "death_recovery": true,
     // Getting through the night. !shelter shuts the bot in until morning (a pocket in a hillside, a pit with a lid, or walls), and
-    // !goToBed also uses a bed it carries, and takes the bot's own bed along afterwards. A bot with goals of its own is told once
-    // a day that it has no bed. At nightfall in the open the model is told once, and when it decides nothing, or the
+    // !goToBed also uses a bed it carries, and takes the bot's own bed along afterwards. A bot with goals of its own is told by
+    // day that it has no bed. At nightfall in the open the model is told once, and when it decides nothing, or the
     // bot comes back from a death at night with nothing, the bot sleeps or shelters by itself. See docs/nights-and-deaths.md.
     "nights": true,
+    // To bed by itself. With a bed in its bag, or one it knows within 48 blocks, the bot is in it as the night falls, without asking a
+    // model: slept through, a night is over in seconds. Not in the middle of what a player asked for, nor with a hostile mob
+    // near. With others in the world it goes too, and after a night that wasn't skipped for it, it leaves three nights to them. Needs
+    // nights. false: it goes to bed when it is told to, or when nobody decides. See docs/nights-and-deaths.md.
+    "sleep_by_itself": true,
     // Safety the model switches off comes back on. When the model turns off a mode that keeps the bot alive (mobs, creepers, lava,
     // drowning, nights and the like), it is on again once that job is done, once the bot dies, or after 5 minutes. What a player
     // switches stays as they set it. false leaves a mode off until someone turns it on. See docs/threat-reflexes.md.

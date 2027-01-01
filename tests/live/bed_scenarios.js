@@ -3,7 +3,8 @@
 // and for what a bot is told that died and came back to where it sleeps (no model calls, free to run).
 //   node tests/live/bed_scenarios.js [--edition=java|bedrock] [--port=55957] [--only=<regex>] [--repeat=6] [--story]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it needs
-// Docker (stage.js). The bot runs as night_field.js has it.
+// Docker (stage.js). The bot runs as night_field.js has it, and goes to bed when it is told to: what it does by itself is
+// bedtime_scenarios.js's.
 //
 //   a bed set up where its head has no room every way, and where it has none at all: which way it lies, and what is said.
 //   going to bed: with no room right beside the bot for the bed it carries, in the evening, it goes to where there is some
@@ -24,21 +25,13 @@ import Vec3 from 'vec3';
 import { editionOf } from '../../src/agent/edition/index.js';
 import { recorderOf } from '../../src/agent/memory/handle.js';
 import { delay, waitFor } from './stage.js';
-import { G, NAME, playNights } from './night_field.js';
+import { FRIEND, G, NAME, playNights } from './night_field.js';
 
 await playNights(async field => {
-    const { bot, agent, stage, cmd, trace, step, JAVA, initBot, skills, ask } = field;
-    const { act, command, ends, until, cellsWhere, bedsAlong, comesToKnow, spot, holds, carries } = field;
-    const { flatLand, nightOn, nextField, daysPass, hurtAndHungry } = field;
+    const { bot, agent, stage, cmd, trace, step, JAVA, BED, skills, ask } = field;
+    const { act, command, ends, reads, setsUp, until, cellsWhere, bedsAlong, comesToKnow, spot, holds, carries } = field;
+    const { flatLand, nightOn, nextField, leavesBehind, withFriend, daysPass, hurtAndHungry } = field;
     const { AFTER_DEATH } = await import('../../src/agent/agents/points.js');
-    const { SITUATION } = await import('../../src/models/points.js');
-    const { run } = await import('../../src/agent/framework/index.js');
-    const BED = JAVA ? 'red_bed' : 'bed';
-    /** The bot sets a block up on its own idea, which is what makes it its own. */
-    async function setsUp(item, x, z = 0) {
-        agent.taskAgent = { is_running: true, source: 'system' };
-        try { return await act('action:placeHere', () => skills.placeBlock(bot, item, x, G, z, 'bottom')); } finally { agent.taskAgent = null; }
-    }
 
     // ---- Told after a death ----
     const SPAWN = { x: 0, z: 0 };
@@ -256,24 +249,6 @@ await playNights(async field => {
             }
         });
     }
-    /** The bot sets things up in a field, sees them stand, and is then `away` blocks east of it, where it sees none of it. */
-    async function leavesBehind(things, { away, time }) {
-        const x = nextField();
-        await nightOn({ x, time: 1000, items: things.map(item => `${item} 1`) });
-        for (const [i, item] of things.entries()) await setsUp(item, x + 2, 3 * i - 3);
-        await bot.lookAt(new Vec3(x + 2.8, G, -1), true);
-        await comesToKnow(x, x + 5);
-        assert.equal(bedsAlong(x, x + 5).length, 2, `its bed stands: ${bot.output}`);
-        const leaves = async blocks => {
-            await cmd(`tp ${NAME} ${x + blocks + 0.5} ${G} 0.5 -90 0`);
-            await delay(2500);
-            await cmd(`time set ${time}`);
-            await delay(500);
-        };
-        await leaves(away);
-        return { x, leaves };
-    }
-    const reads = () => run(agent, SITUATION, () => [], 'task').join(' ');
     await step('its own bed out of sight, never slept in: named as night comes, in place of a shelter too, and it goes there', async () => {
         const { x, leaves } = await leavesBehind([BED], { away: 140, time: 11000 });
         try {
@@ -318,14 +293,11 @@ await playNights(async field => {
         } finally { await daysPass(false); await cmd(`fill ${x} ${G} -3 ${x + 5} ${G} 3 air`); }
     });
 
-    // The scene with a second player comes last: joining makes the second bot the one the game data is read from.
-    await step('a night with somebody else up: it says who is not in bed', async () => {
-        const x = nextField(), FRIEND = 'Tess', heard = [];
-        const friend = initBot(FRIEND);
-        friend.on('error', error => console.error('Second bot error:', error.message));
+    // The scene with a second player comes last (night_field.js).
+    await step('a night with somebody else up: it says who is not in bed', async () => await withFriend(async () => {
+        const x = nextField(), heard = [];
         let over = null;
         try {
-            await stage.join(friend);
             over = editionOf(bot.registry).onSleepers(bot, count => heard.push(count));
             await nightOn({ x, time: 14000 });
             await cmd(`tp ${FRIEND} ${x - 12.5} ${G} 0.5`);
@@ -343,8 +315,7 @@ await playNights(async field => {
             return { heard, said: String(said).trim().split('\n').slice(-4) };
         } finally {
             over?.();
-            friend.quit();
             await cmd(`fill ${x} ${G} -3 ${x + 5} ${G} 3 air`);
         }
-    });
+    }));
 });

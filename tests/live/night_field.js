@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
-// Where the scripts about nights are played (night_scenarios.js, bed_scenarios.js): a server whose clock is held, and a bot
-// that runs as an agent does, its modules set up in their order and its modes ticking, with no model behind it. What a
-// model would call (`placeBlock`, `goToSurface`) a scene calls as an action of the bot's.
+// Where the scripts about nights are played (night_scenarios.js, bed_scenarios.js, bedtime_scenarios.js): a server whose
+// clock is held, and a bot that runs as an agent does, its modules set up in their order and its modes ticking, with no model
+// behind it. What a model would call (`placeBlock`, `goToSurface`) a scene calls as an action of the bot's.
 //
 //   await playNights(async ({ step, nightOn, command, bot }) => {
 //       await step('shelter in flat grass', async () => { await nightOn({ x: 300 }); ... });
@@ -19,7 +19,7 @@ import { tempDir } from '../helpers/temp_dir.js';
 import { handling } from '../helpers/turn.js';
 import { repeated } from '../helpers/step_repeat.js';
 
-export const NAME = 'Nightowl', G = GROUND_Y;
+export const NAME = 'Nightowl', FRIEND = 'Tess', G = GROUND_Y;
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 
 /**
@@ -51,14 +51,15 @@ export async function playNights(scenes, { without = [] } = {}) {
     let bot, trace, running = true;
     try {
         const config = { ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true, threat_reflexes: true,
-            stuck_recovery: true, death_recovery: true, nights: true, narrate_behavior: false, chest_sorting: false, training: false,
+            stuck_recovery: true, death_recovery: true, nights: true, sleep_by_itself: false, narrate_behavior: false, chest_sorting: false, training: false,
             good_neighbor: { protect_builds: true, protect_chests: true, protect_animals: true, protect_players: true, protected_areas: [] } };
         setSettings(config);
         const { initBot } = await import('../../src/utils/mcdata.js');
         const { ActionManager } = await import('../../src/agent/action_manager.js');
         const { initModes } = await import('../../src/agent/modes.js');
         const { MemoryBank } = await import('../../src/agent/memory_bank.js');
-        const { ask, runTogether } = await import('../../src/agent/framework/index.js');
+        const { ask, run, runTogether } = await import('../../src/agent/framework/index.js');
+        const { SITUATION } = await import('../../src/models/points.js');
         const { MODULES } = await import('../../src/agent/modules.js');
         const skills = await import('../../src/agent/library/skills.js');
 
@@ -164,6 +165,8 @@ export async function playNights(scenes, { without = [] } = {}) {
         }
         /** The bot stands at the middle of a field, whole, at night, the clock held. */
         async function nightOn({ x, z = 0, floor = null, hill = false, time = 18000, items = [] }) {
+            // A day first: what was decided of the last scene's night is not to count for this one's.
+            await cmd('time set noon');
             // Built with the bot elsewhere, so that it comes to the place as it is and has watched nobody build it.
             await agent.actions.stop();
             await stage.keepLoaded(x - 16, z - 16, x + 16, z + 16);
@@ -177,8 +180,6 @@ export async function playNights(scenes, { without = [] } = {}) {
             told.length = 0;
             bot.output = '';
             await wholeAgain();
-            // A day first: what was decided of the last scene's night is not to count for this one's.
-            await cmd('time set noon');
             await delay(2500);
             await cmd(`time set ${time}`);
             await delay(500);
@@ -196,14 +197,45 @@ export async function playNights(scenes, { without = [] } = {}) {
             await until(() => bot.health <= 15, 5000, () => 'it is not hurt');
             return { health: bot.health, food: bot.food };
         }
+        const BED = JAVA ? 'red_bed' : 'bed';
+        /** The bot sets a block up on its own idea, which is what makes it its own. */
+        async function setsUp(item, x, z = 0) {
+            agent.taskAgent = { is_running: true, source: 'system' };
+            try { return await act('action:placeHere', () => skills.placeBlock(bot, item, x, G, z, 'bottom')); } finally { agent.taskAgent = null; }
+        }
+        /** The bot sets things up in a field, sees them stand, and is then `away` blocks east of it, where it sees none of it. */
+        async function leavesBehind(things, { away, time }) {
+            const x = nextField();
+            await nightOn({ x, time: 1000, items: things.map(item => `${item} 1`) });
+            for (const [i, item] of things.entries()) await setsUp(item, x + 2, 3 * i - 3);
+            await bot.lookAt(new Vec3(x + 2.8, G, -1), true);
+            await comesToKnow(x, x + 5);
+            assert.equal(bedsAlong(x, x + 5).length, 2, `its bed stands: ${bot.output}`);
+            const leaves = async blocks => {
+                await cmd(`tp ${NAME} ${x + blocks + 0.5} ${G} 0.5 -90 0`);
+                await delay(2500);
+                await cmd(`time set ${time}`);
+                await delay(500);
+            };
+            await leaves(away);
+            return { x, leaves };
+        }
+        /** What the bot reads of how things stand. */
+        const reads = () => run(agent, SITUATION, () => [], 'task').join(' ');
+        /** Plays with another player in the world. Last in a script: joining makes that bot the one the game data is read from. */
+        async function withFriend(play) {
+            const friend = initBot(FRIEND);
+            friend.on('error', error => console.error('Second bot error:', error.message));
+            try { await stage.join(friend); return await play(friend); } finally { friend.quit(); }
+        }
         /** How many of an item the bag holds. */
         const carries = test => bot.inventory.items().filter(item => test.test(item.name)).reduce((sum, item) => sum + item.count, 0);
 
         await scenes({
-            bot, agent, night, stage, cmd, trace, told, step, JAVA, initBot, skills, ask, // the bot and its world
-            act, command, ends, until, // what it is told to do
-            rawName, cellsWhere, bedsAlong, comesToKnow, spot, holds, carries, // what came of it
-            flatLand, nightOn, nextField, daysPass, mobsSpawn, hurtAndHungry, // what it is put into
+            bot, agent, night, config, stage, cmd, trace, told, step, JAVA, BED, skills, ask, // the bot and its world
+            act, command, ends, until, setsUp, // what it is told to do
+            rawName, cellsWhere, bedsAlong, comesToKnow, spot, holds, carries, reads, // what came of it
+            flatLand, nightOn, nextField, leavesBehind, withFriend, daysPass, mobsSpawn, hurtAndHungry, // what it is put into
         });
     } catch (error) {
         console.error(error);

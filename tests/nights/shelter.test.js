@@ -149,6 +149,21 @@ test('in the morning it stays in while it hears a zombie close by, and comes out
     assert.match(bot.output, /It is morning, and you are out again/);
 });
 
+test('called to bed by somebody else it comes out at night, once it hears no mob close by', async () => {
+    const { nights, bot } = inAHole();
+    assert.equal(await nights.shelter.make(), true);
+    let called = false;
+    nights.outside.heard({ subject: 'zombie', distance: 'close' });
+    const night = nights.shelter.stay({ called: () => called });
+    called = true;
+    await wait(700);
+    assert.equal(nights.shelter.holds, true);
+    nights.outside.forget();
+    assert.equal(await night, true);
+    assert.equal(nights.shelter.now, null);
+    assert.match(bot.output, /Somebody else lies in bed now, so you came out of your shelter to lie down as well\./);
+});
+
 test('with a mob in view through the first hole, it shuts that again', async () => {
     const { bot, world, dug, nights } = await shutIn();
     const lid = [0, 0, 0];

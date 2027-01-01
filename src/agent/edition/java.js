@@ -492,8 +492,8 @@ export const javaEdition = Object.freeze({
     },
 
     /**
-     * Calls `hear({ asleep, of })` as the game says how many lie in bed, of how many it counts: each time somebody lies
-     * down or gets up at night. Java writes "1/3 players sleeping" over the hotbar.
+     * Calls `hear({ asleep, of })` as the game says how many lie in bed, of how many it takes to skip the night: each time
+     * somebody lies down or gets up at night. Java writes "1/3 players sleeping" over the hotbar, and nothing where one is enough.
      * @returns {() => void} stops listening
      */
     onSleepers(bot, hear) {
