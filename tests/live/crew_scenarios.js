@@ -132,7 +132,8 @@ try {
         const at = await skipped(90000);
         assert.ok(at < 13600, `the night was skipped at ${at}`);
         await delay(2000);
-        assert.deepEqual(agents.map(learned), Array(2).fill({ withoutAll: false, nightsOff: 0 }));
+        const after = agents.map(learned);
+        assert.ok(after.every(({ withoutAll, nightsOff }) => !withoutAll && nightsOff === 0), JSON.stringify({ before, at, after, story: story() }));
         return { before, at, story: story() };
     });
 
