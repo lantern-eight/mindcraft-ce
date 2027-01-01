@@ -8,6 +8,7 @@
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import * as world from '../library/world.js';
+import { goAshore, isInWater } from '../library/skills.js';
 import { lookBeforeSearch } from '../library/search_look.js';
 import { isAsked, lookOf, mobAsked } from '../library/sheep.js';
 import { keepMovements } from '../action_context.js';
@@ -20,7 +21,6 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const STALL_MS = 8000;         // a leg that hasn't moved a block in this long is stuck: end it and try another way
 const SWIM_MS = 5000;          // swimming this long without a break is setting out to sea, not crossing a stream
 const SHORE_MS = 15000;        // how long the swim back to the shore may take before the next try starts anyway
-const BANK_REACH = 16;         // how far off a bank to climb out on is looked for, when the way back is lost
 const DETOUR = 2.5;            // a leg that has walked this many times its length (and a little) is going the long way round
 const WATCH_MS = 250;
 const SIGHT = 64;              // how far a thing looked for counts as found: as far as the searches look
@@ -73,15 +73,13 @@ export function targetsOf(registry, what) {
  *   not from what memory held before it got there
  * @param {number} [options.swimMs], [options.stallMs], [options.watchMs], [options.shoreMs] - the limits above, shorter in tests
  * @param {(bot: object) => object} [options.movements] - the pathfinder movements to walk with (tests hand in a stand-in)
+ * @param {(bot: object) => Promise<boolean>} [options.ashore] - the swim to the nearest shore (the same)
  */
 export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS, stallMs = STALL_MS, watchMs = WATCH_MS,
-    shoreMs = SHORE_MS, movements = exploreMovements } = {}) {
+    shoreMs = SHORE_MS, movements = exploreMovements, ashore = goAshore } = {}) {
     const position = () => bot.entity.position;
     const here = () => ({ x: position().x, y: position().y, z: position().z });
 
-    // Felt, not seen: the game's own "in water" for the bot's body, or the block its feet are in (an offset of
-    // nothing from where it stands).
-    const inWaterNow = () => Boolean(bot.entity.isInWater) || /water/.test(world.getBlockAtPosition(bot, 0, 0, 0)?.name ?? '');
     // The last ground the bot stood on out of the water, kept from one leg to the next: after turning back
     // from a lake it heads there, not out into the lake again.
     let dry = null;
@@ -89,7 +87,7 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
     // the limit is on swimming without a break, however many legs it is spread over.
     let wetSince = null;
     const feel = now => {
-        if (inWaterNow()) wetSince ??= now;
+        if (isInWater(bot)) wetSince ??= now;
         else if (bot.entity.onGround) { wetSince = null; dry = position().clone(); }
     };
 
@@ -163,35 +161,16 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
 
     // Having turned back from open water, the bot swims back to where it last stood dry, as a person does,
     // rather than starting its next try out in the lake.
-    // If there is no way back there, it climbs out at the nearest bank it knows of instead.
+    // If there is no way back there, it goes ashore at the nearest place it knows of instead.
     async function backToShore() {
-        if (bot.interrupt_code) return;
-        const ways = [() => dry, nearestBank];
-        for (const way of ways) {
-            if (bot.interrupt_code || !inWaterNow()) return;
-            const spot = way();
-            if (!spot) continue;
-            const goal = new pf.goals.GoalNear(spot.x, spot.y, spot.z, 1);
+        if (bot.interrupt_code || !isInWater(bot)) return;
+        if (dry) {
             const timer = setTimeout(() => bot.pathfinder.setGoal(null), shoreMs);
-            try { await bot.pathfinder.goto(goal); return; }
-            catch { /* no way there: try the next */ }
+            try { await bot.pathfinder.goto(new pf.goals.GoalNear(dry.x, dry.y, dry.z, 1)); return; }
+            catch { /* no way there */ }
             finally { clearTimeout(timer); }
         }
-    }
-
-    // The nearest solid ground in sight or remembered (through world.js, so only what the bot knows) with room
-    // above it to stand: where to climb out of the water. The spot to stand on, or null.
-    function nearestBank() {
-        const p = position();
-        const base = { x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) };
-        const ground = world.getNearestBlocksWhere(bot, block => block?.boundingBox === 'block' && !/water|leaves|ice/.test(block.name ?? ''), BANK_REACH, 64);
-        for (const block of ground) {
-            const at = block.position;
-            const room = [1, 2].every(dy => world.getBlockAtPosition(bot, at.x - base.x, at.y + dy - base.y, at.z - base.z)?.boundingBox === 'empty'
-                && !/water|lava/.test(world.getBlockAtPosition(bot, at.x - base.x, at.y + dy - base.y, at.z - base.z)?.name ?? ''));
-            if (room) return { x: at.x, y: at.y + 1, z: at.z };
-        }
-        return null;
+        if (!bot.interrupt_code) await ashore(bot);
     }
 
     // Round a bend the passage on is only in memory once a look from here, facing the way the bot faces, is done. One
@@ -331,7 +310,7 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
         interrupted: () => Boolean(bot.interrupt_code),
         walk,
         lookAround: () => lookBeforeSearch(bot, null),
-        settle: async () => { if (inWaterNow()) await backToShore(); },
+        settle: backToShore,
         newGround: memory ? angle => newGroundAlong((cx, cy, cz) => memory.lookedAt(cx, cy, cz), here(), angle, LEG) : () => null,
         find,
         recall,

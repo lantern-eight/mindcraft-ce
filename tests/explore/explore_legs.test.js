@@ -94,23 +94,22 @@ test('what to look for is split into the blocks and mobs the game knows', () => 
         { blocks: ['sand', 'red_sand'], mobs: ['cow'], unknown: ['beach'], all: ['sand', 'red_sand', 'cow'] });
 });
 
-test('with no way back to where it stood dry, the bot climbs out at the nearest bank it knows of', async () => {
+test('with no way back to where it stood dry, the bot goes ashore at the nearest place', async () => {
     const { bot, goals } = pretendBot();
-    const bank = new Vec3(6, 63, 3);
-    bot.blockAt = pos => (pos.floored().equals(bank) ? { name: 'grass_block', boundingBox: 'block', position: bank } : { name: 'air', boundingBox: 'empty', position: pos.floored() });
-    bot.findBlocks = () => [bank];
-    const legs = realLegs(bot, quick);
+    const swims = [];
+    const legs = realLegs(bot, { ...quick, ashore: swimming => { swims.push(swimming); return Promise.resolve(true); } });
     bot.pathfinder.walkMs = 20;
     await legs.walk({ x: 32, y: 64, z: 0 });                  // stood dry at the start: remembered
+    await legs.settle();
+    assert.equal(goals.length, 1, 'on dry ground it stays where it is');
     bot.entity.position = new Vec3(8.5, 63, 0.5); bot.entity.isInWater = true; bot.entity.onGround = false;
-    const goto = bot.pathfinder.goto;
     bot.pathfinder.goto = goal => {                             // no way back there
-        if (goal.x === 0) { goals.push(goal); return Promise.reject(Object.assign(new Error('No path'), { name: 'NoPath' })); }
-        return goto(goal);
+        goals.push(goal);
+        return Promise.reject(Object.assign(new Error('No path'), { name: 'NoPath' }));
     };
     await legs.settle();
-    const climbed = goals.at(-1);
-    assert.deepEqual([climbed.x, climbed.y, climbed.z], [6, 64, 3], 'to stand on the bank');
+    assert.equal(goals.at(-1).x, 0, 'it tried that first');
+    assert.deepEqual(swims, [bot]);
 });
 
 /**

@@ -13,7 +13,7 @@ import { selfPrompterOf } from '../self_prompting/points.js';
 import { NEWS, TURN } from '../turn/points.js';
 
 /** The modes that keep the bot alive. */
-export const SAFETY = new Set(['lava_safety', 'drowning_safety', 'freezing_safety', 'self_preservation', 'creeper_safety', 'mob_safety', 'self_defense', 'nights']);
+export const SAFETY = new Set(['lava_safety', 'drowning_safety', 'freezing_safety', 'out_of_water', 'self_preservation', 'creeper_safety', 'mob_safety', 'self_defense', 'nights']);
 export const LONGEST_MS = 5 * 60_000;
 const MINUTES = LONGEST_MS / 60_000;
 

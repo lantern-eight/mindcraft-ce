@@ -16,6 +16,7 @@
 //     reaches the bot;
 //   - the freezing reflex, `freezing_safety` (frost.js), with them: a carried piece of leather armor goes on when
 //     the bot starts to freeze, and the model is told when there is none;
+//   - out of the water, `out_of_water` (shore.js), after the fights: an idle bot that floats swims ashore;
 //   - the creeper reflex, `creeper_safety` (creeper_reflex.js), right after `self_preservation`;
 //   - the mob reflex, `mob_safety` (mob_reflex.js), right after it: low health, mobs aiming, crowds, hits
 //     from something unseen;
@@ -43,6 +44,7 @@
 // to them by command (order_commands.js), kept in the bot's own folder.
 import { defineModule, runAlone } from '../framework/index.js';
 import { COMBAT_TAKEN, MODES, SHIELD_BEARER } from '../tick/points.js';
+import { ACTION } from '../action/points.js';
 import { COMMANDS } from '../commands/points.js';
 import { createStandingOrders } from './orders.js';
 import { loadSavedOrders, orderCommands, saveOrders } from './order_commands.js';
@@ -58,6 +60,7 @@ import { createLavaEscape } from './lava_escape.js';
 import { installLavaShut } from './lava_shut.js';
 import { createBreath } from './breath.js';
 import { createFrost } from './frost.js';
+import { createShore } from './shore.js';
 import { createClaims } from './claims.js';
 import { createShield, shareEating } from './shield.js';
 import { createShotBeat } from './shot_beat.js';
@@ -93,7 +96,7 @@ export const installThreatReflexes = (agent, options) => runAlone(threatReflexes
 /**
  * @param {object} ctx - the module's context, once the agent's modes are set up. Its options: `ordersDir`, the
  *   folder the standing orders set by command are kept in
- * @returns {{lava: object, lavaShut: object, breath: object, frost: object, creeper: object, mob: object, fight: object, zones: object, orders: object}} what was
+ * @returns {{lava: object, lavaShut: object, breath: object, frost: object, shore: object, creeper: object, mob: object, fight: object, zones: object, orders: object}} what was
  *     set up
  */
 function setup(ctx) {
@@ -120,6 +123,11 @@ function setup(ctx) {
     const frost = createFrost();
     ctx.register(MODES, frost.mode, { before: 'self_preservation' });
     listen('respawn', () => frost.clear());
+    const shore = createShore();
+    ctx.register(MODES, shore.mode, { before: 'hunting' });
+    ctx.observe(ACTION, shore.actionOver);
+    listen('goal_updated', goal => shore.goalSet(agent, goal));
+    listen('respawn', () => shore.clear());
     const creeper = createCreeperReflex({ orders, shield });
     ctx.register(MODES, creeper.mode, { after: 'self_preservation' });
     // A new life, or a new world, starts with nothing known about creepers.
@@ -194,7 +202,7 @@ function setup(ctx) {
     watch.watch(agent, listen);
     ctx.own(() => watch.stop());
     addPlaceCosts(ctx, zones);
-    return { lava, lavaShut, breath, frost, creeper, mob, fight, claims, zones, watch, orders, shield, beat, glance };
+    return { lava, lavaShut, breath, frost, shore, creeper, mob, fight, claims, zones, watch, orders, shield, beat, glance };
 }
 
 // The standing orders: the profile's `threat_rules` (the built-in ones when the profile has none), with

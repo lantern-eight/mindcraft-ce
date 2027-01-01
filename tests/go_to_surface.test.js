@@ -13,7 +13,8 @@ import { answer } from './helpers/slots.js';
 import { fairQueries, registerFairPlay, unregisterFairPlay } from '../src/agent/fairplay/fair_queries.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 import { createPerception } from '../src/agent/perception/perception.js';
-import { goToSurface, swimToShore } from '../src/agent/library/skills.js';
+import { SEARCH_LOOK } from '../src/agent/library/points.js';
+import { goAshore, goToSurface, swimToShore } from '../src/agent/library/skills.js';
 
 // A bot whose every walk ends where it was sent, nowhere when `arrives` is false, or `rises` blocks higher in its own
 // column when that is still under the goal. It records where it was sent.
@@ -192,4 +193,13 @@ test('in the Nether the bot goes to the open ground under the roof, not over it'
     await goToSurface(bot);
     assert.ok(goals.length > 0, bot.output);
     assert.equal(goals[0].y, 100, 'on the floor of the open space, not on the roof at 128');
+});
+
+test('knowing of no shore, the bot looks round for one', async () => {
+    const world = lake();
+    world.fill('water', [14, 10, -4], [34, 10, 4]); // the beach lies under water as far as the bot knows
+    const { bot } = walkingBot(world, [0.5, 10, 0.5]);
+    answer(bot, SEARCH_LOOK, () => { world.fill('sand', [14, 10, -4], [34, 10, 4]); return Promise.resolve(true); });
+    await goAshore(bot);
+    assert.match(bot.output, /Out of the water, at \(14, 11, 0\)/);
 });

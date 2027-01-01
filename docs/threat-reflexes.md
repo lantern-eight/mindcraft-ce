@@ -11,7 +11,8 @@ doing, without waiting for the model. There are two reflexes for mobs, a fight, 
 - **The fight**, Mindcraft's own `self_defense` under the same name, fights a lone mob that comes at the bot
   when the bot is fit for it.
 - **The lava reflex**, `lava_safety`, climbs straight out of lava, and **the drowning reflex**,
-  `drowning_safety`, swims for air before it runs out ([Lava and Water](#lava-and-water)).
+  `drowning_safety`, swims for air before it runs out. **Out of the water**, `out_of_water`, takes an idle bot that
+  floats to the shore ([Lava and Water](#lava-and-water)).
 - **The freezing reflex**, `freezing_safety`, puts a piece of leather armor on when the bot starts to freeze,
   and tells the model when it has none ([Freezing](#freezing)).
 
@@ -52,7 +53,7 @@ In `settings.js`:
 
 Each reflex is a mode like Mindcraft's own, so it can also be switched for one bot: `!setMode("creeper_safety",
 false)`, `!setMode("mob_safety", false)`, `!setMode("self_defense", false)`, `!setMode("lava_safety", false)`,
-`!setMode("drowning_safety", false)`, `!setMode("freezing_safety", false)`, or the same names in a profile's `modes`. They work with fair play on or off. Danger zones come with them and have no switch of their own.
+`!setMode("drowning_safety", false)`, `!setMode("freezing_safety", false)`, `!setMode("out_of_water", false)`, or the same names in a profile's `modes`. They work with fair play on or off. Danger zones come with them and have no switch of their own.
 
 ### When the Model Turns One Off
 
@@ -67,7 +68,7 @@ after it, against 3 before. So a mode the model itself turns off is on again:
   result, and may turn it off again.
 
 The answer to `!setMode` tells it so. This covers `self_preservation`, `creeper_safety`, `mob_safety`, `self_defense`,
-`lava_safety`, `drowning_safety`, `freezing_safety` and `nights`. What a player turns off stays off, with `!setMode` typed in
+`lava_safety`, `drowning_safety`, `freezing_safety`, `out_of_water` and `nights`. What a player turns off stays off, with `!setMode` typed in
 chat, on the MindServer page or in a profile, and a restarted bot starts with the mode on.
 
 `"safety_back": false` in `settings.js` leaves a mode off until someone turns it on, as before
@@ -448,6 +449,18 @@ dig: a walk that digs its way, a box cleared with `!fillBlocks`, a block collect
 
 It goes with `lava_safety`, and is off when that is.
 
+**Afloat with nothing to do.** An action can end in the middle of a lake: a walk that was stopped, a retreat. After five
+seconds with nothing to do `out_of_water` swims to the nearest shore in view, up to 48 blocks off, and says so. A low
+beach goes before a bank it would have to climb. Knowing of no shore it looks round, and with none in view, or none it can
+get to, it says that it is still afloat and tries again a minute later.
+
+It never ends an action, so a follow across a lake or a fight with a fish goes on. And a bot that was sent into the water
+stays there for two minutes: where the last action walked to a spot in the water, after a fish, or to a player who is
+still in it. With a hostile mob within 16 blocks it waits, as the reflexes for those come first.
+
+`!goToSurface` ends ashore the same way, and so does exploring when it can't get back to where it last stood dry
+(`goAshore` in `src/agent/library/skills.js`).
+
 What decides reads the world the fair way, as every reflex does: the way out of lava and the cell with air are
 picked from what the bot touches, sees and remembers. Water and ice are see-through, so a bot under ice sees the
 air above it. A cell beside the pool it hasn't seen may still be its way out, at a price: a player in lava tries
@@ -463,7 +476,7 @@ Measured on both editions (`tests/live/survival_scenarios.js`), with no water ne
 | Dropped to the bottom of a lava pool two deep | out in 1.1 to 1.4 s, lives | out in 2.0 to 2.2 s, mostly burns to death after |
 | At the bottom of a pool under a stone lid with one hole | head out after 2.2 to 3.7 s, air never below 15 of 20 | head out after 2.3 to 3.8 s, air never below 15 of 20 |
 | At the bottom of a pool under a lid of ice | breaks through, head out after 6.3 to 7.1 s, air never below 11 | breaks through, head out after 7.4 to 9.1 s, air never below 8 |
-| At the bottom of an open pond | comes straight up and stays, air never below 19 | the same |
+| At the bottom of an open pond | comes straight up, air never below 19, and stands on the bank after 7.6 to 8.4 s, five of them waiting | the same, after 7.5 to 8.1 s |
 
 On Bedrock lava takes 4 health every half second, so a player starting in the middle of a pool, or at the bottom
 of a deep one, burns to death after climbing out however quick they are. Without these modes the bot burned to
@@ -826,11 +839,12 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 
 | File | What it does |
 |---|---|
-| `install.js` | Registers the lava, drowning and freezing reflexes just before `self_preservation`, the creeper reflex right after it, the mob reflex right after it, and the fight in `self_defense`'s place (the `MODES` registry, `src/agent/tick/points.js`); connects fair play's hearing; keeps path verdicts; puts the gaze guard on the bot; sets up the standing orders and their commands |
+| `install.js` | Registers the lava, drowning and freezing reflexes just before `self_preservation`, the creeper reflex right after it, the mob reflex right after it, the fight in `self_defense`'s place, and `out_of_water` after the fights (the `MODES` registry, `src/agent/tick/points.js`); connects fair play's hearing; keeps path verdicts; puts the gaze guard on the bot; sets up the standing orders and their commands |
 | `lava_escape.js` | The lava mode: whether the bot is in lava, the way out (`lavaExit`, pure), and the climb on the keys |
 | `lava_shut.js` | Lava let in by a dig: the hole shut before the dig ends (`DIG`), a walk held meanwhile (`GOTO`), and the block put in kept (`ROUTE_DIG`) |
 | `breath.js` | The drowning mode: when to swim for air (`needsAir`, pure), the cells with air the bot knows of (`airCells`), and the swim |
 | `frost.js` | The freezing mode: which leather piece to put on (`leatherToWear`, pure), what to tell the model (`freezeWarning`, pure), and the swap and the swap back |
+| `shore.js` | The mode `out_of_water`: how long an idle bot has floated, and whether its last action sent it there (`isGoalInWater`) |
 | `creeper_reflex.js` | The creeper mode: each round it updates the picture, asks for a decision, and acts: hold, move, tell the model; and holds errands near a creeper |
 | `picture.js` | The threat picture: creepers seen and heard, their fuse estimates, hisses remembered and settled. Pure |
 | `decide.js` | `decideThreat`: what to do about the creepers in the picture. Pure, tested with plain objects |

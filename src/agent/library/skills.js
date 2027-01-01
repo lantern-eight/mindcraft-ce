@@ -3829,7 +3829,8 @@ export async function goAshore(bot) {
      * await skills.goAshore(bot);
      **/
     if (!isInWater(bot)) return true;
-    const shore = nearestShore(bot);
+    // Fork hook (docs/core-hooks.md, 27): looks round for one it doesn't know of.
+    const shore = nearestShore(bot) ?? (await lookBeforeSearch(bot, null) ? nearestShore(bot) : null);
     if (!shore) {
         log(bot, 'Afloat, no shore in view.');
         return false;

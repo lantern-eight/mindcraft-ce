@@ -198,7 +198,8 @@ play, and routes are planned over every loaded block, as stock Mindcraft does.
   will stand on is in view before it steps onto it. It stops at lava or water it uncovers, a drop of more
   than two blocks, or a block it can't dig, and says which.
 - `!goToSurface` climbs to the highest ground the bot knows of above it, looks again from there, and stops
-  under open sky. It no longer names the height of a surface it hasn't seen.
+  under open sky. It no longer names the height of a surface it hasn't seen. Where that is the top of a lake, it looks
+  round for the shore and swims to it, or says that there is none in view.
 
 ## The Server's Part
 

@@ -50,6 +50,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   (22 blocks east)." In plays bots asked `!goToPlace` for "base" and the like, and no bot had ever named one.
   `!forgetPlace` answers the same way.
 - **The bot is told when a tool breaks,** and what is left: "Your iron_pickaxe wore out and broke. You still have: stone_pickaxe."
+- **An idle bot swims ashore.** A bot whose job ended in the middle of a lake trod water there until it was told something else. Now it
+  makes for the nearest shore in view after five seconds, and says when there is none. Where it was told to swim, or went
+  after a fish or a player in the water, it stays for two minutes. `"out_of_water": false` in a profile's `modes` turns it off
+  ([docs/threat-reflexes.md](docs/threat-reflexes.md#lava-and-water)).
 - **A new stone pickaxe is made where the old one wears out.** Before a dig goes on through rock, a bot whose stone pickaxe is nearly
   worn out makes the next one from what it carries: three stones and two sticks, or the planks or logs for them, at a table nearby
   or the one in its bag. Shut in with no pickaxe to spare it does the same, before it digs rock by hand

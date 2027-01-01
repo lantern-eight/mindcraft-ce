@@ -483,7 +483,7 @@ export const actionsList = [
     },
     {
         name: '!goToSurface',
-        description: 'Goes up to the surface: the ground level it knows of around it (in a closed cave, the roof: it climbs there and looks again), the top of water over it, or in the Nether the open ground under the roof. Climbs out of a pit or shaft it stands in.',
+        description: 'Goes up to the surface: the ground level it knows of around it (in a closed cave, the roof: it climbs there and looks again), the top of water over it and from there the nearest shore in view, or in the Nether the open ground under the roof. Climbs out of a pit or shaft it stands in.',
         params: {},
         perform: runAsAction(async (agent) => {
             return await skills.goToSurface(agent.bot);

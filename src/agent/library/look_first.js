@@ -253,11 +253,12 @@ export function climbedOut(bot, spots, pos, level, from_y) {
 /**
  * Waits for the bot to be on its feet. The walk counts a cell reached as soon as the bot is in it, which on
  * a pillar can be the top of a jump; judged from there, the pit it is about to drop back into looks like
- * open ground. A bot with no physics (a test's) has no onGround, and is taken as standing.
+ * open ground. A swimmer has no ground to wait for. A bot with no physics (a test's) has no onGround, and is taken as
+ * standing.
  */
 export async function landed(bot, timeoutMs = 2000) {
     const started = Date.now();
-    while (bot.entity?.onGround === false && Date.now() - started < timeoutMs) await new Promise(resolve => setTimeout(resolve, 50));
+    while (bot.entity?.onGround === false && !bot.entity.isInWater && Date.now() - started < timeoutMs) await new Promise(resolve => setTimeout(resolve, 50));
 }
 
 /**
