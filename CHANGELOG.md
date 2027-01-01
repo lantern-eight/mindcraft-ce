@@ -268,6 +268,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **`!consume` says why something isn't eaten, and what a meal gave.** An egg was thrown and called "Consumed egg.". Now it is said to
   be no food, and a bot that is full hears so before it tries. A meal ends with "Your hunger is at 14 of 20, up from 11", and raw meat
   with what it gives cooked.
+- **A bucket with a fish in it is no meal.** The game's data lists those as food since 1.21.11. A hungry Java bot with nothing else to
+  eat used one and let the fish out, it was told that it carries food, and its buckets of fish went in with the food in its chests.
 - **A goal the bot has under no such name is answered with the goals it has.** "Unknown goal: Get a bed" left the Brain guessing. Now it
   reads that this is a step of the goal "settle in", or which goals are open.
 - **A Brain that calls a tool it hasn't got is told how to have it done.** "Unknown Brain tool 'goToBed'" now goes on with what does it: a

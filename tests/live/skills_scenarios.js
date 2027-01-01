@@ -24,6 +24,7 @@ import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { createReport } from './bedrock_fixture.js';
 import { editionOf } from '../../src/agent/edition/index.js';
+import { NO_FOOD } from '../../src/agent/edition/foods.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55964);
@@ -444,6 +445,28 @@ const walk = [
             // The server tells of the hunger first, and of the bag a moment later.
             await waitFor(() => count('beef') === 1, 3000, () => `${count('beef')} beef left; ${said()}`);
         } finally {
+            await stage.clearEffects(NAME);
+            await cmd('difficulty peaceful');
+            await delay(1000);
+        }
+    } },
+    { name: 'consume: a bucket with a fish in it is no food, and a hungry bot leaves it alone too', async run() {
+        await give('salmon_bucket', 1);
+        assert.equal(await withinTime(skills.consume(bot, 'salmon_bucket'), 20000, 'consume'), false, said());
+        assert.match(bot.output, /salmon_bucket can't be eaten/);
+        bot.autoEat.setOpts({ minHunger: 14, bannedFood: NO_FOOD });
+        bot.autoEat.enableAuto();
+        await cmd('difficulty normal');
+        try {
+            await stage.giveEffect(NAME, 'hunger', 30, 255);
+            await waitFor(() => bot.food <= 10, 40000, () => `the bot is at ${bot.food} of 20 hunger`);
+            await stage.clearEffects(NAME);
+            await bot.lookAt(at(1, 0, 1), true); // at the ground, where a bucket that is used is emptied
+            await delay(4000);
+            assert.equal(count('salmon_bucket'), 1, 'it has its fish');
+            assert.ok(!nearest('salmon'), 'and no fish lies about');
+        } finally {
+            bot.autoEat.disableAuto();
             await stage.clearEffects(NAME);
             await cmd('difficulty peaceful');
             await delay(1000);

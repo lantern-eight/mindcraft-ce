@@ -224,6 +224,7 @@ test('Bedrock\'s food table, which its game data lacks, is Java\'s for the items
     assert.equal(foods.carrot?.foodPoints, 3);
     assert.equal(foods.bread?.foodPoints, 5);
     assert.ok(!foods.wheat && !foods.wheat_seeds, 'wheat is no food');
+    assert.ok(foods.salmon && registry.itemsByName.salmon_bucket && !foods.salmon_bucket, 'and no bucket with a fish in it');
     assert.equal(bedrockEdition.foodsOf(registry), foods, 'read once');
 });
 

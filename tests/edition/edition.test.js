@@ -11,6 +11,7 @@ import registryFactory from 'prismarine-registry';
 import chunkFactory from 'prismarine-chunk';
 import blockFactory from 'prismarine-block';
 import { editionOf, registerEdition } from '../../src/agent/edition/index.js';
+import { NO_FOOD } from '../../src/agent/edition/foods.js';
 import { javaEdition, shelfClickAt } from '../../src/agent/edition/java.js';
 import { lazyStateTable, scanSection } from '../../src/agent/perception/block_scan.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
@@ -714,9 +715,12 @@ test('a Java composter says how full it is by its level, and is ready at 8', () 
     assert.equal(javaEdition.composterOf(null), null);
 });
 
-test('what can be eaten is the game data\'s own food table', () => {
-    const foods = { carrot: { foodPoints: 3, saturation: 3.6 } };
-    assert.equal(javaEdition.foodsOf({ foodsByName: foods }), foods);
+test('what can be eaten is the game data\'s own food table, without the buckets with a fish in them', () => {
+    const registry = minecraftData('1.21.11'), foods = javaEdition.foodsOf(registry);
+    assert.ok(registry.foodsByName.salmon_bucket, 'the game data has them there');
+    assert.deepEqual(Object.keys(registry.foodsByName).filter(name => !foods[name]).sort(), [...NO_FOOD].sort());
+    assert.equal(foods.salmon, registry.foodsByName.salmon);
+    assert.equal(javaEdition.foodsOf(registry), foods, 'worked out once');
     assert.deepEqual(javaEdition.foodsOf({}), {});
 });
 

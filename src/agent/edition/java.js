@@ -3,6 +3,7 @@
 import Vec3 from 'vec3';
 import blockFactory from 'prismarine-block';
 import { DYE_COLORS } from './dyes.js';
+import { foodTable } from './foods.js';
 //
 // Java's game data numbers the states of all blocks in one run from 0, and each block type owns the
 // numbers from its minStateId to its maxStateId. So a table with one entry per block state can be a typed
@@ -1263,12 +1264,12 @@ export const javaEdition = Object.freeze({
 
     /**
      * What can be eaten, and how filling each is: the game's food table, by item name (`foodPoints`,
-     * `saturation`). Java's game data carries it.
+     * `saturation`). Java's game data carries it, with a few things that are none (foods.js).
      * @param {object} registry - the bot's game data
      * @returns {Object<string, {foodPoints: number, saturation: number}>}
      */
     foodsOf(registry) {
-        return registry?.foodsByName ?? {};
+        return foodTable(registry?.foodsByName);
     },
 
     /**

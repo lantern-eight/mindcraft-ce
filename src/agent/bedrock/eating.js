@@ -11,6 +11,7 @@
 // The numbers it starts with are the plugin's own, so a Bedrock bot and a Java bot get hungry alike.
 import { createRequire } from 'node:module';
 import { withoutAction } from '../action_context.js';
+import { foodTable } from '../edition/foods.js';
 
 const require = createRequire(import.meta.url);
 
@@ -50,7 +51,7 @@ export function foodValues(itemsByName) {
     if (!itemsByName) return {};
     const minecraftData = require('minecraft-data');
     const { latestSupportedVersion } = require('mineflayer');
-    const java = minecraftData(latestSupportedVersion)?.foodsByName ?? {};
+    const java = foodTable(minecraftData(latestSupportedVersion)?.foodsByName);
     return Object.fromEntries(Object.entries(java).filter(([name]) => itemsByName[name]));
 }
 

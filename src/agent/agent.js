@@ -36,6 +36,7 @@ import { isPerson, originOf } from './turn/origin.js';
 import { offerMessage, sayReply, takeTurn } from './turn/message.js';
 import { ownDeath } from './agents/deaths.js';
 import { editionOf } from './edition/index.js';
+import { NO_FOOD } from './edition/foods.js';
 import { isBedrock } from './bedrock/connect.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
@@ -272,7 +273,7 @@ export class Agent {
         this.bot.autoEat.setOpts({
             priority: 'foodPoints',
             minHunger: 14,
-            bannedFood: ["rotten_flesh", "spider_eye", "poisonous_potato", "pufferfish", "chicken"]
+            bannedFood: ["rotten_flesh", "spider_eye", "poisonous_potato", "pufferfish", "chicken", ...NO_FOOD] // fork hook (docs/core-hooks.md, 78)
         });
         this.bot.autoEat.enableAuto();
 
