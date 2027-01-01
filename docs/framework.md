@@ -248,9 +248,11 @@ the action pipeline, because an action's result is not always read: a mode's or 
 furnace that is done, a place that has changed. It is no result's own, and nobody is woken for it. A note is handed
 over once and told once to each reader, under what that one reads next (`withNews`, `src/agent/turn/result.js`): a
 result for the Task or a bot with no Brain, the next message for the Brain. So the Brain hears what came up while it
-was not asked, and neither hears anything twice. Of what the bot came across there is a limit to a call
-(`notes_per_call`), and the rarest and nearest go first (`src/agent/turn/news.js`). A note can carry words of an answer that
-tell of the same thing already (`said`): who reads it right under those words is not told it.
+was not asked, and neither hears anything twice. The Brain may come to a note minutes after the Task did, so what can
+change by then is handed over as a function, asked as each reads it: a broken tool's line says what the bag has now, and
+a furnace emptied since gives null and is not told. Of what the bot came across and what has changed there is a limit to a
+call (`notes_per_call`), and the rarest and nearest go first (`src/agent/turn/news.js`). A note can carry words of an
+answer that tell of the same thing already (`said`): who reads it right under those words is not told it.
 
 **Every message that comes in is a pipeline as well:** `MESSAGE` in `src/agent/turn/points.js`, run once
 where the message comes in: in `agent.receiveMessage` for a player's chat (translated, before it goes into

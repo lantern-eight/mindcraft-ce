@@ -24,7 +24,7 @@ function makeAgent(t, { brain = true, on = true } = {}) {
     t.mock.method(console, 'log', () => {});
     const agent = {
         name: 'Bot', task: null, isIdle: () => true, actions: { currentActionLabel: '' }, prompter: { getInitModes: () => ({}) },
-        bot: new EventEmitter(),
+        bot: Object.assign(new EventEmitter(), { entity: { position: { x: 0, y: 64, z: 0 } } }),
     };
     if (brain) agent.agentSystem = { currentDirective: { id: 'dig' }, events: new Facts() };
     initModes(agent);
@@ -78,6 +78,16 @@ test('a longer job has it back after five minutes, and the model is told once', 
     assert.match(await switches('mob_safety', false), /now off/);
     t.mock.timers.tick(LONGEST_MS);
     assert.equal(isOn('mob_safety'), true);
+});
+
+test('a mode that is off again by the time it is read of is not said to be on', async t => {
+    const { agent, switches } = makeAgent(t);
+    await switches('mob_safety', false);
+    await switches('creeper_safety', false);
+    t.mock.timers.tick(LONGEST_MS);
+    assert.match(asRead(agent, 'Dug.', 'task'), /\[On again after 5 minutes: mob_safety, creeper_safety\]$/);
+    await switches('mob_safety', false);
+    assert.equal(asRead(agent, 'Dug.', 'brain'), 'Dug.\n[On again after 5 minutes: creeper_safety]');
 });
 
 test('it is on again when the bot dies', async t => {

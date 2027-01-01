@@ -16,7 +16,7 @@ const moment = () => new Promise(resolve => setImmediate(resolve));
  * says so a moment after it.
  */
 async function holding(tool, others = []) {
-    const bot = Object.assign(new EventEmitter(), { output: '', entity: { effects: {} }, pathfinder: { bestHarvestTool: () => null }, tool: { equipForBlock: () => Promise.resolve() } });
+    const bot = Object.assign(new EventEmitter(), { output: '', entity: { position: { x: 0, y: 64, z: 0 }, effects: {} }, pathfinder: { bestHarvestTool: () => null }, tool: { equipForBlock: () => Promise.resolve() } });
     giveBag(bot, [tool, ...others]);
     await bot.equip(tool);
     // The block goes first, then the tool, and only then is the dig over for who asked for it.
@@ -24,7 +24,7 @@ async function holding(tool, others = []) {
     bot.attack = () => { setImmediate(bot.wear); };
     const agent = { bot };
     installToolCare(agent, { config: { tool_care: true } });
-    return { agent, bot, dig: () => bot.dig(), read: () => asRead(agent, 'Done.') };
+    return { agent, bot, dig: () => bot.dig(), read: reader => asRead(agent, 'Done.', reader) };
 }
 
 test('a pickaxe that breaks in a dig is told once, with what is left of the kind', async () => {
@@ -32,7 +32,7 @@ test('a pickaxe that breaks in a dig is told once, with what is left of the kind
     await dig();
     assert.equal(read(), 'Done.', 'it has a use left');
     await dig();
-    assert.equal(read(), 'Done.\nYour iron_pickaxe wore out and broke. You still have: stone_pickaxe.');
+    assert.equal(read(), 'Done.\nYour iron_pickaxe wore out and broke. You have: stone_pickaxe.');
     assert.equal(read(), 'Done.');
 });
 
@@ -49,6 +49,14 @@ test('with none of its kind left, a chest that holds one is told of', async () =
     await dig();
     assert.equal(read(), 'Done.\nYour iron_pickaxe wore out and broke. You have no other pickaxe. You remember 1 stone_pickaxe in the chest at 40, 64, 0.');
     assert.ok(asked.includes('diamond_pickaxe') && !asked.includes('stone_axe'), asked.join());
+});
+
+test('who reads it later is told what the bag has by then', async () => {
+    const { bot, dig, read } = await holding(thing('iron_pickaxe', { left: 1 }));
+    await dig();
+    assert.equal(read('task'), 'Done.\nYour iron_pickaxe wore out and broke. You have no other pickaxe.');
+    bot.inventory.updateSlot(37, thing('stone_pickaxe'));
+    assert.equal(read('brain'), 'Done.\nYour iron_pickaxe wore out and broke. You have: stone_pickaxe.');
 });
 
 test('a tool that leaves the hand another way has not broken', async () => {

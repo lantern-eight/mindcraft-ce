@@ -192,7 +192,7 @@ test('stairs down wear out one stone pickaxe after another, and the iron one is 
     assert.equal(bag.uses('stone_pickaxe').length, 1, 'the old one is used up, not carried about');
     assert.match(bot.output, /^Your stone_pickaxe was nearly worn out, so you made a new stone_pickaxe\.\nDug down 20 blocks/);
     // What broke is told under what the model reads next, once.
-    assert.equal(asRead(agent, 'Dug.'), 'Dug.\nYour stone_pickaxe wore out and broke. You still have: iron_pickaxe, stone_pickaxe.');
+    assert.equal(asRead(agent, 'Dug.'), 'Dug.\nYour stone_pickaxe wore out and broke. You have: iron_pickaxe, stone_pickaxe.');
     assert.equal(asRead(agent, 'Dug.'), 'Dug.');
 });
 

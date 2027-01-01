@@ -964,14 +964,16 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
 
     /**
      * A line for each job that should be done by now and that hasn't been told of, once. It goes under what the models
-     * read next (NEWS, src/agent/turn/points.js), so a bot busy with something else is reminded.
+     * read next (NEWS, src/agent/turn/points.js), so a bot busy with something else is reminded. Each is a function, asked
+     * as it is read: null once the bot has been back at that furnace, or is in another dimension.
      */
     function readyNotes(bot) {
         const book = jobs(bot);
         const ready = (book?.list() ?? []).filter(job => job.readyAt !== null && job.readyAt <= now() && !job.toldReady);
         for (const job of ready) book.toldReady(job);
         if (ready.length) saveJobs(bot);
-        return ready.map(job => {
+        return ready.map(job => () => {
+            if (jobs(bot)?.at(job)?.readyAt !== job.readyAt) return null;
             const how = blocksTo(bot, job) > FAR_RANGE ? `it is ${blocksTo(bot, job)} blocks away; go near it, then !collectFurnace` : '!collectFurnace';
             return job.unfueled > 0
                 ? `The ${kindName(job.kind)} at ${where(job)} has smelted what its fuel covered; ${job.unfueled} ${job.input} wait for more fuel (${how}).`

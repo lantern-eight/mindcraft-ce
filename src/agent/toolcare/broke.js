@@ -21,7 +21,7 @@ const kindOf = name => KINDS.find(kind => name.endsWith(`_${kind}`)) ?? name;
 function lineFor(bot, name) {
     const kind = kindOf(name), isOfIt = other => kindOf(other) === kind;
     const left = [...new Set(bot.inventory.items().map(item => item.name).filter(isOfIt))];
-    return `Your ${name} wore out and broke. ${left.length ? `You still have: ${left.join(', ')}.`
+    return `Your ${name} wore out and broke. ${left.length ? `You have: ${left.join(', ')}.`
         : `You have no other ${kind}.${youRemember(bot, { item: Object.keys(bot.registry.itemsByName).filter(isOfIt) })}`}`;
 }
 
@@ -45,5 +45,5 @@ export function watchBroken(ctx) {
             queueMicrotask(() => { if (bot.inventory.selectedItem !== before) broken.push(before.name); });
         });
     });
-    ctx.register(NEWS, { name: 'tool_care', fresh: () => broken.splice(0).map(name => lineFor(bot, name)) });
+    ctx.register(NEWS, { name: 'tool_care', fresh: () => broken.splice(0).map(name => () => lineFor(bot, name)) });
 }

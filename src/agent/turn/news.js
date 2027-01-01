@@ -37,6 +37,16 @@ function bookOf(kernel) {
     return book;
 }
 
+/** What has happened (see NEWS), in words as it stands now, leaving out what no longer holds. */
+function happenedOf(notes) {
+    const lines = [];
+    for (const note of notes) {
+        try { lines.push(typeof note === 'function' ? note() : note); }
+        catch (error) { console.warn('[news] What happened could not be put in words:', error.message); }
+    }
+    return lines.filter(Boolean);
+}
+
 /** The sights of one line (see NEWS) as `{ text, distance, rarity, name }`, leaving out the lines that no longer have anything to say. */
 function linesOf(sights, here) {
     const byLine = new Map();
@@ -46,8 +56,8 @@ function linesOf(sights, here) {
 }
 
 /**
- * What the agent has to tell a reader now, a line each: first what has happened, all of it, then what came into view, the
- * rarest and nearest first, as many lines as `notes_per_call` allows, and last what more there was.
+ * What the agent has to tell a reader now, a line each: first what has happened, all of it, then the places that have changed
+ * and what came into view, the rarest and nearest first, as many lines as `notes_per_call` allows, and last what more there was.
  * @param {object} agent
  * @param {string} reader - who reads it: `brain`, `task` or `conversation`. Each has its own place in the notes
  * @param {string} [words] - what the lines go under. What that tells of already is left out
@@ -58,9 +68,9 @@ export function newsFor(agent, reader, words = '') {
     if (!tellers.get(kernel)?.length) return [];
     const book = bookOf(kernel);
     const unread = book.notes.slice(Math.max(0, (book.read.get(reader) ?? 0) - book.first)).filter(({ said }) => !said || !words.includes(said));
-    const seen = unread.filter(note => typeof note !== 'string');
+    const seen = unread.filter(note => typeof note === 'object');
     const here = agent.bot?.entity?.position ?? null;
-    if (seen.length && !here) return []; // it stands nowhere while it respawns: all of it waits until it does
+    if (!here && unread.some(note => typeof note !== 'string')) return []; // it stands nowhere while it respawns: all of it waits until it does
     book.read.set(reader, book.first + book.notes.length);
     const most = settings.notes_per_call ?? LIMIT;
     const sights = most > 0 ? linesOf(seen, here) : [];
@@ -68,7 +78,7 @@ export function newsFor(agent, reader, words = '') {
     const left = sights.splice(most);
     const names = [...new Set(left.map(({ name }) => name))];
     return [
-        ...unread.filter(note => typeof note === 'string'),
+        ...happenedOf(unread.filter(note => typeof note !== 'object')),
         ...sights.map(({ text }) => text),
         ...left.length ? [`You came across more, and !recall has where: ${names.slice(0, NAMED).join(', ')}${names.length > NAMED ? ` and ${names.length - NAMED} other kinds` : ''}.`] : [],
     ];

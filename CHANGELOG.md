@@ -13,7 +13,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - **The Brain hears what the bot noticed while it was working.** A furnace that is done, a tool that broke, a place that has changed and a
   safety mode that is on again were told under the next tool result, which during a job only the Task reads. Each of them now has it once, under
-  what it reads next. The new setting `notes_per_call` (5) limits how many lines of what it noticed go to each at a time
+  what it reads next and as it stands by then. The new setting `notes_per_call` (5) limits how many lines of what it noticed go to each at a time
   ([docs/brain.md](docs/brain.md#in-passing)).
 - **The bot says what it came across.** A vein of ore, a village, a chest or a bed that isn't its own, a portal, a monster spawner, lava
   and the like are told in one short line when they first come into view: "You came across 12 iron_ore at 31, 52, -7: 14 blocks
@@ -49,7 +49,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   "You don't know a place called "base". The nearest places you know: an unnamed site near 22, 64, 4: chest 2, furnace 1, red_bed 1
   (22 blocks east)." In plays bots asked `!goToPlace` for "base" and the like, and no bot had ever named one.
   `!forgetPlace` answers the same way.
-- **The bot is told when a tool breaks,** and what is left: "Your iron_pickaxe wore out and broke. You still have: stone_pickaxe."
+- **The bot is told when a tool breaks,** and what is left: "Your iron_pickaxe wore out and broke. You have: stone_pickaxe."
 - **An idle bot swims ashore.** A bot whose job ended in the middle of a lake trod water there until it was told something else. Now it
   makes for the nearest shore in view after five seconds, and says when there is none. Where it was told to swim, or went
   after a fish or a player in the water, it stays for two minutes. `"out_of_water": false` in a profile's `modes` turns it off

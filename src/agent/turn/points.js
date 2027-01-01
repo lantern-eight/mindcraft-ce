@@ -73,8 +73,10 @@ export const RESULT = definePipeline({ name: 'result', about: 'The words of a re
  * No note wakes anyone.
  *
  * A note is one of two things:
- * - a string: something that has happened (a furnace left working is done). It is told whatever else there is;
- * - `{ what, line, rarity, name }`: something the bot came across. The rarest and nearest go first, no more at a time than the
+ * - a string, or a function that answers one: something that has happened (a furnace left working is done). It is told whatever
+ *   else there is. A reader may come to it long after another did, so what can change by then (what the bag has, whether the
+ *   furnace was emptied) is worded in the function, which is asked for each reader and answers null when it no longer holds;
+ * - `{ what, line, rarity, name }`: something the bot came across, or a place that has changed. The rarest and nearest go first, no more at a time than the
  *   setting `notes_per_call` says, and for the rest the model is told that `!recall` has them, under `name`. The notes of one
  *   kind share their `line`, and make one line: `line(whats, here)` answers `{ text, distance }` from where the bot is as it
  *   is told, or null when there is nothing of it to tell any more. With `said`, words of an answer that tell of it already, a

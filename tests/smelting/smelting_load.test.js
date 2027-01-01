@@ -26,7 +26,8 @@ test('loaded and left: the bot says when it will be done, is reminded once, and 
     assert.deepEqual(t.readyNotes(t.bot), [], 'not ready yet');
 
     t.advance(170000);
-    assert.deepEqual(t.readyNotes(t.bot), ['The glass in the furnace at 3, 64, 0 should be done (!collectFurnace).']);
+    const [note] = t.readyNotes(t.bot);
+    assert.equal(note(), 'The glass in the furnace at 3, 64, 0 should be done (!collectFurnace).');
     assert.deepEqual(t.readyNotes(t.bot), [], 'said once');
 
     t.fresh();
@@ -35,6 +36,7 @@ test('loaded and left: the bot says when it will be done, is reminded once, and 
     assert.equal(t.bag.coal, 3);
     assert.match(t.said(), /From the furnace at 3, 64, 0 I took 16 glass\./);
     assert.equal(t.book.at({ x: 3, y: 64, z: 0 }), null, 'the job is over');
+    assert.equal(note(), null, 'nor is it told to who has not read it yet');
     assert.match(t.furnacesText(t.bot), /nothing smelting/);
 });
 
@@ -65,7 +67,7 @@ test('short of fuel when it loads, it loads what the fuel covers', async () => {
     assert.match(t.said(), /fuel for only 16/);
     assert.equal(t.bag.sand, 16, 'the rest stays in its bag');
     t.advance(170000);
-    assert.match(t.readyNotes(t.bot)[0] ?? '', /should be done/);
+    assert.match(t.readyNotes(t.bot)[0](), /should be done/);
     t.fresh();
     await t.collectFurnace(t.bot);
     assert.match(t.said(), /took 16 glass/);
@@ -78,7 +80,7 @@ test('fuel that runs out with the job half done: the reminder says so, and colle
     t.furnaceAt(3, 64, 0).slots[1] = null; // someone took the second coal
     t.book.note({ x: 3, y: 64, z: 0 }, { unfueled: 8, readyAt: t.now() + 80000 });
     t.advance(90000);
-    assert.match(t.readyNotes(t.bot)[0] ?? '', /smelted what its fuel covered; 8 sand wait for more fuel/);
+    assert.match(t.readyNotes(t.bot)[0](), /smelted what its fuel covered; 8 sand wait for more fuel/);
     t.bag.coal = 1;
     t.fresh();
     await t.collectFurnace(t.bot);

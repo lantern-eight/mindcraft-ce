@@ -91,7 +91,11 @@ function setup(ctx) {
     ctx.register(NEWS, { name: 'safety_back', fresh() {
         const back = news;
         news = [];
-        return back.length ? [`[On again after ${MINUTES} minutes: ${back.join(', ')}]`] : [];
+        const line = () => {
+            const on = back.filter(name => bot.modes.exists(name) && bot.modes.isOn(name));
+            return on.length ? `[On again after ${MINUTES} minutes: ${on.join(', ')}]` : null;
+        };
+        return back.length ? [line] : [];
     } });
 
     // The setting switched off with a mode still to come back. A change of settings puts the modes back as they were once

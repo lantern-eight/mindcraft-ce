@@ -145,7 +145,8 @@ Sixty glass take ten minutes. A player loads the furnace and goes off to do some
 | `!furnaces` | Says what it left smelting where, and when each should be done. Answers at once, from what it remembers |
 
 When a furnace it left should be done (or has smelted what its fuel covered), the next result the model
-reads says so once: "The glass in the furnace at 3, 64, 0 should be done (!collectFurnace)." `!smeltItem`
+reads says so once: "The glass in the furnace at 3, 64, 0 should be done (!collectFurnace)." One that reads
+nothing until the bot has been back there isn't told. `!smeltItem`
 stays as it was, for when the result is needed now.
 
 ## What Is Smelting Where

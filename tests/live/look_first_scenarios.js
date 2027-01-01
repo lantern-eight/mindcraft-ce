@@ -416,7 +416,7 @@ try {
         assert.ok(used('stone_pickaxe')[0] < 30, told);
         assert.match(result.text, /^Your stone_pickaxe was nearly worn out, so you made a new stone_pickaxe\.\nDug down 10 blocks/, told);
         assert.equal(held('crafting_table').length, 1, `the table came along: ${told}`);
-        assert.match(asRead(agent, 'Done.'), /^Your stone_pickaxe wore out and broke\. You still have: (iron_pickaxe, stone_pickaxe|stone_pickaxe, iron_pickaxe)\.$/m);
+        assert.match(asRead(agent, 'Done.'), /^Your stone_pickaxe wore out and broke\. You have: (iron_pickaxe, stone_pickaxe|stone_pickaxe, iron_pickaxe)\.$/m);
         return { blocks, seconds, text: result.text.trim() };
     });
 

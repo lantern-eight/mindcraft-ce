@@ -84,6 +84,20 @@ test('what an answer tells of already is not told under it, and is told to who r
     assert.deepEqual(told(agent, 'brain'), ['You came across 1 chest.', 'You came across 3 iron_ore.']);
 });
 
+test('what has happened is worded as each reader reads it, and dropped when it no longer holds', t => {
+    const { agent, note } = makeAgent(t);
+    t.mock.method(console, 'warn', () => {});
+    const bag = [];
+    let furnace = 'glass';
+    note('The gate is open.', () => `Your pickaxe broke. ${bag.length ? `You have: ${bag.join(', ')}.` : 'You have no other.'}`,
+        () => { throw new Error('no world'); }, () => (furnace ? `The ${furnace} should be done.` : null));
+    assert.deepEqual(told(agent), ['The gate is open.', 'Your pickaxe broke. You have no other.', 'The glass should be done.']);
+    bag.push('stone_pickaxe');
+    furnace = null;
+    assert.deepEqual(told(agent, 'brain'), ['The gate is open.', 'Your pickaxe broke. You have: stone_pickaxe.']);
+    assert.deepEqual([told(agent), told(agent, 'brain')], [[], []]);
+});
+
 test('a bot that stands nowhere is told once it does, and a teller that fails keeps nobody else from telling', t => {
     const { agent, note } = makeAgent(t);
     t.mock.method(console, 'warn', () => {});

@@ -240,7 +240,7 @@ test('loading more than a stack of logs burns none of those meant for charcoal',
 test('a job too far to walk to is said to be there, not denied', async () => {
     const t = setup({ furnaces: [{ at: [100, 64, 0], output: { name: 'glass', count: 4 } }] });
     leave(t.book, pos(100, 64, 0), { loaded: 4 });
-    assert.match(t.readyNotes(t.bot)[0], /should be done \(it is 101 blocks away; go near it, then !collectFurnace\)/);
+    assert.match(t.readyNotes(t.bot)[0](), /should be done \(it is 101 blocks away; go near it, then !collectFurnace\)/);
     assert.equal(await t.collectFurnace(t.bot), false);
     assert.match(t.said(), /furnace at 100, 64, 0, with sand of mine in it, is 101 blocks away/);
     assert.match(t.furnacesText(t.bot), /furnace at 100, 64, 0 \(101 blocks away\): 4 sand into glass/);
