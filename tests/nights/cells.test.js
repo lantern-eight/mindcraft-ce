@@ -8,7 +8,7 @@ import { answer } from '../helpers/slots.js';
 import { loadGameData } from '../helpers/game_data.js';
 import { PROTECTOR } from '../../src/agent/neighbor/points.js';
 import { cellReader, closedRoom, closerCount, closers, inTheOpen, kindOf, underOpenSky } from '../../src/agent/nights/cells.js';
-import { bedSpot } from '../../src/agent/nights/bed.js';
+import { bedSpots } from '../../src/agent/nights/bed.js';
 import { kindAt } from '../../src/agent/nights/hands.js';
 
 await loadGameData();
@@ -71,10 +71,44 @@ test('a room with its door shut and a lamp in it is as good as a shelter', () =>
     assert.equal(closedRoom(botIn().bot), false, 'a field');
 });
 
-test('a bed goes where two free cells lie in a row on whole ground', () => {
+const spotsFor = bot => [...bedSpots(bot, { x: 0, y: 0, z: 0 })];
+const at = ({ x, y, z }) => [x, y, z];
+
+test('a bed goes where two free cells lie in a row on whole ground, the nearest first', () => {
     const { bot } = botIn(world => { world.set('stone', 2, 0, 0); world.set('air', -1, -1, 0); });
-    const spot = bedSpot(cell => kindAt(bot, cell), { x: 0, y: 0, z: 0 });
-    assert.deepEqual([spot.foot, spot.head], [{ x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: 2 }]);
+    const spots = spotsFor(bot), [first] = spots;
+    assert.equal(first.foot.distanceTo({ x: 0, y: 0, z: 0 }), 1);
+    assert.equal(spots.some(({ foot }) => foot.x === -1 && foot.z === 0), false, 'nothing under it there');
+    const east = spots.find(({ foot }) => foot.x === 1 && foot.y === 0 && foot.z === 0);
+    assert.notEqual(east.facing, 'east', 'a stone lies in the way of its head');
+});
+
+test('a place with room at the foot\'s end to put the bed down from comes before one that is nearer', () => {
+    // Stones on every other cell round the bot: the first two free cells in a row have a stone behind them.
+    const { bot } = botIn(world => { for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) if ((x + z) % 2) world.set('stone', x, 0, z); });
+    const [first] = spotsFor(bot), behind = first.foot.minus(first.head).plus(first.foot);
+    assert.equal(bot.blockAt(behind).name, 'air', `its foot at ${first.foot}, its head at ${first.head}`);
+});
+
+test('on a slope the place for a bed is a few steps off, and not under something', () => {
+    // Steps up to the east, each a block deep, and down to the west, with one ledge two steps wide three up the slope.
+    const { bot } = botIn(world => {
+        world.fill('air', [-8, -1, -8], [8, -1, 8]);
+        for (let x = -8; x <= 8; x++) world.fill('stone', [x, -12, -8], [x, x - 1, 8]);
+        world.fill('air', [3, 2, 3], [4, 3, 6]); world.fill('stone', [3, 1, 3], [4, 1, 6]);
+    });
+    const along = spotsFor(bot);
+    assert.ok(along.length > 0);
+    assert.ok(along.every(({ facing, foot }) => ['north', 'south'].includes(facing) || [3, 4].includes(foot.x)), 'along the slope every step is flat');
+    const { bot: blocked } = botIn(world => {
+        world.fill('stone', [-8, 0, -8], [8, 5, 8]);
+        world.fill('air', [0, 0, 0], [0, 5, 0]);          // the shaft it stands in
+        world.fill('air', [5, 0, 5], [5, 1, 6]);          // room for a bed, a low roof over it
+        world.fill('air', [6, 0, -4], [6, 0, -3]);        // and none over this one to sleep in
+    });
+    const [spot, ...others] = spotsFor(blocked);
+    assert.deepEqual([at(spot.foot), at(spot.head)].sort(), [[5, 0, 5], [5, 0, 6]]);
+    assert.ok(others.every(({ foot }) => foot.x === 5), 'not where a block is right over it');
 });
 
 test('asleep in the open it is in no closed room, on Bedrock Edition too, where it reads as under its bed', () => {

@@ -76,6 +76,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bed goes where there is room for it, head and foot.** A bed put down facing a wall failed with a word about the foot's
   cell, which was free. Now the bot turns the bed the way there is room for its head, says where both halves are, and when there
   is no room on any side it says what stands in the way.
+- **Going to bed doesn't wait for nothing.** With a bed in its bag and no room for it beside the bot, `!goToBed` stood there until
+  dark and then said it couldn't. It looks first now, finds a spot within eight blocks and walks there. When the game doesn't let
+  it sleep, it says the game's own reason, such as monsters nearby, and it walks round a wall to a bed it can't see
+  ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#beds)).
 - **On Bedrock the bot hears a mob that only stands there.** A Bedrock server leaves a mob's moos and groans to the player's own
   game, so the bot never heard the witch over its shelter or the cow behind the hill. It makes them up now as the game does
   ([docs/bedrock.md](docs/bedrock.md)).

@@ -35,7 +35,7 @@ import { MODES } from '../tick/points.js';
 import { askerOf } from '../turn/asker.js';
 import { isHostile, villagerOf } from '../../utils/mcdata.js';
 import { LATE, WOOL, bedNeed, mostWool } from './bed_need.js';
-import { bedNear, bedsNear, carriedBed, halvesOf, pickUp, sleepInCarried, takeAlong } from './bed.js';
+import { bedNear, bedsNear, carriedBed, goToSpot, halvesOf, pickUp, sleepInCarried, takeAlong } from './bed.js';
 import { closedRoom, closerCount, gapsOf, inTheOpen, lampNear, openWays, underOpenSky } from './cells.js';
 import { nightCommands } from './commands.js';
 import { createDusk, duskNews } from './dusk.js';
@@ -125,18 +125,19 @@ function setup(ctx) {
         const seconds = Math.ceil((EVENING - timeOfDay(bot)) / 20);
         return seconds < 90 ? `${Math.max(5, Math.ceil(seconds / 5) * 5)} seconds` : `${Math.ceil(seconds / 60)} minutes`;
     };
-    /** Waits by the bed for the last minutes of the day. Whether a bed takes the bot now. */
-    async function bedtime() {
+    /** Whether a bed takes the bot by now: at night, and in a thunderstorm, which is thunder with rain. */
+    const bedTakesIt = () => timeOfDay(bot) === null || isNight(bot) || Boolean(bot.isRaining && bot.thunderState > 0);
+    /** Whether it is too early to go to bed. Says how long it is until then. */
+    function tooEarly() {
         const time = timeOfDay(bot);
-        if (time === null || isNight(bot) || bot.thunderState) return true;
-        if (time < EVENING || time >= NIGHT_ENDS) {
-            say(`A bed takes you only at night, or in a thunderstorm. ${time < EVENING ? `In ${untilEvening()} it is evening, and you can wait by a bed for the night.` : 'It is morning.'}`);
-            return false;
-        }
-        const bed = inOrder(bedsNear(bot, BED_NEAR))[0]?.position;
-        if (bed && blocksTo(bed) > 3) await skills.goToPosition(bot, bed.x, bed.y, bed.z, 2);
+        if (bedTakesIt() || (time >= EVENING && time < NIGHT_ENDS)) return false;
+        say(`A bed takes you only at night, or in a thunderstorm. ${time < EVENING ? `In ${untilEvening()} it is evening, and you can wait by a bed for the night.` : 'It is morning.'}`);
+        return true;
+    }
+    /** Waits by the bed, or by the place for it, for the last minutes of the day. False when it is stopped. */
+    async function untilItTakesIt() {
         bot.modes?.pause?.('unstuck');
-        while (!isNight(bot) && !bot.thunderState) {
+        while (!bedTakesIt()) {
             assertActionOwner(bot);
             if (bot.interrupt_code) return false;
             await new Promise(resolve => setTimeout(resolve, 500));
@@ -146,12 +147,20 @@ function setup(ctx) {
 
     async function sleep() {
         if (!/overworld/.test(bot.game?.dimension ?? 'overworld')) { say('A bed blows up when you sleep here. Put it down in the overworld only.'); return false; }
-        if (!await bedtime()) return false;
+        if (tooEarly()) return false;
+        // The bed first, and the place for one it carries: without them there is nothing to wait for.
+        const near = inOrder(bedsNear(bot, BED_NEAR))[0]?.position ?? null;
+        if (!near && !carriedBed(bot)) { say(`Could not find a bed to sleep in: you know of none within ${BED_NEAR} blocks, and carry none.`); return false; }
+        const spot = near ? null : await goToSpot(bot, cellOf(bot), say);
+        if (!near && !spot) return false;
+        if (near && !bedTakesIt() && blocksTo(near) > 3) await skills.goToPosition(bot, near.x, near.y, near.z, 2);
+        if (!await untilItTakesIt()) return false;
         const night = watchLying(bot, { exposed: liesExposed });
-        const near = bedNear(bot, BED_NEAR) || !carriedBed(bot);
-        let slept;
+        let slept = false;
         sleptIn = null;
-        try { slept = near ? await skills.goToBed(bot) : await sleepInCarried(bot, cellOf(bot), bedOptions); } finally { night.over(); }
+        try { slept = near ? await skills.goToBed(bot) : await sleepInCarried(bot, spot, bedOptions); }
+        catch (error) { assertActionOwner(bot); say(`You could not sleep: ${error.message}.`); }
+        finally { night.over(); }
         if (!slept) return false;
         if (night.gotUp) {
             say('The night was not skipped: that takes everybody in the world lying in a bed, and somebody is not. You lay out in the open, so you got up again to shut yourself in until morning.');

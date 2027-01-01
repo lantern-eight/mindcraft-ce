@@ -98,7 +98,8 @@ want of knowing.
 ## Beds
 
 `!goToBed` goes to a bed within 32 blocks. With none there, it puts down the bed the bot carries, sleeps, and picks it up
-again.
+again. A bed takes two cells in a row with ground under both and nothing over them: where the bot stands there may be no
+room for that, so it looks for such a spot within eight blocks and walks there.
 
 ### Which Bed
 
@@ -114,8 +115,12 @@ down itself is known with the good-neighbor rules on.
 
 ### Taking It Along
 
-A bed takes nobody before nightfall. Asked for in the last two minutes before dusk, `!goToBed` walks to the bed and waits
-there for the night. Earlier it says how long it is until dusk.
+A bed takes nobody before nightfall, or by day in a thunderstorm with rain. Asked for in the last two minutes before dusk,
+`!goToBed` walks to the bed, or to the spot for the one it carries, and waits there for the night. With neither a bed nor
+a spot it says so at once. Earlier it says how long it is until dusk.
+
+**What keeps it awake is said as the game says it:** "You may not rest now; there are monsters nearby", "This bed is occupied",
+"You may not rest now; the bed is too far away". The bot gets into a bed only from where it sees it, so it walks round a wall.
 
 **The bed it slept in comes along.** Once it is morning the bot takes down the bed it got out of and puts it in its bag, so
 that it has one wherever the next night finds it. It doesn't when:

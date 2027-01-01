@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: CC0-1.0
-// Sleeping in a bed the bot carries: put down beside it, slept in, and picked up again.
+// Sleeping in a bed the bot carries: taken to a place with room for it, put down, slept in, and picked up again.
+import Vec3 from 'vec3';
 import { assertActionOwner } from '../action_context.js';
-import { holdHand } from '../hand.js';
+import { bestWays, givesWay, isBedName, waysToLie } from '../library/bed_room.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
-import { centre, digOut, kindAt, known, lookInto } from './hands.js';
-import { DIRECTIONS } from './plan.js';
+import { javaNameOf } from '../../utils/mcdata.js';
+import { digOut, known, lookAbout, lookInto } from './hands.js';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-const isBedName = name => name === 'bed' || Boolean(name?.endsWith('_bed'));
 export const isBed = block => isBedName(block?.name);
 /** The bed in the bag, or null. */
 export const carriedBed = bot => bot.inventory.items().find(item => isBedName(item.name)) ?? null;
@@ -27,50 +27,78 @@ export const bedsNear = (bot, within, count = 64) => world.getNearestBlocksWhere
 /** The nearest of them, or null. */
 export const bedNear = (bot, within) => bedsNear(bot, within, 1)[0] ?? null;
 
-/** Where the bed can go: its foot beside the bot and its head beyond, both on whole ground, as `{ foot, head, d }`. */
-export function bedSpot(kind, here) {
-    for (const d of DIRECTIONS) {
-        const foot = { x: here.x + d.x, y: here.y, z: here.z + d.z }, head = { x: foot.x + d.x, y: here.y, z: foot.z + d.z };
-        const fits = cell => kind(cell) === 'open' && kind({ ...cell, y: cell.y + 1 }) === 'open' && kind({ ...cell, y: cell.y - 1 }) === 'solid';
-        if (fits(foot) && fits(head)) return { foot, head, d };
+const AROUND = 8, UP_DOWN = 3; // blocks: how far from where it stands the bot takes its bed to a place for it
+const TRIES = 3;               // places it tries
+/** The steps to every cell that near, the nearest first, without those straight over and under the bot. */
+const CELLS_AROUND = (() => {
+    const steps = [];
+    for (let x = -AROUND; x <= AROUND; x++) for (let z = -AROUND; z <= AROUND; z++) {
+        if (x || z) for (let y = -UP_DOWN; y <= UP_DOWN; y++) steps.push(new Vec3(x, y, z));
     }
+    return steps.sort((a, b) => a.norm() - b.norm());
+})();
+
+/**
+ * The places round the bot where its bed can go and be slept in, as far as it knows the ground: two free cells in a row, with
+ * ground under both and nothing right over them. The nearest first, and last those with no room at the foot's end to place it from.
+ * @param {object} bot
+ * @param {{x: number, y: number, z: number}} here - the cell the bot stands in
+ * @returns {Generator<{foot: Vec3, head: Vec3, facing: string}>}
+ */
+export function* bedSpots(bot, here) {
+    const seen = new Map(), nameOf = block => javaNameOf(block.name);
+    const blockAt = cell => { const key = `${cell}`; if (!seen.has(key)) seen.set(key, known(bot, cell)); return seen.get(key); };
+    const cramped = [];
+    for (const step of CELLS_AROUND) {
+        const foot = step.plus(here), block = blockAt(foot);
+        if (!block || !givesWay(nameOf(block)) || blockAt(foot.offset(0, -1, 0))?.boundingBox !== 'block') continue;
+        const [best] = bestWays(waysToLie(foot, blockAt, nameOf), foot, bot.entity.position);
+        if (!best?.seen || !best.sleeps || !best.stands) continue;
+        const spot = { foot, head: best.head, facing: best.facing };
+        if (best.opens) yield spot; else cramped.push(spot);
+    }
+    yield* cramped;
+}
+
+/**
+ * Takes the bot to a place for the bed it carries. Says so when there is none about.
+ * @param {object} bot
+ * @param {{x: number, y: number, z: number}} here - the cell the bot stands in
+ * @param {(text: string) => void} say
+ * @returns {Promise<{foot: Vec3, head: Vec3, facing: string}|null>}
+ */
+export async function goToSpot(bot, here, say) {
+    await lookAbout(bot, -0.55);
+    let tries = 0;
+    for (const spot of bedSpots(bot, here)) {
+        if (await skills.goToPosition(bot, spot.foot.x, spot.foot.y, spot.foot.z, 2)) return spot;
+        assertActionOwner(bot);
+        if (bot.interrupt_code || ++tries >= TRIES) break;
+    }
+    say(`There is no room within ${AROUND} blocks for the bed you carry: it takes two free cells in a row, on flat ground.`);
     return null;
 }
 
 /**
  * Sleeps in the bed the bot carries.
  * @param {object} bot
- * @param {{x: number, y: number, z: number}} here - the cell the bot stands in
+ * @param {{foot: Vec3, head: Vec3, facing: string}} spot - where it goes
  * @param {object} options
  * @param {(cell: object) => void} options.mark - says that what goes in a cell is the bot's to take down again
  * @param {(text: string) => void} options.say
  * @param {(bed: object|null) => void} options.left - told where the bed stands while it is out of the bag
  * @returns {Promise<boolean>} whether it slept until morning
  */
-export async function sleepInCarried(bot, here, { mark, say, left }) {
-    for (const d of DIRECTIONS) await lookInto(bot, { x: here.x + d.x, y: here.y - 1, z: here.z + d.z }, { x: 0.5, y: 1, z: 0.5 });
-    const spot = bedSpot(cell => kindAt(bot, cell), here);
-    if (!spot) { say('There is no room here for the bed you carry: it takes two free cells in a row, on flat ground.'); return false; }
-    await centre(bot, here);
-    const release = holdHand(bot, 'place');
-    try {
-        await bot.equip(carriedBed(bot), 'hand');
-        const under = { ...spot.foot, y: spot.foot.y - 1 };
-        // The bed's head goes the way the bot faces.
-        await lookInto(bot, under, { x: 0.5, y: 1, z: 0.5 });
-        assertActionOwner(bot);
-        mark(spot.foot); mark(spot.head);
-        await bot.placeBlock(known(bot, under), { x: 0, y: 1, z: 0 });
-    } catch (error) {
-        assertActionOwner(bot);
-        if (!isBed(known(bot, spot.foot))) { say(`The bed would not go down: ${error.message}.`); return false; }
-    } finally { release(); }
-    left(spot.foot);
-    await wait(300);
+export async function sleepInCarried(bot, { foot, head, facing }, { mark, say, left }) {
+    mark(foot); mark(head);
+    const placed = await skills.placeBlock(bot, carriedBed(bot).name, foot.x, foot.y, foot.z, 'bottom', true, { facing });
+    assertActionOwner(bot);
+    if (!placed && !isBed(known(bot, foot))) return false;
+    left(foot);
     let slept = false;
     try { slept = await skills.goToBed(bot); }
     catch (error) { assertActionOwner(bot); say(`You could not sleep: ${error.message}.`); }
-    await pickUp(bot, spot.foot, { say, left });
+    await pickUp(bot, foot, { say, left });
     return slept;
 }
 

@@ -658,6 +658,16 @@ export const bedrockEdition = Object.freeze({
         return () => bot.off?.('abilities', listener);
     },
 
+    /** As on Java, from the chat line a Bedrock server sends: JSON in pieces, one of which names the sentence. */
+    onBedRefusal(bot, hear) {
+        const listener = ({ type, message }) => {
+            const key = type === 'json' ? message.match(/"(tile\.bed\.\w+)"/)?.[1] : null;
+            if (key && key !== 'tile.bed.respawnSet') hear(bot.registry?.language?.[key] ?? key);
+        };
+        bot._client?.on?.('text', listener);
+        return () => bot._client?.off?.('text', listener);
+    },
+
     /**
      * As on Java, with Bedrock's sections: a section never made is all air, and only the first layer
      * counts, because that is the layer `readStateId` reads.

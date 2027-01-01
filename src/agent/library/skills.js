@@ -29,6 +29,7 @@ import { isNoGround, javaNameOfBlock } from './no_ground.js';
 import { collectBlocks, blockTypes, ripens, timedDig } from './mining.js';
 import { opening } from './windows.js';
 import { bedsToTry } from './bed_choice.js';
+import { lieDown } from './lie_down.js';
 import { toolResult } from '../tool_result.js';
 import { assertActionOwner, actionContext, onActionCleanup, keepMovements, cancellable, withoutAction } from '../action_context.js';
 import { holdHand } from '../hand.js';
@@ -5707,7 +5708,8 @@ export async function goToBed(bot) {
     latestSleeps.set(bot, sleep);
     const unregister = onActionCleanup(bot, getUp);
     try {
-        await bot.sleep(bed);
+        // Hook 215: from where it sees the bed, and with the server's reason when it may not sleep.
+        if (!await lieDown(bot, bed, { goToGoal, log })) return false;
         if (!bot.interrupt_code) {
             log(bot, `You are in bed.`);
             pauseMode(bot, 'unstuck');

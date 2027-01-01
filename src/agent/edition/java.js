@@ -481,6 +481,17 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * Calls `hear(text)` with what a bed says to one it doesn't take: "You may not rest now; there are monsters nearby",
+     * and the like. Java writes it over the hotbar.
+     * @returns {() => void} stops listening
+     */
+    onBedRefusal(bot, hear) {
+        const listener = message => { if (/^block\.minecraft\.bed\.(?!set_spawn)/.test(message?.translate ?? '')) hear(message.toString()); };
+        bot.on?.('message', listener);
+        return () => bot.removeListener?.('message', listener);
+    },
+
+    /**
      * What a chunk section can say about its blocks without reading them all, or null when there is no
      * section to ask. A scan uses it to skip sections that can hold nothing it wants.
      *

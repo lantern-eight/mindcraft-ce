@@ -203,6 +203,19 @@ test('the operator level comes from the status a Java server sets on the bot its
     assert.equal(bot._client.listenerCount('entity_status'), 0);
 });
 
+test('Java says over the hotbar why a bed takes nobody', () => {
+    const bot = Object.assign(new EventEmitter(), { registry: minecraftData(GAME_VERSION) });
+    const line = (translate, text, parts = []) => bot.emit('message', { translate, with: parts, toString: () => text });
+    const refusals = [];
+    const stop = javaEdition.onBedRefusal(bot, text => refusals.push(text));
+    line('chat.type.text', '<Tess> hello', ['Tess', 'hello']);
+    line('block.minecraft.set_spawn', 'Respawn point set');
+    line('block.minecraft.bed.not_safe', 'You may not rest now; there are monsters nearby');
+    assert.deepEqual(refusals, ['You may not rest now; there are monsters nearby']);
+    stop();
+    assert.equal(bot.listenerCount('message'), 0);
+});
+
 test('a spike hangs on Java when it points down: an icicle, pointed dripstone and a sulfur spike alike', () => {
     const registry = registryFactory(GAME_VERSION), Block = blockFactory(registry);
     for (const name of ['icicle', 'pointed_dripstone', 'sulfur_spike']) {

@@ -773,6 +773,21 @@ test('the operator level comes from the permissions a Bedrock server gives', () 
     assert.equal(bot.listenerCount('abilities'), 0);
 });
 
+test('Bedrock says in a chat line why a bed takes nobody', () => {
+    const bot = Object.assign(listeningBot(), { registry: { language: { 'tile.bed.notSafe': 'You may not rest now, there are monsters nearby' } } });
+    const line = (...pieces) => bot._client.emit('text', { type: 'json', message: `${JSON.stringify({ rawtext: [{ text: '§7' }, ...pieces] })}\n` });
+    const refusals = [];
+    const stop = bedrockEdition.onBedRefusal(bot, text => refusals.push(text));
+    bot._client.emit('text', { type: 'chat', message: 'the "tile.bed.notSafe" line' });
+    bot._client.emit('text', { type: 'translation' });
+    line({ translate: 'tile.bed.respawnSet' });
+    line({ translate: 'tile.bed.notSafe' });
+    line({ translate: 'tile.bed.obstructed' }); // one the game data has no sentence for
+    assert.deepEqual(refusals, ['You may not rest now, there are monsters nearby', 'tile.bed.obstructed']);
+    stop();
+    assert.equal(bot._client.listenerCount('text'), 0);
+});
+
 test('Bedrock leaves a player placed are told from grown ones by their persistent bit', { skip: needsBedrockLibraries }, () => {
     const registry = bedrockRegistry();
     const placed = [], grown = [];

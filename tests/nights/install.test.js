@@ -175,15 +175,47 @@ test('turned down just before the evening, it says how long to wait, and then it
     assert.doesNotMatch(await getCommand('!shelter', agent).perform(agent), /It is day/);
 });
 
-test('!goToBed by day says when night comes, and just before it waits', async () => {
+test('!goToBed by day says when night comes, and in the Nether that a bed blows up', async () => {
     const { agent, bot } = agentIn();
     bot.time.timeOfDay = 6000;
     assert.match(await getCommand('!goToBed', agent).perform(agent), /only at night.*In 3 minutes it is evening/);
-    bot.time.timeOfDay = 12500;
-    setTimeout(() => { bot.time.timeOfDay = 12600; }, 300);
-    assert.match(await getCommand('!goToBed', agent).perform(agent), /Could not find a bed/);
+    bot.time.timeOfDay = 12600;
     bot.game.dimension = 'the_nether';
     assert.match(await getCommand('!goToBed', agent).perform(agent), /blows up/);
+});
+
+const BED = [{ name: 'red_bed', count: 1, type: 1 }];
+/** What `!goToBed` says in the evening, and how long it took: the night comes after 2 s at the earliest. */
+async function toBed(options, prepare = () => {}) {
+    const made = agentIn(options), { agent, bot } = made, walks = [];
+    bot.time.timeOfDay = 12000;
+    bot.pathfinder.goto = goal => { walks.push(goal); return Promise.resolve(); };
+    prepare(bot);
+    const night = setTimeout(() => { bot.time.timeOfDay = 12600; }, 2000), started = Date.now();
+    const said = await getCommand('!goToBed', agent).perform(agent);
+    clearTimeout(night);
+    return { ...made, said, walks, waited: Date.now() - started };
+}
+
+test('in the evening it looks for a bed, and for room for the one it carries, before it waits for the night', async () => {
+    const none = await toBed();
+    assert.match(none.said, /Could not find a bed to sleep in: you know of none within 32 blocks, and carry none/);
+    assert.ok(none.waited < 1500, `it waited ${none.waited} ms`);
+    // A hole in rock, one body wide.
+    const rock = world => { world.fill('stone', [-9, -4, -9], [9, 5, 9]); world.fill('air', [0, 0, 0], [0, 5, 0]); };
+    const cramped = await toBed({ build: rock }, bot => { bot.inventory.items = () => BED; });
+    assert.match(cramped.said, /no room within 8 blocks for the bed you carry/);
+    assert.ok(cramped.waited < 1500, `it waited ${cramped.waited} ms`);
+});
+
+test('thunder without rain is no thunderstorm, and it waits for the night', async () => {
+    for (const isRaining of [false, true]) {
+        const { bot, said, waited } = await toBed({ build: world => { world.set('red_bed', 2, 0, 0, { part: 'foot', facing: 'south' }); world.set('red_bed', 2, 0, 1, { part: 'head', facing: 'south' }); } },
+            each => { Object.assign(each, { thunderState: 0.6, isRaining, isSleeping: false, sleep: () => Promise.reject(new Error('not tonight')) }); });
+        assert.match(said, /You could not sleep: not tonight/);
+        assert.equal(bot.time.timeOfDay, isRaining ? 12000 : 12600);
+        assert.equal(waited > 1900, !isRaining);
+    }
 });
 
 test('of the beds it knows, its own comes first and one beside a villager last', () => {

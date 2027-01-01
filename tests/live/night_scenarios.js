@@ -17,6 +17,9 @@
 //     and on such a floor with blocks. The bot has to be shut in soon, keep whole with zombies outside, and open it and be
 //     out in the morning. Told to walk somewhere, it opens it and goes.
 //   stay: at night in a pocket with one side open, the bot closes that side before it stays.
+//   a bed set up where its head has no room every way, and where it has none at all: which way it lies, and what is said.
+//   going to bed: with no room right beside the bot for the bed it carries, in the evening, it goes to where there is some
+//     and waits there. A bed walled off on the near side it walks round to, and from one the server refuses it says why.
 //   a carried bed: put down, slept in, and back in the bag. One the bot had set up to stay comes along as well, and one
 //     that somebody else set up doesn't.
 //   a bed in the open on a night that is not skipped, as with somebody else up: it gets up again and shuts itself in.
@@ -521,6 +524,34 @@ try {
         return { at: spot() };
     });
 
+    for (const [what, lay, places, states] of [
+        ['with a wall behind the spot: it lies along the wall', x => cmd(`fill ${x + 3} ${G} -2 ${x + 3} ${G + 1} 2 stone`), true],
+        ['facing a drop: its head lies over it', x => cmd(`fill ${x + 3} ${G - 2} -1 ${x + 4} ${G - 1} 1 air`), true, { facing: 'east' }],
+        ['with no room for its head: it stays in the bag, and the answer says what is in the way', async x => {
+            for (const [dx, dz] of [[3, 0], [2, 1], [2, -1]]) await cmd(`setblock ${x + dx} ${G} ${dz} stone`);
+            await cmd(`setblock ${x + 1} ${G} 0 oak_planks`);
+        }, false],
+    ]) {
+        if (states && !JAVA) continue; // Bedrock wants ground under both halves
+        await step(`a bed set up ${what}`, async () => {
+            const x = nextField(), item = JAVA ? 'red_bed' : 'bed';
+            await nightOn({ x, time: 1000, items: [`${item} 1`] });
+            await lay(x);
+            await delay(1000);
+            const { success, message } = await act('action:placeHere', () => skills.placeBlock(bot, item, x + 2, G, 0, 'bottom', false, states));
+            await delay(600);
+            const beds = cellsWhere(name => /(^|_)bed$/.test(name ?? ''), [x - 1, G - 2, -3], [x + 5, G + 1, 3]);
+            const halves = [...message.matchAll(/\((-?\d+), (-?\d+), (-?\d+)\)/g)].map(([, ...cell]) => cell.join());
+            if (places) {
+                assert.equal(beds.length, 2, `it stands: ${success} ${message}`);
+                assert.ok(beds.every(cell => halves.includes(cell)), `the answer says where both halves are, ${beds.join(' and ')}: ${message}`);
+            } else {
+                assert.deepEqual(beds, []);
+                assert.match(message, /no room for its head\. In the way: .*stone at .*planks at/);
+            }
+            return { beds, said: message.trim().split('\n').slice(-3) };
+        });
+    }
     await step('a carried bed: put down, slept in, and picked up again', async () => {
         const x = nextField();
         await nightOn({ x, time: 14000, items: [JAVA ? 'red_bed 1' : 'bed 1'] });
@@ -534,6 +565,64 @@ try {
             assert.deepEqual(cellsWhere(name => /(^|_)bed$/.test(name ?? ''), [x - 5, G, -5], [x + 5, G, 5]), [], 'and none stands');
             return { said: String(said).trim().split('\n').slice(-3) };
         } finally { await daysPass(false); }
+    });
+
+    await step('a carried bed on ground with no room beside the bot, asked for in the evening: it goes where there is some first', async () => {
+        const x = nextField();
+        await nightOn({ x, time: 12100, items: [JAVA ? 'red_bed 1' : 'bed 1'] });
+        // Stones on every other cell, as on a broken slope: no two free cells in a row, and none level with each other.
+        for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) if ((dx + dz) % 2) await cmd(`setblock ${x + dx} ${G} ${dz} stone`);
+        await delay(500);
+        let lay = null;
+        const lies = () => { lay = bot.entity.position.clone(); };
+        bot.once('sleep', lies);
+        const sleeping = command('!goToBed');
+        try {
+            // At its place while there is light left, and then it waits.
+            await until(() => bot.entity.position.distanceTo(new Vec3(x + 0.5, G, 0.5)) > 2, 20000, () => 'it did not go to where the bed fits');
+            const at = spot();
+            await daysPass(true);
+            const said = await Promise.race([sleeping, delay(60000).then(() => { throw new Error(`it never woke: ${bot.output}`); })]);
+            assert.match(String(said), /woken up/);
+            assert.ok(lay && Math.max(Math.abs(lay.x - x - 0.5), Math.abs(lay.z - 0.5)) > 3, `it lay at ${lay}: ${said}`);
+            assert.equal(bot.inventory.items().filter(item => /bed$/.test(item.name)).length, 1, `the bed is back in the bag: ${said}`);
+            return { waitedAt: at, said: String(said).trim().split('\n').slice(-5) };
+        } finally { bot.removeListener('sleep', lies); await daysPass(false); }
+    });
+    await step('a bed with a zombie in the ground close by: it says in the server\'s words why it can\'t sleep', async () => {
+        const x = nextField();
+        await nightOn({ x, time: 14000 });
+        await stage.bed(x + 2, G, 0);
+        await bot.lookAt(new Vec3(x + 2.8, G, 0.8), true);
+        await comesToKnow(x, x + 5);
+        await cmd(`fill ${x + 5} ${G - 3} 0 ${x + 5} ${G - 2} 0 air`);
+        await stage.summonStill('zombie', x + 5.5, G - 3, 0.5);
+        await delay(1000);
+        try {
+            const said = String(await command('!goToBed'));
+            assert.match(said, /You could not sleep: [^(]*monsters nearby/);
+            return { said: said.trim().split('\n').slice(-2) };
+        } finally {
+            await stage.clearEntities();
+            await cmd(`fill ${x} ${G} -3 ${x + 5} ${G} 3 air`);
+        }
+    });
+    await step('a bed walled off on the near side: it walks round to where it sees it, and sleeps', async () => {
+        const x = nextField();
+        await nightOn({ x, time: 14000 });
+        await stage.bed(x + 3, G, 0);
+        await bot.lookAt(new Vec3(x + 3.8, G, 0.8), true);
+        await comesToKnow(x, x + 5);
+        await bot.look(Math.PI / 2, 0, true);
+        await cmd(`fill ${x + 2} ${G} -2 ${x + 2} ${G + 1} 3 cobblestone`);
+        await delay(1000);
+        await daysPass(true);
+        try {
+            const said = await Promise.race([command('!goToBed'), delay(60000).then(() => { throw new Error(`it never woke: ${bot.output}`); })]);
+            assert.match(String(said), /woken up/);
+            assert.equal(cellsWhere(name => name === 'cobblestone', [x + 2, G, -2], [x + 2, G + 1, 3]).length, 12, 'the wall stands');
+            return { said: String(said).trim().split('\n').slice(-3) };
+        } finally { await daysPass(false); await cmd(`fill ${x} ${G} -3 ${x + 5} ${G + 1} 3 air`); }
     });
 
     for (const own of [true, false]) {
