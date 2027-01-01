@@ -59,16 +59,28 @@ export function foodValues(itemsByName) {
  * eater, a skill that eats to heal, the model. A Bedrock server takes a button still held as the start of the next meal,
  * and feeds the player the rest of the stack, one every two seconds, for as long as there is room for it. Two meals begun
  * together leave the button held for good. A plugin, loaded once the bot has its methods.
+ *
+ * And a meal is over when the food is let go of, as on Java when the item in hand changes. The server never says so, and the
+ * adapter's `consume` waits four seconds for its word, then lets go of whatever is in use by then. Its wait ends with a
+ * `usedItem`, so it is given one.
  */
 export function oneMealAtATime(bot) {
-    const consume = bot.consume;
+    const { consume, deactivateItem } = bot;
     if (typeof consume !== 'function') return;
-    let last = Promise.resolve();
+    let last = Promise.resolve(), eating = false;
+    if (typeof deactivateItem === 'function') bot.deactivateItem = (...args) => {
+        const answer = deactivateItem.apply(bot, args);
+        if (eating) { eating = false; bot.emit?.('usedItem', null); }
+        return answer;
+    };
     bot.consume = (...args) => {
         const meal = last.then(async () => {
-            const eaten = await consume.apply(bot, args);
-            bot.deactivateItem?.();
-            return eaten;
+            eating = true;
+            try {
+                const eaten = await consume.apply(bot, args);
+                if (eating) bot.deactivateItem?.();
+                return eaten;
+            } finally { eating = false; }
         });
         last = meal.catch(() => {});
         return meal;
