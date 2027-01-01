@@ -51,7 +51,7 @@ import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { openStage, delay } from './stage.js';
+import { openStage, delay, waitFor } from './stage.js';
 import { repeated } from '../helpers/step_repeat.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55930);
@@ -137,6 +137,11 @@ try {
         }
         return cells;
     };
+    // Whether the bot has all of the scene's land yet: it comes in by and by, on a slow computer over many seconds.
+    const isHere = () => {
+        for (let x = -3; x <= ARM + 3; x += 6) for (let z = -3; z <= ARM + 3; z += 6) if (!rawName(x, Y, z)) return false;
+        return true;
+    };
     const placeAt = async spot => {
         await cmd(`tp ${NAME} ${spot.x + 0.5} ${spot.y} ${spot.z + 0.5}`);
         await delay(1500);
@@ -144,6 +149,7 @@ try {
 
     await build();
     await placeAt(START);
+    await waitFor(isHere, 60000, () => 'the land of the scene did not come');
     assert.deepEqual(changed(), [], 'the scene is as built');
 
     await step('for comparison: the old check reads one 40 ms slice of the search', async () => {
