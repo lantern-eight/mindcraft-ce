@@ -3,7 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { teamLine } from '../../src/agent/teamwork/lines.js';
-import { calls, team } from '../helpers/team.js';
+import { ask } from '../../src/agent/framework/index.js';
+import { ASKER_RESTS, SHUT_IN } from '../../src/agent/nights/points.js';
+import { answer } from '../helpers/slots.js';
+import { calls, settled, team } from '../helpers/team.js';
 
 for (const method of ['log', 'warn']) console[method] = () => {};
 const MINUTE = 60_000, NOW = Date.UTC(2026, 0, 5, 12);
@@ -82,4 +85,29 @@ test('a helper stopped by a player is told as that', async t => {
     await Tess.hears('stop');
     await pass(65);
     assert.match(Andy.told(), /: told to stop 1 min ago, right here/);
+});
+
+test('its lead\'s work can wait while the lead lies in bed or is shut in, and nobody else\'s', async t => {
+    const { Andy, Tess, pass } = await team(t, { Andy: {}, Tess: { lead: 'Andy' } });
+    const rests = by => ask(Tess.agent, ASKER_RESTS)(by);
+    assert.equal(ask(Andy.agent, ASKER_RESTS)('Tess'), false);
+    assert.equal(rests('Andy'), false);
+    Andy.bot.isSleeping = true;
+    await pass(5);
+    assert.deepEqual([rests('Andy'), rests('Sam'), rests(null)], [true, false, false]);
+    await Tess.system.startSteps([{ action: 'followPlayer', args: { player_name: 'Andy' } }], 'Andy');
+    await settled();
+    assert.equal(rests(null), true, 'a follow that Andy asked for');
+    Andy.bot.isSleeping = false;
+    answer(Andy.agent, SHUT_IN, () => true);
+    await pass(5);
+    assert.equal(rests('Andy'), true);
+    answer(Andy.agent, SHUT_IN, () => false);
+    await pass(5);
+    assert.equal(rests('Andy'), false);
+    Andy.bot.isSleeping = true;
+    await pass(5);
+    Andy.leave();
+    await pass(120);
+    assert.equal(rests('Andy'), false, 'that was long ago');
 });

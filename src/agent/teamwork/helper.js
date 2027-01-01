@@ -4,13 +4,13 @@ import { INSTRUCTIONS } from '../../models/points.js';
 import { asksSomething } from '../bot_talk.js';
 import { HAD_ALREADY } from '../addressing/points.js';
 import convoManager from '../conversation.js';
-import { SHUT_IN } from '../nights/points.js';
+import { ASKER_RESTS, SHUT_IN } from '../nights/points.js';
 import { offerMessage } from '../turn/message.js';
 import { isOwnPrompting, originOf } from '../turn/origin.js';
 import { REPLY, TURN } from '../turn/points.js';
 import { createAsking } from './asking.js';
 import { keepFollowing } from './follow.js';
-import { helperText } from './lines.js';
+import { helperText, isFresh } from './lines.js';
 import { isOrder, keepOrders } from './orders.js';
 
 const SPEAKERS = new Set(['brain', 'rp']);
@@ -47,6 +47,9 @@ export function helps(ctx, { lead, say, mirror, whereIsLead }) {
     /** Whether it could do something and has nothing: no work under way, no goal still to come, and nobody stopped it or went to rest. */
     const isIdle = () => bot.health > 0 && !bot.isSleeping && !ctx.ask(SHUT_IN)?.() && !system.held && !agent.shut_up && !system.currentDirective && !system.commanded()
         && system.brain.goals.listGoals().every(({ status }) => status === 'completed');
+
+    // With its lead in bed or dug in, its lead's work waits. Of a follow under way nobody but the system knows whose it is.
+    ctx.provide(ASKER_RESTS, by => (by ?? (system.currentDirective ?? system.lastDirective)?.source) === lead && isFresh(whereIsLead()) && Boolean(whereIsLead().state.rests));
 
     // What it says while nobody spoke to it is for its lead too.
     ctx.intercept(REPLY, 'words', async (next, to, text) => {

@@ -17,7 +17,7 @@ import { LOST_THINGS, RESPAWN_BED } from '../../src/agent/death_recovery/points.
 import { BED_CHOICE, LAST_SEEN, WAITING_LOOK } from '../../src/agent/library/points.js';
 import { WORLD_MEMORY } from '../../src/agent/memory/points.js';
 import { PROTECTOR } from '../../src/agent/neighbor/points.js';
-import { HAS_BED } from '../../src/agent/nights/points.js';
+import { ASKER_RESTS, HAS_BED } from '../../src/agent/nights/points.js';
 import { readJsonFile, scopeDir, writeJsonFile } from '../../src/agent/scope/files.js';
 import { scopeOf } from '../../src/agent/scope/scope.js';
 import { answer } from '../helpers/slots.js';
@@ -423,6 +423,20 @@ test('it leaves what a player asked for only when that is done, and its own work
     assert.equal(await look(12600), 0);
     assert.doesNotMatch(reads(), /by yourself/);
     agent.taskAgent.source = 'system';
+    assert.equal(await look(12700), 1);
+});
+
+test('whoever asked for the work in hand and has gone to rest is no reason to stay up', async () => {
+    const { agent, look, reads } = bedtimeOf();
+    agent.isIdle = () => false;
+    agent.taskAgent = { is_running: true, source: 'Tess' };
+    let resting = null;
+    answer(agent, ASKER_RESTS, by => by === resting);
+    assert.equal(await look(12600), 0);
+    resting = 'Steve';
+    assert.equal(await look(12650), 0);
+    resting = 'Tess';
+    assert.match(reads(), /by yourself/);
     assert.equal(await look(12700), 1);
 });
 

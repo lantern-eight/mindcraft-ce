@@ -59,7 +59,7 @@ import { createMeals } from './meal.js';
 import { createMorning } from './morning.js';
 import { createOutside } from './outside.js';
 import { stoodUp, watchLying } from './lying.js';
-import { HAS_BED, SAFE_PLACE, SHUT_AGAIN, SHUT_IN } from './points.js';
+import { ASKER_RESTS, HAS_BED, SAFE_PLACE, SHUT_AGAIN, SHUT_IN } from './points.js';
 import { cellOf, createShelter } from './shelter.js';
 
 export const MODE_NAME = 'nights';
@@ -337,7 +337,12 @@ function setup(ctx) {
     const atWork = () => !agent.isIdle?.();
     const atSomething = () => atWork() && Boolean(agent.actions?.currentActionLabel?.startsWith('mode:'));
     // Who asked can't always be told: the MindServer page's user is no player. Only the bot's own idea is not a job, nor what a mode is at.
-    const forPlayer = () => atWork() && !atSomething() && askerOf(agent).behind().asked !== false;
+    // Whoever asked and has gone to rest for the night themselves misses nothing until the morning.
+    function forPlayer() {
+        if (!atWork() || atSomething()) return false;
+        const { asked, by } = askerOf(agent).behind();
+        return asked !== false && !ctx.ask(ASKER_RESTS)(by);
+    }
     /** Whether it goes to bed by itself now, or will in a while: 'go', 'soon' or null. */
     function toBed() {
         const time = timeOfDay(bot);
