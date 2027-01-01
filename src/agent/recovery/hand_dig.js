@@ -35,7 +35,7 @@ import { NEVER_DUG } from '../library/last_resort.js';
 export const HAND_DIG_PRICE = 5;
 /** The most such a block costs a route, its digging time included: three of them make a step up. */
 export const HAND_DIG_MOST = 31;
-const LOOK_MS = 1000; // between two looks at whether the bot is under rock: a search asks thousands of times
+const LOOK_MS = 1000; // between two looks at whether the bot is under rock, and at what each rock costs it: a search asks thousands of times
 
 /**
  * What the pathfinder itself makes a route pay for the time a block takes to dig, as it reckons it (safeOrBreak): with
@@ -89,6 +89,14 @@ export function createHandDig({ javaNameOf = name => name, whose = () => null, i
             walk.under = isUnderRock(bot, walk.under);
         }
         return walk.under;
+    }
+
+    /** What the time a kind of block takes by hand costs a route, kept for a moment for each kind. */
+    function timePrice(bot, walk, block) {
+        if (!(now() - walk.pricedAt < LOOK_MS)) Object.assign(walk, { pricedAt: now(), prices: new Map() });
+        let price = walk.prices.get(block.type);
+        if (price === undefined) walk.prices.set(block.type, price = diggingTimePrice(bot, block));
+        return price;
     }
 
     /**
@@ -167,7 +175,7 @@ export function createHandDig({ javaNameOf = name => name, whose = () => null, i
         price(bot, block) {
             if (!allowed(bot) || !block?.name) return NEVER_DUG;
             if (!isPlain(block.name) && !(block.position && takesDown(bot, { ...block.position, ...whose(bot, block.position) }))) return NEVER_DUG;
-            return Math.min(HAND_DIG_PRICE, HAND_DIG_MOST - diggingTimePrice(bot, block));
+            return Math.min(HAND_DIG_PRICE, HAND_DIG_MOST - timePrice(bot, walks.get(bot), block));
         },
     };
 }

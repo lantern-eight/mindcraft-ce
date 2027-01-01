@@ -175,6 +175,18 @@ test('what a walk may dig is put back after another made in the middle of it', (
     assert.equal(handDig.price(bot, blockOf('stone')), HAND_DIG_PRICE);
 });
 
+test('a kind of rock is priced once a moment, however many blocks of it a search weighs', () => {
+    let asked = 0;
+    const clock = { t: 0 }, handDig = createHandDig({ now: () => clock.t });
+    const goal = {}, bot = { pathfinder: { goal, bestHarvestTool: () => { asked++; return null; } } };
+    handDig.allowFor(bot, goal);
+    for (let i = 0; i < 50; i++) for (const name of ['stone', 'deepslate']) handDig.price(bot, blockOf(name));
+    assert.equal(asked, 2);
+    clock.t += 1000;
+    assert.equal(handDig.price(bot, blockOf('deepslate')), HAND_DIG_MOST - (1 + 3 * 15));
+    assert.equal(asked, 3, 'the bag and the bot\'s effects may have changed');
+});
+
 // An agent whose bot is on its walk to a goal, in a stair it dug: `over` names the blocks over its head from the nearest up, and its legs
 // take it for deep in rock while `legs.rock` is set.
 function stairBot(over, legs = { rock: 'stone' }) {
