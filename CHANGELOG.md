@@ -39,7 +39,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   broke. You still have: stone_pickaxe."
 - **A new stone pickaxe is made where the old one wears out.** Before a dig goes on through rock, a bot whose stone pickaxe is nearly
   worn out makes the next one from what it carries: three stones and two sticks, or the planks or logs for them, at a table nearby
-  or the one in its bag ([docs/tool-care.md](docs/tool-care.md#the-next-stone-pickaxe)).
+  or the one in its bag. Shut in with no pickaxe to spare it does the same, before it digs rock by hand
+  ([docs/tool-care.md](docs/tool-care.md#the-next-stone-pickaxe)).
 
 ### Changed
 

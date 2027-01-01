@@ -9,6 +9,7 @@ import { ask, defineModule, runAlone } from '../framework/index.js';
 import { editionOf } from '../edition/index.js';
 import { javaNameOf } from '../../utils/mcdata.js';
 import { knownBlockAt } from '../library/look_first.js';
+import { readyToDig } from '../library/dig_tool.js';
 import { timedDig } from '../library/mining.js';
 import { LAST_RESORTS } from '../library/points.js';
 import { isWaterBlock } from '../library/skills.js';
@@ -83,6 +84,13 @@ async function openLid(bot, handDig) {
     });
 }
 
+/** Makes a pickaxe for the rock around the bot, when it has none to spare and the bag holds what one takes. */
+async function makePickaxe(bot) {
+    const feet = bot.entity.position.offset(0, 0.01, 0).floored();
+    const around = [feet, feet.offset(0, 1, 0)].flatMap(cell => NEXT_TO.map(([x, y, z]) => knownBlockAt(bot, cell.offset(x, y, z))));
+    return (await readyToDig(bot, around, { wanted: true })).made;
+}
+
 /** Stuck recovery, as a module of the agent (docs/framework.md). */
 export const stuckRecovery = defineModule({
     name: 'stuck_recovery',
@@ -115,7 +123,7 @@ function setup(ctx) {
         return heldInBy({ feet: { x, y, z }, blockAt: (...cell) => knownBlockAt(bot, new Vec3(...cell)), refusal: protector.refusal, isBot, anyones: protector.breaksOut?.() === true });
     };
     const handDig = createHandDig({ javaNameOf, whose: (bot, cell) => ask(bot, PROTECTOR)?.whose?.(cell) ?? null });
-    const ladder = createLadder({ handDig, openLid: bot => openLid(bot, handDig), heldIn, falls: fallsFor, allowFall, shun: (bot, spot) => fairLegsOf(bot)?.shun?.(spot.x, spot.y, spot.z), holdStuck: stuckHolder(ctx.agent) });
+    const ladder = createLadder({ handDig, openLid: bot => openLid(bot, handDig), heldIn, falls: fallsFor, allowFall, makePickaxe, shun: (bot, spot) => fairLegsOf(bot)?.shun?.(spot.x, spot.y, spot.z), holdStuck: stuckHolder(ctx.agent) });
     ctx.provide(LAST_RESORTS, {
         walk: (bot, goal, log, go) => ladder.walk(bot, goal, log, go),
         digPrice: (bot, block) => handDig.price(bot, block),

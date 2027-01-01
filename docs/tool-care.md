@@ -69,6 +69,7 @@ full bag has no room for a new pickaxe: the old one is used up first, which leav
 is not tried again for a minute.
 
 **Nothing of this stands between the bot and a way out.** A walk, and a block it is told to break by its place, never ask.
+Shut in with no pickaxe to spare, it makes one first when it has what that takes ([stuck recovery](stuck-recovery.md)).
 
 ## A Tool That Broke
 
@@ -106,4 +107,5 @@ from mineflayer's items, which read them the same way on both editions.
 - `tests/toolcare/toolcare_broke.test.js`: a tool that broke is told once, and one that was moved is not.
 - Live, on both editions: `tests/live/look_first_scenarios.js`, stairs down with a stone pickaxe near its end, with and without
   the makings of a new one; `tests/live/travel_scenarios.js`, the shut-in scene with tools in the bag (the plain
-  pickaxe digs and the enchanted one is kept; a worn pickaxe is left be and the bot digs out by hand).
+  pickaxe digs and the enchanted one is kept; a worn pickaxe is left be and the bot digs out by hand; with the makings of a
+  new one it digs out with that).

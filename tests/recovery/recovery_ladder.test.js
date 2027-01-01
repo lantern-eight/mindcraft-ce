@@ -12,7 +12,7 @@ const tick = (ms = 2) => new Promise(resolve => setTimeout(resolve, ms));
 const named = (name, message = name) => Object.assign(new Error(message), { name });
 
 // A bot that stands at x 0 and notes what is asked of it. Its pathfinder's own goto (the walk back) arrives at once.
-function standIn({ mayDig, holdStuck, openLid, falls } = {}) {
+function standIn({ mayDig, holdStuck, openLid, falls, makePickaxe } = {}) {
     const bot = new EventEmitter();
     Object.assign(bot, {
         entity: { position: new Vec3(0, 64, 0), yaw: 0, onGround: true },
@@ -26,7 +26,7 @@ function standIn({ mayDig, holdStuck, openLid, falls } = {}) {
     });
     const handDig = createHandDig();
     const clock = { t: 1_000_000 };
-    const ladder = createLadder({ handDig, shun: (b, spot) => bot.shunned.push(spot), now: () => clock.t, sampleMs: 1, ...(mayDig ? { mayDig } : {}), ...(holdStuck ? { holdStuck } : {}), ...(openLid ? { openLid } : {}),
+    const ladder = createLadder({ handDig, shun: (b, spot) => bot.shunned.push(spot), now: () => clock.t, sampleMs: 1, ...(mayDig ? { mayDig } : {}), ...(holdStuck ? { holdStuck } : {}), ...(openLid ? { openLid } : {}), ...(makePickaxe ? { makePickaxe } : {}),
         ...(falls ? { falls: () => falls, allowFall: (b, blocks) => { bot.falls.push(blocks); return () => bot.falls.push(0); } } : {}) });
     const log = (b, text) => bot.output.push(text);
     return { bot, handDig, ladder, log, clock };
@@ -85,6 +85,16 @@ test('shut in where digging finds no way either, the walk ends saying so, and th
     const again = script(bot, shutIn(bot));
     await assert.rejects(ladder.walk(bot, again.goal, log, again.go), /shut in at/);
     assert.equal(again.calls, 1, 'the dig was tried here already');
+});
+
+test('shut in, a bot that can make a pickaxe walks again with it, and digs by hand only if that leads nowhere', async () => {
+    let makings = 1;
+    const { bot, ladder, handDig, log } = standIn({ makePickaxe: () => Promise.resolve(makings-- > 0) });
+    const byHand = [];
+    const watch = then => goal => { bot.pathfinder.goal = goal; byHand.push(handDig.allowed(bot)); return then(goal); };
+    const walk = script(bot, watch(shutIn(bot)), watch(shutIn(bot)), watch(arrives(bot)));
+    await ladder.walk(bot, walk.goal, log, walk.go);
+    assert.deepEqual(byHand, [false, false, true]);
 });
 
 test('shut in, the walk may also take down what the bot built by itself; stuck, it may not, until it is shut in too', async () => {

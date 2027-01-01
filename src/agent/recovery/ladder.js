@@ -19,6 +19,8 @@
 // way either, it ends at once, saying why, for a minute: by then a block may have fallen or been dug, water
 // may have flowed, and the bot tries the place afresh, from the bottom of the ladder, as a player would try
 // again. A walk that arrives clears the place: what was tried there worked.
+// Before the first rung that digs, a bot with no pickaxe to spare makes one, when its bag holds what that takes, and tries
+// the walk again with it: what goes by hand would take it ten times as long.
 // A trip told it may not dig (library/trip_way.js) has no digging rung: it says it is stuck instead.
 
 import pf from 'mineflayer-pathfinder';
@@ -78,6 +80,8 @@ async function turnRound(bot) {
  *   of the two rungs that drop, as its health is now (drops.js); a rung left out is not taken
  * @param {(bot: object, blocks: number) => () => void} [options.allowFall] - lets the routes of this walk drop that far;
  *   returns what puts it back
+ * @param {(bot: object) => Promise<boolean>} [options.makePickaxe] - makes a pickaxe to dig out with when the bag has none
+ *   to spare and holds what it takes; whether it did
  * @param {(bot: object, spot: {x: number, y: number, z: number}) => void} [options.shun] - has later routes go
  *   round a spot, where the bot's legs can
  * @param {(bot: object) => boolean} [options.mayDig] - whether the trip in flight may dig its way
@@ -87,7 +91,7 @@ async function turnRound(bot) {
  * @param {number} [options.sampleMs] - how often the trail looks where the bot is
  * @returns {{walk: Function, placeOf: Function}}
  */
-export function createLadder({ handDig, lookRound = turnRound, openLid = async () => {}, heldIn = () => null, falls = () => ({}), allowFall = () => () => {}, shun = () => {}, mayDig = tripMayDig, holdStuck = () => () => {}, now = Date.now, sampleMs = 250 }) {
+export function createLadder({ handDig, lookRound = turnRound, openLid = async () => {}, heldIn = () => null, falls = () => ({}), allowFall = () => () => {}, makePickaxe = () => Promise.resolve(false), shun = () => {}, mayDig = tripMayDig, holdStuck = () => () => {}, now = Date.now, sampleMs = 250 }) {
     const places = new WeakMap();   // bot -> { spot, taken: Set of rungs, spent, at }: the place it last stuck at, and whether a walk digging there got nowhere
     const trails = new WeakMap();   // bot -> the spots it walked over lately, oldest first
 
@@ -223,6 +227,9 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
                             shun(bot, here);
                             moved = await backOut(bot, here);
                             if (moved) log(bot, 'Stuck: backed out to try another way.');
+                        } else if (DIGS[rung] > digging && await makePickaxe(bot)) {
+                            place.taken.delete(rung); // it is still there to take, should the walk end here again
+                            moved = true;
                         } else {
                             // What the rungs under this one allow, this one does too: they may have been taken by a walk before it.
                             const upTo = rungs.slice(0, rungs.indexOf(rung) + 1);

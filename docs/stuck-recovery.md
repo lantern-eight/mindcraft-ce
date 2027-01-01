@@ -105,6 +105,10 @@ punches out. The bot does that, and only that:
 The good-neighbor rules still hold: a block they protect is never dug, by hand or with a tool, save the bot's own
 ([next](#taking-down-its-own-blocks)).
 
+**A pickaxe first, where the bot can make one.** Before the first rung that digs, a bot with no pickaxe to spare makes a stone
+one from what it carries, and tries the walk again with it: three stones, two sticks and a table take it half a minute, and a
+block of stone is then dug in a second. With `tool_care` off it makes none ([tool-care.md](tool-care.md#the-next-stone-pickaxe)).
+
 Routes dig up and along, never straight down, and never lower than where they lead: the floor of a pit is no way to the
 surface, so a bot in one digs its walls.
 
@@ -173,7 +177,7 @@ The walk's own messages, in the action's output:
 ## Limits
 
 - Digging out by hand is slow: stone takes seven and a half seconds a block, deepslate twice that. A bot a
-  long way under the ground digs for a long time.
+  long way under the ground digs for a long time, if it has nothing to make a pickaxe from.
 - The route out is the pathfinder's: it digs toward the goal, not toward the nearest daylight.
 - With fair play and `corridors` both off, or with fair play's `route_planning: "all"`, nothing makes the next route
   go round the place the bot backed out of, so backing out helps only when the world has changed meanwhile.
@@ -187,7 +191,7 @@ The walk's own messages, in the action's output:
 
 | File | What it holds |
 |---|---|
-| `src/agent/recovery/install.js` | Turns it on for an agent, by its setting: the ladder as the walk's last resorts, its say over the bot's own blocks at the `PROTECTOR` slot, opening a lid over the bot's head, holding `handlesStuck` (`src/agent/action/stuck_hold.js`) while a rung runs |
+| `src/agent/recovery/install.js` | Turns it on for an agent, by its setting: the ladder as the walk's last resorts, its say over the bot's own blocks at the `PROTECTOR` slot, opening a lid over the bot's head, making a pickaxe, holding `handlesStuck` (`src/agent/action/stuck_hold.js`) while a rung runs |
 | `src/agent/recovery/ladder.js` | The ladder: watches a walk, tells stuck from shut in, takes the next rung, remembers the place |
 | `src/agent/recovery/hand_dig.js` | Which rock may be dug by hand, at what price, and for which walk, and whether that walk may take down the bot's own blocks |
 | `src/agent/recovery/drops.js` | How far a bot that is shut in may drop, by its health, and letting a walk's routes drop that far |

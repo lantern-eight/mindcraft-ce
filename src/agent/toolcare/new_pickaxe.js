@@ -9,7 +9,7 @@
 //   - else a new stone one is made, when the bag holds what it takes;
 //   - else a way through rock ends there, and says why and what the bag is short of. A job after those very blocks goes on
 //     with the iron one, and stops only before that breaks.
-// A walk, and a dig up to the surface, never ask: they use whatever there is.
+// A walk, and a dig up to the surface, never ask: they use whatever there is. Stuck recovery asks before it digs rock by hand.
 import { countsOf, craftTool, tableNear } from '../storage/craft_tool.js';
 import { craftPlan, isMaking } from '../storage/tool_kit.js';
 import { dropsOf } from '../library/bag_room.js';
