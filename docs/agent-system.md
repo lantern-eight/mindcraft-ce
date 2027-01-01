@@ -112,6 +112,11 @@ and no goal of its own: it is then asked, once, whether there is a job to give, 
 Directives carry IDs, objectives, briefings, constraints, source players, tool
 grants and model IDs. `requestTools` only expands grants within normal permissions.
 
+**When nothing is left to do, the Brain is told so.** With no goal open, the end of a job, the last goal's end and the word in
+the morning say that nothing will wake it until someone speaks or another night is over, and so does `wait`. They also bring up what a
+person last asked for, in their own words and one time: the goals made of it may have been only the first part. This costs
+no request of its own.
+
 A note (`injectNote`) is for the job it was given to. When that ends before reading it, the Brain gets the note back with the
 job's result, and the next job never sees it.
 
@@ -135,7 +140,7 @@ active, and while a goal is. `brain_check_in_seconds: 0` disables timed checks.
 - **A goal with no job.** After half a minute with nothing under way the Brain is asked for the next job toward it,
   then after 1, 2 and every 4 minutes, until a job starts or someone speaks. With no goal, an idle bot asks no model anything, but for
   a companion's [wishes](companions.md#what-it-does-with-free-time) and its [diary](companions.md#its-diary), once a day of
-  the game at most.
+  the game at most, and the word in the morning.
   What a player has the bot do by command (`!followPlayer`, `!stay`) counts as something under way until it ends, however
   long that is.
 - **A goal of its own that nothing comes of** for three days of the game: once, whether it still wants it
@@ -144,7 +149,12 @@ active, and while a goal is. `brain_check_in_seconds: 0` disables timed checks.
   60, 120 and 240 more, until one goes through, a player says stop, or those are over.
 - **A usage limit that lifts.** When one cut a job short, or a message found no answer, the Brain is told once there is
   room below the limit again, with the job, whether there is a goal or not. A single agent is asked to go on.
-- **A short order that failed,** that cut a job short, or whose follow ended by itself. One that went well is not told.
+- **A short order that failed,** that cut a job short, or whose follow ended by itself. One that went well is not told, unless
+  it was the Brain's own idea and nothing is left to do after it.
+- **The last goal, when the bag fulfils it** outside a job, as when a player hands the bot what it was after.
+- **The morning,** once a night, when nothing is under way and nothing was asked of the Brain since nightfall. A bot that never had a job or a
+  goal is left alone, so one that was only told "hi" costs nothing. A [helper](companions.md#who-the-bot-is) is told only when it was in a
+  shelter or in bed on an order.
 - **Nightfall,** once a night, when the bot is out in the open with a job or a goal
   ([nights-and-deaths.md](nights-and-deaths.md#at-nightfall)).
 

@@ -158,18 +158,18 @@ test('a job cut short is not forgotten when one short order follows another', as
 });
 
 test('what each step came to is told to those who listen, and read by the Brain at its next turn', async t => {
-    const { agent, system, asked, pass } = setup(t);
-    const told = [];
+    const { agent, system, asked, pass } = setup(t, { replies: [[quick(['givePlayer', { num: 2, item_name: 'bread', player_name: 'Sam' }])]] });
+    const told = [], news = [];
     system.events.on('tool_end', ({ call, result, ms }) => told.push([call.name, call.arguments, result.status, typeof ms]));
-    const news = ['The chest here is gone.'];
     attach(agent, ctx => ctx.register(NEWS, { name: 'test', fresh: () => news.splice(0) }));
-    await system.apply(quick(['givePlayer', { num: 2, item_name: 'bread', player_name: 'Sam' }]), 'Sam');
+    await system.handleMessage('Sam', 'give me 2 bread');
+    news.push('The chest here is gone.');
     assert.equal(system.currentDirective.objective, 'givePlayer(Sam, bread, 2)', 'in the command\'s own order');
     await pass(1000);
     assert.deepEqual(told, [['givePlayer', { player_name: 'Sam', item_name: 'bread', num: 2 }, 'ok', 'number']]);
-    assert.equal(asked.length, 0);
+    assert.equal(asked.length, 1);
     await system.handleMessage('Sam', 'thanks');
-    assert.match(asked[0], /The chest here is gone/);
+    assert.match(asked[1], /The chest here is gone/);
 });
 
 test('a job given while a short order is under way begins once that is done', async t => {

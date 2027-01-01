@@ -41,6 +41,9 @@ facts, and what comes of them is for the model to say. Only a bot that decides f
 own as it chooses what comes next, or a bot that prompts itself. A bot at what a player asked for never is. A helper reads, where others
 play, that it has no bed and that a night is skipped only when everybody lies in one.
 
+**In the morning the Brain is told that the night is over,** once, when it has nothing under way and nothing was asked of it since
+nightfall ([agent-system.md](agent-system.md#what-wakes-the-brain-unasked)).
+
 **What counts as the open:** a spot with no roof, and one with a roof that a mob can walk into from outside, such as a pocket
 in a hillside with one side open. Leaves are no roof: under a tree is in the open. A hut with its door shut, a roofed spot
 with a lamp near and a tunnel deep in the ground are not.
@@ -251,6 +254,7 @@ still there is worked out from the clock.
 | `src/agent/nights/install.js` | The commands, the mode, the word at dusk and the one about a bed, and the way out before a walk |
 | `src/agent/nights/dusk.js` | When the night is told of and when the bot acts, and the words: plain code, no game |
 | `src/agent/nights/bedtime.js` | When a bot with a bed goes to it by itself: plain code, no game |
+| `src/agent/nights/morning.js` | When the Brain is told that the night is over: plain code, no game |
 | `src/agent/nights/plan.js` | The three ways to shelter, over what is known of the cells around: plain code, no game |
 | `src/agent/nights/shelter.js` | Making a shelter, staying in it, and getting out |
 | `src/agent/nights/outside.js` | What is known to wait outside, seen or heard: plain code, no game |

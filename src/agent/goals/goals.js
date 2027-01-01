@@ -77,6 +77,8 @@ export class Goals {
     resume(name) {const goal=this.getGoal(name);goal.status='active';delete goal.waiting_for;delete goal.waiting_since;}
     waiting() {return this.goals.filter(g=>g.status==='waiting');}
     active() {return this.goals.filter(g=>g.status==='active');}
+    /** Active or waiting: what is still to come. */
+    open() {return this.goals.filter(g=>g.status!=='completed');}
     listFormattedGoal(name) {
         const g=this.getGoal(name);
         if(!g) return `Goal '${name}' not found.`;
@@ -94,7 +96,7 @@ export class Goals {
     }
     /** Every goal that is open, the most important first, then the latest few that were done within a day of the game. */
     listFormattedGoals() {
-        const open=this.goals.filter(g=>g.status!=='completed').sort((a,b)=>b.priority-a.priority);
+        const open=this.open().sort((a,b)=>b.priority-a.priority);
         const done=this.goals.filter(g=>g.status==='completed'&&Date.now()-g.done_at<GAME_DAY_MS).slice(-DONE_READ_OUT);
         return [...open,...done].map(g=>this.listFormattedGoal(g.id)).join('\n')||'No current goals.';
     }

@@ -82,6 +82,22 @@ test('with no job and no goal, or stopped by a player, no model is asked', () =>
     }
 });
 
+test('in the morning the Brain of a bot with nothing under way is told that the night is over', t => {
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    for (const answered of [false, true]) {
+        const { agent, bot, woken } = agentIn({ brain: true });
+        Object.assign(agent.agentSystem, { isFree: () => true, currentDirective: null, lastDirective: { id: 'a' }, nothingUnderWay: () => 'No job is under way.' });
+        bot.time.timeOfDay = 15000;
+        t.mock.timers.tick(5000);
+        if (answered) agent.agentSystem.events.emit('brain_tool', { name: 'wait' });
+        bot.time.timeOfDay = 23600;
+        t.mock.timers.tick(10000);
+        const morning = woken.filter(([, , { kind }]) => kind === 'morning');
+        assert.equal(morning.length, answered ? 0 : 1);
+        if (!answered) assert.match(morning[0][1], /The night is over.*No job is under way/);
+    }
+});
+
 test('by day, and by night in the ground, nothing is said', () => {
     const { bot, nights, woken } = agentIn({ brain: true });
     bot.time.timeOfDay = 6000;

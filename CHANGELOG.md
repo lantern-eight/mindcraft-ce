@@ -186,6 +186,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   the bag are enough for: "You have no pickaxe and no weapon. Your bag is enough for a wooden pickaxe". In plays, bots that had lost
   their tools went without for hours, with the wood for new ones in the bag
   ([docs/brain.md](docs/brain.md#how-things-stand)).
+- **A bot with nothing left to do knows it, and hears of the morning.** In plays, bots finished the first part of what they were
+  asked for, decided to wait, and stood about for hours: with no goal left nothing ever asked them again. Now the Brain is told
+  so as its last job or goal ends, together with what a player last asked for, in the player's own words. Once a night is over
+  it is told that too, when it has nothing under way. That is one request a day of the game at most, and none for a bot that was only
+  ever told "hi" ([docs/agent-system.md](docs/agent-system.md#what-wakes-the-brain-unasked)).
 
 ### Changed
 

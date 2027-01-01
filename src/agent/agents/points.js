@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
-// Where a module stands round the Brain (docs/framework.md): the tools it has, and what it is told when the bot is
-// back from a death. What the Brain is told with every request is in src/models/points.js.
+// Where a module stands round the Brain (docs/framework.md): the tools it has, whether it starts anything unasked, and what
+// it is told when the bot is back from a death. What the Brain is told with every request is in src/models/points.js.
 import { defineRegistry, defineSlot } from '../framework/index.js';
 import { addBrainTool } from './brain.js';
 
@@ -27,3 +27,6 @@ export const BRAIN_TOOLS = defineRegistry({
  * and the work they cut short (deaths.js). The words are told to whoever decides what comes next.
  */
 export const AFTER_DEATH = defineSlot({ name: 'after_death', about: 'What to do about a death, once the bot is back' });
+
+/** Whether the bot only does what it is asked to, `() => boolean`: then it is not told that nobody will wake it. */
+export const ONLY_ASKED = defineSlot({ name: 'only_asked', about: 'Whether the bot starts nothing by itself' });

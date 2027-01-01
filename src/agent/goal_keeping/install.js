@@ -31,14 +31,18 @@ function setup(ctx) {
     ctx.register(BRAIN_TOOLS, updateGoalTool(goals));
 
     const closeFulfilled = () => {
-        if (system.currentDirective) return; // a job under way may still use up what it gathered
-        for (const goal of goals.active()) if (goal.target && goals.isFulfilled(goal, ctx.bot)) goals.complete(goal.id, ctx.bot);
+        if (system.currentDirective) return []; // a job under way may still use up what it gathered
+        const full = goals.active().filter(goal => goal.target && goals.isFulfilled(goal, ctx.bot));
+        for (const goal of full) goals.complete(goal.id, ctx.bot);
+        return full;
     };
     ctx.listen(system.events, 'directive', ({ current }) => { if (!current) closeFulfilled(); });
     ctx.listen(ctx.bot, 'death', () => goals.forgetFinished());
     const stillGoals = watchStillGoals(goals, ctx.bot);
     ctx.every(LOOK_EVERY_MS, () => {
-        closeFulfilled();
+        // The end of a job tells what it closed. What the bag got in another way would leave the Brain waiting for nothing.
+        const closed = closeFulfilled();
+        if (closed.length && system.runsDry() && system.isFree()) system.wake('system', `Done: your goal "${closed.at(-1).name}", its items are in your bag. ${system.nothingUnderWay()}`, { kind: 'goal_closed' });
         const still = stillGoals({ idle: system.held });
         if (still.length) system.wake('system', still.map(question).join('\n'), { kind: 'goal_still' });
         const news = goals.waiting().map(goal => resumed(goals, goal, ctx.bot)).filter(Boolean);

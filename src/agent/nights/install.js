@@ -7,6 +7,7 @@
 //     come back from a death at night with nothing, the bot sleeps or shelters by itself (dusk.js).
 //   - With `sleep_by_itself` a bot that has a bed is in it as the night falls, whoever decides for it otherwise
 //     (bedtime.js): the night is over in seconds then. The mode sees to that as well.
+//   - In the morning the Brain is told that the night is over, when nothing else would (morning.js).
 //   - A shelter (shelter.js) the bot is shut in is opened before it walks anywhere, whoever sends it.
 //   - By day a bot that decides for itself reads that it has no bed, and what is missing for one, until it has one
 //     (bed_need.js). In the afternoon it is told once, in the middle of a job of its own too. A helper reads that it has none
@@ -54,6 +55,7 @@ import { createCompany } from './company.js';
 import { createDusk, duskNews } from './dusk.js';
 import { kindAt, known, lookInto } from './hands.js';
 import { createMeals } from './meal.js';
+import { createMorning } from './morning.js';
 import { createOutside } from './outside.js';
 import { stoodUp, watchLying } from './lying.js';
 import { SAFE_PLACE, SHUT_AGAIN, SHUT_IN } from './points.js';
@@ -65,6 +67,7 @@ const BED_WALK = 100;       // and when it is told to go to bed
 const BED_KNOWN = 400;      // how far off its own bed is one it has for the night: farther, and the night is over before it is there
 const LOOK_MS = 1000;       // how often the night is looked at
 const BED_LOOK_MS = 5000;   // and for a bed to go to by itself
+const MORNING_LOOK_MS = 5000;
 const SHEEP_FAR = 200;     // how far off a sheep it remembers is worth telling of
 const SETTLED_MS = 1000;    // after a respawn, before anything is done about it
 const CLOSING_MS = 7000;    // the longest a shelter being closed holds off the fight
@@ -477,8 +480,18 @@ function setup(ctx) {
         if (hearing) life.own(hearing.onHeard(sound => outside.heard(sound)));
         const events = agent.agentSystem?.events;
         if (!events) return;
-        life.listen(events, 'brain_tool', () => dusk.decided());
+        life.listen(events, 'brain_tool', () => { dusk.decided(); morning.asked(); });
         life.listen(events, 'directive', () => dusk.decided());
+    });
+
+    const morning = createMorning();
+    ctx.every(MORNING_LOOK_MS, () => {
+        const system = agent.agentSystem;
+        if (!agent.prompter?.use_brain || !system?.isFree) return;
+        const { currentDirective: now, lastDirective: last } = system;
+        const due = morning.due({ time: timeOfDay(bot), free: system.isFree() && agent.isIdle(), job: Boolean(now && !now.steps), order: now?.steps ? now.id : null,
+            last: last?.id ?? null, worked: Boolean(last || system.brain.goals.listGoals().length), helper: isHelper(ctx.config, ctx.profile) });
+        if (due) system.wake('system', `The night is over, it is morning. ${system.nothingUnderWay()} If there is something for you to do, give the job with directTask. If not, wait.`, { kind: 'morning' });
     });
 
     // Back from a death at night with nothing: that bot shelters first and asks later, each time it happens.
