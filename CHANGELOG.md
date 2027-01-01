@@ -224,6 +224,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   or didn't replace the old one. And since the model saw its own call again, it wrote most of the next ones the same way: a
   few plays had long runs of them. Now every call is put right as it comes in, for all tools and providers
   ([docs/agent-system.md](docs/agent-system.md)).
+- **An action that is cut short says why, and what it had done.** The model read only "Action cancelled". Now it reads "Stopped by
+  self_preservation: Hurt. Eating to heal." and, under it, "Before that: Successfully killed cow." So does one that runs out of time.
+  And what a stopped action still says is kept out of the next one's result.
 
 ## [3.19.0] - 2026-12-31
 
