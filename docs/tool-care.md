@@ -79,7 +79,8 @@ Shut in with no pickaxe to spare, it makes one first when it has what that takes
 ## A Tool That Broke
 
 In the counts of the bag a broken tool is only gone, as if it had been lost or put away, and a bot would go and look for it. So it
-is told [in passing](brain.md#in-passing), once: `Your iron_pickaxe wore out and broke. You have: stone_pickaxe.` That
+is told [in passing](brain.md#in-passing), once: `Your iron_pickaxe wore out and broke. You have: stone_pickaxe.` The last
+of its kind is told with the place: `Your iron_pickaxe wore out and broke at -549, -40, -799. You have no other pickaxe.` That
 goes for whatever breaks in its hand at work: digging, hitting, tilling.
 
 ## Limits

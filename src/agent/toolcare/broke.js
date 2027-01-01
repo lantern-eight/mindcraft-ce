@@ -18,18 +18,18 @@ const KINDS = ['pickaxe', 'axe', 'shovel', 'hoe', 'sword'];
 /** What kind of tool it is: "pickaxe" for an iron_pickaxe, and the name itself for a tool there is one of. */
 const kindOf = name => KINDS.find(kind => name.endsWith(`_${kind}`)) ?? name;
 
-/** What broke, in a line, with what the bag still has of the kind, or else which chests hold one. */
-function lineFor(bot, name) {
+/** What broke, in a line, with what the bag still has of the kind; with none left, where it broke and which chests hold one. */
+function lineFor(bot, { name, where }) {
     const kind = kindOf(name), isOfIt = other => kindOf(other) === kind;
     const left = [...new Set(bot.inventory.items().map(item => item.name).filter(isOfIt))];
-    return `Your ${name} wore out and broke. ${left.length ? `You have: ${left.join(', ')}.`
-        : `You have no other ${kind}.${youRemember(bot, { item: Object.keys(bot.registry.itemsByName).filter(isOfIt) })}`}`;
+    if (left.length) return `Your ${name} wore out and broke. You have: ${left.join(', ')}.`;
+    return `Your ${name} wore out and broke${where ? ` at ${where.x}, ${where.y}, ${where.z}` : ''}. You have no other ${kind}.${youRemember(bot, { item: Object.keys(bot.registry.itemsByName).filter(isOfIt) })}`;
 }
 
 /** @param {object} ctx - the module's context */
 export function watchBroken(ctx) {
     const { bot } = ctx;
-    const broken = []; // what broke, until it is told: { name, at, lost }
+    const broken = []; // what broke, until it is told: { name, where, at, lost }
     let last = null;   // the last that left the hand
     let workedAt = -Infinity;
     const worked = () => { workedAt = Date.now(); };
@@ -48,7 +48,7 @@ export function watchBroken(ctx) {
         life.listen(bot.inventory, 'updateSlot', (slot, before, after) => {
             if (after || !before || slot !== HAND_SLOT + bot.quickBarSlot || !isLastUse(before)) return;
             if (bot.currentWindow || !(bot.targetDigBlock || Date.now() - workedAt < AT_WORK_MS)) return;
-            const tool = last = { name: before.name, at: Date.now(), lost: false };
+            const tool = last = { name: before.name, where: bot.entity?.position?.floored(), at: Date.now(), lost: false };
             // One the bot moved by itself is on the cursor or in another slot once the move is through. One it threw out on
             // Bedrock was counted down before its slot was emptied.
             queueMicrotask(() => {
@@ -56,5 +56,5 @@ export function watchBroken(ctx) {
             });
         });
     });
-    ctx.register(NEWS, { name: 'tool_care', fresh: () => broken.splice(0).map(tool => () => (tool.lost ? null : lineFor(bot, tool.name))) });
+    ctx.register(NEWS, { name: 'tool_care', fresh: () => broken.splice(0).map(tool => () => (tool.lost ? null : lineFor(bot, tool))) });
 }

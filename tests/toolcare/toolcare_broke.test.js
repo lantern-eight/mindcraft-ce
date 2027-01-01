@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import Vec3 from 'vec3';
 import { installToolCare } from '../../src/agent/toolcare/install.js';
 import { LAST_SEEN } from '../../src/agent/library/points.js';
 import { asRead } from '../helpers/news.js';
@@ -16,7 +17,7 @@ const moment = () => new Promise(resolve => setImmediate(resolve));
  * says so a moment after it.
  */
 async function holding(tool, others = []) {
-    const bot = Object.assign(new EventEmitter(), { output: '', entity: { position: { x: 0, y: 64, z: 0 }, effects: {} }, pathfinder: { bestHarvestTool: () => null }, tool: { equipForBlock: () => Promise.resolve() } });
+    const bot = Object.assign(new EventEmitter(), { output: '', entity: { position: new Vec3(0, 64, 0), effects: {} }, pathfinder: { bestHarvestTool: () => null }, tool: { equipForBlock: () => Promise.resolve() } });
     giveBag(bot, [tool, ...others]);
     await bot.equip(tool);
     // The block goes first, then the tool, and only then is the dig over for who asked for it.
@@ -40,23 +41,31 @@ test('a sword that breaks in a fight is told too', async () => {
     const { bot, read } = await holding(thing('stone_sword', { left: 1 }));
     bot.attack();
     await moment();
-    assert.equal(read(), 'Done.\nYour stone_sword wore out and broke. You have no other sword.');
+    assert.equal(read(), 'Done.\nYour stone_sword wore out and broke at 0, 64, 0. You have no other sword.');
 });
 
 test('with none of its kind left, a chest that holds one is told of', async () => {
     const { agent, dig, read } = await holding(thing('iron_pickaxe', { left: 1 }), [thing('stone_axe')]), asked = [];
     answer(agent, LAST_SEEN, ({ item }) => { asked.push(...item); return 'You remember 1 stone_pickaxe in the chest at 40, 64, 0.'; });
     await dig();
-    assert.equal(read(), 'Done.\nYour iron_pickaxe wore out and broke. You have no other pickaxe. You remember 1 stone_pickaxe in the chest at 40, 64, 0.');
+    assert.equal(read(), 'Done.\nYour iron_pickaxe wore out and broke at 0, 64, 0. You have no other pickaxe. You remember 1 stone_pickaxe in the chest at 40, 64, 0.');
     assert.ok(asked.includes('diamond_pickaxe') && !asked.includes('stone_axe'), asked.join());
 });
 
 test('who reads it later is told what the bag has by then', async () => {
     const { bot, dig, read } = await holding(thing('iron_pickaxe', { left: 1 }));
     await dig();
-    assert.equal(read('task'), 'Done.\nYour iron_pickaxe wore out and broke. You have no other pickaxe.');
+    assert.equal(read('task'), 'Done.\nYour iron_pickaxe wore out and broke at 0, 64, 0. You have no other pickaxe.');
     bot.inventory.updateSlot(37, thing('stone_pickaxe'));
     assert.equal(read('brain'), 'Done.\nYour iron_pickaxe wore out and broke. You have: stone_pickaxe.');
+});
+
+test('the last one of its kind is told with where it broke: a bot deep in rock has to know how far it is from home', async () => {
+    const { bot, dig, read } = await holding(thing('iron_pickaxe', { left: 1 }), [thing('stone_axe')]);
+    bot.entity.position = new Vec3(-548.3, -40, -798.6);
+    await dig();
+    bot.entity.position = new Vec3(-540, -38, -790);
+    assert.equal(read(), 'Done.\nYour iron_pickaxe wore out and broke at -549, -40, -799. You have no other pickaxe.');
 });
 
 test('a tool that leaves the hand another way has not broken', async () => {
