@@ -9,7 +9,7 @@ import { pathfinder } from 'mineflayer-pathfinder';
 import { plugin as pvp } from 'mineflayer-pvp';
 import { plugin as collectblock } from 'mineflayer-collectblock';
 import { loader as autoEat } from 'mineflayer-auto-eat';
-import plugin from 'mineflayer-armor-manager';
+import { armorPlugin } from './armor_pickup.js';
 import { editionOf } from '../agent/edition/index.js';
 import { placeClear } from '../agent/library/place_clear.js';
 import { madeBySmelting, smeltsInto } from '../agent/library/furnace_recipes.js';
@@ -17,7 +17,6 @@ import { startBotWatches } from './bot_watches.js';
 // Which mobs are enemies depends on what they have done to the bot, which is kept in mobs.js. The names stay here
 // for the many callers of mc.isHostile.
 export { isHuntable, isHostile, isNeutral, isHarmless, isBabyPiglin, isLitCreeper, noteAggro, hasDied } from '../agent/library/mobs.js';
-const armorManager = plugin;
 let mc_version = settings.minecraft_version;
 let mcdata = null;
 let Item = null;
@@ -211,7 +210,7 @@ export function initBot(username) {
     bot.loadPlugin(pvp);
     bot.loadPlugin(collectblock);
     bot.loadPlugin(autoEat);
-    bot.loadPlugin(armorManager); // auto equip armor
+    bot.loadPlugin(armorPlugin); // auto equip armor
     bot.loadPlugin(placeClear); // a block placed under itself in mid-jump waits until the bot is clear of it
     bot.once('spawn', () => guardBotActions(bot));
     bot.once('resourcePack', () => {

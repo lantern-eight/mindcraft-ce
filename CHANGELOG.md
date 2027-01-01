@@ -126,6 +126,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **On Bedrock the bot hears a mob that only stands there.** A Bedrock server leaves a mob's moos and groans to the player's own
   game, so the bot never heard the witch over its shelter or the cow behind the hill. It makes them up now as the game does
   ([docs/bedrock.md](docs/bedrock.md)).
+- **A helmet the bot can't put on no longer ends its process.** The armor plugin puts on what the bot picks up and handles no error, so
+  in plays a server that refused the move took the bot out of the game in front of a skeleton. The piece is now tried again a
+  little later, and then left in the bag.
 - **An archer behind leaves or a fence no longer freezes the bot.** The bot decided to take cover because it saw the archer aim,
   and then found itself covered already, by leaves that stop an arrow or a fence post counted as a whole block. So it started and
   stopped on the spot, up to three times a second, and nothing else got its turn; beside a fence it was shot all the while. Now one
