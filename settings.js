@@ -279,8 +279,8 @@ const settings = {
     // one the model has in front of it. It makes no model call. See docs/past-talk.md.
     "past_talk": true,
     // How things stand: with each request on native tools the model is told what is worth acting on, in a line each: a bag
-    // nearly full, little food, night about to fall, tools about to break, how far home is. Nothing when nothing is.
-    // false leaves it out. See docs/brain.md.
+    // nearly full, little food, no pickaxe or weapon, night about to fall, tools about to break, how far home is. Nothing when
+    // nothing is. false leaves it out. See docs/brain.md.
     "situation": true,
     // What the bot noticed along the way, as with world_memory on: how many lines of it the Task and the Brain are each told at a
     // time, once, the rarest and nearest first. What is over that is named, and !recall has it. 0 for none. See docs/brain.md.
