@@ -6,6 +6,7 @@
 // With fair play on, the routes they open are planned by fair legs like any other, and a place the bot backed out of is one
 // its legs go round for a while.
 import { ask, defineModule, runAlone } from '../framework/index.js';
+import { DIG } from '../body/points.js';
 import { editionOf } from '../edition/index.js';
 import { javaNameOf } from '../../utils/mcdata.js';
 import { knownBlockAt } from '../library/look_first.js';
@@ -15,7 +16,7 @@ import { LAST_RESORTS } from '../library/points.js';
 import { isWaterBlock } from '../library/skills.js';
 import { fairLegsOf } from '../legs/points.js';
 import { PROTECTOR } from '../neighbor/points.js';
-import { createHandDig } from './hand_dig.js';
+import { createHandDig, PLAIN_ROCK } from './hand_dig.js';
 import { allowFall, fallsFor } from './drops.js';
 import { createLadder } from './ladder.js';
 import { heldInBy } from './pocket.js';
@@ -58,6 +59,22 @@ function isInHole(bot) {
         open.push(next);
     }
     return true;
+}
+
+const ROCK_OVER = 24; // blocks over the bot that are looked at for rock
+/**
+ * Whether the bot is deep in the land's own rock, in a cave or in a stair it dug: with no daylight near, as its legs have
+ * it. One that was so still is for as long as it knows of rock over its head: the last steps of its way out.
+ */
+function isUnderRock(bot, was = false) {
+    if (fairLegsOf(bot)?.underground?.() != null) return true;
+    if (!was) return false;
+    const head = bot.entity.position.offset(0, 1.01, 0).floored();
+    for (let up = 1; up <= ROCK_OVER; up++) {
+        const block = knownBlockAt(bot, head.offset(0, up, 0));
+        if (block?.name && PLAIN_ROCK.has(javaNameOf(block.name))) return true;
+    }
+    return false;
 }
 
 /**
@@ -121,7 +138,7 @@ function setup(ctx) {
         const { x, y, z } = bot.entity.position.offset(0, 0.01, 0).floored();
         return heldInBy({ feet: { x, y, z }, blockAt: (...cell) => knownBlockAt(bot, new Vec3(...cell)), refusal: protector.refusal, isBot, anyones: protector.breaksOut?.() === true });
     };
-    const handDig = createHandDig({ javaNameOf, whose: (bot, cell) => ask(bot, PROTECTOR)?.whose?.(cell) ?? null });
+    const handDig = createHandDig({ javaNameOf, isUnderRock, whose: (bot, cell) => ask(bot, PROTECTOR)?.whose?.(cell) ?? null });
     const ladder = createLadder({ handDig, openLid: bot => openLid(bot, handDig), heldIn, falls: fallsFor, allowFall, makePickaxe, shun: (bot, spot) => fairLegsOf(bot)?.shun?.(spot.x, spot.y, spot.z), holdStuck: stuckHolder(ctx.agent) });
     ctx.provide(LAST_RESORTS, {
         walk: (bot, goal, log, go) => ladder.walk(bot, goal, log, go),
@@ -138,5 +155,6 @@ function setup(ctx) {
         }));
     });
     if (typeof ctx.bot?.on === 'function') ctx.listen(ctx.bot, 'diggingCompleted', block => handDig.noteDug(ctx.bot, block?.position));
+    ctx.observe(DIG, ({ outcome, args: [block] }) => { if (outcome === 'done') handDig.noteByHand(ctx.bot, block); });
     return { handDig, ladder };
 }

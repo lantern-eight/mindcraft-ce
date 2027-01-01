@@ -89,8 +89,14 @@ of a cave on foot takes no such drop at all.
 Plain rock is worth nothing, and a few blocks of it by hand is a minute's work, so a player shut in by stone
 punches out. The bot does that, and only that:
 
-- **Only as a last resort**, for the one walk the ladder allows it on. Every other walk digs only what the
+- **Only as a last resort**, for the one walk the ladder allows it on, or deep in rock. Every other walk digs only what the
   bot's tools can harvest.
+- **Deep in rock, from the start of a walk.** A bot with the land's rock round it and no daylight near, in a cave or in a
+  stair it dug, prices the rock on its way as soon as it has no pickaxe for it. A pickaxe breaks down there, with the stair
+  the bot came by behind it: that stair leads out to the whole world, so no search would ever end with no way out, which is
+  what the ladder waits for. The bot digs on by hand where that is shorter than walking round, a block at a time, until it
+  has no rock over it. Under the open face of a hill it doesn't: it takes the inside of a hill it hasn't seen for open ground,
+  and would dig on and on toward it, by hand.
 - **Only the rock the land is made of:** stone, deepslate, granite, diorite, andesite, tuff, calcite,
   dripstone, sandstone, red sandstone, terracotta, sulfur, potent sulfur, cinnabar, netherrack, basalt, smooth basalt, blackstone and end
   stone. Never ore, which would be wasted, and never cobblestone, bricks or anything else more likely to be
@@ -106,7 +112,7 @@ The good-neighbor rules still hold: a block they protect is never dug, by hand o
 ([next](#taking-down-its-own-blocks)).
 
 **A pickaxe first, where the bot can make one.** Before the first rung that digs, a bot with no pickaxe to spare makes a stone
-one from what it carries, and tries the walk again with it: three stones, two sticks and a table take it half a minute, and a
+one from what it carries, and tries the walk again with it (a walk that begins deep in rock makes it before it sets off): three stones, two sticks and a table take it half a minute, and a
 block of stone is then dug in a second. With `tool_care` off it makes none ([tool-care.md](tool-care.md#the-next-stone-pickaxe)).
 
 Routes dig up and along, never straight down, and never lower than where they lead: the floor of a pit is no way to the
@@ -160,6 +166,7 @@ The walk's own messages, in the action's output:
 - `No way on from here but a longer drop: taking one of up to 6 blocks if it leads out.`
 - `No way out of here on foot: digging rock by hand, or taking down what I built, where nothing else leads out.` or
   `Still stuck: digging rock by hand where nothing else gets on.`
+- `No pickaxe: digging rock by hand where no other way is shorter.`, once for a walk, with the first block a bot deep in rock digs so.
 - `Still shut in on every side: opening as little as gets me out of what others placed around me.`
 - When no rung is left, the walk fails with one of:
   - `shut in at x, y, z: nothing leads out, and digging rock by hand and taking down what I built found no way
@@ -211,6 +218,7 @@ It is a module on the agent's list (`src/agent/modules.js`, [framework.md](frame
   out and one that doesn't.
 - Live, on both editions: `tests/live/travel_scenarios.js` (shut in by stone with and without stuck recovery,
   cobblestone left standing, and stuck against deep snow up to "says it is stuck") and
-  `tests/live/legs_scenarios.js`, scenes 10 (a stone pit with empty hands, fair play on), 10b and 10c (left on a log four and nine blocks up), and
+  `tests/live/legs_scenarios.js`, scenes 10 (a stone pit with empty hands, fair play on), 10b and 10c (left on a log four and nine blocks up) and
+  10d (the only pickaxe wears out on the way through the rock under a hill), and
   `tests/live/night_scenarios.js` (sealed in by dirt the bot placed itself, for a player and for another bot, and in a hut
   somebody closed).

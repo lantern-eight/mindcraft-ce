@@ -179,6 +179,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **A bot whose last pickaxe breaks deep in the rock digs on by hand.** It stood in its stair instead, trying one way after another, for as
+  long as the walk lasted: the stair behind it led out, so it never counted as shut in, which is when it used to dig by hand. Deep in the rock it
+  now makes a stone pickaxe if it carries what that takes, and otherwise goes on by hand where that is shorter than walking round
+  ([docs/stuck-recovery.md](docs/stuck-recovery.md#digging-rock-by-hand)).
 - **An animal that walks on is remembered once.** World memory counts animals by 16-block cubes. One that had crossed into the next was
   counted in both, unless the bot could see the ground it had left.
 - **"Nearby Bot Players" are the bots that are near.** It named every bot in the game, also one 500 blocks away. Those are named on a line

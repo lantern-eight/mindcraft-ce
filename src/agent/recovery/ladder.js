@@ -21,6 +21,8 @@
 // again. A walk that arrives clears the place: what was tried there worked.
 // Before the first rung that digs, a bot with no pickaxe to spare makes one, when its bag holds what that takes, and tries
 // the walk again with it: what goes by hand would take it ten times as long.
+// Deep in the rock a walk needs no rung to dig by hand: where the bot's last pickaxe broke on its own stair, a search finds the
+// whole world up that stair and never that there is no way (hand_dig.js).
 // A trip told it may not dig (library/trip_way.js) has no digging rung: it says it is stuck instead.
 
 import pf from 'mineflayer-pathfinder';
@@ -69,7 +71,7 @@ async function turnRound(bot) {
 
 /**
  * @param {object} options
- * @param {{allowFor: Function, stop: Function}} options.handDig - digging rock by hand (hand_dig.js)
+ * @param {{allowFor: Function, allowUnderRock?: Function, isUnderRock?: Function, stop: Function}} options.handDig - digging rock by hand (hand_dig.js)
  * @param {(bot: object) => Promise<void>} [options.lookRound] - looks all round from where the bot stands
  * @param {(bot: object) => Promise<void>} [options.openLid] - digs the block right over the bot's head, when the bot
  *   set it there by itself: no route goes straight up through a block, since what is over it is out of sight, and
@@ -183,7 +185,13 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
         let digging = 0;        // how far this walk digs from here on (DIGS)
         let falling = 0;        // the longest drop it takes from here on, where it is more than any walk's
         let putBackFall = () => {};
+        // Some walks leave rock alone, whatever the trip may do: a look for a way out on foot, before one is dug.
+        const canDig = mayDig(bot) && goal?.onFoot !== true;
         try {
+            if (canDig && !(goal instanceof pf.goals.GoalInvert)) { // one that gets away from something has no time for either
+                if (handDig.isUnderRock?.(bot)) await makePickaxe(bot);
+                handDig.allowUnderRock?.(bot, goal, () => log(bot, 'No pickaxe: digging rock by hand where no other way is shorter.'));
+            }
             for (;;) {
                 const why = await attempt(bot, go);
                 // Arrived: whatever was tried on the way worked, and the place is like any other again.
@@ -194,8 +202,6 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
                 if (!place.spent) place.at = now();
                 let moved = false;
                 while (!moved) {
-                    // Some walks leave rock alone, whatever the trip may do: a look for a way out on foot, before one is dug.
-                    const canDig = mayDig(bot) && goal?.onFoot !== true;
                     const others = why === 'shutIn' && canDig ? heldIn(bot) : null;
                     const fall = why === 'shutIn' ? falls(bot) : {};
                     const rungs = RUNGS[why].filter(name => (name !== 'breakOut' || others) && (!DIGS[name] || canDig)

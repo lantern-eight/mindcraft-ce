@@ -115,6 +115,47 @@ test('rock is dug by hand only on the walk it was allowed for, and only plain ro
     assert.equal(handDig.price(bot, blockOf('stone')), NEVER_DUG, 'and it ends when told');
 });
 
+test('deep in rock, a walk digs by hand from its start, until it is out from under the rock', () => {
+    // A last pickaxe breaks on the stair it digs, and that stair leads back to the whole world: no search from there ends
+    // with no way, which is what it takes elsewhere to have rock dug by hand.
+    let deep = false, covered = true;
+    const clock = { t: 0 }, handDig = createHandDig({ isUnderRock: (_, was) => (was ? covered : deep), now: () => clock.t });
+    const goal = {}, bot = { pathfinder: { goal } };
+    handDig.allowUnderRock(bot, goal);
+    assert.equal(handDig.price(bot, blockOf('stone')), NEVER_DUG, 'under the face of a hill it digs what its tools harvest');
+    deep = true;
+    clock.t += 1000;
+    assert.equal(handDig.price(bot, blockOf('stone')), HAND_DIG_PRICE);
+    assert.equal(handDig.price(bot, blockOf('diamond_ore')), NEVER_DUG);
+    assert.equal(handDig.takesDown(bot, { own: 'kept', owner: null, x: 0, y: 0, z: 0 }), false, 'what it built stands');
+    deep = false;
+    clock.t += 1000;
+    assert.equal(handDig.price(bot, blockOf('stone')), HAND_DIG_PRICE, 'the last steps of its way out are dug too');
+    covered = false;
+    clock.t += 1000;
+    assert.equal(handDig.price(bot, blockOf('stone')), NEVER_DUG, 'out in the open');
+    deep = true;
+    clock.t += 1000;
+    assert.equal(handDig.price(bot, blockOf('stone')), HAND_DIG_PRICE);
+    bot.pathfinder.goal = {};
+    assert.equal(handDig.price(bot, blockOf('stone')), NEVER_DUG, 'another walk');
+});
+
+test('a walk deep in rock says once that it digs by hand, with the first rock it has no tool for', () => {
+    const said = [], goal = {};
+    let tool = { type: registry.itemsByName.iron_pickaxe.id };
+    const bot = { pathfinder: { goal, bestHarvestTool: () => tool } };
+    const handDig = createHandDig({ isUnderRock: () => true });
+    handDig.allowUnderRock(bot, goal, () => said.push('by hand'));
+    handDig.noteByHand(bot, blockOf('stone'));
+    tool = null;
+    handDig.noteByHand(bot, blockOf('dirt'));
+    assert.deepEqual(said, [], 'dirt is dug by hand anyway');
+    handDig.noteByHand(bot, blockOf('stone'));
+    handDig.noteByHand(bot, blockOf('stone'));
+    assert.deepEqual(said, ['by hand']);
+});
+
 test('a bot shut in by solid rock digs its way up by hand, a stair of whole blocks', () => {
     // Rock on every side and overhead, to y 69: each step up digs three blocks of it.
     // On a walk that puts ten times the price on digging, too, as one does that found a way round when it set out.

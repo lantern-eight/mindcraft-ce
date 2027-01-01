@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import pf from 'mineflayer-pathfinder';
 import { Vec3 } from 'vec3';
 import { createLadder, STUCK_LIMIT, REMEMBER_MS, SPENT_MS } from '../../src/agent/recovery/ladder.js';
 import { createHandDig } from '../../src/agent/recovery/hand_dig.js';
@@ -12,7 +13,7 @@ const tick = (ms = 2) => new Promise(resolve => setTimeout(resolve, ms));
 const named = (name, message = name) => Object.assign(new Error(message), { name });
 
 // A bot that stands at x 0 and notes what is asked of it. Its pathfinder's own goto (the walk back) arrives at once.
-function standIn({ mayDig, holdStuck, openLid, falls, makePickaxe } = {}) {
+function standIn({ mayDig, holdStuck, openLid, falls, makePickaxe, isUnderRock } = {}) {
     const bot = new EventEmitter();
     Object.assign(bot, {
         entity: { position: new Vec3(0, 64, 0), yaw: 0, onGround: true },
@@ -24,7 +25,7 @@ function standIn({ mayDig, holdStuck, openLid, falls, makePickaxe } = {}) {
             async goto(goal) { bot.backedTo.push(goal); bot.entity.position = new Vec3(goal.x, goal.y, goal.z); },
         },
     });
-    const handDig = createHandDig();
+    const handDig = createHandDig({ isUnderRock });
     const clock = { t: 1_000_000 };
     const ladder = createLadder({ handDig, shun: (b, spot) => bot.shunned.push(spot), now: () => clock.t, sampleMs: 1, ...(mayDig ? { mayDig } : {}), ...(holdStuck ? { holdStuck } : {}), ...(openLid ? { openLid } : {}), ...(makePickaxe ? { makePickaxe } : {}),
         ...(falls ? { falls: () => falls, allowFall: (b, blocks) => { bot.falls.push(blocks); return () => bot.falls.push(0); } } : {}) });
@@ -95,6 +96,15 @@ test('shut in, a bot that can make a pickaxe walks again with it, and digs by ha
     const walk = script(bot, watch(shutIn(bot)), watch(shutIn(bot)), watch(arrives(bot)));
     await ladder.walk(bot, walk.goal, log, walk.go);
     assert.deepEqual(byHand, [false, false, true]);
+});
+
+test('deep in rock, a walk makes a pickaxe and digs by hand from its start; one that gets away from something does neither', async () => {
+    for (const [goal, does] of [[new pf.goals.GoalBlock(100, 64, 0), true], [new pf.goals.GoalInvert(new pf.goals.GoalNear(0, 64, 0, 8)), false]]) {
+        let made = 0, byHand = null;
+        const { bot, ladder, handDig, log } = standIn({ isUnderRock: () => true, makePickaxe: () => { made++; return Promise.resolve(true); } });
+        await ladder.walk(bot, goal, log, async () => { bot.pathfinder.goal = goal; byHand = handDig.allowed(bot); await tick(); });
+        assert.deepEqual([made, byHand], [does ? 1 : 0, does]);
+    }
 });
 
 test('shut in, the walk may also take down what the bot built by itself; stuck, it may not, until it is shut in too', async () => {

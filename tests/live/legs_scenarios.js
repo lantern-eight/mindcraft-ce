@@ -30,6 +30,8 @@
 //  10b. A log left of a felled trunk, four blocks over the grass under a tree's leaves, with the bot on top of it. A
 //      walk drops three blocks at most, so it hops down only because stuck recovery lets it.
 //  10c. The same nine blocks up. It takes the fall it can stand once nothing else led out.
+//  10d. A stair dug from a tunnel into a hill of stone up to a chamber in it, with a pickaxe that breaks halfway. The bot
+//      digs the rest of the way by hand, one block after another, though the stair behind it leads out to the whole plain.
 //  11. A corridor a block wide that bends, the bot short of the bend, never having looked round it. It walks
 //      up to the bend and on round it.
 //  12. The bot on a pillar it stands on beside a mass of stone, with the goal on top of the mass. It bridges or
@@ -870,6 +872,54 @@ try {
                 }
             });
         }
+    }
+
+    // ---- 10d. The last pickaxe breaks deep in rock ----
+    {
+        // A mass of stone on the plain, with a tunnel into it at the foot that ends past where any daylight comes, and a closed
+        // chamber ten blocks up and ten along from that end. The pickaxe has uses left for the first half of the stair up. From
+        // there every way on is through stone, a good seven seconds a block by hand, and the stair behind the bot leads out to
+        // the whole plain: a search finds more and more land that way, and never that there is no way.
+        const Z = 1200, TOP = G + 24, END = 36, UP = 10, USES = 16;
+        const { installStuckRecovery } = await import('../../src/agent/recovery/install.js');
+        const { kernelOf } = await import('../../src/agent/framework/index.js');
+        const chamber = { x: END + UP, y: G + UP, z: Z };
+        await build(0, Z - 14, 64, Z + 14, [
+            `fill 4 ${G} ${Z - 12} 32 ${TOP - 1} ${Z + 12} stone`,
+            `fill 33 ${G} ${Z - 12} 60 ${TOP - 1} ${Z + 12} stone`,
+            `fill 4 ${G} ${Z} ${END} ${G + 1} ${Z} air`,
+            `fill ${chamber.x} ${chamber.y} ${Z} ${chamber.x + 1} ${chamber.y + 1} ${Z} air`,
+        ]);
+
+        await step('10d: when the last pickaxe breaks on a stair up through rock, the bot digs on by hand', async () => {
+            assert.ok(installStuckRecovery(agent, { config: { stuck_recovery: true } }), 'stuck recovery is installed');
+            try {
+                await cmd(`clear ${NAME}`);
+                await placeAt(0, Z);
+                await cmd(stage.edition === 'bedrock' ? `give ${NAME} iron_pickaxe 1 ${250 - USES}` : `give ${NAME} iron_pickaxe[damage=${250 - USES}]`);
+                await stage.dropIn(bot, END - 0.5, G, Z + 0.5);
+                await settled();
+                const started = Date.now(), digs = [], texts = [];
+                const onDug = block => digs.push({ at: (Date.now() - started) / 1000, by: bot.heldItem?.name ?? 'hand', cell: `${block.position}` });
+                bot.on('diggingCompleted', onDug);
+                let trip = null;
+                // As in scene 10, a trip that fails is made again.
+                while (Date.now() - started < 400000 && !(trip && trip.left <= 2)) {
+                    trip = await walkAlive(chamber, { deadlineMs: 400000 - (Date.now() - started) });
+                    texts.push(`--- ${trip.text}`, ...trip.story);
+                }
+                bot.off('diggingCompleted', onDug);
+                const byHand = digs.filter(dig => !dig.by.endsWith('_pickaxe')), waits = byHand.slice(1).map((dig, i) => dig.at - byHand[i].at);
+                if (STORY || trip.left > 2) console.log(`scene 10d story (G ${G}):\n  ${texts.join('\n  ')}`);
+                assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+                assert.ok(!bot.inventory.items().some(item => item.name.endsWith('_pickaxe')), 'the pickaxe broke on the way');
+                assert.ok(byHand.length <= 30, `it dug ${byHand.length} blocks by hand`);
+                const { story, ...rest } = trip;
+                return { ...rest, seconds: Math.round((Date.now() - started) / 1000), byHand: byHand.length, longestWait: Math.round(Math.max(0, ...waits)) };
+            } finally {
+                kernelOf(agent)?.remove('stuck_recovery');
+            }
+        });
     }
 
     // ---- 11. Round the bend of a corridor ----
