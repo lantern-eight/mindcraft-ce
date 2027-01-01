@@ -369,6 +369,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   keep off for three minutes. That held for the way it had walked there itself too, so right after a hard climb out of a cave it took its own
   stair for blocked and dug a new shaft beside it, 300 blocks. Following a way it knows now pays nothing for such a place
   ([docs/route-planning.md](docs/route-planning.md)).
+- **Water the bot has shut out is gone from its stair.** It let a pond in at the top of a stair, plugged the hole and walked off before the
+  water had run off, and on its way home it still took those steps to be under water and looked for another way down.
 
 ## [3.19.0] - 2026-12-31
 

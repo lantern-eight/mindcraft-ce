@@ -902,6 +902,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (block.rememberedAt === undefined) {
                 noteOpen(x, y, z, airTypes.has(block.type));
                 if (fallCubes.size || isWater(block)) noteFall(x, y, z, block);
+                if (ranOff.size) seenAfterRunOff(x, y, z, block);
+            } else if (ranOff.size && hasRunOff(x, y, z, block)) {
+                block = emptyCell(x, y, z, false);
             } else if (fallCubes.size) {
                 block = fallSeen(x, y, z, block);
             }
@@ -2444,6 +2447,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     const BREACH_RUN = 3;
     const recentDigs = new Map();   // "x,y,z" -> { at, ice, wet, swum, over }: when a route dug it, whether it was ice, whether running water was known beside it, whether the bot's head was under water, and whether it dug down into it
     const breaches = new Map();     // "x,y,z" -> { at, x, y, z, shut, shutAt, openTo }: when water came in by it, where, whether and when a block shut it, and up to what height that ground is open to digging again
+    const ranOff = new Map();       // "x,y,z" -> the hole that let water run into the cell (noteRunning)
     let plug = null;                // { key, at, until, over }: the hole still to plug, and whether the bot dug down into it
     const cellKey = at => `${at.x},${at.y},${at.z}`;
     function watchBreach(before, now) {
@@ -2458,6 +2462,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             recentDigs.set(key, { at: clock(), ice: LAKE_ICE.test(javaName(before)), wet: runningWaterKnownBeside(at), swum: headUnderWater(), over: p.y > at.y + 0.5 });
             return;
         }
+        if (isWater(now) && breaches.size) noteRunning(key, at);
         if (!isWater(now)) {
             // A block in the hole shuts it, the bot's plug or anything else (sand falling in from the bed).
             const hole = breaches.get(key);
@@ -2481,6 +2486,33 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         }
         lastReplan = { step: 0, from: 'breach', to: key };
         replan(clock(), 'breach');
+    }
+    // Water a hole lets in runs down the bot's own stair, and the bot is often round the corner before it has run off:
+    // the last it saw of those cells is water, which a route goes down no stair through. A player who has shut a
+    // hole takes what came in by it to be gone a little later. So the cells water ran into while a hole was open,
+    // or had only just been shut, are kept with that hole: no higher than it, and no further off to the side than water
+    // spreads on its way down a stair. What the bot remembers as water there counts as open once the hole has been shut
+    // for a while (hasRunOff); water it sees there after that is like any other (seenAfterRunOff).
+    const RUN_SPREAD = 7;           // how far water spreads from where it falls
+    const RAN_OFF_MOST = 2000;      // how many of those cells are kept
+    function noteRunning(key, at) {
+        const t = clock();
+        for (const hole of breaches.values()) {
+            const down = hole.y - at.y, off = Math.max(Math.abs(hole.x - at.x), Math.abs(hole.z - at.z));
+            if (down < 0 || off > RUN_SPREAD + down || (hole.shut && t - hole.shutAt > BREACH_RUN_OFF_MS)) continue;
+            ranOff.delete(key);
+            if (ranOff.size >= RAN_OFF_MOST) ranOff.delete(ranOff.keys().next().value);
+            ranOff.set(key, hole);
+            return;
+        }
+    }
+    const dryAgain = hole => hole?.shut === true && clock() - hole.shutAt >= BREACH_RUN_OFF_MS;
+    function hasRunOff(x, y, z, block) {
+        return isWater(block) && dryAgain(ranOff.get(`${x},${y},${z}`));
+    }
+    function seenAfterRunOff(x, y, z, block) {
+        const key = `${x},${y},${z}`;
+        if (isWater(block) && dryAgain(ranOff.get(key))) ranOff.delete(key);
     }
     // Is the cell the bot's eyes are in water? Asked as a block it digs goes, before any water has run in by it.
     function headUnderWater() {

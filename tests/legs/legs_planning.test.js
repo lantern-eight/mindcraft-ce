@@ -2392,6 +2392,58 @@ test('water coming in beside a hole the bot has plugged is another hole', () => 
     legs.stop();
 });
 
+test('water a hole let into the bot\'s own stair is taken to be gone once the hole is shut', () => {
+    // A stair down to the side of the bot, dug up out of by it, with the lake let in at its top: the bot sees the water
+    // run down the steps, shuts the hole and goes on round the corner, and the last it saw of those steps was water.
+    const build = w => {
+        w.fill('dirt', [-8, 1, -8], [12, 14, 8]);
+        w.fill('air', [0, 10, 0], [2, 11, 0]);
+        w.fill('air', [1, 9, 0], [1, 10, 0]);
+        w.fill('air', [2, 8, 0], [2, 9, 0]);
+        w.fill('air', [0, 10, 1], [0, 11, 6]);
+        w.fill('air', [-6, 10, 6], [0, 11, 6]);
+    };
+    let still;
+    const byState = { ...javaEdition, stillWater: block => (block?.name === 'water' ? block.stateId === still : null) };
+    const { world, bot, legs, lookAround, standAt, now } = setup(build, { position: [0.5, 10, 0.5], edition: byState });
+    still = world.stateIdOf('water');
+    lookAround();
+    bot.pathfinder.setGoal(near(6, 12, 0, 0));
+    const dirt = world.registry.blocksByName.dirt.id, air = world.registry.blocksByName.air.id, water = world.registry.blocksByName.water.id;
+    const at = (x, y, z) => new Vec3(x, y, z);
+    const flood = (x, y, z) => { world.set('water', x, y, z, { level: 2 }); bot.emit('blockUpdate', { type: air, position: at(x, y, z) }, { type: water, name: 'water', position: at(x, y, z) }); };
+    const dry = (x, y, z) => { world.set('air', x, y, z); bot.emit('blockUpdate', { type: water, name: 'water', position: at(x, y, z) }, { type: air, position: at(x, y, z) }); };
+    const steps = [[1, 10, 0], [1, 9, 0], [2, 9, 0], [2, 8, 0]];
+    world.set('air', 1, 12, 0);
+    bot.emit('blockUpdate', { type: dirt, position: at(1, 12, 0) }, { type: air, position: at(1, 12, 0) });
+    flood(1, 12, 0);
+    assert.equal(legs.replanWhy.breach, 1, 'the lake comes in over the stair');
+    for (const step of [[1, 11, 0], ...steps]) flood(...step);
+    lookAround();
+    const way = () => steps.map(step => legs.cellNote(...step));
+    assert.deepEqual(way(), ['water', 'water', 'water', 'water'], 'the stair is full of it');
+    world.set('dirt', 1, 12, 0);
+    bot.emit('blockUpdate', { type: water, position: at(1, 12, 0) }, { type: dirt, name: 'dirt', position: at(1, 12, 0) });
+
+    // Round the corner, out of sight of the stair.
+    standAt(-5.5, 10, 6.5);
+    now.advance(1000);
+    assert.deepEqual(way(), ['water', 'water', 'water', 'water'], 'it is still running off a moment after');
+    for (const step of [[1, 11, 0], ...steps]) dry(...step);
+    now.advance(6000);
+    assert.deepEqual(way(), ['air', 'air', 'air', 'air'], 'and then it is gone, though the bot has not been back to look');
+
+    // Water it finds there after all is there.
+    for (const step of steps) flood(...step);
+    standAt(0.5, 10, 0.5);
+    lookAround();
+    way();
+    standAt(-5.5, 10, 6.5);
+    now.advance(1000);
+    assert.deepEqual(way().slice(0, 1), ['water'], 'water the bot saw there since is remembered like any other');
+    legs.stop();
+});
+
 test('ice the bot breaks over water turning to water is not water breaking in', () => {
     // The bot swims under the ice of a pond and breaks the ice over its head to climb out. Broken ice over water
     // turns to water, and a server can say so in two steps: the cell goes to air, then to water. That is the

@@ -338,7 +338,9 @@ assume I can walk there, and look when I get to it."
   seconds to run off, though: while it runs down the bot's own stair, every search finds no way, since a
   route steps down no stair that is under water, and the bot is not shut in, only wet. A walk that finds no
   way then waits out those seconds and plans again, as a player lets a stair drain before going back down it
-  (only for a hole that is shut: nothing runs off while one is open, and the bot under it is in the water). With no block to place, or nothing to put one against, the new route goes without the
+  (only for a hole that is shut: nothing runs off while one is open, and the bot under it is in the water). The water
+  it remembers on its stair from a hole it has shut counts as gone after those seconds, seen or not, until it sees water there
+  again: the bot is often up and away by then, and its way home led through water that was no longer there. With no block to place, or nothing to put one against, the new route goes without the
   plug. Water from the hole runs on, down into what the bot dug a moment before and into what it digs beside
   the water after: that is the same water, and nothing is done about it (a cell dug with running water known
   beside it, or within three blocks of a hole just opened, level with the hole or lower). Once the bot has plugged the
