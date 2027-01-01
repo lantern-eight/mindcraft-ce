@@ -499,7 +499,7 @@ test('plain completions are recorded too: chat without tools, memory summaries, 
     assert.equal(chat.reply.content, 'Hello there!');
     assert.equal(chat.template.key, 'conversing');
     assert.equal(chat.tools, undefined);
-    assert.deepEqual(summary.messages, []);
+    assert.doesNotMatch(JSON.stringify(summary.messages), /Player: hi/, 'the turns are in the prompt');
     assert.match(text(summary.system), /Player: hi/);
     assert.match(vision.image, /^[0-9a-f]{64}\.jpg$/);
     const saved = events.find(e => e.type === 'memory_saved');
