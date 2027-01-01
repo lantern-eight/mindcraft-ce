@@ -43,6 +43,7 @@ await playNights(async field => {
     async function dieAndAsk({ time, away, zombie = false, keep = false, then = () => {} }) {
         await flatLand(SPAWN);
         await cmd(`setworldspawn ${SPAWN.x} ${G} ${SPAWN.z}`);
+        await cmd(`gamerule ${JAVA ? 'respawn_radius' : 'spawnradius'} 0`); // not ten blocks on, where it sees what it lost and picks it up
         await cmd(`gamerule ${stage.edition === 'java' ? 'keep_inventory' : 'keepinventory'} ${keep}`);
         await cmd(`time set ${time}`);
         await stage.healing(false);
