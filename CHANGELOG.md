@@ -218,6 +218,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   off. The bot then walked to where it stood already, twice, and said "Could not get into tossing range". It takes the last step now.
 - **What a bot hands over is counted whole.** Part of a stack is thrown one by one, and the pieces run together on the ground. The bot
   counted one of them: "Ben received 1 of 3 bread; 2 still on the ground near you." with all three picked up.
+- **What is handed to someone down in a hole gets to them.** Thrown from three blocks off it came down short of the hole and stayed out of
+  their reach. The bot walks up to the rim and drops it in.
 - **Beside another bot, a bot sees to its own night.** One without a bed stood out in the open all night next to one that had dug itself
   in, as it stays beside a player, who would tell it what to do.
 - **A shelter the bot was stopped at doesn't keep it from its bed.** It took itself for shut in from then on, and didn't go to bed by

@@ -145,6 +145,18 @@ test('a player on a pillar is measured horizontally, so a 3-block gap is still a
     assert.match(bot.output, /SmokeTester received 3 dirt\./);
 });
 
+test('someone down in a hole has it dropped in from near the rim', async () => {
+    assert.deepEqual(giveStandingPlan(1.8, { lowered: true }), { action: 'toss', distance: 1.8 });
+    for (const [distance, action] of [[1, 'backoff'], [3.2, 'approach']]) assert.equal(giveStandingPlan(distance, { lowered: true }).action, action);
+    // Two deep: the head is below the ground the bot stands on, and it looks at the hole.
+    const { bot, player } = makeBot({ playerPos: new Vec3(1.8, 62, 0) });
+    const looks = [];
+    bot.lookAt = async at => { looks.push(at.y); };
+    bot.onToss = (bot, entity) => bot.emit('playerCollect', player, entity);
+    assert.equal(await giveToPlayer(bot, 'dirt', 'SmokeTester', 3, { collectTimeoutMs: 100, pollMs: 10 }), true, bot.output);
+    assert.deepEqual(looks, [64]);
+});
+
 test('too close in means stepping back to toss range, not backing off to five blocks', () => {
     for (const distance of [0.5, 1, 1.49]) {
         const plan = giveStandingPlan(distance);

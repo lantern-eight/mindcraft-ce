@@ -3259,13 +3259,15 @@ const GIVE_STAND_LEVEL = { min: 2.6, max: 3.6, approach: 3.2, backoff: 2.9 };
 // A player up on a block or a pillar needs the stack to drop onto what they stand on: from right
 // below them it sails over the top, and from 2.5 blocks off it comes down on it.
 const GIVE_STAND_ELEVATED = { min: 2.2, max: 3.5, approach: 2.5, backoff: 2.5 };
+// One down in a hole gets it from the rim: from three blocks off it comes down short of the hole, and is out of their reach.
+const GIVE_STAND_LOWERED = { min: 1.3, max: 2, approach: 3.2, backoff: 1.5 };
 const GIVE_COLLECT_TIMEOUT_MS = 10000;
 const GIVE_POLL_MS = 100;
 const GIVE_LOOKS = 5;     // looks at a player before a throw, walks between them included, before it is given up
 const GIVE_AIM_OFF = 1.2; // blocks the player may stand from where the bot turned to
 
-export function giveStandingPlan(distance, { elevated = false } = {}) {
-    const stand = elevated ? GIVE_STAND_ELEVATED : GIVE_STAND_LEVEL;
+export function giveStandingPlan(distance, { elevated = false, lowered = false } = {}) {
+    const stand = elevated ? GIVE_STAND_ELEVATED : lowered ? GIVE_STAND_LOWERED : GIVE_STAND_LEVEL;
     if (distance < stand.min) return { action: 'backoff', distance: stand.backoff };
     if (distance > stand.max) return { action: 'approach', distance: stand.approach };
     return { action: 'toss', distance };
@@ -3346,13 +3348,15 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
     const planFor = target => {
         const { x, y, z } = bot.entity.position;
         const horizontal = Math.hypot(x - target.position.x, z - target.position.z);
-        return giveStandingPlan(horizontal, { elevated: target.position.y > y + 1.2 });
+        return giveStandingPlan(horizontal, { elevated: target.position.y > y + 1.2, lowered: target.position.y < y - 1.2 });
     };
     // Fork hook (docs/core-hooks.md, 50): who is asked for by name is another object from one moment to the next. Out of view
     // a player is a memory of where they stood, and turning to that spot brings them into view as they are. So after each
     // look the bot goes by who it sees then: it throws when it faces them where they are, and looks or walks again when
     // they turn out to stand elsewhere.
     const eyesOf = target => target.position.offset(0, target.eyeHeight ?? Math.min(target.height ?? 1.62, 1.62), 0);
+    // What is thrown at the head of someone down in a hole lands before it. Over the hole, it drops in.
+    const aimOver = eyes => new Vec3(eyes.x, Math.max(eyes.y, bot.entity.position.y), eyes.z);
     let ready = false, last = player.position.clone(), moves = 0;
     for (let looks = 0; looks < GIVE_LOOKS && !ready && !bot.interrupt_code; looks++) {
         let current = world.getPlayerEntity(bot, username);
@@ -3373,7 +3377,7 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
         // Aim at the player's eyes rather than their feet, so the arc still reaches them when they
         // stand on a block or a pillar. One who dropped out of view on the way is looked for where they last were.
         const aimed = (current?.position ?? last).clone();
-        await bot.lookAt(current ? eyesOf(current) : aimed.offset(0, 1.62, 0));
+        await bot.lookAt(aimOver(current ? eyesOf(current) : aimed.offset(0, 1.62, 0)));
         // The server throws an item the way it last heard the bot face, and hears of a paced turn's last step with the
         // next movement packet.
         await bot.waitForTicks?.(2);
