@@ -17,6 +17,7 @@ const minutes = ticks => { const count = Math.max(1, Math.round(ticks / TICKS_A_
  * @param {object} now
  * @param {number|null} now.freeSlots - empty slots in the bag, null when it can't say
  * @param {number} now.food - pieces of food carried
+ * @param {number} [now.rawChicken] - raw chicken carried, which is not among those
  * @param {string} [now.foodKnown] - where the bot remembers some when it carries none, with a space before it
  * @param {string[]} now.missing - "pickaxe", "weapon", when it has none (missing_tools.js)
  * @param {string[]} [now.makes] - which of them the bag is enough for
@@ -28,11 +29,11 @@ const minutes = ticks => { const count = Math.max(1, Math.round(ticks / TICKS_A_
  * @param {{name: string, x: number, y: number, z: number, has?: string[]}|null} now.home - as `homeOf` gives it (home.js)
  * @returns {string[]}
  */
-export function situationLines({ freeSlots, food, foodKnown = '', missing, makes = [], atTable = false, timeOfDay, dimension, worn, here, home }) {
+export function situationLines({ freeSlots, food, rawChicken = 0, foodKnown = '', missing, makes = [], atTable = false, timeOfDay, dimension, worn, here, home }) {
     const lines = [];
     if (freeSlots === 0) lines.push('Your bag is full.');
     else if (freeSlots !== null && freeSlots <= FEW_SLOTS) lines.push(`Your bag is nearly full: ${freeSlots} ${freeSlots === 1 ? 'slot' : 'slots'} left.`);
-    if (food === 0) lines.push(`You carry no food.${foodKnown}`);
+    if (food === 0) lines.push((rawChicken ? `Your only food is ${rawChicken} raw chicken, which can make you ill.` : 'You carry no food.') + foodKnown);
     else if (food <= FEW_PIECES) lines.push(`You have ${food} ${food === 1 ? 'piece' : 'pieces'} of food left.`);
     if (missing.length) lines.push(`You have no ${missing.join(' and no ')}${makes.length ? `. Your bag is enough for a ${makes.join(' and a ')}${atTable ? ' at a crafting table' : ''}` : ', and not enough wood for one'}.`);
     if (dimension === 'overworld' && Number.isFinite(timeOfDay)) {

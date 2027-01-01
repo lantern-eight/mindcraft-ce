@@ -3,7 +3,7 @@
 // knows of itself: its bag, the time, a place it saved as its home, and where it remembers food.
 import { defineModule, runAlone } from '../framework/index.js';
 import { SITUATION } from '../../models/points.js';
-import { everythingHad, foodCarried, foodNames } from '../library/had.js';
+import { everythingHad, foodCarried, foodNames, rawChickenCarried } from '../library/had.js';
 import { timeOfDay } from '../library/night.js';
 import { youRemember } from '../library/search_look.js';
 import { isWorn, usesLeft } from '../toolcare/choose.js';
@@ -41,6 +41,7 @@ function lookAt({ agent, bot }, foods) {
     return {
         freeSlots: bot.inventory.emptySlotCount?.() ?? null,
         food,
+        rawChicken: rawChickenCarried(bot),
         foodKnown: food === 0 ? foodElsewhere(bot, foods) : '',
         ...(bot.game?.gameMode === 'creative' ? { missing: [] } : missingTools(everythingHad(bot))),
         timeOfDay: timeOfDay(bot),

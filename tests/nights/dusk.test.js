@@ -96,5 +96,7 @@ test('what the Brain is told: bed, home, blocks, food and mobs, and what it can 
     assert.match(text, /You have a bed 14 blocks east, at 10, 64, -4\. Home: none that you know of\. Blocks to build with: 12\. Food: 3\. Hostile mobs: a cave spider 9 blocks away\./);
     assert.match(text, /goToBed.*shelter/s);
     assert.match(text, /you sleep or dig in by yourself in half a minute/);
+    assert.match(duskNews({ ...facts, food: 0 }), /Food: 0\./);
+    assert.match(duskNews({ ...facts, food: 0, rawChicken: 2 }), /Food: only 2 raw chicken\./);
     assert.match(duskNews({ ...facts, bed: null, home: { x: 5, y: 64, z: 5, blocks: 30.4 }, hostiles: [], player: true, byItself: false }), /You know of no bed\. Home: at 5, 64, 5, 30 blocks away.*none in view\. A player is near\.(?!.*half a minute)/s);
 });

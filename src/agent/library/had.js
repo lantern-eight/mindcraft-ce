@@ -23,7 +23,8 @@ export function everythingHad(bot) {
 }
 
 /**
- * The names of what the bot eats unless it starves: what its own meals leave alone (rotten flesh) is not among them.
+ * The names of what the bot eats unless it starves: what its own meals leave alone (rotten flesh, raw chicken) is not
+ * among them.
  * @param {object} bot
  * @param {object} [foods] - the food table, from the edition when left out
  * @returns {string[]}
@@ -37,4 +38,13 @@ export function foodNames(bot, foods = editionOf(bot.registry).foodsOf(bot.regis
 export function foodCarried(bot, foods) {
     const eaten = new Set(foodNames(bot, foods));
     return bot.inventory.items().filter(item => eaten.has(item.name)).reduce((total, item) => total + item.count, 0);
+}
+
+/**
+ * How much raw chicken the bot carries. It feeds like any food and can make who eats it ill, so the bot's own meals leave
+ * it for when it starves.
+ * @param {object} bot
+ */
+export function rawChickenCarried(bot) {
+    return bot.inventory.items().filter(item => item.name === 'chicken').reduce((total, item) => total + item.count, 0);
 }

@@ -24,6 +24,8 @@ test('a bag that is filling up, and one that is full', () => {
 test('food that is running out', () => {
     assert.match(lines({ food: 2 })[0], /2 pieces/);
     assert.match(lines({ food: 0 })[0], /no food/i);
+    assert.equal(lines({ food: 0, rawChicken: 3 })[0], 'Your only food is 3 raw chicken, which can make you ill.');
+    assert.deepEqual(lines({ food: 12, rawChicken: 3 }), [], 'with other food it is nothing to act on');
 });
 
 test('no pickaxe or no weapon, with what the bag is enough for', () => {
@@ -61,11 +63,14 @@ test('it is read off the bot, for whoever decides or acts, and never stops a req
     const bot = { inventory: { items: () => items, emptySlotCount: () => 1 }, time: { timeOfDay: 13500 }, game: { dimension: 'overworld' },
         entity: { position: { x: 0, y: 64, z: 0 } } };
     const agent = { name: 'Andy', bot, memory_bank: { recallPlace: name => name === 'home' ? [200, 64, 0] : undefined } };
-    installSituation(agent, { config: { situation: true }, foods: () => ({ bread: 5 }) });
+    installSituation(agent, { config: { situation: true }, foods: () => ({ bread: 5, chicken: 2 }) });
     const told = role => run(agent, SITUATION, () => [], role).join('\n');
     for (const part of [/1 slot\b/, /2 pieces/, /night/i, /stone_pickaxe \(3 uses/, /200 blocks east/, /no weapon, and/]) assert.match(told('brain'), part);
     assert.match(told('task'), /2 pieces/);
     assert.equal(told('rp'), '');
+    items.splice(0, 1, { name: 'chicken', count: 2 });
+    bot.autoEat = { opts: { bannedFood: ['chicken'] } };
+    assert.match(told('task'), /only food is 2 raw chicken/);
     bot.inventory = null;
     assert.doesNotThrow(() => told('brain'));
 });

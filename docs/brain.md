@@ -47,8 +47,8 @@ The Brain hands out jobs, but for a [short order](companions.md#short-orders), a
 With `situation` (on by default) each request on native tools ends with what is worth acting on, in a line each:
 
 - the bag is full or nearly full,
-- there is little or no food left, and with none, where the bot remembers some: in the chests it may take from, and ripe in a
-  field it may pick,
+- there is little or no food left, or only raw chicken, which feeds and can make the bot ill, and with none of the rest, where
+  the bot remembers some: in the chests it may take from, and ripe in a field it may pick,
 - it has no pickaxe or nothing to fight with, and whether its wood and stone are enough for one,
 - night falls within three minutes, or how long it still lasts,
 - tools that are about to break,

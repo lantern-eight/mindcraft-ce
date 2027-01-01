@@ -29,7 +29,7 @@ import { LOST_THINGS } from '../death_recovery/points.js';
 import { editionOf } from '../edition/index.js';
 import { homeOf } from '../home.js';
 import { isAlive } from '../library/alive.js';
-import { foodCarried } from '../library/had.js';
+import { foodCarried, rawChickenCarried } from '../library/had.js';
 import { CLEAR_MORNING, DUSK, EVENING, NIGHT_ENDS, NIGHT_NEARS, isNight, msToMorning, timeOfDay } from '../library/night.js';
 import { youRemember } from '../library/search_look.js';
 import { whereFrom } from '../library/where.js';
@@ -430,7 +430,8 @@ function setup(ctx) {
     function facts() {
         const home = homeOf(agent);
         return {
-            bed: bedTonight(BED_KNOWN), home: home && { ...home, blocks: blocksTo(home) }, blocks: closerCount(bot), food: foodCarried(bot),
+            bed: bedTonight(BED_KNOWN), home: home && { ...home, blocks: blocksTo(home) }, blocks: closerCount(bot),
+            food: foodCarried(bot), rawChicken: rawChickenCarried(bot),
             hostiles: hostiles(ABOUT), player: playerNear(), byItself: mode.on,
             openTo: underOpenSky(bot) ? [] : openWays(bot),
         };
