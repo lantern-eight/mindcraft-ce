@@ -2707,11 +2707,13 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
     }
     if (turned) {
         const all = [new Vec3(0,-1,0), new Vec3(0,1,0), new Vec3(1,0,0), new Vec3(-1,0,0), new Vec3(0,0,1), new Vec3(0,0,-1)];
-        const supported = sidesFor(javaName, desiredProperties, target_dest, all, turning).some(({ d }) => {
+        const supported = () => sidesFor(javaName, desiredProperties, target_dest, all, turning).some(({ d }) => {
             const block = knownBlockAt(bot, target_dest.plus(d));
             return block && !noSupport(block);
         });
-        if (!supported) {
+        // With the spot itself in view, what is round it may not be: under water, or at the lower edge of what the bot sees.
+        if (!supported()) await bot.lookAt(target_dest.offset(0.5, 0, 0.5));
+        if (!supported()) {
             log(bot, `Cannot place ${blockType} with ${asked} at ${target_dest}: for that it needs a block to build off ${sidesInWords(javaName, desiredProperties)}.`);
             return false;
         }

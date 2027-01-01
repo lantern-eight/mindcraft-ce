@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
 import { placeBlock } from '../src/agent/library/skills.js';
 import { bestWays, waysToLie } from '../src/agent/library/bed_room.js';
+import { WORLD_QUERIES } from '../src/agent/library/world_queries.js';
+import { answer } from './helpers/slots.js';
 import { pathfinderBot } from './helpers/pathfinder_bot.js';
 
 const WAYS = { south: [0, 1], west: [-1, 0], north: [0, -1], east: [1, 0] };
@@ -81,6 +83,16 @@ test('with no room any way it places nothing', async t => {
     assert.match(bot.output, /no room for its head/);
     assert.equal(bot.output.match(/stone at/g).length, 4);
     assert.deepEqual(placed, []);
+});
+
+test('with the spot in view and the ground under it not, it looks down before it says there is nothing to build off', async t => {
+    const { bot, placed } = botWithBed(t, {});
+    const { lookAt } = bot;
+    let looked = false;
+    bot.lookAt = (...args) => { looked = true; return lookAt(...args); };
+    answer(bot, WORLD_QUERIES, { blockAt: (_bot, cell) => (looked || cell.y > 69 ? bot.blockAt(new Vec3(cell.x, cell.y, cell.z)) : null) });
+    assert.equal(await placeBlock(bot, 'white_bed', 0, 70, 0), true, bot.output);
+    assert.equal(placed.length, 1);
 });
 
 test('the way chosen can be slept in, has ground under the head, and is the one the bot stands right for', () => {
