@@ -103,6 +103,33 @@ test('with no goal of its own made of it, it comes back at the end of the job; w
     assert.equal(system.asked.words(), '');
 });
 
+test('what is done or called off is not brought up again, and what is says how long ago it was asked for', async t => {
+    const iron = turn(call('directTask', { objective: 'Get iron' }));
+    const ends = {
+        done: { replies: [iron] },
+        'called off': { replies: [iron, turn(call('stopTask'), call('say', { message: 'Fine.' }))], jobs: [new Promise(() => {})], says: 'never mind' },
+        'not done': { replies: [iron], jobs: [{ work_done: false, blocked: true, chat_response: 'None here.' }], left: true },
+    };
+    for (const [how, { replies, jobs, says, left = false }] of Object.entries(ends)) {
+        t.mock.timers.reset();
+        const { system, goals, pass } = goalsAtWork(t, { replies, jobs });
+        goals.addGoal('farm');
+        await system.handleMessage('Sam', 'get me 10 iron');
+        await pass(3);
+        if (says) await system.handleMessage('Sam', says);
+        await pass(3 * HOUR);
+        const told = await system.apply(call('completeGoal', { name: 'farm' }), 'system');
+        if (left) assert.match(told, /Sam asked for this 3 hours ago: "get me 10 iron"/, how);
+        else assert.doesNotMatch(told, /10 iron/, how);
+    }
+});
+
+test('calling off an errand leaves the words of another that has a goal', async t => {
+    const { system, pass } = goalsAtWork(t, { jobs: [new Promise(() => {})], replies: [turn(call('addGoal', { name: 'house' }), call('wait')), turn(call('directTask', { objective: 'Get iron' })), turn(call('stopTask'), call('say', { message: 'Fine.' }))] });
+    for (const said of ['build a house by the lake', 'get me 10 iron', 'never mind the iron']) { await system.handleMessage('Sam', said); await pass(1); }
+    assert.match(await system.apply(call('completeGoal', { name: 'house' }), 'system'), /"build a house by the lake"/);
+});
+
 test('it is there after a restart, and gone when a player says stop', async t => {
     const first = goalsAtWork(t, { replies: [turn(call('addGoal', { name: 'house' }), call('wait'))] });
     await first.system.handleMessage('Sam', 'build a house by the lake');

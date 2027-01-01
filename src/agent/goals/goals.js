@@ -13,7 +13,7 @@ export const heldCount=(bot,item)=>everythingHad(bot)?.[item]??0;
 // A goal is active, waiting (`waiting_for`, in words, since `waiting_since`) or completed. `log` holds its latest notes,
 // { at, text }. Each goal added, completed or removed is told as a `goal` fact ({ op, name, target, verified, error }) to
 // `events` (src/utils/facts.js), when there is one. A completion checked against the bag says how the check went.
-// `asker` is the person a goal was set for, when one asked.
+// `asker` is the person a goal was set for, when one asked, and `asked_for` what they said.
 // `set_at` is when it was set, `moved_at` when something last came of it (a step, a note, more of its item), and `done_at`
 // when it was completed, for as long as that is read out. A goal saved before there were these has none.
 // A goal that is a part of a shared project (src/agent/projects/) has that part's key as `part`, and as `had` how many of

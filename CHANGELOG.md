@@ -120,7 +120,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   ([docs/brain.md](docs/brain.md#how-things-stand)).
 - **A bot with nothing left to do knows it, and hears of the morning.** In plays, bots finished the first part of what they were
   asked for, decided to wait, and stood about for hours: with no goal left nothing ever asked them again. Now the Brain is told
-  so as its last job or goal ends, together with what a player last asked for, in the player's own words. Once a night is over
+  so as its last job or goal ends, together with what a player last asked for and didn't call off, in the player's own words. Once a night is over
   it is told that too, when it has nothing under way. That is one request a day of the game at most, and none for a bot that was only
   ever told "hi" ([docs/agent-system.md](docs/agent-system.md#what-wakes-the-brain-unasked)).
 - **The bot keeps away from an edge it fell off.** The edge a fall of seven blocks or more began at is remembered for each world, also

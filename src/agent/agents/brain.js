@@ -98,8 +98,8 @@ export class BrainAgent {
         history.splice(open?last:history.length,0,{role:'system',content:note});
     }
     recordTaskOutcome(result) {this.lastOutcome=JSON.stringify(result);}
-    // asker: the person the Brain was answering, or null for the bot's own idea.
-    applyGoalCall(call,asker=null) {
+    // said: what the person said whom the Brain is answering, { who, text }, or null for the bot's own idea.
+    applyGoalCall(call,said=null) {
         const a=call.arguments||{};
         if(typeof a.name!=='string'||!a.name.trim()) throw new Error(`${call.name} requires a goal name`);
         if(call.name==='addGoal') {
@@ -109,7 +109,7 @@ export class BrainAgent {
                 target={item:a.item.replace(/^minecraft:/,''),count:a.count};
             }
             const goal=this.goals.addGoal(a.name,a.description||'',Number.isFinite(a.priority)?a.priority:1,[],target);
-            if(asker) goal.asker=asker;
+            if(said) Object.assign(goal,{asker:said.who,asked_for:said.text});
         } else if(call.name==='completeGoal') this.goals.complete(a.name,this.agent.bot);
         else this.goals.removeGoal(a.name);
         return this.goals.listFormattedGoals();

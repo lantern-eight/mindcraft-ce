@@ -21,10 +21,12 @@ async function promptOf(directive) {
     return prompt;
 }
 
-/** The jobs a bot gives itself in these turns, as the Task gets them, and what its history has. */
-async function jobsOf(t, replies, play) {
+const BLOCKED = { work_done: false, blocked: true, chat_response: 'None here.' };
+
+/** The jobs a bot gives itself in these turns, as the Task gets them, and what its history has. `ends`: how they end, in turn; the rest are done. */
+async function jobsOf(t, replies, play, ends = []) {
     const jobs = [], history = [], at = goalsAtWork(t, { replies });
-    at.system.task.performTask = (_objective, _briefing, directive) => { jobs.push(directive); return Promise.resolve({ work_done: true, chat_response: 'Done.' }); };
+    at.system.task.performTask = (_objective, _briefing, directive) => { jobs.push(directive); return Promise.resolve(ends.shift() ?? { work_done: true, chat_response: 'Done.' }); };
     at.system.agent.history.add = (who, text) => { history.push([who, text]); return Promise.resolve(); };
     await play(at);
     return { jobs, history };
@@ -44,13 +46,62 @@ test('the Task of a job a player asked for reads the player\'s own words, and no
     assert.doesNotMatch(prompt, /You gave yourself/);
 });
 
+const wordsOf = jobs => jobs.map(({ asked }) => asked && [asked.who, asked.text]);
+const WOOL = ['Sam', 'get wool, but never from my pen'];
+
 test('a job carries who asked for it and how, and so do the ones that follow from it', async t => {
-    const { jobs } = await jobsOf(t, [turn(job()), turn(job({ objective: 'Kill the black sheep' }))], async ({ system, pass }) => {
-        await system.handleMessage('Sam', 'get wool, but never from my pen');
+    for (const goal of [false, true]) {
+        t.mock.timers.reset();
+        // Given back, the job is tried another way. Done, there is more to do while a goal made of those words is open.
+        const first = [...(goal ? [call('addGoal', { name: 'wool' })] : []), job()];
+        const { jobs } = await jobsOf(t, [turn(...first), turn(job({ objective: 'Kill the black sheep' }))], async ({ system, pass }) => {
+            await system.handleMessage(...WOOL);
+            await pass(3);
+        }, goal ? [] : [BLOCKED]);
+        assert.deepEqual(wordsOf(jobs), [WOOL, WOOL]);
+    }
+});
+
+test('once what someone asked for is done, what comes next is the bot\'s own', async t => {
+    const { jobs, history } = await jobsOf(t, [turn(job({ objective: 'Bring Sam 5 bread' })), turn(call('addGoal', { name: 'slime' }), job({ objective: 'Explore the swamp for slime' }))], async ({ system, goals, pass }) => {
+        await system.handleMessage('Sam', 'bring me 5 bread');
         await pass(3);
+        assert.equal(goals.getGoal('slime').asker, undefined);
     });
-    const asked = { who: 'Sam', text: 'get wool, but never from my pen' };
-    assert.deepEqual(jobs.map(({ asked: words }) => words), [asked, asked]);
+    assert.deepEqual(wordsOf(jobs), [['Sam', 'bring me 5 bread'], null]);
+    assert.ok(history.some(([, text]) => text === 'New job, your own idea: Explore the swamp for slime'));
+});
+
+test('a job for what someone still has a goal open for carries those words, and not those of an errand done since', async t => {
+    for (const goals of [['house'], ['house', 'farm']]) {
+        t.mock.timers.reset();
+        const wishes = goals.map(name => turn(call('addGoal', { name }), call('wait')));
+        const { jobs } = await jobsOf(t, [...wishes, turn(job({ objective: 'Bring Sam 5 bread' })), turn(job({ objective: 'Chop wood' }))], async ({ system, pass }) => {
+            for (const name of goals) await system.handleMessage('Sam', `build me a ${name}`);
+            await system.handleMessage('Sam', 'bring me 5 bread');
+            await pass(3);
+        });
+        assert.deepEqual(wordsOf(jobs), [['Sam', 'bring me 5 bread'], ['Sam', goals.length > 1 ? '' : 'build me a house']], 'of two such goals it can be either');
+    }
+});
+
+test('a job taken up again after a short order is for whom it was for before', async t => {
+    for (const own of [false, true]) {
+        t.mock.timers.reset();
+        const dig = job({ objective: 'Dig a tunnel' });
+        const { jobs } = await jobsOf(t, [turn(dig), turn(dig)], async ({ system, goals, pass }) => {
+            system.task.performSteps = () => Promise.resolve({ work_done: true, results: [] });
+            const dug = system.task.performTask;
+            system.task.performTask = (...args) => { dug(...args); return new Promise(() => {}); };
+            system.task.cancelTask = () => { system.activeTask = null; };
+            if (own) { goals.addGoal('tunnel'); await pass(40); } else await system.handleMessage('Sam', 'dig a tunnel, but not under my house');
+            system.said = { who: 'Sam', text: 'come here' };
+            await system.startSteps([{ action: 'goToPlayer', args: { player_name: 'Sam' } }], 'Sam');
+            system.said = null;
+            await pass(3);
+        });
+        assert.deepEqual(wordsOf(jobs), own ? [null, null] : [['Sam', 'dig a tunnel, but not under my house'], ['Sam', 'dig a tunnel, but not under my house']]);
+    }
 });
 
 test('one the bot gives itself carries nobody\'s, also when someone spoke before', async t => {

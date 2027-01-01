@@ -114,13 +114,15 @@ grants and model IDs. `requestTools` only expands grants within normal permissio
 
 **When nothing is left to do, the Brain is told so.** With no goal open, the end of a job, the last goal's end and the word in
 the morning say that nothing will wake it until someone speaks or another night is over, and so does `wait`. They also bring up what a
-person last asked for, in their own words and one time: the goals made of it may have been only the first part. This costs
-no request of its own.
+person last asked for, in their own words, with how long ago that was, and one time: the goals made of it may have been only the
+first part. What that person called off is not brought up, nor is what was done with no goal made of it, but for the word at the
+end of that job. This costs no request of its own.
 
 **The limits of a job are the bot's own, unless a player's name is on them.** The Brain gives a job limits ("within 60 blocks"), and the
 Task, which reads them as they stand, used to take them for somebody's orders: it gave the job back and asked for a permission
 nobody was there to give, and the memory kept them as rules. The Task is now told that the bot set them itself, or whom the job is for
-and what that player said, in their own words. A job that is given back for one reminds the Brain that it can change it. The
+and what that player said, in their own words. A job is for whoever the Brain answers with it. What follows from that job is
+theirs too until it is done, and after that as long as a goal the Brain set for them is open. Anything else is the bot's own idea. A job that is given back for one reminds the Brain that it can change it. The
 conversation has each job and who it was for, without its limits, and the prompts for the memory (`saving_memory`) say that
 the limits of a job end with it, and that a player's rule lasts, under the player's name.
 
