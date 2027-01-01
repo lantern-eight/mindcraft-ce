@@ -24,7 +24,7 @@ const blockOf = name => Object.assign(Block.fromStateId(registry.blocksByName[na
 
 // A bot with empty hands whose searches end as `status` says. Its pathfinder finds no path while a search ends
 // with none and stone may not be dug; otherwise it sets off, digs stone for a while and then arrives, unless it is
-// stopped.
+// stopped or its goal is taken away.
 function shutInBot(status) {
     const calls = { stopped: false, searches: 0, status };
     const bot = {
@@ -44,7 +44,8 @@ function shutInBot(status) {
             *getPathFromTo() { calls.searches++; yield { result: { status: calls.status, path: [] } }; },
             setMovements(movements) { calls.movements = movements; },
             bestHarvestTool: () => null,
-            stop() { calls.stopped = true; },
+            stop() { calls.end?.(); },
+            setGoal(goal) { bot.pathfinder.goal = goal; if (goal === null) calls.end?.(); },
             goto(goal) {
                 bot.pathfinder.goal = goal;
                 calls.gotos = (calls.gotos ?? 0) + 1;
@@ -55,14 +56,13 @@ function shutInBot(status) {
                 }
                 bot.targetDigBlock = blockOf('stone');
                 return new Promise((resolve, reject) => {
-                    const end = () => { bot.pathfinder.goal = null; bot.targetDigBlock = null; };
-                    const done = setTimeout(() => { end(); bot.entity.position = new Vec3(5, 64, 0); resolve(); }, 1500);
-                    const watch = setInterval(() => {
-                        if (!calls.stopped) return;
-                        clearTimeout(done); clearInterval(watch); end();
-                        reject(new Error('stopped'));
-                    }, 50);
-                    setTimeout(() => clearInterval(watch), 1600);
+                    const over = () => { bot.pathfinder.goal = null; bot.targetDigBlock = null; calls.end = null; };
+                    const done = setTimeout(() => { over(); bot.entity.position = new Vec3(5, 64, 0); resolve(); }, 1500);
+                    calls.end = () => {
+                        clearTimeout(done); over();
+                        calls.stopped = true;
+                        reject(Object.assign(new Error('The goal was changed'), { name: 'GoalChanged' }));
+                    };
                 });
             },
         },
