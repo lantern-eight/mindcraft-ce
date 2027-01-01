@@ -226,6 +226,23 @@ test('a follow that never finds its person, or loses them later, is told to the 
     assert.equal(asked.length, 1, 'a follow a player typed is no business of the Brain\'s');
 });
 
+test('a follow that is lost after something was done beside it is told as the follow', async t => {
+    for (const beside of [null, ['givePlayer', { player_name: 'Sam', item_name: 'bread', num: 1 }]]) {
+        t.mock.timers.reset();
+        const { agent, system, asked, pass } = setup(t, { results: { followPlayer: () => { Object.assign(agent.actions, { resume_name: 'action:followPlayer', resume_func: () => {} }); return new Promise(() => {}); } } });
+        await system.apply(quick(['followPlayer', { player_name: 'Sam' }]), 'Sam');
+        await pass(1000);
+        if (beside) await system.apply(quick(beside), 'Sam');
+        await pass(1000);
+        agent.bot.emit('action_start', { action: 'action:followPlayer', id: 1 });
+        agent.bot.emit('action_complete', { id: 1, result: { status: 'failed', text: 'Lost sight of player Sam.' } });
+        await pass(1000);
+        assert.match(asked[0], beside ? /Task blocked: followPlayer: Lost sight/ : /Task blocked: followPlayer\(Sam\): Lost sight/);
+        assert.doesNotMatch(asked[0], /givePlayer/);
+        assert.match(system.lastDirective.objective, /^followPlayer/);
+    }
+});
+
 test('ending a follow says which job it had cut short', async t => {
     const { agent, system, pass } = setup(t, { results: { followPlayer: () => { Object.assign(agent.actions, { resume_name: 'action:followPlayer', resume_func: () => {} }); return new Promise(() => {}); } } });
     await system.startDirective({ objective: 'Dig a tunnel' }, 'Sam');

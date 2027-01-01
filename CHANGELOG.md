@@ -168,6 +168,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   counted in both, unless the bot could see the ground it had left.
 - **"Nearby Bot Players" are the bots that are near.** It named every bot in the game, also one 500 blocks away. Those are named on a line
   of their own now.
+- **A follow that ends by itself is told as the follow.** After a meal on the way the model read "Task blocked: consume(bread): Lost sight
+  of player Sam", and took up the meal again.
 - **`!goToPlace` says it failed when it did not get there.** An unknown name, or a place it couldn't reach, counted as done.
   So did `!goToXZ` and `!goToXYZ` with a way of going there isn't.
 - **On Bedrock the bot remembers a furnace that burns as a furnace,** with what it saw in it. Bedrock gives a burning one a name of its

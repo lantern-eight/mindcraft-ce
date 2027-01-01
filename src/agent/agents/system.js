@@ -38,6 +38,8 @@ const near = (a,b) => likeness(a,b)>=0.8;
 const SAME_JOB=0.5;
 const NOTHING_LEFT='no goal is open, so nothing will wake you until someone speaks to you or another night is over';
 const LIMITS_TO_CHANGE='Limits of that job that no player set are your own, and you can change them.';
+/** "givePlayer(Sam, bread, 2)". */
+const stepWords=({action,args})=>`${action}(${Object.values(args).join(', ')})`;
 const cutWords=job=>`The job it cut short: ${job}. Give it again if it is still wanted.`;
 /** Whether a request was refused because of a usage limit. */
 const overBudget = error => String(error?.code??'').startsWith('budget_');
@@ -413,7 +415,7 @@ export class AgentSystem {
             await this.activeTask;this.queue.clear();
         }
         if(interrupted()) return {begun:false,cut};
-        const objective=steps.map(({action,args})=>`${action}(${Object.values(args).join(', ')})`).join(', then ');
+        const objective=steps.map(stepWords).join(', then ');
         const directive={id:randomUUID(),objective,briefing:'',constraints:'',source,asked:this.askedBy(source),startedAt:this.now(),steps,cut,goesOn,own:!this.said};
         this.launch(directive,()=>this.task.performSteps(directive));
         return {begun:true,cut};
@@ -425,8 +427,11 @@ export class AgentSystem {
     endedByItself(action,why,resumed) {
         const last=this.lastDirective;
         if(last?.goesOn!==action||!resumed||resumed!==this.resumed||this.currentDirective||this.held) return;
-        this.lastDirective={...last,goesOn:null,outcome:'blocked',result:{work_done:false,blocked:true,reason:why}};
-        this.wake(last.source,`Task blocked: ${last.objective}: ${why}${last.cut?`\n${cutWords(last.cut)}`:''}`);
+        // By now the last order can be another, one done beside it: the meal eaten on the way.
+        const step=last.steps?.findLast(({action:begun})=>begun===action),what=step?stepWords(step):action;
+        this.lastDirective={...last,objective:what,goesOn:null,outcome:'blocked',result:{work_done:false,blocked:true,reason:why}};
+        this.brain.recordTaskOutcome(this.lastDirective.result);
+        this.wake(last.source,`Task blocked: ${what}: ${why}${last.cut?`\n${cutWords(last.cut)}`:''}`);
     }
     // Starts the work of a directive, and sees to what follows when it ends, however it was carried out.
     launch(directive,work) {
