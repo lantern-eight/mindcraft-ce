@@ -20,6 +20,7 @@
 // It stands in the bot's keys too: the walk's are steered while the head comes round, and holds.js hears of each, to
 // hold sneak where a bot with no key held would come off a ladder or an edge.
 import { createHolds } from './holds.js';
+import { turnClear } from './steer_clear.js';
 import { CONTROL, LOOK } from '../body/points.js';
 
 export const CONTROLLER_DEGREES_PER_SECOND = 180;
@@ -195,8 +196,8 @@ export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => s
         const speed = getSpeed();
         const walking = asked.forward && !asked.back && !asked.left && !asked.right && heading && (heading.held || ticks - heading.tick <= HEADING_FRESH_TICKS);
         if (stopped || speed === 'instant' || !(speed > 0) || !walking || !entity || !Number.isFinite(entity.yaw)) return putBack({ ticking });
-        const keys = keysToward(angleBetween(entity.yaw, heading.yaw));
         const jumps = Boolean(asked.jump) && !heading.held && entity.onGround && !entity.isInWater;
+        const keys = keysToward(angleBetween(entity.yaw, heading.yaw) + (jumps ? 0 : turnClear(bot, heading.yaw)));
         const faces = keys.forward && !keys.left && !keys.right;
         // Nor is one made that comes down past everything, over a fall that kills: the walk gets nowhere and is planned again.
         if (faces && !(jumps && (holds.sneaked || holds.leapKills(key => Boolean(asked[key]))))) return putBack({ ticking });

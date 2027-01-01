@@ -60,7 +60,8 @@ Details that matter:
   each game tick: looking round, turning to a block it is about to dig, the fight and the reflexes alike. So a
   look behind takes time, and what it passes over on the way is what it sees. While its head comes round it
   walks the way it means to go on the keys (a step back, aside, a diagonal), as a player does, rather than
-  the way it faces; and it looks down before it jumps to build a pillar under itself. A jump on a walk waits,
+  the way it faces, and holds another key for a moment where that would take its side into a cactus, a berry bush or a fire
+  beside the way; and it looks down before it jumps to build a pillar under itself. A jump on a walk waits,
   the bot standing, until it faces the way it jumps: a sprinting jump throws a player the way they face,
   whatever keys they hold. Hanging on a ladder or a vine with no key held, it holds sneak through a turn, as a
   player holds on, so it doesn't slide down while its head comes round to a trapdoor it is about to click.
@@ -307,6 +308,7 @@ corridors use it with fair play off too. Fair play is the rules on top of it, in
 | `reach_guard.js` | Reach and line of sight for clicking, digging, placing and hitting |
 | `dig_aim.js` | Where the crosshair goes to dig a block: the nearest part of it in view, as a player aims |
 | `turn_speed.js` | Every turn of the head at a player's speed, and the walk on the keys while it comes round |
+| `steer_clear.js` | The keys of a walk that keep its side off what pricks or burns beside the way |
 | `holds.js` | The sneak that keeps a bot with no key held on a ladder or at an edge, and a walking one off a deadly drop: the one place that holds and lets go of it |
 | `hungry_legs.js` | No sprint for a bot too hungry to: the key held up, and routes that count on none |
 | `chat_guard.js` | What the bot may send in chat: no slash commands in any piece of a message, and nothing a player can't type |

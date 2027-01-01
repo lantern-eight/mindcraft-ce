@@ -113,9 +113,17 @@ try {
         const cell = node => `${Math.floor(node.x)},${Math.floor(node.y)},${Math.floor(node.z)}`;
         const onPath = r => tell(`${r.status} cost ${r.cost.toFixed(1)} in ${Math.round(r.time)} ms, ${r.path.length} steps${r.path.length ? ` ${cell(r.path[0])} to ${cell(r.path[r.path.length - 1])}` : ''}, at ${cell(bot.entity.position)}, goal ${bot.pathfinder.goal ? `${bot.pathfinder.goal.x},${bot.pathfinder.goal.z}` : 'none'}, dead ends ${JSON.stringify(fairLegsOf(bot)?.deadEnds() ?? [])}`);
         const onReset = why => tell(`reset ${why}`);
-        bot.on('path_update', onPath); bot.on('path_reset', onReset);
+        // And the ticks before it was hurt: where it was, how fast, and the keys it held.
+        const ticks = [];
+        const onTick = () => {
+            const { position: p, velocity: v, yaw } = bot.entity, keys = Object.keys(bot.controlState).filter(key => bot.controlState[key]);
+            ticks.push(`${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} v ${v.x.toFixed(2)},${v.z.toFixed(2)} yaw ${yaw.toFixed(2)} ${keys.join('+')}`);
+            if (ticks.length > 30) ticks.shift();
+        };
+        const onHealth = () => { if (lost) for (const line of ticks.splice(0)) tell(line); };
+        bot.on('path_update', onPath); bot.on('path_reset', onReset); bot.on('physicsTick', onTick); bot.on('health', onHealth);
         const result = await agent.actions.runAction('test:walk', () => skills.goToPosition(bot, GOAL[0], GOAL[1], GOAL[2], 1), { timeout: Math.ceil(limitSeconds / 60) + 1 });
-        bot.off('path_update', onPath); bot.off('path_reset', onReset);
+        bot.off('path_update', onPath); bot.off('path_reset', onReset); bot.off('physicsTick', onTick); bot.off('health', onHealth);
         clearInterval(watch);
         const seconds = Math.round((Date.now() - started) / 100) / 10;
         const at = bot.entity.position;
