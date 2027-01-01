@@ -344,7 +344,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **The bot holds on at every deadly edge it walks along.** It sneaks where its next step would take it off one. Across the corner of a
   hole, or with its side against a block past the hole, it took that for ground under it and walked in. And on Bedrock it
   reckons with the move that ends a sprint, which goes the way the keys besides forward point. A jump it doesn't make there,
-  as it would land nowhere, no longer has it slide off with every key up.
+  as it would land nowhere, no longer has it slide off with every key up, and no such jump is made between two ticks either.
 - **A sprint past a cactus no longer brushes it.** Round a corner into a way one block wide the bot drifted to the side while its head
   still came round, now and then far enough to touch the cactus there. It holds another key for a moment now, as it does past berry
   bushes and fire ([docs/fair-play.md](docs/fair-play.md)).

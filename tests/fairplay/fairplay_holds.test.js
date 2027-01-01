@@ -110,12 +110,30 @@ test('keys set again as they are take no look at the world, and a tick of a walk
 });
 
 test('a key pressed between ticks lets the edge go at once: a jump off it is a whole one', async () => {
-    const { bot, tick, pressed } = landedBot({ floor: LIP, ...LANDED });
+    const { bot, tick, pressed } = landedBot({ floor: [...LIP, [8, 5], [9, 5], [10, 5]], ...LANDED });
     tick();
     assert.equal(pressed(), 'sneak');
-    bot.setControlState('sprint', true);
-    bot.setControlState('jump', true);
-    assert.equal(pressed(), 'jump+sprint');
+    for (const key of ['forward', 'sprint', 'jump']) bot.setControlState(key, true);
+    assert.equal(pressed(), 'forward+jump+sprint');
+});
+
+test('a jump that lands nowhere is not made between ticks either, and one straight up is, by however little the bot stands', async () => {
+    const { bot, move, pressed } = landedBot({ floor: LIP, ...LANDED });
+    for (const key of ['forward', 'sprint', 'jump']) bot.setControlState(key, true);
+    assert.equal(pressed(), 'sneak');
+    await move();
+    stays(bot, 'the move after');
+    const up = landedBot({ floor: LIP, x: 6.25, speed: 0 });
+    up.bot.setControlState('jump', true);
+    assert.equal(up.pressed(), 'jump');
+});
+
+test('a jump refused for the keys held so far is made once those are pressed that carry it over', async () => {
+    const { bot, pressed } = landedBot({ floor: [...LIP, [9, 5], [10, 5], [11, 5]], ...LANDED }); // as far as a sprint carries it
+    for (const [key, keys] of [['jump', 'sneak'], ['forward', 'sneak'], ['sprint', 'forward+jump+sprint']]) {
+        bot.setControlState(key, true);
+        assert.equal(pressed(), keys);
+    }
 });
 
 test('a jump from the edge comes after a move without the sneak: a Bedrock server starts no sprint on the tick it ends', async () => {

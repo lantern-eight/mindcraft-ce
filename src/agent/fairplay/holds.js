@@ -102,6 +102,7 @@ export function createHolds(ctx, { press, asked, blocks, wait }) {
     let stopped = false;
     let slide = { x: 0, z: 0 }; // the speed the bot is sliding with, a tick
     let weighed = null;       // the keys the edge was last weighed with
+    let settling = false;     // on a tick, until the keys for the next move are all there
     let sprinted = false;     // the last move was made with the sprint key held, on a server that moves the player itself
 
     const held = control => Boolean(bot.getControlState?.(control) ?? bot.controlState?.[control]);
@@ -256,8 +257,9 @@ export function createHolds(ctx, { press, asked, blocks, wait }) {
     // And the jump it is about to make, as the keys are or sneaking?
     const leap = (sneaking, down = held) => {
         const sprints = down('sprint') && down('forward') && startsSprint(), much = sneaking ? SNEAK_PUSH : 1;
-        const on = times(nextMovePoints(down), GROUND_PUSH * much + (sprints ? LEAP_ON : 0));
-        return comesDown(bot.entity.position, { x: slide.x + on.x, y: LEAP_UP, z: slide.z + on.z }, times(keysPoint(down), AIR_PUSH * much), GROUND_KEEPS);
+        const on = times(nextMovePoints(down), GROUND_PUSH * much + (sprints ? LEAP_ON : 0)), speed = { x: slide.x + on.x, y: LEAP_UP, z: slide.z + on.z };
+        // Straight up it comes down where it stands, by however little that is.
+        return comesDown(bot.entity.position, speed, times(keysPoint(down), AIR_PUSH * much), GROUND_KEEPS, Math.hypot(speed.x, speed.z) < STANDING ? 0 : SURE);
     };
     const leapNeedsSneak = () => leap(false).hard && !leap(true).hard;
     // And the jump it is in, with some keys held: where it ends.
@@ -314,6 +316,7 @@ export function createHolds(ctx, { press, asked, blocks, wait }) {
 
     // What the move just made was made with, before anything sets a key for the next. A test's bot may have no tick loop.
     const moved = () => {
+        settling = true;
         sneaked = atEdge;
         sprinted = held('sprint') && serverMovesIt() && (sprinted || startsSprint());
     };
@@ -349,10 +352,23 @@ export function createHolds(ctx, { press, asked, blocks, wait }) {
         turnEnds() { turns--; if (turns <= 0) holdLadder(false); },
         /** A key is about to be pressed, by whatever sets the bot's keys: a player lets go of a ladder to climb it. */
         keyPressed(control) { if (MOVE_KEYS.includes(control)) holdLadder(false); },
-        /** A key was set, to what it was or not. */
-        keySet(control) { if (WEIGHED_KEYS.includes(control) && keysNow() !== weighed) watchEdge(); },
+        /**
+         * A key was set, to what it was or not. Between ticks the next move may be made with it, so it is weighed. On a tick more
+         * keys may follow, and they are weighed when all are there.
+         * @returns {boolean} whether it was weighed
+         */
+        keySet(control) {
+            if (settling || !WEIGHED_KEYS.includes(control) || keysNow() === weighed) return false;
+            watchEdge();
+            return true;
+        },
+        /** Whether it is a tick, and the keys for the next move may not all be there. */
+        get settling() { return settling; },
         /** Once a game tick, after the keys for the next move are set, and again where others are pressed in their place. */
-        weigh: watchEdge,
+        weigh() {
+            settling = false;
+            watchEdge();
+        },
         /**
          * Whether a jump with these keys ends in a deadly fall, sneaking or not. Not the keys held now: those are up while the
          * bot turns to face its jump.
