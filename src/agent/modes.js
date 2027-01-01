@@ -9,6 +9,8 @@ import { tellOfInterruption } from './turn/interruption.js'; // fork hook (docs/
 import { sparedBy } from './library/mob_rule.js'; // fork hook (docs/core-hooks.md)
 import { onBrittleIce, leaveBrittleIce } from './library/brittle_ice.js'; // fork hook (docs/core-hooks.md, 87)
 import { litIcicleOver } from './library/icicles.js'; // fork hook (docs/core-hooks.md, 88)
+import { ask } from './framework/index.js'; // fork hook (docs/core-hooks.md, 290)
+import { MEAL_TIME } from './tick/points.js'; // fork hook (docs/core-hooks.md, 290)
 import { actOnCombat, TRAVEL } from './combat.js';
 import { worldQueries } from './library/world_queries.js';
 import { selfPrompterOf } from './self_prompting/points.js';
@@ -78,8 +80,12 @@ const attacking = agent => agent.actions.currentActionLabel === 'action:attack';
  * Whether nothing about keeps the bot from a meal, which is 1.6 s standing still with no weapon in hand.
  * @param {object} bot
  * @param {boolean} in_attack - whether the meal is taken out of an attack
+ * @param {boolean} [eating] - whether it is under way
  */
-function safeToEat(bot, in_attack) {
+function safeToEat(bot, in_attack, eating = false) {
+    // Fork hook (docs/core-hooks.md, 290): a module may know more of the fight.
+    const time = ask(bot, MEAL_TIME);
+    if (time) return time(eating);
     if (world.getNearestEntityWhere(bot, entity => mc.isHostile(entity), 3.5)) return false;
     // (y1a) not in an archer's sight: bots died at a meal three blocks from where they were going. (y2a) but in an attack
     // under 6 health it eats all the same: a bot fought on at 2 health for ten seconds and died with bread in its pack
@@ -254,7 +260,7 @@ const modes_list = [
                 const in_attack = attacking(agent);
                 say(agent, 'Hurt. Eating to heal.');
                 void execute(this, agent, async () => {
-                    await skills.eatToHeal(bot, () => safeToEat(bot, in_attack));
+                    await skills.eatToHeal(bot, eating => safeToEat(bot, in_attack, eating));
                 });
             }
             else if (await actOnCombat(this, agent)) {

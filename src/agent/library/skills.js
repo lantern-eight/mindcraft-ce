@@ -1242,14 +1242,14 @@ export function shouldEatToHeal(bot) {
 /**
  * Eats until the stomach is full enough for health to come back, or the food is gone. Whatever is wasted.
  * @param {object} bot
- * @param {() => boolean} [stillTime] - whether it is still time to eat: asked before each meal, and all through it. Once it
- *     isn't, the food is put down.
+ * @param {(eating: boolean) => boolean} [stillTime] - whether it is still time to eat: asked before each meal, and all
+ *     through it (`eating`). Once it isn't, the food is put down.
  * @param {number} [pieces] - how many at most (hook 280)
  * @returns {Promise<boolean>} false when it stopped short of that
  */
 export async function eatToHeal(bot, stillTime = () => true, pieces = 4) {
     for (let i = 0; i < pieces && bot.food < 18 && !bot.interrupt_code; i++)
-        if (!stillTime() || !await eatNow(bot, stillTime)) return false;
+        if (!stillTime(false) || !await eatNow(bot, stillTime)) return false;
     return true;
 }
 
@@ -1807,7 +1807,7 @@ async function eatNow(bot, stillTime = () => true) {
         await bot.equip(food, 'hand');
         const meal = bot.consume();
         const enough = new Promise(resolve => {
-            watch = setInterval(() => { if (bot.interrupt_code || !stillTime()) resolve(true); }, 100);
+            watch = setInterval(() => { if (bot.interrupt_code || !stillTime(true)) resolve(true); }, 100);
         });
         put_down = await Promise.race([meal.then(() => false), enough]);
         if (put_down) bot.deactivateItem();

@@ -31,7 +31,8 @@
 // watch stands aside for this shield (SHIELD_BEARER).
 //
 // What the bot carries for an emergency is used there (emergency.js): a totem goes in the off-hand when it is hurt, a golden
-// apple is kept for that, and poor food is eaten only when it starves.
+// apple is kept for that, and poor food is eaten only when it starves. And no meal is eaten in a fight, or with one about
+// to start (meal_time.js).
 //
 // Beside the reflexes, danger zones: the danger watch (danger_watch.js) remembers where the bot met
 // danger for a while (danger_zones.js), and every route the bot plans pays to go deeper into one
@@ -64,6 +65,7 @@ import { mobsAround } from './mobs.js';
 import { guardGaze } from './gaze.js';
 import { createGlance } from './glance.js';
 import { installEmergency } from './emergency.js';
+import { installMealTime } from './meal_time.js';
 import { createDangerZones } from './danger_zones.js';
 import { createDangerWatch } from './danger_watch.js';
 import { addPlaceCosts } from '../library/route_search.js';
@@ -138,6 +140,7 @@ function setup(ctx) {
         creeper.hear(agent, sound);
         glance.hear(agent, sound);
         watch.hear(agent, sound);
+        mealTime.hear(sound, agent.bot.registry?.entitiesByName?.[sound.subject.replace(/ \(.*$/, '')]?.type === 'hostile');
         hearShot(sound);
     };
     // With fair play off nobody answers for hearing, and the bot knows of every mob around without it. But when an
@@ -166,11 +169,17 @@ function setup(ctx) {
     // combat decision leaves those to them, and plans for aggression alone.
     ctx.provide(COMBAT_TAKEN, { defend: true, flee: true, creepers: true });
     fight.watch(agent.bot, listen);
-    listen('respawn', () => { mob.clear(); fight.clear(); claims.clear(); beat.clear(); glance.clear(); });
+    const mealTime = installMealTime(ctx, {
+        mobs: () => [...mob.around(agent.bot), ...creeper.around(agent.bot)],
+        busy: () => [creeper, mob, fight].some(reflex => reflex.mode.active),
+    });
+    listen('entityHurt', entity => mealTime.struck(entity.id));
+    listen('respawn', () => { mob.clear(); fight.clear(); claims.clear(); beat.clear(); glance.clear(); mealTime.clear(); });
     // A hit from the unseen, and the end of a back-off, reach the glance through the reflexes' own reports.
     let ranFromStart = null;
     listen('threat_reflex', event => {
         if (event.event === 'felt' && event.unseen) glance.felt(agent, event.direction);
+        if (event.event === 'felt' && event.direction) mealTime.felt(); // a mob's hit comes from a side, a fire's or hunger's from none
         // A hit from where a lit creeper was, its fuse run out: the blast. The creeper is gone.
         if (event.event === 'felt' && event.direction && agent.bot?.entity) creeper.picture.felt(event.direction, { position: agent.bot.entity.position });
         if (event.event === 'decided' && /flee|retreat|cover|back|leave/.test(String(event.stance))) ranFromStart = agent.bot.entity?.position?.clone?.() ?? null;

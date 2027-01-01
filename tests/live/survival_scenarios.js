@@ -16,7 +16,8 @@
 //   - sent to fill a bucket at a pool it can only reach through a doorway: it must find the doorway, fill the
 //     bucket from there, and never set foot in the pool;
 //   - collecting iron ore with a pickaxe that breaks part way: it must stop with what it got and say why;
-//   - hurt and not full, with bread: it must eat until its health comes back (Mindcraft-CE's self_preservation);
+//   - hurt and not full, with bread: it must eat until its health comes back (Mindcraft-CE's self_preservation), but not
+//     with a zombie on its way, not never with one behind glass, and not out of the attack that gets it the meat;
 //   - idle with torches, and no torch near: it must set one down where it stands (the torch_placing mode).
 //   - idle with torches under an icicle its torch would bring down: it must set none down, set one down once the
 //     icicle can't fall, and say what the light does when it is told to place a torch by another.
@@ -28,7 +29,8 @@ import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
-import { fairPlaySettings, faceToward, LIVE_FAIR } from '../helpers/live_view.js';
+import { traceOf } from './trace.js';
+import { fairPlaySettings, faceToward, lookRound, LIVE_FAIR } from '../helpers/live_view.js';
 import { worldQueries } from '../../src/agent/library/world_queries.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { litIcicleOver } from '../../src/agent/library/icicles.js';
@@ -38,16 +40,18 @@ const port = Number(arg('port') || 55945);
 const NAME = 'Survivor';
 const ONLY = arg('only');
 const results = [];
+let trace = null; // what the bot did in a scene, for a failure's message
 // Every scene runs, and the failures are listed at the end: each one is its own question.
 const step = async (name, fn) => {
     if (ONLY && !new RegExp(ONLY).test(name)) return null;
     const started = Date.now();
     let result;
+    trace?.start();
     try {
         const details = await fn();
         result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     } catch (error) {
-        result = { name, status: 'failed', durationMs: Date.now() - started, error: error.message };
+        result = { name, status: 'failed', durationMs: Date.now() - started, error: `${error.message}${trace?.text() ?? ''}` };
     }
     results.push(result);
     console.log(JSON.stringify(result));
@@ -67,8 +71,13 @@ try {
     const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
     const skills = await import('../../src/agent/library/skills.js');
+    const world = await import('../../src/agent/library/world.js');
 
     bot = initBot(NAME);
+    trace = traceOf(bot);
+    bot.on('threat_reflex', ({ event, mode, stance, reason, ended, why, direction }) => {
+        if (event !== 'step') trace.note([event, mode, stance, reason, ended, why, direction && JSON.stringify(direction)].filter(Boolean).join(' '));
+    });
     bot.on('error', error => console.error('Bot error:', error.message));
     await stage.join(bot);
     const cmd = stage.cmd;
@@ -533,6 +542,79 @@ try {
         const outcome = { low, foodBefore, ate: 8 - carried('bread'), health: round1(bot.health), food: bot.food };
         await after();
         return outcome;
+    });
+
+    // Hurt and hungry, with a sword, watching a mob of a kind at x; and every meal it starts noted with how far off the
+    // nearest of that kind is then (null with none left).
+    async function hurtFacing(kind, x, Z, { health = 11 } = {}) {
+        await ready(10, Z);
+        for (const mode of ['idle_staring', 'hunting']) bot.modes.setOn(mode, false); // it would look elsewhere, and see to the cow by itself
+        await lookRound(bot, () => delay(300)); // the ground about its feet, which it needs to have seen to walk on
+        await cmd('time set midnight'); // no zombie burns
+        await stage.giveEffect(NAME, 'hunger', 60, 100);
+        await waitFor(() => bot.food <= 13, 40000, () => `food still at ${bot.food}`);
+        await stage.clearEffects(NAME);
+        await cmd(`give ${NAME} iron_sword 1`);
+        if (kind === 'cow') await stage.summonGrown(kind, x, G, Z + 0.5); else await stage.summon(kind, x, G, Z + 0.5);
+        await faceToward(bot, { x, y: G + 1, z: Z + 0.5 });
+        const meals = [], consume = bot.consume, fallen = new Set(), onFall = entity => fallen.add(entity.id);
+        bot.on('entityDead', onFall);
+        bot.consume = (...args) => {
+            trace.note(`a meal, with in view ${world.getNearbyEntities(bot, 24).map(entity => `${entity.name} ${round1(entity.position.distanceTo(bot.entity.position))}${entity.lastSeenAt ? ' (just was)' : ''}`).join(', ') || 'nothing'}`);
+            const near = Object.values(bot.entities).filter(entity => entity.name === kind && !fallen.has(entity.id))
+                .map(entity => entity.position.distanceTo(bot.entity.position)).sort((a, b) => a - b)[0];
+            meals.push(near === undefined ? null : round1(near));
+            return consume.call(bot, ...args);
+        };
+        await stage.hurt(NAME, 20 - health);
+        await waitFor(() => bot.health <= 12, 5000, () => `health ${bot.health}`);
+        return { meals, done: async () => { bot.consume = consume; bot.off('entityDead', onFall); for (const mode of ['idle_staring', 'hunting']) bot.modes.setOn(mode, true); await stage.clearEntities(); await cmd('time set noon'); await after(); } };
+    }
+    // With the food in its hand a bot can't swing. A zombie that is coming is fought first, and the meal comes after.
+    await step('eat to heal: a zombie on its way is dealt with first, and then the bot eats', async () => {
+        const Z = 500;
+        await build(-6, Z - 10, 26, Z + 10, [`fill -6 ${G - 1} ${Z - 10} 26 ${G - 1} ${Z + 10} stone`]);
+        const { meals, done } = await hurtFacing('zombie', 17.5, Z);
+        try {
+            await cmd(`give ${NAME} bread 8`);
+            await waitFor(() => bot.food >= 18, 60000, () => `food ${bot.food}, health ${bot.health}, meals ${JSON.stringify(meals)}: ${bot.modes.behavior_log.trim().split('\n').slice(-6).join(' | ')}`);
+            const outcome = { meals, health: round1(bot.health), deaths };
+            assert.equal(deaths, 0, JSON.stringify(outcome));
+            assert.ok(meals.every(near => near === null || near > 8), `no meal with the zombie near: ${JSON.stringify(outcome)}`);
+            return outcome;
+        } finally { await done(); }
+    });
+    // One that can't get at the bot is no reason to go hungry for ever: it is passed over after a while.
+    await step('eat to heal: a zombie behind glass holds the meal up for a few seconds, not for ever', async () => {
+        const Z = 530;
+        await build(4, Z - 6, 20, Z + 6, [`fill 4 ${G - 1} ${Z - 6} 20 ${G - 1} ${Z + 6} stone`,
+            `fill 14 ${G} ${Z - 1} 16 ${G + 2} ${Z + 1} glass`, `fill 15 ${G} ${Z} 15 ${G + 1} ${Z} air`]);
+        const { meals, done } = await hurtFacing('zombie', 15.5, Z);
+        try {
+            await cmd(`give ${NAME} bread 8`);
+            const began = Date.now();
+            await waitFor(() => meals.length > 0, 40000, () => `no meal at health ${bot.health}, food ${bot.food}: ${bot.modes.behavior_log.trim().split('\n').slice(-4).join(' | ')}`);
+            const waited = round1((Date.now() - began) / 1000);
+            await waitFor(() => bot.food >= 18, 20000, () => `food ${bot.food}, meals ${JSON.stringify(meals)}`);
+            return { waited, meals };
+        } finally { await done(); }
+    });
+    // A hurt bot that kills a cow has food from its first piece of beef on, and eats once the attack has told of the kill and
+    // picked up what the cow left.
+    await step('eat to heal: the attack that gets the meat ends with its kill told, and then the bot eats', async () => {
+        const Z = 560;
+        // In a lane, so that a cow that runs from the first blow stays in view.
+        await build(4, Z - 6, 20, Z + 6, [`fill 4 ${G - 1} ${Z - 6} 20 ${G - 1} ${Z + 6} stone`,
+            `fill 9 ${G} ${Z - 1} 16 ${G + 1} ${Z + 1} stone`, `fill 9 ${G} ${Z} 15 ${G + 1} ${Z} air`]);
+        const { meals, done } = await hurtFacing('cow', 14.5, Z, { health: 9 });
+        try {
+            const result = await agent.actions.runAction('action:attack', () => skills.attackNearest(bot, 'cow', true));
+            const outcome = { interrupted: Boolean(result.interrupted), said: result.message.trim().split('\n').slice(-3).join(' | '), meals };
+            assert.equal(outcome.interrupted, false, JSON.stringify(outcome));
+            assert.match(result.message, /Successfully killed cow/, JSON.stringify(outcome));
+            if (carried('beef')) await waitFor(() => meals.length > 0, 15000, () => `beef and no meal: ${JSON.stringify(outcome)}`);
+            return { ...outcome, beef: carried('beef') };
+        } finally { await done(); }
     });
 
     // ---- What it carries for when it goes badly ----

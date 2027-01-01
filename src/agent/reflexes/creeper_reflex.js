@@ -82,7 +82,7 @@ const ERRANDS = new Set(['hunting', 'item_collecting', 'torch_placing', 'elbow_r
  * @param {() => number} [options.now]
  * @param {object} [options.orders] - the standing orders (orders.js); none means the bot's own judgment
  * @param {object} [options.shield] - the bot's shield (shield.js); none: no shield
- * @returns {{mode: object, hear: Function, picture: object}}
+ * @returns {{mode: object, hear: Function, picture: object, around: Function}}
  */
 export function createCreeperReflex({ now = Date.now, orders = null, shield = null } = {}) {
     const picture = createThreatPicture({ now });
@@ -321,7 +321,12 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
         listen('entityGone', entity => dying.delete(entity.id));
     }
 
-    return { mode, hear, picture, round, watch };
+    /** The creepers the bot knows of near it, in view or just out of it, as `{id, distance}`. */
+    const around = bot => world.getNearbyEntities(bot, LOOK_WITHIN)
+        .filter(entity => entity.name === 'creeper' && !dying.has(entity.id))
+        .map(entity => ({ id: entity.id, distance: entity.position.distanceTo(bot.entity.position) }));
+
+    return { mode, hear, picture, round, watch, around };
 }
 
 // One fair line about what happened: where the creeper was as a direction and rough distance, the way a

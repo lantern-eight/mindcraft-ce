@@ -137,6 +137,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   ([docs/threat-reflexes.md](docs/threat-reflexes.md#what-the-mob-reflex-does)).
 - **A bot floating with its head out of the water no longer swims up again and again.** The drowning reflex went off every 0.3
   seconds until the air had visibly come back. It now waits for the air.
+- **No meal in the middle of a fight.** A hurt bot started to eat with a zombie four blocks off, or out of the fight it was in, and
+  stood there with bread in its hand while it was hit. It now waits until no mob it sees or hears is within 8 blocks, no
+  archer has it in line, and no reflex is at work; a mob that never comes, as behind a wall, counts for eight seconds. The eating
+  plugin goes by the same rule ([docs/threat-reflexes.md](docs/threat-reflexes.md#when-it-eats)). On Bedrock, food put down half
+  eaten now frees the hand at once.
 - **A hurt bot puts its food down when a mob comes up to it.** It ate up to four meals in a row without looking again, 1.6 seconds
   each with the food in its hand, and in plays bots were killed at the second or third. Now it looks before each meal and all
   through it, and has its weapon in hand again at once.

@@ -29,6 +29,7 @@ spiders, ignore skeletons), which the reflexes follow at once from then on.
 - [Lava and Water](#lava-and-water)
 - [Freezing](#freezing)
 - [What It Keeps for an Emergency](#what-it-keeps-for-an-emergency)
+- [When It Eats](#when-it-eats)
 - [Standing Orders](#standing-orders)
 - [Never Looking an Enderman in the Eye](#never-looking-an-enderman-in-the-eye)
 - [The Glance](#the-glance)
@@ -492,8 +493,28 @@ piece of leather stops it (watched on a 1.26.71 server), and a freeze costs what
   down to 6 food, where it can't sprint and doesn't heal, with nothing else to eat. A pufferfish or a suspicious stew it
   never eats by itself.
 
-This is one choice for every meal the bot takes unasked, the eating plugin's and the ones it takes to heal. When it eats
-is as it was. What the model tells it to eat, it eats.
+This is one choice for every meal the bot takes unasked, the eating plugin's and the ones it takes to heal. What the model
+tells it to eat, it eats.
+
+## When It Eats
+
+A meal is 1.6 seconds of standing still with food in the hand instead of a weapon. In plays a bot at half its health started
+one with a zombie four blocks off, and was hit all through it. So no meal the bot takes unasked is started:
+
+- in a fight, or while a reflex is getting the bot away;
+- with a hostile mob within 8 blocks, seen, just out of view or heard close by. A zombie covers 8 blocks in about three seconds;
+- with an archer in line within 24 blocks, or a mob aiming that can hit the bot;
+- for two seconds after a hit.
+
+It is asked again before each bite, and all through it. With the food at its mouth the bot puts it down only for what gets
+to it before the meal is over: a hit, a mob within 3.5 blocks, a shot that can hit it. The weapon is back in hand at once.
+
+A mob that never comes is no reason to go hungry for ever. A zombie behind a wall stays near, seen through a window or heard,
+so each mob counts for eight seconds, and then no more until it comes to blows. A bot walled in on every side eats whatever is
+outside. A bot down to 6 food eats in any case, and a golden apple has its own moment (above).
+
+An attack the model ordered gets three seconds to end by itself before a meal takes its place, so that the kill is told and the
+loot picked up. Under 6 health the bot doesn't wait for that.
 
 ## Standing Orders
 
@@ -804,6 +825,7 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 | `claims.js` | One owner per threat. Pure |
 | `moves.js` | `backOffFrom`, `retreatFrom`, `hitAndStepBack` and `takeCover`, the safe first step, whether a shot from a mob would reach the bot over the cells it knows, and the guard that stops a move behind the shield |
 | `emergency.js` | The totem in the off-hand (`offHandWants`, pure), the golden apple, and what is eaten when (`chooseMeal`, pure) |
+| `meal_time.js` | Whether now is a time to eat, for the meal that heals and the eating plugin's (`createMealTime`, pure) |
 | `shield.js` | The shield: put in the off-hand, raised and lowered as one use of the bot's hand (`src/agent/hand.js`), which mob a shot is coming from, and the eating plugin's meals made to wait for the hand |
 | `loaded_crossbow.js` | When a loaded crossbow is about to shoot |
 | `shot_beat.js` | The beat of an archer's shots heard, for a game that shows no bow drawn: when the next is due |

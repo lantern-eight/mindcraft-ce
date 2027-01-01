@@ -59,7 +59,7 @@ export const FOLLOW_PER_S = 2.5; // a mob out of view that chases is taken to ke
  * @param {object} [options.shield] - the bot's shield (shield.js); none: no shield
  * @param {object} [options.beat] - the beat of shots heard (shot_beat.js), for a game that shows no bow drawn
  * @param {() => number} [options.now]
- * @returns {{mode: object, round: Function, watch: Function, hits: object[], noCover: (id: number) => boolean}} noCover:
+ * @returns {{mode: object, round: Function, watch: Function, hits: object[], noCover: (id: number) => boolean, around: Function}} noCover:
  *     whether taking cover from a mob did nothing lately (the fight asks too)
  */
 export function createMobReflex({ claims, orders = null, gaveUp = () => false, shield = null, beat = null, now = Date.now }) {
@@ -282,7 +282,10 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
         listen('entityGone', entity => { dying.delete(entity.id); nowhere.delete(entity.id); });
     }
 
-    return { mode, round, watch, hits, noCover, clear: () => { hits.length = 0; told.clear(); dying.clear(); nowhere.clear(); } };
+    /** The hostile mobs about, as mobsAround gives them, but those seen dying. */
+    const around = bot => mobsAround(bot, dying);
+
+    return { mode, round, watch, hits, noCover, around, clear: () => { hits.length = 0; told.clear(); dying.clear(); nowhere.clear(); } };
 }
 
 /**
