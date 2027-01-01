@@ -23,6 +23,7 @@ import * as world from '../library/world.js';
 import { isHostile } from '../../utils/mcdata.js';
 import { cellReader, closerCount } from './cells.js';
 import { centre, digOut, kindAt, lookAbout, lookInto, setDown, stepTo } from './hands.js';
+import { createMeals, HEALS_FROM } from './meal.js';
 import { choosePlan, DIG_LIMIT_MS, nook as fillIn, wallsRound } from './plan.js';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -41,7 +42,6 @@ const WALK_LIMIT_MS = 12000;   // a walk of a few blocks takes no longer
 const HIDE_MS = 60_000;        // how long the bot stays shut in from a mob by day
 const HEAL_MS = 180_000;       // and at the most when it is there to get its health back
 const WELL = 16;               // health it goes out with again
-const HEALS_FROM = 18;         // food from which health comes back by itself
 const WAIT_OUT_MS = 180_000;   // how long it waits for what is about outside to go, past the time it meant to come out
 const LOOK_OUT = 10;           // blocks: a hostile this near is not to be let in
 const HOLE_SETTLES_MS = 200;   // what lies behind a block dug out has run in, or is in view, by then
@@ -334,6 +334,7 @@ export function createShelter(bot, { mark, say, outside = { saw() {}, near: () =
             for (const mode of ['unstuck', 'hunting', 'torch_placing', 'item_collecting', 'elbow_room']) bot.modes?.pause?.(mode);
             const inside = state?.inside ?? cellOf(bot);
             const started = Date.now();
+            const meals = createMeals(bot, say);
             let health = bot.health, looked = started, why = null, night = !hiding, due = null, out = false;
             const heals = () => bot.health < WELL && bot.food >= HEALS_FROM && Date.now() - started < HEAL_MS;
             while (!why && !out) {
@@ -363,6 +364,7 @@ export function createShelter(bot, { mark, say, outside = { saw() {}, near: () =
                     health = bot.health;
                     continue;
                 }
+                if (await meals.have()) continue;
                 if (Date.now() - looked < LOOK_AGAIN_MS) continue;
                 looked = Date.now();
                 if (skills.isSheltered(bot)) continue;

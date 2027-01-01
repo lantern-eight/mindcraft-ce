@@ -44,6 +44,7 @@ import { nightCommands } from './commands.js';
 import { createCompany } from './company.js';
 import { createDusk, duskNews } from './dusk.js';
 import { kindAt, lookInto } from './hands.js';
+import { createMeals } from './meal.js';
 import { createOutside } from './outside.js';
 import { stoodUp, watchLying } from './lying.js';
 import { bedOrder } from './own_bed.js';
@@ -146,15 +147,18 @@ function setup(ctx) {
         say(`A bed takes you only at night, or in a thunderstorm. ${time < EVENING ? `In ${untilEvening()} it is evening, and you can wait by a bed for the night.` : 'It is morning.'}`);
         return true;
     }
-    /** Waits by the bed, or by the place for it, for the last minutes of the day. False when it is stopped. */
+    /** Waits by the bed, or by the place for it, for the last minutes of the day, and eats there when it is hurt. False when it is stopped. */
     async function untilItTakesIt() {
+        const meals = createMeals(bot, say);
         bot.modes?.pause?.('unstuck');
-        while (!bedTakesIt()) {
+        for (;;) {
+            const ate = !hostiles(ABOUT).length && await meals.have();
             assertActionOwner(bot);
             if (bot.interrupt_code) return false;
+            if (ate) continue;
+            if (bedTakesIt()) return true;
             await new Promise(resolve => setTimeout(resolve, 500));
         }
-        return true;
     }
 
     async function sleep() {

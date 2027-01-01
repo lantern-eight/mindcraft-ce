@@ -83,6 +83,9 @@ its own for the lid, since stone dug by hand gives none.
 - **It doesn't jump out at what it sees through the hole.** While it looks out, no fight, no run and no job starts, and the hole is
   shut again in a moment. Being hit ends that: then the bot fights or runs as always. And when it means to run from a mob with
   its own hole only just open round it, it shuts itself in again.
+- **A hurt bot eats in there.** Health comes back by itself only at a hunger of 18 and over, and takes hunger for it. So with a
+  heart or more missing and food enough in the bag to get there, it eats, and goes on while it heals. It keeps the last piece, and
+  golden apples. It does the same before it goes to bed.
 - **Not with a mob on it.** The bot runs from a hostile within eight blocks first, and says so when it can't get away
   from one. A pit it is driven off from is gone on with when it is back at it. While the last blocks go in, a fight waits,
   unless the bot is hit.
@@ -198,6 +201,7 @@ still there is worked out from the clock.
 | `src/agent/nights/cells.js` | What a block is to a shelter, what one is closed with, and what a closed room is |
 | `src/agent/nights/bed.js` | A carried bed put down and picked up, and the bed it slept in taken along |
 | `src/agent/nights/lying.js` | Gets the bot up from a bed in the open when the night isn't skipped |
+| `src/agent/nights/meal.js` | What a hurt bot eats while it is shut in or waits by its bed |
 | `src/agent/nights/company.js` | Who is in bed and who is not, as far as a player knows. Plain code |
 | `src/agent/nights/own_bed.js` | Which bed comes first of those it knows, for the `BED_CHOICE` slot (`src/agent/library/points.js`): plain code, no game |
 | `src/agent/death_recovery/install.js` | Watches the bag, the deaths and the bed, and answers `AFTER_DEATH` and `RESPAWN_BED` |

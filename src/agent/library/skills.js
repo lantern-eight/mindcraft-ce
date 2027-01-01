@@ -1239,9 +1239,9 @@ export function shouldEatToHeal(bot) {
     return bot.health <= 12 && bot.food < 18 && !!foodItem(bot);
 }
 
-/** Eats until the stomach is full enough for health to come back, or the food is gone. Whatever is wasted. */
-export async function eatToHeal(bot) {
-    for (let i = 0; i < 4 && bot.food < 18 && !bot.interrupt_code; i++)
+/** Eats until the stomach is full enough for health to come back, or the food is gone. Whatever is wasted. At most `pieces` (hook 280). */
+export async function eatToHeal(bot, pieces = 4) {
+    for (let i = 0; i < pieces && bot.food < 18 && !bot.interrupt_code; i++)
         if (!await eatNow(bot)) return false;
     return true;
 }

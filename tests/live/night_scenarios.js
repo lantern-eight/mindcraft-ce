@@ -26,6 +26,7 @@
 //     a second player in the world who is up, it says that it is them.
 //   two beds: of its own and a nearer one of somebody else's the bot takes its own, and of two strangers' beds the one
 //     with no villager living by it.
+//   hurt and hungry with meat in the bag: shut in, and waiting to go to bed, the bot eats and its health comes back.
 //   coming out in the morning: with zombies at the rim of its pit, or a witch on the lid, the bot ends up shut in and alive.
 //   shelter by day: from a zombie, for a minute, and not with nothing about.
 //   by itself: at nightfall with nobody to decide, and back from a death at night with nothing, with mobs coming up as they
@@ -341,7 +342,15 @@ try {
     const until = async (test, ms, what) => { await waitFor(test, ms, () => `${what()}. It is at ${spot()}, health ${bot.health}. It said: ${bot.output}`); };
     /** Runs one of the model's commands, as the model would: the promise is of its result. */
     const command = async name => { const said = await getCommand(name, agent).perform(agent); trace.note(`${name} said: ${said}`); return said; };
-    /** The bot stands at the middle of a field, at night, the clock held. */
+    /** Whole and fed again, whatever the last scene did to it. */
+    async function wholeAgain() {
+        await stage.healing(true);
+        await stage.clearEffects(NAME);
+        await stage.giveEffect(NAME, 'instant_health', 1, 5);
+        await stage.giveEffect(NAME, 'saturation', 1, 20);
+        await until(() => bot.health === 20 && bot.food === 20, 10000, () => `it is not whole again, with a hunger of ${bot.food}`);
+    }
+    /** The bot stands at the middle of a field, whole, at night, the clock held. */
     async function nightOn({ x, z = 0, floor = null, hill = false, time = 18000, items = [] }) {
         // Built with the bot elsewhere, so that it comes to the place as it is and has watched nobody build it.
         await agent.actions.stop();
@@ -355,13 +364,12 @@ try {
         await stage.letGo();
         told.length = 0;
         bot.output = '';
-        await stage.healing(true);
+        await wholeAgain();
         // A day first: what was decided of the last scene's night is not to count for this one's.
         await cmd('time set noon');
         await delay(2500);
         await cmd(`time set ${time}`);
         await delay(500);
-        assert.equal(bot.health, 20, 'the bot is whole');
     }
     /** The bot is shut in, two zombies come up beside it and don't get at it, and in the morning it is out again. */
     async function throughTheNight(kind, making) {
@@ -457,10 +465,6 @@ try {
         const { inside } = night.shelter.now;
         return { making, lid: { x: inside.x, y: inside.y + 2, z: inside.z } };
     }
-    const wholeAgain = async () => {
-        await stage.giveEffect(NAME, 'instant_health', 1, 5);
-        await until(() => bot.health === 20, 5000, () => 'it is not whole again');
-    };
     const ends = (making, ms) => Promise.race([making, delay(ms).then(() => { throw new Error(`it is still in there: ${bot.output}`); })]);
     for (const hit of [false, true]) {
         await step(`in the morning, badly hurt, with zombies at the rim of its pit${hit ? ', and hit as it looks out' : ''}: the lid goes back on`, async () => {
@@ -489,8 +493,6 @@ try {
             } finally {
                 night.outside.heard = heard;
                 bot.off('diggingCompleted', dug); bot.off('death', onDeath); bot.off('threat_reflex', onReflex);
-                await stage.healing(true);
-                await wholeAgain();
             }
         });
     }
@@ -513,6 +515,42 @@ try {
             assert.match(String(said), /It is morning, and you are out again/);
             return { times, said: String(said).trim().split('\n').slice(-2) };
         } finally { night.outside.heard = heard; }
+    });
+    /** The bot is hurt, and too hungry for its health to come back. */
+    async function hurtAndHungry() {
+        await stage.giveEffect(NAME, 'hunger', 60, 255);
+        await until(() => bot.food <= 15, 40000, () => `it is at a hunger of ${bot.food}`);
+        await stage.clearEffects(NAME);
+        await stage.hurt(NAME, 6);
+        await until(() => bot.health <= 15, 5000, () => 'it is not hurt');
+        return { health: bot.health, food: bot.food };
+    }
+    const beef = () => bot.inventory.items().filter(item => item.name === 'beef').reduce((sum, item) => sum + item.count, 0);
+    await step('shelter, hurt and hungry with meat in the bag: it eats in there, and comes out whole', async () => {
+        await nightOn({ x: nextField(), items: ['beef 8'] });
+        const before = await hurtAndHungry(), making = command('!shelter');
+        await until(() => holds() && night.shelter.now?.closed, 45000, () => 'it is not shut in');
+        await until(() => bot.health > 18, 120000, () => `its health is ${bot.health}, its hunger ${bot.food}, and it has ${beef()} beef`);
+        const after = { health: bot.health, food: bot.food, beef: beef() };
+        assert.ok(after.beef > 0 && after.beef < 8, `it has ${after.beef} of its 8 pieces`);
+        await cmd('time set 1000');
+        const said = await ends(making, 90000);
+        return { before, after, said: String(said).trim().split('\n').slice(-3) };
+    });
+    await step('going to bed hurt and hungry with meat in the bag: it eats before it lies down', async () => {
+        const x = nextField();
+        await nightOn({ x, time: 14000, items: ['beef 3'] });
+        await stage.bed(x + 2, G, 0);
+        await bot.lookAt(new Vec3(x + 2.8, G, 0.8), true);
+        await comesToKnow(x, x + 5);
+        const before = await hurtAndHungry();
+        await daysPass(true);
+        try {
+            const said = await ends(command('!goToBed'), 60000);
+            assert.match(String(said), /woken up/);
+            assert.ok(bot.food > before.food && beef() > 0, `hunger ${before.food} to ${bot.food}, and ${beef()} beef left: ${said}`);
+            return { before, after: { health: bot.health, food: bot.food, beef: beef() } };
+        } finally { await daysPass(false); await cmd(`fill ${x} ${G} -3 ${x + 5} ${G} 3 air`); }
     });
     await step('shelter, and told to go somewhere: it opens it and goes', async () => {
         const x = nextField();
@@ -724,14 +762,14 @@ try {
         const about = JSON.stringify({ known: night.outside.near(), inView: night.facts().hostiles });
         assert.match(String(await command('!shelter')), /no hostile mob is near/, `it took something for a hostile mob: ${about}`);
         await stage.summonStill('zombie', x + 12, G, 0);
+        const summoned = Date.now();
         await bot.lookAt(new Vec3(x + 12, G + 1, 0), true);
-        await delay(1000);
-        await bot.lookAt(new Vec3(x + 12, G + 1, 0), true);
+        await until(() => night.facts().hostiles.length, 15000, () => `it does not see the zombie: ${JSON.stringify(Object.values(bot.entities).map(({ name, position }) => `${name} ${position}`))}`);
         const started = Date.now();
         const said = await Promise.race([command('!shelter'), delay(150000).then(() => { throw new Error(`it is still in there: ${bot.output}`); })]);
         assert.match(String(said), /shut yourself in.*You hid for 1 min/s);
         await until(() => bot.entity.position.y >= G - 0.1, 5000, () => 'it did not climb out');
-        return { seconds: Math.round((Date.now() - started) / 1000), said: String(said).trim().split('\n').slice(-3) };
+        return { seenAfterMs: started - summoned, seconds: Math.round((Date.now() - started) / 1000), said: String(said).trim().split('\n').slice(-3) };
     });
 
     await step('with no model to decide, by day: it shuts itself in and stays, whatever lies outside, until it may come out', async () => {
@@ -753,14 +791,16 @@ try {
 
     await step('shelter by day with nothing about, badly hurt: it goes in, and comes out better', async () => {
         await nightOn({ x: nextField(), time: 'noon' });
+        await stage.healing(false); // well fed, it would be past the worst before it has looked about
         await stage.hurt(NAME, 12);
         await until(() => bot.health <= 10, 5000, () => 'it is not hurt');
-        const before = bot.health;
-        const said = await Promise.race([command('!shelter'), delay(260000).then(() => { throw new Error(`it is still in there: ${bot.output}`); })]);
+        const before = bot.health, making = command('!shelter');
+        await until(() => holds(), 45000, () => 'it is not shut in');
+        await stage.healing(true);
+        const said = await ends(making, 260000);
         assert.match(String(said), /shut yourself in.*You hid for/s);
         const after = bot.health;
         assert.ok(after > before, `its health came back: from ${before} to ${after}`);
-        await wholeAgain();
         return { before, after, said: String(said).trim().split('\n').slice(-2) };
     });
 
