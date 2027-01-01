@@ -242,6 +242,19 @@ test('the walk ends a step out of range, and the bot takes that step before it t
     assert.equal(held.size, 0, 'no key is left pressed');
 });
 
+test('after that step it aims once it stands up again', async () => {
+    const { bot } = await aStepShort({ walks: 0.4 }), press = bot.setControlState, eyes = [];
+    // It sneaks on that step, and the server tells it a moment after it stopped that its eyes are up again.
+    bot.setControlState = (key, on) => {
+        press(key, on);
+        if (key !== 'sneak') return;
+        if (on) bot.entity.eyeHeight = 1.27; else setTimeout(() => { bot.entity.eyeHeight = 1.62; }, 120);
+    };
+    bot.lookAt = () => { eyes.push(bot.entity.eyeHeight); return Promise.resolve(); };
+    assert.equal(await giveToPlayer(bot, 'dirt', 'SmokeTester', 3, { collectTimeoutMs: 100, pollMs: 10 }), true, bot.output);
+    assert.equal(eyes.at(-1), 1.62);
+});
+
 test('where it can\'t get into range its inventory is left untouched', async () => {
     const { bot, held } = await aStepShort({ walks: 0 });
     assert.equal(await giveToPlayer(bot, 'dirt', 'SmokeTester', 3), false);

@@ -3277,6 +3277,7 @@ const GIVE_COLLECT_TIMEOUT_MS = 10000;
 const GIVE_POLL_MS = 100;
 const GIVE_LOOKS = 5;     // looks at a player before a throw, walks between them included, before it is given up
 const GIVE_AIM_OFF = 1.2; // blocks the player may stand from where the bot turned to
+const GIVE_UP_AGAIN_MS = 500; // the longest the bot waits to stand up after a sneaking step
 
 export function giveStandingPlan(distance, { elevated = false, lowered = false } = {}) {
     const stand = elevated ? GIVE_STAND_ELEVATED : lowered ? GIVE_STAND_LOWERED : GIVE_STAND_LEVEL;
@@ -3293,7 +3294,10 @@ async function stepIntoRange(bot, username, planFor) {
     const first = due();
     if (first === 'toss') return;
     await bot.lookAt(seen().position.offset(0, 1.62, 0));
+    const eyes = bot.entity.eyeHeight;
     await sneakUntil(bot, first === 'approach' ? 'forward' : 'back', () => due() !== first, 1500);
+    // Its eyes are as low as a sneaking bot's until the server says that it stands, and a throw aimed from there flies too far.
+    for (let waited = 0; waited < GIVE_UP_AGAIN_MS && bot.entity.eyeHeight < eyes && !bot.interrupt_code; waited += 50) await new Promise(resolve => setTimeout(resolve, 50));
 }
 
 // A GoalFollow on the player measures 3D distance, so it is already "satisfied" when the player is
