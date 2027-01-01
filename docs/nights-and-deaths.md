@@ -262,7 +262,7 @@ still there is worked out from the clock.
 | `src/agent/nights/company.js` | Who is in bed and who is not, as far as a player knows, and what its nights showed: whether it does any good that the bot lies down. Plain code |
 | `src/agent/nights/beds.js` | What the bot knows of beds: whose each is, which it would sleep in, and the one it has for tonight. It answers the `BED_CHOICE` slot (`src/agent/library/points.js`) |
 | `src/agent/nights/own_bed.js` | Which bed comes first, and a bed in words: plain code, no game |
-| `src/agent/death_recovery/install.js` | Watches the bag, the deaths and the bed, and answers `AFTER_DEATH` and `RESPAWN_BED` |
+| `src/agent/death_recovery/install.js` | Watches the bag, the deaths and the bed, and answers `AFTER_DEATH`, `RESPAWN_BED` and `RECENT_DEATHS` |
 | `src/agent/death_recovery/decide.js` | Whether to go back, and the words: plain code, no game |
 | `src/agent/death_recovery/killer.js` | Which mob a death message names, on either edition |
 | `src/agent/library/night.js` | Whether it is night, and for how long |

@@ -16,6 +16,7 @@
 //   5. Sand the bot remembers, farther than a search looks: it says where, and doesn't set out.
 //   6. A lake the bot saw from its shore earlier: exploring that way, it turns aside before reaching it.
 //   7. A tunnel that bends, under a stone roof: the bot follows the passage it sees, and digs none of it.
+//   8. Killed on its way east: told "on", the bot takes another way, and going east again it is told of the death.
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
@@ -271,6 +272,33 @@ try {
         return trip;
     });
 
+    // ---- 8. A death on the way ----
+    await step('8: killed on its way east and told "on", the bot takes another way, and is told of the death when it goes east again', async () => {
+        const { installExplore } = await import('../../src/agent/explore/install.js');
+        const { installDeathRecovery } = await import('../../src/agent/death_recovery/install.js');
+        const { getCommand } = await import('../../src/agent/commands/index.js');
+        const config = { ...rootSettings, ...stage.settings, explore: true, death_recovery: true };
+        installExplore(agent, { config });
+        installDeathRecovery(agent, { config, dir: tempDir('explore-deaths-') });
+        const explore = getCommand('!explore', agent);
+        await placeAt(0, 0);
+        // A death stops what the bot was doing, as it does in the agent (agent.js).
+        bot.once('death', () => { agent.actions.stop().catch(error => console.error('Error stopping after death:', error)); });
+        const back = new Promise(resolve => bot.once('death', () => bot.once('spawn', resolve)));
+        const going = run(explore, ['east', 96]);
+        await waitFor(() => bot.entity.position.x > 20, 30000, () => `at ${bot.entity.position}`);
+        await cmd(`kill ${NAME}`);
+        await Promise.all([back, going]);
+        await delay(2500);
+        const on = await run(explore, ['on', 32]);
+        await placeAt(0, 0); // "on" may have gone north or south, from where the place is no longer to the east
+        const east = await run(explore, ['east', 16]);
+        const told = { on: on.text, east: east.text };
+        assert.doesNotMatch(on.text, /heading east[;.]/, JSON.stringify(told));
+        assert.match(east.text, /You died once that way in the last (minute|\d minutes), about \d+ blocks on\./, JSON.stringify(told));
+        return told;
+    });
+
     await step('after all of that, the bot issued no command of its own', () => {
         stage.sentNoCommand(bot);
     });
@@ -283,4 +311,5 @@ try {
 } finally {
     bot?.quit();
     await stage.stop();
+    process.exit(process.exitCode ?? 0); // the modules a step sets up keep timers of their own
 }

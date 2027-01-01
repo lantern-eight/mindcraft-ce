@@ -90,6 +90,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **The training traces say how each reflex came out.** A `mode` event has what the threat reflexes said, which it left out before,
   and a new field, `ended`: "Took cover from the pillager (covered)."
   ([docs/training-traces.md](docs/training-traces.md)). The page's log of a bot shows the threat reflexes' words too.
+- **Exploring doesn't go back to what killed the bot.** `!explore("on")` after a death carried on the walk the bot had died on, and
+  in plays one bot was shot by the same pillagers four times in half an hour. A death now ends the walk, and a bot left to
+  choose its way takes another one. What `!explore` and `!exploreFor` answer names the recent deaths ahead, as a fact: "You died
+  twice that way in the last 26 minutes, to a pillager, about 60 blocks on" ([docs/explore.md](docs/explore.md)).
 - **A bot that waits looks about.** By its bed for the evening, in `!stay`, beside the player it follows or at its furnace it used to
   stare one way, and in plays it was hit from behind while it waited for the night. It now turns its head every two to three
   seconds, and has looked every way within about ten, but never away from a hostile mob in view

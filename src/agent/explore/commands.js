@@ -6,10 +6,11 @@
 // and keeps each bot's last walk so the next call can carry it on: in the process, and with world memory (when
 // it is on) so that it carries on after a restart too.
 import { toolResult } from '../tool_result.js';
+import { deathsThatWay, diedThatWay } from './deaths.js';
 import { explore } from './explorer.js';
 import { parseDirection } from './heading.js';
 import { realLegs, targetsOf } from './legs.js';
-import { loadWalk, saveWalk } from './saved.js';
+import { forgetWalk, loadWalk, saveWalk } from './saved.js';
 import { asAction } from '../action/as_action.js';
 
 const STATUS = { explored: 'ok', found: 'ok', known: 'ok', blocked: 'blocked', interrupted: 'cancelled' };
@@ -21,6 +22,7 @@ const DISTANCE = { type: 'int', description: 'How far to go from here, in blocks
 /**
  * @param {object} options
  * @param {(agent: object) => object|null} options.memoryOf - the agent's world memory handle, with a world open, or null
+ * @param {(agent: object) => object[]} [options.deathsOf] - the bot's recent deaths (death recovery's RECENT_DEATHS)
  * @param {(bot: object, options: object) => object} [options.legsFor] - the legs to walk on (tests hand in their own)
  * @returns {object[]} the two commands
  */
@@ -32,11 +34,14 @@ export function exploreCommands(options) {
  * Exploring for one or more agents: the two commands, and `run(agent, what, direction, distance)`, the same
  * walk for callers that are already inside an action. `what` is null just to explore.
  * @param {object} options - as for exploreCommands
- * @returns {{commands: object[], run: (agent: object, what: string|null, direction: string, distance: number) => Promise<object>}}
+ * @returns {{commands: object[], run: (agent: object, what: string|null, direction: string, distance: number) => Promise<object>,
+ *   died: (agent: object) => void}} `died` is to be told of each death of the bot's
  */
-export function createExploring({ memoryOf, legsFor = realLegs }) {
+export function createExploring({ memoryOf, deathsOf = () => [], legsFor = realLegs }) {
     // Each bot's last walk, and the dimension it was in: a walk in the Nether doesn't carry on in the overworld.
     const lastWalks = new WeakMap();
+    // And how often it died. A death ends the walk: back at its bed the bot would go on the way it was killed on.
+    const lives = new WeakMap();
 
     // A walk is kept in world memory's folder for the world and dimension it began in, so a walk saved there is one
     // made there. The folder is taken when the walk starts: the memory handle follows the bot, and a bot that dies
@@ -53,8 +58,16 @@ export function createExploring({ memoryOf, legsFor = realLegs }) {
         catch (error) { console.warn('[explore] Could not save the last walk:', error.message); }
     };
 
+    function died(agent) {
+        lives.set(agent.bot, (lives.get(agent.bot) ?? 0) + 1);
+        lastWalks.delete(agent.bot);
+        const folder = folderOf(memoryOf(agent));
+        try { if (folder) forgetWalk(folder.dir); }
+        catch (error) { console.warn('[explore] Could not forget the last walk:', error.message); }
+    }
+
     async function run(agent, what, directionWord, distance) {
-        const bot = agent.bot;
+        const bot = agent.bot, life = lives.get(bot);
         const direction = parseDirection(directionWord);
         if (direction === null) return toolResult('failed', `"${directionWord}" is not a direction. Use north, south, east, west, `
             + 'north-east, north-west, south-east, south-west, or "on".', 'bad_direction');
@@ -71,8 +84,10 @@ export function createExploring({ memoryOf, legsFor = realLegs }) {
         const kept = lastWalks.get(bot);
         const last = kept?.dimension === dimension ? kept.trail : savedWalk(folder);
         const legs = legsFor(bot, { targets, memory });
-        const result = await explore({ legs, direction, distance, targets: targets?.all ?? null, last });
-        if (result.trail) {
+        const ways = (here, angle) => ({ deaths: deathsOf(agent), here, angle, dimension: String(dimension ?? 'overworld').replace('minecraft:', '') });
+        const deaths = { thatWay: (...way) => deathsThatWay(ways(...way)), any: (...way) => diedThatWay(ways(...way)) };
+        const result = await explore({ legs, direction, distance, targets: targets?.all ?? null, last, deaths });
+        if (result.trail && life === lives.get(bot)) {
             lastWalks.set(bot, { dimension, trail: result.trail });
             keepWalk(folder, result.trail);
         }
@@ -101,5 +116,5 @@ export function createExploring({ memoryOf, legsFor = realLegs }) {
             perform: asAction('exploreFor', (agent, what, direction, distance) => run(agent, what, direction, distance)),
         },
     ];
-    return { commands, run };
+    return { commands, run, died };
 }

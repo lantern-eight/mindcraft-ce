@@ -7,7 +7,7 @@ import { Vec3 } from 'vec3';
 import { ask, kernelOf } from '../../src/agent/framework/index.js';
 import { AFTER_DEATH } from '../../src/agent/agents/points.js';
 import { installDeathRecovery } from '../../src/agent/death_recovery/install.js';
-import { RESPAWN_BED } from '../../src/agent/death_recovery/points.js';
+import { RECENT_DEATHS, RESPAWN_BED } from '../../src/agent/death_recovery/points.js';
 import { answer } from '../helpers/slots.js';
 import { WORLD_QUERIES } from '../../src/agent/library/points.js';
 import { tempDir } from '../helpers/temp_dir.js';
@@ -158,4 +158,24 @@ test('the bed it slept in is remembered over a restart, until a respawn misses i
     await wait(1100);
     assert.match(told(), /You did not come back at your bed at 3, 64, 0, but at 100, 70, 1/);
     assert.equal(ask(bot, RESPAWN_BED)(), null);
+});
+
+test('the last deaths are there to ask for, with where, when and what killed it, whichever the server says first', () => {
+    const { bot, die, back, clock } = standIn();
+    assert.deepEqual(ask(bot, RECENT_DEATHS)(), []);
+    bot.entity.position = new Vec3(40.5, 60, 0.5);
+    die('Bob was slain by Zombie');
+    const at = clock.t;
+    back();
+    clock.t += 60_000;
+    bot.emit('messagestr', 'Bob was slain by Zombie', 'system', { translate: 'death.attack.mob' });
+    bot.emit('death');
+    back();
+    clock.t += 60_000;
+    die('Bob drowned');
+    assert.deepEqual(ask(bot, RECENT_DEATHS)(), [
+        { at, spot: { x: 40.5, y: 60, z: 0.5 }, dimension: 'overworld', mob: 'zombie' },
+        { at: at + 60_000, spot: { x: 0.5, y: 64, z: 0.5 }, dimension: 'overworld', mob: 'zombie' },
+        { at: at + 120_000, spot: { x: 0.5, y: 64, z: 0.5 }, dimension: 'overworld', mob: null },
+    ]);
 });

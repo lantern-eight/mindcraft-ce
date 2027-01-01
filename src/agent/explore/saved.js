@@ -5,6 +5,7 @@
 // restarted starts afresh: towards the land it has seen least of, which is usually the same way, but not
 // always. The walk is kept in the folder of the world and dimension it was made in, beside the rest of world
 // memory, so the Nether's walk never carries on in the overworld. Without world memory nothing is saved.
+import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { readJsonFile, writeFileAtomic } from '../scope/files.js';
 
@@ -31,4 +32,9 @@ export function loadWalk(dir, scope) {
  */
 export function saveWalk(dir, scope, trail) {
     writeFileAtomic(path.join(dir, FILE), JSON.stringify({ scope, trail }));
+}
+
+/** Takes the walk saved here away: there is none to go on with. */
+export function forgetWalk(dir) {
+    rmSync(path.join(dir, FILE), { force: true });
 }

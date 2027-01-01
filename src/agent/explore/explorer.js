@@ -13,6 +13,8 @@ export const LEG = 32;           // blocks per leg: a stretch walked before stop
 const MIN_LEG = 8;               // the last leg is cut to what is left, but not shorter than this
 const GOT_THROUGH = 1 / 4;       // a leg that gets this share of its length along its heading got through
 
+const NO_DEATHS = { thatWay: () => '', any: () => false };
+
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const spot = p => `${Math.floor(p.x)}, ${Math.floor(p.y)}, ${Math.floor(p.z)}`;
 
@@ -44,6 +46,8 @@ export function whereFrom(here, to) {
  * @param {string[]|null} [options.targets] - names of what to look for, or null just to explore
  * @param {object|null} [options.last] - the `trail` an earlier call returned, so a walk carries on
  * @param {number} [options.leg]
+ * @param {{thatWay: (here: object, angle: number) => string, any: (here: object, angle: number) => boolean}} [options.deaths] -
+ *   the bot's recent deaths on a way: what to tell of them, and whether there are any
  * @param {() => number} [options.random]
  * @returns {Promise<{status: 'explored'|'found'|'known'|'blocked'|'interrupted', text: string,
  *   trail: object|null, found?: object, newKinds?: string[]}>} `newKinds` are the kinds of ground first seen on
@@ -56,8 +60,11 @@ export async function explore(options) {
     return result;
 }
 
-async function exploreLegs({ legs, direction, distance, targets = null, last = null, leg = LEG, random = Math.random }) {
+async function exploreLegs({ legs, direction, distance, targets = null, last = null, leg = LEG, deaths = NO_DEATHS, random = Math.random }) {
     const start = legs.position();
+    // The way to a place, or the way it is going, and what the bot met there before.
+    const towards = (here, to) => Math.atan2(to.z - here.z, to.x - here.x);
+    const deathsText = (here, angle) => { const told = deaths.thatWay(here, angle); return told && ` ${told}`; };
     const looking = targets?.length ? targets.join(' or ') : null;
     const newGround = angle => legs.newGround?.(angle) ?? null;
 
@@ -65,13 +72,13 @@ async function exploreLegs({ legs, direction, distance, targets = null, last = n
     if (looking) {
         const hit = legs.find();
         if (hit) return { status: 'found', found: hit, trail: last,
-            text: `${hit.name} is ${whereFrom(start, hit)}, at ${spot(hit)}. No need to explore for it.` };
+            text: `${hit.name} is ${whereFrom(start, hit)}, at ${spot(hit)}. No need to explore for it.${deathsText(start, towards(start, hit))}` };
         const far = legs.recall?.(distance);
         if (far) return { status: 'known', found: far, trail: last,
-            text: `You remember ${far.name} ${whereFrom(start, far)}, at ${spot(far)}. Go there, or explore another way to look for more.` };
+            text: `You remember ${far.name} ${whereFrom(start, far)}, at ${spot(far)}. Go there, or explore another way to look for more.${deathsText(start, towards(start, far))}` };
     }
 
-    const plan = startHeading({ direction, here: start, last, leg, newGround, random });
+    const plan = startHeading({ direction, here: start, last, leg, newGround, died: angle => deaths.any(start, angle), random });
     const { bearing, origin } = plan;
     let heading = plan.heading;
     const blocked = [];
@@ -92,7 +99,7 @@ async function exploreLegs({ legs, direction, distance, targets = null, last = n
         const all = [...newOpenings, ...newKinds];
         return all.length ? ` Came across: ${all.slice(0, 8).join(', ')}.` : '';
     };
-    const finish = (status, text, extra = {}) => ({ status, text: text + kindsText(), trail: trailNow(), newKinds: [...newKinds], ...extra });
+    const finish = (status, text, extra = {}, way = heading) => ({ status, text: text + kindsText() + (way === null ? '' : deathsText(legs.position(), way)), trail: trailNow(), newKinds: [...newKinds], ...extra });
     const travelled = () => flat(start, legs.position());
     // A way turned from for something it is, rather than for finding no way through, says what it was.
     const turnFrom = (way, why) => { if (!turnedFrom.has(way) || turnedFrom.get(way) === 'no way') turnedFrom.set(way, why); };
@@ -152,7 +159,7 @@ async function exploreLegs({ legs, direction, distance, targets = null, last = n
         const ways = legOrder({ heading, bearing, here, blocked, newGround });
         if (!ways.length) {
             return finish('blocked', `Could not go on from ${spot(here)}: every way${bearing ? ` towards the ${compassName(heading)}` : ''} is blocked.`
-                + `${turnsText()} Explored ${Math.round(travelled())} blocks.${looking ? ` No ${looking} seen.` : ''}`);
+                + `${turnsText()} Explored ${Math.round(travelled())} blocks.${looking ? ` No ${looking} seen.` : ''}`, {}, null);
         }
         const { angle, length, steered } = chooseLeg(here, ways, Math.max(MIN_LEG, Math.min(leg, distance - travelled() + 4)));
         for (const way of steered) {
@@ -188,7 +195,7 @@ async function exploreLegs({ legs, direction, distance, targets = null, last = n
         if (looking) {
             const hit = legs.find();
             if (hit) return finish('found', `Found ${hit.name} ${whereFrom(legs.position(), hit)}, at ${spot(hit)}, after exploring `
-                + `${Math.round(travelled())} blocks.${turnsText()}`, { found: hit });
+                + `${Math.round(travelled())} blocks.${turnsText()}`, { found: hit }, towards(legs.position(), hit));
         }
     }
     return finish('explored', `${summary()}${looking ? ` No ${looking} seen yet: explore on to look further.` : ''}`);

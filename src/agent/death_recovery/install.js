@@ -15,7 +15,7 @@ import { readJsonFile, scopeDir, writeJsonFile } from '../scope/files.js';
 import { scopeOf } from '../scope/scope.js';
 import { advice, decide, inWords, lostItems, REPEAT_MS } from './decide.js';
 import { mobIn } from './killer.js';
-import { RESPAWN_BED } from './points.js';
+import { RECENT_DEATHS, RESPAWN_BED } from './points.js';
 
 /** Death recovery, as a module of the agent (docs/framework.md). */
 export const deathRecovery = defineModule({
@@ -36,6 +36,7 @@ const AT_DROPS = 8;     // blocks from where it died: near enough to have picked
 const ASIDE = 8;        // blocks farther from its drops than it was when it was told of them: still on its way
 const NEAR_BED = 6;     // blocks from its bed a player comes back at, at most
 const BED_REACH = 6;    // blocks from which a bed is slept in or clicked
+const MESSAGE_MS = 3000; // the server says what killed the bot this soon before or after it dies
 const LANDED_MS = 1000; // how long after a respawn the bot is where the server put it
 const FILE = 'respawn_bed.json';
 const dimensionOf = name => String(name ?? 'overworld').replace('minecraft:', '');
@@ -81,7 +82,7 @@ function setup(ctx) {
         settle();
         const bag = [carried(), ...bags].reduce((best, items) => (total(items) > total(best) ? items : best), {});
         bags = [];
-        dying = { at: now(), spot: { x: p.x, y: p.y, z: p.z }, dimension: dimensionOf(bot.game?.dimension), mob: null, bag, lost: null };
+        dying = { at: now(), spot: { x: p.x, y: p.y, z: p.z }, dimension: dimensionOf(bot.game?.dimension), mob: said && now() - said.at < MESSAGE_MS ? said.mob : null, bag, lost: null };
         // One that went off somewhere else did not die on its way.
         if (back && now() < back.until && Math.hypot(p.x - back.spot.x, p.y - back.spot.y, p.z - back.spot.z) <= back.blocks + ASIDE) diedGoingBack = true;
         back = null;
@@ -98,9 +99,13 @@ function setup(ctx) {
         const key = json?.translate ?? json?.json?.translate ?? '';
         if (BED_SET.has(key)) { rememberBed(); return; }
         // What killed the bot can be told before its health runs out here, or after.
-        if (ownDeath({ name: bot.username ?? agent.name, bot }, message, { translate: key })) said = { mob: mobIn(message, isMob), at: now() };
+        if (ownDeath({ name: bot.username ?? agent.name, bot }, message, { translate: key })) {
+            said = { mob: mobIn(message, isMob), at: now() };
+            const last = deaths.at(-1);
+            if (last && said.at - last.at < MESSAGE_MS) last.mob ??= said.mob;
+        }
     });
-    const mobOf = death => death.mob ?? (said && Math.abs(said.at - death.at) < 3000 ? said.mob : null);
+    ctx.provide(RECENT_DEATHS, () => deaths.map(({ at, spot, dimension, mob }) => ({ at, spot, dimension, mob })));
 
     // ---- The bed ----
 
@@ -155,7 +160,6 @@ function setup(ctx) {
         const told = open;
         open = [];
         if (!told.length || !bot.entity?.position) return null;
-        for (const death of told) death.mob = mobOf(death);
         // Of a run of deaths, the one that took the most is the one worth going back for.
         const death = told.reduce((best, next) => (total(next.lost) > total(best.lost) ? next : best));
         const night = isNight(bot);
