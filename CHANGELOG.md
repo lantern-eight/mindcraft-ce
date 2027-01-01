@@ -44,6 +44,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **The bot says who keeps the night from being skipped.** That takes everybody in the world lying in a bed. Where it only said that
   somebody wasn't, it now says "Not in bed: Tess.", as far as a player can know it. A helper reads that it has no bed
   ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#taking-it-along)).
+- **A long play can have one sleeper skip the night** for all its bots (`--one-sleeper` of `tests/live/long_play.js`,
+  [docs/run-reports.md](docs/run-reports.md#a-long-play)).
 
 ### Changed
 

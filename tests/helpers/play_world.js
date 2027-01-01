@@ -26,12 +26,19 @@ export async function freePort() {
  * @param {string|number} [options.seed] - of a new world
  * @param {string|null} [options.from] - the folder of a saved world to go on from, in place of a new one
  * @param {string} [options.difficulty]
+ * @param {boolean} [options.oneSleeper] - one in bed is enough for the night to be skipped. The world keeps that
  * @param {number|null} [options.port] - the port to listen on, for a server that comes back where one was
  * @returns {Promise<object>} `settings`, how a bot connects; `command(line)`, for the server's console; `save(dir)`, which
  *   copies the world into a folder that isn't there yet as the bot plays on; `log()`; `close(dir)`, which stops the
  *   server and keeps its world in that folder, or throws it away when none is given
  */
-export async function openPlayWorld({ edition, seed = 2026, from = null, difficulty = 'normal', port = null }) {
+export async function openPlayWorld({ oneSleeper = false, ...options }) {
+    const world = await openWorld(options);
+    if (oneSleeper) await world.command(`gamerule ${options.edition === 'bedrock' ? 'playerssleepingpercentage' : 'players_sleeping_percentage'} 1`);
+    return world;
+}
+
+async function openWorld({ edition, seed = 2026, from = null, difficulty = 'normal', port = null }) {
     if (edition === 'bedrock') {
         const server = await startContainer({ port, world: { levelType: 'DEFAULT', seed, viewDistance: VIEW, difficulty, from } });
         return {

@@ -201,6 +201,7 @@ seconds later, so there a save can be up to a minute old.
 | `--nudge-after=60` | After how many seconds with no job it is told to go on. `0` never does |
 | `--page=8391` | The port of the [MindServer page](mindserver-page.md), to watch the play on. Any free one, when not given |
 | `--save-every=30` | Minutes between saves. `0` keeps only the end. A save is the whole world, some tens of megabytes |
+| `--one-sleeper` | One bot in bed is enough for the night to be skipped. Without it everybody in the world has to lie in one. The world keeps it, so a play that goes on from a save has it too |
 | `--settings=<file>` | A JSON object laid over `settings.js` for this play |
 | `--rules=<file>` | [Training rules](training-traces.md) for its traces, asked before the ones in the settings |
 | `--out=<folder>` | Another folder for the play |
