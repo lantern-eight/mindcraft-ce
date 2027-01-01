@@ -8,9 +8,11 @@ import Vec3 from 'vec3';
 import { io as connect } from 'socket.io-client';
 import { closeMindServer, createMindServer, registerAgent } from '../../src/mindcraft/mindserver.js';
 import { ask } from '../../src/agent/framework/index.js';
-import { HAND_OVER } from '../../src/agent/library/points.js';
+import { HAND_OVER, WORLD_QUERIES } from '../../src/agent/library/points.js';
 import { giveToPlayer } from '../../src/agent/library/skills.js';
 import { installHandOvers } from '../../src/agent/hand_overs/install.js';
+import { watchLooks } from '../../src/agent/perception/look_around.js';
+import { answer } from '../helpers/slots.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
 /** Ben, at work, with Ada five blocks off. `said`: what he told the MindServer. */
@@ -29,7 +31,7 @@ function setup(t) {
     const handle = installHandOvers(agent, { config: { hand_overs: true }, socket, bots: () => [{ name: 'Ada', in_game: true }, { name: 'Ben', in_game: true }, { name: 'Cal', in_game: false }] });
     const hears = word => { let answer; socket.emit('hand-over', 'Ada', word, told => { answer = told; }); return answer.waits; };
     /** So many seconds go by. Answers whether its legs are held at the end of them. */
-    const pass = async seconds => { for (let i = 0; i < seconds * 10; i++) { t.mock.timers.tick(100); await Promise.resolve(); } return held(); };
+    const pass = async seconds => { for (let i = 0; i < seconds * 10; i++) { t.mock.timers.tick(100); await new Promise(resolve => setImmediate(resolve)); } return held(); };
     const held = () => (bot.pathfinder.holdUntil ?? 0) > performance.now();
     return { agent, bot, ada, said, stops, hears, pass, handle };
 }
@@ -110,10 +112,33 @@ test('it steps up to what landed out of its reach, and not to what lay there bef
     await pass(3);
     assert.ok(!bot.walks && !looks.includes(-4));
     bot.entities[8] = item(8, 3);
+    assert.equal(hears({ thrown: true }), true);
     await pass(1);
     assert.ok(!bot.walks, 'it may be flying still');
     await pass(1);
     assert.ok(bot.walks && looks.includes(3));
+    bot.pathfinder.holdUntil = 0;
+    assert.equal(await pass(1), true, 'and its own walk does not take it elsewhere meanwhile');
+});
+
+test('through a player\'s screen it turns round to who comes, and again to what came down behind it', async t => {
+    const { agent, bot, hears, pass } = setup(t);
+    const sees = ({ position }) => (position.x < 0) === (Math.sin(bot.entity.yaw) > 0);
+    const turns = [];
+    Object.assign(bot.entity, { yaw: Math.PI / 2, pitch: 0 }); // west, with her in the east
+    bot.look = yaw => { bot.entity.yaw = yaw; turns.push('round'); return Promise.resolve(); };
+    bot.lookAt = at => { bot.entity.yaw = at.x < 0 ? Math.PI / 2 : -Math.PI / 2; turns.push(at.x < 0 ? 'west' : 'east'); return Promise.resolve(); };
+    watchLooks(bot, { getScreen: () => ({ widthDegrees: 100 }) });
+    answer(agent, WORLD_QUERIES, { entities: () => Object.values(bot.entities).filter(entity => entity === bot.entity || sees(entity)) });
+    hears(BREAD);
+    await pass(3);
+    assert.equal(turns[0], 'round');
+    assert.equal(turns.at(-1), 'east');
+    bot.entities[8] = { id: 8, name: 'item', type: 'object', position: new Vec3(-3, 64, 0) };
+    turns.length = 0;
+    hears({ thrown: true });
+    await pass(4);
+    assert.ok(turns.includes('round') && turns.includes('west'), turns.join(' '));
 });
 
 test('the other bot is told once it is near, and when that is over; a person, or a bot that is away, is not', async t => {
@@ -122,8 +147,9 @@ test('the other bot is told once it is near, and when that is over; a person, or
     await giving.near(40);
     assert.deepEqual(said, []);
     await giving.near(12); await giving.near(4);
+    giving.thrown();
     giving.over();
-    assert.deepEqual(said, [['hand-over', 'Ada', { item: 'bread', count: 3 }], ['hand-over', 'Ada', { over: true }]]);
+    assert.deepEqual(said, [{ item: 'bread', count: 3 }, { thrown: true }, { over: true }].map(word => ['hand-over', 'Ada', word]));
     for (const name of ['Sam', 'Cal', 'Ben']) assert.equal(ask(agent, HAND_OVER)(name, 'bread', 3), null, name);
 });
 

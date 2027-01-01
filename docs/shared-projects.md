@@ -105,9 +105,9 @@ never on it, with [fair play](fair-play.md) on or off.
 A person who is brought something sees it coming, stands still and picks it up. A bot is at work on something else and walks on, and
 what was meant for it lands in the grass behind it. So a bot that hands something to another (`!givePlayer`, `!bringItem`) has it told:
 
-- **The other one stands still,** from when the giver is within 24 blocks, and turns to it. What it was at goes on afterwards from where
-  it was. A dig under way is finished first.
-- **It picks up what is thrown,** and steps up to what lies out of its reach.
+- **The other one stands still,** from when the giver is within 24 blocks, and turns to it, or round until it sees it. What it was at
+  goes on afterwards from where it was. A dig under way is finished first.
+- **It picks up what is thrown,** and steps up to what lies out of its reach. What isn't in view it turns round for.
 - **For 15 seconds at the most,** and half of any minute however much is brought. Not in danger (a hostile mob in view within 16 blocks, or just hurt), at a reflex of
   its own, in bed, shut in for the night, or with something of its own to hand over.
 
@@ -131,7 +131,7 @@ A person is told nothing, and nothing changes for them. It is a module of its ow
 `tests/projects/*.test.js` need no server. `tests/live/project_scenarios.js` has three bots and a player on a real server, on
 recorded replies: one request makes one project, no part has two owners, logs are counted over bags and a chest, the
 player's part is left alone, and a third bot takes over from one that died and one that left. Hand-overs are
-`tests/hand_overs/*.test.js`, and two steps of `tests/live/crew_scenarios.js`: a bot is brought bread as it walks off, and as it digs.
+`tests/hand_overs/*.test.js`, and three steps of `tests/live/crew_scenarios.js`: a bot is brought bread as it walks off, as it digs, and with the bread lying out of its reach.
 
 ```bash
 node tests/live/project_scenarios.js                     # needs MC_TEST_JAVA and MC_TEST_SERVER_JAR

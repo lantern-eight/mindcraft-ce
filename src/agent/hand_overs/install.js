@@ -4,7 +4,7 @@
 // never gets near enough to throw.
 //
 // So the giver tells the receiver, through the MindServer, that something is on its way (`HAND_OVER`, asked by giveToPlayer),
-// and the receiver waits for it (receiving.js). A person is left alone: they have eyes for it, and are told nothing.
+// and the receiver waits for it (receiving.js). It is told once more when it is thrown, and when it is over. A person is left alone: they have eyes for it, and are told nothing.
 import { defineModule, runAlone } from '../framework/index.js';
 import { HAND_OVER } from '../library/points.js';
 import { serverProxy } from '../mindserver_proxy.js';
@@ -44,6 +44,7 @@ function setup(ctx) {
                 told = true;
                 await tell(name, { item, count });
             },
+            thrown() { if (told) void tell(name, { thrown: true }); },
             over() { if (told) void tell(name, { over: true }); },
         };
     });

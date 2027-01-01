@@ -11,6 +11,7 @@
 //   4. One hands the other bread while that walks off on a job of its own, four ways: it stops for it, has it, and gets where
 //      it was going.
 //   5. The same while it digs.
+//   6. The same with the bread coming down out of its reach, to one side or the other: it steps up to it.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
@@ -157,7 +158,7 @@ try {
         await delay(soon);
         const began = Date.now(), given = await does(ada, 'givePlayer', { player_name: BEN, item_name: 'bread', num: 3 });
         const tookS = (Date.now() - began) / 1000;
-        await waitFor(() => carries(ben, 'bread') === 3, 5000, () => `he has ${carries(ben, 'bread')} bread: ${given}`);
+        await waitFor(() => carries(ben, 'bread') === 3, 5000, () => `he has ${carries(ben, 'bread')} bread and she ${carries(ada, 'bread')}: ${given}`);
         assert.match(given, /Ben received 3 bread\./);
         return { tookS, job: await at };
     }
@@ -180,6 +181,33 @@ try {
         const { tookS, job } = await broughtWhile(() => does(ben, 'collectBlocks', { type: 'dirt', num: 12 }), 3000);
         await waitFor(() => carries(ben, 'dirt') >= 12, 5000, () => `he has ${carries(ben, 'dirt')} dirt: ${job}`);
         return { tookS, job };
+    });
+
+    await step('handed bread that comes down out of its reach, to one side or the other: it steps up to it, and gets where it was going', async () => {
+        const took = [];
+        // Out of his reach and not before his eyes, and within the four blocks of her where she looks for what she threw.
+        const beside = (him, her, side) => {
+            const far = Math.hypot(her.x - him.x, her.z - him.z), ux = (her.x - him.x) / far, uz = (her.z - him.z) / far;
+            return `${(him.x + 0.8 * ux - side * uz).toFixed(2)} ${G} ${(him.z + 0.8 * uz + side * ux).toFixed(2)}`;
+        };
+        for (const [i, side] of [-2.5, 2.5].entries()) {
+            const x = 2600 + 200 * i, z = 60;
+            await sideBySide(x);
+            let thrown = false;
+            const puts = (async () => {
+                while (!thrown) {
+                    await cmd(`tp @e[type=item] ${beside(ben.state.gameplay.position, ada.state.gameplay.position, side)}`);
+                    await delay(200);
+                }
+            })();
+            const brought = broughtWhile(() => does(ben, 'goToCoordinates', { x, y: G, z, closeness: 2 }), 1000);
+            brought.catch(() => {}); // told below
+            try { await waitFor(() => carries(ada, 'bread') === 2, 30000, doing); } finally { thrown = true; await puts; }
+            const { tookS, job } = await brought;
+            assert.match(job, /You have reached/);
+            took.push(tookS);
+        }
+        return { took };
     });
 } catch (error) {
     process.exitCode = 1;

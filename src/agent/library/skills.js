@@ -3452,6 +3452,7 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
             log(bot, `You do not have any ${itemType} to give ${username}.`);
             return false;
         }
+        told?.thrown();
         // Stay put while the player collects: walking over our own stack would pick it back up.
         bot.pathfinder?.setGoal?.(null);
         const start = Date.now();
