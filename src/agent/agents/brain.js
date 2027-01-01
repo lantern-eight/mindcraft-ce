@@ -1,6 +1,7 @@
 import { Goals, checklistItem } from '../goals/goals.js';
 import { toolCallMessage } from '../../models/_tool_request.js';
 import { parseObject, functionTool } from './structured.js';
+import { getToolDefinitions } from '../commands/tool_registry.js';
 import { kernelOf } from '../framework/index.js';
 import { withNews } from '../turn/result.js';
 
@@ -43,6 +44,15 @@ export function addBrainTool(kernel, given) {
 export function brainToolsOf(agent) {
     const entries = added.get(kernelOf(agent));
     return entries?.length ? [...brainTools, ...entries.flatMap(entry => (entry.tools ? entry.tools(agent).map(moduleTool) : [entry]))] : brainTools;
+}
+
+// What the Brain has of its own for a job's tool it may reach for.
+const OWN_WAY={startConversation:'say'};
+/** What to tell a Brain that calls a tool it has not got: how to have it done instead, or which tools it has. */
+export function notABrainTool(agent,name) {
+    if(Object.hasOwn(OWN_WAY,name)) return `Unknown Brain tool '${name}'. To say something yourself, call ${OWN_WAY[name]}.`;
+    if(getToolDefinitions(agent).some(tool=>tool.function.name===name)) return `Unknown Brain tool '${name}'. It is for a job: give one with directTask.`;
+    return `Unknown Brain tool '${name}'. You have: ${brainToolsOf(agent).map(tool=>tool.function.name).join(', ')}.`;
 }
 
 export class BrainAgent {

@@ -52,6 +52,12 @@ test('goal bookkeeping continues to a task handoff rather than silently leaving 
     await system.handleMessage('Player','Gather wood');await system.activeTask;
     assert.equal(counts().brainCalls,2);assert.equal(system.lastDirective.objective,'Gather three logs');
 });
+test('a tool the Brain has not got is answered with how to have it done',async t=>{
+    const {system}=setup(t);
+    await assert.rejects(system.apply(call('goToBed'),'Player'),/Unknown Brain tool 'goToBed'\. It is for a job: give one with directTask\./);
+    await assert.rejects(system.apply(call('startConversation',{player_name:'Sam',message:'hi'}),'Player'),/To say something yourself, call say\./);
+    await assert.rejects(system.apply(call('fly'),'Player'),/Unknown Brain tool 'fly'\. You have: .*directTask.*say/);
+});
 test('taskDone does not imply an inventory goal is fulfilled without the required items',async t=>{
     const {system}=setup(t);
     const goal=system.brain.goals.addGoal('logs','get wood',1,[],{item:'oak_log',count:5});

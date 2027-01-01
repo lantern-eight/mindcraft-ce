@@ -1,7 +1,7 @@
 import { selfPrompterOf } from '../self_prompting/points.js';
 import { savedPlacesOf } from '../points.js';
 import { randomUUID } from 'node:crypto';
-import { BrainAgent, brainToolsOf, CHECK_IN, SUPERVISION } from './brain.js';
+import { BrainAgent, brainToolsOf, CHECK_IN, notABrainTool, SUPERVISION } from './brain.js';
 import { validateArguments } from './structured.js';
 import { RPAgent } from './rp.js';
 import { TaskAgent } from './task.js';
@@ -305,7 +305,7 @@ export class AgentSystem {
     async apply(call,source,interrupted=()=>false,step=0) {
         const a=call.arguments||{};
         const definition=brainToolsOf(this.agent).find(t=>t.function.name===call.name);
-        if(!definition) throw new Error(`Unknown Brain tool '${call.name}'`);
+        if(!definition) throw new Error(notABrainTool(this.agent,call.name));
         validateArguments(definition,a);
         if(definition.perform) return String(await definition.perform(this.agent,a,{source,step,interrupted})??'Done.');
         if(['addGoal','completeGoal','removeGoal'].includes(call.name)) {
