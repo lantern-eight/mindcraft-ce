@@ -66,7 +66,8 @@ In [Brain mode](agent-system.md#brain-task-and-rp) the Brain plans and a Task mo
 It can come or go to a person or a known place, follow, stay, move away, go to bed, take shelter, eat, equip, drop, hand over or bring an item, and put its things away. Anything that takes looking, choosing or gathering still goes to the Task.
 
 - **A job under way** stops for it. When the order is done, the Brain is asked whether to take the job up again.
-- **A job given meanwhile** begins once the order is done, without asking again. One given while the bot sleeps, stays or sits in a shelter at a short order begins at once.
+- **A job given meanwhile** begins once the order is done, well or not, without asking again. Of two, the later one begins, and the Brain reads which that replaces. One given while the bot sleeps, stays or sits in a shelter at a short order begins at once.
+- **When the order ends early,** because the bot is stopped, dies or is restarted, the Brain reads both what the order had cut short and what was to come after it.
 - **When a step fails,** the rest is left and the Brain is told why. When all goes well nothing more is asked.
 - **A helper stops to listen.** When something said to it sounds like an order, it halts the job it is on at once, before the Brain has read a word. A fight, a flight from danger and a short order already under way go on. If the Brain leaves the job be, the job goes on from there, so a wrong guess costs a moment and not the job. A companion works on while the Brain thinks.
 - **Following** goes on until something else is asked. Handing you a thing on the way doesn't end it, also when both are asked for at once. An order that takes the bot elsewhere, such as going to bed, does.
