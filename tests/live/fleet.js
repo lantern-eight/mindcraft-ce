@@ -595,7 +595,8 @@ const WAIT_LONGER_MS = 2 * 60000; // for the log, before the connection is given
 /** The lines that run a command to its end or to its time limit, and leave its exit code in `code`. They go after holdSlot's. */
 const withinLimit = (command, limitMs) => [
     `${command} & run=$!`,
-    `( sleep ${Math.ceil(limitMs / 1000)}; : > "$tmp/late"; kill $run; sleep 20; kill -9 $run ) > /dev/null 2>&1 & guard=$!`,
+    // let go, the guard takes its own sleep along, which would be there for the rest of the time limit
+    `( trap 'kill $nap' EXIT; trap exit TERM; sleep ${Math.ceil(limitMs / 1000)} & nap=$!; wait $nap; : > "$tmp/late"; kill $run; sleep 20 & nap=$!; wait $nap; kill -9 $run ) > /dev/null 2>&1 & guard=$!`,
     'wait $run; code=$?',
     '{ kill $guard; wait $guard; } 2> /dev/null', // waited for here, or the shell says later that it was ended, in the middle of the log
     '[ ! -e "$tmp/late" ] || echo "[tail] [fleet] ended: past its time limit"',

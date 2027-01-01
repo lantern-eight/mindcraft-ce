@@ -4,7 +4,7 @@
 // this computer unless the machine is down.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { neverBegan } from './helpers/fleet_plan.js';
@@ -117,4 +117,12 @@ test('a run that hangs is ended on its machine when its time is up, its log come
     assert.match(readFileSync(path.join(dir, runs[0].log), 'utf8'), /the last thing it did/);
     assert.throws(() => process.kill(Number(readFileSync(pid, 'utf8')), 0), { code: 'ESRCH' });
     assert.ok(!existsSync(path.join(dir, 'mindcraft-fleet-slot-8261')), 'its slot is let go');
+});
+
+test('a run that ends by itself leaves nothing waiting for its time limit', async () => {
+    const minutes = 37.35, waits = () => execFileSync('ps', ['-Ao', 'args'], { encoding: 'utf8' }).split('\n').filter(line => line.trim() === `sleep ${Math.ceil(minutes * 60)}`);
+    const { round } = setup({ only: ['far'] });
+    const { code, out } = await round(['--scene=java:pit_scenarios:1', `--scene-minutes=${minutes}`]);
+    assert.equal(code, 0, out);
+    assert.deepEqual(waits(), []);
 });
