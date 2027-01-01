@@ -16,8 +16,6 @@ import { newGroundAlong } from './heading.js';
 import { LEG } from './explorer.js';
 import { fairLegsOf } from '../legs/points.js';
 
-const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-
 const STALL_MS = 8000;         // a leg that hasn't moved a block in this long is stuck: end it and try another way
 const SWIM_MS = 5000;          // swimming this long without a break is setting out to sea, not crossing a stream
 const SHORE_MS = 15000;        // how long the swim back to the shore may take before the next try starts anyway
