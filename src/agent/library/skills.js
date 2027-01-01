@@ -3232,16 +3232,23 @@ export async function consume(bot, itemName="") {
         return false;
     }
     const before = inventoryCount(bot, item.name), hunger = bot.food;
+    let failure = null;
     try {
         await bot.equip(item, 'hand');
         await bot.consume();
     } catch (error) {
         assertActionOwner(bot);
-        // The bot's own eating can take the food or the hand first, and the server's word that a meal is over can come
-        // late or not at all. The bag says whether it was eaten.
-        const eaten = () => inventoryCount(bot, item.name) < before;
-        for (let waited = 0; waited < 1000 && !eaten() && !bot.interrupt_code; waited += 100) await new Promise(resolve => setTimeout(resolve, 100));
-        if (!eaten()) throw error;
+        failure = error;
+    }
+    // The bot's own eating can take the food or the hand first, the server's word that a meal is over can come late or not
+    // at all, and a meal put down half eaten ends like any other. The bag says whether it was eaten, and with more of the
+    // same picked up meanwhile, the hunger.
+    const eaten = () => inventoryCount(bot, item.name) < before || bot.food > hunger || (!failure && bot.game?.gameMode === 'creative');
+    for (let waited = 0; waited < 1000 && !eaten() && !bot.interrupt_code; waited += 100) await new Promise(resolve => setTimeout(resolve, 100));
+    if (!eaten()) {
+        if (failure) throw failure;
+        log(bot, `You put the ${item.name} down before it was eaten.`);
+        return false;
     }
     log(bot, `Consumed ${item.name}.${await mealInWords(bot, item.name, hunger)}`);
     return true;

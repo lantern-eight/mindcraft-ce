@@ -58,3 +58,26 @@ test('a meal says what it gave, and raw food what it gives cooked', async () => 
     assert.equal(await consume(bot, 'milk_bucket'), true);
     assert.match(bot.output, /Consumed milk_bucket\.$/m, 'a drink fills nobody');
 });
+
+test('a meal put down half eaten is told as that, not as eaten, and one is only missed where food is used up', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const answer = async meal => {
+        let told = null;
+        meal.then(value => { told = value; });
+        for (let i = 0; i < 40 && told === null; i++) { await new Promise(resolve => setImmediate(resolve)); t.mock.timers.tick(100); }
+        return told;
+    };
+    const bot = eater(['bread']);
+    bot.consume = () => Promise.resolve(); // as it ends when the item in hand changes
+    assert.equal(await answer(consume(bot, 'bread')), false);
+    assert.match(bot.output, /You put the bread down before it was eaten\./);
+    assert.doesNotMatch(bot.output, /Consumed/);
+
+    // Another loaf picked up meanwhile: the hunger tells.
+    const picksUp = eater(['bread']);
+    picksUp.consume = () => { picksUp.food = 15; return Promise.resolve(); };
+    assert.equal(await answer(consume(picksUp, 'bread')), true);
+    const creative = eater(['bread'], { gameMode: 'creative' });
+    creative.consume = () => Promise.resolve();
+    assert.equal(await answer(consume(creative, 'bread')), true);
+});

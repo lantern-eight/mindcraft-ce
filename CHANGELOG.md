@@ -263,6 +263,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   archer has it in line, and no reflex is at work; a mob that never comes, as behind a wall, counts for eight seconds. The eating
   plugin goes by the same rule ([docs/threat-reflexes.md](docs/threat-reflexes.md#when-it-eats)). On Bedrock, food put down half
   eaten now frees the hand at once.
+- **A meal put down half eaten is not told as eaten.** Where the hand was needed for something else in the middle of a meal, `!consume`
+  said "Consumed bread." with the bread still in the bag. It now goes by the bag and by how hungry the bot is.
 - **A hurt bot puts its food down when a mob comes up to it.** It ate up to four meals in a row without looking again, 1.6 seconds
   each with the food in its hand, and in plays bots were killed at the second or third. Now it looks before each meal and all
   through it, and has its weapon in hand again at once.
