@@ -230,6 +230,23 @@ test('hand back: damage during a leg', async () => {
     assertHandBack(result, 'handback', /you took damage \(health 16\/20\)/);
 });
 
+test('a leg cut short for damage is told to stop until it ends: between two walks of its own it hears nothing', async () => {
+    let stops = 0;
+    const { result } = await handBackScenario({}, agent => ({
+        watchIntervalMs: 5,
+        goTo: async bot => {
+            let heard = null;
+            agent.bot.pathfinder = { stop: () => { stops++; heard?.(); } };
+            bot.health = 16;
+            while (!stops) await new Promise(resolve => setTimeout(resolve, 2));
+            await Promise.race([new Promise(resolve => { heard = resolve; }), new Promise(resolve => setTimeout(resolve, 1000))]);
+            return false;
+        },
+    }));
+    assertHandBack(result, 'handback', /you took damage/);
+    assert.ok(stops >= 2, `told ${stops} times`);
+});
+
 test('hand back: a bot with less than a point of health left is not said to have none', async () => {
     let r = await handBackScenario({}, () => ({ goTo: hurtOnTheWay(0.4, 20) }));
     assertHandBack(r.result, 'handback', /you took damage \(health 1\/20\)/);

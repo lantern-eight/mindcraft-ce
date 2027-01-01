@@ -910,10 +910,11 @@ export async function routedTravel(agent, target, { closeness = 2, label = null,
 function startWatcher(trip) {
     const bot = trip.bot;
     const timer = setInterval(() => {
-        if (trip.alert || trip.unstuck.stuckAt) return;
-        let stop = false;
+        // Said once more for as long as the leg goes on: a stop said while the bot stands to craft or to look round finds
+        // no walk to end.
+        let stop = Boolean(trip.alert || trip.unstuck.stuckAt);
         try {
-            if (checkStuck(trip)) stop = true;
+            if (!stop && checkStuck(trip)) stop = true;
         } catch (error) {
             // never leave the bot without stuck handling: give it back to the mode
             console.warn('[route] stuck check failed:', error?.message || error);
