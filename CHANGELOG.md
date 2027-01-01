@@ -303,6 +303,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **`!goToSurface` ends on the shore.** The top of the water counts as the surface, so a bot afloat in a lake that asked for the way
   out was told it was there already. It goes on to the nearest shore in view now, and says so when there is none or it can't
   get there.
+- **A swimming bot no longer pushes against a wall.** With no route out of the water it swims straight at the nearest dry ground,
+  also where a wall stood before it: under the lid of a pool it pushed on there until its air ran out.
 
 ## [3.19.0] - 2026-12-31
 
