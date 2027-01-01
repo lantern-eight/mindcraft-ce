@@ -694,6 +694,12 @@ test('a death ends what was known of the night', async () => {
     assert.equal(await look(12700), 2, 'and it goes to bed from where it comes back');
 });
 
+test('the setting read each time does not set nights up afresh, which would forget a shelter', () => {
+    const { agent, nights } = agentIn();
+    assert.deepEqual(kernelOf(agent).affectedBy(['sleep_by_itself', 'agent_mode']), []);
+    assert.ok(nights);
+});
+
 test('asked for a shelter in the evening with a bed to be had, it names the bed first, once, and digs in when asked again', async () => {
     const { agent, bot, nights } = agentIn();
     let made = 0;
