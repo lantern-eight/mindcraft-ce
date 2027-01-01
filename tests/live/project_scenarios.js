@@ -138,9 +138,9 @@ try {
     await step('a bed that is set up and taken along again counts once, whoever takes it', async () => {
         const BED = stage.edition === 'java' ? 'red_bed' : 'bed', { world, projects: [{ id }] } = await board();
         await ask('change-projects', world, { op: 'extend', project: id, parts: [{ what: 'a bed for each of you', item: BED, count: 3, who: holder.name }] });
-        const beds = agent => agent.state.inventory.counts[BED] ?? 0, run = (name, params) => holder.ask('run-command', { name, params, from: holder.name });
+        const beds = agent => agent.state.inventory.counts[BED] ?? 0, did = [], run = async (name, params) => { const answer = await holder.ask('run-command', { name, params, from: holder.name }); did.push([name, answer]); return answer; };
         const counts = async (agent, carried, why) => {
-            await waitFor(() => beds(agent) === carried, 30000, () => `${why}: ${agent.log.slice(-3000)}`);
+            await waitFor(() => beds(agent) === carried, 30000, () => `${why}: ${JSON.stringify({ did, have: agents.map(one => [one.name, beds(one), one.state.gameplay.position]), lie: Object.values(sam.bot.entities).filter(one => one.name === 'item').map(one => String(one.position)) })}`);
             await delay(11000);
             assert.ok(await partIs(5, { had: 1, state: 'taken' }), `${why}: ${JSON.stringify((await parts()).find(each => each.id === 5))}`);
         };
@@ -150,7 +150,12 @@ try {
             const { result } = await run('placeHere', { type: BED }), [x, y, z] = /at \((-?\d+), (-?\d+), (-?\d+)\)/.exec(String(result)).slice(1).map(Number);
             await counts(holder, 0, 'set up');
             await run('breakBlockAt', { x, y, z });
-            await run('goToCoordinates', { x, y, z, closeness: 0 }); // onto what fell
+            // Onto what fell, which slides a block or so.
+            for (let walk = 0; walk < 3 && !beds(holder); walk++) {
+                const fell = Object.values(sam.bot.entities).find(({ name, position }) => name === 'item' && Math.hypot(position.x - x, position.z - z) < 4)?.position.floored();
+                if (fell) await run('goToCoordinates', { ...fell, closeness: 0 });
+                await delay(1000);
+            }
             await counts(holder, 1, 'in the bag again');
         }
         await run('placeHere', { type: BED });
