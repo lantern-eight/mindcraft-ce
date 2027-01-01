@@ -14,12 +14,16 @@ export function forHowLong(ms) {
     return seconds < 60 ? `${seconds} s` : minutes < 120 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
 }
 
+/** Whether what another bot told of itself still holds, as far as that goes for where it is and what it does. */
+export const isFresh = (told, now = Date.now()) => Boolean(told?.state) && now - told.at <= FRESH_MS;
+
 function doingWords({ kind, what, since }, me, now) {
     const long = forHowLong(Math.max(0, now - since));
     switch (kind) {
         case 'dead': return 'dead';
         case 'stopped': return `told to stop ${long} ago`;
         case 'follow': return `following ${what === me ? 'you' : what ?? 'a player'} for ${long}`;
+        case 'lost': return `lost sight of ${what === me ? 'you' : what} ${long} ago`;
         case 'job': return `${what ? `at "${what}"` : 'at a job'} for ${long}`;
         case 'goals': return `no job under way for ${long}`;
         default: return `nothing to do for ${long}`;
@@ -30,6 +34,7 @@ function doingWords({ kind, what, since }, me, now) {
 function orderWords(orders, now) {
     if (!orders?.length) return '';
     const words = orders.map(({ text, at, state, since, waits, why }) => `"${text}", ${{
+        begun: `begun ${forHowLong(Math.max(0, now - since))} ago`,
         open: `not done after ${forHowLong(Math.max(0, now - at))}${waits ? `, waits for: ${waits}` : ''}`, done: `done ${forHowLong(Math.max(0, now - since))} ago`,
         'given up': `given up ${forHowLong(Math.max(0, now - since))} ago${why ? ` (${why})` : ''}`, stopped: 'stopped by you',
     }[state]}`);

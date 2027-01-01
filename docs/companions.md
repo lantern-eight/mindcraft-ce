@@ -92,6 +92,8 @@ Both need [Brain mode](agent-system.md#brain-task-and-rp). The lead needs no set
 
 **An order stays with the helper until it is done.** The lead's Brain says whether what it tells is something to do; of a line in chat it is told from the words. An order becomes a goal of the helper's, so its Brain reads it with every request and is asked about it while nothing is under way. A newer order leaves the older ones standing. When one is done or given up, the lead gets a note: "Done: get 3 wool", or "Not done, and given up: get 3 wool", with what stood in the way. A `stop` from the lead takes its orders back.
 
+**A follow goes on after it was lost.** A helper that follows its lead and loses sight of it goes on following once the lead is in view again. When the lead tells that it is within 128 blocks, the helper walks there first: after half a minute, and then ever more rarely, up to every ten minutes, if it doesn't get there. What its Brain does about it goes first. A stop ends this, and so does anything else the helper is set to at someone's word. Meanwhile both read of it: "Tess, your helper: lost sight of you 5 min ago, 92 blocks north."
+
 **Each knows how the other is.** The lead's Brain reads one line for each helper with every request, and the helper's one for its lead:
 
 > Tess, your helper: nothing to do for 58 min, 92 blocks north, no bed, no pickaxe, no weapon. Last order: "get 3 wool", done 58 min ago.

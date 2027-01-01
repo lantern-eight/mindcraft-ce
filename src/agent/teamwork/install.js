@@ -38,10 +38,9 @@ function setup(ctx) {
     const say = (to, text, more = null) => askServer(socket, 'team-say', { to, text, more });
     const mirror = (to, text) => { if (config.chat_bot_messages) agent.openChat(`(To ${to}) ${text}`).catch(error => console.warn('Showing what was said to a bot:', error.message)); };
     const leader = leads(ctx, { say, mirror });
-    const helper = lead ? helps(ctx, { lead, say, mirror }) : null;
-
-    const state = stateOf(ctx);
     let ofLead = null; // how its lead is, as it told it: { state, at }
+    const helper = lead ? helps(ctx, { lead, say, mirror, whereIsLead: () => ofLead }) : null;
+    const state = stateOf(ctx, { follows: helper?.follows, lost: helper?.lost });
 
     ctx.listen(socket, 'team', ({ name, lead: whose, state: told = null } = {}) => {
         if (name === lead) ofLead = { state: told, at: Date.now() };
@@ -56,14 +55,14 @@ function setup(ctx) {
     ctx.at('firstSpawn', life => {
         const tellOfSelf = () => { if (lead || leader.hasHelpers()) tell({ lead, state: withOrders(state()) }); };
         const withOrders = now => (now && helper ? { ...now, orders: helper.orders() } : now);
-        life.every(TELL_EVERY_MS, tellOfSelf);
+        life.every(TELL_EVERY_MS, () => { helper?.look(); tellOfSelf(); });
         tellOfSelf();
     });
     ctx.intercept(SITUATION, 'facts', (next, role) => {
         const lines = next(role);
         if (role !== 'brain' || !bot.entity?.position) return lines;
         const now = name => ({ me: agent.name, here: bot.entity.position, dimension: String(bot.game?.dimension ?? ''), now: Date.now(), inGame: convoManager.otherAgentInGame(name) });
-        return [...lines, ...(lead ? [teamLine(lead, 'whom you help', ofLead, now(lead))] : []), ...leader.helpers().map(([name, told]) => teamLine(name, 'your helper', told, { ...now(name), needs: true }))].filter(Boolean);
+        return [...lines, ...(lead ? [teamLine(lead, 'whom you help', ofLead, now(lead)), ...helper.lines()] : []), ...leader.helpers().map(([name, told]) => teamLine(name, 'your helper', told, { ...now(name), needs: true }))].filter(Boolean);
     });
     if (lead) ctx.own(() => { socket.emit('team-told', { lead: null, state: null }); }); // no longer a helper while the bot plays
 }

@@ -26,7 +26,7 @@ export function keepOrders(ctx, { lead, report }) {
     let ended = null;   // the order that ended last: { text, at, state, since, why }
     let answering = null; // the order its Brain is answering now: its goal
     const jobs = new Map(); // job -> the order its Brain gave it for, while answering that
-    let withdrawing = false;
+    let quiet = false; // no order that ends now is told of
 
     const open = () => goals.listGoals().filter(goal => goal.order && goal.status !== 'completed');
     const whyNot = order => {
@@ -36,7 +36,7 @@ export function keepOrders(ctx, { lead, report }) {
     };
 
     ctx.listen(system.events, 'goal', ({ op, name, verified }) => {
-        if (withdrawing || !['complete', 'remove'].includes(op) || verified === false) return;
+        if (quiet || !['complete', 'remove'].includes(op) || verified === false) return;
         const goal = goals.listGoals().findLast(({ id, name: known, order }) => order && (known === name || id === name));
         if (!goal || goal.order.ended) return;
         goal.order.ended = true; // a name can be completed twice
@@ -50,8 +50,17 @@ export function keepOrders(ctx, { lead, report }) {
         if (current) return;
         const goal = jobs.get(last?.id);
         jobs.clear();
-        if (goal && last.steps && last.outcome === 'done' && open().includes(goal)) goals.complete(goal.id, bot);
+        if (!goal || !last.steps || last.outcome !== 'done' || !open().includes(goal)) return;
+        if (last.goesOn) end(goal, 'begun', () => goals.complete(goal.id, bot)); // a follow has no end to tell of
+        else goals.complete(goal.id, bot);
     });
+    /** Takes an order off its goals without a word to the lead. */
+    function end(goal, state, off) {
+        quiet = true;
+        try { off(); } finally { quiet = false; }
+        goal.order.ended = true;
+        ended = { text: goal.name, at: goal.order.at, state, since: Date.now(), why: null };
+    }
 
     return {
         /**
@@ -62,9 +71,7 @@ export function keepOrders(ctx, { lead, report }) {
          */
         async heard(text, ordered, answer) {
             if (system.isPlainStop(text)) {
-                withdrawing = true;
-                for (const goal of open()) { goals.removeGoal(goal.id); ended = { text: goal.name, at: goal.order.at, state: 'stopped', since: Date.now(), why: null }; }
-                withdrawing = false;
+                for (const goal of open()) end(goal, 'stopped', () => goals.removeGoal(goal.id));
                 return await answer();
             }
             if (!ordered) return await answer();

@@ -6,6 +6,7 @@ import { HAD_ALREADY } from '../addressing/points.js';
 import convoManager from '../conversation.js';
 import { offerMessage } from '../turn/message.js';
 import { REPLY } from '../turn/points.js';
+import { keepFollowing } from './follow.js';
 import { helperText } from './lines.js';
 import { isOrder, keepOrders } from './orders.js';
 
@@ -15,9 +16,9 @@ const HUSHED = 'A player told me to be quiet. I do nothing until a player speaks
 
 /**
  * @param {object} ctx - the module's context
- * @param {object} channel - as leader.js has it, and `lead`, whom the bot helps
+ * @param {object} channel - as leader.js has it, `lead`, whom the bot helps, and `whereIsLead`, what that told of itself last
  */
-export function helps(ctx, { lead, say, mirror }) {
+export function helps(ctx, { lead, say, mirror, whereIsLead }) {
     const { agent } = ctx;
     let asked = false; // whether its lead's last line wants an answer
     let had = [];      // the last lines its lead told it
@@ -26,6 +27,8 @@ export function helps(ctx, { lead, say, mirror }) {
     ctx.intercept(INSTRUCTIONS, 'character', (next, text, role) => next(SPEAKERS.has(role) ? `${text}\n${told}` : text, role));
 
     const orders = keepOrders(ctx, { lead, report: text => { say(lead, text).catch(error => console.warn(`Telling ${lead}:`, error.message)); mirror(lead, text); } });
+
+    const follow = keepFollowing(ctx, { lead, whereIsLead });
 
     // What it says while nobody spoke to it is for its lead too.
     ctx.intercept(REPLY, 'words', async (next, to, text) => {
@@ -52,5 +55,11 @@ export function helps(ctx, { lead, say, mirror }) {
             await orders.heard(text, more?.order ?? isOrder(text, agent.name), () => agent.answerMessage(lead, text));
         },
         orders: () => orders.told(),
+        follows: follow.whom,
+        lost: follow.lost,
+        /** What its Brain reads of this with each request. */
+        lines: () => [follow.line()].filter(Boolean),
+        /** To be called every few seconds: what it takes up by itself. */
+        look: () => follow.look(),
     };
 }

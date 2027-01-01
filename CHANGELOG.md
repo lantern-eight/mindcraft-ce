@@ -88,6 +88,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A helper keeps an order until it is done,** and tells its lead when it is, or that it gave it up and why. Each order is a goal of
   its own, so a newer one doesn't make it forget the older, and with nothing under way it is asked about it. In plays an order was lost
   with the job it was given for, and nobody heard of that.
+- **A helper takes up a follow it has lost.** When its lead is in view again, or tells that it is within 128 blocks, the helper goes on
+  following it. In plays a follow ended twenty seconds after the lead was out of sight, and with that the helper's work for the day
+  ([docs/companions.md](docs/companions.md#a-helper-and-its-lead)).
 - **A lead reads how its helper is,** in one line with each request: "Tess, your helper: nothing to do for 58 min, 92 blocks north, no bed,
   no weapon." The helper tells it of itself, and reads the like of its lead. In plays the lead stood beside a helper that had been idle for an
   hour and didn't know.
