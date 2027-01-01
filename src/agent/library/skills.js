@@ -17,6 +17,7 @@ import { chestRefusal } from './chest_rule.js';
 import { leftAloneNote } from './left_alone.js';
 // Fork hook: what a light set down in an ice cave does to the icicles over it (see the module).
 import { litIciclesNote } from './icicles.js';
+import { bestWays, isBedName, waysToLie } from './bed_room.js';
 import { lookFirst, inViewNow, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, climbedOut, lookRoundOutside, pitWayOut } from './look_first.js';
 import { clickGives, clickPoint, eyeOf, GoalPlacedAs, halfOf, isTurned, sidesFor, sidesInWords, statesIn, unsettable } from './turned_blocks.js';
 import { ask } from '../framework/index.js';
@@ -2644,6 +2645,28 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
         return false;
     }
 
+    // A bed's head goes in the cell beyond, the way the bot looks as it places it: a way with room for it is picked first.
+    let bedLies = '';
+    if (isBedName(item_name)) {
+        const ways = waysToLie(target_dest, cell => worldQueries(bot).believedAt(bot, cell), block => mc.javaNameOf(block.name))
+            .filter(({ facing }) => !desiredProperties.facing || facing === desiredProperties.facing);
+        const clear = bestWays(ways, target_dest, bot.entity.position);
+        if (!clear.length) {
+            log(bot, `Cannot place ${blockType} at ${target_dest}: a bed takes two cells, and there is no room for its head. In the way: ${ways.map(({ head, inTheWay }) => `${inTheWay} at ${head}`).join(', ')}.`);
+            return false;
+        }
+        if (!desiredProperties.facing) {
+            const said = bot.output;
+            for (const { facing } of clear) {
+                bot.output = said; // of several ways tried, the last one's story is enough
+                if (await placeBlock(bot, blockType, x, y, z, placeOn, dontCheat, { ...desiredProperties, facing })) return true;
+                if (bot.interrupt_code) break;
+            }
+            return false;
+        }
+        bedLies = ` That is its foot, and its head is at ${clear[0].head}.`;
+    }
+
     // In Java's names; blocks are checked against it by their Java names (edition seam).
     const empty_blocks = ['air', 'water', 'lava', 'grass', 'short_grass', 'tall_grass', 'snow', 'dead_bush', 'fern'];
     const isEmpty = block => empty_blocks.includes(mc.javaNameOf(block.name));
@@ -2844,7 +2867,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
             }
             reportSkillProgress(bot, `Placed ${blockType} at ${target_dest}.`);
             // Fork hook: a light among icicles brings them down; the one who asked is told (hook 88).
-            log(bot, `Placed ${blockType} at ${target_dest}.${litIciclesNote(bot, blockType, target_dest)}`);
+            log(bot, `Placed ${blockType} at ${target_dest}.${litIciclesNote(bot, blockType, target_dest)}${bedLies}`);
             await new Promise(resolve => setTimeout(resolve, 200));
             // Hook 61: what the server made of it is what counts. The state may take a moment longer than the block.
             for (const until = Date.now() + 1000; turned; await new Promise(resolve => setTimeout(resolve, 50))) {

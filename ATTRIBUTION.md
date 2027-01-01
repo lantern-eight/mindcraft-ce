@@ -459,6 +459,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/budget/` (all files)
 - `src/agent/nights/` (all files)
 - `src/agent/library/bed_choice.js`
+- `src/agent/library/bed_room.js`
 - `src/agent/locator/` (all files)
 - `src/agent/player_looks/` (all files)
 - `src/agent/safety_back/` (all files)
@@ -517,7 +518,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/round_check.test.js`, `tests/first_texts.test.js`, `tests/temp_dir_lint.test.js`, `tests/temp_dir_signal.test.js`, `tests/place_in_hand.test.js`, `tests/world_free_space_raw.test.js`, `tests/release_baseline.test.js`, `tests/world_block_names.test.js`, `tests/craft_equip_armor.test.js`,
   `tests/craft_recipe_choice.test.js`, `tests/dig_down_staircase_steps.test.js`, `tests/door_stuck_helper.test.js`, `tests/bed_stop.test.js`,
   `tests/world_free_space_body.test.js`, `tests/place_block_step_back.test.js`,
-  `tests/bed_occupied.test.js`, `tests/goto_walk_result.test.js`, `tests/bed_choice.test.js`, `tests/chest_counts.test.js`, `tests/craft_closest_recipe.test.js`,
+  `tests/bed_occupied.test.js`, `tests/goto_walk_result.test.js`, `tests/bed_choice.test.js`, `tests/place_block_bed.test.js`, `tests/chest_counts.test.js`, `tests/craft_closest_recipe.test.js`,
   `tests/follow_player_missing.test.js`, `tests/player_name_case.test.js`,
   `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`, `tests/modes_per_agent.test.js`,
   `tests/agent_watchdog.test.js`, `tests/attribution.test.js`, `tests/brittle_ice.test.js`, `tests/collect_liquid.test.js`,

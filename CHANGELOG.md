@@ -69,6 +69,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   as sneaking keeps a player from walking off one. It took that step for impossible, tried the other ways round, and dug
   about 110 blocks for ten levels. Now it lets go at the edge: about 30 blocks, in half a minute. Where a step opens into a cave,
   it goes slowly and stays on the step.
+- **A bed goes where there is room for it, head and foot.** A bed put down facing a wall failed with a word about the foot's
+  cell, which was free. Now the bot turns the bed the way there is room for its head, says where both halves are, and when there
+  is no room on any side it says what stands in the way.
 
 ## [3.19.0] - 2026-12-31
 
