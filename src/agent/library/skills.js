@@ -4863,6 +4863,8 @@ export async function goToNearestBlock(bot, blockType,  min_distance=2, range=64
         range = world.MAX_BLOCK_SEARCH_DISTANCE;
     }
     const elsewhere = () => youRemember(bot, { block: blockType }, { range }); // Fork hook (docs/core-hooks.md, 271): where one is remembered
+    // Fork hook (docs/core-hooks.md, 27): look around first when none is near.
+    await lookBeforeSearch(bot, world.getNearestBlocksWhere(bot, block => block.name === blockType, range, 1)[0]?.position);
     let block;
     if (blockType === 'water' || blockType === 'lava') {
         // Fork hook (docs/core-hooks.md, 78): read through the edition seam.

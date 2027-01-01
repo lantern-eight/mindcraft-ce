@@ -148,7 +148,7 @@ play, and routes are planned over every loaded block, as stock Mindcraft does.
 - A skill that searches (`!collectBlocks`, `!searchForBlock`, `!searchForEntity`, `!attack`) looks round
   first when it found nothing, or only something more than a step or two away, unless the bot has looked
   every way from about there in the last fifteen seconds. What the bot saw before, memory already answers.
-- `!searchForEntity` and `!attack` that still find none turn to where one was last seen (in the last minute) or heard (the
+- `!searchForEntity`, `!attack` and `!useOn` that still find no such mob turn to where one was last seen (in the last minute) or heard (the
   last half minute), up to three places, each held a moment. When none is there either, the answer says where that was: "The
   last sheep heard was 4 seconds ago: east, close." And it says where the bot remembers some
   ([world-memory.md](world-memory.md#what-a-search-adds)).

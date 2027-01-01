@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
 import registryFactory from 'prismarine-registry';
-import { LAST_SEEN } from '../src/agent/library/points.js';
+import { LAST_SEEN, SEARCH_LOOK } from '../src/agent/library/points.js';
 import { loadGameData } from './helpers/game_data.js';
 import { GAME_VERSION } from './helpers/game_version.js';
 import { answer } from './helpers/slots.js';
@@ -76,4 +76,15 @@ test('collecting that can\'t get to the one near says why, and where there are o
     const result = await skills.collectBlockResult(bot, 'iron_ore', 2);
     assert.match(result.text, new RegExp(`Blocker: iron_ore at \\(10, 64, 0\\): No path to the goal! ${KNOWN}$`));
     assert.doesNotMatch(result.blocker, /You remember/, 'the blocker is the reason alone');
+});
+
+test('a search for a block looks round before it says there is none, as a search for a mob does', async () => {
+    const bot = botWith(), looked = [];
+    answer(bot, SEARCH_LOOK, (_bot, nearest) => { looked.push(nearest); return Promise.resolve(false); });
+    await skills.goToNearestBlock(bot, 'iron_ore', 2, 64);
+    assert.deepEqual(looked, [null]);
+    const beside = botWith({ blocks: ['iron_ore'] });
+    answer(beside, SEARCH_LOOK, (_bot, nearest) => { looked.push(nearest); return Promise.resolve(false); });
+    await skills.goToNearestBlock(beside, 'iron_ore', 2, 64);
+    assert.deepEqual(looked[1], new Vec3(10, 64, 0), 'with one in view the look is asked with where it is, and may be left out');
 });

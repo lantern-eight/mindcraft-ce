@@ -33,6 +33,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **`!searchForBlock` looks round again before it says there is none,** as the other searches do. A merge had lost that, so under fair play
+  it went by what was in front of the bot and what it remembered.
 - **`!searchForBlock` says how far it looked.** Asked for more than 128 blocks it looked 128 and then said "Could not find any sand in
   400 blocks".
 - **A bot without a bed is told where it last saw sheep.** The note on its first needs said "You know of no sheep" with a flock in its
