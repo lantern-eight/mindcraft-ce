@@ -3278,6 +3278,7 @@ const GIVE_POLL_MS = 100;
 const GIVE_LOOKS = 5;     // looks at a player before a throw, walks between them included, before it is given up
 const GIVE_AIM_OFF = 1.2; // blocks the player may stand from where the bot turned to
 const GIVE_UP_AGAIN_MS = 500; // the longest the bot waits to stand up after a sneaking step
+const GIVE_HEARD_MS = 150; // what a server gets to come to the turn before the throw
 
 export function giveStandingPlan(distance, { elevated = false, lowered = false } = {}) {
     const stand = elevated ? GIVE_STAND_ELEVATED : lowered ? GIVE_STAND_LOWERED : GIVE_STAND_LEVEL;
@@ -3406,8 +3407,10 @@ async function handOver(bot, player, itemType, username, requested, { timeoutMs,
         const aimed = (current?.position ?? last).clone();
         // Forced: mineflayer calls another look done while the head is still on its way up or down.
         await bot.lookAt(isLowered(aimed) ? overHole(middleOf(aimed)) : current ? eyesOf(current) : aimed.offset(0, 1.62, 0), true);
-        // The server throws an item the way it last heard the bot face, and hears of a turn with the next movement packet.
+        // The server throws an item the way it last heard the bot face, and hears of a turn with the next movement packet. A
+        // Bedrock server works those off one a tick and can be a few behind, while the throw counts at once.
         await bot.waitForTicks?.(2);
+        await new Promise(resolve => setTimeout(resolve, GIVE_HEARD_MS));
         assertActionOwner(bot);
         player = world.getPlayerEntity(bot, username);
         if (player) last = player.position.clone();

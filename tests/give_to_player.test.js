@@ -169,6 +169,20 @@ test('it throws once its head is there, up and down too', async () => {
     assert.ok(Math.abs(thrownAt - asked) < 0.01, `it threw at ${thrownAt.toFixed(2)}, meant ${asked.toFixed(2)}`);
 });
 
+test('it throws once the server has come to the turn, which takes the moves it was sent one by one', async () => {
+    const { bot, player } = makeBot();
+    // As a Bedrock server: a move each 50 ms, in order, while a throw counts at once. The bot's ticks can come several at a time.
+    let asked = 1.5, heard = 1.5, thrownAt = null;
+    const moves = [1.5];
+    bot.lookAt = async at => { asked = Math.atan2(at.y - 65.62, 3); };
+    bot.waitForTicks = async ticks => { for (let n = 0; n < ticks; n++) moves.push(asked); };
+    bot.onToss = (bot, entity) => { thrownAt = heard; bot.emit('playerCollect', player, entity); };
+    const server = setInterval(() => { heard = moves.shift() ?? heard; }, 50);
+    try { assert.equal(await giveToPlayer(bot, 'dirt', 'SmokeTester', 3, { collectTimeoutMs: 100, pollMs: 10 }), true, bot.output); }
+    finally { clearInterval(server); }
+    assert.ok(Math.abs(thrownAt - asked) < 0.01, `it threw at ${thrownAt.toFixed(2)}, meant ${asked.toFixed(2)}`);
+});
+
 test('too close in means stepping back to toss range, not backing off to five blocks', () => {
     for (const distance of [0.5, 1, 1.49]) {
         const plan = giveStandingPlan(distance);
