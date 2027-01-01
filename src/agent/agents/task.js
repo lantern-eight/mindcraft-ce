@@ -16,6 +16,7 @@ import { ask } from '../framework/index.js';
 import { TOOL_OFFER } from '../commands/points.js';
 import { ToolStallGuard, WALKS } from './tool_stall_guard.js';
 import { GO_ON, SPOKEN_TO } from './hearing.js';
+import { whoseLimits } from './job_limits.js';
 
 const controls = [
     functionTool('taskDone','Declare the assigned objective complete, with factual evidence.',{summary:{type:'string'}},[]),
@@ -64,7 +65,7 @@ export class TaskAgent {
             const template=this.agent.prompter.profile.task_agent||'';
             const {system:header,fresh}=template?await this.agent.prompter.layoutRequest(template,[],null,{role:'task'}):{system:'',fresh:[]};
             this.fresh=fresh;
-            const prompt=`${header}\n${systemPrompt}\nUse native tools. Call taskDone when the assigned objective is verified complete, or taskBlocked with a specific blocker.\nObjective: ${description}`;
+            const prompt=`${header}\n${systemPrompt}\n${whoseLimits(directive)}\nUse native tools. Call taskDone when the assigned objective is verified complete, or taskBlocked with a specific blocker.\nObjective: ${description}`;
             return await this.runLoop([{role:'user',content:description}],prompt,false);
         } finally {
             this.is_running=false;this.currentTaskDescription=null;this.currentStep=0;this.fresh=[];

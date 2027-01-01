@@ -6,6 +6,7 @@
         Update your memory by summarizing the following conversation and your old memory in your next response.
         <rules>
             - Prioritize preserving important facts, things you've learned, useful tips, and long term reminders.
+            - The limits of a job end with the job: leave them out. A rule a player set lasts: keep it, with the player's name.
             - Do Not record stats, inventory, or docs! Only save transient information from your chat history.
             - You're limited to $MAX_MEMORY_CHARS characters, so be concise and minimize words.
             - Compress useful information.

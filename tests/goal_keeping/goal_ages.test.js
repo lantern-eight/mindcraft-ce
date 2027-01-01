@@ -87,11 +87,11 @@ test('a goal of the bot\'s own that nothing comes of is asked about once, and ag
 });
 
 test('a goal a player asked for, one that waits and a part of a shared project are not asked about', async t => {
-    const { goals, asked, update, pass } = goalsAtWork(t, { job: true });
+    const { goals, asked, pass } = goalsAtWork(t, { job: true });
     goals.addGoal('castle').asker = 'Sam';
     goals.addGoal('wool').part = 'crew/2';
     goals.addGoal('gift');
-    await update({ name: 'gift', wait_for: 'asked' });
+    goals.wait('gift', 'asked');
     await pass(5 * HOUR);
     assert.equal(asked.filter(text => /gift|castle|wool/.test(text.split('\nGoals:')[0])).length, 0);
 });

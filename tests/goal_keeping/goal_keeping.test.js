@@ -45,7 +45,7 @@ test('a goal that waits for a player is left alone until they join, then the Bra
 });
 
 test('it can wait for something in the bag, for day or night, for some minutes, or to be asked', async t => {
-    const { bot, system, goals, asked, update, pass } = goalsAtWork(t);
+    const { bot, goals, asked, update, pass } = goalsAtWork(t);
     goals.addGoal('bread');
     await update({ name: 'bread', wait_for: 'item wheat 3' });
     bot.bag = [{ name: 'wheat', count: 2 }];
@@ -72,15 +72,42 @@ test('it can wait for something in the bag, for day or night, for some minutes, 
     await pass(20);
     assert.equal(asked.length, 4);
 
-    await update({ name: 'bread', wait_for: 'asked' });
-    await pass(8000);
-    assert.equal(asked.length, 4);
     await assert.rejects(update({ name: 'bread', wait_for: 'the moon' }), /player <name>/);
-    await update({ name: 'bread', note: 'two loaves are enough' });
-    await system.apply(call('addGoal', { name: 'bread' }), 'Player');
-    const [bread] = goals.active();
+});
+
+/** A player says something, and the Brain answers with this. */
+const answered = async ({ system, replies }, words, ...calls) => { replies.push(['', [...calls, call('wait')]]); await system.handleMessage('Sam', words); };
+
+test('a goal a player puts off waits to be asked for, however long, and is the same goal when it is', async t => {
+    const replies = [], play = { ...goalsAtWork(t, { replies }), replies };
+    play.goals.addGoal('bread');
+    await answered(play, 'not now, I will tell you when', call('updateGoal', { name: 'bread', wait_for: 'asked' }));
+    const before = play.asked.length;
+    await play.pass(8000);
+    assert.equal(play.asked.length, before);
+    await play.update({ name: 'bread', note: 'two loaves are enough' });
+    await answered(play, 'now the bread please', call('addGoal', { name: 'bread' }));
+    const [bread] = play.goals.active();
     assert.equal(bread.waiting_for, undefined);
     assert.match(bread.log.at(-1).text, /two loaves/, 'the same goal, taken up again');
+});
+
+test('a goal no player has to do with does not wait to be asked for: nobody would', async t => {
+    const { goals, update } = goalsAtWork(t);
+    goals.addGoal('diamonds');
+    await assert.rejects(update({ name: 'diamonds', wait_for: 'asked' }), /nobody would ask.*"day"/is);
+    assert.equal(goals.getGoal('diamonds').status, 'active');
+});
+
+test('a player\'s goal that the bot sets aside by itself until asked comes back after an hour', async t => {
+    const replies = [], play = { ...goalsAtWork(t, { replies }), replies };
+    await answered(play, 'get me diamonds', call('addGoal', { name: 'diamonds' }));
+    await play.update({ name: 'diamonds', wait_for: 'asked' });
+    const before = play.asked.length;
+    await play.pass(3500);
+    assert.equal(play.asked.length, before);
+    await play.pass(120);
+    assert.match(play.asked[before], /"diamonds" was waiting, and nobody asked for it within an hour/);
 });
 
 test('what never comes is given up on after an hour, and the Brain is told so', async t => {

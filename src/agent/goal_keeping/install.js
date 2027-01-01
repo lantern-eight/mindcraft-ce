@@ -6,7 +6,7 @@ import { defineModule, runAlone } from '../framework/index.js';
 import { BRAIN_TOOLS } from '../agents/points.js';
 import { GAME_DAY_MS, heldCount } from '../goals/goals.js';
 import { howLong } from '../library/how_long.js';
-import { FORMS, LONGEST_WAIT_MS, readWait } from './waits.js';
+import { FORMS, LONGEST_WAIT_MS, NOBODY_ASKS, readWait } from './waits.js';
 
 const LOOK_EVERY_MS = 5000;
 // For how long nothing comes of a goal the bot set itself before the Brain is asked whether it still wants it.
@@ -83,8 +83,9 @@ function resumed(goals, goal, bot) {
     const waitingFor = goal.waiting_for, wait = readWait(waitingFor);
     const waited = Date.now() - goal.waiting_since;
     const come = wait?.met(bot, waited);
-    if (!come && (wait?.patient || waited < LONGEST_WAIT_MS)) return null;
-    const news = come ? wait.news : `"${waitingFor}" did not come within an hour`;
+    const patient = wait?.patient && !(wait.asked && goal.own_wait);
+    if (!come && (patient || waited < LONGEST_WAIT_MS)) return null;
+    const news = come ? wait.news : wait?.asked ? 'nobody asked for it within an hour' : `"${waitingFor}" did not come within an hour`;
     goals.resume(goal.id);
     goals.addNote(goal.id, `Waited for "${waitingFor}": ${news}.`);
     return `The goal "${goal.name}" was waiting, and ${news}. Go on with it, or say what else it waits for.`;
@@ -101,16 +102,18 @@ const updateGoalTool = goals => ({
         wait_for: { type: 'string', description: `Set the goal aside until this comes: ${FORMS}. You are told when it does, but for "asked": when a player asks for it, take the goal up again with addGoal and the same name.` },
     },
     required: ['name'],
-    perform(_agent, { name, steps, done = [], note, wait_for: waitFor }) {
+    perform(agent, { name, steps, done = [], note, wait_for: waitFor }) {
         const goal = goals.getGoal(name);
         if (!goal) throw new Error(`Unknown goal: ${name}`);
-        if (waitFor !== undefined && !readWait(waitFor)) throw new Error(`A goal can wait for ${FORMS}, not "${waitFor}"`);
+        const wait = waitFor === undefined ? null : readWait(waitFor), by = agent.agentSystem.answering();
+        if (waitFor !== undefined && !wait) throw new Error(`A goal can wait for ${FORMS}, not "${waitFor}"`);
+        if (wait?.asked && !goal.asker && !by) throw new Error(NOBODY_ASKS);
         if (steps) goals.plan(name, steps);
         for (const step of done) {
             if (!goals.markChecklistItem(name, step)) throw new Error(`The goal has no step "${step}". Its steps: ${goal.check_list.map(item => item.description).join('; ') || 'none'}`);
         }
         if (note?.trim()) goals.addNote(name, note);
-        if (waitFor !== undefined) goals.wait(name, waitFor);
+        if (wait) goals.wait(name, waitFor, { own: !by });
         return goals.listFormattedGoal(name);
     },
 });

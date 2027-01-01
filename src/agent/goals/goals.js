@@ -72,9 +72,9 @@ export class Goals {
     moved(name) {this.getGoal(name).moved_at=Date.now();}
     /** What was finished so far says nothing of how things are now: the bot died, and lost what it had. */
     forgetFinished() {for(const goal of this.goals) delete goal.done_at;}
-    /** Sets a goal aside until something comes. Whoever knows what that is calls resume. */
-    wait(name,waitingFor) {Object.assign(this.getGoal(name),{status:'waiting',waiting_for:waitingFor,waiting_since:Date.now()});}
-    resume(name) {const goal=this.getGoal(name);goal.status='active';delete goal.waiting_for;delete goal.waiting_since;}
+    /** Sets a goal aside until something comes. Whoever knows what that is calls resume. `own`: no player had a word in it. */
+    wait(name,waitingFor,{own=false}={}) {Object.assign(this.getGoal(name),{status:'waiting',waiting_for:waitingFor,waiting_since:Date.now(),own_wait:own});}
+    resume(name) {const goal=this.getGoal(name);goal.status='active';delete goal.waiting_for;delete goal.waiting_since;delete goal.own_wait;}
     waiting() {return this.goals.filter(g=>g.status==='waiting');}
     active() {return this.goals.filter(g=>g.status==='active');}
     /** Active or waiting: what is still to come. */

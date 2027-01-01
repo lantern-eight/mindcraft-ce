@@ -194,6 +194,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
+- **A bot no longer takes its own caution for somebody's order.** In plays, bots gave themselves jobs with a limit ("stay within 60
+  blocks", "nothing below y 90"), took it for a rule someone had set, and waited for a permission nobody was there to give: one
+  starved with sheep just past its line, one never dug for diamonds. Now the model that does a job is told that the limits are the
+  bot's own, or which player asked for the job and in what words, and the memory keeps only the rules a player set, with that
+  player's name. A goal no player has to do with can no longer wait until it is asked for
+  ([docs/agent-system.md](docs/agent-system.md#brain-task-and-rp)).
 - **The list of goals says only what still holds.** A finished goal drops off it after a day of the game, and when the bot dies: one
   bot read "Wood tools (completed)" for ten hours after it had lost them. An open goal says how old it is and for how long
   nothing came of it, and so does each of its notes. A goal of the bot's own that nothing came of for an hour is asked about,

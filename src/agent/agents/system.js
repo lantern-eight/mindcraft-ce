@@ -17,10 +17,11 @@ import { Deaths, deathNews } from './deaths.js';
 import { AFTER_DEATH, ONLY_ASKED } from './points.js';
 import { FailedJobs } from './failed_jobs.js';
 import { Asked } from './asked.js';
+import { jobInMemory, saidBy } from './job_limits.js';
 import { BUDGET_VOICE } from '../budget/points.js';
 import { ask } from '../framework/index.js';
 import convoManager from '../conversation.js';
-import { isPerson, originOf } from '../turn/origin.js';
+import { isOwnPrompting, isPerson, originOf } from '../turn/origin.js';
 
 // How long a goal goes without a job before the Brain is asked about it, doubled each time nothing comes of it.
 const GOAL_WAIT_MS = 30000;
@@ -36,6 +37,7 @@ const near = (a,b) => likeness(a,b)>=0.8;
 /** From here on, a job given while another is under way is that one, told again or with more to it. */
 const SAME_JOB=0.5;
 const NOTHING_LEFT='no goal is open, so nothing will wake you until someone speaks to you or another night is over';
+const LIMITS_TO_CHANGE='Limits of that job that no player set are your own, and you can change them.';
 const cutWords=job=>`The job it cut short: ${job}. Give it again if it is still wanted.`;
 /** Whether a request was refused because of a usage limit. */
 const overBudget = error => String(error?.code??'').startsWith('budget_');
@@ -66,7 +68,7 @@ export class AgentSystem {
         this.missed=null; // an event the Brain could not be told, since its request failed: { source, message, at, times }
         this.failedJobs=new FailedJobs(agent,near);
         this.asked=new Asked();
-        this.ownTurn=false; // whether the Brain answers an event now, and not what someone said
+        this.said=null; // what someone said that the Brain is answering now, { who, text }: null while it answers an event
         this.deaths=new Deaths(what=>{this.wakeAfterDeath(what).catch(error=>console.warn('After a death:',error.message));},{now});
     }
     /** Ends the work in hand. `outcome`: what the job that ends is told as, `stopped` or `died`. */
@@ -208,8 +210,7 @@ export class AgentSystem {
                 if(typeof onResult==='function') onResult(result);
                 return result.usedTool;
             }
-            this.ownTurn=supervision;
-            if(!supervision&&this.fromPerson(source)) this.asked.heard(source,message);
+            this.said=supervision||isOwnPrompting(originOf(this.agent,source))?null:saidBy(source,message);
             try {
                 const used=await this.assess(source,message,interrupted);
                 this.missed=null;
@@ -227,7 +228,7 @@ export class AgentSystem {
                 }
                 if(typeof onResult==='function') onResult({stalled:false,usedTool:false,progressed:false,failed:true,cancelled:Boolean(interrupted()),brain:true,error:error?.message||String(error)});
                 return false;
-            }
+            } finally {this.said=null;}
         });
         this.pending=operation.catch(()=>{});
         return operation;
@@ -308,9 +309,9 @@ export class AgentSystem {
         validateArguments(definition,a);
         if(definition.perform) return String(await definition.perform(this.agent,a,{source,step,interrupted})??'Done.');
         if(['addGoal','completeGoal','removeGoal'].includes(call.name)) {
-            const list=this.brain.applyGoalCall(call,this.fromPerson(source)?source:null),answers=!this.ownTurn&&this.fromPerson(source);
-            if(call.name==='addGoal') {if(answers) this.asked.led({goal:true});return list;}
-            if(answers&&call.name==='removeGoal') this.asked.forget();
+            const list=this.brain.applyGoalCall(call,this.fromPerson(source)?source:null),by=this.answering();
+            if(call.name==='addGoal') {if(by) this.asked.led(this.said,{goal:true});return list;}
+            if(by&&call.name==='removeGoal') this.asked.forget();
             return this.brain.goals.open().length?list:`${list}\n${['No goal is open now.',this.asked.words()].join(' ').trim()}`;
         }
         if(call.name==='say') {
@@ -338,7 +339,7 @@ export class AgentSystem {
             this.queue.enqueue({source,message:a.note,type:'context'});return 'Context queued without replacing work.';
         }
         if(call.name==='directTask') {
-            if(!this.ownTurn&&this.fromPerson(source)) this.asked.led();
+            if(this.answering()) this.asked.led(this.said);
             return await this.startDirective(a,source,interrupted);
         }
         throw new Error(`Unknown Brain tool '${call.name}'`);
@@ -376,7 +377,8 @@ export class AgentSystem {
         // Validate selected endpoints before handing the task off.
         this.agent.prompter.selectTaskModel?.(args.model||this.agent.prompter.model_selection?.default_task_model);
         const directive={id:randomUUID(),objective:args.objective,briefing:args.briefing||'',constraints:args.constraints||'',
-            tools:args.tools,cut:waited&&!near(waited,args.objective)?waited:null,model:args.model||(this.agent.prompter.model_selection?.enabled?this.agent.prompter.model_selection.default_task_model:undefined),source,startedAt:this.now()};
+            tools:args.tools,cut:waited&&!near(waited,args.objective)?waited:null,model:args.model||(this.agent.prompter.model_selection?.enabled?this.agent.prompter.model_selection.default_task_model:undefined),source,asked:this.askedBy(source),startedAt:this.now()};
+        await this.agent.history?.add('system',jobInMemory(directive));
         this.launch(directive,()=>this.task.performTask(directive.objective,[directive.briefing,directive.constraints].filter(Boolean).join('\n'),directive));
         return under&&args.replace===undefined?`Task assigned. It replaces the one that was under way: ${under.objective}`:'Task assigned.';
     }
@@ -412,7 +414,7 @@ export class AgentSystem {
         }
         if(interrupted()) return {begun:false,cut};
         const objective=steps.map(({action,args})=>`${action}(${Object.values(args).join(', ')})`).join(', then ');
-        const directive={id:randomUUID(),objective,briefing:'',constraints:'',source,startedAt:this.now(),steps,cut,goesOn,own:this.ownTurn};
+        const directive={id:randomUUID(),objective,briefing:'',constraints:'',source,asked:this.askedBy(source),startedAt:this.now(),steps,cut,goesOn,own:!this.said};
         this.launch(directive,()=>this.task.performSteps(directive));
         return {begun:true,cut};
     }
@@ -462,7 +464,8 @@ export class AgentSystem {
                 // Which model had a job says nothing of steps that no model had a part in.
                 const hint=result.work_done||directive.steps?'':this.failedJobs.note(directive);
                 const tools=directive.steps?'':`\nRecent tools: ${JSON.stringify(this.task.lastResults)}`;
-                if(this.ready) this.wake(source,`Task ${this.lastDirective.outcome}: ${JSON.stringify(result)}${tools}${waits?`\n${cutWords(directive.cut)}`:''}${hint}${unread}${this.runsDry()?`\n${this.nothingUnderWay()}`:''}${unsaid&&this.fromPerson(source)?`\nNobody has told ${source} how this went.`:''}`);
+                const limits=result.work_done||!directive.constraints?'':`\n${LIMITS_TO_CHANGE}`;
+                if(this.ready) this.wake(source,`Task ${this.lastDirective.outcome}: ${JSON.stringify(result)}${tools}${limits}${waits?`\n${cutWords(directive.cut)}`:''}${hint}${unread}${this.runsDry()?`\n${this.nothingUnderWay()}`:''}${unsaid&&this.fromPerson(source)?`\nNobody has told ${source} how this went.`:''}`);
             }).catch(async error=>{
                 if(generation!==this.generation||this.task.cancelJob) return;
                 console.warn('Task failed:',error.stack||error);
@@ -618,6 +621,14 @@ export class AgentSystem {
         const text=responseProblem(error);
         if(this.agent.botListening?.(source)) await this.agent.openChat(text);
         else await this.say(source,text);
+    }
+    /** The person whose words the Brain is answering now, or null. */
+    answering() {return this.said&&this.fromPerson(this.said.who)?this.said.who:null;}
+    /** Who a job given now is for and what they said, `{who, text}`: whoever is being answered, or is the one the last job was for. */
+    askedBy(source) {
+        if(this.said||isOwnPrompting(originOf(this.agent,source))) return this.said;
+        const last=this.lastDirective;
+        return last?.source===source&&last.asked?last.asked:{who:source,text:''};
     }
     fromPerson(source) {return isPerson(originOf(this.agent,source));}
     fingerprint() {return JSON.stringify(this.agent.bot?.inventory?.items()?.map(i=>[i.name,i.count])||[]);}
