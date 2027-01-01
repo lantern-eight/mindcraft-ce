@@ -31,6 +31,7 @@
 //  14. What the model is told of an item: what it is good for, by the recipes of the server in play, and a plan
 //      that says what to smelt.
 //  15. A chest with birch in the bag, planks too few and then logs: what is missing is birch, and the plan uses it.
+//  16. A bed asked for by Java's name, in a native tool call and in a typed command: Bedrock has one bed for every color.
 import assert from 'node:assert/strict';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
@@ -350,6 +351,17 @@ try {
         assert.match(plan, /You have all items required/, plan);
         assert.match(plan, /Craft 2 birch_log -> 8 birch_planks\nCraft 8 birch_planks -> 1 chest/, plan);
     }));
+
+    await step('16: a white bed, by the name Java has for it', () => roundsOf(async () => {
+        const { executeTool } = await import('../../src/agent/commands/tool_registry.js');
+        const { executeCommand } = await import('../../src/agent/commands/index.js');
+        const bed = EDITION === 'bedrock' ? 'bed' : 'white_bed';
+        for (const order of [() => executeTool(agent, 'craftRecipe', { recipe_name: 'white_bed', num: 1 }), () => executeCommand(agent, '!craftRecipe("white_bed", 1)')]) {
+            await startWith({ white_wool: 3, oak_planks: 3, crafting_table: 1 });
+            const answer = await withinTime(order(), 30000, 'crafting a bed');
+            assert.equal(count(bed), 1, `a bed made: ${typeof answer === 'string' ? answer : JSON.stringify(answer)}`);
+        }
+    }, 1));
 
     stage.sentNoCommand(bot);
 } catch (error) {

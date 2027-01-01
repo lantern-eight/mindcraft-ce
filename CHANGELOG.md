@@ -237,6 +237,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **An action that is cut short says why, and what it had done.** The model read only "Action cancelled". Now it reads "Stopped by
   self_preservation: Hurt. Eating to heal." and, under it, "Before that: Successfully killed cow." So does one that runs out of time.
   And what a stopped action still says is kept out of the next one's result.
+- **On Bedrock a bot that asks for a `white_bed` gets a bed.** Bedrock has one bed for every color, so crafting, placing or
+  collecting one by Java's name was refused: "Invalid item type: white_bed". Blocks and items in a tool call now go by either
+  game's name. And a bot that puts its things away on Bedrock keeps its bed on it, as it does on Java.
 
 ## [3.19.0] - 2026-12-31
 

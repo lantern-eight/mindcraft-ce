@@ -15,7 +15,7 @@ import blockFactory from 'prismarine-block';
 import { editionOf } from '../../src/agent/edition/index.js';
 import { bedrockEdition } from '../../src/agent/bedrock/edition.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
-import { blockToPlace } from '../../src/utils/mcdata.js';
+import { blockToPlace, nameInPlay } from '../../src/utils/mcdata.js';
 import { buildStopsSightTable } from '../../src/agent/perception/sight.js';
 import { scanSection } from '../../src/agent/perception/block_scan.js';
 import { createPerception, soundSubject } from '../../src/agent/perception/perception.js';
@@ -514,6 +514,22 @@ test('a block is found by Bedrock\'s name or by Java\'s, with the item that plac
     assert.deepEqual(blockToPlace(java, 'redstone'), { block: 'redstone_wire', item: 'redstone' });
     assert.deepEqual(blockToPlace(java, 'wheat'), { block: 'wheat', item: 'wheat_seeds' });
     assert.equal(blockToPlace(java, 'wooden_door'), null);
+});
+
+test('a tool call may name a block or an item by Java\'s name', () => {
+    const bedrock = bedrockRegistry(), java = registryFactory(GAME_VERSION);
+    const inPlay = (name, type) => nameInPlay(name, type, bedrock);
+    for (const type of ['ItemName', 'BlockName', 'BlockOrItemName']) {
+        assert.equal(inPlay('white_bed', type), 'bed', type);
+        assert.equal(inPlay('oak_door', type), 'wooden_door', type);
+        assert.equal(inPlay('cobblestone', type), 'cobblestone', type);
+        assert.equal(inPlay('no_such_thing', type), 'no_such_thing', 'a name no game has, for the refusal to quote');
+    }
+    assert.equal(inPlay('iron_ingot', 'ItemName'), 'iron_ingot');
+    assert.equal(inPlay('sugar_cane', 'BlockName'), 'reeds', 'the block');
+    assert.equal(inPlay('sugar_cane', 'BlockOrItemName'), 'sugar_cane', 'the item of that name, before the block');
+    assert.equal(nameInPlay('white_bed', 'ItemName', java), 'white_bed');
+    assert.equal(nameInPlay('bed', 'ItemName', java), 'bed', 'on Java a bed has a color, and which one is not guessed');
 });
 
 test('a Bedrock block state is drawn as the Java state it stands for', () => {

@@ -117,6 +117,8 @@ describe('keep plan: armour, weapons, food and supplies', () => {
         const p = plan(inv(['crafting_table', 2], ['water_bucket'], ['water_bucket'], ['bucket', 3], ['white_bed'], ['red_bed']));
         assert.deepEqual(asMap(p.keep), { crafting_table: 1, water_bucket: 1, bucket: 1, red_bed: 1 });
         assert.deepEqual(asMap(p.store), { crafting_table: 1, water_bucket: 1, bucket: 2, white_bed: 1 });
+        const bedrock = plan(inv(['bed'], ['bed']));
+        assert.deepEqual([asMap(bedrock.keep), asMap(bedrock.store)], [{ bed: 1 }, { bed: 1 }], 'on Bedrock a bed has no color in its name');
     });
 
     test('everything else is stored', () => {

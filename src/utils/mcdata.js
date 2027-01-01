@@ -336,6 +336,21 @@ export function blockToPlace(registry, name) {
     return { block, item: registry.itemsByName?.[item] && !registry.blocksByName[item] ? item : block };
 }
 
+/**
+ * A block or an item named in a tool call, by the name the game in play has for it. A model often writes Java's name for
+ * a block where Bedrock has its own, a `white_bed` for the one `bed` there is. A name neither game has is left as it is.
+ * @param {string} name
+ * @param {'BlockName'|'ItemName'|'BlockOrItemName'} type - what the call takes there
+ * @param {object} [registry] - game data, the bot's own when left out
+ * @returns {string}
+ */
+export function nameInPlay(name, type, registry = mcdata) {
+    const isKnown = each => (type !== 'ItemName' && each in registry.blocksByName) || (type !== 'BlockName' && each in registry.itemsByName);
+    if (isKnown(name)) return name;
+    const own = editionOf(registry).blockNamed(registry, name);
+    return own && isKnown(own) ? own : name;
+}
+
 export function getItemId(itemName) {
     let item = mcdata.itemsByName[normalizeMinecraftName(itemName)];
     if (item) {

@@ -86,8 +86,8 @@ export function armourPlace(name) {
 const ARMOUR_MATERIALS = ['netherite', 'diamond', 'iron', 'copper', 'chainmail', 'turtle', 'golden', 'leather'];
 const armourRank = name => { const i = ARMOUR_MATERIALS.findIndex(material => name.startsWith(`${material}_`)); return i < 0 ? ARMOUR_MATERIALS.length : i; };
 
-/** Beds of any colour. */
-export const isBed = name => typeof name === 'string' && name.endsWith('_bed');
+/** Beds of any colour, and Bedrock's, which is named `bed` in every one. */
+export const isBed = name => typeof name === 'string' && /(^|_)bed$/.test(name);
 
 /**
  * Counts to keep by name: `{ name: count }` (-1 for all), a list of names, or one name (all of them).
