@@ -164,6 +164,7 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
     let earlierLooks = [];          // the looks that ended just before it, with what each saw for the first time
     let lastPassEye = null;
     let lastPassFacing = null;      // the screen the last look-around began with, under a narrowed view
+    let wholeLook = null;           // the last look gone over to the end, and the view it was of: { number, eye, facing }
     let worldChanged = true;        // a block changed nearby since the last look began
     let opened = null;              // the container window the bot has open, and where the container is
     let timer = null;
@@ -414,16 +415,18 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
         return yawTurn * 180 / Math.PI > after.widthDegrees / 4 || pitchTurn * 180 / Math.PI > after.heightDegrees / 4;
     }
 
-    /**
-     * Does the last look-around still show what the bot sees? Yes while it stands where that look began, faces
-     * about the same way, and nothing near it has changed since. Reads the screen afresh.
-     */
-    function lastLookStands() {
+    /** Does the bot stand where a look began, and face about the same way? Reads the screen afresh. */
+    function isSameView(from, facing) {
         lookingNow();
         const e = perception.eye();
-        const moved = !lastPassEye || Math.hypot(e.x - lastPassEye.x, e.y - lastPassEye.y, e.z - lastPassEye.z) >= 1;
-        return !moved && !worldChanged && !turnedFrom(lastPassFacing, looking.screen);
+        return Boolean(from) && Math.hypot(e.x - from.x, e.y - from.y, e.z - from.z) < 1 && !turnedFrom(facing, looking.screen);
     }
+
+    /** Does the last look-around still show what the bot sees: the view is the same, and nothing near has changed since? */
+    const lastLookStands = () => isSameView(lastPassEye, lastPassFacing) && !worldChanged;
+
+    /** Called at the end of each slice: notes a look that is gone over to the end. */
+    const noteWholeLook = () => { if (!pass && !openings.busy) wholeLook = { number: lookNumber, eye: lastPassEye, facing: lastPassFacing }; };
 
     /** One slice of work. Call it often; it returns as soon as its time is used up or nothing is left to do. */
     function tick({ budgetMs = tickBudgetMs } = {}) {
@@ -431,7 +434,7 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
         changes.settle();
         const p = bot.entity.position, deadline = clock() + budgetMs;
         // What the last look saw is gone over to the end before another begins.
-        if (!pass && openings.busy) { openings.work(() => clock() < deadline); return; }
+        if (!pass && openings.busy) { openings.work(() => clock() < deadline); noteWholeLook(); return; }
         lookingNow();
         if (!pass) {
             // Standing still in an unchanged world, facing the same way: still seeing the same.
@@ -467,6 +470,7 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
                 finishPass();
                 pass = null;
                 openings.work(() => clock() < deadline);
+                noteWholeLook();
                 break;
             }
         } while (clock() < deadline);
@@ -661,21 +665,23 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
 
         /**
          * Has memory take in what the bot sees now, for a bot that stands and looks: in bigger slices and closer together
-         * than on the timer, which on a slow computer takes seconds over one view.
+         * than on the timer, which on a slow computer takes seconds over one view. Beside something that keeps changing (water
+         * that spreads, somebody at work) no look stands, and one begun since this was asked for is enough.
          * @param {object} [options]
-         * @param {number} [options.atMostMs] - the longest it takes: where the world near the bot keeps changing, each
-         *   change begins the look again
+         * @param {number} [options.atMostMs] - the longest it takes
          * @param {() => boolean} [options.stop] - true to stop part way
          * @param {boolean} [options.afresh] - even with this view taken in already, so that all in it counts as seen now
          * @returns {Promise<boolean>} whether the view was taken in
          */
         async takeInView({ atMostMs = TAKE_IN.atMostMs, stop = () => false, afresh = false } = {}) {
             if (afresh) worldChanged = true;
-            for (const until = performance.now() + atMostMs; !this.viewTakenIn && performance.now() < until && !stop();) {
+            const due = lookNumber + 1;
+            const isTaken = () => this.viewTakenIn || (wholeLook?.number >= due && isSameView(wholeLook.eye, wholeLook.facing));
+            for (const until = performance.now() + atMostMs; !isTaken() && performance.now() < until && !stop();) {
                 tickSafely({ budgetMs: TAKE_IN.budgetMs });
                 await new Promise(resolve => setTimeout(resolve, TAKE_IN.everyMs));
             }
-            return this.viewTakenIn;
+            return isTaken();
         },
 
         /** Starts listening for the bot moving, digging and placing, and taking note of the containers it opens. start() does this too. */

@@ -315,6 +315,19 @@ test('a bot that stands and looks has the view taken in at once, and what is in 
     assert.equal(await recorder.takeInView({ stop: () => true }), false, 'stopped before it began');
 });
 
+test('beside something that keeps changing a view is taken in with one look begun since it was asked for', async t => {
+    let ms = 0; // a look takes several slices, and in each something changes
+    const { recorder, world, bot, memory } = setup(() => {}, { policy: NARROW, tickClock: () => { ms += 0.1; return ms; } });
+    bot.entity.pitch = -0.1;
+    const water = setInterval(() => bot.emit('blockUpdate', null, { position: new Vec3(3, 1, -3) }), 5);
+    t.after(() => clearInterval(water));
+    const taken = async () => { const began = performance.now(); return [await recorder.takeInView(), performance.now() - began < 2000]; };
+    assert.deepEqual(await taken(), [true, true]);
+    world.set('chest', 0, 1, -8);
+    assert.deepEqual(await taken(), [true, true]);
+    assert.ok(memory.things.get(0, 1, -8), 'what came before the look began is in it');
+});
+
 test('a view is taken in once a look from where the bot stands, facing that way, is done', () => {
     let ms = 0;
     const { recorder, bot, walkTo } = setup(w => w.set('gold_ore', 0, 1, 8), { policy: NARROW, tickClock: () => ms++ });

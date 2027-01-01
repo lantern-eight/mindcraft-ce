@@ -594,7 +594,7 @@ holds nothing else:
 | `placeAt(point)` | The place a point is in; never one the bot was only told of |
 | `placesNear(point, options)` | Places the bot knows of, nearest first; one it was only told of has the kind `told` |
 | `openingsNear(point, options)` | Ways into a cave it has seen, nearest first, each with whether it goes `down` |
-| `takeInView({atMostMs, stop, afresh})` | Has memory take in all that is in view where the bot stands, at once rather than bit by bit, for a bot that stands and looks |
+| `takeInView({atMostMs, stop, afresh})` | Has memory take in all that is in view where the bot stands, at once rather than bit by bit, for a bot that stands and looks. Beside something that keeps changing, one look begun since is enough |
 | `perception`, `navigator`, `scope` | Memory's perception, the navigator (null without the pathfinder), and the world and dimension |
 | `rules` | The rules of sight memory records under |
 | `save({budgetMs})` | Saves what changed, the cells within `budgetMs`; memory saves on a timer and when the bot leaves, so this is for a host that needs it sooner |

@@ -234,6 +234,40 @@ try {
         return { said, below };
     });
 
+    // In the open a look is over in a moment. Among leaves, each of them seen through to the next, it takes far longer.
+    for (const where of ['in the open', 'in a clearing']) await step(`!lookAround ${where}, beside water that spreads and blocks that keep changing, takes about as long as a quiet one`, async () => {
+        await reset();
+        if (where === 'in a clearing') {
+            await cmd('fill -14 70 -14 14 76 14 oak_leaves');
+            await cmd('fill -5 70 -5 5 76 5 air');
+        }
+        await delay(3000);
+        let changes = 0;
+        const onChange = () => { changes++; };
+        const timed = async () => {
+            changes = 0;
+            bot.on('blockUpdate', onChange);
+            const began = Date.now();
+            try { assert.match(String(await getCommand('!lookAround', agent).perform(agent)), /^Looked around\./); } finally { bot.off('blockUpdate', onChange); }
+            return { ms: Date.now() - began, changes };
+        };
+        const quiet = await timed();
+        const source = stage.edition === 'bedrock' ? 'flowing_water' : 'water'; // what spreads from a console's hand
+        await cmd(`setblock 4 72 -4 ${source}`, 0); // comes down and spreads over the floor
+        const water = await timed();
+        await cmd('setblock 4 72 -4 air', 0); // and drains away
+        const drains = await timed();
+        let working = true;
+        const others = [-4, -3, -2, 2, 3].map(async x => { for (let n = 0; working; n++) await cmd(`setblock ${x} 70 -4 ${n % 2 ? 'air' : 'stone'}`); });
+        const busy = await timed();
+        working = false;
+        await Promise.all(others);
+        const told = JSON.stringify({ quiet, water, drains, busy });
+        assert.ok(water.changes > 5 && busy.changes > 5, `the scene: ${told}`);
+        for (const { ms } of [water, drains, busy]) assert.ok(ms < quiet.ms * 2 + 2000, told);
+        return { quiet, water, drains, busy };
+    });
+
     await step('an enderman behind the bot: turning round toward its eyes never stares, and it never turns on the bot', async () => {
         await reset();
         // On the world's own ground, not the floor in the sky the other scenes use: an enderman a console can't
