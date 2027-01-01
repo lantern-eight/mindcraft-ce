@@ -24,7 +24,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { failedStep, repeated } from '../helpers/step_repeat.js';
-import { fairPlaySettings, faceToward } from '../helpers/live_view.js';
+import { fairPlaySettings, faceToward, LIVE_VIEW } from '../helpers/live_view.js';
 import { readByModel } from '../../src/agent/turn/result.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
@@ -355,7 +355,7 @@ try {
         // It has looked every way a moment ago, so there is nothing to look round for.
         await lookAround(bot, { since: Date.now() });
         await bot.look(-Math.PI / 2, 0);
-        await waitFor(() => !known(), 8000, () => 'the pig never went out of view');
+        if (LIVE_VIEW === 'narrow') await waitFor(() => !known(), 8000, () => 'the pig never went out of view'); // all around, it stays in view
         const result = await act('test:attack', () => skills.attackNearest(bot, 'pig'));
         assert.equal(result.status, 'ok', result.text);
         await stage.clearEntities();
