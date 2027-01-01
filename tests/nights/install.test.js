@@ -17,6 +17,7 @@ import { LOST_THINGS, RESPAWN_BED } from '../../src/agent/death_recovery/points.
 import { BED_CHOICE, LAST_SEEN, WAITING_LOOK } from '../../src/agent/library/points.js';
 import { WORLD_MEMORY } from '../../src/agent/memory/points.js';
 import { PROTECTOR } from '../../src/agent/neighbor/points.js';
+import { HAS_BED } from '../../src/agent/nights/points.js';
 import { readJsonFile, scopeDir, writeJsonFile } from '../../src/agent/scope/files.js';
 import { scopeOf } from '../../src/agent/scope/scope.js';
 import { answer } from '../helpers/slots.js';
@@ -347,6 +348,18 @@ test('with a bed of its own out of sight by day, it reads where that is in place
     bot.time.timeOfDay = 7100;
     nights.mode.update();
     assert.equal(woken.length, 0, 'and it is not told in the afternoon that it has none');
+});
+
+test('others can ask whether it has a bed for the night: one it carries, or its own within reach', () => {
+    const { agent, bot } = agentIn();
+    answer(agent, WORLD_MEMORY, remembering({}));
+    assert.equal(ask(agent, HAS_BED)(), false);
+    answer(agent, WORLD_MEMORY, remembering({ own: [FAR] }));
+    assert.equal(ask(agent, HAS_BED)(), true);
+    answer(agent, WORLD_MEMORY, remembering({ own: [{ x: 900, y: 0, z: 0 }] }));
+    assert.equal(ask(agent, HAS_BED)(), false);
+    bot.inventory.items = () => BED;
+    assert.equal(ask(agent, HAS_BED)(), true);
 });
 
 test('!goToBed walks to a bed of its own a minute away, and of one farther it says where it is', async () => {

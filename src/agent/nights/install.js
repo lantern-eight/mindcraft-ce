@@ -59,7 +59,7 @@ import { createMeals } from './meal.js';
 import { createMorning } from './morning.js';
 import { createOutside } from './outside.js';
 import { stoodUp, watchLying } from './lying.js';
-import { SAFE_PLACE, SHUT_AGAIN, SHUT_IN } from './points.js';
+import { HAS_BED, SAFE_PLACE, SHUT_AGAIN, SHUT_IN } from './points.js';
 import { cellOf, createShelter } from './shelter.js';
 
 export const MODE_NAME = 'nights';
@@ -142,6 +142,7 @@ function setup(ctx) {
             if (asleep) beds.seenIn(entity);
         });
     }
+    ctx.provide(HAS_BED, () => Boolean(carriedBed(bot)) || beds.own()?.blocks <= BED_KNOWN);
     const bedOptions = { mark, say, left: bed => { standing = bed; } };
 
     /** How long until the evening, when a night can be seen to: never so short that asking again then is too soon. */

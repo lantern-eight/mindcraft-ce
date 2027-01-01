@@ -90,6 +90,12 @@ Both need [Brain mode](agent-system.md#brain-task-and-rp). The lead needs no set
 - **A line in open chat** that calls the helper by name, or everyone, reaches it as well ("Tess, come here").
 - **What the helper answers** is a note that the lead's Brain reads with the next thing it is told. It wakes nobody, so the two can't keep each other talking all night.
 
+**Each knows how the other is.** The lead's Brain reads one line for each helper with every request, and the helper's one for its lead:
+
+> Tess, your helper: nothing to do for 58 min, 92 blocks north, no bed, no pickaxe, no weapon.
+
+It is what the other would say if asked: what it is at and since when, where it is, whether it is in bed or shut in a shelter, and of a helper whether it is badly hurt and has no bed, pickaxe, weapon or food. Each bot tells this of itself. When the last word from it is more than a minute and a half old the line says how old, and after ten minutes there is no line.
+
 None of it goes through the game's chat. With `chat_bot_messages` (on by default) it is shown there, as `(To tess) get 3 wool`.
 
 A bot can have several helpers. It can't be the helper of its own helper.

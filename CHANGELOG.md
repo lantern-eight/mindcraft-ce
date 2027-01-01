@@ -85,6 +85,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   helper, as does a line in open chat that calls it by name. What the helper answers is a note to its lead and wakes nobody, so the two
   don't talk all night. In plays the lead's orders never arrived, and its helper stood about for hours
   ([docs/companions.md](docs/companions.md#a-helper-and-its-lead)).
+- **A lead reads how its helper is,** in one line with each request: "Tess, your helper: nothing to do for 58 min, 92 blocks north, no bed,
+  no weapon." The helper tells it of itself, and reads the like of its lead. In plays the lead stood beside a helper that had been idle for an
+  hour and didn't know.
+  no pickaxe, no weapon. Last order: "get 3 wool", not done after 12 min." The helper tells it of itself, and reads the like of its lead. In plays
+  the lead stood beside a helper that had been idle for an hour and didn't know.
 - **A long play can have one sleeper skip the night** for all its bots (`--one-sleeper` of `tests/live/long_play.js`,
   [docs/run-reports.md](docs/run-reports.md#a-long-play)).
 - **A bot knows when it has no pickaxe or no weapon.** Each request says so, as it does of food, and what the wood and stone in

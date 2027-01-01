@@ -2,6 +2,7 @@
 // A lead and its helpers, for tests: the MindServer's own hand-over between them (src/mindcraft/teams.js) and the real agent of
 // each, whose models answer what a test has written down. All of them hear what any of them says in the game's chat.
 import { EventEmitter } from 'node:events';
+import minecraftData from 'minecraft-data';
 import { Vec3 } from 'vec3';
 import { createTeams, serveTeams } from '../../src/mindcraft/teams.js';
 import { brainToolsOf } from '../../src/agent/agents/brain.js';
@@ -15,6 +16,7 @@ import { createBotTalk } from '../../src/agent/bot_talk.js';
 import { agentAtWork, call } from './brain_at_work.js';
 
 export { call };
+const registry = minecraftData('1.21.4');
 /** What a Brain answers: the tools it calls. */
 export const calls = (...each) => ['', each.map(([name, args]) => call(name, args))];
 export const settled = async () => { for (let i = 0; i < 12; i++) await new Promise(resolve => setImmediate(resolve)); };
@@ -55,6 +57,8 @@ export async function team(t, bots, { config = {}, also = () => {} } = {}) {
         Object.assign(agent.bot, { username: name, entity: { type: 'player', username: name, position: new Vec3(0, 64, 0) }, entities: {}, health: 20, food: 20,
             players: Object.fromEntries([...names, 'Sam'].map(each => [each, { username: each }])), time: { timeOfDay: 1000, isDay: true },
             chat: text => { said.push(text); for (const other of names) if (other !== name && sockets[other]) ask(crew[other].agent, OPEN_CHAT)?.(name, text); } });
+        agent.bot.registry = registry;
+        agent.bot.inventory = { slots: [], items: () => agent.bot.inventory.slots.filter(Boolean) };
         status();
         also({ agent, config: settings, name });
         installAddressing(agent, { config: settings });
@@ -69,6 +73,9 @@ export async function team(t, bots, { config = {}, also = () => {} } = {}) {
             use: (tool, args, source = 'Sam') => agent.agentSystem.apply(call(tool, args), source),
             told: (role = 'brain') => run(agent, SITUATION, () => [], role).join('\n'),
             instructions: (role = 'brain') => run(agent, INSTRUCTIONS, text => text, '', role),
+            /** What it has in its bag: { item: count }. */
+            bag(items) { agent.bot.inventory.slots = [...Array(9).fill(null), ...Object.entries(items).map(([item, count]) => ({ name: item, count, type: registry.itemsByName[item].id }))]; },
+            stands(x, y, z) { agent.bot.entity.position = new Vec3(x, y, z); },
             /** A player says something to it. */
             hears: (text, who = 'Sam') => agent.handleMessage(who, text),
             /** Its process ends: nothing it says arrives any more. */

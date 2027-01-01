@@ -19,7 +19,7 @@ const SAME_MS = 60_000;      // told with the tool and said in chat as well, or 
  */
 export function leads(ctx, { say, mirror }) {
     const { agent, bot } = ctx;
-    const helpers = new Map(); // name -> { at }: when it was last heard of
+    const helpers = new Map(); // name -> { state, at }: how it is, as it told it, and when
     const told = new Map();    // name -> what it was told last: { text, at }
 
     const names = () => [...helpers].filter(([, { at }]) => Date.now() - at < KEPT_MS).map(([name]) => name);
@@ -68,8 +68,10 @@ export function leads(ctx, { say, mirror }) {
 
     return {
         hasHelpers: () => names().length > 0,
-        /** How another bot of the team is, as it told it. */
-        hearOf(name, isMine) { if (isMine) helpers.set(name, { at: Date.now() }); else helpers.delete(name); },
+        /** Each helper by name, with how it is. */
+        helpers: () => names().map(name => [name, helpers.get(name)]),
+        /** How another bot is, as it told it, and whether it is a helper of this one's. */
+        hearOf(name, isMine, state) { if (isMine) helpers.set(name, { state, at: Date.now() }); else helpers.delete(name); },
         /** A helper says something: noted for the Brain to read, and no model is asked. */
         async hear(name, text) { if (helpers.has(name)) await agent.agentSystem.recordWorldEvent(`${name} told you: "${text}"`); },
     };
