@@ -10,7 +10,7 @@
 // Only what was in view is told, and only what it is, how many and where.
 import { boxOf, gapTo, growBox } from './boxes.js';
 import { AIR, OWN_BLOCK_TAGS } from './cells.js';
-import { SIGHT_KINDS, SITE, VILLAGE } from './sight_kinds.js';
+import { CAVE, SIGHT_KINDS, SITE, VILLAGE } from './sight_kinds.js';
 import { isVillage } from './villages.js';
 import { javaName } from '../edition/java_names.js';
 import { whereWithHeight } from '../library/where.js';
@@ -52,7 +52,7 @@ const lineOf = kind => (sights, here) => {
     const { x, y, z } = nearest.at;
     return { distance: distanceTo(here, nearest.at), text: `You came across ${what}${many ? ', the nearest' : ''} at ${x}, ${y}, ${z}: ${whereWithHeight(here, middleOf(nearest.at))}.` };
 };
-const LINES = new Map([...SIGHT_KINDS, VILLAGE].map(kind => [kind, lineOf(kind)]));
+const LINES = new Map([...SIGHT_KINDS, VILLAGE, CAVE].map(kind => [kind, lineOf(kind)]));
 
 /**
  * @param {object} memory - from openMemory
@@ -62,6 +62,7 @@ export function createSights(memory, { now = Date.now } = {}) {
     const { cells } = memory;
     const kinds = new Map();    // block name -> its kind, or null
     const groups = new Map();   // kind -> its sights, the one seen last at the end
+    const found = [];           // notes of what was found by more than its blocks (`add`)
     let closed = false;
 
     function kindFor(name) {
@@ -125,10 +126,15 @@ export function createSights(memory, { now = Date.now } = {}) {
             groups.set(kind, [...all.filter(other => !near.includes(other)), group].slice(-MOST_GROUPS));
         },
 
+        /** Tells of something found at a cell by more than the blocks it is made of (CAVE). */
+        add(kind, cell, more = {}) {
+            found.push({ what: { now: () => (closed ? null : { cells: [cell], more: 0, ...more }) }, line: LINES.get(kind), rarity: kind.rarity, name: kind.name });
+        },
+
         /** The notes that have come up since this was last asked, for NEWS. Each is handed out once. */
         fresh() {
             const t = now();
-            return [...groups.values()].flat().map(group => noteOf(group, t)).filter(Boolean);
+            return [...found.splice(0), ...[...groups.values()].flat().map(group => noteOf(group, t)).filter(Boolean)];
         },
 
         /** The bot has left this world: what is still untold of it is no news where it is now. */

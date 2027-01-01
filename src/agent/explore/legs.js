@@ -306,6 +306,9 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
         return [...names];
     }
 
+    // The ways into a cave the bot knows of near it, from world memory.
+    const openings = () => (memory?.openingsNear(here(), { maxDistance: KINDS_REACH }) ?? []).map(({ x, y, z }) => `a cave opening at ${x}, ${y}, ${z}`);
+
     function find() {
         if (!targets) return null;
         const p = position();
@@ -341,5 +344,6 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
         recall,
         knownHazard,
         kinds,
+        openings,
     };
 }

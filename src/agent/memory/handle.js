@@ -81,6 +81,8 @@ export function memoryQuestions(handle) {
         placeAt: pos => handle[STORE]?.places?.at(pos) ?? null,
         /** Places the bot knows of near a point, nearest first, each with its `distance`. One it was only told of has the `kind` 'told'. */
         placesNear: (from, options = {}) => handle[STORE]?.places?.near(from, options) ?? NONE,
+        /** Ways into a cave the bot has seen, nearest first: [{x, y, z, down, lastSeen, distance}], `down` when it leads down. */
+        openingsNear: (from, options = {}) => handle[STORE]?.places?.openingsNear(from, options) ?? NONE,
         /** Fields of crops remembered near a point, nearest first. */
         fieldsNear: (from, options = {}) => things()?.fieldsNear(from, options) ?? NONE,
 

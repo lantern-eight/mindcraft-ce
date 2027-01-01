@@ -16,6 +16,9 @@
 // absorbs the newer and keeps its id and name, and the newer id still leads to it, so nothing that
 // remembered either place is left pointing at nothing.
 //
+// Cave openings (cave_openings.js) are kept beside the places. They are landmarks to walk to, not sites with something in
+// them: nothing is filed under one, and it has no name.
+//
 // A place stores only its box, its name and where to walk to. What is inside is asked of the things
 // store when needed, so a chest that is gone never lingers in a count here.
 import path from 'node:path';
@@ -23,6 +26,8 @@ import { readJsonFile, writeJsonFile } from '../scope/files.js';
 
 const FORMAT_VERSION = 1;
 const FILE_NAME = 'places.json';
+const SAME_OPENING = 16;    // blocks: two ways in this near each other are one
+const MOST_OPENINGS = 256;  // past that the one seen longest ago is let go
 
 const cellOf = p => ({ x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) });
 
@@ -49,6 +54,7 @@ export function createPlaces({ scope, now = Date.now, joinDistance = 24 } = {}) 
     if (!scope) throw new Error('Places need a scope (server/world/dimension)');
     const places = new Map();   // id -> place
     const mergedInto = new Map(); // an absorbed place's id -> the id that absorbed it
+    let openings = [];          // ways into a cave: { x, y, z, down, lastSeen }, the one seen last at the end
     let nextId = 1;
     let dirty = false;
 
@@ -260,7 +266,25 @@ export function createPlaces({ scope, now = Date.now, joinDistance = 24 } = {}) 
                 .sort((a, b) => a.distance - b.distance).slice(0, limit);
         },
 
-        /** Forgets a found place that has no name and nothing left in it. Named places are kept. */
+        /**
+         * The bot sees a way into a cave. One near an opening it knows is that one.
+         * @param {{x: number, y: number, z: number, down: boolean}} opening - `down` when it leads down
+         * @returns {{opening: object, isNew: boolean}}
+         */
+        noteOpening({ x, y, z, down = false }) {
+            const known = openings.find(other => Math.hypot(other.x - x, other.y - y, other.z - z) <= SAME_OPENING);
+            const opening = { ...known ?? { x, y, z }, down: down || Boolean(known?.down), lastSeen: now() };
+            openings = [...openings.filter(other => other !== known), opening].slice(-MOST_OPENINGS);
+            dirty = true;
+            return { opening: { ...opening }, isNew: !known };
+        },
+
+        /** The cave openings the bot knows, nearest first, each with its `distance`. */
+        openingsNear(from, { maxDistance = Infinity, limit = 20 } = {}) {
+            return openings.map(opening => ({ ...opening, distance: Math.hypot(opening.x + 0.5 - from.x, opening.y - from.y, opening.z + 0.5 - from.z) }))
+                .filter(({ distance }) => distance <= maxDistance).sort((a, b) => a.distance - b.distance).slice(0, limit);
+        },
+
         /** Takes back a told place not yet seen. Returns whether there was one. */
         untell(id) {
             const place = places.get(resolve(id));
@@ -270,6 +294,7 @@ export function createPlaces({ scope, now = Date.now, joinDistance = 24 } = {}) 
             return true;
         },
 
+        /** Forgets a found place that has no name and nothing left in it. Named places are kept. */
         forget(id) {
             const place = places.get(resolve(id));
             if (!place || place.name) return false;
@@ -279,7 +304,7 @@ export function createPlaces({ scope, now = Date.now, joinDistance = 24 } = {}) 
         },
 
         toJSON() {
-            return { version: FORMAT_VERSION, scope, savedAt: now(), nextId, places: [...places.values()], merged: [...mergedInto] };
+            return { version: FORMAT_VERSION, scope, savedAt: now(), nextId, places: [...places.values()], merged: [...mergedInto], openings };
         },
 
         /** Writes the places into their scope folder. `options` as for writeJsonFile, to time it. */
@@ -293,6 +318,7 @@ export function createPlaces({ scope, now = Date.now, joinDistance = 24 } = {}) 
         _restore(data) {
             for (const place of data.places ?? []) { places.set(place.id, place); nextId = Math.max(nextId, place.id + 1); }
             for (const [from, to] of data.merged ?? []) mergedInto.set(from, to);
+            openings = data.openings ?? [];
             nextId = Math.max(nextId, data.nextId ?? 1);
         },
     };
@@ -308,6 +334,8 @@ export function loadPlaces(dir, options = {}) {
                 return 'version or scope mismatch';
             if (!Array.isArray(d.places ?? [])) return 'places must be an array';
             if (!Array.isArray(d.merged ?? [])) return 'merged must be an array';
+            if (!Array.isArray(d.openings ?? []) || (d.openings ?? []).some(opening => ![opening?.x, opening?.y, opening?.z].every(Number.isFinite)))
+                return 'openings must be an array of spots';
             if ((d.places ?? []).some(place => !place || typeof place !== 'object' || !Number.isFinite(place.id)))
                 return 'each place needs an id';
             if ((d.merged ?? []).some(pair => !Array.isArray(pair) || pair.length !== 2))

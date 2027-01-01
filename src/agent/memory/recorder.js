@@ -16,7 +16,8 @@
 //      a shelf's whenever its front is in view: a shelf's items are on show, not behind a lid.
 //   6. Tag what the bot digs and places, so its own work is never reported back to it as a change.
 //   7. After each look-around, check whether the bot has now seen a place a player told it of (told.js).
-//   8. Hand over what it sees for the first time, for what is worth a word in passing (sights.js).
+//   8. Hand over what it sees for the first time, for what is worth a word in passing (sights.js), and the open cells
+//      among it for a way into a cave (cave_openings.js).
 //
 // The look-around is spread over many short slices (a few milliseconds each), so it never holds up the
 // bot's own movement. Nothing runs while the bot stands still and no block near it changes.
@@ -26,10 +27,14 @@ import { scanSection, sectionsInRange } from '../perception/block_scan.js';
 import { editionOf } from '../edition/index.js';
 import { woolOf } from '../library/sheep.js';
 import { propsOfState } from './block_state.js';
+import { isNaturalTerrain } from '../library/natural_blocks.js';
+import { javaName } from '../edition/java_names.js';
 import { AIR, OTHER_NAME, cubeKey } from './cells.js';
 import { isCrop, herdName, isHerdAnimal, isRipe, isShelf, kindOf, moveKindOf, partnerOffset, startsPlace } from './kinds.js';
 import { createHerdCount, createNoticing, nearKey } from './noticing.js';
+import { createCaveOpenings } from './cave_openings.js';
 import { createSights } from './sights.js';
+import { CAVE } from './sight_kinds.js';
 import { checkTold } from './told.js';
 
 const TAU = 2 * Math.PI;
@@ -52,9 +57,10 @@ const TAKEN_BACK_MS = 10_000;
  * @param {() => number} [options.clock] - fine-grained clock in ms, for the time budget
  * @param {number} [options.radius] - how far around the bot it looks
  * @param {number} [options.tickBudgetMs] - most time one tick() may spend
+ * @param {(x: number, y: number, z: number) => number|null} [options.skyAt] - the daylight in a cell, as the edition has it
  */
 export function createRecorder({ bot, memory, perception = null, placement = () => ({ tag: 'placed' }), now = Date.now, clock = () => performance.now(),
-    radius = 24, tickBudgetMs = 4 } = {}) {
+    radius = 24, tickBudgetMs = 4, skyAt = null } = {}) {
     const registry = bot.registry;
     const { cells, things, places, trail, changes } = memory;
     let sight = null, readState = null, columnAt = null;
@@ -88,6 +94,15 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
     const noticing = createNoticing(memory, kindFor);
     const countHerds = createHerdCount(things);
     const sights = createSights(memory, { now });
+    // The ground a cave lies in. Sandstone is left out: the temples and the houses of a desert are made of it.
+    const isGround = name => isNaturalTerrain(javaName(name)) && !name.includes('sandstone');
+    const openings = createCaveOpenings(memory, {
+        skyAt: skyAt ?? ((x, y, z) => edition.lightAt?.(bot, new Vec3(x, y, z))?.sky ?? null),
+        isSolid: name => registry.blocksByName[name]?.boundingBox === 'block', isGround,
+        onFound: ({ down, ...at }) => sights.add(CAVE, at, { down }),
+    });
+    // Only the overworld has caves to go into: the Nether is one, and the End has none.
+    const hasCaves = (bot.game?.dimension ?? 'overworld').replace(/^minecraft:/, '') === 'overworld';
 
     // Which cells the bot has been watching, so that a difference at a cell it was looking at is not
     // reported as news: it happened in front of it.
@@ -295,7 +310,7 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
         const maxY = minY + (bot.game?.height ?? 384) - 1;
         earlierLooks = earlierLooks.filter(({ ended }) => now() - ended <= SAME_SIGHT_MS);
         pass = { sections: sectionsInRange(feet, radius, minY, maxY), next: 0, queue: [], cube: null, minY,
-            crumb: trail.current, fresh: new Map(), earlier: earlierLooks, appeared: [], built: [], facing: looking.screen, feet };
+            crumb: trail.current, fresh: new Map(), earlier: earlierLooks, appeared: [], built: [], open: [], facing: looking.screen, feet };
         lastPassEye = eye;
         lastPassFacing = looking.screen;
         worldChanged = false;
@@ -379,6 +394,7 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
         forgetOldLooks(now());
         // What this look took in may include the spot of a place a player told the bot of.
         checkTold(memory, bot.entity.position);
+        if (hasCaves) openings.looked(eye, pass.open);
     }
 
     /**
@@ -408,7 +424,9 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
     function tick({ budgetMs = tickBudgetMs } = {}) {
         if (!bot.entity?.position) return;
         changes.settle();
-        const p = bot.entity.position;
+        const p = bot.entity.position, deadline = clock() + budgetMs;
+        // What the last look saw is gone over to the end before another begins.
+        if (!pass && openings.busy) { openings.work(() => clock() < deadline); return; }
         lookingNow();
         if (!pass) {
             // Standing still in an unchanged world, facing the same way: still seeing the same.
@@ -420,7 +438,6 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
             if (turnedFrom(pass.facing, looking.screen)) lookAgain();
             confirmed = now();
         }
-        const deadline = clock() + budgetMs;
         do {
             if (pass.queue.length) {
                 const stateId = pass.queue.pop(), z = pass.queue.pop(), y = pass.queue.pop(), x = pass.queue.pop();
@@ -434,7 +451,7 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
                     // seeing a side, only across, as along a tunnel.
                     const fx = x + seen[0], fy = y + seen[1], fz = z + seen[2];
                     const front = readState(fx, fy, fz);
-                    if (front != null && isAir.get(front)) cells.sawEmpty(fx, fy, fz, seen[1] !== 0 ? Math.floor(eye.y) : null);
+                    if (front != null && isAir.get(front) && cells.sawEmpty(fx, fy, fz, seen[1] !== 0 ? Math.floor(eye.y) : null)) pass.open.push(fx, fy, fz);
                 }
             } else if (pass.cube) {
                 finishCube(pass.cube);
@@ -444,6 +461,7 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
             } else {
                 finishPass();
                 pass = null;
+                openings.work(() => clock() < deadline);
                 break;
             }
         } while (clock() < deadline);
@@ -625,14 +643,14 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
          * listening takes no note.
          */
         opened: onOpen,
-        /** Is a look-around in progress? */
-        get busy() { return pass !== null; },
+        /** Is a look-around in progress, or what it saw still gone over? */
+        get busy() { return pass !== null || openings.busy; },
         /**
          * Has memory taken in what the bot sees now: a look-around from where it stands, facing about the way it
          * faces, gone over to the end? False while one is under way, and when the bot has moved or turned, or
          * something near it changed, since the last one ended (the next tick begins another).
          */
-        get viewTakenIn() { return pass === null && Boolean(bot.entity?.position) && perception !== null && lastLookStands(); },
+        get viewTakenIn() { return pass === null && !openings.busy && Boolean(bot.entity?.position) && perception !== null && lastLookStands(); },
 
         /** Starts listening for the bot moving, digging and placing, and taking note of the containers it opens. start() does this too. */
         listen() {

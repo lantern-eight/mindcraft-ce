@@ -23,6 +23,8 @@ const LAKE = 8; // blocks of lava seen together: a lake, not a trickle
 export const SITE = { of: name => startsPlace(kindOf(name)), gap: 24, wait: 8000,
     rarity: names => (names.some(name => /chest$|barrel$|shulker_box$/.test(name)) ? 7 : names.some(name => /(^|_)bed$/.test(name)) ? 6 : 4) };
 export const VILLAGE = { rarity: 8, name: 'village', words: several('a village', 'villages') };
+/** A way into the rock (cave_openings.js). */
+export const CAVE = { rarity: 6, name: 'cave', words: (_blocks, places, { down }) => (places > 1 ? `${places} cave openings` : `a cave opening${down ? ', going down,' : ''}`) };
 
 /** What is told by the blocks it is made of. A block is of the first kind that has it. */
 export const SIGHT_KINDS = [

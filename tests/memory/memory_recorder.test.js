@@ -30,7 +30,7 @@ function clock(start = 1_000_000) {
 }
 
 /** A flat stone floor at y 0, the bot standing on it at the origin, and whatever `build` adds. */
-function setup(build = () => {}, { baseDir = tempDir('memory-'), now = clock(), entities = [], prepare = () => {}, policy = ALL_AROUND, tickClock, placement } = {}) {
+function setup(build = () => {}, { baseDir = tempDir('memory-'), now = clock(), entities = [], prepare = () => {}, policy = ALL_AROUND, tickClock, placement, skyAt } = {}) {
     const world = fixtureWorld({ min: [-40, -4, -40], max: [40, 24, 40] });
     world.fill('stone', [-40, 0, -40], [40, 0, 40]);
     build(world);
@@ -39,7 +39,7 @@ function setup(build = () => {}, { baseDir = tempDir('memory-'), now = clock(), 
     prepare(bot);
     let recorder = null;
     const memory = openMemory({ baseDir, scope: SCOPE, now, canWalkStraight: (a, b) => recorder.canWalkStraight(a, b) });
-    recorder = createRecorder({ bot, memory, now, tickBudgetMs: Infinity, ...(tickClock ? { clock: tickClock } : {}), ...(placement ? { placement } : {}) });
+    recorder = createRecorder({ bot, memory, now, tickBudgetMs: Infinity, ...(tickClock ? { clock: tickClock } : {}), ...(placement ? { placement } : {}), ...(skyAt ? { skyAt } : {}) });
     // Perception is handed world memory as its memory, and leaves the looking around to the recorder.
     const perception = createPerception({ bot, rules: policy, memory: recorder.view, now, ...NO_BUDGETS });
     recorder.attach(perception);
@@ -847,4 +847,22 @@ test('one more thing in a place is worth a note where the bot knows its way abou
     });
     assert.match(furnished[0].join(), /^Noticed .*First seen: barrel 1\.$/);
     assert.deepEqual(furnished[1], []);
+});
+
+test('a cave seen from outside is an opening to remember, and a sight; from inside there is none', () => {
+    const cave = w => { w.fill('stone', [6, 1, -12], [34, 12, 12]); w.fill('air', [6, 1, -1], [26, 3, 1]); };
+    const skyAt = x => (x < 6 ? 15 : Math.max(0, 15 - (x - 5)));
+    const at = setup(cave, { skyAt });
+    at.lookAround();
+    assert.equal(at.recorder.busy, false);
+    const [opening, ...others] = at.memory.places.openingsNear({ x: 0, y: 1, z: 0 });
+    assert.equal(others.length, 0);
+    assert.ok(opening.x >= 6 && opening.x <= 8 && Math.abs(opening.z) <= 1, JSON.stringify(opening));
+    assert.deepEqual(sightsOf(at), ['cave']);
+    at.walkTo(3.5, 1, 0.5);
+    at.lookAround();
+    assert.deepEqual(sightsOf(at), [], 'nearer by it is the same one');
+    const inside = setup(cave, { skyAt, prepare: bot => bot.moveTo(20.5, 1, 0.5) });
+    inside.lookAround();
+    assert.deepEqual(inside.memory.places.openingsNear({ x: 0, y: 1, z: 0 }), []);
 });

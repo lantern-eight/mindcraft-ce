@@ -78,7 +78,8 @@ You remember sand 180 blocks west, at -40, 63, 2. Go there, or explore another w
 - **It says what it came across.** After each stretch it notes the kinds of ground worth naming within 32
   blocks, in view or remembered (water, sand, gravel, clay, snow, ice, ores, each kind of log, mushrooms,
   pumpkins, terracotta and the like), and the answer lists those that weren't there where the walk began:
-  "Came across: sand, birch_log."
+  "Came across: sand, birch_log." With world memory on, a [way into a cave](world-memory.md#what-comes-into-view) seen on
+  the way is named first, with where it is: "Came across: a cave opening at 70, 60, 8, sand".
 - **It keeps its heading after a restart.** With world memory on, the last walk is saved with the memory of
   the world and dimension it was made in, so `"on"` carries it on after the bot restarts.
 - **It stops when it can't go on:** every way from where it stands was tried and blocked.

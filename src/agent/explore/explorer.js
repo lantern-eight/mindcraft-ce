@@ -37,7 +37,8 @@ export function whereFrom(here, to) {
  *   with `targets`: `find()` the nearest one in view or remembered close by, {name,x,y,z} or null, and
  *   `recall(maxDistance)` the nearest one remembered farther off, or null;
  *   optionally `knownHazard(point)` what the bot remembers at a point on a leg that it would not walk into
- *   ('water', 'lava', 'drop') or null, and `kinds()` the kinds of ground worth naming that are in view now
+ *   ('water', 'lava', 'drop') or null, `kinds()` the kinds of ground worth naming that are in view now, and `openings()` the
+ *   cave openings near it, each in words with where it is
  * @param {number|'on'} options.direction - from parseDirection
  * @param {number} options.distance - how far from where it starts to go, in blocks
  * @param {string[]|null} [options.targets] - names of what to look for, or null just to explore
@@ -79,13 +80,18 @@ async function exploreLegs({ legs, direction, distance, targets = null, last = n
     const maxTries = Math.ceil(distance / leg) * 3 + 4;
 
     // The kinds of ground in view or remembered where the walk begins, so that what turns up on the way can be
-    // named: "came across: sand, birch_log" tells the model what the walk found, not only where it ended.
+    // named: "came across: sand, birch_log" tells the model what the walk found, not only where it ended. A cave opening
+    // is a landmark, so it is named with its place.
     const kindsNow = () => legs.kinds?.() ?? [];
-    const before = new Set(kindsNow());
-    const newKinds = new Set();
+    const openingsNow = () => legs.openings?.() ?? [];
+    const before = new Set([...kindsNow(), ...openingsNow()]);
+    const newKinds = new Set(), newOpenings = new Set();
 
     const trailNow = () => ({ origin, end: { x: legs.position().x, z: legs.position().z }, heading, bearing });
-    const kindsText = () => (newKinds.size ? ` Came across: ${[...newKinds].slice(0, 8).join(', ')}.` : '');
+    const kindsText = () => {
+        const all = [...newOpenings, ...newKinds];
+        return all.length ? ` Came across: ${all.slice(0, 8).join(', ')}.` : '';
+    };
     const finish = (status, text, extra = {}) => ({ status, text: text + kindsText(), trail: trailNow(), newKinds: [...newKinds], ...extra });
     const travelled = () => flat(start, legs.position());
     // A way turned from for something it is, rather than for finding no way through, says what it was.
@@ -178,6 +184,7 @@ async function exploreLegs({ legs, direction, distance, targets = null, last = n
         await legs.lookAround();
         if (legs.interrupted()) return finish('interrupted', 'Exploring stopped.');
         for (const kind of kindsNow()) if (!before.has(kind)) newKinds.add(kind);
+        for (const opening of openingsNow()) if (!before.has(opening)) newOpenings.add(opening);
         if (looking) {
             const hit = legs.find();
             if (hit) return finish('found', `Found ${hit.name} ${whereFrom(legs.position(), hit)}, at ${spot(hit)}, after exploring `

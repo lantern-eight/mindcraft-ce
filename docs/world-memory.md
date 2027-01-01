@@ -54,7 +54,7 @@ forget.
 | **Contents** | What was in a container, taken when the bot opens it and again when it closes it. A shelf has no lid: what stands on it is taken whenever its front is in view, and a shelf seen only from behind, beside or above is one of unknown contents | "chest: iron_ingot 30, bread 6". With chest sorting on, `!recall` adds whose a chest is, from its chest book: a player's, the bot's own, shared, loot, or `unclaimed` |
 | **Fields and herds** | Per area: how many plants of a crop and how many were ripe; which animals and how many, sheep by color | "wheat x12, 5 ripe", "cow x4", "sheep x3 (2 white, 1 shorn)". With farming on, `!recall` adds whose a field is, from its field book |
 | **Trail** | Where the bot has walked, as spots joined by links it can route over and walk again | "about 40 seconds on foot by a way you know" |
-| **Places** | Sites it found (things a player uses, close together), villages among them, spots it was told the name of, and places a player told it the position of | "the base: chest 4, furnace 2, red_bed 1" |
+| **Places** | Sites it found (things a player uses, close together), villages among them, spots it was told the name of, places a player told it the position of, and ways into a cave | "the base: chest 4, furnace 2, red_bed 1" |
 | **Changes** | Short notes for when a place is not as it remembers it | "Gone: chest 2. New: oak_planks 42" |
 
 How it behaves:
@@ -76,7 +76,7 @@ however much the bot remembers.
 
 | Command | What it does |
 |---|---|
-| `!recall(what)` | What the bot remembers, nearest first. `what` can be a block type (`sand`, `iron_ore`), a kind of thing (`chest`, `door`, `bed`, `containers`), an item (`iron`, answered from the containers it opened and the shelves whose fronts it saw), an animal (`cow`), a crop (`wheat`), a place name, `village`, or `changes` |
+| `!recall(what)` | What the bot remembers, nearest first. `what` can be a block type (`sand`, `iron_ore`), a kind of thing (`chest`, `door`, `bed`, `containers`), an item (`iron`, answered from the containers it opened and the shelves whose fronts it saw), an animal (`cow`), a crop (`wheat`), a place name, `village`, `cave`, or `changes` |
 | `!places` | The places it knows, nearest first, and what is at each |
 | `!namePlace(name)` | Names the place the bot is standing in. A place that already has a name keeps it, and the new name is a spot of its own beside it |
 | `!rememberHere(name)`, `!goToRememberedPlace(name)` | As before, now kept in world memory |
@@ -285,7 +285,7 @@ A player remarks on what comes into view: ore in a cave wall, a village over the
 
 - **The kinds are one list,** in `sight_kinds.js`: ore; sites with chests, beds, doors or workplaces; villages; portals and
   monster spawners; lava; obsidian, amethyst, sculk; rails and cobwebs; the blocks of the structures of the Nether, the End and
-  the sea; bee nests, pumpkins, melons and sugar cane. A line says what belongs to it, how far apart parts
+  the sea; bee nests, pumpkins, melons and sugar cane; ways into a cave. A line says what belongs to it, how far apart parts
   of one sight may lie, how rare it is, and its words. To have the bot tell of something else, add a line.
 - **What lies together is one sight:** a vein, a lava lake, a village. More of it coming into view later is no news, so a bot
   digging along ore or walking through a cave hears of it once. Several sights of a kind share a line: "41 coal_ore in 3
@@ -297,6 +297,11 @@ A player remarks on what comes into view: ore in a cave wall, a village over the
 
 A site is a village when houses stand there (three doors, beds or workplaces that aren't the bot's) and there is a bell or
 there are two villagers about. `!places` and `!recall("village")` say so too.
+
+A way into a cave is found by looking in from outside: open cells the bot saw for the first time under natural ground, in
+which there is little daylight left, seven blocks or more from the open sky. So an overhang, a hollow or a house is none, and
+neither is a tunnel the bot dug. It is kept with the places, as a landmark: `!recall("cave")` lists those the bot has
+seen and whether they go down, and `!explore` names the ones it came across.
 
 ### Who Changed a Cell
 
@@ -448,7 +453,8 @@ All of it lives in `src/agent/memory/`:
 | `sight_kinds.js` | **The one list of what is worth a word when it comes into view,** a line for each kind |
 | `sights.js` | What came into view, what lies together as one, each told once |
 | `villages.js` | What makes a site a village |
-| `boxes.js` | The boxes round cells that lie together |
+| `cave_openings.js` | Ways into a cave, found in the open cells seen from outside |
+| `boxes.js` | What lies together: cells in groups, and the boxes round them |
 | `kinds.js` | **The one file that knows what a chest, a door or a crop is,** by name pattern |
 | `block_state.js` | Block states to named properties and back, through the [edition seam](edition-seam.md) (`src/agent/edition/`), since each edition of the game numbers states its own way |
 | `store.js` | Opens the five layers for one world and saves them together, timing each (`memory.timings`) |
@@ -514,11 +520,12 @@ fallback, which is what memory does when nobody answers:
 | `FIELD_OWNERS` | Whose a remembered field is, for `!recall` | Farming, from its field book | `!recall` names no owners |
 | `CHEST_OWNERS` | Whose a remembered chest is, for `!recall` | Chest sorting, from its chest book | `!recall` names no owners |
 
-Three helpers that this fork's modules share it imports as they are: who is behind what the bot is doing
+Four helpers that this fork's modules share it imports as they are: who is behind what the bot is doing
 (`src/agent/turn/asker.js`), so only a player can tell it of a place, and a block built to keep is tagged with
 whoever plainly asked for the action; how the trip in flight may go (`src/agent/library/trip_way.js`), which
-shapes a hop past a blockage on the trail; and whether the bot may take from a chest (`src/agent/library/chest_rule.js`),
-which decides the chests a search's answer names. A waypoint shared in chat it takes in the `answer` band of the
+shapes a hop past a blockage on the trail; whether the bot may take from a chest (`src/agent/library/chest_rule.js`),
+which decides the chests a search's answer names; and which blocks are ground the world made
+(`src/agent/library/natural_blocks.js`), as a cave lies under. A waypoint shared in chat it takes in the `answer` band of the
 `message` pipeline (`src/agent/turn/points.js`), as it comes in: it never goes into history or to the model.
 
 **Saying what it remembers.** A skill or a module that came up empty calls `youRemember(bot, what, options)`
@@ -577,18 +584,20 @@ holds nothing else:
 | `ownThings(from, {kinds, limit})` | The things of some kinds (`kinds.js`) that are its own, nearest first: `{kinds: ['bed']}` |
 | `placeAt(point)` | The place a point is in; never one the bot was only told of |
 | `placesNear(point, options)` | Places the bot knows of, nearest first; one it was only told of has the kind `told` |
+| `openingsNear(point, options)` | Ways into a cave it has seen, nearest first, each with whether it goes `down` |
 | `viewTakenIn` | Whether memory has taken in all that is in view where the bot stands |
 | `perception`, `navigator`, `scope` | Memory's perception, the navigator (null without the pathfinder), and the world and dimension |
 | `rules` | The rules of sight memory records under |
 | `save({budgetMs})` | Saves what changed, the cells within `budgetMs`; memory saves on a timer and when the bot leaves, so this is for a host that needs it sooner |
 
 **Tests.** `tests/memory/*.test.js` cover each layer and the recorder on hand-built worlds.
-`tests/live/memory_scenarios.js` and `tests/live/navigator_scenarios.js` run the whole thing on a real
-server with no model calls:
+`tests/live/memory_scenarios.js`, `tests/live/sights_scenarios.js` and `tests/live/navigator_scenarios.js` run the whole
+thing on a real server with no model calls:
 
 ```bash
 export MC_TEST_JAVA=/path/to/java
 export MC_TEST_SERVER_JAR=/path/to/server.jar
 node tests/live/memory_scenarios.js
+node tests/live/sights_scenarios.js
 node tests/live/navigator_scenarios.js
 ```

@@ -7,6 +7,7 @@
 // A lead is `{ name, count, x, y, z, distance, lastSeen, from }`: the block of it nearest the bot, or where a flock stood;
 // when any of it was last seen (0 when that isn't known); and the trail crumb it was seen from, if one is kept.
 import { javaName } from '../edition/java_names.js';
+import { together } from './boxes.js';
 import { herdName, kindOf } from './kinds.js';
 import { mobAsked } from '../library/sheep.js';
 
@@ -26,36 +27,6 @@ const ANOTHER = 170;
 const PLAIN = /^deepslate_/;
 const withDeepslate = names => names.flatMap(name => (name.endsWith('_ore') && !PLAIN.test(name) ? [name, `deepslate_${name}`] : [name]));
 
-/** Spots, nearest first, as groups of the ones that lie together, each linked to the next by at most VEIN_GAP. */
-function together(spots) {
-    const side = n => Math.floor(n / VEIN_GAP);
-    const boxes = new Map();   // a box VEIN_GAP wide -> the spots in it that are in no group yet
-    const box = (x, y, z) => boxes.get(`${x},${y},${z}`);
-    for (const spot of spots) {
-        const key = `${side(spot.x)},${side(spot.y)},${side(spot.z)}`;
-        if (!boxes.has(key)) boxes.set(key, new Set());
-        boxes.get(key).add(spot);
-    }
-    const groups = [];
-    for (const first of spots) {
-        if (!box(side(first.x), side(first.y), side(first.z)).delete(first)) continue;
-        const group = [first];
-        // The group grows as it is gone over: each spot brings in the ones near it.
-        for (const { x, y, z } of group) {
-            for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
-                const others = box(side(x) + dx, side(y) + dy, side(z) + dz);
-                for (const other of others ?? []) {
-                    if (Math.abs(other.x - x) > VEIN_GAP || Math.abs(other.y - y) > VEIN_GAP || Math.abs(other.z - z) > VEIN_GAP) continue;
-                    others.delete(other);
-                    group.push(other);
-                }
-            }
-        }
-        groups.push(group);
-    }
-    return groups;
-}
-
 /** Blocks, nearest first, as leads, nearest first. Only blocks of one name lie together; an ore's deepslate form is that ore. */
 function grouped(spots) {
     const byName = new Map();
@@ -63,7 +34,7 @@ function grouped(spots) {
         const name = javaName(spot.name).replace(PLAIN, '');
         byName.set(name, [...byName.get(name) ?? [], spot]);
     }
-    return [...byName.values()].flatMap(together)
+    return [...byName.values()].flatMap(ofOneName => together(ofOneName, VEIN_GAP))
         .map(group => ({ ...group[0], count: group.length, lastSeen: Math.max(...group.map(spot => spot.lastSeen)) }))
         .sort((a, b) => a.distance - b.distance);
 }

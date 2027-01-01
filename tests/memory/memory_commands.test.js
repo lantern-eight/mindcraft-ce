@@ -32,7 +32,7 @@ import { answerPage } from '../../src/agent/page/points.js';
 // The handle's public keys: its parts, and the questions code outside memory asks (docs/world-memory.md).
 const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'save',
     'isOpen', 'dir', 'blockAt', 'seenOpen', 'tagOf', 'ownerOf', 'belongsToSomeone', 'nearestBlocks', 'lookedAt', 'hasCells', 'herdsNear', 'eachCell',
-    'contentsAt', 'thingsWithin', 'findItem', 'placeAt', 'placeNamed', 'placesNear', 'home', 'isOwn', 'ownThings', 'fieldsNear', 'viewTakenIn'];
+    'contentsAt', 'thingsWithin', 'findItem', 'placeAt', 'placeNamed', 'placesNear', 'openingsNear', 'home', 'isOwn', 'ownThings', 'fieldsNear', 'viewTakenIn'];
 
 const SCOPE = 'local:55916/w1/overworld';
 const HERE = { x: 0.5, y: 64, z: 0.5 };
@@ -157,7 +157,7 @@ test('!places lists what is where, and !namePlace names the place the bot stands
 
     const empty = openMemory({ baseDir: tempDir('recall-'), scope: SCOPE });
 
-test('a village is answered as such', () => {
+test('a village and a cave opening are answered as such', () => {
     const { memory, now } = filled();
     const recall = what => recallText(memory, HERE, what, { now });
     assert.match(recall('village'), /^You don't remember any "village"/);
@@ -167,7 +167,7 @@ test('a village is answered as such', () => {
     }
     assert.equal(recall('village'), 'VILLAGES YOU HAVE SEEN (nearest first)\n- a village near 125, 64, 0: bell 1, oak_door 1, white_bed 1 (125 blocks east)');
     assert.match(placesText(memory, HERE, { now }), /- a village near 125, 64, 0/);
-});
+    memory.places.noteOpening({ x: 0, y: 64, z: -40, down: true });
     memory.places.noteOpening({ x: 90, y: 70, z: 0 });
     now.advance(120_000);
     assert.equal(recall('caves'), 'CAVE OPENINGS YOU HAVE SEEN (nearest first)\n- at 0, 64, -40: 40 blocks north, seen 2 minutes ago, going down\n- at 90, 70, 0: 90 blocks east, seen 2 minutes ago');
