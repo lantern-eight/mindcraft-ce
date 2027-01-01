@@ -22,6 +22,7 @@ import { defineModule, runAlone } from '../framework/index.js';
 import { SITUATION } from '../../models/points.js';
 import { assertActionOwner } from '../action_context.js';
 import { holdActions, holdKind } from '../action_hold.js';
+import { WAKES } from '../agents/points.js';
 import { GOTO } from '../body/points.js';
 import { isCompanion, isHelper } from '../character/mode.js';
 import { COMMANDS } from '../commands/points.js';
@@ -496,12 +497,15 @@ function setup(ctx) {
     });
 
     const morning = createMorning();
+    /** Whether the bot has had a job or a goal: one nobody ever gave anything to do isn't told of the morning. */
+    const hasWorked = () => Boolean(agent.agentSystem.lastDirective || agent.agentSystem.brain.goals.listGoals().length);
+    if (agent.agentSystem) ctx.register(WAKES, { name: 'morning', when: () => (!helper() && hasWorked() ? 'another night is over' : null) });
     ctx.every(MORNING_LOOK_MS, () => {
         const system = agent.agentSystem;
         if (!agent.prompter?.use_brain || !system?.isFree) return;
         const { currentDirective: now, lastDirective: last } = system;
         const due = morning.due({ time: timeOfDay(bot), free: system.isFree() && agent.isIdle() && !shelter.holds, job: Boolean(now && !now.steps), order: now?.steps ? now.id : null,
-            last: last?.id ?? null, worked: Boolean(last || system.brain.goals.listGoals().length), helper: helper() });
+            last: last?.id ?? null, worked: hasWorked(), helper: helper() });
         if (due) system.wake('system', `The night is over, it is morning. ${system.nothingUnderWay()}`, { kind: 'morning' });
     });
 

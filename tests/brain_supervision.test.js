@@ -278,7 +278,7 @@ test('a Brain that says what it will do and then only waits is told nothing is u
     const started=[];system.task.performTask=objective=>{started.push(objective);return new Promise(()=>{});};
     await system.handleMessage('Player','Go and stand on the gold block.');
     assert.deepEqual(started,['Find the gold block']);assert.equal(counts().brainCalls,2);assert.deepEqual(said,[]);
-    assert.ok(system.brain.message_history.some(m=>m.role==='tool'&&/nothing will wake you/.test(m.content)));
+    assert.ok(system.brain.message_history.some(m=>m.role==='tool'&&/nothing will wake you until someone speaks to you\. What you wrote was not sent/.test(m.content)));
 });
 // A lookup, as brain_lookups offers them.
 const looks=agent=>runAlone(defineModule({name:'looks',about:'A lookup',setup:ctx=>{ctx.register(BRAIN_TOOLS,{name:'look',description:'Look something up.',properties:{},perform:()=>'Sheep near 3, 64, 9.'});}}),agent);

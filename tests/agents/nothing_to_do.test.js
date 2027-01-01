@@ -3,7 +3,7 @@
 // a bot nobody asked anything of stays quiet.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BRAIN_TOOLS } from '../../src/agent/agents/points.js';
+import { BRAIN_TOOLS, WAKES } from '../../src/agent/agents/points.js';
 import { attach } from '../helpers/attach.js';
 import { call, goalsAtWork } from '../helpers/goals_at_work.js';
 
@@ -41,6 +41,18 @@ test('with a goal open, or for a helper, it is not', async t => {
         assert.equal(asked.length, 2);
         assert.doesNotMatch(asked[1], NOTHING);
     }
+});
+
+test('it is told what will wake it as things are, and a helper that nothing will is not', async t => {
+    const words = async (wakes, profile = {}) => {
+        t.mock.timers.reset();
+        const { system } = goalsAtWork(t, { profile });
+        attach(system.agent, ctx => { for (const [i, when] of wakes.entries()) ctx.register(WAKES, { name: `w${i}`, when: () => when }); });
+        return [await system.apply(call('wait'), 'Sam'), system.nothingUnderWay()];
+    };
+    for (const [wakes, until] of [[[], 'someone speaks to you'], [['it rains', null], 'someone speaks to you or it rains'], [['it rains', 'it snows'], 'someone speaks to you, it rains or it snows']])
+        for (const told of await words(wakes)) assert.match(told, new RegExp(`no goal is open, so nothing will wake you until ${until}\\.$`));
+    assert.deepEqual(await words(['it rains'], { agent_mode: 'helper' }), ['Waiting for relevant events.', 'No job is under way.']);
 });
 
 test('a short order of the Brain\'s own idea that went well leaves it with nothing, and it is told; one it was given is not', async t => {

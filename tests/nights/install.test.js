@@ -10,6 +10,7 @@ import { walkerBot } from '../helpers/walker_bot.js';
 import { withModes } from '../helpers/modes.js';
 import { loadGameData } from '../helpers/game_data.js';
 import { ActionManager } from '../../src/agent/action_manager.js';
+import { wakesOf } from '../../src/agent/agents/wakes.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import convoManager from '../../src/agent/conversation.js';
 import { ask, kernelOf, run } from '../../src/agent/framework/index.js';
@@ -81,6 +82,15 @@ test('with no job and no goal, or stopped by a player, no model is asked', () =>
         const { nights, woken } = agentIn({ brain: true, ...options });
         nights.mode.update();
         assert.equal(woken.length, 0);
+    }
+});
+
+test('the Brain hears that a morning wakes it once it has had something to do, and a helper\'s does not', () => {
+    for (const [mode, last, wakes] of [[null, null, []], [null, { id: 'a' }, ['another night is over']], ['helper', { id: 'a' }, []]]) {
+        const { agent } = agentIn({ brain: true, mode });
+        Object.assign(agent.agentSystem, { lastDirective: last });
+        agent.agentSystem.brain.goals.listGoals = () => [];
+        assert.deepEqual(wakesOf(agent), wakes);
     }
 });
 

@@ -119,6 +119,14 @@ test('with nobody on the server it hardly stirs, and other bots are no people', 
     assert.equal(asked.length, 1);
 });
 
+test('its Brain hears that free time comes, unless nobody is there to start it', t => {
+    for (const [initiative, online, comes] of [['normal', [], true], ['low', ['Sam'], true], ['low', [], false]]) {
+        t.mock.timers.reset();
+        const { system } = setup(t, { profile: { initiative }, online });
+        assert.match(system.nothingUnderWay(), comes ? /until someone speaks to you or you have been idle for a while\.$/ : /until someone speaks to you\.$/);
+    }
+});
+
 test('its profile says how much it starts by itself', async t => {
     const eager = setup(t, { profile: { initiative: 'high' } });
     await eager.pass(60);

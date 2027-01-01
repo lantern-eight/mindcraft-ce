@@ -289,7 +289,7 @@ test('news of a player\'s job stays theirs when an event of the bot\'s own comes
         await pass(2);
         assert.match(asked[0], /the bridge[^]*Night|Night[^]*the bridge/);
         const results = [...turns, ...system.brain.message_history].map(turn => turn.content).join('\n');
-        assert.match(results, /what you wrote was not sent to the player/, order.join());
+        assert.match(results, /What you wrote was not sent to the player/, order.join());
     }
 });
 

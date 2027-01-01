@@ -4,7 +4,7 @@
 // (tools.js). A part it has is a goal of its own, so what keeps its goals going carries that part too: here the two are
 // kept the same. A bot that is alone in its world has none of this.
 import { defineModule, runAlone } from '../framework/index.js';
-import { BRAIN_TOOLS } from '../agents/points.js';
+import { BRAIN_TOOLS, WAKES } from '../agents/points.js';
 import { SITUATION } from '../../models/points.js';
 import { MESSAGE, TURN } from '../turn/points.js';
 import { TOOL_CALL } from '../commands/points.js';
@@ -160,6 +160,7 @@ function setup(ctx) {
         tellOfSelf(tell, { anew: Object.keys(tell.used).length > 0 });
     });
     const isFree = () => system.isFree() && !goals.active().length;
+    ctx.register(WAKES, { name: 'offer', when: () => (withOthers() ? 'a part of a shared project is offered to you' : null) });
 
     // ---- what the MindServer asks of it ----
 

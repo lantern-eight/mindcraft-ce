@@ -4,6 +4,7 @@
 // while nothing comes of it, so a bot that is content costs little, and starts over when it acts or someone speaks. One
 // that is busy with goals of its own gets a turn at something it likes after a good stretch of work (own_time.js).
 import { ask, defineModule, runAlone } from '../framework/index.js';
+import { WAKES } from '../agents/points.js';
 import { isCompanion } from '../character/mode.js';
 import { DIARY } from '../diary/points.js';
 import { MESSAGE } from '../turn/points.js';
@@ -48,6 +49,7 @@ function setup(ctx) {
 
     const waitNow = () => Math.max(Math.min(waits.first * 2 ** passed, waits.longest), onlyBotsPlay(agent) ? waits.alone : 0);
 
+    ctx.register(WAKES, { name: 'wish', when: () => (waitNow() < Infinity ? 'you have been idle for a while' : null) });
     ctx.observe(MESSAGE, ({ args: [source] }) => { if (!isOwnPrompting(originOf(agent, source))) startOver(); });
     ctx.listen(system.events, 'directive', ({ current }) => { if (current) startOver(); });
     ctx.every(LOOK_EVERY_MS, () => {

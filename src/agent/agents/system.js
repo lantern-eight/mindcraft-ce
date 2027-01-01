@@ -17,6 +17,7 @@ import { Deaths, deathNews } from './deaths.js';
 import { AFTER_DEATH, ONLY_ASKED } from './points.js';
 import { FailedJobs } from './failed_jobs.js';
 import { Asked } from './asked.js';
+import { wakesOf } from './wakes.js';
 import { jobInMemory, saidBy } from './job_limits.js';
 import { BUDGET_VOICE } from '../budget/points.js';
 import { ask } from '../framework/index.js';
@@ -36,7 +37,6 @@ const likeness = (a,b) => {
 const near = (a,b) => likeness(a,b)>=0.8;
 /** From here on, a job given while another is under way is that one, told again or with more to it. */
 const SAME_JOB=0.5;
-const NOTHING_LEFT='no goal is open, so nothing will wake you until someone speaks to you or another night is over';
 const LIMITS_TO_CHANGE='Limits of that job that no player set are your own, and you can change them.';
 /** "givePlayer(Sam, bread, 2)". */
 const stepWords=({action,args})=>`${action}(${Object.values(args).join(', ')})`;
@@ -275,7 +275,7 @@ export class AgentSystem {
                     // A call that something else answered in its place was not made: the Brain has that answer to go on from.
                     if(!made) turnedDown=true;
                     else if(call.name==='wait'&&unheard&&(!this.currentDirective||named('stopTask'))) {
-                        told=true;result='No job is under way, so nothing will wake you, and what you wrote was not sent to the player.';
+                        told=true;result=`${this.nothingComes()} What you wrote was not sent to the player.`;
                     }
                     else if(call.name==='say') spoke=true;
                     else if(['directTask','injectNote','wait'].includes(call.name)||brainToolsOf(this.agent).find(t=>t.function.name===call.name)?.ends) terminal=true;
@@ -294,7 +294,7 @@ export class AgentSystem {
                 &&decision.operations.some(call=>!['say','stopTask'].includes(call.name));
             if(spoke&&!goesOn) terminal=true;
             if(!errorText&&(!terminal||turnedDown)&&!interrupted()) {
-                const what=goesOn?'What you said has been sent, so do not say it again. No job is under way and nothing will wake you: if there is something for you to do, give the job now with directTask. If not, wait.'
+                const what=goesOn?`What you said has been sent, so do not say it again. ${this.nothingComes()} If there is something for you to do, give the job now with directTask. If not, wait.`
                     :'Assign concrete work, answer the player, or wait if no work remains.';
                 if(steps+1<(settings.agent_max_steps??50))
                     return await this.assess(source,`Continue from these supervision-tool results. ${what}`,interrupted,attempt,steps+1,told||goesOn);
@@ -327,7 +327,7 @@ export class AgentSystem {
             // null: the bot is to be quiet, or this went to other bots, who had it already.
             return await this.say(source,a.message,true)===null?'Not said: it told the others nothing new, or you were asked to be quiet.':'Message delivered.';
         }
-        if(call.name==='wait') return this.currentDirective||this.commanded()||this.brain.goals.open().length?'Waiting for relevant events.':`Nothing is under way and ${NOTHING_LEFT}.`;
+        if(call.name==='wait') return this.currentDirective||this.commanded()||!this.runsDry()?'Waiting for relevant events.':this.nothingComes();
         if(call.name==='stopTask') {
             const cut=cutWords(this.cutByQuickOrder());
             if(this.answering()) this.asked.over((this.currentDirective??this.lastDirective)?.asked,{calledOff:true});
@@ -597,8 +597,13 @@ export class AgentSystem {
     runsDry() {return !this.brain.goals.open().length&&!ask(this.agent,ONLY_ASKED)?.();}
     /** What the Brain is told when nothing is under way: that nothing will come, when so, and what a person asked for. `over`: what of that was done just now. */
     nothingUnderWay(over=null) {
-        if(this.brain.goals.open().length) return 'No job is under way.';
-        return `No job is under way and ${NOTHING_LEFT}. ${this.asked.words(over)}`.trim();
+        return [this.nothingComes(),this.brain.goals.open().length?'':this.asked.words(over)].filter(Boolean).join(' ');
+    }
+    /** That no job is under way and, when nothing will ask the Brain for more, what there still is that wakes it. */
+    nothingComes() {
+        if(!this.runsDry()) return 'No job is under way.';
+        const wakes=['someone speaks to you',...wakesOf(this.agent)],last=wakes.pop();
+        return `No job is under way and no goal is open, so nothing will wake you until ${wakes.length?`${wakes.join(', ')} or `:''}${last}.`;
     }
     // A goal is worked on through jobs. When none is under way and nothing else will bring one, the Brain is asked.
     watchGoals() {

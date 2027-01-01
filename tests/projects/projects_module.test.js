@@ -23,6 +23,12 @@ test('a bot alone in its world has no tools for it, reads nothing of it and is a
     assert.ok(!crew.Ada.tools().includes('shareProject'));
     assert.equal(crew.Ada.told(), '');
     assert.equal(crew.Ada.asked.length, 0);
+    assert.match(crew.Ada.agent.agentSystem.nothingUnderWay(), /until someone speaks to you\.$/);
+});
+
+test('with others about, its Brain hears that a part may be offered to it', t => {
+    const { crew } = projectCrew(t, { Ada: {}, Ben: {} });
+    assert.match(crew.Ada.agent.agentSystem.nothingUnderWay(), /until someone speaks to you or a part of a shared project is offered to you\.$/);
 });
 
 test('one request two bots heard is one project, and each takes a part of its own, as a goal', async t => {

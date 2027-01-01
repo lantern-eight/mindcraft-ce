@@ -113,7 +113,9 @@ Directives carry IDs, objectives, briefings, constraints, source players, tool
 grants and model IDs. `requestTools` only expands grants within normal permissions.
 
 **When nothing is left to do, the Brain is told so.** With no goal open, the end of a job, the last goal's end and the word in
-the morning say that nothing will wake it until someone speaks or another night is over, and so does `wait`. They also bring up what a
+the morning say that nothing will wake it until someone speaks, or what else there is that will: a night that ends (`nights`), time to
+itself (`wishes`), a part of a shared project offered to it (`shared_projects` in company). So does `wait`. A helper, which starts
+nothing by itself, is not told. They also bring up what a
 person last asked for, in their own words, with how long ago that was, and one time: the goals made of it may have been only the
 first part. What that person called off is not brought up, nor is what was done with no goal made of it, but for the word at the
 end of that job. This costs no request of its own.
