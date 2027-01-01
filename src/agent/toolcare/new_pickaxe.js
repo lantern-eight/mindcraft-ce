@@ -7,8 +7,9 @@
 // slot, src/agent/library/points.js):
 //   - with a cheap pickaxe in the bag that isn't nearly worn, or a dear one with plenty of uses, it digs on;
 //   - else a new stone one is made, when the bag holds what it takes;
-//   - else a way through rock ends there, and says why and what the bag is short of. A job after those very blocks goes on
-//     with the iron one, and stops only before that breaks.
+//   - else a way through rock ends there, and says why and what the bag is short of. Asked for again at that place, it goes on
+//     with the iron one: whoever asks knows now what it costs. A job after those very blocks does so at once. Both stop
+//     before it breaks.
 // A walk, and a dig up to the surface, never ask: they use whatever there is. Stuck recovery asks before it digs rock by hand.
 import { countsOf, craftTool, tableNear } from '../storage/craft_tool.js';
 import { craftPlan, isMaking } from '../storage/tool_kit.js';
@@ -26,6 +27,7 @@ const KIND = 'pickaxe', MATERIAL = 'stone', NEW = `${MATERIAL}_${KIND}`;
 const ENOUGH = 64; // of one thing, to see what else a pickaxe is short of
 const FAILED_MS = 60000; // how long a craft that didn't come out is not tried again
 const STONES_FROM = 6; // the most steps dug with what there is to get the stones for a new one
+const AGAIN_MS = 300000, AGAIN_NEAR = 16; // within what time and distance a dig that ended is the same one asked for again
 const TABLE_SPACE = 3; // how near an open cell has to be for a table to go there: one further off may be behind rock
 const BESIDE = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -58,6 +60,12 @@ function aboutPickaxes(pickaxes) {
     ]);
 }
 
+/** What the same dig does when it is asked for again: a dear pickaxe that isn't worn is used after all. */
+function aboutAsking(pickaxes) {
+    const kept = pickaxes.filter(item => !isWorn(item));
+    return kept.length ? `. Asked for again, the dig goes on with your ${both(kept.map(item => item.name))}` : '';
+}
+
 /** What a new one takes that the bag doesn't have, beside what it has. */
 function aboutMakings(bot, short) {
     const carried = Object.entries(countsOf(bot)).filter(([name]) => isMaking(name, MATERIAL)).map(([name, count]) => `${count} ${name}`);
@@ -66,13 +74,23 @@ function aboutMakings(bot, short) {
 
 /**
  * @param {object} bot
- * @param {object} [env] - stand-ins for the game: `craft` and `tableNear` as for craftTool, and `goBack(bot, spot)`
+ * @param {object} [env] - `actions()`: how many of the bot's actions are over, which tells a dig asked for again from the
+ *   same one going on. And stand-ins for the game: `craft` and `tableNear` as for craftTool, and `goBack(bot, spot)`
  * @returns {(blocks: object[], what: {wanted: boolean}) => Promise<{stop: string|null, made: boolean}>} the DIG_TOOL answer
  */
-export function pickaxeKeeper(bot, { tableNear: near = tableNear, craft, goBack = walkBack, now = Date.now } = {}) {
+export function pickaxeKeeper(bot, { tableNear: near = tableNear, craft, goBack = walkBack, actions = () => 0, now = Date.now } = {}) {
     const gets = (block, type) => Boolean(block.harvestTools?.[type]);
     let failed = null; // { at, why }: the last craft that didn't come out
     let borrowed = 0; // steps dug for the stones of a new one
+    let told = null; // { at, spot, action }: where a dig last ended to keep a pickaxe, or went on with it after that
+
+    /** Whether a dig that ended here to keep a pickaxe has been asked for again. What it then does counts as the same dig. */
+    function isAskedAgain() {
+        const spot = bot.entity.position;
+        if (!told || told.action === actions() || now() - told.at > AGAIN_MS || told.spot.distanceTo(spot) > AGAIN_NEAR) return false;
+        Object.assign(told, { at: now(), spot: spot.clone() });
+        return true;
+    }
 
     /** Makes one, and comes back to the spot: why there is none, or whether it is back. What is said on the way stays out of the result. */
     async function makeOne(had, stay) {
@@ -93,7 +111,7 @@ export function pickaxeKeeper(bot, { tableNear: near = tableNear, craft, goBack 
         const rock = blocks.find(block => gets(block, bot.registry.itemsByName[NEW]?.id) && (wanted || !isOre(block)));
         if (!rock || bot.game?.gameMode === 'creative') return GO_ON;
         const pickaxes = bot.inventory.items().filter(item => item.name.endsWith(`_${KIND}`) && gets(rock, item.type));
-        if (pickaxes.some(item => !isWorn(item) && !isKept(item))) { borrowed = 0; return GO_ON; }
+        if (pickaxes.some(item => !isWorn(item) && !isKept(item))) { borrowed = 0; told = null; return GO_ON; }
 
         const short = shortOf(bot, near), isShort = Boolean(short.stones || short.wood);
         const spent = pickaxes.find(item => isWorn(item) && isCheap(item));
@@ -112,8 +130,10 @@ export function pickaxeKeeper(bot, { tableNear: near = tableNear, craft, goBack 
             }
             why = `Making a new ${NEW} failed: ${failed.why}`;
         }
-        const mayGoOn = !pickaxes.length || (wanted && (spent || pickaxes.some(item => !isWorn(item))));
-        return mayGoOn ? GO_ON : { stop: `${aboutPickaxes(pickaxes)}. ${why}`, made: false };
+        const isAble = pickaxes.some(item => !isWorn(item));
+        if (!pickaxes.length || (wanted && (spent || isAble)) || (isAble && isAskedAgain())) return GO_ON;
+        told = { at: now(), spot: bot.entity.position.clone(), action: actions() };
+        return { stop: `${aboutPickaxes(pickaxes)}. ${why}${aboutAsking(pickaxes)}`, made: false };
     };
 }
 

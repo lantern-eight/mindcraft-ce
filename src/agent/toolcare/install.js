@@ -14,6 +14,7 @@
 //
 // A stair, a shaft or a gathering job asks before each step whether there is a pickaxe to spare for it (new_pickaxe.js).
 import { defineModule, runAlone } from '../framework/index.js';
+import { ACTION } from '../action/points.js';
 import { EQUIP_FOR_BLOCK, HARVEST_TOOL } from '../body/points.js';
 import { DIG_TOOL } from '../library/points.js';
 import { chooseDigTool, chooseForDig, enchantsOf, isWorn, usesLeft } from './choose.js';
@@ -41,7 +42,9 @@ export const installToolCare = (agent, options) => runAlone(toolCare, agent, opt
 
 function setup(ctx) {
     const choose = toolChooser(ctx.bot);
-    ctx.provide(DIG_TOOL, pickaxeKeeper(ctx.bot, ctx.options.deps));
+    let over = 0;
+    ctx.observe(ACTION, () => { over++; });
+    ctx.provide(DIG_TOOL, pickaxeKeeper(ctx.bot, { actions: () => over, ...ctx.options.deps }));
     watchBroken(ctx);
     // The pathfinder's own choice, the fastest tool, is never asked for.
     ctx.intercept(HARVEST_TOOL, 'choose', (_fastest, block) => choose(block));

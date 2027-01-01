@@ -10,6 +10,8 @@ import registryFactory from 'prismarine-registry';
 import Vec3 from 'vec3';
 import { installToolCare } from '../../src/agent/toolcare/install.js';
 import { pickaxeKeeper } from '../../src/agent/toolcare/new_pickaxe.js';
+import { run } from '../../src/agent/framework/index.js';
+import { ACTION } from '../../src/agent/action/points.js';
 import { digDown, goToPosition } from '../../src/agent/library/skills.js';
 import { readyToDig } from '../../src/agent/library/dig_tool.js';
 import { DIG_DOWN_STAIRS } from '../../src/agent/library/points.js';
@@ -46,9 +48,9 @@ test('a pickaxe that is nearly worn out is followed by a new one, made from the 
 test('with nothing to make one from, the dig ends before the iron one is used, and says what is short', async () => {
     const { ready } = keeperWith([WORN(), IRON(), STONES()]);
     assert.deepEqual(await ready(), { made: false, stop: 'your stone_pickaxe (8 uses left) is nearly worn out and your iron_pickaxe (240 uses left) is '
-        + 'kept for the ore that needs it. A new stone_pickaxe takes 2 planks (or logs); you carry 20 cobblestone' });
+        + 'kept for the ore that needs it. A new stone_pickaxe takes 2 planks (or logs); you carry 20 cobblestone. Asked for again, the dig goes on with your iron_pickaxe' });
     const noTable = keeperWith([IRON()], { table: false });
-    assert.match((await noTable.ready()).stop, /^your iron_pickaxe \(240 uses left\) is kept .* takes 3 cobblestone and 6 planks \(or logs\); you carry nothing it is made of$/);
+    assert.match((await noTable.ready()).stop, /^your iron_pickaxe \(240 uses left\) is kept .* takes 3 cobblestone and 6 planks \(or logs\); you carry nothing it is made of\. Asked/);
 });
 
 test('the stones a new one is short of are dug with what there is, when they are all it is short of', async () => {
@@ -98,7 +100,32 @@ test('in a full bag the worn one is used up first, which leaves its slot for the
         return ready();
     };
     assert.deepEqual(await full([WORN(), IRON()]), { stop: null, made: false });
-    assert.match((await full([IRON()])).stop, /\. To make a new stone_pickaxe you need a free slot in your bag$/);
+    assert.match((await full([IRON()])).stop, /\. To make a new stone_pickaxe you need a free slot in your bag\. Asked/);
+});
+
+test('asked for again, a dig goes on with the iron one, and ends before that breaks', async () => {
+    let actions = 0, clock = 0;
+    const at = things => keeperWith(things, { actions: () => actions, now: () => clock });
+    const goesOn = { stop: null, made: false };
+    const { bot, ready } = at([WORN(), IRON()]);
+    const { stop } = await ready();
+    assert.equal((await ready()).stop, stop, 'the same action asks a second time: nobody has read it yet');
+    actions++;
+    assert.deepEqual(await ready(), goesOn);
+    // A long dig takes minutes, and ends far from where it began.
+    for (let n = 0; n < 5; n++) { clock += 200000; bot.entity.position.y -= 10; assert.deepEqual(await ready(), goesOn); }
+    bot.inventory.items().find(item => item.name === 'iron_pickaxe').durabilityUsed = 238;
+    assert.match((await ready()).stop, /your stone_pickaxe \(8 uses left\) and iron_pickaxe \(12 uses left\) are nearly worn out\. [^.]*$/);
+
+    // Somewhere else, or much later, it is another dig.
+    for (const change of [b => { b.entity.position.x += 20; }, () => { clock += 400000; }]) {
+        const other = at([IRON()]), before = (await other.ready()).stop;
+        actions++;
+        change(other.bot);
+        assert.equal((await other.ready()).stop, before);
+        actions++;
+        assert.deepEqual(await other.ready(), goesOn);
+    }
 });
 
 test('a craft that fails is told, and not tried again at every step', async () => {
@@ -162,6 +189,18 @@ test('stairs down end where there is no pickaxe to spare, with uses left to get 
         assert.ok(bag.uses('stone_pickaxe')[0] > 4);
         assert.equal(bot.output.match(/A new stone_pickaxe takes 2 planks/g)?.length, 1, `said once: ${bot.output}`);
     }
+});
+
+test('asked to dig down again, it goes on with the iron pickaxe, and keeps its last uses', async t => {
+    const { agent, bot, bag, y } = minerWith(t, [thing('iron_pickaxe', { left: 40 })]);
+    const asked = async () => { bot.output = ''; await run(agent, ACTION, (_label, dig) => dig(), 'action:digDown', () => digDown(bot, 20)); return bot.output; };
+    assert.match(await asked(), /^Dug down 0 blocks.*Asked for again, the dig goes on with your iron_pickaxe\)/);
+    const second = await asked();
+    assert.ok(y() < 14, `at ${y()}: ${second}`);
+    assert.match(second, /your iron_pickaxe \(1[012] uses left\) is nearly worn out\. A new stone_pickaxe takes /);
+    assert.doesNotMatch(second, /Asked for again/);
+    assert.match(await asked(), /^Dug down 0 blocks/);
+    assert.ok(bag.uses('iron_pickaxe')[0] >= 10);
 });
 
 test('a shaft straight down ends the same way', async t => {

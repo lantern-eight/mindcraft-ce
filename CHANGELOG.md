@@ -118,8 +118,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   seen, where one vein could take all five lines. Iron ore in deepslate is told with the rest of the iron ore.
 - **Digging down leaves the iron pickaxe for the ore that needs it.** With every other pickaxe nearly worn out, a dig took the iron one
   for plain stone until it broke, and then the last uses of the others. Now it stops before that, and says why, what a new stone
-  pickaxe takes, and what of it the bot carries. Iron ore, gold, redstone and diamonds still get the iron one, and so does stone
-  the bot was asked to collect, until that pickaxe is nearly worn out too.
+  pickaxe takes, and what of it the bot carries. Asked for again, the dig goes on with the iron one. Iron ore, gold, redstone
+  and diamonds still get it at once, and so does stone the bot was asked to collect. Its last uses are kept either way.
 - **What a bot with no bed reads is no order any more.** "Get one before you mine, build or explore any further" is now what a night is like
   without one and with one. What is missing for a bed, and where sheep are, it reads as before
   ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#at-nightfall)).

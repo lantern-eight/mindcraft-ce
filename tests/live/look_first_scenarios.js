@@ -9,7 +9,7 @@
 // block instead of naming it. Placing picks a side the bot can see. digDown digs Mindcraft-CE's staircase,
 // which sees each block it will stand on before stepping onto it (DIG_DOWN_STAIRS), and goToSurface climbs by what
 // the bot knows of the column above it. With tool care, a staircase that wears out its stone pickaxe is dug on with a new one,
-// made on the spot, or ends where there is nothing to make one from. The test peeks at the real blocks to check; the bot never may.
+// made on the spot, or ends where there is nothing to make one from and goes on with the iron one only when asked again. The test peeks at the real blocks to check; the bot never may.
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
@@ -417,15 +417,17 @@ try {
         return { blocks, seconds, text: result.text.trim() };
     });
 
-    await step('digDown with tool care and nothing to make a pickaxe from stops and says so, and the bot gets out', async () => {
+    await step('digDown with tool care and nothing to make a pickaxe from stops and says so, goes on with the iron one when asked again, and the bot gets out', async () => {
         const { result, blocks } = await wornStair(140, []);
         const told = `${blocks} blocks, stone ${used('stone_pickaxe')}, iron ${used('iron_pickaxe')}, at ${feet()}: ${result.text.trim()}`;
         assert.ok(feet().y > 60 && feet().y < 70, told);
         assert.deepEqual(used('iron_pickaxe'), [0], told);
-        assert.match(result.text, /your stone_pickaxe \(\d uses left\) is nearly worn out and your iron_pickaxe \(250 uses left\) is kept for the ore that needs it\. A new stone_pickaxe takes 6 planks \(or logs\); you carry \d+ cobblestone/, told);
+        assert.match(result.text, /your stone_pickaxe \(\d uses left\) is nearly worn out and your iron_pickaxe \(250 uses left\) is kept for the ore that needs it\. A new stone_pickaxe takes 6 planks \(or logs\); you carry \d+ cobblestone\. Asked for again, the dig goes on with your iron_pickaxe\)/, told);
+        const from = feet().y, again = await act('test:dig', () => skills.digDown(bot, 4));
+        assert.ok(feet().y === from - 4 && used('iron_pickaxe')[0] > 0, `from ${from} to ${feet().y}, iron ${used('iron_pickaxe')}: ${again.text}`);
         const out = await act('test:surface', () => skills.goToSurface(bot));
         assert.equal(feet().y, 70, `${told}\n${out.text}`);
-        return { blocks, text: result.text.trim() };
+        return { blocks, text: result.text.trim(), iron: used('iron_pickaxe')[0] };
     });
 
     await step('after all of that, the bot issued no command of its own', () => {

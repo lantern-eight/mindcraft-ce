@@ -4884,8 +4884,9 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
         let stepped = false;
         const downs = horizSides.filter(dir => mayStep(stepCells(feet, dir, true), 2)).sort((a, b) => scoreDown(a) - scoreDown(b));
         // Fork hook (docs/core-hooks.md, 258): a pickaxe to spare for the step, or the stair ends here
-        const ahead = (downs.length ? downs.slice(0, 1) : horizSides).flatMap(dir => stepCells(feet, dir, true));
-        const ready = await readyToDig(bot, ahead.map(cell => queryBlock(bot, cell)));
+        const blocksOf = dir => stepCells(feet, dir, true).map(cell => queryBlock(bot, cell));
+        const ahead = downs.map(blocksOf).find(blocks => blocks.some(Boolean)) ?? horizSides.flatMap(blocksOf);
+        const ready = await readyToDig(bot, ahead);
         if (ready.stop) {
             reason = ready.stop;
             tools_known = toolRemembered(bot, ...ahead.map(cell => queryBlock(bot, cell)));

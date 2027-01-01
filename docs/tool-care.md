@@ -58,11 +58,15 @@ wooden, stone, copper or golden one that isn't nearly worn out, or a dear one wi
    in the bag or made from planks. It digs out a place for the table if nothing is open about it, takes the table along
    again and goes back to where it dug. This is how `!getTool` makes one, and both share the code.
 2. **With the stones alone missing, it digs on for them** with what it has, where the rock gives some.
-3. **Else a way down ends there,** with the iron pickaxe as it was, a few uses left in the stone one to get out by, and the
-   reason in the result:
+3. **Else a way down ends there, once,** with the iron pickaxe as it was, a few uses left in the stone one to get out by, and
+   the reason in the result:
 
    > Dug down 5 blocks to (5, 65, 0) (your stone_pickaxe (7 uses left) is nearly worn out and your iron_pickaxe (250 uses
-   > left) is kept for the ore that needs it. A new stone_pickaxe takes 6 planks (or logs); you carry 31 cobblestone).
+   > left) is kept for the ore that needs it. A new stone_pickaxe takes 6 planks (or logs); you carry 31 cobblestone. Asked
+   > for again, the dig goes on with your iron_pickaxe).
+
+   Whether that is worth it is for the model to say. Asked for again within five minutes, no more than 16 blocks from there, the
+   dig goes on with the iron pickaxe, until that is nearly worn out too: its last uses are kept, as those of any tool.
 
 A job that is after the blocks themselves (`!collectBlocks`) goes on with the iron pickaxe, and stops only before it breaks. A
 full bag has no room for a new pickaxe: the old one is used up first, which leaves its slot. And a craft that didn't come out
