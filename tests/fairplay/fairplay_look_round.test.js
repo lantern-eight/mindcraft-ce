@@ -8,7 +8,6 @@ import { lookAroundCommand, watchLooks } from '../../src/agent/perception/look_a
 import { createRound, landInWords } from '../../src/agent/fairplay/round.js';
 import { screenOf } from '../../src/agent/perception/sight.js';
 import { byKind } from '../../src/agent/library/where.js';
-import { landmarksText } from '../../src/agent/memory/commands.js';
 
 const here = { x: 8, y: 66, z: 8 };
 /** Every piece of land within ten, as a function of where it is makes it. */
@@ -63,11 +62,4 @@ test('a look round tells of what came on screen at any of its looks, and then wh
     bot.entity.position = new Vec3(8, 66, 8);
     all.length = 0;
     assert.match(await lookAroundCommand(bot, { round: createRound(bot, () => []) }), /^Looked around\.\nNo animals, mobs or players in view\.$/);
-});
-
-test('what stands there is what was seen since the look began', () => {
-    const things = [{ name: 'chest', x: 8, y: 66, z: 0, lastSeen: 1000 }, { name: 'bed', x: 20, y: 66, z: 8, lastSeen: 900 }];
-    const memory = { things: { list: ({ kinds }) => (kinds.includes('container') ? things : []) } };
-    assert.equal(landmarksText(memory, here, 950), 'Standing there: 1 chest 8 blocks north.');
-    assert.equal(landmarksText(memory, here, 2000), null);
 });

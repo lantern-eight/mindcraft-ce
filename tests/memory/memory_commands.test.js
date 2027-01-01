@@ -11,7 +11,8 @@ import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { initModes } from '../../src/agent/modes.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { worldQueries } from '../../src/agent/library/world_queries.js';
-import { ask } from '../../src/agent/framework/index.js';
+import { ask, run } from '../../src/agent/framework/index.js';
+import { LOOK_ROUND } from '../../src/agent/perception/points.js';
 import { ROUTE_MEMORY } from '../../src/agent/library/points.js';
 import { fairPlayAsAtStart } from '../helpers/fair_play_at_start.js';
 import { MemoryBank } from '../../src/agent/memory_bank.js';
@@ -335,6 +336,12 @@ test('with fair play off, world_memory still records only what was in view, and 
         storeOf(agent).changes.note('The mill is gone.');
         assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done');
         assert.equal(asRead(agent, 'done'), 'done\nThe mill is gone.');
+        // What a look round answers with is not told again to the one who reads it, and to the other it is.
+        const looked = run(agent, LOOK_ROUND, () => [], { since: 0 }).join('\n');
+        assert.match(looked, /^Standing there: 2 chest \(the nearest 4 blocks [a-z-]+\)\.$/);
+        assert.equal(asRead(agent, looked), looked);
+        assert.match(asRead(agent, 'done', 'brain'), /^done\nThe mill is gone\.\nYou came across 2 chest at [-\d, ]+: 4 blocks [a-z-]+\.$/);
+        assert.equal(run(agent, LOOK_ROUND, () => ['More.'], { since: Infinity }).join(), 'More.');
     } finally {
         bot.emit('end');
     }

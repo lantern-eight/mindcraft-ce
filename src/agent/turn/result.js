@@ -41,4 +41,4 @@ export const readByModel = (agent, result) => reworded(result, text => run(agent
  * @param {string|{text: string, message?: string}|any} words
  * @returns {typeof words}
  */
-export const withNews = (agent, reader, words) => reworded(words, text => withLines(text, newsFor(agent, reader)));
+export const withNews = (agent, reader, words) => reworded(words, text => withLines(text, newsFor(agent, reader, text)));

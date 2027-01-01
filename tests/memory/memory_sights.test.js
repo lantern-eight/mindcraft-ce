@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { createSights } from '../../src/agent/memory/sights.js';
 import { kindOf, startsPlace } from '../../src/agent/memory/kinds.js';
+import { CAVE, VILLAGE } from '../../src/agent/memory/sight_kinds.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
 const HERE = { x: 0.5, y: 64, z: 0.5 };
@@ -28,7 +29,12 @@ function world({ baseDir = tempDir('sights-') } = {}) {
         const notes = sights.fresh(), lines = Map.groupBy(notes, ({ line }) => line);
         return [...lines].map(([line, same]) => line(same.map(({ what }) => what), here)?.text).filter(Boolean);
     };
-    return { memory, sights, see, told, baseDir, wait: ms => { t += ms; } };
+    /** What who reads `text` is told under it, and who doesn't. */
+    const toldUnder = text => {
+        const notes = sights.fresh(), words = list => list.map(({ line, what }) => line([what], HERE)?.text).filter(Boolean);
+        return [words(notes.filter(({ said }) => said !== text)), words(notes)];
+    };
+    return { memory, sights, see, told, toldUnder, baseDir, wait: ms => { t += ms; } };
 }
 const row = (x, y, z, n) => Array.from({ length: n }, (_, i) => [x + i, y, z]);
 
@@ -188,4 +194,53 @@ test('plain ground, trees and water are nothing to remark on', () => {
     const { see, told } = world();
     for (const name of ['stone', 'grass_block', 'oak_log', 'oak_leaves', 'water', 'sand', 'dandelion', 'torch', 'cobblestone', 'oak_planks', 'glass', 'hay_block']) see(name, [5, 64, see.length]);
     assert.deepEqual(told(), []);
+});
+
+test('what an answer names is told at once, and not to who reads that answer', () => {
+    const { sights, see, told, toldUnder } = world();
+    see('chest', [10, 64, 0]);
+    see('furnace', [12, 64, 0]);
+    see('nether_portal', [0, 64, 40]);
+    see('red_bed', [90, 64, 0]);
+    sights.answered('There is 1 chest.', [{ x: 10, y: 64, z: 0, name: 'chest' }, { x: 0, y: 64, z: 40, name: 'nether_portal' }]);
+    const both = ['You came across chest, furnace at 10, 64, 0: 10 blocks east.', 'You came across a nether portal at 0, 64, 40: 40 blocks south.'];
+    assert.deepEqual(toldUnder('There is 1 chest.'), [[], both]);
+    assert.deepEqual(told(), ['You came across red_bed at 90, 64, 0: 90 blocks east.'], 'the one it left out is told in its time');
+});
+
+test('an answer that names a house has not told of the village it turns out to stand in', () => {
+    const { sights, see, toldUnder, wait } = world(), house = { x: 30, y: 64, z: 0, name: 'white_bed' };
+    see('white_bed', [30, 64, 0]);
+    sights.answered('There is 1 bed.', [house]);
+    assert.deepEqual(toldUnder('There is 1 bed.')[0], []);
+    see('oak_door', [34, 64, 0]);
+    see('bell', [36, 64, 0]);
+    wait(10_000);
+    assert.deepEqual(toldUnder('There is 1 bed.')[0], ['You came across a village at 30, 64, 0: 30 blocks east.']);
+
+    const other = world();
+    other.see('white_bed', [30, 64, 0]);
+    other.see('bell', [34, 64, 0], [36, 64, 0]);
+    other.sights.answered('There is a village.', [{ ...house, as: VILLAGE }]);
+    assert.deepEqual(other.toldUnder('There is a village.'), [[], ['You came across a village at 30, 64, 0: 30 blocks east.']]);
+});
+
+test('an answer counts for a note that another reader had a moment before it, and for a cave', () => {
+    const { sights } = world(), mouth = { x: 20, y: 64, z: 0 };
+    sights.add(CAVE, mouth, { down: true });
+    const [note] = sights.fresh();
+    assert.equal(note.line([note.what], HERE).text, 'You came across a cave opening, going down, at 20, 64, 0: 20 blocks east.');
+    assert.equal(note.said, null);
+    sights.answered('A cave.', [{ ...mouth, as: CAVE }]);
+    assert.equal(note.said, 'A cave.');
+});
+
+test('the bot\'s own chest in an answer tells nothing of a house near it', () => {
+    const { memory, sights, see, told } = world();
+    memory.cells.tag(4, 64, 0, 'kept');
+    see('chest', [4, 64, 0]);
+    see('oak_door', [14, 64, 0]);
+    sights.answered('There is 1 chest.', [{ x: 4, y: 64, z: 0, name: 'chest' }]);
+    assert.deepEqual(told({ after: 0 }), []);
+    assert.deepEqual(told(), ['You came across oak_door at 14, 64, 0: 14 blocks east.']);
 });

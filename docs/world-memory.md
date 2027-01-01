@@ -293,6 +293,8 @@ A player remarks on what comes into view: ore in a cave wall, a village over the
   digging along ore or walking through a cave hears of it once. Several sights of a kind share a line: "41 coal_ore in 3
   places, the nearest at 20, 64, 0".
 - **It is told once, for as long as memory lasts.** What memory holds some of already, near by, is no news, after a restart either.
+  Nor is what an answer has just named: of a chest `!lookAround` tells of, the model that reads the answer hears no more, and the
+  other one is told in passing.
 - **The bot's own blocks are none,** nor is what someone put up where it had looked before: that is a change.
 - **It is told as it stands when it is read.** A vein dug out by then is left out.
 - **Only what was in view counts,** and only what it is, how many and where. The notes give no advice and wake nobody.
@@ -304,7 +306,8 @@ of it has come into view for eight seconds, and no longer than forty: the first 
 A way into a cave is found by looking in from outside: open cells the bot saw for the first time under natural ground, in
 which there is little daylight left, seven blocks or more from the open sky. So an overhang, a hollow or a house is none, and
 neither is a tunnel the bot dug. It is kept with the places, as a landmark: `!recall("cave")` lists those the bot has
-seen and whether they go down, and `!explore` names the ones it came across.
+seen and whether they go down, `!explore` names the ones it came across, and [`!lookAround`](fair-play.md#what-changes-for-the-model)
+the nearest three in view.
 
 ### Who Changed a Cell
 
@@ -459,6 +462,7 @@ All of it lives in `src/agent/memory/`:
 | `sights.js` | What came into view, what lies together as one, each told once |
 | `villages.js` | What makes a site a village |
 | `cave_openings.js` | Ways into a cave, found in the open cells seen from outside |
+| `look_round.js` | What memory adds to the answer of a look round: what stands about, and the ways into a cave |
 | `boxes.js` | What lies together: cells in groups, and the boxes round them |
 | `kinds.js` | **The one file that knows what a chest, a door or a crop is,** by name pattern |
 | `block_state.js` | Block states to named properties and back, through the [edition seam](edition-seam.md) (`src/agent/edition/`), since each edition of the game numbers states its own way |

@@ -5,10 +5,10 @@
 // sight_kinds.js: a vein, a lava lake, a village. It is told once, a moment after the first of it came into view, as it then
 // stands; more of it coming into view later is no news. Nor is what memory already holds some of, so what was told
 // yesterday is not told again after a restart. The bot's own blocks are none, and neither is what someone has put up since
-// it last looked: that is a change (changes.js).
+// it last looked: that is a change (changes.js). What an answer names is no news any more to the one who reads that answer.
 //
 // Only what was in view is told, and only what it is, how many and where.
-import { boxOf, gapTo, growBox } from './boxes.js';
+import { boxOf, gapTo, growBox, middleOf } from './boxes.js';
 import { AIR, OWN_BLOCK_TAGS } from './cells.js';
 import { CAVE, SIGHT_KINDS, SITE, VILLAGE } from './sight_kinds.js';
 import { isVillage } from './villages.js';
@@ -21,7 +21,6 @@ const MOST_CELLS = 256;  // blocks of one sight kept by place: past that they ar
 const NAMES_TOLD = 4;    // of a mixed sight, how many names are told
 const KNOWN = 'known';   // what a sight is told as that the bot knew before
 
-const middleOf = ({ x, y, z }) => ({ x: x + 0.5, y: y + 0.5, z: z + 0.5 });
 const distanceTo = (here, cell) => Math.hypot(cell.x + 0.5 - here.x, cell.y + 0.5 - here.y, cell.z + 0.5 - here.z);
 const isOf = ({ of }, name) => (of instanceof RegExp ? of.test(name) : typeof of === 'function' ? of(name) : of.includes(name));
 /** An ore's name without what rock it is in. */
@@ -62,7 +61,6 @@ export function createSights(memory, { now = Date.now } = {}) {
     const { cells } = memory;
     const kinds = new Map();    // block name -> its kind, or null
     const groups = new Map();   // kind -> its sights, the one seen last at the end
-    const found = [];           // notes of what was found by more than its blocks (`add`)
     let closed = false;
 
     function kindFor(name) {
@@ -88,8 +86,13 @@ export function createSights(memory, { now = Date.now } = {}) {
         group.grown = true;
     }
 
+    /** A sight of one cell, as it begins. */
+    const begun = (kind, cell, about = {}) => ({ kind, ...boxOf(cell), cells: [cell], more: 0, about, since: now(), last: now(), toldAs: null, grown: true });
+    const keep = (kind, all) => groups.set(kind, all.slice(-MOST_GROUPS));
+
     /** What is left of a sight, or null. */
-    function standing({ kind, cells: seen, more }) {
+    function standing({ kind, cells: seen, more, about }) {
+        if (!kind.of) return { cells: seen, more, ...about }; // found by more than its blocks (`add`)
         const left = seen.filter(({ x, y, z }) => kindFor(cells.read(x, y, z) ?? AIR) === kind);
         return left.length ? { cells: left, more } : null;
     }
@@ -104,15 +107,16 @@ export function createSights(memory, { now = Date.now } = {}) {
     function noteOf(group, t) {
         if (!group.grown || group.toldAs === KNOWN || group.toldAs === VILLAGE) return null;
         const as = group.kind === SITE && isVillage(memory, group) ? VILLAGE : group.kind, { wait = WAIT, most = wait } = as;
-        if (t - group.last < wait && t - group.since < most) return null;
+        const said = group.said?.as === as ? group.said.text : null;
+        if (!said && t - group.last < wait && t - group.since < most) return null;
         group.grown = false;
         if (group.toldAs === as) return null;
         group.toldAs = as;
-        const { kind } = group, names = group.cells.map(({ name }) => javaName(name));
-        if (kind.framed && isFramedByBot(group)) return null;
+        if (group.kind.framed && isFramedByBot(group)) return null;
         // A reader who hears of it later hears how it stands then, and of a village no more that it is a few houses.
-        return { what: { now: () => (closed || group.toldAs !== as ? null : standing(group)) }, line: LINES.get(as),
-            rarity: typeof as.rarity === 'function' ? as.rarity(names) : as.rarity, name: as.name ?? plain(group.cells[0].name) };
+        group.note = { what: { now: () => (closed || group.toldAs !== as ? null : standing(group)) }, line: LINES.get(as), said,
+            rarity: typeof as.rarity === 'function' ? as.rarity(group.cells.map(({ name }) => javaName(name))) : as.rarity, name: as.name ?? plain(group.cells[0].name) };
+        return group.note;
     }
 
     return {
@@ -121,22 +125,36 @@ export function createSights(memory, { now = Date.now } = {}) {
             const kind = kindFor(name), cell = { x, y, z, name };
             if (!kind || isOwn(cell)) return;
             const all = groups.get(kind) ?? [], near = all.filter(group => gapTo(group, cell) <= kind.gap);
-            const fresh = { kind, ...boxOf(cell), cells: [cell], more: 0, since: now(), last: now(), toldAs: null, grown: true };
+            const fresh = begun(kind, cell);
             if (!near.length && isKnown(kind, cell)) fresh.toldAs = KNOWN;
             const group = near[0] ?? fresh;
             for (const other of near.length ? [...near.slice(1), fresh] : []) join(group, other);
-            groups.set(kind, [...all.filter(other => !near.includes(other)), group].slice(-MOST_GROUPS));
+            keep(kind, [...all.filter(other => !near.includes(other)), group]);
         },
 
-        /** Tells of something found at a cell by more than the blocks it is made of (CAVE). */
-        add(kind, cell, more = {}) {
-            found.push({ what: { now: () => (closed ? null : { cells: [cell], more: 0, ...more }) }, line: LINES.get(kind), rarity: kind.rarity, name: kind.name });
+        /** Something found at a cell by more than the blocks it is made of (CAVE), with what there is to say `about` it. */
+        add(kind, cell, about = {}) { keep(kind, [...groups.get(kind) ?? [], begun(kind, cell, about)]); },
+
+        /**
+         * An answer tells of what stands at these spots. Who reads that answer is not told of them in passing as well, and who
+         * doesn't hears of them as of any other sight. They wait for nothing more to come into view: they have been told of.
+         * @param {string} text - the line of the answer that does
+         * @param {{x: number, y: number, z: number, name?: string, as?: object}[]} spots - `as` for what is more than its block: VILLAGE, CAVE
+         */
+        answered(text, spots) {
+            for (const spot of spots) {
+                const as = spot.as ?? kindFor(spot.name), kind = as === VILLAGE ? SITE : as;
+                const group = isOwn(spot) ? null : groups.get(kind)?.find(other => gapTo(other, spot) <= (kind.gap ?? 0));
+                if (!group) continue;
+                group.said = { as, text };
+                if (group.note && group.toldAs === as) group.note.said = text; // another reader was told a moment ago
+            }
         },
 
         /** The notes that have come up since this was last asked, for NEWS. Each is handed out once. */
         fresh() {
             const t = now();
-            return [...found.splice(0), ...[...groups.values()].flat().map(group => noteOf(group, t)).filter(Boolean)];
+            return [...groups.values()].flat().map(group => noteOf(group, t)).filter(Boolean);
         },
 
         /** The bot has left this world: what is still untold of it is no news where it is now. */

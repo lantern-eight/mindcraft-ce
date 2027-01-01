@@ -12,10 +12,11 @@
 // What it noticed along the way is told in passing as well, once (news.js).
 //
 // Everything here is text built from the store. Nothing reads the live world.
-import { byKind, whereFrom } from '../library/where.js';
+import { whereFrom } from '../library/where.js';
 import { ago } from '../library/how_long.js';
 import { mobAsked, woolCounts } from '../library/sheep.js';
 import { javaName } from '../edition/java_names.js';
+import { middleOf } from './boxes.js';
 import { isCrop, isHerdAnimal, kindOf } from './kinds.js';
 import { confirm, parseWhere, seenSpot } from './told.js';
 import { loadPlaces } from './places.js';
@@ -81,8 +82,6 @@ function placeLine(memory, here, place, t = Date.now(), most = Infinity) {
 }
 
 const listed = names => (Array.isArray(names) ? names : [names]);
-/** The middle of a block, which a distance to it is measured to. */
-const middleOf = ({ x, y, z }) => ({ x: x + 0.5, y: y + 0.5, z: z + 0.5 });
 
 /** The colors of a flock, in brackets and with a space before them, where the bot made them out. */
 const colorsOf = ({ wool }) => (wool ? ` (${woolCounts(wool)})` : '');
@@ -147,19 +146,6 @@ export function lastSeenText(memory, here, what, { range = -1, limit = 3, first 
         return `${whatIsAt(lead, what)} at ${lead.x}, ${lead.y}, ${lead.z}: ${[whereFrom(here, what.mob ? lead : middleOf(lead)), when, ownerOf(lead), note?.(lead)].filter(Boolean).join(', ')}`;
     });
     return `You remember ${spots.join('; ')}.`;
-}
-
-const LANDMARKS = ['container', 'workstation', 'bed', 'portal', 'spawner'];
-const LANDMARK_KINDS = 5; // the most told of, the nearest first
-
-/**
- * What stands about that the bot has seen since a look round began (LOOK_ROUND, perception/points.js): chests, workplaces,
- * beds, portals. Ores and doors are left out, which there can be a great many of.
- * @returns {string|null}
- */
-export function landmarksText(memory, here, since) {
-    const seen = memory.things.list({ kinds: LANDMARKS }).filter(thing => thing.lastSeen >= since);
-    return seen.length ? `Standing there: ${byKind(seen.map(thing => ({ name: thing.name, position: middleOf(thing) })), here, LANDMARK_KINDS)}.` : null;
 }
 
 /**

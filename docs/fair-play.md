@@ -150,11 +150,12 @@ play, and routes are planned over every loaded block, as stock Mindcraft does.
   > Looked around.<br>
   > About: 3 sheep (the nearest 24 blocks north-east), 1 zombie 30 blocks west.<br>
   > Land: north woods, 24 higher; east water; south open land, water 112 blocks off; west hidden by what stands close.<br>
-  > Standing there: 1 chest 12 blocks east, 1 bed 14 blocks east.
+  > Standing there: a village at 52, 68, -31, 44 blocks north-east; 1 chest 12 blocks east, 1 bed 14 blocks east.<br>
+  > Cave openings: at -14, 70, 9, 19 blocks west, going down.
 
   The land is [the far, rough half of sight](perception.md), out to 160 blocks. In a cave, with next to none in view,
-  nothing is said of it. What stands there comes from [world memory](world-memory.md), when that is on. Another module
-  adds its line at the point `LOOK_ROUND` ([framework.md](framework.md)).
+  nothing is said of it. What stands there and the ways into a cave come from [world memory](world-memory.md), when that is
+  on. Another module adds its line at the point `LOOK_ROUND` ([framework.md](framework.md)).
 - A skill that searches (`!collectBlocks`, `!searchForBlock`, `!searchForEntity`, `!attack`) looks round
   first when it found nothing, or only something more than a step or two away, unless the bot has looked
   every way from about there in the last fifteen seconds. What the bot saw before, memory already answers.

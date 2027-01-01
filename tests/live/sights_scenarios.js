@@ -15,6 +15,8 @@
 //   3. The shore of a lava lake.
 //   4. A vein the bot digs along.
 //   5. More kinds at once than are told at a time: the rarest first, and the rest by name.
+//   6. A chest and a cave seen for the first time in a look round the model asked for: the answer names them, so the model that
+//      reads it is not told of them again, and the other one is. (Through a player's screen; all around there is no such command.)
 import assert from 'node:assert/strict';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
@@ -48,6 +50,7 @@ try {
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const skills = await import('../../src/agent/library/skills.js');
     const { newsFor } = await import('../../src/agent/turn/news.js');
+    const { getCommand } = await import('../../src/agent/commands/index.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
@@ -106,6 +109,13 @@ try {
         await delay(9000);
         return [...told, ...newsFor(agent, 'task')];
     };
+    /** What !lookAround answers, and what is told under it; or null for a bot that sees all around, which has no such command. */
+    const lookAround = async () => {
+        const command = getCommand('!lookAround', agent);
+        if (!command) return null;
+        const said = String(await command.perform(agent));
+        return { said, under: newsFor(agent, 'task', said) };
+    };
     const about = (told, pattern) => told.filter(line => pattern.test(line));
     const once = (told, pattern) => assert.equal(about(told, pattern).length, 1, `${pattern} once: ${JSON.stringify(told)}`);
     const steps = (from, to, z, by = 10) => Array.from({ length: Math.ceil((to - from) / by) + 1 }, (_, i) => [Math.min(from + i * by, to), z]);
@@ -138,7 +148,9 @@ try {
         once(told, /a village at/);
         // From the first house alone it may not be a village yet.
         assert.ok(told.length <= 2, JSON.stringify(told));
-        return { told };
+        const looked = await lookAround();
+        if (looked) assert.match(looked.said, /\nStanding there: a village at \d+, -?\d+, \d+, \d+ blocks [a-z-]+\.(\n|$)/);
+        return { told, looked };
     });
 
     await step('2: a big cave: its way in, its ore and its lava, once each', async () => {
@@ -215,6 +227,30 @@ try {
         assert.deepEqual(toBrain, told);
         assert.deepEqual([newsFor(agent, 'task'), newsFor(agent, 'brain')], [[], []], 'and it is told once');
         return { told };
+    });
+
+    await step('6: what a look round answers is told once to who reads it, and to the other as any sight', async () => {
+        const Z = strip();
+        await build(-20, Z - 17, 64, Z + 17, async () => {
+            await cmd(`setblock -10 ${G} ${Z} chest`);
+            await fill(20, G - 1, Z - 16, 62, G + 13, Z + 16, 'stone');
+            await fill(20, G, Z - 1, 50, G + 2, Z + 1, 'air');
+        });
+        newsFor(agent, 'task');
+        newsFor(agent, 'brain');
+        await placeAt(4, Z);
+        const first = await lookAround();
+        if (!first) return { skipped: 'the bot sees all around' };
+        const CHEST = /\nStanding there: 1 chest 1\d blocks west\./, CAVE = /\nCave openings: at [12]\d, -?\d+, \d+, [12]\d blocks (north-|south-)?east\.(\n|$)/;
+        for (const pattern of [CHEST, CAVE]) assert.match(first.said, pattern);
+        await delay(9000);
+        assert.deepEqual([first.under, newsFor(agent, 'task')].flat(), [], 'the answer has told of both');
+        const toBrain = newsFor(agent, 'brain');
+        for (const pattern of [/You came across chest at/, /You came across a cave opening at/]) once(toBrain, pattern);
+        const again = await lookAround();
+        for (const pattern of [CHEST, CAVE]) assert.match(again.said, pattern, 'they still stand there');
+        assert.deepEqual(again.under, []);
+        return { ...first, toBrain };
     });
 
     await step('after all of that, the bot issued no command of its own', () => {

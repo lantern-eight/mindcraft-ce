@@ -2,6 +2,9 @@
 // What lies together: cells in groups, and the boxes round them, as `{ min: {x, y, z}, max: {x, y, z} }`, both ends in it.
 const AXES = ['x', 'y', 'z'];
 
+/** The middle of a block, which a distance to it is measured to. */
+export const middleOf = ({ x, y, z }) => ({ x: x + 0.5, y: y + 0.5, z: z + 0.5 });
+
 export const boxOf = ({ x, y, z }) => ({ min: { x, y, z }, max: { x, y, z } });
 
 /** How far a cell lies from a box, in blocks on the axis where it is farthest: 0 in it. */

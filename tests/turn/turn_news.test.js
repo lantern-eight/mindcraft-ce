@@ -76,6 +76,14 @@ test('what is gone by the time it would be told is not told', t => {
     assert.deepEqual(told(agent, 'brain'), []);
 });
 
+test('what an answer tells of already is not told under it, and is told to who reads another', t => {
+    const { agent, note } = makeAgent(t);
+    note({ ...chest(1, 9), said: 'Standing there: 1 chest.' }, iron(3, 5));
+    assert.equal(withNews(agent, 'task', 'Looked around.\nStanding there: 1 chest.'), 'Looked around.\nStanding there: 1 chest.\nYou came across 3 iron_ore.');
+    assert.deepEqual(told(agent), [], 'it had it from the answer');
+    assert.deepEqual(told(agent, 'brain'), ['You came across 1 chest.', 'You came across 3 iron_ore.']);
+});
+
 test('a bot that stands nowhere is told once it does, and a teller that fails keeps nobody else from telling', t => {
     const { agent, note } = makeAgent(t);
     t.mock.method(console, 'warn', () => {});

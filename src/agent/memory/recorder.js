@@ -396,7 +396,10 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
         forgetOldLooks(now());
         // What this look took in may include the spot of a place a player told the bot of.
         checkTold(memory, bot.entity.position);
-        if (hasCaves) openings.looked(eye, pass.open);
+        if (!hasCaves) return;
+        for (const opening of places.openingsNear(feet, { maxDistance: radius }))
+            if (sight.canSeePoint(eye, { x: opening.x + 0.5, y: opening.y + 0.5, z: opening.z + 0.5 }, looking)) places.noteOpening(opening);
+        openings.looked(eye, pass.open);
     }
 
     /**

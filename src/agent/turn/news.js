@@ -50,13 +50,14 @@ function linesOf(sights, here) {
  * rarest and nearest first, as many lines as `notes_per_call` allows, and last what more there was.
  * @param {object} agent
  * @param {string} reader - who reads it: `brain`, `task` or `conversation`. Each has its own place in the notes
+ * @param {string} [words] - what the lines go under. What that tells of already is left out
  * @returns {string[]}
  */
-export function newsFor(agent, reader) {
+export function newsFor(agent, reader, words = '') {
     const kernel = kernelOf(agent);
     if (!tellers.get(kernel)?.length) return [];
     const book = bookOf(kernel);
-    const unread = book.notes.slice(Math.max(0, (book.read.get(reader) ?? 0) - book.first));
+    const unread = book.notes.slice(Math.max(0, (book.read.get(reader) ?? 0) - book.first)).filter(({ said }) => !said || !words.includes(said));
     const seen = unread.filter(note => typeof note !== 'string');
     const here = agent.bot?.entity?.position ?? null;
     if (seen.length && !here) return []; // it stands nowhere while it respawns: all of it waits until it does

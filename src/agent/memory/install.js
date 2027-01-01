@@ -37,7 +37,8 @@ import { PAGE_REQUESTS } from '../page/points.js';
 import * as skills from '../library/skills.js';
 import pf from 'mineflayer-pathfinder';
 import { takeWaypoints } from './waypoints.js';
-import { goToPlace, landmarksText, lastSeenText, memoryList, tellWaypoint } from './commands.js';
+import { goToPlace, lastSeenText, memoryList, tellWaypoint } from './commands.js';
+import { landmarksSeen, openingsSeen } from './look_round.js';
 import { newsOf } from './news.js';
 import { adoptFormerScope } from '../scope/files.js';
 import { moveKindOf } from './kinds.js';
@@ -269,12 +270,16 @@ function setup(ctx) {
         const memory = handle[STORE], here = bot.entity?.position;
         return memory && here ? lastSeenText(memory, here, what, { ...options, mayTake, mayPick, chestOwnerOf, fieldOwnerOf }) : null;
     });
-    // And a look round, of what it saw standing there.
-    ctx.intercept(LOOK_ROUND, 'places', (next, look) => {
+    // And a look round, of what it saw. What the answer tells of is no news any more to the one who reads it.
+    const seenBy = tell => (next, look) => {
         const memory = handle[STORE], here = bot.entity?.position;
-        const landmarks = memory && here ? landmarksText(memory, here, look.since) : null;
-        return landmarks ? [landmarks, ...next(look)] : next(look);
-    });
+        const seen = memory && here ? tell(memory, here, look.since) : null;
+        if (!seen) return next(look);
+        handle[RECORDER].sights.answered(seen.text, seen.spots);
+        return [seen.text, ...next(look)];
+    };
+    ctx.intercept(LOOK_ROUND, 'places', seenBy(landmarksSeen));
+    ctx.intercept(LOOK_ROUND, 'openings', seenBy(openingsSeen));
     // What Cartography's map is fed where the server's own chunks may not be sent: what the bot has seen.
     ctx.provide(MAP_SOURCE, new MemoryColumns({ getMemory: () => handle[STORE] }));
 

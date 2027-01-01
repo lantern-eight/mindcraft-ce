@@ -878,7 +878,13 @@ test('a cave seen from outside is an opening to remember, and a sight; from insi
     assert.deepEqual(sightsOf(at), ['cave']);
     at.walkTo(3.5, 1, 0.5);
     at.lookAround();
+    const then = at.now(), lastSeen = () => at.memory.places.openingsNear({ x: 0, y: 1, z: 0 })[0].lastSeen;
+    assert.equal(lastSeen(), then, 'seen again');
     assert.deepEqual(sightsOf(at), [], 'nearer by it is the same one');
+    at.world.fill('stone', [5, 1, -12], [5, 12, 12]);
+    at.now.advance(5000);
+    at.lookAround();
+    assert.equal(lastSeen(), then, 'out of sight behind a wall');
     const inside = setup(cave, { skyAt, prepare: bot => bot.moveTo(20.5, 1, 0.5) });
     inside.lookAround();
     assert.deepEqual(inside.memory.places.openingsNear({ x: 0, y: 1, z: 0 }), []);
