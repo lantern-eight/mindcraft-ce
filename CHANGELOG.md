@@ -105,6 +105,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   no weapon. Last order: "get 3 wool", not done after 12 min." The helper tells it of itself, and reads the like of its lead. In plays
   the lead stood beside a helper that had been idle for an hour and didn't know
   ([docs/companions.md](docs/companions.md#a-helper-and-its-lead)).
+- **A part of a shared project that came open again more than once says so:** "#1 gather wool, 0 of 9 white wool (came open again 2
+  times)". In plays two parts that could not be finished were taken and given up a dozen times, and each bot that took one thought it
+  was the first ([docs/shared-projects.md](docs/shared-projects.md#when-a-part-comes-open-again)).
 - **A long play can have one sleeper skip the night** for all its bots (`--one-sleeper` of `tests/live/long_play.js`,
   [docs/run-reports.md](docs/run-reports.md#a-long-play)).
 - **A bot knows when it has no pickaxe or no weapon.** Each request says so, as it does of food, and what the wood and stone in
@@ -184,6 +187,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   it went by what was in front of the bot and what it remembered.
 - **`!searchForBlock` says how far it looked.** Asked for more than 128 blocks it looked 128 and then said "Could not find any sand in
   400 blocks".
+- **A part of a shared project can be finished with things that are used up.** Wool made into beds and beef that was eaten were counted no
+  more, so a starter kit of both stayed open for a whole play. What the bots brought in and then used stays counted now. What a death
+  took, what was thrown away and what went into a chest no bot may use are not
+  ([docs/shared-projects.md](docs/shared-projects.md#what-is-counted-and-what-it-knows)).
 - **A bot without a bed is told where it last saw sheep.** The note on its first needs said "You know of no sheep" with a flock in its
   memory, unless one stood within 48 blocks.
 - **Digging stairs down takes each step at the first try.** The bot crept up to the edge of the step it had dug and stood there,

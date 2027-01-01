@@ -10,7 +10,7 @@
 //      each ends up with one of its own.
 //   2. A free bot that heard nothing of it takes the part it likes, unasked by anyone.
 //   3. Logs are counted in the bags of all and in a chest one of them filled, each once, and the part ticks itself
-//      off, with no request to a model for it.
+//      off, with no request to a model for it. The one that became planks on the way stays counted.
 //   4. Sam takes a part in chat; the bots leave it alone, and it is Sam's to close.
 //   5. One bot dies and does nothing more, another leaves: a third takes over the parts of both, the page's too.
 //   6. When all of it is done, Sam is told, once.
@@ -123,6 +123,8 @@ try {
         // As its own idea, so the chest is its own.
         for (const [name, params] of [['placeHere', { type: 'chest' }], ['putInChest', { item_name: 'oak_log', num: 5 }]]) await holder.ask('run-command', { name, params, from: holder.name });
         await waitFor(() => (holder.state.inventory.counts.oak_log ?? 0) === 2, 20000, log);
+        await second.ask('run-command', { name: 'craftRecipe', params: { recipe_name: 'oak_planks', num: 1 }, from: second.name });
+        await waitFor(() => second.state.inventory.counts.oak_log === 2, 20000, () => second.log.slice(-3000));
         await delay(11000);
         assert.ok(await partIs(1, { had: 11, state: 'taken' }), JSON.stringify(await parts()));
         const asked = agents.map(calls);

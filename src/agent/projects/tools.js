@@ -68,7 +68,7 @@ export function projectTools({ act, view, askedBy }) {
             do: { type: 'string', enum: ['take', 'done', 'give_back', 'stuck', 'give_to', 'player_done', 'player_gives_back', 'drop'],
                 description: 'take: you do it. done: yours is finished (what can be counted is ticked off by itself). give_back: somebody else may do it. stuck: you can\'t, with why in note. give_to: the one named in who does it, such as a player who said so. player_done, player_gives_back: what a player told you of their own part. drop: nobody needs it any more.' },
             who: { type: 'string', description: 'For give_to: whose it is.' },
-            note: { type: 'string', description: 'Why, or for a counted part that was used up or handed over: where the items went.' },
+            note: { type: 'string', description: 'Why, or for a counted part that stays short: where the items went.' },
         },
         required: ['part', 'do'],
         async perform(agent, { part: id, do: does, who, note }, { source } = {}) {

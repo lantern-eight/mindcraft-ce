@@ -58,7 +58,8 @@ given a part, lost one, has nothing to do while one is open, or is after what ma
 | The bot died | After 3 minutes, unless it is at work again by then |
 | Its part got nowhere | After 20 minutes with nothing counted, no step of its plan done and no job for it finished |
 
-The others see it once, with the next request each makes anyway.
+The others see it once, with the next request each makes anyway. A part that came open again more than once says so for as long as it
+is there: "#1 gather wool, 0 of 9 white wool (came open again 2 times)". Handing it to somebody else doesn't count, and a part whose words or amount are changed begins anew.
 
 ## People
 
@@ -87,12 +88,17 @@ them: each its own and everyone's, and with `share_chests` [each other's](chest-
 A chest that two bots know counts once, and two parts of 150 stone need 300 between them. What a player carries isn't
 counted, since no bot can see it.
 
+**What was used stays counted.** Wool made into a bed, bread eaten, planks set up, iron smelted: they were there, so the part keeps them,
+and a starter kit with a bed and food in it can be finished. They count for one part, a part of the bot's own first. What a bot threw
+to a player counts as used once the player picks it up. What a death took, what was thrown away and what went into a chest no bot may
+use are counted no more.
+
 The list carries only what a bot knows or somebody said: words, an amount, a place somebody named. Where things lie is
 never on it, with [fair play](fair-play.md) on or off.
 
 > [!NOTE]
-> A part that needs items which are used up on the way, or handed to you, can fall short of its amount. The bot then ticks
-> it off itself, and says where they went.
+> What a bot used is known from its bag getting smaller with nothing thrown, put away or lost. A part that falls short of its amount all
+> the same can be ticked off by the bot that has it, which then says where the items went.
 
 ## Which Bots Share One
 
@@ -120,5 +126,5 @@ node tests/live/project_scenarios.js --edition=bedrock   # needs Docker, for its
 The MindServer holds the lists, since it does one thing at a time and so can settle who was first: `src/mindcraft/projects/`,
 with `board.js` (the list and its rules), `counting.js` (how much there is for each part), `lists.js` (one for each world, kept and saved) and `people.js` (what a player's
 words mean). The bot's end is `src/agent/projects/`: `install.js` (the module), `lines.js` (what the Brain reads),
-`tools.js` (`shareProject` and `projectPart`), `amounts.js` (which parts are an amount of something) and `manners.js` (what is
+`tools.js` (`shareProject` and `projectPart`), `amounts.js` (which parts are an amount of something), `used.js` (what the bot used of its things) and `manners.js` (what is
 not asked of a player). The section of the page is `src/mindcraft/public/panels_projects.js`.

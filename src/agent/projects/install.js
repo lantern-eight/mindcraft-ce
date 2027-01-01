@@ -24,6 +24,7 @@ import { askServer, onChange } from '../server_talk.js';
 import { isMine, openProjects, partLine, partsOfPeople, projectLines } from './lines.js';
 import { withoutAsking } from './manners.js';
 import { projectTools } from './tools.js';
+import { watchUsed } from './used.js';
 
 const LOOK_EVERY_MS = 5000;
 const COMPANY_KEPT_MS = 10 * 60_000; // a bot that restarts is still company: the tools stay as they are, and with them what a provider keeps of the prompt
@@ -137,8 +138,10 @@ function setup(ctx) {
         for (const { part } of have) if (have.length === 1 || sharedWords(last.objective, `${part.text} ${(part.item ?? '').replace(/_/g, ' ')}`)) quietly('projects-do', { op: 'moved', part: part.key });
     });
     ctx.listen(bot, 'death', () => { died = true; });
+    const used = watchUsed(ctx, name => originOf(agent, name) === 'player');
 
     ctx.every(LOOK_EVERY_MS, () => {
+        const spent = used.take();
         settle();
         if (!hasCompany()) return;
         for (const goal of partGoals()) {
@@ -152,9 +155,9 @@ function setup(ctx) {
         const chests = counted.size ? (ctx.ask(OWN_CHESTS)?.list() ?? []).filter(chest => chest.items && Number.isFinite(chest.at)).map(({ x, y, z, at, items }) => ({ key: `${dimension}:${x},${y},${z}`, at, items: only(items) })) : [];
         // A helper's order is split between it and its lead already.
         const own = goals.active().filter(goal => !goal.part && !goal.order).slice(0, 4).map(({ name, goal_description: about }) => (about ? `${name}: ${about}` : name).slice(0, 160));
-        const tell = { free: isFree(), goals: own, bag: only(everythingHad(bot)), chests, working: Boolean(system.currentDirective) && !died, died };
+        const tell = { free: isFree(), goals: own, bag: only(used.bag ?? everythingHad(bot)), used: only(spent), chests, working: Boolean(system.currentDirective) && !died, died };
         died = false;
-        tellOfSelf(tell);
+        tellOfSelf(tell, { anew: Object.keys(tell.used).length > 0 });
     });
     const isFree = () => system.isFree() && !goals.active().length;
 

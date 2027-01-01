@@ -95,6 +95,46 @@ test('two projects that need the same thing do not count it twice', () => {
     assert.equal(board.find(2).part.had, 2);
 });
 
+test('what the bots used up stays counted, and what a death took does not', () => {
+    const { board, clock } = setup();
+    board.add(beds, 'Ada'); board.claim(1, 'Ada');
+    const had = () => { clock.pass(1000); board.sweep(); return board.find(1).part.had; };
+    board.told('Ada', { bag: { white_wool: 6 } });
+    assert.equal(had(), 6);
+    const nowhereSince = board.find(1).part.movedAt;
+    board.told('Ada', { bag: { white_wool: 3 }, used: { white_wool: 3 } });
+    assert.deepEqual([had(), had()], [6, 6], 'a bed of it changes nothing, and counts once');
+    assert.equal(board.find(1).part.movedAt, nowhereSince, 'nor is it any headway');
+    board.told('Ada', { bag: {} });
+    assert.equal(had(), 3, 'a death took the other three');
+    board.told('Ben', { bag: { white_wool: 2 }, used: { white_wool: 2 } });
+    assert.equal(had(), 3, 'Ben has no part in it');
+    board.told('Ada', { bag: { white_wool: 5 } });
+    assert.equal(had(), 8);
+    board.told('Ada', { bag: { white_wool: 2 }, used: { white_wool: 3 } });
+    assert.equal(had(), 8);
+    const [part] = partsOf(board);
+    board.told('Ada', { bag: { white_wool: 4 } });
+    clock.pass(1000); board.sweep();
+    assert.deepEqual([part.state, part.had, part.kept], ['done', 9, 3], 'of what is left, the part keeps what it was short of');
+});
+
+test('what is used counts for one part alone: one that is done before the rest, then whose bot used it', () => {
+    const { board } = setup();
+    const wool = name => ({ name, parts: [{ what: `wool for ${name}`, item: 'white_wool', count: 6 }, { what: 'weave' }] });
+    for (const name of ['Carpets', 'Beds', 'Flags']) board.add(wool(name), 'Ada');
+    for (const id of [1, 3, 5]) board.claim(id, id === 5 ? 'Ben' : 'Ada');
+    board.told('Ada', { bag: { white_wool: 6 } }); board.sweep();
+    const had = () => [3, 5].map(id => board.find(id).part.had);
+    assert.deepEqual([partsOf(board)[0].state, had()], ['done', [0, 0]]);
+    board.told('Ada', { bag: { white_wool: 1 }, used: { white_wool: 5 } }); board.sweep();
+    assert.deepEqual(had(), [0, 0], 'that was the wool of the carpets');
+    board.told('Ada', { bag: { white_wool: 0 }, used: { white_wool: 3 } }); board.sweep();
+    assert.deepEqual(had(), [2, 0], 'and with the last of it some that came and went between two looks');
+    board.told('Ben', { bag: {}, used: { white_wool: 2 } }); board.sweep();
+    assert.deepEqual(had(), [2, 2]);
+});
+
 test('a bot can not call a counted part done while the count is short, unless it says where the items went', () => {
     const { board } = setup();
     board.add(beds, 'Ada');
@@ -118,6 +158,21 @@ test('a part comes open again when its bot stays away, dies and does nothing mor
         assert.equal(board.find(3).part.state, 'open', why);
         assert.equal(board.changes.filter(({ text }) => /open again/.test(text) && text.includes(why)).length, 1, why);
     }
+});
+
+test('a part says how often it came open again, until it is changed', () => {
+    const { board, clock } = setup();
+    board.add(beds, 'Ada');
+    const again = () => board.find(1).part.reopened;
+    board.claim(1, 'Ada'); board.release(1, 'Ada');
+    board.claim(1, 'Ben'); clock.pass(LIMITS.quiet); board.sweep();
+    assert.equal(again(), 2);
+    board.claim(1, 'Ada');
+    assert.equal(again(), 2, 'taken, it still says so');
+    board.release(1, 'Ada', { passed: true });
+    assert.equal(again(), 2, 'handed on, it was not open');
+    board.edit({ part: 1, count: 3 }, 'Ada');
+    assert.equal(again(), 0);
 });
 
 test('a bot that is back in time, takes its work up again or gets on keeps its part', () => {
@@ -235,6 +290,17 @@ test('nonsense is refused with a reason, and changes nothing', () => {
     assert.throws(() => board.add({ name: 'x', parts: [{ what: 'fine' }, { what: 'wool', count: 3 }] }, 'Ada'), /needs the item/);
     assert.equal(board.projects.length, 0);
     assert.equal(board.add(beds, 'Ada').project.parts[0].id, 1);
+});
+
+test('a list saved before parts kept count of what was used, or came open again, goes on', () => {
+    const { board } = setup();
+    board.add(beds, 'Ada'); board.claim(1, 'Ada'); board.claim(2, 'Ada');
+    const saved = board.toJSON();
+    for (const part of saved.projects[0].parts) { delete part.used; delete part.reopened; }
+    const { board: later } = setup({ saved });
+    later.told('Ada', { bag: { white_wool: 4 }, used: { white_wool: 2 } }); later.sweep();
+    later.release(1, 'Ada');
+    assert.deepEqual([later.find(1).part.had, later.find(1).part.reopened, later.find(2).part.had], [6, 1, 0]);
 });
 
 test('what is saved comes back, with the time it was away for not counted against anyone', () => {

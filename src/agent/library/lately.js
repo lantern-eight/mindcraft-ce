@@ -2,7 +2,7 @@
 // What just happened to the bot's bag by itself: items it picked up by standing near them, and food its reflexes ate. A
 // skill that is asked for the same a moment later finds the work done, and says so. Read from the bag alone it looks as if
 // nothing was picked up, or as if there never was any food. And items it threw away or handed over: those it leaves lying.
-const records = new WeakMap(); // bot -> { pickups: Map(item entity id -> when), gone: [{ name, at }], fedAt, food, thrown: Map(item entity id -> name) }
+const records = new WeakMap(); // bot -> { pickups: Map(item entity id -> when), gone: [{ name, at }], fedAt, food, thrown: Map(item entity id -> name), threwAt }
 
 const LOST_WITH_MEAL_MS = 3000; // the bag and the hunger bar change within this of each other
 const KEPT = 32;
@@ -12,7 +12,7 @@ const THROWN_AFTER_MS = 1500; // and how long after the throw the server may tak
 /** Keeps note for a bot from now on. Called once, when the bot is made. */
 export function watchLately(bot, { now = Date.now } = {}) {
     if (records.has(bot)) return;
-    const record = { pickups: new Map(), gone: [], fedAt: -Infinity, food: null, thrown: new Map(), now };
+    const record = { pickups: new Map(), gone: [], fedAt: -Infinity, food: null, thrown: new Map(), threwAt: -Infinity, now };
     records.set(bot, record);
     bot.on?.('playerCollect', (collector, item) => {
         if (collector?.username !== bot.username || item?.name !== 'item') return;
@@ -46,10 +46,18 @@ export async function throwing(bot, name, throwIt) {
         if (record.thrown.size > KEPT) record.thrown.delete(record.thrown.keys().next().value);
     };
     bot.on?.('entitySpawn', appeared);
+    record.threwAt = Infinity; // until it is done
     try { await throwIt(); } finally {
+        record.threwAt = record.now();
         const over = setTimeout(() => bot.off?.('entitySpawn', appeared), THROWN_AFTER_MS);
         over.unref?.();
     }
+}
+
+/** Whether the bot threw something out of its bag in the last `ms`, or is at it. */
+export function threwLately(bot, ms) {
+    const record = records.get(bot);
+    return Boolean(record) && record.now() - record.threwAt <= ms;
 }
 
 /** Whether an item on the ground is one the bot threw there itself. Another kind that appeared beside it is not. */

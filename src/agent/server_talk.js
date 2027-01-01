@@ -23,13 +23,13 @@ export function askServer(socket, event, given, { what = 'The MindServer' } = {}
  * Hands on what it is given only when that reads otherwise than the last time, or so long after it.
  * @param {(given: object) => void} tell
  * @param {{againMs?: number}} [options]
- * @returns {(given: object) => void}
+ * @returns {(given: object, how?: {anew?: boolean}) => void} `anew`: it has something in it that happened since, and is handed on however it reads
  */
 export function onChange(tell, { againMs = Infinity } = {}) {
     let last = null, at = -Infinity;
-    return given => {
+    return (given, { anew = false } = {}) => {
         const written = JSON.stringify(given), now = Date.now();
-        if (written === last && now - at < againMs) return;
+        if (!anew && written === last && now - at < againMs) return;
         last = written;
         at = now;
         tell(given);

@@ -110,7 +110,7 @@ export function createProjectLists({ socketOf, onChange = () => {}, dir = () => 
                 if (!trusted && bot && who !== by) {
                     const { part: known } = board.find(part);
                     if (known.state === 'taken' && known.who !== by) throw new Error(`${known.who} has #${known.id}`);
-                    if (known.state === 'taken') board.release(part, by, { why: `${by} leaves it to ${who}` });
+                    if (known.state === 'taken') board.release(part, by, { why: `${by} leaves it to ${who}`, passed: true });
                 }
                 return { part: give(part, who) };
             }
@@ -177,9 +177,9 @@ export function createProjectLists({ socketOf, onChange = () => {}, dir = () => 
         },
         /** What a bot tells of itself: see board.told; `died` once after a death, `working` while it has a job. */
         told(name, given) {
-            const board = homeOf(name), { free, bag, chests, goals, died, working } = record(given);
+            const board = homeOf(name), { free, bag, used, chests, goals, died, working } = record(given);
             const counts = items => Object.fromEntries(Object.entries(record(items)).filter(([, count]) => Number.isFinite(count) && count > 0));
-            board.told(name, { goals: (Array.isArray(goals) ? goals : []).slice(0, 4).map(goal => text(goal, 160)).filter(Boolean), free: free === true, bag: counts(bag), chests: (Array.isArray(chests) ? chests : []).filter(chest => typeof chest?.key === 'string').map(({ key, at, items }) => ({ key, at: Number(at) || 0, items: counts(items) })) });
+            board.told(name, { goals: (Array.isArray(goals) ? goals : []).slice(0, 4).map(goal => text(goal, 160)).filter(Boolean), free: free === true, bag: counts(bag), used: counts(used), chests: (Array.isArray(chests) ? chests : []).filter(chest => typeof chest?.key === 'string').map(({ key, at, items }) => ({ key, at: Number(at) || 0, items: counts(items) })) });
             if (died) board.died(name);
             if (working) board.working(name);
         },
