@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: CC0-1.0
+// A skill that looked for a block, a workplace, a chest or a villager near and found none says where the bot remembers one
+// farther off. With one near it uses that, and asks nothing; with none remembered it only says it found none.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Vec3 } from 'vec3';
+import registryFactory from 'prismarine-registry';
+import { LAST_SEEN } from '../src/agent/library/points.js';
+import { loadGameData } from './helpers/game_data.js';
+import { GAME_VERSION } from './helpers/game_version.js';
+import { answer } from './helpers/slots.js';
+
+const mc = await loadGameData();
+const skills = await import('../src/agent/library/skills.js');
+const { composting } = await import('../src/agent/farming/compost.js');
+
+const noPath = () => Object.assign(new Error('No path to the goal!'), { name: 'NoPath' });
+const KNOWN = 'You remember one at 800, 64, 0: 800 blocks east, seen an hour ago.';
+
+/** A bot with these items in its bag and, 10 blocks off, these blocks and mobs. It can walk nowhere, and is stopped when it tries. */
+function botWith({ items = {}, blocks = [], mobs = [] } = {}) {
+    const me = { id: 1, type: 'player', username: 'Andy', position: new Vec3(0.5, 64, 0.5), height: 1.8, width: 0.6 };
+    const slots = Object.entries(items).map(([name, count]) => ({ name, count, type: mc.getItemId(name) }));
+    const registry = registryFactory(GAME_VERSION);
+    const placed = blocks.map(name => ({ name, type: mc.getBlockId(name), position: new Vec3(10, 64, 0), metadata: 0, boundingBox: 'block', getProperties: () => ({ age: 7, level: 0 }) }));
+    const bot = {
+        username: 'Andy', players: {}, output: '', interrupt_code: false, version: GAME_VERSION, registry, entity: me,
+        entities: Object.fromEntries([me, ...mobs.map((name, i) => ({ id: 2 + i, name, type: 'animal', position: new Vec3(10.5, 64, 0.5), entityType: registry.entitiesByName[name].id, metadata: {} }))].map(entity => [entity.id, entity])),
+        modes: { exists: () => false, isOn: () => false, pause() {}, unpause() {} }, game: { gameMode: 'survival', dimension: 'overworld' },
+        inventory: { slots, items: () => slots, findInventoryItem: name => slots.find(item => item.name === name) ?? null, emptySlotCount: () => 20 },
+        recipesFor: (_id, _meta, _count, table) => (table ? [{ id: mc.getItemId('chest'), inShape: [], result: { id: mc.getItemId('chest'), count: 1 } }] : []),
+        findBlocks: ({ matching, maxDistance }) => (maxDistance < 10 ? [] : placed.filter(block => (typeof matching === 'function' ? matching(block) : [matching].flat().includes(block.type))).map(block => block.position)),
+        blockAt: pos => placed.find(block => block.position.equals(pos.floored())) ?? null,
+        nearestEntity: fits => Object.values(bot.entities).find(entity => entity !== me && fits(entity)) ?? null,
+        on() {}, off() {}, emit() {}, lookAt: () => Promise.resolve(), equip: () => Promise.resolve(), activateItem() {},
+        pathfinder: { getPathFromTo: function* () { yield { result: { status: 'noPath', path: [] } }; }, setMovements() {}, setGoal() {}, stop() {},
+            goto: () => { bot.interrupt_code = true; return Promise.reject(noPath()); } },
+    };
+    return bot;
+}
+
+const SHEARS = { shears: 1 };
+/** Each search: its name, what it takes, what stands near when it finds one, what it says when it doesn't, and what it then asks of memory. */
+const SEARCHES = [
+    ['goToNearestBlock', bot => skills.goToNearestBlock(bot, 'iron_ore', 2, 64), { blocks: ['iron_ore'] }, {}, /Could not find any iron_ore in 64 blocks\./, { block: 'iron_ore' }, 64],
+    ['goToNearestBlock for water', bot => skills.goToNearestBlock(bot, 'water', 2, 32), { blocks: ['water'] }, {}, /Could not find any water in 32 blocks\./, { block: 'water' }, 32],
+    ['collectBlock', bot => skills.collectBlock(bot, 'iron', 2), { blocks: ['iron_ore'] }, {}, /Blocker: No reachable iron found nearby\./, { block: ['iron', 'iron_ore', 'deepslate_iron_ore'] }, 64],
+    ['collectBlock for a crop', bot => skills.collectBlock(bot, 'wheat', 2), { blocks: ['wheat'] }, {}, /Blocker: No reachable wheat found nearby\./, { crop: 'wheat' }, 64],
+    ['useToolOn a block', bot => skills.useToolOn(bot, 'shears', 'pumpkin'), { blocks: ['pumpkin'] }, SHEARS, /Could not find any pumpkin\./, { block: 'pumpkin' }, 64],
+    ['useToolOn a liquid', bot => skills.useToolOn(bot, 'bucket', 'lava'), { blocks: ['lava'] }, { bucket: 1 }, /Could not find any source lava\./, { block: 'lava' }, 64],
+    ['useToolOn an animal', bot => skills.useToolOn(bot, 'shears', 'sheep'), { mobs: ['sheep'] }, SHEARS, /Could not find any sheep\./, { mob: 'sheep' }],
+];
+
+for (const [name, search, near, items, none, what, range] of SEARCHES) {
+    test(`${name}: with one near, with one only remembered, and with none`, async () => {
+        const asked = [];
+        const ask = async (given, known) => {
+            const bot = botWith({ ...given, items });
+            if (known !== undefined) answer(bot, LAST_SEEN, (...question) => { asked.push(question); return known; });
+            try { await search(bot); } catch { /* the stub is no whole bot: what it does with the one it found is not looked at */ }
+            return bot.output;
+        };
+        assert.doesNotMatch(await ask(near, KNOWN), none);
+        assert.deepEqual(asked, [], 'with one near, memory is not asked');
+        const said = await ask({}, KNOWN);
+        assert.match(said, new RegExp(`${none.source} ${KNOWN}`));
+        assert.deepEqual(asked, [[what, range === undefined ? {} : { range }]]);
+        for (const nothing of [null, undefined]) assert.match(await ask({}, nothing), new RegExp(`${none.source}\\s*$`));
+    });
+}
+
+test('collecting that can\'t get to the one near says why, and where there are others', async () => {
+    const bot = botWith({ blocks: ['iron_ore'] });
+    bot.pathfinder.goto = () => Promise.reject(noPath());
+    answer(bot, LAST_SEEN, () => KNOWN);
+    const result = await skills.collectBlockResult(bot, 'iron_ore', 2);
+    assert.match(result.text, new RegExp(`Blocker: iron_ore at \\(10, 64, 0\\): No path to the goal! ${KNOWN}$`));
+    assert.doesNotMatch(result.blocker, /You remember/, 'the blocker is the reason alone');
+});

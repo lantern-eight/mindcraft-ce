@@ -9,7 +9,7 @@ import { ateLately, pickedUpLately, threwAway, throwing, toldOfPickups } from '.
 import { walkWith, walkHandlesStuck, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
-import { findPlayer, lookBeforeSearch, lookWhereLast } from './search_look.js';
+import { findPlayer, lookBeforeSearch, lookWhereLast, youRemember } from './search_look.js';
 import { isAsked, lookOf, mobAsked } from './sheep.js';
 import { sparedBy } from './mob_rule.js';
 import { chestRefusal } from './chest_rule.js';
@@ -24,7 +24,7 @@ import { DIG_DOWN_STAIRS, MEAL_CHOICE, SMELT_WAY, WAYS_TO_PLAYER } from './point
 import { standInViewOf } from './use_on_spot.js';
 import { editionOf } from '../edition/index.js';
 import { isNoGround, javaNameOfBlock } from './no_ground.js';
-import { collectBlocks, blockTypes, timedDig } from './mining.js';
+import { collectBlocks, blockTypes, ripens, timedDig } from './mining.js';
 import { opening } from './windows.js';
 import { bedsToTry } from './bed_choice.js';
 import { toolResult } from '../tool_result.js';
@@ -2224,6 +2224,7 @@ function reserveBlocks(bot, names, minutes = 5) {
 }
 
 const LIQUIDS = new Set(['water', 'lava']);
+const COLLECT_RANGE = 64;
 
 export async function collectBlockResult(bot, blockType, num=1, exclude=null, { pause = null } = {}) { // fork hook 240
     assertActionOwner(bot);
@@ -2239,7 +2240,7 @@ export async function collectBlockResult(bot, blockType, num=1, exclude=null, { 
     let result;
     try {
         result = await collectBlocks(bot, normalized, num, {
-            find: predicate => world.getNearestBlocksWhere(bot, block => predicate(block) && mayTake(block), 64, 128)
+            find: predicate => world.getNearestBlocksWhere(bot, block => predicate(block) && mayTake(block), COLLECT_RANGE, 128)
                 .filter(block => predicate(block) && mayTake(block)),
             // A plant's drops land where the bot can walk. Digging for them would dig through the farmland and the
             // young crops beside it, so only a solid block's drops may be dug for.
@@ -2250,6 +2251,8 @@ export async function collectBlockResult(bot, blockType, num=1, exclude=null, { 
             // left alone, and why (left_alone.js).
             whyNone: () => leftAloneNote(bot, world.getNearestBlocksWhere(bot, block => names.has(block.name), 64, 16)
                 .find(block => block.position && !movements.safeToBreak(block) && block.name !== 'obsidian'), movements),
+            // Fork hook (docs/core-hooks.md, 271): and say where the bot remembers some farther off, of a crop the ripe ones.
+            elsewhere: () => youRemember(bot, ripens(normalized) ? { crop: normalized } : { block: [...names] }, { range: COLLECT_RANGE }),
         });
     } finally {
         reserveBlocks(bot, names, 1);
@@ -4859,6 +4862,7 @@ export async function goToNearestBlock(bot, blockType,  min_distance=2, range=64
         log(bot, `Maximum search range capped at ${world.MAX_BLOCK_SEARCH_DISTANCE}. `);
         range = world.MAX_BLOCK_SEARCH_DISTANCE;
     }
+    const elsewhere = () => youRemember(bot, { block: blockType }, { range }); // Fork hook (docs/core-hooks.md, 271): where one is remembered
     let block;
     if (blockType === 'water' || blockType === 'lava') {
         // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
@@ -4878,12 +4882,12 @@ export async function goToNearestBlock(bot, blockType,  min_distance=2, range=64
             return true;
         }, range, 1)[0];
         if (!block && left > 0) {
-            log(bot, `The only ${blockType} in ${range} blocks is near where you died or twice ran out of air a short while ago, and was left alone.`);
+            log(bot, `The only ${blockType} in ${range} blocks is near where you died or twice ran out of air a short while ago, and was left alone.${elsewhere()}`);
             return false;
         }
     }
     if (!block) {
-        log(bot, `Could not find any ${blockType} in ${range} blocks.`);
+        log(bot, `Could not find any ${blockType} in ${range} blocks.${elsewhere()}`);
         return false;
     }
     headFor(bot, block.position);
@@ -6266,10 +6270,13 @@ export async function useToolOn(bot, toolName, targetName, found=null, outcome=n
         const given = !['shears', 'bucket', 'hand'].includes(toolName);
         const fed = bot._fed ?? (bot._fed = new Map());
         const justFed = (e) => Date.now() - (fed.get(e.id) ?? 0) < 45000;
-        const entity = found?.entity ?? (given ? world.getNearestEntityWhere(bot, e => fits(e) && !justFed(e), 64) : null) ?? world.getNearestEntityWhere(bot, fits, 64);
+        const find = () => (given ? world.getNearestEntityWhere(bot, e => fits(e) && !justFed(e), 64) : null) ?? world.getNearestEntityWhere(bot, fits, 64);
+        let entity = found?.entity ?? find(), known = '';
+        // Fork hook (docs/core-hooks.md, 257): turn to where one was last seen or heard, and say where that was.
+        if (!entity) ({ mob: entity, known } = await lookWhereLast(bot, { mob: targetName }, find, fits));
         if (!entity) {
             const any = world.getNearestEntityWhere(bot, e => isAsked(bot, asked, e), 64);
-            log(bot, any ? `Could not find any ${targetName} that ${toolName} can be used on: ${toolName === 'shears' ? 'every one near is shorn or a lamb' : 'every one near is too young'}.` : `Could not find any ${targetName}.`);
+            log(bot, (any ? `Could not find any ${targetName} that ${toolName} can be used on: ${toolName === 'shears' ? 'every one near is shorn or a lamb' : 'every one near is too young'}.` : `Could not find any ${targetName}.`) + known);
             return false;
         }
         const reach = () => bot.entity.position.distanceTo(entity.position);
@@ -6322,11 +6329,12 @@ export async function useToolOn(bot, toolName, targetName, found=null, outcome=n
         log(bot, `Used ${toolName} on ${targetName}.`);
     } else {
         let block;
+        const elsewhere = () => youRemember(bot, { block: targetName }, { range: 64 }); // Fork hook (docs/core-hooks.md, 271): where one is remembered
         if (targetName === 'water' || targetName === 'lava') {
             // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
             let blocks = world.getNearestBlocksWhere(bot, block => mc.javaNameOf(block.name) === targetName && editionOf(bot.registry).liquidLevel(block) === 0, 64, 1);
             if (blocks.length === 0) {
-                log(bot, `Could not find any source ${targetName}.`);
+                log(bot, `Could not find any source ${targetName}.${elsewhere()}`);
                 return false;
             }
             block = blocks[0];
@@ -6343,7 +6351,7 @@ export async function useToolOn(bot, toolName, targetName, found=null, outcome=n
             block = world.getNearestBlock(bot, targetName, 64);
         }
         if (!block) {
-            log(bot, `Could not find any ${targetName}.`);
+            log(bot, `Could not find any ${targetName}.${elsewhere()}`);
             return false;
         }
         return await useToolOnBlock(bot, toolName, block, outcome);

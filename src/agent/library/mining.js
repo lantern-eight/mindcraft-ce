@@ -30,8 +30,9 @@ export function blockTypes(type) {
 // `growth` in Bedrock Edition, whose beetroot block is `beetroot` and ripe at 7. A plant whose stage can't be
 // read is not ruled out: it is checked again once the bot stands at it, before anything is broken.
 const RIPE_AGE = {wheat: 7, carrots: 7, potatoes: 7, beetroots: 3, beetroot: 7, nether_wart: 3};
+export const ripens = name => Object.hasOwn(RIPE_AGE, name);
 export function isUnripeCrop(block) {
-    if (!block || !Object.hasOwn(RIPE_AGE, block.name)) return false;
+    if (!block || !ripens(block.name)) return false;
     const props = typeof block.getProperties === 'function' ? block.getProperties() : null;
     const raw = props?.age ?? props?.growth;
     if (raw === undefined || raw === null || raw === '') return false;
@@ -102,7 +103,7 @@ export async function digInView(bot, block) {
     }
 }
 
-export async function collectBlocks(bot, type, requested, {find, pickup, liquid, afterBreak, exclude = [], now = Date.now, whyNone = null, pause = null} = {}) {
+export async function collectBlocks(bot, type, requested, {find, pickup, liquid, afterBreak, exclude = [], now = Date.now, whyNone = null, elsewhere = null, pause = null} = {}) {
     if (!Number.isSafeInteger(requested) || requested < 1) return toolResult('failed', 'Block count must be a positive integer.', 'bad_args');
     const before = counts(bot);
     const types = blockTypes(type);
@@ -113,7 +114,7 @@ export async function collectBlocks(bot, type, requested, {find, pickup, liquid,
         const current=info.position&&bot.blockAt(info.position);
         if (now()-info.at>30000 || (current&&(current.stateId??current.type)!==info.state)) failed.delete(key);
     }
-    let broken = 0, attempts = 0, blocker = '', paused = null;
+    let broken = 0, attempts = 0, blocker = '', known = '', paused = null;
     const confirmed = new Set();
     const attemptedPositions = new Set();
     const perTarget = new Map();
@@ -151,6 +152,7 @@ export async function collectBlocks(bot, type, requested, {find, pickup, liquid,
                 : bases.size ? `The ${type} nearby is only the bottom block of each plant; it is left to grow back.`
                 // Fork hook (docs/core-hooks.md, 86): one that is there and may not be broken is named, with the reason.
                 : whyNone?.() || `No reachable ${type} found nearby.`;
+            known = elsewhere?.() ?? ''; // fork hook 271
             break;
         }
         const key = target.position.toString();
@@ -253,7 +255,7 @@ export async function collectBlocks(bot, type, requested, {find, pickup, liquid,
         blocker ||= 'Blocks broke, but their drops were not acquired.';
     const cancelled = interrupt();
     const status = cancelled ? 'cancelled' : broken >= requested && !blocker ? 'ok' : broken ? 'partial' : 'blocked';
-    const text = `Broke ${broken}/${requested} ${type}; acquired ${acquired}.${blocker ? ` Blocker: ${blocker}` : ''}`
+    const text = `Broke ${broken}/${requested} ${type}; acquired ${acquired}.${blocker ? ` Blocker: ${blocker}${known && /\w$/.test(blocker) ? '.' : ''}${known}` : ''}`
         + `${paused ? ` Stopped there because ${paused.text}; ${requested - broken} are left.` : ''}${takeRoomNotes(bot)}`; // fork hooks 240 and 31
     return toolResult(status, text, cancelled ? 'interrupted' : status === 'ok' ? null : paused?.code ?? 'incomplete', {broken, requested, gains, blocker});
 }

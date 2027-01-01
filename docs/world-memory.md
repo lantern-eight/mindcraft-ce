@@ -121,7 +121,8 @@ animals, the ones most worth the walk do: in plays an animal seen two minutes ag
 an hour ago three times in ten, so a flock seen just now goes before a nearer one from this morning. A flock within 12 blocks
 is left out, having just been looked for, and one whose spot the bot sees empty is forgotten. Items are told with the chest or
 furnace the bot saw them in, and only of chests it may take from, under [good-neighbor rules](good-neighbor.md).
-`!searchForEntity` and `!attack` say it, and any skill or module can: see [For Developers](#for-developers).
+`!searchForEntity`, `!searchForBlock`, `!attack`, `!collectBlocks` and `!useOn` say it, and any skill or module can: see
+[For Developers](#for-developers). Of a block, only places past the range the search looked in are told.
 
 ### Places a Player Told It Of
 
