@@ -47,6 +47,7 @@ try {
     const world = await import('../../src/agent/library/world.js');
     const skills = await import('../../src/agent/library/skills.js');
     const { getCommand } = await import('../../src/agent/commands/index.js');
+    const { looksOf } = await import('../../src/agent/perception/look_around.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
@@ -203,6 +204,8 @@ try {
         await waitFor(() => rawName(8, 70, 1) === 'oak_log', 5000);
         await delay(1500);
         await bot.look(NORTH, 0, true);
+        // It may have come into the world right here facing south, and a way looked at just now is not looked at again.
+        await waitFor(() => looksOf(bot).unseen().length >= 5, 20000, () => `it has looked south from here: ${looksOf(bot).unseen()}`);
         assert.equal(sees(at(8, 70, 1)), null, 'behind the bot');
         const result = await act('test:collect', () => skills.collectBlock(bot, 'oak_log', 1));
         assert.equal(result.status, 'ok', result.text);
