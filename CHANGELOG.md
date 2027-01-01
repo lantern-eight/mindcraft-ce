@@ -393,6 +393,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   in, closed the way down. Digging there is dear, and the search for a way past looked over all the open land round about first and ran
   out of time, though it takes no long way round. It now looks no farther than it would go
   ([docs/world-memory.md](docs/world-memory.md)).
+- **A block asked for facing a way gets placed when the bot slides out of its spot.** A barrel that is to face up on Bedrock Edition is
+  placed from on top of the block beside it, and now and then the bot slid off there as it stopped and gave up. It now walks back, three
+  times at most.
 
 ## [3.19.0] - 2026-12-31
 

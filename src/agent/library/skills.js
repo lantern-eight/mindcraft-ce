@@ -2840,9 +2840,10 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
         const sides = sidesFor(javaName, desiredProperties, target_dest, dirs, turning)
             .filter(({ d }) => { const block = knownBlockAt(bot, target_dest.plus(d)); return block && !noSupport(block); });
         const fromHere = () => sides.filter(side => clickGives(javaName, desiredProperties, eyeOf(bot), side)).map(side => side.d);
-        if (sides.length && !fromHere().length) {
+        // A bot slides on after a step, and now and then off the one block it has to stand on, so it walks there again.
+        for (let walks = 3; walks && sides.length && !fromHere().length; walks--) {
             try { await goToGoal(bot, new GoalPlacedAs(javaName, desiredProperties, target_dest, sides)); await comeToRest(bot, false); }
-            catch (err) { assertActionOwner(bot); log(bot, `Could not walk round to place it with ${asked}: ${err.message}`); }
+            catch (err) { assertActionOwner(bot); log(bot, `Could not walk round to place it with ${asked}: ${err.message}`); break; }
         }
         assertActionOwner(bot);
         const usable = fromHere();
