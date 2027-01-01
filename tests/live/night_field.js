@@ -170,10 +170,11 @@ export async function playNights(scenes, { without = [] } = {}) {
             // Built with the bot elsewhere, so that it comes to the place as it is and has watched nobody build it.
             await agent.actions.stop();
             await stage.keepLoaded(x - 16, z - 16, x + 16, z + 16);
-            await cmd(`clear ${NAME}`);
             if (floor) await cmd(`fill ${x - 16} ${G - 1} ${z - 16} ${x + 16} ${G - 1} ${z + 16} ${floor}`);
             if (hill) await cmd(`fill ${x + 2} ${G} ${z - 4} ${x + 7} ${G + 4} ${z + 4} dirt`);
+            // The bag last: until then the bot may pick up what the last scene's bed left where it stood.
             await stage.clearEntities();
+            await cmd(`clear ${NAME}`);
             for (const item of items) await cmd(`give ${NAME} ${item}`);
             await cmd(`tp ${NAME} ${x + 0.5} ${G} ${z + 0.5} -90 0`);
             await stage.letGo();
