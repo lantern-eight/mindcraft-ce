@@ -397,7 +397,7 @@ function setup(ctx) {
     }
     function noBed() {
         const here = bot.entity.position, near = world.getNearbyEntities(bot, 48).find(entity => entity.name === 'sheep' && isAlive(bot, entity));
-        const herd = near ? null : ctx.ask(WORLD_MEMORY)?.things?.herdsNear?.(here, { kind: 'sheep', limit: 1 })?.[0];
+        const herd = near ? null : ctx.ask(WORLD_MEMORY)?.herdsNear(here, { kind: 'sheep', limit: 1 })[0];
         const spot = near?.position ?? (herd && blocksTo(herd) <= SHEEP_FAR ? herd : null);
         return bedNeed({
             items: bot.inventory.items(), time: timeOfDay(bot),

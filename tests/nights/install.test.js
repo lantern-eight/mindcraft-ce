@@ -238,9 +238,9 @@ test('it reads where sheep are: one in view, or where it last saw some', () => {
     const { agent, bot } = agentIn({ brain: true });
     bot.time.timeOfDay = 3000;
     assert.match(readsNoBed(agent), /You know of no sheep/);
-    answer(agent, WORLD_MEMORY, { things: { herdsNear: (_from, { kind }) => (kind === 'sheep' ? [{ kind, x: 30, y: 0, z: 0 }] : []) } });
+    answer(agent, WORLD_MEMORY, { herdsNear: (_from, { kind }) => (kind === 'sheep' ? [{ kind, x: 30, y: 0, z: 0 }] : []) });
     assert.match(readsNoBed(agent), /Sheep you know of: last seen near 30, 0, 0, 30 blocks east/);
-    answer(agent, WORLD_MEMORY, { things: { herdsNear: () => [{ kind: 'sheep', x: 900, y: 0, z: 0 }] } });
+    answer(agent, WORLD_MEMORY, { herdsNear: () => [{ kind: 'sheep', x: 900, y: 0, z: 0 }] });
     assert.match(readsNoBed(agent), /You know of no sheep/, 'too far to be worth the walk');
 });
 
