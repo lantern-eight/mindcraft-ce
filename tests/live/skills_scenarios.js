@@ -425,6 +425,30 @@ const walk = [
         await delay(800);
         assert.equal(count('golden_apple'), 0, said());
     } },
+    { name: 'consume: what is refused before it is tried, and what a meal gave', async run() {
+        const eat = name => withinTime(skills.consume(bot, name), 20000, `consume ${name}`);
+        await give('egg', 1); await give('beef', 2);
+        assert.equal(await eat('egg'), false, said());
+        assert.match(bot.output, /egg can't be eaten/);
+        assert.equal(await eat('beef'), false, said());
+        assert.match(bot.output, /You are full/);
+        assert.deepEqual([count('egg'), count('beef')], [1, 2], 'nothing was used');
+        await cmd('difficulty normal'); // hunger only falls outside peaceful, and comes back by itself in it
+        try {
+            await stage.giveEffect(NAME, 'hunger', 30, 255);
+            await waitFor(() => bot.food <= 15, 40000, () => `the bot is at ${bot.food} of 20 hunger`);
+            await stage.clearEffects(NAME);
+            await delay(1500);
+            assert.equal(await eat('beef'), true, said());
+            assert.match(bot.output, /Consumed beef\. Your hunger is at \d+ of 20, up from \d+\. Cooked it gives 8, raw 3\./);
+            // The server tells of the hunger first, and of the bag a moment later.
+            await waitFor(() => count('beef') === 1, 3000, () => `${count('beef')} beef left; ${said()}`);
+        } finally {
+            await stage.clearEffects(NAME);
+            await cmd('difficulty peaceful');
+            await delay(1000);
+        }
+    } },
     { name: 'attackNearest: kill an animal', async run() {
         await give('iron_sword', 1);
         await cmd(`summon pig ${xyz(at(4, 0, 3))}`);

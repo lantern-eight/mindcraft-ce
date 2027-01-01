@@ -1794,7 +1794,7 @@ function foodItem(bot) {
     // Fork hook (docs/core-hooks.md, 112): a module may choose, and keep a golden apple for when it is needed.
     const choose = ask(bot, MEAL_CHOICE);
     if (choose) return choose();
-    const foods = editionOf(bot.registry).foodsOf(bot.registry); // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
+    const foods = foodTable(bot);
     return (bot.inventory?.items?.() ?? []).find(i => foods[i.name] && !BAD_FOOD.includes(i.name)) ?? null;
 }
 
@@ -3176,7 +3176,7 @@ export async function viewChest(bot) {
 // What is drunk and fills nobody, and what the game lets a player with a full stomach have all the same.
 const DRINKS = ['potion', 'milk_bucket', 'ominous_bottle'];
 const HAD_WHEN_FULL = [...DRINKS, 'golden_apple', 'enchanted_golden_apple', 'chorus_fruit', 'honey_bottle', 'suspicious_stew'];
-const foodTable = bot => bot.registry?.foodsByName ?? {};
+const foodTable = bot => editionOf(bot.registry).foodsOf(bot.registry); // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
 
 /** Why the bot can't eat or drink this now, or null. What isn't food would be used some other way: an egg is thrown. */
 function whyNotConsumed(bot, name) {
