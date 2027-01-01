@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// goToPosition stops a walk whose pathfinder is digging a block the held tool can't harvest, so the bot
+// A walk stops when its pathfinder is digging a block the held tool can't harvest, so the bot
 // doesn't spend a long time on stone by hand. But a block that can't be harvested still breaks: snow drops
 // nothing without a shovel and breaks by hand in half a second. Stopping for it ended every walk across
 // snowy ground at the first snow layer in the way.
@@ -11,14 +11,15 @@ import { Vec3 } from 'vec3';
 import settings from '../settings.js';
 import { setSettings } from '../src/agent/settings.js';
 import { initBot } from '../src/utils/mcdata.js';
-import { goToPosition } from '../src/agent/library/skills.js';
+import pf from 'mineflayer-pathfinder';
+import { goToGoal, goToPosition } from '../src/agent/library/skills.js';
 import { needsBedrockLibraries } from './helpers/bedrock_libraries.js';
 import { BEDROCK_VERSION } from './helpers/game_version.js';
 
 const version = '1.21.11';
 
-// A bot whose pathfinder, once it sets off, digs `blockName` for a while and then arrives, unless stopped. It holds
-// `heldName`, or nothing.
+// A bot whose pathfinder, once it sets off, digs `blockName` for a while and then arrives, unless its goal is taken
+// away. It holds `heldName`, or nothing.
 function diggingBot(blockName, heldName = null, registry = minecraftData(version)) {
     const Block = prismarineBlock(registry);
     const block = Block.fromStateId(registry.blocksByName[blockName].defaultState, 0);
@@ -39,17 +40,18 @@ function diggingBot(blockName, heldName = null, registry = minecraftData(version
             *getPathFromTo() { yield { result: { status: 'success', path: [] } }; },
             setMovements(movements) { calls.movements = movements; },
             bestHarvestTool: () => null,
-            stop() { calls.stopped = true; },
+            stop() {},
+            setGoal(goal) { if (goal === null) calls.end?.(); },
             goto() {
                 bot.targetDigBlock = block;
                 return new Promise((resolve, reject) => {
-                    const done = setTimeout(() => { bot.targetDigBlock = null; bot.entity.position = new Vec3(5, 64, 0); resolve(); }, 1500);
-                    const watch = setInterval(() => {
-                        if (!calls.stopped) return;
-                        clearTimeout(done); clearInterval(watch);
-                        reject(new Error('stopped'));
-                    }, 50);
-                    setTimeout(() => clearInterval(watch), 1600);
+                    const over = () => { calls.end = null; bot.targetDigBlock = null; };
+                    const done = setTimeout(() => { over(); bot.entity.position = new Vec3(5, 64, 0); resolve(); }, 1500);
+                    calls.end = () => {
+                        clearTimeout(done); over();
+                        calls.stopped = true;
+                        reject(Object.assign(new Error('The goal was changed'), { name: 'GoalChanged' }));
+                    };
                 });
             },
         },
@@ -94,6 +96,13 @@ test('a block the tool can\'t harvest stops the walk even when it would break qu
     assert.equal(await goToPosition(bot, 5, 64, 0, 1), false);
     assert.equal(calls.stopped, true, 'the walk stopped before the ore was dug');
     assert.match(bot.output, /Cannot break diamond_ore with current tools/);
+});
+
+test('every walk stops at ore its tools would waste, not only one to an exact spot', async () => {
+    // A walk to a column, to a player or to a shelter takes ore for stone until it sees it, as one to a spot does.
+    const { bot, calls } = diggingBot('diamond_ore', 'stone_pickaxe');
+    await assert.rejects(goToGoal(bot, new pf.goals.GoalNearXZ(5, 0, 1)), /Cannot break diamond_ore with current tools/);
+    assert.equal(calls.stopped, true);
 });
 
 test('snow can\'t be harvested by hand but breaks quickly, which is why the check lets it be dug', () => {
