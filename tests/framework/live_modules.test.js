@@ -98,26 +98,29 @@ const CHANGES = [
     ['training on', { training: { capture: true, rules: [] } }],
 ];
 
+/** An agent with them all, taken down when its test ends, also one that fails: the modules' timers would keep the run waiting. */
+function agentFor(t, options) {
+    const agent = wholeModuleAgent({ modules: LIST, ...options });
+    t.after(() => agent.kernel.dispose());
+    return agent;
+}
+
 for (const inWorld of [true, false]) {
     test(`modules set up afresh ${inWorld ? 'on a bot in the world' : 'before the bot has spawned'} leave what a start with those settings leaves`, async t => {
-        const agent = wholeModuleAgent({ modules: LIST, inWorld });
+        const agent = agentFor(t, { inWorld });
         const { kernel, config } = agent;
         const spawn = one => { if (!inWorld) { one.bot.entity = spawn.entity; one.bot.emit('spawn'); } };
         spawn.entity = wholeModuleAgent({ modules: [] }).bot.entity;
         for (const [name, change] of CHANGES) {
-            await t.test(name, () => {
+            await t.test(name, t => {
                 Object.assign(config, change);
                 kernel.renew(kernel.affectedBy(Object.keys(change)));
-                const fresh = wholeModuleAgent({ modules: LIST, inWorld, config: { ...config } });
-                assert.equal(moduleListing(agent), moduleListing(fresh));
-                fresh.kernel.dispose();
+                assert.equal(moduleListing(agent), moduleListing(agentFor(t, { inWorld, config: { ...config } })));
             });
         }
         spawn(agent);
-        const fresh = wholeModuleAgent({ modules: LIST, inWorld, config: { ...config } });
+        const fresh = agentFor(t, { inWorld, config: { ...config } });
         spawn(fresh);
         assert.equal(moduleListing(agent), moduleListing(fresh), 'and a bot that spawns afterwards is told as any is');
-        kernel.dispose();
-        fresh.kernel.dispose();
     });
 }
