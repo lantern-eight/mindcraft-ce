@@ -62,6 +62,7 @@ export const RISKY = [
     { edition: 'bedrock', scene: 'legs_scenarios', why: 'jumps, drops and water at the edge of what a step allows, where a tick decides' },
     { edition: 'bedrock', scene: 'turning_scenarios', why: 'sharp turns at a run beside drops, and each turn takes its own line' },
     { edition: 'bedrock', scene: 'edge_scenarios', why: 'a landing on a lip slides a little farther on some ticks than on others, and a few of those go over' },
+    { edition: 'bedrock', scene: 'ravine_scenarios', why: 'a route along narrow ledges over a deep ravine: a fall shows in one run of several' },
     { edition: 'bedrock', route: 'highland', why: 'a thousand blocks up and down high ground: a fall shows in one trip of several' },
 ];
 

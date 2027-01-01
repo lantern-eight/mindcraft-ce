@@ -88,6 +88,10 @@ async function scene(name, { from, items = [], work, walks = null, seconds = 120
             if (status !== 'partial' && path.length) tell(`route ${status}: ${path.slice(0, 12).map(stepText).join(' ')} of ${path.length}`);
         });
         bot.on('diggingCompleted', block => tell(`dug ${block.name} ${block.position}`));
+        // What comes or goes near its feet: blocks it set down, and ones it knew otherwise.
+        bot.on('blockUpdate', (was, now) => {
+            if (now && was?.type !== now.type && now.position.distanceTo(bot.entity.position) < 5) tell(`${now.position} is ${now.name} now, not ${was?.name}`);
+        });
         // The highest it has stood since it last came down, against where it lands: how far each fall was.
         // No body moves so far in one tick as a teleport, which is no fall.
         const TELEPORT = 5;
