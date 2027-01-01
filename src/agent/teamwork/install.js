@@ -51,7 +51,13 @@ function setup(ctx) {
         if (from === lead) helper.hear(text, more).catch(error => console.warn(`What ${lead} said:`, error.message));
         else leader.hear(from, text).catch(error => console.warn(`What ${from} said:`, error.message));
     });
-    const tell = onChange(given => { socket.emit('team-told', given); }, { againMs: TELL_AGAIN_MS });
+    let refused = null; // why the MindServer doesn't take it, as the log has it already
+    const tell = onChange(given => {
+        socket.emit('team-told', given, ({ error = null } = {}) => {
+            if (error && error !== refused) console.warn(`[teamwork] ${error}`);
+            refused = error;
+        });
+    }, { againMs: TELL_AGAIN_MS });
     ctx.at('firstSpawn', life => {
         const tellOfSelf = () => { if (lead || leader.hasHelpers()) tell({ lead, state: withOrders(state()) }); };
         const withOrders = now => (now && helper ? { ...now, orders: helper.orders() } : now);

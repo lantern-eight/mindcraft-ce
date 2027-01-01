@@ -107,7 +107,7 @@ It is what the other would say if asked: what it is at and since when, where it 
 
 None of it goes through the game's chat. With `chat_bot_messages` (on by default) it is shown there, as `(To tess) get 3 wool`, but not by a bot that a player told to be quiet.
 
-A bot can have several helpers. It can't be the helper of its own helper.
+A bot can have several helpers. It can't be the helper of its own helper: of two that name each other the second is refused, and its log says so.
 
 Tests: `tests/teamwork/*.test.js`, and `tests/live/team_scenarios.js`, where a whole bot leads another.
 

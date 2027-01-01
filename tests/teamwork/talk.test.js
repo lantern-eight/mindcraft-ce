@@ -143,6 +143,14 @@ test('told to be quiet, a helper reports to its lead and not in chat', async t =
     }
 });
 
+test('two bots that are to help each other: the log says once that one of them can\'t', async t => {
+    const warned = [];
+    t.mock.method(console, 'warn', (...words) => warned.push(words.join(' ')));
+    const { pass } = await team(t, { Andy: { lead: 'Tess' }, Tess: { lead: 'Andy' } });
+    await pass(300);
+    assert.deepEqual(warned.filter(line => line.includes('helper')), ['[teamwork] Tess can\'t be the helper of Andy, which is its helper']);
+});
+
 test('a bot that is no helper has no lead, and one that stops being a helper is none of its lead\'s any more', async t => {
     const { Andy, Tess, pass } = await team(t, { Andy: {}, Tess: { lead: 'Andy' }, Mia: { lead: 'Andy', agent_mode: 'companion' } });
     await assert.rejects(Andy.use('tell', { to: 'Mia', message: 'come here' }), /Mia is no helper of yours\. You have: Tess/);
