@@ -182,6 +182,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A chest a bot puts down where only bots play is its own.** Told what to do from the MindServer page or by another bot, it didn't know
   whom the chest was for, and wrote down no owner. Then it was not allowed to use it on its own idea. With a person in the
   game, or one who asked, nothing changes ([docs/chest-sorting.md](docs/chest-sorting.md#whose-chests-it-sorts)).
+### Fixed
+
+- **A bot that is nearly dead no longer takes itself for dead.** With less than half a heart left it read "Health: 0 / 20", said
+  it was dead and did nothing about it, one for more than two and a half hours. Health is now rounded up, as the game draws
+  its hearts, and only a dead bot has 0. The MindServer page shows the same.
 
 ## [3.19.0] - 2026-12-31
 

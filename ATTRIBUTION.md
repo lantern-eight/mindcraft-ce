@@ -487,7 +487,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `schematics/` (all files: the house to try it with is built from a plan of our own)
 - `src/agent/past_talk/` (all files)
 - `src/agent/farming/` (all files but `visit_order.js`, which is MIT: see "Code Ported From Other Forks")
-- `src/agent/library/hit_reach.js`, `src/agent/library/door_steps.js`, `src/agent/library/printed.js`, `src/agent/library/points.js`, `src/agent/library/where.js`, `src/agent/library/had.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
+- `src/agent/library/hit_reach.js`, `src/agent/library/door_steps.js`, `src/agent/library/printed.js`, `src/agent/library/points.js`, `src/agent/library/where.js`, `src/agent/library/had.js`, `src/agent/library/health.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
   `src/agent/library/look_first.js`, `src/agent/library/path_verdicts.js`,
   `src/agent/library/route_search.js`, `src/agent/library/search_look.js`, `src/agent/library/sheep.js`, `src/agent/library/bag_room.js`, `src/agent/library/dig_tool.js`, `src/agent/library/left_alone.js`, `src/agent/library/mob_rule.js`, `src/agent/library/wiki.js`, `src/agent/library/furnace_recipes.js`, `src/agent/library/item_uses.js`, `src/agent/library/chest_rule.js`,
   `src/agent/library/drop_look.js`, `src/agent/library/follow_way.js`, `src/agent/library/lately.js`,

@@ -230,6 +230,13 @@ test('hand back: damage during a leg', async () => {
     assertHandBack(result, 'handback', /you took damage \(health 16\/20\)/);
 });
 
+test('hand back: a bot with less than a point of health left is not said to have none', async () => {
+    let r = await handBackScenario({}, () => ({ goTo: hurtOnTheWay(0.4, 20) }));
+    assertHandBack(r.result, 'handback', /you took damage \(health 1\/20\)/);
+    r = await handBackScenario({ profile: { topography_handback: { damageDrop: null } } }, () => ({ goTo: hurtOnTheWay(0.4, 20) }));
+    assertHandBack(r.result, 'handback', /your health is low \(1\/20\)/);
+});
+
 test('hand back: health or food falling low on the way', async () => {
     // with the damage check off, so the low health is what is reported
     let r = await handBackScenario({ profile: { topography_handback: { damageDrop: null } } }, () => ({ goTo: hurtOnTheWay(HANDBACK.lowHealth, 20) }));
