@@ -40,8 +40,7 @@ test('on the seabed, the surface is the top of the water', async () => {
     const { bot, goals } = walkingBot(world, [0.5, 0, 0.5]);
     assert.equal(await goToSurface(bot), true, bot.output);
     assert.equal(goals[0].y, 10, 'it swam up to the top water block');
-    assert.match(bot.output, /Reached the surface at y=10/);
-    assert.match(bot.output, /Afloat, no shore in view/);
+    assert.match(bot.output, /Reached the surface at y=10: afloat, no shore in view\.\n$/);
 });
 
 // A lake 40 blocks long and three deep, its water's top at y 10: a cliff on its west side, a beach at its east end.
@@ -59,8 +58,7 @@ test('at the top of the water, the bot goes on to the nearest shore it can stand
     const { bot, goals } = walkingBot(lake(), [0.5, 10, 0.5]);
     assert.equal(await goToSurface(bot), true, bot.output);
     assert.deepEqual({ ...goals.at(-1) }, { x: 14, y: 11, z: 0 }, 'on the beach, not on top of the cliff nearer by');
-    assert.match(bot.output, /Already on the surface at y=10/);
-    assert.match(bot.output, /Out of the water, at \(14, 11, 0\)/);
+    assert.match(bot.output, /Already on the surface at y=10: out of the water, at \(14, 11, 0\)\.\n$/);
 });
 
 test('the search for a shore far out on the water gives way to the rest of the game', async () => {
@@ -93,7 +91,7 @@ test('at the top of its bob, its feet over the water, a swimmer is at the surfac
 test('a shore it can\'t get to is said, and the bot is at the surface all the same', async () => {
     const { bot } = walkingBot(lake(), [0.5, 10, 0.5], { arrives: false });
     assert.equal(await goToSurface(bot), true, bot.output);
-    assert.match(bot.output, /Afloat, could not get to the shore at \(14, 11, 0\)/);
+    assert.match(bot.output, /the surface at y=10: afloat, could not get to the shore at \(14, 11, 0\)\.\n$/);
 });
 
 // A walled pool three deep in open ground, five by five, under a lid.

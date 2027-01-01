@@ -3855,6 +3855,23 @@ async function nearestShore(bot) {
     return best;
 }
 
+// Swims out of the water, onto the nearest ground in view. Answers where that leaves the bot, in words, or null when it was
+// stopped on the way.
+async function swimAshore(bot) {
+    // Fork hook (docs/core-hooks.md, 27): looks round for one it doesn't know of.
+    const shore = await nearestShore(bot) ?? (await lookBeforeSearch(bot, null) ? await nearestShore(bot) : null);
+    if (bot.interrupt_code) return null;
+    if (!shore) return 'afloat, no shore in view';
+    try {
+        await goToGoal(bot, new pf.goals.GoalBlock(shore.x, shore.y, shore.z));
+    } catch (err) {
+        // a shore too steep for a route is swum straight at
+    }
+    if (isInWater(bot) && !bot.interrupt_code) await swimToShore(bot);
+    if (bot.interrupt_code) return null;
+    return isInWater(bot) ? `afloat, could not get to the shore at ${shore}` : `out of the water, at ${bot.entity.position.floored()}`;
+}
+
 export async function goAshore(bot) {
     assertActionOwner(bot);
     /**
@@ -3865,23 +3882,9 @@ export async function goAshore(bot) {
      * await skills.goAshore(bot);
      **/
     if (!isInWater(bot)) return true;
-    // Fork hook (docs/core-hooks.md, 27): looks round for one it doesn't know of.
-    const shore = await nearestShore(bot) ?? (await lookBeforeSearch(bot, null) ? await nearestShore(bot) : null);
-    if (bot.interrupt_code) return false;
-    if (!shore) {
-        log(bot, 'Afloat, no shore in view.');
-        return false;
-    }
-    try {
-        await goToGoal(bot, new pf.goals.GoalBlock(shore.x, shore.y, shore.z));
-    } catch (err) {
-        // a shore too steep for a route is swum straight at
-    }
-    if (isInWater(bot) && !bot.interrupt_code) await swimToShore(bot);
-    if (bot.interrupt_code) return false;
-    const out = !isInWater(bot);
-    log(bot, out ? `Out of the water, at ${bot.entity.position.floored()}.` : `Afloat, could not get to the shore at ${shore}.`);
-    return out;
+    const end = await swimAshore(bot);
+    if (end) log(bot, `${end[0].toUpperCase()}${end.slice(1)}.`);
+    return !isInWater(bot);
 }
 
 async function getFree(bot) {
@@ -6426,8 +6429,8 @@ export async function goToSurface(bot) {
             // block deep) is not the surface yet: the way out is up to the lowest wall's top, or a step up beside.
             const out = pitWayOut(bot);
             if (!out) {
-                log(bot, round === 0 ? `Already on the surface at y=${pos.y}.` : `Reached the surface at y=${pos.y}.`);
-                if (isInWater(bot)) await goAshore(bot);
+                const end = isInWater(bot) ? await swimAshore(bot) : null;
+                log(bot, `${round === 0 ? 'Already on' : 'Reached'} the surface at y=${pos.y}${end ? `: ${end}` : ''}.`);
                 return true;
             }
             spot = out;
