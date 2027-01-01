@@ -254,6 +254,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   chicken, which can make you ill.", and decides for itself. Its own meals still leave raw chicken for when it starves.
 - **The bot sees the land of a flat world from far off.** That ground lies a few blocks over the bottom of the world, where the look from
   the top down stopped short of it, so long walks and `!lookAround` knew of no land there ([docs/perception.md](docs/perception.md)).
+- **A look round is held until the bot has taken in what it sees.** It faced each way for a quarter of a second, and on a slow
+  computer its memory took longer, so a search or `!lookAround` could miss a chest or a log six blocks behind it. And
+  exploring a cave it waits less before each leg ([docs/fair-play.md](docs/fair-play.md)).
 - **After a death on Java the bot has in hand what it thinks it has.** The server gives a player who comes back the first hotbar slot, and
   the bot went on with the one from before, so the first block it placed could be wool where it meant its crafting table.
 - **On Bedrock a bot that asks for a `white_bed` gets a bed.** Bedrock has one bed for every color, so crafting, placing or

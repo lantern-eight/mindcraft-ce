@@ -298,6 +298,23 @@ test('a narrow view: only what is on screen is written, and turning round starts
     assert.equal(memory.cells.read(0, 1, 8), 'gold_ore');
 });
 
+test('a bot that stands and looks has the view taken in at once, and what is in it counts as seen now', async () => {
+    // A slow computer: every cell looked at takes a millisecond, and a slice has ten of them.
+    let ms = 0;
+    const { recorder, memory, now, bot } = setup(w => w.set('chest', 0, 1, -8), { policy: NARROW, tickClock: () => ms++ });
+    bot.entity.pitch = -0.1;
+    assert.equal(await recorder.takeInView(), true);
+    const first = memory.things.get(0, 1, -8)?.lastSeen;
+    assert.ok(first, 'the chest in front');
+    now.advance(60_000);
+    await recorder.takeInView();
+    assert.equal(memory.things.get(0, 1, -8).lastSeen, first, 'taken in already, there is nothing to do');
+    await recorder.takeInView({ afresh: true });
+    assert.equal(memory.things.get(0, 1, -8).lastSeen, now());
+    bot.entity.yaw = Math.PI;
+    assert.equal(await recorder.takeInView({ stop: () => true }), false, 'stopped before it began');
+});
+
 test('a view is taken in once a look from where the bot stands, facing that way, is done', () => {
     let ms = 0;
     const { recorder, bot, walkTo } = setup(w => w.set('gold_ore', 0, 1, 8), { policy: NARROW, tickClock: () => ms++ });

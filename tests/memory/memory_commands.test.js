@@ -32,7 +32,7 @@ import { answerPage } from '../../src/agent/page/points.js';
 // The handle's public keys: its parts, and the questions code outside memory asks (docs/world-memory.md).
 const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'save',
     'isOpen', 'dir', 'blockAt', 'seenOpen', 'tagOf', 'ownerOf', 'belongsToSomeone', 'nearestBlocks', 'lookedAt', 'hasCells', 'herdsNear', 'eachCell',
-    'contentsAt', 'thingsWithin', 'findItem', 'placeAt', 'placeNamed', 'placesNear', 'openingsNear', 'home', 'isOwn', 'ownThings', 'fieldsNear', 'viewTakenIn'];
+    'contentsAt', 'thingsWithin', 'findItem', 'placeAt', 'placeNamed', 'placesNear', 'openingsNear', 'home', 'isOwn', 'ownThings', 'fieldsNear', 'takeInView'];
 
 const SCOPE = 'local:55916/w1/overworld';
 const HERE = { x: 0.5, y: 64, z: 0.5 };
@@ -321,7 +321,7 @@ test('with fair play off, world_memory still records only what was in view, and 
         assert.equal(handle.blockAt(8, 1, 0), null);
         assert.deepEqual(handle.nearestBlocks(['chest'], { x: 0, y: 1, z: 0 }, { limit: 2 }).map(hit => hit.name), ['chest', 'chest']);
         assert.equal(handle.thingsWithin({ x: 2, y: 0, z: 2 }, { x: 4, y: 2, z: 4 }).length, 1);
-        assert.equal(handle.viewTakenIn, recorderOf(agent).viewTakenIn);
+        assert.equal(await handle.takeInView(), true);
 
         // Nothing else of fair play: world.js answers as the stock bot does, slash commands go out, and a
         // creative bot is not stopped.

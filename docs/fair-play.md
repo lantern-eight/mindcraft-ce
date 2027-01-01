@@ -144,7 +144,7 @@ play, and routes are planned over every loaded block, as stock Mindcraft does.
 - A creeper's hiss or an explosion close by also reaches the [creeper reflex](threat-reflexes.md) the
   moment it is heard, with the same direction and distance band and nothing more.
 - Through a player's screen, `!entities` says that only what is in front is listed, and `!lookAround`
-  turns the bot round to look every way, three or four looks, each held a moment so world memory sees it. It
+  turns the bot round to look every way, three or four looks, each held until world memory has taken it in. It
   answers with what came on screen:
 
   > Looked around.<br>

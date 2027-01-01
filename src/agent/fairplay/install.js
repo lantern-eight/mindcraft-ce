@@ -318,7 +318,9 @@ function setup(ctx) {
         registerFairPlay(bot, { perception, policy });
         life.own(() => { if (fairPlayOf(bot)?.perception === perception) unregisterFairPlay(bot); });
         // Which ways the bot has looked lately, for looking round before a search gives up, and when idle.
-        const looks = watchLooks(bot, { getScreen: () => handle.perception?.screenNow?.() ?? null });
+        const looks = watchLooks(bot, {
+            getScreen: () => handle.perception?.screenNow?.() ?? null, takeIn: options => ask(bot, WORLD_MEMORY)?.takeInView(options),
+        });
         handle.looks = looks;
         life.own(() => { looks.stop(); if (handle.looks === looks) handle.looks = null; });
         answerSkills();

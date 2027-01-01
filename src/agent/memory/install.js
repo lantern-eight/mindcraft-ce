@@ -312,22 +312,14 @@ async function walkToSpot(bot, spot) {
     return Math.hypot(p.x - spot.x, p.z - spot.z) <= 3;
 }
 
-// !goToPlace: an action, as walking is. After arriving at a told spot it lets the look-around the arrival
-// started finish, so the place is checked against what the bot saw there.
+// !goToPlace: an action, as walking is. After arriving at a told spot it has memory take in what is
+// in view, so the place is checked against what the bot saw there.
 const goToPlaceCommandSpec = {
     name: '!goToPlace',
     description: 'Go to a place you know by name: one you found, named, or were told of (see !places). A told place is confirmed once you see it.',
     params: { 'name': { type: 'string', description: 'The name of the place.' } },
     perform: asAction('goToPlace', async (agent, name) => {
-        const { arrived, text } = await goToPlace(agent, name, {
-            goTo: walkToSpot,
-            settle: async () => {
-                // The look-around starts on the recorder's next slice after the bot stops; give it that, then let it finish.
-                await new Promise(r => setTimeout(r, 400));
-                const recorder = recorderOf(agent);
-                for (let waited = 0; recorder?.busy && waited < 5000 && !agent.bot.interrupt_code; waited += 100) await new Promise(r => setTimeout(r, 100));
-            },
-        });
+        const { arrived, text } = await goToPlace(agent, name, { goTo: walkToSpot, settle: () => recorderOf(agent)?.takeInView({ stop: () => agent.bot.interrupt_code }) });
         skills.log(agent.bot, text);
         return arrived;
     }),

@@ -8,7 +8,7 @@ import { createThings } from '../../src/agent/memory/things.js';
 
 const asked = handle => Object.defineProperties(handle, Object.getOwnPropertyDescriptors(memoryQuestions(handle)));
 
-test('with no world open, every question answers as if nothing were remembered', () => {
+test('with no world open, every question answers as if nothing were remembered', async () => {
     const handle = asked({ [STORE]: null, [RECORDER]: null });
     assert.equal(handle.isOpen, false);
     assert.equal(handle.dir, null);
@@ -32,10 +32,10 @@ test('with no world open, every question answers as if nothing were remembered',
     assert.equal(handle.isOwn({ x: 0, y: 0, z: 0 }), false);
     assert.deepEqual(handle.ownThings({ x: 0, y: 0, z: 0 }, { kinds: ['bed'] }), []);
     assert.deepEqual(handle.placesNear({ x: 0, y: 0, z: 0 }), []);
-    assert.equal(handle.viewTakenIn, true, 'nothing to wait for');
+    assert.equal(await handle.takeInView(), false, 'nobody to take it in');
 });
 
-test('the questions follow the store the handle holds when asked, as a new dimension swaps it', () => {
+test('the questions follow the store the handle holds when asked, as a new dimension swaps it', async () => {
     const handle = asked({ [STORE]: null, [RECORDER]: null });
     const now = () => 1000;
     const open = name => {
@@ -49,7 +49,7 @@ test('the questions follow the store the handle holds when asked, as a new dimen
         return { dir: `/memory/${name}`, cells, things, places };
     };
     handle[STORE] = open('stone');
-    handle[RECORDER] = { viewTakenIn: false };
+    handle[RECORDER] = { takeInView: ({ afresh }) => Promise.resolve(`taken in${afresh ? ' afresh' : ''}`) };
     assert.equal(handle.isOpen, true);
     assert.equal(handle.dir, '/memory/stone');
     assert.equal(handle.blockAt(1, 2, 3), 'stone');
@@ -61,7 +61,7 @@ test('the questions follow the store the handle holds when asked, as a new dimen
     assert.deepEqual(handle.findItem('iron', { x: 0, y: 2, z: 0 }).map(hit => hit.items), [{ iron_ingot: 3 }]);
     assert.deepEqual(handle.placeNamed('home'), { name: 'home', where: 'stone' });
     assert.equal(handle.placeNamed('the tower'), null);
-    assert.equal(handle.viewTakenIn, false);
+    assert.equal(await handle.takeInView({ afresh: true }), 'taken in afresh');
 
     handle[STORE] = open('netherrack');
     assert.equal(handle.blockAt(1, 2, 3), 'netherrack');

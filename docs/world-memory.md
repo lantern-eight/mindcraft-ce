@@ -332,7 +332,9 @@ World memory holds only what a player in the bot's place could know:
   faced at the time: what is behind it is not recorded until it turns. A turn of more than a quarter of the
   screen starts a new look, as a step does. A look takes a few seconds, done a few milliseconds at a time;
   a turn while one is under way looks again first at the cubes already gone over that the new screen shows,
-  so a turn of a second to look at something records it.
+  so a turn of a second to look at something records it. While the bot stands and looks round it has nothing else to
+  do, so the look goes in bigger slices, and the bot turns on when it is done: a tenth of a second, or longer on a slow
+  computer.
 - **Blocks the body is in** are known by touch, eyes or not: each cell the bot's feet enter is recorded with
   the cells over and under it as it enters it, so a climb up vines or a ladder leaves the way back down
   known.
@@ -588,7 +590,7 @@ holds nothing else:
 | `placeAt(point)` | The place a point is in; never one the bot was only told of |
 | `placesNear(point, options)` | Places the bot knows of, nearest first; one it was only told of has the kind `told` |
 | `openingsNear(point, options)` | Ways into a cave it has seen, nearest first, each with whether it goes `down` |
-| `viewTakenIn` | Whether memory has taken in all that is in view where the bot stands |
+| `takeInView({atMostMs, stop, afresh})` | Has memory take in all that is in view where the bot stands, at once rather than bit by bit, for a bot that stands and looks |
 | `perception`, `navigator`, `scope` | Memory's perception, the navigator (null without the pathfinder), and the world and dimension |
 | `rules` | The rules of sight memory records under |
 | `save({budgetMs})` | Saves what changed, the cells within `budgetMs`; memory saves on a timer and when the bot leaves, so this is for a host that needs it sooner |

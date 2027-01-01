@@ -91,7 +91,7 @@ export function memoryQuestions(handle) {
 
         // ---- Seeing ----
 
-        /** Whether memory has taken in all that is in view from where the bot stands. True with nothing open. */
-        get viewTakenIn() { return handle[RECORDER]?.viewTakenIn ?? true; },
+        /** Has memory take in what is in view, for a bot that stands and looks (recorder.js `takeInView`, which has the options). */
+        takeInView: options => handle[RECORDER]?.takeInView(options) ?? Promise.resolve(false),
     };
 }

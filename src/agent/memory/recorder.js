@@ -41,6 +41,8 @@ const TAU = 2 * Math.PI;
 const WATCHING_MS = 60_000; // a cell seen this recently was being watched: a change to it is no surprise
 const IN_BED = 3; // blocks: a bot that lies down does so in a bed this near
 const SAME_SIGHT_MS = 2000;  // looks this close together show one sight coming into view, such as a wall from its top down
+// A bot that stands still to look has nothing else to do, so the look may take more of its time than one on the timer.
+const TAKE_IN = { budgetMs: 10, everyMs: 20, atMostMs: 5000 };
 /** How long after the bot dug a block out the server may still take that back. */
 const TAKEN_BACK_MS = 10_000;
 
@@ -467,6 +469,8 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
         } while (clock() < deadline);
     }
 
+    const tickSafely = options => { try { tick(options); } catch (error) { console.warn('[world memory] Recorder tick failed:', error.message); } };
+
     // ---- The trail ----
 
     // The cell the feet were last in, to know when the bot has moved into another.
@@ -652,6 +656,25 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
          */
         get viewTakenIn() { return pass === null && !openings.busy && Boolean(bot.entity?.position) && perception !== null && lastLookStands(); },
 
+        /**
+         * Has memory take in what the bot sees now, for a bot that stands and looks: in bigger slices and closer together
+         * than on the timer, which on a slow computer takes seconds over one view.
+         * @param {object} [options]
+         * @param {number} [options.atMostMs] - the longest it takes: where the world near the bot keeps changing, each
+         *   change begins the look again
+         * @param {() => boolean} [options.stop] - true to stop part way
+         * @param {boolean} [options.afresh] - even with this view taken in already, so that all in it counts as seen now
+         * @returns {Promise<boolean>} whether the view was taken in
+         */
+        async takeInView({ atMostMs = TAKE_IN.atMostMs, stop = () => false, afresh = false } = {}) {
+            if (afresh) worldChanged = true;
+            for (const until = performance.now() + atMostMs; !this.viewTakenIn && performance.now() < until && !stop();) {
+                tickSafely({ budgetMs: TAKE_IN.budgetMs });
+                await new Promise(resolve => setTimeout(resolve, TAKE_IN.everyMs));
+            }
+            return this.viewTakenIn;
+        },
+
         /** Starts listening for the bot moving, digging and placing, and taking note of the containers it opens. start() does this too. */
         listen() {
             if (listening) return;
@@ -663,7 +686,7 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
         start({ intervalMs = 150 } = {}) {
             if (timer) return;
             this.listen();
-            timer = setInterval(() => { try { tick(); } catch (error) { console.warn('[world memory] Recorder tick failed:', error.message); } }, intervalMs);
+            timer = setInterval(tickSafely, intervalMs);
             timer.unref?.(); // never the only thing keeping the process alive
         },
 

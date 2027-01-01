@@ -30,7 +30,6 @@ const ROOF = 24;               // how far above the head a roof makes the bot un
 const CAVE_MIN = 3;            // underground, a spot nearer than this is no way on
 const BEEN = 4;                // underground, a spot this near one where the bot has stood or been sent is not gone to again
 const STEP_ON = 2;             // ...unless it is all there is that way: then a spot this far from them will do
-const TAKE_IN_MS = 5000;       // the longest a leg underground waits for memory to take in what is in view
 const LOOK_DEPTH = 16;         // how far down open air is known over ground the bot looked at (as route planning asks)
 
 // The kinds of ground worth naming when a walk comes across them: what a player exploring would mention.
@@ -70,13 +69,13 @@ export function targetsOf(registry, what) {
  * @param {object} [options]
  * @param {{blocks: string[], mobs: string[]}|null} [options.targets] - what to look for
  * @param {object|null} [options.memory] - world memory's handle, with a world open, or null. Underground, a leg
- *   waits for it to take in the view (`viewTakenIn`), so that it is chosen from what the bot sees where it stands,
+ *   has it take in the view (`takeInView`), so that it is chosen from what the bot sees where it stands,
  *   not from what memory held before it got there
  * @param {number} [options.swimMs], [options.stallMs], [options.watchMs], [options.shoreMs] - the limits above, shorter in tests
  * @param {(bot: object) => object} [options.movements] - the pathfinder movements to walk with (tests hand in a stand-in)
  */
 export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS, stallMs = STALL_MS, watchMs = WATCH_MS,
-    shoreMs = SHORE_MS, movements = exploreMovements, takeInMs = TAKE_IN_MS } = {}) {
+    shoreMs = SHORE_MS, movements = exploreMovements } = {}) {
     const position = () => bot.entity.position;
     const here = () => ({ x: position().x, y: position().y, z: position().z });
 
@@ -107,8 +106,7 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
             let spot = caveSpot(point);
             if (!spot && !wallSeen(point)) {
                 // Nothing seen that way to stand on, and no rock seen in front either. A person in a cave turns to
-                // the way they mean to go before giving it up: a look round holds each way only a moment, and
-                // memory may not have taken that one in. So the bot faces it, lets memory take in the view, and
+                // the way they mean to go before giving it up. So the bot faces it, has memory take in the view, and
                 // asks again.
                 await bot.lookAt?.(new Vec3(point.x, position().y, point.z));
                 if (bot.interrupt_code) return 'interrupted';
@@ -196,14 +194,9 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
         return null;
     }
 
-    // Memory takes in what is in view a slice at a time, on a timer, and a look begun before the bot got here
-    // covers where it was. Round a bend the passage on is only in memory once a look from here, facing the way
-    // the bot faces, is done, so this waits for that (for at most `takeInMs`: on a busy server the world near
-    // the bot may keep changing, and each change begins the look again).
-    async function takeIn() {
-        if (!memory) return;
-        for (let waited = 0; !memory.viewTakenIn && waited < takeInMs && !bot.interrupt_code; waited += 100) await delay(100);
-    }
+    // Round a bend the passage on is only in memory once a look from here, facing the way the bot faces, is done. One
+    // begun before the bot got here covers where it was.
+    const takeIn = () => memory?.takeInView({ stop: () => bot.interrupt_code });
 
     // Under a roof: something solid the bot knows of above its head, other than leaves (a forest is not a
     // cave). A spot it has never seen ends the look up: it can't tell, so it isn't underground.

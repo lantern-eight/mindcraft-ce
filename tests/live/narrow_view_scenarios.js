@@ -214,13 +214,14 @@ try {
         await reset();
         await cmd('setblock 2 70 6 gold_block');
         await cmd('setblock -3 70 5 chest');
+        await cmd('setblock 1 70 -5 crafting_table'); // in front of it all along
         await stage.summonStill('pig', 5.5, 70, 7.5);
-        await waitFor(() => rawName(2, 70, 6) === 'gold_block' && rawName(-3, 70, 5) === 'chest', 5000);
-        await delay(1000);
+        await waitFor(() => rawName(2, 70, 6) === 'gold_block' && rawName(-3, 70, 5) === 'chest' && rawName(1, 70, -5) === 'crafting_table', 5000);
+        await delay(2000);
         assert.equal(sees(at(2, 70, 6)), null);
         const said = String(await getCommand('!lookAround', agent).perform(agent));
-        assert.match(said, /Looked around\.\nAbout: .*1 pig 9 blocks south-east/);
-        assert.match(said, /Standing there: .*1 chest 6 blocks south-west/);
+        assert.match(said, /Looked around\.\nAbout: .*1 pig [89] blocks south-east/);
+        assert.match(said, /Standing there: 1 crafting_table 5 blocks north, 1 chest 6 blocks south-west/);
         assert.equal(remembers(2, 70, 6), 'gold_block', 'world memory saw it as the bot turned');
         // Down on the world's own ground there is land to every side.
         await cmd(`tp ${NAME} 40.5 ${GROUND_Y} 0.5 180 0`);

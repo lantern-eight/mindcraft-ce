@@ -11,7 +11,7 @@ import { lookBeforeSearch } from '../../src/agent/library/search_look.js';
 import { SEARCH_LOOK } from '../../src/agent/library/points.js';
 import { answer } from '../helpers/slots.js';
 
-function looker({ narrow = true } = {}) {
+function looker({ narrow = true, takeIn } = {}) {
     let t = 1_000_000;
     const now = () => t;
     const bot = new EventEmitter();
@@ -20,7 +20,7 @@ function looker({ narrow = true } = {}) {
         entity: { position: new Vec3(0.5, 64, 0.5), yaw: 0, pitch: 0 },
         look: async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; turns.push(yaw); t += 300; },
     });
-    const looks = watchLooks(bot, { getScreen: () => (narrow ? screenOf(bot.entity.yaw, bot.entity.pitch, 70) : null), now });
+    const looks = watchLooks(bot, { getScreen: () => (narrow ? screenOf(bot.entity.yaw, bot.entity.pitch, 70) : null), takeIn, now });
     return { bot, looks, turns, advance: ms => { t += ms; } };
 }
 const quick = { holdMs: 0 };
@@ -34,6 +34,14 @@ test('turning round takes a few looks, and then every way is fresh from here', a
     assert.equal(looks.unseen().length, 0);
     assert.equal(await lookAround(bot, quick), 0, 'nothing left to look at');
     assert.equal(turns.length, n);
+});
+
+test('each look is held until world memory has taken it in', async () => {
+    const taken = [];
+    const { bot } = looker({ takeIn: async () => { const yaw = bot.entity.yaw; await new Promise(resolve => setTimeout(resolve, 30)); taken.push([yaw, bot.entity.yaw]); } });
+    const looks = await lookAround(bot, { ...quick, each: () => assert.equal(taken.at(-1)?.[0], bot.entity.yaw) });
+    assert.equal(taken.length, looks);
+    assert.ok(taken.every(([from, to]) => from === to), 'it turned on only when that was done');
 });
 
 test('looking up all round goes over every way afresh, level and then up', async () => {
