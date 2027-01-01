@@ -134,19 +134,20 @@ export function createHolds(ctx, { press, asked, wait }) {
                 if (!landsWell(cx, cz, below)) return false;
         return true;
     };
-    // Would a body come down in this column, from the feet at y, with more harm done than a walk may do itself?
-    const fallsHard = (cx, cz, y) => {
+    // Would a body come down in this column, from the feet at y, with more harm done than a walk may do itself? `fallen`: the
+    // blocks it has come down by then.
+    const fallsHard = (cx, cz, y, fallen = 0) => {
         const left = (bot.health ?? 20) - 1, { goal, movements } = bot.pathfinder ?? {};
         // The walk's own measure counts down to the block landed on, one more than the fall.
         const most = Math.max(SAFE_FALL + Math.min(left, BAD_FALL), goal ? Math.min(SAFE_FALL + left, movements?.maxDropDown ?? 0) : 0);
         const top = Math.floor(y - 0.001);
-        for (let down = 0; down <= FALL_LOOK; down++) {
+        for (let down = 0; down + fallen <= FALL_LOOK; down++) {
             const block = bot.blockAt(new Vec3(cx, top - down, cz));
             if (!block) return false; // a part of the world that has not come yet
             const name = javaNameOfBlock(bot, block);
             if (name === 'lava') return true;
             if (BREAKS_FALL.has(name) || HELD_BY_SNEAKING.has(name) || block.isWaterlogged) return false;
-            if (block.boundingBox === 'block' && (block.shapes?.some(wide) ?? true)) return down >= most;
+            if (block.boundingBox === 'block' && (block.shapes?.some(wide) ?? true)) return down + fallen >= most;
         }
         return true;
     };
@@ -219,7 +220,7 @@ export function createHolds(ctx, { press, asked, wait }) {
             z = to.z;
             if (to.stopsX) vx = 0;
             if (to.stopsZ) vz = 0;
-            if (from.y - y > SAFE_FALL) return { hard: under(x, z).every(([cx, cz]) => isWall(cx, y, cz) || fallsHard(cx, cz, from.y)) };
+            if (from.y - y > SAFE_FALL) return { hard: under(x, z).every(([cx, cz]) => isWall(cx, y, cz) || fallsHard(cx, cz, y, Math.floor(from.y - 0.001) - Math.floor(y - 0.001))) };
             vx = vx * keeps + push.x;
             vz = vz * keeps + push.z;
             vy = (vy - GRAVITY) * FALL_KEEPS;
@@ -250,8 +251,19 @@ export function createHolds(ctx, { press, asked, wait }) {
     };
     const leapNeedsSneak = () => leap(false).hard && !leap(true).hard;
     // And the jump it is in, with some keys held: where it ends.
-    const flight = (keys, much = 1) => comesDown(bot.entity.position, { ...slide, y: bot.entity.velocity.y },
-        times(keysPoint(key => (keys ? keys.includes(key) : held(key))), (keys && !keys.includes('forward') ? WALK_PUSH : AIR_PUSH) * much));
+    const flight = (keys, much = 1, sure = SURE) => {
+        const push = times(keysPoint(key => (keys ? keys.includes(key) : held(key))), (keys && !keys.includes('forward') ? WALK_PUSH : AIR_PUSH) * much);
+        return comesDown(bot.entity.position, { x: slide.x + push.x, y: bot.entity.velocity.y, z: slide.z + push.z }, push, AIR_KEEPS, sure);
+    };
+    // The keys that bring it down on something the soonest, or null.
+    const steersOnto = sure => {
+        let best = null;
+        for (const keys of STEERS) {
+            const { at, ticks } = flight(keys, 1, sure);
+            if (at && (!best || ticks < best.ticks)) best = { keys, ticks };
+        }
+        return best?.keys ?? null;
+    };
     // Does sneaking save it, or keep it where it lands?
     const landsBetterSneaking = () => {
         if (!Number.isFinite(bot.entity.velocity?.y)) return false;
@@ -351,12 +363,8 @@ export function createHolds(ctx, { press, asked, wait }) {
             const entity = bot.entity;
             if (stopped || !entity || entity.onGround || entity.isInWater || flies() || typeof bot.blockAt !== 'function' || !Number.isFinite(entity.velocity?.y)) return null;
             if (HELD_BY_SNEAKING.has(javaNameOfBlock(bot, bot.blockAt(entity.position.floored()))) || !flight(null).hard || !flight(null, SNEAK_PUSH).hard) return null;
-            let best = null;
-            for (const keys of STEERS) {
-                const { at, ticks } = flight(keys);
-                if (at && (!best || ticks < best.ticks)) best = { keys, ticks };
-            }
-            return best?.keys ?? null;
+            // With no sure landing in reach, one by a hair is tried for.
+            return steersOnto(SURE) ?? steersOnto(0);
         },
         /** Whether the bot made its last move with the edge's hold on. Read before `tick`. */
         get sneaked() { return sneaked; },

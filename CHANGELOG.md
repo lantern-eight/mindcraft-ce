@@ -320,6 +320,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   a route down through that block had it dig there, and it fell beside it. It gets to the middle of the block first.
 - **The bot holds on at every deadly edge it walks along.** It sneaks where its next step would take it off one. Across the corner of a
   hole, or with its side against a block past the hole, it took that for ground under it and walked in.
+- **A jump stopped short over a deadly drop is steered back to the ledge.** Where a block got in its way and the bot hung in the air
+  beside the ledge it came from, it let go of every key and fell, though a few more ticks of pushing would have put it back on. Now it
+  pushes for anything it can still come down on.
 
 ## [3.19.0] - 2026-12-31
 

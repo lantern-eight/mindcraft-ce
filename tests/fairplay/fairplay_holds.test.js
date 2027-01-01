@@ -400,7 +400,7 @@ test('a jump that comes down nowhere is not made', async () => {
 
 test('from a stand a jump gets no push from its sprint on Bedrock: a gap it would need one for is not jumped', () => {
     for (const [edition, physics, keys] of [['Java', {}, 'forward+jump+sprint'], ['Bedrock', { sprintStartSpeed: 3e-5 }, 'forward+jump+sprint+sneak']]) {
-        const { bot, tick, pressed } = landedBot({ floor: [...LIP, [9, 5], [10, 5], [11, 5]], x: 5.5, speed: 0 });
+        const { bot, tick, pressed } = landedBot({ floor: [...LIP, [8, 5], [9, 5], [10, 5]], x: 5.5, speed: 0 });
         bot.physics = physics;
         for (const key of ['forward', 'sprint', 'jump']) bot.setControlState(key, true);
         tick();
@@ -460,6 +460,25 @@ test('a jump whose keys are let go in the air is steered to where it was going, 
             await move();
         }
         assert.equal(bot.entity.position.y, 70, `along the face at z ${side}: ${bot.entity.position}`);
+    }
+});
+
+test('a jump stopped short by a block over the gap is steered back to the ledge, as long as that can be reached at all', async () => {
+    // The body stands still in the air, and the walk, planned again, asks for its keys every other tick or not at all.
+    for (const asks of [() => false, i => i % 2 === 0]) for (const x of [6.7, 6.72, 6.74, 6.76]) {
+        const { bot, tick, move, pressed } = landedBot({ floor: LIP, x, speed: 0 });
+        Object.assign(bot.entity, { onGround: false, yaw: -Math.PI / 2 + 0.68 });
+        bot.entity.position.y = 71;
+        bot.entity.velocity.y = 0.165;
+        const seen = [];
+        for (let i = 0; i < 24; i++) {
+            void bot.look(Math.PI / 2, 0);
+            for (const key of ['forward', 'sprint']) bot.setControlState(key, asks(i));
+            tick();
+            seen.push(pressed());
+            await move();
+        }
+        assert.equal(bot.entity.position.y, 70, `from ${x}: ${bot.entity.position} (${seen.join(', ')})`);
     }
 });
 
