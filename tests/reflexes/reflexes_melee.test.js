@@ -323,6 +323,21 @@ test('one seen to fall is beaten, at once; one that died out of view is only los
     assert.equal((await unseen.fight()).ended, 'lost sight');
 });
 
+test('a mob killed after a long turn of the head, in the middle of one, or by a blow from a hop was seen to fall', async () => {
+    for (const [name, { turn, hop = 0, diesTurning = false }] of Object.entries({ turn: { turn: 600 }, hop: { turn: 50, hop: 600 }, turning: { turn: 600, diesTurning: true } })) {
+        const { bot } = fighter();
+        const zombie = { id: 3, name: 'zombie', position: new Vec3(2.5, 64, 0.5), width: 0.6, height: 1.95 };
+        let clock = 0, beats = 0, swung = 0, dead = false;
+        bot.lookAt = () => { clock += turn; dead ||= diesTurning && swung > 0; return Promise.resolve(); };
+        bot.attack = () => { clock += hop; swung++; dead = !diesTurning; return Promise.resolve(); };
+        const outcome = await fightMelee(bot, {
+            first: 3, see: () => (dead ? null : zombie), died: () => dead, now: () => clock, stop: () => { clock += 50; return ++beats > 60; },
+        });
+        assert.deepEqual([outcome.ended, outcome.swings], ['gone', 1], name);
+        assert.ok(beats <= 4, `${name}: known at once, not after ${beats} beats of looking about`);
+    }
+});
+
 test('a mob that slips out of view as the fight starts is looked for too', async () => {
     const { did, fight } = seenOnAndOff(beat => beat < 8);
     const outcome = await fight({ maxMs: 1000 });

@@ -249,6 +249,14 @@ export async function fightMelee(bot, { first, see, at = null, died = () => fals
         } else if (moving !== 'still') halt();
     };
 
+    // A turn of the head and a blow from a hop take time, with the mob in view: it was last seen at their end, not before
+    // them. One that died in between was seen to fall.
+    const lookAgain = () => {
+        const seen = see(target.id);
+        if (seen || died(target.id)) lastSeen = { at: now(), position: (seen ?? target).position.clone() };
+        return seen;
+    };
+
     const putBack = keepMovements(bot);
     try {
         onTarget(target);
@@ -323,10 +331,12 @@ export async function fightMelee(bot, { first, see, at = null, died = () => fals
 
             const aimAt = target.position.offset(0, (target.height ?? 1.8) * 0.6, 0);
             await bot.lookAt(aimAt, true);
+            const seen = lookAgain();
+            if (!seen && died(target.id)) continue; // on to the next one, or the fight is over
             // The turn takes its time, and the mob moves meanwhile. One that has slipped out of reach by now is gone
             // after, not swung at: the reach guard refuses such a swing, with an error that would end this action.
             const from = bot.entity.position;
-            const slipped = inReach && reachTo({ x: from.x, y: from.y + (bot.entity.eyeHeight ?? 1.62), z: from.z }, see(target.id) ?? target) > reach;
+            const slipped = inReach && reachTo({ x: from.x, y: from.y + (bot.entity.eyeHeight ?? 1.62), z: from.z }, seen ?? target) > reach;
             const ready = !equipping && charged({ now: now(), lastSwingAt, rechargeMs: edition.meleeOf(bot.heldItem?.name).rechargeMs });
 
             if (!inReach) shield?.lower(); // to walk, or to stand facing a mob past the leash
@@ -345,6 +355,7 @@ export async function fightMelee(bot, { first, see, at = null, died = () => fals
                         sinceSwing.push({ id: target.id, at: now(), landed: false });
                         if (sinceSwing.length > 8) sinceSwing.shift();
                     }
+                    lookAgain();
                     halt();
                 } else {
                     // Waiting on the weapon. Back off a little if that keeps the mobs from all reaching it at once.
