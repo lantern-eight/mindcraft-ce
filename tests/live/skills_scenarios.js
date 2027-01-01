@@ -246,7 +246,8 @@ const walk = [
             const ok = await withinTime(skills.fillBlocks(bot, 'cobblestone', a.x, a.y, a.z, b.x, b.y, b.z), 30000, 'fillBlocks');
             assert.ok(ok, said());
             assert.match(bot.output, /Filled \(/, said());
-            for (const [dx, dy, dz] of [[2, 0, -1], [4, 2, 1], [3, 1, 0]]) assert.equal(blockName(dx, dy, dz), 'cobblestone', `${dx},${dy},${dz}: ${said()}`);
+            // The server's word on the command can come before the blocks do.
+            for (const [dx, dy, dz] of [[2, 0, -1], [4, 2, 1], [3, 1, 0]]) await waitFor(() => blockName(dx, dy, dz) === 'cobblestone', 5000, () => `${dx},${dy},${dz} is ${blockName(dx, dy, dz)}: ${said()}`);
         } finally {
             bot.modes = modes;
             await cmd(`deop ${NAME}`);
