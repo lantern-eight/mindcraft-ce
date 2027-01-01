@@ -192,6 +192,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   else, that became the memory: in a play, a bot forgot its base, its chest and its goal that way after ten hours. A summary
   far shorter than the long memory it would replace is now asked for again, and the last ten memories are kept in
   `bots/<name>/earlier_memories.json` ([docs/agent-system.md](docs/agent-system.md#brain-task-and-rp)).
+- **Claude no longer wonders in a bot's memory what "_" means.** The request for a memory summary had no message of its own, so the
+  API's placeholder went with it, and now and then the model answered that.
 
 ## [3.19.0] - 2026-12-31
 
