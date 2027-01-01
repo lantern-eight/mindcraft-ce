@@ -194,6 +194,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   `bots/<name>/earlier_memories.json` ([docs/agent-system.md](docs/agent-system.md#brain-task-and-rp)).
 - **Claude no longer wonders in a bot's memory what "_" means.** The request for a memory summary had no message of its own, so the
   API's placeholder went with it, and now and then the model answered that.
+- **A new job is no longer swallowed by the one under way.** When the Brain gave a different job without saying "replace", the bot
+  went on with the old one, and was only passed the new one's notes, without the job itself. In plays, bots kept on hunting when they
+  were told to dig in for the night, or sat in a shelter when they were told to eat. A clearly different job now takes the old
+  one's place, and the Brain is told which it replaced. The same job in other words still goes to the work under way, now whole
+  ([docs/agent-system.md](docs/agent-system.md)).
 - **A job whose parts the model ran together is taken apart.** Claude sometimes ends the objective with a tag and writes the
   briefing, the constraints and "replace the old job" after it, all in the one text. The job then ran with a garbled objective,
   or didn't replace the old one. And since the model saw its own call again, it wrote most of the next ones the same way: a

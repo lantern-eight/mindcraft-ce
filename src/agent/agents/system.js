@@ -25,11 +25,15 @@ import { isPerson, originOf } from '../turn/origin.js';
 const GOAL_WAIT_MS = 30000;
 const LONGEST_GOAL_WAIT_MS = 240000;
 
-const near = (a,b) => {
+/** How much two texts have the same words, from 0 to 1. */
+const likeness = (a,b) => {
     const tokens=s=>new Set(String(s).toLowerCase().split(/\W+/).filter(w=>w.length>2));
     const x=tokens(a),y=tokens(b);
-    return x.size&&y.size?[...x].filter(w=>y.has(w)).length/Math.max(x.size,y.size)>=0.8:a===b;
+    return x.size&&y.size?[...x].filter(w=>y.has(w)).length/Math.max(x.size,y.size):Number(a===b);
 };
+const near = (a,b) => likeness(a,b)>=0.8;
+/** From here on, a job given while another is under way is that one, told again or with more to it. */
+const SAME_JOB=0.5;
 const cutWords=job=>`The job it cut short: ${job}. Give it again if it is still wanted.`;
 /** Whether a request was refused because of a usage limit. */
 const overBudget = error => String(error?.code??'').startsWith('budget_');
@@ -287,7 +291,7 @@ export class AgentSystem {
         if(decision.route==='task') {
             await this.reply(source,message,decision,interrupted);
             return await this.startDirective({objective:decision.task_description,briefing:decision.task_system_prompt,
-                replace:decision.task_action==='cancel_and_start'},source,interrupted);
+                replace:{cancel_and_start:true,inject:false}[decision.task_action]},source,interrupted);
         }
         throw new Error(`Unknown Brain route: ${decision.route}`);
     }
@@ -332,20 +336,15 @@ export class AgentSystem {
             if(!Array.isArray(args.tools)||args.tools.some(name=>typeof name!=='string'||!available.has(name)))
                 throw new Error(`Tool grants require exact available names. Available: ${[...available].join(', ')}`);
         }
-        // A correction while the same action runs is context, not a fresh task.
-        if(this.activeTask&&!this.task.cancelJob&&!args.replace&&this.currentDirective&&near(this.currentDirective.objective,args.objective)) {
+        const under=this.activeTask&&!this.task.cancelJob?this.currentDirective:null;
+        // More about the job under way is context, not a fresh task. A different one is meant to be done, unless it says otherwise.
+        if(under&&!args.replace&&(args.replace===false||likeness(under.objective,args.objective)>=SAME_JOB)) {
             this.queue.enqueue({source,message:[args.objective,args.briefing,args.constraints].filter(Boolean).join('\n'),type:'context'});
-            return 'Updated the active task without restarting it.';
+            return 'Updated the active task without restarting it. With replace=true this is a new task in its place.';
         }
         const waited=this.cutByQuickOrder();
         if(this.activeTask&&!this.currentDirective) await this.activeTask;
-        if(this.activeTask) {
-            if(!args.replace&&!this.task.cancelJob) {
-                this.queue.enqueue({source,message:args.briefing||args.objective,type:'context'});
-                return 'Task is running; context queued. Set replace=true to change objectives.';
-            }
-            this.task.cancelTask();await this.halt();await this.activeTask;this.queue.clear();
-        }
+        if(this.activeTask) {this.task.cancelTask();await this.halt();await this.activeTask;this.queue.clear();}
         if(interrupted()) return false;
         const fingerprint=this.fingerprint();
         if(this.lastDirective&&near(this.lastDirective.objective,args.objective)&&fingerprint===this.lastFingerprint) this.retasks++;
@@ -360,7 +359,7 @@ export class AgentSystem {
         const directive={id:randomUUID(),objective:args.objective,briefing:args.briefing||'',constraints:args.constraints||'',
             tools:args.tools,cut:waited&&!near(waited,args.objective)?waited:null,model:args.model||(this.agent.prompter.model_selection?.enabled?this.agent.prompter.model_selection.default_task_model:undefined),source,startedAt:this.now()};
         this.launch(directive,()=>this.task.performTask(directive.objective,[directive.briefing,directive.constraints].filter(Boolean).join('\n'),directive));
-        return 'Task assigned.';
+        return under&&args.replace===undefined?`Task assigned. It replaces the one that was under way: ${under.objective}`:'Task assigned.';
     }
     /**
      * The job a short order cut short, while that order is under way or the follow it began goes on; null when there is
