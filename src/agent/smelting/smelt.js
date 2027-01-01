@@ -12,6 +12,7 @@
 // kept in jobs.js, so a smelt that is stopped can be gone on with, and its own furnace isn't taken for
 // someone else's.
 import { Vec3 } from 'vec3';
+import { youRemember } from '../library/search_look.js';
 import { SPEED, cleanName, inputsFor, isBurningLog, kindName, kindsFor, productOf } from '../library/furnace_recipes.js';
 import { LAVA, SMELT_MS, fuelPer, itemsFrom, nextFuel, planFuel } from './fuel.js';
 import { furnaceHands } from './furnace_hands.js';
@@ -286,8 +287,9 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
         }
         const far = await known(FAR_RANGE);
         if (far) return far;
-        // Worded so fair play adds its note that "none known" isn't "none there".
-        return failed(notes.length > 0 ? null : `There is no furnace nearby that I know of within ${FAR_RANGE} blocks, and I carry none.`);
+        // Worded so fair play adds its note that "none known" isn't "none there", unless one farther off is remembered.
+        const none = notes.length > 0 ? '' : `There is no furnace nearby that I know of within ${FAR_RANGE} blocks, and I carry none.`;
+        return failed(`${none}${youRemember(bot, { block: kinds }, { range: FAR_RANGE })}`.trim());
     }
 
     /** Why nothing can be smelted without fuel, and for logs, how some of them can be it. */
@@ -984,7 +986,7 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
         const kinds = editionOf(bot.registry).usableFurnaceKinds?.() ?? ['furnace'];
         await lookAround(bot, knownFurnaces(bot, CLEAR_RANGE, kinds)[0]?.position ?? null);
         const block = knownFurnaces(bot, CLEAR_RANGE, kinds)[0];
-        if (!block) { say('There is no furnace nearby to clear.'); return false; }
+        if (!block) { say(`There is no furnace nearby to clear.${youRemember(bot, { block: kinds }, { range: CLEAR_RANGE })}`); return false; }
         const hands = furnaceHands(bot, { wait: sleep, ...handOptions });
         const name = kindName(editionOf(bot.registry).furnaceOf(block)?.kind);
         const opened = await reach(bot, block.position, hands, block);

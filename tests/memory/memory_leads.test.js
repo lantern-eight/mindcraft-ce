@@ -10,7 +10,7 @@ import { tempDir } from '../helpers/temp_dir.js';
 import { initModes } from '../../src/agent/modes.js';
 import { CHEST_RULE } from '../../src/agent/library/points.js';
 import { youRemember } from '../../src/agent/library/search_look.js';
-import { BLOCK_OWNER } from '../../src/agent/memory/points.js';
+import { BLOCK_OWNER, CHEST_OWNERS } from '../../src/agent/memory/points.js';
 import { withSearchHint } from '../../src/agent/fairplay/commands.js';
 import { lastSeenText, recallText } from '../../src/agent/memory/commands.js';
 import { storeOf } from '../../src/agent/memory/handle.js';
@@ -191,6 +191,9 @@ test('a skill asks through youRemember, with the rule over chests in force; with
         assert.match(youRemember(bot, { item: 'iron_ingot' }), /^ You remember 90 iron_ingot .*; 120 iron_ingot /);
         answer(agent, CHEST_RULE, { refusal: (block, way) => (way === 'take' && block.position.x === 90 ? "It is Alice's." : null) });
         assert.match(youRemember(bot, { item: 'iron_ingot' }), /^ You remember 120 iron_ingot in the chest at 120, 1, 5: [^;]*\.$/);
+        answer(agent, CHEST_OWNERS, chest => (chest.name === 'chest' ? (chest.x === 90 ? "Alice's" : 'your own') : null));
+        assert.match(youRemember(bot, { block: 'chest' }), /^ You remember one at 90, 1, 5: \d+ blocks east, seen just now, Alice's; one at 120, 1, 5: \d+ blocks east, seen just now, your own\.$/);
+        assert.match(youRemember(bot, { thing: 'bed' }), /seen just now\.$/, 'of anything else nothing is said');
         things.setField(1, 0, 1, 'wheat', { count: 9, ripe: 9, min: { x: 20, y: 1, z: 20 }, max: { x: 22, y: 1, z: 22 } });
         assert.match(youRemember(bot, { crop: 'wheat' }), /^ You remember 9 ripe wheat at 20, 1, 20: [^;]*\.$/);
         answer(agent, BLOCK_OWNER, cell => (cell.name === 'wheat' && cell.x === 20 ? { why: 'made' } : null));

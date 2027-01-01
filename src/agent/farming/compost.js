@@ -13,7 +13,7 @@
 import Vec3 from 'vec3';
 import { assertActionOwner } from '../action_context.js';
 import { editionOf } from '../edition/index.js';
-import { lookBeforeSearch } from '../library/search_look.js';
+import { lookBeforeSearch, youRemember } from '../library/search_look.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
 import { worldQueries } from '../library/world_queries.js';
@@ -146,7 +146,8 @@ export function composting({ world: w = world, skills: s = skills, blockAt = (bo
         let found = nearest();
         if (!found && await lookAround(bot, null)) found = nearest();
         if (!found) {
-            return toolResult('failed', `You see no composter within ${COMPOSTER_RANGE} blocks. Go to one, or craft one (from 7 wooden slabs) and place it.`, 'no_composter');
+            return toolResult('failed', `You see no composter within ${COMPOSTER_RANGE} blocks. Go to one, or craft one (from 7 wooden slabs) and place it.`
+                + youRemember(bot, { block: 'composter' }, { range: COMPOSTER_RANGE }), 'no_composter');
         }
         const pos = found.position;
         await s.goToPosition(bot, pos.x, pos.y, pos.z, 2);

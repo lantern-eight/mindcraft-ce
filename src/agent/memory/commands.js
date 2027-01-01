@@ -112,9 +112,10 @@ function whatIsAt(lead, what) {
  * @param {object} [options] - `range`, `limit`, `first` and `note`, as `youRemember` takes them
  * @param {(chest: {name, position}) => boolean} [options.mayTake] - whether the bot may take things out of a container
  * @param {(plant: {x, y, z, name}) => boolean} [options.mayPick] - whether the bot may pick a crop
+ * @param {(chest: {x, y, z, name}) => string|null} [options.chestOwnerOf] - whose a chest is, in a word or two
  * @returns {string|null} null when it remembers none
  */
-export function lastSeenText(memory, here, what, { range = -1, limit = 3, first = null, note = null, mayTake = () => true, mayPick = () => true, now = Date.now } = {}) {
+export function lastSeenText(memory, here, what, { range = -1, limit = 3, first = null, note = null, mayTake = () => true, mayPick = () => true, chestOwnerOf = () => null, now = Date.now } = {}) {
     const t = now();
     const leads = what.mob ? mobLeads(memory, here, what.mob, t)
         : what.item ? holderLeads(memory, here, listed(what.item)).filter(({ name, ...position }) => mayTake({ name, position }))
@@ -124,7 +125,7 @@ export function lastSeenText(memory, here, what, { range = -1, limit = 3, first 
     if (first) leads.sort((a, b) => Boolean(first(b)) - Boolean(first(a)));
     const spots = leads.slice(0, limit).map(lead => {
         const when = lead.lastSeen ? `${what.item ? 'looked into' : 'seen'} ${ago(t - lead.lastSeen)}` : null;
-        return `${whatIsAt(lead, what)} at ${lead.x}, ${lead.y}, ${lead.z}: ${[whereFrom(here, what.mob ? lead : middleOf(lead)), when, note?.(lead)].filter(Boolean).join(', ')}`;
+        return `${whatIsAt(lead, what)} at ${lead.x}, ${lead.y}, ${lead.z}: ${[whereFrom(here, what.mob ? lead : middleOf(lead)), when, (what.block || what.thing) && chestOwnerOf(lead), note?.(lead)].filter(Boolean).join(', ')}`;
     });
     return `You remember ${spots.join('; ')}.`;
 }

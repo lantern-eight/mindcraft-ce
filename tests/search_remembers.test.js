@@ -17,6 +17,10 @@ const { composting } = await import('../src/agent/farming/compost.js');
 const noPath = () => Object.assign(new Error('No path to the goal!'), { name: 'NoPath' });
 const KNOWN = 'You remember one at 800, 64, 0: 800 blocks east, seen an hour ago.';
 
+/** The composter's search, which goes through library/world.js like the skills'. */
+const compost = async bot => { bot.output = (await composting().compost(bot, 'wheat_seeds', 1)).text; };
+const CHESTS = ['chest', 'trapped_chest', 'barrel'];
+
 /** A bot with these items in its bag and, 10 blocks off, these blocks and mobs. It can walk nowhere, and is stopped when it tries. */
 function botWith({ items = {}, blocks = [], mobs = [] } = {}) {
     const me = { id: 1, type: 'player', username: 'Andy', position: new Vec3(0.5, 64, 0.5), height: 1.8, width: 0.6 };
@@ -48,6 +52,14 @@ const SEARCHES = [
     ['collectBlock for a crop', bot => skills.collectBlock(bot, 'wheat', 2), { blocks: ['wheat'] }, {}, /Blocker: No reachable wheat found nearby\./, { crop: 'wheat' }, 64],
     ['useToolOn a block', bot => skills.useToolOn(bot, 'shears', 'pumpkin'), { blocks: ['pumpkin'] }, SHEARS, /Could not find any pumpkin\./, { block: 'pumpkin' }, 64],
     ['useToolOn a liquid', bot => skills.useToolOn(bot, 'bucket', 'lava'), { blocks: ['lava'] }, { bucket: 1 }, /Could not find any source lava\./, { block: 'lava' }, 64],
+    ['craftRecipe at a table', bot => skills.craftRecipe(bot, 'chest', 1), { blocks: ['crafting_table'] }, { oak_planks: 8 }, /Crafting chest requires a crafting table\./, { block: 'crafting_table' }, 16],
+    ['smeltItem', bot => skills.smeltItem(bot, 'raw_iron', 1), { blocks: ['furnace'] }, { raw_iron: 1, coal: 1 }, /There is no furnace nearby and you have no furnace\./, { block: 'furnace' }, 16],
+    ['clearNearestFurnace', bot => skills.clearNearestFurnace(bot), { blocks: ['furnace'] }, {}, /No furnace nearby to clear\./, { block: 'furnace' }, 32],
+    ['the composter', compost, { blocks: ['composter'] }, { wheat_seeds: 9 }, /You see no composter within 16 blocks\. Go to one, or craft one \(from 7 wooden slabs\) and place it\./, { block: 'composter' }, 16],
+    ['viewChest', bot => skills.viewChest(bot), { blocks: ['barrel'] }, {}, /Could not find a chest or barrel nearby\./, { block: CHESTS }, 32],
+    ['putInChest', bot => skills.putInChest(bot, 'dirt', 4), { blocks: ['chest'] }, { dirt: 4 }, /Could not find a chest or barrel nearby\./, { block: CHESTS }, 32],
+    ['takeFromChest', bot => skills.takeFromChest(bot, 'dirt', 4), { blocks: ['chest'] }, {}, /Could not find a chest or barrel nearby\./, { item: 'dirt' }],
+    ['activateNearestBlock', bot => skills.activateNearestBlock(bot, 'lever'), { blocks: ['lever'] }, {}, /Could not find any lever to activate\./, { block: 'lever' }, 16],
     ['showVillagerTrades', bot => skills.showVillagerTrades(bot, 99), { mobs: ['villager'] }, {}, /No villagers found nearby\./, { mob: 'villager' }],
     ['useToolOn an animal', bot => skills.useToolOn(bot, 'shears', 'sheep'), { mobs: ['sheep'] }, SHEARS, /Could not find any sheep\./, { mob: 'sheep' }],
 ];
@@ -103,4 +115,12 @@ test('a recipe that lacks something says which chests hold some, and of nothing 
     assert.match(await lacking(chest), new RegExp(`You are missing: 3 iron_ingot, 1 stick\\. ${chest}`));
     assert.deepEqual(asked, [[{ item: ['iron_ingot', 'stick'] }, {}]]);
     assert.match(await lacking(null), /You are missing: 3 iron_ingot, 1 stick\.\s*$/);
+});
+
+test('with nothing known of the item to take, a chest the bot remembers is told', async () => {
+    const bot = botWith(), asked = [];
+    answer(bot, LAST_SEEN, what => { asked.push(what); return what.block ? KNOWN : null; });
+    await skills.takeFromChest(bot, 'dirt', 4);
+    assert.match(bot.output, new RegExp(`Could not find a chest or barrel nearby\\. ${KNOWN}`));
+    assert.deepEqual(asked, [{ item: 'dirt' }, { block: CHESTS }]);
 });

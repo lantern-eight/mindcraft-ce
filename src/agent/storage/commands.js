@@ -24,6 +24,7 @@ import { assertActionOwner } from '../action_context.js';
 import { toolResult } from '../tool_result.js';
 import { buildStopsSightTable, createSight } from '../perception/sight.js';
 import { editionOf } from '../edition/index.js';
+import { youRemember } from '../library/search_look.js';
 import * as world from '../library/world.js';
 import { worldQueries } from '../library/world_queries.js';
 import { ago, pathfinderLegs } from '../memory/index.js';
@@ -732,7 +733,7 @@ export async function takeFromChestAt(bot, pos, itemName, num, deps = {}) {
         const had = countOfItem(opened.slots(), itemName);
         if (!had) {
             const holds = contentsOf(opened.slots());
-            return toolResult('failed', `There is no ${itemName} in the ${label}. ${holds.length ? `It holds: ${holds.join(', ')}.` : 'It is empty.'}`);
+            return toolResult('failed', `There is no ${itemName} in the ${label}. ${holds.length ? `It holds: ${holds.join(', ')}.` : 'It is empty.'}${youRemember(bot, { item: itemName })}`);
         }
         const want = Math.min(num, had);
         try { await opened.takeOut(itemName, want); }

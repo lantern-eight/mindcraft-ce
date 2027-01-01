@@ -293,7 +293,7 @@ export async function craftRecipe(bot, itemName, num=1) {
                 placedTable = true;
             }
             else {
-                log(bot, `Crafting ${itemName} requires a crafting table.`);
+                log(bot, `Crafting ${itemName} requires a crafting table.${youRemember(bot, { block: 'crafting_table' }, { range: craftingTableRange })}`);
                 return false;
             }
         }
@@ -676,7 +676,7 @@ export async function smeltItem(bot, itemName, num=1, furnace_block=null) {
         }
     }
     if (!furnaceBlock){
-        log(bot, `There is no furnace nearby and you have no furnace.`);
+        log(bot, `There is no furnace nearby and you have no furnace.${youRemember(bot, { block: 'furnace' }, { range: furnaceRange })}`);
         return false;
     }
     if (bot.entity.position.distanceTo(furnaceBlock.position) > 4) {
@@ -816,7 +816,7 @@ export async function clearNearestFurnace(bot, furnace_block=null) {
     if (smeltWay) return await smeltWay.clearFurnace(bot);
     let furnaceBlock = furnace_block ?? world.getNearestBlock(bot, 'furnace', 32);
     if (!furnaceBlock) {
-        log(bot, `No furnace nearby to clear.`);
+        log(bot, `No furnace nearby to clear.${youRemember(bot, { block: 'furnace' }, { range: 32 })}`);
         return false;
     }
     if (bot.entity.position.distanceTo(furnaceBlock.position) > 4) {
@@ -2983,9 +2983,12 @@ export async function discard(bot, itemName, num=-1) {
 // The containers the chest skills use: chests, trapped chests and barrels all hold 27 stacks and open the same
 // way. Only chests were searched for, so a bot standing by a barrel said there was no chest nearby.
 const CHEST_BLOCKS = ['chest', 'trapped_chest', 'barrel'];
+const CHEST_RANGE = 32;
 function nearestChest(bot) {
-    return world.getNearestBlocks(bot, CHEST_BLOCKS, 32, 1)[0] ?? null;
+    return world.getNearestBlocks(bot, CHEST_BLOCKS, CHEST_RANGE, 1)[0] ?? null;
 }
+/** With no chest near: where the bot remembers the item it is to take, or else a chest. Fork hook (docs/core-hooks.md, 271). */
+const chestsKnown = (bot, itemName) => (itemName && youRemember(bot, { item: itemName })) || youRemember(bot, { block: CHEST_BLOCKS }, { range: CHEST_RANGE });
 
 /**
  * Walks up to a chest and opens it.
@@ -3021,7 +3024,7 @@ export async function moveWithChest(bot, way, itemName, num=-1) {
         return toolResult(status, '');
     };
     const chest = nearestChest(bot);
-    if (!chest) return end('failed', `Could not find a chest or barrel nearby.`);
+    if (!chest) return end('failed', `Could not find a chest or barrel nearby.${chestsKnown(bot, putting ? null : itemName)}`);
     if (putting && !bot.inventory.findInventoryItem(itemName)) return end('failed', `You do not have any ${itemName} to put in the chest.`);
     // Fork hook (docs/core-hooks.md, 73): good-neighbor rules say whether this chest is the bot's to use.
     const refused = chestRefusal(bot, chest, way);
@@ -3035,7 +3038,7 @@ export async function moveWithChest(bot, way, itemName, num=-1) {
         const count = slots => slots.reduce((sum, item) => sum + (item?.name === itemName ? item.count : 0), 0);
         const from = putting ? inBag() : inChest(), to = putting ? inChest() : inBag();
         const item = from.find(item => item?.name === itemName);
-        if (!item) return end('failed', putting ? `You do not have any ${itemName} to put in the chest.` : `Could not find any ${itemName} in the chest.`);
+        if (!item) return end('failed', putting ? `You do not have any ${itemName} to put in the chest.` : `Could not find any ${itemName} in the chest.${youRemember(bot, { item: itemName })}`);
         const had = count(from);
         const wanted = num === -1 ? had : Math.min(num, had);
         const stackSize = item.stackSize ?? 64;
@@ -3105,7 +3108,7 @@ export async function viewChest(bot) {
      * **/
     let chest = nearestChest(bot);
     if (!chest) {
-        log(bot, `Could not find a chest or barrel nearby.`);
+        log(bot, `Could not find a chest or barrel nearby.${chestsKnown(bot)}`);
         return false;
     }
     const chestContainer = await openChestAt(bot, chest);
@@ -5786,7 +5789,7 @@ export async function activateNearestBlock(bot, type) {
      * **/
     let block = world.getNearestBlock(bot, type, 16);
     if (!block) {
-        log(bot, `Could not find any ${type} to activate.`);
+        log(bot, `Could not find any ${type} to activate.${youRemember(bot, { block: type }, { range: 16 })}`);
         return false;
     }
     if (bot.entity.position.distanceTo(block.position) > 4.5) {
