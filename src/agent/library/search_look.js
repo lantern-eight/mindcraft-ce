@@ -46,6 +46,7 @@ export function youRemember(bot, what, options = {}) {
 }
 
 const IN_VIEW = 64; // blocks: as far as a mob is told one from another
+const ONE_FLOCK = 16; // blocks: a mob seen this near a remembered place is one of those remembered there
 
 /** Where a mob was last seen or heard, as the LAST_KNOWN slot answers, in words. A sound says nothing of a color. */
 function lastWords(bot, mob, last) {
@@ -71,11 +72,14 @@ export async function lookWhereLast(bot, what, find, fits = null) {
     const mob = (last && find()) || null;
     if (mob) return { mob, known: '' };
     const others = asked.wool && woolAmong(bot, getNearbyEntities(bot, IN_VIEW).filter(entity => !isAsked(bot, asked, entity)));
+    // The one last seen is often of a flock that memory names, with how many they are: then that says it all.
+    let isNamed = false;
+    const note = spot => { isNamed ||= Math.hypot(spot.x - last.x, spot.y - last.y, spot.z - last.z) <= ONE_FLOCK; return null; };
+    const remembered = youRemember(bot, what, last && !last.heard ? { note } : {});
     return { mob: null, known: [
         others ? ` Other sheep in view: ${woolCounts(others)}.` : '',
-        last ? ` ${lastWords(bot, what.mob, last)}` : '',
-        // A mob seen within the last minute is likely the one world memory has too.
-        last && !last.heard ? '' : youRemember(bot, what),
+        last && !isNamed ? ` ${lastWords(bot, what.mob, last)}` : '',
+        remembered,
     ].join('') };
 }
 
