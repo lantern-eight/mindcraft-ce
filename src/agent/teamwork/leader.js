@@ -42,6 +42,7 @@ export function leads(ctx, { say, mirror }) {
             order: { type: 'boolean', description: 'Whether it is something to do. An order is a goal of your helper\'s until it is done or given up, and you are told which.' } },
         required: ['to', 'message'],
         ends: true,
+        covers: (name, { player_name }) => name === 'startConversation' && names().includes(player_name),
         async perform(_agent, { to, message, order = null }) {
             if (!names().includes(to)) throw new Error(`${to} is no helper of yours. You have: ${names().join(', ')}`);
             const text = message.trim();

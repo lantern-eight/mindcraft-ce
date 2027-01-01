@@ -307,7 +307,7 @@ export class AgentSystem {
     async apply(call,source,interrupted=()=>false,step=0) {
         const a=call.arguments||{};
         const definition=brainToolsOf(this.agent).find(t=>t.function.name===call.name);
-        if(!definition) throw new Error(notABrainTool(this.agent,call.name));
+        if(!definition) throw new Error(notABrainTool(this.agent,call.name,a));
         validateArguments(definition,a);
         if(definition.perform) return String(await definition.perform(this.agent,a,{source,step,interrupted})??'Done.');
         if(['addGoal','completeGoal','removeGoal'].includes(call.name)) {

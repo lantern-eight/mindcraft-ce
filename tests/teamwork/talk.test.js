@@ -14,6 +14,14 @@ test('a lead has a tool to tell its helper something, and nobody else has one', 
     assert.ok(!Tess.tools().includes('tell') && !Mia.tools().includes('tell'));
 });
 
+test('a lead that wants a conversation with its helper hears of the tool, and one with another bot is for a job', async t => {
+    const { Andy, Tess } = await team(t, { Andy: {}, Tess: { lead: 'Andy' }, Mia: {} });
+    const talkTo = (bot, name) => bot.use('startConversation', { player_name: name, message: 'get 3 wool' });
+    await assert.rejects(talkTo(Andy, 'Tess'), /Unknown Brain tool 'startConversation'\. tell does it\./);
+    await assert.rejects(talkTo(Andy, 'Mia'), /It is for a job: give one with directTask\./);
+    await assert.rejects(talkTo(Tess, 'Andy'), /It is for a job: give one with directTask\./);
+});
+
 test('what its lead tells it wakes the helper, and the answer is a note that wakes nobody', async t => {
     const { Andy, Tess, pass } = await team(t, { Andy: {}, Tess: { lead: 'Andy', replies: { brain: [say('I have two wool. I get one more.')] } } });
     assert.equal(await Andy.use('tell', { to: 'Tess', message: 'get 3 wool', order: false }), 'Tess has it.');

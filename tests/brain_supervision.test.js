@@ -55,7 +55,7 @@ test('goal bookkeeping continues to a task handoff rather than silently leaving 
 test('a tool the Brain has not got is answered with how to have it done',async t=>{
     const {system}=setup(t);
     await assert.rejects(system.apply(call('goToBed'),'Player'),/Unknown Brain tool 'goToBed'\. It is for a job: give one with directTask\./);
-    await assert.rejects(system.apply(call('startConversation',{player_name:'Sam',message:'hi'}),'Player'),/To say something yourself, call say\./);
+    await assert.rejects(system.apply(call('startConversation',{player_name:'Cora',message:'hi'}),'Player'),/It is for a job: give one with directTask\./,'what say says is no talk with another bot');
     await assert.rejects(system.apply(call('fly'),'Player'),/Unknown Brain tool 'fly'\. You have: .*directTask.*say/);
 });
 test('a job that may look for a mob may attack it, and a tool asked for by its skill\'s name is found',async t=>{

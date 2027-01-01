@@ -46,12 +46,9 @@ export function brainToolsOf(agent) {
     return entries?.length ? [...brainTools, ...entries.flatMap(entry => (entry.tools ? entry.tools(agent).map(moduleTool) : [entry]))] : brainTools;
 }
 
-// What the Brain has of its own for a job's tool it may reach for.
-const OWN_WAY={startConversation:'say'};
 /** What to tell a Brain that calls a tool it has not got: how to have it done instead, or which tools it has. */
-export function notABrainTool(agent,name) {
-    if(Object.hasOwn(OWN_WAY,name)) return `Unknown Brain tool '${name}'. To say something yourself, call ${OWN_WAY[name]}.`;
-    const other=brainToolsOf(agent).find(tool=>tool.covers?.(name)); // core hook 102: a module's tool that does it
+export function notABrainTool(agent,name,args) {
+    const other=brainToolsOf(agent).find(tool=>tool.covers?.(name,args)); // core hook 102: a module's tool that does it
     if(other) return `Unknown Brain tool '${name}'. ${other.function.name} does it.`;
     if(getToolDefinitions(agent).some(tool=>tool.function.name===name)) return `Unknown Brain tool '${name}'. It is for a job: give one with directTask.`;
     return `Unknown Brain tool '${name}'. You have: ${brainToolsOf(agent).map(tool=>tool.function.name).join(', ')}.`;
