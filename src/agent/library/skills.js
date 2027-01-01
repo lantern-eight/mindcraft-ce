@@ -9,7 +9,7 @@ import { ateLately, pickedUpLately, threwAway, throwing, toldOfPickups } from '.
 import { walkWith, walkHandlesStuck, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
-import { findPlayer, lookBeforeSearch, youRemember } from './search_look.js';
+import { findPlayer, lookBeforeSearch, lookWhereLast } from './search_look.js';
 import { sparedBy } from './mob_rule.js';
 import { chestRefusal } from './chest_rule.js';
 import { leftAloneNote } from './left_alone.js';
@@ -1932,7 +1932,7 @@ export async function attackNearest(bot, mobType, kill=true, entity=null) {
     const range = attackRange(bot);
     const ofType = candidate => candidate.name === mobType && candidate !== bot.entity && !mc.isBabyPiglin(candidate);
     let mob = entity;
-    let why = null;
+    let why = null, known = '';
     if (!mob) {
         // Fork hooks (docs/core-hooks.md, 27 and 72): look around first when nothing the bot may attack is near,
         // and take the nearest one it may, past those that are someone's. One that is someone's, seen before the
@@ -1940,9 +1940,12 @@ export async function attackNearest(bot, mobType, kill=true, entity=null) {
         const inView = world.getNearbyEntities(bot, range).filter(ofType);
         const leftAlone = inView.map(candidate => sparedBy(bot, candidate));
         await lookBeforeSearch(bot, inView.find((candidate, i) => !leftAlone[i])?.position);
-        const mobs = world.getNearbyEntities(bot, range).filter(ofType);
-        mob = mobs.find(candidate => mayAttack(bot, candidate));
-        why = mobs.length ? sparedBy(bot, mobs[0]) : leftAlone.find(Boolean);
+        const find = () => world.getNearbyEntities(bot, range).filter(ofType).find(candidate => mayAttack(bot, candidate));
+        mob = find();
+        // Fork hook (docs/core-hooks.md, 257): then turn to where one was last seen or heard.
+        if (!mob) ({ mob, known } = await lookWhereLast(bot, { mob: mobType }, find, ofType));
+        const [nearest] = world.getNearbyEntities(bot, range).filter(ofType);
+        why = nearest ? sparedBy(bot, nearest) : leftAlone.find(Boolean);
     }
     if (mob) {
         // a neutral mob that is attacked on purpose is an enemy from here on, so the fight is seen through
@@ -1955,7 +1958,7 @@ export async function attackNearest(bot, mobType, kill=true, entity=null) {
         log(bot, why);
         return false;
     }
-    log(bot, 'Could not find any '+mobType+' to attack.');
+    log(bot, `Could not find any ${mobType} to attack.${known}`);
     return false;
 }
 
@@ -4901,11 +4904,13 @@ export async function goToNearestEntity(bot, entityType, min_distance=2, range=6
      * @returns {Promise<boolean>} true if the entity was reached, false otherwise.
      **/
     // Fork hook (docs/core-hooks.md, 27): look around first when nothing is near.
-    await lookBeforeSearch(bot, world.getNearestEntityWhere(bot, entity => entity.name === entityType, range)?.position);
-    let entity = world.getNearestEntityWhere(bot, entity => entity.name === entityType, range);
+    const find = () => world.getNearestEntityWhere(bot, entity => entity.name === entityType, range);
+    await lookBeforeSearch(bot, find()?.position);
+    let entity = find(), known = '';
+    // Fork hook (docs/core-hooks.md, 257): then turn to where one was last seen or heard, and say where that was.
+    if (!entity) ({ mob: entity, known } = await lookWhereLast(bot, { mob: entityType }, find));
     if (!entity) {
-        // Fork hook (docs/core-hooks.md, 257): with where it last saw some.
-        log(bot, `Could not find any ${entityType} in ${range} blocks.${youRemember(bot, { mob: entityType })}`);
+        log(bot, `Could not find any ${entityType} in ${range} blocks.${known}`);
         return false;
     }
     let distance = bot.entity.position.distanceTo(entity.position);

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: CC0-1.0
-// What a skill that searches asks of the modules: whether to look around first (the SEARCH_LOOK slot, points.js), and
-// what is remembered of what it didn't find (LAST_SEEN).
+// What a skill that searches asks of the modules: whether to look around first (the SEARCH_LOOK slot, points.js), where a
+// mob it didn't find was last seen or heard (LAST_KNOWN), and what is remembered of what it didn't find (LAST_SEEN).
 import { ask } from '../framework/index.js';
-import { LAST_SEEN, PLAYER_SEEK, SEARCH_LOOK } from './points.js';
+import { LAST_KNOWN, LAST_SEEN, PLAYER_SEEK, SEARCH_LOOK } from './points.js';
+import { whereFrom } from './where.js';
 import { getPlayerEntity, getPlayerEntry } from './world.js';
 
 /**
@@ -38,6 +39,32 @@ export async function lookBeforeSearch(bot, nearest) {
 export function youRemember(bot, what, options = {}) {
     const known = ask(bot, LAST_SEEN)?.(what, options);
     return known ? ` ${known}` : '';
+}
+
+/** Where a mob was last seen or heard, as the LAST_KNOWN slot answers, in words. */
+function lastWords(bot, kind, last) {
+    const seconds = Math.max(1, Math.round(last.msAgo / 1000));
+    const ago = `${seconds} second${seconds === 1 ? '' : 's'} ago`;
+    if (last.heard) return `The last ${kind} heard was ${ago}: ${last.text}.`;
+    return `The last ${kind} seen was ${ago} at ${[last.x, last.y, last.z].map(Math.floor).join(', ')}: ${whereFrom(bot.entity.position, last)}.`;
+}
+
+/**
+ * For a search for a mob that found none: turns to where one was last seen or heard and searches once more. When that finds
+ * none either, it says what is known of them.
+ * @param {object} bot
+ * @param {{mob: string}} what - the mob, as `youRemember` takes it
+ * @param {() => (object|null|undefined)} find - the search
+ * @param {(entity: object) => boolean} [fits] - which mobs of the kind the search is for
+ * @returns {Promise<{mob: object|null, known: string}>} the mob it found; or none, and words to go after the search's own,
+ *   with a space before them
+ */
+export async function lookWhereLast(bot, what, find, fits) {
+    const last = await ask(bot, LAST_KNOWN)?.(bot, what.mob, { fits, found: () => Boolean(find()) });
+    const mob = (last && find()) || null;
+    if (mob) return { mob, known: '' };
+    // A mob seen within the last minute is likely the one world memory has too.
+    return { mob: null, known: `${last ? ` ${lastWords(bot, what.mob, last)}` : ''}${last && !last.heard ? '' : youRemember(bot, what)}` };
 }
 
 /**

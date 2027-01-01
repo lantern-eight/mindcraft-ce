@@ -109,8 +109,8 @@ With fair play on, searches such as `!searchForBlock` use the same memory, for e
 
 ### What a Search Adds
 
-A search looks only so far, and animals wander, so a mob is searched for among the ones about now. When it finds none, its
-answer says where the bot remembers some, up to three places, at any distance:
+A search looks only so far, and animals wander, so a mob is searched for among the ones about now. When it finds none, even
+where one was [last seen or heard](fair-play.md#what-changes-for-the-model), its answer says where the bot remembers some, up to three places, at any distance:
 
 ```
 Could not find any sheep in 48 blocks. You remember 4 at 80, 64, 3: 80 blocks east, seen 10 minutes ago.
@@ -121,7 +121,7 @@ animals, the ones most worth the walk do: in plays an animal seen two minutes ag
 an hour ago three times in ten, so a flock seen just now goes before a nearer one from this morning. A flock within 12 blocks
 is left out, having just been looked for, and one whose spot the bot sees empty is forgotten. Items are told with the chest or
 furnace the bot saw them in, and only of chests it may take from, under [good-neighbor rules](good-neighbor.md).
-`!searchForEntity` says it, and any skill or module can: see [For Developers](#for-developers).
+`!searchForEntity` and `!attack` say it, and any skill or module can: see [For Developers](#for-developers).
 
 ### Places a Player Told It Of
 

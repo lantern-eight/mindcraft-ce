@@ -8,8 +8,9 @@ const NOT_FOUND = /could not find|no [\w ]+ nearby|there is no [\w ]+ nearby/i;
 // inventory, no free space beside the bot, a block it has just placed, the shores of water it faces. Looking
 // round more can't help with those.
 const NOT_A_SEARCH = /\bin (the|your|its) (chest|barrel|shulker_box|container|inventory|furnace)\b|\bin inventory\b|free space|placed for|\bshore\b/i;
-// A search that found none and names where the bot remembers some (`youRemember`, library/search_look.js) needs no hint.
-const KNOWS_WHERE = /\bYou remember\b/;
+// A search that found none and names where the bot remembers some, or last saw or heard one (library/search_look.js),
+// needs no hint.
+const KNOWS_WHERE = /\bYou remember\b|\bThe last \w+ (seen|heard) was\b/;
 const searchedInVain = line => NOT_FOUND.test(line) && !NOT_A_SEARCH.test(line) && !KNOWS_WHERE.test(line);
 export const SEARCH_HINT = ' (Fair play: you only know of things you can see or have seen. Finding none means none is in view or remembered, not that none exists. Explore to look, or use !recall for what you remember.)';
 // With world memory off the bot remembers nothing out of view, and has no !recall.

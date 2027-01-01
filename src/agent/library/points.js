@@ -67,6 +67,17 @@ export const DROP_LOOK = defineSlot({ name: 'drop_look', about: 'Looks for the d
 export const SEARCH_LOOK = defineSlot({ name: 'search_look', about: 'Looks around before a search acts on what it found' });
 
 /**
+ * A last look for a mob before a search for it gives up: `async (bot, kind, { fits, found }) => object|null`. It turns to
+ * where one of that kind was last seen or heard, until `found()` is true, and answers the freshest of those places:
+ * `{ heard: false, msAgo, x, y, z }`, or `{ heard: true, msAgo, text }` for a sound, which has a way and no place. Null when
+ * there was none. `fits(entity)` says which of them the search is for.
+ *
+ * Looking around is done by compass heading, and not again for a while. A player who hears a sheep turns to the sound.
+ * Fair play answers (perception/look_around.js). Asked through `lookWhereLast` (search_look.js).
+ */
+export const LAST_KNOWN = defineSlot({ name: 'last_known', about: 'Turns to where a mob was last seen or heard, and says where that was' });
+
+/**
  * Where the bot remembers something, for a search or a "you have none" that came up empty: `(what, options) =>
  * string|null`, a sentence for the model, or null when it remembers none.
  *

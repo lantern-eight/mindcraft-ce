@@ -9,6 +9,7 @@
 // The circle is kept as eight headings (north, north-east, ...). A heading counts as looked at when the
 // screen faced it, from about where the bot stands now, within the last little while. Turning to the ones
 // left over covers the circle in three or four looks. Seeing all around, there is nothing to turn for.
+import Vec3 from 'vec3';
 
 const HEADINGS = 8;
 const STEP = 2 * Math.PI / HEADINGS;
@@ -17,6 +18,7 @@ const FRESH_MS = 15_000;   // a heading looked at this recently need not be look
 const PITCH = -0.35;       // about 20 degrees down: the ground near the bot and the land beyond both on screen
 const UP_PITCH = 0.6;      // about 35 degrees up: the walls round a bot down in a hole, up to where they end
 const HOLD_MS = 250;       // each look is held this long, so world memory has time to look as well
+const LAST_PLACES = 3;     // places one mob may have been, each turned to before a search for it gives up
 const memories = new WeakMap(); // bot -> what it has looked at
 
 const headingOf = yaw => ((Math.round(yaw / STEP) % HEADINGS) + HEADINGS) % HEADINGS;
@@ -135,6 +137,29 @@ export async function lookBeforeSearching(bot, nearest) {
     const here = bot.entity?.position;
     if (nearest && here && Math.hypot(nearest.x + 0.5 - here.x, nearest.y + 0.5 - here.y, nearest.z + 0.5 - here.z) <= NEAR_ENOUGH) return false;
     return (await lookAround(bot)) > 0;
+}
+
+/**
+ * Turns to where a mob of a kind was last seen or heard (perception's lastKnown), the freshest place first, until the bot
+ * sees it. Looking round goes by headings, and lately looked at is not looked at again, where a mob that calls or has
+ * just slipped out of view stands at one spot, above or below the level look too. Seeing all around, it turns nowhere.
+ * @param {object} bot
+ * @param {object} perception - perception.js `createPerception`
+ * @param {string} kind - the mob's name
+ * @param {object} [options]
+ * @param {(entity: object) => boolean} [options.fits] - which of them it is looking for
+ * @param {() => boolean} [options.found] - whether the bot sees one now
+ * @returns {Promise<object|null>} the freshest place, as it may be told (lastKnown's `told`), or null when there is none
+ */
+export async function turnToLast(bot, perception, kind, { fits, found = () => false, holdMs = HOLD_MS } = {}) {
+    const places = perception?.lastKnown(kind, fits) ?? [];
+    const narrow = Boolean(looksOf(bot)?.getScreen());
+    for (const { x, y, z } of narrow ? places.slice(0, LAST_PLACES) : []) {
+        if (bot.interrupt_code || found()) break;
+        await bot.lookAt(new Vec3(x, y + 0.5, z));
+        await new Promise(resolve => setTimeout(resolve, holdMs));
+    }
+    return places[0]?.told ?? null;
 }
 
 /**

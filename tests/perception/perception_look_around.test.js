@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
-import { watchLooks, lookAround, lookBeforeSearching, lookAroundCommand, lookUpAround, stalestHeading } from '../../src/agent/perception/look_around.js';
+import { watchLooks, lookAround, lookBeforeSearching, lookAroundCommand, lookUpAround, stalestHeading, turnToLast } from '../../src/agent/perception/look_around.js';
 import { screenOf } from '../../src/agent/perception/sight.js';
 import { lookBeforeSearch } from '../../src/agent/library/search_look.js';
 import { SEARCH_LOOK } from '../../src/agent/library/points.js';
@@ -87,6 +87,30 @@ test('a search looks round first when it found nothing, or only something far; n
     answer(other.bot, SEARCH_LOOK, lookBeforeSearching);
     assert.equal(await lookBeforeSearch(other.bot, null), true);
     answer(other.bot, SEARCH_LOOK, null);
+});
+
+test('a search for a mob turns to where one was last seen or heard, the freshest first, until it sees one', async () => {
+    const { bot } = looker(), looked = [];
+    bot.lookAt = ({ x, y, z }) => { looked.push([x, y, z]); return Promise.resolve(); };
+    const places = [9, -9, 20, 30].map(x => ({ x, y: 60, z: 0, told: { heard: true, msAgo: 2000, text: `from ${x}` } }));
+    const asked = [];
+    const perception = { lastKnown: (...about) => { asked.push(about); return places; } };
+    const fits = () => true;
+    assert.deepEqual(await turnToLast(bot, perception, 'sheep', { fits, found: () => looked.length === 2, ...quick }), places[0].told);
+    assert.deepEqual(asked, [['sheep', fits]]);
+    assert.deepEqual(looked, [[9, 60.5, 0], [-9, 60.5, 0]], 'level or not, to the spot itself');
+    looked.length = 0;
+    await turnToLast(bot, perception, 'sheep', quick);
+    assert.equal(looked.length, 3, 'a few places at most');
+    looked.length = 0;
+    bot.interrupt_code = true;
+    await turnToLast(bot, perception, 'sheep', quick);
+    assert.equal(looked.length, 0);
+    assert.equal(await turnToLast(bot, { lastKnown: () => [] }, 'sheep', quick), null);
+    assert.equal(await turnToLast(bot, null, 'sheep', quick), null, 'before the first spawn');
+    const { bot: seer } = looker({ narrow: false });
+    seer.lookAt = () => assert.fail('seeing all around, there is nothing to turn for');
+    assert.deepEqual(await turnToLast(seer, perception, 'sheep', quick), places[0].told);
 });
 
 test('!lookAround looks every way afresh, even right after a look round', async () => {

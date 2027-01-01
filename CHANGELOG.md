@@ -11,7 +11,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Added
 
-- **An answer that finds nothing says where the bot remembers some, however far off.** `!searchForEntity` names up to three
+- **The bot turns to the sheep it hears.** `!attack` and `!searchForEntity` that find none turn to where one was last seen or
+  heard before they give up, and say where that was: "The last sheep heard was 4 seconds ago: east, close." They looked round
+  only when the bot hadn't for a while, so it was often told of no sheep with one calling behind it.
+- **An answer that finds nothing says where the bot remembers some, however far off.** `!searchForEntity` and `!attack` name up to three
   places, each with its distance and how long ago that was, and a flock seen just now before a nearer one from hours ago. It
   named only what was within twice its range. World memory now gives the same sentence for blocks, beds, chests, workplaces and
   items in the chests the bot may take from, to any skill or module that asks ([docs/world-memory.md](docs/world-memory.md#what-a-search-adds)).

@@ -71,6 +71,7 @@ try {
     const { getCommand } = await import('../../src/agent/commands/index.js');
     const skills = await import('../../src/agent/library/skills.js');
     const world = await import('../../src/agent/library/world.js');
+    const { lookAround } = await import('../../src/agent/perception/look_around.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
@@ -343,6 +344,25 @@ try {
         assert.ok(bot.entity.position.distanceTo(pig.position) < 3.5, 'it walked up to the pig');
         await stage.clearEntities();
         return { text: result.text.trim() };
+    });
+
+    await step('told to attack a pig it saw a few seconds ago, with its back to it now, the bot turns to where it was and kills it', async () => {
+        const known = () => world.getNearestEntityWhere(bot, e => e.name === 'pig', 16);
+        await tpTo(HOME, 90); // facing west
+        await stage.summonStill('pig', -6, 70, 0.5);
+        await delay(1200);
+        assert.ok(known(), 'the pig is in view');
+        // It has looked every way a moment ago, so there is nothing to look round for.
+        await lookAround(bot, { since: Date.now() });
+        await bot.look(-Math.PI / 2, 0);
+        await waitFor(() => !known(), 8000, () => 'the pig never went out of view');
+        const result = await act('test:attack', () => skills.attackNearest(bot, 'pig'));
+        assert.equal(result.status, 'ok', result.text);
+        await stage.clearEntities();
+        await tpTo(HOME, 90);
+        const none = await act('test:attack', () => skills.attackNearest(bot, 'sheep'));
+        assert.match(none.text, /Could not find any sheep to attack\./, none.text);
+        return { text: result.text.trim(), none: none.text.trim() };
     });
 
     await step('the combat plugin, swinging on its own timer, does not hit a zombie sealed behind a wall', async () => {
