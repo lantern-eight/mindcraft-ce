@@ -25,6 +25,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bot with no food is told where it remembers some:** "You carry no food. You remember 5 bread in the chest at 40, 64, 0: 40
   blocks east, looked into 10 minutes ago." Ripe crops count too. Only chests it may take from and fields it may pick are named
   ([docs/brain.md](docs/brain.md#how-things-stand)).
+- **Crafting that lacks something says which chest holds some:** "You are missing: 3 iron_ingot. You remember 12 iron_ingot in the chest
+  at 40, 64, 0: 40 blocks east, looked into an hour ago."
 
 ### Changed
 

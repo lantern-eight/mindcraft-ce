@@ -88,3 +88,18 @@ test('a search for a block looks round before it says there is none, as a search
     await skills.goToNearestBlock(beside, 'iron_ore', 2, 64);
     assert.deepEqual(looked[1], new Vec3(10, 64, 0), 'with one in view the look is asked with where it is, and may be left out');
 });
+
+test('a recipe that lacks something says which chests hold some, and of nothing else', async () => {
+    const asked = [];
+    const lacking = async known => {
+        const bot = botWith({ items: { stick: 1, cobblestone: 9 } });
+        bot.recipesFor = () => [];
+        answer(bot, LAST_SEEN, (what, options) => { asked.push([what, options]); return known; });
+        assert.equal(await skills.craftRecipe(bot, 'iron_pickaxe', 1), false);
+        return bot.output;
+    };
+    const chest = 'You remember 12 iron_ingot in the chest at 40, 64, 0: 40 blocks east, looked into an hour ago.';
+    assert.match(await lacking(chest), new RegExp(`You are missing: 3 iron_ingot, 1 stick\\. ${chest}`));
+    assert.deepEqual(asked, [[{ item: ['iron_ingot', 'stick'] }, {}]]);
+    assert.match(await lacking(null), /You are missing: 3 iron_ingot, 1 stick\.\s*$/);
+});
