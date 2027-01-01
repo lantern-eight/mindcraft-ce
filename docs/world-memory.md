@@ -82,7 +82,7 @@ however much the bot remembers.
 | `!rememberHere(name)`, `!goToRememberedPlace(name)` | As before, now kept in world memory |
 | `!rememberToldPlace(name, where)` | Remembers a place a player gave the position of: `"300 64 -120"`, or `"300 -120"` when they gave no height |
 | `!goToPlace(name)` | Walks to any place it knows by name: found, named or told. A name it doesn't know is answered with the three nearest places it does, named or not, and what is at each |
-| `!forgetPlace(name)` | Forgets a told place it hasn't seen, when a player takes it back |
+| `!forgetPlace(name)` | Forgets a told place it hasn't seen, when a player takes it back. A name it doesn't know is answered as `!goToPlace` does |
 
 An answer says where, how far and which way, how long ago, and, when the trail joins the bot to the spot,
 how long the walk is:
@@ -489,7 +489,7 @@ log(bot, `There is no crafting table within 16 blocks.${youRemember(bot, { block
 |---|---|
 | `{ mob: 'sheep' }`, `{ mob: 'white sheep' }` | Animals, villagers and pets (`isHerdAnimal` in `kinds.js`), and sheep of one color; monsters are not remembered |
 | `{ block: 'oak_log' }`, `{ block: ['chest', 'barrel'] }` | Blocks, by the names of the game in play |
-| `{ thing: 'bed' }` | Every block of a kind in `kinds.js`: `bed`, `container`, `workstation`, `portal` and the rest |
+| `{ thing: 'bed' }` | Every block of a kind in `kinds.js`: `bed`, `container`, `workstation`, `portal` and the rest. And `field`: crops of any kind, ripe or not |
 | `{ item: 'iron_ingot' }`, `{ item: [...] }` | Items in the containers it looked into and may take from |
 | `{ crop: 'wheat' }`, `{ crop: [...] }` | Crops, by their plants' names: how many were ripe, in the fields it may pick (`BLOCK_OWNER`), a field at a time |
 | `{ place: 'base' }` | For a name the bot doesn't know: the nearest places it does know, named or not, and what is at each |

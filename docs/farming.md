@@ -34,7 +34,7 @@ It needs neither fair play nor world memory:
 |---|---|
 | Fair play off | The bot sees the whole field at once, the way stock Mindcraft does |
 | Fair play on | It knows only the farmland it has seen, and a crop's ripeness only once it looks at it |
-| World memory on | With no farmland in sight, it walks to the nearest field it remembers, the one with ripe plants first; and when idle it tends its own fields on its own idea ([below](#on-its-own-idea)) |
+| World memory on | With no farmland in sight, it walks to the nearest field it remembers, the one with ripe plants first; and when idle it tends its own fields on its own idea ([below](#on-its-own-idea)). A field more than 128 blocks off it doesn't walk to: it says where it is |
 | [Putting away](chest-sorting.md#putting-away-and-fetching) on | A round ends by taking the harvest to the field's chest ([below](#storing-the-harvest)) |
 
 ## What a Round Does

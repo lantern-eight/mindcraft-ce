@@ -104,9 +104,10 @@ test('a told place can be taken back; a seen one stays', () => {
     const { memory } = fresh();
     tellPlace(memory, HERE, 'Village', '300 -120', { asked: true, by: 'Steve' });
     memory.places.remember('Home', { x: 1, y: 64, z: 1 });
-    assert.equal(forgetPlace(memory, 'village'), 'Forgot "Village", which Steve told you of.');
+    assert.equal(forgetPlace(memory, HERE, 'village'), 'Forgot "Village", which Steve told you of.');
     assert.equal(memory.places.byName('Village'), null);
-    assert.match(forgetPlace(memory, 'Home'), /seen yourself, so it stays/);
+    assert.match(forgetPlace(memory, HERE, 'Home'), /seen yourself, so it stays/);
     assert.ok(memory.places.byName('Home'));
-    assert.match(forgetPlace(memory, 'Nowhere'), /don't know a place called "Nowhere"/);
+    assert.match(forgetPlace(memory, HERE, 'Nowhere'), /^You don't know a place called "Nowhere"\. The nearest places you know: "Home" near 1, 64, 1: [^;]*\.$/);
+    assert.equal(forgetPlace(fresh().memory, HERE, 'Nowhere'), 'You don\'t know a place called "Nowhere". You know of no place yet.');
 });

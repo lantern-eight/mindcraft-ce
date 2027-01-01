@@ -21,7 +21,7 @@ import { MemoryColumns } from './map_feed.js';
 import { fromAbove } from './from_above.js';
 import { ask, defineModule, runAlone } from '../framework/index.js';
 import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
-import { BLOCK_OWNER, CHEST_OWNERS, GIVEN_UP, PLACEMENT_KIND, WAY_PRICE, WORLD_MEMORY } from './points.js';
+import { BLOCK_OWNER, CHEST_OWNERS, FIELD_OWNERS, GIVEN_UP, PLACEMENT_KIND, WAY_PRICE, WORLD_MEMORY } from './points.js';
 import { askerOf } from '../turn/asker.js';
 import { shapeForTrip } from '../library/trip_way.js';
 import { OPEN_BLOCK } from '../body/points.js';
@@ -265,9 +265,10 @@ function setup(ctx) {
     const mayTake = chest => !chestRefusal(bot, chest, 'take');
     const mayPick = plant => !ask(bot, BLOCK_OWNER)(plant);
     const chestOwnerOf = chest => ask(bot, CHEST_OWNERS)(chest);
+    const fieldOwnerOf = field => ask(bot, FIELD_OWNERS)(field);
     ctx.provide(LAST_SEEN, (what, options) => {
         const memory = handle[STORE], here = bot.entity?.position;
-        return memory && here ? lastSeenText(memory, here, what, { ...options, mayTake, mayPick, chestOwnerOf }) : null;
+        return memory && here ? lastSeenText(memory, here, what, { ...options, mayTake, mayPick, chestOwnerOf, fieldOwnerOf }) : null;
     });
     // What Cartography's map is fed where the server's own chunks may not be sent: what the bot has seen.
     ctx.provide(MAP_SOURCE, new MemoryColumns({ getMemory: () => handle[STORE] }));

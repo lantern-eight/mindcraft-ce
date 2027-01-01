@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// A skill that looked for a block, a workplace, a chest or a villager near and found none says where the bot remembers one
+// A skill that looked for a block, a workplace, a chest, a field or a villager near and found none says where the bot remembers one
 // farther off. With one near it uses that, and asks nothing; with none remembered it only says it found none.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,12 +13,16 @@ import { answer } from './helpers/slots.js';
 const mc = await loadGameData();
 const skills = await import('../src/agent/library/skills.js');
 const { composting } = await import('../src/agent/farming/compost.js');
+const { tendField } = await import('../src/agent/farming/tend.js');
+const { boneMealField } = await import('../src/agent/farming/bone_meal.js');
 
 const noPath = () => Object.assign(new Error('No path to the goal!'), { name: 'NoPath' });
 const KNOWN = 'You remember one at 800, 64, 0: 800 blocks east, seen an hour ago.';
 
 /** The composter's search, which goes through library/world.js like the skills'. */
 const compost = async bot => { bot.output = (await composting().compost(bot, 'wheat_seeds', 1)).text; };
+/** A search for a field, which answers with a text of its own. */
+const field = (work, options) => async bot => { bot.output = (await work(bot, options)).text; };
 const CHESTS = ['chest', 'trapped_chest', 'barrel'];
 
 /** A bot with these items in its bag and, 10 blocks off, these blocks and mobs. It can walk nowhere, and is stopped when it tries. */
@@ -56,6 +60,9 @@ const SEARCHES = [
     ['smeltItem', bot => skills.smeltItem(bot, 'raw_iron', 1), { blocks: ['furnace'] }, { raw_iron: 1, coal: 1 }, /There is no furnace nearby and you have no furnace\./, { block: 'furnace' }, 16],
     ['clearNearestFurnace', bot => skills.clearNearestFurnace(bot), { blocks: ['furnace'] }, {}, /No furnace nearby to clear\./, { block: 'furnace' }, 32],
     ['the composter', compost, { blocks: ['composter'] }, { wheat_seeds: 9 }, /You see no composter within 16 blocks\. Go to one, or craft one \(from 7 wooden slabs\) and place it\./, { block: 'composter' }, 16],
+    ['tendField', field(tendField, { book: { whose: () => ({ owner: 'Alice' }) }, behind: { asked: false } }), { blocks: ['farmland'] }, {}, /You see no farmland within 32 blocks\./, { thing: 'field' }, 32],
+    ['boneMealField', field(boneMealField, { book: { whose: () => ({ owner: 'Alice' }) } }), { blocks: ['farmland'] }, { bone_meal: 3 }, /You see no farmland within 32 blocks\./, { thing: 'field' }, 32],
+    ['useDoor', bot => skills.useDoor(bot), { blocks: ['oak_door'] }, {}, /Could not find a door to use\./, { block: mc.getHandOpenedDoors() }, 16],
     ['viewChest', bot => skills.viewChest(bot), { blocks: ['barrel'] }, {}, /Could not find a chest or barrel nearby\./, { block: CHESTS }, 32],
     ['putInChest', bot => skills.putInChest(bot, 'dirt', 4), { blocks: ['chest'] }, { dirt: 4 }, /Could not find a chest or barrel nearby\./, { block: CHESTS }, 32],
     ['takeFromChest', bot => skills.takeFromChest(bot, 'dirt', 4), { blocks: ['chest'] }, {}, /Could not find a chest or barrel nearby\./, { item: 'dirt' }],

@@ -127,22 +127,23 @@ const AXES = ['x', 'y', 'z'];
 const eachAxis = value => Object.fromEntries(AXES.map(axis => [axis, value(axis)]));
 
 /**
- * Where the bot saw ripe crops, a field at a time, nearest first. Each lead is the plant's spot nearest the bot, with how
- * many were ripe as `count`. A field is remembered in parts, by the 16-block cubes it lies across, and here they are one.
- * @param {string[]} crops - the plants' block names, as either edition has them
+ * Where the bot saw crops, a field at a time, nearest first. Each lead is the plant's spot nearest the bot, with how many
+ * there were as `count`. A field is remembered in parts, by the 16-block cubes it lies across, and here they are one.
+ * @param {string[]|null} crops - the plants' block names, as either edition has them; or any
  * @param {object} [options]
+ * @param {boolean} [options.ripe] - only the ripe ones
  * @param {number} [options.beyond] - only fields farther off than this
  * @param {(plant: {x, y, z, name}) => boolean} [options.mayPick] - whether the bot may pick a plant, asked of one of each part
  */
-export function cropLeads(memory, here, crops, { beyond = -1, mayPick = () => true } = {}) {
-    const wanted = new Set(crops.map(javaName));
+export function cropLeads(memory, here, crops, { ripe = false, beyond = -1, mayPick = () => true } = {}) {
+    const wanted = crops && new Set(crops.map(javaName));
     const plantIn = ({ crop, min }) => memory.cells.nearest([crop], min, { limit: 1 })[0] ?? { ...min, name: crop };
     const apart = (a, b) => Math.max(...AXES.map(axis => Math.max(a.min[axis] - b.max[axis], b.min[axis] - a.max[axis])));
     let fields = [];
     for (const seen of memory.things.fieldsNear(here, { limit: Infinity })) {
-        const { crop, ripe, min, max, lastSeen, from } = seen;
-        if (!ripe || !min || !wanted.has(javaName(crop)) || !mayPick(plantIn(seen))) continue;
-        const part = { name: crop, count: ripe, min, max, lastSeen, from };
+        const { crop, min, max, lastSeen, from } = seen, count = ripe ? seen.ripe : seen.count;
+        if (!count || !min || (wanted && !wanted.has(javaName(crop))) || !mayPick(plantIn(seen))) continue;
+        const part = { name: crop, count, min, max, lastSeen, from };
         const joined = fields.filter(field => field.name === crop && apart(field, part) <= FIELD_GAP);
         fields = [...fields.filter(field => !joined.includes(field)), joined.reduce((whole, field) => ({ ...field, count: whole.count + field.count,
             min: eachAxis(axis => Math.min(whole.min[axis], field.min[axis])), max: eachAxis(axis => Math.max(whole.max[axis], field.max[axis])),

@@ -14,7 +14,7 @@ import { toolResult } from '../tool_result.js';
 import { cropOfBlock } from './crops.js';
 import { fieldBox, findField } from './field.js';
 import { mayTend } from './field_book.js';
-import { FIELD_RANGE, blockReader, counts, findStart, lookAt, stopped, until, walkTo } from './tend.js';
+import { blockReader, counts, findStart, lookAt, noFieldText, stopped, until, walkTo } from './tend.js';
 import { visitOrder } from './visit_order.js';
 
 /** How long the bot waits for the server to take a bone meal. */
@@ -46,12 +46,7 @@ export async function boneMealField(bot, { count = Infinity, book, behind = {}, 
 
     const read = blockReader(bot);
     const { start, how } = await findStart(bot, memory);
-    if (!start) {
-        const text = how === 'gone'
-            ? 'You walked to the field you remembered, but see no farmland there now.'
-            : `You see no farmland within ${FIELD_RANGE} blocks${memory ? ' and remember no field nearby' : ''}.`;
-        return toolResult('failed', text, 'no_field');
-    }
+    if (!start) return toolResult('failed', noFieldText(bot, how), 'no_field');
     const field = findField(read, start);
     const box = fieldBox(field.cells);
     const where = `${box.min.x}, ${box.min.y}, ${box.min.z} to ${box.max.x}, ${box.max.y}, ${box.max.z}`;

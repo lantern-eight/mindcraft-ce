@@ -5564,7 +5564,8 @@ export async function useDoor(bot, door_pos=null) {
         door_pos = Vec3(door_pos.x, door_pos.y, door_pos.z);
     }
     if (!door_pos) {
-        log(bot, `Could not find a door to use.`);
+        // Fork hook (docs/core-hooks.md, 271): and say where the bot remembers one farther off.
+        log(bot, `Could not find a door to use.${youRemember(bot, { block: mc.getHandOpenedDoors() }, { range: 16 })}`);
         return false;
     }
 

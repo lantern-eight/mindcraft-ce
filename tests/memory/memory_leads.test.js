@@ -139,6 +139,10 @@ test('ripe crops are told as one field each, without the young ones and without 
     const mayPick = plant => { asked.push(plant.name); return plant.name !== 'carrots'; };
     assert.match(ask({ crop: ['wheat', 'carrots'] }, { mayPick }), /^You remember 20 ripe wheat at [^;]*$/);
     assert.deepEqual([...new Set(asked)].sort(), ['carrots', 'wheat'], 'asked of a plant of each field');
+    const fieldOwnerOf = ({ min }) => (min.x === 100 ? "Alice's field" : null);
+    assert.equal(ask({ thing: 'field' }, { mayPick, fieldOwnerOf, range: 32 }), 'You remember 9 carrots at 0, 64, -58: 58 blocks north, seen an hour ago; '
+        + "30 wheat at 100, 64, 0: 100 blocks east, seen an hour ago, Alice's field.", 'a field is told whole, ripe or not, with whose it is');
+    assert.match(ask({ thing: 'field' }), /^You remember 9 potatoes at 0, 64, 30: /);
 });
 
 test('items are told with the chest they are in, by their whole name, and only for a chest the bot may take from', () => {

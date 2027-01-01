@@ -119,6 +119,15 @@ function nearestPlaces(memory, here, { limit = 3, now = Date.now } = {}) {
     return `The nearest places you know: ${lines.join('; ')}.${known.length > limit ? ' !places lists more.' : ''}`;
 }
 
+/** The leads (leads.js) a question is answered with, for `lastSeenText`. */
+function leadsFor(memory, here, what, { range, limit, first, mayTake, mayPick, t }) {
+    if (what.mob) return mobLeads(memory, here, what.mob, t);
+    if (what.item) return holderLeads(memory, here, listed(what.item)).filter(({ name, ...position }) => mayTake({ name, position }));
+    if (what.crop) return cropLeads(memory, here, listed(what.crop), { ripe: true, beyond: range, mayPick });
+    if (what.thing === 'field') return cropLeads(memory, here, null, { beyond: range });
+    return blockLeads(memory, here, what.thing ? { kind: what.thing } : { names: listed(what.block) }, { beyond: range, enough: first ? Infinity : limit }).leads;
+}
+
 /**
  * Where the bot remembers what a search came up without, as a sentence (the LAST_SEEN slot, library/points.js). What can be
  * asked, and how, is said at `youRemember` (library/search_look.js).
@@ -129,20 +138,19 @@ function nearestPlaces(memory, here, { limit = 3, now = Date.now } = {}) {
  * @param {(chest: {name, position}) => boolean} [options.mayTake] - whether the bot may take things out of a container
  * @param {(plant: {x, y, z, name}) => boolean} [options.mayPick] - whether the bot may pick a crop
  * @param {(chest: {x, y, z, name}) => string|null} [options.chestOwnerOf] - whose a chest is, in a word or two
+ * @param {(field: {min, max}) => string|null} [options.fieldOwnerOf] - and whose a field is
  * @returns {string|null} null when it remembers none
  */
-export function lastSeenText(memory, here, what, { range = -1, limit = 3, first = null, note = null, mayTake = () => true, mayPick = () => true, chestOwnerOf = () => null, now = Date.now } = {}) {
+export function lastSeenText(memory, here, what, { range = -1, limit = 3, first = null, note = null, mayTake = () => true, mayPick = () => true, chestOwnerOf = () => null, fieldOwnerOf = () => null, now = Date.now } = {}) {
     if (what.place) return nearestPlaces(memory, here, { limit, now });
     const t = now();
-    const leads = what.mob ? mobLeads(memory, here, what.mob, t)
-        : what.item ? holderLeads(memory, here, listed(what.item)).filter(({ name, ...position }) => mayTake({ name, position }))
-            : what.crop ? cropLeads(memory, here, listed(what.crop), { beyond: range, mayPick })
-                : blockLeads(memory, here, what.thing ? { kind: what.thing } : { names: listed(what.block) }, { beyond: range, enough: first ? Infinity : limit }).leads;
+    const leads = leadsFor(memory, here, what, { range, limit, first, mayTake, mayPick, t });
+    const ownerOf = what.thing === 'field' ? fieldOwnerOf : what.block || what.thing ? chestOwnerOf : () => null;
     if (!leads.length) return null;
     if (first) leads.sort((a, b) => Boolean(first(b)) - Boolean(first(a)));
     const spots = leads.slice(0, limit).map(lead => {
         const when = lead.lastSeen ? `${what.item ? 'looked into' : 'seen'} ${ago(t - lead.lastSeen)}` : null;
-        return `${whatIsAt(lead, what)} at ${lead.x}, ${lead.y}, ${lead.z}: ${[whereFrom(here, what.mob ? lead : middleOf(lead)), when, (what.block || what.thing) && chestOwnerOf(lead), note?.(lead)].filter(Boolean).join(', ')}`;
+        return `${whatIsAt(lead, what)} at ${lead.x}, ${lead.y}, ${lead.z}: ${[whereFrom(here, what.mob ? lead : middleOf(lead)), when, ownerOf(lead), note?.(lead)].filter(Boolean).join(', ')}`;
     });
     return `You remember ${spots.join('; ')}.`;
 }
@@ -302,10 +310,10 @@ export function tellWaypoint({ memory, here, scope, baseDir, player, waypoint })
  * !forgetPlace: takes back a place the bot was told of and hasn't seen. A place it saw is kept: a name can be
  * given to it again with !namePlace, but what it saw stays in memory.
  */
-export function forgetPlace(memory, name) {
+export function forgetPlace(memory, here, name) {
     const place = memory.places.byName(name);
     const label = String(name ?? '').trim();
-    if (!place) return `You don't know a place called "${label}". !places lists the ones you know.`;
+    if (!place) return `You don't know a place called "${label}". ${nearestPlaces(memory, here) ?? 'You know of no place yet.'}`;
     if (place.kind !== 'told') return `"${place.name}" is a place you have seen yourself, so it stays. Only a told place you haven't seen yet can be forgotten.`;
     memory.places.untell(place.id);
     return `Forgot "${place.name}"${place.told?.by ? `, which ${place.told.by} told you of` : ''}.`;
@@ -425,7 +433,7 @@ export const forgetPlaceCommand = {
     name: '!forgetPlace',
     description: 'Forget a place you were told of and haven\'t seen, when a player takes it back or it was a mistake.',
     params: { 'name': { type: 'string', description: 'The name of the told place.' } },
-    perform: (agent, name) => (memoryOf(agent) ? forgetPlace(memoryOf(agent), name) : OFF),
+    perform: (agent, name) => fromHere(agent, (memory, here) => forgetPlace(memory, here, name)),
 };
 
 export const namePlaceCommand = {

@@ -27,7 +27,8 @@ export async function lookBeforeSearch(bot, nearest) {
  * @param {string} [what.mob] - an animal or a villager, or sheep of one color ("white sheep"). The one most worth the walk
  *   comes first, by how far off it was and how long ago, and one right here is left out: the bot has just looked
  * @param {string|string[]} [what.block] - blocks. An ore's deepslate form goes with it
- * @param {string} [what.thing] - any block of a kind world memory keeps (memory/kinds.js): 'bed', 'container', 'workstation'
+ * @param {string} [what.thing] - any block of a kind world memory keeps (memory/kinds.js): 'bed', 'container', 'workstation'.
+ *   Or 'field': crops of any kind, ripe or not
  * @param {string|string[]} [what.item] - items, in the chests and furnaces the bot looked into and may take from
  * @param {string|string[]} [what.crop] - crops, by their plants' names: how many were ripe in the fields the bot may pick
  * @param {string} [what.place] - a place's name the bot doesn't know: the nearest places it does know, and what is at each

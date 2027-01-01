@@ -28,11 +28,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **Crafting that lacks something says which chest holds some:** "You are missing: 3 iron_ingot. You remember 12 iron_ingot in the chest
   at 40, 64, 0: 40 blocks east, looked into an hour ago."
 - **A trade with no villager near says where the bot saw some.** `!showVillagerTrades` and `!tradeWithVillager` look 16 blocks off.
-- **With no crafting table, furnace, composter or chest near, the bot is told of the ones it remembers,** and of a chest, whose it is. Each
-  command looks its own 16 to 64 blocks off and then said there was none. Asked to take something, it hears which chests hold it.
+- **With no crafting table, furnace, composter, chest, door or field near, the bot is told of the ones it remembers,** and of a chest or
+  a field, whose it is. Each command looks its own 16 to 64 blocks off and then said there was none. Asked to take something, it
+  hears which chests hold it.
 - **A place the bot doesn't know by name is answered with the nearest ones it does know,** named or not, and what is at each:
   "You don't know a place called "base". The nearest places you know: an unnamed site near 22, 64, 4: chest 2, furnace 1, red_bed 1
   (22 blocks east)." In plays bots asked `!goToPlace` for "base" and the like, and no bot had ever named one.
+  `!forgetPlace` answers the same way.
 
 ### Changed
 
