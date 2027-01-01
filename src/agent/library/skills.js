@@ -3776,6 +3776,10 @@ export async function swimToShore(bot) {
     let highest = 1;
     while (isWaterBlock(queryBlock(bot, feet.offset(0, highest - 1, 0)))) highest++;
     const isSolid = (x, y, z) => queryBlock(bot, new Vec3(x, y, z))?.boundingBox === 'block';
+    const isLidOver = (at, top) => {
+        for (let y = at.y + 2; y <= top; y++) if (isSolid(at.x, y, at.z)) return true;
+        return false;
+    };
     // the way is straight, at its feet and at its head, and then up at the edge: what stands in it, a wall or the lid over a
     // pool, holds the bot there, under water maybe
     const isOpenWay = (spot) => {
@@ -3787,8 +3791,7 @@ export async function swimToShore(bot) {
             if (isSolid(at.x, at.y, at.z) || isSolid(at.x, at.y + 1, at.z)) return false;
             edge = at;
         }
-        for (let y = feet.y + 2; y <= spot.y + 1; y++) if (isSolid(edge.x, y, edge.z)) return false;
-        return true;
+        return !isLidOver(edge, spot.y + 1);
     };
     const spots = [];
     for (let dx = -6; dx <= 6; dx++) {
@@ -3805,7 +3808,8 @@ export async function swimToShore(bot) {
     for (const spot of spots.slice(0, 2)) {
         const start = Date.now();
         let out = false;
-        while (!out && Date.now() - start < 5000 && !bot.interrupt_code) {
+        // A swimmer bobs, and at the bottom of that it may drift in under the edge it means to climb.
+        while (!out && Date.now() - start < 5000 && !bot.interrupt_code && !isLidOver(bot.entity.position.floored(), spot.y)) {
             await bot.lookAt(spot.offset(0.5, 1.6, 0.5), true);
             bot.setControlState('forward', true);
             bot.setControlState('jump', true);

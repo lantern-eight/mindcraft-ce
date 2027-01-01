@@ -128,6 +128,22 @@ test('no shore is swum at through a wall', async () => {
     assert.equal((await swim(world, [2.5, 1, 2.5])).out, true);
 });
 
+test('a swim that drifts in under the lid of a pool is given up, with air left to get out', async () => {
+    const world = liddedPool();
+    world.set('air', 0, 3, 0);
+    const { bot } = walkingBot(world, [0.5, 1, 0.5]);
+    bot.entity.isInWater = true;
+    let presses = 0;
+    bot.setControlState = (key, down) => {
+        if (key !== 'forward' || !down || ++presses > 1) return;
+        bot.entity.position = new Vec3(1.5, 1, 0.5);
+    };
+    const start = Date.now();
+    assert.equal(await swimToShore(bot), false);
+    assert.equal(presses, 1, 'it does not push on under the lid');
+    assert.ok(Date.now() - start < 1000);
+});
+
 // A closed cave three blocks high, the ground's top 18 blocks over it.
 function cave() {
     loadGameData();

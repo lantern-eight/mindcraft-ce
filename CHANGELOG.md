@@ -334,7 +334,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   out was told it was there already. It goes on to the nearest shore in view now, and says so when there is none or it can't
   get there.
 - **A swimming bot no longer pushes against a wall.** With no route out of the water it swims straight at the nearest dry ground,
-  also where a wall stood before it: under the lid of a pool it pushed on there until its air ran out.
+  also where a wall stood before it: under the lid of a pool it pushed on there until its air ran out. And it gives up where it
+  drifts in under the edge it means to climb.
 - **On Bedrock the bot is where it takes itself to be.** The server moves a Bedrock player itself, from the keys the bot says it holds,
   and says nothing until the two are half a block apart. The bot reckoned some of its steps otherwise: two keys at once, the end
   of a slide, standing up from a sneak, a sprint from a standstill or along a wall. So at the rim of a cliff it could take itself
