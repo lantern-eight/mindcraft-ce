@@ -17,6 +17,7 @@
 //     retreat the moment a second mob turns up; an urgent move (low health, a mob aiming) doesn't ask. A
 //     crowd that is still there after that is the mob reflex's.
 //   - It stops when the bot's health falls under 6, for the mob reflex to run.
+//   - It says it fought a mob off only when the bot saw it fall, and otherwise that it lost sight of it.
 //   - How it fights is melee.js's: swings timed to the weapon, turning to whichever mob is in reach, stepping
 //     back between swings when crowded, a carried shield put in the off-hand and held up while an archer draws. Once started, it goes on to the next mob that has come for it (and
 //     that it would take on: joinsFight in mob_decide.js) without stopping in between, claiming each.
@@ -109,7 +110,7 @@ export function createFightReflex({ claims, orders = null, shield = null, noCove
         const line = `Fighting the ${pick.name.replace(/_/g, ' ')} (${where})${pick.after ? `, which is after ${pick.after.name}` : pick.ordered ? ', as I was told to' : ''}.`;
         say(agent, line);
         bot.emit?.('threat_reflex', { event: 'decided', at: performance.now(), stance: 'fight', key: `id:${pick.id}`, mode: MODE_NAME });
-        let result, ended = null, last = pick.id, blocks = 0;
+        let result, ended = null, last = { id: pick.id, name: pick.name }, blocks = 0;
         try {
             result = await agent.actions.runAction(`mode:${MODE_NAME}`, async () => {
                 // A fight under orders ends when the order lapses (under its minimum health), as the bot's
@@ -130,21 +131,25 @@ export function createFightReflex({ claims, orders = null, shield = null, noCove
                 const window = shotWindow(now);
                 const coming = () => { const id = window(shotComing(mobsAround(bot, dying), bot.entity.position)); return id === null ? null : see(id); };
                 const outcome = await fightMelee(bot, {
-                    first: pick.id, see, foes, shield, shotComing: coming,
-                    onTarget: entity => claims.claim(`id:${entity.id}`, MODE_NAME, CLAIM_MS),
+                    first: pick.id, at: pick.position, see, died: id => dying.has(id), foes, shield, shotComing: coming,
+                    onTarget: entity => {
+                        last = { id: entity.id, name: entity.name ?? pick.name };
+                        claims.claim(`id:${entity.id}`, MODE_NAME, CLAIM_MS);
+                    },
                     stop: () => (bot.health ?? 20) < LOW_HEALTH || lapsed(),
                     maxMs: FIGHT_MS,
                 });
-                last = outcome.target ?? pick.id;
                 blocks = outcome.blocks ?? 0;
                 ended = outcome.ended === 'stopped' && lapsed() ? 'order lapsed' : outcome.ended;
                 // A mob fought without an end in sight is left alone for a minute.
-                if (['out of time', 'not getting closer', 'not landing'].includes(ended)) givenUp.set(last, now() + GIVE_UP_MS);
-                log(bot, ended === 'gone' ? `Fought off the ${pick.name}.` : `Stopped fighting the ${pick.name} (${ended}).`);
+                if (['out of time', 'not getting closer', 'not landing'].includes(ended)) givenUp.set(last.id, now() + GIVE_UP_MS);
+                const name = last.name.replace(/_/g, ' ');
+                log(bot, ended === 'gone' ? `Fought off the ${name}.`
+                    : ended === 'lost sight' ? `Lost sight of the ${name}; it may still be alive.` : `Stopped fighting the ${name} (${ended}).`);
             }, { timeout: -1 });
         } finally {
             mode.active = false;
-            claims.claim(`id:${last}`, MODE_NAME, 1000); // a moment more, so nothing snatches it as it falls
+            claims.claim(`id:${last.id}`, MODE_NAME, 1000); // a moment more, so nothing snatches it as it falls
         }
         bot.emit?.('threat_reflex', { event: 'done', at: performance.now(), stance: 'fight', ended, blocks, mode: MODE_NAME });
         tellModel(agent, pick, interrupted, result, line);

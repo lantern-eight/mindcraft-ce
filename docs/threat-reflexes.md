@@ -221,8 +221,8 @@ ledge) is hidden from, as by an unarmed bot, and asked about again a few seconds
 
 - It doesn't start on a mob with another one close by that hasn't picked a target yet: it soon will.
 - It fights with the weapon carried that kills soonest on that edition (on Java a sword over an axe, which hits
-  harder but swings almost half as often), and stops when the mob is gone, when the bot's health falls under
-  6 (the mob reflex runs then), or after 30 s; a mob fought that long without finishing is left alone for a
+  harder but swings almost half as often), and stops when the mob has fallen or is lost (below), when the bot's health falls
+  under 6 (the mob reflex runs then), or after 30 s; a mob fought that long without finishing is left alone for a
   minute.
 - Whether the mob can be walked to is the kept path verdict (below), not a new search each round.
 - A creeper is never fought: the creeper reflex owns creepers.
@@ -241,6 +241,10 @@ ledge) is hidden from, as by an unarmed bot, and asked about again a few seconds
 - It sprints straight at a mob on its own level when the ground between is open, safe and seen, and lets
   the pathfinder find the way otherwise. It doesn't follow a
   mob more than 12 blocks from where the fight began, or 24 for one that shoots or throws, which backs away as it does.
+- **It sees the fight through.** A mob that slips out of view, knocked back or round a corner, is kept after for a second and a
+  half: the bot faces where it last saw it, or where a mob that chases has come to since, and walks up to there. In view
+  again, the fight goes on. If not, it says "Lost sight of the zombie; it may still be alive", and "Fought off the zombie"
+  only of one it saw fall.
 - It lets go of a mob it hasn't got closer to in 6 s, and of one its swings in reach don't make flinch (the
   red flash a player sees) for 4 s; either is left alone for a minute.
 - With a shield, it stops behind it while an archer draws and the mob it fights is out of reach, and goes on

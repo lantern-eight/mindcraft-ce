@@ -367,6 +367,24 @@ test('a zombie the bot can\'t walk to is not fought', async () => {
     bot.stopWalking();
 });
 
+test('the fight says it lost sight of a mob that left its view, and that it fought one off it saw fall', async () => {
+    for (const [falls, said] of [[false, /^Lost sight of the zombie; it may still be alive\.$/m], [true, /^Fought off the zombie\.$/m]]) {
+        const { agent, bot, installed } = makeAgent();
+        const results = [];
+        const run = agent.actions.runAction.bind(agent.actions);
+        agent.actions.runAction = async (...args) => { const result = await run(...args); results.push(result.message); return result; };
+        const [mob] = put(bot, zombie(5.5));
+        await installed.fight.round(agent);
+        await waitUntil(() => agent.actions.executing, 3000);
+        await delay(150);
+        if (falls) bot.emit('entityDead', mob);
+        delete bot.entities[mob.id];
+        await waitUntil(() => results.length > 0, 4000);
+        assert.match(results[0], said);
+        bot.stopWalking();
+    }
+});
+
 test('an archer the bot can\'t walk to, with the gear to take it on: once the bot has backed out of its aim, the fight may have it again', async () => {
     const { agent, bot, installed } = makeAgent();
     bot.pathfinder.answer = 'noPath';

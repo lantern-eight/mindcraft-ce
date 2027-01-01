@@ -27,6 +27,8 @@
 //     lost five fights in six in the open. Nor is it hit at a sprint, which would knock it out past 5.
 //   - Puts the weapon back in hand whenever it isn't there (wehos/mc-agent-neko: an equip lost to another
 //     action left it fighting bare-handed).
+//   - Keeps after a mob that slips out of view, knocked back or round a corner, for a second and a half: turned to where it
+//     was last seen, or has come to since, and walking up to there. A fight is won only when the mob was seen to fall.
 //   - Lets go of a fight that isn't working: a mob it can't get closer to for 6 s (LarsHamb), or swings in
 //     reach that never make the mob flinch (neko's breaker, made fair: the red flash a player sees, never
 //     the mob's health).
@@ -40,11 +42,13 @@
 // through world.js (in view under fair play; everything the server tracks with fair play off). Blocks come
 // through world.js's provider. A swing "lands" when the mob flinches, which a player sees too.
 import pf from 'mineflayer-pathfinder';
+import Vec3 from 'vec3';
 import { worldQueries } from '../library/world_queries.js';
 import { keepMovements } from '../action_context.js';
 import { editionOf } from '../edition/index.js';
 import { bestWeapon } from './decide.js';
 import { isRanged } from './mob_decide.js';
+import { followedTo } from './mob_reflex.js';
 import { safeCell } from './moves.js';
 import { itemInUse } from '../hand.js';
 import { shieldTuning } from './shield.js';
@@ -62,6 +66,8 @@ const NOT_CLOSER_MS = 6000;         // out of reach and no closer for this long:
 const NOT_LANDING_SWINGS = 4;       // swings in reach with no flinch...
 const NOT_LANDING_MS = 4000;        // ...and none seen for this long: let go
 const LANDED_WITHIN_MS = 500;       // a flinch this soon after a swing is that swing landing
+const LOOK_FOR_MS = 1500;           // how long a mob that slipped out of view is looked for
+const SEEN_FALL_MS = 500;           // one that dies this soon after it was last in view was seen to fall
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -165,6 +171,8 @@ function fightMovements(bot) {
  * @param {object} options
  * @param {number} options.first - the id of the mob to start on
  * @param {(id: number) => object|null} options.see - that mob as the bot sees it now, alive and in view, or null
+ * @param {{x: number, y: number, z: number}} [options.at] - where that mob was last seen, in case it isn't in view as the fight starts
+ * @param {(id: number) => boolean} [options.died] - whether a mob has died
  * @param {() => object[]} [options.foes] - every mob it may fight now, as seen now (the first one among them
  *     or not); with none given, only the first
  * @param {(entity: object) => void} [options.onTarget] - told each time it turns to a new mob
@@ -174,17 +182,19 @@ function fightMovements(bot) {
  * @param {() => object|null} [options.shotComing] - the mob about to loose a shot at the bot, as seen now
  * @param {() => number} [options.now]
  * @returns {Promise<{ended: string, target: number|null, swings: number, landed: number, blocks: number}>}
- *     target: the mob it was fighting when it ended; blocks: how often the shield went up
+ *     target: the mob it was fighting when it ended; blocks: how often the shield went up. ended: 'gone' when the mob
+ *     was seen to fall, 'lost sight' when it left the bot's view and didn't come back into it
  */
-export async function fightMelee(bot, { first, see, foes = () => [], onTarget = () => {}, stop = () => false, maxMs = 30000,
+export async function fightMelee(bot, { first, see, at = null, died = () => false, foes = () => [], onTarget = () => {}, stop = () => false, maxMs = 30000,
     shield = null, shotComing = () => null, now = Date.now }) {
     const edition = editionOf(bot.registry);
     const { entities: reach } = edition.survivalReach(); // to a mob, from the eye
     const blockAt = pos => worldQueries(bot).believedAt(bot, pos);
     const startedAt = now();
     const home = bot.entity.position.clone();
-    let target = see(first), ended = null;
-    if (!target) return { ended: 'gone', target: first, swings: 0, landed: 0, blocks: 0 };
+    let target = see(first) ?? (at && { id: first, position: new Vec3(at.x, at.y, at.z) }), ended = null;
+    if (!target) return { ended: 'lost sight', target: first, swings: 0, landed: 0, blocks: 0 };
+    let lastSeen = { at: startedAt, position: target.position.clone() }; // the target's, for when it is out of view
 
     let lastSwingAt = -Infinity, swings = 0, landed = 0, blocks = 0;
     let closest = Infinity, closestAt = startedAt, swingsSinceLanded = 0, lastLandedAt = startedAt;
@@ -226,6 +236,19 @@ export async function fightMelee(bot, { first, see, foes = () => [], onTarget = 
             .finally(() => { equipping = false; lastSwingAt = now(); }); // a change of item empties the meter on Java
     };
 
+    // Turns to where a mob out of view would be by now, and walks up to there by the keys: the pathfinder would follow the
+    // mob itself, wherever it is. One that chases is taken to keep coming; one that shoots stays where it was.
+    const lookFor = async (position, eye) => {
+        const there = isRanged(target) ? lastSeen.position : followedTo(lastSeen.position, position, now() - lastSeen.at);
+        await bot.lookAt(new Vec3(there.x, there.y + (target.height ?? 1.8) * 0.6, there.z), true);
+        if (moving === 'path') halt();
+        if (reachTo(eye, { ...target, position: there }) > reach && withinLeash(there, home, reach, target) && openWayTo(blockAt, position, there)) {
+            shield?.lower();
+            keys(true, false, true);
+            moving = 'rush';
+        } else if (moving !== 'still') halt();
+    };
+
     const putBack = keepMovements(bot);
     try {
         onTarget(target);
@@ -252,7 +275,16 @@ export async function fightMelee(bot, { first, see, foes = () => [], onTarget = 
             const others = foes().filter(mayHit);
             const current = target ? see(target.id) : null;
             const next = pickTarget(mayHit(current) ? current : null, others, eye, reach);
-            if (!next) { ended = current && !mayHit(current) ? 'left alone' : 'gone'; break; }
+            if (!next) {
+                if (current) { ended = 'left alone'; break; }
+                if (died(target.id) && now() - lastSeen.at <= SEEN_FALL_MS) { ended = 'gone'; break; }
+                if (now() - lastSeen.at > LOOK_FOR_MS) { ended = 'lost sight'; break; }
+                await lookFor(position, eye);
+                closestAt = now();
+                await wait(BEAT_MS);
+                continue;
+            }
+            lastSeen = { at: now(), position: next.position.clone() };
             if (next.id !== target?.id) {
                 target = next;
                 onTarget(target);

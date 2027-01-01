@@ -584,6 +584,32 @@ try {
         return { damage, fights: decided('self_defense').length, backedAway: decided('mob_safety').length };
     });
 
+    // A wall goes up between the two in the middle of the fight, and is gone again in under a second: a zombie knocked back
+    // round a corner. The bot keeps after it, and says it beat it only once it has.
+    await step('a zombie out of view for a moment in the middle of a fight: the bot keeps after it, and it is not called beaten while it lives', async () => {
+        await reset({ facing: 90 });
+        await cmd(`give ${NAME} stone_sword`);
+        await stage.summon('zombie', -7.5, 70, 0.5);
+        const ends = [], fallen = new Set();
+        const onFall = entity => fallen.add(entity.id);
+        const onDone = event => { if (event.event === 'done' && event.mode === 'self_defense') ends.push({ ended: event.ended, at: performance.now(), lives: raw('zombie').some(z => !fallen.has(z.id)) }); };
+        bot.on('threat_reflex', onDone); bot.on('entityDead', onFall);
+        try {
+            await waitFor(() => decided('self_defense').length > 0, 15000, () => JSON.stringify(events));
+            const between = Math.floor((bot.entity.position.x + raw('zombie')[0].position.x) / 2);
+            await cmd(`fill ${between} 70 -2 ${between} 72 3 stone`, 0);
+            await delay(500);
+            await cmd(`fill ${between} 70 -2 ${between} 72 3 air`, 0);
+            const gone = performance.now();
+            await waitFor(() => raw('zombie').length === 0, 30000, () => JSON.stringify(events));
+            await waitFor(() => ends.length > 0, 3000, () => JSON.stringify(events));
+            const outcome = { between, fights: ends.length, ends: ends.map(end => ({ ...end, at: Math.round(end.at - gone) })), damage };
+            assert.ok(ends.every(end => end.ended !== 'gone' || !end.lives), `called beaten alive: ${JSON.stringify(outcome)}`);
+            assert.ok(outcome.ends[0].at > 0, `the fight outlasts the wall: ${JSON.stringify(outcome)}`);
+            return outcome;
+        } finally { bot.off('threat_reflex', onDone); bot.off('entityDead', onFall); }
+    });
+
     // ---- The frostbite and the Freezing effect ----
 
     // Java Edition has them from 26.4 on, Bedrock from 1.26.70. An older game has nothing to summon and no effect to

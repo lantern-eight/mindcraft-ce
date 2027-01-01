@@ -282,3 +282,61 @@ test('a mob that steps out of reach while the head turns to it is gone after, no
     assert.equal(outcome.ended, 'stopped');
     assert.deepEqual(did, ['swing 3'], 'swung at once it is back in reach');
 });
+
+// A zombie the fight sees in some beats and not in others: `hidden(beat)` says when it doesn't.
+function seenOnAndOff(hidden, { x = 2.5, dies = () => false } = {}) {
+    const { bot, did, keys } = fighter();
+    const looked = [], walked = [];
+    bot.lookAt = point => { looked.push(point); return Promise.resolve(); };
+    const zombie = { id: 3, name: 'zombie', position: new Vec3(x, 64, 0.5), width: 0.6, height: 1.95 };
+    let beat = 0, clock = 0;
+    const fight = (more = {}) => fightMelee(bot, {
+        first: 3, at: zombie.position, now: () => clock,
+        see: () => (hidden(beat) || dies(beat) ? null : zombie), died: () => dies(beat),
+        stop: () => { beat++; clock += 50; walked.push(Boolean(keys.forward)); return beat > 100; }, ...more,
+    });
+    return { bot, did, looked, walked, zombie, fight, beats: () => beat };
+}
+
+test('a mob out of view for a moment is still being fought', async () => {
+    const { did, fight, beats } = seenOnAndOff(beat => beat >= 3 && beat < 15);
+    const outcome = await fight({ maxMs: 2000 });
+    assert.equal(outcome.ended, 'out of time');
+    assert.ok(did.length >= 2, `it swings again once it sees it: ${did.length} in ${beats()} beats`);
+});
+
+test('a mob that stays out of view is looked for where it was, walked up to, and then said to be lost, not beaten', async () => {
+    const { did, looked, walked, zombie, fight, beats } = seenOnAndOff(beat => beat >= 3, { x: 8.5 });
+    const outcome = await fight();
+    assert.equal(outcome.ended, 'lost sight');
+    assert.deepEqual(did, []);
+    assert.ok(beats() * 50 >= 1000 && beats() * 50 <= 2500, `looked for a second or two: ${beats() * 50} ms`);
+    assert.ok(looked.length > 10 && looked.every(point => point.x > 2 && point.x <= zombie.position.x), 'toward where it was, or has come to since');
+    assert.ok(walked.slice(5, 15).every(Boolean), 'and gone after');
+});
+
+test('one seen to fall is beaten, at once; one that died out of view is only lost', async () => {
+    const fell = seenOnAndOff(() => false, { dies: beat => beat >= 6 });
+    assert.equal((await fell.fight()).ended, 'gone');
+    assert.ok(fell.beats() <= 7);
+    const unseen = seenOnAndOff(beat => beat >= 6, { dies: beat => beat >= 20 });
+    assert.equal((await unseen.fight()).ended, 'lost sight');
+});
+
+test('a mob that slips out of view as the fight starts is looked for too', async () => {
+    const { did, fight } = seenOnAndOff(beat => beat < 8);
+    const outcome = await fight({ maxMs: 1000 });
+    assert.equal(outcome.ended, 'out of time');
+    assert.ok(did.length >= 1);
+    const never = seenOnAndOff(() => true);
+    assert.equal((await never.fight({ at: undefined })).ended, 'lost sight', 'with no word of where, there is nowhere to look');
+    assert.equal(never.beats(), 0);
+});
+
+test('with another mob to fight in view, the one out of view is not waited for', async () => {
+    const other = { id: 4, name: 'zombie', position: new Vec3(0.5, 64, 2.5), width: 0.6, height: 1.95 };
+    const { bot, did, zombie } = seenOnAndOff(() => false);
+    let beats = 0;
+    await fightMelee(bot, { first: 3, see: id => (id === 4 ? other : beats < 3 ? zombie : null), foes: () => [other], stop: () => ++beats > 16 });
+    assert.ok(did.includes('swing 4'));
+});
