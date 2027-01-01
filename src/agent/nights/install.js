@@ -45,6 +45,7 @@ import { readJsonFile, scopeDir, writeJsonFile } from '../scope/files.js';
 import { scopeOf } from '../scope/scope.js';
 import { MODES } from '../tick/points.js';
 import { askerOf } from '../turn/asker.js';
+import { isPerson, originOf } from '../turn/origin.js';
 import { isHostile } from '../../utils/mcdata.js';
 import { HELPER_NEED, LATE, WOOL, bedNeed, mostWool } from './bed_need.js';
 import { bedNear, carriedBed, goToSpot, isBed, pickUp, sleepInCarried, takeAlong } from './bed.js';
@@ -409,7 +410,8 @@ function setup(ctx) {
     const hostiles = within => world.getNearbyEntities(bot, within)
         .filter(entity => isHostile(entity) && isAlive(bot, entity) && entity.lastSeenAt === undefined)
         .map(entity => ({ name: entity.name, blocks: blocksTo(entity.position), up: entity.position.y - bot.entity.position.y })).sort((a, b) => a.blocks - b.blocks);
-    const playerNear = () => world.getNearbyPlayers(bot, 24).some(player => player !== bot.entity && player.username !== bot.username);
+    /** Whether a person is near, who would say what to do. Another bot sees to its own night. */
+    const playerNear = () => world.getNearbyPlayers(bot, 24).some(player => player !== bot.entity && isPerson(originOf(agent, player.username)));
     // The Brain, while it has work of its own to decide about: a bot with no job and no goal asks no model anything, and
     // neither does one a player stopped or one whose budget is spent.
     const brain = () => {

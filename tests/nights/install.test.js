@@ -11,6 +11,7 @@ import { withModes } from '../helpers/modes.js';
 import { loadGameData } from '../helpers/game_data.js';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { getCommand } from '../../src/agent/commands/index.js';
+import convoManager from '../../src/agent/conversation.js';
 import { ask, kernelOf, run } from '../../src/agent/framework/index.js';
 import { SITUATION } from '../../src/models/points.js';
 import { LOST_THINGS, RESPAWN_BED } from '../../src/agent/death_recovery/points.js';
@@ -465,6 +466,15 @@ test('with a player in the world it goes first by itself on a night it knows not
     joinedByTess(bot);
     assert.match(reads(), /You lie down in it by yourself as the night falls/);
     assert.equal(await look(12600), 1);
+});
+
+test('out in the open beside a player it digs in only when told to, and beside another bot by itself', t => {
+    t.after(() => convoManager.updateAgents([]));
+    const { bot, nights } = agentIn();
+    joinedByTess(bot);
+    assert.deepEqual([nights.view().open, nights.view().company], [true, true]);
+    convoManager.updateAgents([{ name: 'Bob', in_game: true }, { name: 'Tess', in_game: true }]);
+    assert.equal(nights.view().company, false);
 });
 
 test('what a night showed is kept per world, for the next start', async () => {

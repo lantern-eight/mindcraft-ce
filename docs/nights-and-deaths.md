@@ -25,8 +25,8 @@ that is out in the open as the sun goes down has the night brought up:
 
 It leaves a job a player asked for alone, finishes what it is at by itself (setting a torch), and doesn't dig itself in
 beside a player or by a lamp, unless it is in
-danger there: hurt with a hostile mob in view, or with one within eight blocks. A [helper](companions.md#a-helper-and-its-lead) at work for
-its lead leaves that for the morning once the lead is in bed or shut in.
+danger there: hurt with a hostile mob in view, or with one within eight blocks. Another bot is no player here: each sees to its own
+night. A [helper](companions.md#a-helper-and-its-lead) at work for its lead leaves that for the morning once the lead is in bed or shut in.
 
 **Back from a death at night with nothing on it,** the bot shelters at once, whatever was decided, however often it
 happens: running from a mob that is close first, and starting again when a fight cuts it short. So does a bot that is
