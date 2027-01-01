@@ -290,4 +290,4 @@ still there is worked out from the clock.
 
 Tests: `tests/nights/*.test.js`, `tests/death_recovery/*.test.js`, and live on both editions `tests/live/night_scenarios.js`
 (shelters and mornings), `tests/live/bed_scenarios.js` (beds, who is in one, and what is said after a death) and
-`tests/live/bedtime_scenarios.js` (to bed by itself).
+`tests/live/bedtime_scenarios.js` (to bed by itself). `tests/live/crew_scenarios.js` has two bots get through the nights together.

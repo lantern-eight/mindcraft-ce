@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: CC0-1.0
+// Live checks of what bots that play together do for each other without a model: two whole agents on one MindServer, each a
+// process of its own, and a real server, with recorded replies (no model calls, free to run).
+//   node tests/live/crew_scenarios.js [--edition=java|bedrock] [--port=55978] [--mind-port=8093] [--only=<regex>]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it needs
+// Docker (stage.js).
+//
+//   1. Both have a bed in the bag: both lie down as the night falls, and the night is over.
+//   2. One has no bed: the other lies there for nothing, and both are shut in and whole in the morning.
+//   3. The next evening both have one: the one that never lay for nothing goes first, the other joins, and the night is over.
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, rmSync } from 'node:fs';
+import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
+import { fairPlaySettings } from '../helpers/live_view.js';
+import { joinWitness, recordedProfiles, startAgents } from '../helpers/whole_agent.js';
+import { tempDir } from '../helpers/temp_dir.js';
+import { createReport } from './bedrock_fixture.js';
+
+const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const G = GROUND_Y;
+const ADA = 'Ada', BEN = 'Ben';
+const { attempt, summary } = createReport();
+const only = arg('only') && new RegExp(arg('only'));
+const step = async (name, play) => { if (!only || only.test(name)) await attempt(name, play); };
+
+// Nothing here is for a model to decide. What a bot tells its Brain is answered by waiting.
+const WAITS = [{ role: 'brain', when: '', calls: [{ id: 'wait', name: 'wait', arguments: {} }], again: true }];
+
+const stage = await openStage({ port: Number(arg('port') || 55978) });
+const cmd = stage.cmd, dir = tempDir('crew-live-');
+const BED = stage.edition === 'java' ? 'red_bed' : 'bed';
+let agents = [];
+try {
+    // Somebody has to be there for the land to be built. Gone again before the first night, which they would stay up in.
+    const builder = await joinWitness(stage, 'Sam');
+    await stage.keepLoaded(-16, -16, 16, 16);
+    await cmd(`setworldspawn 0 ${G} 0`);
+    stage.fillsFit();
+    await stage.freezeDay();
+    await stage.noSpawning();
+    await cmd('weather clear 1000000');
+    await cmd('difficulty easy');
+    await stage.clearEntities();
+    agents = await startAgents({ profiles: recordedProfiles({ [ADA]: WAITS, [BEN]: WAITS }, dir), dir, spawnMs: 180000, settings: {
+        ...stage.settings, ...fairPlaySettings(), mindserver_port: Number(arg('mind-port') || 8093), init_message: '', num_examples: 0, max_messages: 200, load_memory: false,
+        allow_insecure_coding: false,
+    } });
+    const [ada, ben] = agents;
+    await waitFor(() => agents.every(agent => agent.state), 30000, () => ada.log.slice(-3000));
+    builder.quit();
+
+    // ---- Nights ----
+
+    const timeOf = agent => agent.state.gameplay.timeOfDay;
+    const beds = agent => Object.entries(agent.state.inventory.counts).reduce((sum, [name, count]) => sum + (/(^|_)bed$/.test(name) ? count : 0), 0);
+    const doing = () => agents.map(agent => `${agent.name} at ${timeOf(agent)}: ${agent.state.action.current}, ${JSON.stringify(agent.state.gameplay.position)}`).join('; ');
+    /** What a bot has found out about the nights of this world. */
+    const learned = agent => {
+        const home = `bots/${agent.name}/nights`;
+        try { return JSON.parse(readFileSync(`${home}/${readdirSync(home)[0]}/company.json`, 'utf8')); } catch { return { withoutAll: false, nightsOff: 0 }; }
+    };
+    /** What each bot was at, and since when by the clock, while a night is played. */
+    const told = [];
+    for (const agent of agents) agent.onState(({ action, gameplay }) => {
+        const line = `${agent.name} ${action.current}`;
+        if (told.findLast(({ line: other }) => other.startsWith(agent.name))?.line !== line) told.push({ line, time: gameplay.timeOfDay });
+    });
+    const story = () => told.map(({ line, time }) => `${time} ${line}`);
+
+    /** An evening with each bot on fresh ground, holding what it is given and nothing else. */
+    async function evening(x, bags) {
+        await cmd('time set noon');
+        for (const [i, agent] of agents.entries()) {
+            await cmd(`clear ${agent.name}`);
+            await cmd(`tp ${agent.name} ${x + 20 * i + 0.5} ${G} 0.5 -90 0`);
+            for (const item of bags[i]) await cmd(`give ${agent.name} ${item}`);
+            await stage.giveEffect(agent.name, 'instant_health', 1, 5);
+            await stage.giveEffect(agent.name, 'saturation', 1, 20);
+        }
+        await delay(4000);
+        for (const agent of agents) agent.heard.length = 0;
+        told.length = 0;
+        await cmd('time set 12250');
+        await stage.daysPass(true);
+        // A bot tells how it stands each second: until then it reads noon, which is a day like the next one.
+        await waitFor(() => agents.every(agent => timeOf(agent) >= 12250), 15000, () => `the evening does not come. ${doing()}`);
+    }
+    /** Waits for the night to be over from one moment to the next, which takes both of them in bed. Gives the time of day it was last. */
+    async function skipped(ms) {
+        let last = 12250, over = false;
+        await waitFor(() => { const time = timeOf(ada); if (time >= 12000) last = time; else over = true; return over; }, ms, () => `the night is not skipped. ${doing()}\n${story().join('\n')}`);
+        assert.ok(last < 23000, `it went on until ${last}`);
+        await waitFor(() => agents.every(agent => agent.state.action.isIdle && timeOf(agent) < 12000), 20000, () => `not both are up. ${doing()}`);
+        return last;
+    }
+    const nothingSaid = () => assert.deepEqual(agents.flatMap(agent => agent.heard.filter(line => /bed|sleep|night/i.test(line))), []);
+
+    await step('both with a bed in the bag: the night is over as it falls', async () => {
+        await evening(300, [[`${BED} 1`], [`${BED} 1`]]);
+        const at = await skipped(60000);
+        assert.ok(at < 13300, `the night was skipped at ${at}`);
+        await waitFor(() => agents.every(agent => beds(agent) === 1), 15000, () => `they left a bed behind: ${agents.map(beds)}`);
+        await delay(2000);
+        assert.deepEqual(agents.map(learned), Array(2).fill({ withoutAll: false, nightsOff: 0 }));
+        nothingSaid();
+        return { at, story: story() };
+    });
+
+    await step('one without a bed: the other goes to bed for nothing, and both are shut in until the morning', async () => {
+        await evening(600, [[`${BED} 1`, 'dirt 16'], ['dirt 16']]);
+        await waitFor(() => learned(ada).nightsOff > 0, 90000, () => `${ADA} did not find out that it lay there for nothing. ${doing()}\n${story().join('\n')}`);
+        const shutIn = agent => /^(dirt|grass)/.test(agent.state.surroundings.firstBlockAboveHead);
+        await waitFor(() => agents.every(shutIn), 120000, () => `not both are shut in: ${agents.map(agent => agent.state.surroundings.firstBlockAboveHead)}. ${doing()}\n${story().join('\n')}`);
+        const night = agents.map(timeOf);
+        await delay(5000);
+        await cmd('time set 23300');
+        await waitFor(() => agents.every(agent => timeOf(agent) < 12000 && agent.state.action.isIdle), 90000, () => `not both are out. ${doing()}\n${story().join('\n')}`);
+        assert.deepEqual(agents.map(agent => agent.state.gameplay.health), [20, 20]);
+        assert.deepEqual(agents.map(learned), [{ withoutAll: false, nightsOff: 3 }, { withoutAll: false, nightsOff: 0 }]);
+        assert.equal(beds(ada), 1);
+        nothingSaid();
+        return { night, story: story() };
+    });
+
+    await step('both with a bed again: the other goes first, and the one that lay for nothing joins', async () => {
+        await evening(900, [[`${BED} 1`], [`${BED} 1`]]);
+        const before = learned(ada);
+        const at = await skipped(90000);
+        assert.ok(at < 13600, `the night was skipped at ${at}`);
+        await delay(2000);
+        assert.deepEqual(agents.map(learned), Array(2).fill({ withoutAll: false, nightsOff: 0 }));
+        return { before, at, story: story() };
+    });
+} catch (error) {
+    process.exitCode = 1;
+    console.error(error);
+} finally {
+    const report = summary();
+    console.log(JSON.stringify(report));
+    if (report.status === 'failed') process.exitCode = 1;
+    await agents[0]?.stop();
+    await stage.stop();
+    rmSync(dir, { recursive: true, force: true });
+    process.exit(process.exitCode ?? 0);
+}
