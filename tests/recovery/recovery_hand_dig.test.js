@@ -238,6 +238,19 @@ test('a walk deep in rock asks for a pickaxe only with none that it may use, and
     }
 });
 
+test('a walk that is to dig stone by hand from its start doesn\'t say that no path goes through it', async () => {
+    loadGameData();
+    for (const rock of ['stone', null]) {
+        const { bot } = shutInBot('timeout'), agent = { bot };
+        answer(agent, LEGS, () => ({ underground: () => rock, lookAhead: async () => {} }));
+        bot.pathfinder.getPathFromTo = function* (movements) { movements.exclusionBreak(blockOf('stone')); yield { result: { status: 'timeout', path: [] } }; };
+        assert.ok(installStuckRecovery(agent, { config: { stuck_recovery: true } }));
+        await goToPosition(bot, 5, 64, 0, 1);
+        assert.match(bot.output, /Path not found/);
+        (rock ? assert.doesNotMatch : assert.match)(bot.output, /no tool that can mine stone/);
+    }
+});
+
 test('a bot shut in by solid rock digs its way up by hand, a stair of whole blocks', () => {
     // Rock on every side and overhead, to y 69: each step up digs three blocks of it.
     // On a walk that puts ten times the price on digging, too, as one does that found a way round when it set out.

@@ -20,6 +20,15 @@ export function wastedDigPrice(bot, block) {
 }
 
 /**
+ * Whether the walk to this goal will dig this block by hand from its start, though the searches made before it (goToGoal)
+ * leave it out: then no tool for it is nothing to tell.
+ * @returns {boolean}
+ */
+export function digsByHand(bot, goal, block) {
+    return ask(bot, LAST_RESORTS)?.digsByHand?.(bot, goal, block) ?? false;
+}
+
+/**
  * Makes a planned walk. `go` hands the goal to the pathfinder and resolves when the bot is there, or rejects
  * with the pathfinder's reason. With no module's way the walk is `go`, once. A module's way of walking may
  * call it again after trying something else, and rejects when it has nothing left to try.

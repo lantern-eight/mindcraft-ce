@@ -149,6 +149,7 @@ function setup(ctx) {
     ctx.provide(LAST_RESORTS, {
         walk: (bot, goal, log, go) => ladder.walk(bot, goal, log, go),
         digPrice: (bot, block) => handDig.price(bot, block),
+        digsByHand: (bot, goal, block) => ladder.digsUnderRock(bot, goal, block),
     });
     // Good-neighbor rules keep what the bot built standing. On a walk out of a place it is shut in by, its own may go.
     ctx.at('plugins', life => {

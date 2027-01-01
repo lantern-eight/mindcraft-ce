@@ -8,7 +8,7 @@ import { fairLegsOf } from '../legs/points.js';
 import { clearOrder, fillOrder } from './fill_order.js';
 import { readyToDig } from './dig_tool.js';
 import { ateLately, pickedUpLately, threwAway, throwing, toldOfPickups } from './lately.js';
-import { walkWith, walkHandlesStuck, wastedDigPrice } from './last_resort.js';
+import { walkWith, walkHandlesStuck, wastedDigPrice, digsByHand } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
 import { findPlayer, lookBeforeSearch, lookWhereLast, lookWhileWaiting, toolRemembered, youRemember } from './search_look.js';
@@ -4124,7 +4124,7 @@ export async function goToGoal(bot, goal) {
             if (destructivePath?.status === 'success') {
                 log(bot, `Found destructive path.`);
             } else {
-                const blocks = [...no_tool.values()].sort((a, b) => b.times - a.times).slice(0, 4).map(({ block }) => block), blocked = blocks.map(block => block.name);
+                const blocks = [...no_tool.values()].filter(({ block }) => !digsByHand(bot, goal, block)).sort((a, b) => b.times - a.times).slice(0, 4).map(({ block }) => block), blocked = blocks.map(block => block.name);
                 log(bot, `Path not found, but attempting to navigate anyway using destructive movements.` +
                     (blocked.length ? ` You have no tool that can mine ${blocked.join(', ')}, so no path digs through ${blocked.length > 1 ? 'them' : 'it'}.${toolRemembered(bot, ...blocks)}` : '')); // Fork hook (docs/core-hooks.md, 271)
             }

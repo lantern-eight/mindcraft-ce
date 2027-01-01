@@ -72,7 +72,7 @@ export function isWithoutTool(bot, block) {
  * @param {(bot: object, was?: boolean) => boolean} [options.isUnderRock] - whether the bot is deep in the rock, or, where it
  *   was, still has some over it
  * @param {() => number} [options.now]
- * @returns {{allowFor: Function, allowUnderRock: Function, isUnderRock: Function, noteByHand: Function, isByHand: Function, hasTool: Function, take: Function, stop: Function, allowed: Function, takesDown: Function, noteDug: Function, opened: Function, digFor: Function, price: Function}}
+ * @returns {{allowFor: Function, allowUnderRock: Function, isUnderRock: Function, digsUnderRock: Function, noteByHand: Function, isByHand: Function, hasTool: Function, take: Function, stop: Function, allowed: Function, takesDown: Function, noteDug: Function, opened: Function, digFor: Function, price: Function}}
  */
 export function createHandDig({ javaNameOf = name => name, whose = () => null, isUnderRock = () => false, now = Date.now } = {}) {
     // The one walk each bot may dig rock by hand on: its goal, and whether it may take down the bot's own blocks,
@@ -128,6 +128,8 @@ export function createHandDig({ javaNameOf = name => name, whose = () => null, i
         allowUnderRock(bot, goal, tell = () => {}) { walks.set(bot, { goal, ownBlocks: false, others: null, opened: [], deepOnly: true, under: false, tell, byHand: false }); },
         /** Whether the bot is deep in rock, where a walk allowed to (allowUnderRock) digs by hand from its start. */
         isUnderRock: bot => isUnderRock(bot),
+        /** Whether such a walk from here digs this block by hand. */
+        digsUnderRock: (bot, block) => isPlain(block?.name) && isUnderRock(bot),
         /** Notes that the bot has dug this block: by hand, if it is rock and the bag has no tool a walk may use on it. */
         noteByHand(bot, block) {
             const walk = walks.get(bot);

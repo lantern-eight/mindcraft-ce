@@ -214,7 +214,7 @@ The walk's own messages, in the action's output:
 | `src/agent/recovery/hand_dig.js` | Which rock may be dug by hand, at what price, and for which walk, and whether that walk may take down the bot's own blocks |
 | `src/agent/recovery/drops.js` | How far a bot that is shut in may drop, by its health, and letting a walk's routes drop that far |
 | `src/agent/recovery/pocket.js` | Whether the bot is held in on every side, and by which blocks of others |
-| `src/agent/library/last_resort.js` | The seam beside `skills.js`: `walkWith`, which every walk is made through, and `wastedDigPrice`, the price of digging a block the tools can't harvest. With nothing installed both leave stock behavior as it is |
+| `src/agent/library/last_resort.js` | The seam beside `skills.js`: `walkWith`, which every walk is made through, `wastedDigPrice`, the price of digging a block the tools can't harvest, and `digsByHand`, whether a walk is to dig one by hand from its start. With nothing installed they leave stock behavior as it is |
 
 It is a module on the agent's list (`src/agent/modules.js`, [framework.md](framework.md)). The edits in
 `skills.js` are in [core-hooks.md](core-hooks.md), number 39.

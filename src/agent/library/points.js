@@ -194,12 +194,13 @@ export const DIG_TOOL = defineSlot({ name: 'dig_tool', about: 'A pickaxe for the
 export const ROOM_MAKER = defineSlot({ name: 'room_maker', about: 'Makes room in a full bag, in the middle of a gathering job' });
 
 /**
- * What is left to try when a walk isn't getting anywhere: `{ walk?, digPrice? }`, each part optional.
+ * What is left to try when a walk isn't getting anywhere: `{ walk?, digPrice?, digsByHand? }`, each part optional.
  *
  * `walk(bot, goal, log, go)` makes a planned walk, where `go()` hands the goal to the pathfinder; it may call
  * `go` again after trying something else. `digPrice(bot, block)` is what digging a block the bot's tools can't
- * harvest adds to a route's price. Stuck recovery answers both (src/agent/recovery/). Asked through `walkWith`
- * and `wastedDigPrice` (last_resort.js).
+ * harvest adds to a route's price. `digsByHand(bot, goal, block)` is whether the walk to a goal digs such a block by hand
+ * from its start. Stuck recovery answers all three (src/agent/recovery/). Asked through `walkWith`, `wastedDigPrice` and
+ * `digsByHand` (last_resort.js).
  */
 export const LAST_RESORTS = defineSlot({ name: 'last_resorts', about: 'What a walk tries when the pathfinder fails, and the price of a wasted dig' });
 

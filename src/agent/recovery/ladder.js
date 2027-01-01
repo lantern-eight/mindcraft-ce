@@ -79,7 +79,7 @@ async function turnRound(bot) {
 
 /**
  * @param {object} options
- * @param {{allowFor: Function, allowUnderRock: Function, isUnderRock: Function, isByHand: Function, hasTool: Function, take: Function, stop: Function}} options.handDig -
+ * @param {{allowFor: Function, allowUnderRock: Function, isUnderRock: Function, digsUnderRock: Function, isByHand: Function, hasTool: Function, take: Function, stop: Function}} options.handDig -
  *   digging rock by hand (hand_dig.js)
  * @param {(bot: object) => Promise<void>} [options.lookRound] - looks all round from where the bot stands
  * @param {(bot: object) => Promise<void>} [options.openLid] - digs the block right over the bot's head, when the bot
@@ -100,7 +100,7 @@ async function turnRound(bot) {
  *   rung is carried out, so nothing else takes the bot for stuck and moves it off; returns what gives that up
  * @param {() => number} [options.now]
  * @param {number} [options.sampleMs] - how often the trail looks where the bot is
- * @returns {{walk: Function, placeOf: Function}}
+ * @returns {{walk: Function, digsUnderRock: Function, placeOf: Function}}
  */
 export function createLadder({ handDig, lookRound = turnRound, openLid = async () => {}, heldIn = () => null, falls = () => ({}), allowFall = () => () => {}, makePickaxe = () => Promise.resolve(false), shun = () => {}, mayDig = tripMayDig, holdStuck = () => () => {}, now = Date.now, sampleMs = 250 }) {
     const places = new WeakMap();   // bot -> { spot, taken: Set of rungs, spent, at }: the place it last stuck at, and whether a walk digging there got nowhere
@@ -328,5 +328,5 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
         }
     }
 
-    return { walk, placeOf: bot => places.get(bot) ?? null };
+    return { walk, digsUnderRock: (bot, goal, block) => canDigDeep(bot, goal) && handDig.digsUnderRock(bot, block), placeOf: bot => places.get(bot) ?? null };
 }
