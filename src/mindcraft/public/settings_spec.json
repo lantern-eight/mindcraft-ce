@@ -683,7 +683,7 @@
         "type": "boolean",
         "applies": "live",
         "default": true,
-        "description": "Goal keeping (Brain mode): the Brain can plan a goal in steps, note what it learned, and set a goal aside until something comes (a player, an item, day, night, some minutes). A goal whose items are in the bag is closed without asking a model. See docs/brain.md."
+        "description": "Goal keeping (Brain mode): the Brain can plan a goal in steps, note what it learned, and set a goal aside until something comes (a player, an item, day, night, some minutes). A goal whose items are in the bag is closed without asking a model, and the Brain is asked about one of its own that nothing comes of for an hour. See docs/brain.md."
     },
     "brain_lookups": {
         "type": "boolean",

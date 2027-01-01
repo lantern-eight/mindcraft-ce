@@ -182,6 +182,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A chest a bot puts down where only bots play is its own.** Told what to do from the MindServer page or by another bot, it didn't know
   whom the chest was for, and wrote down no owner. Then it was not allowed to use it on its own idea. With a person in the
   game, or one who asked, nothing changes ([docs/chest-sorting.md](docs/chest-sorting.md#whose-chests-it-sorts)).
+### Changed
+
+- **The list of goals says only what still holds.** A finished goal drops off it after a day of the game, and when the bot dies: one
+  bot read "Wood tools (completed)" for ten hours after it had lost them. An open goal says how old it is and for how long
+  nothing came of it, and so does each of its notes. A goal of the bot's own that nothing came of for an hour is asked about,
+  once: keep it, change it or drop it. What a player asked for stays until it is done
+  ([docs/brain.md](docs/brain.md#goals)).
+
 ### Fixed
 
 - **A bot that is nearly dead no longer takes itself for dead.** With less than half a heart left it read "Health: 0 / 20", said

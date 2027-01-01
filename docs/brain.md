@@ -31,6 +31,8 @@ In [Brain mode](agent-system.md#brain-task-and-rp) a bot works toward goals, one
 - **Notes.** What failed and why, or where something is: the latest ten stay with the goal.
 - **Waiting.** A goal can be set aside until a player is on the server, an item is in the bag, it is day or night, some minutes have passed, or someone asks for it. Waiting costs no model calls. The Brain is told when it comes, or that it did not within an hour. A goal that waits to be asked for is taken up again when the Brain sets it once more by its name.
 - **Closing.** A goal for a number of items is closed once the bot has them and no job is under way. What it wears counts.
+- **Age.** From one day of the game (20 minutes) on, an open goal says when it was set and for how long nothing came of it: no step, no note, no more of its item. Each note says how old it is. A goal never ends by itself. When nothing came of one the bot set itself for three days of the game, the Brain is asked, once, whether it still wants it, and again only after as long. A goal a player asked for, or that is a part of a shared project, is not asked about.
+- **What is done** is read out for one day of the game, or until the bot dies: after that it no longer says what the bot has.
 
 A goal that is neither done nor waiting is brought up again when no job works on it; see [what wakes the Brain unasked](agent-system.md#what-wakes-the-brain-unasked). Goals are saved, and restored with `load_memory`.
 

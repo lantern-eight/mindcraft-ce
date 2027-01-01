@@ -138,6 +138,8 @@ active, and while a goal is. `brain_check_in_seconds: 0` disables timed checks.
   the game at most.
   What a player has the bot do by command (`!followPlayer`, `!stay`) counts as something under way until it ends, however
   long that is.
+- **A goal of its own that nothing comes of** for three days of the game: once, whether it still wants it
+  ([brain.md](brain.md#goals)).
 - **An event it could not be told.** When the request that told it failed, it is told again after 30 seconds, then after
   60, 120 and 240 more, until one goes through, a player says stop, or those are over.
 - **A usage limit that lifts.** When one cut a job short, or a message found no answer, the Brain is told once there is

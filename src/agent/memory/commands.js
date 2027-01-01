@@ -13,6 +13,7 @@
 //
 // Everything here is text built from the store. Nothing reads the live world.
 import { whereFrom } from '../library/where.js';
+import { ago } from '../library/how_long.js';
 import { mobAsked, woolCounts } from '../library/sheep.js';
 import { javaName } from '../edition/java_names.js';
 import { isCrop, isHerdAnimal, kindOf } from './kinds.js';
@@ -30,15 +31,7 @@ import { ask } from '../framework/index.js';
 import { CHEST_OWNERS, FIELD_OWNERS } from './points.js';
 import { askerOf } from '../turn/asker.js';
 
-export const ago = ms => {
-    const seconds = Math.round(ms / 1000);
-    if (seconds < 30) return 'just now';
-    if (seconds < 90) return 'a minute ago';
-    if (seconds < 3600) return `${Math.round(seconds / 60)} minutes ago`;
-    if (seconds < 5400) return 'an hour ago';
-    if (seconds < 86400) return `${Math.round(seconds / 3600)} hours ago`;
-    return seconds < 129600 ? 'a day ago' : `${Math.round(seconds / 86400)} days ago`;
-};
+export { ago };
 
 // Words the model might use for a kind of thing, beyond exact block names.
 const KIND_WORDS = { container: 'container', containers: 'container', storage: 'container', chests: 'container',

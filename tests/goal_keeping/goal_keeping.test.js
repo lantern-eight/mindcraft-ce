@@ -3,33 +3,10 @@
 // the bot has what they ask for.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AgentSystem } from '../../src/agent/agents/system.js';
-import { installGoalKeeping } from '../../src/agent/goal_keeping/install.js';
-import { setSettings } from '../../src/agent/settings.js';
-
-const call = (name, args = {}) => ({ id: `${name}-call`, name, arguments: args });
-const settle = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
-
-function setup(t) {
-    t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
-    setSettings({ agent_max_steps: 8, max_messages: 100 });
-    const asked = [];
-    const bot = { players: {}, time: { timeOfDay: 1000 }, inventory: { slots: [] },
-        set bag(items) { bot.inventory.slots = [...Array(9), ...items]; } };
-    const agent = { name: 'Andy', blocked_actions: [], bot, isIdle: () => true, actions: { stop: () => Promise.resolve() },
-        history: { add: () => Promise.resolve(), save: () => Promise.resolve() }, routeResponse: () => Promise.resolve(),
-        prompter: { use_brain: true, profile: { use_rp_agent: false }, handleRequest: (_role, messages) => { asked.push(messages.at(-1).content); return Promise.resolve(['', [call('wait')]]); } } };
-    const system = agent.agentSystem = new AgentSystem(agent);
-    system.onSpawn();
-    installGoalKeeping(agent, { config: { goal_keeping: true } });
-    const goals = system.brain.goals;
-    const update = args => system.apply(call('updateGoal', args), 'Player');
-    const pass = async seconds => { for (let i = 0; i < seconds; i++) { t.mock.timers.tick(1000); system.tick(); await settle(); } };
-    return { bot, system, goals, asked, update, pass };
-}
+import { call, goalsAtWork } from '../helpers/goals_at_work.js';
 
 test('a goal is given steps, which are ticked off, and notes, and reads back with them', async t => {
-    const { goals, update } = setup(t);
+    const { goals, update } = goalsAtWork(t);
     goals.addGoal('armor', 'a set of diamond armor');
     await update({ name: 'armor', steps: ['find diamonds', 'mine 24', 'craft'] });
     const text = await update({ name: 'armor', done: ['find diamonds'], note: 'Lava at the bottom of the east cave.' });
@@ -43,7 +20,7 @@ test('a goal is given steps, which are ticked off, and notes, and reads back wit
 });
 
 test('notes are kept to the latest few', async t => {
-    const { goals, update } = setup(t);
+    const { goals, update } = goalsAtWork(t);
     goals.addGoal('armor');
     for (let i = 1; i <= 15; i++) await update({ name: 'armor', note: `note ${i}` });
     assert.deepEqual(goals.getGoal('armor').log.length, 10);
@@ -52,7 +29,7 @@ test('notes are kept to the latest few', async t => {
 });
 
 test('a goal that waits for a player is left alone until they join, then the Brain is told', async t => {
-    const { bot, goals, asked, update, pass } = setup(t);
+    const { bot, goals, asked, update, pass } = goalsAtWork(t);
     goals.addGoal('gift', 'Give Sam the sword');
     await update({ name: 'gift', wait_for: 'player Sam' });
     assert.equal(goals.active().length, 0);
@@ -68,7 +45,7 @@ test('a goal that waits for a player is left alone until they join, then the Bra
 });
 
 test('it can wait for something in the bag, for day or night, for some minutes, or to be asked', async t => {
-    const { bot, system, goals, asked, update, pass } = setup(t);
+    const { bot, system, goals, asked, update, pass } = goalsAtWork(t);
     goals.addGoal('bread');
     await update({ name: 'bread', wait_for: 'item wheat 3' });
     bot.bag = [{ name: 'wheat', count: 2 }];
@@ -107,7 +84,7 @@ test('it can wait for something in the bag, for day or night, for some minutes, 
 });
 
 test('what never comes is given up on after an hour, and the Brain is told so', async t => {
-    const { goals, asked, update, pass } = setup(t);
+    const { goals, asked, update, pass } = goalsAtWork(t);
     goals.addGoal('gift');
     await update({ name: 'gift', wait_for: 'player Sam' });
     await pass(3500);
@@ -117,7 +94,7 @@ test('what never comes is given up on after an hour, and the Brain is told so', 
 });
 
 test('a goal whose items are in the bag is closed without being asked about, once no job is under way', async t => {
-    const { bot, system, goals, asked, pass } = setup(t);
+    const { bot, system, goals, asked, pass } = goalsAtWork(t);
     const told = [];
     system.events.on('goal', fact => told.push(fact.op));
     goals.addGoal('logs', '', 1, [], { item: 'oak_log', count: 3 });
@@ -133,14 +110,14 @@ test('a goal whose items are in the bag is closed without being asked about, onc
 });
 
 test('armor that is worn counts as had', t => {
-    const { bot, goals } = setup(t);
+    const { bot, goals } = goalsAtWork(t);
     goals.addGoal('helmet', '', 1, [], { item: 'iron_helmet', count: 1 });
     bot.inventory.slots[5] = { name: 'iron_helmet', count: 1 };
     assert.equal(goals.complete('helmet', bot).status, 'completed');
 });
 
 test('steps, notes and waiting are there again after a restart', async t => {
-    const { goals, update } = setup(t);
+    const { goals, update } = goalsAtWork(t);
     goals.addGoal('gift');
     await update({ name: 'gift', steps: ['a'], done: ['a'], note: 'n', wait_for: 'player Sam' });
     const saved = JSON.parse(JSON.stringify(goals.toJSON()));
@@ -155,7 +132,7 @@ test('steps, notes and waiting are there again after a restart', async t => {
 });
 
 test('a goal set again under the name of a finished one is the one that is meant', async t => {
-    const { goals, bot, update } = setup(t);
+    const { goals, bot, update } = goalsAtWork(t);
     goals.addGoal('iron', 'the first time');
     goals.complete('iron', bot);
     goals.addGoal('iron', 'once more');
@@ -169,7 +146,7 @@ test('a goal set again under the name of a finished one is the one that is meant
 });
 
 test('old finished goals are not read out for ever', t => {
-    const { goals, bot } = setup(t);
+    const { goals, bot } = goalsAtWork(t);
     for (let i = 1; i <= 8; i++) { goals.addGoal(`goal${i}`); goals.complete(`goal${i}`, bot); }
     goals.addGoal('now');
     const text = goals.listFormattedGoals();
