@@ -108,6 +108,8 @@ None of it goes through the game's chat. With `chat_bot_messages` (on by default
 
 A bot can have several helpers. It can't be the helper of its own helper.
 
+Tests: `tests/teamwork/*.test.js`, and `tests/live/team_scenarios.js`, where a whole bot leads another.
+
 ## Standing up for people
 
 A companion or a helper that sees a mob go for a player takes it on (`defend_friends`, on by default). It does so for any

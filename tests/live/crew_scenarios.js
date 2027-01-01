@@ -13,12 +13,13 @@
 //   5. The same while it digs.
 //   6. The same with the bread coming down out of its reach, to one side or the other: it steps up to it.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, rmSync } from 'node:fs';
+import { rmSync } from 'node:fs';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { joinWitness, recordedProfiles, startAgents } from '../helpers/whole_agent.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { createReport } from './bedrock_fixture.js';
+import { nightsOf } from './crew_nights.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const G = GROUND_Y;
@@ -55,48 +56,7 @@ try {
 
     // ---- Nights ----
 
-    const timeOf = agent => agent.state.gameplay.timeOfDay;
-    const beds = agent => Object.entries(agent.state.inventory.counts).reduce((sum, [name, count]) => sum + (/(^|_)bed$/.test(name) ? count : 0), 0);
-    const doing = () => agents.map(agent => `${agent.name} at ${timeOf(agent)}: ${agent.state.action.current}, ${JSON.stringify(agent.state.gameplay.position)}`).join('; ');
-    /** What a bot has found out about the nights of this world. */
-    const learned = agent => {
-        const home = `bots/${agent.name}/nights`;
-        try { return JSON.parse(readFileSync(`${home}/${readdirSync(home)[0]}/company.json`, 'utf8')); } catch { return { withoutAll: false, nightsOff: 0 }; }
-    };
-    /** What each bot was at, and since when by the clock, while a night is played. */
-    const told = [];
-    for (const agent of agents) agent.onState(({ action, gameplay }) => {
-        const line = `${agent.name} ${action.current}`;
-        if (told.findLast(({ line: other }) => other.startsWith(agent.name))?.line !== line) told.push({ line, time: gameplay.timeOfDay });
-    });
-    const story = () => told.map(({ line, time }) => `${time} ${line}`);
-
-    /** An evening with each bot on fresh ground, holding what it is given and nothing else. */
-    async function evening(x, bags) {
-        await cmd('time set noon');
-        for (const [i, agent] of agents.entries()) {
-            await cmd(`clear ${agent.name}`);
-            await cmd(`tp ${agent.name} ${x + 20 * i + 0.5} ${G} 0.5 -90 0`);
-            for (const item of bags[i]) await cmd(`give ${agent.name} ${item}`);
-            await stage.giveEffect(agent.name, 'instant_health', 1, 5);
-            await stage.giveEffect(agent.name, 'saturation', 1, 20);
-        }
-        await delay(4000);
-        for (const agent of agents) agent.heard.length = 0;
-        told.length = 0;
-        await cmd('time set 12250');
-        await stage.daysPass(true);
-        // A bot tells how it stands each second: until then it reads noon, which is a day like the next one.
-        await waitFor(() => agents.every(agent => timeOf(agent) >= 12250), 15000, () => `the evening does not come. ${doing()}`);
-    }
-    /** Waits for the night to be over from one moment to the next, which takes both of them in bed. Gives the time of day it was last. */
-    async function skipped(ms) {
-        let last = 12250, over = false;
-        await waitFor(() => { const time = timeOf(ada); if (time >= 12000) last = time; else over = true; return over; }, ms, () => `the night is not skipped. ${doing()}\n${story().join('\n')}`);
-        assert.ok(last < 23000, `it went on until ${last}`);
-        await waitFor(() => agents.every(agent => agent.state.action.isIdle && timeOf(agent) < 12000), 20000, () => `not both are up. ${doing()}`);
-        return last;
-    }
+    const { timeOf, beds, doing, learned, story, evening, skipped } = nightsOf(stage, agents);
     const nothingSaid = () => assert.deepEqual(agents.flatMap(agent => agent.heard.filter(line => /bed|sleep|night/i.test(line))), []);
 
     await step('both with a bed in the bag: the night is over as it falls', async () => {

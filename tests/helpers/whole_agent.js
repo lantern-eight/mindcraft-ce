@@ -133,6 +133,8 @@ export async function startAgents({ profiles, settings, dir, spawnMs = 60000 }) 
 /**
  * Profiles for a script's own bots that answer from recorded replies (src/models/replay.js), with a Brain and no reflex that
  * moves them for no reason. What they kept of the script's last run goes.
+ * Their names are for no other script to use: two scripts can run at once on one machine, where all bots keep their things in
+ * the same bots/.
  * @param {Record<string, object[]>} recorded - each bot's replies, by its name
  * @param {string} dir - a folder to write them in
  * @param {(name: string) => object} [more] - what else is in that bot's profile, or in place of what is here
