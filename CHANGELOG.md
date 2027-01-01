@@ -140,6 +140,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A hurt bot puts its food down when a mob comes up to it.** It ate up to four meals in a row without looking again, 1.6 seconds
   each with the food in its hand, and in plays bots were killed at the second or third. Now it looks before each meal and all
   through it, and has its weapon in hand again at once.
+- **A kill is told, and its loot picked up, before the meal.** A hurt bot that killed a cow ate the moment it had the first beef,
+  which stopped the attack: the model heard "Action cancelled" and the rest stayed on the ground. The attack now has three
+  seconds to end first, unless the bot has under 6 health.
 - **Every reflex talks at the modes' pace.** The drowning, lava and freezing reflexes and the field tending mode said each line in
   chat with no limit, and a server kicked a bot for spam over it: six times "Running out of air!" in two seconds.
 
