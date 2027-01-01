@@ -90,7 +90,7 @@ test('in the morning the Brain of a bot with nothing under way is told that the 
         bot.time.timeOfDay = 15000;
         t.mock.timers.tick(5000);
         if (answered) agent.agentSystem.events.emit('brain_tool', { name: 'wait' });
-        bot.time.timeOfDay = 23600;
+        bot.time.timeOfDay = 700;
         t.mock.timers.tick(10000);
         const morning = woken.filter(([, , { kind }]) => kind === 'morning');
         assert.equal(morning.length, answered ? 0 : 1);

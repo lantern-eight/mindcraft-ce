@@ -489,9 +489,9 @@ function setup(ctx) {
         const system = agent.agentSystem;
         if (!agent.prompter?.use_brain || !system?.isFree) return;
         const { currentDirective: now, lastDirective: last } = system;
-        const due = morning.due({ time: timeOfDay(bot), free: system.isFree() && agent.isIdle(), job: Boolean(now && !now.steps), order: now?.steps ? now.id : null,
-            last: last?.id ?? null, worked: Boolean(last || system.brain.goals.listGoals().length), helper: isHelper(ctx.config, ctx.profile) });
-        if (due) system.wake('system', `The night is over, it is morning. ${system.nothingUnderWay()} If there is something for you to do, give the job with directTask. If not, wait.`, { kind: 'morning' });
+        const due = morning.due({ time: timeOfDay(bot), free: system.isFree() && agent.isIdle() && !shelter.holds, job: Boolean(now && !now.steps), order: now?.steps ? now.id : null,
+            last: last?.id ?? null, worked: Boolean(last || system.brain.goals.listGoals().length), helper: helper() });
+        if (due) system.wake('system', `The night is over, it is morning. ${system.nothingUnderWay()}`, { kind: 'morning' });
     });
 
     // Back from a death at night with nothing: that bot shelters first and asks later, each time it happens.

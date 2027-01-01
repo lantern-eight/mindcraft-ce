@@ -41,7 +41,7 @@ facts, and what comes of them is for the model to say. Only a bot that decides f
 own as it chooses what comes next, or a bot that prompts itself. A bot at what a player asked for never is. A helper reads, where others
 play, that it has no bed and that a night is skipped only when everybody lies in one.
 
-**In the morning the Brain is told that the night is over,** once, when it has nothing under way and nothing was asked of it since
+**In the morning the Brain is told that the night is over,** once, half a minute into the day, when it has nothing under way and nothing was asked of it since
 nightfall ([agent-system.md](agent-system.md#what-wakes-the-brain-unasked)).
 
 **What counts as the open:** a spot with no roof, and one with a roof that a mob can walk into from outside, such as a pocket

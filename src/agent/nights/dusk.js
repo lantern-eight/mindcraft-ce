@@ -76,7 +76,7 @@ export function duskNews({ bed, home, blocks, food, hostiles, player, byItself, 
         `Night is falling and ${openTo.length ? `where you are is open (${openTo.join(', ')})` : 'you are out in the open'}. Monsters come up in the dark until morning, about 10 minutes from now.`,
         `${bed ?? 'You know of no bed.'} Home: ${home ? away(home) : 'none that you know of'}. `
             + `Blocks to build with: ${blocks}. Food: ${food}. Hostile mobs: ${seen}.${player ? ' A player is near.' : ''}`,
-        `Give a job for the night now: sleep (goToBed: it also puts down a bed you carry), go home, dig in where you are until morning (shelter: it needs nothing), or carry on if what you do is worth the risk.`
-            + (byItself ? ' Decide nothing, and in half a minute you sleep or dig in by yourself.' : ''),
+        `Ways through it: sleep (goToBed: it also puts down a bed you carry), home, a hole where you are until morning (shelter: it needs nothing), or what you are at, with the risk of it.`
+            + (byItself ? ' With nothing decided, you sleep or dig in by yourself in half a minute.' : ''),
     ].join('\n');
 }

@@ -92,8 +92,9 @@ test('badly hurt with mobs about, it digs in whatever was decided', () => {
 test('what the Brain is told: bed, home, blocks, food and mobs, and what it can do', () => {
     const facts = { bed: 'You have a bed 14 blocks east, at 10, 64, -4.', home: null, blocks: 12, food: 3, hostiles: [{ name: 'cave_spider', blocks: 9.4 }], player: false, byItself: true };
     const text = duskNews(facts);
+    assert.doesNotMatch(text, /Give a job/, 'facts, and no order');
     assert.match(text, /You have a bed 14 blocks east, at 10, 64, -4\. Home: none that you know of\. Blocks to build with: 12\. Food: 3\. Hostile mobs: a cave spider 9 blocks away\./);
     assert.match(text, /goToBed.*shelter/s);
-    assert.match(text, /in half a minute you sleep or dig in by yourself/);
+    assert.match(text, /you sleep or dig in by yourself in half a minute/);
     assert.match(duskNews({ ...facts, bed: null, home: { x: 5, y: 64, z: 5, blocks: 30.4 }, hostiles: [], player: true, byItself: false }), /You know of no bed\. Home: at 5, 64, 5, 30 blocks away.*none in view\. A player is near\.(?!.*half a minute)/s);
 });
