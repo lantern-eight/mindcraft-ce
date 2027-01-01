@@ -134,7 +134,7 @@ take its own blocks down again, on the walk the ladder digs on and no other:
 - **As few as get it out.** Each block costs the route the time it takes to dig, so the way out goes through one wall and
   not two. A block of its own that its tools can't harvest (cobblestone, with no pickaxe) goes by hand, at rock's price.
 
-Told by a dig that is refused, the model hears of it too: `Leave what you built standing: ... If it shuts you in, just
+Told by a dig that is refused, the model hears of it too: `You built it yourself: ... If it shuts you in, just
 walk out (!goToSurface, or !goToCoordinates to a place outside): a walk that finds no other way takes down what it must.`
 
 ## Held In by Others' Blocks

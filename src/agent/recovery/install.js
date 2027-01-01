@@ -23,10 +23,9 @@ import convoManager from '../conversation.js';
 import Vec3 from 'vec3';
 import { stuckHolder } from '../action/stuck_hold.js';
 
-// What the model is told of a block it built itself and may not break: a player's leave, and how a bot shut in gets out.
+// What the model is told of a block it built itself and may not break so: the order that does, and how a bot shut in gets out.
 const WALK_OUT = 'If it shuts you in, just walk out (!goToSurface, or !goToCoordinates to a place outside): a walk that finds no other way takes down what it must.';
-const OWN_HINT = ({ x, y, z }) => `Leave what you built standing: a player can let you break it by typing !allowBreak ${x}, ${y}, ${z}, `
-    + `or go another way. ${WALK_OUT}`;
+const OWN_HINT = `You built it yourself: to take down that one block, use !breakBlockAt. Otherwise leave it standing, or go another way. ${WALK_OUT}`;
 // The same of a block built for another bot, and for a player.
 const BOTS_HINT = ({ owner }) => `It is ${owner}'s: leave it standing, or go another way. ${WALK_OUT}`;
 const PLAYERS_HINT = ({ owner, x, y, z }) => `It is ${owner}'s: leave it standing, or ask them (they can let you break it by typing !allowBreak ${x}, ${y}, ${z}), or go another way. ${WALK_OUT}`;
@@ -133,7 +132,7 @@ function setup(ctx) {
         const protector = ctx.ask(PROTECTOR);
         if (protector) life.own(protector.permit(cell => {
             if (handDig.takesDown(ctx.bot, cell)) return { ok: true };
-            if (cell.own === 'kept' && !cell.owner) return { hint: OWN_HINT(cell) };
+            if (cell.own === 'kept' && !cell.owner) return { hint: OWN_HINT };
             if (cell.owner && isBot(cell.owner)) return { hint: BOTS_HINT(cell) };
             return cell.owner && protector.breaksOut?.() ? { hint: PLAYERS_HINT(cell) } : null;
         }));

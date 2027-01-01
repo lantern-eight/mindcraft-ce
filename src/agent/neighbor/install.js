@@ -26,6 +26,7 @@
 import Vec3 from 'vec3';
 import { defineModule, runAlone } from '../framework/index.js';
 import { BLOCK_OWNER, PLACEMENT_KIND, WORLD_MEMORY } from '../memory/points.js';
+import { partnerOffset } from '../memory/kinds.js';
 import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { fairLegsOf } from '../legs/points.js';
 import { goodNeighborRules } from './rules.js';
@@ -50,6 +51,7 @@ import { MODES } from '../tick/points.js';
 import * as mc from '../../utils/mcdata.js';
 import * as world from '../library/world.js';
 import { markTemporary, notePathfinderPlacing, placementKind } from './placing.js';
+import { takeNamedBlock } from './named_block.js';
 import { actionContext } from '../action_context.js';
 import { askerOf } from '../turn/asker.js';
 import { isAlive } from '../library/alive.js';
@@ -290,6 +292,15 @@ function setupBuildRule(ctx, rules, { blockAt, javaName, edition }) {
         return { name, placedLeaves: name.endsWith('_leaves') && live ? leavesPersist(block.stateId) : null };
     };
 
+    const otherHalfAt = (x, y, z) => {
+        const block = blockAt(x, y, z);
+        if (!/(^|_)(bed|door)$/.test(block?.name ?? '')) return null;
+        let state = null;
+        try { state = block.getProperties?.() ?? null; } catch { /* a block whose state can't be read is taken by its own cell alone */ }
+        const to = partnerOffset(block.name, state);
+        return to && { x: x + to.x, y: y + to.y, z: z + to.z };
+    };
+
     // What the bot placed this session, for when world memory is off (or hasn't caught up yet): the cell, what
     // it put there, whether to keep it (placing.js), the player it built it for, when that is plain, and the action
     // that placed it, which may rework it while it runs. A block it placed is its own only while that block is still there; once the cell holds
@@ -352,11 +363,12 @@ function setupBuildRule(ctx, rules, { blockAt, javaName, edition }) {
         tagOf: (x, y, z) => ctx.ask(WORLD_MEMORY)?.tagOf(x, y, z) ?? null,
         ownerOf: (x, y, z) => ctx.ask(WORLD_MEMORY)?.ownerOf(x, y, z) ?? null,
         placedNow: (x, y, z) => placed.get(`${x},${y},${z}`) ?? null,
+        otherHalfAt,
         currentAction,
         dimension: () => bot.game?.dimension ?? 'overworld',
         grantsAt: (x, y, z) => grants.grantsAt(x, y, z),
     });
-    guardBot(ctx, protector);
+    guardBot(ctx, protector, takeNamedBlock(ctx));
     // What another module asks of the rule: whether a block is someone's, and a say in it (farming's fields).
     ctx.provide(PROTECTOR, {
         refusal: block => protector.refusal(block),
