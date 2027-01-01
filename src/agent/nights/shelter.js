@@ -76,7 +76,8 @@ export function createShelter(bot, { mark, say, outside = { saw() {}, near: () =
     const place = async (cell, options = {}) => {
         const was = kindAt(bot, cell);
         const done = await setDown(bot, cell, { ...options, mark });
-        if (done && !wall(was)) state.placed.push(cell);
+        // One it had open before is the one it set down last, and still one cell.
+        if (done && !wall(was)) state.placed = [...state.placed.filter(other => words(other) !== words(cell)), cell];
         return done;
     };
     // On foot alone, unless told otherwise: a spot a few blocks off that takes digging to get to is not where it looked.

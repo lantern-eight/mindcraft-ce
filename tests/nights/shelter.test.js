@@ -241,6 +241,23 @@ test('a reflex that gets through shuts the shelter again while the bot still sta
     assert.equal(await shut(), false, 'nor once it is out');
 });
 
+test('however often it has looked out, a hole it has open again is one hole to shut', async () => {
+    const { agent, bot, world, nights } = await shutIn();
+    const [x, y, z] = [0, 0, 0], dig = bot.dig;
+    bot.dig = async block => { await dig(block); atTheRim(bot); };
+    bot.time.timeOfDay = MORNING;
+    for (let looks = 1; looks <= 3; looks++) {
+        delete bot.entities[7];
+        nights.outside.forget();
+        assert.equal(await nights.shelter.leave(), false, `look ${looks}`);
+        assert.notEqual(world.getStateId(x, y, z), 0, `the lid is back after look ${looks}`);
+    }
+    await nights.shelter.open();
+    assert.equal(world.getStateId(x, y, z), 0);
+    assert.equal(await ask(agent, SHUT_AGAIN)(), true);
+    assert.notEqual(world.getStateId(x, y, z), 0);
+});
+
 test('after a night it stays in until the sun has done its work', async () => {
     const { bot, dug, nights } = await shutIn();
     bot.time.timeOfDay = 100;
