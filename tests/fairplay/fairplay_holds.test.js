@@ -127,9 +127,10 @@ test('a jump from the edge comes after a move without the sneak: a Bedrock serve
         else bot.entity.yaw = -40 * Math.PI / 180;
         for (let i = 0; i < 16 && !seen.at(-1)?.includes('jump'); i++) {
             if (!dropped) { seen.push(await walkTick()); continue; }
-            void bot.look(bot.entity.yaw, 0);
-            for (const key of ['forward', 'sprint', 'jump']) bot.setControlState(key, true);
-            tick();
+            tick(() => {
+                void bot.look(bot.entity.yaw, 0);
+                for (const key of ['forward', 'sprint', 'jump']) bot.setControlState(key, true);
+            });
             seen.push(pressed());
             await move();
         }
@@ -418,6 +419,18 @@ test('a jump that comes down nowhere is not made', async () => {
         await move();
     }
     stays(bot, 'forty ticks on');
+});
+
+test('a jump refused at the rim leaves the bot held there: with every key up it would slide off', async () => {
+    const { bot, tick, move, pressed } = landedBot({ floor: LIP, ...LANDED });
+    const seen = [];
+    for (let i = 0; i < 12; i++) {
+        tick(() => { for (const key of ['forward', 'sprint', 'jump']) bot.setControlState(key, true); });
+        seen.push(pressed());
+        await move();
+        stays(bot, `tick ${i + 1}, keys ${seen.join(', ')}`);
+    }
+    assert.equal(seen[0], 'sneak');
 });
 
 test('from a stand a jump gets no push from its sprint on Bedrock: a gap it would need one for is not jumped', () => {

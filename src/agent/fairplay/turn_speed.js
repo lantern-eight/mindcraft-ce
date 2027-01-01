@@ -225,9 +225,10 @@ export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => s
         if (!refused) return;
         press('jump', false);
         bot.jumpQueued = false;
+        holds.weigh(); // with every key up it slides, and may have to be held for that
     };
     // The holds after the keys are steered: the keys they read are the ones the next move is made with.
-    if (hearsTicks) ctx.listen(bot, 'physicsTick', () => { blocks.forget(); steer({ ticking: true }); ticks++; holds.tick(); keepAlive(); });
+    if (hearsTicks) ctx.listen(bot, 'physicsTick', () => { blocks.forget(); steer({ ticking: true }); ticks++; holds.weigh(); keepAlive(); });
 
     /** Every look goes straight through from now on, and the keys are as they were asked for. */
     const stop = () => {

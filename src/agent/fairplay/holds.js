@@ -312,8 +312,12 @@ export function createHolds(ctx, { press, asked, blocks, wait }) {
         holdEdge((placing && atEdge) || !footingAt(x + slide.x * SLIDE, y, z + slide.z * SLIDE));
     };
 
-    // Heard before anything sets a key for the next move. A test's bot may have no tick loop.
-    if (bot.tick_handlers) ctx.own(onTick(bot, 'end of a sprint', () => { sprinted = held('sprint') && serverMovesIt() && (sprinted || startsSprint()); }, { phase: 'early' }));
+    // What the move just made was made with, before anything sets a key for the next. A test's bot may have no tick loop.
+    const moved = () => {
+        sneaked = atEdge;
+        sprinted = held('sprint') && serverMovesIt() && (sprinted || startsSprint());
+    };
+    if (bot.tick_handlers) ctx.own(onTick(bot, 'move made', moved, { phase: 'early' }));
 
     // ---- Clicks ----
 
@@ -347,11 +351,8 @@ export function createHolds(ctx, { press, asked, blocks, wait }) {
         keyPressed(control) { if (MOVE_KEYS.includes(control)) holdLadder(false); },
         /** A key was set, to what it was or not. */
         keySet(control) { if (WEIGHED_KEYS.includes(control) && keysNow() !== weighed) watchEdge(); },
-        /** Once a game tick, after the keys for the next move are set. */
-        tick() {
-            watchEdge();
-            sneaked = atEdge;
-        },
+        /** Once a game tick, after the keys for the next move are set, and again where others are pressed in their place. */
+        weigh: watchEdge,
         /**
          * Whether a jump with these keys ends in a deadly fall, sneaking or not. Not the keys held now: those are up while the
          * bot turns to face its jump.
@@ -381,7 +382,7 @@ export function createHolds(ctx, { press, asked, blocks, wait }) {
             // With no sure landing in reach, one by a hair is tried for.
             return steersOnto(SURE) ?? steersOnto(0);
         },
-        /** Whether the bot made its last move with the edge's hold on. Read before `tick`. */
+        /** Whether the bot made its last move with the edge's hold on. */
         get sneaked() { return sneaked; },
         /** Whether sneak is held here, whoever asks for it to be let go. */
         get on() { return onLadder || atEdge; },

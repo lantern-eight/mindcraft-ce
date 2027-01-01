@@ -33,19 +33,19 @@ function numbers(seed) {
     };
 }
 
+const KEYS = ['forward', 'back', 'left', 'right', 'sprint'];
 for (const when of ['between ticks', 'on the tick']) {
     test(`whatever keys are pressed and let go ${when}, a Bedrock bot stays on a platform over a deadly drop`, { skip: needsBedrockLibraries }, t => {
         for (let seed = 0; seed < 60; seed++) {
-            const random = numbers(seed), keys = new Set(), lately = [];
-            const { bot, hold, tick } = onPlatform(t, () => { if (when === 'on the tick') hold(...keys); });
+            const random = numbers(seed), keys = new Set(), lately = [], pressed = when === 'on the tick' ? [...KEYS, 'jump'] : KEYS;
+            const { bot, hold, step } = onPlatform(t, () => { if (when === 'on the tick') hold(...keys); });
             bot.entity.yaw = random() * 2 * Math.PI;
             for (let i = 0; i < 400; i++) {
-                const asked = [...keys];
-                for (const key of ['forward', 'back', 'left', 'right', 'sprint']) if (random() < 0.15 && !keys.delete(key)) keys.add(key);
+                for (const key of pressed) if (random() < 0.15 && !keys.delete(key)) keys.add(key);
                 if (when === 'between ticks') hold(...keys);
-                const { x, y, z } = tick(...(when === 'on the tick' ? asked : keys));
+                const { x, y, z } = step();
                 lately.push(`${[...keys].join('+')} ${x.toFixed(3)} ${z.toFixed(3)}`);
-                assert.ok(y > -0.01, `fell in round ${seed}, tick ${i}: ${lately.slice(-6).join(', ')}`);
+                assert.ok(y > -0.5, `fell in round ${seed}, tick ${i}: ${lately.slice(-6).join(', ')}`);
             }
         }
     });

@@ -12,8 +12,9 @@ const require = createRequire(import.meta.url);
 /**
  * A bot on stone that is there where `ground(x, z)` says so, up to y 0, with walls where `wall(x, z)` does.
  * @param {object} t - the test
- * @returns {{bot: object, hold: function, tick: function, sent: object[]}} `hold(...keys)` holds those keys and no others,
- *   `tick(...keys)` takes one tick with them, and gives where the bot is and how fast it goes on. `sent` has what went to the server.
+ * @returns {{bot: object, hold: function, step: function, tick: function, sent: object[]}} `hold(...keys)` holds those keys and no
+ *   others, `step()` takes one tick and gives where the bot is and how fast it goes on, and `tick(...keys)` does both. `sent` has
+ *   what went to the server.
  */
 export function bedrockWalker(t, { ground = () => true, wall = () => false } = {}) {
     const registry = registryFactory(`bedrock_${BEDROCK_VERSION}`);
@@ -36,13 +37,13 @@ export function bedrockWalker(t, { ground = () => true, wall = () => false } = {
     bot.emit('spawn');
     const controls = Object.keys(bot.controlState);
     const hold = (...keys) => { for (const control of controls) bot.setControlState(control, keys.includes(control)); };
-    const tick = (...keys) => {
-        hold(...keys);
+    const step = () => {
         now += 50;
         send();
         const { position: { x, y, z }, velocity } = bot.entity;
         return { x, y, z, vx: velocity.x, vz: velocity.z, speed: Math.hypot(velocity.x, velocity.z) };
     };
-    tick(); // it comes to stand
-    return { bot, hold, tick, sent };
+    const tick = (...keys) => { hold(...keys); return step(); };
+    step(); // it comes to stand
+    return { bot, hold, step, tick, sent };
 }
