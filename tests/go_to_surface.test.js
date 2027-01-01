@@ -1,7 +1,8 @@
 // goToSurface finds the ground level in the columns around the bot and goes there. It reads the world through
 // the world queries, so under fair play an underground bot doesn't know how high the surface is: it climbs to
-// the highest place it knows of and looks again from there. The top of water over the bot is a surface too. And
-// the Nether has no sky: its surface is the open ground under the bedrock roof, never the roof's top.
+// the highest place it knows of and looks again from there. The top of water over the bot is a surface too, and from
+// there the bot goes ashore where it sees a shore. And the Nether has no sky: its surface is the open ground under the
+// bedrock roof, never the roof's top.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
@@ -50,6 +51,40 @@ test('on the seabed, the surface is the top of the water', async () => {
     assert.equal(await goToSurface(bot), true, bot.output);
     assert.equal(goals[0].y, 10, 'it swam up to the top water block');
     assert.match(bot.output, /Reached the surface at y=10/);
+    assert.match(bot.output, /Afloat, no shore in view/);
+});
+
+// A lake 40 blocks long and three deep, its water's top at y 10: a cliff on its west side, a beach at its east end.
+function lake() {
+    loadGameData();
+    const world = fixtureWorld({ min: [-10, 6, -4], max: [34, 24, 4] });
+    world.fill('stone', [-10, 7, -4], [34, 7, 4]);
+    world.fill('water', [-10, 8, -4], [34, 10, 4]);
+    world.fill('stone', [-10, 8, -4], [-6, 20, 4]);
+    world.fill('sand', [14, 8, -4], [34, 10, 4]);
+    return world;
+}
+
+test('at the top of the water, the bot goes on to the nearest shore it can stand on', async () => {
+    const { bot, goals } = walkingBot(lake(), [0.5, 10, 0.5]);
+    assert.equal(await goToSurface(bot), true, bot.output);
+    assert.deepEqual({ ...goals.at(-1) }, { x: 14, y: 11, z: 0 }, 'on the beach, not on top of the cliff nearer by');
+    assert.match(bot.output, /Already on the surface at y=10/);
+    assert.match(bot.output, /Out of the water, at \(14, 11, 0\)/);
+});
+
+test('at the top of its bob, its feet over the water, a swimmer is at the surface', async () => {
+    const { bot, goals } = walkingBot(lake(), [0.5, 10, 0.5]);
+    bot.entity.position = new Vec3(0.5, 11.02, 0.5);
+    bot.entity.isInWater = false;
+    assert.equal(await goToSurface(bot), true, bot.output);
+    assert.deepEqual(goals.map(goal => goal.x), [14], 'straight to the beach, not down to the water first');
+});
+
+test('a shore it can\'t get to is said, and the bot is at the surface all the same', async () => {
+    const { bot } = walkingBot(lake(), [0.5, 10, 0.5], { arrives: false });
+    assert.equal(await goToSurface(bot), true, bot.output);
+    assert.match(bot.output, /Afloat, could not get to the shore at \(14, 11, 0\)/);
 });
 
 // A closed cave three blocks high, the ground's top 18 blocks over it.

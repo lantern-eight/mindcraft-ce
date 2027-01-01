@@ -3771,6 +3771,63 @@ export async function swimToShore(bot) {
     return false;
 }
 
+// How far off a shore is looked for, and how high over the bot's feet and how far under them it may lie.
+const SHORE_REACH = 48, SHORE_UP = 4, SHORE_DOWN = 1;
+const SHORE_LEVEL = 1; // the height over the feet of a swimmer that a beach has at most: a shore higher up is a climb
+const CLIMB_COST = 4; // how many blocks of swimming each block of that climb is worth
+const NO_SHORE = ['lily_pad', 'farmland']; // what gives way under a bot that climbs out on it
+
+// Is the bot in the water? Felt by its body, or known of the block its feet are in. A swimmer bobs: at the top of that the
+// water is right under them.
+export const isInWater = (bot) => Boolean(bot.entity.isInWater) || isWaterBlock(queryBlock(bot, bot.entity.position))
+    || (!bot.entity.onGround && isWaterBlock(queryBlock(bot, bot.entity.position.offset(0, -1, 0))));
+
+// The nearest place in view to stand on out of the water, a low one before a high one. null when there is none.
+function nearestShore(bot) {
+    const feet = bot.entity.position.floored();
+    let best = null, least = Infinity;
+    const look = (dx, dz) => {
+        const spot = columnTop(bot, feet.x + dx, feet.z + dz, feet.y + SHORE_UP, feet.y - SHORE_DOWN, true);
+        if (!spot || isWaterBlock(queryBlock(bot, spot)) || NO_SHORE.includes(queryBlock(bot, spot.offset(0, -1, 0)).name)) return;
+        const cost = Math.hypot(dx, dz) + CLIMB_COST * Math.max(0, spot.y - feet.y - SHORE_LEVEL);
+        if (cost < least) { best = spot; least = cost; }
+    };
+    // square by square outward, until the next is farther off than what was found
+    for (let r = 0; r <= SHORE_REACH && r < least; r++) {
+        for (let side = -r; side <= r; side++) {
+            for (const [dx, dz] of [[side, -r], [side, r], [-r, side], [r, side]]) look(dx, dz);
+        }
+    }
+    return best;
+}
+
+export async function goAshore(bot) {
+    assertActionOwner(bot);
+    /**
+     * Get out of the water, onto the nearest ground in view.
+     * @param {MinecraftBot} bot, reference to the minecraft bot.
+     * @returns {Promise<boolean>} true if the bot is out of the water.
+     * @example
+     * await skills.goAshore(bot);
+     **/
+    if (!isInWater(bot)) return true;
+    const shore = nearestShore(bot);
+    if (!shore) {
+        log(bot, 'Afloat, no shore in view.');
+        return false;
+    }
+    try {
+        await goToGoal(bot, new pf.goals.GoalBlock(shore.x, shore.y, shore.z));
+    } catch (err) {
+        // a shore too steep for a route is swum straight at
+    }
+    if (isInWater(bot) && !bot.interrupt_code) await swimToShore(bot);
+    if (bot.interrupt_code) return false;
+    const out = !isInWater(bot);
+    log(bot, out ? `Out of the water, at ${bot.entity.position.floored()}.` : `Afloat, could not get to the shore at ${shore}.`);
+    return out;
+}
+
 async function getFree(bot) {
     if (!bot.entity) return;
     /**
@@ -6255,8 +6312,8 @@ export async function goToSurface(bot) {
     assertActionOwner(bot);
     /**
      * Navigate to the surface, the nearest open ground under the sky around the bot's position, or the top of the
-     * water over it. Also gets the bot out of a shaft it dug. The Nether has no sky: there it goes to the open
-     * ground around it, under the bedrock roof.
+     * water over it, and from there to the shore in view. Also gets the bot out of a shaft it dug. The Nether has no
+     * sky: there it goes to the open ground around it, under the bedrock roof.
      * @param {MinecraftBot} bot, reference to the minecraft bot.
      * @returns {Promise<boolean>} true if the surface was reached, false otherwise.
      **/
@@ -6308,12 +6365,13 @@ export async function goToSurface(bot) {
             return false;
         }
         let pit = false;
-        if (spot.distanceTo(pos) < 1) {
+        if (spot.distanceTo(pos) < 1 || (isInWater(bot) && spot.offset(0, 1, 0).distanceTo(pos) < 1)) {
             // Fork hook (20): at the level around it, but walled in (a shaft or a pocket its climb dug, or a hole a
             // block deep) is not the surface yet: the way out is up to the lowest wall's top, or a step up beside.
             const out = pitWayOut(bot);
             if (!out) {
                 log(bot, round === 0 ? `Already on the surface at y=${pos.y}.` : `Reached the surface at y=${pos.y}.`);
+                if (isInWater(bot)) await goAshore(bot);
                 return true;
             }
             spot = out;
