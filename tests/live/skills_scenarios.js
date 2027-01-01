@@ -3,7 +3,7 @@
 //   node tests/live/skills_scenarios.js [--edition=java|bedrock] [--port=55964] [--only=useDoor,goToBed]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker (stage.js). `--only=` runs the scenes whose names start
-// with one of the words given.
+// with one of the words given, a dot standing for any letter, and fails where there is none.
 //
 // The skills were written for Java Edition and there is one copy of them. This calls each the way the
 // agent does, with fair play off, and checks what it did in the world. Each skill gets its own scene,
@@ -28,7 +28,7 @@ import { NO_FOOD } from '../../src/agent/edition/foods.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55964);
-const only = arg('only')?.split(',');
+const only = arg('only')?.split(',').map(word => new RegExp(`^${word}`));
 const NAME = 'Skilled';
 const FRIEND = 'Friend';
 const G = GROUND_Y;
@@ -208,7 +208,7 @@ const walk = [
             bot.interrupt_code = false;
             const placed = bot.blockAt(spot), states = edition.builderProps(placed);
             if (!ok || Object.entries(wanted).some(([key, value]) => String(states[key]) !== value))
-                wrong.push(`${what}: ${placed.name} ${JSON.stringify(states)}; ${said()}`);
+                wrong.push(`${what}: ${placed.name} ${JSON.stringify(states)}, asked from ${bot.entity.position.minus(at(0, 0, 0)).toString()}; ${said()}`);
         }
         assert.deepEqual(wrong, []);
     } },
@@ -783,8 +783,9 @@ try {
     // are summoned.
     await stage.noSpawning();
 
-    for (const scene of walk) {
-        if (only && !only.some(word => scene.name.startsWith(word))) continue;
+    const scenes = walk.filter(({ name }) => !only || only.some(start => start.test(name)));
+    assert.ok(scenes.length, `no scene is named ${arg('only')}`);
+    for (const scene of scenes) {
         await reset();
         if (GAPS[stage.edition].some(start => scene.name.startsWith(start))) await report.knownGap(scene.name, scene.run);
         else await report.attempt(scene.name, scene.run);
