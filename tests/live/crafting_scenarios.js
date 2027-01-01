@@ -32,7 +32,9 @@
 //      that says what to smelt.
 //  15. A chest with birch in the bag, planks too few and then logs: what is missing is birch, and the plan uses it.
 //  16. A bed asked for by Java's name, in a native tool call and in a typed command: Bedrock has one bed for every color.
+//  17. The first block placed after a death, out of the slot that was in hand before it, is the one asked for.
 import assert from 'node:assert/strict';
+import { Vec3 } from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
@@ -361,6 +363,25 @@ try {
             const answer = await withinTime(order(), 30000, 'crafting a bed');
             assert.equal(count(bed), 1, `a bed made: ${typeof answer === 'string' ? answer : JSON.stringify(answer)}`);
         }
+    }, 1));
+
+    await step('17: the first block placed after a death is the one asked for', () => roundsOf(async () => {
+        const IN_HAND = 1;
+        bot.setQuickBarSlot(IN_HAND);
+        await delay(500);
+        const back = new Promise(resolve => { bot.once('death', () => bot.once('spawn', resolve)); });
+        await cmd(`kill ${NAME}`, 0);
+        await withinTime(back, 20000, 'coming back to life');
+        await delay(1500);
+        await cmd(`tp ${NAME} 0.5 -60 0.5 -90 0`);
+        await cmd('setblock 2 -60 0 air');
+        await startWith({ white_wool: 2, crafting_table: 1 });
+        assert.equal(bot.inventory.slots[bot.inventory.hotbarStart + IN_HAND]?.name, 'crafting_table');
+        await skills.placeBlock(bot, 'crafting_table', 2, -60, 0);
+        await delay(1000);
+        const stands = bot.blockAt(new Vec3(2, -60, 0))?.name;
+        await cmd('setblock 2 -60 0 air');
+        assert.equal(stands, 'crafting_table');
     }, 1));
 
     stage.sentNoCommand(bot);
