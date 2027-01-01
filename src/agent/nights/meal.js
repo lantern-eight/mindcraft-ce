@@ -34,7 +34,7 @@ export function createMeals(bot, say) {
         async have() {
             if (Date.now() < notBefore || !mealHeals({ health: bot.health, food: bot.food, pieces: piecesIn(bot) })) return false;
             const before = bot.food;
-            await skills.eatToHeal(bot, 1);
+            await skills.eatToHeal(bot, () => true, 1);
             if (bot.food <= before) { notBefore = Date.now() + AGAIN_MS; return false; }
             if (!told) say(`You are hurt, so you eat: health comes back by itself from a hunger of ${HEALS_FROM}.`);
             told = true;

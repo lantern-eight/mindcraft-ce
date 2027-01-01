@@ -472,7 +472,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/people/` (all files)
 - `src/agent/agents/mind_tool.js`
 - `src/utils/days.js`, `src/utils/order_verbs.js`, `src/utils/names.js`, `src/mindcraft/how_near.js`,
-  `src/utils/telling_words.js`, `src/utils/likes.js`, `src/utils/item_names.js`, `src/utils/armor_pickup.js`, `tests/armor_pickup.test.js`, `src/mindcraft/projects/` (all files), `src/agent/projects/` (all files)
+  `src/utils/telling_words.js`, `src/utils/likes.js`, `src/utils/item_names.js`, `src/utils/armor_pickup.js`, `tests/armor_pickup.test.js`, `tests/eat_to_heal.test.js`, `src/mindcraft/projects/` (all files), `src/agent/projects/` (all files)
 - `src/agent/diary/` (all files)
 - `src/agent/wishes/` (all files)
 - `src/agent/quick_actions/` (all files)
