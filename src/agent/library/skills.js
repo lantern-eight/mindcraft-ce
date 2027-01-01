@@ -3841,6 +3841,16 @@ const NO_SHORE = ['lily_pad', 'farmland']; // what gives way under a bot that cl
 export const isInWater = (bot) => Boolean(bot.entity.isInWater) || isWaterBlock(queryBlock(bot, bot.entity.position))
     || (!bot.entity.onGround && isWaterBlock(queryBlock(bot, bot.entity.position.offset(0, -1, 0))));
 
+// The cell the bot has got to: the one over what it stands on, which can be lower than a block (a path, a slab), and for a
+// swimmer with its head out the top one of the water, wherever its feet are in the bob.
+function cellReached(bot) {
+    const feet = bot.entity.position.floored();
+    const at = cell => queryBlock(bot, cell);
+    if (at(feet)?.boundingBox === 'block') return feet.offset(0, 1, 0);
+    if (!isInWater(bot) || isWaterBlock(at(bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0)))) return feet;
+    return [1, 0, -1].map(up => feet.offset(0, up, 0)).find(cell => isWaterBlock(at(cell))) ?? feet;
+}
+
 // The nearest place in view to stand on out of the water, a low one before a high one. null when there is none.
 async function nearestShore(bot) {
     const feet = bot.entity.position.floored();
@@ -6420,7 +6430,7 @@ export async function goToSurface(bot) {
             .filter(spot => Math.abs(spot.y - surface_y) <= 2)
             .sort((a, b) => a.distanceTo(pos) - b.distanceTo(pos))[0];
     };
-    const start_y = Math.floor(bot.entity.position.y);
+    const start_y = cellReached(bot).y;
     let last_spot = null;
     let stalled = 0;
     for (let round = 0; round < 64 && !bot.interrupt_code; round++) {
@@ -6429,17 +6439,17 @@ export async function goToSurface(bot) {
         await landed(bot);
         await lookUp(bot);
         await lookRoundOutside(bot);
-        const pos = bot.entity.position.floored();
+        const pos = cellReached(bot);
         let spot = surfaceNear(pos);
         if (!spot) {
             log(bot, 'Could not find the surface near here.');
             return false;
         }
         let pit = false;
-        if (spot.distanceTo(pos) < 1 || (isInWater(bot) && spot.offset(0, 1, 0).distanceTo(pos) < 1)) {
+        if (spot.distanceTo(pos) < 1) {
             // Fork hook (20): at the level around it, but walled in (a shaft or a pocket its climb dug, or a hole a
             // block deep) is not the surface yet: the way out is up to the lowest wall's top, or a step up beside.
-            const out = pitWayOut(bot);
+            const out = pitWayOut(bot, pos);
             if (!out) {
                 const end = isInWater(bot) ? await swimAshore(bot) : null;
                 log(bot, `${round === 0 ? 'Already on' : 'Reached'} the surface at y=${pos.y}${end ? `: ${end}` : ''}.`);
@@ -6457,7 +6467,7 @@ export async function goToSurface(bot) {
         last_spot = spot;
         if (pit) log(bot, `Open sky above, but walls all round: climbing to y=${spot.y} to step out.`);
         await climbTo(bot, goToPosition, spot.x, spot.y, spot.z); // Fork hook (20): climbs again when it drops back short
-        stalled = bot.entity.position.y > pos.y + 0.5 ? 0 : stalled + 1;
+        stalled = cellReached(bot).y > pos.y ? 0 : stalled + 1;
     }
     log(bot, `Could not reach the surface, stopped at ${bot.entity.position.floored()}.`);
     return false;

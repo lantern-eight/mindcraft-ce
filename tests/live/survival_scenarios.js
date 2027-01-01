@@ -431,6 +431,7 @@ try {
         const said = await command('goToSurface', () => skills.goToSurface(bot));
         assert.match(said, /the surface at y=-?\d+: afloat, no shore in view\./, `${said} | ${told()}`);
         await after();
+        return { said };
     });
 
     // ---- Digging from the water ----
