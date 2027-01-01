@@ -452,7 +452,7 @@ It goes with `lava_safety`, and is off when that is.
 **Afloat with nothing to do.** An action can end in the middle of a lake: a walk that was stopped, a retreat. After five
 seconds with nothing to do `out_of_water` swims to the nearest shore in view, up to 48 blocks off, and says so. A low
 beach goes before a bank it would have to climb. Knowing of no shore it looks round, and with none in view, or none it can
-get to, it says that it is still afloat and tries again a minute later.
+get to, it says that it is still afloat and tries again a minute later, or sooner in other water.
 
 It never ends an action, so a follow across a lake or a fight with a fish goes on. And a bot that was sent into the water
 stays there for two minutes: where the last action walked to a spot in the water, after a fish, or to a player who is

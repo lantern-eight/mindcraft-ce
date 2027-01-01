@@ -98,6 +98,15 @@ test('with no way ashore it says so, and tries again after a minute', async () =
     assert.equal(swims.length, 2);
 });
 
+test('a try that failed says nothing of the next water the bot is in', async () => {
+    const { idle, swims, bot } = afloat({ out: false });
+    await idle(6);
+    assert.equal(swims.length, 1);
+    bot.entity.position = new Vec3(50.5, 62.4, 0.5);
+    await idle(6);
+    assert.equal(swims.length, 2);
+});
+
 test('with a hostile mob about, it stays for the reflexes that deal with it', async () => {
     const mobs = [{ name: 'drowned', type: 'hostile', kind: 'Hostile mobs', position: new Vec3(14, 61, 0) }];
     const { idle, swims } = afloat({ mobs });

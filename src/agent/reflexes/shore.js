@@ -18,6 +18,7 @@ export const MODE_NAME = 'out_of_water';
 const IDLE_MS = 5000;    // afloat with nothing to do this long, it sets out
 const SENT_MS = 120000;  // and this long, where its last action took it into the water
 const RETRY_MS = 60000;  // after a try that left it in the water, the wait before the next
+const SAME_WATER = 16;   // blocks: this far from where the try left it, it doesn't wait
 const MOB_NEAR = 16;     // blocks: a hostile mob this near keeps it where it is
 
 /** Whether a walk's goal lies in the water, as far as the bot knows: a spot in it, a block of it, or someone who swims. */
@@ -39,7 +40,7 @@ export function isGoalInWater(bot, goal) {
  */
 export function createShore({ now = Date.now, ashore = goAshore } = {}) {
     let since = null;      // when it was first seen to float with nothing to do
-    let triedAt = -Infinity;
+    let failed = null;     // when and where the last try left it in the water
     let sentTo = null;     // the last goal an action of the bot's own walked to
     const mode = {
         name: MODE_NAME,
@@ -52,11 +53,13 @@ export function createShore({ now = Date.now, ashore = goAshore } = {}) {
 
     const isFloating = bot => !bot.entity.onGround && !bot.vehicle && isInWater(bot);
 
+    const hasJustTried = bot => failed !== null && now() - failed.at < RETRY_MS && bot.entity.position.distanceTo(failed.spot) < SAME_WATER;
+
     function round(agent) {
         const bot = agent.bot;
         if (!bot?.entity || !isFloating(bot) || ['creative', 'spectator'].includes(bot.game?.gameMode)) { since = null; return; }
         since ??= now();
-        if (now() - triedAt < RETRY_MS || now() - since < (isGoalInWater(bot, sentTo) ? SENT_MS : IDLE_MS)) return;
+        if (hasJustTried(bot) || now() - since < (isGoalInWater(bot, sentTo) ? SENT_MS : IDLE_MS)) return;
         if (getNearestEntityWhere(bot, isHostile, MOB_NEAR)) return;
         // Not awaited: the swim runs as an action, and the round must not hold up the mode loop.
         act(agent).catch(error => console.warn(`[${MODE_NAME}] ${error.stack ?? error}`));
@@ -71,7 +74,7 @@ export function createShore({ now = Date.now, ashore = goAshore } = {}) {
         } finally {
             mode.active = false;
         }
-        triedAt = out ? -Infinity : now();
+        failed = out ? null : { at: now(), spot: agent.bot.entity.position.clone() };
         say(agent, out ? 'Out of the water.' : 'Still afloat, with no shore in view that I can get to.');
     }
 
@@ -81,6 +84,6 @@ export function createShore({ now = Date.now, ashore = goAshore } = {}) {
         actionOver: () => { since = null; },
         /** A walk has set out. One of a reflex's says nothing of where the bot was sent. */
         goalSet: (agent, goal) => { if (goal && /^action:/.test(agent.actions?.currentActionLabel ?? '')) sentTo = goal; },
-        clear: () => { since = null; sentTo = null; triedAt = -Infinity; },
+        clear: () => { since = null; sentTo = null; failed = null; },
     };
 }
