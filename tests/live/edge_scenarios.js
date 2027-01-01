@@ -28,6 +28,7 @@ import Vec3 from 'vec3';
 import { createRequire } from 'node:module';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
+import { onTick } from '../../src/utils/tick.js';
 import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings, faceExactly, LIVE_VIEW, LIVE_TURN } from '../helpers/live_view.js';
 import { tempDir } from '../helpers/temp_dir.js';
@@ -135,13 +136,13 @@ try {
      * `first`, before it, where the pathfinder's own turn is.
      */
     const everyTick = (each, seconds = 6, { first = false } = {}) => new Promise((resolve, reject) => {
-        const timer = setTimeout(() => { bot.off('physicsTick', onTick); resolve(null); }, seconds * 1000);
-        const done = (settle, value) => { clearTimeout(timer); bot.off('physicsTick', onTick); settle(value); };
-        const onTick = () => {
+        const timer = setTimeout(() => done(resolve, null), seconds * 1000);
+        const done = (settle, value) => { clearTimeout(timer); stop(); settle(value); };
+        const round = () => {
             try { const answer = each(); if (answer !== undefined) done(resolve, answer); } catch (error) { done(reject, error); }
         };
-        if (first) bot.prependListener('physicsTick', onTick);
-        else bot.on('physicsTick', onTick);
+        if (!first) bot.on('physicsTick', round);
+        const stop = first ? onTick(bot, 'a walk of the scene', round, { phase: 'early' }) : () => bot.off('physicsTick', round);
     });
 
     // ---- Coming to an edge at a sprint ----
