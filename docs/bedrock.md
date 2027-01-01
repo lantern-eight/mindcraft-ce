@@ -154,6 +154,12 @@ they are written down so nobody looks into them again.
 - **The game data calls three calm mobs hostile.** The kind of a Bedrock mob comes from its behavior files, where the
   sulfur cube, the camel husk and the zombie horse count among the monsters a world may spawn. None of them
   attacks, and `src/agent/library/mobs.js` keeps the bot from taking them for enemies.
+- **More hostile mobs are about than on Java, by day above all.** On the same seed, at the same four spots and the same hours,
+  the open within 48 blocks of a player held 8 of them at night where Java had 3 or 4, and 4 in the morning (from 1000 to 3000
+  ticks) where Java had none most of the time: creepers, drowned, skeletons and spiders that outlast the sunrise. Within 24 blocks
+  there were five times as many at night. Counted over caves and all, the two come out even, at 15 to 19: Java's are mostly
+  underground. It is how each game spawns them, so a bot on Bedrock meets about three times as many
+  (`tests/live/mob_count_probe.js`, 1.26.71).
 - **mineflayer warns that 1.26.70 is untested.** It works, and so does 1.26.71.
 
 ## Testing
