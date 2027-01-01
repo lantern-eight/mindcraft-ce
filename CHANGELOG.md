@@ -41,6 +41,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **`!goToPlace` says it failed when it did not get there.** An unknown name, or a place it couldn't reach, counted as done.
 - **On Bedrock the bot remembers a furnace that burns as a furnace,** with what it saw in it. Bedrock gives a burning one a name of its
   own, so it was forgotten when it lit or went out, and `!recall furnace` didn't know one last seen burning.
 - **`!searchForBlock` looks round again before it says there is none,** as the other searches do. A merge had lost that, so under fair play

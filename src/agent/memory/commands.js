@@ -320,22 +320,23 @@ export function forgetPlace(memory, name) {
  *   place with no height), which means "anywhere at that x and z"
  * @param {() => Promise<void>} [deps.settle] - waits for the look-around the arrival started, so a told
  *   spot the bot has just come to is checked against what it saw
- * @returns {Promise<string>} what happened
+ * @returns {Promise<{arrived: boolean, text: string}>} what happened
  */
 export async function goToPlace(agent, name, { goTo, settle = async () => {} }) {
     const memory = memoryOf(agent);
-    if (!memory) return OFF;
+    const ended = (arrived, text) => ({ arrived, text });
+    if (!memory) return ended(false, OFF);
     const place = memory.places.byName(name);
-    if (!place) return `You don't know a place called "${String(name).trim()}". ${nearestPlaces(memory, agent.bot.entity.position) ?? 'You know of no place yet.'}`;
+    if (!place) return ended(false, `You don't know a place called "${String(name).trim()}". ${nearestPlaces(memory, agent.bot.entity.position) ?? 'You know of no place yet.'}`);
     const centre = { x: Math.floor((place.min.x + place.max.x) / 2) + 0.5, y: place.min.y, z: Math.floor((place.min.z + place.max.z) / 2) + 0.5 };
     const spot = place.spot ?? centre;
     const reached = await goTo(agent.bot, spot);
-    if (!reached) return `Could not reach "${place.name}".`;
-    if (place.kind !== 'told') return `You are at "${place.name}".`;
+    if (!reached) return ended(false, `Could not reach "${place.name}".`);
+    if (place.kind !== 'told') return ended(true, `You are at "${place.name}".`);
     await settle();
     // Seen on the way in, the place now says so, and its note follows this answer.
-    if (memory.places.byName(name)?.kind !== 'told') return `You are at "${place.name}".`;
-    return `You are where you were told "${place.name}" is, but you haven't seen the spot itself yet. Look around, or ask whoever told you.`;
+    if (memory.places.byName(name)?.kind !== 'told') return ended(true, `You are at "${place.name}".`);
+    return ended(true, `You are where you were told "${place.name}" is, but you haven't seen the spot itself yet. Look around, or ask whoever told you.`);
 }
 
 /**

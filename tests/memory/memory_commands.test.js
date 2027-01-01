@@ -116,7 +116,7 @@ test('!recall says whose each remembered chest is, when it is handed a way to as
 test('a name the bot doesn\'t know is answered with the nearest places it does know, named or not, and what is at each', async () => {
     const nothing = openMemory({ baseDir: tempDir('recall-'), scope: 'world:nowhere/overworld' });
     const bot = { entity: { position: HERE } }, goTo = () => assert.fail('it walks nowhere');
-    const ask = memory => goToPlace({ bot, worldMemory: { [STORE]: memory } }, ' base ', { goTo });
+    const ask = async memory => (await goToPlace({ bot, worldMemory: { [STORE]: memory } }, ' base ', { goTo })).text;
     assert.equal(await ask(nothing), 'You don\'t know a place called "base". You know of no place yet.');
     assert.equal(lastSeenText(nothing, HERE, { place: 'base' }), null);
 

@@ -312,15 +312,19 @@ const goToPlaceCommandSpec = {
     name: '!goToPlace',
     description: 'Go to a place you know by name: one you found, named, or were told of (see !places). A told place is confirmed once you see it.',
     params: { 'name': { type: 'string', description: 'The name of the place.' } },
-    perform: asAction('goToPlace', async (agent, name) => skills.log(agent.bot, await goToPlace(agent, name, {
-        goTo: walkToSpot,
-        settle: async () => {
-            // The look-around starts on the recorder's next slice after the bot stops; give it that, then let it finish.
-            await new Promise(r => setTimeout(r, 400));
-            const recorder = recorderOf(agent);
-            for (let waited = 0; recorder?.busy && waited < 5000 && !agent.bot.interrupt_code; waited += 100) await new Promise(r => setTimeout(r, 100));
-        },
-    }))),
+    perform: asAction('goToPlace', async (agent, name) => {
+        const { arrived, text } = await goToPlace(agent, name, {
+            goTo: walkToSpot,
+            settle: async () => {
+                // The look-around starts on the recorder's next slice after the bot stops; give it that, then let it finish.
+                await new Promise(r => setTimeout(r, 400));
+                const recorder = recorderOf(agent);
+                for (let waited = 0; recorder?.busy && waited < 5000 && !agent.bot.interrupt_code; waited += 100) await new Promise(r => setTimeout(r, 100));
+            },
+        });
+        skills.log(agent.bot, text);
+        return arrived;
+    }),
 };
 
 /**

@@ -183,15 +183,17 @@ test('!goToPlace walks to a told place, with no height when none was said, and s
     const trips = [];
     const goTo = (_, spot) => { trips.push(spot); bot.entity.position = { x: spot.x, y: spot.y ?? 64, z: spot.z }; return true; };
 
-    assert.match(await goToPlace(agent, 'nowhere', { goTo }), /^You don't know a place called "nowhere"/);
+    const unknown = await goToPlace(agent, 'nowhere', { goTo });
+    assert.equal(unknown.arrived, false, 'the command failed, and says so');
+    assert.match(unknown.text, /^You don't know a place called "nowhere"/);
     // Arriving, the look-around takes in the ground there.
     const settle = () => { memory.cells.write(20, 63, 0, 'grass_block'); checkTold(memory, bot.entity.position); };
-    assert.equal(await goToPlace(agent, 'village', { goTo, settle }), 'You are at "village".');
+    assert.deepEqual(await goToPlace(agent, 'village', { goTo, settle }), { arrived: true, text: 'You are at "village".' });
     assert.deepEqual(trips[0], { x: 20, y: null, z: 0 });
     assert.match(withNotes({ text: 'You are at "village".' }, memory).text, /\nSeen "village", which Steve told you of, at 20, 64, 0\.$/);
 
-    assert.match(await goToPlace(agent, 'cave', { goTo }), /^You are where you were told "cave" is, but you haven't seen the spot itself yet/);
-    assert.equal(await goToPlace(agent, 'cave', { goTo: () => false }), 'Could not reach "cave".');
+    assert.match((await goToPlace(agent, 'cave', { goTo })).text, /^You are where you were told "cave" is, but you haven't seen the spot itself yet/);
+    assert.deepEqual(await goToPlace(agent, 'cave', { goTo: () => false }), { arrived: false, text: 'Could not reach "cave".' });
 });
 
 test('the saved-places stand-in gives a told spot only when it has a height', () => {
@@ -219,7 +221,7 @@ test('installed, the commands know who told, refuse the bot\'s own idea, and a l
     const agent = {
         name: 'Fairy', bot, task: null, openChat: () => {}, memory_bank: new MemoryBank(),
         prompter: { profile: {}, getInitModes: () => ({}) },
-        actions: { runAction: () => Promise.resolve({ success: true, text: 'done', message: 'done' }) },
+        actions: { runAction: async (_label, fn) => ({ success: await fn(), text: bot.output }) },
         // What the agent does with a message: here, the model turns it straight into the command.
         handleMessage: turnOf((source, message) => { answers.push(tell(...JSON.parse(message))); }),
     };
@@ -227,7 +229,9 @@ test('installed, the commands know who told, refuse the bot\'s own idea, and a l
     const config = { fair_play: 'custom', fair_play_custom: { fov_degrees: 360 }, world_memory: true, host: 'localhost', port: 1 };
     const handle = fairPlayAsAtStart(agent, { config, memoryDir: tempDir('told-install-'), perceptionOptions: { ...NO_BUDGETS } });
     try {
-        assert.ok(getCommand('!goToPlace', agent), 'the walk is registered too');
+        const { success, text } = await getCommand('!goToPlace', agent).perform.structured(agent, 'nowhere');
+        assert.equal(success, false, 'the walk is registered too, and one to nowhere has failed');
+        assert.match(text, /You don't know a place called "nowhere"/);
         await agent.handleMessage('system', JSON.stringify(['camp', '50 50']));
         assert.match(answers[0], /^Only a player can tell you/);
         await agent.handleMessage('Steve', JSON.stringify(['camp', '3 3']));
