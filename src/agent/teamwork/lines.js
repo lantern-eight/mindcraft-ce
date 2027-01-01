@@ -6,7 +6,7 @@ const FRESH_MS = 90_000, OLDEST_MS = 10 * 60_000, HURT = 10;
 
 /** What a helper is told of whom it helps, with its standing instructions. */
 export const helperText = lead => `You help ${lead}, another bot, who leads. What ${lead} tells you counts as what a player asks of you, and a person's word goes first. `
-    + `What you answer ${lead} reaches ${lead} alone, and wakes nobody. What ${lead} has you do is among your goals already, older orders beside newer ones, until you complete or remove it, and ${lead} is told which.`;
+    + `What you answer ${lead} reaches ${lead} alone, and wakes nobody. An order of ${lead}'s replaces none before it: each is among your goals already until you complete or remove it, and ${lead} is told which.`;
 
 /** "40 s", "12 min", "3 h". */
 export function forHowLong(ms) {
