@@ -222,7 +222,12 @@ try {
         assert.match(said, /Looked around\.\nAbout: .*1 pig 9 blocks south-east/);
         assert.match(said, /Standing there: .*1 chest 6 blocks south-west/);
         assert.equal(remembers(2, 70, 6), 'gold_block', 'world memory saw it as the bot turned');
-        return { said };
+        // Down on the world's own ground there is land to every side.
+        await cmd(`tp ${NAME} 40.5 ${GROUND_Y} 0.5 180 0`);
+        await delay(2500);
+        const below = String(await getCommand('!lookAround', agent).perform(agent));
+        assert.match(below, /\nLand: north open land.*; east open land.*; south open land.*; west open land/);
+        return { said, below };
     });
 
     await step('an enderman behind the bot: turning round toward its eyes never stares, and it never turns on the bot', async () => {

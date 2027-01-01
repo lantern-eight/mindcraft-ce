@@ -105,8 +105,7 @@ export function skyline(bot, { getPerception, range = RANGE } = {}) {
         if (nameAt(x, TOP, z) === null) return null;
         let y = TOP;
         while (y > DEEPEST && (nameAt(x, y, z) ?? 'air') === 'air') y -= COARSE;
-        if (y <= DEEPEST) return null;
-        y = Math.min(TOP, y + COARSE - 1);
+        y = Math.min(TOP, Math.max(y, DEEPEST) + COARSE - 1);
         for (let down = 0, wooded = 0; down < COARSE + UNDER_TREES && y > DEEPEST; down++, y--) {
             const name = nameAt(x, y, z) ?? 'air', kind = kindOf(name);
             if (TREE.test(name)) wooded = 1;
