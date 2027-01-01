@@ -1,0 +1,57 @@
+// What !consume says: why something isn't eaten, before the bot tries, and what a meal gave.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { consume } from '../src/agent/library/skills.js';
+
+const FOODS = Object.fromEntries(Object.entries({ bread: 5, beef: 3, cooked_beef: 8, potato: 1, baked_potato: 5, golden_apple: 4 })
+    .map(([name, foodPoints]) => [name, { name, foodPoints }]));
+
+/** A bot with one of each of these, which eats as the game does: the server's word on its hunger comes after the meal. */
+function eater(items, { food = 10, gameMode = 'survival' } = {}) {
+    const bag = items.map((name, slot) => ({ name, slot, type: slot + 1, count: 1 }));
+    const bot = Object.assign(new EventEmitter(), {
+        output: '', food, game: { gameMode }, interrupt_code: false, tried: [], registry: { foodsByName: FOODS },
+        equip: item => { bot.held = item; return Promise.resolve(); },
+        consume: () => {
+            bot.tried.push(bot.held.name);
+            bot.held.count--;
+            setTimeout(() => { bot.food = Math.min(20, bot.food + (FOODS[bot.held.name]?.foodPoints ?? 0)); }, 100);
+            return Promise.resolve();
+        },
+    });
+    bot.inventory = {
+        slots: bag, items: () => bag.filter(item => item.count > 0),
+        findInventoryItem: name => bag.find(item => item.name === name && item.count > 0) ?? null,
+    };
+    return bot;
+}
+
+test('what is no food is not tried, since using it does something else', async () => {
+    const bot = eater(['egg']);
+    assert.equal(await consume(bot, 'egg'), false);
+    assert.match(bot.output, /egg can't be eaten or drunk/);
+    assert.deepEqual(bot.tried, []);
+});
+
+test('a full bot is told that it is full, and does not try', async () => {
+    const bot = eater(['bread', 'golden_apple', 'milk_bucket'], { food: 20 });
+    assert.equal(await consume(bot, 'bread'), false);
+    assert.match(bot.output, /You are full/);
+    assert.deepEqual(bot.tried, []);
+    assert.equal(await consume(bot, 'golden_apple'), true, 'one can be eaten for what else it does');
+    assert.equal(await consume(bot, 'milk_bucket'), true);
+    assert.equal(await consume(eater(['bread'], { food: 20, gameMode: 'creative' }), 'bread'), true, 'nobody is full in creative');
+});
+
+test('a meal says what it gave, and raw food what it gives cooked', async () => {
+    const bot = eater(['bread', 'beef', 'potato', 'milk_bucket']);
+    assert.equal(await consume(bot, 'bread'), true);
+    assert.match(bot.output, /Consumed bread\. Your hunger is at 15 of 20, up from 10\.$/m);
+    assert.equal(await consume(bot, 'beef'), true);
+    assert.match(bot.output, /Consumed beef\. Your hunger is at 18 of 20, up from 15\. Cooked it gives 8, raw 3\./);
+    assert.equal(await consume(bot, 'potato'), true);
+    assert.match(bot.output, /Consumed potato\. .* Cooked it gives 5, raw 1\./);
+    assert.equal(await consume(bot, 'milk_bucket'), true);
+    assert.match(bot.output, /Consumed milk_bucket\.$/m, 'a drink fills nobody');
+});

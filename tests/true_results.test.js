@@ -60,13 +60,6 @@ test('a meal that ends without word from the server is judged by the bag', async
     await assert.rejects(consume(not, 'bread'), /timed out/);
 });
 
-test('a full bot is told that it is not hungry', async () => {
-    const bot = hungryBot([{ name: 'bread', count: 2 }]);
-    bot.consume = () => Promise.reject(new Error('Food is full'));
-    assert.equal(await consume(bot, 'bread'), false);
-    assert.match(bot.output, /not hungry/);
-});
-
 test('what the bot picked up is told of once, and only what it picked up itself', () => {
     const bot = hungryBot([]);
     bot.emit('playerCollect', { username: 'andy' }, { id: 7, name: 'item' });

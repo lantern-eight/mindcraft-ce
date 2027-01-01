@@ -3173,6 +3173,30 @@ export async function viewChest(bot) {
     return true;
 }
 
+// What is drunk and fills nobody, and what the game lets a player with a full stomach have all the same.
+const DRINKS = ['potion', 'milk_bucket', 'ominous_bottle'];
+const HAD_WHEN_FULL = [...DRINKS, 'golden_apple', 'enchanted_golden_apple', 'chorus_fruit', 'honey_bottle', 'suspicious_stew'];
+const foodTable = bot => bot.registry?.foodsByName ?? {};
+
+/** Why the bot can't eat or drink this now, or null. What isn't food would be used some other way: an egg is thrown. */
+function whyNotConsumed(bot, name) {
+    const foods = foodTable(bot);
+    if (Object.keys(foods).length && !foods[name] && !DRINKS.includes(name)) return `${name} can't be eaten or drunk from your hand.`;
+    if (bot.food >= 20 && !HAD_WHEN_FULL.includes(name) && bot.game?.gameMode !== 'creative')
+        return `You are full: your hunger is at 20 of 20, so you can't eat ${name} now.`;
+    return null;
+}
+
+/** What a meal did for the bot's hunger, which the server may tell a moment after the meal, and what it gives cooked. */
+async function mealInWords(bot, name, before) {
+    const foods = foodTable(bot);
+    if (!foods[name]) return '';
+    for (let waited = 0; waited < 500 && bot.food === before && !bot.interrupt_code; waited += 50) await new Promise(resolve => setTimeout(resolve, 50));
+    const cooked = foods[`cooked_${name}`] ?? foods[`baked_${name}`];
+    return ` Your hunger is at ${bot.food} of 20${bot.food === before ? '' : `, up from ${before}`}.`
+        + (cooked ? ` Cooked it gives ${cooked.foodPoints}, raw ${foods[name].foodPoints}.` : '');
+}
+
 export async function consume(bot, itemName="") {
     assertActionOwner(bot);
     /**
@@ -3196,23 +3220,24 @@ export async function consume(bot, itemName="") {
         log(bot, `You do not have any ${name} to eat.${name ? youRemember(bot, { item: name }) : ''}`);
         return false;
     }
-    const before = inventoryCount(bot, item.name);
+    const why = whyNotConsumed(bot, item.name);
+    if (why) {
+        log(bot, why);
+        return false;
+    }
+    const before = inventoryCount(bot, item.name), hunger = bot.food;
     try {
         await bot.equip(item, 'hand');
         await bot.consume();
     } catch (error) {
         assertActionOwner(bot);
-        if (error?.message === 'Food is full') {
-            log(bot, `You are not hungry, so you can't eat ${item.name} now.`);
-            return false;
-        }
         // The bot's own eating can take the food or the hand first, and the server's word that a meal is over can come
         // late or not at all. The bag says whether it was eaten.
         const eaten = () => inventoryCount(bot, item.name) < before;
         for (let waited = 0; waited < 1000 && !eaten() && !bot.interrupt_code; waited += 100) await new Promise(resolve => setTimeout(resolve, 100));
         if (!eaten()) throw error;
     }
-    log(bot, `Consumed ${item.name}.`);
+    log(bot, `Consumed ${item.name}.${await mealInWords(bot, item.name, hunger)}`);
     return true;
 }
 
