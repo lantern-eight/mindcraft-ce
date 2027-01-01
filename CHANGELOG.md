@@ -115,6 +115,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   so as its last job or goal ends, together with what a player last asked for, in the player's own words. Once a night is over
   it is told that too, when it has nothing under way. That is one request a day of the game at most, and none for a bot that was only
   ever told "hi" ([docs/agent-system.md](docs/agent-system.md#what-wakes-the-brain-unasked)).
+- **The bot keeps away from an edge it fell off.** The edge a fall of seven blocks or more began at is remembered for each world, also
+  over a restart, and every route planned later goes round it where that costs less than going along it
+  ([docs/threat-reflexes.md](docs/threat-reflexes.md#danger-zones)).
 
 ### Changed
 

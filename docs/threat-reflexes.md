@@ -685,6 +685,7 @@ into, and that it forgets after a while:
 | A mob in view aiming at the bot, within 16 blocks | Where the mob stood | 12 blocks | 5 minutes |
 | An explosion heard | Where hearing places it: its direction and the middle of its distance band | 8 blocks, and as much more as the sound may have been off | 5 minutes |
 | Hits from something it couldn't see (the mob reflex's rule 5) | Where the bot stood | 6 blocks | 5 minutes |
+| A fall of 7 blocks or more, its own or off the end of a jump | The last ground it stood on, not where it landed | 4 blocks | For good, also over a restart |
 
 The same danger again keeps its zone longer instead of adding a second one, so illagers that stay in view
 keep theirs as long as they do. Only what the bot saw, heard or felt makes a zone: a stand-in where a mob was
@@ -692,6 +693,10 @@ last seen is not a sighting. They are looked for once a second, apart from the r
 off with `!setMode` stops the bot reacting, not remembering. An archer's zone is also noted the moment the mob
 reflex takes cover from it, where it stood when the reflex saw it aim: the walk to cover can take it out of
 view before the next look. Another dimension forgets them all; a respawn doesn't.
+
+The edges the bot fell off are the exception: they don't move and they don't wear off, so they are kept for each world and
+dimension in `bots/<name>/threat_reflexes/`, the last 64 of them, and are there again when the bot comes back. A dive into
+water, a climb down a ladder and a teleport are no falls.
 
 **What a zone does to a walk.** Every route the bot plans, by any skill, command or piece of generated code,
 pays for each step that goes deeper into a zone: a zone of illagers costs as much as 64 blocks of walking at
@@ -864,6 +869,7 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 | `shot_beat.js` | The beat of an archer's shots heard, for a game that shows no bow drawn: when the next is due |
 | `gaze.js` | The guard on every look, for endermen, and on each step of a paced turn |
 | `glance.js` | The glance: turning toward a hit, a sound or a shot from what the bot can't see, and the notes of what it looked at |
+| `fall_places.js` | The edges the bot fell off: when a fall is one, and the file they are kept in |
 | `danger_zones.js` | The zones: where, how wide, for how long, and what a cell costs to be in. Pure |
 | `danger_watch.js` | Notes zones from what the bot sees, hears and feels, once a second and as each sound arrives |
 
