@@ -43,8 +43,8 @@ test('a mode that ends while a command waits to start does not re-prompt the mod
 
     const ran = [];
     const command = agent.actions.runAction('action:goToPlayer', () => { ran.push('goToPlayer'); return true; }, { timeout: 0 });
-    await until(() => agent.actions.waitingToStart);
-    assert.equal(agent.actions.waitingToStart, true, 'the command waits for the mode');
+    await until(() => agent.actions.waitingOn);
+    assert.equal(agent.actions.waitingOn, 'self_preservation', 'the command waits for the mode');
     surface();
     await Promise.all([mode, command]);
     assert.deepEqual(ran, ['goToPlayer']);
