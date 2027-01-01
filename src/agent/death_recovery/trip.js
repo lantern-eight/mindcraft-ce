@@ -24,8 +24,9 @@ export class TripBack {
         this.blocks = this.nearest = apart(here, spot);
     }
 
-    /** Where the bot is now, as often as that is looked at. */
-    look(here, now) {
+    /** Where the bot is now, as often as that is looked at. In another dimension it is nowhere near them. */
+    look(here, dimension, now) {
+        if (dimension !== this.dimension) return;
         const blocks = apart(here, this.spot), arrived = !this.there && blocks <= AT_DROPS;
         if (blocks < this.nearest - 1 || arrived) this.nearerAt = now;
         this.nearest = Math.min(this.nearest, blocks);
@@ -36,7 +37,9 @@ export class TripBack {
     going(now) { return now < this.until && now - this.nearerAt <= GOING_MS; }
 
     /** Whether a bot that dies here now died on its way. One that went off somewhere else did not. */
-    diesOnTheWay(here, now) { return !this.there && now < this.until && apart(here, this.spot) <= this.blocks + ASIDE; }
+    diesOnTheWay(here, dimension, now) {
+        return !this.there && dimension === this.dimension && now < this.until && apart(here, this.spot) <= this.blocks + ASIDE;
+    }
 
     /** Whether there is nothing more to say about it. */
     over(now) { return this.there ? !this.going(now) : now >= this.until + GONE_MS; }

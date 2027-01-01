@@ -110,6 +110,27 @@ test('a bot that got back to its drops and dies later is not taken for one on it
     assert.match(told(), /Go back for it now/);
 });
 
+test('on the other side of a portal it is not at its things, nor does it die on the way to them', async () => {
+    const { bot, carry, die, back, told } = standIn();
+    const facts = () => run(bot, SITUATION, () => [], 'task');
+    const goes = (dimension, x) => { bot.game.dimension = dimension; bot.entity.position = new Vec3(x, 64, 0.5); };
+    carry({ iron_pickaxe: 1 });
+    goes('overworld', 40.5);
+    die();
+    back();
+    told();
+    goes('the_nether', 40.5);
+    await wait(1100);
+    assert.deepEqual(facts(), []);
+    goes('overworld', 10.5);
+    assert.match(facts()[0], /^The things you lost lie 30 blocks east/);
+    goes('the_nether', 20.5);
+    carry({ iron_axe: 1 });
+    die();
+    back(new Vec3(20.5, 64, 0.5));
+    assert.match(told(), /Go back for it now/);
+});
+
 test('each request says how far its things are and how long they lie there, until it is there', async () => {
     const { bot, carry, die, back, told, clock } = standIn();
     const facts = (role = 'task') => run(bot, SITUATION, () => [], role), things = () => ask(bot, LOST_THINGS)();

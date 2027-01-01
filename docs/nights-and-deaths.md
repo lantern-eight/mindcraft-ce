@@ -240,6 +240,8 @@ bot is there or the time is up:
 
 > The things you lost lie 48 blocks north, at 40, 60, 0, your bed among them: about 30 s on foot, and they lie there for 3 min 40 s more.
 
+In another dimension nothing is said of them, and the bot isn't on its way.
+
 When they would be gone before it gets there, that is what the line says, and once they are, a bot that was on its way
 reads so for a minute. The word about a missing bed ([At Nightfall](#at-nightfall)) waits while the bot is on its way: that is right after it was
 told, as long as it gets nearer, and for a minute at the spot.

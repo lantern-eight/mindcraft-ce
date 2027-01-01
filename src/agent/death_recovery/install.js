@@ -41,7 +41,6 @@ const BED_REACH = 6;    // blocks from which a bed is slept in or clicked
 const MESSAGE_MS = 3000; // the server says what killed the bot this soon before or after it dies
 const LANDED_MS = 1000; // how long after a respawn the bot is where the server put it
 const FILE = 'respawn_bed.json';
-const dimensionOf = name => String(name ?? 'overworld').replace('minecraft:', '');
 const isBed = thing => Boolean(thing?.name) && (thing.name === 'bed' || thing.name.endsWith('_bed'));
 const ROLES = new Set(['brain', 'task', 'conversation']); // who decides what the bot does, and who does it
 const WEAPON = /(sword|_axe|trident|mace|spear|bow)$/;
@@ -51,6 +50,7 @@ const BED_SET = new Set(['block.minecraft.set_spawn', 'tile.bed.respawnSet']);
 function setup(ctx) {
     const { bot, agent, options } = ctx;
     const now = options.now ?? Date.now;
+    const dimension = () => String(bot.game?.dimension ?? 'overworld').replace('minecraft:', '');
     const baseDir = options.dir ?? `./bots/${agent.name}/death_recovery`;
 
     // Everything the bot carries, by name: the bag, what it wears and its other hand.
@@ -85,8 +85,8 @@ function setup(ctx) {
         settle();
         const bag = [carried(), ...bags].reduce((best, items) => (total(items) > total(best) ? items : best), {});
         bags = [];
-        dying = { at: now(), spot: { x: p.x, y: p.y, z: p.z }, dimension: dimensionOf(bot.game?.dimension), mob: said && now() - said.at < MESSAGE_MS ? said.mob : null, bag, lost: null };
-        if (back?.diesOnTheWay(p, now())) diedGoingBack = true;
+        dying = { at: now(), spot: { x: p.x, y: p.y, z: p.z }, dimension: dimension(), mob: said && now() - said.at < MESSAGE_MS ? said.mob : null, bag, lost: null };
+        if (back?.diesOnTheWay(p, dying.dimension, now())) diedGoingBack = true;
         back = null;
         deaths.push(dying);
         if (deaths.length > KEPT) deaths.shift();
@@ -144,13 +144,13 @@ function setup(ctx) {
 
     ctx.every(1000, () => {
         if (!back || !bot.entity?.position) return;
-        back.look(bot.entity.position, now());
+        back.look(bot.entity.position, dimension(), now());
         if (back.over(now())) back = null;
     });
     ctx.provide(LOST_THINGS, () => back && now() < back.until ? { spot: back.spot, going: back.going(now()) } : null);
     ctx.intercept(SITUATION, 'facts', (next, role) => {
         const lines = next(role);
-        const line = ROLES.has(role) && bot.entity?.position && back?.line(bot.entity.position, dimensionOf(bot.game?.dimension), now());
+        const line = ROLES.has(role) && bot.entity?.position && back?.line(bot.entity.position, dimension(), now());
         return line ? [...lines, line] : lines;
     });
 
@@ -172,13 +172,13 @@ function setup(ctx) {
         // Of a run of deaths, the one that took the most is the one worth going back for.
         const death = told.reduce((best, next) => (total(next.lost) > total(best.lost) ? next : best));
         const night = isNight(bot);
-        const here = bot.entity.position, dimension = dimensionOf(bot.game?.dimension);
+        const here = bot.entity.position;
         const answer = decide({
-            death, others: deaths.filter(other => now() - other.at <= REPEAT_MS), diedGoingBack, now: now(), night, here, dimension,
+            death, others: deaths.filter(other => now() - other.at <= REPEAT_MS), diedGoingBack, now: now(), night, here, dimension: dimension(),
             emptyHanded: !Object.keys(carried()).some(name => WEAPON.test(name)),
         });
         back = answer.go && worthTheWay(death.lost)
-            ? new TripBack({ spot: death.spot, dimension, until: now() + answer.leftMs, bed: Object.keys(death.lost).some(name => isBed({ name })), here, now: now() })
+            ? new TripBack({ spot: death.spot, dimension: death.dimension, until: now() + answer.leftMs, bed: Object.keys(death.lost).some(name => isBed({ name })), here, now: now() })
             : null;
         diedGoingBack = false;
         const text = advice(death, answer, { missedBed: missed, now: standing(night) });
