@@ -203,6 +203,9 @@ that it has one wherever the next night finds it. It doesn't when:
   itself, and for itself, comes along. With that rule off, any bed it slept in does,
 - its bag is full, or the bed is in a protected area.
 
+A bed it put down and was called away from it takes down when it has nothing to do: from within 16 blocks once it goes to bed no more
+that night, and in the morning from within 48.
+
 **A night that isn't skipped.** That takes everybody in the world lying in a bed. When the bot has lain in one for 45 seconds and
 the night goes on, somebody is up, and a bed in the open is no place to wait for morning: it gets up and shuts itself in. In a
 closed room it stays in bed, and so it does beside a player who told it to sleep.

@@ -162,10 +162,11 @@ export async function takeAlong(bot, bed, { say, left, protector }) {
 /** Takes a bed the bot put down back into its bag, and no other that lies about: whoever slept beside it takes theirs down at the same moment. */
 export async function pickUp(bot, bed, { say, left }) {
     assertActionOwner(bot);
-    const block = known(bot, bed), had = bedsCarried(bot);
+    const had = bedsCarried(bot), isGone = () => { const block = known(bot, bed); return Boolean(block) && !isBed(block); };
+    if (!isGone() && bot.entity.position.distanceTo(bed) > 3) await skills.goToPosition(bot, bed.x, bed.y, bed.z, 2);
+    const block = known(bot, bed);
     if (isBed(block)) {
         const halves = halvesOf(block).map(({ x, z }) => ({ x: x + 0.5, z: z + 0.5 }));
-        if (bot.entity.position.distanceTo(block.position) > 3) await skills.goToPosition(bot, bed.x, bed.y, bed.z, 2);
         await lookInto(bot, bed, { x: 0.5, y: 0.3, z: 0.5 });
         await digOut(bot, bed);
         await wait(300);

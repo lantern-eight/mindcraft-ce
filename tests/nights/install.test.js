@@ -660,6 +660,18 @@ test('once it has lain there for nothing for a while, a model\'s call waits no l
     assert.equal(bot.isSleeping, false);
 });
 
+test('a bed it left standing is picked up once it goes to none any more, and in the morning from farther off too', async () => {
+    const fetched = async (x, time) => {
+        const { bot, nights, look } = bedtimeOf({ build: world => { setBed(world, 2); setBed(world, x); } }), walks = [];
+        assert.equal(await look(12600), 1);
+        bot.pathfinder.goto = goal => { walks.push(goal.x); return Promise.resolve(); };
+        nights.bedLeft({ x, y: 0, z: 0 });
+        await look(time);
+        return walks.includes(x);
+    };
+    assert.deepEqual([await fetched(12, 12900), await fetched(30, 12900), await fetched(30, 1000)], [true, false, true]);
+});
+
 test('asked for a shelter in the evening with a bed to be had, it names the bed first, once, and digs in when asked again', async () => {
     const { agent, bot, nights } = agentIn();
     let made = 0;

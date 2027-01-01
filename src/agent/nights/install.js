@@ -380,6 +380,8 @@ function setup(ctx) {
         whyAwake = night && !night.slept ? night.why ?? 'You could not get to your bed.' : null;
         if (night) dusk.tried({ safe: night.slept });
     }
+    /** Whether it goes to take down the bed it has left standing: in the morning, and from close by once it goes to bed no more tonight. */
+    const fetchesBed = morning => Boolean(standing) && (morning || bedtime.isOver) && blocksTo(standing) <= (morning ? BED_FAR : ABOUT) && !shelter.holds && !hostiles(ABOUT).length;
     /** The bed the bot has for tonight within `reach`, in words, and that it goes there by itself where it does. */
     function bedTonight(reach) {
         const bed = goesByItself() && (!bedtime.isOver || isCalled()) && !forPlayer() ? bedByItself() : null;
@@ -478,10 +480,10 @@ function setup(ctx) {
             if (shelter.now) outside.saw(hostiles(NEAR).map(mob => ({ name: mob.name, up: mob.up })));
             const time = timeOfDay(bot), morning = time !== null && time >= CLEAR_MORNING && time < EVENING;
             if (morning) { company.forget(); bedtime.forget(); notSkipped = offered = false; whyAwake = null; }
-            if (morning && agent.isIdle?.()) {
+            if (agent.isIdle?.()) {
                 // Left shut in, or with its bed still standing, by something that has ended since.
-                if (shelter.holds && !stays && !outside.near()) return void run(() => shelter.leave());
-                if (standing && blocksTo(standing) <= ABOUT) return void run(() => pickUp(bot, standing, bedOptions));
+                if (morning && shelter.holds && !stays && !outside.near()) return void run(() => shelter.leave());
+                if (fetchesBed(morning)) return void run(() => pickUp(bot, standing, bedOptions));
             }
             // At something for the night already.
             if (FOR_THE_NIGHT.test(agent.actions?.currentActionLabel ?? '')) { dusk.decided(); return; }
@@ -622,5 +624,5 @@ function setup(ctx) {
         const how = shelter.now?.closed ? 'You are shut in a shelter for the night, and safe there.' : 'You are making yourself safe for the night.';
         return [...lines, `${how} It is morning in about ${minutes} min. Any job that needs a walk opens it: give one before morning only if it can't wait.`];
     });
-    return { shelter, outside, company, dusk, mode, getThrough, view, facts };
+    return { shelter, outside, company, dusk, mode, getThrough, view, facts, bedLeft: bedOptions.left };
 }
