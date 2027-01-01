@@ -672,6 +672,19 @@ test('a bed it left standing is picked up once it goes to none any more, and in 
     assert.deepEqual([await fetched(12, 12900), await fetched(30, 12900), await fetched(30, 1000)], [true, false, true]);
 });
 
+test('a player\'s stop on the way to bed holds for the night', async () => {
+    const { agent, bot, begins, look } = asleepByItself();
+    await begins();
+    agent.agentSystem.held = true;
+    await agent.actions.stop();
+    await look(12700);
+    assert.equal(bot.isSleeping, false);
+    agent.agentSystem.held = false;
+    const now = Date.now;
+    Date.now = () => now() + 2000;
+    await begins();
+});
+
 test('asked for a shelter in the evening with a bed to be had, it names the bed first, once, and digs in when asked again', async () => {
     const { agent, bot, nights } = agentIn();
     let made = 0;

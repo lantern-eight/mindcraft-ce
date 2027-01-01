@@ -63,6 +63,7 @@ or knows that one put there it leaves to them.
 | It is in a fight, on the run, or a hostile mob is within 16 blocks (8 with a roof over it) | It waits up to 20 seconds. Then the night goes on as below, and it goes to bed once the mob is gone, unless it is shut in by then |
 | The last time it lay down with others in the world, the night wasn't skipped | For three nights it lets one of them go first, and shelters meanwhile |
 | It tried and couldn't | The night goes on as below |
+| A player stopped it on its way there, or in it | It goes to no bed, until somebody asks it for something or the next evening |
 
 Why it isn't in bed stands with [the bed it has](#the-bed-for-tonight) in what the model reads, and in the word at nightfall: "You carry a
 bed. You could not go to sleep with a zombie 7 blocks away." Until then it reads that it lies down by itself.

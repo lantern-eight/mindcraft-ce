@@ -317,7 +317,7 @@ function setup(ctx) {
     for (const { command, options } of nightCommands({ shelter: shelterAsked, sleep: async () => (await sleep()).slept, stay })) ctx.register(COMMANDS, command, options);
 
     /** Whether a bed is the way through this night: one takes the bot, and with others in the world it does some good. */
-    const hasBedNow = () => isNight(bot) && !hostiles(NEAR).length && company.counts() && beds.choices(BED_FAR).length > 0;
+    const hasBedNow = () => isNight(bot) && !isStopped() && !hostiles(NEAR).length && company.counts() && beds.choices(BED_FAR).length > 0;
     /** What the bot does by itself: a bed when one will take it, a shelter otherwise. Whether it got through. */
     async function getThrough() {
         if (hasBedNow()) {
@@ -350,7 +350,7 @@ function setup(ctx) {
     /** Whether it goes to bed by itself now, or will in a while: 'go', 'soon' or null. */
     function toBed() {
         const time = timeOfDay(bot);
-        if (!goesByItself() || time === null || time < EVENING || time >= NIGHT_ENDS || !plays() || bot.isSleeping) return null;
+        if (!goesByItself() || isStopped() || time === null || time < EVENING || time >= NIGHT_ENDS || !plays() || bot.isSleeping) return null;
         const [mob] = hostiles(inTheOpen(bot) ? ABOUT : NEAR);
         const due = bedtime.due({ time, bed: bedByItself(), counts: company.counts(), called: company.calls(), forPlayer: forPlayer(), busy: atSomething(),
             near: Boolean(mob || (shelter.holds && outside.near())), shutIn: Boolean(shelter.now || shelter.holds) });
@@ -358,6 +358,9 @@ function setup(ctx) {
         return due;
     }
     let whyAwake = null; // why it is not in the bed it has, tonight
+    let stopped = false; // a player stopped it on its way to bed, or in it
+    /** Whether that stop still stands. It is over when somebody asks for something, and with the night. */
+    const isStopped = () => stopped && agent.agentSystem?.held === true;
     let onItsWay = null; // to bed by itself, or in it: the hold on what is started meanwhile, whether it lies there `long`, whether a player spoke to it
     /**
      * Goes to bed by itself. What a model starts meanwhile waits until it is up again, or has lain there for so long that the night
@@ -374,6 +377,7 @@ function setup(ctx) {
         if (!night && !way.long) held.turnDown('something else came first');
         held.release();
         onItsWay = null;
+        stopped = !night && Boolean(agent.agentSystem?.held);
         const layLong = !night && way.long;
         if (layLong) company.notSkipped();
         bedtime.tried({ cutShort: !night && !layLong });
@@ -479,7 +483,7 @@ function setup(ctx) {
             lookedAt = now;
             if (shelter.now) outside.saw(hostiles(NEAR).map(mob => ({ name: mob.name, up: mob.up })));
             const time = timeOfDay(bot), morning = time !== null && time >= CLEAR_MORNING && time < EVENING;
-            if (morning) { company.forget(); bedtime.forget(); notSkipped = offered = false; whyAwake = null; }
+            if (morning) { company.forget(); bedtime.forget(); notSkipped = offered = stopped = false; whyAwake = null; }
             if (agent.isIdle?.()) {
                 // Left shut in, or with its bed still standing, by something that has ended since.
                 if (morning && shelter.holds && !stays && !outside.near()) return void run(() => shelter.leave());
