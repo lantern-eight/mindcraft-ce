@@ -47,7 +47,7 @@ const forThatPlace=call=>!ANYWHERE.has(call.name)&&!WALKS.test(call.name)&&(call
 // A job that may look for a mob may hit it too: whoever lists the tools for a hunt often leaves that one out.
 const granted=tools=>new Set(tools.includes('searchForEntity')?[...tools,'attack']:tools);
 // The tools whose skill (library/skills.js) has another name, which is the one the skills' docs speak of.
-const TOOL_OF_SKILL={attackNearest:'attack',attackEntity:'attack',collectBlock:'collectBlocks',goToPosition:'goToCoordinates',placeBlock:'placeBlockAt',craftItem:'craftRecipe'};
+const TOOL_OF_SKILL={attackNearest:'attack',attackEntity:'attack',collectBlock:'collectBlocks',goToPosition:'goToCoordinates',placeBlock:'placeBlockAt'};
 const toolNamed=name=>{const bare=name.replace(/^(skills\.|!)/,'');return Object.hasOwn(TOOL_OF_SKILL,bare)?TOOL_OF_SKILL[bare]:bare;};
 
 export class TaskAgent {
