@@ -10,6 +10,7 @@ import { walkWith, walkHandlesStuck, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
 import { findPlayer, lookBeforeSearch, lookWhereLast } from './search_look.js';
+import { isAsked, lookOf, mobAsked } from './sheep.js';
 import { sparedBy } from './mob_rule.js';
 import { chestRefusal } from './chest_rule.js';
 import { leftAloneNote } from './left_alone.js';
@@ -1915,7 +1916,7 @@ export async function attackNearest(bot, mobType, kill=true, entity=null) {
     /**
      * Attack mob of the given type.
      * @param {MinecraftBot} bot, reference to the minecraft bot.
-     * @param {string} mobType, the type of mob to attack.
+     * @param {string} mobType, the type of mob to attack. A sheep's can name its color: "white sheep".
      * @param {boolean} kill, whether or not to continue attacking until the mob is dead. Defaults to true.
      * @param {Entity} entity, the one mob to attack. Defaults to the nearest of the type.
      * @returns {Promise<boolean>} true if the mob was attacked, false if the mob type was not found.
@@ -1930,7 +1931,8 @@ export async function attackNearest(bot, mobType, kill=true, entity=null) {
     pauseMode(bot, 'cowardice');
     // a baby piglin is never the one picked: it does no harm
     const range = attackRange(bot);
-    const ofType = candidate => candidate.name === mobType && candidate !== bot.entity && !mc.isBabyPiglin(candidate);
+    const asked = mobAsked(mobType); // Fork hook (docs/core-hooks.md, 270): a sheep by its color too
+    const ofType = candidate => isAsked(bot, asked, candidate) && candidate !== bot.entity && !mc.isBabyPiglin(candidate);
     let mob = entity;
     let why = null, known = '';
     if (!mob) {
@@ -4898,13 +4900,14 @@ export async function goToNearestEntity(bot, entityType, min_distance=2, range=6
     /**
      * Navigate to the nearest entity of the given type.
      * @param {MinecraftBot} bot, reference to the minecraft bot.
-     * @param {string} entityType, the type of entity to navigate to.
+     * @param {string} entityType, the type of entity to navigate to. A sheep's can name its color: "white sheep".
      * @param {number} min_distance, the distance to keep from the entity. Defaults to 2.
      * @param {number} range, the range to look for the entity. Defaults to 64.
      * @returns {Promise<boolean>} true if the entity was reached, false otherwise.
      **/
     // Fork hook (docs/core-hooks.md, 27): look around first when nothing is near.
-    const find = () => world.getNearestEntityWhere(bot, entity => entity.name === entityType, range);
+    const asked = mobAsked(entityType); // Fork hook (docs/core-hooks.md, 270): a sheep by its color too
+    const find = () => world.getNearestEntityWhere(bot, entity => isAsked(bot, asked, entity), range);
     await lookBeforeSearch(bot, find()?.position);
     let entity = find(), known = '';
     // Fork hook (docs/core-hooks.md, 257): then turn to where one was last seen or heard, and say where that was.
@@ -4914,7 +4917,7 @@ export async function goToNearestEntity(bot, entityType, min_distance=2, range=6
         return false;
     }
     let distance = bot.entity.position.distanceTo(entity.position);
-    log(bot, `Found ${entityType} ${distance} blocks away.`);
+    log(bot, `Found ${lookOf(bot, entity)} ${distance} blocks away.`);
     return await goToPosition(bot, entity.position.x, entity.position.y, entity.position.z, min_distance);
 }
 
@@ -6224,7 +6227,7 @@ export async function useToolOn(bot, toolName, targetName, found=null, outcome=n
      * Equip a tool and use it on the nearest target.
      * @param {MinecraftBot} bot
      * @param {string} toolName - item name of the tool to equip, or "hand" for no tool.
-     * @param {string} targetName - entity type, block type, or "nothing" for no target
+     * @param {string} targetName - entity type ("sheep", or "white sheep"), block type, or "nothing" for no target
      * @param {{block: Block} | {entity: Entity}} found - the one block or entity to use it on. Defaults to the nearest of targetName.
      * @param {{progressed?: boolean} | null} outcome - optional object marked when the action changed the world or inventory.
      * @returns {Promise<boolean>} true if action succeeded
@@ -6250,12 +6253,13 @@ export async function useToolOn(bot, toolName, targetName, found=null, outcome=n
         }
         await bot.activateItem();
         log(bot, `Used ${toolName}.`);
-    } else if (found?.entity || world.isEntityType(targetName)) {
+    } else if (found?.entity || world.isEntityType(mobAsked(targetName).kind)) {
+        const asked = mobAsked(targetName); // Fork hook (docs/core-hooks.md, 270): a sheep by its color too
         // (y1b) of a type, the nearest one the tool does something to
         // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
         const isShorn = (e) => editionOf(bot.registry).isShorn(bot.registry, e);
         const fits = (e) => {
-            if (e.name !== targetName) return false;
+            if (!isAsked(bot, asked, e)) return false;
             if (toolName === 'shears' && e.name === 'sheep') return !editionOf(bot.registry).isBaby(e, bot.registry) && !isShorn(e);
             if (toolName === 'bucket' && MILKED.includes(e.name)) return !editionOf(bot.registry).isBaby(e, bot.registry);
             return true;
@@ -6265,7 +6269,7 @@ export async function useToolOn(bot, toolName, targetName, found=null, outcome=n
         const justFed = (e) => Date.now() - (fed.get(e.id) ?? 0) < 45000;
         const entity = found?.entity ?? (given ? world.getNearestEntityWhere(bot, e => fits(e) && !justFed(e), 64) : null) ?? world.getNearestEntityWhere(bot, fits, 64);
         if (!entity) {
-            const any = world.getNearestEntityWhere(bot, e => e.name === targetName, 64);
+            const any = world.getNearestEntityWhere(bot, e => isAsked(bot, asked, e), 64);
             log(bot, any ? `Could not find any ${targetName} that ${toolName} can be used on: ${toolName === 'shears' ? 'every one near is shorn or a lamb' : 'every one near is too young'}.` : `Could not find any ${targetName}.`);
             return false;
         }

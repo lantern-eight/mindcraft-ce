@@ -158,7 +158,7 @@ export const actionsList = [
         name: '!searchForEntity',
         description: 'Find and go to the nearest entity of a given type in a given range.',
         params: {
-            'type': { type: 'string', description: 'The type of entity to go to.' },
+            'type': { type: 'string', description: 'The type of entity to go to. Sheep can be asked for by color: "white sheep".' },
             'search_range': { type: 'float', description: 'The range to search for the entity.', domain: [1, 512] }
         },
         perform: runAsAction(async (agent, entity_type, range) => {
@@ -355,7 +355,7 @@ export const actionsList = [
         name: '!attack',
         description: 'Attack and kill the nearest entity of a given type, or several one after another.',
         params: {
-            'type': { type: 'string', description: 'The type of entity to attack.'},
+            'type': { type: 'string', description: 'The type of entity to attack. Sheep can be asked for by color: "white sheep".'},
             'num': { type: 'int', description: 'How many of that type to kill, one after another.', domain: [1, Number.MAX_SAFE_INTEGER], optional: true, default: 1 }
         },
         perform: runAsAction(async (agent, type, num) => {

@@ -9,6 +9,7 @@ import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import * as world from '../library/world.js';
 import { lookBeforeSearch } from '../library/search_look.js';
+import { isAsked, lookOf, mobAsked } from '../library/sheep.js';
 import { keepMovements } from '../action_context.js';
 import { newGroundAlong } from './heading.js';
 import { LEG } from './explorer.js';
@@ -52,13 +53,13 @@ export function exploreMovements(bot) {
     return moves;
 }
 
-/** Splits "sand, red_sand" into block names and mob names the game knows, and the words it doesn't. */
+/** Splits "sand, white sheep" into block names and mobs the game knows, and the words it doesn't. */
 export function targetsOf(registry, what) {
     const words = String(what ?? '').split(',').map(w => w.trim().toLowerCase().replace(/^minecraft:/, '').replace(/\s+/g, '_')).filter(Boolean);
     const blocks = [], mobs = [], unknown = [];
     for (const word of words) {
         if (registry.blocksByName?.[word]) blocks.push(word);
-        else if (registry.entitiesByName?.[word]) mobs.push(word);
+        else if (registry.entitiesByName?.[mobAsked(word).kind]) mobs.push(word);
         else unknown.push(word);
     }
     return { blocks, mobs, unknown, all: [...blocks, ...mobs] };
@@ -314,8 +315,9 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
             if (block?.position) hits.push({ name: block.name, x: block.position.x, y: block.position.y, z: block.position.z });
         }
         if (targets.mobs.length) {
-            const mob = world.getNearestEntityWhere(bot, e => targets.mobs.includes(e.name), SIGHT);
-            if (mob?.position) hits.push({ name: mob.name, x: mob.position.x, y: mob.position.y, z: mob.position.z });
+            const asked = targets.mobs.map(mobAsked);
+            const mob = world.getNearestEntityWhere(bot, e => asked.some(one => isAsked(bot, one, e)), SIGHT);
+            if (mob?.position) hits.push({ name: lookOf(bot, mob), x: mob.position.x, y: mob.position.y, z: mob.position.z });
         }
         const far = hit => Math.hypot(hit.x - p.x, hit.y - p.y, hit.z - p.z);
         return hits.sort((a, b) => far(a) - far(b))[0] ?? null;

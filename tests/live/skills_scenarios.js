@@ -39,7 +39,7 @@ const report = createReport();
 const stage = await openStage({ port });
 const cmd = stage.cmd;
 
-let bot, friend, skills, initBot, blockToPlace;
+let bot, friend, skills, world, woolOf, initBot, blockToPlace;
 // A scene is built round the middle of a square of the flat world, the bot starting at its middle.
 const at = (dx, dy, dz) => new Vec3(dx, G + dy, dz);
 const xyz = position => `${position.x} ${position.y} ${position.z}`;
@@ -138,10 +138,9 @@ async function withinTime(promise, ms, what) {
 
 // Each: the scene, the call, and what must be true afterwards.
 const walk = [
-    { name: 'getBiomeName: the biome the bot stands in', async run() {
+    { name: 'getBiomeName: the biome the bot stands in', run() {
         // Both test worlds are flat worlds, which are all plains. Each edition's chunks carry the biome as its
         // own number; the bot reads it from the chunk and names it from the game data.
-        const world = await import('../../src/agent/library/world.js');
         assert.equal(world.getBiomeName(bot), 'plains');
     } },
     { name: 'placeBlock: put a block where it is told', async run() {
@@ -530,12 +529,31 @@ const walk = [
         await give('shears', 1);
         await stage.summonGrown('sheep', ...at(4, 0, 3).toArray()); // a lamb can't be sheared
         await waitFor(() => nearest('sheep'), 5000, () => 'the bot sees no sheep');
+        const color = woolOf(bot, nearest('sheep'));
         assert.ok(await withinTime(skills.useToolOn(bot, 'shears', 'sheep'), 40000, 'useToolOn'), said());
-        // Wool of any color counts, carried or lying about: a sheep that came out gray gives gray wool, and
-        // the bot often picks it up at once.
+        // The wool is carried or lying about: the bot often picks it up at once.
         const lying = () => Object.values(bot.entities).filter(entity => entity.name === 'item').map(droppedName);
-        const wool = () => lying().some(name => /wool/.test(name)) || bot.inventory.items().some(item => /wool/.test(item.name));
-        await waitFor(wool, 4000, () => `no wool came off the sheep (lying about: ${lying().join(', ') || 'nothing'}); ${said()}`);
+        const wool = () => [...lying(), ...bot.inventory.items().map(item => item.name)].filter(name => /wool/.test(name));
+        await waitFor(() => wool().length, 4000, () => `no wool came off the sheep (lying about: ${lying().join(', ') || 'nothing'}); ${said()}`);
+        assert.deepEqual([...new Set(wool())], [`${color}_wool`], 'the color it was seen to have');
+        assert.equal(woolOf(bot, nearest('sheep')), 'shorn');
+    } },
+    { name: 'attackNearest: a sheep of one color, among others', async run() {
+        for (const x of [3, -3]) await stage.summonGrown('sheep', ...at(x, 0, 3).toArray());
+        const flock = () => world.getNearbyEntities(bot, 16).filter(entity => entity.name === 'sheep');
+        await waitFor(() => flock().length === 2, 5000, () => 'the bot doesn\'t see two sheep');
+        // One is dyed, by hand: the server tells of its new color.
+        const [dyed, other] = flock();
+        await give('red_dye', 1);
+        await bot.equip(bot.inventory.items().find(item => item.name === 'red_dye'), 'hand');
+        await skills.goToPosition(bot, dyed.position.x, dyed.position.y, dyed.position.z, 2);
+        await bot.activateEntity(bot.entities[dyed.id]);
+        await waitFor(() => woolOf(bot, bot.entities[dyed.id]) === 'red', 5000, () => `it is ${woolOf(bot, bot.entities[dyed.id])} after the dye`);
+        assert.equal(await skills.attackNearest(bot, 'blue sheep'), false);
+        assert.match(said(), /Could not find any blue sheep to attack\. Other sheep in view: [^.]*red/);
+        assert.ok(await withinTime(skills.attackNearest(bot, 'red sheep'), 60000, 'attackNearest'), said());
+        assert.ok(!bot.entities[dyed.id] || bot.entities[dyed.id].isValid === false, 'the red one is dead');
+        assert.ok(bot.entities[other.id], 'and the other is not');
     } },
     { name: 'useToolOn: fill a bucket with water', async run() {
         await give('bucket', 1);
@@ -655,6 +673,8 @@ try {
     setSettings({ ...rootSettings, ...stage.settings, fair_play: 'off', world_memory: false, chest_sorting: false });
     ({ initBot, blockToPlace } = await import('../../src/utils/mcdata.js'));
     skills = await import('../../src/agent/library/skills.js');
+    world = await import('../../src/agent/library/world.js');
+    ({ woolOf } = await import('../../src/agent/library/sheep.js'));
 
     await report.step('the bot joins and spawns', async () => {
         bot = initBot(NAME);

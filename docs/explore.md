@@ -23,7 +23,7 @@ heads for land the bot hasn't looked over yet, and knows what the bot remembers 
 | Command | What it does |
 |---|---|
 | `!explore(direction, distance)` | Walks about `distance` blocks (16 to 512) from where the bot stands, the way it is told: `north`, `south`, `east`, `west`, `north-east`, `north-west`, `south-east`, `south-west`, or `"on"` to keep going the way it was exploring |
-| `!exploreFor(what, direction, distance)` | The same, stopping as soon as `what` is in view: a block or a mob, by the game's name (`sand`, `oak_log`, `cow`), or several separated by commas (`"sand,red_sand"`) |
+| `!exploreFor(what, direction, distance)` | The same, stopping as soon as `what` is in view: a block or a mob, by the game's name (`sand`, `oak_log`, `cow`, `white sheep`), or several separated by commas (`"sand,red_sand"`) |
 
 Both are actions: they take over from what the bot was doing, and `!stop` stops them.
 

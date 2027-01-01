@@ -3,8 +3,9 @@
 // mob it didn't find was last seen or heard (LAST_KNOWN), and what is remembered of what it didn't find (LAST_SEEN).
 import { ask } from '../framework/index.js';
 import { LAST_KNOWN, LAST_SEEN, PLAYER_SEEK, SEARCH_LOOK } from './points.js';
+import { isAsked, mobAsked, woolAmong, woolCounts } from './sheep.js';
 import { whereFrom } from './where.js';
-import { getPlayerEntity, getPlayerEntry } from './world.js';
+import { getNearbyEntities, getPlayerEntity, getPlayerEntry } from './world.js';
 
 /**
  * Before a skill acts on what its search found: looks around first when a module's way says to.
@@ -23,8 +24,8 @@ export async function lookBeforeSearch(bot, nearest) {
  * 10: 120 blocks north, seen 2 hours ago." At most three places, at any distance, each told once however many are there.
  * @param {object} bot
  * @param {object} what - one of these, by the game's own names:
- * @param {string} [what.mob] - an animal or a villager. The one most worth the walk comes first, by how far off it was and how
- *   long ago, and one right here is left out: the bot has just looked
+ * @param {string} [what.mob] - an animal or a villager, or sheep of one color ("white sheep"). The one most worth the walk
+ *   comes first, by how far off it was and how long ago, and one right here is left out: the bot has just looked
  * @param {string|string[]} [what.block] - blocks. An ore's deepslate form goes with it
  * @param {string} [what.thing] - any block of a kind world memory keeps (memory/kinds.js): 'bed', 'container', 'workstation'
  * @param {string|string[]} [what.item] - items, in the chests and furnaces the bot looked into and may take from
@@ -41,12 +42,14 @@ export function youRemember(bot, what, options = {}) {
     return known ? ` ${known}` : '';
 }
 
-/** Where a mob was last seen or heard, as the LAST_KNOWN slot answers, in words. */
-function lastWords(bot, kind, last) {
+const IN_VIEW = 64; // blocks: as far as a mob is told one from another
+
+/** Where a mob was last seen or heard, as the LAST_KNOWN slot answers, in words. A sound says nothing of a color. */
+function lastWords(bot, mob, last) {
     const seconds = Math.max(1, Math.round(last.msAgo / 1000));
     const ago = `${seconds} second${seconds === 1 ? '' : 's'} ago`;
-    if (last.heard) return `The last ${kind} heard was ${ago}: ${last.text}.`;
-    return `The last ${kind} seen was ${ago} at ${[last.x, last.y, last.z].map(Math.floor).join(', ')}: ${whereFrom(bot.entity.position, last)}.`;
+    if (last.heard) return `The last ${mobAsked(mob).kind} heard was ${ago}: ${last.text}.`;
+    return `The last ${mob} seen was ${ago} at ${[last.x, last.y, last.z].map(Math.floor).join(', ')}: ${whereFrom(bot.entity.position, last)}.`;
 }
 
 /**
@@ -55,16 +58,22 @@ function lastWords(bot, kind, last) {
  * @param {object} bot
  * @param {{mob: string}} what - the mob, as `youRemember` takes it
  * @param {() => (object|null|undefined)} find - the search
- * @param {(entity: object) => boolean} [fits] - which mobs of the kind the search is for
+ * @param {(entity: object) => boolean} [fits] - which mobs the search takes, when that is more than what was asked for
  * @returns {Promise<{mob: object|null, known: string}>} the mob it found; or none, and words to go after the search's own,
  *   with a space before them
  */
-export async function lookWhereLast(bot, what, find, fits) {
-    const last = await ask(bot, LAST_KNOWN)?.(bot, what.mob, { fits, found: () => Boolean(find()) });
+export async function lookWhereLast(bot, what, find, fits = null) {
+    const asked = mobAsked(what.mob);
+    const last = await ask(bot, LAST_KNOWN)?.(bot, asked.kind, { fits: fits ?? (entity => isAsked(bot, asked, entity)), found: () => Boolean(find()) });
     const mob = (last && find()) || null;
     if (mob) return { mob, known: '' };
-    // A mob seen within the last minute is likely the one world memory has too.
-    return { mob: null, known: `${last ? ` ${lastWords(bot, what.mob, last)}` : ''}${last && !last.heard ? '' : youRemember(bot, what)}` };
+    const others = asked.wool && woolAmong(bot, getNearbyEntities(bot, IN_VIEW).filter(entity => !isAsked(bot, asked, entity)));
+    return { mob: null, known: [
+        others ? ` Other sheep in view: ${woolCounts(others)}.` : '',
+        last ? ` ${lastWords(bot, what.mob, last)}` : '',
+        // A mob seen within the last minute is likely the one world memory has too.
+        last && !last.heard ? '' : youRemember(bot, what),
+    ].join('') };
 }
 
 /**

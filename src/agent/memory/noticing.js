@@ -132,21 +132,23 @@ export function createNoticing({ cells, things, changes, places }, kindFor) {
 /**
  * Herd animals seen in a look, grouped per cube: for each cube, one herd per kind of animal, at the middle of them
  * (rounded down, so it stays inside their cube).
- * @param {Iterable<{name: string, position: {x, y, z}}>} animals - the herd animals in view
- * @returns {Map<string, {cx, cy, cz, herds: {kind, count, x, y, z}[]}>} by the cube's cubeKey, as the recorder looks them up
+ * @param {Iterable<{name: string, position: {x, y, z}, wool: ?string}>} animals - the herd animals in view, a sheep with what
+ *   its wool looks like (library/sheep.js `woolOf`)
+ * @returns {Map<string, {cx, cy, cz, herds: {kind, count, wool, x, y, z}[]}>} `wool` counts the sheep of each look; by the cube's cubeKey, as the recorder looks them up
  */
 export function herdsIn(animals) {
     const groups = new Map();
-    for (const { name, position: p } of animals) {
+    for (const { name, position: p, wool } of animals) {
         const cx = Math.floor(p.x) >> 4, cy = Math.floor(p.y) >> 4, cz = Math.floor(p.z) >> 4;
         const key = cubeKey(cx, cy, cz);
         const group = groups.get(key) ?? groups.set(key, { cx, cy, cz, kinds: new Map() }).get(key);
         const herd = group.kinds.get(name) ?? group.kinds.set(name, { kind: name, count: 0, x: 0, y: 0, z: 0 }).get(name);
         herd.count++; herd.x += p.x; herd.y += p.y; herd.z += p.z;
+        if (wool) (herd.wool ??= {})[wool] = (herd.wool[wool] ?? 0) + 1;
     }
     const herds = new Map();
     for (const [key, { cx, cy, cz, kinds }] of groups) {
-        herds.set(key, { cx, cy, cz, herds: [...kinds.values()].map(h => ({ kind: h.kind, count: h.count,
+        herds.set(key, { cx, cy, cz, herds: [...kinds.values()].map(h => ({ kind: h.kind, count: h.count, ...(h.wool && { wool: h.wool }),
             x: Math.floor(h.x / h.count), y: Math.floor(h.y / h.count), z: Math.floor(h.z / h.count) })) });
     }
     return herds;

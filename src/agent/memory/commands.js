@@ -13,6 +13,7 @@
 //
 // Everything here is text built from the store. Nothing reads the live world.
 import { whereFrom } from '../library/where.js';
+import { mobAsked, woolCounts } from '../library/sheep.js';
 import { isCrop, isHerdAnimal, kindOf } from './kinds.js';
 import { confirm, parseWhere, seenSpot } from './told.js';
 import { loadPlaces } from './places.js';
@@ -85,10 +86,17 @@ const listed = names => (Array.isArray(names) ? names : [names]);
 /** The middle of a block, which a distance to it is measured to. */
 const middleOf = ({ x, y, z }) => ({ x: x + 0.5, y: y + 0.5, z: z + 0.5 });
 
-/** What is at a place the bot remembers, for the question `what`: a count alone, unless the question leaves the name open. */
+/** The colors of a flock, in brackets and with a space before them, where the bot made them out. */
+const colorsOf = ({ wool }) => (wool ? ` (${woolCounts(wool)})` : '');
+
+/**
+ * What is at a place the bot remembers, for the question `what`: a count alone, unless the question leaves the name or the
+ * color open.
+ */
 function whatIsAt(lead, what) {
+    if (what.mob) return `${lead.count === 1 ? 'one' : lead.count}${mobAsked(what.mob).wool ? '' : colorsOf(lead)}`;
     if (what.item) return `${listed(what.item).filter(item => lead.items[item]).map(item => `${lead.items[item]} ${item}`).join(', ')} in the ${lead.name}`;
-    const asked = what.mob ? [lead.name] : listed(what.block ?? []);
+    const asked = listed(what.block ?? []);
     if (asked.length === 1 && asked[0] === lead.name) return lead.count === 1 ? 'one' : lead.count;
     return lead.count === 1 ? lead.name : `${lead.count} ${lead.name}`;
 }
@@ -143,9 +151,10 @@ export function recallText(memory, here, what, { limit = 5, now = Date.now, owne
         sections.push(`PLACE\n${placeLine(memory, here, place, t)}${walk}`);
     }
 
-    if (isHerdAnimal(key) || key === 'animals') {
-        const herds = memory.things.herdsNear(here, { kind: key === 'animals' ? null : key, limit });
-        if (herds.length) sections.push(`ANIMALS YOU REMEMBER\n${herds.map((herd, i) => `- ${herd.kind} x${herd.count} near ${herd.x}, ${herd.y}, ${herd.z}: `
+    const { kind: animal, wool } = mobAsked(key);
+    if (isHerdAnimal(animal) || key === 'animals') {
+        const herds = memory.things.herdsNear(here, { kind: key === 'animals' ? null : animal, wool, limit });
+        if (herds.length) sections.push(`ANIMALS YOU REMEMBER\n${herds.map((herd, i) => `- ${herd.kind} x${herd.count}${colorsOf(herd)} near ${herd.x}, ${herd.y}, ${herd.z}: `
             + `${whereFrom(here, herd)}, seen ${ago(t - herd.lastSeen)}${i === 0 ? walkText(memory, here, herd) : ''}`).join('\n')}`);
     }
 

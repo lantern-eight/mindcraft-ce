@@ -2,6 +2,7 @@
 // The edition seam's answers for Java Edition (see index.js).
 import Vec3 from 'vec3';
 import blockFactory from 'prismarine-block';
+import { DYE_COLORS } from './dyes.js';
 //
 // Java's game data numbers the states of all blocks in one run from 0, and each block type owns the
 // numbers from its minStateId to its maxStateId. So a table with one entry per block state can be a typed
@@ -781,6 +782,19 @@ export const javaEdition = Object.freeze({
      */
     isShorn(registry, entity) {
         return entity?.name === 'sheep' && flagOf(registry, entity, 'wool', SHORN);
+    },
+
+    /**
+     * What a player sees of a sheep's wool: its color, or that it was shorn. Java keeps the color in the low bits of the
+     * same `wool` entry, and sends none for a white sheep with its wool on.
+     *
+     * @param {object} registry - the bot's game data
+     * @param {object} entity - a mob the bot can see
+     * @returns {string|null} a dye's color ("light_gray"), 'shorn', or null for anything that isn't a sheep
+     */
+    woolOf(registry, entity) {
+        if (entity?.name !== 'sheep' || entryOf(registry, 'sheep', 'wool') < 0) return null;
+        return flagOf(registry, entity, 'wool', SHORN) ? 'shorn' : DYE_COLORS[fieldOf(registry, entity, 'wool') & 0x0f];
     },
 
     /**

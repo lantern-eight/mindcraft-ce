@@ -144,3 +144,9 @@ test('animals in view are grouped per cube and kind, at the middle of them, keye
         herds: [{ kind: 'cow', count: 2, x: 3, y: 64, z: 2 }, { kind: 'sheep', count: 1, x: 2, y: 64, z: 2 }] });
     assert.deepEqual(herds.get(cubeKey(2, 4, -1)), { cx: 2, cy: 4, cz: -1, herds: [{ kind: 'cow', count: 1, x: 40, y: 64, z: -1 }] });
 });
+
+test('a flock of sheep is kept with how many have which wool', () => {
+    const sheep = (x, wool) => ({ name: 'sheep', position: { x, y: 64, z: 1 }, wool });
+    const [{ herds: [flock] }] = herdsIn([sheep(1, 'white'), sheep(2, 'gray'), sheep(3, 'white'), sheep(4, 'shorn'), sheep(5, null)]).values();
+    assert.deepEqual(flock, { kind: 'sheep', count: 5, wool: { white: 2, gray: 1, shorn: 1 }, x: 3, y: 64, z: 1 });
+});

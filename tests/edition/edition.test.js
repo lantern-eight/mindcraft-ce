@@ -716,6 +716,13 @@ test('Java reads what a mob shows by the name of its entry: shorn, angered, its 
     assert.equal(javaEdition.isShorn(registry, { name: 'sheep', metadata: { [wool]: 0x10 | 14 } }), true, 'a red sheep, shorn');
     assert.equal(javaEdition.isShorn(registry, { name: 'sheep', metadata: { [wool]: 14 } }), false, 'a red sheep with its wool');
     assert.equal(javaEdition.isShorn(registry, { name: 'cow', metadata: { [wool]: 0x10 } }), false, 'only a sheep is shorn');
+    const look = entity => javaEdition.woolOf(registry, entity);
+    assert.equal(look({ name: 'sheep', metadata: { [wool]: 14 } }), 'red');
+    assert.equal(look({ name: 'sheep', metadata: { [wool]: 8 } }), 'light_gray');
+    assert.equal(look({ name: 'sheep', metadata: [] }), 'white', 'the one color the server sends nothing for');
+    assert.equal(look({ name: 'sheep', metadata: { [wool]: 0x10 | 14 } }), 'shorn');
+    assert.equal(look({ name: 'cow', metadata: { [wool]: 14 } }), null);
+    assert.equal(javaEdition.woolOf({}, { name: 'sheep', metadata: [] }), null, 'game data that doesn\'t name the entry');
 
     const flags = entry('enderman', 'mob_flags'), creepy = entry('enderman', 'creepy');
     assert.equal(javaEdition.isAngered(registry, { name: 'enderman', metadata: { [creepy]: true } }), true, 'an enderman screaming');

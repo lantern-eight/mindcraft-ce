@@ -10,6 +10,7 @@ import { savedPlacesOf } from '../points.js';
 import { Vec3 } from 'vec3';
 import { statesSeen, worldQueries } from '../library/world_queries.js';
 import { usesOf } from '../library/item_uses.js';
+import { woolAmong, woolCounts, woolOf } from '../library/sheep.js';
 import { lookUpOnWiki } from '../library/wiki.js';
 import { toolResult } from '../tool_result.js';
 
@@ -248,9 +249,12 @@ export const queryList = [
                     if (villager) {
                         note = villager.baby ? ' (baby, cannot trade)' : ` (${world.getVillagerProfession(entity)})`;
                     }
+                    const wool = woolOf(bot, entity); // fork hook (docs/core-hooks.md, 270)
+                    if (wool) note = ` (${wool})`;
                     return `id ${entity.id}${note} at (${x}, ${y}, ${z}), ${Math.round(entity.position.distanceTo(bot.entity.position))} away`;
                 });
-                const more = entities.length > shown ? `, and ${entities.length - shown} more further away` : '';
+                const rest = woolAmong(bot, entities.slice(shown));
+                const more = entities.length > shown ? `, and ${entities.length - shown} more further away${rest ? ` (${woolCounts(rest)})` : ''}` : '';
                 res += `\n- entities: ${entities.length} ${entityType}(s): ${listed.join('; ')}${more}`;
             }
 

@@ -25,7 +25,7 @@ function remembering() {
     const now = () => t;
     const memory = openMemory({ baseDir: tempDir('leads-'), scope: 'world:leads/overworld', now });
     const see = (name, ...cells) => { for (const [x, y, z] of cells) memory.things.see({ x, y, z }, name); };
-    const herd = (kind, count, x, y, z) => memory.things.setHerds(x >> 4, y >> 4, z >> 4, [{ kind, count, x, y, z }]);
+    const herd = (kind, count, x, y, z, wool) => memory.things.setHerds(x >> 4, y >> 4, z >> 4, [{ kind, count, x, y, z, wool }]);
     return { memory, see, herd, pass: ms => { t += ms; },
         write: (name, ...cells) => { for (const [x, y, z] of cells) { memory.cells.write(x, y, z, name); memory.cells.markLooked(x >> 4, y >> 4, z >> 4, null); } },
         ask: (what, options) => lastSeenText(memory, HERE, what, { now, ...options }), recall: what => recallText(memory, HERE, what, { now }) };
@@ -100,6 +100,22 @@ test('a flock that was seen just now goes before a nearer one seen an hour ago, 
     pass(MINUTE * 58);
     assert.match(ask({ mob: 'cow' }), /^You remember 2 at 40, 64, 0: [^;]*; 4 at 0, 64, 78: [^;]*$/, 'of two seen long ago, the nearer one');
     assert.equal(ask({ mob: 'sheep' }), null);
+});
+
+test('sheep are told with their colors, and can be asked for by one', () => {
+    const { herd, ask, recall } = remembering();
+    herd('sheep', 3, 40, 64, 0, { white: 2, gray: 1 });
+    herd('sheep', 2, 49, 64, 0, { white: 1, shorn: 1 });     // the same flock, over the edge of a cube
+    herd('sheep', 1, 0, 64, 90, { light_gray: 1 });
+    herd('sheep', 2, 0, 64, 200);                            // seen before their wool was kept
+    assert.equal(ask({ mob: 'sheep' }), 'You remember 5 (3 white, 1 gray, 1 shorn) at 40, 64, 0: 40 blocks east, seen just now; '
+        + 'one (light_gray) at 0, 64, 90: 90 blocks south, seen just now; 2 at 0, 64, 200: 200 blocks south, seen just now.');
+    assert.equal(ask({ mob: 'white sheep' }), 'You remember 3 at 40, 64, 0: 40 blocks east, seen just now.');
+    assert.equal(ask({ mob: 'Light grey sheep' }), 'You remember one at 0, 64, 90: 90 blocks south, seen just now.');
+    assert.equal(ask({ mob: 'red sheep' }), null);
+    assert.match(recall('sheep'), /^- sheep x3 \(2 white, 1 gray\) near 40, 64, 0: 40 blocks east, seen just now/m);
+    assert.match(recall('sheep'), /^- sheep x2 near 0, 64, 200: /m);
+    assert.match(recall('gray sheep'), /^ANIMALS YOU REMEMBER\n- sheep x1 \(gray\) near 40, 64, 0: [^\n]*$/);
 });
 
 test('items are told with the chest they are in, by their whole name, and only for a chest the bot may take from', () => {

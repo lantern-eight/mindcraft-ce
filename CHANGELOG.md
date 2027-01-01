@@ -11,6 +11,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Added
 
+- **The bot sees what color a sheep is.** `!entities`, `!recall` and the answers of a search say it ("sheep x4 (3 white, 1 gray)"), and
+  which are shorn. `!attack`, `!searchForEntity`, `!exploreFor` and `!recall` take a color with it: `!attack("white sheep", 3)`. A bed takes
+  three wool of one color, and the bot hunted for it without knowing.
 - **The bot turns to the sheep it hears.** `!attack` and `!searchForEntity` that find none turn to where one was last seen or
   heard before they give up, and say where that was: "The last sheep heard was 4 seconds ago: east, close." They looked round
   only when the bot hadn't for a while, so it was often told of no sheep with one calling behind it.

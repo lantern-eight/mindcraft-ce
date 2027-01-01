@@ -31,6 +31,7 @@
 // Registered for the game data type "bedrock" when this file is first imported. connect.js imports it,
 // so it is in place before any bot starts.
 import { registerEdition } from '../edition/index.js';
+import { DYE_COLORS } from '../edition/dyes.js';
 import { javaEdition as java, composterLevel, isShelfBlock, shelfClickAt, shelfSlots } from '../edition/java.js';
 import { moveStack } from './window_moves.js';
 import { bedrockNamesFor } from './names.js';
@@ -925,6 +926,12 @@ export const bedrockEdition = Object.freeze({
     /** Has this sheep been shorn? One of the entity flags on Bedrock (`flags.sheared`). */
     isShorn(registry, entity) {
         return entity?.name === 'sheep' && Boolean(entity.metadata?.flags?.sheared);
+    },
+
+    /** What a player sees of a sheep's wool: its color, in the mob's `color` entry, or that it was shorn. */
+    woolOf(registry, entity) {
+        if (entity?.name !== 'sheep') return null;
+        return entity.metadata?.flags?.sheared ? 'shorn' : DYE_COLORS[entity.metadata?.color] ?? null;
     },
 
     /**

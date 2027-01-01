@@ -7,6 +7,7 @@
 // A lead is `{ name, count, x, y, z, distance, lastSeen, from }`: the block of it nearest the bot, or where a flock stood;
 // when any of it was last seen (0 when that isn't known); and the trail crumb it was seen from, if one is kept.
 import { herdName, kindOf } from './kinds.js';
+import { mobAsked } from '../library/sheep.js';
 
 const VEIN_GAP = 3;      // blocks on each axis between two blocks of one vein: the rock hides the ones between
 const FLOCK = 16;        // blocks: animals this near a flock belong to it
@@ -89,21 +90,33 @@ export function blockLeads(memory, here, { names = null, kind = null }, { beyond
     }
 }
 
+/** Two counts of wool as one. */
+function sumOf(a, b) {
+    if (!a || !b) return a ?? b;
+    return Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(look => [look, (a[look] ?? 0) + (b[look] ?? 0)]));
+}
+
 /** What going to a flock comes to, in blocks: the way there, and the way to another when this one is gone. */
 function costOf(herd, t) {
     const [, chance] = STILL_ABOUT.find(([age]) => t - herd.lastSeen <= age);
     return herd.distance + (1 - chance) * ANOTHER;
 }
 
-/** Where the bot saw animals of a kind, the ones most worth the walk first. */
-export function mobLeads(memory, here, kind, t) {
-    const herds = memory.things.herdsNear(here, { kind: herdName(kind.toLowerCase()), limit: Infinity })
+/**
+ * Where the bot saw animals of a kind, the ones most worth the walk first. Asked for sheep of one color ("white sheep"), a
+ * flock counts as many as are. The lead of a flock has its `wool` too, where the bot made it out.
+ */
+export function mobLeads(memory, here, words, t) {
+    const { kind, wool } = mobAsked(words.toLowerCase());
+    const herds = memory.things.herdsNear(here, { kind: herdName(kind), wool, limit: Infinity })
         .filter(herd => herd.distance > AT_HAND).sort((a, b) => costOf(a, t) - costOf(b, t));
     const leads = [];
     for (const herd of herds) {
         const flock = leads.find(lead => Math.hypot(lead.x - herd.x, lead.y - herd.y, lead.z - herd.z) <= FLOCK);
-        if (!flock) leads.push({ ...herd, name: herd.kind });
-        else if (Math.abs(flock.lastSeen - herd.lastSeen) <= SAME_LOOK_MS) flock.count += herd.count;
+        if (!flock) { leads.push({ ...herd, name: herd.kind }); continue; }
+        if (Math.abs(flock.lastSeen - herd.lastSeen) > SAME_LOOK_MS) continue;
+        flock.count += herd.count;
+        flock.wool = sumOf(flock.wool, herd.wool);
     }
     return leads;
 }

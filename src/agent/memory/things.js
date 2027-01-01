@@ -353,23 +353,23 @@ export function createThings({ scope, now = Date.now, kindOf = defaultKindOf, ma
             return out.sort((a, b) => a.distance - b.distance).slice(0, limit);
         },
 
-        /** The animals seen in a cube, as [{ kind, count, x, y, z }]. Replaces what was remembered for that cube. */
+        /** The animals seen in a cube, as [{ kind, count, wool, x, y, z }] (`wool` for sheep alone, noticing.js). Replaces what was remembered for that cube. */
         setHerds(cx, cy, cz, seen, { from = null, day = null } = {}) {
             const key = keyOf(cx, cy, cz);
             if (!seen.length) { if (herds.delete(key)) dirty = true; return; }
             const t = now();
-            herds.set(key, seen.map(herd => ({ kind: herd.kind, count: herd.count, x: herd.x, y: herd.y, z: herd.z, lastSeen: t, from, day })));
+            herds.set(key, seen.map(herd => ({ kind: herd.kind, count: herd.count, ...(herd.wool && { wool: herd.wool }), x: herd.x, y: herd.y, z: herd.z, lastSeen: t, from, day })));
             dirty = true;
         },
 
-        /** Herds the bot remembers, nearest first. */
-        herdsNear(from, { maxDistance = Infinity, kind = null, limit = 20 } = {}) {
+        /** Herds the bot remembers, nearest first. With `wool`, a look of sheep, a flock counts as many as have it, if any. */
+        herdsNear(from, { maxDistance = Infinity, kind = null, wool = null, limit = 20 } = {}) {
             const out = [];
             for (const group of herds.values()) {
                 for (const herd of group) {
-                    if (kind && herd.kind !== kind) continue;
+                    if ((kind && herd.kind !== kind) || (wool && !herd.wool?.[wool])) continue;
                     const distance = Math.hypot(herd.x - from.x, herd.y - from.y, herd.z - from.z);
-                    if (distance <= maxDistance) out.push({ ...herd, distance });
+                    if (distance <= maxDistance) out.push({ ...herd, ...(wool && { count: herd.wool[wool], wool: { [wool]: herd.wool[wool] } }), distance });
                 }
             }
             return out.sort((a, b) => a.distance - b.distance).slice(0, limit);
