@@ -685,6 +685,15 @@ test('a player\'s stop on the way to bed holds for the night', async () => {
     await begins();
 });
 
+test('a death ends what was known of the night', async () => {
+    const { bot, look, reads } = bedtimeOf();
+    await look(12600);
+    assert.match(reads(), /You could not sleep: not tonight/);
+    bot.emit('death');
+    assert.doesNotMatch(reads(), /not tonight/);
+    assert.equal(await look(12700), 2, 'and it goes to bed from where it comes back');
+});
+
 test('asked for a shelter in the evening with a bed to be had, it names the bed first, once, and digs in when asked again', async () => {
     const { agent, bot, nights } = agentIn();
     let made = 0;

@@ -540,7 +540,7 @@ function setup(ctx) {
 
     // Back from a death at night with nothing: that bot shelters first and asks later, each time it happens.
     let died = false;
-    ctx.listen(bot, 'death', () => { died = true; standing = null; shelter.forget(); outside.forget(); });
+    ctx.listen(bot, 'death', () => { died = true; standing = whyAwake = null; bedSeen = { at: -Infinity, bed: null }; bedtime.forget(); shelter.forget(); outside.forget(); });
     ctx.at('spawn', life => {
         if (!died) return;
         died = false;
