@@ -144,7 +144,7 @@ once, and the first rule that matches wins:
 | # | What | What the bot does |
 |---|---|---|
 | 1 | Health under 6, with a hostile in view or a hit felt just now | **Runs**, 20 blocks from every hostile about, newcomers included |
-| 2 | A mob in view aiming at the bot within 16 blocks: a skeleton's bow raised or drawn, a pillager's crossbow held up or loading, a ghast or blaze winding up, a frostbite with ice balls in its hand. Not a skeleton the fight will rush (one when the bot is armed, two in full iron or better, below), nor a frostbite it will (the same, and a lone one bare-handed) | **Takes cover:** walks to the nearest spot behind a wall it has seen that hides its whole body from the mob's eyes, picking again if the mob moves; with no cover near, backs out of range, stopping behind its shield while the bow is drawn. Through a player's screen, with a shield, it backs out walking backwards, facing the archer, so it sees each draw (or hears each shot due, on Bedrock) |
+| 2 | A mob in view aiming at the bot within 16 blocks: a skeleton's bow raised or drawn, a pillager's crossbow held up or loading, a ghast or blaze winding up, a frostbite with ice balls in its hand. Not a skeleton the fight will rush (one when the bot is armed, two in full iron or better, below), nor a frostbite it will (the same, and a lone one bare-handed), nor one whose shots a block stops on the way | **Takes cover:** walks to the nearest spot behind a wall it has seen that hides its whole body from the mob's eyes, picking again if the mob moves; with no cover near, or where cover did nothing, backs out of range, stopping behind its shield while the bow is drawn. Through a player's screen, with a shield, it backs out walking backwards, facing the archer, so it sees each draw (or hears each shot due, on Bedrock) |
 | 3 | More melee mobs in view within 8 blocks that have come for the bot (or within 5, about to) than its gear takes on: two or more bare-handed, four or more with a sword or an axe. Or two or more with one too strong among them | **Backs away from all of them at once**, 16 blocks from each, rather than from the nearest into the next. A fight already started on one of them doesn't hold this back |
 | 4 | One melee mob coming at it that the bot shouldn't fight: the bot under half health, or too hungry to sprint (food 6 or less), or the mob too strong for a fight nobody asked for (a cave spider's poison, a warden, a ravager, a vindicator, a piglin brute, a hoglin or zoglin, a provoked enderman, a wither skeleton) | Backs away from it |
 | 5 | Hit twice within 4 s with nothing in view that could have done it: no mob within reach, none that has picked a target, none that shoots | **Gets away from the side the hits came from**, once: hits it has got away from don't send it off again, only new ones do |
@@ -153,6 +153,18 @@ once, and the first rule that matches wins:
 Not every mob in view is a reason to move. A skeleton is taken cover from when it aims, not whenever one is
 in view; a zombie counts when it has come for the bot. At night that is the difference between a bot that
 works and one that keeps running. Mobs that fly (a phantom, a vex) are no reason to run along the ground.
+
+Whether a mob aiming can hit the bot and whether the bot has got to cover are one question with one answer: do blocks the
+bot knows of stop a straight shot from the mob's head at the bot's chest and at its head (`hiddenFrom` in `moves.js`)? It goes by the
+boxes blocks really fill (`src/agent/perception/solid_line.js`). Leaves and glass are seen through and stop an arrow, so a
+pillager standing behind them with its crossbow loaded is left alone. An arrow goes past a fence post, over a slab and
+through an open gate, so none of those is cover. A hit from the mob's side says that it can hit the bot after all, as an arrow
+in an arc does from over a low wall.
+
+If cover still does nothing (the move ended within a second and the bot hadn't gone half a block, twice in a row for the same
+mob), the bot doesn't try it again for 30 s. It backs out of the mob's range instead, or fights it when it is within 4
+blocks and the bot has half its health and food to sprint on. And a move that took the bot nowhere holds nothing back after
+it: what the bot was doing goes on at once.
 
 Moving away goes through the same moves as the creeper reflex: a straight sprint first where the way is
 safe, then the pathfinder, toward wherever is farthest from all of them. Leaving ends when the bot is far
@@ -790,7 +802,7 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 | `order_commands.js` | `!threatRules` and `!setThreatRule`, and the file the orders given by command are kept in |
 | `mobs.js` | The hostile mobs around, read the fair way, with the tells the seam reads |
 | `claims.js` | One owner per threat. Pure |
-| `moves.js` | `backOffFrom`, `retreatFrom`, `hitAndStepBack` and `takeCover`, the safe first step, the line of sight over cells the bot knows, and the guard that stops a move behind the shield |
+| `moves.js` | `backOffFrom`, `retreatFrom`, `hitAndStepBack` and `takeCover`, the safe first step, whether a shot from a mob would reach the bot over the cells it knows, and the guard that stops a move behind the shield |
 | `emergency.js` | The totem in the off-hand (`offHandWants`, pure), the golden apple, and what is eaten when (`chooseMeal`, pure) |
 | `shield.js` | The shield: put in the off-hand, raised and lowered as one use of the bot's hand (`src/agent/hand.js`), which mob a shot is coming from, and the eating plugin's meals made to wait for the hand |
 | `loaded_crossbow.js` | When a loaded crossbow is about to shoot |

@@ -56,9 +56,10 @@ const SWIPE_MS = 600; // between swipes at a slime or a magma cube in reach
  * @param {object} options.claims - shared with the mob reflex (claims.js)
  * @param {object} [options.orders] - the standing orders (orders.js); none means the bot's own judgment
  * @param {object} [options.shield] - the bot's shield (shield.js); none: the fight has no shield
+ * @param {(id: number) => boolean} [options.noCover] - whether taking cover from a mob did nothing lately (mob_reflex.js)
  * @param {() => number} [options.now]
  */
-export function createFightReflex({ claims, orders = null, shield = null, now = Date.now }) {
+export function createFightReflex({ claims, orders = null, shield = null, noCover = () => false, now = Date.now }) {
     const givenUp = new Map(); // mob id -> until when
     const told = new Map();
     const dying = new Set();
@@ -84,7 +85,7 @@ export function createFightReflex({ claims, orders = null, shield = null, now = 
         const mobs = mobsAround(bot, dying);
         // The choice is made without the path first; only the one mob it picks is asked about.
         const orderOf = ordersFor(orders, self);
-        const pick = chooseFight(mobs, self, { ownerOf, givenUp: isGivenUp, orderOf });
+        const pick = chooseFight(mobs, self, { ownerOf, givenUp: isGivenUp, orderOf, noCover });
         if (!pick) {
             const shots = self.shoots ? shotTargets(mobs, self, { shootable: inBowShot(bot), ownerOf, givenUp: isGivenUp, orderOf }) : [];
             if (shots.length) shoot(agent, shots, self).catch(error => console.warn(`[${MODE_NAME}] ${error.stack ?? error}`));

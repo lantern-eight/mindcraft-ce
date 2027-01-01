@@ -26,7 +26,8 @@ import settings from '../settings.js';
 import { editionOf } from '../edition/index.js';
 import { bestWeapon } from './decide.js';
 import { RETREAT_TO } from './mob_decide.js';
-import { lineBlocked } from './moves.js';
+import { lineBlocked } from '../perception/solid_line.js';
+import { hiddenFrom } from './moves.js';
 import { createCrossbowWatch } from './loaded_crossbow.js';
 import { offHandOf, shieldTuning } from './shield.js';
 import { canShoot, archersInSight, flyersInSight } from '../library/skills.js';
@@ -47,8 +48,10 @@ const provoked = (bot, edition, entity) => PROVOKABLE.has(entity.name) && entity
  * @param {Set<number>} [dying] - mobs seen dying, which can't fight any more
  * @param {object} [beat] - the beat of shots heard (shot_beat.js): an archer whose next shot is due counts as
  *     drawing, where the game shows no bow drawn
- * @returns {{id:number, name:string, position:object, distance:number, seenNow:boolean, aiming:boolean,
- *     drawing:boolean, aggressive:boolean, spared:boolean, after:{name:string, position:object}|null, height:number}[]} drawing: about to loose a
+ * @returns {{id:number, name:string, position:object, distance:number, seenNow:boolean, aiming:boolean, canHit:boolean,
+ *     drawing:boolean, aggressive:boolean, spared:boolean, after:{name:string, position:object}|null, height:number}[]} canHit:
+ *     whether a shot from one aiming would reach the bot, by the blocks it knows of: an archer seen through leaves or a
+ *     window aims all the same. drawing: about to loose a
  *     shot (a bow drawn, a crossbow loaded a while ago), the moment to raise a shield. spared: one the bot may not attack. after: the player in view it
  *     is after, when that isn't the bot
  */
@@ -63,15 +66,17 @@ export function mobsAround(bot, dying = new Set(), beat = null) {
         return wait ? crossbows.get(bot).due(entity.id, drawing, wait) : drawing;
     };
     const after = ask(bot, AFTER_WHOM) ?? { of: () => null, forBot: () => true };
+    const blockAt = pos => worldQueries(bot).believedAt(bot, pos);
     return world.getNearbyEntities(bot, LOOK_WITHIN)
         .filter(entity => (mc.isHostile(entity) || (provoked(bot, edition, entity) && after.forBot(entity))) && entity.name !== 'creeper' && !dying.has(entity.id))
         .map(entity => {
             const seenNow = entity.lastSeenAt === undefined;
+            const aiming = seenNow && edition.isAiming(bot.registry, entity, eye);
             return {
                 id: entity.id, name: entity.name, height: entity.height ?? 1.8,
                 position: { x: entity.position.x, y: entity.position.y, z: entity.position.z },
                 distance: entity.position.distanceTo(here), seenNow,
-                aiming: seenNow && edition.isAiming(bot.registry, entity, eye),
+                aiming, canHit: aiming && !hiddenFrom(blockAt, headOf(entity), here),
                 drawing: seenNow && (aboutToShoot(entity)
                     || (shieldTuning.beat && Boolean(beat?.due(entity.id, edition.shotBeatMs(entity.name, bot.game?.difficulty))))),
                 aggressive: seenNow && edition.isAggressive(bot.registry, entity),
@@ -80,6 +85,9 @@ export function mobsAround(bot, dying = new Set(), beat = null) {
             };
         });
 }
+
+/** Where a mob sees and shoots from. */
+export const headOf = mob => ({ x: mob.position.x, y: mob.position.y + (mob.height ?? 1.8) * 0.9, z: mob.position.z });
 
 /** The mob with this id as the bot sees it now, live and in view, or null. */
 export function mobInView(bot, id) {
@@ -170,8 +178,6 @@ export function inBowShot(bot) {
     const blockAt = pos => worldQueries(bot).believedAt(bot, pos);
     return mob => clear.has(mob.id) || !lineBlocked(blockAt, eye, headOf(mob));
 }
-
-const headOf = mob => ({ x: mob.position.x, y: mob.position.y + (mob.height ?? 1.8) * 0.9, z: mob.position.z });
 
 /**
  * Turns to a mob the bot is about to shoot, when it hasn't the whole line to it in view yet.

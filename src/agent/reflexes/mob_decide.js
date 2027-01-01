@@ -4,7 +4,8 @@
 //
 // decideMobThreat(mobs, self, extra) returns { stance, key, from, reason, distance }:
 //   flee        sprint far from every hostile in view, and from where the hits came from
-//   take_cover  get out of the line of sight of a mob aiming at the bot
+//   take_cover  get out of the line of fire of a mob aiming at the bot, or, where cover does nothing (`cover`
+//               false), out of its range
 //   retreat     sprint away from all of `from` at once, until `distance` from each
 //   ignore      nothing to do
 //
@@ -12,7 +13,10 @@
 //   3. Health under 6, with a hostile in view or a hit felt just now: flee, far.
 //   4. A ranged mob in view aiming at the bot (a bow raised or drawn, a crossbow held up, ice balls in a
 //      frostbite's hand), within 16: take cover. Not whenever one is in view: at night that is the difference between a bot that
-//      works and one that keeps running. Nor one the fight will rush (fightScope), or shoot (shotTargets).
+//      works and one that keeps running. Nor one the fight will rush (fightScope), or shoot (shotTargets), nor one
+//      whose shots a block stops on the way (`canHit`, mobs.js), unless the bot was just hit from its side.
+//      A mob that cover did nothing against, twice, is backed away from instead, and fought when it is right
+//      beside the bot and the bot is fit for it, whatever it holds.
 //   5. Two or more melee mobs in view within 8 that have picked a target (or are within 5, about to): retreat
 //      from all of them. A single zombie is a fair fight; two at once killed an unarmed player in measured
 //      trials. A fight already started on one of them doesn't hold this back.
@@ -61,6 +65,7 @@ export const RETREAT_TO = 16;
 export const HITS_WITHIN_MS = 4000; // rule 7: two hits this close together
 const SEEN_WITHIN = 16;
 const CLOSE = 5;                    // a melee mob this close counts as coming, target or not
+const BESIDE = 4;                   // an archer this close is a step from being hit, when cover does nothing
 const HELP_WITHIN = 14;             // how far off it goes for one that is after someone else: the fight's leash, and a reach
 
 // Mobs that fight from afar. A witch throws potions with no tell to see, so it counts as ranged but is
@@ -163,8 +168,12 @@ function comesFor(mob) {
 const threatensOther = mob => Boolean(mob.after) && mob.distance <= HELP_WITHIN;
 const apart = (a, b) => Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y, a.position.z - b.position.z);
 
+// Whether a mob aiming at the bot is fought because cover did nothing against it and it is right beside the bot.
+const foughtForWantOfCover = (mob, self, noCover) => isRanged(mob) && mob.aiming && mob.distance <= BESIDE && noCover(mob.id)
+    && !TOO_STRONG.has(mob.name) && self.health >= FIGHT_HEALTH && (self.food ?? 20) > FIGHT_FOOD;
+
 /**
- * @param {object[]} mobs - hostile mobs, nearest first: {id, name, position, distance, seenNow, aiming,
+ * @param {object[]} mobs - hostile mobs, nearest first: {id, name, position, distance, seenNow, aiming, canHit,
  *     aggressive}. Stand-ins (seenNow false) are places to keep away from, never a reason to act.
  * @param {object} self - {position, health, food, gameMode, armed, armor}
  * @param {object} [extra]
@@ -177,10 +186,11 @@ const apart = (a, b) => Math.hypot(a.position.x - b.position.x, a.position.y - b
  * @param {(mob: object) => boolean} [extra.shooting] - whether the fight will shoot this mob (shotTargets)
  * @param {(id: number) => boolean} [extra.gaveUp] - whether the fight gave up on a mob lately (or couldn't
  *     reach it): an archer it would have rushed is then hidden from again
- * @returns {{stance: string, key?: string, from?: object[], ids?: number[], reason?: string, distance?: number}}
+ * @param {(id: number) => boolean} [extra.noCover] - whether taking cover from this mob did nothing lately
+ * @returns {{stance: string, key?: string, from?: object[], ids?: number[], reason?: string, distance?: number, cover?: boolean}}
  *     `ids`: the mobs it is about, whose places `from` holds as they were
  */
-export function decideMobThreat(mobs, self, { hits = [], now = Date.now(), ownerOf = () => null, orderOf = noOrders, gaveUp = () => false, shooting = () => false } = {}) {
+export function decideMobThreat(mobs, self, { hits = [], now = Date.now(), ownerOf = () => null, orderOf = noOrders, gaveUp = () => false, shooting = () => false, noCover = () => false } = {}) {
     if (self.gameMode === 'creative' || self.gameMode === 'spectator') return ignore;
     const seen = mobs.filter(mob => mob.seenNow && mob.distance <= SEEN_WITHIN);
     const recent = hits.filter(hit => now - hit.at <= HITS_WITHIN_MS);
@@ -205,8 +215,10 @@ export function decideMobThreat(mobs, self, { hits = [], now = Date.now(), owner
     const rushed = mob => isArcher(mob) && archersInScope(archers, coming.length, scope) && !gaveUp(mob.id);
 
     // 4. A mob aiming at the bot: out of its line of sight, unless the fight will rush it or shoot it.
-    const aiming = seen.find(mob => own(mob) && isRanged(mob) && mob.aiming && mob.distance <= AIM_WITHIN && !rushed(mob) && !shooting(mob));
-    if (aiming) return { stance: 'take_cover', key: `id:${aiming.id}`, from: [{ ...aiming.position }], ids: [aiming.id], reason: 'aiming', name: aiming.name, distance: AIM_WITHIN + 2 };
+    const canHit = mob => mob.canHit !== false || recent.some(hit => explainsHit(mob, hit.direction, self.position));
+    const aiming = seen.find(mob => own(mob) && isRanged(mob) && mob.aiming && mob.distance <= AIM_WITHIN && canHit(mob) && !rushed(mob) && !shooting(mob)
+        && !(foughtForWantOfCover(mob, self, noCover) && !gaveUp(mob.id)));
+    if (aiming) return { stance: 'take_cover', key: `id:${aiming.id}`, from: [{ ...aiming.position }], ids: [aiming.id], reason: 'aiming', name: aiming.name, distance: AIM_WITHIN + 2, cover: !noCover(aiming.id) };
 
     // A standing order to back away: from every mob so ordered that has come for the bot, at once.
     const toFlee = seen.filter(mob => stanceOf(mob) === 'flee' && comesFor(mob));
@@ -267,9 +279,10 @@ function hitPoints(hits, self) {
  * @param {(key: string) => string|null} [extra.ownerOf]
  * @param {(id: number) => boolean} [extra.givenUp] - a target the bot gave up on lately
  * @param {(mob: object) => object|null} [extra.orderOf] - as for decideMobThreat
+ * @param {(id: number) => boolean} [extra.noCover] - as for decideMobThreat
  * @returns {object|null} the mob to fight
  */
-export function chooseFight(mobs, self, { reachable = () => true, ownerOf = () => null, givenUp = () => false, orderOf = noOrders } = {}) {
+export function chooseFight(mobs, self, { reachable = () => true, ownerOf = () => null, givenUp = () => false, orderOf = noOrders, noCover = () => false } = {}) {
     if (self.gameMode === 'creative' || self.gameMode === 'spectator') return null;
     if (self.health < LOW_HEALTH) return null;
     const stanceOf = mob => orderOf(mob)?.stance ?? null;
@@ -291,6 +304,8 @@ export function chooseFight(mobs, self, { reachable = () => true, ownerOf = () =
     const near = mob => mob.distance <= CROWD_WITHIN;
     const mine = ownFight(there, self, { free, takes: mob => stanceOf(mob) === null, comes: comesFor, around: there.filter(near) });
     if (mine) return reachable(mine) ? mine : null;
+    const beside = there.find(mob => stanceOf(mob) === null && free(mob) && foughtForWantOfCover(mob, self, noCover));
+    if (beside) return reachable(beside) ? beside : null;
     const theirs = there.filter(threatensOther);
     if (!theirs.length) return null;
     const where = [...theirs, ...theirs.map(one => one.after)];

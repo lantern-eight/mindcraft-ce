@@ -159,7 +159,7 @@ function setup(ctx) {
     ctx.register(MODES, mob.mode, { after: creeper.mode.name });
     mob.watch(agent.bot, listen);
     // The fight keeps the stock switch's state: on unless the profile or a command said otherwise.
-    fight = createFightReflex({ claims, orders, shield });
+    fight = createFightReflex({ claims, orders, shield, noCover: mob.noCover });
     fight.mode.on = agent.bot.modes.exists('self_defense') ? agent.bot.modes.isOn('self_defense') : true;
     ctx.register(MODES, fight.mode, { after: 'cowardice', replace: true });
     // The fight is the mode named self_defense, and the mob and creeper reflexes get the bot away: Mindcraft-CE's

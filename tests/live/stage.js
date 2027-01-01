@@ -35,7 +35,7 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  *   `dropIn(bot, x, y, z)`;
  *   `block(name, states)`;
  *   `keepLoaded`, `letGo`, `netherRoom`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`, `noRandomTicks`,
- *   `summonStill`, `summonArcher`, `summonFrostbite`, `summonGhast`, `wear`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
+ *   `summonStill`, `summonArcher`, `summonAiming`, `keepAiming`, `summonFrostbite`, `summonGhast`, `wear`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
  *   `summonVillager`, `summonGrown`, `summonOwned`, `door`, `bed`, `sign`, `doubleChest`, `summon`, `summonTogether`, `litCreeper`,
  *   `hitBy`, `hurt`, `healing`, `onBlast`, `onShieldBlock`;
  *   `putInSlot`, `contents` and `writeSign`, for what a container holds and what a sign says;
@@ -310,11 +310,26 @@ async function javaStage(port) {
         async writeSign(bot, x, y, z, text) {
             await cmd(`setblock ${x} ${y} ${z} oak_sign[rotation=0]{front_text:{messages:["${text}","","",""]}}`);
         },
-        /** Summons a skeleton with a bow, which shoots as any skeleton does and doesn't burn in the sun. */
-        async summonArcher(x, y, z, { noticesFrom = null } = {}) {
-            const notices = noticesFrom ? `attributes:[{id:"minecraft:follow_range",base:${noticesFrom}d}],` : '';
+        /**
+         * Summons a skeleton with a bow, which shoots as any skeleton does and doesn't burn in the sun. With `still` it
+         * takes no step.
+         */
+        async summonArcher(x, y, z, { noticesFrom = null, still = false } = {}) {
+            const attributes = [...(noticesFrom ? [`{id:"minecraft:follow_range",base:${noticesFrom}d}`] : []), ...(still ? ['{id:"minecraft:movement_speed",base:0.0d}'] : [])];
+            const notices = attributes.length ? `attributes:[${attributes.join(',')}],` : '';
             await cmd(`summon skeleton ${x} ${y} ${z} {PersistenceRequired:1b,${notices}equipment:{head:{id:"minecraft:leather_helmet",count:1},mainhand:{id:"minecraft:bow",count:1}}}`);
         },
+        /**
+         * Summons an archer that stands where it is put with its weapon up at whoever is the way it faces (`yaw`, the
+         * game's: 90 is west), as the bot sees it: a pillager with its crossbow loaded, without its wits, so it never shoots.
+         * Where a console has no such mob, a skeleton turned that way. Answers with its name.
+         */
+        async summonAiming(x, y, z, yaw) {
+            await cmd(`summon pillager ${x} ${y} ${z} {NoAI:1b,PersistenceRequired:1b,Rotation:[${yaw}f,0f],equipment:{mainhand:{id:"minecraft:crossbow",count:1,components:{"minecraft:charged_projectiles":[{id:"minecraft:arrow",count:1}]}}}}`);
+            return 'pillager';
+        },
+        /** Keeps the one of summonAiming turned the way it was put: without its wits it stays so by itself. */
+        async keepAiming() {},
         /**
          * Summons a frostbite (Java Edition 26.4), in a leather helmet as the archer is: it burns in daylight as
          * a zombie does. With `iceBalls` it holds a stack of them and throws; without, it fights by hand, as a
@@ -593,10 +608,20 @@ async function bedrockStage() {
                 await delay(800);
             });
         },
-        async summonArcher(x, y, z) {
+        async summonArcher(x, y, z, { still = false } = {}) {
             await cmd(`summon skeleton ${x} ${y} ${z}`);
             await cmd('effect @e[type=skeleton] fire_resistance 30000 0 true');
+            if (still) await cmd('effect @e[type=skeleton] slowness 30000 255 true');
         },
+        // A Bedrock skeleton turned toward someone is all a player sees of its aim (isAiming).
+        async summonAiming(x, y, z, yaw) {
+            await cmd(`summon skeleton ${x} ${y} ${z} ${yaw} 0`);
+            await cmd('effect @e[type=skeleton] fire_resistance 30000 0 true');
+            await cmd('effect @e[type=skeleton] slowness 30000 255 true');
+            return 'skeleton';
+        },
+        // One that has no target, as behind leaves it can't see through, looks about.
+        async keepAiming(x, y, z, yaw) { await cmd(`tp @e[type=skeleton] ${x} ${y} ${z} ${yaw} 0`, 0); },
         // A creeper's own blast, at its full strength: it hurts what is within a few blocks.
         async blast(x, y, z) {
             await cmd('gamerule mobgriefing false');

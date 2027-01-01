@@ -60,6 +60,7 @@ How sight works (what is see-through, the screen, name tags) is told in
 |---|---|
 | `rules.js` | The rules of sight, their strict values, and the check of a changed one |
 | `sight.js` | The geometry: can a straight line from the eye reach this block, point or mob, and is a point on the screen? Pure, no mineflayer |
+| `solid_line.js` | Whether blocks stand on a straight line, by the boxes they really fill: what stops an arrow, not what stops the eye. Pure |
 | `block_scan.js` | A fast read of chunk data, for `perception.js` and world memory's recorder |
 | `perception.js` | **The boundary.** The one place that reads raw world data; it returns only what touch, sight, memory and hearing allow |
 | `skyline.js` | The far, rough half of sight: for each 16-block piece of land in view, how high its ground stands and whether it is water |

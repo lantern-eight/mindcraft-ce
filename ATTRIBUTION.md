@@ -128,7 +128,8 @@ of `raknet-native`. As above, npm installs them and none of their code is in thi
 No code was copied for these. They are credited because the work builds on them.
 
 - **Ray walking through a grid of cells** follows J. Amanatides and A. Woo, *A Fast Voxel Traversal
-  Algorithm for Ray Tracing* (Eurographics 1987). Used by the sight test in `src/agent/perception/sight.js`.
+  Algorithm for Ray Tracing* (Eurographics 1987). Used by the sight test in `src/agent/perception/sight.js`
+  and the line an arrow takes in `src/agent/perception/solid_line.js`.
 - **Taking ground that has not been seen for passable, and planning again as it comes into view** is the
   freespace assumption of robot navigation in unknown terrain (A. Stentz, *Optimal and Efficient Path
   Planning for Partially-Known Environments*, 1994; S. Koenig and M. Likhachev, *D\* Lite*, 2002). Used by

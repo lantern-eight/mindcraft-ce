@@ -391,6 +391,61 @@ try {
             reflexMovesAfter: decided('mob_safety').length - 1 };
     });
 
+    // Blocks that hide a body only in part. Counted as whole ones, the bot took itself for covered where it stood, with the
+    // skeleton still aiming at it, and started and stopped there without a step for as long as that lasted.
+    for (const [what, z, build] of [
+        // The line from the bow to the bot goes through the post's own block, past the post.
+        ['a fence post beside its line to the bot', 0.95, () => cmd(`fill 2 70 0 2 71 0 ${stage.block('oak_fence')}`)],
+        // Block and a half high: it hides the chest, and the head looks over it.
+        ['a wall topped with slabs in front of the bot', 0.5, async () => { await cmd('fill 2 70 -2 2 70 2 cobblestone'); await cmd('fill 2 71 -2 2 71 2 cobblestone_slab'); }],
+    ]) {
+        await step(`a skeleton aiming, ${what}, a full wall nearby: the bot goes behind the wall, and isn't held where it stands`, async () => {
+            await reset({ z });
+            await build();
+            await cmd('fill 3 70 3 3 72 6 cobblestone');
+            await stage.giveEffect(NAME, 'resistance', 60, 2);
+            await faceToward(bot, { x: 3.5, y: 71, z: 4 }); // it looks at the wall, and world memory keeps it, as above
+            await delay(3000);
+            await faceToward(bot, { x: 12.5, y: 71.6, z });
+            await delay(500);
+            await stage.summonArcher(12.5, 70, z, { still: true });
+            const covers = () => decided('mob_safety').filter(e => e.stance === 'take_cover');
+            await waitFor(() => covers().length > 0, 15000, () => JSON.stringify(events));
+            await waitFor(() => bot.entity.position.x < 3 && bot.entity.position.z > 2.5, 8000,
+                () => `in the wall's shadow: at ${bot.entity.position}, ${covers().length} moves, damage ${damage.toFixed(1)}: ${JSON.stringify(events.slice(-6))}`);
+            await delay(3000);
+            const ends = events.filter(e => e.event === 'cover').map(e => e.ended);
+            assert.ok(ends.includes('covered') && ends.length <= 3, `covered, and not over and over: ${ends}`);
+            return { moves: covers().length, ends: ends.join(), at: bot.entity.position.floored().toString(), damage: Number(damage.toFixed(1)) };
+        });
+    }
+
+    await step('an archer with its weapon up behind leaves, which the bot sees through and no arrow passes: what the bot is doing goes on', async () => {
+        await reset();
+        await cmd(`fill 3 70 -6 3 73 6 ${stage.block('oak_leaves', { persistent: true })}`);
+        await delay(1000);
+        await lookAbout();
+        await faceToward(bot, { x: 8.5, y: 71.6, z: 0.5 });
+        const kind = await stage.summonAiming(8.5, 70, 0.5, 90);
+        await waitFor(() => raw(kind).length === 1, 5000);
+        let seen = 0, aiming = 0;
+        const faced = new Set(); // for a failure's message: which way the bot faced, and where the archer was
+        const watch = setInterval(() => {
+            const archer = raw(kind)[0];
+            faced.add(`${Math.round(bot.entity.yaw * 180 / Math.PI)}° ${archer?.position.floored() ?? 'no archer'}`);
+            if (!archer || !(fair?.perception.seesEntity(archer) ?? true)) return;
+            seen++;
+            if (edition.isAiming(bot.registry, archer, bot.entity.position.offset(0, 1.62, 0))) aiming++;
+        }, 100);
+        const turning = setInterval(() => stage.keepAiming(8.5, 70, 0.5, 90), 500);
+        let waited;
+        try { waited = await act('action:wait', () => skills.wait(bot, 5000)); } finally { clearInterval(watch); clearInterval(turning); }
+        assert.ok(aiming >= 10, `the bot sees it aim: seen ${seen} times, aiming ${aiming}, facing ${[...faced].join(', ')}`);
+        assert.equal(waited.interrupted, false, `the wait went on to its end: ${JSON.stringify(events.slice(-6))}`);
+        assert.equal(decided('mob_safety').length, 0, JSON.stringify(events));
+        return { seen, aiming, damage };
+    });
+
     // No cover near, and no getting out of range: a pen walled 8 blocks out on every side, as in the fight
     // arena, where backing away from skeletons came near death. Unarmed, so the fight doesn't rush it. With
     // a shield the bot stops behind it while the bow is drawn and until the arrow lands. (On open ground the

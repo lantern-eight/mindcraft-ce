@@ -97,6 +97,12 @@ let nextId = 100;
 const zombie = (x, z = 0.5, aggressive = true) => ({
     id: nextId++, name: 'zombie', type: 'hostile', height: 1.95, position: new Vec3(x, 64, z), metadata: { [MOB_FLAGS]: aggressive ? 0x04 : 0 },
 });
+const skeleton = (x, z = 0.5) => ({ ...zombie(x, z), name: 'skeleton', height: 1.99 });
+// A wall two high across the bot's east side, of what `name` says, while `there()` says so.
+function wallAt(bot, x, name, there = () => true) {
+    const flat = bot.blockAt;
+    bot.blockAt = pos => (there() && Math.floor(pos.x) === x && [64, 65].includes(Math.floor(pos.y)) ? { name, boundingBox: 'block' } : flat(pos));
+}
 const put = (bot, ...mobs) => { for (const mob of mobs) bot.entities[mob.id] = mob; return mobs; };
 
 test('lava, water and frost come first, the mob reflex sits right after the creeper reflex; the fight keeps self_defense\'s place and switch', () => {
@@ -141,6 +147,44 @@ test('shut in on every side, mobs outside are nothing to back away from, until s
     installed.mob.hits.push({ at: Date.now(), direction: { x: -1, z: 0 }, explained: true });
     installed.mob.round(agent);
     assert.equal(installed.mob.mode.active, true);
+    bot.stopWalking();
+});
+
+test('an archer aiming through leaves, which stop its arrows, stops nothing the bot is doing', async () => {
+    const { agent, bot, installed } = makeAgent();
+    wallAt(bot, 2, 'oak_leaves');
+    put(bot, skeleton(8.5));
+    for (let i = 0; i < 3; i++) {
+        installed.mob.round(agent);
+        assert.equal(installed.mob.mode.active, false);
+    }
+    bot.entity.position = new Vec3(3.5, 64, 0.5); // out past the leaves
+    installed.mob.round(agent);
+    assert.equal(installed.mob.mode.active, true, 'in the open it gets out of the way');
+    await waitUntil(() => !agent.actions.executing && !installed.mob.mode.active, 9000);
+    bot.stopWalking();
+});
+
+test('cover that ends where the bot stands, twice over, is not tried again: it backs out of the archer\'s range', async () => {
+    const { agent, bot, installed } = makeAgent();
+    // The archer is in the open as the bot decides, and behind a wall by the time it gets to move.
+    let hidden = false;
+    wallAt(bot, 2, 'stone', () => hidden);
+    const [archer] = put(bot, skeleton(8.5));
+    const start = bot.entity.position.clone();
+    for (let i = 0; i < 2; i++) {
+        hidden = false;
+        installed.mob.round(agent);
+        assert.equal(installed.mob.mode.active, true, `cover, try ${i + 1}`);
+        hidden = true;
+        await waitUntil(() => !agent.actions.executing && !installed.mob.mode.active, 3000);
+        assert.ok(bot.entity.position.equals(start), 'it ended at once');
+        assert.equal(heldFrom(agent, 'action:attack'), null, 'and what the bot was doing waits for nothing');
+    }
+    hidden = false;
+    installed.mob.round(agent);
+    await waitUntil(() => !agent.actions.executing && !installed.mob.mode.active, 9000);
+    assert.ok(bot.entity.position.distanceTo(archer.position) >= 16, `out of its range: ${bot.entity.position}`);
     bot.stopWalking();
 });
 

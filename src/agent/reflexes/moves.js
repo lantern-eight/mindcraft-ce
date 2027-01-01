@@ -26,6 +26,7 @@ import pf from 'mineflayer-pathfinder';
 import { worldQueries } from '../library/world_queries.js';
 import { ask } from '../framework/index.js';
 import { KEY_WALK } from '../body/points.js';
+import { lineBlocked } from '../perception/solid_line.js';
 import { keepMovements } from '../action_context.js';
 import { editionOf } from '../edition/index.js';
 import { bestWeapon } from './decide.js';
@@ -484,38 +485,14 @@ export async function hitAndStepBack(bot, { creeper, inReach, to = 8, report = (
 
 // ---- Cover ----
 
-/**
- * Whether known solid blocks stand between two points. Walks the cells the line crosses (the voxel walk
- * of sight.js, much simplified) and asks each one through `blockAt`. A cell the bot doesn't know is not
- * counted as solid: cover is only cover where the bot has seen the wall.
- * @param {(pos: object) => object|null} blockAt
- */
-export function lineBlocked(blockAt, a, b) {
-    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
-    const length = Math.hypot(dx, dy, dz);
-    if (length < 1e-6) return false;
-    let x = Math.floor(a.x), y = Math.floor(a.y), z = Math.floor(a.z);
-    const end = { x: Math.floor(b.x), y: Math.floor(b.y), z: Math.floor(b.z) };
-    const stepX = Math.sign(dx), stepY = Math.sign(dy), stepZ = Math.sign(dz);
-    const next = (p, d, cell, step) => (step === 0 ? Infinity : ((step > 0 ? cell + 1 : cell) - p) / d);
-    let tX = next(a.x, dx, x, stepX), tY = next(a.y, dy, y, stepY), tZ = next(a.z, dz, z, stepZ);
-    const deltaX = stepX === 0 ? Infinity : Math.abs(1 / dx), deltaY = stepY === 0 ? Infinity : Math.abs(1 / dy), deltaZ = stepZ === 0 ? Infinity : Math.abs(1 / dz);
-    for (let guard = 0; guard < 256; guard++) {
-        if (tX <= tY && tX <= tZ) { if (tX > 1) break; x += stepX; tX += deltaX; }
-        else if (tY <= tZ) { if (tY > 1) break; y += stepY; tY += deltaY; }
-        else { if (tZ > 1) break; z += stepZ; tZ += deltaZ; }
-        if (x === end.x && y === end.y && z === end.z) break;
-        const block = blockAt({ x, y, z });
-        if (block && block.boundingBox === 'block') return true;
-    }
-    return false;
-}
-
 const BODY = [0.9, 1.6]; // where on a body a shot lands: the chest and the head
 const WIDTH = [[0, 0], [0.35, 0.35], [0.35, -0.35], [-0.35, 0.35], [-0.35, -0.35]]; // its middle and its edges
 
 /**
- * Whether a body standing with its feet at `feet` is hidden from `eye` by known blocks: its chest and head.
+ * Whether known blocks stop every shot from `eye` at a body standing with its feet at `feet`: at its chest and at its
+ * head, on a straight line (solid_line.js). This one answer says both whether an archer aiming can hit the bot, which is
+ * why it takes cover (mobsAround), and whether it has got to cover: with two, a bot one of them calls in the open and
+ * the other covered does nothing but start and stop. Cover is only cover where the bot has seen the wall.
  * With `wide`, across its whole width too, so that a spot to go to is still cover when the bot stands a
  * little off its middle, and not only along a line grazing the corner of the wall.
  */
@@ -547,8 +524,9 @@ export function coverSpots(blockAt, position, eye, { radius = 6, limit = 5 } = {
 }
 
 /**
- * Gets out of a mob's line of sight: walks to the nearest spot behind a wall the bot has seen. Ends when the
- * bot is hidden from the mob, when `done()` says so, after `maxMs`, or when the action is stopped. With no
+ * Gets out of a mob's line of fire: walks to the nearest spot behind a wall the bot has seen. Ends when the
+ * bot is hidden from the mob (on its way, across its whole width: stopped with an arm out, it would be seen and shot at
+ * again), when `done()` says so, after `maxMs`, or when the action is stopped. With no
  * cover near, it ends at once with 'no cover', for the caller to back out of range instead.
  * @param {object} bot
  * @param {object} options
@@ -559,11 +537,11 @@ export async function takeCover(bot, { eye, maxMs = 6000, done = () => false, re
     const started = Date.now();
     const blockAt = pos => worldQueries(bot).believedAt(bot, pos);
     let from = eye();
-    const finished = () => {
+    const finished = ({ there = false } = {}) => {
         if (bot.interrupt_code) return 'stopped';
         from = eye() ?? from;
         if (!from) return 'gone';
-        if (hiddenFrom(blockAt, from, bot.entity.position)) return 'covered';
+        if (hiddenFrom(blockAt, from, bot.entity.position, { wide: !there })) return 'covered';
         if (done()) return 'done';
         if (Date.now() - started > maxMs) return 'out of time';
         return null;
@@ -593,6 +571,7 @@ export async function takeCover(bot, { eye, maxMs = 6000, done = () => false, re
         while (!(ended = finished())) {
             if (noPath) { ended = 'no way there'; break; }
             if (!bot.pathfinder.isMoving?.() && !bot.pathfinder.goal) {
+                if ((ended = finished({ there: true }))) break; // standing at the spot, a little off its middle maybe
                 if (tries++ >= 4 || !goTo()) { ended = 'no way there'; break; }
             }
             await wait(STEP_MS);

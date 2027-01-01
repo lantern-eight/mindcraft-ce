@@ -123,6 +123,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **On Bedrock the bot hears a mob that only stands there.** A Bedrock server leaves a mob's moos and groans to the player's own
   game, so the bot never heard the witch over its shelter or the cow behind the hill. It makes them up now as the game does
   ([docs/bedrock.md](docs/bedrock.md)).
+- **An archer behind leaves or a fence no longer freezes the bot.** The bot decided to take cover because it saw the archer aim,
+  and then found itself covered already, by leaves that stop an arrow or a fence post counted as a whole block. So it started and
+  stopped on the spot, up to three times a second, and nothing else got its turn; beside a fence it was shot all the while. Now one
+  check with the blocks' real shapes answers both: an archer that can't hit the bot is left alone, and only what stops an arrow
+  is cover. Cover that does nothing twice is not tried a third time
+  ([docs/threat-reflexes.md](docs/threat-reflexes.md#what-the-mob-reflex-does)).
 
 ## [3.19.0] - 2026-12-31
 
