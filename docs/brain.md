@@ -52,7 +52,7 @@ With `situation` (on by default) each request on native tools ends with what is 
 - how far home is, when it is more than 32 blocks off in the Overworld: a place saved as `home` or `base` (`!rememberHere`,
   `!namePlace`), or else [where its own chest, furnace and bed stand](world-memory.md#home).
 
-With `nights` on, a bot that decides for itself what comes next is also told, until it has one, that it
-[has no bed](nights-and-deaths.md#at-nightfall).
+With `nights` on, each is also told of [the bed it has for the night](nights-and-deaths.md#the-bed-for-tonight) once that is near. And
+a bot that decides for itself what comes next is told by day, until it has one, that it [has no bed](nights-and-deaths.md#at-nightfall).
 
 When none of it is so, nothing is said. The lines are sent for that request alone and are never kept in the conversation.

@@ -15,10 +15,10 @@ is about what helps it past both without a person watching.
 
 With `nights` on, a bot that is out in the open as the sun goes down has the night brought up:
 
-1. **The Brain is told, once a night,** when it has a job or a goal to decide about: the nearest bed, the one it carries,
-   its home, its blocks and food, the hostile mobs in view, and what it can do about it.
+1. **The Brain is told, once a night,** when it has a job or a goal to decide about: [the bed it
+   has](#the-bed-for-tonight), its [home](world-memory.md#home), its blocks and food, the hostile mobs in view, and what it can do about it.
 2. **When it has decided nothing half a minute later,** and the bot is still in the open, the bot sees to it by itself:
-   it sleeps where it can (a bed near, a bed it carries, or with none on it the bed it comes back at within 48 blocks), and
+   it sleeps where it can (a bed near, the one it carries, or its own within 48 blocks), and
    otherwise shuts itself in. A bot without a Brain, or with nothing to do, goes straight to this, and asks no model anything.
 
 It leaves a job a player asked for alone, finishes what it is at by itself (setting a torch), and doesn't dig itself in
@@ -33,14 +33,34 @@ badly hurt (health 7 or less) with hostile mobs in view.
 simple tools come before it, how much wool and wood is missing, and where it last saw sheep. `You have 2 white wool: 1 more of
 that color. A sheep drops one when you kill it. Sheep you know of: last seen near -30, 119, -9, 28 blocks north-west.` From the
 middle of the afternoon it reads how long it is until dark, and is told once in the middle of a job of its own too. With others
-in the world it reads that each of them needs one, since only a night everybody sleeps through is skipped. A bed counts when
-it carries it, or lives by it within 100 blocks. How it gets one is for the model to say. Only a bot that decides for itself is told: a companion, a Brain with goals
+in the world it reads that each of them needs one, since only a night everybody sleeps through is skipped. With
+a bed of its own out there, it reads where that stands in place of having none: "You have a bed 75 blocks east, at 75, 64, 0."
+Farther off than 400 blocks that is no bed for tonight, and it reads what another takes as well. How it gets one is for the model to say. Only a bot that decides for itself is told: a companion, a Brain with goals
 of its own as it chooses what comes next, or a bot that prompts itself. A bot at what a player asked for never is. A helper
 reads, where others play, that it has no bed and that a night is skipped only when everybody lies in one.
 
 **What counts as the open:** a spot with no roof, and one with a roof that a mob can walk into from outside, such as a pocket
 in a hillside with one side open. Leaves are no roof: under a tree is in the open. A hut with its door shut, a roofed spot
 with a lamp near and a tunnel deep in the ground are not.
+
+### The Bed for Tonight
+
+From three minutes before night falls until morning, each request to a model that decides or acts names the bed the bot has, or the
+best it knows of:
+
+| What it reads | When |
+|---|---|
+| You carry a bed. | It has one in its bag |
+| You have a bed 70 blocks north, at 12, 64, -70. | One it set up itself stands within 400 blocks, slept in or not |
+| The bed you slept in last is 30 blocks east, at 42, 64, 0. | And one it didn't set up |
+| There is a bed 12 blocks east, at 24, 64, 3: a villager's, most likely. | Any other within 32 blocks, and whose it is as far as the bot saw: a villager's, one it put down for a player, one it saw somebody lie in or put there |
+
+It is a fact, and no more: what the bot does about it is for the model to say. It is left out while the bot lies in a bed, and once it has
+lain in one and the night wasn't skipped.
+
+`!shelter` in the evening names the bed first as well, and is for when it is asked for again: inside one the bot waits until
+morning, and the answer would come too late. That is once a night, with a bed in the bag or within 48 blocks. It shuts itself in
+at once when a player asks, when it is hurt (health 10 or less) and with a hostile mob within 16 blocks.
 
 Not in creative, on a peaceful world, or in the Nether and the End. The
 mode `nights` in a profile's `modes` turns the part it does by itself off for one bot.
@@ -102,7 +122,8 @@ want of knowing.
 ## Beds
 
 `!goToBed` goes to a bed within 32 blocks. With none there, it puts down the bed the bot carries, sleeps, and picks it up
-again. A bed takes two cells in a row with ground under both and nothing over them: where the bot stands there may be no
+again. With none in the bag either it walks to a bed of its own within 100 blocks. And when it knows of none nearer, it says where
+it remembers some, its own first. A bed takes two cells in a row with ground under both and nothing over them: where the bot stands there may be no
 room for that, so it looks for such a spot within eight blocks and walks there.
 
 ### Which Bed
@@ -112,10 +133,15 @@ Of the beds it has seen or remembers, and that nobody is in, it goes to these in
 1. the bed it comes back at after a death,
 2. a bed it put down itself, and for itself,
 3. the nearest of the others,
-4. those that are likely a villager's: within 16 blocks of a villager or 32 of a village bell, seen or remembered.
+4. one that somebody has put there since the bot was last there,
+5. those that are somebody's: a villager's, most likely, within 16 blocks of a villager or 32 of a village bell, seen or remembered,
+   and one it put down for a player or saw a player lie in.
+
+With none but the last two near, the one it carries comes first, and then its own farther off. When it does go to such a bed, it says
+whose it is.
 
 When it can't get to one, or somebody lies in it by the time it is there, it tries the next, three at most. Which bed it put
-down itself is known with the good-neighbor rules on.
+down itself is known with world memory on, and with the good-neighbor rules on.
 
 ### Taking It Along
 
@@ -203,7 +229,8 @@ still there is worked out from the clock.
 | `src/agent/nights/lying.js` | Gets the bot up from a bed in the open when the night isn't skipped |
 | `src/agent/nights/meal.js` | What a hurt bot eats while it is shut in or waits by its bed |
 | `src/agent/nights/company.js` | Who is in bed and who is not, as far as a player knows. Plain code |
-| `src/agent/nights/own_bed.js` | Which bed comes first of those it knows, for the `BED_CHOICE` slot (`src/agent/library/points.js`): plain code, no game |
+| `src/agent/nights/beds.js` | What the bot knows of beds: whose each is, which it would sleep in, and the one it has for tonight. It answers the `BED_CHOICE` slot (`src/agent/library/points.js`) |
+| `src/agent/nights/own_bed.js` | Which bed comes first, and a bed in words: plain code, no game |
 | `src/agent/death_recovery/install.js` | Watches the bag, the deaths and the bed, and answers `AFTER_DEATH` and `RESPAWN_BED` |
 | `src/agent/death_recovery/decide.js` | Whether to go back, and the words: plain code, no game |
 | `src/agent/death_recovery/killer.js` | Which mob a death message names, on either edition |

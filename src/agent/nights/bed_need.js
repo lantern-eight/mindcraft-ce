@@ -29,9 +29,10 @@ export function mostWool(items) {
  * @param {number} facts.time - the time of day, in ticks
  * @param {string|null} [facts.sheep] - where sheep were last seen, in words
  * @param {boolean} [facts.company] - whether others play in the world
+ * @param {string|null} [facts.has] - where a bed of its own stands that is too far for a night, in a sentence
  * @returns {string}
  */
-export function bedNeed({ items, time, sheep = null, company = false }) {
+export function bedNeed({ items, time, sheep = null, company = false, has = null }) {
     const wool = mostWool(items), short = WOOL - (wool?.count ?? 0);
     const wood = items.some(({ name, count }) => (name.endsWith('_planks') && count >= PLANKS) || /_(log|stem)$/.test(name));
     const minutes = Math.max(1, Math.round((NIGHT_FALLS - time) / TICKS_A_MINUTE));
@@ -39,6 +40,7 @@ export function bedNeed({ items, time, sheep = null, company = false }) {
         ? `${wool ? `You have ${wool.count} ${plain(wool.name)}: ${short} more of that color` : `It takes ${WOOL} wool of one color`}${wood ? '' : `, and ${PLANKS} planks`}. A sheep drops one when you kill it. `
             + (sheep ? `Sheep you know of: ${sheep}.` : 'You know of no sheep: look for some in grassland, where you have not been yet.')
         : `You have the wool${wood ? ' and the wood' : `, and need ${PLANKS} planks`}: craft the bed now, at a crafting table.`;
+    if (has) return `${has} That is a long way to go for a night, and you carry none. ${missing}`;
     return `${time >= LATE ? `It is dark in about ${minutes} min and you still have no bed` : 'You have no bed'}. Get one before you mine, build or explore any further: only danger, food and the first simple tools come before it. `
         + `Without one you lose every night shut in a hole. ${missing}`
         + (company ? ' The night is skipped only when everybody sleeps, so each of you needs a bed of their own.' : '');

@@ -13,7 +13,7 @@ import { getCommand } from '../../src/agent/commands/index.js';
 import { ask, kernelOf, run } from '../../src/agent/framework/index.js';
 import { SITUATION } from '../../src/models/points.js';
 import { RESPAWN_BED } from '../../src/agent/death_recovery/points.js';
-import { BED_CHOICE } from '../../src/agent/library/points.js';
+import { BED_CHOICE, LAST_SEEN } from '../../src/agent/library/points.js';
 import { WORLD_MEMORY } from '../../src/agent/memory/points.js';
 import { PROTECTOR } from '../../src/agent/neighbor/points.js';
 import { answer } from '../helpers/slots.js';
@@ -64,7 +64,7 @@ test('at nightfall in the open the Brain is told once, with the facts', () => {
     nights.mode.update();
     assert.equal(woken.length, 1);
     assert.equal(woken[0][0], 'system');
-    assert.match(woken[0][1], /Night is falling.*Bed: none that you know of/s);
+    assert.match(woken[0][1], /Night is falling.*You know of no bed\. Home: none that you know of/s);
     assert.deepEqual(woken[0][2], { kind: 'dusk' });
     assert.equal(nights.view().open, true);
 });
@@ -186,11 +186,12 @@ test('!goToBed by day says when night comes, and in the Nether that a bed blows 
 
 const BED = [{ name: 'red_bed', count: 1, type: 1 }];
 /** What `!goToBed` says in the evening, and how long it took: the night comes after 2 s at the earliest. */
-async function toBed(options, prepare = () => {}) {
+async function toBed(options, prepare = () => {}, given = () => {}) {
     const made = agentIn(options), { agent, bot } = made, walks = [];
     bot.time.timeOfDay = 12000;
     bot.pathfinder.goto = goal => { walks.push(goal); return Promise.resolve(); };
     prepare(bot);
+    given(agent);
     const night = setTimeout(() => { bot.time.timeOfDay = 12600; }, 2000), started = Date.now();
     const said = await getCommand('!goToBed', agent).perform(agent);
     clearTimeout(night);
@@ -232,7 +233,7 @@ test('of the beds it knows, its own comes first and one beside a villager last',
     answer(agent, RESPAWN_BED, () => ({ x: 5, y: 0, z: 0 }));
     assert.deepEqual(first(), [5, 2, 25, -3]);
     answer(agent, PROTECTOR, { whose: cell => (cell.x === 2 ? { own: true, owner: 'Steve' } : { own: cell.x === -3 }) });
-    assert.deepEqual(first(), [5, -3, 2, 25], 'one it put down for a player is not its own');
+    assert.deepEqual(first(), [5, -3, 25, 2], 'one it put down for a player is theirs');
 });
 
 // ---- No bed ----
@@ -261,9 +262,101 @@ test('a Brain with goals of its own reads that it has no bed each time it choose
     bot.inventory.items = items;
     readsNoBed(agent);
     answer(agent, RESPAWN_BED, () => ({ x: 20, y: 0, z: 0 }));
-    assert.deepEqual(factsOf(agent), [], 'it lives by one');
+    assert.deepEqual(factsOf(agent), [], 'it stands by one');
     answer(agent, RESPAWN_BED, () => ({ x: 300, y: 0, z: 0 }));
-    readsNoBed(agent);
+    assert.deepEqual(factsOf(agent), ['The bed you slept in last is 300 blocks east, at 300, 0, 0.']);
+    answer(agent, RESPAWN_BED, () => ({ x: 900, y: 0, z: 0 }));
+    assert.match(factsOf(agent)[0], /^The bed you slept in last is 900 blocks east, at 900, 0, 0\. That is a long way to go for a night, and you carry none\. It takes 3 wool/);
+});
+
+// ---- The bed it has ----
+
+/** World memory with beds in it, as the questions of its handle have them. */
+const remembering = ({ own = [], villagers = [] }) => ({
+    isOwn: ({ x }) => own.some(bed => bed.x === x), ownThings: () => own, herdsNear: (_from, { kind }) => (kind === 'villager' ? villagers : []),
+});
+const setBed = (world, x, z = 0) => { world.set('red_bed', x, 0, z, { part: 'foot', facing: 'south' }); world.set('red_bed', x, 0, z + 1, { part: 'head', facing: 'south' }); };
+const FAR = { x: 75, y: 0, z: 0, also: { x: 75, y: 0, z: 1 } };
+
+test('from when the night is near, whoever decides reads of the bed it has: in the bag, standing near, or a walk away', () => {
+    const { agent, bot } = agentIn({ goals: 0 });
+    const read = (time, role = 'task') => { bot.time.timeOfDay = time; return factsOf(agent, role); };
+    answer(agent, WORLD_MEMORY, remembering({ own: [FAR] }));
+    assert.deepEqual(read(8000), []);
+    for (const role of ['brain', 'task', 'conversation']) assert.deepEqual(read(9000, role), ['You have a bed 75 blocks east, at 75, 0, 0.'], role);
+    assert.deepEqual(read(9000, 'coding'), []);
+    assert.deepEqual(read(15000), ['You have a bed 75 blocks east, at 75, 0, 0.'], 'and by night');
+    assert.deepEqual(read(23500), []);
+    const items = bot.inventory.items;
+    bot.inventory.items = () => BED;
+    assert.deepEqual(read(9000), ['You carry a bed.']);
+    bot.inventory.items = items;
+    answer(agent, WORLD_MEMORY, remembering({}));
+    assert.deepEqual(read(9000), [], 'with none it knows of');
+});
+
+test('a bed near by that is no one\'s it knows of is named before its own far off, and a villager\'s after it', () => {
+    const { agent, bot } = agentIn({ build: world => setBed(world, 4) });
+    bot.time.timeOfDay = 9000;
+    answer(agent, WORLD_MEMORY, remembering({ own: [FAR] }));
+    assert.match(factsOf(agent)[0], /^There is a bed 4 blocks \S+, at 4, 0, \d\.$/);
+    answer(agent, WORLD_MEMORY, remembering({ own: [FAR], villagers: [{ kind: 'villager', x: 8, y: 0, z: 0 }] }));
+    assert.deepEqual(factsOf(agent), ['You have a bed 75 blocks east, at 75, 0, 0.']);
+    answer(agent, WORLD_MEMORY, remembering({ villagers: [{ kind: 'villager', x: 8, y: 0, z: 0 }] }));
+    assert.match(factsOf(agent)[0], /^There is a bed .*: a villager's, most likely\.$/);
+});
+
+test('a bed somebody was seen to lie down in is theirs', () => {
+    const tess = { id: 9, name: 'player', type: 'player', username: 'Tess', position: new Vec3(4.5, 0.2, 1.5), height: 0.2, width: 0.2, isValid: true, metadata: [] };
+    const { agent, bot } = agentIn({ entities: [tess], build: world => setBed(world, 4) });
+    bot.players = { Bob: {}, Tess: { username: 'Tess', entity: tess } };
+    bot.emit('entitySleep', tess);
+    bot.time.timeOfDay = 9000;
+    assert.match(factsOf(agent)[0], /^There is a bed .*: Tess's, who slept in it\.$/);
+});
+
+test('with a bed of its own out of sight by day, it reads where that is in place of having none', () => {
+    const { agent, bot, nights, woken } = agentIn({ brain: true });
+    answer(agent, WORLD_MEMORY, remembering({ own: [FAR] }));
+    bot.time.timeOfDay = 3000;
+    assert.deepEqual(factsOf(agent), ['You have a bed 75 blocks east, at 75, 0, 0.']);
+    agent.agentSystem.currentDirective = { id: 'dig' };
+    bot.time.timeOfDay = 7100;
+    nights.mode.update();
+    assert.equal(woken.length, 0, 'and it is not told in the afternoon that it has none');
+});
+
+test('!goToBed walks to a bed of its own a minute away, and of one farther it says where it is', async () => {
+    const near = await toBed({ build: world => setBed(world, 75) }, () => {}, agent => answer(agent, WORLD_MEMORY, remembering({ own: [FAR] })));
+    assert.ok(near.walks.some(goal => Math.abs(goal.x - 75) < 2), near.said);
+    const asked = [];
+    const far = await toBed({}, () => {}, agent => {
+        answer(agent, WORLD_MEMORY, remembering({ own: [{ ...FAR, x: 180, also: null }] }));
+        answer(agent, LAST_SEEN, (what, options) => { asked.push([what, options.first({ x: 180, y: 0, z: 0 }), options.note({ x: 180, y: 0, z: 0 })]); return 'You remember one.'; });
+    });
+    assert.equal(far.walks.length, 0);
+    assert.match(far.said, /you know of none within 32 blocks, and carry none\. You remember one\./);
+    assert.deepEqual(asked, [[{ thing: 'bed' }, true, 'your own']]);
+    assert.ok(far.waited < 1500, `it waited ${far.waited} ms`);
+});
+
+test('asked for a shelter in the evening with a bed to be had, it names the bed first, once, and digs in when asked again', async () => {
+    const { agent, bot, nights } = agentIn();
+    let made = 0;
+    nights.shelter.make = () => { made++; return Promise.resolve(false); };
+    const said = async () => { bot.output = ''; return await getCommand('!shelter', agent).perform(agent); };
+    bot.time.timeOfDay = 9700;
+    bot.inventory.items = () => BED;
+    assert.match(await said(), /^.*You carry a bed\. With goToBed you wait by it until dark.*use shelter again/s);
+    assert.equal(made, 0);
+    await said();
+    assert.equal(made, 1);
+    bot.time.timeOfDay = 1000;
+    nights.mode.update();
+    bot.time.timeOfDay = 9700;
+    bot.health = 9;
+    await said();
+    assert.equal(made, 2, 'not while it is badly hurt');
 });
 
 test('it reads where sheep are: one in view, or where it last saw some', () => {
@@ -316,6 +409,8 @@ test('a helper reads that it has no bed where others play, and is not told to ge
     helper.nights.mode.update();
     assert.equal(helper.woken.length, 0, 'and it is no reason to ask a model');
     helper.bot.inventory.items = () => BED;
+    assert.deepEqual(factsOf(helper.agent), ['You carry a bed.']);
+    helper.bot.time.timeOfDay = 3000;
     assert.deepEqual(factsOf(helper.agent), []);
 });
 

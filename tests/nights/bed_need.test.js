@@ -25,3 +25,9 @@ test('it presses as the day goes, and speaks for the others where there are some
     assert.doesNotMatch(tell([]), /everybody sleeps/);
     assert.match(tell([], { company: true }), /each of you needs a bed of their own/);
 });
+
+test('with a bed of its own too far off for a night, it says so in place of having none', () => {
+    const text = tell([wool('white', 2)], { has: 'You have a bed 900 blocks north, at 0, 64, -900.' });
+    assert.match(text, /^You have a bed 900 blocks north, at 0, 64, -900\. That is a long way to go for a night, and you carry none\. You have 2 white wool: 1 more/);
+    assert.doesNotMatch(text, /no bed/);
+});

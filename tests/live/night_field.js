@@ -153,7 +153,7 @@ export async function playNights(scenes, { without = [] } = {}) {
         const holds = () => skills.isSheltered(bot);
         const until = async (test, ms, what) => { await waitFor(test, ms, () => `${what()}. It is at ${spot()}, health ${bot.health}. It said: ${bot.output}`); };
         /** Runs one of the model's commands, as the model would: the promise is of its result. */
-        const command = async name => { const said = await getCommand(name, agent).perform(agent); trace.note(`${name} said: ${said}`); return said; };
+        const command = async (name, ...args) => { const said = await getCommand(name, agent).perform(agent, ...args); trace.note(`${name} said: ${said}`); return said; };
         /** Whole and fed again, whatever the last scene did to it. */
         async function wholeAgain() {
             await stage.healing(true);

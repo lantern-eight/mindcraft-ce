@@ -5678,7 +5678,7 @@ export async function goToBed(bot) {
     // Fork hook (docs/core-hooks.md, 215): which bed to try first, and which after that. The nearest alone by itself.
     const beds = bedsToTry(bot, count => world.getNearestBlocksWhere(bot, freeBed, 32, count));
     if (!beds.length) {
-        log(bot, `Could not find a bed to sleep in.`);
+        log(bot, `Could not find a bed to sleep in.${youRemember(bot, { thing: 'bed' }, { range: 32 })}`); // Fork hook (docs/core-hooks.md, 271)
         return false;
     }
     let bed = null;

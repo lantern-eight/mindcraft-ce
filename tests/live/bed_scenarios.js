@@ -11,6 +11,8 @@
 //     Hurt and hungry with meat in the bag, it eats before it lies down.
 //   a carried bed: put down, slept in, and back in the bag. One the bot had set up to stay comes along as well, and one
 //     that somebody else set up doesn't.
+//   its own bed out of sight, set up and never slept in: it reads of it as night comes, is told of it when it asks for a
+//     shelter, and goes there. Farther off it is told where that is. And its chest and its bed are the "base" it walks to.
 //   two beds: of its own and a nearer one of somebody else's the bot takes its own, and of two strangers' beds the one
 //     with no villager living by it.
 //   a second player who is up: the night isn't skipped, so the bot gets up from a bed in the open, shuts itself in, and
@@ -29,6 +31,14 @@ await playNights(async field => {
     const { act, command, ends, until, cellsWhere, bedsAlong, comesToKnow, spot, holds, carries } = field;
     const { flatLand, nightOn, nextField, daysPass, hurtAndHungry } = field;
     const { AFTER_DEATH } = await import('../../src/agent/agents/points.js');
+    const { SITUATION } = await import('../../src/models/points.js');
+    const { run } = await import('../../src/agent/framework/index.js');
+    const BED = JAVA ? 'red_bed' : 'bed';
+    /** The bot sets a block up on its own idea, which is what makes it its own. */
+    async function setsUp(item, x, z = 0) {
+        agent.taskAgent = { is_running: true, source: 'system' };
+        try { return await act('action:placeHere', () => skills.placeBlock(bot, item, x, G, z, 'bottom')); } finally { agent.taskAgent = null; }
+    }
 
     // ---- Told after a death ----
     const SPAWN = { x: 0, z: 0 };
@@ -92,11 +102,11 @@ await playNights(async field => {
     ]) {
         if (states && !JAVA) continue; // Bedrock wants ground under both halves
         await step(`a bed set up ${what}`, async () => {
-            const x = nextField(), item = JAVA ? 'red_bed' : 'bed';
-            await nightOn({ x, time: 1000, items: [`${item} 1`] });
+            const x = nextField();
+            await nightOn({ x, time: 1000, items: [`${BED} 1`] });
             await lay(x);
             await delay(1000);
-            const { success, message } = await act('action:placeHere', () => skills.placeBlock(bot, item, x + 2, G, 0, 'bottom', false, states));
+            const { success, message } = await act('action:placeHere', () => skills.placeBlock(bot, BED, x + 2, G, 0, 'bottom', false, states));
             await delay(600);
             const beds = cellsWhere(name => /(^|_)bed$/.test(name ?? ''), [x - 1, G - 2, -3], [x + 5, G + 1, 3]);
             const halves = [...message.matchAll(/\((-?\d+), (-?\d+), (-?\d+)\)/g)].map(([, ...cell]) => cell.join());
@@ -112,7 +122,7 @@ await playNights(async field => {
     }
     await step('a carried bed: put down, slept in, and picked up again', async () => {
         const x = nextField();
-        await nightOn({ x, time: 14000, items: [JAVA ? 'red_bed 1' : 'bed 1'] });
+        await nightOn({ x, time: 14000, items: [`${BED} 1`] });
         await daysPass(true);
         try {
             const said = await ends(command('!goToBed'));
@@ -127,7 +137,7 @@ await playNights(async field => {
 
     await step('a carried bed on ground with no room beside the bot, asked for in the evening: it goes where there is some first', async () => {
         const x = nextField();
-        await nightOn({ x, time: 12100, items: [JAVA ? 'red_bed 1' : 'bed 1'] });
+        await nightOn({ x, time: 12100, items: [`${BED} 1`] });
         // Stones on every other cell, as on a broken slope: no two free cells in a row, and none level with each other.
         for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) if ((dx + dz) % 2) await cmd(`setblock ${x + dx} ${G} ${dz} stone`);
         await delay(500);
@@ -185,13 +195,10 @@ await playNights(async field => {
 
     for (const own of [true, false]) {
         await step(`a bed ${own ? 'it set up itself comes along' : 'somebody else set up stays'} after the night`, async () => {
-            const x = nextField(), item = JAVA ? 'red_bed' : 'bed';
-            await nightOn({ x, time: 14000, items: own ? [`${item} 1`] : [] });
+            const x = nextField();
+            await nightOn({ x, time: 14000, items: own ? [`${BED} 1`] : [] });
             const beds = () => bedsAlong(x - 5, x + 5);
-            if (own) {
-                agent.taskAgent = { is_running: true, source: 'system' };
-                try { await act('action:placeHere', () => skills.placeBlock(bot, item, x + 2, G, 0, 'bottom')); } finally { agent.taskAgent = null; }
-            } else await stage.bed(x + 2, G, 0);
+            if (own) await setsUp(BED, x + 2); else await stage.bed(x + 2, G, 0);
             await delay(1000);
             assert.equal(beds().length, 2, `the bed is set up: ${bot.output}`);
             // The bot comes by, and looks away again: from here on it knows the bed from memory.
@@ -217,13 +224,10 @@ await playNights(async field => {
     }
     for (const own of [true, false]) {
         await step(own ? 'two beds: its own, though the other is nearer' : 'two beds: not the nearer one, which a villager lives by', async () => {
-            const x = nextField(), item = JAVA ? 'red_bed' : 'bed';
+            const x = nextField();
             const near = x + 2, far = own ? x + 5 : x + 22;
-            await nightOn({ x, time: 14000, items: own ? [`${item} 1`] : [] });
-            if (own) {
-                agent.taskAgent = { is_running: true, source: 'system' };
-                try { await act('action:placeHere', () => skills.placeBlock(bot, item, far, G, 0, 'bottom')); } finally { agent.taskAgent = null; }
-            } else {
+            await nightOn({ x, time: 14000, items: own ? [`${BED} 1`] : [] });
+            if (own) await setsUp(BED, far); else {
                 await stage.bed(far, G, 0);
                 // Penned in, so that it stays by the near bed on either edition, and out of it.
                 await cmd(`fill ${x - 3} ${G} -1 ${x - 1} ${G} 1 oak_fence`);
@@ -252,6 +256,52 @@ await playNights(async field => {
             }
         });
     }
+    /** The bot sets things up in a field, sees them stand, and is then `away` blocks east of it, where it sees none of it. */
+    async function leavesBehind(things, { away, time }) {
+        const x = nextField();
+        await nightOn({ x, time: 1000, items: things.map(item => `${item} 1`) });
+        for (const [i, item] of things.entries()) await setsUp(item, x + 2, 3 * i - 3);
+        await bot.lookAt(new Vec3(x + 2.8, G, -1), true);
+        await comesToKnow(x, x + 5);
+        assert.equal(bedsAlong(x, x + 5).length, 2, `its bed stands: ${bot.output}`);
+        const leaves = async blocks => {
+            await cmd(`tp ${NAME} ${x + blocks + 0.5} ${G} 0.5 -90 0`);
+            await delay(2500);
+            await cmd(`time set ${time}`);
+            await delay(500);
+        };
+        await leaves(away);
+        return { x, leaves };
+    }
+    const reads = () => run(agent, SITUATION, () => [], 'task').join(' ');
+    await step('its own bed out of sight, never slept in: named as night comes, in place of a shelter too, and it goes there', async () => {
+        const { x, leaves } = await leavesBehind([BED], { away: 140, time: 11000 });
+        try {
+            const where = new RegExp(`bed \\d+ blocks west, at (${x + 2}|${x + 3}), ${G}, -\\d\\.`), far = reads();
+            assert.match(far, new RegExp(`You have a ${where.source}`));
+            const none = String(await command('!goToBed'));
+            assert.match(none, /Could not find a bed to sleep in: you know of none within 32 blocks, and carry none\. You remember .*west.*your own/);
+            await leaves(44);
+            await cmd('time set 12000');
+            const offered = String(await command('!shelter'));
+            assert.match(offered, where);
+            assert.ok(!holds(), 'and it is not shut in');
+            await daysPass(true);
+            const said = await ends(command('!goToBed'), 90000);
+            assert.match(String(said), /woken up/);
+            assert.deepEqual([bedsAlong(x, x + 5).length, carries(/bed$/)], [0, 1], `it slept in that bed, and took it along: ${said}`);
+            return { far, none: none.trim().split('\n').at(-1), offered: offered.trim().split('\n').at(-1), said: String(said).trim().split('\n').slice(-3) };
+        } finally { await daysPass(false); await cmd(`fill ${x} ${G} -5 ${x + 5} ${G} 5 air`); }
+    });
+    await step('its own chest and bed out of sight, by no name: "base" is where they stand', async () => {
+        const { x } = await leavesBehind([BED, 'chest'], { away: 60, time: 1000 });
+        try {
+            const said = String(await ends(command('!goToPlace', 'base')));
+            const from = bot.entity.position.distanceTo(new Vec3(x + 2.5, G, 0.5));
+            assert.ok(from < 5, `it is ${from.toFixed(1)} blocks from its chest: ${said}`);
+            return { said: said.trim().split('\n').slice(-2), from: Number(from.toFixed(1)) };
+        } finally { await cmd(`fill ${x} ${G} -5 ${x + 5} ${G} 5 air`); }
+    });
     await step('going to bed hurt and hungry with meat in the bag: it eats before it lies down', async () => {
         const x = nextField();
         await nightOn({ x, time: 14000, items: ['beef 3'] });

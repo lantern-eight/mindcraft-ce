@@ -49,6 +49,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   `!goToRememberedPlace("base")` walk there, `!recall("home")` says what is at it, and what the bot reads at each request, at
   nightfall and when it puts its valuables away goes by it too. In plays no bot ever saved one, so all of that read "none"
   ([docs/world-memory.md](docs/world-memory.md#home)).
+- **The bot is told of the bed it has as the night comes near:** "You carry a bed.", or "You have a bed 70 blocks north, at 12, 64, -70." A
+  bed it set up and never slept in counts, and by day too it no longer reads that it has none. `!shelter` in the evening names the bed
+  before it shuts the bot in, once: in plays bots dug in for the whole night with a bed in the bag
+  ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#the-bed-for-tonight)).
+- **`!goToBed` walks to the bot's own bed up to 100 blocks away,** says whose bed it goes to when that is a villager's or a player's,
+  and with none in reach where it remembers some. It looked 32 blocks and said there was none. A bed that is somebody's comes
+  after the one the bot carries ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#which-bed)).
 - **A long play can have one sleeper skip the night** for all its bots (`--one-sleeper` of `tests/live/long_play.js`,
   [docs/run-reports.md](docs/run-reports.md#a-long-play)).
 

@@ -141,7 +141,7 @@ test('no block goes in at the feet where there is no ground outside', () => {
 });
 
 test('at dusk the Brain reads which way it is open', () => {
-    const facts = { carriesBed: false, bed: null, home: null, blocks: 1, food: 0, hostiles: [], player: false, byItself: true };
+    const facts = { bed: null, home: null, blocks: 1, food: 0, hostiles: [], player: false, byItself: true };
     assert.match(duskNews({ ...facts, openTo: ['west'] }), /^Night is falling and where you are is open \(west\)\./);
     assert.match(duskNews(facts), /you are out in the open/);
 });

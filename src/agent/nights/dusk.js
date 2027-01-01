@@ -59,9 +59,8 @@ const away = place => `at ${at(place)}, ${Math.round(place.blocks)} blocks away`
 /**
  * What the Brain is told at nightfall.
  * @param {object} facts
- * @param {boolean} facts.carriesBed
- * @param {{x, y, z, blocks}|null} facts.bed - the nearest bed the bot knows of
- * @param {{x, y, z, blocks}|null} facts.home - the saved place `home`
+ * @param {string|null} facts.bed - the bed the bot has for the night, in a sentence
+ * @param {{x, y, z, blocks}|null} facts.home
  * @param {number} facts.blocks - blocks to build with
  * @param {number} facts.food - things to eat
  * @param {{name: string, blocks: number}[]} facts.hostiles - in view, nearest first
@@ -69,11 +68,11 @@ const away = place => `at ${at(place)}, ${Math.round(place.blocks)} blocks away`
  * @param {string[]} [facts.openTo] - for a spot with a roof, the ways it is open
  * @param {boolean} facts.byItself - whether the bot will act if nothing is decided
  */
-export function duskNews({ carriesBed, bed, home, blocks, food, hostiles, player, byItself, openTo = [] }) {
+export function duskNews({ bed, home, blocks, food, hostiles, player, byItself, openTo = [] }) {
     const seen = hostiles.length ? hostiles.slice(0, 3).map(mob => `a ${mob.name.replaceAll('_', ' ')} ${Math.round(mob.blocks)} blocks away`).join(', ') : 'none in view';
     return [
         `Night is falling and ${openTo.length ? `where you are is open (${openTo.join(', ')})` : 'you are out in the open'}. Monsters come up in the dark until morning, about 10 minutes from now.`,
-        `Bed: ${carriesBed ? 'you carry one' : bed ? away(bed) : 'none that you know of'}. Home: ${home ? away(home) : 'none saved'}. `
+        `${bed ?? 'You know of no bed.'} Home: ${home ? away(home) : 'none that you know of'}. `
             + `Blocks to build with: ${blocks}. Food: ${food}. Hostile mobs: ${seen}.${player ? ' A player is near.' : ''}`,
         `Give a job for the night now: sleep (goToBed: it also puts down a bed you carry), go home, dig in where you are until morning (shelter: it needs nothing), or carry on if what you do is worth the risk.`
             + (byItself ? ' Decide nothing, and in half a minute you sleep or dig in by yourself.' : ''),
