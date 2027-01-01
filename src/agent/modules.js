@@ -43,6 +43,7 @@ import safetyBack from './safety_back/index.js';
 import defendFriends from './defend_friends/index.js';
 import character from './character/index.js';
 import addressing from './addressing/index.js';
+import teamwork from './teamwork/index.js';
 import people from './people/index.js';
 import diary from './diary/index.js';
 import wishes from './wishes/index.js';
@@ -110,6 +111,8 @@ export const MODULES = Object.freeze([
     // What makes the bot a companion or a helper.
     character,
     addressing,
+    // A helper and the bot it helps. It does nothing until a helper's profile names its lead.
+    teamwork,
     people,
     diary,
     wishes,

@@ -20,11 +20,12 @@ import { sharedWords } from '../../utils/telling_words.js';
 import { readLikes } from '../../utils/likes.js';
 import convoManager from '../conversation.js';
 import { serverProxy } from '../mindserver_proxy.js';
+import { askServer, onChange } from '../server_talk.js';
 import { isMine, openProjects, partLine, partsOfPeople, projectLines } from './lines.js';
 import { withoutAsking } from './manners.js';
 import { projectTools } from './tools.js';
 
-const LOOK_EVERY_MS = 5000, ANSWER_MS = 5000;
+const LOOK_EVERY_MS = 5000;
 const COMPANY_KEPT_MS = 10 * 60_000; // a bot that restarts is still company: the tools stay as they are, and with them what a provider keeps of the prompt
 const ASKED_LATELY_MS = 60_000;      // so long after a request that others heard too, the bot is told so
 const HEARD_WITHIN_MS = 10_000;       // one bot may hear a line, and write it down, so long before another
@@ -58,20 +59,16 @@ function setup(ctx) {
     const { goals } = system.brain, likes = readLikes(profile.likes);
 
     let view = null, world = null, lastCompany = -Infinity;
-    let lastTold = '', died = false;  // what the MindServer was told of the bot
+    let died = false;                 // since the MindServer was told of the bot
     let settling = false;             // the goals are being made the same as the list: their changes are not the bot's own
     let read = 0;                     // the latest change on the list the Brain has read
     let news = { lines: [], at: 0 };  // what it is told of now
     const planned = new Map();        // goal -> its steps and notes when last looked at
 
-    /** Asks the MindServer, and throws what it refuses. */
-    const send = (event, given) => new Promise((resolve, reject) => {
-        const waiting = setTimeout(() => reject(new Error('The project list did not answer')), ANSWER_MS);
-        waiting.unref?.();
-        socket.emit(event, given, answer => { clearTimeout(waiting); if (answer?.error) reject(new Error(answer.error)); else resolve(answer ?? {}); });
-    });
+    const send = (event, given) => askServer(socket, event, given, { what: 'The project list' });
     const quietly = (event, given) => { send(event, given).catch(error => console.warn(`[projects] ${error.message}`)); };
     const act = given => send('projects-do', given);
+    const tellOfSelf = onChange(tell => quietly('projects-told', tell));
     const withOthers = () => Boolean(view?.members.some(name => name !== agent.name));
     // What is left on the list goes on concerning a bot whose company is gone.
     const hasCompany = () => {
@@ -156,10 +153,7 @@ function setup(ctx) {
         const own = goals.active().filter(goal => !goal.part).slice(0, 4).map(({ name, goal_description: about }) => (about ? `${name}: ${about}` : name).slice(0, 160));
         const tell = { free: isFree(), goals: own, bag: only(everythingHad(bot)), chests, working: Boolean(system.currentDirective) && !died, died };
         died = false;
-        const written = JSON.stringify(tell);
-        if (written === lastTold) return;
-        lastTold = written;
-        quietly('projects-told', tell);
+        tellOfSelf(tell);
     });
     const isFree = () => system.isFree() && !goals.active().length;
 

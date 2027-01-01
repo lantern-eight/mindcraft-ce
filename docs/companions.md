@@ -71,6 +71,29 @@ It can come or go to a person or a known place, follow, stay, move away, go to b
 - **A helper stops to listen.** When something said to it sounds like an order, it halts the job it is on at once, before the Brain has read a word. A fight, a flight from danger and a short order already under way go on. If the Brain leaves the job be, the job goes on from there, so a wrong guess costs a moment and not the job. A companion works on while the Brain thinks.
 - **Following** goes on until something else is asked. Handing you a thing on the way doesn't end it, also when both are asked for at once. An order that takes the bot elsewhere, such as going to bed, does.
 
+## A helper and its lead
+
+Two bots play together best when one of them leads. A helper's profile names that bot as its `lead`:
+
+```json title="tess.json"
+{
+  "name": "tess",
+  "model": "andy/auto/mindcraft",
+  "agent_mode": "helper",
+  "lead": "andy"
+}
+```
+
+Both need [Brain mode](agent-system.md#brain-task-and-rp). The lead needs no setting: once its helper is in the game, its Brain has the tool `tell`.
+
+- **What the lead tells its helper** wakes the helper's Brain, as a player's word does. It counts as asked for, and a player's word goes first.
+- **A line in open chat** that calls the helper by name, or everyone, reaches it as well ("Tess, come here").
+- **What the helper answers** is a note that the lead's Brain reads with the next thing it is told. It wakes nobody, so the two can't keep each other talking all night.
+
+None of it goes through the game's chat. With `chat_bot_messages` (on by default) it is shown there, as `(To tess) get 3 wool`.
+
+A bot can have several helpers. It can't be the helper of its own helper.
+
 ## Standing up for people
 
 A companion or a helper that sees a mob go for a player takes it on (`defend_friends`, on by default). It does so for any

@@ -395,7 +395,7 @@ THE LIFE: the bot's own moments
 | `src/agent/perception/points.js` | Slots `SIGHT_RULES`, `PERCEPTION`, `HEARING`; the pipeline `LOOK_ROUND` (bands `places`, `openings`), the lines a look round answers with after who is about and how the land lies |
 | `src/agent/memory/points.js` | Slots: `WORLD_MEMORY`, world memory's handle, and what it asks the other modules: `WAY_PRICE`, `GIVEN_UP`, `BLOCK_OWNER`, `PLACEMENT_KIND`, `FIELD_OWNERS`, `CHEST_OWNERS` |
 | `src/agent/neighbor/points.js` | The slot `PROTECTOR`: good-neighbor rules' say over whose blocks the bot may break, and in what words it refuses. Farming asks it and adds to it; collecting asks it why a block was left alone (`library/left_alone.js`) |
-| `src/agent/addressing/points.js` | The slot `NEARNESS`: how near this bot is to someone who said something, which the MindServer asks for the other bots |
+| `src/agent/addressing/points.js` | The slots `NEARNESS`: how near this bot is to someone who said something, which the MindServer asks for the other bots; and `HAD_ALREADY`: whether a line of open chat reached the bot in another way too, so that it is nothing it overheard |
 | `src/agent/people/points.js` | The slot `PEOPLE`: the people the bot knows, and what they are to it |
 | `src/agent/diary/points.js` | The slot `DIARY`: the bot's diary of the world it is in |
 | `src/agent/storage/points.js` | Slots `STORER`, `FETCHER`, `OWN_CHESTS` |

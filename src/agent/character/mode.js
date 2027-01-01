@@ -25,3 +25,10 @@ export function chattinessOf(config, profile) {
     return oneOf(CHATTINESS, profile?.chattiness ?? (isHelper(config, profile) ? 'quiet' : 'normal'), 'The profile\'s chattiness');
 }
 export const talksLittle = (config, profile) => chattinessOf(config, profile) === 'quiet';
+
+/** The bot that a helper helps, by the name its profile gives as `lead`; null for none, and for a bot that is no helper. */
+export function leadOf(config, profile) {
+    const lead = profile?.lead ?? '';
+    if (typeof lead !== 'string') throw new Error(`The profile's lead is the name of a bot, not ${JSON.stringify(lead)}`);
+    return (isHelper(config, profile) && lead.trim()) || null;
+}

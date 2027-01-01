@@ -156,6 +156,7 @@ active, and while a goal is. `brain_check_in_seconds: 0` disables timed checks.
   60, 120 and 240 more, until one goes through, a player says stop, or those are over.
 - **A usage limit that lifts.** When one cut a job short, or a message found no answer, the Brain is told once there is
   room below the limit again, with the job, whether there is a goal or not. A single agent is asked to go on.
+- **A word from its lead,** for a [helper](companions.md#a-helper-and-its-lead). What the helper says back wakes nobody.
 - **A short order that failed,** that cut a job short, or whose follow ended by itself. One that went well is not told, unless
   it was the Brain's own idea and nothing is left to do after it.
 - **The last goal, when the bag fulfils it** outside a job, as when a player hands the bot what it was after.
@@ -266,6 +267,9 @@ text commands, or a Brain on either side.
   A bot that restarts with its memory takes the conversation up again, and the other joins in, also when it had
   given the first up.
 - **A player's stop ends work, not a conversation.** `!stfu` ends both.
+
+A helper and the bot that leads it have a shorter way, with no conversation to open or to end: [a helper and its
+lead](companions.md#a-helper-and-its-lead).
 
 ## Role models and task selection
 

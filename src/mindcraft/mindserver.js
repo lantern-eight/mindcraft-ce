@@ -31,6 +31,7 @@ import { BotLog, endOf } from './bot_logs.js';
 import { createHowNear } from './how_near.js';
 import { createProjectLists, serveProjects } from './projects/lists.js';
 import { createSharedChests, serveSharedChests } from './shared_chests.js';
+import { createTeams, serveTeams } from './teams.js';
 import { checkSetup } from './setup_check.js';
 import { tryModels } from './try_models.js';
 import { knownSecrets, scrubber, withoutSecretFields } from '../utils/secrets.js';
@@ -51,6 +52,7 @@ const projectLists = createProjectLists({
     onChange: lists => emitToControl('projects', lists), dir: () => projects_dir,
 });
 const sharedChests = createSharedChests({ socketOf: name => agent_connections[name]?.socket ?? null, isBot: name => Boolean(agent_connections[name]) });
+const teams = createTeams({ socketOf: name => (agent_connections[name]?.in_game ? agent_connections[name].socket : null) });
 const agent_listeners = new Set();
 
 const settings_spec = JSON.parse(readFileSync(path.join(__dirname, 'public/settings_spec.json'), 'utf8'));
@@ -1112,6 +1114,7 @@ export function createMindServer(host_public = false, port = 8080, options = {})
                 agent_connections[curAgentName].socket = null;
                 projectLists.leave(curAgentName);
                 sharedChests.left(curAgentName);
+                teams.left(curAgentName);
                 agentsStatusUpdate();
                 startAgentWatchdog(curAgentName);
             }
@@ -1565,6 +1568,8 @@ export function createMindServer(host_public = false, port = 8080, options = {})
         serveProjects(socket, projectLists, { botOf, mayControl: requireControl });
         // the chests the bots share: each tells of its own (shared_chests.js)
         serveSharedChests(socket, sharedChests, botOf);
+        // a helper and the bot it helps: what each says to the other, and how it is (teams.js)
+        serveTeams(socket, teams, botOf);
 
         // a line of a bot's live log, new or changed: kept, and passed on to the pages as it comes
         socket.on('bot-log', (line) => {
@@ -1725,6 +1730,7 @@ export function closeMindServer() {
     agent_listeners.clear();
     projectLists.close();
     sharedChests.clear();
+    teams.clear();
     seen_secrets.clear();
     for (const group of Object.keys(bot_messages)) delete bot_messages[group];
     Object.assign(session, { name: null, saved: null, world: null, autosave: false, autosave_error: null, busy: false, loading: false });

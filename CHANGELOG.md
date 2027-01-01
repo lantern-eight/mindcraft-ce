@@ -81,6 +81,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   chests it put down itself, and they read "Cora's, shared with you" and take from them and fill them like shared ones. Only the bot that
   put a chest down can share it, and never one of a player's. In plays no bot ever took anything from another's chest: nobody had said
   whose it was ([docs/chest-sorting.md](docs/chest-sorting.md#chests-of-bots-that-play-together)).
+- **One bot can lead another** (`lead` in a helper's profile). The lead's Brain has a tool, `tell`, and what it tells its helper wakes the
+  helper, as does a line in open chat that calls it by name. What the helper answers is a note to its lead and wakes nobody, so the two
+  don't talk all night. In plays the lead's orders never arrived, and its helper stood about for hours
+  ([docs/companions.md](docs/companions.md#a-helper-and-its-lead)).
 - **A long play can have one sleeper skip the night** for all its bots (`--one-sleeper` of `tests/live/long_play.js`,
   [docs/run-reports.md](docs/run-reports.md#a-long-play)).
 - **A bot knows when it has no pickaxe or no weapon.** Each request says so, as it does of food, and what the wood and stone in

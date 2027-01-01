@@ -30,6 +30,15 @@ export function asksSomething(text) {
     });
 }
 
+/** Whether two lines say the same: the same numbers, and the same words or most of their telling words in common. */
+export function saysTheSame(a, b) {
+    const plain = text => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), numbers = text => (text.match(/\d+/g) ?? []).join();
+    if (numbers(a) !== numbers(b)) return false;
+    const [one, other] = [a, b].map(tellingWords);
+    if (!one.size || !other.size) return plain(a) === plain(b);
+    return [...one].filter(word => other.has(word)).length / Math.max(one.size, other.size) >= SAME_SHARE;
+}
+
 /** Remembers what one bot told the others, to tell whether its next line adds anything. */
 export function createBotTalk({ now = Date.now } = {}) {
     let said = []; // { words, at }
