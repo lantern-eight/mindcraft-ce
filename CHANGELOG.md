@@ -72,6 +72,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bed goes where there is room for it, head and foot.** A bed put down facing a wall failed with a word about the foot's
   cell, which was free. Now the bot turns the bed the way there is room for its head, says where both halves are, and when there
   is no room on any side it says what stands in the way.
+- **On Bedrock the bot hears a mob that only stands there.** A Bedrock server leaves a mob's moos and groans to the player's own
+  game, so the bot never heard the witch over its shelter or the cow behind the hill. It makes them up now as the game does
+  ([docs/bedrock.md](docs/bedrock.md)).
 
 ## [3.19.0] - 2026-12-31
 

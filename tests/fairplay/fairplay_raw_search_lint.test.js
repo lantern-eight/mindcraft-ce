@@ -51,6 +51,11 @@ const ALLOWED = [
         why: 'The same for Bedrock, where a hurt or dying mob is named in an event and the client plays its cry from it.',
     },
     {
+        file: 'src/agent/bedrock/everyday_noises.js',
+        line: 'for (const mob of Object.values(bot.entities ?? {})) if (mob.position && VOICED.has(mob.name)) about.set(mob.id, mob);',
+        why: 'The same for the noises a Bedrock client makes up for the mobs about: they go to hearing, which says only a direction and a rough distance, and to nothing else.',
+    },
+    {
         file: 'src/agent/library/skills.js',
         line: 'if (bot.entities[nearest.id]) {',
         why: 'The same check before the last half step to an item the bot found through world.*: is it still there.',

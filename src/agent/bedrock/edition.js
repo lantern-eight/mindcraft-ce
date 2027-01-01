@@ -14,7 +14,8 @@
 //     layer is mostly the water a block stands in), each entry an object that holds the state number.
 //   - **Sounds.** A Bedrock client makes most mob noises itself. The server sends a sound for some things
 //     a mob does, and only an event when a mob is hurt or dies, from which the client plays the cry. It
-//     never sends a mob's everyday noises (a cow's moo): the client makes those up as it goes.
+//     never sends a mob's everyday noises (a cow's moo): the client makes those up as it goes, and so
+//     does the bot's (everyday_noises.js).
 //   - **Operator rights,** which a Bedrock server gives as a permission level, not an entity status.
 //   - **A block state's properties,** which Bedrock's game data lists for every state by name, with
 //     Bedrock's own names (`upper_block_bit` for the top half of a door).
@@ -40,6 +41,7 @@ import { drawnStatesFor } from './drawn_state.js';
 import { javaProp, javaProps } from './builder_props.js';
 import { foodValues } from './eating.js';
 import { isHeldName } from './item_names.js';
+import { everydayNoises } from './everyday_noises.js';
 
 // The food table for each game data, read once (see foodsOf).
 const FOODS = new WeakMap();
@@ -610,8 +612,9 @@ export const bedrockEdition = Object.freeze({
 
     /**
      * Sounds by their Java names ("entity.cow.hurt"), from the two things a Bedrock server sends about mob
-     * noises: a sound it plays for a mob, and the event the client plays a hurt or death cry for. The
-     * bot's own cries are left out. Doors, chests and the like, and explosions, come as sounds played at
+     * noises: a sound it plays for a mob, and the event the client plays a hurt or death cry for. What a
+     * mob says while nothing happens the client makes up by itself (everyday_noises.js). The bot's own
+     * cries are left out. Doors, chests and the like, and explosions, come as sounds played at
      * a spot, and are named too. A lightning bolt strikes with the sound of a blast, and the server says a
      * bolt made it: that one is named as Java names a bolt's strike, which is no explosion. Only listens.
      */
@@ -633,7 +636,9 @@ export const bedrockEdition = Object.freeze({
         };
         bot._client?.on?.('level_sound_event', played);
         bot._client?.on?.('entity_event', cried);
+        const hush = everydayNoises(bot, hear);
         return () => {
+            hush();
             bot._client?.off?.('level_sound_event', played);
             bot._client?.off?.('entity_event', cried);
         };
