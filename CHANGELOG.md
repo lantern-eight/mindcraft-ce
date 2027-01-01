@@ -9,6 +9,18 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **An answer that finds nothing says where the bot remembers some, however far off.** `!searchForEntity` names up to three
+  places, each with its distance and how long ago that was, and a flock seen just now before a nearer one from hours ago. It
+  named only what was within twice its range. World memory now gives the same sentence for blocks, beds, chests, workplaces and
+  items in the chests the bot may take from, to any skill or module that asks ([docs/world-memory.md](docs/world-memory.md#what-a-search-adds)).
+
+### Changed
+
+- **`!recall` tells of ore, trees and other plain blocks by the place.** A vein is one line with how many of its blocks the bot has
+  seen, where one vein could take all five lines. Iron ore in deepslate is told with the rest of the iron ore.
+
 ### Fixed
 
 - **A bot without a bed is told where it last saw sheep.** The note on its first needs said "You know of no sheep" with a flock in its

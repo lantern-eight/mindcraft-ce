@@ -18,15 +18,25 @@ export async function lookBeforeSearch(bot, nearest) {
 }
 
 /**
- * What a search that found no mob of a kind says of the ones the bot remembers (the LAST_SEEN slot), as far off as twice
- * the range it looked in: a sentence to go after its own, or nothing.
+ * Where the bot remembers what a search came up without, for its answer (the LAST_SEEN slot): "You remember one at 31, 95,
+ * 10: 120 blocks north, seen 2 hours ago." At most three places, at any distance, each told once however many are there.
  * @param {object} bot
- * @param {string} kind - the mob's name
- * @param {number} range - how far the search looked, in blocks
- * @returns {string}
+ * @param {object} what - one of these, by the game's own names:
+ * @param {string} [what.mob] - an animal or a villager. The one most worth the walk comes first, by how far off it was and how
+ *   long ago, and one right here is left out: the bot has just looked
+ * @param {string|string[]} [what.block] - blocks. An ore's deepslate form goes with it
+ * @param {string} [what.thing] - any block of a kind world memory keeps (memory/kinds.js): 'bed', 'container', 'workstation'
+ * @param {string|string[]} [what.item] - items, in the chests and furnaces the bot looked into and may take from
+ * @param {object} [options]
+ * @param {number} [options.range] - how far the search looked, in blocks. A block or a thing nearer than that is left out:
+ *   the search knows of it, and passed it over
+ * @param {number} [options.limit] - how many places at most
+ * @param {(spot: {name, x, y, z, distance}) => boolean} [options.first] - the places to name before the rest: the bot's own beds
+ * @param {(spot: object) => string|null} [options.note] - a few words to say with a place ("a villager's")
+ * @returns {string} the sentence, with a space before it, to go after the search's own; or nothing
  */
-export function lastSeenNear(bot, kind, range) {
-    const known = ask(bot, LAST_SEEN)?.(kind, range * 2);
+export function youRemember(bot, what, options = {}) {
+    const known = ask(bot, LAST_SEEN)?.(what, options);
     return known ? ` ${known}` : '';
 }
 

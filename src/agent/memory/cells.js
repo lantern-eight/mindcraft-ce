@@ -473,10 +473,11 @@ export function createCells({ storage = memoryStorage(), now = Date.now, maxLoad
 
         /**
          * Remembered cells of the given block names, nearest first. Opens only the regions the index
-         * says could hold them, nearest region first, and stops when no closer one is left.
+         * says could hold them, nearest region first, and stops when no closer one is left. `beyond` leaves out the
+         * cells no farther off than that.
          * @returns {{x:number,y:number,z:number,name:string,distance:number}[]}
          */
-        nearest(names, from, { maxDistance = 64, limit = 1 } = {}) {
+        nearest(names, from, { maxDistance = 64, beyond = -1, limit = 1 } = {}) {
             const wantedNames = new Set(names);
             const candidates = [];
             const consider = key => {
@@ -511,7 +512,7 @@ export function createCells({ storage = memoryStorage(), now = Date.now, maxLoad
                         if (!want[value]) continue;
                         const x = x0 + (i & 15), y = y0 + (i >> 8), z = z0 + ((i >> 4) & 15);
                         const distance = Math.hypot(x + 0.5 - from.x, y + 0.5 - from.y, z + 0.5 - from.z);
-                        if (distance <= maxDistance && (hits.length < limit || distance < worst)) hits.push({ x, y, z, name: nameOf(cube, value), distance });
+                        if (distance <= maxDistance && distance > beyond && (hits.length < limit || distance < worst)) hits.push({ x, y, z, name: nameOf(cube, value), distance });
                     }
                     if (hits.length > limit) {
                         hits.sort((a, b) => a.distance - b.distance);

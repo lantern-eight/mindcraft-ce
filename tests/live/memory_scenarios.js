@@ -73,6 +73,7 @@ try {
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const skills = await import('../../src/agent/library/skills.js');
     const { propsOfState } = await import('../../src/agent/memory/block_state.js');
+    const { youRemember } = await import('../../src/agent/library/search_look.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
@@ -359,26 +360,36 @@ try {
         }
     });
 
-    await step('a search for sheep that finds none says where it last saw some and how far that is, walks nowhere, and forgets them once it saw them gone', async () => {
-        const FLOCK = [[-14, 14], [-15, 15]], FAR = 60;
+    await step('far from it all the bot is told where it remembers sheep, a bed, iron in a chest and a vein of ore; it walks nowhere, and forgets the sheep once it saw them gone', async () => {
+        const FLOCK = [[-14, 14], [-15, 15]], STORE = [3, 70, 3], FAR = 60;
         await stage.keepLoaded(-16, -8, FAR + 8, 16);
         await fill([21, 69, -3], [FAR + 4, 69, 3], 'stone');
         await fill([21, 70, -3], [FAR + 4, 74, 3], 'air');
+        await fill([FAR - 8, 69, 1], [FAR - 6, 69, 2], 'iron_ore');
+        await set(STORE, 'chest');
+        await stage.putInSlot(...STORE, 0, 'iron_ingot', 30);
         const search = range => act('action:searchForEntity', () => skills.goToNearestEntity(bot, 'sheep', 4, range)).then(({ text }) => text);
         try {
             for (const [x, z] of FLOCK) await stage.summonStill('sheep', x, 70, z);
             await toMiddle();
             await delay(1000);
             await lookRound(bot, settled);
+            const chest = await bot.openContainer(bot.blockAt(new Vec3(...STORE)));
+            await delay(400);
+            chest.close();
+            await delay(400);
             await cmd(`tp ${NAME} ${FAR}.5 70 0.5 -90 0`);
             await delay(2000);
             await settled();
             const stood = bot.entity.position.clone();
-            const near = await search(24);
-            assert.match(near, /Could not find any sheep in 24 blocks/);
-            assert.doesNotMatch(near, /you remember seeing/, `they are farther off than twice that: ${near}`);
-            const told = await search(45);
-            assert.match(told, /Could not find any sheep in 45 blocks\. But you remember seeing sheep: 2 at -1[4-6], 70, 1[4-6] \(7\d blocks west\), (just now|a minute ago)\./, told);
+            const told = await search(24);
+            assert.match(told, /Could not find any sheep in 24 blocks\. You remember 2 at -1[4-6], 70, 1[4-6]: 7\d blocks west, seen (just now|a minute ago)\./, told);
+            await settled();
+            const bed = youRemember(bot, { thing: 'bed' }, { range: 32 });
+            assert.match(bed, new RegExp(`^ You remember ${NAMES.bed} at -[345], 70, [234]: 6\\d blocks west, seen [^;]*\\.$`), bed);
+            const iron = youRemember(bot, { item: 'iron_ingot' });
+            assert.match(iron, /^ You remember 30 iron_ingot in the chest at 3, 70, 3: 5\d blocks west, looked into [^;]*\.$/, iron);
+            assert.match(recall('iron_ore'), /^REMEMBERED iron_ore \(nearest first\)\n- iron_ore x6 at 54, 69, [12]: \d blocks west, seen [^\n]*$/, recall('iron_ore'));
             assert.ok(bot.entity.position.distanceTo(stood) < 1, 'it stayed where it was');
 
             // The flock is gone when it comes to look, and so is what is left lying of it for a second.
@@ -387,8 +398,8 @@ try {
             await toMiddle();
             await lookRound(bot, settled);
             const after = await search(45);
-            assert.doesNotMatch(after, /you remember seeing/, after);
-            return { told };
+            assert.doesNotMatch(after, /You remember/, after);
+            return { told, bed, iron };
         } finally {
             await stage.clearEntities();
             await toMiddle();

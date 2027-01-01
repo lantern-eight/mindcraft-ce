@@ -13,7 +13,7 @@
 //
 // Everything here is text built from the store. Nothing reads the live world.
 import { whereFrom } from '../library/where.js';
-import { herdName, isCrop, isHerdAnimal, kindOf } from './kinds.js';
+import { isCrop, isHerdAnimal, kindOf } from './kinds.js';
 import { confirm, parseWhere, seenSpot } from './told.js';
 import { loadPlaces } from './places.js';
 import { scopeDir } from '../scope/files.js';
@@ -21,6 +21,7 @@ import { topographyList } from '../commands/topography.js';
 import { terrainUnavailableMessage } from '../topography/service.js';
 import settings from '../settings.js';
 import { storeOf } from './handle.js';
+import { blockLeads, holderLeads, mobLeads } from './leads.js';
 import { ask } from '../framework/index.js';
 import { CHEST_OWNERS, FIELD_OWNERS } from './points.js';
 import { askerOf } from '../turn/asker.js';
@@ -80,25 +81,40 @@ function placeLine(memory, here, place, t = Date.now()) {
     return `- ${label} near ${Math.floor(spot.x)}, ${Math.floor(spot.y)}, ${Math.floor(spot.z)}: ${contents || 'nothing remembered there'} (${where})`;
 }
 
-const AT_HAND = 12; // blocks: a herd remembered this near was looked for just now
+const listed = names => (Array.isArray(names) ? names : [names]);
+/** The middle of a block, which a distance to it is measured to. */
+const middleOf = ({ x, y, z }) => ({ x: x + 0.5, y: y + 0.5, z: z + 0.5 });
+
+/** What is at a place the bot remembers, for the question `what`: a count alone, unless the question leaves the name open. */
+function whatIsAt(lead, what) {
+    if (what.item) return `${listed(what.item).filter(item => lead.items[item]).map(item => `${lead.items[item]} ${item}`).join(', ')} in the ${lead.name}`;
+    const asked = what.mob ? [lead.name] : listed(what.block ?? []);
+    if (asked.length === 1 && asked[0] === lead.name) return lead.count === 1 ? 'one' : lead.count;
+    return lead.count === 1 ? lead.name : `${lead.count} ${lead.name}`;
+}
 
 /**
- * Where the bot last saw animals of a kind, for a search that found none about (the LAST_SEEN slot, library/points.js).
- * The spots come nearest first, with how long ago that was and how to go and look.
+ * Where the bot remembers what a search came up without, as a sentence (the LAST_SEEN slot, library/points.js). What can be
+ * asked, and how, is said at `youRemember` (library/search_look.js).
  * @param {object} memory - from openMemory
  * @param {{x:number,y:number,z:number}} here - where the bot is
- * @param {string} kind - the animal's name
- * @param {number} within - how far off, in blocks
- * @returns {string|null} null when it remembers none there
+ * @param {{mob?: string, block?: string|string[], thing?: string, item?: string|string[]}} what
+ * @param {object} [options] - `range`, `limit`, `first` and `note`, as `youRemember` takes them
+ * @param {(chest: {name, position}) => boolean} [options.mayTake] - whether the bot may take things out of a container
+ * @returns {string|null} null when it remembers none
  */
-export function lastSeenText(memory, here, kind, within, { limit = 3, now = Date.now } = {}) {
-    const herds = memory.things.herdsNear(here, { kind: herdName(String(kind).toLowerCase()), maxDistance: within, limit: limit + 5 })
-        .filter(herd => herd.distance > AT_HAND).slice(0, limit);
-    if (!herds.length) return null;
-    const spots = herds.map(herd => `${herd.count} at ${herd.x}, ${herd.y}, ${herd.z} (${whereFrom(here, herd)}), ${ago(now() - herd.lastSeen)}`);
-    const [{ x, y, z }] = herds;
-    return `But you remember seeing ${kind}: ${spots.join('; ')}. They may have moved a little since. To check, go to the nearest with `
-        + `!goToCoordinates(${x}, ${y}, ${z}, 3) and search again there.`;
+export function lastSeenText(memory, here, what, { range = -1, limit = 3, first = null, note = null, mayTake = () => true, now = Date.now } = {}) {
+    const t = now();
+    const leads = what.mob ? mobLeads(memory, here, what.mob, t)
+        : what.item ? holderLeads(memory, here, listed(what.item)).filter(({ name, ...position }) => mayTake({ name, position }))
+            : blockLeads(memory, here, what.thing ? { kind: what.thing } : { names: listed(what.block) }, { beyond: range, enough: first ? Infinity : limit }).leads;
+    if (!leads.length) return null;
+    if (first) leads.sort((a, b) => Boolean(first(b)) - Boolean(first(a)));
+    const spots = leads.slice(0, limit).map(lead => {
+        const when = lead.lastSeen ? `${what.item ? 'looked into' : 'seen'} ${ago(t - lead.lastSeen)}` : null;
+        return `${whatIsAt(lead, what)} at ${lead.x}, ${lead.y}, ${lead.z}: ${[whereFrom(here, what.mob ? lead : middleOf(lead)), when, note?.(lead)].filter(Boolean).join(', ')}`;
+    });
+    return `You remember ${spots.join('; ')}.`;
 }
 
 /**
@@ -112,7 +128,7 @@ export function recallText(memory, here, what, { limit = 5, now = Date.now, owne
     const key = query.toLowerCase().replace(/\s+/g, '_');
     const t = now();
     const sections = [];
-    const hitLine = (hit, first, label = '') => `- ${label}at ${hit.x}, ${hit.y}, ${hit.z}: ${whereFrom(here, { x: hit.x + 0.5, y: hit.y + 0.5, z: hit.z + 0.5 })}`
+    const hitLine = (hit, first, label = '') => `- ${label}at ${hit.x}, ${hit.y}, ${hit.z}: ${whereFrom(here, middleOf(hit))}`
         + `${hit.lastSeen ? `, seen ${ago(t - hit.lastSeen)}` : ''}${first ? walkText(memory, here, hit) : ''}`;
 
     if (key === 'changes') {
@@ -144,9 +160,9 @@ export function recallText(memory, here, what, { limit = 5, now = Date.now, owne
     // Blocks. Things come with when they were last seen and where the bot stood; plain blocks come from the cells.
     // Whose each chest is comes from whatever keeps that (chest sorting's chest book), when it is on.
     const whoseChest = thing => { try { return chestOwnerOf(thing) || null; } catch { return null; } };
-    const kindWord = KIND_WORDS[key];
-    if (kindOf(key) || kindWord) {
-        const hits = kindOf(key) ? memory.things.nearest([key], here, { limit }) : memory.things.nearest(null, here, { kinds: [kindWord], limit });
+    const kind = KIND_WORDS[key] ?? kindOf(key);
+    if (kind && kind !== 'ore') {
+        const hits = memory.things.nearest(kindOf(key) ? [key] : null, here, { kinds: [kind], limit });
         if (hits.length) {
             const lines = hits.map((hit, i) => hitLine(hit, i === 0, kindOf(key) ? '' : `${hit.name} `)
                 + `${whoseChest(hit) ? `; ${whoseChest(hit)}` : ''}`
@@ -155,10 +171,12 @@ export function recallText(memory, here, what, { limit = 5, now = Date.now, owne
             sections.push(`REMEMBERED ${key} (nearest first)\n${lines.join('\n')}${more > 0 ? `\n- and ${more} more farther away` : ''}`);
         }
     } else if (key) {
-        const hits = memory.cells.nearest([key], here, { maxDistance: 512, limit: limit + 1 });
-        if (hits.length) {
-            const lines = hits.slice(0, limit).map((hit, i) => hitLine({ ...hit, lastSeen: memory.cells.lookedAt(hit.x >> 4, hit.y >> 4, hit.z >> 4) }, i === 0));
-            sections.push(`REMEMBERED ${key} (nearest first)\n${lines.join('\n')}${hits.length > limit ? '\n- and more farther away' : ''}`);
+        // Ore and plain blocks lie together, so each line is a vein, a wood, a stretch of sand.
+        const { leads, whole } = blockLeads(memory, here, KIND_WORDS[key] ? { kind } : { names: [key] }, { enough: limit });
+        if (leads.length) {
+            const lines = leads.slice(0, limit).map((lead, i) => hitLine(lead, i === 0, `${lead.name} x${lead.count} `));
+            const more = leads.slice(limit).reduce((n, lead) => n + lead.count, 0);
+            sections.push(`REMEMBERED ${key} (nearest first)\n${lines.join('\n')}${!whole ? '\n- and more farther away' : more ? `\n- and ${more} more farther away` : ''}`);
         }
     }
 
@@ -166,7 +184,7 @@ export function recallText(memory, here, what, { limit = 5, now = Date.now, owne
     const holders = memory.things.findItem(key, here, { limit });
     if (holders.length) {
         sections.push(`IN CONTAINERS YOU LOOKED INTO\n${holders.map((hit, i) => `- ${hit.name} at ${hit.x}, ${hit.y}, ${hit.z}${whoseChest(hit) ? ` (${whoseChest(hit)})` : ''}: ${contentsOf(hit.items)} `
-            + `(looked ${ago(t - hit.lookedAt)}), ${whereFrom(here, { x: hit.x + 0.5, y: hit.y + 0.5, z: hit.z + 0.5 })}${i === 0 ? walkText(memory, here, hit) : ''}`).join('\n')}`);
+            + `(looked ${ago(t - hit.lookedAt)}), ${whereFrom(here, middleOf(hit))}${i === 0 ? walkText(memory, here, hit) : ''}`).join('\n')}`);
     }
 
     if (sections.length) return sections.join('\n');

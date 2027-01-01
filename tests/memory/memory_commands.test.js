@@ -19,7 +19,7 @@ import { savedPlacesOf } from '../../src/agent/points.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
 import { installWorldMemory, placeBank } from '../../src/agent/memory/install.js';
-import { lastSeenText, namePlace, namePlaceCommand, placesCommand, placesText, recallCommand, recallText, rememberToldPlaceCommand, withNotes } from '../../src/agent/memory/commands.js';
+import { namePlace, namePlaceCommand, placesCommand, placesText, recallCommand, recallText, rememberToldPlaceCommand, withNotes } from '../../src/agent/memory/commands.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { actionsOver } from '../helpers/actions.js';
 import { readByModel } from '../../src/agent/turn/result.js';
@@ -62,27 +62,14 @@ function filled() {
     return { memory, now };
 }
 
-test('a search that found no animal is told where the bot last saw some, as far off as was asked, and not of a herd right here', () => {
-    const { memory, now } = filled();
-    const seen = (kind, within) => lastSeenText(memory, HERE, kind, within, { now });
-    memory.things.setHerds(6, 4, 0, [{ kind: 'cow', count: 1, x: 100, y: 64, z: 3 }]);
-    assert.equal(seen('cow', 64), 'But you remember seeing cow: 4 at 40, 64, 3 (40 blocks east), 10 minutes ago. They may have moved a little since. '
-        + 'To check, go to the nearest with !goToCoordinates(40, 64, 3, 3) and search again there.');
-    assert.match(seen('cow', 128), /: 4 at 40, 64, 3 \(40 blocks east\), 10 minutes ago; 1 at 100, 64, 3 \(100 blocks east\), just now\. They/);
-    assert.equal(seen('cow', 32), null, 'farther off than was asked');
-    assert.equal(seen('sheep', 512), null);
-    memory.things.setHerds(0, 4, 0, [{ kind: 'pig', count: 2, x: 5, y: 64, z: 3 }]);
-    assert.equal(seen('pig', 64), null, 'it looked round here just now');
-});
-
 test('!recall answers for a block, a thing, a kind, an item, an animal, a crop, a place and changes', () => {
     const { memory, now } = filled();
     const recall = what => recallText(memory, HERE, what, { now });
 
     const sand = recall('sand').split('\n');
     assert.equal(sand[0], 'REMEMBERED sand (nearest first)');
-    assert.match(sand[1], /^- at 0, 63, -30: 30 blocks north, seen 10 minutes ago$/);
-    assert.equal(sand.at(-1), '- and more farther away');
+    assert.equal(sand[1], '- sand x6 at 0, 63, -30: 30 blocks north, seen 10 minutes ago');
+    assert.equal(sand.length, 2);
 
     const chest = recall('chest').split('\n');
     assert.match(chest[1], /^- at 20, 64, 2: 20 blocks east, seen 10 minutes ago, about \d+ seconds on foot by a way you know; inside 10 minutes ago: iron_ingot 30, bread 4$/);
@@ -93,7 +80,7 @@ test('!recall answers for a block, a thing, a kind, an item, an animal, a crop, 
 
     const iron = recall('iron');
     assert.match(iron, /^IN CONTAINERS YOU LOOKED INTO\n- chest at 20, 64, 2: iron_ingot 30 \(looked 10 minutes ago\), 20 blocks east, about \d+ seconds on foot/);
-    assert.match(recall('diamond_ore'), /- at 3, 12, -40: \d+ blocks north/);
+    assert.match(recall('diamond_ore'), /- diamond_ore x1 at 3, 12, -40: \d+ blocks north/);
     assert.match(recall('cow'), /^ANIMALS YOU REMEMBER\n- cow x4 near 40, 64, 3: 40 blocks east, seen 10 minutes ago/);
     assert.match(recall('wheat'), /FIELDS YOU REMEMBER\n- wheat x12 \(5 ripe when last seen\) near 18, 64, 17/);
     assert.match(recall('unobtainium'), /^You don't remember any "unobtainium"\./);

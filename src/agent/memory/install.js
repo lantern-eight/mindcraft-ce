@@ -12,10 +12,10 @@
 // Each world and dimension gets its own memory: a spawn in a new dimension closes one and opens another.
 //
 // Memory imports only what it is built on (perception, the edition seam, the per-world scope), Mindcraft-CE's
-// files and two helpers this fork's modules share (who asked for what the bot is doing, how a trip in flight may
-// go), none of this fork's other features. What it can use of them (what a spot costs to walk, whose a block or a
-// field is, whether a block it placed is to stay) it asks at slots of its own (points.js), where each fallback is
-// what memory does when nobody answers.
+// files and three helpers this fork's modules share (who asked for what the bot is doing, how a trip in flight may
+// go, whether the bot may take from a chest), none of this fork's other features. What it can use of them (what a
+// spot costs to walk, whose a block or a field is, whether a block it placed is to stay) it asks at slots of its own
+// (points.js), where each fallback is what memory does when nobody answers.
 import { routeMemory } from './route_memory.js';
 import { MemoryColumns } from './map_feed.js';
 import { fromAbove } from './from_above.js';
@@ -26,6 +26,7 @@ import { askerOf } from '../turn/asker.js';
 import { shapeForTrip } from '../library/trip_way.js';
 import { OPEN_BLOCK } from '../body/points.js';
 import { RESULT } from '../turn/points.js';
+import { chestRefusal } from '../library/chest_rule.js';
 import { LAST_SEEN, ROUTE_MEMORY, TRAVEL_GUIDE } from '../library/points.js';
 import { SAVED_PLACES } from '../points.js';
 import { MAP_SOURCE } from '../topography/points.js';
@@ -259,10 +260,11 @@ function setup(ctx) {
     if (agent.memory_bank) ctx.provide(SAVED_PLACES, placeBank(() => handle[STORE], agent.memory_bank));
     // What a trip routed over Cartography's map asks of memory: places on the way, bridges, how it ended.
     ctx.provide(ROUTE_MEMORY, routeMemory(() => handle[STORE]));
-    // What a search for a mob says when none is about.
-    ctx.provide(LAST_SEEN, (kind, within) => {
+    // What a search that found none says of the ones the bot remembers. Of chests, only the ones it may take from.
+    const mayTake = chest => !chestRefusal(bot, chest, 'take');
+    ctx.provide(LAST_SEEN, (what, options) => {
         const memory = handle[STORE], here = bot.entity?.position;
-        return memory && here ? lastSeenText(memory, here, kind, within) : null;
+        return memory && here ? lastSeenText(memory, here, what, { ...options, mayTake }) : null;
     });
     // What Cartography's map is fed where the server's own chunks may not be sent: what the bot has seen.
     ctx.provide(MAP_SOURCE, new MemoryColumns({ getMemory: () => handle[STORE] }));

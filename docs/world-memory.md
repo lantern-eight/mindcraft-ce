@@ -92,18 +92,36 @@ IN CONTAINERS YOU LOOKED INTO
 - chest at 4, 70, 0: iron_ingot 30 (looked 10 minutes ago), 18 blocks east, about 4 seconds on foot by a way you know
 ```
 
+Ore and plain blocks are told by the place: each line is a vein, a wood or a stretch of sand, with how many of its blocks the
+bot has seen and where the nearest of them is. So five lines are five places to go to:
+
+```
+REMEMBERED iron_ore (nearest first)
+- iron_ore x4 at 14, 44, -96: 222 blocks west, seen 2 hours ago
+- iron_ore x2 at -14, 102, 70: 331 blocks south-west, seen 40 minutes ago
+- and 11 more farther away
+```
+
+Two blocks belong to one vein when they are at most three blocks apart to any side, since rock hides the ones in between. An
+ore's deepslate form is the same ore.
+
 With fair play on, searches such as `!searchForBlock` use the same memory, for every kind of block.
 
-A mob is searched for among the ones about now, since animals wander. When `!searchForEntity` finds none, its answer says where
-the bot last saw some, up to three flocks and up to twice as far off as it searched:
+### What a Search Adds
+
+A search looks only so far, and animals wander, so a mob is searched for among the ones about now. When it finds none, its
+answer says where the bot remembers some, up to three places, at any distance:
 
 ```
-Could not find any sheep in 48 blocks. But you remember seeing sheep: 4 at 80, 64, 3 (80 blocks east), 10 minutes ago. They
-may have moved a little since. To check, go to the nearest with !goToCoordinates(80, 64, 3, 3) and search again there.
+Could not find any sheep in 48 blocks. You remember 4 at 80, 64, 3: 80 blocks east, seen 10 minutes ago.
 ```
 
-The bot doesn't walk there by itself: whether to go is the model's to decide. A flock within 12 blocks is left out, having just
-been looked for, and one whose spot the bot sees empty is forgotten.
+The bot doesn't walk there by itself: whether to go is the model's to decide. Of blocks and things the nearest come first. Of
+animals, the ones most worth the walk do: in plays an animal seen two minutes ago was still about six times in ten, and one seen
+an hour ago three times in ten, so a flock seen just now goes before a nearer one from this morning. A flock within 12 blocks
+is left out, having just been looked for, and one whose spot the bot sees empty is forgotten. Items are told with the chest or
+furnace the bot saw them in, and only of chests it may take from, under [good-neighbor rules](good-neighbor.md).
+`!searchForEntity` says it, and any skill or module can: see [For Developers](#for-developers).
 
 ### Places a Player Told It Of
 
@@ -390,6 +408,7 @@ All of it lives in `src/agent/memory/`:
 | `store.js` | Opens the five layers for one world and saves them together, timing each (`memory.timings`) |
 | `recorder.js` | **The only part that touches the game.** Writes what the bot sees and does into the store |
 | `noticing.js` | What a cell the recorder read means: a difference worth a note, whose work a block is, a new build spreading to the blocks touching it, fields and herds. Handed names and positions, never the game |
+| `leads.js` | The places where something is remembered, what lies together as one: for `!recall` and for what a search adds |
 | `navigator.js` | **The only part that drives the pathfinder.** Chooses where a trip ends and each hop along the trail |
 | `commands.js` | What the model can ask, and how the answers read |
 | `index.js` | **What code outside the folder may use:** installing it, and the pieces a host can put together its own way |
@@ -434,7 +453,8 @@ bot knows a way, and the navigator is that guide: memory answers travel's `TRAVE
 `src/agent/scope/`) and the Mindcraft-CE files it plugs into (the settings, the command list, the skills,
 Cartography's commands), and nothing else of this fork. What it does for the rest of the agent it answers at slots
 of theirs: saved places (`SAVED_PLACES`), what a routed trip asks (`ROUTE_MEMORY`), the map's chunks (`MAP_SOURCE`),
-the way it knows (`TRAVEL_GUIDE`) and what the bot perceives (`PERCEPTION`). What it uses of this fork's other modules it
+the way it knows (`TRAVEL_GUIDE`), where it remembers what a search didn't find (`LAST_SEEN`) and what the bot perceives
+(`PERCEPTION`). What it uses of this fork's other modules it
 asks at **slots of its own** (`points.js`, [framework.md](framework.md)), which those modules answer. Each has a
 fallback, which is what memory does when nobody answers:
 
@@ -447,11 +467,35 @@ fallback, which is what memory does when nobody answers:
 | `FIELD_OWNERS` | Whose a remembered field is, for `!recall` | Farming, from its field book | `!recall` names no owners |
 | `CHEST_OWNERS` | Whose a remembered chest is, for `!recall` | Chest sorting, from its chest book | `!recall` names no owners |
 
-Two helpers that this fork's modules share it imports as they are: who is behind what the bot is doing
+Three helpers that this fork's modules share it imports as they are: who is behind what the bot is doing
 (`src/agent/turn/asker.js`), so only a player can tell it of a place, and a block built to keep is tagged with
-whoever plainly asked for the action; and how the trip in flight may go (`src/agent/library/trip_way.js`), which
-shapes a hop past a blockage on the trail. A waypoint shared in chat it takes in the `answer` band of the
+whoever plainly asked for the action; how the trip in flight may go (`src/agent/library/trip_way.js`), which
+shapes a hop past a blockage on the trail; and whether the bot may take from a chest (`src/agent/library/chest_rule.js`),
+which decides the chests a search's answer names. A waypoint shared in chat it takes in the `answer` band of the
 `message` pipeline (`src/agent/turn/points.js`), as it comes in: it never goes into history or to the model.
+
+**Saying what it remembers.** A skill or a module that came up empty calls `youRemember(bot, what, options)`
+(`src/agent/library/search_look.js`) and puts what it gives right after its own sentence. It answers a whole sentence with a space
+before it, or an empty string when nothing is remembered or world memory is off:
+
+```js
+log(bot, `There is no crafting table within 16 blocks.${youRemember(bot, { block: 'crafting_table' }, { range: 16 })}`);
+// There is no crafting table within 16 blocks. You remember one at 31, 95, 10: 120 blocks north, seen 2 hours ago.
+```
+
+| `what`, one of | What it asks for |
+|---|---|
+| `{ mob: 'sheep' }` | Animals, villagers and pets (`isHerdAnimal` in `kinds.js`); monsters are not remembered |
+| `{ block: 'oak_log' }`, `{ block: ['chest', 'barrel'] }` | Blocks, by the names of the game in play |
+| `{ thing: 'bed' }` | Every block of a kind in `kinds.js`: `bed`, `container`, `workstation`, `portal` and the rest |
+| `{ item: 'iron_ingot' }`, `{ item: [...] }` | Items in the containers it looked into and may take from |
+
+| `options` | What it does |
+|---|---|
+| `range` | How far the search looked. A block or a thing nearer than that is left out: the search passed it over |
+| `limit` | How many places at most: 3 when left out |
+| `first(spot)` | The places to name before the rest, the bot's own beds say. A spot has a `name`, `x`, `y`, `z` and `distance` |
+| `note(spot)` | A few words to say with a place: `"a villager's"` |
 
 Code outside the folder imports only `index.js`, and `kinds.js` and
 `block_state.js`, which only know about blocks and run nothing (the module's `shares`).

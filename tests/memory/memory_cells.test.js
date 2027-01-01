@@ -187,6 +187,7 @@ test('nearest sand is found through the index, across region files, without load
     const three = cells.nearest(['sand'], { x: 480, y: 64, z: 0 }, { maxDistance: 2000, limit: 3 });
     assert.deepEqual(three.map(h => h.x), [500, 501, 10]);
     assert.equal(cells.nearest(['sand'], { x: 480, y: 64, z: 0 }, { maxDistance: 100, limit: 9 }).length, 2);
+    assert.deepEqual(cells.nearest(['sand'], { x: 480, y: 64, z: 0 }, { maxDistance: 2000, beyond: three[1].distance }), [three[2]], 'only what lies farther off');
     assert.equal(cells.nearest(['diamond_ore'], { x: 0, y: 0, z: 0 }, { maxDistance: 5000 }).length, 0);
     assert.equal(storage.loads <= 3, true, 'and never the stone-only regions');
 

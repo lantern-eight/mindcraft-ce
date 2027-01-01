@@ -171,6 +171,11 @@ the code runs in Mindcraft-CE's sandbox, one per agent; an answer that throws tu
 words are told to the model before any model call. Fair play answers with its own runner
 (`src/agent/fairplay/code_runner.js`).
 
+**What a search or a "you have none" came up without may be something the bot remembers.** That is the slot `LAST_SEEN`, which
+world memory answers and every skill and module asks through one helper, `youRemember(bot, what, options)`
+(`src/agent/library/search_look.js`). It gives a sentence to put after one's own, or nothing. So no module words this itself:
+[world-memory.md](world-memory.md#for-developers) says what can be asked.
+
 A slot belongs in the `points.js` of whoever owns the question. `src/agent/library/points.js` holds the
 ones the inherited skills ask ("is there another way to smelt?"); a module's own `points.js` holds what it
 offers the others ("how do I put things away?"). Code outside a module may import its
