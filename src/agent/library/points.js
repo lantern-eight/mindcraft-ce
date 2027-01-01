@@ -155,6 +155,18 @@ export const BED_CHOICE = defineSlot({ name: 'bed_choice', about: 'Which of the 
 export const SMELT_WAY = defineSlot({ name: 'smelt_way', about: 'Another way to smelt, and to empty a furnace, than standing at it' });
 
 /**
+ * A pickaxe for the rock a job is about to dig: `async (blocks, { wanted }) => { stop: string|null, made: boolean }`.
+ *
+ * A player digging stairs down sees their pickaxe wear out, makes another stone one from the stones in the bag, and
+ * keeps the iron one for the ore that needs it. Asked before each step of a stair and each block of a shaft or a
+ * gathering job. `blocks` are what is about to be dug. `wanted`: the job is after those very blocks, not after a way
+ * through them. The answer's `stop` is why no more should be dug, in words for the model, and `made` tells that a
+ * new pickaxe is in the bag and the bot may have stepped aside for it. Tool care answers (src/agent/toolcare/). Asked
+ * through `readyToDig` (dig_tool.js). With no answer the job digs on with what the bag holds.
+ */
+export const DIG_TOOL = defineSlot({ name: 'dig_tool', about: 'A pickaxe for the rock a job is about to dig, or why to stop' });
+
+/**
  * A way of making room in a full bag: `async () => string|null`, what it did, for the job's result.
  *
  * Asked by a gathering job before each block it breaks, when nothing more fits (bag_room.js). Chest storage

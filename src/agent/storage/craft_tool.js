@@ -3,7 +3,7 @@
 // a player does at the table. What a tool takes, and whether the bag has it, is in tool_kit.js (`craftPlan`). The
 // crafting itself is Mindcraft's own (`craftRecipe`), which finds a table nearby or puts down one the bot carries.
 //
-// `!getTool` ends here (stow_commands.js).
+// `!getTool` ends here (stow_commands.js), and so does a dig whose pickaxe is nearly worn out (src/agent/toolcare/).
 import { craftRecipe } from '../library/skills.js';
 import * as world from '../library/world.js';
 import { isLog, isPlanks, planksOf, SHAPES } from './tool_kit.js';

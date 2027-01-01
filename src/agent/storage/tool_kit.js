@@ -33,6 +33,9 @@ export const isPlanks = name => name.endsWith('_planks');
 /** The planks a log makes: oak_log and stripped_oak_wood make oak_planks, crimson_stem crimson_planks. */
 export const planksOf = log => `${log.replace(/^stripped_/, '').replace(/_(log|stem|wood|hyphae)$/, '')}_planks`;
 
+/** Whether a thing is one a tool of this material is made of: its head, its sticks, or what those and the table come from. */
+export const isMaking = (name, material) => HEADS[material](name) || isPlanks(name) || isLog(name) || ['stick', 'crafting_table'].includes(name);
+
 /** "Pickaxes" and "pick" are a pickaxe; "spade" a shovel. */
 export function readKind(text) {
     const word = String(text ?? '').toLowerCase().trim().replace(/^["']|["']$/g, '').replace(/s$/, '');

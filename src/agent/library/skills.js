@@ -5,6 +5,7 @@ import { followKnownWay, keepToWay } from './travel_guide.js';
 import { shapeForTrip } from './trip_way.js';
 import { fairLegsOf } from '../legs/points.js';
 import { clearOrder, fillOrder } from './fill_order.js';
+import { readyToDig } from './dig_tool.js';
 import { ateLately, pickedUpLately, threwAway, throwing, toldOfPickups } from './lately.js';
 import { walkWith, walkHandlesStuck, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
@@ -4313,7 +4314,7 @@ export async function goToPosition(bot, x, y, z, min_distance=2) {
             for (let round = 0; round < 10 && above() > 8 && !bot.interrupt_code; round++) {
                 const y_before = bot.entity.position.y;
                 const pos_before = bot.entity.position.clone();
-                // null: it uncovered lava it could not close off. no more digging down beside it
+                // null: it uncovered lava it could not close off, or has no pickaxe to spare. no more digging down here
                 if (await digDownToward(bot, x, y, z) === null) break;
                 if (above() <= 8 || bot.interrupt_code || inLiquid()) break;
                 const pos = bot.entity.position;
@@ -4548,7 +4549,7 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
      * the same level, preferring columns that can go down from there and never revisiting columns at that level.
      * Ends stop_above blocks over the place, or where it can get no further. Throws nothing but interrupts.
      * @returns {Promise<number|null>} how many blocks lower the bot is, or null when it stopped at lava it uncovered
-     * and had no block to close off.
+     * and had no block to close off, or has no pickaxe to spare for the rock here.
      **/
     const start_y = bot.entity.position.y;
     const held_types = () => bot.inventory.items().map(item => item.type);
@@ -4750,6 +4751,7 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
     let visited = new Set(); // columns already visited at this y level
     let visited_y = null;
     let off_ground_since = 0;
+    let no_pickaxe = false; // none to spare for the rock here
     let reason = 'reached the level of the goal';
     while (!bot.interrupt_code) {
         const feet = bot.entity.position.floored();
@@ -4808,6 +4810,15 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
         };
         let stepped = false;
         const downs = horizSides.filter(dir => mayStep(stepCells(feet, dir, true), 2)).sort((a, b) => scoreDown(a) - scoreDown(b));
+        // Fork hook (docs/core-hooks.md, 258): a pickaxe to spare for the step, or the stair ends here
+        const ahead = (downs.length ? downs.slice(0, 1) : horizSides).flatMap(dir => stepCells(feet, dir, true));
+        const ready = await readyToDig(bot, ahead.map(cell => queryBlock(bot, cell)));
+        if (ready.stop) {
+            reason = ready.stop;
+            no_pickaxe = true;
+            break;
+        }
+        if (ready.made) continue;
         for (const dir of downs) {
             if (await takeStep(feet, dir, true, 2)) {
                 stepped = true;
@@ -4861,7 +4872,7 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
     const lower = Math.round(start_y - bot.entity.position.y);
     log(bot, `Dug down ${lower} blocks to ${bot.entity.position.floored()} (${reason}).`);
     console.log(`${bot.username}: dug down ${lower} blocks to ${bot.entity.position.floored()} toward (${x}, ${y}, ${z}): ${reason}`);
-    return lava_left_open ? null : lower;
+    return lava_left_open || no_pickaxe ? null : lower;
 }
 
 export async function goToNearestBlock(bot, blockType,  min_distance=2, range=64) {
@@ -6108,6 +6119,13 @@ export async function digDown(bot, distance = 10) {
             log(bot, 'Skipping air block');
             console.log(targetBlock.position);
             continue;
+        }
+
+        // Fork hook (docs/core-hooks.md, 258): a pickaxe to spare for the block, or the shaft ends here
+        const { stop } = await readyToDig(bot, [targetBlock]);
+        if (stop) {
+            log(bot, `Dug down ${i-1} blocks, then stopped: ${stop}.`);
+            return false;
         }
 
         let dug = await breakBlockAt(bot, targetBlock.position.x, targetBlock.position.y, targetBlock.position.z);

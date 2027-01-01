@@ -5,6 +5,7 @@ import { toolResult } from '../tool_result.js';
 import { lookBeforeSearch } from './search_look.js';
 // Fork hook (docs/core-hooks.md, 31): stop, or make room, when the bag can't take a block's drop.
 import { makeRoomFor, takeRoomNotes } from './bag_room.js';
+import { readyToDig } from './dig_tool.js';
 // Fork hook (docs/core-hooks.md, 32): a drop that didn't come is looked for where its block was.
 import { lookForDrop } from './drop_look.js';
 
@@ -200,6 +201,9 @@ export async function collectBlocks(bot, type, requested, {find, pickup, liquid,
                 const room = await makeRoomFor(bot, block); // fork hook 31
                 if (room.stop) { blocker = room.stop; break; }
                 if (room.moved) continue; // it went to empty its bag: back to the block first
+                const ready = await readyToDig(bot, [block], { wanted: true }); // fork hook 258
+                if (ready.stop) { blocker = `${ready.stop}.`; break; }
+                if (ready.made) continue; // it may have stepped aside to make a pickaxe
                 await bot.tool.equipForBlock(block);
                 if (bot.game.gameMode !== 'creative' && !block.canHarvest(bot.heldItem?.type)) {
                     blocker = `Missing the required tool to harvest ${block.name}.`;

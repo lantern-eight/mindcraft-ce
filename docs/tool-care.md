@@ -4,7 +4,8 @@ A walk that digs its way (through a hill, down a stair, out of a hole) picks a t
 The pathfinder Mindcraft-CE walks with picks the fastest tool in the bag, whatever it is: a diamond pickaxe
 with Fortune for a block of dirt in the way, or the last few uses of the only pickaxe, which then breaks
 halfway through a tunnel. A player keeps their good tools for the work they are for, digs their way with a
-plain one, and stops using a tool before it breaks. Tool care makes the bot's digs do the same.
+plain one, and stops using a tool before it breaks. Tool care makes the bot's digs do the same. And on long stairs down
+it makes the next stone pickaxe on the spot, as a player does, and keeps the iron one.
 
 ## Turning It On or Off
 
@@ -33,8 +34,41 @@ For each block a walk would dig, from what is in the bot's bag:
   diamond. A stone pickaxe digs stone, coal and iron ore, and the iron one is kept for the gold and diamonds that need it.
 - Among those, the fastest.
 
-A dig the bot is told to make (`!collectBlocks`, `!digDown`, `!breakBlockAt`) is chosen the same way, except ore with an
-enchanted tool in the bag that gets it: that is what Fortune and Silk Touch are for, and there the fastest tool digs.
+## Digs Made in Any Case
+
+A walk can go round a block. A block the bot is told to dig (`!collectBlocks`, `!digDown`, `!breakBlockAt`), a lid over its
+head or a wall it has to get out through it digs in any case. The choice is the same, except:
+
+- **A cheap tool that is nearly worn out is used up first,** where the block takes a tool. A new one costs next to nothing,
+  and the bag would fill with old ones.
+- **A dear tool with fewer than 500 uses left is kept** for what needs it while a cheap one gets the block, however slowly.
+  That is every iron pickaxe; a new diamond one has 1561.
+- **There is always one.** With only worn tools left that get the block, it is the cheapest of them: a bot that is shut in
+  digs itself out with the last it has, and with none at all by hand, through [stuck recovery](stuck-recovery.md).
+- **Ore with an enchanted tool in the bag that gets it** is dug with the fastest: that is what Fortune and Silk Touch are
+  for.
+
+## The Next Stone Pickaxe
+
+Ten levels down are thirty blocks of stone, and a stone pickaxe digs 131. Before each step of a stair down (`!digDown`, and a
+walk to a place far below), and each block of a gathering job, the bot looks whether it has a pickaxe to spare for the rock: a
+wooden, stone, copper or golden one that isn't nearly worn out, or a dear one with 500 uses or more. If it has none:
+
+1. **It makes a stone one** from what it carries: three stones, two sticks or what they are made from, and a table that is near,
+   in the bag or made from planks. It digs out a place for the table if nothing is open about it, takes the table along
+   again and goes back to where it dug. This is how `!getTool` makes one, and both share the code.
+2. **With the stones alone missing, it digs on for them** with what it has, where the rock gives some.
+3. **Else a way down ends there,** with the iron pickaxe as it was, a few uses left in the stone one to get out by, and the
+   reason in the result:
+
+   > Dug down 5 blocks to (5, 65, 0) (your stone_pickaxe (7 uses left) is nearly worn out and your iron_pickaxe (250 uses
+   > left) is kept for the ore that needs it. A new stone_pickaxe takes 6 planks (or logs); you carry 31 cobblestone).
+
+A job that is after the blocks themselves (`!collectBlocks`) goes on with the iron pickaxe, and stops only before it breaks. A
+full bag has no room for a new pickaxe: the old one is used up first, which leaves its slot. And a craft that didn't come out
+is not tried again for a minute.
+
+**Nothing of this stands between the bot and a way out.** A walk, and a block it is told to break by its place, never ask.
 
 ## A Tool That Broke
 
@@ -46,15 +80,18 @@ breaks in its hand at work: digging, hitting, tilling.
 
 - A tool is worn by its uses left, not by what it is: a bot that carries only one pickaxe stops using it when it
   is down to its last uses, even when the walk would need it.
-- With nothing in the bag but worn tools, the choice is no tool, and the pathfinder digs with whatever the bot
+- On a walk, with nothing in the bag but worn tools, the choice is no tool, and the pathfinder digs with whatever the bot
   holds.
+- A walk makes no new pickaxe on its way, and digs rock with the iron one when the stone one is nearly worn out.
 
 ## Code Layout
 
 | File | What it does |
 |---|---|
 | `src/agent/toolcare/choose.js` | The choice: which item of the bag digs a block on a walk. Touches nothing in the game |
+| `src/agent/toolcare/new_pickaxe.js` | A pickaxe to spare for the rock ahead: makes a stone one, or says why to stop. Answers the `DIG_TOOL` slot, which the skills ask through `src/agent/library/dig_tool.js` |
 | `src/agent/toolcare/broke.js` | Notices a tool that broke in the hand, and tells it with the next result |
+| `src/agent/storage/craft_tool.js` | Crafts a tool from what the bag holds, for this and for `!getTool` |
 | `src/agent/toolcare/install.js` | Puts the choice in the place of the pathfinder's `bestHarvestTool` once the bot has spawned, and of `bot.tool.equipForBlock`, and keeps the answer for each kind of block while the bag stays the same |
 
 It is a module on the agent's list (`src/agent/modules.js`, [framework.md](framework.md)). Item wear and enchantments are read
@@ -64,6 +101,9 @@ from mineflayer's items, which read them the same way on both editions.
 
 - `tests/toolcare/toolcare_choose.test.js`: worn tools, plain before enchanted, and the pathfinder answered in its place,
   with real items and blocks from the game's data.
+- `tests/toolcare/toolcare_new_pickaxe.test.js`: when a pickaxe is made and when the dig ends, what is said, and whole stairs
+  down with tools that wear.
 - `tests/toolcare/toolcare_broke.test.js`: a tool that broke is told once, and one that was moved is not.
-- Live, on both editions: `tests/live/travel_scenarios.js`, the shut-in scene with tools in the bag (the plain
+- Live, on both editions: `tests/live/look_first_scenarios.js`, stairs down with a stone pickaxe near its end, with and without
+  the makings of a new one; `tests/live/travel_scenarios.js`, the shut-in scene with tools in the bag (the plain
   pickaxe digs and the enchanted one is kept; a worn pickaxe is left be and the bot digs out by hand).

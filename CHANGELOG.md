@@ -37,11 +37,18 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   `!forgetPlace` answers the same way.
 - **The bot is told when a tool breaks.** The result of what it was doing says so, and what is left: "Your iron_pickaxe wore out and
   broke. You still have: stone_pickaxe."
+- **A new stone pickaxe is made where the old one wears out.** Before a dig goes on through rock, a bot whose stone pickaxe is nearly
+  worn out makes the next one from what it carries: three stones and two sticks, or the planks or logs for them, at a table nearby
+  or the one in its bag ([docs/tool-care.md](docs/tool-care.md#the-next-stone-pickaxe)).
 
 ### Changed
 
 - **`!recall` tells of ore, trees and other plain blocks by the place.** A vein is one line with how many of its blocks the bot has
   seen, where one vein could take all five lines. Iron ore in deepslate is told with the rest of the iron ore.
+- **Digging down leaves the iron pickaxe for the ore that needs it.** With every other pickaxe nearly worn out, a dig took the iron one
+  for plain stone until it broke, and then the last uses of the others. Now it stops before that, and says why, what a new stone
+  pickaxe takes, and what of it the bot carries. Iron ore, gold, redstone and diamonds still get the iron one, and so does stone
+  the bot was asked to collect, until that pickaxe is nearly worn out too.
 
 ### Fixed
 
