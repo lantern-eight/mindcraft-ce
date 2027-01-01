@@ -329,7 +329,8 @@ export class AgentSystem {
         if(call.name==='directTask') return await this.startDirective(a,source,interrupted);
         throw new Error(`Unknown Brain tool '${call.name}'`);
     }
-    async startDirective(args,source,interrupted=()=>false) {
+    /** `waited`: the objective of a job a short order cut short, which is brought up again after this one. */
+    async startDirective(args,source,interrupted=()=>false,waited=this.cutByQuickOrder()) {
         if(typeof args.objective!=='string'||!args.objective.trim()) throw new Error('directTask requires an objective');
         if(args.tools!==undefined) {
             const available=new Set(getToolDefinitions(this.agent).map(t=>t.function.name));
@@ -337,12 +338,16 @@ export class AgentSystem {
                 throw new Error(`Tool grants require exact available names. Available: ${[...available].join(', ')}`);
         }
         const under=this.activeTask&&!this.task.cancelJob?this.currentDirective:null;
+        // A short order has no model that could read of it, and is soon over: what is given meanwhile comes next.
+        if(under?.steps&&!args.replace&&!under.steps.some(({lasts})=>lasts)) {
+            under.next={args,source,waited:under.next?under.next.waited:waited};under.cut=args.objective;
+            return `It begins once this is done: ${under.objective}`;
+        }
         // More about the job under way is context, not a fresh task. A different one is meant to be done, unless it says otherwise.
         if(under&&!args.replace&&(args.replace===false||likeness(under.objective,args.objective)>=SAME_JOB)) {
             this.queue.enqueue({source,message:[args.objective,args.briefing,args.constraints].filter(Boolean).join('\n'),type:'context'});
             return 'Updated the active task without restarting it. With replace=true this is a new task in its place.';
         }
-        const waited=this.cutByQuickOrder();
         if(this.activeTask&&!this.currentDirective) await this.activeTask;
         if(this.activeTask) {this.task.cancelTask();await this.halt();await this.activeTask;this.queue.clear();}
         if(interrupted()) return false;
@@ -374,8 +379,8 @@ export class AgentSystem {
     goingOn() {return this.lastDirective?.goesOn&&this.resumed&&this.agent.actions?.resume_func===this.resumed?this.lastDirective.goesOn:null;}
     /**
      * Has a few commands carried out in order, as a job with no Task model behind it, in place of any job under way.
-     * @param {{action: string, args: object, beside?: boolean}[]} steps - checked already. `beside`: what goes on by itself
-     *   (an endless follow) goes on through it
+     * @param {{action: string, args: object, beside?: boolean, lasts?: boolean}[]} steps - checked already. `beside`: what
+     *   goes on by itself (an endless follow) goes on through it. `lasts`: it can go on for a night, so nothing waits for its end
      * @param {string} source - who asked
      * @param {object} [options]
      * @param {boolean} [options.staysWith] - whoever the bot follows, it goes on following afterwards
@@ -415,8 +420,10 @@ export class AgentSystem {
         this.setDirective(directive);this.lastCheck=this.now();
         const generation=this.generation;
         this.task.source=source;
+        let next=null; // the job given while these steps were under way
         const active=work().then(async result=>{
                 if(generation!==this.generation||this.task.cancelJob||this.currentDirective?.id!==directive.id) return;
+                next=directive.next;
                 this.resumed=this.agent.actions?.resume_func??null;
                 this.lastDirective={...directive,outcome:result.work_done?'done':result.blocked?'blocked':'paused',result,goesOn:this.resumed?result.goesOn??directive.goesOn??null:null};
                 const unread=this.takeUnread();
@@ -432,7 +439,7 @@ export class AgentSystem {
                 if(!result.work_done&&result.chat_response&&!unsaid) await this.say(source,result.chat_response);
                 // Fixed steps that went well are what the Brain wanted, and leave it nothing to decide. A job they cut
                 // short waits on while what they began goes on.
-                const waits=directive.cut&&!this.lastDirective.goesOn;
+                const waits=directive.cut&&!this.lastDirective.goesOn&&!next;
                 if(directive.steps&&result.work_done&&!waits&&!unread) return;
                 if(result.work_done) this.failedJobs.done(directive);
                 // Which model had a job says nothing of steps that no model had a part in.
@@ -456,6 +463,9 @@ export class AgentSystem {
             }).finally(async()=>{
                 if(this.activeTask===active) {this.activeTask=null;this.queue.clear();}
                 await this.agent.history?.save();
+                if(!next||generation!==this.generation||this.activeTask) return;
+                await this.startDirective(next.args,next.source,()=>generation!==this.generation,next.waited)
+                    .catch(error=>this.wake(next.source,`Task error: ${error.message}`));
             })
             // Only a task that replaces this one waits for its end, so what fails there (the save, the reply) is logged.
             .catch(error=>console.error('Failed to finish up after the task:',error?.message??error));

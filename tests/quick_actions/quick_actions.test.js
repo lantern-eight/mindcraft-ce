@@ -172,6 +172,40 @@ test('what each step came to is told to those who listen, and read by the Brain 
     assert.match(asked[0], /The chest here is gone/);
 });
 
+test('a job given while a short order is under way begins once that is done', async t => {
+    for (const ends of ['ok', 'failed', 'stopped']) {
+        t.mock.timers.reset();
+        let arrive;
+        const { agent, system, asked, pass } = setup(t, { results: { goToPlayer: () => new Promise(resolve => { arrive = () => resolve(toolResult(ends === 'failed' ? 'failed' : 'ok', 'Sam is gone.')); }) } });
+        await system.startDirective({ objective: 'Dig a tunnel' }, 'Sam');
+        await system.apply(quick(['goToPlayer', { player_name: 'Sam' }]), 'Sam');
+        await settle();
+        const halts = agent.actions.stopped;
+        assert.match(await system.apply(call('directTask', { objective: 'Find sheep', briefing: 'They are east.' }), 'Sam'), /once this is done: goToPlayer\(Sam/);
+        assert.match(system.currentDirective.objective, /^goToPlayer/);
+        if (ends === 'stopped') await system.handleMessage('Sam', 'stop');
+        arrive();
+        await pass(1000);
+        if (ends === 'stopped') { assert.equal(system.currentDirective, null); continue; }
+        assert.equal(agent.actions.stopped, halts, 'the walk was left to end');
+        assert.equal(system.currentDirective.objective, 'Find sheep');
+        assert.equal(system.currentDirective.briefing, 'They are east.');
+        assert.equal(system.currentDirective.cut, 'Dig a tunnel', 'the job that waits is brought up after this one');
+        assert.equal(asked.length, ends === 'ok' ? 0 : 1);
+        if (ends === 'failed') { assert.match(asked[0], /blocked[^]*Sam is gone/); assert.doesNotMatch(asked[0], /cut short/); }
+    }
+});
+
+test('a job does not wait for a short order that lasts all night', async t => {
+    const { agent, system, pass } = setup(t, { results: { shelter: () => new Promise(resolve => {
+        agent.actions.stop = () => { resolve(toolResult('cancelled', 'Action cancelled', 'interrupted')); return Promise.resolve(); };
+    }) } });
+    await system.apply(quick(['shelter', {}]), 'Sam');
+    assert.match(await system.apply(call('directTask', { objective: 'Get away from the creeper' }), 'Sam'), /replaces[^]*shelter/);
+    await pass(1000);
+    assert.equal(system.currentDirective.objective, 'Get away from the creeper');
+});
+
 test('a follow that never finds its person, or loses them later, is told to the Brain', async t => {
     const { agent, system, asked, pass } = setup(t, { results: { followPlayer: () => { Object.assign(agent.actions, { resume_name: 'action:followPlayer', resume_func: () => {} }); return new Promise(() => {}); } } });
     const ends = (id, status, text) => { agent.bot.emit('action_start', { action: 'action:followPlayer', id }); agent.bot.emit('action_complete', { id, result: { status, text } }); };

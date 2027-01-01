@@ -197,7 +197,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A new job is no longer swallowed by the one under way.** When the Brain gave a different job without saying "replace", the bot
   went on with the old one, and was only passed the new one's notes, without the job itself. In plays, bots kept on hunting when they
   were told to dig in for the night, or sat in a shelter when they were told to eat. A clearly different job now takes the old
-  one's place, and the Brain is told which it replaced. The same job in other words still goes to the work under way, now whole
+  one's place, and the Brain is told which it replaced. One given while the bot eats, equips something or hands something over
+  begins after that. The same job in other words still goes to the work under way, now whole
   ([docs/agent-system.md](docs/agent-system.md)).
 - **A job whose parts the model ran together is taken apart.** Claude sometimes ends the objective with a tag and writes the
   briefing, the constraints and "replace the old job" after it, all in the one text. The job then ran with a garbled objective,

@@ -16,6 +16,8 @@ const ACTIONS = ['goToPlayer', 'followPlayer', 'goToPlace', 'goToRememberedPlace
 const USUAL = { goToPlayer: { closeness: 3 }, stay: { type: 300 }, moveAway: { distance: 8 }, putAway: { what: 'all', whose: 'any', distance: 32 } };
 // What the bot can do beside someone it follows, and go on following.
 const BESIDE = new Set(['consume', 'equip', 'discard', 'givePlayer', 'bringItem']);
+// What can go on for a night: a job given meanwhile doesn't wait for its end.
+const LASTS = new Set(['goToBed', 'shelter', 'stay']);
 const MOST_STEPS = 4;
 
 /** Simple things the Brain does itself, as a module of the agent (docs/framework.md). */
@@ -90,6 +92,6 @@ function readSteps(steps, known) {
         try { validateArguments(tool, given); } catch (error) { throw new Error(`${action}: ${error.message}`, { cause: error }); }
         // In the command's own order, as it is read out: "givePlayer(Sam, bread, 2)".
         const inOrder = Object.keys(tool.function.parameters.properties).filter(key => key in given).map(key => [key, given[key]]);
-        return { action, args: Object.fromEntries(inOrder), beside: BESIDE.has(action) };
+        return { action, args: Object.fromEntries(inOrder), beside: BESIDE.has(action), lasts: LASTS.has(action) };
     });
 }
