@@ -182,6 +182,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A chest a bot puts down where only bots play is its own.** Told what to do from the MindServer page or by another bot, it didn't know
   whom the chest was for, and wrote down no owner. Then it was not allowed to use it on its own idea. With a person in the
   game, or one who asked, nothing changes ([docs/chest-sorting.md](docs/chest-sorting.md#whose-chests-it-sorts)).
+- **A bot knows when it has no pickaxe or no weapon.** Each request says so, as it does of food, and what the wood and stone in
+  the bag are enough for: "You have no pickaxe and no weapon. Your bag is enough for a wooden pickaxe". In plays, bots that had lost
+  their tools went without for hours, with the wood for new ones in the bag
+  ([docs/brain.md](docs/brain.md#how-things-stand)).
+
 ### Changed
 
 - **The list of goals says only what still holds.** A finished goal drops off it after a day of the game, and when the bot dies: one

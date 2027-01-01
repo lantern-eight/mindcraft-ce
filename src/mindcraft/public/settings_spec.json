@@ -701,7 +701,7 @@
         "type": "boolean",
         "applies": "live",
         "default": true,
-        "description": "How things stand: with each request on native tools the model is told what is worth acting on, in a line each: a bag nearly full, little food, night about to fall, tools about to break, how far home is. See docs/brain.md."
+        "description": "How things stand: with each request on native tools the model is told what is worth acting on, in a line each: a bag nearly full, little food, no pickaxe or weapon, night about to fall, tools about to break, how far home is. See docs/brain.md."
     },
     "notes_per_call": {
         "type": "number",

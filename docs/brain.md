@@ -49,6 +49,7 @@ With `situation` (on by default) each request on native tools ends with what is 
 - the bag is full or nearly full,
 - there is little or no food left, and with none, where the bot remembers some: in the chests it may take from, and ripe in a
   field it may pick,
+- it has no pickaxe or nothing to fight with, and whether its wood and stone are enough for one,
 - night falls within three minutes, or how long it still lasts,
 - tools that are about to break,
 - how far home is, when it is more than 32 blocks off in the Overworld: a place saved as `home` or `base` (`!rememberHere`,

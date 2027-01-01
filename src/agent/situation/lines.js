@@ -18,6 +18,9 @@ const minutes = ticks => { const count = Math.max(1, Math.round(ticks / TICKS_A_
  * @param {number|null} now.freeSlots - empty slots in the bag, null when it can't say
  * @param {number} now.food - pieces of food carried
  * @param {string} [now.foodKnown] - where the bot remembers some when it carries none, with a space before it
+ * @param {string[]} now.missing - "pickaxe", "weapon", when it has none (missing_tools.js)
+ * @param {string[]} [now.makes] - which of them the bag is enough for
+ * @param {boolean} [now.atTable] - only at a crafting table
  * @param {number} [now.timeOfDay]
  * @param {string} now.dimension
  * @param {{name: string, left: number}[]} now.worn - tools on their last uses
@@ -25,12 +28,13 @@ const minutes = ticks => { const count = Math.max(1, Math.round(ticks / TICKS_A_
  * @param {{name: string, x: number, y: number, z: number, has?: string[]}|null} now.home - as `homeOf` gives it (home.js)
  * @returns {string[]}
  */
-export function situationLines({ freeSlots, food, foodKnown = '', timeOfDay, dimension, worn, here, home }) {
+export function situationLines({ freeSlots, food, foodKnown = '', missing, makes = [], atTable = false, timeOfDay, dimension, worn, here, home }) {
     const lines = [];
     if (freeSlots === 0) lines.push('Your bag is full.');
     else if (freeSlots !== null && freeSlots <= FEW_SLOTS) lines.push(`Your bag is nearly full: ${freeSlots} ${freeSlots === 1 ? 'slot' : 'slots'} left.`);
     if (food === 0) lines.push(`You carry no food.${foodKnown}`);
     else if (food <= FEW_PIECES) lines.push(`You have ${food} ${food === 1 ? 'piece' : 'pieces'} of food left.`);
+    if (missing.length) lines.push(`You have no ${missing.join(' and no ')}${makes.length ? `. Your bag is enough for a ${makes.join(' and a ')}${atTable ? ' at a crafting table' : ''}` : ', and not enough wood for one'}.`);
     if (dimension === 'overworld' && Number.isFinite(timeOfDay)) {
         if (timeOfDay >= NIGHT_FALLS && timeOfDay < NIGHT_ENDS) lines.push(`It is night, for about ${minutes(NIGHT_ENDS - timeOfDay)
             .replace(' ', ' more ')}.`);
