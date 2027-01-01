@@ -69,6 +69,19 @@ test('a tool that leaves the hand another way has not broken', async () => {
             bot.inventory.selectedItem = held;
         },
         async ({ bot, dig }) => { bot.currentWindow = {}; await dig(); }, // it went into a chest
+        ({ bot }) => { // thrown out on Bedrock: counted down, then the slot empties, and no cursor comes into it
+            bot.emit('diggingCompleted', {});
+            bot.heldItem.count--;
+            bot.inventory.updateSlot(36, null);
+        },
+        ({ bot }) => { // moved to another slot on Bedrock
+            bot.emit('diggingCompleted', {});
+            bot.inventory.updateSlot(20, bot.heldItem);
+            bot.inventory.updateSlot(36, null);
+        },
+        async ({ bot, dig }) => { await dig(); await moment(); bot.emit('death'); }, // the server empties the bag, then says it is dead
+        ({ bot }) => { bot.emit('diggingCompleted', {}); bot.inventory.updateSlot(36, null); bot.emit('death'); }, // in one breath
+        ({ bot }) => { bot.emit('diggingCompleted', {}); bot.emit('death'); bot.inventory.updateSlot(36, null); }, // or the other way round
     ]) {
         const { read, ...at } = await holding(thing('iron_pickaxe', { left: 1 }));
         await leave(at);

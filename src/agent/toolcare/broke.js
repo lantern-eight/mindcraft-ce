@@ -11,6 +11,7 @@ import { usesLeft } from './choose.js';
 
 const LAST_USES = 2; // a hit with an axe or a hoe takes two uses at once
 const AT_WORK_MS = 3000; // how long after the work the server may take to say so
+const DYING_MS = 1000; // how long before it says that the bot is dead a server may empty its bag
 const HAND_SLOT = 36; // of the first slot of the hotbar
 const KINDS = ['pickaxe', 'axe', 'shovel', 'hoe', 'sword'];
 
@@ -28,12 +29,18 @@ function lineFor(bot, name) {
 /** @param {object} ctx - the module's context */
 export function watchBroken(ctx) {
     const { bot } = ctx;
-    const broken = []; // the names, until they are told
+    const broken = []; // what broke, until it is told: { name, at, lost }
+    let last = null;   // the last that left the hand
     let workedAt = -Infinity;
     const worked = () => { workedAt = Date.now(); };
     for (const work of [ATTACK, ACTIVATE_BLOCK, ACTIVATE_ITEM]) ctx.observe(work, worked);
     // A dig is over as the block goes, and the tool may go in the same moment. The body drops its listeners when the bot dies.
     ctx.at('spawn', life => life.listen(bot, 'diggingCompleted', worked));
+    // A death empties the hand too, before the server says so or after.
+    ctx.listen(bot, 'death', () => {
+        workedAt = -Infinity;
+        if (last && Date.now() - last.at < DYING_MS) last.lost = true;
+    });
 
     const isLastUse = item => usesLeft(item) !== null && usesLeft(item) <= LAST_USES;
     ctx.at('firstSpawn', life => {
@@ -41,9 +48,13 @@ export function watchBroken(ctx) {
         life.listen(bot.inventory, 'updateSlot', (slot, before, after) => {
             if (after || !before || slot !== HAND_SLOT + bot.quickBarSlot || !isLastUse(before)) return;
             if (bot.currentWindow || !(bot.targetDigBlock || Date.now() - workedAt < AT_WORK_MS)) return;
-            // One that a click took is on the cursor, as soon as the click is through.
-            queueMicrotask(() => { if (bot.inventory.selectedItem !== before) broken.push(before.name); });
+            const tool = last = { name: before.name, at: Date.now(), lost: false };
+            // One the bot moved by itself is on the cursor or in another slot once the move is through. One it threw out on
+            // Bedrock was counted down before its slot was emptied.
+            queueMicrotask(() => {
+                if (before.count && bot.inventory.selectedItem !== before && !bot.inventory.slots.includes(before)) broken.push(tool);
+            });
         });
     });
-    ctx.register(NEWS, { name: 'tool_care', fresh: () => broken.splice(0).map(name => () => lineFor(bot, name)) });
+    ctx.register(NEWS, { name: 'tool_care', fresh: () => broken.splice(0).map(tool => () => (tool.lost ? null : lineFor(bot, tool.name))) });
 }

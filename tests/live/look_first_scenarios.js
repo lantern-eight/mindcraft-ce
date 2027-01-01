@@ -44,6 +44,7 @@ try {
     const skills = await import('../../src/agent/library/skills.js');
 
     const { installToolCare } = await import('../../src/agent/toolcare/install.js');
+    const { usesLeft } = await import('../../src/agent/toolcare/choose.js');
     const { asRead } = await import('../helpers/news.js');
 
     bot = initBot(NAME);
@@ -446,6 +447,29 @@ try {
         assert.deepEqual([feet().y, blocks, used('iron_pickaxe')], [62, 0, [0]], result.text);
         assert.match(result.text, /Dug down 0 blocks.*\(your iron_pickaxe \(250 uses left\) is kept for the ore that needs it\. A new stone_pickaxe takes .*Asked for again, the dig goes on with your iron_pickaxe\)/);
         return { text: result.text.trim() };
+    });
+
+    await step('a worn pickaxe that is thrown out, or lost in a death, right after a dig has not worn out', async () => {
+        toolCare ??= installToolCare(agent, { config: { tool_care: true } });
+        for (const [n, lose] of [() => bot.tossStack(bot.heldItem), async () => {
+            const back = new Promise(resolve => { bot.once('death', () => bot.once('spawn', resolve)); });
+            await stage.hurt(NAME, 100);
+            await back;
+        }].entries()) {
+            await reset({ x: 110 });
+            await cmd(`clear ${NAME}`);
+            await stage.giveWorn(NAME, 'stone_pickaxe', 131 - 3);
+            await waitFor(() => held('stone_pickaxe').length, 5000, () => 'the pickaxe is in the bag');
+            await bot.equip(held('stone_pickaxe')[0], 'hand');
+            await bot.dig(bot.blockAt(new Vec3(112, 69, 0)));
+            asRead(agent, 'Done.'); // what broke in the scenes before is told
+            await waitFor(() => usesLeft(bot.heldItem) === 2, 2000, () => `it has two uses left, and ${usesLeft(bot.heldItem)}`);
+            await lose();
+            await waitFor(() => !held('stone_pickaxe').length, 5000, () => 'the pickaxe is gone');
+            await delay(500);
+            assert.doesNotMatch(asRead(agent, 'Done.'), /wore out/, `way ${n}`);
+        }
+        return {};
     });
 
     await step('after all of that, the bot issued no command of its own', () => {
