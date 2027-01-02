@@ -169,14 +169,16 @@ test('the other bot is told once it is near, and when that is over; a person, or
 });
 
 test('a hand-over that comes to nothing lets the other bot go at once', async t => {
-    const { bot, said } = setup(t);
+    const { bot, said, pass } = setup(t);
     bot.bag = { bread: 3 };
     bot.entity.height = 1.8;
     // Ada is four blocks off, and as far each time the bot has walked up to her.
     bot.pathfinder = { setMovements() {}, setGoal() {}, goto: () => Promise.resolve(), stop() {} };
     bot.lookAt = () => { delete bot.entities[2]; return Promise.resolve(); };
     bot.entities[2].position = new Vec3(3, 64, 0);
-    assert.equal(await giveToPlayer(bot, 'bread', 'Ada', 3), false);
+    const giving = giveToPlayer(bot, 'bread', 'Ada', 3);
+    await pass(2);
+    assert.equal(await giving, false);
     assert.match(bot.output, /lost sight of Ada/);
     assert.deepEqual(said.map(([, , word]) => word), [{ item: 'bread', count: 3 }, { over: true }]);
 });
