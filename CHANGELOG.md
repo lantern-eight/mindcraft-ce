@@ -184,8 +184,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   now makes a stone pickaxe where the last one broke, if it carries what that takes, and otherwise goes on by hand where that is shorter than
   walking round, past ore it comes upon and for as long as it gets nearer or higher. Ore that its tools would waste is left whole by every walk,
   one of `!goToXZ` or to a player too. A walk that comes upon such a block, or upon a cobweb, goes round it: it ended there, and the trip went
-  on level through the rock to right under its goal. And a walk that is stopped because the bot is hurt is over
-  ([docs/stuck-recovery.md](docs/stuck-recovery.md#digging-rock-by-hand)).
+  on level through the rock to right under its goal. And a walk that is stopped because the bot is hurt is over.
+  No way goes through a block that takes longer to dig under water than a breath lasts: two bots by hand swam into a closed pocket of water to dig
+  on from there, and drowned ([docs/stuck-recovery.md](docs/stuck-recovery.md#digging-rock-by-hand)).
 - **Digging a stair by hand is no dead end.** A walk that gets no nearer for a minute leaves that spot for another way. Three blocks of stone
   by hand, one step up, take over twenty seconds, so a bot with no pickaxe left its own half-dug stair every other minute and began another
   beside it. The seconds such a block takes don't count toward the minute any more, nor toward the time a part of a long walk has ([docs/route-planning.md](docs/route-planning.md)).

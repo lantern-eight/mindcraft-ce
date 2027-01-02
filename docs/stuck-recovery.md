@@ -103,6 +103,8 @@ punches out. The bot does that, and only that:
   has dug a block since. Given up for that, the trip went on in hops at the height
   the bot was at, and tunnelled along under the hill. Eight such ends in a row with the bot no nearer and no higher, and the
   walk is given up after all. A hop itself, which only aims for an x and z, digs nothing by hand from its start.
+- **Never with its head under water.** Stone by hand takes longer there than a breath lasts, up to three minutes a block,
+  so a route has no such dig ([route-planning.md](route-planning.md)): a closed pocket of water in the rock is no way up.
 - **Not under the open face of a hill.** Under the open face of a hill it doesn't dig by hand: it takes the inside of a hill it hasn't seen for open ground,
   and would dig on and on toward it, by hand.
 - **Only the rock the land is made of:** stone, deepslate, granite, diorite, andesite, tuff, calcite,

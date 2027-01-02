@@ -271,7 +271,8 @@ assume I can walk there, and look when I get to it."
   runs (seven blocks), so its next blocks are priced as dug under water too. A block up it fills too, while the
   pond's own water stands beside the cell: a stair dug up through a pond's wall stays under water as high as
   the pond does. And each flooded cell of the tunnel is water with rock over it, so it costs what a step
-  swimming under a roof does. From the floor of a frozen pond
+  swimming under a roof does. A block that takes longer to dig with the head under water than a breath lasts (fifteen
+  seconds) is no way at all: stone by hand, above all. The ice over a pond is the exception, being the one way out of it. From the floor of a frozen pond
   the way out is up through the ice, not through the pond's wall.
 - **A swimmer builds no step.** With water over its head the bot has no footing to jump from: it rises
   through the water, and a block set down beside it there is no stair. The pathfinder offers that jump at the

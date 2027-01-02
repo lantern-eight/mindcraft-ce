@@ -1846,19 +1846,31 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // the tunnel is water with rock over it, and costs what a step swimming under a roof does.
     function wetDigPrice(movements, node, move, flood) {
         if (!move.toBreak.length) return 0;
-        const afloat = isWater(movements.getBlock(node, 0, 0, 0)) && movements.getBlock(node, 0, -1, 0).boundingBox !== 'block';
-        const slower = (flood ? 5 : 1) * (afloat ? 5 : 1);
+        const slower = slowerInWater(movements, node, flood);
         if (slower === 1) return 0;
-        let price = 0;
-        for (const position of move.toBreak) {
-            const block = movements.getBlock(position, 0, 0, 0);
-            if (typeof block.digTime !== 'function') continue;
-            const tool = bot.pathfinder?.bestHarvestTool?.(block);
-            const seconds = block.digTime(tool ? tool.type : null, false, false, false, [], bot.entity?.effects ?? {}) / 1000;
-            // The pathfinder's price for a dig is 1 + 3 per second it takes (times digCost): the rest of the time.
-            price += 3 * seconds * (slower - 1) * (movements.digCost ?? 1);
-        }
-        return price;
+        // The pathfinder's price for a dig is 1 + 3 per second it takes (times digCost): the rest of the time.
+        return move.toBreak.reduce((price, position) => price + 3 * dryDigSeconds(movements, position) * (slower - 1) * (movements.digCost ?? 1), 0);
+    }
+    function slowerInWater(movements, node, flood) {
+        const afloat = isWater(movements.getBlock(node, 0, 0, 0)) && movements.getBlock(node, 0, -1, 0).boundingBox !== 'block';
+        return (flood ? 5 : 1) * (afloat ? 5 : 1);
+    }
+    function dryDigSeconds(movements, position) {
+        const block = movements.getBlock(position, 0, 0, 0);
+        if (typeof block.digTime !== 'function') return 0;
+        const tool = bot.pathfinder?.bestHarvestTool?.(block);
+        return block.digTime(tool ? tool.type : null, false, false, false, [], bot.entity?.effects ?? {}) / 1000;
+    }
+    // Would the bot drown over one of the blocks a step digs: its head under water, and the block longer to dig than a
+    // breath lasts? Then there is no way through it, at any price. A bot with no pickaxe swam up out of its tunnel into a
+    // pocket of water closed in by rock, to dig on from there by hand, three minutes a block. The ice over a pond is another
+    // matter: it is the one way out of the water there is.
+    const BREATH_SECONDS = 15;
+    function outlastsBreath(movements, node, move, flood) {
+        if (!flood || !move.toBreak?.length) return false;
+        const slower = slowerInWater(movements, node, flood);
+        return move.toBreak.some(position => dryDigSeconds(movements, position) * slower > BREATH_SECONDS
+            && !LAKE_ICE.test(javaName(movements.getBlock(position, 0, 0, 0))));
     }
     // How far water runs on from a step's cell: FLOW_REACH from a cell of water with water (or a roof) at the
     // bot's head too, and one block less with each step level or down from there through anything else, which
@@ -1986,6 +1998,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         freshen(); // the dark and the lava kept are numbered as the believed list is
         neighbors = neighbors.filter(move => digDeepSnow(movements, node, move) && digSnowUnderCeiling(movements, node, move) && !climbsOutOfPowder(movements, node, move) && onBrittleIce(node, move));
         const flood = floodAt(movements, node);
+        if (flood) neighbors = neighbors.filter(move => !outlastsBreath(movements, node, move, flood));
         for (const move of neighbors) {
             if (flood > 1 && !isWater(movements.getBlock(move, 0, 0, 0)) && floodsInto(movements, node, move)) move.flood = flood - 1;
             digPowder(movements, node, move);

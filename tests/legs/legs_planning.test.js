@@ -3361,6 +3361,7 @@ test('a route digs on beside water, as a player swimming does, but not beside la
         if (lava) w.set('lava', 1, 1, 0);  // beside the water, where the bot feels it
     };
     const wet = setup(pocket(false));
+    wet.bot.inventory.items = () => [{ type: wet.bot.registry.itemsByName.iron_pickaxe.id, name: 'iron_pickaxe', count: 1 }]; // by hand it would drown over it
     wet.lookAround();
     const dig = new pf.Movements(wet.bot);
     assert.equal(dig.dontCreateFlow, true, 'the library keeps from making water run, as a rule');
@@ -4669,6 +4670,27 @@ test('a swimmer with its head out swims on to where it can climb out, sooner tha
         } finally { legs.planning = false; }
     };
     assert.deepEqual({ afloat: digs(3), standing: digs(1) }, { afloat: 0, standing: 2 });
+});
+
+test('no step digs rock under water that takes longer than a breath: by hand there is no way out through it', () => {
+    // A pocket of water closed in by rock, over a tunnel. A bot with no pickaxe swam up into one on its way out of a cave, to
+    // dig on through the rock over it, and drowned there: floating with its head under water, one block of stone takes three
+    // minutes by hand. With an iron pickaxe it takes nine seconds, and with its head in the air nobody drowns.
+    const upFrom = (kit, cell, water) => {
+        const { bot, lookAround, legs } = setup(w => {
+            w.fill('stone', [-6, 1, -6], [6, 14, 6]);
+            w.fill('air', [0, 2, 0], [0, 6, 0]);
+            w.fill('water', [0, 2, 0], [0, water, 0]);
+        }, { position: [0.5, cell, 0.5] });
+        bot.inventory.items = () => kit.map(name => ({ type: bot.registry.itemsByName[name].id, name, count: 1 }));
+        bot.entity.onGround = false;
+        lookAround();
+        legs.planning = true;
+        try { return Object.values(movesFrom(new pf.Movements(bot), 0, cell, 0)).filter(move => move.dig > 0).length; } finally { legs.planning = false; }
+    };
+    assert.equal(upFrom([], 5, 6), 0, 'by hand, head under water: none');
+    assert.ok(upFrom(['iron_pickaxe'], 5, 6) > 0, 'with an iron pickaxe there is time for it');
+    assert.ok(upFrom([], 5, 5) > 0, 'by hand with the head in the air');
 });
 
 test('from under a frozen pond the route breaks the ice overhead and climbs out over its edge', () => {
