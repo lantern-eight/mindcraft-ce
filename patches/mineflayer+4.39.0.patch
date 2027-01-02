@@ -1,56 +1,3 @@
-diff --git a/node_modules/mineflayer/lib/bedrock_plugins/client_input.js b/node_modules/mineflayer/lib/bedrock_plugins/client_input.js
-index 695fdf6..bb14b2f 100644
---- a/node_modules/mineflayer/lib/bedrock_plugins/client_input.js
-+++ b/node_modules/mineflayer/lib/bedrock_plugins/client_input.js
-@@ -307,11 +307,17 @@ function inject (bot) {
-   // speed until the bot stopped, ahead of a bot that took itself to be walking, and put the bot forward by half a
-   // block every seven ticks. So the tick sprint is let go on, with forward still held, goes out with forward let go
-   // too, which ends the sprint on the server, and the bot's own step for that tick is taken the same way.
-+  // Whether the server starts a sprint on the tick that asks for it hangs on how the player moved on the tick before: one
-+  // that moved by less than a ten-thousandth of a block, which not even its slide shows, is a tick late, and a jump on that
-+  // tick goes a third of a block less far than it should. So a player that stands is made to set off first: its sprint is
-+  // asked for on the tick after, when it always starts.
-   const prev = { forward: false, back: false, left: false, right: false, jump: false, sprint: false, sneak: false }
-   function movementInput () {
-     const held = bot.controlState
-     const endsSprint = !held.sprint && prev.sprint && held.forward
--    const cs = endsSprint ? { ...held, forward: false } : held
-+    const { x: vx, z: vz } = bot.entity.velocity ?? { x: 0, z: 0 }
-+    const setsOff = held.sprint && !prev.sprint && Math.hypot(vx, vz) < (bot.physics.sprintStartSpeed ?? 0)
-+    const cs = endsSprint ? { ...held, forward: false } : setsOff ? { ...held, sprint: false } : held
-     let x = 0; let z = 0; const flags = []
-     if (cs.forward) { z += 1; flags.push('up') }
-     if (cs.back) { z -= 1; flags.push('down') }
-@@ -333,8 +339,12 @@ function inject (bot) {
-         if (!bot._glideSent) { if (!flags.includes('jumping')) flags.push('jumping'); if (!flags.includes('want_up')) flags.push('want_up'); if (!flags.includes('start_jumping')) flags.push('start_jumping'); bot._glideSent = true }
-       }
-     }
-+    // The server moves a player who stands up at sneaking speed for one tick more, and only then starts a sprint. So does the
-+    // bot's own step: otherwise each time it stood up it got a tenth of a block ahead of the server, which allows half a
-+    // block before it says so, and at an edge the server had the player fall where the bot took itself to stand.
-+    const standsUp = !cs.sneak && prev.sneak
-     for (const k of Object.keys(prev)) prev[k] = cs[k]
--    return { vector: { x, z }, flags, controls: cs }
-+    return { vector: { x, z }, flags, controls: standsUp ? { ...cs, standsUp } : cs }
-   }
- 
-   // mineflayer fires 'move' each time it tells the server where the bot is and which way it faces, which on Java is every
-diff --git a/node_modules/mineflayer/lib/bedrock_plugins/digging.js b/node_modules/mineflayer/lib/bedrock_plugins/digging.js
-index 5bbe7d8..265792b 100644
---- a/node_modules/mineflayer/lib/bedrock_plugins/digging.js
-+++ b/node_modules/mineflayer/lib/bedrock_plugins/digging.js
-@@ -19,7 +19,10 @@ function inject (bot) {
-         // Java-parity args so tool enchantments (Efficiency), being underwater, being airborne and status effects
-         // (Haste/Mining Fatigue) all factor into the predicted break time, keeping the fixed-tick break loop in sync
-         // with the server instead of always using the bare tool time.
--        const inWater = !!(bot.entity && bot.entity.isInWater)
-+        // Water slows a dig only with the eyes under it, as on Java: a bot afloat with its head out digs at the speed of
-+        // one in the air.
-+        const eyes = bot.entity && bot.blockAt(bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0))
-+        const inWater = ['water', 'flowing_water'].includes(eyes?.name)
-         const notOnGround = !!(bot.entity && bot.entity.onGround === false)
-         const heldEnch = (bot.heldItem && bot.heldItem.enchants) || []
-         let headEnch = []
 diff --git a/node_modules/mineflayer/lib/plugins/craft.js b/node_modules/mineflayer/lib/plugins/craft.js
 index 6331617..f7d7913 100644
 --- a/node_modules/mineflayer/lib/plugins/craft.js
@@ -121,7 +68,7 @@ index 325be12..ba4e494 100644
 +  }
  }
 diff --git a/node_modules/mineflayer/lib/plugins/inventory.js b/node_modules/mineflayer/lib/plugins/inventory.js
-index 4a635db..2fdadd3 100644
+index 6df1418..5cfa694 100644
 --- a/node_modules/mineflayer/lib/plugins/inventory.js
 +++ b/node_modules/mineflayer/lib/plugins/inventory.js
 @@ -386,7 +386,8 @@ function inject (bot, { hideErrors }) {

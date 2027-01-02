@@ -1,5 +1,5 @@
 diff --git a/node_modules/mineflayer-pathfinder/index.js b/node_modules/mineflayer-pathfinder/index.js
-index 39a99e0..c3ebb1f 100644
+index 9dffd0f..862df4c 100644
 --- a/node_modules/mineflayer-pathfinder/index.js
 +++ b/node_modules/mineflayer-pathfinder/index.js
 @@ -42,6 +42,11 @@ function inject (bot) {
@@ -30,110 +30,7 @@ index 39a99e0..c3ebb1f 100644
      const generator = bot.pathfinder.getPathFromTo(movements, bot.entity.position, goal, { timeout })
      const { value: { result, astarContext: context } } = generator.next()
      astarContext = context
-@@ -107,13 +114,11 @@ function inject (bot) {
-   }
- 
-   const HALF_WIDTH = 0.3
--  // The cell of the low block the bot stands on the edge of, its middle over the cell beside it with nothing in it or under it,
--  // or null. A carpet is no such block: the search takes it for part of the floor it lies on.
--  function lowBlockUnder (pos) {
-+  // The block beside the bot that holds it up by its edge, its middle over a cell with nothing in it or under it, or null
-+  function heldUpBy (pos) {
-     if (!bot.entity.onGround) return null
-     const cell = pos.floored()
-     const height = pos.y - cell.y
--    if (height < 0.1) return null
-     if ([0, -1].some(dy => bot.blockAt(cell.offset(0, dy, 0))?.boundingBox !== 'empty')) return null
-     let nearest = null
-     let least = Infinity
-@@ -121,11 +126,12 @@ function inject (bot) {
-       for (let dz = -1; dz <= 1; dz++) {
-         const x = pos.x - cell.x - dx
-         const z = pos.z - cell.z - dz
--        const holds = ([x0, , z0, x1, y1, z1]) => Math.abs(y1 - height) < 0.01 &&
-+        const holds = dy => ([x0, , z0, x1, y1, z1]) => Math.abs(dy + y1 - height) < 0.01 &&
-           x + HALF_WIDTH > x0 && x - HALF_WIDTH < x1 && z + HALF_WIDTH > z0 && z - HALF_WIDTH < z1
-         const away = (x - 0.5) ** 2 + (z - 0.5) ** 2
--        if (away < least && bot.blockAt(cell.offset(dx, 0, dz))?.shapes?.some(holds)) {
--          nearest = cell.offset(dx, 0, dz)
-+        const dy = [0, -1].find(dy => bot.blockAt(cell.offset(dx, dy, dz))?.shapes?.some(holds(dy)))
-+        if (away < least && dy !== undefined) {
-+          nearest = cell.offset(dx, dy, dz)
-           least = away
-         }
-       }
-@@ -133,6 +139,12 @@ function inject (bot) {
-     return nearest
-   }
- 
-+  // That block when it is a low one, or null. A carpet is no such block: the search takes it for part of the floor it lies on.
-+  function lowBlockUnder (pos) {
-+    const held = heldUpBy(pos)
-+    return held && held.y === Math.floor(pos.y) && pos.y - held.y >= 0.1 ? held : null
-+  }
-+
-   bot.pathfinder.getPathFromTo = function * (movements, startPos, goal, options = {}) {
-     const optimizePath = options.optimizePath ?? true
-     const resetEntityIntersects = options.resetEntityIntersects ?? true
-@@ -225,6 +237,41 @@ function inject (bot) {
-     bot.setControlState('sneak', false)
-   }
- 
-+  // A bot that digs while it swims treads water: with no key held it would sink for as long as the dig lasts, out of
-+  // reach of the block or out of breath. It keeps its head out where it can reach the block from there. Where it can't,
-+  // under a roof or far down, it lets itself sink to the bottom if that is near enough to dig from, for a dig goes five
-+  // times as fast standing, and otherwise keeps the depth it is at. In water it can stand in with its head out it stands.
-+  const DIG_REACH = 4.5
-+  let treadingAt = null // the height its feet keep, Infinity for the top of the water, null when it treads none
-+  function startTreading (block) {
-+    const { x, y, z } = bot.entity.position
-+    const eyeHeight = bot.entity.eyeHeight ?? 1.62
-+    const endOfWater = (height, step) => {
-+      const cell = new Vec3(x, height, z).floored()
-+      while (stateMovements.liquids.has(bot.blockAt(cell, false)?.type)) cell.y += step
-+      return cell
-+    }
-+    const inReach = eyeY => {
-+      const eye = new Vec3(x, eyeY, z)
-+      const nearest = block.position.clone().max(eye).min(block.position.offset(1, 1, 1))
-+      return nearest.distanceTo(eye) <= DIG_REACH
-+    }
-+    const inCell = stateMovements.liquids.has(bot.blockAt(new Vec3(x, y, z).floored(), false)?.type) ? y : y - 1 // bobbing, its feet can be over the water
-+    const standing = endOfWater(inCell, -1).y + 1 + eyeHeight // where its eyes are with its feet on the bottom
-+    if (standing >= endOfWater(inCell, 1).y && inReach(standing)) return
-+    const surface = endOfWater(y + eyeHeight, 1)
-+    if (airTypes.has(bot.blockAt(surface, false)?.type) && inReach(surface.y)) treadingAt = Infinity
-+    else if (!inReach(standing)) treadingAt = y
-+  }
-+  function treadWater () {
-+    if (treadingAt !== null) bot.setControlState('jump', bot.entity.position.y < treadingAt)
-+  }
-+  function stopTreading () {
-+    if (treadingAt === null) return
-+    treadingAt = null
-+    bot.setControlState('jump', false)
-+  }
-+
-   function detectDiggingStopped () {
-     digging = false
-     bot.removeListener('diggingAborted', detectDiggingStopped)
-@@ -288,6 +335,7 @@ function inject (bot) {
-     path = []
-     plannedDig = null
-     letGo()
-+    stopTreading()
-     stepDigs = new Map()
-     if (digging) {
-       // Listen once, however many resets happen while this dig is stopping
-@@ -303,6 +351,7 @@ function inject (bot) {
-     // at all the bot would still walk.
-     returningPos = null
-     centring = false
-+    standingIn = null
-     sinking = false
-     pathUpdated = false
-     airborneSince = null
-@@ -338,6 +387,8 @@ function inject (bot) {
+@@ -380,6 +387,8 @@ function inject (bot) {
    }
  
    bot.pathfinder.isMoving = () => path.length > 0
@@ -142,7 +39,7 @@ index 39a99e0..c3ebb1f 100644
    bot.pathfinder.isMining = () => digging
    bot.pathfinder.isBuilding = () => placing
  
-@@ -346,9 +397,17 @@ function inject (bot) {
+@@ -388,9 +397,17 @@ function inject (bot) {
    }
  
    bot.pathfinder.stop = () => {
@@ -163,7 +60,7 @@ index 39a99e0..c3ebb1f 100644
      stopPathing = true
    }
  
-@@ -373,7 +432,12 @@ function inject (bot) {
+@@ -415,7 +432,12 @@ function inject (bot) {
        // An openable block is a doorway: its node is the floor centre. getPositionOnTopOf
        // would put it on top of the swung-open leaf (offset ~0.9 and a block up), which
        // the walk simulation can never reach — the bot stands in the open doorway until 'stuck'
@@ -177,7 +74,7 @@ index 39a99e0..c3ebb1f 100644
        const liquid = b && b.boundingBox === 'empty' && (stateMovements.liquids.has(b.type) || b.isWaterlogged === true)
        if (b && (liquid || doorway || ((b.type === ladderId || b.type === vineId) && i + 1 < path.length && path[i + 1].y < curPoint.y))) {
          curPoint.x = Math.floor(curPoint.x) + 0.5
-@@ -381,7 +445,7 @@ function inject (bot) {
+@@ -423,7 +445,7 @@ function inject (bot) {
          curPoint.z = Math.floor(curPoint.z) + 0.5
          continue
        }
@@ -186,52 +83,7 @@ index 39a99e0..c3ebb1f 100644
        // A node whose own cell is still filled to the top has no spot to stand on yet: its last block is being
        // dug (toBreak is emptied as each dig starts, before the block is gone), or a block was put there since
        // the route was planned. The top of that block is the cell above, and every later partial path update
-@@ -450,7 +514,15 @@ function inject (bot) {
-       // A node that digs or places is worked from the node before it, so the bot goes to that node first,
-       // however near the next one it is: the next may dig the very block the bot stands on.
-       const works = n2.toBreak.length !== 0 || n2.toPlace.length !== 0
--      minI += (d12 > d2 && !works) || reached ? 1 : 0
-+      // Nor is the next node gone to past a step up that the bot has yet to take, or past the block a jump leaves from:
-+      // from here there is no way to it, and the bot kept jumping at it from below. Once it is past that block, on its
-+      // jump, it is not turned back.
-+      const p = bot.entity.position
-+      const inCell = Math.floor(n1.x) === Math.floor(p.x) && Math.floor(n1.z) === Math.floor(p.z)
-+      const along = ((p.x - n1.x) * (n2.x - n1.x) + (p.z - n1.z) * (n2.z - n1.z)) / (Math.hypot(n2.x - n1.x, n2.z - n1.z) || 1)
-+      const below = dy > 0.5 && (n2.parkour || n2.y >= n1.y)
-+      const leadsOn = !inCell && (below ? along < 1 : n2.parkour && along < 0.5)
-+      minI += (d12 > d2 && !works && !leadsOn) || reached ? 1 : 0
-     }
- 
-     path.splice(0, minI)
-@@ -573,15 +645,15 @@ function inject (bot) {
-     bot.clearControlStates()
-     backingToEdge = false
- 
-+    // A Bedrock server moves the player itself, from the keys alone: there it slides on to a stop, whatever speed the bot
-+    // gives itself here, and a bot that took itself to have stopped was a third of a block away from it, at an edge past it.
-+    if (bot.registry.type === 'bedrock') return
-+
-     // Force horizontal velocity to 0 (otherwise inertia can move us too far)
-     // Kind of cheaty, but the server will not tell the difference
-     bot.entity.velocity.x = 0
-     bot.entity.velocity.z = 0
- 
--    // A Bedrock server does tell the difference: it checks every move the client reports, refuses a jump like this
--    // one and sends the player back. So on Bedrock the bot stays where it stopped.
--    if (bot.registry.type === 'bedrock') return
--
-     const blockX = Math.floor(bot.entity.position.x) + 0.5
-     const blockZ = Math.floor(bot.entity.position.z) + 0.5
- 
-@@ -605,6 +677,7 @@ function inject (bot) {
-   // stop moves the bot to the middle of its cell; on Bedrock it can't, so the bot walks there, sneaking so it
-   // doesn't overshoot, before it jumps. Returns true once the bot's body is inside the cell.
-   let centring = false
-+  let standingIn = null // the cell it goes to the middle of before it digs what holds it up there
-   function moveToMiddle (cell) {
-     const dx = cell.x + 0.5 - bot.entity.position.x
-     const dz = cell.z + 0.5 - bot.entity.position.z
-@@ -834,6 +907,20 @@ function inject (bot) {
+@@ -885,6 +907,20 @@ function inject (bot) {
    }
  
    function monitorMovement () {
@@ -252,26 +104,15 @@ index 39a99e0..c3ebb1f 100644
      // Test freemotion
      if (stateMovements && stateMovements.allowFreeMotion && stateGoal && stateGoal.entity) {
        const target = stateGoal.entity
-@@ -925,6 +1012,18 @@ function inject (bot) {
+@@ -976,6 +1012,7 @@ function inject (bot) {
      // Handle digging. Not while a block is being placed: while a search is still running, the next part of the
      // route can begin with a different step, and a dig begun then would take the hand the placement clicks with
      if (digging || (!placing && nextPoint.toBreak.length > 0)) {
 +      if (!digging && placementPending) return
-+      // The block to dig can be the one that holds the bot up, by its edge, with a drop under the bot's own cell. The bot goes
-+      // to the middle of it first, and comes down on what is under it: dug from there, it let the bot fall beside it.
-+      if (!digging) {
-+        const held = heldUpBy(p)
-+        if (held && nextPoint.toBreak.some(({ x, y, z }) => x === held.x && z === held.z && y <= held.y)) standingIn = held
-+        if (standingIn && !moveToMiddle(standingIn)) {
-+          if (performance.now() - lastNodeTime > 3500) resetPath('stuck')
-+          return
-+        }
-+        standingIn = null
-+      }
-       // On the ground, or swimming: a block over the water (a roof of ice, say) is dug from under it, as the bot
-       // floats against it. Waiting to land first, the bot sank to the bottom, too far below the roof to reach it
-       // or too long without air, and drowned there.
-@@ -938,7 +1037,13 @@ function inject (bot) {
+       // The block to dig can be the one that holds the bot up, by its edge, with a drop under the bot's own cell. The bot goes
+       // to the middle of it first, and comes down on what is under it.
+       if (!digging) {
+@@ -1000,7 +1037,13 @@ function inject (bot) {
          // nothing to dig, and digging air fails and would drop the whole path. Go on to the rest of the step.
          // So with a block that has turned into water or lava, as ice dug over water does: a liquid can't be dug,
          // and the dig of it never finished.
@@ -286,30 +127,7 @@ index 39a99e0..c3ebb1f 100644
          digging = true
          plannedDig = new Vec3(b.x, b.y, b.z)
          // Noted as dug by this step as soon as it starts: the block can fall back in before the dig's own end
-@@ -950,6 +1055,7 @@ function inject (bot) {
-         const tool = bot.pathfinder.bestHarvestTool(block)
-         fullStop()
-         if (hanging) holdOn()
-+        if (bot.entity.isInWater && !bot.entity.onGround && block) startTreading(block)
- 
-         const generation = pathGeneration
-         const digBlock = () => {
-@@ -961,6 +1067,7 @@ function inject (bot) {
-             .then(function () {
-               lastNodeTime = performance.now()
-               letGo()
-+              stopTreading()
-               detectDiggingStopped()
-             })
-         }
-@@ -977,12 +1084,14 @@ function inject (bot) {
-         // step or stroke can go on jumping, and never land to dig.
-         bot.clearControlStates()
-       }
-+      treadWater()
-       return
-     }
-     // Handle block placement
+@@ -1048,6 +1091,7 @@ function inject (bot) {
      // TODO: sneak when placing or make sure the block is not interactive
      if (placing || nextPoint.toPlace.length > 0) {
        if (!placing) {
@@ -317,7 +135,7 @@ index 39a99e0..c3ebb1f 100644
          placing = true
          placingBlock = nextPoint.toPlace.shift()
          fullStop()
-@@ -1012,6 +1121,7 @@ function inject (bot) {
+@@ -1077,6 +1121,7 @@ function inject (bot) {
          bot.activateBlock(refBlock).then(() => {
            lockUseBlock.release()
            placingBlock = nextPoint.toPlace.shift()
@@ -325,7 +143,7 @@ index 39a99e0..c3ebb1f 100644
          }, err => {
            console.error(err)
            lockUseBlock.release()
-@@ -1055,6 +1165,7 @@ function inject (bot) {
+@@ -1120,6 +1165,7 @@ function inject (bot) {
              if (interactableBlocks.includes(refBlock.name)) {
                bot.setControlState('sneak', true)
              }
@@ -333,7 +151,7 @@ index 39a99e0..c3ebb1f 100644
              bot.placeBlock(refBlock, new Vec3(toPlace.dx, toPlace.dy, toPlace.dz))
                .then(function () {
                  if (generation !== pathGeneration) return
-@@ -1063,12 +1174,14 @@ function inject (bot) {
+@@ -1128,12 +1174,14 @@ function inject (bot) {
                  // flight): back held without sneak walks the bot off the edge behind it.
                  bot.setControlState('back', false)
                  bot.setControlState('sneak', false)
@@ -348,7 +166,7 @@ index 39a99e0..c3ebb1f 100644
                  if (generation !== pathGeneration) return
                  lockPlaceBlock.release()
                  placing = false
-@@ -1172,6 +1285,9 @@ function inject (bot) {
+@@ -1237,6 +1285,9 @@ function inject (bot) {
        else if (over < -0.1) sinking = false
        bot.setControlState('jump', !sinking)
        bot.setControlState('sprint', false)

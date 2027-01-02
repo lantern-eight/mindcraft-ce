@@ -6,9 +6,9 @@ patched package, compare its upstream source before rebasing or removing the pat
 
 ## Pathfinder 2.4.5
 
-`package.json` pins this fork's own pathfinder, `lantern-eight/mineflayer-pathfinder` at tag `v2.4.5-int.13`:
-PrismarineJS's `master`, which is past the 2.4.5 release and still carries its number, with this fork's walking
-fixes on top. Its `FORK.md` lists each fix and its pull request upstream.
+`package.json` pins this fork's own pathfinder, `lantern-eight/mineflayer-pathfinder` at tag `v2.4.5-int.14`:
+PrismarineJS's `master`, which is past the 2.4.5 release and still carries its number, with this fork's walking,
+digging and swimming fixes on top. Its `FORK.md` lists each fix and its pull request upstream.
 
 Mindcraft-CE patches the 2.4.5 release. `master` already has some of what its patch does (a `goto` that
 rejects when there is no path, gate and door nodes kept on the floor, no slantwise step past a solid corner,
@@ -43,13 +43,6 @@ the `isEnd` fix), so those parts are not in the patch here. The patch here ports
   fireball comes at the bot. `bot.pathfinder.workAhead(steps = 6)` says whether the next steps dig or place.
 - A block on the path that is air, water or lava by the time the bot gets to it is passed by, and the steps
   after it are moved to the spots to stand on, as a finished dig moves them.
-- On Bedrock a stop leaves the bot the speed it has (see Prismarine-physics below). This one is this fork's own.
-- A block that holds the bot up by its edge, with a drop beside it, is dug from the middle of it. This one is this fork's own too.
-- A route handed over while the bot is on its way begins at the step nearest to it, but never past a step up it has yet to
-  take, nor past the block a jump leaves from. This one is this fork's own too.
-- A swimming bot treads water while it digs, with its head out where it can reach the block from there. Where it can't,
-  it sinks to the bottom if that is near enough to dig from, and keeps its depth if it isn't. In water it can stand in with
-  its head out, it stands, five times as fast. This one is this fork's own too.
 
 Where the two differ by design: the pin digs on through sand and gravel and digs again what falls in, where
 Mindcraft-CE's copy waits for the falling block to land; the pin keeps its path through any block change that
@@ -101,10 +94,7 @@ also imports `onceWithCleanup` in `inventory.js` itself, which the patch does in
 A third is left out because the Prismarine-block patch below covers it: a block whose
 material is `incorrect_for_wooden_tool` is dug at its tool's speed.
 
-On Bedrock Edition the bot's own step for the tick it stands up on is told so (`standsUp`), for the rule
-Prismarine-physics has for it below. This one is this fork's own.
-
-On Bedrock a dig is slowed by water only with the bot's eyes under it, as on Java. This one is this fork's own too.
+Its `FORK.md` lists what it has besides, the Bedrock adapter and the fixes for both editions.
 
 ## Prismarine-block 1.23.0
 
@@ -122,29 +112,16 @@ Vanilla lets a player climb cave vines, twisting vines and weeping vines as well
 ordinary vines. Prismarine-physics only listed `vine`; the patch adds the cave and nether vine block
 ids to `isOnLadder` so the bot can climb them (the pathfinder still plans climbs on ladders and vines
 only). `package.json` overrides the package with this fork's own, `lantern-eight/prismarine-physics` at
-tag `v1.11.1-int.6`, and `patches/apply.js` applies the patch with the others.
+tag `v1.11.1-int.7`, and `patches/apply.js` applies the patch with the others.
 
 The climb up an open trapdoor over a ladder, on newer Java versions, used to be patched here too. It is a fix to
-the library, so it now lives in the fork (its `FORK.md`).
+the library, so it now lives in the fork (its `FORK.md`), and the patch holds only Mindcraft-CE's vines.
 
-The rest is this fork's own, and for Bedrock Edition only. A Bedrock server moves the player itself, from the keys the
-bot says it holds, and says nothing until the two are half a block apart: a bot that took itself to stand at the rim of a
-cliff could be over it there, and fell. With the server set to allow no difference
-(`player-position-acceptance-threshold`), it put right about a hundred steps in a minute and a half of walking and sneaking.
-These are the rules it goes by, and with them it puts right about ten:
-
-- Two movement keys held push as hard as one.
-- A slide gets slower and slower and is never cut short. So the pathfinder's stop, which takes a Java bot's speed from it,
-  leaves a Bedrock bot its slide.
-- The tick a player stands up on goes at sneaking speed, with no edge holding it, and a sprint starts on the next.
-- A sprint that starts on the tick after the player moved by less than a ten-thousandth of a block starts a tick late, and a
-  jump on that tick goes a third of a block less far. The bot can't know it moved so little. So Mineflayer asks for a sprint
-  from a standstill on the tick after the bot sets off, when it always starts, and the step here knows it does.
-- A sneaking player goes at sneaking speed with the sprint key held too, keeps 0.025 of a block of its body on the block it
-  stands on, and has stopped the way an edge holds it.
-- A sprint goes on along a wall for as long as the player goes more along it than into it.
-
-`tests/bedrock/bedrock_steps.test.js` has them all. They belong in the libraries, and leave here once the pins have them.
+The fork also has the rules a Bedrock server moves a player by, where they differ from Java's. That server moves the player itself, from
+the keys the bot says it holds, and says nothing until the two are half a block apart: a bot that took itself to stand at the
+rim of a cliff could be over it there, and fell. Mineflayer's fork has a part in them (the tick a player stands up on, and a
+sprint from a standstill), and the pathfinder's has another (a stop leaves the bot the speed it slides on at), so the three
+tags go together. `tests/bedrock/bedrock_steps.test.js` has them all.
 
 ## PVP 1.3.2
 
