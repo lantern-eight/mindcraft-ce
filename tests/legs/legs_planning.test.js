@@ -594,6 +594,46 @@ test('coming up out of the deep rock to where daylight falls in, what lies well 
     assert.ok(legs.believed(25, -8, 0).unseen, 'under the open sky a valley may lie there');
 });
 
+test('a bot that dug up into a lake is underground still, whatever daylight it saw through the water, until it is out under the sky', () => {
+    // A lake four deep in a mass of stone, and the bot in its stair right under the bed. It digs the last block, the
+    // water comes in, and it puts a block back. Through the hole it saw the daylight in the water. Taken for daylight
+    // near by, as at the mouth of a cave, every cell it had not seen was open ground: each route came up a few blocks
+    // off, through rock and lake bed it took for open land, and let the lake in again.
+    const inLake = p => Math.abs(p.x) <= 10 && Math.abs(p.z) <= 10 && p.y >= 8 && p.y <= 11;
+    const edition = { ...javaEdition, lightAt: (bot, p) => ({ block: 0, sky: p.y > 11 ? 15 : inLake(p) ? p.y + 3 : 0 }) };
+    const { world, bot, legs, now, lookAround, standAt } = setup(w => {
+        w.fill('stone', [-30, 1, -30], [30, 11, 30]);
+        w.fill('water', [-10, 8, -10], [10, 11, 10]);
+        w.fill('air', [-1, 4, 0], [0, 6, 0]);
+    }, { position: [0.5, 4, 0.5], edition });
+    lookAround();
+    assert.equal(legs.underground(), 'stone', 'in its stair');
+    bot.pathfinder.setGoal(near(25, 12, 0));
+    const { stone, air, water } = world.registry.blocksByName, hole = new Vec3(0, 7, 0);
+    const becomes = (was, is) => {
+        world.set(is.name, hole.x, hole.y, hole.z);
+        bot.emit('blockUpdate', { type: was.id, name: was.name, position: hole }, { type: is.id, name: is.name, position: hole });
+        now.advance(500);
+        lookAround();
+    };
+    becomes(stone, air);
+    becomes(air, water);
+    assert.equal(legs.breaches.length, 1, 'the lake came in');
+    assert.equal(legs.believed(0, 9, 0).name, 'water', 'and the bot saw up into it');
+    becomes(water, stone);
+    assert.equal(legs.underground(), 'stone', 'with the hole shut it is as deep in the ground as before');
+    for (const [x, y] of [[14, 5], [20, 9]]) assert.equal(legs.believed(x, y, 0).boundingBox, 'block', `rock at ${x}, ${y}`);
+    // Out on the land beside the lake, and then in a dark hollow by its water: there the daylight is what it sees.
+    world.fill('air', [11, 11, 0], [13, 11, 0]);
+    standAt(12.5, 12, 0.5);
+    lookAround();
+    assert.equal(legs.underground(), null, 'out under the sky');
+    standAt(0.5, 4, 0.5);
+    lookAround();
+    assert.equal(legs.underground(), null, 'and a hollow with daylight near it is no longer deep in the ground');
+    legs.stop();
+});
+
 test('underground, a tunnel the bot sees run on to the edge of its sight goes on past it, in rock', () => {
     // A straight tunnel in a mass of stone, longer than the bot can see. Taken for rock where the bot's sight gave
     // out, the far half of a tunnel was solid, and a route to its end went back the way the bot came and dug

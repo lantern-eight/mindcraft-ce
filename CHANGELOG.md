@@ -192,7 +192,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bot near the top of its stair doesn't go back down it to look for a way through the hill.** Where the first daylight fell in, through a
   hole or the water of a pond, all the land it hadn't seen counted as open ground again, the inside of the hill under it too. A bot digging by
   hand walked down the whole stair for that, found rock, and climbed back, over and over. What lies well under where it was last deep in the rock
-  stays rock until it is out under the open sky ([docs/route-planning.md](docs/route-planning.md)).
+  stays rock until it is out under the open sky. And a bot that dug up into a pond and shut the hole again is in the rock still, whatever
+  daylight it saw through the water. It took the ground round the pond for open land, came up into the same pond a few blocks along, six times
+  and more in one climb, and one climb in seven out of a deep cave on Bedrock ran out of time that way
+  ([docs/route-planning.md](docs/route-planning.md)).
 - **An animal that walks on is remembered once.** World memory counts animals by 16-block cubes. One that had crossed into the next was
   counted in both, unless the bot could see the ground it had left.
 - **"Nearby Bot Players" are the bots that are near.** It named every bot in the game, also one 500 blocks away. Those are named on a line

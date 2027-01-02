@@ -772,8 +772,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // that.
         const sky = skyLightAt(x, y + 1, z);
         const under = sky === null ? roofOver(x, y + 1, z) : sky === 0;
-        if (!under) { if (daylit(x, y + 1, z)) daylightSeen = { x, y: y + 1, z }; return null; }
-        if (daylightNear(x, y + 1, z)) return null;
+        if (!under) {
+            if (daylit(x, y + 1, z)) daylightSeen = { x, y: y + 1, z };
+            if (underOpenSky(x, y + 1, z)) outSince = clock();
+            return null;
+        }
+        if (!underLake(x, y + 1, z) && daylightNear(x, y + 1, z)) return null;
         // The rock it is in: what it stands on, or else the first natural ground it touches.
         for (const [dx, dy, dz] of [...SIDES, [0, 2, 0]]) { // SIDES starts with the cell underfoot
             const block = seen(x + dx, y + dy, z + dz);
@@ -792,6 +796,19 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                     }
         }
         return null;
+    }
+    // Has the bot let water in near here by a hole it dug up into, and not been out under the open sky since? Then it is
+    // in the ground under a lake, and the daylight it saw through the hole is over the water, not over land at its own
+    // height. With that for daylight near by, every cell it had not seen was open ground to it: each route came up
+    // again a few blocks along, through rock and lake bed it took for open land, and let the lake in once more. One
+    // climb in seven out of a deep cave on Bedrock ran out of time that way.
+    let outSince = -Infinity;            // when the bot was last seen under the open sky
+    function underLake(x, y, z) {
+        const reach = DAYLIGHT_KEPT + DAYLIGHT_REACH; // as far off as daylight seen by the hole can still count as near
+        for (const hole of breaches.values()) {
+            if (hole.at > outSince && Math.max(Math.abs(hole.x - x), Math.abs(hole.y - y), Math.abs(hole.z - z)) <= reach) return true;
+        }
+        return false;
     }
     // Where the bot was underground last: what lay round it there, and under that, is rock still. A bot that digs its way up
     // from a cave comes to where daylight falls in, through a hole or through the water of a pond it digs under, and from
