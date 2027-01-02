@@ -4691,6 +4691,7 @@ async function travelInHops(bot, x, z, stop_within) {
         for (const turn of [0, 45, -45, 90, -90]) {
             const angle = heading + turn * Math.PI / 180;
             const goal = new pf.goals.GoalNearXZ(start.x + Math.cos(angle) * length, start.z + Math.sin(angle) * length, 3);
+            goal.isHop = true; // Fork hook (docs/core-hooks.md, 39): an installed last resort tells it from a place to get to
             try {
                 await goToGoal(bot, goal);
             } catch (err) {

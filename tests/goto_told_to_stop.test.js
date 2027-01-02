@@ -71,6 +71,22 @@ test('a walk to a far spot that is told to stop ends there, and is not gone on w
     }
 });
 
+test('a walk to a far spot that fails for another reason goes on in hops, each marked as one', async () => {
+    loadGameData();
+    const bot = walkingBot();
+    const walk = goToPosition(bot, 100, 64, 0, 1);
+    await walking(bot);
+    assert.equal(bot.pathfinder.goal.isHop, undefined);
+    bot.pathfinder.setGoal(null);
+    await walking(bot, 2);
+    try {
+        assert.equal(bot.pathfinder.goal?.isHop, true);
+    } finally {
+        bot.pathfinder.stop();
+    }
+    assert.equal(await walk, false);
+});
+
 test('a way of walking that tries again after a walk failed has no walk to make once the bot was told to stop', async () => {
     loadGameData();
     const bot = walkingBot();

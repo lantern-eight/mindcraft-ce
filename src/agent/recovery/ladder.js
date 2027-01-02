@@ -157,8 +157,11 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
 
     /** Whether a walk may dig its way. Some leave rock alone, whatever the trip may do: a look for a way out on foot, before one is dug. */
     const canDigOn = (bot, goal) => mayDig(bot) && goal?.onFoot !== true;
-    /** Whether a walk to this goal digs rock by hand from its start, where it is deep in some. One that gets away from something has no time for it. */
-    const canDigDeep = (bot, goal) => canDigOn(bot, goal) && !(goal instanceof pf.goals.GoalInvert);
+    /**
+     * Whether a walk to this goal digs rock by hand from its start, where it is deep in some. One that gets away from something
+     * has no time for it. And a hop (library/skills.js) only aims for an x and z, so by hand it would be a tunnel under the hill.
+     */
+    const canDigDeep = (bot, goal) => canDigOn(bot, goal) && !goal?.isHop && !(goal instanceof pf.goals.GoalInvert);
 
     /** How far the bot has got on a walk that digs by hand: asked after each end of it, whether it is nearer or higher than ever. */
     function getsOn(bot, goal) {

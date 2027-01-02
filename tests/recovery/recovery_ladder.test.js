@@ -98,8 +98,10 @@ test('shut in, a bot that can make a pickaxe walks again with it, and digs by ha
     assert.deepEqual(byHand, [false, false, true]);
 });
 
-test('deep in rock, a walk makes a pickaxe and digs by hand from its start; one that gets away from something does neither', async () => {
-    for (const [goal, does] of [[new pf.goals.GoalBlock(100, 64, 0), true], [new pf.goals.GoalInvert(new pf.goals.GoalNear(0, 64, 0, 8)), false]]) {
+test('deep in rock, a walk makes a pickaxe and digs by hand from its start; one that gets away from something does neither, nor does a hop', async () => {
+    // A hop only aims for an x and z: dug by hand, it is a tunnel under the hill.
+    const hop = Object.assign(new pf.goals.GoalNearXZ(100, 0, 3), { isHop: true });
+    for (const [goal, does] of [[new pf.goals.GoalBlock(100, 64, 0), true], [new pf.goals.GoalNearXZ(100, 0, 3), true], [hop, false], [new pf.goals.GoalInvert(new pf.goals.GoalNear(0, 64, 0, 8)), false]]) {
         let made = 0, byHand = null;
         const { bot, ladder, handDig, log } = standIn({ isUnderRock: () => true, makePickaxe: () => { made++; return Promise.resolve(true); } });
         await ladder.walk(bot, goal, log, async () => { bot.pathfinder.goal = goal; byHand = handDig.allowed(bot); await tick(); });
