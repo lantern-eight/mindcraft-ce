@@ -3288,8 +3288,9 @@ export function giveStandingPlan(distance, { elevated = false, lowered = false }
 }
 
 // The last step or two into range. The pathfinder counts in whole blocks: a walk to 3.2 blocks can end at 3.9 or at 2.3, and
-// then it is there already when it is asked again.
+// then it is there already when it is asked again. At its end the bot slides on a third of a block.
 async function stepIntoRange(bot, username, planFor) {
+    await comeToRest(bot, false);
     const seen = () => world.getPlayerEntity(bot, username);
     const due = () => { const player = seen(); return player ? planFor(player).action : 'toss'; };
     const first = due();

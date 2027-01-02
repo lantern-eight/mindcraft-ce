@@ -269,6 +269,20 @@ test('after that step it aims once it stands up again', async () => {
     assert.equal(eyes.at(-1), 1.62);
 });
 
+test('a walk that slides on past where it ended is stepped back from, in the same try', async () => {
+    const { bot } = await aStepShort({ walks: 0 }), press = bot.setControlState, standsAt = [];
+    bot.entity.velocity = new Vec3(0, 0, 0);
+    // It walks to 2.7 blocks off, and its feet carry it on for a few ticks more.
+    bot.pathfinder.goto = async () => { bot.entity.position.x = 1; bot.entity.velocity.x = 0.2; };
+    const slides = setInterval(() => { bot.entity.position.x += bot.entity.velocity.x; bot.entity.velocity.x = bot.entity.velocity.x > 0.1 ? 0.05 : 0; }, 50);
+    bot.setControlState = (key, on) => { press(key, on); if (key === 'back' && on) bot.entity.position.x -= 0.5; };
+    bot.lookAt = async (at, force) => { if (force) standsAt.push(3.7 - bot.entity.position.x); };
+    try { assert.equal(await giveToPlayer(bot, 'dirt', 'SmokeTester', 3, { collectTimeoutMs: 100, pollMs: 10 }), true, bot.output); }
+    finally { clearInterval(slides); }
+    assert.equal(standsAt.length, 1, 'one look is enough');
+    assert.ok(standsAt[0] >= 2.6, `it aims from ${standsAt[0]}`);
+});
+
 test('where it can\'t get into range its inventory is left untouched', async () => {
     const { bot, held } = await aStepShort({ walks: 0 });
     assert.equal(await giveToPlayer(bot, 'dirt', 'SmokeTester', 3), false);
