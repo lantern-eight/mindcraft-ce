@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.20.0] - 2027-01-02
+
+Bots that play more like people do. They notice what they come across and remember where it was, go to bed by themselves, look after their
+tools, and work together: one can lead, and they share chests. Most of it comes from reading through long plays, for where bots stood about
+or went in circles. Built on Mindcraft-CE's commit `257f13a9`, as 3.19.0 is.
+
 ### Added
 
 - **The Brain hears what the bot noticed while it was working.** A furnace that is done, a tool that broke, a place that has changed and a
@@ -5757,7 +5763,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.19.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.20.0...HEAD
+[3.20.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.19.0...v3.20.0
 [3.19.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.18.0...v3.19.0
 [3.18.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.17.0...v3.18.0
 [3.17.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.16.0...v3.17.0
