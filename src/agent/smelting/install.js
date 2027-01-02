@@ -13,15 +13,15 @@ import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
 import { worldQueries } from '../library/world_queries.js';
 import { SMELT_WAY } from '../library/points.js';
-import { RESULT } from '../turn/points.js';
+import { NEWS } from '../turn/points.js';
 import { FETCHER } from '../storage/points.js';
 import { WORLD_MEMORY } from '../memory/points.js';
 import { editionOf } from '../edition/index.js';
-import { lookBeforeSearch } from '../library/search_look.js';
+import { lookBeforeSearch, lookWhileWaiting } from '../library/search_look.js';
 import { scopeOf } from '../scope/scope.js';
 import { scopeDir } from '../scope/files.js';
 import { loadJobs } from './jobs.js';
-import { smeltingCommands, withReadyNotes } from './commands.js';
+import { smeltingCommands } from './commands.js';
 import { smeltingSkills } from './smelt.js';
 
 /** Smelting, as a module of the agent (docs/framework.md). */
@@ -74,6 +74,7 @@ function setup(ctx) {
         blockAt: (bot, pos) => worldQueries(bot).blockAt(bot, pos),
         editionOf,
         lookAround: lookBeforeSearch,
+        lookWhileWaiting,
         jobs,
         saveJobs,
         // Furnaces world memory last saw holding an empty bucket (a lava load leaves one in the fuel slot):
@@ -96,14 +97,8 @@ function setup(ctx) {
     const commands = smeltingCommands(way);
     for (const { command, action } of commands) ctx.register(COMMANDS, command, { action });
 
-    // A furnace left working should be done by now: said once, on the next result the model reads, as a
-    // player glances at the time while doing something else.
-    ctx.intercept(RESULT, 'news', (next, text) => {
-        const words = next(text);
-        let notes = [];
-        try { notes = way.readyNotes(agent.bot); }
-        catch (error) { console.warn('[smelting] Could not check the furnaces left working:', error.message); }
-        return withReadyNotes(words, notes);
-    });
+    // A furnace left working should be done by now: said once, in passing, as a player glances at the time while
+    // doing something else.
+    ctx.register(NEWS, { name: 'smelting', fresh: () => way.readyNotes(agent.bot) });
     return { ...way, jobs, commands: commands.map(({ command }) => command.name) };
 }

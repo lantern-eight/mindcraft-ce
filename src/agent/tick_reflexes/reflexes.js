@@ -14,7 +14,7 @@ import { onActionCleanup } from '../action_context.js';
 import { holdHand, itemInUse, noteItemUse, noteItemRelease } from '../hand.js';
 import { Refusal } from '../framework/index.js';
 import { ACTIVATE_ITEM, CONSUME, DEACTIVATE_ITEM, EAT } from '../body/points.js';
-import { EDGE_HOLDER, IN_FLIGHT, SHIELD_BEARER } from '../tick/points.js';
+import { EDGE_HOLDER, IN_FLIGHT, MEAL_TIME, SHIELD_BEARER } from '../tick/points.js';
 import { getNearbyEntities } from '../library/world.js';
 import { hitDistance, HIT_REACH } from '../library/hit_reach.js';
 import { isHostile } from '../library/mobs.js';
@@ -227,7 +227,8 @@ function watchFireballs(ctx, bot) {
         // of a bridge it is what holds the bot on
         if (bot.pathfinder) bot.pathfinder.holdUntil = performance.now() + 200;
         for (const key of ['forward', 'back', 'left', 'right', 'sprint', 'jump']) bot.setControlState(key, false);
-        if (bot.entity.onGround) { bot.entity.velocity.x = 0; bot.entity.velocity.z = 0; }
+        // A server that moves the player itself has it slide on to a stop, whatever speed the bot takes itself to have
+        if (bot.entity.onGround && !editionOf(bot.registry).serverMovesPlayer()) { bot.entity.velocity.x = 0; bot.entity.velocity.z = 0; }
         try { bot.lookAt(backTo(coming), true)?.catch?.(() => {}); } catch (err) { /* gone already */ }
         if (coming.looked >= 1 && hitDistance(eye, coming.entity, coming.at) <= HIT_REACH) {
             try { bot.attack(coming.entity); coming.swung = true; } catch (err) { /* gone already */ }
@@ -275,7 +276,7 @@ function watchSwoopers(ctx, bot) {
 //   - an item put to use is noted, and one used in the main hand while the shield is up lowers the shield first
 //   - an item let go of is noted
 //   - mineflayer's consume starts the meal itself, not through bot.activateItem: it lowers the shield, and holds
-//     the hand to the end of the meal
+//     the hand to the end of the meal, which is over sooner when the food is let go of
 //   - the auto-eat presses the button itself and waits for the server to say the meal is eaten, which can be later
 //     than a press is taken to last: the whole meal holds the hand, and when it is over so is the press
 // `hand` is the innermost band of each, so what another module refused or stopped never gets here: the hand and the
@@ -300,16 +301,22 @@ function keepHand(ctx, bot, shield) {
         if (offHand && shield.raising) shield.mine = true;
         return result;
     });
+    const meals = []; // what frees the hand of each meal begun through consume, the first begun first
     ctx.intercept(DEACTIVATE_ITEM, 'hand', next => {
         shield.mine = false;
         shield.offHand = false;
         noteItemRelease(bot);
+        meals.shift()?.();
         return next();
     });
     ctx.intercept(CONSUME, 'hand', async (next, ...args) => {
         lowerShield();
         const release = holdHand(bot, 'eat');
-        try { return await next(...args); } finally { release(); }
+        meals.push(release);
+        try { return await next(...args); } finally {
+            release();
+            if (meals.includes(release)) meals.splice(meals.indexOf(release), 1);
+        }
     });
     ctx.intercept(EAT, 'hand', async (next, ...args) => {
         const release = holdHand(bot, 'eat');
@@ -325,7 +332,8 @@ function waitWithMeals(ctx, bot) {
     ctx.intercept(EAT, 'moment', (next, ...args) => {
         if (bot.food > 6 && bot.entity) {
             if (bot.in_combat || attacking()) return false;
-            if (getNearbyEntities(bot, 6).some(entity => entity !== bot.entity && isHostile(entity))) return false;
+            // Fork hook (docs/core-hooks.md, 290): which mobs keep the bot from a meal is a module's to say, when one answers.
+            if (!ctx.ask(MEAL_TIME) && getNearbyEntities(bot, 6).some(entity => entity !== bot.entity && isHostile(entity))) return false;
         }
         return next(...args);
     });

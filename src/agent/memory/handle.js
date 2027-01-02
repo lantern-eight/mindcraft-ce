@@ -6,6 +6,7 @@
 // keeps them under keys that only memory's files hold: a module elsewhere asks a question rather than reaching
 // into a layer. While no world is open (before the first spawn) each question answers as if nothing were
 // remembered, so a caller treats "not yet" and "nothing there" alike.
+import { isOwn, ownThings, placeCalled, workedOutHome } from './home.js';
 
 /** The handle's key for the store open for this world (store.js). */
 export const STORE = Symbol('world memory store');
@@ -65,12 +66,23 @@ export function memoryQuestions(handle) {
         thingsWithin: (min, max, options = {}) => things()?.within(min, max, options) ?? NONE,
         /** Containers remembered holding an item like this name, nearest first. */
         findItem: (query, from, options = {}) => things()?.findItem(query, from, options) ?? NONE,
-        /** A place the bot knows by name (found, named or told), with its `min` and `max` once it has seen it; or null. */
-        placeNamed: name => handle[STORE]?.places?.byName(name) ?? null,
+        /**
+         * A place the bot knows by name (found, named or told), with its `min` and `max` once it has seen it; or null. "Home",
+         * or "base", with no place saved by either name, is where the bot lives (`home`).
+         */
+        placeNamed: name => (handle[STORE] ? placeCalled(handle[STORE], name) : null),
+        /** Where the bot lives by what it set up for itself, whether or not a place is saved as its home (home.js); or null. */
+        home: () => (handle[STORE] ? workedOutHome(handle[STORE]) : null),
+        /** Whether the bot set a thing up itself, and for itself: a cell, or a thing of two as the questions here give it. */
+        isOwn: thing => (handle[STORE] ? isOwn(handle[STORE], thing) : false),
+        /** The things of some kinds (kinds.js) the bot set up for itself, nearest first: `{kinds: ['bed']}`. */
+        ownThings: (from, options) => (handle[STORE] ? ownThings(handle[STORE], from, options) : NONE),
         /** The place a point is in, the smallest if several fit, or null. One the bot was only told of is never it. */
         placeAt: pos => handle[STORE]?.places?.at(pos) ?? null,
         /** Places the bot knows of near a point, nearest first, each with its `distance`. One it was only told of has the `kind` 'told'. */
         placesNear: (from, options = {}) => handle[STORE]?.places?.near(from, options) ?? NONE,
+        /** Ways into a cave the bot has seen, nearest first: [{x, y, z, down, lastSeen, distance}], `down` when it leads down. */
+        openingsNear: (from, options = {}) => handle[STORE]?.places?.openingsNear(from, options) ?? NONE,
         /** Fields of crops remembered near a point, nearest first. */
         fieldsNear: (from, options = {}) => things()?.fieldsNear(from, options) ?? NONE,
 
@@ -79,7 +91,7 @@ export function memoryQuestions(handle) {
 
         // ---- Seeing ----
 
-        /** Whether memory has taken in all that is in view from where the bot stands. True with nothing open. */
-        get viewTakenIn() { return handle[RECORDER]?.viewTakenIn ?? true; },
+        /** Has memory take in what is in view, for a bot that stands and looks (recorder.js `takeInView`, which has the options). */
+        takeInView: options => handle[RECORDER]?.takeInView(options) ?? Promise.resolve(false),
     };
 }

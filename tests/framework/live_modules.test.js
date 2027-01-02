@@ -73,9 +73,11 @@ const NEIGHBOR = { protect_builds: true, protect_chests: true, protect_animals: 
 /** Changes of settings, each from the settings before it: a name for each, and what it sets. */
 const CHANGES = [
     ...['farming', 'chest_sorting', 'store_and_fetch', 'stash_valuables', 'smelting', 'explore', 'trips', 'tool_care', 'stuck_recovery', 'threat_reflexes', 'world_memory', 'corridors',
-        'owner_notes', 'goal_keeping', 'shared_projects', 'brain_lookups', 'situation', 'bag_changes', 'failure_log', 'short_tool_list', 'death_recovery', 'nights', 'safety_back', 'defend_friends', 'run_log', 'live_log',
+        'owner_notes', 'goal_keeping', 'shared_projects', 'brain_lookups', 'situation', 'bag_changes', 'failure_log', 'short_tool_list', 'death_recovery', 'nights', 'sleep_by_itself', 'safety_back', 'defend_friends', 'run_log', 'live_log',
         'addressing', 'people', 'diary', 'wishes', 'quick_actions']
         .flatMap(key => [[`${key} off`, { [key]: false }], [`${key} on`, { [key]: true }]]),
+    ['share_chests on', { share_chests: true }],
+    ['share_chests off', { share_chests: false }],
     ['a helper', { agent_mode: 'helper' }],
     ['neither a companion nor a helper', { agent_mode: '' }],
     ['a companion', { agent_mode: 'companion' }],
@@ -96,26 +98,29 @@ const CHANGES = [
     ['training on', { training: { capture: true, rules: [] } }],
 ];
 
+/** An agent with them all, taken down when its test ends, also one that fails: the modules' timers would keep the run waiting. */
+function agentFor(t, options) {
+    const agent = wholeModuleAgent({ modules: LIST, ...options });
+    t.after(() => agent.kernel.dispose());
+    return agent;
+}
+
 for (const inWorld of [true, false]) {
     test(`modules set up afresh ${inWorld ? 'on a bot in the world' : 'before the bot has spawned'} leave what a start with those settings leaves`, async t => {
-        const agent = wholeModuleAgent({ modules: LIST, inWorld });
+        const agent = agentFor(t, { inWorld });
         const { kernel, config } = agent;
         const spawn = one => { if (!inWorld) { one.bot.entity = spawn.entity; one.bot.emit('spawn'); } };
         spawn.entity = wholeModuleAgent({ modules: [] }).bot.entity;
         for (const [name, change] of CHANGES) {
-            await t.test(name, () => {
+            await t.test(name, t => {
                 Object.assign(config, change);
                 kernel.renew(kernel.affectedBy(Object.keys(change)));
-                const fresh = wholeModuleAgent({ modules: LIST, inWorld, config: { ...config } });
-                assert.equal(moduleListing(agent), moduleListing(fresh));
-                fresh.kernel.dispose();
+                assert.equal(moduleListing(agent), moduleListing(agentFor(t, { inWorld, config: { ...config } })));
             });
         }
         spawn(agent);
-        const fresh = wholeModuleAgent({ modules: LIST, inWorld, config: { ...config } });
+        const fresh = agentFor(t, { inWorld, config: { ...config } });
         spawn(fresh);
         assert.equal(moduleListing(agent), moduleListing(fresh), 'and a bot that spawns afterwards is told as any is');
-        kernel.dispose();
-        fresh.kernel.dispose();
     });
 }

@@ -9,7 +9,7 @@
 //     more than their hunger or poison takes.
 //
 // One choice for every meal the bot takes unasked: it stands in the eating plugin's own call (EAT, `choose`), so both
-// editions' plugins keep to it, and answers the skills that eat to heal (MEAL_CHOICE). When to eat is still theirs.
+// editions' plugins keep to it, and answers the skills that eat to heal (MEAL_CHOICE). When to eat is meal_time.js's.
 import { withoutAction } from '../action_context.js';
 import { EAT } from '../body/points.js';
 import { editionOf } from '../edition/index.js';
@@ -29,6 +29,8 @@ const CLEAR = 6;               // blocks round the bot with no hostile in them: 
 const LOOK_MS = 250, AGAIN_MS = 2000, APPLE_MS = 30_000; // an apple heals for a while: not one after another
 
 const PRECIOUS = new Set(['golden_apple', 'enchanted_golden_apple']);
+/** Whether an item is food kept for an emergency, a golden apple. */
+export const isPrecious = item => PRECIOUS.has(item?.name);
 // Worst last. A pufferfish does more harm than it feeds, and a suspicious stew could do anything.
 const LAST_RESORT = ['chicken', 'rotten_flesh', 'poisonous_potato', 'spider_eye'];
 const NEVER = new Set(['pufferfish', 'suspicious_stew', 'chorus_fruit']);
@@ -42,10 +44,10 @@ const NEVER = new Set(['pufferfish', 'suspicious_stew', 'chorus_fruit']);
 export function chooseMeal(items, foods, { food, health = 20, danger = false }) {
     const edible = items.filter(item => foods[item.name] && !NEVER.has(item.name));
     if (danger && health <= APPLE_AT) {
-        const apple = edible.find(item => PRECIOUS.has(item.name));
+        const apple = edible.find(item => isPrecious(item));
         if (apple) return apple;
     }
-    const plain = edible.filter(item => !PRECIOUS.has(item.name) && !LAST_RESORT.includes(item.name))
+    const plain = edible.filter(item => !isPrecious(item) && !LAST_RESORT.includes(item.name))
         .sort((a, b) => foods[b.name].foodPoints - foods[a.name].foodPoints);
     if (plain.length) return plain[0];
     if (food > STARVING) return null;
@@ -107,7 +109,7 @@ export function installEmergency(ctx, shield) {
         const wants = offHandWants({ health: bot.health, holds: offHandOf(bot)?.name ?? null, totem: has(TOTEM), shield: has('shield'), shieldUp: shield.up });
         if (wants) { void doing(() => intoOffHand(bot, has(wants))); return; }
         if (bot.health > APPLE_AT || shield.up || itemInUse(bot) || Date.now() - ateAt < APPLE_MS) return;
-        const apple = items.find(item => PRECIOUS.has(item.name));
+        const apple = items.find(item => isPrecious(item));
         if (apple && inNeed()) void doing(async () => { if (await bot.autoEat?.eat({ food: apple }) !== false) ateAt = Date.now(); });
     }).unref?.();
 }

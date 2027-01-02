@@ -9,8 +9,12 @@ export const DUSK = 12000;
 export const EVENING = DUSK - 2400;
 /** From here a bed can be slept in, and hostile mobs soon come up in the open; until NIGHT_ENDS. */
 export const NIGHT_FALLS = 12542;
+/** Three minutes before that: time to think of the night, and to walk home. */
+export const NIGHT_NEARS = NIGHT_FALLS - 3600;
 /** The sun is up again: beds no longer take anyone, and the undead in the open begin to burn. */
 export const NIGHT_ENDS = 23460;
+/** Half a minute into the day: what burns in the sun has burned by then, and far fewer mobs are about than at sunrise. */
+export const CLEAR_MORNING = 600;
 
 /** The time of day in ticks, 0 to 23,999, or null when the server hasn't said yet. */
 export function timeOfDay(bot) {

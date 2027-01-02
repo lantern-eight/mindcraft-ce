@@ -99,6 +99,14 @@ test('far from home one camp is made, and a second find goes into it', async t =
     assert.deepEqual(walks, [[1, 64, 0]], 'the next call walks from there');
 });
 
+test('the chest of a bot it plays with is used and named as that bot\'s, and makes no home', async t => {
+    const { agent, known, calls } = agentIn(t, { bag: { diamond: 2 }, chests: [{ x: 6, y: 64, z: 0, own: false, by: 'Cora' }] });
+    const result = await calls(...digs);
+    assert.match(result.text, /You put 2 diamonds away in Cora's chest at 6, 64, 0\./);
+    assert.equal(known.length, 1);
+    assert.equal(agent.memory_bank.recallPlace('home'), undefined);
+});
+
 test('near home it walks back, empties the bag, and returns to its digging', async t => {
     const { held, walks, known, calls } = agentIn(t, { bag: { diamond: 1, gravel: 40, iron_pickaxe: 1 }, home: [40, 64, 0], chests: [{ x: 41, y: 64, z: 0 }] });
     await calls('collectBlocks', { type: 'stone', num: 4 });
@@ -188,6 +196,14 @@ test('with no chest and no wood it is said once, and not tried again and again',
     const { held, calls } = agentIn(t, { bag: { diamond: 2 }, wood: false });
     assert.match((await calls(...digs)).text, /You carry 2 diamonds and have no chest to put it in, nor the wood for one \(3 logs make one\)/);
     assert.equal((await calls(...digs)).text, 'Done.');
+    assert.equal(held.get('diamond'), 2);
+});
+
+test('with its chests too far off and no wood for a new one it is told where the nearest is', async t => {
+    const { agent, held, calls } = agentIn(t, { bag: { diamond: 2 }, wood: false, home: [300, 64, 0], chests: [{ x: 301, y: 64, z: 0 }, { x: -700, y: 64, z: 0, by: 'Cora', own: false }] });
+    assert.match((await calls(...digs)).text, /You carry 2 diamonds and have no chest near to put it in, nor the wood for one \(3 logs make one\)\. The nearest you may use is your chest at home \(301, 64, 0\): 301 blocks east\./);
+    const asked = await agent.handleMessage('Alice', () => getCommand('!stash', agent).perform(agent));
+    assert.match(asked, /You could not put 2 diamonds away now: you have no chest near, nor the wood for one \(3 logs\)\. The nearest you may use is your chest at home/);
     assert.equal(held.get('diamond'), 2);
 });
 

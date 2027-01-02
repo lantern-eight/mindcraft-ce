@@ -55,6 +55,16 @@ test('when it cannot tell who is behind it, the chest is the bot\'s making with 
     assert.match(note, /^You placed the chest at 3, 70, 9, and it has no owner yet\. Say whose it is with !markChest/);
 });
 
+test('with nobody but bots in the game a chest is the bot\'s own, whoever set it on its way', () => {
+    for (const behind of [UNKNOWN, asked('Cora')]) {
+        const book = createChestBook({ scope: SCOPE });
+        const note = chestPlaced(book, block('chest', 3, 70, 9), { ...behind, onlyBots: true });
+        assert.equal(book.ownerOf(found(3, 70, 9)), 'me');
+        assert.equal(book.sortingOf(found(3, 70, 9)), 'always');
+        assert.match(note, /^The chest at 3, 70, 9 is noted as your own, because you placed it and only bots are in the game: it may always be sorted\./);
+    }
+});
+
 test('a block that is not a chest to sort is nothing to the book', () => {
     const book = createChestBook({ scope: SCOPE });
     for (const name of ['cobblestone', 'ender_chest', 'furnace', 'hopper']) assert.equal(chestPlaced(book, block(name, 3, 70, 9), OWN_IDEA), null, name);

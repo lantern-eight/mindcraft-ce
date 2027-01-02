@@ -8,6 +8,12 @@
 // the rock the land is made of. Ore is never dug this way (it would be wasted), nor cobblestone, bricks or anything
 // else that is more likely part of something built.
 //
+// Deep in the rock it is no last resort. A bot whose last pickaxe breaks on a stair it digs has rock all round and, most
+// often, the stair behind it: no search from there ever finds that there is no way, for the stair leads out to the whole
+// world. So a walk that may dig has rock priced there, until the bot is out from under it. Under an open hill's face it
+// has not: most of what such a route goes through is ground the bot hasn't seen and takes for open, and it would dig into
+// the hill block after block, by hand, looking for it.
+//
 // While it is on, a rock block costs a route its digging time and HAND_DIG_PRICE more, so the route out digs
 // as few as it can and walks wherever it can walk. Never more than HAND_DIG_MOST in all, though: the pathfinder
 // leaves out any step that costs a hundred, and a step up through solid rock digs three blocks. Dug by hand at
@@ -29,6 +35,7 @@ import { NEVER_DUG } from '../library/last_resort.js';
 export const HAND_DIG_PRICE = 5;
 /** The most such a block costs a route, its digging time included: three of them make a step up. */
 export const HAND_DIG_MOST = 31;
+const LOOK_MS = 1000; // between two looks at whether the bot is under rock, and at what each rock costs it: a search asks thousands of times
 
 /**
  * What the pathfinder itself makes a route pay for the time a block takes to dig, as it reckons it (safeOrBreak): with
@@ -52,17 +59,45 @@ export const PLAIN_ROCK = new Set([
     'netherrack', 'basalt', 'smooth_basalt', 'blackstone', 'end_stone',
 ]);
 
+/** Whether a walk would dig this block with no tool that harvests it: the bag has none, or only one that is not to be used up. */
+export function isWithoutTool(bot, block) {
+    return !block.canHarvest(bot.pathfinder?.bestHarvestTool?.(block)?.type ?? null);
+}
+
 /**
  * @param {object} [options]
  * @param {(name: string) => string} [options.javaNameOf] - a block's Java Edition name, for the other edition
  * @param {(bot: object, position: {x: number, y: number, z: number}) => ({own: string|null, owner: string|null}|null)} [options.whose] -
  *   how the bot itself placed the block at a cell, and for whom (neighbor/points.js PROTECTOR)
- * @returns {{allowFor: Function, stop: Function, allowed: Function, takesDown: Function, noteDug: Function, opened: Function, digFor: Function, price: Function}}
+ * @param {(bot: object, was?: boolean) => boolean} [options.isUnderRock] - whether the bot is deep in the rock, or, where it
+ *   was, still has some over it
+ * @param {() => number} [options.now]
+ * @returns {{allowFor: Function, allowUnderRock: Function, isUnderRock: Function, digsUnderRock: Function, noteByHand: Function, isByHand: Function, hasTool: Function, take: Function, stop: Function, allowed: Function, takesDown: Function, noteDug: Function, opened: Function, digFor: Function, price: Function}}
  */
-export function createHandDig({ javaNameOf = name => name, whose = () => null } = {}) {
+export function createHandDig({ javaNameOf = name => name, whose = () => null, isUnderRock = () => false, now = Date.now } = {}) {
     // The one walk each bot may dig rock by hand on: its goal, and whether it may take down the bot's own blocks,
-    // which blocks of others hold it in, and which of those it has dug.
+    // which blocks of others hold it in, and which of those it has dug. `deepOnly`: whether it digs by hand only under
+    // rock, and `under`, whether the bot is under some. `tell`: what is called when it begins to, and `byHand`, whether it has.
     const walks = new WeakMap();
+    const isPlain = name => PLAIN_ROCK.has(javaNameOf(name ?? ''));
+
+    /** Whether the bot is where its walk may dig by hand: anywhere, or under rock. */
+    function mayHere(bot, walk) {
+        if (!walk.deepOnly) return true;
+        if (!(now() - walk.lookedAt < LOOK_MS)) {
+            walk.lookedAt = now();
+            walk.under = isUnderRock(bot, walk.under);
+        }
+        return walk.under;
+    }
+
+    /** What the time a kind of block takes by hand costs a route, kept for a moment for each kind. */
+    function timePrice(bot, walk, block) {
+        if (!(now() - walk.pricedAt < LOOK_MS)) Object.assign(walk, { pricedAt: now(), prices: new Map() });
+        let price = walk.prices.get(block.type);
+        if (price === undefined) walk.prices.set(block.type, price = diggingTimePrice(bot, block));
+        return price;
+    }
 
     /**
      * Is the bot on the walk it was allowed to dig by hand on? Only while the pathfinder is after that goal, or while
@@ -70,7 +105,7 @@ export function createHandDig({ javaNameOf = name => name, whose = () => null } 
      */
     const allowed = bot => {
         const walk = walks.get(bot);
-        return walk != null && (walk.digging === true || bot.pathfinder?.goal === walk.goal);
+        return walk != null && (walk.digging === true || bot.pathfinder?.goal === walk.goal) && mayHere(bot, walk);
     };
 
     const cellKey = ({ x, y, z }) => `${Math.floor(x)},${Math.floor(y)},${Math.floor(z)}`;
@@ -82,7 +117,30 @@ export function createHandDig({ javaNameOf = name => name, whose = () => null } 
          * Lets the bot dig rock by hand for as long as it walks to this goal, and with `ownBlocks` take down what it
          * built by itself. `others`: what others placed that it may open too, the block's name by cell (pocket.js).
          */
-        allowFor(bot, goal, { ownBlocks = false, others = null } = {}) { walks.set(bot, { goal, ownBlocks, others, opened: walks.get(bot)?.opened ?? [] }); },
+        allowFor(bot, goal, { ownBlocks = false, others = null } = {}) {
+            const { opened = [], tell = null, byHand = false } = walks.get(bot) ?? {};
+            walks.set(bot, { goal, ownBlocks, others, opened, tell, byHand });
+        },
+        /**
+         * Lets the bot dig rock by hand on its walk to this goal while it is under some. `tell` is called when it has dug
+         * the first block so, and again with the first after it has had a tool for the rock.
+         */
+        allowUnderRock(bot, goal, tell = () => {}) { walks.set(bot, { goal, ownBlocks: false, others: null, opened: [], deepOnly: true, under: false, tell, byHand: false }); },
+        /** Whether the bot is deep in rock, where a walk allowed to (allowUnderRock) digs by hand from its start. */
+        isUnderRock: bot => isUnderRock(bot),
+        /** Whether such a walk from here digs this block by hand. */
+        digsUnderRock: (bot, block) => isPlain(block?.name) && isUnderRock(bot),
+        /** Notes that the bot has dug this block: by hand, if it is rock and the bag has no tool a walk may use on it. */
+        noteByHand(bot, block) {
+            const walk = walks.get(bot);
+            if (!walk || walk.byHand || !isPlain(block?.name) || !allowed(bot) || !isWithoutTool(bot, block)) return;
+            walk.byHand = true;
+            walk.tell?.();
+        },
+        /** Whether the bot's walk has come to dig rock by hand. */
+        isByHand: bot => walks.get(bot)?.byHand === true,
+        /** Notes that the bot has a tool for the rock again. */
+        hasTool(bot) { const walk = walks.get(bot); if (walk) walk.byHand = false; },
         /** Notes a block the bot has dug, when it is one of those others placed. */
         noteDug(bot, position) {
             const walk = walks.get(bot), name = position && walk?.others?.get(cellKey(position));
@@ -97,8 +155,14 @@ export function createHandDig({ javaNameOf = name => name, whose = () => null } 
             walk.digging = true;
             try { return await dig(); } finally { walk.digging = false; }
         },
-        /** Ends it: the next walk digs only what the tools can harvest. */
-        stop(bot) { walks.delete(bot); },
+        /** Takes away what the walk in hand may dig, while another is made in the middle of it: for `stop` to put back. */
+        take(bot) {
+            const held = walks.get(bot) ?? null;
+            walks.delete(bot);
+            return held;
+        },
+        /** Ends it: the next walk digs only what the tools can harvest, or what it might before this one (`held`). */
+        stop(bot, held = null) { if (held) walks.set(bot, held); else walks.delete(bot); },
         allowed,
         /**
          * Whether this walk may take down a block that someone placed.
@@ -112,8 +176,8 @@ export function createHandDig({ javaNameOf = name => name, whose = () => null } 
          */
         price(bot, block) {
             if (!allowed(bot) || !block?.name) return NEVER_DUG;
-            if (!PLAIN_ROCK.has(javaNameOf(block.name)) && !(block.position && takesDown(bot, { ...block.position, ...whose(bot, block.position) }))) return NEVER_DUG;
-            return Math.min(HAND_DIG_PRICE, HAND_DIG_MOST - diggingTimePrice(bot, block));
+            if (!isPlain(block.name) && !(block.position && takesDown(bot, { ...block.position, ...whose(bot, block.position) }))) return NEVER_DUG;
+            return Math.min(HAND_DIG_PRICE, HAND_DIG_MOST - timePrice(bot, walks.get(bot), block));
         },
     };
 }

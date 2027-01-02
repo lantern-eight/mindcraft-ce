@@ -8,7 +8,8 @@
 // told to break or build at a spot inside the ground, the bot goes to look, and says it can't see the
 // block instead of naming it. Placing picks a side the bot can see. digDown digs Mindcraft-CE's staircase,
 // which sees each block it will stand on before stepping onto it (DIG_DOWN_STAIRS), and goToSurface climbs by what
-// the bot knows of the column above it. The test peeks at the real blocks to check; the bot never may.
+// the bot knows of the column above it. With tool care, a staircase that wears out its stone pickaxe is dug on with a new one,
+// made on the spot, or ends where there is nothing to make one from and goes on with the iron one only when asked again. The test peeks at the real blocks to check; the bot never may.
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
@@ -41,6 +42,10 @@ try {
     const { initModes } = await import('../../src/agent/modes.js');
     const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const skills = await import('../../src/agent/library/skills.js');
+
+    const { installToolCare } = await import('../../src/agent/toolcare/install.js');
+    const { usesLeft } = await import('../../src/agent/toolcare/choose.js');
+    const { asRead } = await import('../helpers/news.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
@@ -87,7 +92,7 @@ try {
         await delay(1500);
     }
     await stage.freezeDay();
-    await stage.keepLoaded(-12, -12, 92, 12); // the scenes that are built on ground of their own go east
+    await stage.keepLoaded(-12, -12, 152, 12); // the scenes that are built on ground of their own go east
     await waitFor(() => handle.wiring && handle.wiring.status !== 'skipped', 12000, () => `the wiring check said: ${handle.wiring?.reason}`);
 
     await step('told to break a block under the floor, the bot goes to look, and says it cannot see it rather than what it is', async () => {
@@ -291,6 +296,55 @@ try {
         return { text: result.text.trim() };
     });
 
+    /** Runs `dig` and tells how many blocks it took, how long, and how far the bot dropped at a time at most. */
+    const dugBy = async dig => {
+        let blocks = 0, stood = bot.entity.position.y, furthest = 0;
+        const onDug = () => { blocks++; };
+        const watch = () => {
+            furthest = Math.max(furthest, stood - bot.entity.position.y);
+            if (bot.entity.onGround) stood = bot.entity.position.y;
+        };
+        bot.on('diggingCompleted', onDug);
+        bot.on('physicsTick', watch);
+        const started = Date.now();
+        try {
+            const result = await act('test:dig', dig);
+            const seconds = Number(((Date.now() - started) / 1000).toFixed(1));
+            await delay(1500); // a slide or a fall it is still in
+            return { result, blocks, seconds, fell: Number(furthest.toFixed(1)) };
+        } finally {
+            bot.off('diggingCompleted', onDug);
+            bot.off('physicsTick', watch);
+        }
+    };
+
+    await step('digDown ten levels in plain stone is a stair one block wide, each step taken at once', async () => {
+        await reset({ facing: -90, x: 20 }); // east
+        const start = feet();
+        const { result, blocks, seconds, fell } = await dugBy(() => skills.digDown(bot, 10));
+        const told = `${blocks} blocks in ${seconds} s, fell ${fell}: ${result.text.trim()}`;
+        assert.equal(start.y - feet().y, 10, told);
+        assert.ok(blocks <= 33, told);
+        assert.ok(seconds < 60, told);
+        assert.equal(bot.health, 20, told);
+        return { blocks, seconds };
+    });
+
+    await step('digDown out at the brink of a cave stays on its step, and goes down along the wall', async () => {
+        // The stair comes out at the fourth step. All the land from there on is hollow, down to y 57.
+        await reset({ facing: -90, x: 60 }); // east
+        await cmd('fill 65 57 -12 72 68 12 air');
+        await delay(800);
+        const start = feet();
+        const { result, blocks, seconds, fell } = await dugBy(() => skills.digDown(bot, 8));
+        const told = `${blocks} blocks in ${seconds} s, fell ${fell}, at ${bot.entity.position}: ${result.text.trim()}`;
+        assert.ok(fell <= 3, told);
+        assert.equal(bot.health, 20, told);
+        assert.equal(rawName(64, 67, 0), 'air', `the scene: the stair came out into the cave. ${told}`);
+        assert.ok(start.y - feet().y >= 8, told);
+        return { blocks, seconds, fell };
+    });
+
     // A hanging spike falls with the block it hangs from, so it is no ground for the step that digs that block. A
     // hollow with a roof two blocks thick, a spike under every block of it, and a drop of nine to its floor, all round
     // the one column the bot stands on: whichever way the staircase goes, its first step goes into the roof, and the
@@ -305,22 +359,14 @@ try {
             await cmd(`fill ${mid} 59 0 ${mid} 67 0 stone`);
             await delay(800);
             assert.equal(rawName(mid + 2, 67, 0), spike, 'the scene: a spike hangs under the second step');
-            // How far it drops at a time, from where it last stood.
-            let stood = bot.entity.position.y, furthest = 0;
-            const watch = () => {
-                furthest = Math.max(furthest, stood - bot.entity.position.y);
-                if (bot.entity.onGround) stood = bot.entity.position.y;
-            };
-            bot.on('physicsTick', watch);
-            let result;
-            try { result = await act('test:dig', () => skills.digDown(bot, 2)); await delay(1500); } finally { bot.off('physicsTick', watch); }
-            const seen = `${result.text.trim()}\nfell ${furthest.toFixed(1)}, health ${bot.health}, at ${bot.entity.position}`;
-            assert.ok(furthest <= 3, `it fell: ${seen}`);
+            const { result, fell } = await dugBy(() => skills.digDown(bot, 2));
+            const seen = `${result.text.trim()}\nfell ${fell}, health ${bot.health}, at ${bot.entity.position}`;
+            assert.ok(fell <= 3, `it fell: ${seen}`);
             assert.equal(bot.health, 20, seen);
             const opened = [];
             for (let x = -7; x <= 7; x++) for (let z = -7; z <= 7; z++) if ((x || z) && rawName(mid + x, 68, z) === 'air') opened.push(`${x},${z}`);
             assert.ok(opened.length, `the scene: the staircase opened the roof of the hollow. ${seen}`);
-            return { opened, fell: furthest, text: result.text.trim() };
+            return { opened, fell, text: result.text.trim() };
         });
     }
 
@@ -341,6 +387,89 @@ try {
         assert.ok(feet().y >= 81, `it got to y ${feet().y}: ${result.text}\n${around(feet())}`);
         assert.match(result.text, /Reached the surface at y=8\d/);
         return { said: lines };
+    });
+
+    // With tool care: a stone pickaxe with a few uses more than its last, and an iron one that is to stay as it is.
+    let toolCare = null;
+    const held = name => bot.inventory.items().filter(item => item.name === name);
+    const used = name => held(name).map(item => item.durabilityUsed ?? 0);
+    const withToolCare = () => {
+        toolCare ??= installToolCare(agent, { config: { tool_care: true } });
+        assert.ok(toolCare, 'tool care is in place');
+    };
+    const wornStair = async (x, makings) => {
+        withToolCare();
+        await reset({ facing: -90, x }); // east
+        await cmd(`clear ${NAME}`);
+        await stage.giveWorn(NAME, 'stone_pickaxe', 131 - 16);
+        for (const item of ['iron_pickaxe', 'cobblestone 16', ...makings]) await cmd(`give ${NAME} ${item}`);
+        await delay(1200);
+        assert.deepEqual(used('stone_pickaxe'), [115], `the scene: ${bot.inventory.items().map(item => `${item.name} ${item.durabilityUsed}`)}`);
+        return await dugBy(() => skills.digDown(bot, 10));
+    };
+
+    await step('digDown with tool care makes its next stone pickaxe on the stairs, and never uses the iron one', async () => {
+        const { result, blocks, seconds } = await wornStair(110, ['oak_planks 8']);
+        const told = `${blocks} blocks in ${seconds} s, stone ${used('stone_pickaxe')}, iron ${used('iron_pickaxe')}: ${result.text.trim()}`;
+        assert.equal(feet().y, 60, told);
+        assert.deepEqual(used('iron_pickaxe'), [0], told);
+        assert.equal(held('stone_pickaxe').length, 1, told);
+        assert.ok(used('stone_pickaxe')[0] < 30, told);
+        assert.match(result.text, /^Your stone_pickaxe was nearly worn out, so you made a new stone_pickaxe\.\nDug down 10 blocks/, told);
+        assert.equal(held('crafting_table').length, 1, `the table came along: ${told}`);
+        assert.match(asRead(agent, 'Done.'), /^Your stone_pickaxe wore out and broke\. You have: (iron_pickaxe, stone_pickaxe|stone_pickaxe, iron_pickaxe)\.$/m);
+        return { blocks, seconds, text: result.text.trim() };
+    });
+
+    await step('digDown with tool care and nothing to make a pickaxe from stops and says so, goes on with the iron one when asked again, and the bot gets out', async () => {
+        const { result, blocks } = await wornStair(140, []);
+        const told = `${blocks} blocks, stone ${used('stone_pickaxe')}, iron ${used('iron_pickaxe')}, at ${feet()}: ${result.text.trim()}`;
+        assert.ok(feet().y > 60 && feet().y < 70, told);
+        assert.deepEqual(used('iron_pickaxe'), [0], told);
+        assert.match(result.text, /your stone_pickaxe \(\d uses left\) is nearly worn out and your iron_pickaxe \(250 uses left\) is kept for the ore that needs it\. A new stone_pickaxe takes 6 planks \(or logs\); you carry \d+ cobblestone\. Asked for again, the dig goes on with your iron_pickaxe\)/, told);
+        const from = feet().y, again = await act('test:dig', () => skills.digDown(bot, 4));
+        assert.ok(feet().y === from - 4 && used('iron_pickaxe')[0] > 0, `from ${from} to ${feet().y}, iron ${used('iron_pickaxe')}: ${again.text}`);
+        const out = await act('test:surface', () => skills.goToSurface(bot));
+        assert.equal(feet().y, 70, `${told}\n${out.text}`);
+        return { blocks, text: result.text.trim(), iron: used('iron_pickaxe')[0] };
+    });
+
+    await step('digDown with tool care, shut in by rock with the iron pickaxe alone, stops before the first step and says so', async () => {
+        withToolCare();
+        await reset({ x: 170 });
+        // What is under the step it would take is out of sight here.
+        await cmd('fill 170 62 0 170 63 0 air');
+        await cmd(`tp ${NAME} 170.5 62 0.5 -90 0`);
+        await delay(1500);
+        const unseen = new Vec3(171, 61, 0);
+        assert.ok(feet().y === 62 && !knownBlockAt(bot, unseen), `the scene: at ${feet()}, and ${unseen} is ${knownBlockAt(bot, unseen)?.name}`);
+        const { result, blocks } = await dugBy(() => skills.digDown(bot, 10));
+        assert.deepEqual([feet().y, blocks, used('iron_pickaxe')], [62, 0, [0]], result.text);
+        assert.match(result.text, /Dug down 0 blocks.*\(your iron_pickaxe \(250 uses left\) is kept for the ore that needs it\. A new stone_pickaxe takes .*Asked for again, the dig goes on with your iron_pickaxe\)/);
+        return { text: result.text.trim() };
+    });
+
+    await step('a worn pickaxe that is thrown out, or lost in a death, right after a dig has not worn out', async () => {
+        toolCare ??= installToolCare(agent, { config: { tool_care: true } });
+        for (const [n, lose] of [() => bot.tossStack(bot.heldItem), async () => {
+            const back = new Promise(resolve => { bot.once('death', () => bot.once('spawn', resolve)); });
+            await stage.hurt(NAME, 100);
+            await back;
+        }].entries()) {
+            await reset({ x: 110 });
+            await cmd(`clear ${NAME}`);
+            await stage.giveWorn(NAME, 'stone_pickaxe', 131 - 3);
+            await waitFor(() => held('stone_pickaxe').length, 5000, () => 'the pickaxe is in the bag');
+            await bot.equip(held('stone_pickaxe')[0], 'hand');
+            await bot.dig(bot.blockAt(new Vec3(112, 69, 0)));
+            asRead(agent, 'Done.'); // what broke in the scenes before is told
+            await waitFor(() => usesLeft(bot.heldItem) === 2, 2000, () => `it has two uses left, and ${usesLeft(bot.heldItem)}`);
+            await lose();
+            await waitFor(() => !held('stone_pickaxe').length, 5000, () => 'the pickaxe is gone');
+            await delay(500);
+            assert.doesNotMatch(asRead(agent, 'Done.'), /wore out/, `way ${n}`);
+        }
+        return {};
     });
 
     await step('after all of that, the bot issued no command of its own', () => {

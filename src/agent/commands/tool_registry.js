@@ -1,6 +1,6 @@
 // Native tool calls share develop's commands, validation rules and action manager.
 import { getCommands, isAction, isCommandHidden, commandUnavailableMessage } from './index.js';
-import { getBlockId, getItemId, normalizeMinecraftName, matchingNameHint } from '../../utils/mcdata.js';
+import { getBlockId, getItemId, nameInPlay, normalizeMinecraftName, matchingNameHint } from '../../utils/mcdata.js';
 import settings from '../settings.js';
 import PlaceBlockAt from './tools/placeBlockAt.js';
 import ExecuteCode from './tools/executeCode.js';
@@ -124,6 +124,7 @@ export async function executeTool(agent, name, args = {}, { ownJob = false } = {
         if (['BlockName', 'ItemName', 'BlockOrItemName'].includes(original?.type)) {
             value = normalizeMinecraftName(value);
             if (value.endsWith('plank') || value.endsWith('seed')) value += 's';
+            value = nameInPlay(value, original.type); // core hook B8
             const block = original.type !== 'ItemName' && getBlockId(value) != null;
             const item = original.type !== 'BlockName' && getItemId(value) != null;
             if (!block && !item) {

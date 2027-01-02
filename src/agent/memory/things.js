@@ -15,6 +15,7 @@
 // name; never the game's numbers, which change between game versions. What counts as a thing is decided
 // in kinds.js.
 import path from 'node:path';
+import { javaName } from '../edition/java_names.js';
 import { kindOf as defaultKindOf } from './kinds.js';
 import { readJsonFile, writeJsonFile } from '../scope/files.js';
 
@@ -23,6 +24,8 @@ const FILE_NAME = 'things.json';
 
 const keyOf = (x, y, z) => `${x},${y},${z}`;
 const cellOf = p => ({ x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) });
+/** Whether two names are one block: on Bedrock a furnace that burns has a name of its own. */
+const sameBlock = (a, b) => javaName(a) === javaName(b);
 const distanceTo = (thing, from) => Math.hypot(thing.x + 0.5 - from.x, thing.y + 0.5 - from.y, thing.z + 0.5 - from.z);
 
 /**
@@ -35,7 +38,7 @@ const distanceTo = (thing, from) => Math.hypot(thing.x + 0.5 - from.x, thing.y +
 export function createThings({ scope, now = Date.now, kindOf = defaultKindOf, maxPerName = 4000 } = {}) {
     if (!scope) throw new Error('A things store needs a scope (server/world/dimension)');
     const byKey = new Map();    // "x,y,z" -> thing. A two-block thing (double chest, bed, door) is under both cells
-    const byName = new Map();   // block name -> Set of things
+    const byName = new Map();   // block name, in Java's words -> Set of things
     const byItem = new Map();   // item name -> Set of containers last seen holding it
     const fields = new Map();   // "cx,cy,cz|crop" -> field
     const herds = new Map();    // "cx,cy,cz" -> herds seen in that cube
@@ -45,8 +48,9 @@ export function createThings({ scope, now = Date.now, kindOf = defaultKindOf, ma
     function index(thing) {
         byKey.set(keyOf(thing.x, thing.y, thing.z), thing);
         if (thing.also) byKey.set(keyOf(thing.also.x, thing.also.y, thing.also.z), thing);
-        if (!byName.has(thing.name)) byName.set(thing.name, new Set());
-        byName.get(thing.name).add(thing);
+        const name = javaName(thing.name);
+        if (!byName.has(name)) byName.set(name, new Set());
+        byName.get(name).add(thing);
         for (const item of Object.keys(thing.contents?.items ?? {})) {
             if (!byItem.has(item)) byItem.set(item, new Set());
             byItem.get(item).add(thing);
@@ -56,7 +60,7 @@ export function createThings({ scope, now = Date.now, kindOf = defaultKindOf, ma
     function unindex(thing) {
         if (byKey.get(keyOf(thing.x, thing.y, thing.z)) === thing) byKey.delete(keyOf(thing.x, thing.y, thing.z));
         if (thing.also && byKey.get(keyOf(thing.also.x, thing.also.y, thing.also.z)) === thing) byKey.delete(keyOf(thing.also.x, thing.also.y, thing.also.z));
-        byName.get(thing.name)?.delete(thing);
+        byName.get(javaName(thing.name))?.delete(thing);
         for (const item of Object.keys(thing.contents?.items ?? {})) byItem.get(item)?.delete(thing);
     }
 
@@ -64,7 +68,7 @@ export function createThings({ scope, now = Date.now, kindOf = defaultKindOf, ma
     // is a little over (5%) and then drops the extra in one pass, so a vein of ore isn't a sort per block.
     const slack = Math.max(1, Math.ceil(maxPerName / 20));
     function enforceCap(name) {
-        const all = byName.get(name);
+        const all = byName.get(javaName(name));
         if (!all || all.size <= maxPerName + slack) return;
         const oldestFirst = [...all].sort((a, b) => a.lastSeen - b.lastSeen);
         for (const thing of oldestFirst.slice(0, all.size - maxPerName)) unindex(thing);
@@ -78,6 +82,7 @@ export function createThings({ scope, now = Date.now, kindOf = defaultKindOf, ma
         if (thing.state) out.state = { ...thing.state };
         if (thing.also) out.also = { ...thing.also };
         if (thing.contents) out.contents = { ...thing.contents, items: { ...thing.contents.items } };
+        if (thing.used) out.used = { ...thing.used };
         return out;
     }
 
@@ -137,7 +142,8 @@ export function createThings({ scope, now = Date.now, kindOf = defaultKindOf, ma
             const { x, y, z } = cellOf(pos);
             const t = now();
             let thing = byKey.get(keyOf(x, y, z));
-            if (thing && thing.name !== name) {
+            if (thing && sameBlock(thing.name, name)) thing.name = name;
+            else if (thing) {
                 // Something else stands here now. Half of a two-block thing may still stand in the other cell.
                 if (!dropHalf(thing, x, y, z)) unindex(thing);
                 thing = null;
@@ -198,7 +204,8 @@ export function createThings({ scope, now = Date.now, kindOf = defaultKindOf, ma
             const thing = byKey.get(keyOf(x, y, z));
             if (!thing) return null;
             const t = now();
-            if (thing.name === name) {
+            if (sameBlock(thing.name, name)) {
+                thing.name = name;
                 thing.lastSeen = t;
                 if (thing.provenance === 'reported' || thing.provenance === 'gone') thing.provenance = 'observed';
                 delete thing.goneAt;
@@ -210,6 +217,14 @@ export function createThings({ scope, now = Date.now, kindOf = defaultKindOf, ma
                 dropHalf(thing, x, y, z);
             }
             return copy(thing);
+        },
+
+        /** The bot uses the thing at a cell: it has just set it up, opened it or slept in it. Seeing one is no use of it. */
+        use(pos, { day = null } = {}) {
+            const { x, y, z } = cellOf(pos), thing = byKey.get(keyOf(x, y, z));
+            if (!thing) return;
+            thing.used = { at: now(), day };
+            dirty = true;
         },
 
         /** A player says there is something here. Kept as unverified until the bot sees it. */
@@ -248,7 +263,7 @@ export function createThings({ scope, now = Date.now, kindOf = defaultKindOf, ma
                 const distance = distanceTo(thing, from);
                 if (distance <= maxDistance) hits.push({ thing, distance });
             };
-            if (names) for (const name of new Set(names)) for (const thing of byName.get(name) ?? []) consider(thing);
+            if (names) for (const name of new Set(names.map(javaName))) for (const thing of byName.get(name) ?? []) consider(thing);
             else for (const thing of new Set(byKey.values())) consider(thing);
             hits.sort((a, b) => a.distance - b.distance);
             return hits.slice(0, limit).map(({ thing, distance }) => ({ ...copy(thing), distance }));
@@ -262,7 +277,7 @@ export function createThings({ scope, now = Date.now, kindOf = defaultKindOf, ma
                 if (!shown(thing, filters) || (kinds && !kinds.includes(kindOf(thing.name)))) return;
                 out.push(copy(thing));
             };
-            if (names) for (const name of new Set(names)) for (const thing of byName.get(name) ?? []) consider(thing);
+            if (names) for (const name of new Set(names.map(javaName))) for (const thing of byName.get(name) ?? []) consider(thing);
             else for (const thing of new Set(byKey.values())) consider(thing);
             return out;
         },
@@ -278,7 +293,7 @@ export function createThings({ scope, now = Date.now, kindOf = defaultKindOf, ma
         /** How many of a block name the bot currently believes are there. */
         count(name) {
             let n = 0;
-            for (const thing of byName.get(name) ?? []) if (shown(thing)) n++;
+            for (const thing of byName.get(javaName(name)) ?? []) if (shown(thing)) n++;
             return n;
         },
 
@@ -353,23 +368,36 @@ export function createThings({ scope, now = Date.now, kindOf = defaultKindOf, ma
             return out.sort((a, b) => a.distance - b.distance).slice(0, limit);
         },
 
-        /** The animals seen in a cube, as [{ kind, count, x, y, z }]. Replaces what was remembered for that cube. */
+        /** The animals seen in a cube, as [{ kind, count, wool, x, y, z }] (`wool` for sheep alone, noticing.js). Replaces what was remembered for that cube. */
         setHerds(cx, cy, cz, seen, { from = null, day = null } = {}) {
             const key = keyOf(cx, cy, cz);
             if (!seen.length) { if (herds.delete(key)) dirty = true; return; }
             const t = now();
-            herds.set(key, seen.map(herd => ({ kind: herd.kind, count: herd.count, x: herd.x, y: herd.y, z: herd.z, lastSeen: t, from, day })));
+            herds.set(key, seen.map(herd => ({ kind: herd.kind, count: herd.count, ...(herd.wool && { wool: herd.wool }), x: herd.x, y: herd.y, z: herd.z, lastSeen: t, from, day })));
             dirty = true;
         },
 
-        /** Herds the bot remembers, nearest first. */
-        herdsNear(from, { maxDistance = Infinity, kind = null, limit = 20 } = {}) {
+        /** Takes one animal out of the herd of its kind in a cube, with the look it was counted with. */
+        takeFromHerd(cx, cy, cz, { kind, wool = null }) {
+            const key = keyOf(cx, cy, cz), group = herds.get(key) ?? [];
+            const herd = group.find(one => one.kind === kind);
+            if (!herd) return;
+            const left = { ...herd, count: herd.count - 1, ...(herd.wool?.[wool] && { wool: { ...herd.wool, [wool]: herd.wool[wool] - 1 } }) };
+            if (left.wool?.[wool] === 0) delete left.wool[wool];
+            const others = group.map(one => (one === herd ? left : one)).filter(one => one.count > 0);
+            if (others.length) herds.set(key, others);
+            else herds.delete(key);
+            dirty = true;
+        },
+
+        /** Herds the bot remembers, nearest first. With `wool`, a look of sheep, a flock counts as many as have it, if any. */
+        herdsNear(from, { maxDistance = Infinity, kind = null, wool = null, limit = 20 } = {}) {
             const out = [];
             for (const group of herds.values()) {
                 for (const herd of group) {
-                    if (kind && herd.kind !== kind) continue;
+                    if ((kind && herd.kind !== kind) || (wool && !herd.wool?.[wool])) continue;
                     const distance = Math.hypot(herd.x - from.x, herd.y - from.y, herd.z - from.z);
-                    if (distance <= maxDistance) out.push({ ...herd, distance });
+                    if (distance <= maxDistance) out.push({ ...herd, ...(wool && { count: herd.wool[wool], wool: { [wool]: herd.wool[wool] } }), distance });
                 }
             }
             return out.sort((a, b) => a.distance - b.distance).slice(0, limit);

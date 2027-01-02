@@ -24,7 +24,7 @@ import { DecisionService } from './decisions.js';
 import { log, validateNameFormat, handleDisconnection } from './connection_handler.js';
 import { SERVER_AWAY } from '../process/exit_codes.js';
 import { listModules, startModules, endModules, endModulesNow } from './modules.js';
-import { readByModel } from './turn/result.js';
+import { readByModel, withNews } from './turn/result.js';
 import { pushPositionIfMoved } from './topography/service.js';
 import { Feed } from './topography/feed.js';
 import { chunkSourceFor } from './topography/chunk_source.js';
@@ -36,6 +36,7 @@ import { isPerson, originOf } from './turn/origin.js';
 import { offerMessage, sayReply, takeTurn } from './turn/message.js';
 import { ownDeath } from './agents/deaths.js';
 import { editionOf } from './edition/index.js';
+import { NO_FOOD } from './edition/foods.js';
 import { isBedrock } from './bedrock/connect.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
@@ -272,7 +273,7 @@ export class Agent {
         this.bot.autoEat.setOpts({
             priority: 'foodPoints',
             minHunger: 14,
-            bannedFood: ["rotten_flesh", "spider_eye", "poisonous_potato", "pufferfish", "chicken"]
+            bannedFood: ["rotten_flesh", "spider_eye", "poisonous_potato", "pufferfish", "chicken", ...NO_FOOD] // fork hook (docs/core-hooks.md, 78)
         });
         this.bot.autoEat.enableAuto();
 
@@ -525,7 +526,7 @@ export class Agent {
                 used_command = true;
 
                 if (execute_res) {
-                    await this.history.add('system', readByModel(this, execute_res));
+                    await this.history.add('system', withNews(this, 'conversation', readByModel(this, execute_res)));
                     // The guard goes by the command's own words: a note added once would make a repeat look new.
                     if (typeof parsed === 'string') await watch(command_name, asWritten, toolResult('failed', parsed, UNREADABLE));
                     else await watch(command_name, parsed.args, asToolResult(execute_res));
@@ -815,7 +816,7 @@ export class Agent {
             this.bot.lastDamageTaken = 0;
             this.agentSystem?.died();
             this.actions.cancelResume();
-            this.actions.stop().catch(error => console.error('Error stopping after death:', error));
+            this.actions.stop('Stopped: you died.').catch(error => console.error('Error stopping after death:', error));
         });
         this.bot.on('spawn', () => this.agentSystem?.respawned());
         this.bot.on('kicked', (reason) => {

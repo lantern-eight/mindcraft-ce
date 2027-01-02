@@ -14,16 +14,19 @@ import { isFormerScope, scopeOf } from '../scope/scope.js';
 import { log } from '../library/skills.js';
 import { adoptFormerScope, scopeDir } from '../scope/files.js';
 import { askerOf } from '../turn/asker.js';
+import { onlyBotsPlay, originOf } from '../turn/origin.js';
 import { loadChestBook } from './chest_book.js';
+import { createMates, shareChests } from './mates.js';
 import { chestUseRefusal, ownerLabel, storageCommands } from './commands.js';
 import { isSortable, SORTABLE } from './chests.js';
 import { goodNeighborRules } from '../neighbor/rules.js';
 import { CHEST_RULE, ROOM_MAKER } from '../library/points.js';
-import { ME, SHARED } from './chest_book.js';
+import { isMates, ME, nameOf, SHARED } from './chest_book.js';
 import { FETCHER, OWN_CHESTS, STORER } from './points.js';
 import { CHEST_OWNERS, WORLD_MEMORY } from '../memory/points.js';
 import { fetchHere, holdersBeyondWalk, PUT_RANGE, putAwayHere, storeHere, stowCommands } from './stow_commands.js';
 import { watchMadeChests } from './made_chests.js';
+import { serverProxy } from '../mindserver_proxy.js';
 
 // A box over the whole of a world, for asking memory about everything it knows.
 const WORLD_MIN = Object.freeze({ x: -3e7, y: -2048, z: -3e7 }), WORLD_MAX = Object.freeze({ x: 3e7, y: 2048, z: 3e7 });
@@ -36,7 +39,8 @@ export const chestSorting = defineModule({
     name: 'chest_sorting',
     about: 'Puts things away in chests by kind, and remembers whose each chest is',
     enabled: config => config.chest_sorting === true,
-    settings: ['chest_sorting', 'store_and_fetch', 'good_neighbor', 'fair_play'],
+    settings: ['chest_sorting', 'store_and_fetch', 'share_chests', 'good_neighbor', 'fair_play'],
+    shares: ['tool_kit.js', 'craft_tool.js'], // what a tool takes, and making one from the bag: neither keeps anything
     setup,
 });
 
@@ -50,7 +54,7 @@ export const installStorage = (agent, options) => runAlone(chestSorting, agent, 
 
 /**
  * @param {object} ctx - the module's context. Its options: `deps`, stand-ins for finding and reaching chests, for
- *   tests; `bookDir`, the folder the chest books are kept in
+ *   tests; `bookDir`, the folder the chest books are kept in; `socket`, in place of the one to the MindServer
  * @returns {{commands: string[], book: () => object, save: () => void, behind: () => object}} what was added
  */
 function setup(ctx) {
@@ -62,10 +66,13 @@ function setup(ctx) {
     // bot turns out to be somewhere else (the Nether has its own chests at the same coordinates), so
     // nothing here has to listen for the bot changing dimension.
     let book = null;
+    const socket = ctx.options.socket ?? serverProxy.getSocket(), mates = config.share_chests === true && socket?.on ? createMates() : null;
+    let sharing = null;
     const save = () => {
         if (!book?.dirty) return;
         try { book.save(scopeDir(baseDir, book.scope)); }
         catch (error) { console.warn('[chest sorting] Could not save what is known about chests:', error.message); }
+        sharing?.tell();
     };
     const bookNow = () => {
         const scope = scopeOf(agent.bot, config);
@@ -73,7 +80,7 @@ function setup(ctx) {
             save();
             // Chest owners kept under this world's old name (scopes once included the address) come along.
             adoptFormerScope(baseDir, scope, { isFormer: old => isFormerScope(old, scope), say: note => console.log(`[chest sorting] ${note}`) });
-            book = loadChestBook(scopeDir(baseDir, scope), { scope });
+            book = loadChestBook(scopeDir(baseDir, scope), { scope, ...(mates ? { mates: mates.in(scope) } : {}) });
         }
         return book;
     };
@@ -162,10 +169,11 @@ function setup(ctx) {
             finally { save(); }
         };
         ctx.provide(OWN_CHESTS, {
-            list: () => [ME, SHARED].flatMap(owner => bookNow().list({ owner }).map(chest => {
+            list: () => [...[ME, SHARED].flatMap(owner => bookNow().list({ owner })), ...bookNow().matesChests()].map(chest => {
                 const seen = contentsOf(chest);
-                return { x: chest.x, y: chest.y, z: chest.z, name: chest.name, own: owner === ME, items: seen?.items ?? null, free: seen?.free ?? null, at: seen?.at ?? null };
-            })),
+                return { x: chest.x, y: chest.y, z: chest.z, name: chest.name, own: chest.owner === ME, by: isMates(chest.owner) ? nameOf(chest.owner) : null,
+                    items: seen?.items ?? null, free: seen?.free ?? null, at: seen?.at ?? null };
+            }),
             put: (items, distance) => byItself(env => storeHere(agent.bot, items, { distance, anywhere: true }, env)),
             putAll: (keep, distance) => byItself(env => putAwayHere(agent.bot, 'all', 'any', distance, { ...env, keep })),
             take: (name, count, distance) => byItself(env => fetchHere(agent.bot, name, count, { ...env, range: distance })),
@@ -183,13 +191,19 @@ function setup(ctx) {
     // nobody can say whose a chest is, and those skills stay as they came.
     if (goodNeighborRules(config).protect_chests) {
         ctx.provide(CHEST_RULE, {
-            refusal: (block, way) => chestUseRefusal(agent.bot, block.position, way, { ...deps, book: bookNow(), name: agent.name, ...behind() }),
+            refusal: ({ name, position: { x, y, z } }, way) => chestUseRefusal(agent.bot, { x, y, z, name }, way, { ...deps, book: bookNow(), name: agent.name, ...behind() }),
         });
     }
 
     // A chest the bot places itself needs nobody to say whose it is: that follows from who it was
     // placed for. What was noted goes into the result of whatever the bot is doing, so the model can
     // put it right. A chest the bot digs up is forgotten.
-    watchMadeChests(ctx, { book: bookNow, behind, save, say: text => log(agent.bot, text) });
+    const placingFor = () => {
+        const { asked, by } = behind();
+        return { asked, by, onlyBots: !(asked && originOf(agent, by) === 'player') && onlyBotsPlay(agent) };
+    };
+    watchMadeChests(ctx, { book: bookNow, behind: placingFor, save, say: text => log(agent.bot, text) });
+    // Last, since in a bot that plays already the others are told at once.
+    if (mates) sharing = shareChests(ctx, { book: bookNow, mates, socket });
     return { commands: commands.map(({ command }) => command.name), book: bookNow, save, behind };
 }

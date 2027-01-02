@@ -16,7 +16,7 @@ const moduleWith = setup => defineModule({ name: 'helper', setup });
 function agentWith(replies = []) {
     setSettings({ agent_max_steps: 8, max_messages: 100 });
     const offered = [];
-    const agent = { name: 'Andy', blocked_actions: [], bot: { inventory: { items: () => [] } }, actions: { stop: () => Promise.resolve() },
+    const agent = { name: 'Andy', blocked_actions: [], bot: { inventory: { items: () => [] } }, isIdle: () => true, actions: { stop: () => Promise.resolve() },
         history: { add: () => Promise.resolve(), save: () => Promise.resolve() }, routeResponse: () => Promise.resolve(),
         prompter: { use_brain: true, profile: { use_rp_agent: false }, handleRequest: (_role, _messages, tools) => {
             offered.push(tools.map(tool => tool.function.name));

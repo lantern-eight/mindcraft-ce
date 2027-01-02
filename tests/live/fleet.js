@@ -122,8 +122,12 @@
 //
 // A machine that doesn't answer when the round starts is left out, by name, and the round goes on with the others. It is
 // asked again every two minutes (--look-again=, seconds) and taken on once it is back, with the code as it was when the
-// round started. A --slow round and the unit tests go on without it. A machine that stops answering later loses
-// nothing: a run that never began there goes back in the queue.
+// round started. A --slow round and the unit tests go on without it.
+//
+// A machine that goes away later, because it is shut down, sleeps or drops off the network, fails nothing. The runs it
+// had go back in the queue for any machine, as one does that somebody ended there, and it is given no more until it answers
+// again. Only a run lost three times counts as failed, since it may be what takes its machine down. The unit tests
+// begin anew on the next machine.
 //
 // Starts on one machine are spaced out (`stagger`, seconds): a Java server starting takes a lot of CPU for a
 // while, and two starting together on a slower machine ran past the script's wait for them. A round's results
@@ -134,7 +138,7 @@
 // after the round, by the next round to start here (or --prune), unless it holds a file named `keep` (--keep
 // makes one); route maps (server_data/route-maps/) go after 30 days the same way. On the machines, a log that
 // never came back (its connection dropped) goes after a week, and a trip's world left by a killed run after a
-// day. The table at the end is summarize()'s (routing_meter.js), by edition, plus deaths and long falls.
+// day. The table at the end is summarize()'s (routing_meter.js), by edition, plus deaths, long falls and dives into water.
 import { spawn, spawnSync } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
 import { cpSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
@@ -146,7 +150,7 @@ import { slowAsked, takeCore, countCores, LET_GO } from '../helpers/slow_core.js
 import { RECORD_TRIPS } from '../helpers/route_results.js';
 import { CONTENDERS, ROUTES, routeIsOn, deadlineFor, seedOf, summarize } from './routing_meter.js';
 import { VIEWS, RISKY_RUNS, OLDER_JAVA } from './live_suites.js';
-import { suiteJobs, olderJavaJobs, riskyJobs, riskyLines, triesLines, iceText, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer, landPlan, byRoom, readUnit, neverBegan } from '../helpers/fleet_plan.js';
+import { suiteJobs, olderJavaJobs, riskyJobs, riskyLines, triesLines, fallsText, iceText, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer, landPlan, byRoom, readUnit, neverBegan, wasLost, exitOf, RUN_BEGINS, RUN_OVER, PAST_LIMIT } from '../helpers/fleet_plan.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -570,25 +574,41 @@ const mapPort = slot => (slot.edition === 'java' ? 8260 : 8360) + slot.n;
 // slot is busy and its run goes back in the queue. A lock whose script has ended without letting go is taken over.
 // The run gets a temp folder of its own with the lock (TMPDIR), where the script's bots keep what they write, and
 // it goes with the lock when the script ends.
-// Where those locks are on each machine: the same for every round, but for the runner's own tests, which play theirs apart.
-const SLOT_LOCKS = process.env.MC_TEST_FLEET_SLOTS ?? '/tmp';
 const SLOT_BUSY = 75;
-const holdSlot = slot => {
-    const dir = `${SLOT_LOCKS}/mindcraft-fleet-slot-${mapPort(slot)}`;
-    return [
-        `lock=${quote(dir)}`,
-        'if ! mkdir "$lock" 2>/dev/null; then',
-        '  holder=$(cat "$lock/pid" 2>/dev/null || echo 0)',
-        `  if [ "$holder" -gt 0 ] 2>/dev/null && kill -0 "$holder" 2>/dev/null; then echo "slot busy"; exit ${SLOT_BUSY}; fi`,
-        `  rm -rf "$lock"; mkdir "$lock" 2>/dev/null || { echo "slot busy"; exit ${SLOT_BUSY}; }`,
-        'fi',
-        'echo $$ > "$lock/pid"',
-        'tmp=$(mktemp -d /tmp/mindcraft-fleet-tmp-XXXXXX)',
-        `trap 'rm -rf "$lock" "$tmp"; ${LET_GO}' EXIT`,
-        'export TMPDIR="$tmp"',
-        ...(slow ? takeCore(slow, { busy: `echo "slot busy"; exit ${SLOT_BUSY}` }) : []),
-    ];
-};
+// The locks are in /tmp there: the same for every round, but for the runner's own tests, which play theirs apart.
+const holdSlot = slot => [
+    `lock="\${MC_TEST_FLEET_SLOTS:-/tmp}/mindcraft-fleet-slot-${mapPort(slot)}"`,
+    'if ! mkdir "$lock" 2>/dev/null; then',
+    '  holder=$(cat "$lock/pid" 2>/dev/null || echo 0)',
+    `  if [ "$holder" -gt 0 ] 2>/dev/null && kill -0 "$holder" 2>/dev/null; then echo "slot busy"; exit ${SLOT_BUSY}; fi`,
+    `  rm -rf "$lock"; mkdir "$lock" 2>/dev/null || { echo "slot busy"; exit ${SLOT_BUSY}; }`,
+    'fi',
+    'echo $$ > "$lock/pid"',
+    'tmp=$(mktemp -d /tmp/mindcraft-fleet-tmp-XXXXXX)',
+    `trap 'rm -rf "$lock" "$tmp"; ${LET_GO}' EXIT`,
+    'export TMPDIR="$tmp"',
+    ...(slow ? takeCore(slow, { busy: `echo "slot busy"; exit ${SLOT_BUSY}` }) : []),
+    `echo ${quote(RUN_BEGINS)}`,
+];
+/** The line that ends a run's script with an exit code, and says it: the connection can drop before its own code is here. */
+const endRun = code => `echo "${RUN_OVER}${code}"; exit ${code}`;
+/** Runs the script of a run on its machine, as onMachine does, with the exit code the script gave where it came to its end. */
+async function runOn(machine, script, limitMs) {
+    const { code, out } = await onMachine(machine, script, limitMs);
+    return { code: exitOf(out) ?? code, out };
+}
+// A run past its time limit is ended on its own machine, by the shell that started it. Closing the connection ends nothing
+// there: a script that hung went on, and its slot stayed taken for every round after. The log it has by then comes back.
+const WAIT_LONGER_MS = 2 * 60000; // for the log, before the connection is given up too
+/** The lines that run a command to its end or to its time limit, and leave its exit code in `code`. They go after holdSlot's. */
+const withinLimit = (command, limitMs) => [
+    `${command} & run=$!`,
+    // let go, the guard takes its own sleep along, which would be there for the rest of the time limit
+    `( trap 'kill $nap' EXIT; trap exit TERM; sleep ${Math.ceil(limitMs / 1000)} & nap=$!; wait $nap; : > "$tmp/late"; kill $run; sleep 20 & nap=$!; wait $nap; kill -9 $run ) > /dev/null 2>&1 & guard=$!`,
+    'wait $run; code=$?',
+    '{ kill $guard; wait $guard; } 2> /dev/null', // waited for here, or the shell says later that it was ended, in the middle of the log
+    `[ ! -e "$tmp/late" ] || echo "[tail] ${PAST_LIMIT}"`,
+];
 // A machine whose Docker doesn't answer can't start a Bedrock server: every Bedrock run there would fail at once
 // with Docker's error. The first one to find that out takes the machine out of the round's Bedrock runs, and its
 // run goes back in the queue for another machine. Its Java runs go on.
@@ -603,6 +623,37 @@ function lostToDocker({ machine, edition }, { code, ms, text }, label) {
 }
 /** Whether a run's script found its slot taken on its machine, and started nothing. */
 const foundBusy = (code, out) => code === SLOT_BUSY && out.includes('slot busy');
+
+const MOST_LOST = 3; // times a run may be lost with its machine before it counts as failed
+const away = new Set(); // the names of the machines that went away in the middle of the round and don't answer yet
+/** Sees whether a machine that lost a run still answers, and until it does has it given nothing (`away`). */
+async function lookFor(machine) {
+    if (away.has(machine.name)) return;
+    away.add(machine.name);
+    let told = false;
+    while ((await onMachine(machine, 'true', 60000)).code !== 0) {
+        if (!told) say(`${machine.name} doesn't answer: it is given no more runs until it does`);
+        told = true;
+        await sleep(lookAgainMs);
+    }
+    away.delete(machine.name);
+    if (told) say(`${machine.name} answers again`);
+}
+/**
+ * What to do with a run that its machine couldn't be reached for, or that was lost with it: `again` when it goes back in the
+ * queue, which it says, or `why` it counts as failed after all. Neither when it ran to its end.
+ */
+function lostRun(job, { machine, edition, n }, out) {
+    const unreached = neverBegan(out);
+    if (!unreached && !wasLost(out)) return {};
+    void lookFor(machine);
+    if (!unreached) job.lost = (job.lost ?? 0) + 1;
+    if (job.lost === MOST_LOST) return { why: `lost ${MOST_LOST} times with its machine, or ended there` };
+    say(`${machine.name}/${edition}${n} ${job.label ?? job.route} run ${job.run}: ${unreached ? `couldn't reach ${machine.name}` : `${machine.name} went away in the middle of it`}; the run goes back in the queue`);
+    return { again: true };
+}
+/** The end of a run's file names where it was lost before: what is left of it may still go on writing under the old ones. */
+const afterLoss = job => (job.lost ? `-again${job.lost}` : '');
 
 // The runs this round has handed out on each machine and not yet seen end, by slot port: a run just started may
 // not show on its machine yet, and the machine's limits must count it from the moment it is taken.
@@ -670,7 +721,7 @@ const gameVersion = job => (job.edition === 'java' ? [`export MC_TEST_VERSION=${
 /** One scene job in one slot: the script whole, then its JSON lines and its log fetched. */
 async function runScene(job, slot) {
     const { machine, edition, n, side } = slot;
-    const tag = `${name}-${edition}-${job.scene}-${job.view}-${job.id}`;
+    const tag = `${name}-${edition}-${job.scene}-${job.view}-${job.id}${afterLoss(job)}`;
     // Java: the slot's server port, and the next one for the MindServer of a script that starts one (two such
     // scripts on one machine would otherwise both take its default port). Bedrock: a MindServer port of the
     // slot's own too, in a range no Java slot uses; its server picks its own ports.
@@ -678,6 +729,7 @@ async function runScene(job, slot) {
     const key = sceneKey(job);
     const args = [...job.args, ...portArgs, `--fleet-slot=${mapPort(slot)}`, `--fleet-weight=${job.weight}`];
     const file = `tests/live/${job.scene}.js`;
+    const limitMs = Number(option('scene-minutes', slow ? 120 : 40)) * 60000;
     const script = [
         'set -u',
         ...holdSlot(slot),
@@ -692,28 +744,25 @@ async function runScene(job, slot) {
         'mkdir -p server_data/fleet-logs',
         // A Bedrock slot's server is put back to its fresh world and started, as before each route: between
         // rounds it may be stopped, and a fresh world leaves nothing from the last run for the scene to meet.
-        ...(edition === 'bedrock' ? ['if [ -n "${BEDROCK_TEST_RESET:-}" ]; then sh -c "$BEDROCK_TEST_RESET" || { echo "exit 3 (the reset failed)"; exit 3; }; sleep 15; fi'] : []),
-        `node ${file} ${args.map(quote).join(' ')} > server_data/fleet-logs/${tag}.log 2>&1`,
-        'code=$?',
+        ...(edition === 'bedrock' ? [`if [ -n "\${BEDROCK_TEST_RESET:-}" ]; then sh -c "$BEDROCK_TEST_RESET" || { echo "exit 3 (the reset failed)"; ${endRun(3)}; }; sleep 15; fi`] : []),
+        ...withinLimit(`node ${file} ${args.map(quote).join(' ')} > server_data/fleet-logs/${tag}.log 2>&1`, limitMs),
         'echo "exit $code"',
         `grep '^{' server_data/fleet-logs/${tag}.log | tail -100`,
         // The end of the log too when it failed, for a failure that printed no result of its own.
         `[ $code -eq 0 ] || tail -4 server_data/fleet-logs/${tag}.log | sed 's/^/[tail] /'`,
         shipLog(`server_data/fleet-logs/${tag}.log`),
-        'exit $code',
+        endRun('$code'),
     ].join('\n');
     const started = Date.now();
-    const { code, out } = await onMachine(machine, script, Number(option('scene-minutes', slow ? 120 : 40)) * 60000);
+    const { code, out } = await runOn(machine, script, limitMs + WAIT_LONGER_MS);
     if (foundBusy(code, out)) return 'busy';
     if (lostToDocker(slot, { code, ms: Date.now() - started, text: out }, job.label)) return null;
     const minutes = ((Date.now() - started) / 60000).toFixed(1);
-    if (neverBegan({ code, out, ms: Date.now() - started })) {
-        say(`${machine.name}/${edition}${n} ${job.label} (${job.view}) run ${job.run}: couldn't reach ${machine.name}; the run goes back in the queue`);
-        return null;
-    }
+    const lost = lostRun(job, slot, out);
+    if (lost.again) return null;
     const lines = out.split('\n').filter(line => line.startsWith('{')).map(line => { try { return JSON.parse(line); } catch { return null; } }).filter(Boolean);
     const tail = out.split('\n').filter(line => line.startsWith('[tail] ')).map(line => line.slice(7));
-    const { passed, summary, steps, why } = readScene(code, lines, tail);
+    const { passed, summary, steps, why } = readScene(code, lines, lost.why ? [lost.why] : tail);
     const log = takeLog(out, tag) ?? `left on ${machine.name}: server_data/fleet-logs/${tag}.log`;
     say(`${machine.name}/${edition}${n} ${job.label} (${job.view}) run ${job.run}: ${passed ? 'passed' : `FAILED ${why.slice(0, 300)}`} (${minutes} min; log ${log})`);
     return [{ kind: 'scene', edition, scene: job.scene, label: job.label, view: job.view, size: job.size, weight: job.weight, run: job.run, ...marks(job), machine: machine.name, slot: n, passed, why, minutes: Number(minutes), summary, steps, log }];
@@ -723,12 +772,14 @@ async function runScene(job, slot) {
 async function run(job, slot) {
     if (job.scene) return runScene(job, slot);
     const { machine, edition, n, side } = slot;
-    const tag = `${name}-${edition}-${job.route}-${job.run}-${job.id}`;
+    const tag = `${name}-${edition}-${job.route}-${job.run}-${job.id}${afterLoss(job)}`;
     // Ports below every system's range for outgoing connections (Linux from 32768, Windows and macOS from 49152):
     // a server that started on a port a moment ago lent out to some program's connection couldn't bind it. On
     // a Windows machine running the tests under WSL the two share their ports.
     const portArgs = edition === 'java' ? [`--port=${30000 + 10 * n}`, `--map-port=${8260 + n}`] : [`--map-port=${8360 + n}`];
     const args = [`--contender=${contender}`, `--routes=${job.route}`, '--runs=1', ...portArgs, ...passOn, `--out=server_data/fleet-logs/${tag}.json`];
+    // Both legs at their time limits, and the server's start and the tear-down besides.
+    const limitMs = 2 * deadlineFor(ROUTES.find(r => r.name === job.route)) + (slow ? 30 : 10) * 60000;
     const script = [
         'set -u',
         ...holdSlot(slot),
@@ -738,17 +789,14 @@ async function run(job, slot) {
         ...gameVersion(job),
         ...(modelKey && edition === 'java' ? [`export ${modelKey.key}=${quote(modelKey.value)}`] : []),
         'mkdir -p server_data/fleet-logs',
-        `node ${SCRIPTS[edition]} ${args.map(quote).join(' ')} > server_data/fleet-logs/${tag}.log 2>&1`,
-        'code=$?',
+        ...withinLimit(`node ${SCRIPTS[edition]} ${args.map(quote).join(' ')} > server_data/fleet-logs/${tag}.log 2>&1`, limitMs),
         `cat server_data/fleet-logs/${tag}.json 2>/dev/null || echo '{}'`,
         `rm -f server_data/fleet-logs/${tag}.json`,
         shipLog(`server_data/fleet-logs/${tag}.log`),
-        'exit $code',
+        endRun('$code'),
     ].join('\n');
     const started = Date.now();
-    // Both legs at their time limits, and the server's start and the tear-down besides.
-    const limitMs = 2 * deadlineFor(ROUTES.find(r => r.name === job.route)) + (slow ? 30 : 10) * 60000;
-    const { code, out } = await onMachine(machine, script, limitMs);
+    const { code, out } = await runOn(machine, script, limitMs + WAIT_LONGER_MS);
     if (foundBusy(code, out)) return 'busy';
     let trips = [];
     const result = out.split(LOG_START)[0];
@@ -758,12 +806,11 @@ async function run(job, slot) {
     if (!trips.length) {
         // A route's own words are in its log alone.
         if (lostToDocker(slot, { code, ms: Date.now() - started, text: existsSync(log) ? readFileSync(log, 'utf8') : out }, job.route)) return null;
-        if (neverBegan({ code, out, ms: Date.now() - started })) {
-            say(`${machine.name}/${edition}${n} ${job.route} run ${job.run}: couldn't reach ${machine.name}; the run goes back in the queue`);
-            return null;
-        }
-        say(`${machine.name}/${edition}${n} ${job.route} run ${job.run}: no result (exit ${code ?? 'none, given up'}, ${minutes} min); log ${log}`);
-        return [{ contender, edition, route: job.route, run: job.run, ...marks(job), machine: machine.name, slot: n, error: `no result, exit ${code ?? 'given up'}`, log }];
+        const lost = lostRun(job, slot, out);
+        if (lost.again) return null;
+        const why = lost.why ?? `exit ${code ?? 'none, given up'}`;
+        say(`${machine.name}/${edition}${n} ${job.route} run ${job.run}: no result (${why}, ${minutes} min); log ${log}`);
+        return [{ contender, edition, route: job.route, run: job.run, ...marks(job), machine: machine.name, slot: n, error: `no result, ${why}`, log }];
     }
     const legs = trips.filter(trip => trip.leg).map(trip => `${trip.leg} ${trip.arrived ? 'arrived' : `missed by ${trip.left}`}`);
     const errors = trips.filter(trip => trip.error).map(trip => trip.error.slice(0, 120));
@@ -789,34 +836,48 @@ async function runUnit() {
     }));
     const order = byRoom(asked.filter(one => one.reached));
     if (!order.length) throw new Error('No machine answers');
-    const chosen = unit === 'each' ? order : order.slice(0, 1);
-    const results = await Promise.all(chosen.map(({ machine }) => unitOn(machine, list)));
-    return results.every(Boolean);
+    if (unit === 'each') {
+        const results = (await Promise.all(order.map(({ machine }) => unitOn(machine, list)))).filter(passed => passed !== null);
+        return results.length > 0 && results.every(Boolean);
+    }
+    for (const { machine } of order) {
+        const passed = await unitOn(machine, list);
+        if (passed !== null) return passed;
+    }
+    say('The unit tests were not run to their end: no machine is left for them');
+    return false;
 }
 
-/** This checkout's unit tests on one machine: true when they passed. */
+/** This checkout's unit tests on one machine: true when they passed, null when the machine went away before they had ended. */
 async function unitOn(machine, list) {
+    const wentAway = () => { say(`${machine.name} went away in the middle of the unit tests`); return null; };
     const dir = (machine.java ?? machine.bedrock).dir, set = libraries.java;
     const CODE = `server_data/fleet-code/${name}/unit`, LIBS = `server_data/fleet-libs/${set.name}`;
     const target = folder => (machine.local ? `${dir}/${folder}/` : `${machine.ssh}:${dir}/${folder}/`);
-    const need = ({ code, out }, what) => { if (code !== 0) throw new Error(`${what} ${machine.name} failed: ${out.trim().slice(-600)}`); };
-    need(await unlessTurnedAway(machine, () => onMachine(machine, ['set -e', `cd ${quote(dir)}`, `rm -rf ${quote(CODE)}`, `mkdir -p ${quote(CODE)} ${quote(LIBS)}`].join('\n')), { repeatable: true }), 'Making a folder on');
-    for (const [from, to, more] of [['./', CODE, ['--from0', `--files-from=${list}`]], [`${set.folder}/`, LIBS, []]]) {
-        need(await unlessTurnedAway(machine, () => rsync(machine, [...more, from, target(to)]), { repeatable: true }), 'Copying to');
+    const PATH = machine.path ? [`export PATH=${quote(machine.path)}:$HOME/mindcraft-tests/bin:$PATH`] : [];
+    const steps = [
+        ['Making a folder on', () => onMachine(machine, ['set -e', `cd ${quote(dir)}`, `rm -rf ${quote(CODE)}`, `mkdir -p ${quote(CODE)} ${quote(LIBS)}`].join('\n'))],
+        ['Copying to', () => rsync(machine, ['--from0', `--files-from=${list}`, './', target(CODE)])],
+        ['Copying to', () => rsync(machine, [`${set.folder}/`, target(LIBS)])],
+        ['Installing the libraries on', () => onMachine(machine, [`cd ${quote(dir)}`, ...PATH, ...installLines(LIBS), `ln -sfn "$PWD/$L/node_modules" ${quote(`${CODE}/node_modules`)}`].join('\n'))],
+    ];
+    for (const [what, step] of steps) {
+        const { code, out } = await unlessTurnedAway(machine, step, { repeatable: true });
+        if (code === 0) continue;
+        if ((await onMachine(machine, 'true', 60000)).code !== 0) return wentAway();
+        throw new Error(`${what} ${machine.name} failed: ${out.trim().slice(-600)}`);
     }
     say(`The unit tests run on ${machine.name}`);
     const started = Date.now();
     const tests = (option('unit-files', '') || '').split(',').filter(Boolean);
     // The tests run under a shell that names a slot and a weight, as a scene's run does, so that other rounds count
     // them. The folder is a repository of its own, so that a test that asks Git isn't told of the checkout round it.
-    const { code, out } = await onMachine(machine, [
-        `cd ${quote(dir)}`, `trap 'rm -rf "$PWD"/${quote(CODE)}' EXIT`,
-        ...(machine.path ? [`export PATH=${quote(machine.path)}:$HOME/mindcraft-tests/bin:$PATH`] : []),
-        ...installLines(LIBS),
-        `ln -sfn "$PWD/$L/node_modules" ${quote(`${CODE}/node_modules`)}`,
+    const { code, out } = await runOn(machine, [
+        `cd ${quote(dir)}`, `trap 'rm -rf "$PWD"/${quote(CODE)}' EXIT`, ...PATH,
         `bash -c 'cd "$1" && shift 3 && git init -q . && node tests/run.js "$@" < /dev/null; exit $?' unit ${quote(CODE)} --fleet-slot=${UNIT_SLOT} --fleet-weight=${weightOf('half', capacityOf(machine))} ${tests.map(quote).join(' ')}`,
-        'code=$?', 'echo "unit exit $code"', 'exit $code',
+        'code=$?', endRun('$code'),
     ].join('\n'), 40 * 60000);
+    if (code !== null && wasLost(out)) return wentAway(); // null: they hung, and that is their own doing
     const folder = path.join(ROUNDS, name);
     mkdirSync(folder, { recursive: true });
     const log = path.join(folder, `unit-${machine.name}.log`);
@@ -982,6 +1043,7 @@ async function work(slot) {
             continue;
         }
         if (slot.edition === 'bedrock' && dockerDown.has(slot.machine.name)) return;
+        if (away.has(slot.machine.name)) { await sleep(2000); continue; }
         // Free: no other round from here holds it, nothing runs on its ports on its machine, and the machine is
         // under its limits (fleet.json's maxRuns, all runs of either edition and any round; --scene-cap).
         if (!lock(slot)) { waiting.add(slot); await sleep(20000); continue; }
@@ -1021,7 +1083,7 @@ async function work(slot) {
                 continue;
             }
             if (!trips) {
-                // Not reached: the run goes back for any slot, and this one waits a minute before trying its machine again.
+                // Not reached, or lost: the run goes back for any slot, and this one waits a minute before trying its machine again.
                 queue.unshift(job);
                 inHand.set(slot.edition, inHand.get(slot.edition) - 1);
                 returned = true;
@@ -1117,9 +1179,8 @@ function printTable(all) {
         for (const [key, row] of Object.entries(table)) {
             const group = trips.filter(trip => `${trip.route}/${trip.leg}` === key);
             const deaths = group.reduce((sum, trip) => sum + (trip.deaths ?? 0), 0);
-            const falls = group.reduce((sum, trip) => sum + (trip.falls?.length ?? 0), 0);
             const secs = value => String(value ?? '-').padStart(4);
-            console.log(`  ${key.padEnd(20)} arrived ${row.arrived.padEnd(6)} median ${secs(row.seconds)} s  all ${secs(row.allSeconds)} s  slowest tenth ${secs(row.slowSeconds)} s  walked ${secs(row.walked)}  deaths ${deaths}  long falls ${falls}${iceText(group)}`);
+            console.log(`  ${key.padEnd(20)} arrived ${row.arrived.padEnd(6)} median ${secs(row.seconds)} s  all ${secs(row.allSeconds)} s  slowest tenth ${secs(row.slowSeconds)} s  walked ${secs(row.walked)}  deaths ${deaths}  ${fallsText(group)}${iceText(group)}`);
         }
         const failed = trips.filter(trip => trip.error);
         if (failed.length) console.log(`  runs with no trip: ${failed.map(trip => `${trip.route} ${trip.run} on ${trip.machine} (${trip.error.slice(0, 60)})`).join('; ')}`);

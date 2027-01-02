@@ -1,7 +1,9 @@
 import { Goals, checklistItem } from '../goals/goals.js';
 import { toolCallMessage } from '../../models/_tool_request.js';
 import { parseObject, functionTool } from './structured.js';
+import { getToolDefinitions } from '../commands/tool_registry.js';
 import { kernelOf } from '../framework/index.js';
+import { withNews } from '../turn/result.js';
 
 /** How what the Brain is told unasked begins, and a routine check on a running job. */
 export const SUPERVISION='[Supervision event]';
@@ -9,7 +11,8 @@ export const CHECK_IN=`${SUPERVISION} Periodic status:`;
 
 export const brainTools=[
     functionTool('directTask','Assign the Task one concrete objective, briefing and constraints. Do not replace healthy work just to repeat it.',{
-        objective:{type:'string'},briefing:{type:'string'},constraints:{type:'string'},tools:{type:'array',items:{type:'string'}},model:{type:'string'},replace:{type:'boolean'},
+        objective:{type:'string'},briefing:{type:'string'},constraints:{type:'string',description:'Limits, if the job needs any. Name the player who set one: a limit without a name is your own, and ends with the job.'},tools:{type:'array',items:{type:'string'}},model:{type:'string'},
+        replace:{type:'boolean',description:'true: a new job in place of the one under way. false: more for the one under way, which goes on. Left out, a clearly different job replaces it.'},
     },['objective']),
     functionTool('injectNote','Give new context to the running Task without restarting it.',{note:{type:'string'}}),
     functionTool('stopTask','Cancel current work.',{}),
@@ -24,9 +27,9 @@ export const brainTools=[
 
 const added = new WeakMap(); // kernel -> what its modules added, in order: a tool, or { name, tools }
 
-const moduleTool = ({ name, description, properties = {}, required, ends = false, perform }) => {
+const moduleTool = ({ name, description, properties = {}, required, ends = false, covers = null, perform }) => {
     if (typeof perform !== 'function') throw new TypeError(`The Brain tool ${name} needs a perform function`);
-    return { ...functionTool(name, description, properties, required), ends, perform };
+    return { ...functionTool(name, description, properties, required), ends, covers, perform };
 };
 
 /** Adds a module's tool, or its tools, to its agent's Brain (BRAIN_TOOLS, points.js), and returns what takes it out again. */
@@ -43,13 +46,23 @@ export function brainToolsOf(agent) {
     return entries?.length ? [...brainTools, ...entries.flatMap(entry => (entry.tools ? entry.tools(agent).map(moduleTool) : [entry]))] : brainTools;
 }
 
+/** What to tell a Brain that calls a tool it has not got: how to have it done instead, or which tools it has. */
+export function notABrainTool(agent,name,args) {
+    const other=brainToolsOf(agent).find(tool=>tool.covers?.(name,args)); // core hook 102: a module's tool that does it
+    if(other) return `Unknown Brain tool '${name}'. ${other.function.name} does it.`;
+    if(getToolDefinitions(agent).some(tool=>tool.function.name===name)) return `Unknown Brain tool '${name}'. It is for a job: give one with directTask.`;
+    return `Unknown Brain tool '${name}'. You have: ${brainToolsOf(agent).map(tool=>tool.function.name).join(', ')}.`;
+}
+
 export class BrainAgent {
     // events: where the goals tell of their changes (the agent system's, system.js).
     constructor(agent,queue,{events=null}={}) {this.agent=agent;this.messageQueue=queue;this.goals=new Goals({events});this.message_history=[];this.active_goal=null;}
     async processRequest(source,message) {
         const checkIn=message.startsWith(CHECK_IN);
         const task=this.agent.agentSystem?.currentDirective;
-        this.message_history.push({role:'user',content:`${source}: ${message}\nGoals:\n${this.goals.listFormattedGoals()}\nCurrent task: ${task?.objective||'none'}\nRecent outcome: ${this.lastOutcome||'none'}`});
+        const content=`${source}: ${message}\nGoals:\n${this.goals.listFormattedGoals()}\nCurrent task: ${task?.objective||'none'}\nRecent outcome: ${this.lastOutcome||'none'}`;
+        // Fork hook (docs/core-hooks.md, 273): what the bot has to tell in passing goes under the next message.
+        this.message_history.push({role:'user',content:withNews(this.agent,'brain',content)});
         if(this.message_history.length>80) {
             const next=this.message_history.findIndex((m,i)=>i>=this.message_history.length-40&&m.role==='user');
             if(next>0) this.message_history=this.message_history.slice(next);
@@ -85,8 +98,8 @@ export class BrainAgent {
         history.splice(open?last:history.length,0,{role:'system',content:note});
     }
     recordTaskOutcome(result) {this.lastOutcome=JSON.stringify(result);}
-    // asker: the person the Brain was answering, or null for the bot's own idea.
-    applyGoalCall(call,asker=null) {
+    // said: what the person said whom the Brain is answering, { who, text }, or null for the bot's own idea.
+    applyGoalCall(call,said=null) {
         const a=call.arguments||{};
         if(typeof a.name!=='string'||!a.name.trim()) throw new Error(`${call.name} requires a goal name`);
         if(call.name==='addGoal') {
@@ -96,7 +109,7 @@ export class BrainAgent {
                 target={item:a.item.replace(/^minecraft:/,''),count:a.count};
             }
             const goal=this.goals.addGoal(a.name,a.description||'',Number.isFinite(a.priority)?a.priority:1,[],target);
-            if(asker) goal.asker=asker;
+            if(said) Object.assign(goal,{asker:said.who,asked_for:said.text});
         } else if(call.name==='completeGoal') this.goals.complete(a.name,this.agent.bot);
         else this.goals.removeGoal(a.name);
         return this.goals.listFormattedGoals();

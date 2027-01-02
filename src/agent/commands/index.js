@@ -1,4 +1,4 @@
-import { getBlockId, getItemId, normalizeMinecraftName, matchingNameHint } from "../../utils/mcdata.js";
+import { getBlockId, getItemId, nameInPlay, normalizeMinecraftName, matchingNameHint } from "../../utils/mcdata.js";
 import { actionsList } from './actions.js';
 import { queryList } from './queries.js';
 import { topographyList } from './topography.js';
@@ -308,6 +308,7 @@ export function parseCommandMessage(message, agent = null) {
                 arg = normalizeMinecraftName(arg);
                 if (arg.endsWith('plank') || arg.endsWith('seed'))
                     arg += 's'; // add 's' to for common mistakes like "oak_plank" or "wheat_seed"
+                arg = nameInPlay(arg, param.type); // core hook B8
                 break;
             case 'string':
                 break;

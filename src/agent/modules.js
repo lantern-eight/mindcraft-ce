@@ -33,6 +33,7 @@ import brainLookups from './brain_lookups/index.js';
 import situation from './situation/index.js';
 import findPlayers from './locator/index.js';
 import playerLooks from './player_looks/index.js';
+import handOvers from './hand_overs/index.js';
 import bagChanges from './bag_changes/index.js';
 import failureLog from './failure_log/index.js';
 import shortTools from './short_tools/index.js';
@@ -43,6 +44,7 @@ import safetyBack from './safety_back/index.js';
 import defendFriends from './defend_friends/index.js';
 import character from './character/index.js';
 import addressing from './addressing/index.js';
+import teamwork from './teamwork/index.js';
 import people from './people/index.js';
 import diary from './diary/index.js';
 import wishes from './wishes/index.js';
@@ -95,6 +97,8 @@ export const MODULES = Object.freeze([
     findPlayers,
     // Where a player who speaks looks.
     playerLooks,
+    // A bot that is brought something by another waits for it.
+    handOvers,
     bagChanges,
     failureLog,
     // What a job is offered of all the tools there are.
@@ -110,6 +114,8 @@ export const MODULES = Object.freeze([
     // What makes the bot a companion or a helper.
     character,
     addressing,
+    // A helper and the bot it helps. It does nothing until a helper's profile names its lead.
+    teamwork,
     people,
     diary,
     wishes,

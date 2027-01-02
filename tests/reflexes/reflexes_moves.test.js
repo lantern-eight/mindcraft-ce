@@ -4,10 +4,12 @@
 // would from world.js's provider.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import minecraftData from 'minecraft-data';
 import { Vec3 } from 'vec3';
-import { firstStep, safeCell, guardStep, retreatFrom, backAwayFacing, wayOut, hitAndStepBack } from '../../src/agent/reflexes/moves.js';
+import { firstStep, safeCell, stride, guardStep, retreatFrom, backAwayFacing, wayOut, hitAndStepBack } from '../../src/agent/reflexes/moves.js';
 import { createShield } from '../../src/agent/reflexes/shield.js';
 import '../../src/agent/bedrock/edition.js';
+import { GAME_VERSION } from '../helpers/game_version.js';
 import { answer } from '../helpers/slots.js';
 import { KEY_WALK } from '../../src/agent/body/points.js';
 import { MOB_RULE } from '../../src/agent/library/points.js';
@@ -60,7 +62,7 @@ test('in a dead end whose corners the bot believes open, no diagonal step slips 
     // From inside a one-wide dead end the corner blocks show no face, so memory may still hold the open
     // ground from before they were built. A step at 45 degrees passes through a side wall first.
     const cells = {};
-    for (const [x, z] of [[1, 0], [0, 1], [0, -1]]) cells[`${x},64,${z}`] = 'stone';
+    for (const [x, z] of [[1, 0], [0, 1], [0, -1]]) for (const y of [64, 65]) cells[`${x},${y},${z}`] = 'stone';
     for (const [x, z] of [[1, 1], [1, -1]]) cells[`${x},64,${z}`] = 'air';
     for (const at of [{ x: 0.7, y: 64, z: 0.5 }, { x: 0.5, y: 64, z: 0.5 }]) // from the middle the line runs through the corner
         assert.equal(firstStep(world(cells), at, creeperWest), null, JSON.stringify(at));
@@ -68,15 +70,159 @@ test('in a dead end whose corners the bot believes open, no diagonal step slips 
 
 test('a straight run along a wall the bot stands against is still a step', () => {
     const cells = {};
-    for (let x = -3; x <= 4; x++) cells[`${x},64,1`] = 'stone'; // a wall along z = 1, the bot's side touching it
+    for (let x = -3; x <= 4; x++) for (const y of [64, 65]) cells[`${x},${y},1`] = 'stone'; // a wall along z = 1, the bot's side touching it
     const step = firstStep(world(cells), { x: 0.5, y: 64, z: 0.7 }, { x: -2.5, y: 64, z: 0.7 });
     assert.ok(step && step.x > 0.99, JSON.stringify(step));
+    // A way a little toward the wall slides along it, as a player's does.
+    assert.deepEqual(firstStep(world(cells), { x: 0.5, y: 64, z: 0.7 }, { x: -2.5, y: 64, z: 0.3 }), { x: 1, z: 0, turn: 0, jump: false });
 });
 
 test('walled in on every side away from the threat: no first step, the pathfinder decides', () => {
     const cells = {};
-    for (const [x, z] of [[1, 0], [1, 1], [1, -1], [0, 1], [0, -1]]) cells[`${x},64,${z}`] = 'stone';
+    for (const [x, z] of [[1, 0], [1, 1], [1, -1], [0, 1], [0, -1]]) for (const y of [64, 65]) cells[`${x},${y},${z}`] = 'stone';
     assert.equal(firstStep(world(cells), feet, creeperWest), null);
+});
+
+const EAST = { x: 1, z: 0 };
+test('a sprint goes up a block with a jump, up a slab and down two blocks without, and into nothing else', () => {
+    const from = (cells, at = feet) => stride(world(cells), at, EAST);
+    assert.deepEqual(from({}), { jump: false });
+    assert.deepEqual(from({ '1,64,0': 'stone' }), { jump: true }, 'a block right ahead');
+    assert.deepEqual(from({ '2,64,0': 'stone' }), { jump: false }, 'a block farther on: not yet');
+    assert.deepEqual(from({ '1,64,0': 'stone', '2,64,0': 'stone', '2,65,0': 'stone' }), { jump: true }, 'a stair: the second step is a block over the first');
+    assert.deepEqual(from({ '1,63,0': 'air', '2,63,0': 'air', '2,62,0': 'air' }), { jump: false }, 'down a block, and another');
+    assert.equal(from({ '1,64,0': 'stone', '1,65,0': 'stone' }), null, 'a wall');
+    assert.equal(from({ '1,64,0': 'stone', '1,66,0': 'stone' }), null, 'no room on top of it');
+    assert.equal(from({ '1,64,0': 'stone', '0,66,0': 'stone' }), null, 'no room to jump under a low ceiling');
+    assert.equal(from({ '1,63,0': 'water' }), null, 'water is no ground to sprint on');
+    const shaped = (height, name = 'slab') => pos => (pos.x === 1 && pos.y === 64 && pos.z === 0 ? { name, boundingBox: 'block', shapes: [[0, 0, 0, 1, height, 1]] } : world()(pos));
+    assert.deepEqual(stride(shaped(0.5), feet, EAST), { jump: false }, 'a slab is walked up onto');
+    assert.equal(stride(shaped(1.5, 'oak_fence'), feet, EAST), null, 'a fence is too high');
+    // On a path or farmland, a sixteenth lower than the ground about it.
+    assert.deepEqual(stride(world({ '0,63,0': 'dirt_path' }), { ...feet, y: 63.9375 }, EAST), { jump: false });
+});
+
+test('ground the bot can\'t see yet past the edge of a step down stops no sprint until it is near', () => {
+    const edge = world({ '2,63,0': 'air', '2,62,0': null, '3,63,0': 'air', '3,62,0': null });
+    assert.deepEqual(stride(edge, { x: 0.2, y: 64, z: 0.5 }, EAST), { jump: false });
+    assert.equal(stride(edge, { x: 0.9, y: 64, z: 0.5 }, EAST), null);
+});
+
+test('what is over a step above the bot\'s head, out of view as it looks at the ground ahead, stops no sprint', () => {
+    const step = { '1,64,0': 'stone', '1,66,0': null, '2,64,0': 'stone', '2,66,0': null };
+    assert.deepEqual(stride(world(step), feet, EAST), { jump: true });
+    assert.deepEqual(stride(world({ ...step, '2,65,0': 'stone', '2,67,0': null }), feet, EAST), { jump: true });
+    assert.equal(stride(world({ ...step, '1,65,0': null }), feet, EAST), null, 'level with its head it looks');
+});
+
+// A bot that runs on its keys as the game would have it, over the ground of `blockAt`: 5.6 blocks a second the way it
+// faces, up a block only with a jump, never into a wall. Its pathfinder walks what is left of `route` at 4.
+function runner(blockAt, { at = feet, route = [] } = {}) {
+    const keys = {}, goals = [], heights = [];
+    let facing = EAST, walking = false;
+    const bot = {
+        entity: { position: new Vec3(at.x, at.y, at.z), onGround: true },
+        inventory: { slots: [], items: () => [] }, blockAt, registry: minecraftData(GAME_VERSION),
+        lookAt: point => { const d = point.minus(bot.entity.position), l = Math.hypot(d.x, d.z); facing = { x: d.x / l, z: d.z / l }; return Promise.resolve(); },
+        setControlState: (key, on) => { keys[key] = on; },
+        clearControlStates: () => { for (const key in keys) keys[key] = false; },
+        pathfinder: { setMovements: () => {}, setGoal: goal => { if (goal) goals.push(goal); walking = Boolean(goal); bot.clearControlStates(); }, isMoving: () => walking && route.length > 0 },
+    };
+    const solid = (x, y, z) => blockAt({ x: Math.floor(x), y, z: Math.floor(z) })?.boundingBox === 'block';
+    const moving = setInterval(() => {
+        const p = bot.entity.position;
+        if (walking && route.length) {
+            const d = { x: route[0][0] - p.x, z: route[0][1] - p.z }, l = Math.hypot(d.x, d.z);
+            if (l <= 0.1) route.shift();
+            else bot.entity.position = new Vec3(p.x + d.x / l * Math.min(l, 0.1), p.y, p.z + d.z / l * Math.min(l, 0.1));
+            return;
+        }
+        if (!keys.forward) return;
+        const x = p.x + facing.x * 0.14, z = p.z + facing.z * 0.14;
+        let y = p.y;
+        if (solid(x, y, z)) { if (!keys.jump || solid(x, y + 1, z)) return; y++; }
+        while (!solid(x, y - 1, z)) y--;
+        heights.push(y);
+        bot.entity.position = new Vec3(x, y, z);
+    }, 25);
+    return { bot, goals, heights, stop: () => clearInterval(moving) };
+}
+
+test('running away over hills, the bot sprints up and down them, and asks for no path', async () => {
+    const hills = pos => ({ name: 'x', boundingBox: pos.y < 64 + [0, 0, 0, 1, 1, 2, 2, 1, 1, 0][Math.min(Math.max(pos.x, 0), 9)] ? 'block' : 'empty' });
+    const { bot, goals, heights, stop } = runner(hills);
+    try {
+        const outcome = await retreatFrom(bot, { from: () => [creeperWest], to: 14, maxMs: 5000 });
+        assert.equal(outcome.ended, 'far enough', JSON.stringify(outcome));
+        assert.equal(Math.max(...heights), 66);
+        assert.deepEqual([goals.length, outcome.paths], [0, 0]);
+        assert.ok(Math.abs(outcome.began - 3) < 0.01 && outcome.distance >= 14 && outcome.walked >= 11 && outcome.seconds > 1, JSON.stringify(outcome));
+    } finally { stop(); }
+});
+
+test('running away past a tree, the bot goes by one side of it and straight on, with no path asked for', async () => {
+    const { bot, goals, stop } = runner(world({ '5,64,0': 'oak_log', '5,65,0': 'oak_log', '5,66,0': 'oak_log' }));
+    try {
+        const outcome = await retreatFrom(bot, { from: () => [creeperWest], to: 14, maxMs: 5000 });
+        assert.equal(outcome.ended, 'far enough', JSON.stringify(outcome));
+        assert.equal(goals.length, 0);
+    } finally { stop(); }
+});
+
+test('in a dead end on its way, the bot takes one path out of it, and doesn\'t dash back in', async () => {
+    const cells = {};
+    for (const y of [64, 65]) {
+        for (let z = -2; z <= 2; z++) cells[`7,${y},${z}`] = 'stone';
+        for (let x = 3; x <= 7; x++) for (const z of [-2, 2]) cells[`${x},${y},${z}`] = 'stone';
+    }
+    const route = [[2.5, 0.5], [2.5, 4.5], [9.5, 4.5], [20.5, 4.5]];
+    const { bot, goals, stop } = runner(world(cells), { route });
+    let chaser = -4.5; // it comes on at a zombie's speed, and is no reason for a new path while the bot gets farther off
+    const coming = setInterval(() => { chaser += 0.023; }, 10);
+    try {
+        const outcome = await retreatFrom(bot, { from: () => [{ x: chaser, y: 64, z: 0.5 }], to: 14, maxMs: 9000 });
+        assert.equal(outcome.ended, 'far enough', JSON.stringify(outcome));
+        assert.ok(goals.length <= 3, `${goals.length} paths: ${JSON.stringify(outcome)}`);
+    } finally { stop(); clearInterval(coming); }
+});
+
+test('a dash held up by something the bot has not seen hands over to the pathfinder', async () => {
+    const wall = {};
+    for (const y of [64, 65]) for (let z = -2; z <= 2; z++) wall[`5,${y},${z}`] = 'stone';
+    const { bot, goals, stop } = runner(world(wall), { route: [[4.5, 3.5], [20.5, 3.5]] });
+    bot.blockAt = world();
+    try {
+        const outcome = await retreatFrom(bot, { from: () => [creeperWest], to: 14, maxMs: 7000 });
+        assert.equal(outcome.ended, 'far enough', JSON.stringify(outcome));
+        assert.equal(goals.length, 1);
+    } finally { stop(); }
+});
+
+test('with no way round found the bot asks again after a moment, and does not stand there until its time is up', async () => {
+    const cells = {};
+    for (const [x, z] of [[1, 0], [1, 1], [1, -1], [0, 1], [0, -1]]) for (const y of [64, 65]) cells[`${x},${y},${z}`] = 'stone';
+    const route = [];
+    const { bot, goals, stop } = runner(world(cells), { route });
+    const { setGoal } = bot.pathfinder;
+    // The creeper leaves the one way out free only after the first search.
+    bot.pathfinder.setGoal = goal => { if (goals.length === 1 && goal) route.push([0.5, 4.5], [20.5, 4.5]); setGoal(goal); };
+    try {
+        const outcome = await retreatFrom(bot, { from: () => [creeperWest], to: 14, maxMs: 8000 });
+        assert.equal(outcome.ended, 'far enough', JSON.stringify(outcome));
+        assert.equal(goals.length, 2);
+    } finally { stop(); }
+});
+
+test('a dash goes on the way it was going after something else has turned the head, where the keys go by the head', async () => {
+    for (const answered of [false, true]) {
+        const { bot, stop } = runner(world());
+        if (answered) answer(bot, KEY_WALK, () => false); // fair play whose head turns at once
+        const glance = setInterval(() => { void bot.lookAt(new Vec3(creeperWest.x, 65, creeperWest.z)); }, 300);
+        try {
+            const outcome = await retreatFrom(bot, { from: () => [creeperWest], to: 14, maxMs: 5000 });
+            assert.equal(outcome.ended, 'far enough', JSON.stringify(outcome));
+        } finally { stop(); clearInterval(glance); }
+    }
 });
 
 // A bot standing on open ground with a shield in the off-hand, writing down what it does.

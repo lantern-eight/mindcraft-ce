@@ -24,7 +24,7 @@ const LIMIT_MS = 180_000;
  * @param {() => boolean} world.stopped
  * @param {(text: string) => void} world.say
  * @param {() => number} [world.now]
- * @returns {(() => Promise<boolean>) & {begun?: true}} goes on to the next spot and looks: true when the walk to the player is worth another
+ * @returns {(() => Promise<boolean>) & {begun?: true, isAbout: () => boolean}} goes on to the next spot and looks: true when the walk to the player is worth another
  *   try, false when there is no spot left, no time, or the player isn't about over or under the bot
  */
 export function waysRound({ target, here, openings, walk, look, stopped, say, now = Date.now }) {
@@ -33,6 +33,9 @@ export function waysRound({ target, here, openings, walk, look, stopped, say, no
     // A look over an edge does for the stretch about it.
     const isNew = cell => !been.some(one => one.y === cell.y && Math.hypot(one.x - cell.x, one.z - cell.z) < (cell.edge ? 4 : 1));
     const lost = off => { say(`Looked about for a way ${off > 0 ? 'up' : 'down'} to them and found none.`); return false; };
+    /** Whether the player is about over or under the bot, which is when a way is looked for. */
+    const isAbout = to => Boolean(to) && across(to, here()) <= ABOUT && Math.abs(to.y - here().y) >= HEIGHT;
+    next.isAbout = () => isAbout(target());
     async function next() {
         for (;;) {
             let to = target();
@@ -41,7 +44,7 @@ export function waysRound({ target, here, openings, walk, look, stopped, say, no
             if (!to || stopped()) return false;
             const off = to.y - here().y;
             if (!spots) {
-                if (across(to, here()) > ABOUT || Math.abs(off) < HEIGHT) return false;
+                if (!isAbout(to)) return false;
                 next.begun = true;
                 spots = RINGS.map(ring => SIDES.map(([x, z]) => ({ x: x * ring, z: z * ring })));
                 started = now();

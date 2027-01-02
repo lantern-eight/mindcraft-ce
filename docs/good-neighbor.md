@@ -28,7 +28,7 @@ A block is someone's unless something says it is free to break. In this order:
 |---|---|
 | One a player let it break ([below](#letting-the-bot-break-a-block)) | Yes, once (one built for a player: only by that player) |
 | One the bot placed only to get somewhere: a pillar, a bridge, a step ([below](#the-bots-own-blocks)) | Yes |
-| One the bot built to stay: a wall, a floor, a chest | Only in the action that placed it, while it runs. After that, no: it is the bot's own build, or the build of the player who asked for it. A bot shut in by its own build takes down what it must ([stuck recovery](stuck-recovery.md#taking-down-its-own-blocks)) |
+| One the bot built to stay: a wall, a floor, a chest | In the action that placed it, while it runs. After that only by an order for that very block, and only when it built it on its own idea ([below](#the-bots-own-blocks)). A bot shut in by its own build takes down what it must ([stuck recovery](stuck-recovery.md#taking-down-its-own-blocks)) |
 | Inside a protected area, from the settings or marked by a player ([below](#protected-areas)) | No, whatever it is |
 | One the bot saw turn up where there had been empty space, or in place of another block, with nobody but a person to have put it there ([world memory](world-memory.md#who-changed-a-cell)) | No, even dirt or stone |
 | A log | Only as part of a natural tree ([below](#trees)) |
@@ -136,6 +136,14 @@ The bot places blocks for two reasons, and treats them in two ways:
   block, crafting picks its crafting table back up, and a walk the action sends the bot on may dig through
   what it built (out of a hut it built round itself). One an action left behind when it stopped stays.
 
+**One block of its own, named.** `!breakBlockAt x y z` takes down a block the bot built on its own idea: a wall put in the
+wrong place, its own bed. It goes one block at a time and only for the block that was named. Nothing else does it:
+not collecting, not code the model wrote, and no walk, so the bot never digs its way through its own house. One it built for
+a player stays theirs, and a protected area stays closed. A refusal anywhere else names the command:
+
+> Breaking white_bed at 42, 69, 61 refused: I built it to keep. You built it yourself: to take down that one block, use
+> !breakBlockAt. Otherwise leave it standing, or go another way.
+
 What a block is made of doesn't decide, and neither does the model: why it was placed does, and that shows in
 how. The pathfinder places only to move the bot, and does it from its own loop, outside every action. Outside
 every action, a block right under the bot is holding it up, and is temporary too. Everything else is kept, unless it was said to be for a while; a
@@ -146,7 +154,7 @@ action a player asked for is that player's: a house built because Steve asked is
 let the bot break it. Who asked is taken as the action starts, so another player chatting while it runs
 doesn't change whose it is. Only a plain answer counts: an action started with two players in the picture, or
 with the bot prompting itself beside a player, builds the bot's own, as does one started on its own idea or by
-a mode. Any player can let the bot's own go.
+a mode. Any player can let the bot's own go, and so can an order of the bot's own that names the block.
 
 ## Trees
 
@@ -315,7 +323,7 @@ code the model writes.
 
 | Chest | A player asked | The bot's own idea |
 |---|---|---|
-| The bot's own, or shared | Taken from and put into | Taken from and put into |
+| The bot's own, shared, or [another bot's that shares it](chest-sorting.md#chests-of-bots-that-play-together) | Taken from and put into | Taken from and put into |
 | `loot` (a player said it is a found chest) | Taken from and put into | Taken from only |
 | A player's | Taken from and put into | Left shut: the result says to ask that player |
 | Nobody has said whose | Taken from and put into | Left shut: the result says to ask a player whether it may |
@@ -453,6 +461,7 @@ The code is in `src/agent/neighbor/`:
 | `placing.js` | Whether a block the bot just placed is to stay (kept) or only got it somewhere (temporary) |
 | `trees.js` | The natural-tree test, over a reader of what the bot knows |
 | `protect.js` | The rule: why a block may not be broken, or nothing. Other modules may add a permit for blocks they know more about (farming, for crops; stuck recovery, for the bot's own blocks when they shut it in): it can free a block (the bot's own kept blocks too) or add advice to its refusal, never protect one, and protected areas come first |
+| `named_block.js` | The block `!breakBlockAt` was told to break, which may be one of the bot's own build |
 | `grants.js` | Blocks a player let the bot break: reading `!allowBreak` from a player's own chat message, keeping each grant for one break and ten minutes |
 | `mobs.js` | The rule for players and mobs: why one may not be attacked, or nothing. It is handed everything it reads of a mob |
 | `sweep.js` | Who stands in the arc of a sword's blow, by the game's own measure |

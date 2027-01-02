@@ -6,7 +6,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { smeltingSkills } from '../../src/agent/smelting/smelt.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
+import { LAST_SEEN } from '../../src/agent/library/points.js';
 import { createJobs } from '../../src/agent/smelting/jobs.js';
+import { answer } from '../helpers/slots.js';
 import { fakeFurnaceWorld } from '../helpers/fake_furnace.js';
 
 // The pretend furnace's slots are filled the moment it opens, so the pause real furnaces get after opening
@@ -113,6 +115,38 @@ test('no furnace known and none carried: said so that fair play can add its note
     const t = setup({ inventory: { sand: 3, coal: 1 } });
     assert.equal(await t.smeltItem(t.bot, 'sand', 3), false);
     assert.match(t.said(), /There is no furnace nearby that I know of/);
+});
+
+test('a furnace remembered too far off to go to is told, whether none is near or those near are in use', async () => {
+    const asked = [];
+    const remembering = furnaces => {
+        const t = setup({ inventory: { raw_iron: 3, coal: 1 }, furnaces });
+        answer(t.bot, LAST_SEEN, (what, { range }) => { asked.push([what, range]); return 'You remember one at 90, 64, 0.'; });
+        return t;
+    };
+    const none = remembering([]);
+    assert.equal(await none.smeltItem(none.bot, 'raw_iron', 3), false);
+    assert.match(none.said(), /There is no furnace nearby that I know of within 64 blocks, and I carry none\. You remember one at 90, 64, 0\.$/);
+    assert.equal(await none.clearFurnace(none.bot), false);
+    assert.match(none.said(), /There is no furnace nearby to clear\. You remember one at 90, 64, 0\.$/);
+    const used = remembering([{ at: [3, 64, 0], input: { name: 'sand', count: 4 } }]);
+    assert.equal(await used.smeltItem(used.bot, 'raw_iron', 3), false);
+    assert.match(used.said(), /\S You remember one at 90, 64, 0\.$/);
+    assert.deepEqual(asked.map(([what, range]) => [what.block.includes('blast_furnace'), range]), [[true, 64], [true, 32], [true, 64]], 'any furnace that smelts it will do');
+});
+
+test('with nothing to smelt or nothing to burn, the chests that hold some are told of', async () => {
+    const without = async inventory => {
+        const t = setup({ inventory, furnaces: [{ at: [3, 64, 0] }] }), asked = [];
+        t.bot.registry.itemsByName = { coal: {}, oak_log: {}, dirt: {}, raw_iron: {} };
+        answer(t.bot, LAST_SEEN, what => { asked.push(what); return 'You remember 5 in the chest at 90, 64, 0.'; });
+        assert.equal(await t.smeltItem(t.bot, 'raw_iron', 3), false);
+        return [t.said(), asked];
+    };
+    assert.deepEqual(await without({ coal: 1 }), ['I have no raw_iron to smelt. You remember 5 in the chest at 90, 64, 0.', [{ item: 'raw_iron' }]]);
+    const [said, asked] = await without({ raw_iron: 3 });
+    assert.match(said, /I have no fuel to smelt raw_iron, .* lava from a cauldron\. You remember 5 in the chest at 90, 64, 0\.$/);
+    assert.deepEqual(asked, [{ item: ['coal', 'oak_log'] }]);
 });
 
 test('stopped while it waits: the furnace is left working, and the bot says what is in it', async () => {

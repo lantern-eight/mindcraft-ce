@@ -33,7 +33,7 @@
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import { tellOfInterruption } from '../turn/interruption.js';
-import settings from '../settings.js';
+import { say } from '../modes.js';
 import { worldQueries } from '../library/world_queries.js';
 import { goToGoal } from '../library/skills.js';
 import { editionOf } from '../edition/index.js';
@@ -47,6 +47,7 @@ const BUSY_AIR = 10;        // of 20: an action that stalled under water, with h
 const FALLING_MS = 2000;    // the air counts as going down when it last went down this recently
 const STALL_MS = 5000;      // an action that hasn't moved a block in this long has stalled
 const RETRY_MS = 2000;      // after a swim that failed, the wait before the next
+const BREATHE_MS = 1500;    // after one that brought its head out, the wait for the air to come back
 const REACH = 8;            // blocks out, round the bot, to look for air
 const RISE = 6;             // blocks up, and BELOW down, to look for air
 const BELOW = 2;
@@ -167,7 +168,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
  */
 export function createBreath({ now = Date.now, walk = goToGoal, swim = swimTo } = {}) {
     let lastAir = null, droppedAt = -Infinity;
-    let anchor = null, anchorAt = 0, failedAt = -Infinity;
+    let anchor = null, anchorAt = 0, failedAt = -Infinity, gotAt = -Infinity;
     const mode = {
         name: MODE_NAME,
         description: 'Swim to the nearest air when running out of breath under water: when idle, or when an action has stalled there. No action pauses it.',
@@ -193,7 +194,7 @@ export function createBreath({ now = Date.now, walk = goToGoal, swim = swimTo } 
         if (!anchor || Math.hypot(p.x - anchor.x, p.y - anchor.y, p.z - anchor.z) >= 1) { anchor = { x: p.x, y: p.y, z: p.z }; anchorAt = now(); }
         if (!mode.on || mode.active) return;
         if (bot.game?.gameMode === 'creative' || bot.game?.gameMode === 'spectator') return;
-        if (now() - failedAt < RETRY_MS) return;
+        if (now() - failedAt < RETRY_MS || now() - gotAt < BREATHE_MS) return;
         const idle = agent.isIdle();
         const state = {
             air, falling: now() - droppedAt < FALLING_MS, idle,
@@ -209,16 +210,19 @@ export function createBreath({ now = Date.now, walk = goToGoal, swim = swimTo } 
         const bot = agent.bot;
         mode.active = true;
         const interrupted = agent.actions.currentActionLabel;
-        say(agent, 'Running out of air! Swimming up.');
+        const line = 'Running out of air! Swimming up.';
+        say(agent, line);
         let result, got = false;
         try {
             result = await agent.actions.runAction(`mode:${MODE_NAME}`, async () => {
                 got = await swimForAir(bot, walk, swim);
-            }, { timeout: 1 });
+            }, { timeout: 1, why: line });
         } finally {
             mode.active = false;
         }
-        if (!got) failedAt = now();
+        // With its head out its air is no longer going down, though it takes a moment to show: self_preservation keeps
+        // it floating there meanwhile. It swims again when the air falls again.
+        if (got) { gotAt = now(); droppedAt = -Infinity; } else failedAt = now();
         say(agent, got ? 'Got some air.' : 'Could not find air.');
         tellModel(agent, interrupted, result, got);
     }
@@ -420,10 +424,4 @@ function standingDigTime(bot, block, offGround = false) {
     if (!block?.digTime) return Infinity;
     const tool = bot.pathfinder?.bestHarvestTool?.(block) ?? null;
     return block.digTime(tool?.type ?? null, false, true, offGround, [], bot.entity.effects ?? {});
-}
-
-function say(agent, message) {
-    agent.bot.modes.behavior_log += message + '\n';
-    if (agent.shut_up || !settings.narrate_behavior) return;
-    agent.openChat(message);
 }

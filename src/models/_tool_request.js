@@ -8,6 +8,7 @@ import { chatParams, extractQwenFinalAnswer } from './gpt_utils.js';
 import { readResponse, responsesRequest } from './openai_responses.js';
 import { cutOffReply, emptyReply, refusal, reportedError, unreadableCall } from './bad_reply.js';
 import { withoutThinking } from './thinking.js';
+import { takeArgumentsApart } from './argument_tags.js';
 
 const defaults = {
     openai: 'gpt-5.4-mini', anthropic: 'claude-sonnet-4-6', google: 'gemini-3.5-flash',
@@ -223,7 +224,11 @@ export async function prepareToolTurns(provider, turns, {nativeVision = false, b
  * @returns {Promise<[string, object[], string?]>} as sendToolRequest
  */
 export async function sendPreparedToolRequest(provider, { model, params, history }, systemMessage, tools = [], responseFormat = null, {signal, role, nativeVision = false} = {}) {
-    const read = (text, calls, raw = text) => normalizeToolResponse(text, calls, { maySayNothing: role === 'conversation', raw });
+    const apart = (name, args) => takeArgumentsApart(args, tools.find(tool => tool.function.name === name)?.function.parameters);
+    const read = (text, calls, raw = text) => {
+        const [said, made] = normalizeToolResponse(text, calls, { maySayNothing: role === 'conversation', raw });
+        return [said, made.map(call => ({ ...call, arguments: apart(call.name, call.arguments) }))];
+    };
     const own = content => ({ provider_content: { from: ownForm(provider), content } });
     if (provider.anthropic) {
         const messages = history.map(systemNoteInPlace).map(turn => {
@@ -253,8 +258,10 @@ export async function sendPreparedToolRequest(provider, { model, params, history
         if (response.stop_reason === 'refusal')
             throw refusal(`Provider declined completion${response.stop_details?.category ? `: ${response.stop_details.category}` : ''}`);
         if (!Array.isArray(response.content)) throw new Error('Provider returned no completion');
-        return read(response.content.filter(c => c.type === 'text').map(c => c.text).join('\n'),
-            response.content.filter(c => c.type === 'tool_use').map(c => ({ id: c.id, name: c.name, arguments: c.input, ...own(response.content) })));
+        // Claude is shown its own turn again. With its calls as they were meant, since it writes the next ones after those.
+        const content = response.content.map(c => (c.type === 'tool_use' ? { ...c, input: apart(c.name, c.input) } : c));
+        return read(content.filter(c => c.type === 'text').map(c => c.text).join('\n'),
+            content.filter(c => c.type === 'tool_use').map(c => ({ id: c.id, name: c.name, arguments: c.input, ...own(content) })));
     }
     if (provider.genAI) {
         // Gemini refuses a call of the current turn without its signature. One that another model made has none, and

@@ -3,6 +3,7 @@
 	<task>Update your long-term memory by summarizing the conversation history.</task>
 	<guidelines>
 		<priority>Preserve important facts, learned concepts, useful tips, and long-term reminders.</priority>
+		<limits>The limits of a job end with the job: leave them out. A rule a player set lasts: keep it, with the player's name.</limits>
 		<exclusions>Do NOT record stats, inventory, or documentation.</exclusions>
 		<focus>Save only transient information from chat history.</focus>
 		<length>Limit: $MAX_MEMORY_CHARS characters. Be concise. Compress information.</length>

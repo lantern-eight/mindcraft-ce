@@ -4,13 +4,17 @@
 import '../../src/agent/bedrock/edition.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import minecraftData from 'minecraft-data';
+import { Vec3 } from 'vec3';
 import { projectCrew, call, settled } from '../helpers/project_crew.js';
 import { offerMessage } from '../../src/agent/turn/message.js';
 import { TURN } from '../../src/agent/turn/points.js';
 import { run } from '../../src/agent/framework/index.js';
 import { OWN_CHESTS } from '../../src/agent/storage/points.js';
 import { LIMITS } from '../../src/mindcraft/projects/board.js';
+import { throwing, watchLately } from '../../src/agent/library/lately.js';
 import { answer } from '../helpers/slots.js';
+import { GAME_VERSION } from '../helpers/game_version.js';
 import convoManager from '../../src/agent/conversation.js';
 
 const beds = { name: 'Beds for everyone', why: 'so we can sleep', parts: [{ what: 'gather wool', item: 'white_wool', count: 9 }, { what: 'chop wood', item: 'oak_log', count: 5 }, { what: 'set up the beds' }] };
@@ -22,6 +26,12 @@ test('a bot alone in its world has no tools for it, reads nothing of it and is a
     assert.ok(!crew.Ada.tools().includes('shareProject'));
     assert.equal(crew.Ada.told(), '');
     assert.equal(crew.Ada.asked.length, 0);
+    assert.match(crew.Ada.agent.agentSystem.nothingUnderWay(), /until someone speaks to you\.$/);
+});
+
+test('with others about, its Brain hears that a part may be offered to it', t => {
+    const { crew } = projectCrew(t, { Ada: {}, Ben: {} });
+    assert.match(crew.Ada.agent.agentSystem.nothingUnderWay(), /until someone speaks to you or a part of a shared project is offered to you\.$/);
 });
 
 test('one request two bots heard is one project, and each takes a part of its own, as a goal', async t => {
@@ -73,6 +83,18 @@ test('what changed is read once, by the others, and wakes nobody', async t => {
     assert.equal(crew.Ben.asked.length, 0);
 });
 
+test('a part that came open again more than once says so', async t => {
+    const { crew } = projectCrew(t, { Ada: {}, Ben: {} });
+    await crew.Ada.use('shareProject', beds);
+    const again = / \(came open again 2 times\)/;
+    for (const often of [false, false, true]) {
+        for (const act of ['take', 'give_back']) {
+            assert.equal(again.test(crew.Ben.told()), often, crew.Ben.told());
+            await crew.Ben.use('projectPart', { part: 1, do: act });
+        }
+    }
+});
+
 test('the count comes from both bags and the chests as last seen, and closes the part and the goal with no model asked', async t => {
     const { crew, pass, lists } = projectCrew(t, { Ada: {}, Ben: {} });
     await crew.Ada.use('shareProject', { ...beds, parts: beds.parts.slice(0, 2) });
@@ -91,6 +113,77 @@ test('the count comes from both bags and the chests as last seen, and closes the
     assert.deepEqual(openGoals(crew.Ada), []);
     assert.match(crew.Ben.told(), /New: .*Ada is done with #1 gather wool/);
     assert.equal(crew.Ada.asked.length + crew.Ben.asked.length, 0);
+});
+
+test('what a bot used of its things stays counted, and what it lost, put away or gave another bot does not', async t => {
+    const { crew, pass } = projectCrew(t, { Ada: {}, Ben: {} });
+    watchLately(crew.Ada.bot);
+    await crew.Ada.use('shareProject', beds);
+    await crew.Ada.use('projectPart', { part: 1, do: 'take' });
+    crew.Ada.system.held = crew.Ben.system.held = true;
+    const { bot } = crew.Ada, counted = () => crew.Ada.told().match(/#1 gather wool, (\d+) of 9/)[1];
+    const then = async bag => { bot.bag = bag; t.mock.timers.tick(500); await pass(15); return counted(); };
+    assert.equal(await then({ white_wool: 6 }), '6');
+    assert.equal(await then({ white_wool: 3, white_bed: 1 }), '6', 'a bed was made of three');
+    bot.emit('windowClose', { type: 'minecraft:generic_9x3' });
+    assert.equal(await then({ white_wool: 2 }), '5', 'one went into a chest it does not know');
+    await throwing(bot, 'white_wool', () => { bot.bag = { white_wool: 1 }; return Promise.resolve(); });
+    assert.equal(await then({ white_wool: 1 }), '4', 'and one to the ground');
+    const dropped = { id: 7, name: 'item', position: bot.entity.position, getDroppedItem: () => ({ name: 'white_wool', count: 1 }) };
+    await throwing(bot, 'white_wool', () => { bot.bag = {}; bot.emit('entitySpawn', dropped); return Promise.resolve(); });
+    bot.emit('playerCollect', { username: 'Ben' }, dropped);
+    assert.equal(await then({}), '3', 'another bot counts what it has itself');
+    bot.emit('playerCollect', { username: 'Sam' }, dropped);
+    assert.equal(await then({}), '4', 'what a person took they wanted');
+    assert.equal(await then({ white_wool: 2 }), '6');
+    bot.emit('death');
+    await pass(5);
+    bot.bag = {};
+    bot.emit('spawn');
+    assert.equal(await then({}), '4');
+});
+
+test('a bed put down for the night and a bucket emptied count once, whoever picks them up', async t => {
+    const { crew, pass } = projectCrew(t, { Ada: {}, Ben: {} });
+    await crew.Ada.use('shareProject', { name: 'For a camp', parts: [{ what: 'beds', item: 'white_bed', count: 4 }, { what: 'water', item: 'water_bucket', count: 4 }, { what: 'buckets', item: 'bucket', count: 4 }, { what: 'a fire' }] });
+    for (const part of [1, 2, 3]) await crew.Ada.use('projectPart', { part, do: 'take' });
+    await crew.Ben.use('projectPart', { part: 4, do: 'take' });
+    for (const { bot } of Object.values(crew)) bot.registry = minecraftData(GAME_VERSION);
+    crew.Ada.system.held = crew.Ben.system.held = true;
+    const block = (name, x, state = {}) => ({ name, position: new Vec3(x, 64, 1), getProperties: () => state }), air = x => block('air', x);
+    /** What everybody sees change, and then has; and what is counted after that, of each part. */
+    const then = async (changes, bags) => {
+        for (const { bot } of Object.values(crew)) for (const change of changes) bot.emit('blockUpdate', ...change);
+        for (const [name, bag] of Object.entries(bags)) crew[name].bot.bag = bag;
+        for (let look = 0; look < 3; look++) t.mock.timers.tick(500);
+        await pass(15);
+        return ['beds', 'water', 'buckets'].map(what => Number(crew.Ada.told().match(new RegExp(`#\\d ${what}, (\\d+) of 4`))[1]));
+    };
+    const foot = block('white_bed', 3, { part: 'foot' }), head = block('white_bed', 4, { part: 'head' }), water = block('water', 6, { level: 0 }), runs = block('water', 6, { level: 1 });
+    assert.deepEqual(await then([], { Ada: { white_bed: 1, water_bucket: 1 }, Ben: {} }), [1, 1, 1]);
+    for (let night = 0; night < 2; night++) {
+        assert.deepEqual(await then([[air(3), foot], [air(4), head], [air(6), water]], { Ada: { bucket: 1 } }), [1, 1, 1]);
+        assert.deepEqual(await then([[foot, air(3)], [head, air(4)], [water, runs]], { Ada: { white_bed: 1, water_bucket: 1 } }), [1, 1, 1]);
+    }
+    assert.deepEqual(await then([[air(3), foot], [air(4), head]], { Ada: { water_bucket: 1 } }), [1, 1, 1]);
+    assert.deepEqual(await then([[foot, air(3)], [head, air(4)]], { Ben: { white_bed: 1 } }), [1, 1, 1]);
+});
+
+test('the same used a second time is told again, though the bag reads as it did', async t => {
+    const { crew } = projectCrew(t, { Ada: {}, Ben: {} });
+    await crew.Ada.use('shareProject', beds);
+    await crew.Ada.use('projectPart', { part: 1, do: 'take' });
+    crew.Ada.system.held = crew.Ben.system.held = true;
+    // All within the five seconds from one telling to the next.
+    const then = (...counts) => {
+        for (const count of counts) { crew.Ada.bot.bag = { white_wool: count }; t.mock.timers.tick(1000); }
+        t.mock.timers.tick(5000 - 1000 * counts.length);
+        return crew.Ada.told().match(/#1 gather wool, (\d+) of 9/)[1];
+    };
+    assert.equal(then(3), '3');
+    assert.equal(then(2), '3');
+    assert.equal(then(3, 2), '4');
+    assert.equal(then(3, 2), '5');
 });
 
 test('a goal the bag fulfils ticks the part off, a goal that is removed gives it back, and one completed by the Brain is done', async t => {

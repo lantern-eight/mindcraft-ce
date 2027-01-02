@@ -10,9 +10,11 @@ const TRIES = 3;  // the beds a bot walks to before it gives up
 /**
  * @param {object} bot
  * @param {(count: number) => object[]} find - the nearest free beds, by their head, as many as asked for
+ * @param {{x: number, y: number, z: number}[]|null} [only] - the cells of a bed that is chosen already
  * @returns {object[]} the beds to try, the first one first
  */
-export function bedsToTry(bot, find) {
+export function bedsToTry(bot, find, only = null) {
+    if (only) return find(KNOWN).filter(({ position: { x, y, z } }) => only.some(cell => cell.x === x && cell.y === y && cell.z === z));
     const inOrder = ask(bot, BED_CHOICE);
     return inOrder ? inOrder(find(KNOWN)).slice(0, TRIES) : find(1);
 }

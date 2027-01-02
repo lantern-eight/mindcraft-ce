@@ -123,7 +123,9 @@ A goal more than 96 blocks off starts it.
    blocks under where the map has that ground (the middle of what was seen of it) is the bottom of a pit, a
    cave or a ravine, and doesn't count. The leg's search is steered the same way: when it can't finish, the
    bot walks to the spot it found nearest, and a spot under the ground of the tile aimed at is as far off
-   as the climb out of it. Where the map can only guess how high that tile stands, the guess steers.
+   as the climb out of it. Down in a [hollow](#down-in-a-hollow) beside the way each block counts for three, so a
+   cave mouth that goes in under the tile is not taken for nearer than the slope the bot stands on. Where the map can
+   only guess how high that tile stands, the guess steers.
 4. The crossings it made are marked walked, and it starts again from 1.
 
 Between legs the bot also asks whether it has come near a way it remembers walking
@@ -172,8 +174,8 @@ A leg that brought the bot no nearer, by the plan's own reckoning, marks the map
 | The way led underground | The tile it turned back in, from every side |
 
 A leg is stopped when it has stopped getting on: for 40 seconds the bot has come no nearer the tile it is
-steered at and has climbed no higher, as when it paces the foot of a face. No leg goes on for more than 2
-minutes.
+steered at and has climbed no higher, as when it paces the foot of a face. The seconds a block takes to dig by hand don't
+count toward that, nor toward the 15 in a hollow. No leg goes on for more than 2 minutes.
 
 ### Down in a Hollow
 
@@ -193,12 +195,15 @@ after another. Instead it climbs out, before anything else:
 - **By every way a player has, the quick ones first.** A climb out swims up a waterfall, which no other walk does: the
   water that pours into a hole is often the way out of it for a player with empty hands. What leads out may be round a
   corner, so with no way up in sight the bot walks to other spots down there, up to five of them ten blocks apart
-  (or five, where it knows no farther), and looks from each. Only then does it dig rock by hand, minutes of work ([stuck-recovery.md](stuck-recovery.md)),
+  (or five, where it knows no farther), and looks from each. None lies more than three blocks under the floor the climb
+  began on: a cave that goes on down would lead it from ledge to ledge away from the daylight. Only then does it dig rock by hand, minutes of work ([stuck-recovery.md](stuck-recovery.md)),
   steered up and not toward the goal.
-- **For as long as it gets on:** higher than it has been, or another block dug, every 30 seconds, for five minutes
-  at most. The unstuck reflex stands aside while it climbs, as it does for the stuck ladder's rungs: the bot has
+- **For as long as it gets on:** each walk of the climb is given 30 seconds to get higher than it has been or to dig another
+  block. One that doesn't is stopped, and the next begins: in a large cave the search for a way up on foot may take all of
+  them, and the bot still has its stair to dig. The looks round end after two and a half minutes, and the climb after five.
+  The unstuck reflex stands aside while it climbs, as it does for the stuck ladder's rungs: the bot has
   stood at the bottom a while by then, and the reflex would take it for stuck.
-- **Until it is out.** The hollow is the trip's to remember, not the leg's, also when a reflex interrupts the walk down
+- **Until it is out.** As high as it came down from, but still in under the ground, is in the hollow's cave and not out. The hollow is the trip's to remember, not the leg's, also when a reflex interrupts the walk down
   there. No leg sets out from the bottom: one that did would take the bottom for where it began, and the bot would
   walk its rounds down there. Only after three climbs that fell short does the walk go on from where the bot is. A leg that ends in a cave under a tile whose
   ground the map can only guess at counts as down in a hollow as well, not as arrived.

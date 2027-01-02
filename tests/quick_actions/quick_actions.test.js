@@ -6,7 +6,7 @@ import { EventEmitter } from 'node:events';
 import { AgentSystem } from '../../src/agent/agents/system.js';
 import { brainToolsOf } from '../../src/agent/agents/brain.js';
 import { COMMANDS } from '../../src/agent/commands/points.js';
-import { RESULT } from '../../src/agent/turn/points.js';
+import { NEWS } from '../../src/agent/turn/points.js';
 import { askerOf } from '../../src/agent/turn/asker.js';
 import { installQuickActions } from '../../src/agent/quick_actions/install.js';
 import { toolResult } from '../../src/agent/tool_result.js';
@@ -36,6 +36,7 @@ function setup(t, { replies = [], results = {}, config = {}, blocked = [] } = {}
     stand('goToPlayer', { player_name: { type: 'string', description: 'Who.' }, closeness: { type: 'float', description: 'How close.', domain: [0, Infinity] } });
     stand('givePlayer', { player_name: { type: 'string', description: 'Who.' }, item_name: { type: 'string', description: 'What.' }, num: { type: 'int', description: 'How many.' } });
     stand('followPlayer', { player_name: { type: 'string', description: 'Who.' }, follow_dist: { type: 'float', description: 'How far.', optional: true }, seconds: { type: 'int', description: 'How long.', optional: true } });
+    stand('stay', { type: { type: 'int', description: 'How long.' } });
     stand('shelter', {}); // another module's, there when that one is on
     const system = agent.agentSystem = new AgentSystem(agent);
     system.onSpawn();
@@ -61,6 +62,7 @@ test('what the Brain can do itself, and how, is in the tool\'s words', t => {
     assert.match(description, /shelter\(\): Does shelter\./);
     assert.doesNotMatch(description, /goToBed|collectBlocks|And more/);
     assert.match(description, /stop following or staying[^.]*stopTask/);
+    assert.match(description, /told if it fails or cut a job short, and when it was your own idea, once nothing is left to do\./);
     assert.deepEqual(parameters.required, ['steps']);
 });
 
@@ -113,14 +115,12 @@ test('a player\'s stop ends it, and what it was to do next is not done', async t
 });
 
 test('a stay it gives no time for ends by itself, so the bot does not stand there for good', async t => {
-    const { agent, system, ran, pass } = setup(t);
-    attach(agent, ctx => ctx.register(COMMANDS, { name: '!stay', description: 'Stays.', params: { type: { type: 'int', description: 'Seconds.' } },
-        perform: (_agent, seconds) => { ran.push(['stay', seconds]); return Promise.resolve(toolResult('ok', 'Stayed.')); } }, { action: true, replace: true }));
+    const { system, ran, pass } = setup(t);
     await system.apply(quick(['stay', {}]), 'Sam');
     await pass(500);
     await system.apply(quick(['stay', { type: -1 }]), 'Sam');
     await pass(500);
-    assert.deepEqual(ran, [['stay', 300], ['stay', -1]]);
+    assert.deepEqual(ran.map(([name, seconds]) => [name, seconds]), [['stay', 300], ['stay', -1]]);
 });
 
 test('a stop while the job before it winds down is not walked over', async t => {
@@ -154,21 +154,153 @@ test('a job cut short is not forgotten when one short order follows another', as
     assert.match(asked[0], /cut short: Dig a tunnel/);
     await system.apply(quick(['goToPlayer', { player_name: 'Sam' }]), 'Sam');
     await system.startDirective({ objective: 'Chop wood', replace: true }, 'Sam');
-    assert.equal(system.currentDirective.cut, null, 'nothing was cut short this time');
+    assert.deepEqual(system.currentDirective.cut, [], 'nothing was cut short this time');
 });
 
 test('what each step came to is told to those who listen, and read by the Brain at its next turn', async t => {
-    const { agent, system, asked, pass } = setup(t);
-    const told = [];
+    const { agent, system, asked, pass } = setup(t, { replies: [[quick(['givePlayer', { num: 2, item_name: 'bread', player_name: 'Sam' }])]] });
+    const told = [], news = [];
     system.events.on('tool_end', ({ call, result, ms }) => told.push([call.name, call.arguments, result.status, typeof ms]));
-    attach(agent, ctx => ctx.intercept(RESULT, 'notes', (next, text) => `${next(text)} [The chest here is gone.]`));
-    await system.apply(quick(['givePlayer', { num: 2, item_name: 'bread', player_name: 'Sam' }]), 'Sam');
+    attach(agent, ctx => ctx.register(NEWS, { name: 'test', fresh: () => news.splice(0) }));
+    await system.handleMessage('Sam', 'give me 2 bread');
+    news.push('The chest here is gone.');
     assert.equal(system.currentDirective.objective, 'givePlayer(Sam, bread, 2)', 'in the command\'s own order');
     await pass(1000);
     assert.deepEqual(told, [['givePlayer', { player_name: 'Sam', item_name: 'bread', num: 2 }, 'ok', 'number']]);
-    assert.equal(asked.length, 0);
+    assert.equal(asked.length, 1);
     await system.handleMessage('Sam', 'thanks');
-    assert.match(asked[0], /The chest here is gone/);
+    assert.match(asked[1], /The chest here is gone/);
+});
+
+test('a job given while a short order is under way begins once that is done', async t => {
+    for (const ends of ['ok', 'failed', 'stopped']) {
+        t.mock.timers.reset();
+        let arrive;
+        const { agent, system, asked, pass } = setup(t, { results: { goToPlayer: () => new Promise(resolve => { arrive = () => resolve(toolResult(ends === 'failed' ? 'failed' : 'ok', 'Sam is gone.')); }) } });
+        await system.startDirective({ objective: 'Dig a tunnel' }, 'Sam');
+        await system.apply(quick(['goToPlayer', { player_name: 'Sam' }]), 'Sam');
+        await settle();
+        const halts = agent.actions.stopped;
+        assert.match(await system.apply(call('directTask', { objective: 'Find sheep', briefing: 'They are east.' }), 'Sam'), /once this is done: goToPlayer\(Sam/);
+        assert.match(system.currentDirective.objective, /^goToPlayer/);
+        if (ends === 'stopped') await system.handleMessage('Sam', 'stop');
+        arrive();
+        await pass(1000);
+        if (ends === 'stopped') { assert.equal(system.currentDirective, null); continue; }
+        assert.equal(agent.actions.stopped, halts, 'the walk was left to end');
+        assert.equal(system.currentDirective.objective, 'Find sheep');
+        assert.equal(system.currentDirective.briefing, 'They are east.');
+        assert.deepEqual(system.currentDirective.cut.map(({ objective }) => objective), ['Dig a tunnel'], 'the job that waits is brought up after this one');
+        assert.equal(asked.length, ends === 'ok' ? 0 : 1);
+        if (ends === 'failed') { assert.match(asked[0], /blocked[^]*Sam is gone/); assert.doesNotMatch(asked[0], /cut short/); }
+    }
+});
+
+/** A walk to someone that ends when it is told to, or stopped. */
+function walk(agent, { status = 'ok', text = 'Here.' } = {}) {
+    const at = { arrive: null };
+    at.go = () => new Promise(resolve => {
+        at.arrive = () => resolve(toolResult(status, text));
+        agent().actions.stop = () => { resolve(toolResult('cancelled', 'Action cancelled', 'interrupted')); return Promise.resolve(); };
+    });
+    return at;
+}
+
+test('of two jobs given while a short order is under way the later one comes, and the Brain reads which it replaces', async t => {
+    let at = null;
+    const { agent, system, pass } = setup(t, { results: { goToPlayer: () => at.go() } });
+    at = walk(() => agent);
+    await system.apply(quick(['goToPlayer', { player_name: 'Sam' }]), 'Sam');
+    await settle();
+    assert.doesNotMatch(await system.apply(call('directTask', { objective: 'Find sheep' }), 'Sam'), /replaces/);
+    assert.match(await system.apply(call('directTask', { objective: 'Light the cave' }), 'Sam'), /once this is done: goToPlayer[^]*replaces[^]*: Find sheep/);
+    at.arrive();
+    await pass(1000);
+    assert.equal(system.currentDirective.objective, 'Light the cave');
+});
+
+test('a short order that fails with a job behind it says that this one begins, and leaves for its end what is told when nothing is under way', async t => {
+    for (const broken of [false, true]) {
+        t.mock.timers.reset();
+        const { system, asked, pass } = setup(t, { replies: [[quick(['goToPlayer', { player_name: 'Sam' }]), call('directTask', { objective: 'Find sheep' })]],
+            results: { goToPlayer: () => toolResult('failed', 'Sam is gone.') } });
+        if (broken) system.task.performSteps = () => Promise.reject(new Error('Sam is gone.'));
+        await system.handleMessage('Sam', 'come here, and then get me some wool');
+        await settle();
+        await pass(1000);
+        assert.equal(asked.length, 2);
+        assert.match(asked[1], /Sam is gone[^]*Under way now: Find sheep/);
+        assert.doesNotMatch(asked[1], /No job is under way|asked for this/);
+        assert.equal(system.currentDirective?.objective, 'Find sheep');
+        assert.match(system.nothingUnderWay(), /get me some wool/);
+    }
+});
+
+test('a short order that ends early names the job it had cut short, and the one that was to come after it', async t => {
+    for (const ends of ['death', 'restart', 'another', 'stopped']) {
+        t.mock.timers.reset();
+        let at = null;
+        const first = setup(t, { results: { goToPlayer: () => at.go() } }), { agent, system } = first;
+        at = walk(() => agent);
+        await system.startDirective({ objective: 'Dig a tunnel' }, 'Sam');
+        await system.apply(quick(['goToPlayer', { player_name: 'Sam' }]), 'Sam');
+        await settle();
+        await system.apply(call('directTask', { objective: 'Find sheep' }), 'Sam');
+        const told = {
+            stopped: () => system.apply(call('stopTask'), 'Sam'),
+            another: () => system.apply(quick(['givePlayer', { player_name: 'Sam', item_name: 'bread', num: 1 }]), 'Sam'),
+            async death() {
+                system.died();
+                await agent.actions.stop();
+                await settle();
+                system.respawned();
+                await first.pass(8000);
+                return first.asked[0];
+            },
+            async restart() {
+                const saved = JSON.parse(JSON.stringify(system.snapshot()));
+                t.mock.timers.reset();
+                const second = setup(t);
+                second.system.restore(saved);
+                second.system.onSpawn();
+                await second.pass(1000);
+                return second.asked[0];
+            },
+        };
+        assert.match(`${ends}: ${await told[ends]()}`, /Find sheep; Dig a tunnel/);
+    }
+});
+
+test('more for the work under way waits for a short order that lasts, which no model is at to read it', async t => {
+    const { system, pass } = setup(t, { results: { shelter: () => new Promise(() => {}) } });
+    await system.apply(quick(['shelter', {}]), 'Sam');
+    await settle();
+    assert.match(await system.apply(call('directTask', { objective: 'Smelt the iron', replace: false }), 'Sam'), /once this is done: shelter/);
+    await pass(1000);
+    assert.match(system.currentDirective.objective, /^shelter/);
+    assert.equal(system.currentDirective.next.args.objective, 'Smelt the iron');
+});
+
+test('a job does not wait for a short order that lasts all night', async t => {
+    const { agent, system, pass } = setup(t, { results: { shelter: () => new Promise(resolve => {
+        agent.actions.stop = () => { resolve(toolResult('cancelled', 'Action cancelled', 'interrupted')); return Promise.resolve(); };
+    }) } });
+    await system.apply(quick(['shelter', {}]), 'Sam');
+    assert.match(await system.apply(call('directTask', { objective: 'Get away from the creeper' }), 'Sam'), /replaces[^]*shelter/);
+    await pass(1000);
+    assert.equal(system.currentDirective.objective, 'Get away from the creeper');
+});
+
+test('how long a job waits for a follow or a stay goes by the time it was given', async t => {
+    for (const [action, args, begins] of [['followPlayer', { player_name: 'Sam', seconds: 300 }, 'at once'], ['followPlayer', { player_name: 'Sam', seconds: 10 }, 'after it'], ['stay', { type: 10 }, 'after it'], ['stay', {}, 'at once'], ['stay', { type: -1 }, 'at once']]) {
+        t.mock.timers.reset();
+        const { agent, system } = setup(t, { results: { [action]: () => new Promise(resolve => {
+            agent.actions.stop = () => { resolve(toolResult('cancelled', 'Action cancelled', 'interrupted')); return Promise.resolve(); };
+        }) } });
+        await system.apply(quick([action, args]), 'Sam');
+        await settle();
+        assert.match(await system.apply(call('directTask', { objective: 'Get wood' }), 'Sam'), begins === 'at once' ? /^Task assigned/ : /^It begins once this is done/, `${action} ${JSON.stringify(args)}`);
+    }
 });
 
 test('a follow that never finds its person, or loses them later, is told to the Brain', async t => {
@@ -189,6 +321,23 @@ test('a follow that never finds its person, or loses them later, is told to the 
     ends(3, 'failed', 'x');
     await pass(1000);
     assert.equal(asked.length, 1, 'a follow a player typed is no business of the Brain\'s');
+});
+
+test('a follow that is lost after something was done beside it is told as the follow', async t => {
+    for (const beside of [null, ['givePlayer', { player_name: 'Sam', item_name: 'bread', num: 1 }]]) {
+        t.mock.timers.reset();
+        const { agent, system, asked, pass } = setup(t, { results: { followPlayer: () => { Object.assign(agent.actions, { resume_name: 'action:followPlayer', resume_func: () => {} }); return new Promise(() => {}); } } });
+        await system.apply(quick(['followPlayer', { player_name: 'Sam' }]), 'Sam');
+        await pass(1000);
+        if (beside) await system.apply(quick(beside), 'Sam');
+        await pass(1000);
+        agent.bot.emit('action_start', { action: 'action:followPlayer', id: 1 });
+        agent.bot.emit('action_complete', { id: 1, result: { status: 'failed', text: 'Lost sight of player Sam.' } });
+        await pass(1000);
+        assert.match(asked[0], beside ? /Task blocked: followPlayer: Lost sight/ : /Task blocked: followPlayer\(Sam\): Lost sight/);
+        assert.doesNotMatch(asked[0], /givePlayer/);
+        assert.match(system.lastDirective.objective, /^followPlayer/);
+    }
 });
 
 test('ending a follow says which job it had cut short', async t => {
@@ -347,7 +496,7 @@ test('a restart in a short order, or in the follow it began, brings up the job t
         await before.pass(1000);
         const saved = JSON.parse(JSON.stringify(before.system.snapshot()));
         before.system.held = true;
-        assert.equal(before.system.snapshot().cut, null, 'what a player stopped is not brought up');
+        assert.deepEqual(before.system.snapshot().cut, [], 'what a player stopped is not brought up');
         t.mock.timers.reset();
         const { system, asked, pass } = setup(t);
         system.restore(saved);
@@ -367,4 +516,10 @@ test('it can do what the bot has the commands for now, not only those there when
     await system.handleMessage('Sam', 'take shelter');
     await pass(1000);
     assert.deepEqual(ran.map(([name]) => name), ['shelter']);
+});
+
+test('a Brain that calls one of its simple actions as a tool is told of quickAction', async t => {
+    const { system } = setup(t);
+    await assert.rejects(system.apply(call('goToPlayer', { player_name: 'Sam' }), 'Sam'), /Unknown Brain tool 'goToPlayer'\. quickAction does it\./);
+    await assert.rejects(system.apply(call('collectBlocks', {}), 'Sam'), /It is for a job: give one with directTask\./);
 });

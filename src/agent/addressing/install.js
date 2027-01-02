@@ -10,7 +10,7 @@ import { MESSAGE, OPEN_CHAT, REPLY, TURN } from '../turn/points.js';
 import { isOwnPrompting, originOf } from '../turn/origin.js';
 import { serverProxy } from '../mindserver_proxy.js';
 import { createListener } from './listener.js';
-import { NEARNESS } from './points.js';
+import { HAD_ALREADY, NEARNESS } from './points.js';
 
 const OVERHEARD_KEPT = 6, OVERHEARD_FOR_MS = 5 * 60_000, LINE_LENGTH = 200, DOUBT_FOR_MS = 60_000;
 const TOLD = new Set(['brain', 'conversation']); // the roles that take part in the talk
@@ -54,6 +54,9 @@ function setup(ctx) {
         doubt = whom === 'maybe' ? { speaker, text, why, at: Date.now() } : null;
         return true;
     }
+    /** What another bot said to this one and shows in chat as well (`chat_bot_messages`), or what the bot was told besides. */
+    const isForMeElsewhere = (speaker, text) => originOf(agent, speaker) === 'bot' && (text.startsWith(`(To ${agent.name}) `) || ctx.ask(HAD_ALREADY)?.(speaker, text) === true);
+
     ctx.provide(OPEN_CHAT, (speaker, text) => {
         const verdict = before.then(() => hears(speaker) && isForMe(speaker, text));
         before = verdict.catch(() => {}); // told to whoever asked
@@ -85,7 +88,7 @@ function setup(ctx) {
     ctx.intercept(SITUATION, 'memory', (next, role) => {
         const lines = next(role);
         if (!TOLD.has(role)) return lines;
-        const recent = overheard.filter(({ at }) => Date.now() - at < OVERHEARD_FOR_MS);
+        const recent = overheard.filter(({ speaker, text, at }) => Date.now() - at < OVERHEARD_FOR_MS && !isForMeElsewhere(speaker, text));
         return [...lines,
             ...(recent.length ? [`Chat you overheard, none of it said to you:\n${recent.map(({ speaker, text }) => `${speaker}: "${text}"`).join('\n')}`] : []),
             ...(doubt && Date.now() - doubt.at < DOUBT_FOR_MS ? [`${doubt.why}, so "${doubt.text}" may not be for you. Answer if it is, or if you have something worth adding; otherwise stay out of it and say nothing.`] : [])];

@@ -58,7 +58,8 @@ given a part, lost one, has nothing to do while one is open, or is after what ma
 | The bot died | After 3 minutes, unless it is at work again by then |
 | Its part got nowhere | After 20 minutes with nothing counted, no step of its plan done and no job for it finished |
 
-The others see it once, with the next request each makes anyway.
+The others see it once, with the next request each makes anyway. A part that came open again more than once says so for as long as it
+is there: "#1 gather wool, 0 of 9 white wool (came open again 2 times)". Handing it to somebody else doesn't count, and a part whose words or amount are changed begins anew.
 
 ## People
 
@@ -83,14 +84,42 @@ concerned is told. The section is there once two bots share a world, or a list h
 ## What Is Counted, and What It Knows
 
 An amount is what is in the bags of all the bots in the world, and in the chests they may use as one of them last saw
-them. A chest that two bots know counts once, and two parts of 150 stone need 300 between them. What a player carries isn't counted, since no bot can see it.
+them: each its own and everyone's, and with `share_chests` [each other's](chest-sorting.md#chests-of-bots-that-play-together).
+A chest that two bots know counts once, and two parts of 150 stone need 300 between them. What a player carries isn't
+counted, since no bot can see it.
+
+**What was used stays counted.** Wool made into a bed, bread eaten, planks set up, iron smelted: they were there, so the part keeps them,
+and a starter kit with a bed and food in it can be finished. They count for one part, a part of the bot's own first. What a bot threw
+to a player counts as used once the player picks it up. What a death took, what was thrown away and what went into a chest no bot may
+use are counted no more.
+
+**What is taken along again counts once.** A bed put down for the night is used, and in the bag again in the morning. So the list keeps
+where the things a part had were set up, and when a bot has one of those in its bag, whichever bot that is, it is no longer among the
+used ones. That goes for a shelter's blocks, scaffolding and poured out water too, and holds over a restart. A full bucket counts as a
+bucket as well. Where things stand is for the count alone: no bot and no page is told.
 
 The list carries only what a bot knows or somebody said: words, an amount, a place somebody named. Where things lie is
 never on it, with [fair play](fair-play.md) on or off.
 
 > [!NOTE]
-> A part that needs items which are used up on the way, or handed to you, can fall short of its amount. The bot then ticks
-> it off itself, and says where they went.
+> What a bot used is known from its bag getting smaller with nothing thrown, put away or lost. A part that falls short of its amount all
+> the same can be ticked off by the bot that has it, which then says where the items went.
+
+## Handing Things Over
+
+A person who is brought something sees it coming, stands still and picks it up. A bot is at work on something else and walks on, and
+what was meant for it lands in the grass behind it. So a bot that hands something to another (`!givePlayer`, `!bringItem`) has it told:
+
+- **The other one stands still,** from when the giver is within 24 blocks, and turns to it, or round until it sees it. What it was at
+  goes on afterwards from where it was. A dig under way is finished first.
+- **It picks up what is thrown,** and steps up to what lies out of its reach. What isn't in view it turns round for.
+- **For 15 seconds at the most,** and half of any minute however much is brought. Not in danger (a hostile mob in view within 16 blocks, or just hurt), at a reflex of
+  its own, in bed, shut in for the night, or with something of its own to hand over.
+
+The giver reads what arrived: "Ben received 3 bread." or "Ben received 0 of 3 bread; 3 still on the ground near you."
+
+A person is told nothing, and nothing changes for them. It is a module of its own, whether the bots share a project or not:
+`hand_overs: false` turns it off.
 
 ## Which Bots Share One
 
@@ -106,7 +135,8 @@ never on it, with [fair play](fair-play.md) on or off.
 
 `tests/projects/*.test.js` need no server. `tests/live/project_scenarios.js` has three bots and a player on a real server, on
 recorded replies: one request makes one project, no part has two owners, logs are counted over bags and a chest, the
-player's part is left alone, and a third bot takes over from one that died and one that left.
+player's part is left alone, and a third bot takes over from one that died and one that left. Hand-overs are
+`tests/hand_overs/*.test.js`, and three steps of `tests/live/crew_scenarios.js`: a bot is brought bread as it walks off, as it digs, and with the bread lying out of its reach.
 
 ```bash
 node tests/live/project_scenarios.js                     # needs MC_TEST_JAVA and MC_TEST_SERVER_JAR
@@ -118,5 +148,8 @@ node tests/live/project_scenarios.js --edition=bedrock   # needs Docker, for its
 The MindServer holds the lists, since it does one thing at a time and so can settle who was first: `src/mindcraft/projects/`,
 with `board.js` (the list and its rules), `counting.js` (how much there is for each part), `lists.js` (one for each world, kept and saved) and `people.js` (what a player's
 words mean). The bot's end is `src/agent/projects/`: `install.js` (the module), `lines.js` (what the Brain reads),
-`tools.js` (`shareProject` and `projectPart`), `amounts.js` (which parts are an amount of something) and `manners.js` (what is
+`tools.js` (`shareProject` and `projectPart`), `amounts.js` (which parts are an amount of something), `used.js` (what the bot used of its things) and `manners.js` (what is
 not asked of a player). The section of the page is `src/mindcraft/public/panels_projects.js`.
+
+Hand-overs are `src/agent/hand_overs/`: `install.js` (the module, and what it tells another bot through the MindServer) and
+`receiving.js` (what a bot does that is brought something).

@@ -11,7 +11,8 @@ import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { initModes } from '../../src/agent/modes.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { worldQueries } from '../../src/agent/library/world_queries.js';
-import { ask } from '../../src/agent/framework/index.js';
+import { ask, run } from '../../src/agent/framework/index.js';
+import { LOOK_ROUND } from '../../src/agent/perception/points.js';
 import { ROUTE_MEMORY } from '../../src/agent/library/points.js';
 import { fairPlayAsAtStart } from '../helpers/fair_play_at_start.js';
 import { MemoryBank } from '../../src/agent/memory_bank.js';
@@ -19,17 +20,21 @@ import { savedPlacesOf } from '../../src/agent/points.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
 import { installWorldMemory, placeBank } from '../../src/agent/memory/install.js';
-import { lastSeenText, namePlace, namePlaceCommand, placesCommand, placesText, recallCommand, recallText, rememberToldPlaceCommand, withNotes } from '../../src/agent/memory/commands.js';
-import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { goToPlace, lastSeenText, namePlace, namePlaceCommand, placesCommand, placesText, recallCommand, recallText, rememberToldPlaceCommand } from '../../src/agent/memory/commands.js';
+import { STORE, recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { newsOf } from '../../src/agent/memory/news.js';
+import { NEWS } from '../../src/agent/turn/points.js';
+import { SIGHT_KINDS } from '../../src/agent/memory/sight_kinds.js';
 import { actionsOver } from '../helpers/actions.js';
-import { readByModel } from '../../src/agent/turn/result.js';
+import { attach } from '../helpers/attach.js';
+import { asRead } from '../helpers/news.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { answerPage } from '../../src/agent/page/points.js';
 
 // The handle's public keys: its parts, and the questions code outside memory asks (docs/world-memory.md).
-const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'withNotes', 'save',
+const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'save',
     'isOpen', 'dir', 'blockAt', 'seenOpen', 'tagOf', 'ownerOf', 'belongsToSomeone', 'nearestBlocks', 'lookedAt', 'hasCells', 'herdsNear', 'eachCell',
-    'contentsAt', 'thingsWithin', 'findItem', 'placeAt', 'placeNamed', 'placesNear', 'fieldsNear', 'viewTakenIn'];
+    'contentsAt', 'thingsWithin', 'findItem', 'placeAt', 'placeNamed', 'placesNear', 'openingsNear', 'home', 'isOwn', 'ownThings', 'fieldsNear', 'takeInView'];
 
 const SCOPE = 'local:55916/w1/overworld';
 const HERE = { x: 0.5, y: 64, z: 0.5 };
@@ -62,27 +67,14 @@ function filled() {
     return { memory, now };
 }
 
-test('a search that found no animal is told where the bot last saw some, as far off as was asked, and not of a herd right here', () => {
-    const { memory, now } = filled();
-    const seen = (kind, within) => lastSeenText(memory, HERE, kind, within, { now });
-    memory.things.setHerds(6, 4, 0, [{ kind: 'cow', count: 1, x: 100, y: 64, z: 3 }]);
-    assert.equal(seen('cow', 64), 'But you remember seeing cow: 4 at 40, 64, 3 (40 blocks east), 10 minutes ago. They may have moved a little since. '
-        + 'To check, go to the nearest with !goToCoordinates(40, 64, 3, 3) and search again there.');
-    assert.match(seen('cow', 128), /: 4 at 40, 64, 3 \(40 blocks east\), 10 minutes ago; 1 at 100, 64, 3 \(100 blocks east\), just now\. They/);
-    assert.equal(seen('cow', 32), null, 'farther off than was asked');
-    assert.equal(seen('sheep', 512), null);
-    memory.things.setHerds(0, 4, 0, [{ kind: 'pig', count: 2, x: 5, y: 64, z: 3 }]);
-    assert.equal(seen('pig', 64), null, 'it looked round here just now');
-});
-
 test('!recall answers for a block, a thing, a kind, an item, an animal, a crop, a place and changes', () => {
     const { memory, now } = filled();
     const recall = what => recallText(memory, HERE, what, { now });
 
     const sand = recall('sand').split('\n');
     assert.equal(sand[0], 'REMEMBERED sand (nearest first)');
-    assert.match(sand[1], /^- at 0, 63, -30: 30 blocks north, seen 10 minutes ago$/);
-    assert.equal(sand.at(-1), '- and more farther away');
+    assert.equal(sand[1], '- sand x6 at 0, 63, -30: 30 blocks north, seen 10 minutes ago');
+    assert.equal(sand.length, 2);
 
     const chest = recall('chest').split('\n');
     assert.match(chest[1], /^- at 20, 64, 2: 20 blocks east, seen 10 minutes ago, about \d+ seconds on foot by a way you know; inside 10 minutes ago: iron_ingot 30, bread 4$/);
@@ -93,7 +85,7 @@ test('!recall answers for a block, a thing, a kind, an item, an animal, a crop, 
 
     const iron = recall('iron');
     assert.match(iron, /^IN CONTAINERS YOU LOOKED INTO\n- chest at 20, 64, 2: iron_ingot 30 \(looked 10 minutes ago\), 20 blocks east, about \d+ seconds on foot/);
-    assert.match(recall('diamond_ore'), /- at 3, 12, -40: \d+ blocks north/);
+    assert.match(recall('diamond_ore'), /- diamond_ore x1 at 3, 12, -40: \d+ blocks north/);
     assert.match(recall('cow'), /^ANIMALS YOU REMEMBER\n- cow x4 near 40, 64, 3: 40 blocks east, seen 10 minutes ago/);
     assert.match(recall('wheat'), /FIELDS YOU REMEMBER\n- wheat x12 \(5 ripe when last seen\) near 18, 64, 17/);
     assert.match(recall('unobtainium'), /^You don't remember any "unobtainium"\./);
@@ -126,6 +118,28 @@ test('!recall says whose each remembered chest is, when it is handed a way to as
     assert.match(broken, /^REMEMBERED chest \(nearest first\)\n- at 20, 64, 2: [^;]*; inside/);
 });
 
+test('a name the bot doesn\'t know is answered with the nearest places it does know, named or not, and what is at each', async () => {
+    const nothing = openMemory({ baseDir: tempDir('recall-'), scope: 'world:nowhere/overworld' });
+    const bot = { entity: { position: HERE } }, goTo = () => assert.fail('it walks nowhere');
+    const ask = async memory => (await goToPlace({ bot, worldMemory: { [STORE]: memory } }, ' base ', { goTo })).text;
+    assert.equal(await ask(nothing), 'You don\'t know a place called "base". You know of no place yet.');
+    assert.equal(lastSeenText(nothing, HERE, { place: 'base' }), null);
+
+    const { memory } = filled();
+    const site = 'an unnamed site near 22, 64, 4: chest 2, furnace 1, oak_door 1, red_bed 1 (22 blocks east)';
+    assert.equal(await ask(memory), `You don't know a place called "base". The nearest places you know: ${site}.`);
+    assert.equal(lastSeenText(memory, HERE, { place: 'base' }), `The nearest places you know: ${site}.`);
+
+    memory.places.remember('mine', { x: -50, y: 30, z: 0 });
+    memory.places.tell('village', { x: 300, y: null, z: 0 }, { by: 'Steve' });
+    memory.places.tell('island', { x: 900, y: null, z: 0 });
+    memory.places.noteThing({ x: 0, y: 64, z: -80 });       // where a chest stood once
+    assert.match(await ask(memory), new RegExp(`The nearest places you know: ${site.replace(/[()]/g, '\\$&')}; "mine" near -50, 30, 0: nothing remembered there \\(61 blocks west\\); `
+        + '"village" \\(told by Steve [^,]*, not seen yet\\) at 300, \\?, 0: 300 blocks east\\. !places lists more\\.$'));
+    for (const [i, name] of ['loom', 'bell', 'lectern', 'grindstone'].entries()) memory.places.noteThing(memory.things.see({ x: 24, y: 64, z: 4 + i }, name).thing);
+    assert.match(await ask(memory), /: chest 2, bell 1, furnace 1, grindstone 1, lectern 1, loom 1 and 2 other kinds \(/);
+});
+
 test('!places lists what is where, and !namePlace names the place the bot stands in', () => {
     const { memory } = filled();
     assert.equal(placesText(memory, HERE), 'PLACES YOU KNOW (nearest first)\n- an unnamed site near 22, 64, 4: chest 2, furnace 1, oak_door 1, red_bed 1 (22 blocks east)');
@@ -144,25 +158,45 @@ test('!places lists what is where, and !namePlace names the place the bot stands
     assert.equal(memory.places.byName('home').kind, 'found', 'a named site keeps its name too');
 
     const empty = openMemory({ baseDir: tempDir('recall-'), scope: SCOPE });
+
+test('a village and a cave opening are answered as such', () => {
+    const { memory, now } = filled();
+    const recall = what => recallText(memory, HERE, what, { now });
+    assert.match(recall('village'), /^You don't remember any "village"/);
+    for (const [name, x] of [['oak_door', 120], ['white_bed', 124], ['bell', 130]]) {
+        memory.cells.write(x, 64, 0, name);
+        memory.places.noteThing(memory.things.see({ x, y: 64, z: 0 }, name).thing);
+    }
+    assert.equal(recall('village'), 'VILLAGES YOU HAVE SEEN (nearest first)\n- a village near 125, 64, 0: bell 1, oak_door 1, white_bed 1 (125 blocks east)');
+    assert.match(placesText(memory, HERE, { now }), /- a village near 125, 64, 0/);
+    memory.places.noteOpening({ x: 0, y: 64, z: -40, down: true });
+    memory.places.noteOpening({ x: 90, y: 70, z: 0 });
+    now.advance(120_000);
+    assert.equal(recall('caves'), 'CAVE OPENINGS YOU HAVE SEEN (nearest first)\n- at 0, 64, -40: 40 blocks north, seen 2 minutes ago, going down\n- at 90, 70, 0: 90 blocks east, seen 2 minutes ago');
+    assert.equal(recall('cave'), recall('cave_openings'));
+});
     assert.match(placesText(empty, HERE), /^You don't know of any places yet\./);
 });
 
-test('a change note is added to an action result once, and never when there is none', () => {
+test('a place that has changed is told once to the model at work and once to the Brain', () => {
     const { memory, now } = filled();
+    const agent = { bot: { entity: { position: HERE } } };
+    attach(agent, ctx => ctx.register(NEWS, { name: 'memory', fresh: () => newsOf(memory) }));
     const result = { success: true, text: 'You have reached the base.', message: 'You have reached the base.' };
-    assert.equal(withNotes(result, memory), result, 'nothing noticed: the result is untouched');
+    assert.equal(asRead(agent, result), result, 'nothing noticed: the result is untouched');
     memory.changes.see({ x: 20, y: 64, z: 2, before: 'chest', after: 'air', place: 1, lookedBefore: true });
     now.advance(2000);
     memory.changes.settle();
-    assert.equal(withNotes(result, memory).text, 'You have reached the base.\nNoticed at a site near 20, 64, 2: Gone: chest 1.');
-    assert.equal(withNotes(result, memory), result, 'each note is passed on once');
-    assert.equal(withNotes(result, null), result);
-    assert.equal(withNotes('plain text', memory), 'plain text');
-    // A result with no words of its own still carries the note: it is the next thing the model reads.
-    memory.changes.see({ x: 20, y: 64, z: 2, before: 'air', after: 'chest', place: 1, lookedBefore: true });
+    assert.equal(asRead(agent, result).text, 'You have reached the base.\nNoticed at a site near 20, 64, 2: Gone: chest 1.');
+    assert.equal(asRead(agent, result), result, 'each note is passed on once');
+    assert.equal(asRead(agent, 'Periodic status', 'brain'), 'Periodic status\nNoticed at a site near 20, 64, 2: Gone: chest 1.');
+    assert.deepEqual(newsOf(null), [], 'with no world open there is nothing to tell');
+    // Of all there is to tell it goes first.
+    memory.changes.see({ x: 20, y: 64, z: 2, before: 'furnace', after: 'air', place: 1, lookedBefore: true });
     now.advance(2000);
     memory.changes.settle();
-    assert.match(withNotes('', memory), /^Noticed at a site near 20, 64, 2: /);
+    const rarest = Math.max(...SIGHT_KINDS.flatMap(({ rarity }) => (typeof rarity === 'number' ? [rarity] : [])));
+    assert.ok(newsOf(memory)[0].rarity > rarest, `over ${rarest}`);
 });
 
 test('saved places live in world memory, behind the same calls the old place bank had', () => {
@@ -295,7 +329,7 @@ test('with fair play off, world_memory still records only what was in view, and 
         assert.equal(handle.blockAt(8, 1, 0), null);
         assert.deepEqual(handle.nearestBlocks(['chest'], { x: 0, y: 1, z: 0 }, { limit: 2 }).map(hit => hit.name), ['chest', 'chest']);
         assert.equal(handle.thingsWithin({ x: 2, y: 0, z: 2 }, { x: 4, y: 2, z: 4 }).length, 1);
-        assert.equal(handle.viewTakenIn, recorderOf(agent).viewTakenIn);
+        assert.equal(await handle.takeInView(), true);
 
         // Nothing else of fair play: world.js answers as the stock bot does, slash commands go out, and a
         // creative bot is not stopped.
@@ -304,15 +338,17 @@ test('with fair play off, world_memory still records only what was in view, and 
         bot.chat('/time set day');
         assert.deepEqual(said, ['/time set day']);
         assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done');
-        // What memory has to add to a result (withNotes) is added where the model reads one, and not to an
-        // action's own result, which a mode's or a reflex's action would throw away.
-        const withNotes = handle.withNotes;
-        handle.withNotes = text => `${text} (noted)`;
-        try {
-            assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done');
-            assert.equal(readByModel(agent, 'done'), 'done (noted)');
-            assert.deepEqual(readByModel(agent, { status: 'ok', text: 'done', message: 'done' }), { status: 'ok', text: 'done (noted)', message: 'done (noted)' });
-        } finally { handle.withNotes = withNotes; }
+        // What memory has to tell goes under what a model reads, and not under an action's own result, which a
+        // mode's or a reflex's action would throw away.
+        storeOf(agent).changes.note('The mill is gone.');
+        assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done');
+        assert.equal(asRead(agent, 'done'), 'done\nThe mill is gone.');
+        // What a look round answers with is not told again to the one who reads it, and to the other it is.
+        const looked = run(agent, LOOK_ROUND, () => [], { since: 0 }).join('\n');
+        assert.match(looked, /^Standing there: 2 chest \(the nearest 4 blocks [a-z-]+\)\.$/);
+        assert.equal(asRead(agent, looked), looked);
+        assert.match(asRead(agent, 'done', 'brain'), /^done\nThe mill is gone\.\nYou came across 2 chest at [-\d, ]+: 4 blocks [a-z-]+\.$/);
+        assert.equal(run(agent, LOOK_ROUND, () => ['More.'], { since: Infinity }).join(), 'More.');
     } finally {
         bot.emit('end');
     }

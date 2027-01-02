@@ -11,7 +11,7 @@ diff --git a/node_modules/prismarine-physics/index.js b/node_modules/prismarine-
    const scaffoldingId = blocksByName.scaffolding ? blocksByName.scaffolding.id : -1 // 1.14+
    // The other vines a Bedrock player climbs. Cave vines with berries are blocks of their own there.
    const bedrockVineIds = new Set()
-@@ -649,7 +652,7 @@ function Physics (mcData, world) {
+@@ -667,7 +670,7 @@ function Physics (mcData, world) {
    function isOnLadder (world, pos) {
      const block = world.getBlock(pos)
      if (!block) { return false }

@@ -27,7 +27,7 @@
 //      isn't, fair play is not in the way and every action is refused (wiring_check.js).
 // With `fair_play: "off"` (the default when the setting is absent) nothing is installed.
 import { cameraIsFair } from './vision_rule.js';
-import { ask, defineModule, Refusal, runAlone } from '../framework/index.js';
+import { ask, defineModule, Refusal, run, runAlone } from '../framework/index.js';
 import { resolvePolicy } from './policy.js';
 import { makeChatGuard, guardChat } from './chat_guard.js';
 import { createPerception } from '../perception/perception.js';
@@ -44,15 +44,17 @@ import { aimDigs } from './dig_aim.js';
 import { KEY_WALK, MODE_LOAD, MODE_SWITCH } from '../body/points.js';
 import { ACTION, CODE_RUNNER } from '../action/points.js';
 import { RESULT } from '../turn/points.js';
-import { lookAroundCommand, lookBeforeSearching, watchLooks } from '../perception/look_around.js';
+import { lookAroundCommand, lookBeforeSearching, turnToLast, watchLooks } from '../perception/look_around.js';
 import { lookForMissingDrop } from './missing_drop.js';
-import { createIdleLook } from './idle_look.js';
+import { createIdleLook, createWaitingLook } from './idle_look.js';
 import { IN_FLIGHT, MODES } from '../tick/points.js';
-import { ATTACK_REACH, DIG_DOWN_STAIRS, DROP_LOOK, FACE_BEFORE_HIT, SEARCH_LOOK } from '../library/points.js';
+import { ATTACK_REACH, DIG_DOWN_STAIRS, DROP_LOOK, FACE_BEFORE_HIT, LAST_KNOWN, SEARCH_LOOK, WAITING_LOOK } from '../library/points.js';
 import { withSearchHint } from './commands.js';
 import { asAction } from '../action/as_action.js';
 import { WORLD_MEMORY } from '../memory/points.js';
-import { HEARING, PERCEPTION, SIGHT_RULES } from '../perception/points.js';
+import { HEARING, LOOK_ROUND, PERCEPTION, SIGHT_RULES } from '../perception/points.js';
+import { createRound } from './round.js';
+import { skyline } from '../perception/skyline.js';
 import { fairLegsOf } from '../legs/points.js';
 import { scopeOf } from '../scope/scope.js';
 import { COMMANDS } from '../commands/points.js';
@@ -253,7 +255,8 @@ function setup(ctx) {
     tiltWalkingLook(ctx, { getScreen: () => handle.perception?.screenNow?.() ?? null });
     // Every turn of the head at the policy's speed, a step each game tick, so no look is a free look round. And
     // a move that walks as it turns can ask for the keys that take it the way it means to go.
-    ctx.provide(KEY_WALK, paceLooks(ctx, { getSpeed: () => policy.turn_speed }).walkToward);
+    const { walkToward } = paceLooks(ctx, { getSpeed: () => policy.turn_speed });
+    ctx.provide(KEY_WALK, yaw => { walkToward(yaw); return policy.turn_speed !== 'instant'; });
     // A bot too hungry to sprint walks until it has eaten, and its routes count on no sprint.
     if (!policy.sprint_when_hungry) walkWhenHungry(ctx);
 
@@ -273,6 +276,10 @@ function setup(ctx) {
         ctx.provide(WORLD_QUERIES, fairQueries);
         // A skill that searches looks round before it gives up, or walks off to a far find.
         ctx.provide(SEARCH_LOOK, lookBeforeSearching);
+        // And one that wants a mob turns to where it last saw or heard one.
+        ctx.provide(LAST_KNOWN, (who, kind, options) => turnToLast(who, handle.perception, kind, options));
+        // And one that waits looks about meanwhile.
+        ctx.provide(WAITING_LOOK, createWaitingLook());
         // And gathering looks where a block was when its drop didn't come, stepping over to the hole if need be:
         // a drop out of view is never picked up.
         ctx.provide(DROP_LOOK, lookForMissingDrop);
@@ -312,7 +319,9 @@ function setup(ctx) {
         registerFairPlay(bot, { perception, policy });
         life.own(() => { if (fairPlayOf(bot)?.perception === perception) unregisterFairPlay(bot); });
         // Which ways the bot has looked lately, for looking round before a search gives up, and when idle.
-        const looks = watchLooks(bot, { getScreen: () => handle.perception?.screenNow?.() ?? null });
+        const looks = watchLooks(bot, {
+            getScreen: () => handle.perception?.screenNow?.() ?? null, takeIn: options => ask(bot, WORLD_MEMORY)?.takeInView(options),
+        });
         handle.looks = looks;
         life.own(() => { looks.stop(); if (handle.looks === looks) handle.looks = null; });
         answerSkills();
@@ -342,7 +351,7 @@ function setup(ctx) {
     ctx.at('spawn', onSpawn);
 
     // Through a player's screen, a way for the model to have the bot turn round and look.
-    if (narrowView) ctx.register(COMMANDS, lookAroundCommandSpec, { action: true });
+    if (narrowView) ctx.register(COMMANDS, lookAroundCommandSpec(skyline(bot, { getPerception: () => handle.perception })), { action: true });
 
     // The idle look-around in place of the stock one, in the same place and under the same name, keeping its
     // switch: it looks about the whole circle in turn, and at mobs as a person does, not at one forever.
@@ -362,10 +371,12 @@ function setup(ctx) {
 }
 
 // !lookAround: an action, so that it takes over from what the bot was doing, as turning round does.
-const lookAroundCommandSpec = {
+const lookAroundCommandSpec = landInView => ({
     name: '!lookAround',
-    description: 'Turn round and look every way. You see only what is in front of you; this looks at the rest, so it is known in !entities, !nearbyBlocks and searches.',
+    description: 'Turn round and look every way: who is about, how the land lies, what stands there. You see only what is in front of you; this looks at the rest, so that searches know of it.',
     // What an action says is what it logs.
-    perform: asAction('lookAround', async agent => skills.log(agent.bot, await lookAroundCommand(agent.bot))),
-};
+    perform: asAction('lookAround', async agent => skills.log(agent.bot, await lookAroundCommand(agent.bot, {
+        round: createRound(agent.bot, landInView), more: since => run(agent, LOOK_ROUND, () => [], { since }),
+    }))),
+});
 

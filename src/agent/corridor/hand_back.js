@@ -10,6 +10,8 @@
 // Only a change counts: what was already so when the trip began (setting out at night, say) was the model's
 // to weigh when it sent the bot. And a trip is handed back once: sent on again, it goes on to the end.
 
+import { shownHealth } from '../library/health.js';
+
 // The limits, as `topography_handback` names them: the one list a long walk's hand-back goes by, whichever
 // planner walks it (this corridor walk, or the route over Cartography's map). These are the defaults; the
 // setting, in settings.js or a profile, moves any of them, and null or false turns that check off.
@@ -61,7 +63,7 @@ export function handBackLimits(...layers) {
 export function reasonsNow({ health, food, timeOfDay, left, toGo, planned, players = [], limits = LIMITS }) {
     const reasons = new Map();
     const { lowHealth, lowFood, nightStart, nightEnd, nightLongTrip, rerouteFactor, rerouteExtra } = limits;
-    if (lowHealth !== null && Number.isFinite(health) && health <= lowHealth) reasons.set('hurt', `it is hurt (${Math.round(health)} of 20 health)`);
+    if (lowHealth !== null && Number.isFinite(health) && health <= lowHealth) reasons.set('hurt', `it is hurt (${shownHealth(health)} of 20 health)`);
     if (lowFood !== null && Number.isFinite(food) && food <= lowFood) reasons.set('hungry', `it is hungry (${Math.round(food)} of 20 food)`);
     const t = Number.isFinite(timeOfDay) ? ((timeOfDay % 24000) + 24000) % 24000 : null;
     if (t !== null && nightStart !== null && nightEnd !== null && nightLongTrip !== null && t >= nightStart && t < nightEnd && left >= nightLongTrip) {

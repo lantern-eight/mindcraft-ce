@@ -32,6 +32,7 @@
 //   seesCell / seesFace / seesEntity   what is in view this instant, for the reach guard
 //   seesPoint(point)        sight alone, this instant: whether a point is in view
 //   heard(options)          recent sounds, summarised
+//   lastKnown(kind)         where mobs of a kind were last seen or heard
 //   onHeard(listener)       told of each sound as it arrives, summarised the same way
 //   start() / stop()        start listening for sounds; end the service for good and remove its listeners
 //                           (a stopped one can't be started again: make a new one)
@@ -46,8 +47,11 @@ const NAMETAG_RANGE = 64; // vanilla name tags render through walls up to about 
 const CROUCH_EYE_HEIGHT = 1.27; // mineflayer sets this on players who are sneaking
 const NAMETAG_ABOVE = 0.5; // the tag floats about this far above the player's head
 // How long a sighting of a mob is kept once it is out of view. Past this it matters to nothing: the stand-in
-// grace is seconds, and seenWithin's callers ask about the last second or so. A longer grace keeps them longer.
+// grace is seconds, seenWithin's callers ask about the last second or so, and a mob seen longer ago than this is no
+// longer where it was (lastKnown). A longer grace keeps them longer.
 const SIGHTINGS_KEPT_MS = 60_000;
+const HEARD_LATELY_MS = 30_000; // a mob that called this long ago is still worth a look where it called from
+const SAME_PLACE = 4;           // blocks: a mob of its kind this near where a sound came from made it
 
 /** 8-way compass direction and a rough distance, the way a player hears a sound. Never coordinates. */
 export function describeDirection(from, to) {
@@ -88,6 +92,8 @@ export function soundSource(subject) {
     if (/ \((opened|closed)\)$/.test(subject)) return SOUND_SOURCES.block;
     return SOUND_SOURCES.mob;
 }
+/** The mob that made a sound: "creeper" for "creeper (hissing)". */
+const mobOf = subject => subject.replace(/ \(.*$/, '');
 
 // Sounds named for something other than a mob the bot could look at: the sounds every hostile mob shares (which
 // say nothing of its kind), things hung up or set down, and what is thrown or shot. Those whose first word is
@@ -144,7 +150,7 @@ export function soundSubject(soundName) {
 // shoots from well past what a bot hears of anything else.
 const LOUD_SHOTS = { ghast: 10, ender_dragon: 10, blaze: 2, wither: 2 };
 const isShot = subject => / \(shooting\)$/.test(subject);
-const carries = subject => (isShot(subject) && LOUD_SHOTS[subject.replace(/ .*$/, '')]) || 1;
+const carries = subject => (isShot(subject) && LOUD_SHOTS[mobOf(subject)]) || 1;
 
 // What a block has from its place in the world rather than from its state: where it is, the light and biome
 // there, and what a block entity there holds.
@@ -673,7 +679,7 @@ export function createPerception({ bot, rules, memory = null, getStateId = null,
         // screen shows the facing), and the glance turns by it.
         const side = narrowView ? sideOf(here, sound.position) : null;
         if (side) where.text = `${side}, ${where.text}`;
-        const kind = sound.subject.replace(/ \(.*$/, '');
+        const kind = mobOf(sound.subject);
         const near = (p, range) => Math.hypot(p.x - sound.position.x, p.y - sound.position.y, p.z - sound.position.z) <= range;
         let seen = null;
         const seenNow = () => {
@@ -682,7 +688,7 @@ export function createPerception({ bot, rules, memory = null, getStateId = null,
             else if (sound.source === SOUND_SOURCES.footsteps) seen = inView().some(e => near(e.position, 2));
             else if (sound.source === SOUND_SOURCES.explosion) seen = false;
             // One that shoots is seen only on screen now: where it was a moment ago is no sight of what it has just loosed.
-            else seen = inView().some(e => e.name === kind && near(e.position, 4) && !(e.lastSeenAt !== undefined && isShot(sound.subject)));
+            else seen = inView().some(e => e.name === kind && near(e.position, SAME_PLACE) && !(e.lastSeenAt !== undefined && isShot(sound.subject)));
             return seen;
         };
         const news = sound.source === SOUND_SOURCES.explosion || / \(hissing\)$/.test(sound.subject);
@@ -711,6 +717,35 @@ export function createPerception({ bot, rules, memory = null, getStateId = null,
         }
         return [...latest.values()].sort((a, b) => b.at - a.at)
             .map(({ at, ...sound }) => ({ ...sound, secondsAgo: Math.round((t - at) / 1000) }));
+    }
+
+    /**
+     * Where mobs of a kind were last seen or heard that are not in view now, the freshest first, one for each place. For
+     * turning to look there (look_around.js `turnToLast`), so each has its position, and `told`, which is what may be passed
+     * on: `{ heard: false, msAgo, x, y, z }`, or `{ heard: true, msAgo, text }` for a sound, which tells no place.
+     * @param {string} kind - the mob's name
+     * @param {(entity: object) => boolean} [fits] - which of them count. A sound says no more than the kind
+     */
+    function lastKnown(kind, fits = () => true) {
+        if (!bot.entity?.position) return [];
+        const t = now(), here = bot.entity.position;
+        const inView = entities().filter(entity => entity.name === kind);
+        const close = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= SAME_PLACE;
+        const places = [];
+        for (const [id, seen] of lastSeenEntity) {
+            const entity = bot.entities[id];
+            if (entity?.name !== kind || !fits(entity) || inView.some(other => other.id === id)) continue;
+            const place = { x: seen.x, y: seen.y, z: seen.z };
+            places.push({ ...place, at: seen.at, told: { heard: false, msAgo: t - seen.at, ...place } });
+        }
+        for (const { subject, source, position, at } of heardLog) {
+            if (t - at > HEARD_LATELY_MS || source !== SOUND_SOURCES.mob || mobOf(subject) !== kind) continue;
+            if (inView.some(other => close(other.position, position))) continue;
+            places.push({ ...position, at, told: { heard: true, msAgo: t - at, text: describeDirection(here, position).text } });
+        }
+        const apart = [];
+        for (const place of places.sort((a, b) => b.at - a.at)) if (!apart.some(fresher => close(fresher, place))) apart.push(place);
+        return apart;
     }
 
     const seesCellNow = p => {
@@ -747,7 +782,7 @@ export function createPerception({ bot, rules, memory = null, getStateId = null,
     }
 
     return {
-        eye, blockAt, believedAt, findBlocks, entities, liveOf, heard, onHeard, start, stop, hearSound, invalidate,
+        eye, blockAt, believedAt, findBlocks, entities, liveOf, heard, onHeard, lastKnown, start, stop, hearSound, invalidate,
         canSeeBlock: pos => {
             beginLook();
             return sight.canSeeBlock(eyeNow, Math.floor(pos.x), Math.floor(pos.y), Math.floor(pos.z), viewOpts);

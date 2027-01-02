@@ -5,13 +5,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
-import { watchLooks, lookAround, lookBeforeSearching, lookAroundCommand, lookUpAround, stalestHeading } from '../../src/agent/perception/look_around.js';
+import { watchLooks, lookAround, lookBeforeSearching, lookAroundCommand, lookUpAround, stalestHeading, turnToLast } from '../../src/agent/perception/look_around.js';
 import { screenOf } from '../../src/agent/perception/sight.js';
 import { lookBeforeSearch } from '../../src/agent/library/search_look.js';
 import { SEARCH_LOOK } from '../../src/agent/library/points.js';
 import { answer } from '../helpers/slots.js';
 
-function looker({ narrow = true } = {}) {
+function looker({ narrow = true, takeIn } = {}) {
     let t = 1_000_000;
     const now = () => t;
     const bot = new EventEmitter();
@@ -20,7 +20,7 @@ function looker({ narrow = true } = {}) {
         entity: { position: new Vec3(0.5, 64, 0.5), yaw: 0, pitch: 0 },
         look: async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; turns.push(yaw); t += 300; },
     });
-    const looks = watchLooks(bot, { getScreen: () => (narrow ? screenOf(bot.entity.yaw, bot.entity.pitch, 70) : null), now });
+    const looks = watchLooks(bot, { getScreen: () => (narrow ? screenOf(bot.entity.yaw, bot.entity.pitch, 70) : null), takeIn, now });
     return { bot, looks, turns, advance: ms => { t += ms; } };
 }
 const quick = { holdMs: 0 };
@@ -34,6 +34,14 @@ test('turning round takes a few looks, and then every way is fresh from here', a
     assert.equal(looks.unseen().length, 0);
     assert.equal(await lookAround(bot, quick), 0, 'nothing left to look at');
     assert.equal(turns.length, n);
+});
+
+test('each look is held until world memory has taken it in', async () => {
+    const taken = [];
+    const { bot } = looker({ takeIn: async () => { const yaw = bot.entity.yaw; await new Promise(resolve => setTimeout(resolve, 30)); taken.push([yaw, bot.entity.yaw]); } });
+    const looks = await lookAround(bot, { ...quick, each: () => assert.equal(taken.at(-1)?.[0], bot.entity.yaw) });
+    assert.equal(taken.length, looks);
+    assert.ok(taken.every(([from, to]) => from === to), 'it turned on only when that was done');
 });
 
 test('looking up all round goes over every way afresh, level and then up', async () => {
@@ -89,11 +97,35 @@ test('a search looks round first when it found nothing, or only something far; n
     answer(other.bot, SEARCH_LOOK, null);
 });
 
+test('a search for a mob turns to where one was last seen or heard, the freshest first, until it sees one', async () => {
+    const { bot } = looker(), looked = [];
+    bot.lookAt = ({ x, y, z }) => { looked.push([x, y, z]); return Promise.resolve(); };
+    const places = [9, -9, 20, 30].map(x => ({ x, y: 60, z: 0, told: { heard: true, msAgo: 2000, text: `from ${x}` } }));
+    const asked = [];
+    const perception = { lastKnown: (...about) => { asked.push(about); return places; } };
+    const fits = () => true;
+    assert.deepEqual(await turnToLast(bot, perception, 'sheep', { fits, found: () => looked.length === 2, ...quick }), places[0].told);
+    assert.deepEqual(asked, [['sheep', fits]]);
+    assert.deepEqual(looked, [[9, 60.5, 0], [-9, 60.5, 0]], 'level or not, to the spot itself');
+    looked.length = 0;
+    await turnToLast(bot, perception, 'sheep', quick);
+    assert.equal(looked.length, 3, 'a few places at most');
+    looked.length = 0;
+    bot.interrupt_code = true;
+    await turnToLast(bot, perception, 'sheep', quick);
+    assert.equal(looked.length, 0);
+    assert.equal(await turnToLast(bot, { lastKnown: () => [] }, 'sheep', quick), null);
+    assert.equal(await turnToLast(bot, null, 'sheep', quick), null, 'before the first spawn');
+    const { bot: seer } = looker({ narrow: false });
+    seer.lookAt = () => assert.fail('seeing all around, there is nothing to turn for');
+    assert.deepEqual(await turnToLast(seer, perception, 'sheep', quick), places[0].told);
+});
+
 test('!lookAround looks every way afresh, even right after a look round', async () => {
     const { bot, turns } = looker();
     await lookAround(bot, quick);
     const before = turns.length;
     const said = await lookAroundCommand(bot);
-    assert.match(said, /^Looked around \(\d looks\)/);
+    assert.equal(said, 'Looked around.', 'with nobody to take in what is on screen');
     assert.ok(turns.length > before);
 });

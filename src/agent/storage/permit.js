@@ -13,7 +13,7 @@
 //
 // This is a pure function. It is handed the chests the bot found, the book and the request, and
 // decides. Nothing here touches the game or moves an item.
-import { ME, SHARED, sameOwner } from './chest_book.js';
+import { ME, nameOf, SHARED, sameOwner } from './chest_book.js';
 
 /** The word for "every chest that may always be sorted". */
 export const APPROVED = 'approved';
@@ -67,7 +67,7 @@ export function poolsFor(chests, book, { whose, chest: where, asked = null } = {
         if (wanted && chest.inView === false) { hidden++; continue; }
         if (chest.inView === false) continue;       // out of sight and not asked for: not this request's business
         if (wanted) {
-            const key = owner === null ? `?${chest.id}` : owner.toLowerCase();
+            const key = owner === null ? `?${chest.id}` : nameOf(owner).toLowerCase();
             if (!byOwner.has(key)) byOwner.set(key, { owner, chests: [] });
             byOwner.get(key).chests.push(chest);
         } else if (sorting === 'never') leave(chest, 'never');

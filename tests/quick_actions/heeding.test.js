@@ -23,7 +23,7 @@ const settle = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(
 function setup(t, { mode = 'helper', busy = true, job = {}, doing = 'action:collectBlocks' } = {}) {
     t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
     setSettings({ agent_max_steps: 8 });
-    const agent = { name: 'Andy', isIdle: () => false, blocked_actions: [], bot: Object.assign(new EventEmitter(), { inventory: { items: () => [] }, players: {} }), actions: { stopped: 0, currentActionLabel: doing, stop() { this.stopped++; return Promise.resolve(); }, cancelResume() {} },
+    const agent = { name: 'Andy', isIdle: () => false, blocked_actions: [], bot: Object.assign(new EventEmitter(), { inventory: { items: () => [] }, players: {} }), actions: { stopped: 0, currentActionLabel: doing, stop(why) { this.stopped++; this.why = why; return Promise.resolve(); }, cancelResume() {} },
         history: { add: () => Promise.resolve(), save: () => Promise.resolve() }, prompter: { use_brain: true, profile: {} } };
     const system = agent.agentSystem = new AgentSystem(agent);
     system.onSpawn();
@@ -43,6 +43,7 @@ test('an order halts what the bot is at, and the Task\'s next call waits for the
     const turn = say('come here');
     await settle();
     assert.equal(agent.actions.stopped, 1);
+    assert.equal(agent.actions.why, 'Stopped: Sam spoke to you.', 'for the Task, whose job goes on');
     const call = nextCall();
     await pass(5000);
     assert.deepEqual(made, []);

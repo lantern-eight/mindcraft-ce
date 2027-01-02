@@ -16,6 +16,7 @@ import { createPerception } from '../../src/agent/perception/perception.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { wayPriceAt } from '../../src/agent/legs/fair_legs.js';
 import { fairLegsOf } from '../../src/agent/legs/points.js';
+import { pathfinderLegs } from '../../src/agent/memory/navigator.js';
 import { putOnLegs } from '../helpers/legs.js';
 import { isClearPath, isEasyPath } from '../../src/agent/library/world.js';
 import { attach } from '../helpers/attach.js';
@@ -566,6 +567,73 @@ test('rock taken for rock only because the bot is underground is open ground aga
     for (const x of [16, 20]) assert.ok(legs.believed(x, 2, 0).unseen, `far in, never seen: open ground again (${x})`);
 });
 
+test('coming up out of the deep rock to where daylight falls in, what lies well under it is still rock', () => {
+    // A bot digs its way up from a cave and breaks through to the daylight, or under a pond the light falls through. The
+    // land beyond at its own height may be open. What it came up through isn't: taken for open ground too, the way on
+    // led back down the whole stair and out through the hill's foot.
+    const { world, legs, lookAround, standAt } = setup(w => {
+        w.fill('stone', [-30, -12, -30], [40, 14, 30]);
+        w.fill('air', [-1, -9, -1], [1, -7, 1]);
+        w.fill('air', [0, -9, 0], [0, 3, 0]);
+        w.fill('air', [-1, 3, -1], [1, 5, 1]);
+    }, { position: [0.5, -9, 0.5] });
+    lookAround();
+    standAt(1.5, 3, 0.5);
+    lookAround();
+    assert.equal(legs.underground(), 'stone');
+    world.fill('air', [2, 4, 0], [4, 14, 0]);
+    standAt(1.5, 3, 0.5);
+    lookAround();
+    assert.equal(legs.underground(), null, 'daylight falls in beside it');
+    assert.ok(legs.believed(25, 3, 0).unseen, 'at its height the land beyond is open');
+    assert.ok(legs.believed(25, 0, 0).unseen, 'and a little under it');
+    for (const y of [-2, -8]) assert.equal(legs.believed(25, y, 0).boundingBox, 'block', `rock down at ${y}`);
+    world.fill('air', [-3, 6, -3], [4, 14, 3]);
+    standAt(1.5, 3, 0.5);
+    lookAround();
+    assert.ok(legs.believed(25, -8, 0).unseen, 'under the open sky a valley may lie there');
+});
+
+test('a bot that dug up into a lake is underground still, whatever daylight it saw through the water, until it is out under the sky', () => {
+    // A lake four deep in a mass of stone, and the bot in its stair right under the bed. It digs the last block, the
+    // water comes in, and it puts a block back. Through the hole it saw the daylight in the water. Taken for daylight
+    // near by, as at the mouth of a cave, every cell it had not seen was open ground: each route came up a few blocks
+    // off, through rock and lake bed it took for open land, and let the lake in again.
+    const inLake = p => Math.abs(p.x) <= 10 && Math.abs(p.z) <= 10 && p.y >= 8 && p.y <= 11;
+    const edition = { ...javaEdition, lightAt: (bot, p) => ({ block: 0, sky: p.y > 11 ? 15 : inLake(p) ? p.y + 3 : 0 }) };
+    const { world, bot, legs, now, lookAround, standAt } = setup(w => {
+        w.fill('stone', [-30, 1, -30], [30, 11, 30]);
+        w.fill('water', [-10, 8, -10], [10, 11, 10]);
+        w.fill('air', [-1, 4, 0], [0, 6, 0]);
+    }, { position: [0.5, 4, 0.5], edition });
+    lookAround();
+    assert.equal(legs.underground(), 'stone', 'in its stair');
+    bot.pathfinder.setGoal(near(25, 12, 0));
+    const { stone, air, water } = world.registry.blocksByName, hole = new Vec3(0, 7, 0);
+    const becomes = (was, is) => {
+        world.set(is.name, hole.x, hole.y, hole.z);
+        bot.emit('blockUpdate', { type: was.id, name: was.name, position: hole }, { type: is.id, name: is.name, position: hole });
+        now.advance(500);
+        lookAround();
+    };
+    becomes(stone, air);
+    becomes(air, water);
+    assert.equal(legs.breaches.length, 1, 'the lake came in');
+    assert.equal(legs.believed(0, 9, 0).name, 'water', 'and the bot saw up into it');
+    becomes(water, stone);
+    assert.equal(legs.underground(), 'stone', 'with the hole shut it is as deep in the ground as before');
+    for (const [x, y] of [[14, 5], [20, 9]]) assert.equal(legs.believed(x, y, 0).boundingBox, 'block', `rock at ${x}, ${y}`);
+    // Out on the land beside the lake, and then in a dark hollow by its water: there the daylight is what it sees.
+    world.fill('air', [11, 11, 0], [13, 11, 0]);
+    standAt(12.5, 12, 0.5);
+    lookAround();
+    assert.equal(legs.underground(), null, 'out under the sky');
+    standAt(0.5, 4, 0.5);
+    lookAround();
+    assert.equal(legs.underground(), null, 'and a hollow with daylight near it is no longer deep in the ground');
+    legs.stop();
+});
+
 test('underground, a tunnel the bot sees run on to the edge of its sight goes on past it, in rock', () => {
     // A straight tunnel in a mass of stone, longer than the bot can see. Taken for rock where the bot's sight gave
     // out, the far half of a tunnel was solid, and a route to its end went back the way the bot came and dug
@@ -715,6 +783,27 @@ test('daylight the bot has seen stays near for a few steps on, and far in it tak
     standAt(-7.5, 1, 0.5);
     lookAround();
     assert.equal(legs.underground(), null, 'back where the sample reaches the light');
+});
+
+test('where there is no sky, whether the bot is deep in rock is for the roof over it to say', () => {
+    // The Nether and the End have no sky light. One edition answers none in every cell, the other full light where its
+    // server sent nothing, and a high hall and a hollow deep in the rock get the same answer.
+    const rooms = w => {
+        w.fill('netherrack', [-12, 1, -12], [12, 14, 12]);
+        w.fill('air', [-2, 1, -2], [2, 3, 2]);
+    };
+    for (const sky of [0, 15]) {
+        const edition = { ...javaEdition, lightAt: () => ({ block: 0, sky }) };
+        for (const dimension of ['the_nether', 'minecraft:the_nether', 'the_end', 'overworld']) {
+            const told = [[[30.5, 1, 30.5], 'in the open'], [[0.5, 1, 0.5], 'in the hollow']].map(([position]) => {
+                const { bot, legs, lookAround } = setup(rooms, { position, edition });
+                bot.game.dimension = dimension;
+                lookAround();
+                return legs.underground() !== null;
+            });
+            assert.deepEqual(told, dimension === 'overworld' ? [sky === 0, sky === 0] : [false, true], `${dimension}, sky ${sky}`);
+        }
+    }
 });
 
 test('past the part of a cave the bot sees from outside is rock, as it is to a bot inside; past a built room, open ground', () => {
@@ -1260,6 +1349,56 @@ test('a pocket the bot goes round in for a minute, no nearer the goal, is a dead
     assert.deepEqual(legs.deadEnds(), [], 'walking toward the goal finds no dead end');
 });
 
+test('a hop along a way the bot has walked is not charged for a dead end on it: it is planned as quickly as before', async () => {
+    // Bots worked their way up out of a cave for minutes, at one height, and that was taken for a dead end. On the
+    // way home the same tunnel cost twenty a step, and a hop's search looked over all the land round it until its time was up.
+    const { bot, legs, now, lookAround } = setup(w => { w.fill('stone', [1, 1, -2], [14, 3, 2]); w.fill('air', [1, 1, 0], [14, 2, 0]); });
+    for (const x of [0.5, 4.5, 8.5, 12.5]) { bot.moveTo(x, 1, 0.5); now.advance(1000); lookAround(); }
+    const planned = [], search = bot.pathfinder.getPathFromTo;
+    bot.pathfinder.getPathFromTo = function* (...asked) {
+        for (const found of search.apply(bot.pathfinder, asked)) {
+            if (found.result.status !== 'partial') planned.push([found.result.status, found.result.visitedNodes, Math.round(found.result.cost)]);
+            yield found;
+        }
+    };
+    const walking = pathfinderLegs(bot), hop = { x: 9, y: 1, z: 0 };
+    bot.moveTo(4.5, 1, 0.5);
+    await walking.canWalkTo(hop, 60_000);
+    const before = planned.pop();
+    bot.pathfinder.setGoal(near(200, 1, 0));
+    for (let s = 0; s <= 60; s += 5) { now.advance(5000); legs.check(); }
+    assert.deepEqual(legs.deadEnds(), [[4, 1, 0]]);
+    await walking.canWalkTo(hop, 60_000);
+    assert.deepEqual(planned.pop(), before, 'a hop that only walks');
+    await walking.pushThrough(hop, 60_000, 0);
+    const pushed = planned.pop();
+    assert.ok(pushed[2] <= before[2] + 1, `and one that may dig its way past a blockage (${pushed})`);
+});
+
+test('a way past a blockage is looked for only as far round as its path may go', async () => {
+    // A way home is closed by a few blocks that are dear to dig, and a path past them may be a dozen blocks long. The
+    // search used to look over all the open land round about before it paid for the digging, and ran out of time there.
+    const { bot, lookAround } = setup(w => { w.fill('dirt', [6, 1, -3], [12, 4, 3]); w.fill('air', [9, 1, 0], [9, 2, 0]); w.fill('bedrock', [-9, 1, -1], [-7, 4, 1]); });
+    lookAround();
+    const planned = [], search = bot.pathfinder.getPathFromTo;
+    bot.pathfinder.getPathFromTo = function* (...asked) {
+        for (const found of search.apply(bot.pathfinder, asked)) {
+            if (found.result.status !== 'partial') planned.push(found.result);
+            yield found;
+        }
+    };
+    const walked = [];
+    bot.pathfinder.goto = async goal => { walked.push(goal); };
+    const walking = pathfinderLegs(bot);
+    assert.equal(await walking.pushThrough({ x: 9, y: 1, z: 0 }, 4000, 20), true, 'the way through the dirt is found');
+    assert.ok(planned[0].visitedNodes < 1500, `after ${planned[0].visitedNodes} cells`);
+    assert.equal(walked.length, 1);
+    // Where there is no way, that is known as soon.
+    assert.equal(await walking.pushThrough({ x: -8, y: 2, z: 0 }, 4000, 12), false);
+    assert.equal(planned[1].status, 'noPath');
+    assert.ok(planned[1].visitedNodes < 1500, `after ${planned[1].visitedNodes} cells`);
+});
+
 test('a shaft dug down to a goal below, or a climb up toward one far off and high, gets nearer it, and is no dead end', () => {
     // On the flat the bot goes nowhere: only counting up and down shows it getting nearer.
     const { bot, legs, now, lookAround } = setup();
@@ -1276,6 +1415,29 @@ test('a shaft dug down to a goal below, or a climb up toward one far off and hig
     bot.pathfinder.setGoal(new pf.goals.GoalXZ(6, 0));
     for (let s = 0; s <= 60; s += 5) { bot.moveTo(0.5, -18 - s / 5, 0.5); now.advance(5000); legs.check(); }
     assert.equal(legs.deadEnds().length, 1, 'no nearer a goal on the flat');
+});
+
+test('digging on by hand, seconds a block, is getting on and no dead end; standing there is one', () => {
+    const { bot, legs, now, lookAround } = setup();
+    lookAround();
+    bot.pathfinder.setGoal(near(200, 40, 0));
+    const wait = ms => { for (let t = 0; t < ms; t += 500) { now.advance(500); legs.check(); } };
+    // Three blocks to each step of a stair, and eight seconds to each block: under four blocks nearer in a minute and a half.
+    for (let step = 0; step < 4; step++) {
+        bot.moveTo(0.5 + step, 1 + step, 0.5);
+        for (let block = 0; block < 3; block++) {
+            bot.targetDigBlock = { name: 'stone' };
+            legs.check();
+            wait(8000);
+            bot.targetDigBlock = null;
+            bot.emit('diggingCompleted', {});
+            wait(500);
+        }
+    }
+    assert.deepEqual(legs.deadEnds(), [], 'no dead end on the way up');
+    // Begun over and over and never done, it leads nowhere.
+    for (let dig = 0; dig < 10; dig++) { bot.targetDigBlock = { name: 'stone' }; wait(7000); bot.targetDigBlock = null; wait(500); }
+    assert.equal(legs.deadEnds().length, 1);
 });
 
 test('a minute of short walks that each reach their goal is work in one place, not a dead end', () => {
@@ -2189,9 +2351,40 @@ test('a walk that finds no way with a hole still to plug puts the block in by ha
     }
 });
 
+test('a plug at the head of a route goes against a side of the hole that is turned to the bot, and another when that fails', () => {
+    // A stair up under a frozen pond broke into it over the bot's head. The block under the hole had its top over the bot's
+    // eyes, where nobody can click, and every route began with a plug against it, for as long as plugs were tried. The
+    // hole stayed open, and the pond ran down the whole stair.
+    const build = w => {
+        w.fill('dirt', [-12, 1, -8], [12, 13, 8]);
+        w.fill('water', [-12, 14, -8], [12, 15, 8]);
+        w.fill('air', [0, 10, 0], [0, 12, 0]);
+    };
+    const { world, bot, legs, lookAround } = setup(build, { position: [0.4, 10, 0.5] });
+    bot.inventory.items = () => [{ type: world.registry.itemsByName.dirt.id, name: 'dirt', count: 16 }];
+    lookAround();
+    bot.pathfinder.setGoal(near(6, 10, 0, 0));
+    const id = name => world.registry.blocksByName[name].id, hole = new Vec3(1, 12, 0);
+    world.set('air', 1, 12, 0);
+    bot.emit('blockUpdate', { type: id('dirt'), name: 'dirt', position: hole }, { type: id('air'), name: 'air', position: hole });
+    world.set('water', 1, 12, 0);
+    bot.emit('blockUpdate', { type: id('air'), name: 'air', position: hole }, { type: id('water'), name: 'water', position: hole });
+    const plugOf = () => {
+        const path = [{ hash: '-1,10,0', x: -0.5, y: 10, z: 0.5, cost: 1, remainingBlocks: 0, toBreak: [], toPlace: [] }];
+        bot.emit('path_update', { status: 'success', path });
+        const [{ x, y, z, dx, dy, dz }] = path[0].toPlace;
+        assert.deepEqual([x + dx, y + dy, z + dz], [1, 12, 0], 'into the hole');
+        return [dx + 0, dy + 0, dz + 0]; // no -0
+    };
+    assert.deepEqual(plugOf(), [-1, 0, 0], 'against the wall at the back of it, not the top of the block under it');
+    bot.emit('path_reset', 'place_error');
+    assert.notDeepEqual(plugOf(), [-1, 0, 0], 'that came to nothing: another side');
+    legs.stop();
+});
+
 test('a plug the bot has no view of the side for goes in against another side of the hole', async () => {
-    // The hole is over a block whose top is higher than the bot's eye: under fair play that side can't be clicked
-    // from here, and the wall at the back of the hole can.
+    // The wall at the back of the hole is turned to the bot, and can't be clicked all the same: something the bot doesn't
+    // know of is before it, say. The wall at the side of the hole can.
     const build = w => {
         w.fill('dirt', [-12, 1, -8], [12, 13, 8]);
         w.fill('water', [-12, 14, -8], [12, 15, 8]);
@@ -2206,7 +2399,7 @@ test('a plug the bot has no view of the side for goes in against another side of
     bot.equip = async () => {};
     bot.placeBlock = async (against, face) => {
         clicked.push([face.x, face.y, face.z]);
-        if (!perception.seesFace(against.position, face)) throw Object.assign(new Error('no view of that side'), { code: 'fair_play_reach' });
+        if (clicked.length === 1 || !perception.seesFace(against.position, face)) throw Object.assign(new Error('no view of that side'), { code: 'fair_play_reach' });
         const at = against.position.plus(face);
         world.set('dirt', at.x, at.y, at.z);
         bot.emit('blockUpdate', { type: water, position: at }, { type: dirt, name: 'dirt', position: at });
@@ -2224,7 +2417,7 @@ test('a plug the bot has no view of the side for goes in against another side of
         bot.emit('blockUpdate', { type: air, position: hole }, { type: water, name: 'water', position: hole });
         bot.emit('path_update', { status: 'noPath', path: [], cost: 0 });
         await waitUntil(() => legs.replanWhy.plugged || ended);
-        assert.deepEqual(clicked[0], [0, 1, 0], 'the block under the hole was tried first');
+        assert.deepEqual(clicked[0], [-1, 0, 0], 'the wall at the back was tried first, not the top of the block under it');
         assert.equal(legs.replanWhy.plugged, 1, `the hole is shut (clicked: ${JSON.stringify(clicked)})`);
         assert.equal(ended, null, 'and the walk goes on');
     } finally {
@@ -2362,6 +2555,87 @@ test('water coming in beside a hole the bot has plugged is another hole', () => 
     dig(0, 12, 0);
     flood(0, 12, 0);
     assert.equal(legs.replanWhy.breach, 2, 'water in by the bed beside the plug is a new hole');
+    legs.stop();
+});
+
+test('water a hole let into the bot\'s own stair is taken to be gone once the hole is shut', () => {
+    // A stair down to the side of the bot, dug up out of by it, with the lake let in at its top: the bot sees the water
+    // run down the steps, shuts the hole and goes on round the corner, and the last it saw of those steps was water.
+    const build = w => {
+        w.fill('dirt', [-8, 1, -8], [12, 14, 8]);
+        w.fill('air', [0, 10, 0], [2, 11, 0]);
+        w.fill('air', [1, 9, 0], [1, 10, 0]);
+        w.fill('air', [2, 8, 0], [2, 9, 0]);
+        w.fill('air', [0, 10, 1], [0, 11, 6]);
+        w.fill('air', [-6, 10, 6], [0, 11, 6]);
+    };
+    let still;
+    const byState = { ...javaEdition, stillWater: block => (block?.name === 'water' ? block.stateId === still : null) };
+    const { world, bot, legs, lookAround, standAt, now } = setup(build, { position: [0.5, 10, 0.5], edition: byState });
+    still = world.stateIdOf('water');
+    lookAround();
+    bot.pathfinder.setGoal(near(6, 12, 0, 0));
+    const dirt = world.registry.blocksByName.dirt.id, air = world.registry.blocksByName.air.id, water = world.registry.blocksByName.water.id;
+    const at = (x, y, z) => new Vec3(x, y, z);
+    const flood = (x, y, z) => { world.set('water', x, y, z, { level: 2 }); bot.emit('blockUpdate', { type: air, position: at(x, y, z) }, { type: water, name: 'water', position: at(x, y, z) }); };
+    const dry = (x, y, z) => { world.set('air', x, y, z); bot.emit('blockUpdate', { type: water, name: 'water', position: at(x, y, z) }, { type: air, position: at(x, y, z) }); };
+    const steps = [[1, 10, 0], [1, 9, 0], [2, 9, 0], [2, 8, 0]];
+    world.set('air', 1, 12, 0);
+    bot.emit('blockUpdate', { type: dirt, position: at(1, 12, 0) }, { type: air, position: at(1, 12, 0) });
+    flood(1, 12, 0);
+    assert.equal(legs.replanWhy.breach, 1, 'the lake comes in over the stair');
+    for (const step of [[1, 11, 0], ...steps]) flood(...step);
+    lookAround();
+    const way = () => steps.map(step => legs.cellNote(...step));
+    assert.deepEqual(way(), ['water', 'water', 'water', 'water'], 'the stair is full of it');
+    world.set('dirt', 1, 12, 0);
+    bot.emit('blockUpdate', { type: water, position: at(1, 12, 0) }, { type: dirt, name: 'dirt', position: at(1, 12, 0) });
+
+    // Round the corner, out of sight of the stair.
+    standAt(-5.5, 10, 6.5);
+    now.advance(1000);
+    assert.deepEqual(way(), ['water', 'water', 'water', 'water'], 'it is still running off a moment after');
+    for (const step of [[1, 11, 0], ...steps]) dry(...step);
+    now.advance(6000);
+    assert.deepEqual(way(), ['air', 'air', 'air', 'air'], 'and then it is gone, though the bot has not been back to look');
+
+    // Water it finds there after all is there.
+    for (const step of steps) flood(...step);
+    standAt(0.5, 10, 0.5);
+    lookAround();
+    way();
+    standAt(-5.5, 10, 6.5);
+    now.advance(1000);
+    assert.deepEqual(way().slice(0, 1), ['water'], 'water the bot saw there since is remembered like any other');
+    legs.stop();
+});
+
+test('water from a hole that is still open is not taken to be gone with the one beside it that was shut', () => {
+    const { world, bot, legs, lookAround, standAt, now } = setup(w => {
+        w.fill('dirt', [-8, 1, -8], [12, 14, 8]);
+        w.fill('air', [0, 10, 0], [1, 11, 0]);
+        w.fill('air', [0, 10, 1], [0, 11, 6]);
+        w.fill('air', [-6, 10, 6], [0, 11, 6]);
+    }, { position: [0.5, 10, 0.5] });
+    lookAround();
+    bot.pathfinder.setGoal(near(6, 12, 0, 0));
+    const turns = (from, to, x, y, z) => {
+        const position = new Vec3(x, y, z), type = name => world.registry.blocksByName[name].id;
+        world.set(to, x, y, z);
+        bot.emit('blockUpdate', { type: type(from), name: from, position }, { type: type(to), name: to, position });
+    };
+    turns('dirt', 'air', 1, 12, 0);
+    turns('air', 'water', 1, 12, 0);
+    turns('water', 'dirt', 1, 12, 0);
+    turns('dirt', 'air', 0, 12, 0);
+    turns('air', 'water', 0, 12, 0);
+    assert.equal(legs.replanWhy.breach, 2, 'two holes, the first of them shut');
+    turns('air', 'water', 1, 10, 0);
+    lookAround();
+    assert.equal(legs.cellNote(1, 10, 0), 'water');
+    standAt(-5.5, 10, 6.5);
+    now.advance(7000);
+    assert.equal(legs.cellNote(1, 10, 0), 'water', 'it runs in by the other still');
     legs.stop();
 });
 
@@ -3087,6 +3361,7 @@ test('a route digs on beside water, as a player swimming does, but not beside la
         if (lava) w.set('lava', 1, 1, 0);  // beside the water, where the bot feels it
     };
     const wet = setup(pocket(false));
+    wet.bot.inventory.items = () => [{ type: wet.bot.registry.itemsByName.iron_pickaxe.id, name: 'iron_pickaxe', count: 1 }]; // by hand it would drown over it
     wet.lookAround();
     const dig = new pf.Movements(wet.bot);
     assert.equal(dig.dontCreateFlow, true, 'the library keeps from making water run, as a rule');
@@ -4369,6 +4644,53 @@ test('a block dug from under water costs what the dig takes there', () => {
     const dry = side(false), wet = side(true);
     assert.ok(dry?.dig === 1 && wet?.dig === 1, `both dig the ice: ${JSON.stringify({ dry, wet })}`);
     assert.ok(wet.cost > dry.cost + 10, `from the water the dig costs more: ${JSON.stringify({ dry, wet })}`);
+});
+
+test('a swimmer with its head out swims on to where it can climb out, sooner than dig through the bank', () => {
+    // A canal with a wall of dirt two blocks high on its bank, and five blocks along a gap in it to climb out by. Afloat, with
+    // nothing to stand on, a dig takes five times as long: the two blocks of dirt seven seconds, and the way by the gap four. In
+    // water it can stand in, the bot is through the wall in a second and a half.
+    const digs = depth => {
+        const { bot, lookAround, standAt, legs } = setup(w => {
+            w.fill('stone', [-8, -6, -16], [10, 0, 16]);
+            w.fill('dirt', [1, 1, -16], [1, 2, 16]);
+            w.fill('dirt', [2, 1, -16], [8, 1, 16]);
+            w.fill('air', [1, 1, 5], [1, 2, 5]);
+            w.fill('water', [-2, 1 - depth, -12], [0, 0, 12]);
+        }, { position: [5.5, 2, 0.5] });
+        lookAround();
+        standAt(0.5, 0, 0.5);
+        bot.entity.onGround = depth === 1;
+        lookAround();
+        legs.planning = true;
+        try {
+            const route = planRoute(bot, new pf.Movements(bot), near(4, 2, 0, 0), { timeoutMs: 5000 });
+            assert.equal(route.status, 'success', route.cells.join(' '));
+            return route.path.reduce((sum, step) => sum + step.toBreak.length, 0);
+        } finally { legs.planning = false; }
+    };
+    assert.deepEqual({ afloat: digs(3), standing: digs(1) }, { afloat: 0, standing: 2 });
+});
+
+test('no step digs rock under water that takes longer than a breath: by hand there is no way out through it', () => {
+    // A pocket of water closed in by rock, over a tunnel. A bot with no pickaxe swam up into one on its way out of a cave, to
+    // dig on through the rock over it, and drowned there: floating with its head under water, one block of stone takes three
+    // minutes by hand. With an iron pickaxe it takes nine seconds, and with its head in the air nobody drowns.
+    const upFrom = (kit, cell, water) => {
+        const { bot, lookAround, legs } = setup(w => {
+            w.fill('stone', [-6, 1, -6], [6, 14, 6]);
+            w.fill('air', [0, 2, 0], [0, 6, 0]);
+            w.fill('water', [0, 2, 0], [0, water, 0]);
+        }, { position: [0.5, cell, 0.5] });
+        bot.inventory.items = () => kit.map(name => ({ type: bot.registry.itemsByName[name].id, name, count: 1 }));
+        bot.entity.onGround = false;
+        lookAround();
+        legs.planning = true;
+        try { return Object.values(movesFrom(new pf.Movements(bot), 0, cell, 0)).filter(move => move.dig > 0).length; } finally { legs.planning = false; }
+    };
+    assert.equal(upFrom([], 5, 6), 0, 'by hand, head under water: none');
+    assert.ok(upFrom(['iron_pickaxe'], 5, 6) > 0, 'with an iron pickaxe there is time for it');
+    assert.ok(upFrom([], 5, 5) > 0, 'by hand with the head in the air');
 });
 
 test('from under a frozen pond the route breaks the ice overhead and climbs out over its edge', () => {

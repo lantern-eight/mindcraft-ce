@@ -12,7 +12,7 @@ import { initModes, registerMode } from '../../src/agent/modes.js';
 import { LONGEST_MS, SAFETY, installSafetyBack } from '../../src/agent/safety_back/index.js';
 import { SELF_PROMPTER, NO_SELF_PROMPTING } from '../../src/agent/self_prompting/points.js';
 import { takeTurn } from '../../src/agent/turn/message.js';
-import { readByModel } from '../../src/agent/turn/result.js';
+import { asRead } from '../helpers/news.js';
 import { Facts } from '../../src/utils/facts.js';
 import { attach } from '../helpers/attach.js';
 
@@ -24,7 +24,7 @@ function makeAgent(t, { brain = true, on = true } = {}) {
     t.mock.method(console, 'log', () => {});
     const agent = {
         name: 'Bot', task: null, isIdle: () => true, actions: { currentActionLabel: '' }, prompter: { getInitModes: () => ({}) },
-        bot: new EventEmitter(),
+        bot: Object.assign(new EventEmitter(), { entity: { position: { x: 0, y: 64, z: 0 } } }),
     };
     if (brain) agent.agentSystem = { currentDirective: { id: 'dig' }, events: new Facts() };
     initModes(agent);
@@ -69,15 +69,25 @@ test('a longer job has it back after five minutes, and the model is told once', 
     // Switching off what is off already doesn't make it longer.
     assert.equal(await switches('mob_safety', false), 'Mode mob_safety is already off.');
     assert.equal(isOn('mob_safety'), false);
-    assert.equal(readByModel(agent, 'Dug.'), 'Dug.');
+    assert.equal(asRead(agent, 'Dug.'), 'Dug.');
     t.mock.timers.tick(1000);
     assert.equal(isOn('mob_safety'), true);
-    assert.match(readByModel(agent, 'Dug.'), /\[On again after 5 minutes: mob_safety\]/);
-    assert.equal(readByModel(agent, 'Dug.'), 'Dug.');
+    assert.match(asRead(agent, 'Dug.'), /\[On again after 5 minutes: mob_safety\]/);
+    assert.equal(asRead(agent, 'Dug.'), 'Dug.');
     // It may be switched off again, for as long.
     assert.match(await switches('mob_safety', false), /now off/);
     t.mock.timers.tick(LONGEST_MS);
     assert.equal(isOn('mob_safety'), true);
+});
+
+test('a mode that is off again by the time it is read of is not said to be on', async t => {
+    const { agent, switches } = makeAgent(t);
+    await switches('mob_safety', false);
+    await switches('creeper_safety', false);
+    t.mock.timers.tick(LONGEST_MS);
+    assert.match(asRead(agent, 'Dug.', 'task'), /\[On again after 5 minutes: mob_safety, creeper_safety\]$/);
+    await switches('mob_safety', false);
+    assert.equal(asRead(agent, 'Dug.', 'brain'), 'Dug.\n[On again after 5 minutes: creeper_safety]');
 });
 
 test('it is on again when the bot dies', async t => {

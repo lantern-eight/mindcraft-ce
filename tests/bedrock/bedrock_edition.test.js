@@ -15,7 +15,7 @@ import blockFactory from 'prismarine-block';
 import { editionOf } from '../../src/agent/edition/index.js';
 import { bedrockEdition } from '../../src/agent/bedrock/edition.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
-import { blockToPlace } from '../../src/utils/mcdata.js';
+import { blockToPlace, nameInPlay } from '../../src/utils/mcdata.js';
 import { buildStopsSightTable } from '../../src/agent/perception/sight.js';
 import { scanSection } from '../../src/agent/perception/block_scan.js';
 import { createPerception, soundSubject } from '../../src/agent/perception/perception.js';
@@ -224,7 +224,9 @@ test('Bedrock\'s food table, which its game data lacks, is Java\'s for the items
     assert.equal(foods.carrot?.foodPoints, 3);
     assert.equal(foods.bread?.foodPoints, 5);
     assert.ok(!foods.wheat && !foods.wheat_seeds, 'wheat is no food');
+    assert.ok(foods.salmon && registry.itemsByName.salmon_bucket && !foods.salmon_bucket, 'and no bucket with a fish in it');
     assert.equal(bedrockEdition.foodsOf(registry), foods, 'read once');
+    assert.deepEqual(bedrockEdition.hadWhenFull().filter(name => !foods[name]), ['potion', 'milk_bucket', 'ominous_bottle'], 'a full bot can have these, and some food');
 });
 
 test('Bedrock answers every question the edition seam asks', () => {
@@ -516,6 +518,22 @@ test('a block is found by Bedrock\'s name or by Java\'s, with the item that plac
     assert.equal(blockToPlace(java, 'wooden_door'), null);
 });
 
+test('a tool call may name a block or an item by Java\'s name', () => {
+    const bedrock = bedrockRegistry(), java = registryFactory(GAME_VERSION);
+    const inPlay = (name, type) => nameInPlay(name, type, bedrock);
+    for (const type of ['ItemName', 'BlockName', 'BlockOrItemName']) {
+        assert.equal(inPlay('white_bed', type), 'bed', type);
+        assert.equal(inPlay('oak_door', type), 'wooden_door', type);
+        assert.equal(inPlay('cobblestone', type), 'cobblestone', type);
+        assert.equal(inPlay('no_such_thing', type), 'no_such_thing', 'a name no game has, for the refusal to quote');
+    }
+    assert.equal(inPlay('iron_ingot', 'ItemName'), 'iron_ingot');
+    assert.equal(inPlay('sugar_cane', 'BlockName'), 'reeds', 'the block');
+    assert.equal(inPlay('sugar_cane', 'BlockOrItemName'), 'sugar_cane', 'the item of that name, before the block');
+    assert.equal(nameInPlay('white_bed', 'ItemName', java), 'white_bed');
+    assert.equal(nameInPlay('bed', 'ItemName', java), 'bed', 'on Java a bed has a color, and which one is not guessed');
+});
+
 test('a Bedrock block state is drawn as the Java state it stands for', () => {
     const registry = bedrockRegistry();
     const drawn = (name, props) => bedrockEdition.drawnState(registry, bedrockEdition.stateOfProps(registry, name, props));
@@ -605,6 +623,12 @@ test('Bedrock reads a shorn sheep and an angered mob from the entity flags, and 
     assert.equal(bedrockEdition.isShorn(null, { name: 'sheep', metadata: { flags: { sheared: true } } }), true);
     assert.equal(bedrockEdition.isShorn(null, { name: 'sheep', metadata: { flags: { sheared: false } } }), false);
     assert.equal(bedrockEdition.isShorn(null, { name: 'sheep', metadata: { 18: 0x10 } }), false, 'Java\'s entry means nothing on Bedrock');
+    const look = entity => bedrockEdition.woolOf(null, entity);
+    assert.equal(look({ name: 'sheep', metadata: { color: 14, flags: {} } }), 'red');
+    assert.equal(look({ name: 'sheep', metadata: { color: 0 } }), 'white');
+    assert.equal(look({ name: 'sheep', metadata: { color: 14, flags: { sheared: true } } }), 'shorn');
+    assert.equal(look({ name: 'sheep', metadata: {} }), null, 'not told yet');
+    assert.equal(look({ name: 'llama', metadata: { color: 14 } }), null, 'a llama\'s carpet is no wool');
     assert.equal(bedrockEdition.isAngered(null, { name: 'wolf', metadata: { flags: { angry: true } } }), true);
     assert.equal(bedrockEdition.isAngered(null, { name: 'enderman', metadata: { 17: true } }), false);
     assert.equal(bedrockEdition.healthOf(null, { name: 'cow', metadata: { 9: 0 } }), null, 'health is not in the metadata on Bedrock');
@@ -765,6 +789,26 @@ test('the operator level comes from the permissions a Bedrock server gives', () 
     assert.deepEqual(levels, [0, 1, 1, 4, 0]);
     stop();
     assert.equal(bot.listenerCount('abilities'), 0);
+});
+
+test('Bedrock says in a chat line why a bed takes nobody, and sends how many lie in one', () => {
+    const bot = Object.assign(listeningBot(), { registry: { language: { 'tile.bed.notSafe': 'You may not rest now, there are monsters nearby' } } });
+    const line = (...pieces) => bot._client.emit('text', { type: 'json', message: `${JSON.stringify({ rawtext: [{ text: '§7' }, ...pieces] })}\n` });
+    const refusals = [], counts = [];
+    const stops = [bedrockEdition.onBedRefusal(bot, text => refusals.push(text)), bedrockEdition.onSleepers(bot, count => counts.push(count))];
+    bot._client.emit('text', { type: 'chat', message: 'the "tile.bed.notSafe" line' });
+    bot._client.emit('text', { type: 'translation' });
+    line({ translate: 'tile.bed.respawnSet' });
+    line({ translate: 'tile.bed.notSafe' });
+    line({ translate: 'tile.bed.obstructed' }); // one the game data has no sentence for
+    assert.deepEqual(refusals, ['You may not rest now, there are monsters nearby', 'tile.bed.obstructed']);
+    const numbers = values => ({ nbt: Object.entries(values).map(([name, value]) => ({ type: 'int', name, value })) });
+    bot._client.emit('level_event_generic', numbers({ ableToSleep: 1, overworldPlayerCount: 2, sleepingPlayerCount: 1 }));
+    bot._client.emit('level_event_generic', numbers({ size: 3 }));
+    bot._client.emit('level_event_generic', {});
+    assert.deepEqual(counts, [{ asleep: 1, of: 2 }]);
+    for (const stop of stops) stop();
+    assert.equal(bot._client.listenerCount('text') + bot._client.listenerCount('level_event_generic'), 0);
 });
 
 test('Bedrock leaves a player placed are told from grown ones by their persistent bit', { skip: needsBedrockLibraries }, () => {

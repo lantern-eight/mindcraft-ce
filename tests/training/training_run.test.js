@@ -103,7 +103,7 @@ function make(t, script = {}, { profile = {}, training: own = {}, decisions = nu
         modes: { behavior_log: '', flushBehaviorLog() { const log = this.behavior_log; this.behavior_log = ''; return log; } },
     });
     const turns = [], said = [];
-    const finish = async (_label, fn) => { await fn?.(); return { message: 'done' }; };
+    const finish = async (_label, fn) => ({ message: (await fn?.()) ?? 'done' });
     // Words said in open chat, and an answer, which goes to another bot's conversation when it is for one.
     const openReply = replying(async (_to, message) => { said.push(message); return 'chat'; });
     const agent = {
@@ -499,7 +499,7 @@ test('plain completions are recorded too: chat without tools, memory summaries, 
     assert.equal(chat.reply.content, 'Hello there!');
     assert.equal(chat.template.key, 'conversing');
     assert.equal(chat.tools, undefined);
-    assert.deepEqual(summary.messages, []);
+    assert.doesNotMatch(JSON.stringify(summary.messages), /Player: hi/, 'the turns are in the prompt');
     assert.match(text(summary.system), /Player: hi/);
     assert.match(vision.image, /^[0-9a-f]{64}\.jpg$/);
     const saved = events.find(e => e.type === 'memory_saved');
@@ -544,12 +544,12 @@ test('what the bot hears, says and suffers is recorded as events', async t => {
     say(agent, 'I am on fire!');
     await agent.actions.runAction('mode:self_preservation', async () => {});
     say(agent, 'Fleeing from zombie.');
-    await agent.actions.runAction('mode:cowardice', async () => {});
+    await agent.actions.runAction('mode:cowardice', () => 'Ran from the zombie (far enough).\n');
     // The log is emptied when the model is shown it, and the modes then say again what they said before.
     bot.modes.flushBehaviorLog();
     say(agent, 'I am on fire!');
     say(agent, 'Fleeing from zombie.');
-    await agent.actions.runAction('mode:cowardice', async () => {});
+    await agent.actions.runAction('mode:cowardice', () => '');
     await agent.actions.runAction('action:collectBlocks', async () => {});
 
     // A death is one event, whichever of its two halves the game sends first.
@@ -572,6 +572,7 @@ test('what the bot hears, says and suffers is recorded as events', async t => {
         ['On my way.', 'Player', null], ['I am on fire!', null, null]]);
     assert.deepEqual(of('mode').map(e => [e.name, e.what]), [['self_preservation', 'I am on fire!'], ['cowardice', 'Fleeing from zombie.'],
         ['cowardice', 'I am on fire!\nFleeing from zombie.']]);
+    assert.deepEqual(of('mode').map(e => e.ended ?? null), ['done', 'Ran from the zombie (far enough).', null], 'how it ended, where the action says');
     assert.deepEqual(of('death').map(e => e.message), ['TestBot was slain by Zombie', 'TestBot fell from a high place', null]);
     assert.deepEqual(of('death')[0].pos, [1.3, 64, -3]);
     assert.equal(events.at(-1).type, 'run_end');

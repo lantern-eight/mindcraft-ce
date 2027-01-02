@@ -4,16 +4,20 @@
 // The model never sees the store itself. It asks short questions and gets short answers, so the prompt
 // stays small however much the bot remembers:
 //   !recall(what)     a block name, a kind of thing ("chest", "door"), an item ("iron": what is in the
-//                     chests it opened), an animal, a crop, a place name, or "changes"
+//                     chests it opened), an animal, a crop, a place name, "village", "cave", or "changes"
 //   !places           the places it knows, near and far, and what is at each
 //   !namePlace(name)  names the place it is standing in
 //   !rememberToldPlace(name, where)   a place a player told it of, kept apart until seen (told.js)
 //   !goToPlace(name)  walks to a place, told or seen (registered as an action when memory is set up)
-// Change notes are also added to the result of the action during which they were noticed, once each.
+// What it noticed along the way is told in passing as well, once (news.js).
 //
 // Everything here is text built from the store. Nothing reads the live world.
 import { whereFrom } from '../library/where.js';
-import { herdName, isCrop, isHerdAnimal, kindOf } from './kinds.js';
+import { ago } from '../library/how_long.js';
+import { mobAsked, woolCounts } from '../library/sheep.js';
+import { javaName } from '../edition/java_names.js';
+import { middleOf } from './boxes.js';
+import { isCrop, isHerdAnimal, kindOf } from './kinds.js';
 import { confirm, parseWhere, seenSpot } from './told.js';
 import { loadPlaces } from './places.js';
 import { scopeDir } from '../scope/files.js';
@@ -21,20 +25,14 @@ import { topographyList } from '../commands/topography.js';
 import { terrainUnavailableMessage } from '../topography/service.js';
 import settings from '../settings.js';
 import { storeOf } from './handle.js';
+import { placeCalled } from './home.js';
+import { blockLeads, cropLeads, holderLeads, mobLeads } from './leads.js';
+import { isVillage } from './villages.js';
 import { ask } from '../framework/index.js';
 import { CHEST_OWNERS, FIELD_OWNERS } from './points.js';
 import { askerOf } from '../turn/asker.js';
-import { withLines } from '../turn/result.js';
 
-export const ago = ms => {
-    const seconds = Math.round(ms / 1000);
-    if (seconds < 30) return 'just now';
-    if (seconds < 90) return 'a minute ago';
-    if (seconds < 3600) return `${Math.round(seconds / 60)} minutes ago`;
-    if (seconds < 5400) return 'an hour ago';
-    if (seconds < 86400) return `${Math.round(seconds / 3600)} hours ago`;
-    return seconds < 129600 ? 'a day ago' : `${Math.round(seconds / 86400)} days ago`;
-};
+export { ago };
 
 // Words the model might use for a kind of thing, beyond exact block names.
 const KIND_WORDS = { container: 'container', containers: 'container', storage: 'container', chests: 'container',
@@ -51,54 +49,103 @@ function walkText(memory, here, target) {
     return route ? `, about ${Math.max(1, Math.round(route.seconds))} seconds on foot by a way you know` : '';
 }
 
-const contentsOf = items => Object.entries(items).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([name, n]) => `${name} ${n}`).join(', ');
+/** "chest 4, furnace 2, red_bed 1", the most first: all of it, or the first `most` kinds and how many more there are. */
+function contentsOf(items, most = Infinity) {
+    const kinds = Object.entries(items).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, n]) => `${name} ${n}`);
+    return kinds.slice(0, most).join(', ') + (kinds.length > most ? ` and ${kinds.length - most} other kinds` : '');
+}
 
-/** What a place holds, as "chest 4, furnace 2, red_bed 1", from the things remembered inside its box. */
-function placeContents(memory, place) {
+/** What a place holds, as `contentsOf` says it, from the things remembered inside its box. */
+function placeContents(memory, place, most) {
     const counts = {};
     for (const thing of memory.things.within(place.min, place.max)) {
         if (thing.kind !== 'ore') counts[thing.name] = (counts[thing.name] ?? 0) + 1;
     }
-    return contentsOf(counts);
+    return contentsOf(counts, most);
 }
 
 /** "300, ?, -120": a told spot as it was said, with an unknown height as "?". */
 const toldAt = spot => `${Math.floor(spot.x)}, ${spot.y === null ? '?' : Math.floor(spot.y)}, ${Math.floor(spot.z)}`;
 const teller = place => (place.told?.by ? `told by ${place.told.by}` : 'told');
 
-function placeLine(memory, here, place, t = Date.now()) {
+function placeLine(memory, here, place, t = Date.now(), most = Infinity) {
     if (place.kind === 'told') {
         // Only what was said, and that it hasn't been seen: nothing here may pass for something seen.
         return `- "${place.name}" (${teller(place)} ${ago(t - place.told.at)}, not seen yet) at ${toldAt(place.spot)}: ${whereFrom(here, place.spot)}`;
     }
-    const label = place.name ? `"${place.name}"${place.told ? ` (${teller(place)}, since seen)` : ''}` : 'an unnamed site';
-    const contents = placeContents(memory, place);
+    const label = place.name ? `"${place.name}"${place.told ? ` (${teller(place)}, since seen)` : ''}` : isVillage(memory, place) ? 'a village' : 'an unnamed site';
+    const contents = placeContents(memory, place, most);
     const centre = { x: (place.min.x + place.max.x) / 2, y: (place.min.y + place.max.y) / 2, z: (place.min.z + place.max.z) / 2 };
     const where = place.distance !== undefined && place.distance <= 4 ? 'you are here' : whereFrom(here, place.spot ?? centre);
     const spot = place.spot ?? { x: Math.round(centre.x), y: place.min.y, z: Math.round(centre.z) };
     return `- ${label} near ${Math.floor(spot.x)}, ${Math.floor(spot.y)}, ${Math.floor(spot.z)}: ${contents || 'nothing remembered there'} (${where})`;
 }
 
-const AT_HAND = 12; // blocks: a herd remembered this near was looked for just now
+const listed = names => (Array.isArray(names) ? names : [names]);
+
+/** The colors of a flock, in brackets and with a space before them, where the bot made them out. */
+const colorsOf = ({ wool }) => (wool ? ` (${woolCounts(wool)})` : '');
 
 /**
- * Where the bot last saw animals of a kind, for a search that found none about (the LAST_SEEN slot, library/points.js).
- * The spots come nearest first, with how long ago that was and how to go and look.
+ * What is at a place the bot remembers, for the question `what`: a count alone, unless the question leaves the name or the
+ * color open.
+ */
+function whatIsAt(lead, what) {
+    if (what.mob) return `${lead.count === 1 ? 'one' : lead.count}${mobAsked(what.mob).wool ? '' : colorsOf(lead)}`;
+    if (what.item) return `${listed(what.item).filter(item => lead.items[item]).map(item => `${lead.items[item]} ${item}`).join(', ')} in the ${lead.name}`;
+    if (what.crop) return `${lead.count} ripe ${lead.name}`;
+    const asked = listed(what.block ?? []);
+    if (asked.length === 1 && javaName(asked[0]) === javaName(lead.name)) return lead.count === 1 ? 'one' : lead.count;
+    return lead.count === 1 ? lead.name : `${lead.count} ${lead.name}`;
+}
+
+const KINDS_TOLD = 6; // of what is at a place, where several are told in one sentence
+
+/**
+ * The nearest places the bot knows, named or not, and what is at each, as a sentence for a name it doesn't know; or null.
+ * A site with no name and nothing left at it is no place to go to.
+ */
+function nearestPlaces(memory, here, { limit = 3, now = Date.now } = {}) {
+    const known = memory.places.near(here, { limit: Infinity }).filter(place => place.name || placeContents(memory, place));
+    if (!known.length) return null;
+    const lines = known.slice(0, limit).map(place => placeLine(memory, here, place, now(), KINDS_TOLD).slice('- '.length));
+    return `The nearest places you know: ${lines.join('; ')}.${known.length > limit ? ' !places lists more.' : ''}`;
+}
+
+/** The leads (leads.js) a question is answered with, for `lastSeenText`. */
+function leadsFor(memory, here, what, { range, limit, first, mayTake, mayPick, t }) {
+    if (what.mob) return mobLeads(memory, here, what.mob, t);
+    if (what.item) return holderLeads(memory, here, listed(what.item)).filter(({ name, ...position }) => mayTake({ name, position }));
+    if (what.crop) return cropLeads(memory, here, listed(what.crop), { ripe: true, beyond: range, mayPick });
+    if (what.thing === 'field') return cropLeads(memory, here, null, { beyond: range });
+    return blockLeads(memory, here, what.thing ? { kind: what.thing } : { names: listed(what.block) }, { beyond: range, enough: first ? Infinity : limit }).leads;
+}
+
+/**
+ * Where the bot remembers what a search came up without, as a sentence (the LAST_SEEN slot, library/points.js). What can be
+ * asked, and how, is said at `youRemember` (library/search_look.js).
  * @param {object} memory - from openMemory
  * @param {{x:number,y:number,z:number}} here - where the bot is
- * @param {string} kind - the animal's name
- * @param {number} within - how far off, in blocks
- * @returns {string|null} null when it remembers none there
+ * @param {{mob?: string, block?: string|string[], thing?: string, item?: string|string[], crop?: string|string[], place?: string}} what
+ * @param {object} [options] - `range`, `limit`, `first` and `note`, as `youRemember` takes them
+ * @param {(chest: {name, position}) => boolean} [options.mayTake] - whether the bot may take things out of a container
+ * @param {(plant: {x, y, z, name}) => boolean} [options.mayPick] - whether the bot may pick a crop
+ * @param {(chest: {x, y, z, name}) => string|null} [options.chestOwnerOf] - whose a chest is, in a word or two
+ * @param {(field: {min, max}) => string|null} [options.fieldOwnerOf] - and whose a field is
+ * @returns {string|null} null when it remembers none
  */
-export function lastSeenText(memory, here, kind, within, { limit = 3, now = Date.now } = {}) {
-    const herds = memory.things.herdsNear(here, { kind: herdName(String(kind).toLowerCase()), maxDistance: within, limit: limit + 5 })
-        .filter(herd => herd.distance > AT_HAND).slice(0, limit);
-    if (!herds.length) return null;
-    const spots = herds.map(herd => `${herd.count} at ${herd.x}, ${herd.y}, ${herd.z} (${whereFrom(here, herd)}), ${ago(now() - herd.lastSeen)}`);
-    const [{ x, y, z }] = herds;
-    return `But you remember seeing ${kind}: ${spots.join('; ')}. They may have moved a little since. To check, go to the nearest with `
-        + `!goToCoordinates(${x}, ${y}, ${z}, 3) and search again there.`;
+export function lastSeenText(memory, here, what, { range = -1, limit = 3, first = null, note = null, mayTake = () => true, mayPick = () => true, chestOwnerOf = () => null, fieldOwnerOf = () => null, now = Date.now } = {}) {
+    if (what.place) return nearestPlaces(memory, here, { limit, now });
+    const t = now();
+    const leads = leadsFor(memory, here, what, { range, limit, first, mayTake, mayPick, t });
+    const ownerOf = what.thing === 'field' ? fieldOwnerOf : what.block || what.thing ? chestOwnerOf : () => null;
+    if (!leads.length) return null;
+    if (first) leads.sort((a, b) => Boolean(first(b)) - Boolean(first(a)));
+    const spots = leads.slice(0, limit).map(lead => {
+        const when = lead.lastSeen ? `${what.item ? 'looked into' : 'seen'} ${ago(t - lead.lastSeen)}` : null;
+        return `${whatIsAt(lead, what)} at ${lead.x}, ${lead.y}, ${lead.z}: ${[whereFrom(here, what.mob ? lead : middleOf(lead)), when, ownerOf(lead), note?.(lead)].filter(Boolean).join(', ')}`;
+    });
+    return `You remember ${spots.join('; ')}.`;
 }
 
 /**
@@ -112,7 +159,7 @@ export function recallText(memory, here, what, { limit = 5, now = Date.now, owne
     const key = query.toLowerCase().replace(/\s+/g, '_');
     const t = now();
     const sections = [];
-    const hitLine = (hit, first, label = '') => `- ${label}at ${hit.x}, ${hit.y}, ${hit.z}: ${whereFrom(here, { x: hit.x + 0.5, y: hit.y + 0.5, z: hit.z + 0.5 })}`
+    const hitLine = (hit, first, label = '') => `- ${label}at ${hit.x}, ${hit.y}, ${hit.z}: ${whereFrom(here, middleOf(hit))}`
         + `${hit.lastSeen ? `, seen ${ago(t - hit.lastSeen)}` : ''}${first ? walkText(memory, here, hit) : ''}`;
 
     if (key === 'changes') {
@@ -121,15 +168,26 @@ export function recallText(memory, here, what, { limit = 5, now = Date.now, owne
             : 'You have not noticed any place changing.';
     }
 
-    const place = memory.places.byName(query);
+    const place = placeCalled(memory, query);
     if (place) {
         const walk = place.kind === 'told' ? '' : walkText(memory, here, { ...(place.spot ?? place.min), from: place.crumb });
         sections.push(`PLACE\n${placeLine(memory, here, place, t)}${walk}`);
     }
 
-    if (isHerdAnimal(key) || key === 'animals') {
-        const herds = memory.things.herdsNear(here, { kind: key === 'animals' ? null : key, limit });
-        if (herds.length) sections.push(`ANIMALS YOU REMEMBER\n${herds.map((herd, i) => `- ${herd.kind} x${herd.count} near ${herd.x}, ${herd.y}, ${herd.z}: `
+    if (/^villages?$/.test(key)) {
+        const villages = memory.places.near(here, { limit: Infinity }).filter(one => one.kind !== 'told' && one.id !== place?.id && isVillage(memory, one));
+        if (villages.length) sections.push(`VILLAGES YOU HAVE SEEN (nearest first)\n${villages.slice(0, limit).map(village => placeLine(memory, here, village, t, KINDS_TOLD)).join('\n')}`);
+    }
+
+    if (/^caves?(_openings?)?$/.test(key)) {
+        const openings = memory.places.openingsNear(here, { limit });
+        if (openings.length) sections.push(`CAVE OPENINGS YOU HAVE SEEN (nearest first)\n${openings.map((opening, i) => hitLine(opening, i === 0) + (opening.down ? ', going down' : '')).join('\n')}`);
+    }
+
+    const { kind: animal, wool } = mobAsked(key);
+    if (isHerdAnimal(animal) || key === 'animals') {
+        const herds = memory.things.herdsNear(here, { kind: key === 'animals' ? null : animal, wool, limit });
+        if (herds.length) sections.push(`ANIMALS YOU REMEMBER\n${herds.map((herd, i) => `- ${herd.kind} x${herd.count}${colorsOf(herd)} near ${herd.x}, ${herd.y}, ${herd.z}: `
             + `${whereFrom(here, herd)}, seen ${ago(t - herd.lastSeen)}${i === 0 ? walkText(memory, here, herd) : ''}`).join('\n')}`);
     }
 
@@ -144,9 +202,9 @@ export function recallText(memory, here, what, { limit = 5, now = Date.now, owne
     // Blocks. Things come with when they were last seen and where the bot stood; plain blocks come from the cells.
     // Whose each chest is comes from whatever keeps that (chest sorting's chest book), when it is on.
     const whoseChest = thing => { try { return chestOwnerOf(thing) || null; } catch { return null; } };
-    const kindWord = KIND_WORDS[key];
-    if (kindOf(key) || kindWord) {
-        const hits = kindOf(key) ? memory.things.nearest([key], here, { limit }) : memory.things.nearest(null, here, { kinds: [kindWord], limit });
+    const kind = KIND_WORDS[key] ?? kindOf(key);
+    if (kind && kind !== 'ore') {
+        const hits = memory.things.nearest(kindOf(key) ? [key] : null, here, { kinds: [kind], limit });
         if (hits.length) {
             const lines = hits.map((hit, i) => hitLine(hit, i === 0, kindOf(key) ? '' : `${hit.name} `)
                 + `${whoseChest(hit) ? `; ${whoseChest(hit)}` : ''}`
@@ -155,10 +213,12 @@ export function recallText(memory, here, what, { limit = 5, now = Date.now, owne
             sections.push(`REMEMBERED ${key} (nearest first)\n${lines.join('\n')}${more > 0 ? `\n- and ${more} more farther away` : ''}`);
         }
     } else if (key) {
-        const hits = memory.cells.nearest([key], here, { maxDistance: 512, limit: limit + 1 });
-        if (hits.length) {
-            const lines = hits.slice(0, limit).map((hit, i) => hitLine({ ...hit, lastSeen: memory.cells.lookedAt(hit.x >> 4, hit.y >> 4, hit.z >> 4) }, i === 0));
-            sections.push(`REMEMBERED ${key} (nearest first)\n${lines.join('\n')}${hits.length > limit ? '\n- and more farther away' : ''}`);
+        // Ore and plain blocks lie together, so each line is a vein, a wood, a stretch of sand.
+        const { leads, whole } = blockLeads(memory, here, KIND_WORDS[key] ? { kind } : { names: [key] }, { enough: limit });
+        if (leads.length) {
+            const lines = leads.slice(0, limit).map((lead, i) => hitLine(lead, i === 0, `${lead.name} x${lead.count} `));
+            const more = leads.slice(limit).reduce((n, lead) => n + lead.count, 0);
+            sections.push(`REMEMBERED ${key} (nearest first)\n${lines.join('\n')}${!whole ? '\n- and more farther away' : more ? `\n- and ${more} more farther away` : ''}`);
         }
     }
 
@@ -166,12 +226,12 @@ export function recallText(memory, here, what, { limit = 5, now = Date.now, owne
     const holders = memory.things.findItem(key, here, { limit });
     if (holders.length) {
         sections.push(`IN CONTAINERS YOU LOOKED INTO\n${holders.map((hit, i) => `- ${hit.name} at ${hit.x}, ${hit.y}, ${hit.z}${whoseChest(hit) ? ` (${whoseChest(hit)})` : ''}: ${contentsOf(hit.items)} `
-            + `(looked ${ago(t - hit.lookedAt)}), ${whereFrom(here, { x: hit.x + 0.5, y: hit.y + 0.5, z: hit.z + 0.5 })}${i === 0 ? walkText(memory, here, hit) : ''}`).join('\n')}`);
+            + `(looked ${ago(t - hit.lookedAt)}), ${whereFrom(here, middleOf(hit))}${i === 0 ? walkText(memory, here, hit) : ''}`).join('\n')}`);
     }
 
     if (sections.length) return sections.join('\n');
     return `You don't remember any "${query}". You remember every block you have seen, things like chests and doors, what was in `
-        + 'the containers you looked into, places, fields, animals, and "changes". Explore to see more.';
+        + 'the containers you looked into, places, villages, caves, fields, animals, and "changes". Explore to see more.';
 }
 
 /** Text for !places. */
@@ -253,10 +313,10 @@ export function tellWaypoint({ memory, here, scope, baseDir, player, waypoint })
  * !forgetPlace: takes back a place the bot was told of and hasn't seen. A place it saw is kept: a name can be
  * given to it again with !namePlace, but what it saw stays in memory.
  */
-export function forgetPlace(memory, name) {
+export function forgetPlace(memory, here, name) {
     const place = memory.places.byName(name);
     const label = String(name ?? '').trim();
-    if (!place) return `You don't know a place called "${label}". !places lists the ones you know.`;
+    if (!place) return `You don't know a place called "${label}". ${nearestPlaces(memory, here) ?? 'You know of no place yet.'}`;
     if (place.kind !== 'told') return `"${place.name}" is a place you have seen yourself, so it stays. Only a told place you haven't seen yet can be forgotten.`;
     memory.places.untell(place.id);
     return `Forgot "${place.name}"${place.told?.by ? `, which ${place.told.by} told you of` : ''}.`;
@@ -271,22 +331,23 @@ export function forgetPlace(memory, name) {
  *   place with no height), which means "anywhere at that x and z"
  * @param {() => Promise<void>} [deps.settle] - waits for the look-around the arrival started, so a told
  *   spot the bot has just come to is checked against what it saw
- * @returns {Promise<string>} what happened
+ * @returns {Promise<{arrived: boolean, text: string}>} what happened
  */
 export async function goToPlace(agent, name, { goTo, settle = async () => {} }) {
     const memory = memoryOf(agent);
-    if (!memory) return OFF;
-    const place = memory.places.byName(name);
-    if (!place) return `You don't know a place called "${String(name).trim()}". !places lists the ones you know.`;
+    const ended = (arrived, text) => ({ arrived, text });
+    if (!memory) return ended(false, OFF);
+    const place = placeCalled(memory, name);
+    if (!place) return ended(false, `You don't know a place called "${String(name).trim()}". ${nearestPlaces(memory, agent.bot.entity.position) ?? 'You know of no place yet.'}`);
     const centre = { x: Math.floor((place.min.x + place.max.x) / 2) + 0.5, y: place.min.y, z: Math.floor((place.min.z + place.max.z) / 2) + 0.5 };
     const spot = place.spot ?? centre;
     const reached = await goTo(agent.bot, spot);
-    if (!reached) return `Could not reach "${place.name}".`;
-    if (place.kind !== 'told') return `You are at "${place.name}".`;
+    if (!reached) return ended(false, `Could not reach "${place.name}".`);
+    if (place.kind !== 'told') return ended(true, `You are at "${place.name}".`);
     await settle();
     // Seen on the way in, the place now says so, and its note follows this answer.
-    if (memory.places.byName(name)?.kind !== 'told') return `You are at "${place.name}".`;
-    return `You are where you were told "${place.name}" is, but you haven't seen the spot itself yet. Look around, or ask whoever told you.`;
+    if (memory.places.byName(name)?.kind !== 'told') return ended(true, `You are at "${place.name}".`);
+    return ended(true, `You are where you were told "${place.name}" is, but you haven't seen the spot itself yet. Look around, or ask whoever told you.`);
 }
 
 /**
@@ -300,19 +361,6 @@ export function namePlace(memory, here, name) {
     if (site && place.id === site.id) return `This place is now called "${label}".`;
     if (site?.name && site.name.toLowerCase() !== label.toLowerCase()) return `Saved this spot as "${label}". "${site.name}" nearby keeps its name.`;
     return `There is no known site here, so this spot is saved as "${label}".`;
-}
-
-/**
- * Adds any change notes not yet shown to a result (its words, or the result itself), so the model hears of them
- * once, in passing.
- */
-export function withNotes(result, memory) {
-    if (!memory || result == null || (typeof result !== 'object' && typeof result !== 'string')) return result;
-    const notes = memory.changes.fresh();
-    if (!notes.length) return result;
-    const add = text => (typeof text === 'string' ? withLines(text, notes.map(note => note.text)) : text);
-    if (typeof result === 'string') return add(result);
-    return { ...result, text: add(result.text), message: add(result.message) };
 }
 
 const memoryOf = storeOf;
@@ -342,7 +390,7 @@ const SPOT = /^\s*(-?\d+)\s*[\s,]\s*(-?\d+)\s*$/;
 export const recallCommand = {
     name: '!recall',
     description: 'Ask what you remember, however far away: a block type ("sand", "iron_ore"), a kind of thing ("chest", "door", "bed"), '
-        + 'an item to find in the containers you looked into ("iron"), an animal, a crop, a place name, or "changes" for what you noticed had changed. '
+        + 'an item to find in the containers you looked into ("iron"), an animal, a crop, a place name, "village", "cave", or "changes" for what you noticed had changed. '
         + 'With the map on, a spot as "x z" tells what the ground there was like.',
     params: { 'what': { type: 'string', description: 'What to recall.' } },
     perform: (agent, what) => {
@@ -375,7 +423,7 @@ export const forgetPlaceCommand = {
     name: '!forgetPlace',
     description: 'Forget a place you were told of and haven\'t seen, when a player takes it back or it was a mistake.',
     params: { 'name': { type: 'string', description: 'The name of the told place.' } },
-    perform: (agent, name) => (memoryOf(agent) ? forgetPlace(memoryOf(agent), name) : OFF),
+    perform: (agent, name) => fromHere(agent, (memory, here) => forgetPlace(memory, here, name)),
 };
 
 export const namePlaceCommand = {

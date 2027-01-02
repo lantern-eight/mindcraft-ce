@@ -11,7 +11,7 @@ import { ON, parseDirection } from '../../src/agent/explore/heading.js';
  * time towards its point and stops in front of the first wall or water. `sees` is how far the bot sees things.
  */
 function world({ wall = () => false, water = () => false, things = [], sees = 20, remembered = [], stopAfter = Infinity,
-    hazard = null, kinds = null } = {}) {
+    hazard = null, kinds = null, openings = null } = {}) {
     const pos = { x: 0.5, y: 64, z: 0.5 };
     const log = { walks: [], looks: 0 };
     let walks = 0;
@@ -38,6 +38,7 @@ function world({ wall = () => false, water = () => false, things = [], sees = 20
     };
     if (hazard) legs.knownHazard = point => { log.asked = (log.asked ?? 0) + 1; return hazard(Math.floor(point.x), Math.floor(point.z)); };
     if (kinds) legs.kinds = () => kinds(pos);
+    if (openings) legs.openings = () => openings(pos);
     return { legs, pos, log };
 }
 
@@ -165,6 +166,13 @@ test('kinds of ground first seen on the way are named, and the ones seen at the 
     const result = await explore({ legs, direction: parseDirection('east'), distance: 100 });
     assert.match(result.text, / Came across: sand, water\.$/);
     assert.deepEqual(result.newKinds, ['sand', 'water']);
+});
+
+test('a cave opening seen on the way is named first, with where it is', async () => {
+    const kinds = pos => (pos.x > 20 ? ['sand'] : []), openings = pos => ['a cave opening at 2, 60, 9', ...(pos.x > 50 ? ['a cave opening at 70, 60, 8'] : [])];
+    const { legs } = world({ kinds, openings });
+    const result = await explore({ legs, direction: parseDirection('east'), distance: 100 });
+    assert.match(result.text, / Came across: a cave opening at 70, 60, 8, sand\.$/);
 });
 
 test('with nothing new on the way, nothing is said of it', async () => {

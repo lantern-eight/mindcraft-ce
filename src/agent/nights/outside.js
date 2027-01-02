@@ -5,7 +5,7 @@
 // Pure: no bot, no game. Whoever listens tells it what was seen and heard.
 
 export const SEEN_MS = 20_000;  // a hostile seen counts for this long. By then it has come nearer, or gone
-export const HEARD_MS = 15_000; // and one heard: a mob groans every eight seconds or so
+export const HEARD_MS = 25_000; // and one heard: a mob groans every eight seconds or so, and on Bedrock Edition up to 24 apart
 const NEAR_BANDS = new Set(['very close', 'close']); // up to 10 blocks (perception's describeDirection)
 const LEVEL = 5;                // blocks up or down: farther than that, it is in a cave below or on a hill
 
@@ -16,10 +16,10 @@ export function createOutside({ now = Date.now, hostile }) {
     return {
         /** Hostiles in view about the shelter: `{ name, up }`, `up` how far above the bot. */
         saw(mobs) { for (const mob of mobs) if (Math.abs(mob.up ?? 0) <= LEVEL) note(mob.name, 'seen'); },
-        /** A sound, as fair play hears it: what made it, and a rough distance. */
+        /** A sound, as fair play hears it: what made it, and a rough distance. Right over the bot, it stands on the roof. */
         heard({ subject, distance, text = '' }) {
-            const name = String(subject).replace(/ \(.*$/, '');
-            if (NEAR_BANDS.has(distance) && !/\b(below|above)\b/.test(text) && hostile(name)) note(name, 'heard');
+            const name = String(subject).replace(/ \(.*$/, ''), onTheRoof = text === 'above, very close';
+            if (NEAR_BANDS.has(distance) && (onTheRoof || !/\b(below|above)\b/.test(text)) && hostile(name)) note(name, 'heard');
         },
         /** The hostile known to be about, the last one noticed, or null. */
         near() {

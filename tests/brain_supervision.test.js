@@ -52,6 +52,23 @@ test('goal bookkeeping continues to a task handoff rather than silently leaving 
     await system.handleMessage('Player','Gather wood');await system.activeTask;
     assert.equal(counts().brainCalls,2);assert.equal(system.lastDirective.objective,'Gather three logs');
 });
+test('a tool the Brain has not got is answered with how to have it done',async t=>{
+    const {system}=setup(t);
+    await assert.rejects(system.apply(call('goToBed'),'Player'),/Unknown Brain tool 'goToBed'\. It is for a job: give one with directTask\./);
+    await assert.rejects(system.apply(call('startConversation',{player_name:'Cora',message:'hi'}),'Player'),/It is for a job: give one with directTask\./,'what say says is no talk with another bot');
+    await assert.rejects(system.apply(call('fly'),'Player'),/Unknown Brain tool 'fly'\. You have: .*directTask.*say/);
+});
+test('a job that may look for a mob may attack it, and a tool asked for by its skill\'s name is found',async t=>{
+    const {system,agent}=setup(t,[turn(call('directTask',{objective:'Find a cow and eat',tools:['searchForEntity','consume']})),turn(call('wait'))]);
+    const replies=[turn(call('requestTools',{names:['attackNearest','skills.collectBlock','!craftRecipe','fly']})),turn(call('taskDone',{summary:'done'}))],offered=[];
+    agent.prompter.requestTools=(_history,_prompt,tools)=>{offered.push(tools.map(tool=>tool.function.name));return Promise.resolve(replies.shift());};
+    const results=[];system.events.on('tool_end',({call:{name},result})=>results.push([name,result.text]));
+    await system.handleMessage('Player','Get something to eat');await system.activeTask;
+    assert.ok(offered[0].includes('attack'),offered[0].join());
+    assert.ok(!offered[0].includes('collectBlocks'),'the list still counts for the rest');
+    assert.deepEqual(results[0],['requestTools','Available: attack, collectBlocks, craftRecipe. Unavailable: fly.']);
+    assert.ok(offered[1].includes('collectBlocks')&&offered[1].includes('craftRecipe'));
+});
 test('taskDone does not imply an inventory goal is fulfilled without the required items',async t=>{
     const {system}=setup(t);
     const goal=system.brain.goals.addGoal('logs','get wood',1,[],{item:'oak_log',count:5});
@@ -261,7 +278,7 @@ test('a Brain that says what it will do and then only waits is told nothing is u
     const started=[];system.task.performTask=objective=>{started.push(objective);return new Promise(()=>{});};
     await system.handleMessage('Player','Go and stand on the gold block.');
     assert.deepEqual(started,['Find the gold block']);assert.equal(counts().brainCalls,2);assert.deepEqual(said,[]);
-    assert.ok(system.brain.message_history.some(m=>m.role==='tool'&&/nothing will wake you/.test(m.content)));
+    assert.ok(system.brain.message_history.some(m=>m.role==='tool'&&/nothing will wake you until someone speaks to you\. What you wrote was not sent/.test(m.content)));
 });
 // A lookup, as brain_lookups offers them.
 const looks=agent=>runAlone(defineModule({name:'looks',about:'A lookup',setup:ctx=>{ctx.register(BRAIN_TOOLS,{name:'look',description:'Look something up.',properties:{},perform:()=>'Sheep near 3, 64, 9.'});}}),agent);
@@ -332,6 +349,46 @@ test('near-identical instructions become context while a task is running',async 
     const result=await system.startDirective({objective:'collect oak logs',briefing:'Use the tree beside me'},'Player');
     assert.match(result,/without restarting/);assert.equal(system.queue.hasItems(),true);
     finish({work_done:true});await system.activeTask;assert.equal(system.lastDirective.outcome,'done');
+});
+/** A system at a job that goes on until it is stopped, and the objectives it began with each. */
+async function atWork(t,objective) {
+    const work=setup(t),begun=[];
+    work.system.task.performTask=(what,briefing)=>{
+        begun.push([what,briefing]);work.system.task.cancelJob=false;
+        return new Promise(resolve=>{work.system.task.cancelTask=()=>{work.system.task.cancelJob=true;resolve({work_done:false});};});
+    };
+    await work.system.startDirective({objective},'Player');
+    return {...work,begun,notes:()=>work.system.queue.drain().map(({message})=>message)};
+}
+test('a different job takes the place of the one under way, whole, and the Brain is told what it replaced',async t=>{
+    for(const [now,next] of [
+        ['Find sheep in the grassland and bring back three white wool','Kill the pig beside you and eat the porkchop'],
+        ['Shelter for the night right here, then stay in until morning','Get away from the creeper: walk twenty blocks to the east'],
+    ]) {
+        const {system,begun,notes,counts}=await atWork(t,now);
+        const result=await system.startDirective({objective:next,briefing:'Hunger is 6.',constraints:'Stay on land.'},'Player');
+        assert.deepEqual(begun,[[now,''],[next,'Hunger is 6.\nStay on land.']]);
+        assert.equal(system.currentDirective.objective,next);assert.equal(counts().stops,1);assert.deepEqual(notes(),[]);
+        assert.ok(result.includes(now),result);
+    }
+});
+test('the same job in other words, or more about it, goes to the one under way, whole',async t=>{
+    for(const [now,next] of [
+        ['Shelter for the night right here, then stay in until morning','Stay in the shelter right here until morning, then report'],
+        ['Kill the zombie in front of you, then eat','Kill the zombie in front of you and the skeleton behind it, then eat'],
+        ['Убей зомби перед собой, потом поешь','Убей зомби перед собой и скелета за ним, потом поешь'],
+    ]) {
+        const {system,begun,notes,counts}=await atWork(t,now);
+        const result=await system.startDirective({objective:next,briefing:'Health is 9.',constraints:'Do not chase.'},'Player');
+        assert.equal(begun.length,1);assert.equal(counts().stops,0);assert.match(result,/without restarting/);
+        assert.deepEqual(notes(),[`${next}\nHealth is 9.\nDo not chase.`]);
+    }
+});
+test('a different job goes to the one under way too when it is not to replace it',async t=>{
+    const {system,begun,notes,counts}=await atWork(t,'Shelter for the night right here, then stay in until morning');
+    await system.startDirective({objective:'At first light, find sheep and take three white wool',briefing:'They were east of here.',replace:false},'Player');
+    assert.equal(begun.length,1);assert.equal(counts().stops,0);
+    assert.deepEqual(notes(),['At first light, find sheep and take three white wool\nThey were east of here.']);
 });
 test('completion produces one supervision event and idle tick schedules no new requests',async t=>{
     const {system,counts}=setup(t,[turn(call('directTask',{objective:'Check'})),turn(call('say',{message:'Done.'}),call('wait'))],[turn(call('taskDone',{summary:'Checked'}))]);

@@ -7,6 +7,7 @@ import {
     getBlockAtPosition,
     getFirstBlockAboveHead
 } from "./world.js";
+import { shownHealth } from './health.js';
 import convoManager from '../conversation.js';
 import { narrationConfig } from '../narration.js';
 import { selfPrompterOf } from '../self_prompting/points.js';
@@ -49,8 +50,9 @@ export function getFullState(agent) {
     const head = getBlockAtPosition(bot, 0, 1, 0).name;
 
     let players = getNearbyPlayerNames(bot);
-    let bots = convoManager.getInGameAgents().filter(b => b !== agent.name);
-    players = players.filter(p => !bots.includes(p));
+    const others = convoManager.getInGameAgents().filter(b => b !== agent.name);
+    const bots = players.filter(p => others.includes(p));
+    players = players.filter(p => !others.includes(p));
 
     const helmet = bot.inventory.slots[5];
     const chestplate = bot.inventory.slots[6];
@@ -102,7 +104,7 @@ export function getFullState(agent) {
             position,
             dimension: bot.game.dimension,
             gamemode: bot.game.gameMode,
-            health: Math.round(bot.health),
+            health: shownHealth(bot.health),
             hunger: Math.round(bot.food),
             biome: getBiomeName(bot),
             weather,

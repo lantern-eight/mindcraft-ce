@@ -17,6 +17,7 @@ test('the reasons to hand a trip back: hurt, hungry, night far from the goal, a 
     assert.deepEqual([...reasonsNow({ ...fine, left: 100, toGo: 150, planned: 100 }).keys()], [], 'longer, but by little');
     assert.deepEqual([...reasonsNow({ ...fine, players: ['Alex'] }).keys()], ['player:Alex']);
     assert.match(reasonsNow({ ...fine, health: 4 }).get('hurt'), /4 of 20 health/);
+    assert.match(reasonsNow({ ...fine, health: 0.4 }).get('hurt'), /1 of 20 health/, 'a bot that walks is not dead');
     assert.match(handBackText('night has fallen', 312.4), /^Stopped the walk with 312 blocks to go: night has fallen\. To go on, give the same command again/);
 });
 

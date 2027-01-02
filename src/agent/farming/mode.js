@@ -8,7 +8,7 @@
 // It needs world memory: the field is chosen from what memory last saw of it (own_idea.js), and only a field
 // the bot may tend unasked. The round is the same `tendField` a player asks for, with no one behind it, so
 // its own rules hold: only fields it may tend, only what it sees is ripe, nothing trampled.
-import settings from '../settings.js';
+import { say } from '../modes.js';
 import { editionOf } from '../edition/index.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
@@ -20,12 +20,6 @@ import { selfPrompterOf } from '../self_prompting/points.js';
 export const MODE_NAME = 'field_tending';
 /** How often the mode looks at what memory says, at most. */
 const LOOK_EVERY_MS = 5000;
-
-function say(agent, message) {
-    agent.bot.modes.behavior_log += message + '\n';
-    if (agent.shut_up || !settings.narrate_behavior) return;
-    agent.openChat(message);
-}
 
 /**
  * Makes the mode.

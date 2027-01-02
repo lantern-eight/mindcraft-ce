@@ -26,6 +26,7 @@ import pf from 'mineflayer-pathfinder';
 import { worldQueries } from '../library/world_queries.js';
 import { ask } from '../framework/index.js';
 import { KEY_WALK } from '../body/points.js';
+import { boxesOf, lineBlocked } from '../perception/solid_line.js';
 import { keepMovements } from '../action_context.js';
 import { editionOf } from '../edition/index.js';
 import { bestWeapon } from './decide.js';
@@ -36,6 +37,9 @@ const HAZARD = /lava|fire|magma|cactus|campfire|sweet_berry|powder_snow|wither_r
 const MAX_DROP = 2;
 const TURNS = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2]; // straight away first, then aside
 const STEP_MS = 50;
+const PAST_IT = 1.5; // blocks on from where a dash got stuck: past it
+const HELD_MS = 600; // a dash that gets nowhere for this long is held up by something the bot hasn't seen
+const NO_WAY_MS = 1000; // with no path found, one is asked for again after this long: the pathfinder doesn't look again by itself
 
 const floorOf = p => ({ x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) });
 const yawTo = (from, to) => Math.atan2(-(to.x - from.x), -(to.z - from.z));
@@ -61,36 +65,116 @@ export function safeCell(blockAt, cell) {
     return false;                               // a drop of more than 2
 }
 
-// The cells the body sweeps in its first two blocks along a straight line from the feet, less the one it
-// stands in: the line of its middle and of each side, sampled each half block. Whole blocks along the middle
-// alone would skip from a cell to the corner one at 45 degrees, past the side cells the body has to go
-// through, and a body can't slip between two walls that meet at a corner.
-const SIDE = 0.29; // just under half a player's width (0.6), so a wall the bot stands against isn't counted
-function cellsAhead(position, way) {
-    const here = floorOf(position);
-    const cells = [];
-    for (const side of [0, SIDE, -SIDE]) for (const k of [0.5, 1, 1.5, 2]) {
-        const cell = floorOf({ x: position.x + way.x * k - way.z * side, y: position.y, z: position.z + way.z * k + way.x * side });
-        if ((cell.x !== here.x || cell.z !== here.z) && !cells.some(c => c.x === cell.x && c.z === cell.z)) cells.push(cell);
-    }
-    return cells;
-}
+const heightOf = block => Math.max(0, ...boxesOf(block).map(box => box[4]));
+const WALK_UP = 0.6;     // a rise the body walks up onto
+const JUMP_UP = 1.2;     // and one it jumps onto (a jump rises a block and a quarter)
+const BODY_HEIGHT = 1.8;
+const SLOW = /water|bubble_column|cobweb/; // open, and no way for a sprint
+const levelOf = y => Math.floor(y + 0.01); // the block the feet are in: standing on a block, the one above it
 
 /**
- * The direction of a safe straight first step away from `from`, as a unit {x, z}, or null when none is
- * safe. Tries straight away first, then 45 and 90 degrees to either side. Every cell the body sweeps in its
- * first two blocks must be safe (cellsAhead).
+ * Where a body going into the column at `at` with its feet at height `y` ends up standing: {y, rise}, or null where it
+ * can't or shouldn't go. It walks up onto a slab, jumps onto a block, and drops two at most; a wall, a fence, water and
+ * anything that burns is no way for it. 'unknown' where a cell that decides it is one the bot doesn't know.
+ * @param {(pos: object) => object|null} blockAt
+ * @param {{x:number, z:number}} at - the column
+ * @param {number} y
+ * @param {number} [overhead] - the first level above the bot's head as it stands. It looks at the ground it runs onto, so
+ *     what is up there over a step is out of view as often as not, and is open then.
+ */
+export function footing(blockAt, at, y, overhead = levelOf(y) + 2) {
+    const level = levelOf(y);
+    // The body's cells with its feet at `feet`, from the block level `from` up, all open.
+    const room = (from, feet) => {
+        for (let cell = from; cell < feet + BODY_HEIGHT - 0.01; cell++) {
+            const block = blockAt({ ...at, y: cell });
+            if (!block && cell >= overhead) continue;
+            if (!block) return 'unknown';
+            if (!open(block) || SLOW.test(block.name)) return null;
+        }
+        return true;
+    };
+    const block = blockAt({ ...at, y: level });
+    if (!block) return 'unknown';
+    if (HAZARD.test(block.name)) return null;
+    const height = heightOf(block);
+    if (height > 0) {
+        const top = level + height;
+        if (height > 1 || top - y > JUMP_UP) return null; // a fence, or too high from here
+        const clear = room(level + 1, top);
+        return clear === true ? { y: top, rise: top - y } : clear;
+    }
+    const clear = room(level, y);
+    if (clear !== true) return clear;
+    for (let drop = 1; drop <= MAX_DROP + 1; drop++) {
+        const below = blockAt({ ...at, y: level - drop });
+        if (!below) return 'unknown';           // can't tell how far the fall is
+        if (HAZARD.test(below.name) || SLOW.test(below.name)) return null;
+        const floor = heightOf(below);
+        if (floor > 0) return { y: level - drop + floor, rise: level - drop + floor - y };
+    }
+    return null;                                // a drop of more than 2
+}
+
+const SIDE = 0.29; // just under half a player's width (0.6), so a wall the bot stands against isn't counted
+const LOOKED = [0.5, 1, 1.5, 2]; // how far along the line the ground is looked at, in blocks
+const JUMP_WITHIN = 1; // a block to jump onto this near: the jump is made now
+
+/**
+ * Whether a sprint two blocks straight on over `way` is safe, and what it takes: {jump}, true where a block to jump onto
+ * is right ahead; null where it isn't safe. The line is that of the body's middle and of each side: a body can't slip
+ * between two walls that meet at a corner. Its last half block may be unknown, as the ground past the edge of a step down
+ * is until the bot is nearer: that is looked at again before the bot gets there.
+ * @param {(pos: object) => object|null} blockAt
+ * @param {{x:number, y:number, z:number}} position - the bot's feet
+ * @param {{x:number, z:number}} way - a unit vector
+ */
+export function stride(blockAt, position, way) {
+    const here = floorOf(position), overhead = levelOf(position.y) + 2;
+    let y = position.y, jump = false;
+    for (const k of LOOKED) {
+        const grounds = [];
+        for (const side of [0, SIDE, -SIDE]) {
+            const at = { x: Math.floor(position.x + way.x * k - way.z * side), z: Math.floor(position.z + way.z * k + way.x * side) };
+            if (at.x === here.x && at.z === here.z) continue; // where the bot stands already
+            const ground = footing(blockAt, at, y, overhead);
+            if (ground === 'unknown' && k === LOOKED.at(-1)) continue;
+            if (!ground || ground === 'unknown') return null;
+            if (ground.rise > WALK_UP && k <= JUMP_WITHIN) jump = true;
+            grounds.push(ground.y);
+        }
+        if (grounds.length) y = Math.max(...grounds); // the body stands on the highest thing under it
+    }
+    const above = jump ? blockAt({ x: here.x, y: overhead, z: here.z }) : null; // room for the head to rise into
+    return above && !open(above) ? null : { jump };
+}
+
+// A way a little off north, south, east or west runs into the wall the bot stands against before long: straight along it
+// is then the same way. Null for one well off all four.
+const alongWalls = ({ x, z }) => {
+    if (Math.max(Math.abs(x), Math.abs(z)) < 0.9) return null;
+    return Math.abs(x) > Math.abs(z) ? { x: Math.sign(x), z: 0 } : { x: 0, z: Math.sign(z) };
+};
+
+/**
+ * The way a sprint can go straight away from `from`, as a unit {x, z} with its `turn` off straight away and whether it
+ * starts with a `jump`, or null when no way is safe (stride). Tries straight away first, then 45 and 90 degrees to
+ * either side.
  * @param {(pos: object) => object|null} blockAt - reads blocks the fair way (through world.js's provider)
  * @param {{x:number, y:number, z:number}} position - the bot's feet
  * @param {{x:number, z:number}} from - the threat
+ * @param {number[]} [turns] - the turns to try, in order
  */
-export function firstStep(blockAt, position, from) {
+export function firstStep(blockAt, position, from, turns = TURNS) {
     let dx = position.x - from.x, dz = position.z - from.z;
     const length = Math.hypot(dx, dz);
     if (length < 0.01) { dx = 1; dz = 0; } else { dx /= length; dz /= length; }
-    for (const turn of TURNS) {
-        const x = dx * Math.cos(turn) - dz * Math.sin(turn), z = dx * Math.sin(turn) + dz * Math.cos(turn);
-        if (cellsAhead(position, { x, z }).every(cell => safeCell(blockAt, cell))) return { x, z };
+    for (const turn of turns) {
+        const way = { x: dx * Math.cos(turn) - dz * Math.sin(turn), z: dx * Math.sin(turn) + dz * Math.cos(turn) };
+        for (const line of [way, alongWalls(way)]) {
+            const taken = line && stride(blockAt, position, line);
+            if (taken) return { ...line, turn, jump: taken.jump };
+        }
     }
     return null;
 }
@@ -246,15 +330,19 @@ async function backWhileTurning(bot, { turning, away, blockAt, finished, blocked
  * @param {() => boolean} [options.done]
  * @param {(event: object) => void} [options.report]
  * @param {object} [options.guard] - what to hold a shield up against meanwhile (guardStep)
- * @returns {Promise<{distance: number|null, ended: string, blocks: number}>} distance: to the nearest threat;
- *     blocks: how often the shield went up
+ * @returns {Promise<{distance: number|null, ended: string, blocks: number, began: number|null, seconds: number,
+ *     walked: number, paths: number}>} distance: to the nearest threat; blocks: how often the shield went up; began: how
+ *     far off the nearest threat was at first; walked: blocks; paths: how many the pathfinder was asked for
  */
 export async function retreatFrom(bot, { from, to = 16, maxMs = 6000, done = () => false, report = () => {}, guard = null }) {
     const started = Date.now();
     const blockAt = pos => worldQueries(bot).believedAt(bot, pos);
     let threats = from();
     const distance = () => (threats?.length ? Math.min(...threats.map(point => flat(bot.entity.position, point))) : null);
+    let walked = 0, last = bot.entity.position.clone();
     const finished = () => {
+        walked += flat(bot.entity.position, last);
+        last = bot.entity.position.clone();
         if (bot.interrupt_code) return 'stopped';
         const now = from();
         if (now?.length) threats = now;
@@ -266,18 +354,90 @@ export async function retreatFrom(bot, { from, to = 16, maxMs = 6000, done = () 
         if (Date.now() - started > maxMs && !guard?.shield?.up) return 'out of time';
         return null;
     };
-    let ended = finished(), blocks = 0, backed = 0;
-    const halt = () => { bot.pathfinder.setGoal(null); stopWalking(bot); };
+    let ended = finished(), blocks = 0, paths = 0, stepped = false;
+    const began = distance();
+    const walkToward = yaw => ask(bot, KEY_WALK)?.(yaw);
+    const halt = () => { bot.pathfinder.setGoal(null); walkToward(null); stopWalking(bot); };
+    const step = how => { if (!stepped) { stepped = true; report({ event: 'step', at: performance.now(), how }); } };
     const guarding = async () => {
         const wasUp = guard?.shield?.up;
         const up = await guardStep(bot, guard, halt);
         if (up && !wasUp) { blocks++; report({ event: 'shield', at: performance.now() }); }
         return up;
     };
+    // The bot's feet for looking at the ground ahead: in the air of a jump, the ground under it.
+    const standing = () => bot.entity.onGround !== false;
+    const feet = () => {
+        const { x, y, z } = bot.entity.position;
+        return { x, y: standing() ? y : footing(blockAt, floorOf({ x, y, z }), y)?.y ?? y, z };
+    };
+    const straightAway = (here, away, turns) => firstStep(blockAt, here, { x: here.x - away.x, z: here.z - away.z }, turns);
+
+    // The dash: a sprint straight away from the threats, up and down steps of a block, for as long as the ground ahead is
+    // safe. A sprint in a straight line is the fastest way out; the pathfinder walks more than it sprints, and stops for
+    // each new goal. Something in the way is run past on one side, and straight on again once it can. Returns where it
+    // got stuck; null when it ended for another reason.
+    const dash = async () => {
+        let heading = null, moved = null, steered = false;
+        try {
+            while (!(ended = finished())) {
+                if (guard && await guarding()) return null; // behind the shield; the move goes on after
+                const here = feet(), away = awayFrom(here, threats);
+                if (!moved || flat(here, moved.at) > 0.5) moved = { at: here, time: Date.now() };
+                else if (Date.now() - moved.time > HELD_MS) return here;
+                const turned = Math.sign(heading?.turn ?? 0);
+                const next = away && straightAway(here, away, turned ? TURNS.filter(turn => turn * turned >= 0) : TURNS);
+                const same = heading && stride(blockAt, here, heading);
+                const along = heading && away ? heading.x * away.x + heading.z * away.z : 0;
+                const keep = same && (turned ? next?.turn !== 0 && along > -0.1 : along > 0.7);
+                if (!keep && !next) return here;
+                if (!keep) heading = next;
+                // Where the keys go by the head, whoever turned it since (a glance, a fireball batted back) turned the run too.
+                if (!keep || !steered) {
+                    // At the ground three blocks ahead, not level: the cells looked at before each stride stay on screen.
+                    bot.lookAt(bot.entity.position.offset(heading.x * 3, 0, heading.z * 3), true)?.catch?.(() => {});
+                    steered = Boolean(walkToward(Math.atan2(-heading.x, -heading.z)));
+                }
+                bot.setControlState('sprint', true);
+                bot.setControlState('forward', true);
+                bot.setControlState('jump', standing() && (keep ? same : next).jump);
+                step('dash');
+                await wait(STEP_MS);
+            }
+            return null;
+        } finally {
+            walkToward(null);
+            stopWalking(bot);
+        }
+    };
+
+    // Round what the dash got stuck at, by the pathfinder, until the bot is past it with the way straight on open again:
+    // past it, not merely with a way to dash, or it would dash back into the dead end the path leads out of. Each new
+    // goal stops the bot, so it is aimed again only when the path is over, when none was found for a while, or when a
+    // threat has moved and has gained a block on the bot since.
+    const goRound = async stuck => {
+        let aimed = null;
+        while (!(ended = finished())) {
+            if (guard && await guarding()) { aimed = null; await wait(STEP_MS); continue; }
+            const here = feet(), away = awayFrom(here, threats);
+            const past = away && standing() && (here.x - stuck.x) * away.x + (here.z - stuck.z) * away.z >= PAST_IT;
+            if (past && straightAway(here, away, [0])) { bot.pathfinder.setGoal(null); return; }
+            const walking = bot.pathfinder.isMoving?.() ?? false;
+            if (aimed && walking) aimed.walked = true;
+            const moved = aimed && (aimed.at.length !== threats.length || threats.some((point, i) => flat(aimed.at[i], point) > 2));
+            const noWay = aimed && !aimed.walked && Date.now() - aimed.time > NO_WAY_MS;
+            if (!aimed || (aimed.walked && !walking) || noWay || (moved && distance() < aimed.distance - 1)) {
+                aimed = { at: threats.map(point => ({ ...point })), time: Date.now(), distance: distance(), walked: false };
+                bot.pathfinder.setMovements(escapeMovements(bot));
+                bot.pathfinder.setGoal(awayGoal(threats, to), true);
+                paths++;
+                step('path');
+            }
+            await wait(STEP_MS);
+        }
+    };
     const putBack = keepMovements(bot);
     try {
-        // The dash: straight away at once, if that way is safe, and on for as long as it stays safe. A
-        // sprint in a straight line is the fastest way out; the pathfinder walks more than it sprints.
         const away = ended ? null : awayFrom(bot.entity.position, threats);
         // Walled in on every side away from it (a dead end), there is no way out to turn the bot's back to
         // the threat for. It stays facing it, and its guard is told at once that it can't get clear, rather
@@ -296,43 +456,19 @@ export async function retreatFrom(bot, { from, to = 16, maxMs = 6000, done = () 
             // Behind the shield the turn is left unfinished, and nothing waits on it. A turn the action's stop cuts
             // short fails; that failure is let go here, as a rejection no one handles ends the process.
             turning.catch?.(() => {});
-            backed = await backWhileTurning(bot, { turning, away, blockAt, finished,
+            const backed = await backWhileTurning(bot, { turning, away, blockAt, finished,
                 blocked: () => Boolean(guard?.shield?.has() && guard.against()) });
-            if (backed) report({ event: 'step', at: backed, how: 'back' });
+            if (backed) { stepped = true; report({ event: 'step', at: backed, how: 'back' }); }
             // Cornered while it turned (it got nowhere): the shield, faced back at the threat, and not the rest
             // of a turn that would put the bot's back to it. The guard's look takes over from the turn.
             if (guard && await guarding()) shielded = true;
             else await turning;
         }
-        const position = bot.entity.position;
-        const step = away ? firstStep(blockAt, position, { x: position.x - away.x, z: position.z - away.z })
-            : ended ? null : firstStep(blockAt, position, threats[0]);
-        if (step && !shielded && !(guard && await guarding())) {
-            // At the ground three blocks ahead, not level: the two cells checked before each stride stay on screen.
-            const ahead = () => bot.entity.position.offset(step.x * 3, 0, step.z * 3);
-            await bot.lookAt(ahead(), true);
-            bot.setControlState('sprint', true);
-            bot.setControlState('forward', true);
-            if (!backed) report({ event: 'step', at: performance.now(), how: 'dash' });
-            while (!(ended = finished())) {
-                // Two blocks ahead, as for the first step: one more block is all a sprint covers between checks.
-                if (!cellsAhead(bot.entity.position, step).every(cell => safeCell(blockAt, cell))) break; // something in the way: the pathfinder picks
-                if (guard && await guarding()) break; // behind the shield; the pathfinder goes on after
-                await wait(STEP_MS);
-            }
-            stopWalking(bot);
-        }
-        // The rest, by the pathfinder, re-aimed when a threat moves.
-        let aimedAt = null, stepped = Boolean(step) || backed;
+        // Straight away at a sprint wherever the ground lets the bot, and round what is in the way by the pathfinder.
         while (!ended && !(ended = finished())) {
-            if (guard && await guarding()) { aimedAt = null; await wait(STEP_MS); continue; }
-            if (!aimedAt || aimedAt.length !== threats.length || threats.some((point, i) => flat(aimedAt[i], point) > 2)) {
-                aimedAt = threats.map(point => ({ ...point }));
-                bot.pathfinder.setMovements(escapeMovements(bot));
-                bot.pathfinder.setGoal(awayGoal(threats, to), true);
-                if (!stepped) { stepped = true; report({ event: 'step', at: performance.now(), how: 'path' }); }
-            }
-            await wait(STEP_MS);
+            if (guard && await guarding()) { await wait(STEP_MS); continue; }
+            const stuck = await dash();
+            if (stuck) await goRound(stuck);
         }
     } finally {
         guard?.shield?.lower();
@@ -340,7 +476,7 @@ export async function retreatFrom(bot, { from, to = 16, maxMs = 6000, done = () 
         putBack();
         bot.clearControlStates();
     }
-    return { distance: distance(), ended, blocks };
+    return { distance: distance(), ended, blocks, began, seconds: (Date.now() - started) / 1000, walked, paths };
 }
 
 const JUST_AFTER_MS = 1200;    // backing away facing an archer, a move out of time ends this soon after a shot...
@@ -400,8 +536,8 @@ export async function backAwayFacing(bot, { from, face, to = 16, maxMs = 8000, d
             // The back key moves the bot straight away from where it faces.
             const yaw = bot.entity.yaw;
             const back = point ? awayFrom(here, [point]) : (yaw === undefined ? null : { x: Math.sin(yaw), z: Math.cos(yaw) });
-            const open = Boolean(back) && cellsAhead(here, back).every(cell => safeCell(blockAt, cell));
-            bot.setControlState('back', open);
+            const clear = back && stride(blockAt, here, back);
+            bot.setControlState('back', Boolean(clear) && !clear.jump);
             await wait(STEP_MS);
         }
     } finally {
@@ -409,6 +545,15 @@ export async function backAwayFacing(bot, { from, face, to = 16, maxMs = 8000, d
         bot.clearControlStates();
     }
     return { distance: distance(), ended, blocks };
+}
+
+/**
+ * How a run away went, for the record of what the bot did: why it ended, how far off the nearest threat was at its start
+ * and at its end, how long it took, how far the bot went for it and how many paths were planned.
+ */
+export function accountOf({ ended, began, distance, seconds, walked, paths }) {
+    if (!Number.isFinite(began) || !Number.isFinite(distance)) return ended;
+    return `${ended}: from ${Math.round(began)} to ${Math.round(distance)} blocks off in ${seconds.toFixed(1)} s, ${Math.round(walked)} run, ${paths} path${paths === 1 ? '' : 's'}`;
 }
 
 // Anywhere at least `to` from every threat: the opposite of "near any of them".
@@ -484,38 +629,14 @@ export async function hitAndStepBack(bot, { creeper, inReach, to = 8, report = (
 
 // ---- Cover ----
 
-/**
- * Whether known solid blocks stand between two points. Walks the cells the line crosses (the voxel walk
- * of sight.js, much simplified) and asks each one through `blockAt`. A cell the bot doesn't know is not
- * counted as solid: cover is only cover where the bot has seen the wall.
- * @param {(pos: object) => object|null} blockAt
- */
-export function lineBlocked(blockAt, a, b) {
-    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
-    const length = Math.hypot(dx, dy, dz);
-    if (length < 1e-6) return false;
-    let x = Math.floor(a.x), y = Math.floor(a.y), z = Math.floor(a.z);
-    const end = { x: Math.floor(b.x), y: Math.floor(b.y), z: Math.floor(b.z) };
-    const stepX = Math.sign(dx), stepY = Math.sign(dy), stepZ = Math.sign(dz);
-    const next = (p, d, cell, step) => (step === 0 ? Infinity : ((step > 0 ? cell + 1 : cell) - p) / d);
-    let tX = next(a.x, dx, x, stepX), tY = next(a.y, dy, y, stepY), tZ = next(a.z, dz, z, stepZ);
-    const deltaX = stepX === 0 ? Infinity : Math.abs(1 / dx), deltaY = stepY === 0 ? Infinity : Math.abs(1 / dy), deltaZ = stepZ === 0 ? Infinity : Math.abs(1 / dz);
-    for (let guard = 0; guard < 256; guard++) {
-        if (tX <= tY && tX <= tZ) { if (tX > 1) break; x += stepX; tX += deltaX; }
-        else if (tY <= tZ) { if (tY > 1) break; y += stepY; tY += deltaY; }
-        else { if (tZ > 1) break; z += stepZ; tZ += deltaZ; }
-        if (x === end.x && y === end.y && z === end.z) break;
-        const block = blockAt({ x, y, z });
-        if (block && block.boundingBox === 'block') return true;
-    }
-    return false;
-}
-
 const BODY = [0.9, 1.6]; // where on a body a shot lands: the chest and the head
 const WIDTH = [[0, 0], [0.35, 0.35], [0.35, -0.35], [-0.35, 0.35], [-0.35, -0.35]]; // its middle and its edges
 
 /**
- * Whether a body standing with its feet at `feet` is hidden from `eye` by known blocks: its chest and head.
+ * Whether known blocks stop every shot from `eye` at a body standing with its feet at `feet`: at its chest and at its
+ * head, on a straight line (solid_line.js). This one answer says both whether an archer aiming can hit the bot, which is
+ * why it takes cover (mobsAround), and whether it has got to cover: with two, a bot one of them calls in the open and
+ * the other covered does nothing but start and stop. Cover is only cover where the bot has seen the wall.
  * With `wide`, across its whole width too, so that a spot to go to is still cover when the bot stands a
  * little off its middle, and not only along a line grazing the corner of the wall.
  */
@@ -547,8 +668,9 @@ export function coverSpots(blockAt, position, eye, { radius = 6, limit = 5 } = {
 }
 
 /**
- * Gets out of a mob's line of sight: walks to the nearest spot behind a wall the bot has seen. Ends when the
- * bot is hidden from the mob, when `done()` says so, after `maxMs`, or when the action is stopped. With no
+ * Gets out of a mob's line of fire: walks to the nearest spot behind a wall the bot has seen. Ends when the
+ * bot is hidden from the mob (on its way, across its whole width: stopped with an arm out, it would be seen and shot at
+ * again), when `done()` says so, after `maxMs`, or when the action is stopped. With no
  * cover near, it ends at once with 'no cover', for the caller to back out of range instead.
  * @param {object} bot
  * @param {object} options
@@ -559,11 +681,11 @@ export async function takeCover(bot, { eye, maxMs = 6000, done = () => false, re
     const started = Date.now();
     const blockAt = pos => worldQueries(bot).believedAt(bot, pos);
     let from = eye();
-    const finished = () => {
+    const finished = ({ there = false } = {}) => {
         if (bot.interrupt_code) return 'stopped';
         from = eye() ?? from;
         if (!from) return 'gone';
-        if (hiddenFrom(blockAt, from, bot.entity.position)) return 'covered';
+        if (hiddenFrom(blockAt, from, bot.entity.position, { wide: !there })) return 'covered';
         if (done()) return 'done';
         if (Date.now() - started > maxMs) return 'out of time';
         return null;
@@ -593,6 +715,7 @@ export async function takeCover(bot, { eye, maxMs = 6000, done = () => false, re
         while (!(ended = finished())) {
             if (noPath) { ended = 'no way there'; break; }
             if (!bot.pathfinder.isMoving?.() && !bot.pathfinder.goal) {
+                if ((ended = finished({ there: true }))) break; // standing at the spot, a little off its middle maybe
                 if (tries++ >= 4 || !goTo()) { ended = 'no way there'; break; }
             }
             await wait(STEP_MS);

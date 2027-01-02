@@ -1,7 +1,7 @@
 import { selfPrompterOf } from '../self_prompting/points.js';
 import { savedPlacesOf } from '../points.js';
 import { randomUUID } from 'node:crypto';
-import { BrainAgent, brainToolsOf, CHECK_IN, SUPERVISION } from './brain.js';
+import { BrainAgent, brainToolsOf, CHECK_IN, notABrainTool, SUPERVISION } from './brain.js';
 import { validateArguments } from './structured.js';
 import { RPAgent } from './rp.js';
 import { TaskAgent } from './task.js';
@@ -14,23 +14,39 @@ import { asToolResult, toolResultText } from '../tool_result.js';
 import { isOutOfIdeas, OUT_OF_IDEAS, responseProblem } from '../user_messages.js';
 import { Facts } from '../../utils/facts.js';
 import { Deaths, deathNews } from './deaths.js';
-import { AFTER_DEATH } from './points.js';
+import { AFTER_DEATH, ONLY_ASKED } from './points.js';
 import { FailedJobs } from './failed_jobs.js';
+import { Asked } from './asked.js';
+import { wakesOf } from './wakes.js';
+import { jobInMemory, saidBy } from './job_limits.js';
 import { BUDGET_VOICE } from '../budget/points.js';
 import { ask } from '../framework/index.js';
 import convoManager from '../conversation.js';
-import { isPerson, originOf } from '../turn/origin.js';
+import { isOwnPrompting, isPerson, originOf } from '../turn/origin.js';
 
 // How long a goal goes without a job before the Brain is asked about it, doubled each time nothing comes of it.
 const GOAL_WAIT_MS = 30000;
 const LONGEST_GOAL_WAIT_MS = 240000;
 
-const near = (a,b) => {
-    const tokens=s=>new Set(String(s).toLowerCase().split(/\W+/).filter(w=>w.length>2));
+/** How much two texts have the same words, from 0 to 1, in any language that writes spaces between them. */
+const likeness = (a,b) => {
+    const tokens=s=>new Set(String(s).toLowerCase().split(/[^\p{L}\p{M}\p{N}_]+/u).filter(w=>w.length>2));
     const x=tokens(a),y=tokens(b);
-    return x.size&&y.size?[...x].filter(w=>y.has(w)).length/Math.max(x.size,y.size)>=0.8:a===b;
+    return x.size&&y.size?[...x].filter(w=>y.has(w)).length/Math.max(x.size,y.size):Number(a===b);
 };
-const cutWords=job=>`The job it cut short: ${job}. Give it again if it is still wanted.`;
+const near = (a,b) => likeness(a,b)>=0.8;
+/** From here on, a job given while another is under way is that one, told again or with more to it. */
+const SAME_JOB=0.5;
+const LIMITS_TO_CHANGE='Limits of that job that no player set are your own, and you can change them.';
+/** "givePlayer(Sam, bread, 2)". */
+const stepWords=({action,args})=>`${action}(${Object.values(args).join(', ')})`;
+/** A job as those keep it that are to bring it up again: { objective, asked }. */
+const jobOf=({objective,asked=null})=>({objective,asked});
+/** The jobs that wait for a directive: the one that comes next, and those it cut short. Saved by an older version, one is its objective alone. */
+const waitingFor=({next,cut})=>[...(next?[{objective:next.args.objective,asked:next.asked}]:[]),...[cut??[]].flat().map(job=>typeof job==='string'?{objective:job}:job)];
+/** The jobs that were cut short, in words, or ''. */
+const cutWords=jobs=>!jobs.length?'':jobs.length===1?`The job it cut short: ${jobs[0].objective}. Give it again if it is still wanted.`
+    :`The jobs it cut short: ${jobs.map(({objective})=>objective).join('; ')}. Give those again that are still wanted.`;
 /** Whether a request was refused because of a usage limit. */
 const overBudget = error => String(error?.code??'').startsWith('budget_');
 // How long after a failed request the Brain is told again what it could not be told, doubled each time, and how often.
@@ -59,6 +75,8 @@ export class AgentSystem {
         this.resumed=null; // the action taken up again for what the last directive has going on (`goesOn`)
         this.missed=null; // an event the Brain could not be told, since its request failed: { source, message, at, times }
         this.failedJobs=new FailedJobs(agent,near);
+        this.asked=new Asked({now});
+        this.said=null; // what someone said that the Brain is answering now, { who, text, at }: null while it answers an event
         this.deaths=new Deaths(what=>{this.wakeAfterDeath(what).catch(error=>console.warn('After a death:',error.message));},{now});
     }
     /** Ends the work in hand. `outcome`: what the job that ends is told as, `stopped` or `died`. */
@@ -73,7 +91,7 @@ export class AgentSystem {
         this.setDirective(null);
     }
     /** A player has stopped the work: it ends, and stays stopped until someone asks for something. */
-    hold() {this.cancelTask();this.held=true;this.limited=this.missed=null;this.deaths.forget();}
+    hold() {this.cancelTask();this.held=true;this.limited=this.missed=null;this.deaths.forget();this.asked.forget();}
     /** The bot has died: what it was doing ends, and is kept for when the bot is back. */
     died() {
         const {currentDirective,task}=this;
@@ -81,7 +99,8 @@ export class AgentSystem {
         const answering=!this.agent.prompter.use_brain&&task?.is_running&&!['system',this.agent.name].includes(task.source);
         const cut=currentDirective??(this.goingOn()?this.lastDirective:null)??(answering?{source:task.source}:null);
         this.cancelTask('died');
-        this.deaths.died(cut);
+        this.brain.goals.forgetFinished();
+        this.deaths.died(cut&&{...cut,cut:waitingFor(cut)});
     }
     respawned() {this.deaths.respawned();}
     // Tells whoever was working that the bot died and is back. A Brain is always asked, since it has goals to go on
@@ -200,6 +219,7 @@ export class AgentSystem {
                 if(typeof onResult==='function') onResult(result);
                 return result.usedTool;
             }
+            this.said=supervision||isOwnPrompting(originOf(this.agent,source))?null:{...saidBy(source,message),at:this.now()};
             try {
                 const used=await this.assess(source,message,interrupted);
                 this.missed=null;
@@ -217,7 +237,7 @@ export class AgentSystem {
                 }
                 if(typeof onResult==='function') onResult({stalled:false,usedTool:false,progressed:false,failed:true,cancelled:Boolean(interrupted()),brain:true,error:error?.message||String(error)});
                 return false;
-            }
+            } finally {this.said=null;}
         });
         this.pending=operation.catch(()=>{});
         return operation;
@@ -256,7 +276,7 @@ export class AgentSystem {
                     // A call that something else answered in its place was not made: the Brain has that answer to go on from.
                     if(!made) turnedDown=true;
                     else if(call.name==='wait'&&unheard&&(!this.currentDirective||named('stopTask'))) {
-                        told=true;result='No job is under way, so nothing will wake you, and what you wrote was not sent to the player.';
+                        told=true;result=`${this.nothingComes()} What you wrote was not sent to the player.`;
                     }
                     else if(call.name==='say') spoke=true;
                     else if(['directTask','injectNote','wait'].includes(call.name)||brainToolsOf(this.agent).find(t=>t.function.name===call.name)?.ends) terminal=true;
@@ -275,7 +295,7 @@ export class AgentSystem {
                 &&decision.operations.some(call=>!['say','stopTask'].includes(call.name));
             if(spoke&&!goesOn) terminal=true;
             if(!errorText&&(!terminal||turnedDown)&&!interrupted()) {
-                const what=goesOn?'What you said has been sent, so do not say it again. No job is under way and nothing will wake you: if there is something for you to do, give the job now with directTask. If not, wait.'
+                const what=goesOn?`What you said has been sent, so do not say it again. ${this.nothingComes()} If there is something for you to do, give the job now with directTask. If not, wait.`
                     :'Assign concrete work, answer the player, or wait if no work remains.';
                 if(steps+1<(settings.agent_max_steps??50))
                     return await this.assess(source,`Continue from these supervision-tool results. ${what}`,interrupted,attempt,steps+1,told||goesOn);
@@ -287,32 +307,38 @@ export class AgentSystem {
         if(decision.route==='task') {
             await this.reply(source,message,decision,interrupted);
             return await this.startDirective({objective:decision.task_description,briefing:decision.task_system_prompt,
-                replace:decision.task_action==='cancel_and_start'},source,interrupted);
+                replace:{cancel_and_start:true,inject:false}[decision.task_action]},source,interrupted);
         }
         throw new Error(`Unknown Brain route: ${decision.route}`);
     }
     async apply(call,source,interrupted=()=>false,step=0) {
         const a=call.arguments||{};
         const definition=brainToolsOf(this.agent).find(t=>t.function.name===call.name);
-        if(!definition) throw new Error(`Unknown Brain tool '${call.name}'`);
+        if(!definition) throw new Error(notABrainTool(this.agent,call.name,a));
         validateArguments(definition,a);
         if(definition.perform) return String(await definition.perform(this.agent,a,{source,step,interrupted})??'Done.');
-        if(['addGoal','completeGoal','removeGoal'].includes(call.name)) return this.brain.applyGoalCall(call,this.fromPerson(source)?source:null);
+        if(['addGoal','completeGoal','removeGoal'].includes(call.name)) {
+            const list=this.brain.applyGoalCall(call,this.answering()?this.said:null),by=this.answering();
+            if(call.name==='addGoal') {if(by) this.asked.led(this.said,{goal:true});return list;}
+            if(by&&call.name==='removeGoal') this.asked.forget();
+            return this.brain.goals.open().length?list:`${list}\n${['No goal is open now.',this.asked.words()].join(' ').trim()}`;
+        }
         if(call.name==='say') {
             if(typeof a.message!=='string') throw new Error('say requires message');
             // null: the bot is to be quiet, or this went to other bots, who had it already.
             return await this.say(source,a.message,true)===null?'Not said: it told the others nothing new, or you were asked to be quiet.':'Message delivered.';
         }
-        if(call.name==='wait') return 'Waiting for relevant events.';
+        if(call.name==='wait') return this.currentDirective||this.commanded()||!this.runsDry()?'Waiting for relevant events.':this.nothingComes();
         if(call.name==='stopTask') {
-            const cut=this.cutByQuickOrder();
+            const cut=cutWords(this.cutByQuickOrder());
+            if(this.answering()) this.asked.over((this.currentDirective??this.lastDirective)?.asked,{calledOff:true});
             this.task.cancelTask();
             // Notes still queued were for this task. The next one starts without them.
             this.queue.clear();
             await this.halt();
             if(this.currentDirective) this.lastDirective={...this.currentDirective,outcome:'stopped'};
             this.setDirective(null);
-            return `Task stopped.${cut?` ${cutWords(cut)}`:''}`;
+            return ['Task stopped.',cut].filter(Boolean).join(' ');
         }
         if(call.name==='injectNote') {
             if(typeof a.note!=='string') throw new Error('injectNote requires a note');
@@ -322,30 +348,35 @@ export class AgentSystem {
             if(!this.currentDirective) return 'No job is under way, so nobody read the note. Give the job with directTask if there is one to do.';
             this.queue.enqueue({source,message:a.note,type:'context'});return 'Context queued without replacing work.';
         }
-        if(call.name==='directTask') return await this.startDirective(a,source,interrupted);
+        if(call.name==='directTask') {
+            if(this.answering()) this.asked.led(this.said);
+            return await this.startDirective(a,source,interrupted);
+        }
         throw new Error(`Unknown Brain tool '${call.name}'`);
     }
-    async startDirective(args,source,interrupted=()=>false) {
+    /** `waited`: the jobs a short order cut short, which are brought up again after this one. `asked`: whom it is for (askedBy). */
+    async startDirective(args,source,interrupted=()=>false,{waited=this.cutByQuickOrder(),asked=this.askedBy(source,args.objective)}={}) {
         if(typeof args.objective!=='string'||!args.objective.trim()) throw new Error('directTask requires an objective');
         if(args.tools!==undefined) {
             const available=new Set(getToolDefinitions(this.agent).map(t=>t.function.name));
             if(!Array.isArray(args.tools)||args.tools.some(name=>typeof name!=='string'||!available.has(name)))
                 throw new Error(`Tool grants require exact available names. Available: ${[...available].join(', ')}`);
         }
-        // A correction while the same action runs is context, not a fresh task.
-        if(this.activeTask&&!this.task.cancelJob&&!args.replace&&this.currentDirective&&near(this.currentDirective.objective,args.objective)) {
+        const under=this.activeTask&&!this.task.cancelJob?this.currentDirective:null;
+        // More about the job under way is context, not a fresh task. A different one is meant to be done, unless it says otherwise.
+        const more=under&&!args.replace&&(args.replace===false||likeness(under.objective,args.objective)>=SAME_JOB);
+        // A short order has no model that could read of it, and is soon over: what is given meanwhile comes next.
+        if(under?.steps&&!args.replace&&(more||!under.steps.some(({lasts})=>lasts))) {
+            const before=under.next;
+            under.next={args,source,asked};
+            return `It begins once this is done: ${under.objective}${before?`. It replaces the one that was to come next: ${before.args.objective}`:''}`;
+        }
+        if(more) {
             this.queue.enqueue({source,message:[args.objective,args.briefing,args.constraints].filter(Boolean).join('\n'),type:'context'});
-            return 'Updated the active task without restarting it.';
+            return 'Updated the active task without restarting it. With replace=true this is a new task in its place.';
         }
-        const waited=this.cutByQuickOrder();
         if(this.activeTask&&!this.currentDirective) await this.activeTask;
-        if(this.activeTask) {
-            if(!args.replace&&!this.task.cancelJob) {
-                this.queue.enqueue({source,message:args.briefing||args.objective,type:'context'});
-                return 'Task is running; context queued. Set replace=true to change objectives.';
-            }
-            this.task.cancelTask();await this.halt();await this.activeTask;this.queue.clear();
-        }
+        if(this.activeTask) {this.task.cancelTask();await this.halt();await this.activeTask;this.queue.clear();}
         if(interrupted()) return false;
         const fingerprint=this.fingerprint();
         if(this.lastDirective&&near(this.lastDirective.objective,args.objective)&&fingerprint===this.lastFingerprint) this.retasks++;
@@ -358,33 +389,36 @@ export class AgentSystem {
         // Validate selected endpoints before handing the task off.
         this.agent.prompter.selectTaskModel?.(args.model||this.agent.prompter.model_selection?.default_task_model);
         const directive={id:randomUUID(),objective:args.objective,briefing:args.briefing||'',constraints:args.constraints||'',
-            tools:args.tools,cut:waited&&!near(waited,args.objective)?waited:null,model:args.model||(this.agent.prompter.model_selection?.enabled?this.agent.prompter.model_selection.default_task_model:undefined),source,startedAt:this.now()};
+            tools:args.tools,cut:waited.filter(({objective})=>!near(objective,args.objective)),model:args.model||(this.agent.prompter.model_selection?.enabled?this.agent.prompter.model_selection.default_task_model:undefined),source,asked,startedAt:this.now()};
+        await this.agent.history?.add('system',jobInMemory(directive));
         this.launch(directive,()=>this.task.performTask(directive.objective,[directive.briefing,directive.constraints].filter(Boolean).join('\n'),directive));
-        return 'Task assigned.';
+        return under&&args.replace===undefined?`Task assigned. It replaces the one that was under way: ${under.objective}`:'Task assigned.';
     }
     /**
-     * The job a short order cut short, while that order is under way or the follow it began goes on; null when there is
-     * none. It is brought up again once that is over, however many short orders come after one another.
+     * The jobs that wait for a short order, while it is under way or the follow it began goes on. They are brought up
+     * again once that is over, however many short orders come after one another.
+     * @returns {{objective: string, asked: object|null}[]}
      */
     cutByQuickOrder() {
         const {currentDirective:now,lastDirective:last}=this;
-        if(now) return now.steps?now.cut:null;
-        return this.goingOn()?last.cut:null;
+        if(now) return now.steps?waitingFor(now):[];
+        return this.goingOn()?waitingFor(last):[];
     }
     /** What a short order has going on by itself (an endless follow), by its command's name, or null. One a player typed since is not it. */
     goingOn() {return this.lastDirective?.goesOn&&this.resumed&&this.agent.actions?.resume_func===this.resumed?this.lastDirective.goesOn:null;}
     /**
      * Has a few commands carried out in order, as a job with no Task model behind it, in place of any job under way.
-     * @param {{action: string, args: object, beside?: boolean}[]} steps - checked already. `beside`: what goes on by itself
-     *   (an endless follow) goes on through it
+     * @param {{action: string, args: object, beside?: boolean, lasts?: boolean}[]} steps - checked already. `beside`: what
+     *   goes on by itself (an endless follow) goes on through it. `lasts`: it can go on for a night, so nothing waits for its end
      * @param {string} source - who asked
      * @param {object} [options]
      * @param {boolean} [options.staysWith] - whoever the bot follows, it goes on following afterwards
      * @param {() => boolean} [options.interrupted] - whether this was stopped meanwhile: then nothing is begun
-     * @returns {Promise<{begun: boolean, cut: string|null}>} `cut`: the objective of the job that waits for this one
+     * @returns {Promise<{begun: boolean, cut: string|null}>} `cut`: the jobs that wait for this one, in words
      */
     async startSteps(steps,source,{staysWith=false,interrupted=()=>false}={}) {
-        const now=this.currentDirective,cut=now&&!now.steps?now.objective:this.cutByQuickOrder();
+        const now=this.currentDirective,cut=now&&!now.steps?[jobOf(now),...waitingFor(now)]:this.cutByQuickOrder();
+        const waiting=cut.map(({objective})=>objective).join('; ')||null;
         const goesOn=staysWith?this.task.goesOn??this.goingOn():null;
         if(this.activeTask) {
             this.task.cancelTask();
@@ -392,11 +426,11 @@ export class AgentSystem {
             await (goesOn?this.agent.actions?.stop():this.halt());
             await this.activeTask;this.queue.clear();
         }
-        if(interrupted()) return {begun:false,cut};
-        const objective=steps.map(({action,args})=>`${action}(${Object.values(args).join(', ')})`).join(', then ');
-        const directive={id:randomUUID(),objective,briefing:'',constraints:'',source,startedAt:this.now(),steps,cut,goesOn};
+        if(interrupted()) return {begun:false,cut:waiting};
+        const objective=steps.map(stepWords).join(', then ');
+        const directive={id:randomUUID(),objective,briefing:'',constraints:'',source,asked:this.askedBy(source),startedAt:this.now(),steps,cut,goesOn,own:!this.said};
         this.launch(directive,()=>this.task.performSteps(directive));
-        return {begun:true,cut};
+        return {begun:true,cut:waiting};
     }
     /**
      * An action that is taken up again by itself has failed. When it is what a short order had going on, the Brain is told
@@ -405,8 +439,11 @@ export class AgentSystem {
     endedByItself(action,why,resumed) {
         const last=this.lastDirective;
         if(last?.goesOn!==action||!resumed||resumed!==this.resumed||this.currentDirective||this.held) return;
-        this.lastDirective={...last,goesOn:null,outcome:'blocked',result:{work_done:false,blocked:true,reason:why}};
-        this.wake(last.source,`Task blocked: ${last.objective}: ${why}${last.cut?`\n${cutWords(last.cut)}`:''}`);
+        // By now the last order can be another, one done beside it: the meal eaten on the way.
+        const step=last.steps?.findLast(({action:begun})=>begun===action),what=step?stepWords(step):action;
+        this.lastDirective={...last,objective:what,goesOn:null,outcome:'blocked',result:{work_done:false,blocked:true,reason:why}};
+        this.brain.recordTaskOutcome(this.lastDirective.result);
+        this.wake(last.source,[`Task blocked: ${what}: ${why}`,cutWords(waitingFor(last))].filter(Boolean).join('\n'));
     }
     // Starts the work of a directive, and sees to what follows when it ends, however it was carried out.
     launch(directive,work) {
@@ -416,8 +453,13 @@ export class AgentSystem {
         this.setDirective(directive);this.lastCheck=this.now();
         const generation=this.generation;
         this.task.source=source;
+        let next=null; // the job given while these steps were under way, which begins as they end
+        // How it goes on from here: read as the Brain is asked, since by then the next job can be under way.
+        let over=null; // what a person had asked for, when this was all of it
+        const stands=()=>this.currentDirective?`Under way now: ${this.currentDirective.objective}`:this.runsDry()?this.nothingUnderWay(over):'';
         const active=work().then(async result=>{
                 if(generation!==this.generation||this.task.cancelJob||this.currentDirective?.id!==directive.id) return;
+                next=directive.next;
                 this.resumed=this.agent.actions?.resume_func??null;
                 this.lastDirective={...directive,outcome:result.work_done?'done':result.blocked?'blocked':'paused',result,goesOn:this.resumed?result.goesOn??directive.goesOn??null:null};
                 const unread=this.takeUnread();
@@ -431,15 +473,21 @@ export class AgentSystem {
                 // That a job ran out of ideas is for the Brain, which has the rest of the story and may have another way.
                 const unsaid=!result.work_done&&isOutOfIdeas(result.chat_response);
                 if(!result.work_done&&result.chat_response&&!unsaid) await this.say(source,result.chat_response);
-                // Fixed steps that went well are what the Brain wanted, and leave it nothing to decide. A job they cut
-                // short waits on while what they began goes on.
-                const waits=directive.cut&&!this.lastDirective.goesOn;
-                if(directive.steps&&result.work_done&&!waits&&!unread) return;
+                // Fixed steps that went well are what the Brain wanted, and leave it nothing to decide, unless they were its own
+                // idea and nothing is left to do after them. A job they cut short waits on while what they began goes on.
+                const waits=this.lastDirective.goesOn||next?'':cutWords(directive.cut);
+                if(directive.steps&&result.work_done&&!waits&&!unread) {
+                    if(directive.own&&!next&&!this.lastDirective.goesOn&&this.runsDry()) this.wake(source,`Done: ${directive.objective}. ${this.nothingUnderWay()}`);
+                    return;
+                }
                 if(result.work_done) this.failedJobs.done(directive);
+                if(result.work_done&&!directive.steps) over=this.asked.over(directive.asked);
                 // Which model had a job says nothing of steps that no model had a part in.
                 const hint=result.work_done||directive.steps?'':this.failedJobs.note(directive);
                 const tools=directive.steps?'':`\nRecent tools: ${JSON.stringify(this.task.lastResults)}`;
-                if(this.ready) this.wake(source,`Task ${this.lastDirective.outcome}: ${JSON.stringify(result)}${tools}${waits?`\n${cutWords(directive.cut)}`:''}${hint}${unread}${unsaid&&this.fromPerson(source)?`\nNobody has told ${source} how this went.`:''}`);
+                const limits=result.work_done||!directive.constraints?'':`\n${LIMITS_TO_CHANGE}`;
+                const untold=unsaid&&this.fromPerson(source)?`\nNobody has told ${source} how this went.`:'';
+                this.wake(source,`Task ${this.lastDirective.outcome}: ${JSON.stringify(result)}${tools}${limits}${waits&&`\n${waits}`}${hint}${unread}${untold}`,{stands});
             }).catch(async error=>{
                 if(generation!==this.generation||this.task.cancelJob) return;
                 console.warn('Task failed:',error.stack||error);
@@ -451,12 +499,17 @@ export class AgentSystem {
                     await this.reportProblem(source,error);
                     return;
                 }
+                next=directive.next;
                 this.lastDirective={...directive,outcome:'blocked',error:error.message};this.setDirective(null);
                 await this.reportProblem(source,error);
-                if(this.ready) this.wake(source,`Task error: ${error.message}${this.failedJobs.note(directive)}${unread}`);
+                this.wake(source,`Task error: ${error.message}${this.failedJobs.note(directive)}${unread}`,{stands});
             }).finally(async()=>{
                 if(this.activeTask===active) {this.activeTask=null;this.queue.clear();}
                 await this.agent.history?.save();
+                if(!next||generation!==this.generation||this.activeTask) return;
+                const answer=await this.startDirective(next.args,next.source,()=>generation!==this.generation,{waited:directive.cut,asked:next.asked})
+                    .catch(error=>`Task error: ${error.message}`);
+                if(generation===this.generation&&!String(answer).startsWith('Task assigned')) this.wake(next.source,`${next.args.objective}: ${answer}`,{kind:'next'});
             })
             // Only a task that replaces this one waits for its end, so what fails there (the save, the reply) is logged.
             .catch(error=>console.error('Failed to finish up after the task:',error?.message??error));
@@ -469,11 +522,12 @@ export class AgentSystem {
     }
     // Asks the Brain what comes next. Events that come close together make one request: of each `kind` the latest
     // is told, and different kinds are told together, as the news of whoever waits for an answer when only one of them is.
-    wake(source,message,{kind='work'}={}) {
+    // `stands` answers, as the Brain is asked, how things stand by then: told after everything else.
+    wake(source,message,{kind='work',stands=null}={}) {
         if(!this.ready||!this.agent.prompter.use_brain) return;
-        const kinds=this.pendingWake?.kinds??new Map();kinds.set(kind,message);
+        const kinds=this.pendingWake?.kinds??new Map();kinds.set(kind,{message,stands});
         const before=this.pendingWake?.source;
-        this.pendingWake={source:source==='system'&&before?before:source,kinds,message:[...kinds.values()].join('\n')};
+        this.pendingWake={source:source==='system'&&before?before:source,kinds,message:[...kinds.values()].map(({message:text})=>text).join('\n')};
         if(this.wakeTimer) return;
         this.wakeTimer=setTimeout(()=>{this.wakeTimer=null;this.flushWake().catch(error=>console.warn('Brain wake:',error.message));},250);
         this.wakeTimer.unref?.();
@@ -488,7 +542,8 @@ export class AgentSystem {
             if(status==='continue'&&(this.gatedChecks||0)<3) {this.gatedChecks=(this.gatedChecks||0)+1;return;}
             this.gatedChecks=0;
         }
-        await this.handleMessage(event.source,`${SUPERVISION} ${event.message}`,()=>false,1);
+        const stand=[...event.kinds?.values()??[]].map(({stands})=>stands?.()).filter(Boolean);
+        await this.handleMessage(event.source,`${SUPERVISION} ${[event.message,...stand].join('\n')}`,()=>false,1);
     }
     tick() {
         if(!this.ready) return;
@@ -539,6 +594,18 @@ export class AgentSystem {
         return this.ready&&!this.held&&this.deaths.alive&&!this.deaths.times&&!this.currentDirective&&!this.activeTask&&!this.commanded()&&!this.wakeTimer&&!this.agent.prompting
             &&!convoManager.inConversation()&&this.agent.prompter.usage?.available?.()!==false;
     }
+    /** Whether nothing will ask the Brain for more once the work in hand is over. A helper starts nothing by itself. */
+    runsDry() {return !this.brain.goals.open().length&&!ask(this.agent,ONLY_ASKED)?.();}
+    /** What the Brain is told when nothing is under way: that nothing will come, when so, and what a person asked for. `over`: what of that was done just now. */
+    nothingUnderWay(over=null) {
+        return [this.nothingComes(),this.brain.goals.open().length?'':this.asked.words(over)].filter(Boolean).join(' ');
+    }
+    /** That no job is under way and, when nothing will ask the Brain for more, what there still is that wakes it. */
+    nothingComes() {
+        if(!this.runsDry()) return 'No job is under way.';
+        const wakes=['someone speaks to you',...wakesOf(this.agent)],last=wakes.pop();
+        return `No job is under way and no goal is open, so nothing will wake you until ${wakes.length?`${wakes.join(', ')} or `:''}${last}.`;
+    }
     // A goal is worked on through jobs. When none is under way and nothing else will bring one, the Brain is asked.
     watchGoals() {
         if(!this.isFree()||!this.brain.goals.active().length) {this.goalSince=null;return;}
@@ -586,10 +653,29 @@ export class AgentSystem {
         if(this.agent.botListening?.(source)) await this.agent.openChat(text);
         else await this.say(source,text);
     }
+    /** The person whose words the Brain is answering now, or null. */
+    answering() {return this.said&&this.fromPerson(this.said.who)?this.said.who:null;}
+    /**
+     * Whom a job given now is for and what they said, `{who, text}`, or null for the bot's own idea. It is for whoever is
+     * being answered. A job taken up again is for whom it was before. Else it goes on with what the last one was for, until
+     * that is done, and then with what the same person still has a goal open for.
+     */
+    askedBy(source,objective=null) {
+        if(this.said) return this.said;
+        const last=this.lastDirective,again=objective&&waitingFor(this.currentDirective??last??{}).find(job=>near(job.objective,objective));
+        if(again) return again.asked??null;
+        if(isOwnPrompting(originOf(this.agent,source))) return null;
+        const before=last?.source===source?last:null;
+        if(before?.asked&&(before.outcome!=='done'||before.own)) return before.asked;
+        const words=new Set(this.brain.goals.open().filter(({asker})=>asker===source).map(({asked_for:text=''})=>text));
+        // Of several wishes it can be any.
+        if(words.size) return {who:source,text:words.size===1?[...words][0]:''};
+        return before?null:{who:source,text:''};
+    }
     fromPerson(source) {return isPerson(originOf(this.agent,source));}
     fingerprint() {return JSON.stringify(this.agent.bot?.inventory?.items()?.map(i=>[i.name,i.count])||[]);}
     snapshot() {return {version:1,goals:this.brain.goals.toJSON(),notes:this.rp.playerNotes,locations:savedPlacesOf(this.agent)?.getJson?.(),
-        directive:this.currentDirective??this.limited?.directive??null,lastDirective:this.lastDirective,cut:this.held?null:this.cutByQuickOrder(),held:this.held,scope:this.scope()};}
+        directive:this.currentDirective??this.limited?.directive??null,lastDirective:this.lastDirective,asked:this.asked.kept,cut:this.held?[]:this.cutByQuickOrder(),held:this.held,scope:this.scope()};}
     scope() {return `${settings.host}:${settings.port}/${settings.world_id||this.agent.bot?.worldIdentity||'unknown'}/${this.agent.bot?.game?.dimension||'unknown'}`;}
     restore(state, turns = []) {
         if (state?.version === 1) this.saved = state;
@@ -605,14 +691,15 @@ export class AgentSystem {
         if(this.saved) {
             this.brain.goals.restore(this.saved.goals);
             this.held=this.saved.held===true;
+            this.asked.restore(this.saved.asked);
             this.rp.playerNotes=Object.assign(Object.create(null),this.saved.notes||{});
             if(this.saved.scope===this.scope()&&this.saved.locations) savedPlacesOf(this.agent)?.loadJson?.(this.saved.locations);
             // A follow that went on by itself is over with the process, and the job that waited behind it is not.
-            const {directive,lastDirective}=this.saved,cut=directive?.cut??this.saved.cut;
+            const {directive,lastDirective}=this.saved,cut=cutWords(waitingFor(directive??this.saved));
             if(this.saved.scope===this.scope()&&(directive||cut)) {
                 if(directive) this.lastDirective={...directive,outcome:'paused'};
                 this.wake((directive??lastDirective)?.source??'system',[directive?`Restarted. Reassess this saved objective against fresh world state before resuming: ${directive.objective}`
-                    :`Restarted, which ended this: ${lastDirective?.objective}.`,...(cut?[cutWords(cut)]:[])].join('\n'));
+                    :`Restarted, which ended this: ${lastDirective?.objective}.`,cut].filter(Boolean).join('\n'));
             }
             this.saved=null;
         }

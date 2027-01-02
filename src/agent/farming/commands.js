@@ -21,7 +21,7 @@ import { ME, SHARED, TENDING, defaultTending } from './field_book.js';
 import { MAX_SOW, sowField } from './sow.js';
 import { boneMealField } from './bone_meal.js';
 import { composting } from './compost.js';
-import { FIELD_RANGE, blockReader, nearestFarmland, ownerText, tendField } from './tend.js';
+import { blockReader, nearestFarmland, noFieldText, ownerText, tendField } from './tend.js';
 import { asAction } from '../action/as_action.js';
 
 // The model speaks for several people, so "me" and "mine" could mean the player who is talking or the
@@ -75,7 +75,7 @@ export function markField(bot, ownerWord, tendingWord, { book, name = '', player
     if (tending.error) return toolResult('failed', tending.error, 'bad_args');
     if (owner.same && tending.same) return toolResult('failed', 'Nothing to change: give an owner, a permission, or both.', 'bad_args');
     const field = nearestField(bot);
-    if (!field) return toolResult('failed', `You see no farmland within ${FIELD_RANGE} blocks. Go to the field first.`, 'no_field');
+    if (!field) return toolResult('failed', noFieldText(bot), 'no_field');
     const was = book.whose(field.cells);
     const who = owner.same ? was.owner : owner.owner;
     if (!who && !tending.same) return toolResult('failed', 'A field with no known owner has no permission to set. Say whose it is too.', 'bad_args');

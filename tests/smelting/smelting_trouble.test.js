@@ -13,13 +13,13 @@ import { createJobs } from '../../src/agent/smelting/jobs.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
 import { fakeFurnaceWorld } from '../helpers/fake_furnace.js';
 
-/** Smelting in a pretend world, with a jobs book. `onSleep(t)` runs after each wait. */
-function setup(options, { onSleep = () => {} } = {}) {
+/** Smelting in a pretend world, with a jobs book. `onSleep(t)` runs after each wait, and `asSeen` makes of a block what the bot knows of it. */
+function setup(options, { onSleep = () => {}, lookWhileWaiting, asSeen = block => block } = {}) {
     const w = fakeFurnaceWorld(options);
     const book = createJobs({ scope: 'test/overworld', now: w.now });
     const t = { ...w, book, said: () => w.logs.join('\n'), fresh: () => { w.logs.length = 0; } };
     const sleep = async ms => { await w.sleep(ms); onSleep(t); };
-    return Object.assign(t, smeltingSkills({ world: w.world, skills: w.skills, blockAt: w.blockAt, editionOf: () => javaEdition,
+    return Object.assign(t, smeltingSkills({ world: w.world, skills: w.skills, blockAt: (...at) => asSeen(w.blockAt(...at)), lookWhileWaiting, editionOf: () => javaEdition,
         jobs: () => book, now: w.now, sleep, timing: { hands: { stepTimeoutMs: 30, openSettleMs: 0 } } }));
 }
 const pos = (x, y, z) => ({ x, y, z });
@@ -240,7 +240,7 @@ test('loading more than a stack of logs burns none of those meant for charcoal',
 test('a job too far to walk to is said to be there, not denied', async () => {
     const t = setup({ furnaces: [{ at: [100, 64, 0], output: { name: 'glass', count: 4 } }] });
     leave(t.book, pos(100, 64, 0), { loaded: 4 });
-    assert.match(t.readyNotes(t.bot)[0], /should be done \(it is 101 blocks away; go near it, then !collectFurnace\)/);
+    assert.match(t.readyNotes(t.bot)[0](), /should be done \(it is 101 blocks away; go near it, then !collectFurnace\)/);
     assert.equal(await t.collectFurnace(t.bot), false);
     assert.match(t.said(), /furnace at 100, 64, 0, with sand of mine in it, is 101 blocks away/);
     assert.match(t.furnacesText(t.bot), /furnace at 100, 64, 0 \(101 blocks away\): 4 sand into glass/);
@@ -351,4 +351,20 @@ test('the commands work on the module\'s own smelting, whatever answers the slot
     await commands['!collectFurnace'].perform(agent);
     assert.equal(commands['!furnaces'].perform(agent), 'none');
     assert.deepEqual(calls, [['load', 'sand', 9], ['collect']]);
+});
+
+test('a bot that waits by its furnace looks about, and the one it has turned away from hasn\'t gone out for that', async () => {
+    const opened = [];
+    let looks = 0;
+    // In view only now and then. In between it stands as memory has it: by its name, unlit.
+    const turnedAway = block => (block && looks % 4 ? { ...block, rememberedAt: 1, stateRemembered: false, getProperties: () => ({ lit: false }) } : block);
+    for (const asSeen of [block => block, turnedAway]) {
+        looks = 0;
+        const t = setup({ inventory: { sand: 8, coal: 1 }, furnaces: [{ at: [3, 64, 0] }] }, { lookWhileWaiting: () => { looks++; }, asSeen });
+        assert.equal(await t.smeltItem(t.bot, 'sand', 8), true, t.said());
+        assert.equal(t.bag.glass, 8);
+        assert.ok(looks > 20, `${looks} looks`);
+        opened.push(t.events.filter(event => event.startsWith('open')).length);
+    }
+    assert.equal(opened[0], opened[1], 'it is opened no more often for it');
 });

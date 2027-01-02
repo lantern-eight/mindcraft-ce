@@ -74,7 +74,7 @@ test('loaded and left in a blast furnace: it is said to be done in half the time
     assert.equal(t.book.at({ x: 4, y: 64, z: 0 }).kind, 'blast_furnace');
     assert.match(t.furnacesText(t.bot), /- blast furnace at 4, 64, 0: 20 raw_gold into gold_ingot/);
     t.advance(105000);
-    assert.match(t.readyNotes(t.bot).join('\n'), /The gold_ingot in the blast furnace at 4, 64, 0 should be done/);
+    assert.match(t.readyNotes(t.bot)[0](), /The gold_ingot in the blast furnace at 4, 64, 0 should be done/);
     t.logs.length = 0;
     await t.collectFurnace(t.bot);
     assert.match(t.said(), /From the blast furnace at 4, 64, 0 I took 20 gold_ingot/);

@@ -4,6 +4,7 @@
 // for are marked. What the bot remembers is handed in, as world memory would answer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { LAST_SEEN } from '../../src/agent/library/points.js';
 import { createChestBook } from '../../src/agent/storage/chest_book.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { markRemembered } from '../../src/agent/storage/commands.js';
@@ -82,7 +83,10 @@ test('"the chests in the mineshaft are loot": the chests inside a place the bot 
 
     const unknown = markRemembered(bot, 'the tower', 0, 'loot', deps);
     assert.equal(unknown.status, 'failed');
-    assert.match(unknown.text, /^You know no place called "the tower"\. !places lists the places you know/);
+    assert.match(unknown.text, /^You know no place called "the tower"\. !places lists the places you know, and !namePlace names the one you stand in\.$/);
+    answer(bot, LAST_SEEN, ({ place }) => place && 'The nearest places you know: "Mineshaft" near 100, 30, -10.');
+    assert.match(markRemembered(bot, 'the tower', 0, 'loot', deps).text, /the one you stand in\. The nearest places you know: "Mineshaft" near 100, 30, -10\.$/);
+    answer(bot, LAST_SEEN, null);
     // A place a player told of that the bot has not seen has no bounds yet.
     const told = setup({ places: { camp: { name: 'camp', kind: 'told', spot: { x: 9, y: null, z: 9 } } } });
     assert.match(markRemembered(told.bot, 'camp', 0, 'loot', told.deps).text, /^You have not seen "camp" yet, so you know of no chest in it\./);

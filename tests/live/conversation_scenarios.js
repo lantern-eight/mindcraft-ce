@@ -13,12 +13,11 @@
 //   2. The first of them mines stone. A person who changes the plan is heard after the block under way, and what is asked now is
 //      done. Its partner, who asks something in the middle of the next lot, is heard once all of it is mined.
 //   3. A bot's partner leaves the game in the middle of a conversation: the bot is told once, and asks no more.
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
-import { startAgents } from '../helpers/whole_agent.js';
+import { recordedProfiles, startAgents } from '../helpers/whole_agent.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
@@ -93,13 +92,7 @@ try {
     await stage.noSpawning();
     await stage.clearEntities();
 
-    const profiles = Object.entries(RECORDED).map(([name, replies]) => {
-        const transcript = path.join(dir, `replies-${name}.json`);
-        writeFileSync(transcript, JSON.stringify(replies));
-        rmSync(`bots/${name}`, { recursive: true, force: true }); // this script's own bots: nothing kept from its last run
-        return { name, model: { api: 'replay', model: transcript }, embedding: false, cooldown: 0, tool_narration: 'none', ...KIND[name],
-            modes: { torch_placing: false, item_collecting: false, hunting: false, elbow_room: false, idle_staring: false } };
-    });
+    const profiles = recordedProfiles(RECORDED, dir, name => KIND[name]);
     agents = await startAgents({ profiles, dir, spawnMs: 180000, settings: {
         ...stage.settings, ...fairPlaySettings(), mindserver_port: Number(arg('mind-port') || 8083), init_message: '',
         num_examples: 0, max_messages: 200, load_memory: false, allow_insecure_coding: false,

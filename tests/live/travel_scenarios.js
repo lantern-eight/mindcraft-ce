@@ -29,7 +29,8 @@
 //
 // Built again with tools in the bag, it checks tool care: with a pickaxe enchanted with Silk Touch and a plain
 // iron one, the walk out digs with the iron one; with only an iron pickaxe down to its last five uses, the
-// walk leaves it be and stuck recovery digs out by hand. And it checks a trip that says how it may get there: told
+// walk leaves it be and stuck recovery digs out by hand; and with the makings of a stone pickaxe besides, the bot digs
+// out a place for its crafting table, makes one and digs out with that. And it checks a trip that says how it may get there: told
 // to go on foot only, the bot shut in with a pickaxe digs nothing and says it was told not to dig.
 //
 // The pickup scene, built again with a hill of steps on it, checks a trip to a place by x and z alone: it ends on
@@ -50,7 +51,7 @@ import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { openStage, delay } from './stage.js';
+import { openStage, delay, waitFor } from './stage.js';
 import { repeated } from '../helpers/step_repeat.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55930);
@@ -136,6 +137,11 @@ try {
         }
         return cells;
     };
+    // Whether the bot has all of the scene's land yet: it comes in by and by, on a slow computer over many seconds.
+    const isHere = () => {
+        for (let x = -3; x <= ARM + 3; x += 6) for (let z = -3; z <= ARM + 3; z += 6) if (!rawName(x, Y, z)) return false;
+        return true;
+    };
     const placeAt = async spot => {
         await cmd(`tp ${NAME} ${spot.x + 0.5} ${spot.y} ${spot.z + 0.5}`);
         await delay(1500);
@@ -143,6 +149,7 @@ try {
 
     await build();
     await placeAt(START);
+    await waitFor(isHere, 60000, () => 'the land of the scene did not come');
     assert.deepEqual(changed(), [], 'the scene is as built');
 
     await step('for comparison: the old check reads one 40 ms slice of the search', async () => {
@@ -289,6 +296,8 @@ try {
     const { kernelOf } = await import('../../src/agent/framework/index.js');
     // Takes stuck recovery off the bot again, for the steps that walk without it.
     const noStuckRecovery = () => kernelOf(bot)?.remove('stuck_recovery');
+    // Puts it on, where it isn't on already: a step run by itself has none yet.
+    const withStuckRecovery = () => assert.ok(kernelOf(bot)?.module('stuck_recovery') ?? installStuckRecovery(agent, { config: { stuck_recovery: true } }), 'stuck recovery is installed');
     // goToPosition, the walk a command makes: it is the one that stops a walk digging what the tools can't harvest.
     // It asks the bot's modes whether to teleport instead, and this bot has none.
     bot.modes ??= { isOn: () => false };
@@ -311,7 +320,7 @@ try {
     });
 
     await step('with stuck recovery, it digs the stone between by hand and walks out', async () => {
-        assert.ok(installStuckRecovery(agent, { config: { stuck_recovery: true } }), 'stuck recovery is installed');
+        withStuckRecovery();
         await shutInScene({ built: false });
         const walk = await walkOut(120000);
         assert.equal(walk.outcome, 'arrived', `the walk ended with ${walk.outcome}, ${walk.left} away; it said ${JSON.stringify(walk.said)}`);
@@ -357,6 +366,7 @@ try {
     });
 
     await step('with tool care, a pickaxe down to its last uses is not used: the bot digs out by hand', async () => {
+        withStuckRecovery();
         await shutInScene({ built: false });
         await giveWorn('iron_pickaxe', 245);
         await cmd(`give ${NAME} cobblestone 4`);
@@ -368,6 +378,23 @@ try {
         assert.ok(walk.said.some(line => /digging rock by hand/.test(line)), `it dug by hand: ${JSON.stringify(walk.said)}`);
         assert.equal(held('iron_pickaxe')?.durabilityUsed, before, 'the worn pickaxe was not used');
         return walk;
+    });
+
+    await step('with tool care, shut in with the makings of a pickaxe: it makes one and digs out with it', async () => {
+        withStuckRecovery();
+        await shutInScene({ built: false });
+        await giveWorn('iron_pickaxe', 245);
+        await cmd(`give ${NAME} cobblestone 4`);
+        await cmd(`give ${NAME} oak_planks 2`);
+        await cmd(`give ${NAME} crafting_table`);
+        await delay(1200);
+        const walk = await walkOut(120000);
+        assert.equal(walk.outcome, 'arrived', `the walk ended with ${walk.outcome}, ${walk.left} away; it said ${JSON.stringify(walk.said)}`);
+        assert.ok(walk.said.some(line => /You made a stone_pickaxe for it/.test(line)), `it made one: ${JSON.stringify(walk.said)}`);
+        assert.ok(!walk.said.some(line => /digging rock by hand/.test(line)), `and dug no more by hand: ${JSON.stringify(walk.said)}`);
+        assert.equal(held('iron_pickaxe')?.durabilityUsed, 245, 'the worn pickaxe was not used');
+        assert.ok(held('crafting_table'), `the table is back in the bag: ${bot.inventory.items().map(item => item.name)}`);
+        return { ...walk, used: held('stone_pickaxe')?.durabilityUsed };
     });
 
     // Trips that say how the bot may get there (src/agent/trips/).
@@ -450,7 +477,7 @@ try {
     });
 
     await step('with stuck recovery, it looks round, backs out and tries again, and then says it is stuck', async () => {
-        assert.ok(installStuckRecovery(agent, { config: { stuck_recovery: true } }), 'stuck recovery is installed');
+        withStuckRecovery();
         await stuckScene();
         const walk = await walkTunnel(120000);
         assert.equal(walk.outcome, 'error: not reached', `the walk ended with ${walk.outcome}; it said ${JSON.stringify(walk.said)}`);

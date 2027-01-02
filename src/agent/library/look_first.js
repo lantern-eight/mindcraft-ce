@@ -138,8 +138,7 @@ const seenOpen = (bot, spot) => [0, 1, 2].every(up => Boolean(knownBlockAt(bot, 
  * two cells across, open at head height on two sides, was taken for the surface: the bot stood two blocks down
  * in a hilltop.
  */
-function pitExit(bot) {
-    const feet = cellOf(bot.entity.position);
+function pitExit(bot, feet) {
     const at = (x, y, z) => knownBlockAt(bot, new Vec3(x, y, z));
     const isSolid = (x, y, z) => solid(at(x, y, z));
     const seen = new Set([`${feet.x},${feet.z}`]);
@@ -177,8 +176,7 @@ function pitExit(bot) {
  * to step up to, on ground the bot knows of with room to stand, or null when it isn't so walled in or knows of no
  * way out.
  */
-function stepOut(bot) {
-    const feet = cellOf(bot.entity.position);
+function stepOut(bot, feet) {
     const sides = SIDEWAYS.map(([dx, dz]) => new Vec3(feet.x + dx, feet.y, feet.z + dz));
     const room = side => [1, 2].every(up => {
         const block = knownBlockAt(bot, side.offset(0, up, 0));
@@ -202,12 +200,12 @@ function stepOut(bot) {
 }
 
 /**
- * Where to go to get out of the cell the bot stands in, when that cell is open ground at about the level
+ * Where to go to get out of `feet`, the cell the bot stands in, when that cell is open ground at about the level
  * around it but is walled in: up its own column to the lowest wall's top, or a step up onto the ground beside.
  * Returns the cell to go to, or null when the bot isn't in a pit.
  */
-export function pitWayOut(bot) {
-    return pitExit(bot) ?? stepOut(bot);
+export function pitWayOut(bot, feet) {
+    return pitExit(bot, feet) ?? stepOut(bot, feet);
 }
 
 /**
@@ -253,11 +251,12 @@ export function climbedOut(bot, spots, pos, level, from_y) {
 /**
  * Waits for the bot to be on its feet. The walk counts a cell reached as soon as the bot is in it, which on
  * a pillar can be the top of a jump; judged from there, the pit it is about to drop back into looks like
- * open ground. A bot with no physics (a test's) has no onGround, and is taken as standing.
+ * open ground. A swimmer has no ground to wait for. A bot with no physics (a test's) has no onGround, and is taken as
+ * standing.
  */
 export async function landed(bot, timeoutMs = 2000) {
     const started = Date.now();
-    while (bot.entity?.onGround === false && Date.now() - started < timeoutMs) await new Promise(resolve => setTimeout(resolve, 50));
+    while (bot.entity?.onGround === false && !bot.entity.isInWater && Date.now() - started < timeoutMs) await new Promise(resolve => setTimeout(resolve, 50));
 }
 
 /**

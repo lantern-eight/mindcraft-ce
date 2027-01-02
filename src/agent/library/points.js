@@ -67,14 +67,34 @@ export const DROP_LOOK = defineSlot({ name: 'drop_look', about: 'Looks for the d
 export const SEARCH_LOOK = defineSlot({ name: 'search_look', about: 'Looks around before a search acts on what it found' });
 
 /**
- * Where the bot last saw a kind of mob, for a search that found none: `(kind, within) => string|null`, in words for the
- * model, with every spot at most `within` blocks off, or null when it knows of none there.
+ * A last look for a mob before a search for it gives up: `async (bot, kind, { fits, found }) => object|null`. It turns to
+ * where one of that kind was last seen or heard, until `found()` is true, and answers the freshest of those places:
+ * `{ heard: false, msAgo, x, y, z }`, or `{ heard: true, msAgo, text }` for a sound, which has a way and no place. Null when
+ * there was none. `fits(entity)` says which of them the search is for.
  *
- * goToNearestEntity finds only what is about now. A player who sees no sheep thinks of the ones they passed. It is
- * told and not walked to: they may have moved on, and whether to go and look is the model's to decide. World memory
- * answers. Asked through `lastSeenNear` (search_look.js).
+ * Looking around is done by compass heading, and not again for a while. A player who hears a sheep turns to the sound.
+ * Fair play answers (perception/look_around.js). Asked through `lookWhereLast` (search_look.js).
  */
-export const LAST_SEEN = defineSlot({ name: 'last_seen', about: 'Where the bot last saw a kind of mob, in words' });
+export const LAST_KNOWN = defineSlot({ name: 'last_known', about: 'Turns to where a mob was last seen or heard, and says where that was' });
+
+/**
+ * A look about while the bot waits: `(bot) => void`, asked again and again for as long as the wait lasts.
+ *
+ * A bot that stands by its bed, beside a player or at its furnace sees one side only, and what comes from another reaches it
+ * unseen. Fair play answers with a turn of the head every few seconds (fairplay/idle_look.js). Asked through
+ * `lookWhileWaiting` (search_look.js).
+ */
+export const WAITING_LOOK = defineSlot({ name: 'waiting_look', about: 'Looks about while the bot waits for something' });
+
+/**
+ * Where the bot remembers something, for a search or a "you have none" that came up empty: `(what, options) =>
+ * string|null`, a sentence for the model, or null when it remembers none.
+ *
+ * A search knows what is about now, as far off as it looks. A player who sees no sheep thinks of the ones they passed, and
+ * one short of iron of the chest they left some in. It is told and not walked to: whether to go is the model's to decide.
+ * World memory answers. Asked through `youRemember` (search_look.js), which says what `what` and `options` are.
+ */
+export const LAST_SEEN = defineSlot({ name: 'last_seen', about: 'Where the bot remembers a mob, a block, a thing or an item in a chest, in words' });
 
 /**
  * A way of going to a player who is out of view: `async (username) => entity|null`, their entity once the bot sees them.
@@ -87,10 +107,20 @@ export const LAST_SEEN = defineSlot({ name: 'last_seen', about: 'Where the bot l
 export const PLAYER_SEEK = defineSlot({ name: 'player_seek', about: 'Goes to a player who is out of view until the bot sees them' });
 
 /**
+ * Another bot about to be handed something: `(username, item, count) => { near: async (blocks) => void, thrown: () => void, over: () => void } | null`.
+ *
+ * giveToPlayer walks up to whoever it is for and throws from three blocks off. A person sees the bot come and waits for it; a
+ * bot is at work on something else, and walks on. With an answer the other one is told: `near` is called before each look at
+ * them, with how far off they are, `thrown` once it is on the ground or on its way there, and `over` once all is done. The
+ * `hand_overs` module answers (src/agent/hand_overs/), with null for anybody who is no bot of the same MindServer.
+ */
+export const HAND_OVER = defineSlot({ name: 'hand_over', about: 'Has another bot wait for what it is about to be handed' });
+
+/**
  * Other spots to try for a way to a player: `(username, { over }) => async () => boolean`. What it returns goes on to the
  * next spot and looks round there, and answers whether the walk to them is worth another try. It has `begun` set once it
  * has gone looking, and `where()`, the spot the player is known to be at, or null. A player who is not about over or
- * under the bot is not looked for. `over` is asked all along, and true from it ends the search at once. With `over` there
+ * under the bot, as `isAbout()` tells, is not looked for. `over` is asked all along, and true from it ends the search at once. With `over` there
  * is `along(path)` too, which walks a route of the pathfinder's.
  *
  * goToPlayer gives up where it finds no way. A person standing over a cave their friend is in walks about until they
@@ -118,7 +148,8 @@ export const MOB_RULE = defineSlot({ name: 'mob_rule', about: 'Which players and
  * The chest skills the bot came with (takeFromChest, putInChest) use whichever chest is nearest and know nothing
  * of owners, and generated code calls them directly. Under good-neighbor rules (`protect_chests`) chest sorting
  * answers from its chest book, which knows whose each chest is; the good-neighbor module holds every opening's
- * window to the same answer. Stock behavior uses every chest. Asked through `chestRefusal` (chest_rule.js).
+ * window to the same answer. A name and a position are enough to ask with, so a chest the bot only remembers is judged
+ * too. Stock behavior uses every chest. Asked through `chestRefusal` (chest_rule.js).
  */
 export const CHEST_RULE = defineSlot({ name: 'chest_rule', about: 'Whether a chest is the bot\'s to take from or put into' });
 
@@ -143,6 +174,18 @@ export const BED_CHOICE = defineSlot({ name: 'bed_choice', about: 'Which of the 
 export const SMELT_WAY = defineSlot({ name: 'smelt_way', about: 'Another way to smelt, and to empty a furnace, than standing at it' });
 
 /**
+ * A pickaxe for the rock a job is about to dig: `async (blocks, { wanted }) => { stop: string|null, made: boolean }`.
+ *
+ * A player digging stairs down sees their pickaxe wear out, makes another stone one from the stones in the bag, and
+ * keeps the iron one for the ore that needs it. Asked before each step of a stair and each block of a shaft or a
+ * gathering job. `blocks` are what is about to be dug. `wanted`: the job is after those very blocks, not after a way
+ * through them. The answer's `stop` is why no more should be dug, in words for the model, and `made` tells that a
+ * new pickaxe is in the bag and the bot may have stepped aside for it. Tool care answers (src/agent/toolcare/). Asked
+ * through `readyToDig` (dig_tool.js). With no answer the job digs on with what the bag holds.
+ */
+export const DIG_TOOL = defineSlot({ name: 'dig_tool', about: 'A pickaxe for the rock a job is about to dig, or why to stop' });
+
+/**
  * A way of making room in a full bag: `async () => string|null`, what it did, for the job's result.
  *
  * Asked by a gathering job before each block it breaks, when nothing more fits (bag_room.js). Chest storage
@@ -151,12 +194,13 @@ export const SMELT_WAY = defineSlot({ name: 'smelt_way', about: 'Another way to 
 export const ROOM_MAKER = defineSlot({ name: 'room_maker', about: 'Makes room in a full bag, in the middle of a gathering job' });
 
 /**
- * What is left to try when a walk isn't getting anywhere: `{ walk?, digPrice? }`, each part optional.
+ * What is left to try when a walk isn't getting anywhere: `{ walk?, digPrice?, digsByHand? }`, each part optional.
  *
  * `walk(bot, goal, log, go)` makes a planned walk, where `go()` hands the goal to the pathfinder; it may call
  * `go` again after trying something else. `digPrice(bot, block)` is what digging a block the bot's tools can't
- * harvest adds to a route's price. Stuck recovery answers both (src/agent/recovery/). Asked through `walkWith`
- * and `wastedDigPrice` (last_resort.js).
+ * harvest adds to a route's price. `digsByHand(bot, goal, block)` is whether the walk to a goal digs such a block by hand
+ * from its start. Stuck recovery answers all three (src/agent/recovery/). Asked through `walkWith`, `wastedDigPrice` and
+ * `digsByHand` (last_resort.js).
  */
 export const LAST_RESORTS = defineSlot({ name: 'last_resorts', about: 'What a walk tries when the pathfinder fails, and the price of a wasted dig' });
 

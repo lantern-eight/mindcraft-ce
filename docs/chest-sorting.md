@@ -43,6 +43,7 @@ keeps a small "chest book" of what it was told: for each chest, whose it is and 
 | A player's name | That player's chest | Someone says so |
 | `shared` | Everyone's, the bot included | Someone says so |
 | The bot | The bot's own | The bot placed it on its own idea, or someone says so |
+| Another bot, "shared with you" | A chest of a bot it plays with, used like a shared one | That bot put it down and says so: see [below](#chests-of-bots-that-play-together). Off by default |
 | `loot` | A chest found out in the world, which is nobody's: a shipwreck's, a mineshaft's. The bot takes from it freely and never puts things in it | A player says so. The bot on its own idea can't |
 | Unknown | Nobody has said | The default |
 
@@ -101,12 +102,35 @@ keeps a small "chest book" of what it was told: for each chest, whose it is and 
 |---|---|
 | On its own idea | The bot's own, `always` |
 | While doing what a player asked | That player's, `asked` |
+| With nobody but bots in the game, and no person having asked | The bot's own, `always`, also when it was told what to do from the MindServer page or by another bot |
 | When it cannot tell who is behind it | No owner yet. The bot is told to ask or say |
 | Against a chest already standing, making a double chest | Whose that chest already was |
 
 The second row is a guess that leans the safe way: if it is wrong, the bot leaves alone a chest it could
 have tidied. The result of the action says what was noted and how to change it. A chest the bot digs
 up is forgotten.
+
+### Chests of Bots That Play Together
+
+Bots that live in one base can use each other's chests. Off by default:
+
+```javascript
+"share_chests": true,
+```
+
+Then each bot tells the others which chests it put down itself, and they take from those and put things in as they do with
+shared ones, on their own idea too. The model reads whose each is: `chest at 12, 64, -3: Cora's, shared with you`.
+
+- **Only the bot that put a chest down can share it.** What a bot says in chat about a chest shares nothing, so no bot can
+  be talked into a player's chest by another.
+- **A player's chest is never shared this way.** Not one a bot put down while doing what a player asked, nor one a player
+  says is theirs, to the bot that put it down or to the one that would use it.
+- **Sorting stays with its maker.** The others sort it only when a player asks, and can't change what is said of it.
+- **It reaches the bots of one MindServer in one world,** each with the setting on. They tell each other through the
+  MindServer, not in chat, and a bot that joins later, or comes back, is told too.
+- **A chest stays shared while its maker is away,** and no longer when the maker has dug it up, is removed from the
+  MindServer or has the setting turned off. After the MindServer itself was restarted, each bot's chests in a dimension
+  are shared again once it is there.
 
 ## What a Sort Does
 
@@ -154,7 +178,7 @@ own setting; it needs chest sorting on, which keeps whose each chest is:
 
 | Chest | Putting away | Fetching |
 |---|---|---|
-| The bot's own, or shared | Yes (own first) | Yes |
+| The bot's own, shared, or [another bot's that shares it](#chests-of-bots-that-play-together) | Yes (own first) | Yes |
 | A player's | Only when the request names that player, and a player asked | When a player asks: the asker's own first, then other players'. Never on the bot's own idea |
 | `loot` | No, whatever is asked for: "put your things away" must not fill a shipwreck's chest with cobblestone | Yes, on the bot's own idea too: after the asker's own chests, before other players' |
 | Nobody has said whose | No | No |
@@ -182,7 +206,7 @@ The bot also puts things away by itself, valuables above all: see [storing valua
 3. Else into an empty chest, which starts a new group's home.
 4. Else into the chest with the most room.
 
-Among equals the bot's own chests come before shared ones, then the nearest. A kind too much for one chest
+Among equals the bot's own chests come before the others, then the nearest. A kind too much for one chest
 goes on into the next by the same rules. Room is counted in slots with each item's real stack size.
 
 **Fetching** takes from one chest that has all of it when there is one, else from the nearest first. When
@@ -587,6 +611,7 @@ The code is in `src/agent/storage/`.
 | `permit.js` | Which chests a request may sort, in sets that never cross owners, and why the rest are left. A pure function |
 | `../turn/asker.js` | Who is behind what the bot is doing: a player who asked, or the bot's own idea. Kept once for the agent, for chest sorting, farming and world memory |
 | `made_chests.js` | Whose a chest is when the bot placed it itself, and forgetting one it dug up |
+| `mates.js` | The chests other bots share with this one, and telling them of its own. What passes them on is the MindServer's `src/mindcraft/shared_chests.js` |
 | `purposes.js` | What a chest is for: reads a player's words or a sign's text, says which wins, and how well a chest suits an item. A pure function |
 | `commands.js` | The ten commands and the text of their results |
 | `keep_plan.js` | What the bot keeps on itself when it puts things away. A pure function, ported from the akarkin1/mindcraft-fk fork under the MIT License (see `ATTRIBUTION.md`) |
@@ -596,6 +621,7 @@ The code is in `src/agent/storage/`.
 | `inbox.js` | Files the inbox: takes a bagful out, puts it away, returns what fits nowhere, goes back for more. Touches no game |
 | `hand_over.js` | Hands an item to a player for `!bringItem`: looks round for them when they are out of view, then gives it as `!givePlayer` does, and says whether it was taken |
 | `tool_kit.js` | What a tool takes to craft, what the bag and the chests are short of, and which material "any" tries first. A pure function |
+| `craft_tool.js` | Crafts a tool from what the bag holds, a craft at a time. [Tool care](tool-care.md) makes its pickaxes with it too |
 | `stow_commands.js` | `!putAway`, `!fetchItem`, `!bringItem`, `!getTool` and `!fileInbox`, and the text of their results |
 | `install.js` | Turns it on for an agent, from the `chest_sorting` setting. Opens and saves the chest book, answers good-neighbor rules with the rule for one chest (the `CHEST_RULE` slot, `library/points.js`), and `!recall` with whose a chest is (the `CHEST_OWNERS` slot, `memory/points.js`) |
 
@@ -633,8 +659,9 @@ counting what moved.
 |---|---|---|
 | The plan, and who may be sorted | `tests/storage/storage_keep_plan.test.js`, `tests/storage/storage_take_put.test.js`, `tests/storage/storage_stow_plan.test.js`, `tests/storage/storage_sort_plan.test.js`, `tests/storage/storage_item_groups.test.js`, `tests/storage/storage_chest_book.test.js`, `tests/storage/storage_purposes.test.js`, `tests/storage/storage_hand_over.test.js`, `tests/storage/storage_permit.test.js`, `tests/storage/storage_made_chests.test.js` | Nothing |
 | Who is behind what the bot does | `tests/turn/*.test.js` | Nothing |
-| The doing, in a fake room | `tests/storage/storage_stow.test.js`, `tests/storage/storage_inbox.test.js`, `tests/storage/storage_stow_commands.test.js`, `tests/storage/storage_sorter.test.js`, `tests/storage/storage_commands.test.js`, `tests/storage/storage_chest_access.test.js`, `tests/storage/storage_install.test.js`. The room (`tests/helpers/fake_chest_bot.js`) keeps the server's copy of a window apart from the bot's guess | Nothing |
+| The doing, in a fake room | `tests/storage/storage_stow.test.js`, `tests/storage/storage_inbox.test.js`, `tests/storage/storage_stow_commands.test.js`, `tests/storage/storage_sorter.test.js`, `tests/storage/storage_commands.test.js`, `tests/storage/storage_chest_access.test.js`, `tests/storage/storage_install.test.js`, `tests/storage/storage_shared_chests.test.js`. The room (`tests/helpers/fake_chest_bot.js`) keeps the server's copy of a window apart from the bot's guess | Nothing |
 | The doing, for real | `tests/live/stow_scenarios.js` puts away and fetches in a room several people share. `tests/live/storage_scenarios.js`: the server console fills the chests, and they are read back from the server, not from the bot (its console on Java; on Bedrock, opened by hand round the bot's own wrappers). Its last steps are a room several players share, where every chest a sort was not approved for must be slot for slot as it was | A throwaway server, no model |
+| Chests bots share | `tests/live/shared_chests_scenarios.js`: two bots and a player, on either edition | A throwaway server, no model |
 | The asking | `tests/live/storage_agent_scenarios.js`: the whole agent is told things in plain words ("that chest is mine", "sort my chests", "keep them tidy"), and the chests and the bot's own file are read back, the chests by a second player of the script's own, on either edition. On recorded replies it checks that the commands reach the model as tools and that the bot knows who is speaking | A throwaway server, no model |
 | The asking, by a model | The same script with `--live-model --runs=5`. A model's answers vary, so it reports how often each step came out right | A throwaway server and the model in `andy.json`, **which costs money** |
 

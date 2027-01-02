@@ -31,5 +31,11 @@ export function originOf(agent, source) {
 /** Whether a person asked: someone in the game, or on the MindServer page. */
 export const isPerson = origin => !['bot', 'self', 'system'].includes(origin);
 
+/** Whether nobody is in the game but bots: this one, and others of its MindServer. */
+export function onlyBotsPlay(agent) {
+    const players = agent?.bot?.players;
+    return Boolean(players) && !Object.keys(players).some(name => name !== agent.name && originOf(agent, name) === 'player');
+}
+
 /** Whether a message is the bot's own prompting: its own name, or the system. */
 export const isOwnPrompting = origin => origin === 'self' || origin === 'system';

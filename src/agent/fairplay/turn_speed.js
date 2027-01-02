@@ -19,7 +19,9 @@
 //
 // It stands in the bot's keys too: the walk's are steered while the head comes round, and holds.js hears of each, to
 // hold sneak where a bot with no key held would come off a ladder or an edge.
+import { blocksOnce } from './blocks_once.js';
 import { createHolds } from './holds.js';
+import { turnClear } from './steer_clear.js';
 import { CONTROL, LOOK } from '../body/points.js';
 
 export const CONTROLLER_DEGREES_PER_SECOND = 180;
@@ -164,16 +166,19 @@ export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => s
     };
     // The sneak that keeps a standing bot on a ladder or at an edge. It presses the key itself, so that it is not
     // taken for one asked for.
-    const holds = createHolds(ctx, { press: down => { if (canPress()) press('sneak', down); }, asked: () => Boolean(asked.sneak), wait });
+    const blocks = blocksOnce(bot);
+    const holds = createHolds(ctx, { press: down => { if (canPress()) press('sneak', down); }, asked: () => Boolean(asked.sneak), blocks, wait });
     ctx.intercept(CONTROL, 'steer', (next, control, state) => {
         if (own) return next(control, state);
         asked[control] = state;
+        blocks.forget();
         if (state) holds.keyPressed(control);
         // While it steers, a key asked for between ticks (a reflex's walk sets its keys on its own clock) is
         // steered at once too, or it would hold forward and back together until the tick.
         if (steering && STEERED.includes(control)) steer();
         if (!steering || !STEERED.includes(control)) next(control, state || (control === 'sneak' && holds.on));
-        holds.keyChanged(control);
+        if (!holds.settling) jumpAgain();
+        if (holds.keySet(control)) keepAlive();
     });
     // `ticking`: on the game tick, when the keys asked for are all this tick's. Between ticks, as the pathfinder sets
     // its keys one at a time, the jump asked for is still the last tick's.
@@ -195,8 +200,8 @@ export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => s
         const speed = getSpeed();
         const walking = asked.forward && !asked.back && !asked.left && !asked.right && heading && (heading.held || ticks - heading.tick <= HEADING_FRESH_TICKS);
         if (stopped || speed === 'instant' || !(speed > 0) || !walking || !entity || !Number.isFinite(entity.yaw)) return putBack({ ticking });
-        const keys = keysToward(angleBetween(entity.yaw, heading.yaw));
         const jumps = Boolean(asked.jump) && !heading.held && entity.onGround && !entity.isInWater;
+        const keys = keysToward(angleBetween(entity.yaw, heading.yaw) + (jumps ? 0 : turnClear(bot, heading.yaw, blocks)));
         const faces = keys.forward && !keys.left && !keys.right;
         // Nor is one made that comes down past everything, over a fall that kills: the walk gets nowhere and is planned again.
         if (faces && !(jumps && (holds.sneaked || holds.leapKills(key => Boolean(asked[key]))))) return putBack({ ticking });
@@ -210,20 +215,30 @@ export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => s
         } else press('jump', Boolean(asked.jump));
         jumpWaits = jumps;
     };
+    // A jump refused is asked for again with the keys as they are next, as long as whoever pressed the key holds it: with one
+    // more key pressed, or a little later, it may land.
+    let jumpRefused = false;
+    const jumpAgain = () => {
+        if (jumpRefused && !steering && asked.jump) press('jump', true);
+        jumpRefused = false;
+    };
     // Keys that would kill the bot are not pressed, and in a jump that would end in a deadly fall they are those that end it on
-    // something, until the next tick asks again.
+    // something, until the next tick, or a key set before it, asks again.
     const keepAlive = () => {
         if (stopped || !canPress()) return;
         const refused = holds.refuses(), keys = refused ? [] : holds.saves();
         if (!keys) return;
         steering = true;
         for (const control of ['forward', 'back', 'left', 'right', 'sprint']) press(control, keys.includes(control));
-        if (!refused) return;
-        press('jump', false);
-        bot.jumpQueued = false;
+        if (refused) {
+            press('jump', false);
+            bot.jumpQueued = false;
+            jumpRefused = true;
+        }
+        holds.weigh(); // with every key up it slides, and may have to be held for that
     };
     // The holds after the keys are steered: the keys they read are the ones the next move is made with.
-    if (hearsTicks) ctx.listen(bot, 'physicsTick', () => { steer({ ticking: true }); ticks++; holds.tick(); keepAlive(); });
+    if (hearsTicks) ctx.listen(bot, 'physicsTick', () => { blocks.forget(); steer({ ticking: true }); jumpAgain(); ticks++; holds.weigh(); keepAlive(); });
 
     /** Every look goes straight through from now on, and the keys are as they were asked for. */
     const stop = () => {

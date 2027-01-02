@@ -172,6 +172,21 @@ test('a block built for a player is let go only by that player; the bot\'s own b
     assert.equal(refusal(2, 1, 0), null, 'Steve may');
 });
 
+test('an order that names the block takes down one the bot built on its own idea, and no other', () => {
+    const world = fixtureWorld();
+    world.fill('stone', [-8, 0, -8], [8, 0, 8]);
+    for (const x of [2, 3, 4, 5]) world.set('oak_planks', x, 1, 0);
+    const tags = new Map([['2,1,0', 'kept'], ['3,1,0', 'kept'], ['4,1,0', 'kept']]);
+    const area = compileArea({ name: 'Garden', min: { x: 4, y: 0, z: 0 }, max: { x: 4, y: 4, z: 0 } });
+    const { protector } = protectorFor(world, { tags, owners: new Map([['3,1,0', 'Steve']]), areas: [area] });
+    const plank = x => ({ name: 'oak_planks', position: { x, y: 1, z: 0 } }), named = x => protector.refusal(plank(x), { named: true });
+    assert.equal(named(2), null);
+    assert.equal(protector.refusal(plank(2))?.why, 'kept', 'without an order it stands');
+    assert.equal(named(3)?.owner, 'Steve', 'built for a player');
+    assert.equal(named(4)?.why, 'area');
+    assert.equal(named(5)?.why, 'made', 'someone else\'s');
+});
+
 test('another module\'s say hears whose a block of the bot\'s own is, and frees only what no area protects', () => {
     const world = fixtureWorld();
     world.fill('stone', [-8, 0, -8], [8, 0, 8]);
@@ -403,7 +418,7 @@ test('the install reads the settings, and judges what the bot placed this sessio
             bot.emit('blockPlaced', null, { position: new Vec3(8, 1, 0), name: 'oak_planks' });
         });
         await assert.rejects(bot.dig(bot.blockAt(new Vec3(8, 1, 0))),
-            /refused: I built it to keep\. Leave what you built standing: a player can let you break it by typing !allowBreak 8, 1, 0/);
+            /refused: I built it to keep\. You built it yourself: to take down that one block, use !breakBlockAt\. Otherwise leave it standing/);
         // Collecting, which passes over the block, says it in the same words (library/left_alone.js).
         assert.match(leftAloneNote(bot, bot.blockAt(new Vec3(8, 1, 0))),
             /^The oak_planks found may not be broken\. Breaking oak_planks at 8, 1, 0 refused: I built it to keep\./);

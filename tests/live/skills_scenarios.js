@@ -3,7 +3,7 @@
 //   node tests/live/skills_scenarios.js [--edition=java|bedrock] [--port=55964] [--only=useDoor,goToBed]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker (stage.js). `--only=` runs the scenes whose names start
-// with one of the words given.
+// with one of the words given, a dot standing for any letter, and fails where there is none.
 //
 // The skills were written for Java Edition and there is one copy of them. This calls each the way the
 // agent does, with fair play off, and checks what it did in the world. Each skill gets its own scene,
@@ -24,10 +24,11 @@ import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { createReport } from './bedrock_fixture.js';
 import { editionOf } from '../../src/agent/edition/index.js';
+import { NO_FOOD } from '../../src/agent/edition/foods.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55964);
-const only = arg('only')?.split(',');
+const only = arg('only')?.split(',').map(word => new RegExp(`^${word}`));
 const NAME = 'Skilled';
 const FRIEND = 'Friend';
 const G = GROUND_Y;
@@ -39,7 +40,7 @@ const report = createReport();
 const stage = await openStage({ port });
 const cmd = stage.cmd;
 
-let bot, friend, skills, initBot, blockToPlace;
+let bot, friend, skills, world, woolOf, initBot, blockToPlace;
 // A scene is built round the middle of a square of the flat world, the bot starting at its middle.
 const at = (dx, dy, dz) => new Vec3(dx, G + dy, dz);
 const xyz = position => `${position.x} ${position.y} ${position.z}`;
@@ -138,10 +139,9 @@ async function withinTime(promise, ms, what) {
 
 // Each: the scene, the call, and what must be true afterwards.
 const walk = [
-    { name: 'getBiomeName: the biome the bot stands in', async run() {
+    { name: 'getBiomeName: the biome the bot stands in', run() {
         // Both test worlds are flat worlds, which are all plains. Each edition's chunks carry the biome as its
         // own number; the bot reads it from the chunk and names it from the game data.
-        const world = await import('../../src/agent/library/world.js');
         assert.equal(world.getBiomeName(bot), 'plains');
     } },
     { name: 'placeBlock: put a block where it is told', async run() {
@@ -208,7 +208,7 @@ const walk = [
             bot.interrupt_code = false;
             const placed = bot.blockAt(spot), states = edition.builderProps(placed);
             if (!ok || Object.entries(wanted).some(([key, value]) => String(states[key]) !== value))
-                wrong.push(`${what}: ${placed.name} ${JSON.stringify(states)}; ${said()}`);
+                wrong.push(`${what}: ${placed.name} ${JSON.stringify(states)}, asked from ${bot.entity.position.minus(at(0, 0, 0)).toString()}; ${said()}`);
         }
         assert.deepEqual(wrong, []);
     } },
@@ -246,7 +246,8 @@ const walk = [
             const ok = await withinTime(skills.fillBlocks(bot, 'cobblestone', a.x, a.y, a.z, b.x, b.y, b.z), 30000, 'fillBlocks');
             assert.ok(ok, said());
             assert.match(bot.output, /Filled \(/, said());
-            for (const [dx, dy, dz] of [[2, 0, -1], [4, 2, 1], [3, 1, 0]]) assert.equal(blockName(dx, dy, dz), 'cobblestone', `${dx},${dy},${dz}: ${said()}`);
+            // The server's word on the command can come before the blocks do.
+            for (const [dx, dy, dz] of [[2, 0, -1], [4, 2, 1], [3, 1, 0]]) await waitFor(() => blockName(dx, dy, dz) === 'cobblestone', 5000, () => `${dx},${dy},${dz} is ${blockName(dx, dy, dz)}: ${said()}`);
         } finally {
             bot.modes = modes;
             await cmd(`deop ${NAME}`);
@@ -271,6 +272,18 @@ const walk = [
         await delay(500);
         const head = bot.inventory.slots[bot.getEquipmentDestSlot('head')];
         assert.equal(head?.name, 'iron_helmet', `the bot wears ${head?.name} on its head; ${said()}`);
+    } },
+    { name: 'armor the bot picks up goes on by itself', async run() {
+        await give('iron_helmet', 1);
+        await delay(1000);
+        const worn = () => bot.inventory.slots[bot.getEquipmentDestSlot('head')]?.name ?? null;
+        assert.ok(await withinTime(skills.discard(bot, 'iron_helmet'), 30000, 'discard'), said());
+        assert.equal(worn(), null, 'thrown away');
+        await delay(2500); // the game keeps what was just thrown from being picked up
+        const lies = Object.values(bot.entities).find(entity => droppedName(entity) === 'iron_helmet')?.position;
+        // None lies there when it fell at the bot's feet: the bot has it again already.
+        if (lies) await withinTime(skills.goToPosition(bot, lies.x, lies.y, lies.z, 0), 30000, 'goToPosition');
+        await waitFor(() => worn() === 'iron_helmet', 8000, () => `the bot wears ${worn()}, and holds ${count('iron_helmet')} helmets; ${said()}`);
     } },
     { name: 'putInChest, viewChest, takeFromChest', async run() {
         await setblock(3, 0, -2, 'chest'); await give('cobblestone', 8);
@@ -414,6 +427,69 @@ const walk = [
         await delay(800);
         assert.equal(count('golden_apple'), 0, said());
     } },
+    { name: 'consume: what is refused before it is tried, and what a meal gave', async run() {
+        const eat = name => withinTime(skills.consume(bot, name), 20000, `consume ${name}`);
+        await give('egg', 1); await give('beef', 2);
+        assert.equal(await eat('egg'), false, said());
+        assert.match(bot.output, /egg can't be eaten/);
+        assert.equal(await eat('beef'), false, said());
+        assert.match(bot.output, /You are full/);
+        assert.deepEqual([count('egg'), count('beef')], [1, 2], 'nothing was used');
+        await cmd('difficulty normal'); // hunger only falls outside peaceful, and comes back by itself in it
+        try {
+            await stage.giveEffect(NAME, 'hunger', 30, 255);
+            await waitFor(() => bot.food <= 15, 40000, () => `the bot is at ${bot.food} of 20 hunger`);
+            await stage.clearEffects(NAME);
+            await delay(1500);
+            assert.equal(await eat('beef'), true, said());
+            assert.match(bot.output, /Consumed beef\. Your hunger is at \d+ of 20, up from \d+\. Cooked it gives 8, raw 3\./);
+            // The server tells of the hunger first, and of the bag a moment later.
+            await waitFor(() => count('beef') === 1, 3000, () => `${count('beef')} beef left; ${said()}`);
+        } finally {
+            await stage.clearEffects(NAME);
+            await cmd('difficulty peaceful');
+            await delay(1000);
+        }
+    } },
+    { name: 'consume: what a full bot can have all the same', async run() {
+        // The game lets a full player have all of these, and on Java mineflayer refuses all but the milk. Chorus fruit takes
+        // who eats it somewhere else, so it is last.
+        const had = [], refused = [];
+        for (const name of ['milk_bucket', 'honey_bottle', 'suspicious_stew', 'ominous_bottle', 'chorus_fruit']) {
+            await give(name, 1);
+            assert.equal(bot.food, 20);
+            bot.output = '';
+            const ok = await withinTime(skills.consume(bot, name), 20000, `consume ${name}`);
+            await delay(800);
+            assert.equal(count(name), ok ? 0 : 1, `${name}: ${ok} ${said()}`);
+            if (!ok) assert.match(bot.output, new RegExp(`You are full: .* so you can't have ${name} now`));
+            (ok ? had : refused).push(name);
+        }
+        assert.deepEqual(refused, stage.edition === 'java' ? ['honey_bottle', 'suspicious_stew', 'ominous_bottle', 'chorus_fruit'] : []);
+        return { had, refused };
+    } },
+    { name: 'consume: a bucket with a fish in it is no food, and a hungry bot leaves it alone too', async run() {
+        await give('salmon_bucket', 1);
+        assert.equal(await withinTime(skills.consume(bot, 'salmon_bucket'), 20000, 'consume'), false, said());
+        assert.match(bot.output, /salmon_bucket can't be eaten/);
+        bot.autoEat.setOpts({ minHunger: 14, bannedFood: NO_FOOD });
+        bot.autoEat.enableAuto();
+        await cmd('difficulty normal');
+        try {
+            await stage.giveEffect(NAME, 'hunger', 30, 255);
+            await waitFor(() => bot.food <= 10, 40000, () => `the bot is at ${bot.food} of 20 hunger`);
+            await stage.clearEffects(NAME);
+            await bot.lookAt(at(1, 0, 1), true); // at the ground, where a bucket that is used is emptied
+            await delay(4000);
+            assert.equal(count('salmon_bucket'), 1, 'it has its fish');
+            assert.ok(!nearest('salmon'), 'and no fish lies about');
+        } finally {
+            bot.autoEat.disableAuto();
+            await stage.clearEffects(NAME);
+            await cmd('difficulty peaceful');
+            await delay(1000);
+        }
+    } },
     { name: 'attackNearest: kill an animal', async run() {
         await give('iron_sword', 1);
         await cmd(`summon pig ${xyz(at(4, 0, 3))}`);
@@ -530,12 +606,31 @@ const walk = [
         await give('shears', 1);
         await stage.summonGrown('sheep', ...at(4, 0, 3).toArray()); // a lamb can't be sheared
         await waitFor(() => nearest('sheep'), 5000, () => 'the bot sees no sheep');
+        const color = woolOf(bot, nearest('sheep'));
         assert.ok(await withinTime(skills.useToolOn(bot, 'shears', 'sheep'), 40000, 'useToolOn'), said());
-        // Wool of any color counts, carried or lying about: a sheep that came out gray gives gray wool, and
-        // the bot often picks it up at once.
+        // The wool is carried or lying about: the bot often picks it up at once.
         const lying = () => Object.values(bot.entities).filter(entity => entity.name === 'item').map(droppedName);
-        const wool = () => lying().some(name => /wool/.test(name)) || bot.inventory.items().some(item => /wool/.test(item.name));
-        await waitFor(wool, 4000, () => `no wool came off the sheep (lying about: ${lying().join(', ') || 'nothing'}); ${said()}`);
+        const wool = () => [...lying(), ...bot.inventory.items().map(item => item.name)].filter(name => /wool/.test(name));
+        await waitFor(() => wool().length, 4000, () => `no wool came off the sheep (lying about: ${lying().join(', ') || 'nothing'}); ${said()}`);
+        assert.deepEqual([...new Set(wool())], [`${color}_wool`], 'the color it was seen to have');
+        assert.equal(woolOf(bot, nearest('sheep')), 'shorn');
+    } },
+    { name: 'attackNearest: a sheep of one color, among others', async run() {
+        for (const x of [3, -3]) await stage.summonGrown('sheep', ...at(x, 0, 3).toArray());
+        const flock = () => world.getNearbyEntities(bot, 16).filter(entity => entity.name === 'sheep');
+        await waitFor(() => flock().length === 2, 5000, () => 'the bot doesn\'t see two sheep');
+        // One is dyed, by hand: the server tells of its new color.
+        const [dyed, other] = flock();
+        await give('red_dye', 1);
+        await bot.equip(bot.inventory.items().find(item => item.name === 'red_dye'), 'hand');
+        await skills.goToPosition(bot, dyed.position.x, dyed.position.y, dyed.position.z, 2);
+        await bot.activateEntity(bot.entities[dyed.id]);
+        await waitFor(() => woolOf(bot, bot.entities[dyed.id]) === 'red', 5000, () => `it is ${woolOf(bot, bot.entities[dyed.id])} after the dye`);
+        assert.equal(await skills.attackNearest(bot, 'blue sheep'), false);
+        assert.match(said(), /Could not find any blue sheep to attack\. Other sheep in view: [^.]*red/);
+        assert.ok(await withinTime(skills.attackNearest(bot, 'red sheep'), 60000, 'attackNearest'), said());
+        assert.ok(!bot.entities[dyed.id] || bot.entities[dyed.id].isValid === false, 'the red one is dead');
+        assert.ok(bot.entities[other.id], 'and the other is not');
     } },
     { name: 'useToolOn: fill a bucket with water', async run() {
         await give('bucket', 1);
@@ -605,11 +700,12 @@ const walk = [
     } },
     { name: 'giveToPlayer: hand items to another player', async run() {
         // The player stands still, so the stack has to land within its reach: once off to one side of the
-        // bot's way to it, once straight ahead.
+        // bot's way to it, once straight ahead, and once at the far corner of its block, where a walk counted in
+        // whole blocks ends too far off.
         const got = () => friend.inventory.items().filter(item => item.name === 'cobblestone').reduce((sum, item) => sum + item.count, 0);
         const flat = (a, b) => Number(Math.hypot(a.x - b.x, a.z - b.z).toFixed(2));
         const stood = [];
-        for (const [dx, dz] of [[5, 4], [6, 0]]) {
+        for (const [dx, dz] of [[5, 4], [6, 0], [6.45, 1.45]]) {
             await put(bot, 0, 0, 0);
             await friendAt(dx, 0, dz);
             await cmd(`clear ${FRIEND}`);
@@ -623,6 +719,24 @@ const walk = [
             assert.equal(count('cobblestone'), 0, said());
         }
         return { stood };
+    } },
+    { name: 'giveToPlayer: hand items to another player down in a hole', async run() {
+        // Thrown from as far off as on level ground, some throws come down short of the hole and stay out there. Two blocks
+        // off and looking up, the bot throws from where it stands, and its head has a long way to go down first.
+        const got = () => friend.inventory.items().filter(item => item.name === 'cobblestone').reduce((sum, item) => sum + item.count, 0);
+        for (const [deep, dx, dz] of [[2, 0, -7], [2, 4, -5], [2, 5, -3], [2, 6, -1], [3, 4, 1], [3, 5, 3], [3, 6, 5], [3, 0, 7]]) {
+            await put(bot, -2, 0, dz);
+            await cmd(`fill ${xyz(at(dx, -deep, dz))} ${xyz(at(dx, -1, dz))} air`);
+            await friendAt(dx, -deep, dz);
+            await cmd(`clear ${FRIEND}`);
+            await waitFor(() => got() === 0, 3000, () => 'the other player\'s inventory was not emptied');
+            await give('cobblestone', 2);
+            await bot.look(-Math.PI / 2, 1.4, true);
+            const given = await withinTime(skills.giveToPlayer(bot, 'cobblestone', FRIEND, 2), 60000, 'giveToPlayer');
+            const stood = Math.hypot(bot.entity.position.x - friend.entity.position.x, bot.entity.position.z - friend.entity.position.z).toFixed(2);
+            assert.ok(given, `${deep} deep, ${dx + 2} blocks off: ${said()}; the bot stood ${stood} blocks from them`);
+            await waitFor(() => got() === 2, 3000, () => `the other player holds ${got()} of the 2; ${said()}`);
+        }
     } },
     { name: 'followPlayer: keep up with another player', async run() {
         const player = await friendAt(4, 0, 0);
@@ -655,6 +769,8 @@ try {
     setSettings({ ...rootSettings, ...stage.settings, fair_play: 'off', world_memory: false, chest_sorting: false });
     ({ initBot, blockToPlace } = await import('../../src/utils/mcdata.js'));
     skills = await import('../../src/agent/library/skills.js');
+    world = await import('../../src/agent/library/world.js');
+    ({ woolOf } = await import('../../src/agent/library/sheep.js'));
 
     await report.step('the bot joins and spawns', async () => {
         bot = initBot(NAME);
@@ -669,8 +785,9 @@ try {
     // are summoned.
     await stage.noSpawning();
 
-    for (const scene of walk) {
-        if (only && !only.some(word => scene.name.startsWith(word))) continue;
+    const scenes = walk.filter(({ name }) => !only || only.some(start => start.test(name)));
+    assert.ok(scenes.length, `no scene is named ${arg('only')}`);
+    for (const scene of scenes) {
         await reset();
         if (GAPS[stage.edition].some(start => scene.name.startsWith(start))) await report.knownGap(scene.name, scene.run);
         else await report.attempt(scene.name, scene.run);

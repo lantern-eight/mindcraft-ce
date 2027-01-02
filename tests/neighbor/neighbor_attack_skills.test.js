@@ -8,7 +8,7 @@ import { Vec3 } from 'vec3';
 import minecraftData from 'minecraft-data';
 import * as skills from '../../src/agent/library/skills.js';
 import { initModes } from '../../src/agent/modes.js';
-import { SEARCH_LOOK } from '../../src/agent/library/points.js';
+import { LAST_KNOWN, SEARCH_LOOK } from '../../src/agent/library/points.js';
 import { answer } from '../helpers/slots.js';
 import { mobsAround, ordersFor } from '../../src/agent/reflexes/mobs.js';
 import { chooseFight, decideMobThreat, joinsFight } from '../../src/agent/reflexes/mob_decide.js';
@@ -73,6 +73,18 @@ test('with only mobs that are left alone in view, attackNearest looks around for
     assert.equal(await skills.attackNearest(bot, 'cow'), true);
     assert.deepEqual(asked, [null], 'a mob it may not attack is no find');
     assert.deepEqual(attacked, [2]);
+});
+
+test('and with none it may attack after that, it turns to where one was last heard, and takes that one', async () => {
+    const { bot, attacked } = botAmong([mob(1, 'cow', 2, { kept: 'it has a name tag' })]);
+    answer(bot, LAST_KNOWN, (_bot, kind, { fits, found }) => {
+        assert.deepEqual([kind, found(), fits(mob(3, 'cow', 9)), fits(mob(4, 'pig', 9))], ['cow', false, true, false]);
+        bot.entities[2] = mob(2, 'cow', -4);
+        return Promise.resolve({ heard: true, msAgo: 1000, text: 'west, close' });
+    });
+    assert.equal(await skills.attackNearest(bot, 'cow'), true);
+    assert.deepEqual(attacked, [2]);
+    assert.doesNotMatch(bot.output, /Could not find|last cow/);
 });
 
 test('a mob that is left alone and out of view after the look around is still why nothing is attacked', async t => {

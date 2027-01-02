@@ -176,11 +176,13 @@ async function busy(more) {
     return agent;
 }
 const later = () => new Promise(resolve => setTimeout(resolve, 20));
+/** Waits until the agent has been handed this many changes. */
+const handed = async (agent, times = 1) => { while (agent.heard.length < times) await later(); };
 
 test('a mode the bot switches while a change waits stays as the bot has it', async () => {
     const agent = await busy({ profile: { modes: { hunting: true } } });
     const changing = agent.change({ farming: false });
-    await later();
+    await handed(agent);
     agent.socket.emit('modes-changed', [{ name: 'hunting', on: false }]);
     await later();
     agent.finish();
@@ -192,7 +194,7 @@ test('a mode the bot switches while a change waits stays as the bot has it', asy
 test('one change at a time: a second is turned down while the first waits, unless it restarts the agent', async () => {
     const agent = await busy();
     const first = agent.change({ farming: false });
-    await later();
+    await handed(agent);
     assert.match((await agent.change({ max_messages: 30 })).error, /still taking up an earlier change/);
     const restart = await agent.fromPage({ max_messages: 31 }, { restart: true });
     assert.deepEqual(await restart(), { success: true });
@@ -208,7 +210,7 @@ test('a change that waits is called off from the page, and nothing of it is kept
     const agent = await busy();
     agent.socket.on('call-off-settings', () => agent.finish({ success: false, error: 'Called off.' }));
     const waiting = agent.change({ farming: false });
-    await later();
+    await handed(agent);
     page.emit('call-off-agent-settings', agent.name);
     assert.deepEqual(await waiting, { success: false, error: 'Called off.' });
     assert.notEqual(agent.held().farming, false);
@@ -224,13 +226,13 @@ test('a change that waits is called off from the page, and nothing of it is kept
 test('a dialog opened while a change waits shows it, and does not undo it later', async () => {
     const agent = await busy();
     const first = agent.change({ farming: false });
-    await later();
+    await handed(agent);
     assert.equal((await ask('get-settings', agent.name)).settings.farming, false);
     const apply = await agent.fromPage({ max_messages: 30 });
     agent.finish();
     await first;
     const second = apply();
-    await later();
+    await handed(agent, 2);
     assert.deepEqual(agent.heard.at(-1).changed, ['max_messages']);
     agent.finish();
     await second;
@@ -252,7 +254,7 @@ test('a waiting change the agent turns down is no longer shown', async () => {
 test('whoever asked for a change is told when a later one took its place', async () => {
     const agent = await busy();
     const first = agent.change({ farming: false });
-    await later();
+    await handed(agent);
     assert.deepEqual(await agent.change({ farming: true }, { restart: true }), { success: true });
     agent.socket.close();
     assert.match((await first).error, /a later change took its place/);

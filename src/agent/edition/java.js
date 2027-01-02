@@ -2,6 +2,8 @@
 // The edition seam's answers for Java Edition (see index.js).
 import Vec3 from 'vec3';
 import blockFactory from 'prismarine-block';
+import { DYE_COLORS } from './dyes.js';
+import { foodTable } from './foods.js';
 //
 // Java's game data numbers the states of all blocks in one run from 0, and each block type owns the
 // numbers from its minStateId to its maxStateId. So a table with one entry per block state can be a typed
@@ -480,6 +482,32 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * Calls `hear(text)` with what a bed says to one it doesn't take: "You may not rest now; there are monsters nearby",
+     * and the like. Java writes it over the hotbar.
+     * @returns {() => void} stops listening
+     */
+    onBedRefusal(bot, hear) {
+        const listener = message => { if (/^block\.minecraft\.bed\.(?!set_spawn)/.test(message?.translate ?? '')) hear(message.toString()); };
+        bot.on?.('message', listener);
+        return () => bot.removeListener?.('message', listener);
+    },
+
+    /**
+     * Calls `hear({ asleep, of })` as the game says how many lie in bed, of how many it takes to skip the night: each time
+     * somebody lies down or gets up at night. Java writes "1/3 players sleeping" over the hotbar, and nothing where one is enough.
+     * @returns {() => void} stops listening
+     */
+    onSleepers(bot, hear) {
+        const listener = message => {
+            if (message?.translate !== 'sleep.players_sleeping') return;
+            const [asleep, of] = (message.with ?? []).map(part => Number(String(part)));
+            hear({ asleep, of });
+        };
+        bot.on?.('message', listener);
+        return () => bot.removeListener?.('message', listener);
+    },
+
+    /**
      * What a chunk section can say about its blocks without reading them all, or null when there is no
      * section to ask. A scan uses it to skip sections that can hold nothing it wants.
      *
@@ -781,6 +809,19 @@ export const javaEdition = Object.freeze({
      */
     isShorn(registry, entity) {
         return entity?.name === 'sheep' && flagOf(registry, entity, 'wool', SHORN);
+    },
+
+    /**
+     * What a player sees of a sheep's wool: its color, or that it was shorn. Java keeps the color in the low bits of the
+     * same `wool` entry, and sends none for a white sheep with its wool on.
+     *
+     * @param {object} registry - the bot's game data
+     * @param {object} entity - a mob the bot can see
+     * @returns {string|null} a dye's color ("light_gray"), 'shorn', or null for anything that isn't a sheep
+     */
+    woolOf(registry, entity) {
+        if (entity?.name !== 'sheep' || entryOf(registry, 'sheep', 'wool') < 0) return null;
+        return flagOf(registry, entity, 'wool', SHORN) ? 'shorn' : DYE_COLORS[fieldOf(registry, entity, 'wool') & 0x0f];
     },
 
     /**
@@ -1223,12 +1264,21 @@ export const javaEdition = Object.freeze({
 
     /**
      * What can be eaten, and how filling each is: the game's food table, by item name (`foodPoints`,
-     * `saturation`). Java's game data carries it.
+     * `saturation`). Java's game data carries it, with a few things that are none (foods.js).
      * @param {object} registry - the bot's game data
      * @returns {Object<string, {foodPoints: number, saturation: number}>}
      */
     foodsOf(registry) {
-        return registry?.foodsByName ?? {};
+        return foodTable(registry?.foodsByName);
+    },
+
+    /**
+     * What a bot with a full stomach can eat or drink all the same, by item name. The game lets a player have a few
+     * more, which mineflayer refuses there.
+     * @returns {string[]}
+     */
+    hadWhenFull() {
+        return ['potion', 'milk_bucket', 'golden_apple', 'enchanted_golden_apple'];
     },
 
     /**

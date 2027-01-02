@@ -91,7 +91,7 @@ function agentFor(bot) {
     const ran = [];
     return {
         bot, ran, shut_up: true, isIdle: () => true,
-        actions: { currentActionLabel: '', async runAction(label, fn) { ran.push(label); await fn(); return {}; } },
+        actions: { currentActionLabel: '', async runAction(label, fn, { why }) { ran.push(label); ran.why = why; await fn(); return {}; } },
         handleMessage() {},
     };
 }
@@ -104,7 +104,8 @@ test('the mode climbs out of lava, and leaves a water bucket to self_preservatio
     escape.round(agent);
     await new Promise(resolve => setTimeout(resolve, 10));
     assert.equal(climbs.length, 1);
-    assert.deepEqual(agent.ran, ['mode:lava_safety']);
+    assert.deepEqual([...agent.ran], ['mode:lava_safety']);
+    assert.equal(agent.ran.why, 'I\'m in lava! Climbing out.', 'for the result of what it stops');
 
     const withBucket = agentFor(botIn(cells, { items: ['water_bucket'] }));
     escape.round(withBucket);

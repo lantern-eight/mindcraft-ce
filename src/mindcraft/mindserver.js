@@ -30,6 +30,8 @@ import { historyPage, historyLength } from './bot_history.js';
 import { BotLog, endOf } from './bot_logs.js';
 import { createHowNear } from './how_near.js';
 import { createProjectLists, serveProjects } from './projects/lists.js';
+import { createSharedChests, serveSharedChests } from './shared_chests.js';
+import { createTeams, serveTeams } from './teams.js';
 import { checkSetup } from './setup_check.js';
 import { tryModels } from './try_models.js';
 import { knownSecrets, scrubber, withoutSecretFields } from '../utils/secrets.js';
@@ -49,6 +51,8 @@ const projectLists = createProjectLists({
     socketOf: name => (agent_connections[name]?.in_game ? agent_connections[name].socket : null),
     onChange: lists => emitToControl('projects', lists), dir: () => projects_dir,
 });
+const sharedChests = createSharedChests({ socketOf: name => agent_connections[name]?.socket ?? null, isBot: name => Boolean(agent_connections[name]) });
+const teams = createTeams({ socketOf: name => (agent_connections[name]?.in_game ? agent_connections[name].socket : null) });
 const agent_listeners = new Set();
 
 const settings_spec = JSON.parse(readFileSync(path.join(__dirname, 'public/settings_spec.json'), 'utf8'));
@@ -288,6 +292,7 @@ Note from the user: ${note}` : LOADED_NOTE;
         for (const group of Object.keys(bot_messages)) delete bot_messages[group];
         Object.assign(bot_messages, restored.conversations);
         projectLists.restore(restored.projects);
+        sharedChests.clear();
         backup.firehose_replaced = true;
         resumeFirehose(firehoseInfo().file, sessions.sessionFirehose(loaded), restored.session.firehose_id);
         emitToControl('firehose-reset');
@@ -359,6 +364,7 @@ async function restorePreviousSession(previous) {
     for (const group of Object.keys(bot_messages)) delete bot_messages[group];
     Object.assign(bot_messages, previous.bot_messages || {});
     projectLists.restore(previous.projects);
+    sharedChests.clear();
     let restore_failed = false;
     for (const agent of previous.agents) {
         try {
@@ -408,6 +414,7 @@ async function endSessionNow(save = true, remove = false) {
         }
         for (const group of Object.keys(bot_messages)) delete bot_messages[group];
         projectLists.clear();
+        sharedChests.clear();
         startFirehose(firehoseInfo().file);
         emitToControl('firehose-reset');
         agentsStatusUpdate();
@@ -1106,6 +1113,8 @@ export function createMindServer(host_public = false, port = 8080, options = {})
                 agent_connections[curAgentName].in_game = false;
                 agent_connections[curAgentName].socket = null;
                 projectLists.leave(curAgentName);
+                sharedChests.left(curAgentName);
+                teams.left(curAgentName);
                 agentsStatusUpdate();
                 startAgentWatchdog(curAgentName);
             }
@@ -1554,8 +1563,21 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             callback(typeof playerName === 'string' ? await howNear(playerName) : null);
         });
 
+        // a bot tells another that it brings it something, or that this is over (src/agent/hand_overs/): what the other one answers, or null
+        socket.on('hand-over', (agentName, word, callback) => {
+            if (!curAgentName || !requireAgent(curAgentName) || typeof callback !== 'function') return;
+            const other = agentConnection(agentName);
+            if (!other?.socket || !other.in_game || agentName === curAgentName) return callback(null);
+            other.socket.timeout(500).emit('hand-over', curAgentName, word, (error, answer) => callback(error ? null : answer));
+        });
+
         // the shared project lists: what a bot does to its world's, and what the page changes (projects/lists.js)
-        serveProjects(socket, projectLists, { botOf: () => (curAgentName && requireAgent(curAgentName) ? curAgentName : null), mayControl: requireControl });
+        const botOf = () => (curAgentName && requireAgent(curAgentName) ? curAgentName : null);
+        serveProjects(socket, projectLists, { botOf, mayControl: requireControl });
+        // the chests the bots share: each tells of its own (shared_chests.js)
+        serveSharedChests(socket, sharedChests, botOf);
+        // a helper and the bot it helps: what each says to the other, and how it is (teams.js)
+        serveTeams(socket, teams, botOf);
 
         // a line of a bot's live log, new or changed: kept, and passed on to the pages as it comes
         socket.on('bot-log', (line) => {
@@ -1715,6 +1737,8 @@ export function closeMindServer() {
     }
     agent_listeners.clear();
     projectLists.close();
+    sharedChests.clear();
+    teams.clear();
     seen_secrets.clear();
     for (const group of Object.keys(bot_messages)) delete bot_messages[group];
     Object.assign(session, { name: null, saved: null, world: null, autosave: false, autosave_error: null, busy: false, loading: false });

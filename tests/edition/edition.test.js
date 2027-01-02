@@ -11,6 +11,7 @@ import registryFactory from 'prismarine-registry';
 import chunkFactory from 'prismarine-chunk';
 import blockFactory from 'prismarine-block';
 import { editionOf, registerEdition } from '../../src/agent/edition/index.js';
+import { NO_FOOD } from '../../src/agent/edition/foods.js';
 import { javaEdition, shelfClickAt } from '../../src/agent/edition/java.js';
 import { lazyStateTable, scanSection } from '../../src/agent/perception/block_scan.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
@@ -201,6 +202,22 @@ test('the operator level comes from the status a Java server sets on the bot its
     assert.deepEqual(levels, [2, 0]);
     stop();
     assert.equal(bot._client.listenerCount('entity_status'), 0);
+});
+
+test('Java says over the hotbar why a bed takes nobody, and how many lie in one', () => {
+    const bot = Object.assign(new EventEmitter(), { registry: minecraftData(GAME_VERSION) });
+    const line = (translate, text, parts = []) => bot.emit('message', { translate, with: parts, toString: () => text });
+    const refusals = [], counts = [];
+    const stops = [javaEdition.onBedRefusal(bot, text => refusals.push(text)), javaEdition.onSleepers(bot, count => counts.push(count))];
+    line('chat.type.text', '<Tess> hello', ['Tess', 'hello']);
+    line('block.minecraft.set_spawn', 'Respawn point set');
+    line('block.minecraft.bed.not_safe', 'You may not rest now; there are monsters nearby');
+    line('sleep.players_sleeping', '1/3 players sleeping', [{ toString: () => '1' }, { toString: () => '3' }]);
+    line('sleep.skipping_night', 'Sleeping through this night');
+    assert.deepEqual(refusals, ['You may not rest now; there are monsters nearby']);
+    assert.deepEqual(counts, [{ asleep: 1, of: 3 }]);
+    for (const stop of stops) stop();
+    assert.equal(bot.listenerCount('message'), 0);
 });
 
 test('a spike hangs on Java when it points down: an icicle, pointed dripstone and a sulfur spike alike', () => {
@@ -698,9 +715,12 @@ test('a Java composter says how full it is by its level, and is ready at 8', () 
     assert.equal(javaEdition.composterOf(null), null);
 });
 
-test('what can be eaten is the game data\'s own food table', () => {
-    const foods = { carrot: { foodPoints: 3, saturation: 3.6 } };
-    assert.equal(javaEdition.foodsOf({ foodsByName: foods }), foods);
+test('what can be eaten is the game data\'s own food table, without the buckets with a fish in them', () => {
+    const registry = minecraftData('1.21.11'), foods = javaEdition.foodsOf(registry);
+    assert.ok(registry.foodsByName.salmon_bucket, 'the game data has them there');
+    assert.deepEqual(Object.keys(registry.foodsByName).filter(name => !foods[name]).sort(), [...NO_FOOD].sort());
+    assert.equal(foods.salmon, registry.foodsByName.salmon);
+    assert.equal(javaEdition.foodsOf(registry), foods, 'worked out once');
     assert.deepEqual(javaEdition.foodsOf({}), {});
 });
 
@@ -716,6 +736,13 @@ test('Java reads what a mob shows by the name of its entry: shorn, angered, its 
     assert.equal(javaEdition.isShorn(registry, { name: 'sheep', metadata: { [wool]: 0x10 | 14 } }), true, 'a red sheep, shorn');
     assert.equal(javaEdition.isShorn(registry, { name: 'sheep', metadata: { [wool]: 14 } }), false, 'a red sheep with its wool');
     assert.equal(javaEdition.isShorn(registry, { name: 'cow', metadata: { [wool]: 0x10 } }), false, 'only a sheep is shorn');
+    const look = entity => javaEdition.woolOf(registry, entity);
+    assert.equal(look({ name: 'sheep', metadata: { [wool]: 14 } }), 'red');
+    assert.equal(look({ name: 'sheep', metadata: { [wool]: 8 } }), 'light_gray');
+    assert.equal(look({ name: 'sheep', metadata: [] }), 'white', 'the one color the server sends nothing for');
+    assert.equal(look({ name: 'sheep', metadata: { [wool]: 0x10 | 14 } }), 'shorn');
+    assert.equal(look({ name: 'cow', metadata: { [wool]: 14 } }), null);
+    assert.equal(javaEdition.woolOf({}, { name: 'sheep', metadata: [] }), null, 'game data that doesn\'t name the entry');
 
     const flags = entry('enderman', 'mob_flags'), creepy = entry('enderman', 'creepy');
     assert.equal(javaEdition.isAngered(registry, { name: 'enderman', metadata: { [creepy]: true } }), true, 'an enderman screaming');

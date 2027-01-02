@@ -5,10 +5,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { ActionManager } from '../../src/agent/action_manager.js';
-import { RESULT } from '../../src/agent/turn/points.js';
+import { NEWS, RESULT } from '../../src/agent/turn/points.js';
 import { readByModel, withLines } from '../../src/agent/turn/result.js';
-import { withReadyNotes } from '../../src/agent/smelting/commands.js';
 import { attach } from '../helpers/attach.js';
+import { asRead } from '../helpers/news.js';
 import { TaskAgent } from '../../src/agent/agents/task.js';
 import { sendToolRequest } from '../../src/models/_tool_request.js';
 import { setSettings } from '../../src/agent/settings.js';
@@ -23,10 +23,10 @@ function agentWithRunner() {
     agent.actions = new ActionManager(agent);
     return agent;
 }
-/** A module with something to tell the model once: `note(words)` leaves it for the next result that is read. */
+/** A module with something to tell the models once: `note(words)` leaves it for what each reads next. */
 function tellingOnce(agent) {
     const waiting = [];
-    attach(agent, ctx => ctx.intercept(RESULT, 'notes', (next, text) => [next(text), ...waiting.splice(0)].join('\n')));
+    attach(agent, ctx => ctx.register(NEWS, { name: 'telling_once', fresh: () => waiting.splice(0) }));
     return words => waiting.push(words);
 }
 
@@ -37,24 +37,24 @@ test('with no module standing in it, a result is read as it is', () => {
     assert.equal(readByModel(agent, result), result);
 });
 
-test('what modules add is added from the inside out: the hint, then the notes, then the news', () => {
+test('the news goes under what belongs to the result itself', () => {
     const agent = { bot: new EventEmitter() };
-    // Attached news first: the bands say where each stands, not the order they came in.
-    attach(agent, ctx => ctx.intercept(RESULT, 'news', adding('+news')));
+    const note = tellingOnce(agent);
     attach(agent, ctx => ctx.intercept(RESULT, 'hint', adding('+hint')));
-    attach(agent, ctx => ctx.intercept(RESULT, 'notes', adding('+notes')));
-    assert.equal(readByModel(agent, 'done'), 'done +hint +notes +news');
+    note('The glass should be done.');
+    assert.equal(readByModel(agent, 'done'), 'done +hint', 'which is not told where the result alone is asked for');
+    assert.equal(asRead(agent, 'done'), 'done +hint\nThe glass should be done.');
 });
 
 test('a tool\'s result keeps its shape, with its words added to', () => {
     const agent = { bot: new EventEmitter() };
-    attach(agent, ctx => ctx.intercept(RESULT, 'notes', adding('+notes')));
+    attach(agent, ctx => ctx.intercept(RESULT, 'hint', adding('+hint')));
     const result = { status: 'failed', code: 'not_found', text: 'No sand.', message: 'No sand.', success: false };
-    assert.deepEqual(readByModel(agent, result), { ...result, text: 'No sand. +notes', message: 'No sand. +notes' });
+    assert.deepEqual(readByModel(agent, result), { ...result, text: 'No sand. +hint', message: 'No sand. +hint' });
     assert.equal(result.text, 'No sand.', 'the result given is not changed');
     // A message that says something else than the text is the caller's own, and is left as it is.
     assert.deepEqual(readByModel(agent, { text: 'No sand.', message: 'Action output:\nNo sand.' }),
-        { text: 'No sand. +notes', message: 'Action output:\nNo sand.' });
+        { text: 'No sand. +hint', message: 'Action output:\nNo sand.' });
     for (const other of [null, undefined, 3, { status: 'ok' }, ['a']])
         assert.equal(readByModel(agent, other), other, 'anything without words comes back as it is');
 });
@@ -72,17 +72,14 @@ test('a note told once is not used up by an action whose result nobody reads', a
     assert.doesNotMatch((await cut).message, /chest/);
 
     const command = await agent.actions.runAction('action:collectBlocks', async () => { agent.bot.output += 'Collected 3 oak_log.'; });
-    assert.equal(readByModel(agent, command.message), 'Collected 3 oak_log.\nThe chest at 3, 64, 0 is gone.');
-    assert.equal(readByModel(agent, 'Collected 1 sand.'), 'Collected 1 sand.', 'told once');
+    assert.equal(asRead(agent, command.message), 'Collected 3 oak_log.\nThe chest at 3, 64, 0 is gone.');
+    assert.equal(asRead(agent, 'Collected 1 sand.'), 'Collected 1 sand.', 'told once');
 });
 
 test('lines go under a result\'s words, and a result with no words becomes the lines: a note is never dropped with it', () => {
     assert.equal(withLines('Collected 3 oak_log.', ['The glass should be done.']), 'Collected 3 oak_log.\nThe glass should be done.');
     assert.equal(withLines('', ['The glass should be done.', 'So should the iron.']), 'The glass should be done.\nSo should the iron.');
     assert.equal(withLines('', []), '');
-    // The furnace note is marked told as it is read, so a result with nothing to say must still carry it.
-    assert.equal(withReadyNotes('', ['The glass should be done.']), 'The glass should be done.');
-    assert.equal(withReadyNotes('Done.', []), 'Done.');
 });
 
 test('a building inspection is read as it is, and what a module has to tell waits for the next result', async () => {

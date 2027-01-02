@@ -180,10 +180,10 @@ try {
     /** Follows for as long as `during` takes, and then stops it. */
     async function following(during) {
         const walked = [], note = setInterval(() => walked.push(at()), 3000);
-        let ended = false;
-        const going = act(() => skills.followPlayer(bot, FRIEND, 3)).finally(() => { ended = true; });
+        let ended = null;
+        const going = act(() => skills.followPlayer(bot, FRIEND, 3)).then(result => { ended = result; });
         const until = (test, ms, what) => waitFor(() => test() || ended, ms, () => `${what}. It is at ${at()}, ${apart().toFixed(1)} blocks off, and was at ${walked.join(', ')}. It said: ${bot.output}`)
-            .then(() => assert.ok(!ended, `it stopped following: ${bot.output}`));
+            .then(() => assert.ok(!ended, `it stopped following: ${JSON.stringify(ended)}. It was at ${walked.join(', ')}`));
         try { return await during(until); } finally { clearInterval(note); await agent.actions.stop(); await going; }
     }
     await step('the player it follows is up on a ledge: it finds the stair', async () => {

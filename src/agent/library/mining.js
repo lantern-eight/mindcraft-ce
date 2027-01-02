@@ -2,9 +2,10 @@ import pf from 'mineflayer-pathfinder';
 import { actionContext, assertActionOwner, cancellable, keepMovements } from '../action_context.js';
 import { toolResult } from '../tool_result.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
-import { lookBeforeSearch } from './search_look.js';
+import { lookBeforeSearch, toolRemembered } from './search_look.js';
 // Fork hook (docs/core-hooks.md, 31): stop, or make room, when the bag can't take a block's drop.
 import { makeRoomFor, takeRoomNotes } from './bag_room.js';
+import { readyToDig } from './dig_tool.js';
 // Fork hook (docs/core-hooks.md, 32): a drop that didn't come is looked for where its block was.
 import { lookForDrop } from './drop_look.js';
 
@@ -30,8 +31,9 @@ export function blockTypes(type) {
 // `growth` in Bedrock Edition, whose beetroot block is `beetroot` and ripe at 7. A plant whose stage can't be
 // read is not ruled out: it is checked again once the bot stands at it, before anything is broken.
 const RIPE_AGE = {wheat: 7, carrots: 7, potatoes: 7, beetroots: 3, beetroot: 7, nether_wart: 3};
+export const ripens = name => Object.hasOwn(RIPE_AGE, name);
 export function isUnripeCrop(block) {
-    if (!block || !Object.hasOwn(RIPE_AGE, block.name)) return false;
+    if (!block || !ripens(block.name)) return false;
     const props = typeof block.getProperties === 'function' ? block.getProperties() : null;
     const raw = props?.age ?? props?.growth;
     if (raw === undefined || raw === null || raw === '') return false;
@@ -102,7 +104,7 @@ export async function digInView(bot, block) {
     }
 }
 
-export async function collectBlocks(bot, type, requested, {find, pickup, liquid, afterBreak, exclude = [], now = Date.now, whyNone = null, pause = null} = {}) {
+export async function collectBlocks(bot, type, requested, {find, pickup, liquid, afterBreak, exclude = [], now = Date.now, whyNone = null, elsewhere = null, pause = null} = {}) {
     if (!Number.isSafeInteger(requested) || requested < 1) return toolResult('failed', 'Block count must be a positive integer.', 'bad_args');
     const before = counts(bot);
     const types = blockTypes(type);
@@ -113,7 +115,7 @@ export async function collectBlocks(bot, type, requested, {find, pickup, liquid,
         const current=info.position&&bot.blockAt(info.position);
         if (now()-info.at>30000 || (current&&(current.stateId??current.type)!==info.state)) failed.delete(key);
     }
-    let broken = 0, attempts = 0, blocker = '', paused = null;
+    let broken = 0, attempts = 0, blocker = '', known = '', paused = null;
     const confirmed = new Set();
     const attemptedPositions = new Set();
     const perTarget = new Map();
@@ -151,6 +153,7 @@ export async function collectBlocks(bot, type, requested, {find, pickup, liquid,
                 : bases.size ? `The ${type} nearby is only the bottom block of each plant; it is left to grow back.`
                 // Fork hook (docs/core-hooks.md, 86): one that is there and may not be broken is named, with the reason.
                 : whyNone?.() || `No reachable ${type} found nearby.`;
+            known = elsewhere?.() ?? ''; // fork hook 271
             break;
         }
         const key = target.position.toString();
@@ -198,9 +201,13 @@ export async function collectBlocks(bot, type, requested, {find, pickup, liquid,
                 const room = await makeRoomFor(bot, block); // fork hook 31
                 if (room.stop) { blocker = room.stop; break; }
                 if (room.moved) continue; // it went to empty its bag: back to the block first
+                const ready = await readyToDig(bot, [block], { wanted: true }); // fork hook 258
+                if (ready.stop) { blocker = `${ready.stop}.`; known = toolRemembered(bot, block); break; } // and fork hook 271
+                if (ready.made) continue; // it may have stepped aside to make a pickaxe
                 await bot.tool.equipForBlock(block);
                 if (bot.game.gameMode !== 'creative' && !block.canHarvest(bot.heldItem?.type)) {
                     blocker = `Missing the required tool to harvest ${block.name}.`;
+                    known = toolRemembered(bot, block); // fork hook 271
                     break;
                 }
                 report(`Mining ${block.name}; collected ${broken} of ${requested}.`);
@@ -253,7 +260,7 @@ export async function collectBlocks(bot, type, requested, {find, pickup, liquid,
         blocker ||= 'Blocks broke, but their drops were not acquired.';
     const cancelled = interrupt();
     const status = cancelled ? 'cancelled' : broken >= requested && !blocker ? 'ok' : broken ? 'partial' : 'blocked';
-    const text = `Broke ${broken}/${requested} ${type}; acquired ${acquired}.${blocker ? ` Blocker: ${blocker}` : ''}`
+    const text = `Broke ${broken}/${requested} ${type}; acquired ${acquired}.${blocker ? ` Blocker: ${blocker}${known && /\w$/.test(blocker) ? '.' : ''}${known}` : ''}`
         + `${paused ? ` Stopped there because ${paused.text}; ${requested - broken} are left.` : ''}${takeRoomNotes(bot)}`; // fork hooks 240 and 31
     return toolResult(status, text, cancelled ? 'interrupted' : status === 'ok' ? null : paused?.code ?? 'incomplete', {broken, requested, gains, blocker});
 }

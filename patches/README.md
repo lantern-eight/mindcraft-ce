@@ -6,9 +6,9 @@ patched package, compare its upstream source before rebasing or removing the pat
 
 ## Pathfinder 2.4.5
 
-`package.json` pins this fork's own pathfinder, `lantern-eight/mineflayer-pathfinder` at tag `v2.4.5-int.13`:
-PrismarineJS's `master`, which is past the 2.4.5 release and still carries its number, with this fork's walking
-fixes on top. Its `FORK.md` lists each fix and its pull request upstream.
+`package.json` pins this fork's own pathfinder, `lantern-eight/mineflayer-pathfinder` at tag `v2.4.5-int.14`:
+PrismarineJS's `master`, which is past the 2.4.5 release and still carries its number, with this fork's walking,
+digging and swimming fixes on top. Its `FORK.md` lists each fix and its pull request upstream.
 
 Mindcraft-CE patches the 2.4.5 release. `master` already has some of what its patch does (a `goto` that
 rejects when there is no path, gate and door nodes kept on the floor, no slantwise step past a solid corner,
@@ -94,6 +94,8 @@ also imports `onceWithCleanup` in `inventory.js` itself, which the patch does in
 A third is left out because the Prismarine-block patch below covers it: a block whose
 material is `incorrect_for_wooden_tool` is dug at its tool's speed.
 
+Its `FORK.md` lists what it has besides, the Bedrock adapter and the fixes for both editions.
+
 ## Prismarine-block 1.23.0
 
 Modern block materials can describe tool-tier restrictions such as
@@ -110,10 +112,16 @@ Vanilla lets a player climb cave vines, twisting vines and weeping vines as well
 ordinary vines. Prismarine-physics only listed `vine`; the patch adds the cave and nether vine block
 ids to `isOnLadder` so the bot can climb them (the pathfinder still plans climbs on ladders and vines
 only). `package.json` overrides the package with this fork's own, `lantern-eight/prismarine-physics` at
-tag `v1.11.1-int.6`, and `patches/apply.js` applies the patch with the others.
+tag `v1.11.1-int.7`, and `patches/apply.js` applies the patch with the others.
 
 The climb up an open trapdoor over a ladder, on newer Java versions, used to be patched here too. It is a fix to
 the library, so it now lives in the fork (its `FORK.md`), and the patch holds only Mindcraft-CE's vines.
+
+The fork also has the rules a Bedrock server moves a player by, where they differ from Java's. That server moves the player itself, from
+the keys the bot says it holds, and says nothing until the two are half a block apart: a bot that took itself to stand at the
+rim of a cliff could be over it there, and fell. Mineflayer's fork has a part in them (the tick a player stands up on, and a
+sprint from a standstill), and the pathfinder's has another (a stop leaves the bot the speed it slides on at), so the three
+tags go together. `tests/bedrock/bedrock_steps.test.js` has them all.
 
 ## PVP 1.3.2
 

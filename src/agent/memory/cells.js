@@ -346,26 +346,44 @@ export function createCells({ storage = memoryStorage(), now = Date.now, maxLoad
          * by cell (see `seenOpen`): looking down into this cell at the top of the block under it, the air
          * over it up to the eye; looking up into it at the underside of a roof, the air under it down to
          * the eye. Looking across, at the side of a block, it says nothing about the cells over or under.
+         * @returns {boolean} whether it had never seen this cell
          */
         sawEmpty(x, y, z, eyeAt = null) {
             const cube = getCube(x >> 4, y >> 4, z >> 4, true);
             cube.cells ??= new Uint8Array(VOLUME);
             const i = cellIndex(x, y, z);
-            if (cube.cells[i] === NEVER) {
+            const isNew = cube.cells[i] === NEVER;
+            if (isNew) {
                 cube.cells[i] = EMPTY;
                 cube.region.dirty = true;
             }
-            if (eyeAt === null || eyeAt === y || cube.cells[i] !== EMPTY) return;
+            if (eyeAt === null || eyeAt === y || cube.cells[i] !== EMPTY) return isNew;
             if (eyeAt > y) {
                 cube.openTo ??= new Map();
-                if ((cube.openTo.get(i) ?? -Infinity) >= eyeAt) return;
+                if ((cube.openTo.get(i) ?? -Infinity) >= eyeAt) return isNew;
                 cube.openTo.set(i, eyeAt);
             } else {
                 cube.openFrom ??= new Map();
-                if ((cube.openFrom.get(i) ?? Infinity) <= eyeAt) return;
+                if ((cube.openFrom.get(i) ?? Infinity) <= eyeAt) return isNew;
                 cube.openFrom.set(i, eyeAt);
             }
             cube.region.dirty = true;
+            return isNew;
+        },
+
+        /**
+         * The first block remembered over a cell, within `depth` cells of it, that `counts` is true of.
+         * @returns {{name: string, y: number}|null}
+         */
+        firstOver(x, y, z, depth, counts) {
+            for (let at = y + 1; at <= y + depth;) {
+                const cube = getCube(x >> 4, at >> 4, z >> 4, false);
+                if (!cube?.cells) { at = ((at >> 4) + 1) * 16; continue; }
+                const value = cube.cells[cellIndex(x, at, z)];
+                if (value >= FIRST && counts(nameOf(cube, value))) return { name: nameOf(cube, value), y: at };
+                at++;
+            }
+            return null;
         },
 
         /**
@@ -473,10 +491,11 @@ export function createCells({ storage = memoryStorage(), now = Date.now, maxLoad
 
         /**
          * Remembered cells of the given block names, nearest first. Opens only the regions the index
-         * says could hold them, nearest region first, and stops when no closer one is left.
+         * says could hold them, nearest region first, and stops when no closer one is left. `beyond` leaves out the
+         * cells no farther off than that.
          * @returns {{x:number,y:number,z:number,name:string,distance:number}[]}
          */
-        nearest(names, from, { maxDistance = 64, limit = 1 } = {}) {
+        nearest(names, from, { maxDistance = 64, beyond = -1, limit = 1 } = {}) {
             const wantedNames = new Set(names);
             const candidates = [];
             const consider = key => {
@@ -511,7 +530,7 @@ export function createCells({ storage = memoryStorage(), now = Date.now, maxLoad
                         if (!want[value]) continue;
                         const x = x0 + (i & 15), y = y0 + (i >> 8), z = z0 + ((i >> 4) & 15);
                         const distance = Math.hypot(x + 0.5 - from.x, y + 0.5 - from.y, z + 0.5 - from.z);
-                        if (distance <= maxDistance && (hits.length < limit || distance < worst)) hits.push({ x, y, z, name: nameOf(cube, value), distance });
+                        if (distance <= maxDistance && distance > beyond && (hits.length < limit || distance < worst)) hits.push({ x, y, z, name: nameOf(cube, value), distance });
                     }
                     if (hits.length > limit) {
                         hits.sort((a, b) => a.distance - b.distance);

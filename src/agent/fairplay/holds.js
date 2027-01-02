@@ -26,18 +26,21 @@
 // long as either wants it.
 //
 // It hears of each turn of the head, and of each key as it changes: the keys are let go between game ticks as often
-// as on one, and the very next move already slides.
+// as on one, and the very next move already slides. A key set again as it is changes nothing, and the pathfinder sets each
+// of its keys on every tick.
 
-import { Vec3 } from 'vec3';
 import { editionOf } from '../edition/index.js';
 import { isNoGround, javaNameOfBlock } from '../library/no_ground.js';
 import { ACTIVATE_BLOCK, ACTIVATE_ENTITY, ACTIVATE_ENTITY_AT, GENERIC_PLACE, PLACE_BLOCK, PLACE_BLOCK_WITH_OPTIONS, USE_ON } from '../body/points.js';
 import { EDGE_HOLDER } from '../tick/points.js';
+import { onTick } from '../../utils/tick.js';
 
 const TICK_MS = 50;
 // The ways a body can be steered in the air.
 const STEERS = [['forward', 'sprint'], ['forward', 'left', 'sprint'], ['forward', 'right', 'sprint'], ['left'], ['right'], ['back', 'left'], ['back', 'right'], ['back']];
 export const MOVE_KEYS = ['forward', 'back', 'left', 'right', 'jump'];
+// And those that decide which way the next move goes.
+const WEIGHED_KEYS = [...MOVE_KEYS, 'sprint'];
 
 // What a player stays put on by holding sneak: a ladder and the vines, by Java's names. Scaffolding is left out, as
 // sneaking on it goes down.
@@ -48,12 +51,16 @@ const HELD_BY_SNEAKING = new Set(['ladder', 'vine', 'twisting_vines', 'twisting_
 // it, so the whole slide is about 2.2 times the next tick's move. Three times is past where it ends.
 const SLIDE = 3;
 const GROUND_KEEPS = 0.546, AIR_KEEPS = 0.91;
-// Slower than this the game counts a body as standing.
-const STANDING = 0.003;
+// Slower than this the game counts a body as standing. A server that moves the player itself never does: there a slide is over
+// when what is left of it is less than a thousandth of a block.
+const STANDING = 0.003, STANDING_THERE = 0.0004;
 const GRAVITY = 0.08, FALL_KEEPS = 0.98; // what a fall gains a tick, and how much of it the air leaves
 const HALF_WIDTH = 0.3;
 const TALL = 1.8;
 const EDGE = 0.001;     // a body that touches the next block is not over it
+// Of a block, that a walking body needs of it on the ground to count as standing. A sneaking Bedrock player keeps as much, and
+// with less a turn of the head partway through the move takes it off.
+const FOOTING = 0.025;
 // A fall of this many blocks onto good ground does no harm. Each block more costs one health, and a hair's breadth
 // more than a block costs as much as the whole.
 const SAFE_FALL = 3;
@@ -81,9 +88,10 @@ const WAIT_TICKS = 60;
  * @param {object} options
  * @param {(down: boolean) => void} options.press - sets the sneak key itself, past the keys asked for
  * @param {() => boolean} options.asked - whether anything else has sneak held
+ * @param {{at: function}} options.blocks - the blocks round the bot (blocks_once.js)
  * @param {(ms: number) => Promise<void>} options.wait - waits a game tick
  */
-export function createHolds(ctx, { press, asked, wait }) {
+export function createHolds(ctx, { press, asked, blocks, wait }) {
     const bot = ctx.bot;
     ctx.provide(EDGE_HOLDER, true); // so nothing else has to
     let turns = 0;            // turns of the head under way
@@ -93,8 +101,12 @@ export function createHolds(ctx, { press, asked, wait }) {
     let placing = false;      // a placement is under way: the edge's hold lasts until its click is out
     let stopped = false;
     let slide = { x: 0, z: 0 }; // the speed the bot is sliding with, a tick
+    let weighed = null;       // the keys the edge was last weighed with
+    let settling = false;     // on a tick, until the keys for the next move are all there
+    let sprinted = false;     // the last move was made with the sprint key held, on a server that moves the player itself
 
     const held = control => Boolean(bot.getControlState?.(control) ?? bot.controlState?.[control]);
+    const serverMovesIt = () => editionOf(bot.registry).serverMovesPlayer();
     const setKey = () => press(onLadder || atEdge || asked());
 
     // ---- On a ladder ----
@@ -115,7 +127,7 @@ export function createHolds(ctx, { press, asked, wait }) {
     const wide = shape => shape[3] - shape[0] >= 0.5 && shape[5] - shape[2] >= 0.5;
     const landsWell = (cx, cz, below) => {
         for (let down = 0; down <= SAFE_FALL; down++) {
-            const block = bot.blockAt(new Vec3(cx, below - down, cz));
+            const block = blocks.at(cx, below - down, cz);
             if (FALLS_INTO.has(javaNameOfBlock(bot, block)) || isNoGround(bot, block)) return false;
             if (block?.boundingBox === 'block' && (block.shapes?.some(wide) ?? true)) return true;
         }
@@ -130,29 +142,28 @@ export function createHolds(ctx, { press, asked, wait }) {
                 if (!landsWell(cx, cz, below)) return false;
         return true;
     };
-    // Would a body come down in this column, from the feet at y, with more harm done than a walk may do itself?
-    const fallsHard = (cx, cz, y) => {
+    // Would a body come down in this column, from the feet at y, with more harm done than a walk may do itself? `fallen`: the
+    // blocks it has come down by then.
+    const fallsHard = (cx, cz, y, fallen = 0) => {
         const left = (bot.health ?? 20) - 1, { goal, movements } = bot.pathfinder ?? {};
         // The walk's own measure counts down to the block landed on, one more than the fall.
         const most = Math.max(SAFE_FALL + Math.min(left, BAD_FALL), goal ? Math.min(SAFE_FALL + left, movements?.maxDropDown ?? 0) : 0);
         const top = Math.floor(y - 0.001);
-        for (let down = 0; down <= FALL_LOOK; down++) {
-            const block = bot.blockAt(new Vec3(cx, top - down, cz));
+        for (let down = 0; down + fallen <= FALL_LOOK; down++) {
+            const block = blocks.at(cx, top - down, cz);
             if (!block) return false; // a part of the world that has not come yet
             const name = javaNameOfBlock(bot, block);
             if (name === 'lava') return true;
             if (BREAKS_FALL.has(name) || HELD_BY_SNEAKING.has(name) || block.isWaterlogged) return false;
-            if (block.boundingBox === 'block' && (block.shapes?.some(wide) ?? true)) return down >= most;
+            if (block.boundingBox === 'block' && (block.shapes?.some(wide) ?? true)) return down + fallen >= most;
         }
         return true;
     };
-    // Is the body about to be over such a fall and nothing else? One column of its footprint that holds it is enough: a walk
-    // along a ledge has the rim beside it all the way.
-    const overHardFall = ({ x, y, z }, push = { x: 0, z: 0 }) => {
-        const { x: atX, z: atZ } = goesTo(x, y, z, (slide.x + push.x) * AHEAD, (slide.z + push.z) * AHEAD);
-        const across = v => new Set([Math.floor(v - HALF_WIDTH), Math.floor(v + HALF_WIDTH)]);
+    // Is a body here over such a fall and nothing else? One column of its footprint that holds it is enough, if it has that much
+    // of the body: a walk along a ledge has the rim beside it all the way.
+    const offEdge = (x, y, z, footing) => {
         let hard = false;
-        for (const cx of across(atX)) for (const cz of across(atZ)) {
+        for (const [cx, cz] of under(x, z, HALF_WIDTH + EDGE - footing)) {
             // A wall beside it is no footing: the body doesn't get over that.
             if (isWall(cx, y, cz)) continue;
             if (!fallsHard(cx, cz, y)) return false;
@@ -160,17 +171,26 @@ export function createHolds(ctx, { press, asked, wait }) {
         }
         return hard;
     };
+    // And is it about to be? After the next move counts as much as after the one behind it: across the corner of a hole there
+    // is ground again two moves on. The next move is a short one where the bot has just stood up (Bedrock).
+    const overHardFall = ({ x, y, z }, push = { x: 0, z: 0 }, footing = EDGE) => [SNEAK_PUSH, 1, AHEAD].some(ticks => {
+        const at = goesTo(x, y, z, (slide.x + push.x) * ticks, (slide.z + push.z) * ticks);
+        return offEdge(at.x, y, at.z, footing);
+    });
     // Which way the keys held push it, one block long, or no way at all.
     const keysPoint = (down = held) => {
         const { yaw = 0 } = bot.entity, ahead = Number(down('forward')) - Number(down('back')), left = Number(down('left')) - Number(down('right'));
         const x = -Math.sin(yaw) * ahead - Math.cos(yaw) * left, z = -Math.cos(yaw) * ahead + Math.sin(yaw) * left, length = Math.hypot(x, z);
         return length ? { x: x / length, z: z / length } : { x: 0, z: 0 };
     };
+    // A Bedrock player ends a sprint by letting go of forward. So with the sprint key let go of the client leaves forward out of
+    // that one move (mineflayer's client_input.js), and the bot goes the way its other keys point.
+    const nextMovePoints = (down = held) => keysPoint(key => down(key) && !(key === 'forward' && sprinted && !down('sprint')));
     const times = (way, much) => ({ x: way.x * much, z: way.z * much });
     // What the keys held add to its speed with the next move. From a stand at the very rim that alone carries it off.
-    const keyPush = () => times(keysPoint(), GROUND_PUSH);
+    const keyPush = () => times(nextMovePoints(), GROUND_PUSH);
 
-    const solid = (cx, cy, cz) => { const block = bot.blockAt(new Vec3(cx, cy, cz)); return block?.boundingBox === 'block' && (block.shapes?.some(wide) ?? true); };
+    const solid = (cx, cy, cz) => { const block = blocks.at(cx, cy, cz); return block?.boundingBox === 'block' && (block.shapes?.some(wide) ?? true); };
     const under = (x, z, half = HALF_WIDTH) => [Math.floor(x - half + EDGE), Math.floor(x + half - EDGE)].flatMap(cx => [Math.floor(z - half + EDGE), Math.floor(z + half - EDGE)].map(cz => [cx, cz]));
     const stands = (x, y, z) => under(x, z).some(([cx, cz]) => solid(cx, Math.floor(y - 0.001), cz));
     const isWall = (cx, y, cz) => solid(cx, Math.floor(y + 0.01), cz) || solid(cx, Math.floor(y + 1), cz);
@@ -211,7 +231,7 @@ export function createHolds(ctx, { press, asked, wait }) {
             z = to.z;
             if (to.stopsX) vx = 0;
             if (to.stopsZ) vz = 0;
-            if (from.y - y > SAFE_FALL) return { hard: under(x, z).every(([cx, cz]) => isWall(cx, y, cz) || fallsHard(cx, cz, from.y)) };
+            if (from.y - y > SAFE_FALL) return { hard: under(x, z).every(([cx, cz]) => isWall(cx, y, cz) || fallsHard(cx, cz, y, Math.floor(from.y - 0.001) - Math.floor(y - 0.001))) };
             vx = vx * keeps + push.x;
             vz = vz * keeps + push.z;
             vy = (vy - GRAVITY) * FALL_KEEPS;
@@ -232,16 +252,30 @@ export function createHolds(ctx, { press, asked, wait }) {
         }
         return comesDown({ x, y, z }, { ...slide, y: -GRAVITY * FALL_KEEPS }, held('forward') ? times(slide, AIR_PUSH / speed) : { x: 0, z: 0 }, AIR_KEEPS, 0).hard;
     };
+    // From a stand a Bedrock player's sprint starts a move late.
+    const startsSprint = () => Math.hypot(slide.x, slide.z) >= (bot.physics?.sprintStartSpeed ?? 0);
     // And the jump it is about to make, as the keys are or sneaking?
     const leap = (sneaking, down = held) => {
-        const way = keysPoint(down), sprints = down('sprint') && down('forward'), much = sneaking ? SNEAK_PUSH : 1;
-        const on = times(way, GROUND_PUSH * much + (sprints ? LEAP_ON : 0));
-        return comesDown(bot.entity.position, { x: slide.x + on.x, y: LEAP_UP, z: slide.z + on.z }, times(way, AIR_PUSH * much), GROUND_KEEPS);
+        const sprints = down('sprint') && down('forward') && startsSprint(), much = sneaking ? SNEAK_PUSH : 1;
+        const on = times(nextMovePoints(down), GROUND_PUSH * much + (sprints ? LEAP_ON : 0)), speed = { x: slide.x + on.x, y: LEAP_UP, z: slide.z + on.z };
+        // Straight up it comes down where it stands, by however little that is.
+        return comesDown(bot.entity.position, speed, times(keysPoint(down), AIR_PUSH * much), GROUND_KEEPS, Math.hypot(speed.x, speed.z) < STANDING ? 0 : SURE);
     };
     const leapNeedsSneak = () => leap(false).hard && !leap(true).hard;
     // And the jump it is in, with some keys held: where it ends.
-    const flight = (keys, much = 1) => comesDown(bot.entity.position, { ...slide, y: bot.entity.velocity.y },
-        times(keysPoint(key => (keys ? keys.includes(key) : held(key))), (keys && !keys.includes('forward') ? WALK_PUSH : AIR_PUSH) * much));
+    const flight = (keys, much = 1, sure = SURE) => {
+        const push = times(keysPoint(key => (keys ? keys.includes(key) : held(key))), (keys && !keys.includes('forward') ? WALK_PUSH : AIR_PUSH) * much);
+        return comesDown(bot.entity.position, { x: slide.x + push.x, y: bot.entity.velocity.y, z: slide.z + push.z }, push, AIR_KEEPS, sure);
+    };
+    // The keys that bring it down on something the soonest, or null.
+    const steersOnto = sure => {
+        let best = null;
+        for (const keys of STEERS) {
+            const { at, ticks } = flight(keys, 1, sure);
+            if (at && (!best || ticks < best.ticks)) best = { keys, ticks };
+        }
+        return best?.keys ?? null;
+    };
     // Does sneaking save it, or keep it where it lands?
     const landsBetterSneaking = () => {
         if (!Number.isFinite(bot.entity.velocity?.y)) return false;
@@ -254,7 +288,7 @@ export function createHolds(ctx, { press, asked, wait }) {
     // Slides it down the last of a vine or a ladder, with such a fall under it? One lets go of it the moment it ends.
     const slidesOverHardFall = ({ x, y, z }) => {
         const cx = Math.floor(x), cy = Math.floor(y), cz = Math.floor(z);
-        const climbable = at => HELD_BY_SNEAKING.has(javaNameOfBlock(bot, bot.blockAt(new Vec3(cx, at, cz))));
+        const climbable = at => HELD_BY_SNEAKING.has(javaNameOfBlock(bot, blocks.at(cx, at, cz)));
         return climbable(cy) && !climbable(cy - 1) && fallsHard(cx, cz, cy);
     };
     const flies = () => bot.game?.gameMode === 'creative' || bot.game?.gameMode === 'spectator';
@@ -263,26 +297,32 @@ export function createHolds(ctx, { press, asked, wait }) {
         atEdge = on;
         setKey();
     };
-    const readSlide = entity => {
-        const x = entity.velocity?.x || 0, z = entity.velocity?.z || 0;
-        if (x !== 0 || z !== 0) slide = { x, z };
-        // The pathfinder stops the bot by setting its speed to nothing. Where the server moves the player itself,
-        // the player there slides on all the same, so the speed the bot had is what counts, wearing off as it does.
-        else if (!editionOf(bot.registry).serverMovesPlayer()) slide = { x: 0, z: 0 };
-    };
+    const slideOver = () => Math.hypot(slide.x, slide.z) < (serverMovesIt() ? STANDING_THERE : STANDING);
+    const keysNow = () => WEIGHED_KEYS.filter(held).join();
+    const slideNow = () => ({ x: bot.entity?.velocity?.x || 0, z: bot.entity?.velocity?.z || 0 });
     const watchEdge = () => {
         const entity = bot.entity;
+        weighed = keysNow();
         if (stopped || !entity || typeof bot.blockAt !== 'function') return holdEdge(false);
-        readSlide(entity);
+        slide = slideNow();
         if (entity.isInWater) return holdEdge(false);
         if (!entity.onGround) return holdEdge(!flies() && ((!held('jump') && slidesOverHardFall(entity.position)) || landsBetterSneaking()));
         // A jump goes its whole way, as the sneak would cut it short, but for one that has to be cut short.
         if (held('jump')) return holdEdge(!flies() && leapNeedsSneak());
-        if (MOVE_KEYS.some(held)) return holdEdge(!flies() && (overHardFall(entity.position) || overHardFall(entity.position, keyPush()) || stepsOverHardFall(entity.position)));
-        if (Math.hypot(slide.x, slide.z) < STANDING) return holdEdge(placing && atEdge);
+        if (MOVE_KEYS.some(held)) return holdEdge(!flies() && (overHardFall(entity.position) || overHardFall(entity.position, keyPush(), FOOTING) || stepsOverHardFall(entity.position)));
+        if (slideOver()) return holdEdge(placing && atEdge);
         const { x, y, z } = entity.position;
         holdEdge((placing && atEdge) || !footingAt(x + slide.x * SLIDE, y, z + slide.z * SLIDE));
     };
+
+    // What the move just made was made with, before anything sets a key for the next. A test's bot may have no tick loop.
+    const moved = () => {
+        settling = true;
+        sneaked = atEdge;
+        sprinted = held('sprint') && serverMovesIt() && (sprinted || startsSprint());
+        slide = slideNow();
+    };
+    if (bot.tick_handlers) ctx.own(onTick(bot, 'move made', moved, { phase: 'early' }));
 
     // ---- Clicks ----
 
@@ -314,14 +354,22 @@ export function createHolds(ctx, { press, asked, wait }) {
         turnEnds() { turns--; if (turns <= 0) holdLadder(false); },
         /** A key is about to be pressed, by whatever sets the bot's keys: a player lets go of a ladder to climb it. */
         keyPressed(control) { if (MOVE_KEYS.includes(control)) holdLadder(false); },
-        /** A key was pressed or let go. */
-        keyChanged(control) { if (MOVE_KEYS.includes(control)) watchEdge(); },
-        /** Once a game tick, after the keys for the next move are set. */
-        tick() {
+        /**
+         * A key was set, to what it was or not. Between ticks the next move may be made with it, so it is weighed. On a tick more
+         * keys may follow, and they are weighed when all are there.
+         * @returns {boolean} whether it was weighed
+         */
+        keySet(control) {
+            if (settling || !WEIGHED_KEYS.includes(control) || keysNow() === weighed) return false;
             watchEdge();
-            sneaked = atEdge;
-            const keeps = bot.entity?.onGround ? GROUND_KEEPS : AIR_KEEPS;
-            slide = { x: slide.x * keeps, z: slide.z * keeps };
+            return true;
+        },
+        /** Whether it is a tick, and the keys for the next move may not all be there. */
+        get settling() { return settling; },
+        /** Once a game tick, after the keys for the next move are set, and again where others are pressed in their place. */
+        weigh() {
+            settling = false;
+            watchEdge();
         },
         /**
          * Whether a jump with these keys ends in a deadly fall, sneaking or not. Not the keys held now: those are up while the
@@ -349,14 +397,10 @@ export function createHolds(ctx, { press, asked, wait }) {
             const entity = bot.entity;
             if (stopped || !entity || entity.onGround || entity.isInWater || flies() || typeof bot.blockAt !== 'function' || !Number.isFinite(entity.velocity?.y)) return null;
             if (HELD_BY_SNEAKING.has(javaNameOfBlock(bot, bot.blockAt(entity.position.floored()))) || !flight(null).hard || !flight(null, SNEAK_PUSH).hard) return null;
-            let best = null;
-            for (const keys of STEERS) {
-                const { at, ticks } = flight(keys);
-                if (at && (!best || ticks < best.ticks)) best = { keys, ticks };
-            }
-            return best?.keys ?? null;
+            // With no sure landing in reach, one by a hair is tried for.
+            return steersOnto(SURE) ?? steersOnto(0);
         },
-        /** Whether the bot made its last move with the edge's hold on. Read before `tick`. */
+        /** Whether the bot made its last move with the edge's hold on. */
         get sneaked() { return sneaked; },
         /** Whether sneak is held here, whoever asks for it to be let go. */
         get on() { return onLadder || atEdge; },

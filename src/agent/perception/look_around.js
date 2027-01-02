@@ -9,6 +9,7 @@
 // The circle is kept as eight headings (north, north-east, ...). A heading counts as looked at when the
 // screen faced it, from about where the bot stands now, within the last little while. Turning to the ones
 // left over covers the circle in three or four looks. Seeing all around, there is nothing to turn for.
+import Vec3 from 'vec3';
 
 const HEADINGS = 8;
 const STEP = 2 * Math.PI / HEADINGS;
@@ -16,7 +17,8 @@ const NEAR = 4;            // blocks: a look from farther away than this saw oth
 const FRESH_MS = 15_000;   // a heading looked at this recently need not be looked at again
 const PITCH = -0.35;       // about 20 degrees down: the ground near the bot and the land beyond both on screen
 const UP_PITCH = 0.6;      // about 35 degrees up: the walls round a bot down in a hole, up to where they end
-const HOLD_MS = 250;       // each look is held this long, so world memory has time to look as well
+const HOLD_MS = 250;       // each look is held this long, and for as long as world memory takes over it
+const LAST_PLACES = 3;     // places one mob may have been, each turned to before a search for it gives up
 const memories = new WeakMap(); // bot -> what it has looked at
 
 const headingOf = yaw => ((Math.round(yaw / STEP) % HEADINGS) + HEADINGS) % HEADINGS;
@@ -29,15 +31,17 @@ const angleBetween = (a, b) => ((b - a) % (2 * Math.PI) + 3 * Math.PI) % (2 * Ma
  * @param {object} bot
  * @param {object} [options]
  * @param {() => object|null} [options.getScreen] - the screen it sees through (perception's screenNow), null all around
+ * @param {(options: {stop?: () => boolean, afresh?: boolean}) => Promise} [options.takeIn] - has world memory take in what
+ *   is in view (`takeInView` of its handle), when there is one
  * @param {() => number} [options.now]
  */
-export function watchLooks(bot, { getScreen = () => null, now = Date.now } = {}) {
+export function watchLooks(bot, { getScreen = () => null, takeIn = async () => {}, now = Date.now } = {}) {
     let memory = memories.get(bot);
-    if (memory) { memory.getScreen = getScreen; return memory; }
+    if (memory) return Object.assign(memory, { getScreen, takeIn });
     const seenAt = new Array(HEADINGS).fill(-Infinity);
     const seenFrom = new Array(HEADINGS).fill(null);
     memory = {
-        getScreen,
+        getScreen, takeIn,
         /** Notes the headings the screen covers now. */
         note() {
             const screen = memory.getScreen();
@@ -75,20 +79,24 @@ export function watchLooks(bot, { getScreen = () => null, now = Date.now } = {})
 /** The look memory of a bot, if it has one. */
 export const looksOf = bot => memories.get(bot) ?? null;
 
+const interrupted = bot => () => Boolean(bot.interrupt_code);
+/** Holds a look: for `holdMs` at the least, and until world memory has taken in what is in view. */
+const hold = (bot, holdMs, stop) => Promise.all([new Promise(resolve => setTimeout(resolve, holdMs)), looksOf(bot)?.takeIn({ stop })]);
+
 /**
  * Turns the bot through the headings it hasn't looked at lately from about here, a look at a time, holding
- * each long enough for world memory to look. Does nothing seeing all around, or when every way is fresh.
+ * each until world memory has taken it in. Does nothing seeing all around, or when every way is fresh.
  * @param {object} bot
  * @param {object} [options]
  * @param {number} [options.freshMs] - a heading looked at more recently than this is skipped
  * @param {number} [options.since] - and only if looked at since this time: the start of a look round asked for
- * @param {number} [options.holdMs] - how long each look is held
+ * @param {number} [options.holdMs] - how long each look is held at the least
  * @param {number} [options.pitch] - how far up it looks each way (radians over level); a little down if left out
  * @param {() => boolean} [options.stop] - true to stop part way (an interrupted action)
  * @param {() => void} [options.each] - called at every look, once it has been held
  * @returns {Promise<number>} how many looks it took
  */
-export async function lookAround(bot, { freshMs = FRESH_MS, since = -Infinity, holdMs = HOLD_MS, pitch = PITCH, stop = () => Boolean(bot.interrupt_code), each = null } = {}) {
+export async function lookAround(bot, { freshMs = FRESH_MS, since = -Infinity, holdMs = HOLD_MS, pitch = PITCH, stop = interrupted(bot), each = null } = {}) {
     const memory = looksOf(bot);
     if (!memory) return 0;
     let looks = 0;
@@ -99,7 +107,7 @@ export async function lookAround(bot, { freshMs = FRESH_MS, since = -Infinity, h
         await bot.look(yawOf(stale[0]), pitch);
         memory.note();
         looks++;
-        await new Promise(resolve => setTimeout(resolve, holdMs));
+        await hold(bot, holdMs, stop);
         each?.();
     }
     return looks;
@@ -115,7 +123,7 @@ export async function lookUpAround(bot, { holdMs = HOLD_MS } = {}) {
     if (bot.interrupt_code) return level;
     // The way it faces counts as looked at whatever the pitch, so the look up begins there.
     await bot.look(bot.entity.yaw, UP_PITCH);
-    await new Promise(resolve => setTimeout(resolve, holdMs));
+    await hold(bot, holdMs, interrupted(bot));
     return level + 1 + await lookAround(bot, { since: Date.now(), pitch: UP_PITCH, holdMs });
 }
 
@@ -138,14 +146,44 @@ export async function lookBeforeSearching(bot, nearest) {
 }
 
 /**
- * The model's !lookAround, as an action: turns round, and says how many looks it took.
+ * Turns to where a mob of a kind was last seen or heard (perception's lastKnown), the freshest place first, until the bot
+ * sees it. Looking round goes by headings, and lately looked at is not looked at again, where a mob that calls or has
+ * just slipped out of view stands at one spot, above or below the level look too. Seeing all around, it turns nowhere.
+ * @param {object} bot
+ * @param {object} perception - perception.js `createPerception`
+ * @param {string} kind - the mob's name
+ * @param {object} [options]
+ * @param {(entity: object) => boolean} [options.fits] - which of them it is looking for
+ * @param {() => boolean} [options.found] - whether the bot sees one now
+ * @returns {Promise<object|null>} the freshest place, as it may be told (lastKnown's `told`), or null when there is none
+ */
+export async function turnToLast(bot, perception, kind, { fits, found = () => false, holdMs = HOLD_MS } = {}) {
+    const places = perception?.lastKnown(kind, fits) ?? [];
+    const narrow = Boolean(looksOf(bot)?.getScreen());
+    for (const { x, y, z } of narrow ? places.slice(0, LAST_PLACES) : []) {
+        if (bot.interrupt_code || found()) break;
+        await bot.lookAt(new Vec3(x, y + 0.5, z));
+        await new Promise(resolve => setTimeout(resolve, holdMs));
+    }
+    return places[0]?.told ?? null;
+}
+
+/**
+ * The model's !lookAround, as an action: turns round, and says what it saw.
+ * @param {object} bot
+ * @param {object} [options]
+ * @param {{look: () => void, lines: () => string[]}} [options.round] - takes in what is on screen at each look (fairplay/round.js)
+ * @param {(since: number) => string[]} [options.more] - what else there is to tell, a line each, of a look begun then
  * @returns {Promise<string>}
  */
-export async function lookAroundCommand(bot) {
+export async function lookAroundCommand(bot, { round = null, more = () => [] } = {}) {
     if (!looksOf(bot)?.getScreen()) return 'You see all around you already.';
+    const since = Date.now();
+    round?.look(); // the way it faces already
+    await looksOf(bot).takeIn({ stop: interrupted(bot), afresh: true });
     // Every way afresh, whatever was looked at before: the model asked.
-    const looks = await lookAround(bot, { since: Date.now() });
-    return looks ? `Looked around (${looks} looks). What you saw is in !entities, !nearbyBlocks and your memory.` : 'You have just looked every way.';
+    await lookAround(bot, { since, each: round?.look });
+    return ['Looked around.', ...round?.lines() ?? [], ...more(since)].join('\n');
 }
 
 /** The heading looked at least lately: where an idle look goes next. */

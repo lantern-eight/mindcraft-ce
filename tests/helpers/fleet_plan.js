@@ -79,9 +79,9 @@ export function riskyLines(results) {
         const legs = ['there', 'back'].map(leg => [leg, trips.filter(trip => trip.leg === leg)]);
         // The way back is only walked by a trip that got there, so it is counted of those.
         const [there, back] = legs.map(([leg, walked]) => `${leg} ${walked.filter(trip => trip.arrived).length} of ${leg === 'there' ? runs : walked.length}`);
-        lines.push(`${name}: arrived ${there}, ${back}; deaths ${total(trip => trip.deaths ?? 0)}, long falls ${total(trip => trip.falls?.length ?? 0)}${iceText(trips)}`);
-        for (const trip of trips.filter(trip => !trip.arrived || trip.falls?.length)) {
-            const what = [trip.error ?? (trip.arrived ? '' : trip.deaths ? 'died' : `missed by ${trip.left}`), trip.falls?.length ? `long falls ${trip.falls.length}` : ''].filter(Boolean).join(', ');
+        lines.push(`${name}: arrived ${there}, ${back}; deaths ${total(trip => trip.deaths ?? 0)}, ${fallsText(trips)}${iceText(trips)}`);
+        for (const trip of trips.filter(trip => !trip.arrived || fellHard(trip).length)) {
+            const what = [trip.error ?? (trip.arrived ? '' : trip.deaths ? 'died' : `missed by ${trip.left}`), fellHard(trip).length ? fallsText([trip]) : ''].filter(Boolean).join(', ');
             lines.push(`  run ${trip.run} ${trip.leg ?? ''}: ${what}`, `    ${trip.log}`);
         }
     }
@@ -97,6 +97,17 @@ export function triesLines(runs) {
         steps.set(name, { made: sum.made + tries.made, passed: sum.passed + tries.passed });
     }
     return [...steps].map(([name, { made, passed }]) => `passed ${passed} of ${made} tries: ${name}`);
+}
+
+const fellHard = trip => (trip.falls ?? []).filter(fall => !fall.inWater);
+
+/**
+ * The drops of five blocks and more of a group of trips. A route plans one into deep water, as a player jumps off a cliff
+ * into a lake, and it hurts nobody: those are told apart, as dives.
+ */
+export function fallsText(trips) {
+    const hard = trips.flatMap(fellHard).length, dives = trips.flatMap(trip => trip.falls ?? []).length - hard;
+    return `long falls ${hard}${dives ? `, dives ${dives}` : ''}`;
 }
 
 /** What the ice did on a group of trips, for the end of its line: nothing where no trip met any (ice_watch.js). */
@@ -396,12 +407,25 @@ export function readUnit(code, out) {
     return { passed: code === 0 && fail === '0', counts: pass === undefined ? '' : `${pass} passed, ${fail} failed`, failed: [...new Set(failed)] };
 }
 
-// What ssh says when it never got through to a machine.
-const NOT_REACHED = /^ssh: (?:connect to host|Could not resolve hostname)|kex_exchange_identification|banner exchange/m;
+/** What a run's script says first on its machine, once it has its slot. */
+export const RUN_BEGINS = '[fleet] the run begins';
+/** What it says last, with its exit code after it. */
+export const RUN_OVER = '[fleet] the run is over: ';
+/** What it says of a run that it ended itself. */
+export const PAST_LIMIT = '[fleet] ended: past its time limit';
+const ENDED_THERE = [129, 137, 143]; // the exit codes of a hang-up, a kill -9 and a kill
+
+/** The exit code a run's script gave, by what came back from its machine. Null when it never came to its end. */
+export function exitOf(out) {
+    const said = out.split('\n').find(line => line.startsWith(RUN_OVER));
+    return said ? Number(said.slice(RUN_OVER.length)) : null;
+}
+
+/** Whether a run never began: its machine couldn't be reached. */
+export const neverBegan = out => !out.includes(RUN_BEGINS);
 
 /**
- * Whether a run never began because its machine couldn't be reached, so that it can go to another. ssh ends with 255
- * then, and mostly says why; when it doesn't, only a run that ended within its first minute is taken for one.
- * @param {{code: number|null, out: string, ms: number}} run - how it ended, what came back, and how long it took
+ * Whether a run was lost with its machine, and so says nothing of what it was to test: the connection dropped or its
+ * shell went before it was over, as when the computer is shut down, or somebody ended it there.
  */
-export const neverBegan = ({ code, out, ms }) => code === 255 && !/^exit \d/m.test(out) && (NOT_REACHED.test(out) || ms < 60000);
+export const wasLost = out => exitOf(out) === null || (ENDED_THERE.includes(exitOf(out)) && !out.includes(PAST_LIMIT));

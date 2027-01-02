@@ -16,11 +16,13 @@ import { getItemCraftingRecipes, isHostile } from '../../utils/mcdata.js';
 import { asAction } from '../action/as_action.js';
 import { COMMANDS, TOOL_CALL } from '../commands/points.js';
 import { RESPAWN_BED } from '../death_recovery/points.js';
+import { homeOf, placeOf } from '../home.js';
 import { isAlive } from '../library/alive.js';
 import { everythingHad } from '../library/had.js';
 import { isNight } from '../library/night.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
+import { whereFrom } from '../library/where.js';
 import { execute } from '../modes.js';
 import { savedPlacesOf } from '../points.js';
 import { selfPrompterOf } from '../self_prompting/points.js';
@@ -152,11 +154,7 @@ function setup(ctx) {
 
     // ---- Where ----
 
-    const placeNamed = name => {
-        const place = savedPlacesOf(agent)?.recallPlace?.(name);
-        return Array.isArray(place) ? { x: place[0], y: place[1], z: place[2] } : null;
-    };
-    const home = () => (inOverworld() ? placeNamed('home') ?? placeNamed('base') : null);
+    const home = () => (inOverworld() ? homeOf(agent) : null);
     const atHome = spot => { const at = home(); return Boolean(at && spot) && wayTo(at, spot) <= AT_HOME; };
     async function settleHome(at) {
         savedPlacesOf(agent).rememberPlace('home', at.x, at.y, at.z);
@@ -164,7 +162,7 @@ function setup(ctx) {
         console.log(`[stash] Home is now ${at.x}, ${at.y}, ${at.z}.`);
     }
     const at = ({ x, y, z }) => `${x}, ${y}, ${z}`;
-    const chestWords = spot => (atHome(spot) ? `your chest at home (${at(spot)})` : `your camp chest at ${at(spot)}`);
+    const chestWords = spot => (spot.by ? `${spot.by}'s chest at ${at(spot)}` : atHome(spot) ? `your chest at home (${at(spot)})` : `your camp chest at ${at(spot)}`);
 
     // ---- Putting away ----
 
@@ -186,7 +184,7 @@ function setup(ctx) {
         await bot.armorManager?.equipAll?.();
 
         const words = [];
-        let target = spot.kind === 'chest' ? cell(spot.at) : null;
+        let target = spot.kind === 'chest' ? { ...cell(spot.at), by: spot.at.by } : null;
         if (spot.kind !== 'new' && spot.blocks > 3 && !await hands.goTo(spot.at, 3) && wayTo(me(), spot.at) > NEAR)
             return { ok: false, text: '' };
         const newChest = async () => {
@@ -220,7 +218,14 @@ function setup(ctx) {
     function noChest(going) {
         if (toldNoChest || hands.canHaveChest()) return '';
         toldNoChest = true;
-        return `You carry ${inWords(going.counts)} and have no chest to put it in, nor the wood for one (3 logs make one).`;
+        const far = nearestChest();
+        return `You carry ${inWords(going.counts)} and have no chest ${far && 'near '}to put it in, nor the wood for one (3 logs make one).${far}`;
+    }
+
+    /** Which of the chests it may use is nearest, as a sentence with a space before it, or nothing. */
+    function nearestChest() {
+        const [chest] = chests().list().toSorted((a, b) => wayTo(me(), a) - wayTo(me(), b));
+        return chest ? ` The nearest you may use is ${chestWords(chest)}: ${whereFrom(me(), chest)}.` : '';
     }
 
     /** Runs `store` as the bot's action. Null when it was cut short. */
@@ -263,7 +268,7 @@ function setup(ctx) {
 
     async function aheadOf(call) {
         const first = jobSeen !== jobNow();
-        const to = whereTo(call, placeNamed), base = home();
+        const to = whereTo(call, name => placeOf(agent, name)), base = home();
         const goesHome = Boolean(to && base) && !to.blocks && wayTo(to, base) <= AT_HOME;
         if (goesHome && !atHome(me())) {
             const got = await emptyCamp();
@@ -359,7 +364,7 @@ function setup(ctx) {
             asked = null;
             try {
                 const { ok, text } = await store(going);
-                return toolResult(ok ? 'ok' : 'failed', text || `You could not put ${inWords(going.counts)} away now: ${darkOut() ? 'it is night' : hands.canHaveChest() ? 'the way to the chest failed' : 'you have no chest, nor the wood for one (3 logs)'}.`);
+                return toolResult(ok ? 'ok' : 'failed', text || `You could not put ${inWords(going.counts)} away now: ${darkOut() ? 'it is night' : hands.canHaveChest() ? 'the way to the chest failed' : 'you have no chest near, nor the wood for one (3 logs)'}.${nearestChest()}`);
             } finally { busy = false; }
         }, { timeout: 10 }),
     }, { action: true });

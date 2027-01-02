@@ -23,6 +23,7 @@ const SOON_MS = 2_000;   // and after one that a mob cut short
  * @property {boolean} forPlayer - at work on what someone asked for
  * @property {boolean} [atSomething] - a mode of the bot's own is at something, which is done in a moment
  * @property {boolean} company - a player near, or a lamp
+ * @property {boolean} [toBed] - it goes to bed by itself in a moment (bedtime.js)
  * @property {boolean} asks - whether there is a Brain to tell
  */
 
@@ -40,12 +41,13 @@ export function createDusk({ now = Date.now } = {}) {
         tried({ safe = false, cutShort = false } = {}) { triedAt = cutShort ? now() - AGAIN_MS + SOON_MS : now(); if (safe) bare = false; },
         forget() { toldAt = null; bare = false; },
         /** @param {View} view @returns {'tell'|'act'|null} what is due now */
-        due({ time, plays, open, danger, dire = false, forPlayer, atSomething = false, company, asks }) {
+        due({ time, plays, open, danger, dire = false, forPlayer, atSomething = false, company, toBed = false, asks }) {
             if (time === null) return null;
             if (time < DUSK || time >= NIGHT_ENDS) { toldAt = null; bare = false; return null; }
             if (!plays || !open) return null;
             const dark = time >= NIGHT_FALLS, again = now() - triedAt >= AGAIN_MS;
             if ((bare || dire) && dark) return again ? 'act' : null;
+            if (toBed) return null;
             if (toldAt === null) { toldAt = now(); if (asks) return 'tell'; }
             if (!dark || !again || now() - toldAt < DECIDE_MS || decidedAt >= toldAt) return null;
             return (forPlayer || atSomething || company) && !danger ? null : 'act';
@@ -59,23 +61,23 @@ const away = place => `at ${at(place)}, ${Math.round(place.blocks)} blocks away`
 /**
  * What the Brain is told at nightfall.
  * @param {object} facts
- * @param {boolean} facts.carriesBed
- * @param {{x, y, z, blocks}|null} facts.bed - the nearest bed the bot knows of
- * @param {{x, y, z, blocks}|null} facts.home - the saved place `home`
+ * @param {string|null} facts.bed - the bed the bot has for the night, and whether it goes there by itself or why it is not in it
+ * @param {{x, y, z, blocks}|null} facts.home
  * @param {number} facts.blocks - blocks to build with
  * @param {number} facts.food - things to eat
+ * @param {number} [facts.rawChicken] - raw chicken, which is not among those
  * @param {{name: string, blocks: number}[]} facts.hostiles - in view, nearest first
  * @param {boolean} facts.player - a player near
  * @param {string[]} [facts.openTo] - for a spot with a roof, the ways it is open
  * @param {boolean} facts.byItself - whether the bot will act if nothing is decided
  */
-export function duskNews({ carriesBed, bed, home, blocks, food, hostiles, player, byItself, openTo = [] }) {
+export function duskNews({ bed, home, blocks, food, rawChicken = 0, hostiles, player, byItself, openTo = [] }) {
     const seen = hostiles.length ? hostiles.slice(0, 3).map(mob => `a ${mob.name.replaceAll('_', ' ')} ${Math.round(mob.blocks)} blocks away`).join(', ') : 'none in view';
     return [
         `Night is falling and ${openTo.length ? `where you are is open (${openTo.join(', ')})` : 'you are out in the open'}. Monsters come up in the dark until morning, about 10 minutes from now.`,
-        `Bed: ${carriesBed ? 'you carry one' : bed ? away(bed) : 'none that you know of'}. Home: ${home ? away(home) : 'none saved'}. `
-            + `Blocks to build with: ${blocks}. Food: ${food}. Hostile mobs: ${seen}.${player ? ' A player is near.' : ''}`,
-        `Give a job for the night now: sleep (goToBed: it also puts down a bed you carry), go home, dig in where you are until morning (shelter: it needs nothing), or carry on if what you do is worth the risk.`
-            + (byItself ? ' Decide nothing, and in half a minute you sleep or dig in by yourself.' : ''),
+        `${bed ?? 'You know of no bed.'} Home: ${home ? away(home) : 'none that you know of'}. `
+            + `Blocks to build with: ${blocks}. Food: ${food || (rawChicken ? `only ${rawChicken} raw chicken` : 0)}. Hostile mobs: ${seen}.${player ? ' A player is near.' : ''}`,
+        `Ways through it: sleep (goToBed: it also puts down a bed you carry), home, a hole where you are until morning (shelter: it needs nothing), or what you are at, with the risk of it.`
+            + (byItself ? ' With nothing decided, you sleep or dig in by yourself in half a minute.' : ''),
     ].join('\n');
 }

@@ -171,6 +171,11 @@ the code runs in Mindcraft-CE's sandbox, one per agent; an answer that throws tu
 words are told to the model before any model call. Fair play answers with its own runner
 (`src/agent/fairplay/code_runner.js`).
 
+**What a search or a "you have none" came up without may be something the bot remembers.** That is the slot `LAST_SEEN`, which
+world memory answers and every skill and module asks through one helper, `youRemember(bot, what, options)`
+(`src/agent/library/search_look.js`). It gives a sentence to put after one's own, or nothing. So no module words this itself:
+[world-memory.md](world-memory.md#for-developers) says what can be asked.
+
 A slot belongs in the `points.js` of whoever owns the question. `src/agent/library/points.js` holds the
 ones the inherited skills ask ("is there another way to smelt?"); a module's own `points.js` holds what it
 offers the others ("how do I put things away?"). Code outside a module may import its
@@ -233,13 +238,21 @@ reason.
 in its place, or keep it waiting; one that waits asks `how.stopped()` as it does, since a stop has nothing else to end
 then. A query passes it too, which starts no action. A mode or a reflex never does, and goes on while a call waits.
 
-**What a module tells the model in passing goes in the result the model reads:** `RESULT` in
+**What a module adds to a result goes in the result the model reads:** `RESULT` in
 `src/agent/turn/points.js`, run by `readByModel` (`src/agent/turn/result.js`) where a command's result goes
-into the conversation and where a tool's result becomes the model's message. Its bands are `news`, `notes` and
-`hint`. A result whose words code parses again is not run through it: a building inspection's grid
-(`inspectBuilding`) is handed on as it is, and what a module has to tell waits for the next result. It is not
-the action pipeline, because an action's result is not always read: a mode's or a reflex's
-is thrown away, and a note told once would be lost with it.
+into the conversation and where a tool's result becomes the model's message. A result whose words code parses
+again is not run through it: a building inspection's grid (`inspectBuilding`) is handed on as it is. It is not
+the action pipeline, because an action's result is not always read: a mode's or a reflex's is thrown away.
+
+**What a module has to tell the models in passing, it registers with `NEWS`** (`src/agent/turn/points.js`): a
+furnace that is done, a place that has changed. It is no result's own, and nobody is woken for it. A note is handed
+over once and told once to each reader, under what that one reads next (`withNews`, `src/agent/turn/result.js`): a
+result for the Task or a bot with no Brain, the next message for the Brain. So the Brain hears what came up while it
+was not asked, and neither hears anything twice. The Brain may come to a note minutes after the Task did, so what can
+change by then is handed over as a function, asked as each reads it: a broken tool's line says what the bag has now, and
+a furnace emptied since gives null and is not told. Of what the bot came across and what has changed there is a limit to a
+call (`notes_per_call`), and the rarest and nearest go first (`src/agent/turn/news.js`). A note can carry words of an
+answer that tell of the same thing already (`said`): who reads it right under those words is not told it.
 
 **Every message that comes in is a pipeline as well:** `MESSAGE` in `src/agent/turn/points.js`, run once
 where the message comes in: in `agent.receiveMessage` for a player's chat (translated, before it goes into
@@ -273,9 +286,9 @@ and asks at the points of the bot the search is for, and no module puts anything
 
 ## Registries
 
-A registry is a list the agent keeps that modules add entries to. There are four: the commands the model has,
-the modes, which are what the bot does unasked, the tools of the Brain, which supervises in Brain mode, and what the
-MindServer page may ask of the bot.
+A registry is a list the agent keeps that modules add entries to. There are five: the commands the model has,
+the modes, which are what the bot does unasked, the tools of the Brain, which supervises in Brain mode, what the
+MindServer page may ask of the bot, and who has something to tell the models in passing.
 
 ```js
 import { COMMANDS } from '../commands/points.js';
@@ -290,7 +303,8 @@ ctx.register(MODES, { name: 'tidying', description: 'Tidies when idle.', interru
 | `COMMANDS` | `src/agent/commands/points.js` | `action: true` for a command that makes the bot do something (`asAction`, `src/agent/action/as_action.js`, makes its `perform` one of the bot's actions, with a `timeout` in minutes if it should have one). `replace: true` to take a name over from the command that has it. `withhold: true` takes the command of that name away from the agent (only its `name` is read); any number of modules may withhold one name, and a withhold wins over a command added over it |
 | `MODES` | `src/agent/tick/points.js` | `before` or `after` names the mode it goes next to; the list's order is the modes' priority, tried from the top at every tick. `replace: true` to take a name over from the mode that has it, and its place when none is given |
 | `PAGE_REQUESTS` | `src/agent/page/points.js` | None. `answer(agent, args)` answers data for the page, or throws why not; `state(agent)`, when there is one, is small data that goes with the bot's state each second a page is open |
-| `BRAIN_TOOLS` | `src/agent/agents/points.js` | None. An entry with `ends: true` ends the Brain's turn. `perform(agent, args, { source, step, interrupted })` answers the words the Brain goes on from. Tools that come and go while the bot plays are one entry, `{ name, tools }` |
+| `BRAIN_TOOLS` | `src/agent/agents/points.js` | None. An entry with `ends: true` ends the Brain's turn. `covers(name, args)` says whether it does what a job's tool of that name does with these arguments: a Brain that calls that one is told of it. `perform(agent, args, { source, step, interrupted })` answers the words the Brain goes on from. Tools that come and go while the bot plays are one entry, `{ name, tools }` |
+| `NEWS` | `src/agent/turn/points.js` | None. `fresh()` answers the notes that have come up since it was last asked (see "What a module has to tell the models in passing" above). `name` is for the log, and no name is taken: two entries may share one |
 
 - **A module's entries are its own.** They leave the list when the module is taken off the agent, and what one
   had replaced is back.
@@ -329,7 +343,8 @@ THE TURN: a message comes in, and the model answers it
     the bot acts               ACTION    guard                 agent.actions.runAction
     the bot's body moves       LOOK, DIG, GOTO, CHAT, ...      mineflayer's own methods
     a stock skill asks         SMELT_WAY, WORLD_QUERIES, ...   "is there another way to do this?"
-  the result is read           RESULT    news > notes > hint   readByModel
+  the result is read           RESULT    hint                  readByModel
+    and under it               NEWS                            withNews: for the Brain, its next message
   the bot says something       REPLY     words                 agent.routeResponse, agent.openChat
   ... and the model is asked again, until it calls nothing
 
@@ -360,35 +375,35 @@ THE LIFE: the bot's own moments
 
 | Where | What is there |
 |---|---|
-| `src/agent/turn/points.js` | Pipelines `MESSAGE` (band `answer`), `TURN` (`turn`), `REPLY` (`words`) and `RESULT` (`news`, `notes`, `hint`); the slots `OPEN_CHAT`, whether a line of open chat is for this bot, and `ASKER` |
+| `src/agent/turn/points.js` | Pipelines `MESSAGE` (band `answer`), `TURN` (`turn`), `REPLY` (`words`) and `RESULT` (`hint`); the registry `NEWS`, who has something to tell the models in passing, once each; the slots `OPEN_CHAT`, whether a line of open chat is for this bot, and `ASKER` |
 | `src/agent/points.js` | The slot `SAVED_PLACES`: where the places saved by name are kept (`!rememberHere`, the bot's last death), asked by the commands, the history and the agent system. World memory answers; with no answer, the agent's own bank |
 | `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER`: what runs the code the model writes, with Mindcraft-CE's `compile()` contract |
 | `src/agent/commands/points.js` | The registry `COMMANDS`; the slot `TOOL_OFFER`: which tools a job is offered on native tools, and what a call to one of the module's own stands for; the pipeline `TOOL_CALL` (bands `review`, `record`): each call a model makes of a tool, until its result |
 | `src/agent/page/points.js` | The registry `PAGE_REQUESTS`: what the MindServer page may ask of the bot |
 | `src/agent/training/points.js` | Slots `RATE_CALL`, which rates a tool call in the run being recorded, asked by the live log, and `RUN_RECORD`, which writes an event of a module's own into that run |
 | `src/agent/live_log/points.js` | The slot `LOG_LINE`: puts a line of a module's own in the live log |
-| `src/agent/nights/points.js` | The slots `SHUT_IN`: whether the bot is shut in a shelter for the night; and `SAFE_PLACE`: gets the bot somewhere safe while no model can decide for it, which the usage limit asks for |
+| `src/agent/nights/points.js` | The slots `SHUT_IN`: whether the bot is shut in a shelter for the night; `HAS_BED`: whether it has a bed for one; `ASKER_RESTS`: whether whoever it is at work for has gone to rest themselves, which a helper answers for its lead; `SHUT_AGAIN`: shuts a shelter the bot has just opened and still stands in, which the run from a mob tries first; and `SAFE_PLACE`: gets the bot somewhere safe while no model can decide for it, which the usage limit asks for |
 | `src/agent/locator/points.js` | The slot `OUT_OF_VIEW`: the players the bot knows of without seeing them, in words |
 | `src/agent/player_looks/points.js` | The slot `PLAYER_LOOK`: where a player in view stands, which way they look, and at what, in words |
-| `src/agent/agents/points.js` | The registry `BRAIN_TOOLS`: the tools the Brain has; the slot `AFTER_DEATH`: what to do about a death, told to whoever decides what comes next |
+| `src/agent/agents/points.js` | The registries `BRAIN_TOOLS`: the tools the Brain has, and `WAKES`: what wakes the Brain of a bot with nothing to do; the slots `AFTER_DEATH`: what to do about a death, told to whoever decides what comes next, and `ONLY_ASKED`: whether the bot starts nothing by itself |
 | `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, asked by the look commands and native vision's tools |
 | `src/agent/self_prompting/points.js` | The slot `SELF_PROMPTER`: the agent's own goal (`!goal`), asked by the turn, the conversations and the history |
-| `src/agent/tick/points.js` | The registry `MODES`; slots `COMBAT_TAKEN`, which parts of Mindcraft-CE's combat decision a module answers itself, `SHIELD_BEARER`, whether a module raises the bot's shield, so the tick reflexes' arrow watch stands aside, `AFTER_WHOM`, which player a mob is after, `EDGE_HOLDER`, whether one holds the bot at an edge, so their edge guard does, and `IN_FLIGHT`, where something shot at the bot is by now, which the tick reflexes answer |
+| `src/agent/tick/points.js` | The registry `MODES`; slots `COMBAT_TAKEN`, which parts of Mindcraft-CE's combat decision a module answers itself, `SHIELD_BEARER`, whether a module raises the bot's shield, so the tick reflexes' arrow watch stands aside, `MEAL_TIME`, whether now is a time for a hurt bot to eat, `AFTER_WHOM`, which player a mob is after, `EDGE_HOLDER`, whether one holds the bot at an edge, so their edge guard does, and `IN_FLIGHT`, where something shot at the bot is by now, which the tick reflexes answer |
 | `src/agent/topography/points.js` | The slot `MAP_SOURCE`: where the map's chunks come from when the ones the server sent may not be sent on, under rules of sight, or can't be read, on Bedrock. World memory answers; with no answer the map is sent nothing then |
 | `src/agent/body/points.js` | Eyes: `LOOK`, `LOOK_AT`. Hands, on blocks: `DIG` (its outermost band, `lava`, shuts a hole onto lava before the dig ends), `PLACE_BLOCK`, `PLACE_BLOCK_WITH_OPTIONS`, `GENERIC_PLACE` (the click a placement comes down to), `ACTIVATE_BLOCK`, `OPEN_CONTAINER`, `OPEN_CHEST`, `OPEN_FURNACE`, `OPEN_BLOCK`. The held item: `ACTIVATE_ITEM` (bands `protect`, `hand`), `DEACTIVATE_ITEM` (`protect`, `hand`), `CONSUME` (`protect`, `hand`), where `hand` is the record of what the hand is busy with (`src/agent/hand.js`). Hands, in a window: `CLICK_WINDOW`, `TRANSFER`, `MOVE_SLOT_ITEM`, `PUT_AWAY`, `PUT_SELECTED_ITEM_RANGE`, and the container's own `WITHDRAW` and `DEPOSIT`. Hands, on mobs: `ATTACK`, `CHASE` (the combat plugin set on a mob), `ACTIVATE_ENTITY`, `ACTIVATE_ENTITY_AT`, `USE_ON`. The clicks and placements have a band `stand`, for a bot that is holding itself at an edge. Legs: `CONTROL`, `GOTO` (bands `leave`, for getting out of where the bot shut itself in, `look`, and `lava`, for a walk held while a hole onto lava is shut), `HARVEST_TOOL`, `EQUIP_FOR_BLOCK` (the tool for every other dig), and the slots `KEY_WALK`, `WALK_GLANCE`. `EAT` (bands `choose`, `moment`, `share`, `hand`): a meal the eating plugin starts. Voice: `CHAT`, `WHISPER`. Modes switched: `MODE_SWITCH`, `MODE_LOAD` |
-| `src/agent/library/points.js` | Slots the inherited skills ask. A fight: `ATTACK_REACH`, `FACE_BEFORE_HIT`, `PATH_VERDICTS`, `MOB_RULE`. A meal: `MEAL_CHOICE`. A night: `BED_CHOICE`. Gathering: `DIG_DOWN_STAIRS`, `DROP_LOOK`, `SEARCH_LOOK`, `LAST_SEEN`, `ROOM_MAKER`, `SMELT_WAY`. Chests: `CHEST_RULE`. A walk: `LAST_RESORTS`, `TRAVEL_GUIDE`, `LONG_WALK`, `MAP_ROUTE`, `ROUTE_MEMORY`, `PLAYER_SEEK`, `WAYS_TO_PLAYER` |
+| `src/agent/library/points.js` | Slots the inherited skills ask. A fight: `ATTACK_REACH`, `FACE_BEFORE_HIT`, `PATH_VERDICTS`, `MOB_RULE`. A meal: `MEAL_CHOICE`. A night: `BED_CHOICE`. Gathering: `DIG_DOWN_STAIRS`, `DIG_TOOL`, `DROP_LOOK`, `SEARCH_LOOK`, `LAST_KNOWN`, `LAST_SEEN`, `ROOM_MAKER`, `SMELT_WAY`. Chests: `CHEST_RULE`. A walk: `LAST_RESORTS`, `TRAVEL_GUIDE`, `LONG_WALK`, `MAP_ROUTE`, `ROUTE_MEMORY`, `PLAYER_SEEK`, `WAYS_TO_PLAYER`. A wait: `WAITING_LOOK`. Another bot: `HAND_OVER` |
 | `src/agent/library/route_search.js` | What the pathfinder asks as it plans a route. The slot `ROUTE_CELLS`, what is in a cell, and the pipelines `ROUTE_STEPS` (band `legs`), the steps from it, `ROUTE_DIG` (`legs`, `protect`, `lava`), whether a block may be dug, `ROUTE_MOBS` (`legs`), where the mobs stand, and `PLACE_PRICE` (`sum`), what a place costs to walk through; and the slot `ROUTE_SPRINT`, whether a route may count on sprinting |
 | `src/agent/legs/points.js` | The slot `LEGS`: the legs that plan the bot's routes over what it may know. Routing answers |
 | `src/agent/library/world_queries.js` | The slot `WORLD_QUERIES`: every block and entity search of `world.js` |
-| `src/agent/perception/points.js` | Slots `SIGHT_RULES`, `PERCEPTION`, `HEARING` |
+| `src/agent/perception/points.js` | Slots `SIGHT_RULES`, `PERCEPTION`, `HEARING`; the pipeline `LOOK_ROUND` (bands `places`, `openings`), the lines a look round answers with after who is about and how the land lies |
 | `src/agent/memory/points.js` | Slots: `WORLD_MEMORY`, world memory's handle, and what it asks the other modules: `WAY_PRICE`, `GIVEN_UP`, `BLOCK_OWNER`, `PLACEMENT_KIND`, `FIELD_OWNERS`, `CHEST_OWNERS` |
 | `src/agent/neighbor/points.js` | The slot `PROTECTOR`: good-neighbor rules' say over whose blocks the bot may break, and in what words it refuses. Farming asks it and adds to it; collecting asks it why a block was left alone (`library/left_alone.js`) |
-| `src/agent/addressing/points.js` | The slot `NEARNESS`: how near this bot is to someone who said something, which the MindServer asks for the other bots |
+| `src/agent/addressing/points.js` | The slots `NEARNESS`: how near this bot is to someone who said something, which the MindServer asks for the other bots; and `HAD_ALREADY`: whether a line of open chat reached the bot in another way too, so that it is nothing it overheard |
 | `src/agent/people/points.js` | The slot `PEOPLE`: the people the bot knows, and what they are to it |
 | `src/agent/diary/points.js` | The slot `DIARY`: the bot's diary of the world it is in |
 | `src/agent/storage/points.js` | Slots `STORER`, `FETCHER`, `OWN_CHESTS` |
 | `src/agent/budget/points.js` | The slot `BUDGET_VOICE`: who says that a usage limit was reached, asked where a refused request would be told |
-| `src/agent/death_recovery/points.js` | The slot `RESPAWN_BED`: the bed the bot comes back at when it dies, as far as it knows |
+| `src/agent/death_recovery/points.js` | Slots `RESPAWN_BED`, the bed the bot comes back at when it dies, as far as it knows, `RECENT_DEATHS`, where it died lately and what killed it, and `LOST_THINGS`, what a death took that it has time to fetch, and whether it is on its way |
 | `src/models/points.js` | What the agent asks of models, each a pipeline: `INSTRUCTIONS` (bands `notes`, `character`), the standing instructions of a request, for each role; `SITUATION` (`memory`, `facts`), lines on how things stand, sent after the conversation for one request alone; `MODEL_CALL` (band `record`), each request a model is sent (the prompter's tool requests and every plain completion), until its answer; `MODEL_USAGE` (`count`), what the usage meter counts of each answer, inside the request it belongs to; `DECISION` (`record`), each typed decision asked of the decision service |
 
 Each point's own file says what it is handed, what it answers, and what each band decides.
@@ -512,9 +527,10 @@ there that you would run yourself.
 | `src/agent/action/points.js` | The pipeline every action runs through, and what each band decides; and the slot for what runs the code the model writes |
 | `src/agent/action/as_action.js` | `asAction`: makes a module's command one of the bot's actions |
 | `src/agent/action/stuck_hold.js` | `stuckHolder`: holds the agent's stuck handling while a module's walk gets the bot unstuck by itself |
-| `src/agent/commands/points.js`, `src/agent/tick/points.js`, `src/agent/agents/points.js`, `src/agent/page/points.js` | The registries: the commands the model has, the modes, the Brain's tools, and what the MindServer page may ask |
+| `src/agent/commands/points.js`, `src/agent/tick/points.js`, `src/agent/agents/points.js`, `src/agent/page/points.js`, `src/agent/turn/points.js` | The registries: the commands the model has, the modes, the Brain's tools, what the MindServer page may ask, and who has something to tell in passing |
 | `src/agent/turn/points.js` | The pipelines of a turn: a message that comes in, the agent's turn at it, what the bot says, and a result as the model reads it |
-| `src/agent/turn/message.js`, `src/agent/turn/result.js`, `src/agent/turn/origin.js`, `src/agent/turn/asker.js` | `offerMessage`, `takeTurn` and `sayReply`, which run the message's, the turn's and the reply's pipelines; `readByModel`, which runs the result's; who a message is from; who is behind what the bot is doing |
+| `src/agent/turn/message.js`, `src/agent/turn/result.js`, `src/agent/turn/origin.js`, `src/agent/turn/asker.js` | `offerMessage`, `takeTurn` and `sayReply`, which run the message's, the turn's and the reply's pipelines; `readByModel`, which runs the result's, and `withNews`, which puts the news under what a model reads next; who a message is from; who is behind what the bot is doing |
+| `src/agent/turn/news.js` | What has come up and who has read it: the lines each of the models has still to be told (`newsFor`) |
 | `src/agent/turn/interruption.js` | `tellOfInterruption`: whether the model is told that a mode or a reflex cut its action short, and in what words |
 | `src/agent/perception/points.js` | What the bot may know: the rules of sight in force, what it perceives and what it hears, answered by fair play (and by world memory, for what it perceives) |
 | `src/agent/topography/points.js`, `src/agent/topography/chunk_source.js` | The map feed's question to the modules, and `chunkSourceFor`, which settles which chunks an agent's map is fed |

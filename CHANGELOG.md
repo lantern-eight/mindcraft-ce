@@ -9,6 +9,430 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.20.0] - 2027-01-02
+
+Bots that play more like people do. They notice what they come across and remember where it was, go to bed by themselves, look after their
+tools, and work together: one can lead, and they share chests. Most of it comes from reading through long plays, for where bots stood about
+or went in circles. Built on Mindcraft-CE's commit `257f13a9`, as 3.19.0 is.
+
+### Added
+
+- **The Brain hears what the bot noticed while it was working.** A furnace that is done, a tool that broke, a place that has changed and a
+  safety mode that is on again were told under the next tool result, which during a job only the Task reads. Each of them now has it once, under
+  what it reads next and as it stands by then. The new setting `notes_per_call` (5) limits how many lines of what it noticed go to each at a time
+  ([docs/brain.md](docs/brain.md#in-passing)).
+- **The bot says what it came across.** A vein of ore, a village, a chest or a bed that isn't its own, a portal, a monster spawner, lava
+  and the like are told in one short line when they first come into view: "You came across 12 iron_ore at 31, 52, -7: 14 blocks
+  north, below." What lies together is one note, told once for as long as world memory lasts. What is worth a word is one list,
+  a line for each kind ([docs/world-memory.md](docs/world-memory.md#what-comes-into-view)).
+- **The bot knows a way into a cave when it sees one.** It is told like the rest, `!explore` names those it came across,
+  and `!recall("cave")` lists them. `!recall("village")` and `!places` know a village from a lone house.
+- **The bot sees what color a sheep is.** `!entities`, `!recall` and the answers of a search say it ("sheep x4 (3 white, 1 gray)"), and
+  which are shorn. `!attack`, `!searchForEntity`, `!exploreFor` and `!recall` take a color with it: `!attack("white sheep", 3)`. A bed takes
+  three wool of one color, and the bot hunted for it without knowing.
+- **The bot turns to the sheep it hears.** `!attack` and `!searchForEntity` that find none turn to where one was last seen or
+  heard before they give up, and say where that was: "The last sheep heard was 4 seconds ago: east, close." They looked round
+  only when the bot hadn't for a while, so it was often told of no sheep with one calling behind it.
+- **An answer that finds nothing says where the bot remembers some, however far off.** `!searchForEntity`, `!attack`, `!searchForBlock`,
+  `!collectBlocks` and `!useOn` name up to three places, each with its distance and how long ago that was, and a flock seen just
+  now before a nearer one from hours ago. Only `!searchForEntity` did, within twice its range. World memory now gives the same
+  sentence for blocks, beds, chests, workplaces, ripe crops and items in the chests the bot may take from, to any skill or module
+  that asks ([docs/world-memory.md](docs/world-memory.md#what-a-search-adds)).
+- **A bot with no food is told where it remembers some:** "You carry no food. You remember 5 bread in the chest at 40, 64, 0: 40
+  blocks east, looked into 10 minutes ago." Ripe crops count too. Only chests it may take from and fields it may pick are named
+  ([docs/brain.md](docs/brain.md#how-things-stand)).
+- **Crafting that lacks something says which chest holds some:** "You are missing: 3 iron_ingot. You remember 12 iron_ingot in the chest
+  at 40, 64, 0: 40 blocks east, looked into an hour ago."
+- **A trade with no villager near says where the bot saw some.** `!showVillagerTrades` and `!tradeWithVillager` look 16 blocks off.
+- **With no crafting table, furnace, composter, chest, door or field near, the bot is told of the ones it remembers,** and of a chest or
+  a field, whose it is. Each command looks its own 16 to 64 blocks off and then said there was none. Asked to take something, it
+  hears which chests hold it.
+- **A bot that lacks an item is told which chest holds some,** as a recipe is: what it was to place, wear, eat, hand over or use, a
+  tool for the block or for the way down or through, something to smelt or to burn, seeds or a hoe, what `!getTool`,
+  `!getCraftingPlan` and a building plan come up short of, and another tool of the kind when one breaks. `!putAway` and `!stash` with
+  no chest near name the nearest ones farther off.
+- **A place the bot doesn't know by name is answered with the nearest ones it does know,** named or not, and what is at each:
+  "You don't know a place called "base". The nearest places you know: an unnamed site near 22, 64, 4: chest 2, furnace 1, red_bed 1
+  (22 blocks east)." In plays bots asked `!goToPlace` for "base" and the like, and no bot had ever named one.
+  `!forgetPlace` answers the same way.
+- **The bot is told when a tool breaks,** and what is left: "Your iron_pickaxe wore out and broke. You have: stone_pickaxe."
+  Of the last one it is told where: "Your iron_pickaxe wore out and broke at -549, -40, -799. You have no other pickaxe."
+- **An idle bot swims ashore.** A bot whose job ended in the middle of a lake trod water there until it was told something else. Now it
+  makes for the nearest shore in view after five seconds, and says when there is none. Where it was told to swim, or went
+  after a fish or a player in the water, it stays for two minutes. `"out_of_water": false` in a profile's `modes` turns it off
+  ([docs/threat-reflexes.md](docs/threat-reflexes.md#lava-and-water)).
+- **A new stone pickaxe is made where the old one wears out.** Before a dig goes on through rock, a bot whose stone pickaxe is nearly
+  worn out makes the next one from what it carries: three stones and two sticks, or the planks or logs for them, at a table nearby
+  or the one in its bag. Asked to collect stone with a good iron pickaxe, it takes the wood for a cheap one only where plenty is left
+  over. Shut in, or deep in rock, with no pickaxe to spare it makes one too, before it digs by hand
+  ([docs/tool-care.md](docs/tool-care.md#the-next-stone-pickaxe)).
+- **The bot says who keeps the night from being skipped.** That takes everybody in the world lying in a bed. Where it only said that
+  somebody wasn't, it now says "Not in bed: Tess.", as far as a player can know it. A helper reads that it has no bed
+  ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#taking-it-along)).
+- **The bot knows where its home is without being told.** With no place saved as "home" or "base" it is where its own chest, furnace and
+  bed stand together, two of them at least, and of several such spots the one it used last. An old camp is none. `!goToPlace("home")` and
+  `!goToRememberedPlace("base")` walk there, `!recall("home")` says what is at it, and what the bot reads at each request, at
+  nightfall and when it puts its valuables away goes by it too. In plays no bot ever saved one, so all of that read "none"
+  ([docs/world-memory.md](docs/world-memory.md#home)).
+- **The bot is told of the bed it has as the night comes near:** "You carry a bed.", or "You have a bed 70 blocks north, at 12, 64, -70." A
+  bed it set up and never slept in counts, and by day too it no longer reads that it has none. `!shelter` in the evening names the bed
+  before it shuts the bot in, once: in plays bots dug in for the whole night with a bed in the bag
+  ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#the-bed-for-tonight)).
+- **`!goToBed` walks to the bot's own bed up to 100 blocks away,** says whose bed it goes to when that is a villager's or a player's,
+  and with none in reach where it remembers some. It looked 32 blocks and said there was none. A bed that is somebody's comes
+  after the one the bot carries ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#which-bed)).
+- **The bot goes to bed by itself as the night falls** (`sleep_by_itself`, on by default), with the bed in its bag or one it knows within
+  48 blocks, and goes on in the morning. No model is asked: slept through, a night is over in seconds, and in plays bots with a bed
+  spent it in a pit. It leaves what a player asked for alone, and lets a fight or a mob near by come to an end first. When it can't
+  sleep, the model reads why, and the night goes on as before. With others in the world it goes too: bots that play together all do, and
+  skip the night. After one that wasn't skipped it lets somebody else go first for three nights, and where one sleeper turns out to be
+  enough it always goes ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#to-bed-by-itself)).
+- **When somebody else goes to bed, the bot comes out of its shelter to lie down as well.** It waited in there until morning, and they
+  with it, since a night is skipped only with everybody in bed.
+- **Bots that play together can use each other's chests** (`share_chests`, off by default, on in long plays). Each tells the others of the
+  chests it put down itself, and they read "Cora's, shared with you" and take from them and fill them like shared ones. Only the bot that
+  put a chest down can share it, and never one of a player's. In plays no bot ever took anything from another's chest: nobody had said
+  whose it was ([docs/chest-sorting.md](docs/chest-sorting.md#chests-of-bots-that-play-together)).
+- **One bot can lead another** (`lead` in a helper's profile). The lead's Brain has a tool, `tell`, and what it tells its helper wakes the
+  helper, as does a line in open chat that calls it by name. What the helper answers is a note to its lead and wakes nobody, so the two
+  don't talk all night. In plays the lead's orders never arrived, and its helper stood about for hours
+  ([docs/companions.md](docs/companions.md#a-helper-and-its-lead)).
+- **A helper keeps an order until it is done,** and tells its lead when it is, or that it gave it up and why. Each order is a goal of
+  its own, so a newer one doesn't make it forget the older, and with nothing under way it is asked about it. In plays an order was lost
+  with the job it was given for, and nobody heard of that.
+- **A helper goes to rest when its lead does.** At work for its lead it saw to no night of its own, and stood beside the bed the lead lay
+  in, so the night was not skipped either. Now it goes to bed or digs in as soon as its lead has
+  ([docs/companions.md](docs/companions.md#a-helper-and-its-lead)).
+- **A helper takes up a follow it has lost.** When its lead is in view again, or tells that it is within 128 blocks, the helper goes on
+  following it. In plays a follow ended twenty seconds after the lead was out of sight, and with that the helper's work for the day
+  ([docs/companions.md](docs/companions.md#a-helper-and-its-lead)).
+- **A helper with nothing to do says so to its lead,** after three minutes and then ever more rarely, up to once an hour. It is a note
+  that wakes nobody and asks no model ([docs/companions.md](docs/companions.md#a-helper-and-its-lead)).
+- **A lead reads how its helper is,** in one line with each request: "Tess, your helper: nothing to do for 58 min, 92 blocks north, no bed,
+  no weapon. Last order: "get 3 wool", not done after 12 min." The helper tells it of itself, and reads the like of its lead. In plays
+  the lead stood beside a helper that had been idle for an hour and didn't know
+  ([docs/companions.md](docs/companions.md#a-helper-and-its-lead)).
+- **A part of a shared project that came open again more than once says so:** "#1 gather wool, 0 of 9 white wool (came open again 2
+  times)". In plays two parts that could not be finished were taken and given up a dozen times, and each bot that took one thought it
+  was the first ([docs/shared-projects.md](docs/shared-projects.md#when-a-part-comes-open-again)).
+- **A bot that is brought something by another waits for it** (`hand_overs`, on by default). It stands still for 15 seconds at the most,
+  unless it is in danger, picks up what is thrown, and goes on with its job from where it was. In plays 21 of 58 hand-overs between bots
+  worked, and in most of the others the one it was for was at work and had walked on. Nothing changes for people
+  ([docs/shared-projects.md](docs/shared-projects.md#handing-things-over)).
+- **A long play can have one sleeper skip the night** for all its bots (`--one-sleeper` of `tests/live/long_play.js`,
+  [docs/run-reports.md](docs/run-reports.md#a-long-play)).
+- **A bot knows when it has no pickaxe or no weapon.** Each request says so, as it does of food, and what the wood and stone in
+  the bag are enough for: "You have no pickaxe and no weapon. Your bag is enough for a wooden pickaxe". In plays, bots that had lost
+  their tools went without for hours, with the wood for new ones in the bag
+  ([docs/brain.md](docs/brain.md#how-things-stand)).
+- **A bot with nothing left to do knows it, and hears of the morning.** In plays, bots finished the first part of what they were
+  asked for, decided to wait, and stood about for hours: with no goal left nothing ever asked them again. Now the Brain is told
+  so as its last job or goal ends, together with what a player last asked for and didn't call off, in the player's own words. Once a night is over
+  it is told that too, when it has nothing under way. That is one request a day of the game at most, and none for a bot that was only
+  ever told "hi" ([docs/agent-system.md](docs/agent-system.md#what-wakes-the-brain-unasked)).
+- **The bot keeps away from an edge it fell off.** The edge a fall of seven blocks or more began at is remembered for each world, also
+  over a restart, and every route planned later goes round it where that costs less than going along it
+  ([docs/threat-reflexes.md](docs/threat-reflexes.md#danger-zones)).
+
+### Changed
+
+- **`!recall` tells of ore, trees and other plain blocks by the place.** A vein is one line with how many of its blocks the bot has
+  seen, where one vein could take all five lines. Iron ore in deepslate is told with the rest of the iron ore.
+- **Digging down leaves the iron pickaxe for the ore that needs it.** With every other pickaxe nearly worn out, a dig took the iron one
+  for plain stone until it broke, and then the last uses of the others. Now it stops before that, and says why, what a new stone
+  pickaxe takes, and what of it the bot carries. Asked for again, the dig goes on with the iron one. Iron ore, gold, redstone
+  and diamonds still get it at once, and so does stone the bot was asked to collect. Its last uses are kept either way.
+- **What a bot with no bed reads is no order any more.** "Get one before you mine, build or explore any further" is now what a night is like
+  without one and with one. What is missing for a bed, and where sheep are, it reads as before
+  ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#at-nightfall)).
+- **The training traces say how each reflex came out.** A `mode` event has what the threat reflexes said, which it left out before,
+  and a new field, `ended`: "Took cover from the pillager (covered)."
+  ([docs/training-traces.md](docs/training-traces.md)). The page's log of a bot shows the threat reflexes' words too.
+- **Exploring doesn't go back to what killed the bot.** `!explore("on")` after a death carried on the walk the bot had died on, and
+  in plays one bot was shot by the same pillagers four times in half an hour. A death now ends the walk, and a bot left to
+  choose its way takes another one. What `!explore` and `!exploreFor` answer names the recent deaths ahead, as a fact: "You died
+  twice that way in the last 26 minutes, to a pillager, about 60 blocks on" ([docs/explore.md](docs/explore.md)).
+- **A bot that waits looks about.** By its bed for the evening, in `!stay`, beside the player it follows or at its furnace it used to
+  stare one way, and in plays it was hit from behind while it waited for the night. It now turns its head every two to three
+  seconds, and has looked every way within about ten, but never away from a hostile mob in view
+  ([docs/threat-reflexes.md](docs/threat-reflexes.md#the-glance)).
+- **A bot no longer takes its own caution for somebody's order.** In plays, bots gave themselves jobs with a limit ("stay within 60
+  blocks", "nothing below y 90"), took it for a rule someone had set, and waited for a permission nobody was there to give: one
+  starved with sheep just past its line, one never dug for diamonds. Now the model that does a job is told that the limits are the
+  bot's own, or which player asked for the job and in what words, and the memory keeps only the rules a player set, with that
+  player's name. A goal no player has to do with can no longer wait until it is asked for
+  ([docs/agent-system.md](docs/agent-system.md#brain-task-and-rp)).
+- **The list of goals says only what still holds.** A finished goal drops off it after a day of the game, and when the bot dies: one
+  bot read "Wood tools (completed)" for ten hours after it had lost them. An open goal says how old it is and for how long
+  nothing came of it, and so does each of its notes. A goal of the bot's own that nothing came of for an hour is asked about,
+  once: keep it, change it or drop it. What a player asked for stays until it is done
+  ([docs/brain.md](docs/brain.md#goals)).
+- **After a death the bot knows whether it has time to fetch its things.** It is told how long the walk takes, by the pace bots
+  really make over rough ground: "It is 114 blocks away, about 1 min 10 s on foot, and lies there for 4 min 50 s more, so there is
+  time." What speaks against going is said as a fact too, and no longer as an order to go or to let it be: "It is night, you
+  died there to a mob (zombie), and you carry nothing to fight with." On the way each request to the model keeps the time left
+  in view, and that its bed lies there too. The reminder that it has no bed waits until the trip is over, so that it no longer
+  turns round for wool with its bed in sight. And of a pile of dirt and leaves it reads that nothing in it is hard to get again
+  ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#after-a-death)).
+- **`!lookAround` says what the bot saw.** It answered only that it had looked, so a second call mostly followed. Now it says who is about
+  and where, how the land lies on each side ("north woods, 24 higher; east water"), which chests, beds and workplaces stand there
+  or that it is a village, and where a way leads into a cave. What the answer names, the model is not told again in passing
+  ([docs/fair-play.md](docs/fair-play.md#what-changes-for-the-model)).
+- **A bot may take down one block of its own build when it names it.** A wall it had put in the wrong place, or its own bed,
+  stayed for good: "refused: I built it to keep". Now `!breakBlockAt` breaks it, one block at a time. What it built for a player is
+  still that player's, protected areas stay closed, and no walk digs through the bot's own house
+  ([docs/good-neighbor.md](docs/good-neighbor.md#the-bots-own-blocks)). A bed and a door now count as the bot's own by either half.
+
+### Fixed
+
+- **A bot whose last pickaxe breaks deep in the rock digs on by hand.** It stood in its stair instead, trying one way after another, for as
+  long as the walk lasted: the stair behind it led out, so it never counted as shut in, which is when it used to dig by hand. Deep in the rock it
+  now makes a stone pickaxe where the last one broke, if it carries what that takes, and otherwise goes on by hand where that is shorter than
+  walking round, past ore it comes upon and for as long as it gets nearer or higher. Ore that its tools would waste is left whole by every walk,
+  one of `!goToXZ` or to a player too. A walk that comes upon such a block, or upon a cobweb, goes round it: it ended there, and the trip went
+  on level through the rock to right under its goal. And a walk that is stopped because the bot is hurt is over.
+  No way goes through a block that takes longer to dig under water than a breath lasts: two bots by hand swam into a closed pocket of water to dig
+  on from there, and drowned ([docs/stuck-recovery.md](docs/stuck-recovery.md#digging-rock-by-hand)).
+- **Digging a stair by hand is no dead end.** A walk that gets no nearer for a minute leaves that spot for another way. Three blocks of stone
+  by hand, one step up, take over twenty seconds, so a bot with no pickaxe left its own half-dug stair every other minute and began another
+  beside it. The seconds such a block takes don't count toward the minute any more, nor toward the time a part of a long walk has ([docs/route-planning.md](docs/route-planning.md)).
+- **A bot near the top of its stair doesn't go back down it to look for a way through the hill.** Where the first daylight fell in, through a
+  hole or the water of a pond, all the land it hadn't seen counted as open ground again, the inside of the hill under it too. A bot digging by
+  hand walked down the whole stair for that, found rock, and climbed back, over and over. What lies well under where it was last deep in the rock
+  stays rock until it is out under the open sky. And a bot that dug up into a pond and shut the hole again is in the rock still, whatever
+  daylight it saw through the water. It took the ground round the pond for open land, came up into the same pond a few blocks along, six times
+  and more in one climb, and one climb in seven out of a deep cave on Bedrock ran out of time that way
+  ([docs/route-planning.md](docs/route-planning.md)).
+- **An animal that walks on is remembered once.** World memory counts animals by 16-block cubes. One that had crossed into the next was
+  counted in both, unless the bot could see the ground it had left.
+- **"Nearby Bot Players" are the bots that are near.** It named every bot in the game, also one 500 blocks away. Those are named on a line
+  of their own now.
+- **A follow that ends by itself is told as the follow.** After a meal on the way the model read "Task blocked: consume(bread): Lost sight
+  of player Sam", and took up the meal again.
+- **`!goToPlace` says it failed when it did not get there.** An unknown name, or a place it couldn't reach, counted as done.
+  So did `!goToXZ` and `!goToXYZ` with a way of going there isn't.
+- **On Bedrock the bot remembers a furnace that burns as a furnace,** with what it saw in it. Bedrock gives a burning one a name of its
+  own, so it was forgotten when it lit or went out, and `!recall furnace` didn't know one last seen burning.
+- **`!searchForBlock` looks round again before it says there is none,** as the other searches do. A merge had lost that, so under fair play
+  it went by what was in front of the bot and what it remembered.
+- **`!searchForBlock` says how far it looked.** Asked for more than 128 blocks it looked 128 and then said "Could not find any sand in
+  400 blocks".
+- **A part of a shared project can be finished with things that are used up.** Wool made into beds and beef that was eaten were counted no
+  more, so a starter kit of both stayed open for a whole play. What the bots brought in and then used stays counted now. A bed
+  put down for the night and taken along in the morning counts once. What a death took, what was thrown away and what went into a
+  chest no bot may use are not counted
+  ([docs/shared-projects.md](docs/shared-projects.md#what-is-counted-and-what-it-knows)).
+- **A bot without a bed is told where it last saw sheep.** The note on its first needs said "You know of no sheep" with a flock in its
+  memory, unless one stood within 48 blocks.
+- **Digging stairs down takes each step at the first try.** The bot crept up to the edge of the step it had dug and stood there,
+  as sneaking keeps a player from walking off one. It took that step for impossible, tried the other ways round, and dug
+  about 110 blocks for ten levels. Now it lets go at the edge: about 30 blocks, in half a minute. Where a step opens into a cave,
+  it goes slowly and stays on the step.
+- **A bot that looks out of its shelter in the morning stays in it.** Through the first hole it saw a zombie, and its own reflexes
+  sent it out to run or fight, hurt as it was. Now no fight and no run of its own starts while it looks, and it shuts the hole again;
+  only being hit ends that. It waits half a minute into the day before it looks out, since at sunrise the night's mobs are all still there, and it
+  hears a mob that stands on its lid ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#shelter)).
+- **A bed goes where there is room for it, head and foot.** A bed put down facing a wall failed with a word about the foot's
+  cell, which was free. Now the bot turns the bed the way there is room for its head, says where both halves are, and when there
+  is no room on any side it says what stands in the way. Grass, leaf litter, vines, shallow water and whatever else a block can
+  take the place of are no hindrance.
+- **A block that is to face some way is not turned down for ground out of view.** With the spot in view and the ground under it just
+  below what it saw, the bot said that there was nothing to build off. It looks down first now.
+- **Going to bed doesn't wait for nothing.** With a bed in its bag and no room for it beside the bot, `!goToBed` stood there until
+  dark and then said it couldn't. It looks first now, finds a spot within eight blocks and walks there. When the game doesn't let
+  it sleep, it says the game's own reason, such as monsters nearby, and it walks round a wall to a bed it can't see
+  ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#beds)).
+- **A bed that says nothing is clicked again.** A Bedrock server lets the click on a bed go by now and then, and the bot took that for a
+  night it could not sleep.
+- **A hurt bot heals overnight.** It sat in its shelter with meat in its bag, too hungry for its health to come back and not hungry
+  enough to eat by itself, and came out as hurt as it went in. Now it eats in there when that brings its health back, and before it
+  goes to bed, and keeps the last piece ([docs/nights-and-deaths.md](docs/nights-and-deaths.md#shelter)).
+- **A bot that hands something over gets near enough to throw it.** A walk is planned in whole blocks and could end half a block too far
+  off. The bot then walked to where it stood already, twice, and said "Could not get into tossing range". It takes the last step now.
+- **What a bot hands over is counted whole.** Part of a stack is thrown one by one, and the pieces run together on the ground. The bot
+  counted one of them: "Ben received 1 of 3 bread; 2 still on the ground near you." with all three picked up.
+- **A bot that picks up again what it threw for somebody is told so,** and no longer that it still lies on the ground.
+- **What is handed to someone down in a hole gets to them.** Thrown from three blocks off it came down short of the hole and stayed out of
+  their reach. The bot walks up to the rim and drops it in.
+- **Beside another bot, a bot sees to its own night.** One without a bed stood out in the open all night next to one that had dug itself
+  in, as it stays beside a player, who would tell it what to do.
+- **A shelter the bot was stopped at doesn't keep it from its bed.** It took itself for shut in from then on, and didn't go to bed by
+  itself any more.
+- **On Bedrock the bot hears a mob that only stands there.** A Bedrock server leaves a mob's moos and groans to the player's own
+  game, so the bot never heard the witch over its shelter or the cow behind the hill. It makes them up now as the game does
+  ([docs/bedrock.md](docs/bedrock.md)).
+- **A helmet the bot can't put on no longer ends its process.** The armor plugin puts on what the bot picks up and handles no error, so
+  in plays a server that refused the move took the bot out of the game in front of a skeleton. The piece is now tried again a
+  little later, and then left in the bag.
+- **An archer behind leaves or a fence no longer freezes the bot.** The bot decided to take cover because it saw the archer aim,
+  and then found itself covered already, by leaves that stop an arrow or a fence post counted as a whole block. So it started and
+  stopped on the spot, up to three times a second, and nothing else got its turn; beside a fence it was shot all the while. Now one
+  check with the blocks' real shapes answers both: an archer that can't hit the bot is left alone, and only what stops an arrow
+  is cover. Cover that does nothing twice is not tried a third time
+  ([docs/threat-reflexes.md](docs/threat-reflexes.md#what-the-mob-reflex-does)).
+- **A bot floating with its head out of the water no longer swims up again and again.** The drowning reflex went off every 0.3
+  seconds until the air had visibly come back. It now waits for the air.
+- **The bot runs from a mob over hills and past trees without stopping to plan.** Its sprint away ended for good at the first
+  step up, step down or tree within two blocks, or turned off along it and never straight on again; the rest went by the
+  pathfinder, which stopped for a new plan each time the mob had moved two blocks. In plays the bot got away at 2.5 blocks a
+  second, no faster than the zombie behind it. It now sprints up and down steps and round what is in the way, and leaves the
+  pathfinder only what it gets stuck at. A mob still at its heels when its time is up is the fight's to have at once; the bot used to stand
+  there for up to five seconds. With no way out at first it looks for one again every second, and a glance at
+  something else on the way doesn't turn its run ([docs/threat-reflexes.md](docs/threat-reflexes.md#what-the-creeper-reflex-does)).
+- **The bot turns to a shot again where its last look showed who fired it.** A glance at a sound that showed nothing is not made again
+  for a while. It counted so even with the mob there to be seen, unless that mob made another sound in view, so a second
+  ghast or skeleton shooting from the same side went unheeded until it hit
+  ([docs/threat-reflexes.md](docs/threat-reflexes.md#the-glance)).
+- **The bot sees a fight through.** A mob knocked back or round a corner for a single moment was out of view, which ended the fight:
+  the bot called the zombie fought off and stood there as it walked back. In plays about a third of the fights were followed by
+  another with the same kind of mob within six seconds. The bot now keeps after it where it last saw it for a second and a half,
+  and says it lost sight of it unless it saw it fall ([docs/threat-reflexes.md](docs/threat-reflexes.md#the-fight)).
+- **No meal in the middle of a fight.** A hurt bot started to eat with a zombie four blocks off, or out of the fight it was in, and
+  stood there with bread in its hand while it was hit. It now waits until no mob it sees or hears is within 8 blocks, no
+  archer has it in line, and no reflex is at work; a mob that never comes, as behind a wall, counts for eight seconds. The eating
+  plugin goes by the same rule ([docs/threat-reflexes.md](docs/threat-reflexes.md#when-it-eats)). On Bedrock, food put down half
+  eaten now frees the hand at once.
+- **A meal put down half eaten is not told as eaten.** Where the hand was needed for something else in the middle of a meal, `!consume`
+  said "Consumed bread." with the bread still in the bag. It now goes by the bag and by how hungry the bot is.
+- **A hurt bot puts its food down when a mob comes up to it.** It ate up to four meals in a row without looking again, 1.6 seconds
+  each with the food in its hand, and in plays bots were killed at the second or third. Now it looks before each meal and all
+  through it, and has its weapon in hand again at once.
+- **A kill is told, and its loot picked up, before the meal.** A hurt bot that killed a cow ate the moment it had the first beef,
+  which stopped the attack: the model heard "Action cancelled" and the rest stayed on the ground. The attack now has three
+  seconds to end first, unless the bot has under 6 health.
+- **Every reflex talks at the modes' pace.** The drowning, lava and freezing reflexes and the field tending mode said each line in
+  chat with no limit, and a server kicked a bot for spam over it: six times "Running out of air!" in two seconds.
+- **A chest a bot puts down where only bots play is its own.** Told what to do from the MindServer page or by another bot, it didn't know
+  whom the chest was for, and wrote down no owner. Then it was not allowed to use it on its own idea. With a person in the
+  game, or one who asked, nothing changes ([docs/chest-sorting.md](docs/chest-sorting.md#whose-chests-it-sorts)).
+- **A bot that is nearly dead no longer takes itself for dead.** With less than half a heart left it read "Health: 0 / 20", said
+  it was dead and did nothing about it, one for more than two and a half hours. Health is now rounded up, as the game draws
+  its hearts, and only a dead bot has 0. The MindServer page shows the same, and so does what a bot is told after a night in a
+  shelter, after a death and on a long walk.
+- **One bad summary no longer wipes what a bot knows.** When the model answered a request for the memory summary with something
+  else, that became the memory: in a play, a bot forgot its base, its chest and its goal that way after ten hours. A summary
+  far shorter than the long memory it would replace is now asked for again, and the last ten memories are kept in
+  `bots/<name>/earlier_memories.json` ([docs/agent-system.md](docs/agent-system.md#brain-task-and-rp)).
+- **Claude no longer wonders in a bot's memory what "_" means.** The request for a memory summary had no message of its own, so the
+  API's placeholder went with it, and now and then the model answered that.
+- **Claude is asked in words whether to answer another bot while busy.** That request too had the placeholder as its only message.
+- **A new job is no longer swallowed by the one under way.** When the Brain gave a different job without saying "replace", the bot
+  went on with the old one, and was only passed the new one's notes, without the job itself. In plays, bots kept on hunting when they
+  were told to dig in for the night, or sat in a shelter when they were told to eat. A clearly different job now takes the old
+  one's place, and the Brain is told which it replaced. One given while the bot eats, equips something or hands something over
+  begins after that, and of two the later one, which the Brain is told too. The same job in other words still goes to the work under way, now whole
+  ([docs/agent-system.md](docs/agent-system.md)).
+- **A job whose parts the model ran together is taken apart.** Claude sometimes ends the objective with a tag and writes the
+  briefing, the constraints and "replace the old job" after it, all in the one text. The job then ran with a garbled objective,
+  or didn't replace the old one. And since the model saw its own call again, it wrote most of the next ones the same way: a
+  few plays had long runs of them. Now every call is put right as it comes in, for all tools and providers
+  ([docs/agent-system.md](docs/agent-system.md)).
+- **An action that is cut short says why, and what it had done.** The model read only "Action cancelled". Now it reads "Stopped by
+  self_preservation: Hurt. Eating to heal." and, under it, "Before that: Successfully killed cow." So does one that runs out of time.
+  And what a stopped action still says is kept out of the next one's result.
+- **`!consume` says why something isn't eaten, and what a meal gave.** An egg was thrown and called "Consumed egg.". Now it is said to
+  be no food, and a bot that is full hears so before it tries. A meal ends with "Your hunger is at 14 of 20, up from 11", and raw meat
+  with what it gives cooked.
+- **A bucket with a fish in it is no meal.** The game's data lists those as food since 1.21.11. A hungry Java bot with nothing else to
+  eat used one and let the fish out, it was told that it carries food, and its buckets of fish went in with the food in its chests.
+- **A goal the bot has under no such name is answered with the goals it has.** "Unknown goal: Get a bed" left the Brain guessing. Now it
+  reads that this is a step of the goal "settle in", or which goals are open.
+- **A Brain that calls a tool it hasn't got is told how to have it done.** "Unknown Brain tool 'goToBed'" now goes on with what does it: a
+  tool of its own, a short order, or a job.
+- **A hunting job can attack.** The Brain sometimes listed the tools for a hunt and left `attack` out, and the job ended on "I have no tool
+  that attacks animals". A job that may look for a mob now has it. And a job that asks for a tool by its skill's name, such as
+  `attackNearest`, gets the tool that does it.
+- **Raw chicken is food.** A bot with nothing else to eat was told that it carries no food. Now it reads "Your only food is 3 raw
+  chicken, which can make you ill.", and decides for itself. Its own meals still leave raw chicken for when it starves.
+- **The bot sees the land of a flat world from far off.** That ground lies a few blocks over the bottom of the world, where the look from
+  the top down stopped short of it, so long walks and `!lookAround` knew of no land there ([docs/perception.md](docs/perception.md)).
+- **A look round is held until the bot has taken in what it sees.** It faced each way for a quarter of a second, and on a slow
+  computer its memory took longer, so a search or `!lookAround` could miss a chest or a log six blocks behind it. And
+  exploring a cave it waits less before each leg ([docs/fair-play.md](docs/fair-play.md)).
+- **After a death on Java the bot has in hand what it thinks it has.** The server gives a player who comes back the first hotbar slot, and
+  the bot went on with the one from before, so the first block it placed could be wool where it meant its crafting table.
+- **On Bedrock a bot that asks for a `white_bed` gets a bed.** Bedrock has one bed for every color, so crafting, placing or
+  collecting one by Java's name was refused: "Invalid item type: white_bed". Blocks and items in a tool call now go by either
+  game's name. And a bot that puts its things away on Bedrock keeps its bed on it, as it does on Java.
+- **Each bot gets its own bed back in the morning.** Two that slept side by side took their beds down at the same moment, and one of them
+  picked up both. The other had none for the next night, and no night was skipped. A bed the bot carries now goes four blocks from any
+  other where there is room, and the bot picks up only its own ([docs/nights-and-deaths.md](docs/nights-and-deaths.md)).
+- **A job that ends as the night falls is no decision to stay out.** The bot took it for one, and then didn't dig in by itself all night
+  ([docs/nights-and-deaths.md](docs/nights-and-deaths.md)).
+- **A bot looking for the way up to a player it follows goes to them once it is up there.** It asked for a route only at the end of each
+  walk of its search. One of those can lead up the very stair it was looking for, and the bot went down again or stood at the top for over a
+  minute ([docs/finding-players.md](docs/finding-players.md)).
+- **A bot below a player on a ledge doesn't walk in circles after a stair that isn't there.** Ground it hasn't seen counts as ground it can
+  walk on, so its route went up a stair in the open air out of its sight, and when it came there it was taken to be farther round. On a fast
+  computer, which plans such a route in time, the bot went round and round fifty blocks off, until it lost the player. It now takes that for
+  no way, and looks for one ([docs/finding-players.md](docs/finding-players.md)).
+- **`!goToSurface` ends on the shore.** The top of the water counts as the surface, so a bot afloat in a lake that asked for the way
+  out was told it was there already. It goes on to the nearest shore in view now, and says so when there is none or it can't
+  get there.
+- **On a path, a farm's soil or a slab `!goToSurface` knows that it is on the surface.** It took the block it stood on, lower than a
+  full one, for a step still to climb. So it walked to where it was up to 64 times over and then said that it couldn't get there.
+- **A swimming bot no longer pushes against a wall.** With no route out of the water it swims straight at the nearest dry ground,
+  also where a wall stood before it: under the lid of a pool it pushed on there until its air ran out. And it gives up where it
+  drifts in under the edge it means to climb.
+- **A swimming bot no longer sinks while it digs.** A walk that had to dig its way out of the water let go of every key for it. In
+  deep water the bot sank out of reach of the block, and the dig was never done, with its air running out. It treads water
+  now, with its head out where it can. Under a roof it still digs from the bottom where that is near enough, which is faster. In
+  shallow water it stands. And as a dig afloat takes five times as long, a swimmer near a way out swims there sooner than dig into the bank.
+  The dig itself comes from this fork's library `mineflayer-pathfinder`, `v2.4.5-int.14`.
+- **On Bedrock a dig from the water with the head out of it is done when the block is gone.** The bot reckoned it as slow as one
+  under water, and went on for seven seconds after the server had broken a block of dirt. It comes from this fork's library
+  `mineflayer`, `v4.39.0-int.19`.
+- **On Bedrock the bot is where it takes itself to be.** The server moves a Bedrock player itself, from the keys the bot says it holds,
+  and says nothing until the two are half a block apart. The bot reckoned some of its steps otherwise: two keys at once, the end
+  of a slide, standing up from a sneak, a sprint from a standstill or along a wall. So at the rim of a cliff it could take itself
+  to stand while it was over the edge, and it fell, or its jump over a gap came down short. It comes from this fork's libraries:
+  `prismarine-physics`, `v1.11.1-int.7`, with `mineflayer` and `mineflayer-pathfinder` at the tags above.
+- **The bot no longer digs away the block that holds it up at an edge.** With its feet over the edge of a block and a drop beside it,
+  a route down through that block had it dig there, and it fell beside it. It gets to the middle of the block first. It comes from
+  this fork's library `mineflayer-pathfinder`, `v2.4.5-int.14`.
+- **The bot holds on at every deadly edge it walks along.** It sneaks where its next step would take it off one. Across the corner of a
+  hole, or with its side against a block past the hole, it took that for ground under it and walked in. And on Bedrock it
+  reckons with the move that ends a sprint, which goes the way the keys besides forward point. A jump it doesn't make there,
+  as it would land nowhere, no longer has it slide off with every key up, and no such jump is made between two ticks either.
+- **A sprint past a cactus no longer brushes it.** Round a corner into a way one block wide the bot drifted to the side while its head
+  still came round, now and then far enough to touch the cactus there. It holds another key for a moment now, as it does past berry
+  bushes and fire ([docs/fair-play.md](docs/fair-play.md)).
+- **A jump stopped short over a deadly drop is steered back to the ledge.** Where a block got in its way and the bot hung in the air
+  beside the ledge it came from, it let go of every key and fell, though a few more ticks of pushing would have put it back on. Now it
+  pushes for anything it can still come down on.
+- **A long walk keeps out of the caves under a hill it has to climb.** A search for the way that ran out of time sent the bot to the
+  spot nearest the goal it had found so far. That could be the back of a cave twenty blocks under the slope the bot stood on, with no way
+  on and a wall to climb behind it. A hollow beside the way now counts for more than the few blocks it is nearer
+  ([docs/corridors.md](docs/corridors.md#down-in-a-hollow)).
+- **A bot down in a hollow doesn't go farther down to look for a way up.** With none in sight it walks to other spots and looks up from
+  there, and the nearest was often down the next drop: bots went from a cave's mouth to fifty blocks under it that way, and stayed.
+- **A climb out of a hollow goes on until the bot is in the open.** As high as it had come down from, but still inside the hill, it
+  counted as out, and then walked back to the daylight by the way it knew: down through the whole cave. And in a large cave, where a look
+  for a way up on foot takes all the time it is given, the bot still digs its way out after that.
+- **A bot that had trouble on its way up goes home down the same stair.** Where it had got no nearer its goal for a minute, its routes
+  keep off for three minutes. That held for the way it had walked there itself too, so right after a hard climb out of a cave it took its own
+  stair for blocked and dug a new shaft beside it, 300 blocks. Following a way it knows now pays nothing for such a place
+  ([docs/route-planning.md](docs/route-planning.md)).
+- **Water the bot has shut out is gone from its stair.** It let a pond in at the top of a stair, plugged the hole and walked off before the
+  water had run off, and on its way home it still took those steps to be under water and looked for another way down.
+- **A hole into a pond right over the bot's head is shut.** The bot put its block against the top of the block under the hole, which was
+  over its eyes and out of its sight, and fair play refused that each time until it gave up. The pond then ran down the whole stair: bots
+  spent the rest of their trip in the water there. It now clicks a side it can see, and another when one doesn't take the block
+  ([docs/route-planning.md](docs/route-planning.md)).
+- **A bot below a ledge it has to jump on from climbs it first.** A search that took more than an instant handed over its route with
+  the step up left out, as the bot was a little nearer to the one after it. It then kept jumping at the far side of a gap from a block
+  too low, for up to a minute. It comes from this fork's library `mineflayer-pathfinder`, `v2.4.5-int.14`.
+- **A few blocks in the way home are dug in good time.** What the bot had put down against the water at the top of its stair, or sand that fell
+  in, closed the way down. Digging there is dear, and the search for a way past looked over all the open land round about first and ran
+  out of time, though it takes no long way round. It now looks no farther than it would go
+  ([docs/world-memory.md](docs/world-memory.md)).
+- **A block asked for facing a way gets placed when the bot slides out of its spot.** A barrel that is to face up on Bedrock Edition is
+  placed from on top of the block beside it, and now and then the bot slid off there as it stopped and gave up. It now walks back, three
+  times at most.
+- **A computer that drops off in the middle of a fleet round fails nothing.** Shut down, asleep or off the network, it left every run it
+  had counted as failed. They go back in the queue for the others now, as does a run that somebody ends there, and the unit tests begin
+  anew on another one. A run that is lost three times does count as failed.
+
 ## [3.19.0] - 2026-12-31
 
 Built on Mindcraft-CE's commit `257f13a9`, which has this fork's MindServer page, live settings and browser view in it.
@@ -5339,7 +5763,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.19.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.20.0...HEAD
+[3.20.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.19.0...v3.20.0
 [3.19.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.18.0...v3.19.0
 [3.18.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.17.0...v3.18.0
 [3.17.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.16.0...v3.17.0

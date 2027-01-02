@@ -90,7 +90,7 @@ export function tripCommands({ goToGoal = skills.goToGoal, goToPosition = skills
             },
             perform: asAction('goToXZ', async (agent, x, z, word) => {
                 const way = parseWay(word);
-                if (!way) return skills.log(agent.bot, badWay(word));
+                if (!way) { skills.log(agent.bot, badWay(word)); return false; }
                 return tripBy(agent.bot, way, () => goToColumn(agent.bot, x, z, { way, goToGoal }));
             }),
         },
@@ -105,7 +105,7 @@ export function tripCommands({ goToGoal = skills.goToGoal, goToPosition = skills
             },
             perform: asAction('goToXYZ', async (agent, x, y, z, word) => {
                 const way = parseWay(word);
-                if (!way) return skills.log(agent.bot, badWay(word));
+                if (!way) { skills.log(agent.bot, badWay(word)); return false; }
                 return tripBy(agent.bot, way, () => goToPosition(agent.bot, x, y, z, 1));
             }),
         },

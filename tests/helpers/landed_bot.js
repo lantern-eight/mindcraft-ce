@@ -53,12 +53,13 @@ export function landedBot({ floor, x, speed, reflexes = false, methods = {} }) {
     bot.setControlState = (control, on) => { const was = bot.controlState[control]; bot.controlState[control] = on; if (control === 'jump' && on && !was) bot.jumpQueued = true; };
     bot.getControlState = control => bot.controlState[control];
     bot.clearControlStates = () => { for (const control of Object.keys(bot.controlState)) bot.setControlState(control, false); };
-    if (reflexes) {
-        startTickPhase(bot, 'early');
-        startTickPhase(bot, 'late');
-        installReflexes(bot);
-    }
+    startTickPhase(bot, 'early');
+    startTickPhase(bot, 'late');
+    if (reflexes) installReflexes(bot);
     const physics = Physics(registry, world);
+    // The pathfinder sets its keys on the tick, after what runs early in it and before the pacer.
+    let walk = null;
+    events.on('physicsTick', () => walk?.());
     const waiting = [];
     const pacer = attach(bot, ctx => paceLooks(ctx, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) }));
     /** The keys held, joined with a plus. */
@@ -73,6 +74,11 @@ export function landedBot({ floor, x, speed, reflexes = false, methods = {} }) {
         for (const resolve of next) resolve();
         await new Promise(r => setImmediate(r));
     };
+    /** One game tick without the move. `sets`: sets the keys on it, as the pathfinder does. */
+    const tick = (sets = null) => {
+        walk = sets;
+        try { events.emit('physicsTick'); } finally { walk = null; }
+    };
     // The walk's next move is a sprinting jump a quarter turn to the left of the way the bot faces.
     const heading = bot.entity.yaw + Math.PI / 2;
     /**
@@ -80,16 +86,15 @@ export function landedBot({ floor, x, speed, reflexes = false, methods = {} }) {
      * pathfinder has dropped its path and asks for nothing, as while it plans another.
      */
     const walkTick = async ({ dropped = false } = {}) => {
-        if (!dropped) {
+        tick(dropped ? null : () => {
             void bot.look(heading, 0);
             bot.setControlState('forward', true);
             bot.setControlState('sprint', true);
             bot.setControlState('jump', true);
-        }
-        events.emit('physicsTick');
+        });
         const keys = pressed();
         await move();
         return keys;
     };
-    return { bot, pacer, walkTick, move, pressed, tick: () => events.emit('physicsTick') };
+    return { bot, pacer, walkTick, move, pressed, tick };
 }

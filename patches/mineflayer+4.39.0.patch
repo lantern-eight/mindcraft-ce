@@ -68,7 +68,7 @@ index 325be12..ba4e494 100644
 +  }
  }
 diff --git a/node_modules/mineflayer/lib/plugins/inventory.js b/node_modules/mineflayer/lib/plugins/inventory.js
-index 4a635db..2fdadd3 100644
+index 6df1418..5cfa694 100644
 --- a/node_modules/mineflayer/lib/plugins/inventory.js
 +++ b/node_modules/mineflayer/lib/plugins/inventory.js
 @@ -386,7 +386,8 @@ function inject (bot, { hideErrors }) {

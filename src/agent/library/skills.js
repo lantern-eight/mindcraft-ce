@@ -1,31 +1,37 @@
 import * as mc from "../../utils/mcdata.js";
 import * as world from "./world.js";
+import { shownHealth } from './health.js';
 import { worldQueries } from './world_queries.js';
 import { followKnownWay, keepToWay } from './travel_guide.js';
 import { shapeForTrip } from './trip_way.js';
 import { fairLegsOf } from '../legs/points.js';
 import { clearOrder, fillOrder } from './fill_order.js';
+import { readyToDig } from './dig_tool.js';
 import { ateLately, pickedUpLately, threwAway, throwing, toldOfPickups } from './lately.js';
-import { walkWith, walkHandlesStuck, wastedDigPrice } from './last_resort.js';
+import { walkWith, walkHandlesStuck, wastedDigPrice, digsByHand } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
-import { findPlayer, lastSeenNear, lookBeforeSearch } from './search_look.js';
+import { findPlayer, lookBeforeSearch, lookWhereLast, lookWhileWaiting, toolRemembered, youRemember } from './search_look.js';
+import { isAsked, lookOf, mobAsked } from './sheep.js';
 import { sparedBy } from './mob_rule.js';
 import { chestRefusal } from './chest_rule.js';
 import { leftAloneNote } from './left_alone.js';
 // Fork hook: what a light set down in an ice cave does to the icicles over it (see the module).
 import { litIciclesNote } from './icicles.js';
+import { bestWays, isBedName, waysToLie } from './bed_room.js';
 import { lookFirst, inViewNow, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, climbedOut, lookRoundOutside, pitWayOut } from './look_first.js';
 import { clickGives, clickPoint, eyeOf, GoalPlacedAs, halfOf, isTurned, sidesFor, sidesInWords, statesIn, unsettable } from './turned_blocks.js';
 import { ask } from '../framework/index.js';
-import { climbsKnown, followWay } from './follow_way.js';
-import { DIG_DOWN_STAIRS, MEAL_CHOICE, SMELT_WAY, WAYS_TO_PLAYER } from './points.js';
+import { followWay } from './follow_way.js';
+import { DIG_DOWN_STAIRS, HAND_OVER, MEAL_CHOICE, SMELT_WAY, WAYS_TO_PLAYER } from './points.js';
 import { standInViewOf } from './use_on_spot.js';
 import { editionOf } from '../edition/index.js';
 import { isNoGround, javaNameOfBlock } from './no_ground.js';
-import { collectBlocks, blockTypes, timedDig } from './mining.js';
+import { collectBlocks, blockTypes, ripens, timedDig } from './mining.js';
+import { fuelsOf } from './furnace_recipes.js';
 import { opening } from './windows.js';
 import { bedsToTry } from './bed_choice.js';
+import { lieDown } from './lie_down.js';
 import { toolResult } from '../tool_result.js';
 import { assertActionOwner, actionContext, onActionCleanup, keepMovements, cancellable, withoutAction } from '../action_context.js';
 import { holdHand } from '../hand.js';
@@ -292,7 +298,7 @@ export async function craftRecipe(bot, itemName, num=1) {
                 placedTable = true;
             }
             else {
-                log(bot, `Crafting ${itemName} requires a crafting table.`);
+                log(bot, `Crafting ${itemName} requires a crafting table.${youRemember(bot, { block: 'crafting_table' }, { range: craftingTableRange })}`);
                 return false;
             }
         }
@@ -305,7 +311,7 @@ export async function craftRecipe(bot, itemName, num=1) {
         const [needs] = mc.closestRecipe(itemName, carried);
         const missing = Object.entries(needs).map(([name, count]) => [name, count - (carried[name] || 0)]).filter(([, short]) => short > 0);
         log(bot, `You do not have the resources to craft a ${itemName}. It requires: ${Object.entries(needs).map(([key, value]) => `${key}: ${value}`).join(', ')}.`
-            + (missing.length ? ` You are missing: ${missing.map(([name, short]) => `${short} ${name}`).join(', ')}.` : ''));
+            + (missing.length ? ` You are missing: ${missing.map(([name, short]) => `${short} ${name}`).join(', ')}.${youRemember(bot, { item: missing.map(([name]) => name) })}` : ''));
         if (placedTable) {
             await collectBlock(bot, 'crafting_table', 1);
         }
@@ -410,6 +416,7 @@ export async function wait(bot, milliseconds) {
     
     while (timeLeft > 0) {
         if (bot.interrupt_code) return false;
+        lookWhileWaiting(bot); // fork hook (docs/core-hooks.md, 291)
         
         let waitTime = Math.min(2000, timeLeft);
         await new Promise(resolve => setTimeout(resolve, waitTime));
@@ -675,7 +682,7 @@ export async function smeltItem(bot, itemName, num=1, furnace_block=null) {
         }
     }
     if (!furnaceBlock){
-        log(bot, `There is no furnace nearby and you have no furnace.`);
+        log(bot, `There is no furnace nearby and you have no furnace.${youRemember(bot, { block: 'furnace' }, { range: furnaceRange })}`);
         return false;
     }
     if (bot.entity.position.distanceTo(furnaceBlock.position) > 4) {
@@ -693,7 +700,7 @@ export async function smeltItem(bot, itemName, num=1, furnace_block=null) {
     // asked before the furnace is opened: no window is opened for nothing
     let inv_counts = world.getInventoryCounts(bot);
     if (!inv_counts[itemName] || inv_counts[itemName] < num) {
-        log(bot, `You do not have enough ${itemName} to smelt.`);
+        log(bot, `You do not have enough ${itemName} to smelt.${youRemember(bot, { item: itemName })}`);
         if (placedFurnace)
             await collectBlock(bot, 'furnace', 1);
         return false;
@@ -738,7 +745,7 @@ export async function smeltItem(bot, itemName, num=1, furnace_block=null) {
         if (!furnace.fuelItem()) {
             let fuel = mc.getSmeltingFuel(bot);
             if (!fuel) {
-                log(bot, `You have no fuel to smelt ${itemName}, you need coal, charcoal, or wood.`);
+                log(bot, `You have no fuel to smelt ${itemName}, you need coal, charcoal, or wood.${youRemember(bot, { item: fuelsOf(bot.registry) })}`);
                 return false;
             }
             log(bot, `Using ${fuel.name} as fuel.`);
@@ -746,7 +753,7 @@ export async function smeltItem(bot, itemName, num=1, furnace_block=null) {
             const put_fuel = Math.ceil(num / mc.getFuelSmeltOutput(fuel.name));
 
             if (fuel.count < put_fuel) {
-                log(bot, `You don't have enough ${fuel.name} to smelt ${num} ${itemName}; you need ${put_fuel}.`);
+                log(bot, `You don't have enough ${fuel.name} to smelt ${num} ${itemName}; you need ${put_fuel}.${youRemember(bot, { item: fuelsOf(bot.registry) })}`);
                 return false;
             }
             await furnace.putFuel(fuel.type, null, put_fuel);
@@ -815,7 +822,7 @@ export async function clearNearestFurnace(bot, furnace_block=null) {
     if (smeltWay) return await smeltWay.clearFurnace(bot);
     let furnaceBlock = furnace_block ?? world.getNearestBlock(bot, 'furnace', 32);
     if (!furnaceBlock) {
-        log(bot, `No furnace nearby to clear.`);
+        log(bot, `No furnace nearby to clear.${youRemember(bot, { block: 'furnace' }, { range: 32 })}`);
         return false;
     }
     if (bot.entity.position.distanceTo(furnaceBlock.position) > 4) {
@@ -1235,10 +1242,17 @@ export function shouldEatToHeal(bot) {
     return bot.health <= 12 && bot.food < 18 && !!foodItem(bot);
 }
 
-/** Eats until the stomach is full enough for health to come back, or the food is gone. Whatever is wasted. */
-export async function eatToHeal(bot) {
-    for (let i = 0; i < 4 && bot.food < 18 && !bot.interrupt_code; i++)
-        if (!await eatNow(bot)) return false;
+/**
+ * Eats until the stomach is full enough for health to come back, or the food is gone. Whatever is wasted.
+ * @param {object} bot
+ * @param {(eating: boolean) => boolean} [stillTime] - whether it is still time to eat: asked before each meal, and all
+ *     through it (`eating`). Once it isn't, the food is put down.
+ * @param {number} [pieces] - how many at most (hook 280)
+ * @returns {Promise<boolean>} false when it stopped short of that
+ */
+export async function eatToHeal(bot, stillTime = () => true, pieces = 4) {
+    for (let i = 0; i < pieces && bot.food < 18 && !bot.interrupt_code; i++)
+        if (!stillTime(false) || !await eatNow(bot, stillTime)) return false;
     return true;
 }
 
@@ -1780,20 +1794,31 @@ function foodItem(bot) {
     // Fork hook (docs/core-hooks.md, 112): a module may choose, and keep a golden apple for when it is needed.
     const choose = ask(bot, MEAL_CHOICE);
     if (choose) return choose();
-    const foods = editionOf(bot.registry).foodsOf(bot.registry); // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
+    const foods = foodTable(bot);
     return (bot.inventory?.items?.() ?? []).find(i => foods[i.name] && !BAD_FOOD.includes(i.name)) ?? null;
 }
 
-/** Eats once, then takes the weapon in hand again. Health only comes back with a nearly full stomach. */
-async function eatNow(bot) {
+/**
+ * Eats once, then takes the weapon in hand again. Health only comes back with a nearly full stomach. Stopped, or no longer
+ * time to eat (see eatToHeal), it puts the food down half eaten. Returns false for that, and with nothing to eat.
+ */
+async function eatNow(bot, stillTime = () => true) {
     const food = foodItem(bot);
     if (!food) return false;
+    let watch = null, put_down = false;
     try {
         await bot.equip(food, 'hand');
-        await bot.consume();
-    } catch (err) {/* hit while eating, or the item is gone */}
+        const meal = bot.consume();
+        const enough = new Promise(resolve => {
+            watch = setInterval(() => { if (bot.interrupt_code || !stillTime(true)) resolve(true); }, 100);
+        });
+        put_down = await Promise.race([meal.then(() => false), enough]);
+        if (put_down) bot.deactivateItem();
+    } catch (err) {
+        // hit while eating, or the item is gone
+    } finally { clearInterval(watch); }
     await equipHighestAttack(bot);
-    return true;
+    return !put_down;
 }
 
 /**
@@ -1915,7 +1940,7 @@ export async function attackNearest(bot, mobType, kill=true, entity=null) {
     /**
      * Attack mob of the given type.
      * @param {MinecraftBot} bot, reference to the minecraft bot.
-     * @param {string} mobType, the type of mob to attack.
+     * @param {string} mobType, the type of mob to attack. A sheep's can name its color: "white sheep".
      * @param {boolean} kill, whether or not to continue attacking until the mob is dead. Defaults to true.
      * @param {Entity} entity, the one mob to attack. Defaults to the nearest of the type.
      * @returns {Promise<boolean>} true if the mob was attacked, false if the mob type was not found.
@@ -1930,9 +1955,10 @@ export async function attackNearest(bot, mobType, kill=true, entity=null) {
     pauseMode(bot, 'cowardice');
     // a baby piglin is never the one picked: it does no harm
     const range = attackRange(bot);
-    const ofType = candidate => candidate.name === mobType && candidate !== bot.entity && !mc.isBabyPiglin(candidate);
+    const asked = mobAsked(mobType); // Fork hook (docs/core-hooks.md, 270): a sheep by its color too
+    const ofType = candidate => isAsked(bot, asked, candidate) && candidate !== bot.entity && !mc.isBabyPiglin(candidate);
     let mob = entity;
-    let why = null;
+    let why = null, known = '';
     if (!mob) {
         // Fork hooks (docs/core-hooks.md, 27 and 72): look around first when nothing the bot may attack is near,
         // and take the nearest one it may, past those that are someone's. One that is someone's, seen before the
@@ -1940,9 +1966,12 @@ export async function attackNearest(bot, mobType, kill=true, entity=null) {
         const inView = world.getNearbyEntities(bot, range).filter(ofType);
         const leftAlone = inView.map(candidate => sparedBy(bot, candidate));
         await lookBeforeSearch(bot, inView.find((candidate, i) => !leftAlone[i])?.position);
-        const mobs = world.getNearbyEntities(bot, range).filter(ofType);
-        mob = mobs.find(candidate => mayAttack(bot, candidate));
-        why = mobs.length ? sparedBy(bot, mobs[0]) : leftAlone.find(Boolean);
+        const find = () => world.getNearbyEntities(bot, range).filter(ofType).find(candidate => mayAttack(bot, candidate));
+        mob = find();
+        // Fork hook (docs/core-hooks.md, 257): then turn to where one was last seen or heard.
+        if (!mob) ({ mob, known } = await lookWhereLast(bot, { mob: mobType }, find, ofType));
+        const [nearest] = world.getNearbyEntities(bot, range).filter(ofType);
+        why = nearest ? sparedBy(bot, nearest) : leftAlone.find(Boolean);
     }
     if (mob) {
         // a neutral mob that is attacked on purpose is an enemy from here on, so the fight is seen through
@@ -1955,7 +1984,7 @@ export async function attackNearest(bot, mobType, kill=true, entity=null) {
         log(bot, why);
         return false;
     }
-    log(bot, 'Could not find any '+mobType+' to attack.');
+    log(bot, `Could not find any ${mobType} to attack.${known}`);
     return false;
 }
 
@@ -2159,7 +2188,7 @@ export async function defendSelf(bot, range=9, retreat_health=0, target=null) {
         }
         if (retreat_health && bot.health < retreat_health) {
             await bot.pvp.stop();
-            log(bot, `Stopped fighting the ${enemy.name} at ${Math.round(bot.health)} health, too hurt to go on.`);
+            log(bot, `Stopped fighting the ${enemy.name} at ${shownHealth(bot.health)} health, too hurt to go on.`);
             return false;
         }
         await equipHighestAttack(bot);
@@ -2219,6 +2248,7 @@ function reserveBlocks(bot, names, minutes = 5) {
 }
 
 const LIQUIDS = new Set(['water', 'lava']);
+const COLLECT_RANGE = 64;
 
 export async function collectBlockResult(bot, blockType, num=1, exclude=null, { pause = null } = {}) { // fork hook 240
     assertActionOwner(bot);
@@ -2234,7 +2264,7 @@ export async function collectBlockResult(bot, blockType, num=1, exclude=null, { 
     let result;
     try {
         result = await collectBlocks(bot, normalized, num, {
-            find: predicate => world.getNearestBlocksWhere(bot, block => predicate(block) && mayTake(block), 64, 128)
+            find: predicate => world.getNearestBlocksWhere(bot, block => predicate(block) && mayTake(block), COLLECT_RANGE, 128)
                 .filter(block => predicate(block) && mayTake(block)),
             // A plant's drops land where the bot can walk. Digging for them would dig through the farmland and the
             // young crops beside it, so only a solid block's drops may be dug for.
@@ -2245,6 +2275,8 @@ export async function collectBlockResult(bot, blockType, num=1, exclude=null, { 
             // left alone, and why (left_alone.js).
             whyNone: () => leftAloneNote(bot, world.getNearestBlocksWhere(bot, block => names.has(block.name), 64, 16)
                 .find(block => block.position && !movements.safeToBreak(block) && block.name !== 'obsidian'), movements),
+            // Fork hook (docs/core-hooks.md, 271): and say where the bot remembers some farther off, of a crop the ripe ones.
+            elsewhere: () => youRemember(bot, ripens(normalized) ? { crop: normalized } : { block: [...names] }, { range: COLLECT_RANGE }),
         });
     } finally {
         reserveBlocks(bot, names, 1);
@@ -2312,19 +2344,25 @@ class GoalPickUp extends pf.goals.GoalFollow {
 // item that slid to the back of a notch in a wall can sit just out of reach of a bot stopped at the near edge of
 // the cell beside it. A player walks on into the wall; so does the bot, for a moment, looking at the item.
 // It sneaks while it does, which keeps it from stepping off an edge, and a wall simply stops it.
-async function stepToward(bot, item, maxMs = 800) {
+// `stop`: whether it is to end before it is there.
+export async function stepToward(bot, item, maxMs = 800, stop = () => false) {
     await bot.lookAt(item.position.offset(0, 0.1, 0), true);
+    await sneakUntil(bot, 'forward', () => {
+        if (stop()) return true;
+        const dx = item.position.x - bot.entity.position.x, dz = item.position.z - bot.entity.position.z;
+        return !bot.entities[item.id] || dx * dx + dz * dz < 0.25; // on top of it: nowhere further to go
+    }, maxMs);
+}
+
+/** Sneaks one way, `forward` or `back`, until `done` or for `maxMs`. */
+async function sneakUntil(bot, way, done, maxMs) {
     bot.setControlState('sneak', true);
-    bot.setControlState('forward', true);
+    bot.setControlState(way, true);
     try {
         const until = Date.now() + maxMs;
-        while (Date.now() < until && bot.entities[item.id] && !bot.interrupt_code) {
-            const dx = item.position.x - bot.entity.position.x, dz = item.position.z - bot.entity.position.z;
-            if (dx * dx + dz * dz < 0.25) break; // on top of it: nowhere further to go
-            await new Promise(resolve => setTimeout(resolve, 50));
-        }
+        while (Date.now() < until && !bot.interrupt_code && !done()) await new Promise(resolve => setTimeout(resolve, 50));
     } finally {
-        bot.setControlState('forward', false);
+        bot.setControlState(way, false);
         bot.setControlState('sneak', false);
     }
 }
@@ -2355,12 +2393,13 @@ function rememberUnreached(bot, ids) {
 const PICKED_UP_JUST_MS = 5000;
 const ATE_JUST_MS = 15000;
 
-export async function pickupNearbyItems(bot, allowDig=false) {
+export async function pickupNearbyItems(bot, allowDig=false, { only = null } = {}) {
     assertActionOwner(bot);
     /**
      * Pick up nearby dropped items with bounded navigation and cancellation.
      * @param {MinecraftBot} bot, reference to the Minecraft bot.
      * @param {boolean} allowDig, allow digging or placing blocks to reach an item that walking can't get close to. Defaults to false.
+     * @param {{only?: (item: object) => boolean}} options, `only`: which items are meant, asked before each. Defaults to all.
      * @returns {Promise<boolean>} true if the bot picked up at least one item, false otherwise.
      * @example
      * await skills.pickupNearbyItems(bot);
@@ -2400,7 +2439,7 @@ export async function pickupNearbyItems(bot, allowDig=false) {
         while (Date.now() < deadline && !bot.interrupt_code) {
             assertActionOwner(bot);
             const nearest = world.getNearestEntityWhere(bot, entity => entity.name === 'item' &&
-                (attempts.get(entity.id) || 0) < TRIES && !gaveUpOn(bot, entity) && !threwAway(bot, entity), 8);
+                (attempts.get(entity.id) || 0) < TRIES && !gaveUpOn(bot, entity) && !threwAway(bot, entity) && (!only || only(entity)), 8);
             if (!nearest) break;
             const tries = attempts.get(nearest.id) || 0;
             attempts.set(nearest.id, tries + 1);
@@ -2482,7 +2521,7 @@ export async function breakBlockAt(bot, x, y, z) {
             await bot.tool.equipForBlock(block);
             const itemId = bot.heldItem ? bot.heldItem.type : null;
             if (!block.canHarvest(itemId)) {
-                log(bot, `Don't have right tools to break ${block.name}.`);
+                log(bot, `Don't have right tools to break ${block.name}.${toolRemembered(bot, block)}`);
                 return false;
             }
         }
@@ -2631,8 +2670,30 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
         block_item = bot.inventory.findInventoryItem(item_name);
     }
     if (!block_item) {
-        log(bot, `Don't have any ${item_name} to place.`);
+        log(bot, `Don't have any ${item_name} to place.${youRemember(bot, { item: item_name })}`);
         return false;
+    }
+
+    // A bed's head goes in the cell beyond, the way the bot looks as it places it: a way with room for it is picked first.
+    let bedLies = '';
+    if (isBedName(item_name)) {
+        const ways = waysToLie(target_dest, cell => worldQueries(bot).believedAt(bot, cell), block => mc.javaNameOf(block.name))
+            .filter(({ facing }) => !desiredProperties.facing || facing === desiredProperties.facing);
+        const clear = bestWays(ways, target_dest, bot.entity.position);
+        if (!clear.length) {
+            log(bot, `Cannot place ${blockType} at ${target_dest}: a bed takes two cells, and there is no room for its head. In the way: ${ways.map(({ head, inTheWay }) => `${inTheWay} at ${head}`).join(', ')}.`);
+            return false;
+        }
+        if (!desiredProperties.facing) {
+            const said = bot.output;
+            for (const { facing } of clear) {
+                bot.output = said; // of several ways tried, the last one's story is enough
+                if (await placeBlock(bot, blockType, x, y, z, placeOn, dontCheat, { ...desiredProperties, facing })) return true;
+                if (bot.interrupt_code) break;
+            }
+            return false;
+        }
+        bedLies = ` That is its foot, and its head is at ${clear[0].head}.`;
     }
 
     // In Java's names; blocks are checked against it by their Java names (edition seam).
@@ -2652,11 +2713,13 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
     }
     if (turned) {
         const all = [new Vec3(0,-1,0), new Vec3(0,1,0), new Vec3(1,0,0), new Vec3(-1,0,0), new Vec3(0,0,1), new Vec3(0,0,-1)];
-        const supported = sidesFor(javaName, desiredProperties, target_dest, all, turning).some(({ d }) => {
+        const supported = () => sidesFor(javaName, desiredProperties, target_dest, all, turning).some(({ d }) => {
             const block = knownBlockAt(bot, target_dest.plus(d));
             return block && !noSupport(block);
         });
-        if (!supported) {
+        // With the spot itself in view, what is round it may not be: under water, or at the lower edge of what the bot sees.
+        if (!supported()) await bot.lookAt(target_dest.offset(0.5, 0, 0.5));
+        if (!supported()) {
             log(bot, `Cannot place ${blockType} with ${asked} at ${target_dest}: for that it needs a block to build off ${sidesInWords(javaName, desiredProperties)}.`);
             return false;
         }
@@ -2779,9 +2842,10 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
         const sides = sidesFor(javaName, desiredProperties, target_dest, dirs, turning)
             .filter(({ d }) => { const block = knownBlockAt(bot, target_dest.plus(d)); return block && !noSupport(block); });
         const fromHere = () => sides.filter(side => clickGives(javaName, desiredProperties, eyeOf(bot), side)).map(side => side.d);
-        if (sides.length && !fromHere().length) {
+        // A bot slides on after a step, and now and then off the one block it has to stand on, so it walks there again.
+        for (let walks = 3; walks && sides.length && !fromHere().length; walks--) {
             try { await goToGoal(bot, new GoalPlacedAs(javaName, desiredProperties, target_dest, sides)); await comeToRest(bot, false); }
-            catch (err) { assertActionOwner(bot); log(bot, `Could not walk round to place it with ${asked}: ${err.message}`); }
+            catch (err) { assertActionOwner(bot); log(bot, `Could not walk round to place it with ${asked}: ${err.message}`); break; }
         }
         assertActionOwner(bot);
         const usable = fromHere();
@@ -2835,7 +2899,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
             }
             reportSkillProgress(bot, `Placed ${blockType} at ${target_dest}.`);
             // Fork hook: a light among icicles brings them down; the one who asked is told (hook 88).
-            log(bot, `Placed ${blockType} at ${target_dest}.${litIciclesNote(bot, blockType, target_dest)}`);
+            log(bot, `Placed ${blockType} at ${target_dest}.${litIciclesNote(bot, blockType, target_dest)}${bedLies}`);
             await new Promise(resolve => setTimeout(resolve, 200));
             // Hook 61: what the server made of it is what counts. The state may take a moment longer than the block.
             for (const until = Date.now() + 1000; turned; await new Promise(resolve => setTimeout(resolve, 50))) {
@@ -2888,7 +2952,7 @@ export async function equip(bot, itemName) {
             item = bot.inventory.findInventoryItem(itemName);
         }
         else {
-            log(bot, `You do not have any ${itemName} to equip.`);
+            log(bot, `You do not have any ${itemName} to equip.${youRemember(bot, { item: itemName })}`);
             return false;
         }
     }
@@ -2975,9 +3039,12 @@ export async function discard(bot, itemName, num=-1) {
 // The containers the chest skills use: chests, trapped chests and barrels all hold 27 stacks and open the same
 // way. Only chests were searched for, so a bot standing by a barrel said there was no chest nearby.
 const CHEST_BLOCKS = ['chest', 'trapped_chest', 'barrel'];
+const CHEST_RANGE = 32;
 function nearestChest(bot) {
-    return world.getNearestBlocks(bot, CHEST_BLOCKS, 32, 1)[0] ?? null;
+    return world.getNearestBlocks(bot, CHEST_BLOCKS, CHEST_RANGE, 1)[0] ?? null;
 }
+/** With no chest near: where the bot remembers the item it is to take, or else a chest. Fork hook (docs/core-hooks.md, 271). */
+const chestsKnown = (bot, itemName) => (itemName && youRemember(bot, { item: itemName })) || youRemember(bot, { block: CHEST_BLOCKS }, { range: CHEST_RANGE });
 
 /**
  * Walks up to a chest and opens it.
@@ -3013,7 +3080,7 @@ export async function moveWithChest(bot, way, itemName, num=-1) {
         return toolResult(status, '');
     };
     const chest = nearestChest(bot);
-    if (!chest) return end('failed', `Could not find a chest or barrel nearby.`);
+    if (!chest) return end('failed', `Could not find a chest or barrel nearby.${chestsKnown(bot, putting ? null : itemName)}`);
     if (putting && !bot.inventory.findInventoryItem(itemName)) return end('failed', `You do not have any ${itemName} to put in the chest.`);
     // Fork hook (docs/core-hooks.md, 73): good-neighbor rules say whether this chest is the bot's to use.
     const refused = chestRefusal(bot, chest, way);
@@ -3027,7 +3094,7 @@ export async function moveWithChest(bot, way, itemName, num=-1) {
         const count = slots => slots.reduce((sum, item) => sum + (item?.name === itemName ? item.count : 0), 0);
         const from = putting ? inBag() : inChest(), to = putting ? inChest() : inBag();
         const item = from.find(item => item?.name === itemName);
-        if (!item) return end('failed', putting ? `You do not have any ${itemName} to put in the chest.` : `Could not find any ${itemName} in the chest.`);
+        if (!item) return end('failed', putting ? `You do not have any ${itemName} to put in the chest.` : `Could not find any ${itemName} in the chest.${youRemember(bot, { item: itemName })}`);
         const had = count(from);
         const wanted = num === -1 ? had : Math.min(num, had);
         const stackSize = item.stackSize ?? 64;
@@ -3097,7 +3164,7 @@ export async function viewChest(bot) {
      * **/
     let chest = nearestChest(bot);
     if (!chest) {
-        log(bot, `Could not find a chest or barrel nearby.`);
+        log(bot, `Could not find a chest or barrel nearby.${chestsKnown(bot)}`);
         return false;
     }
     const chestContainer = await openChestAt(bot, chest);
@@ -3114,6 +3181,29 @@ export async function viewChest(bot) {
     }
     await chestContainer.close();
     return true;
+}
+
+// What is drunk and fills nobody.
+const DRINKS = ['potion', 'milk_bucket', 'ominous_bottle'];
+const foodTable = bot => editionOf(bot.registry).foodsOf(bot.registry); // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
+
+/** Why the bot can't eat or drink this now, or null. What isn't food would be used some other way: an egg is thrown. */
+function whyNotConsumed(bot, name) {
+    const foods = foodTable(bot);
+    if (Object.keys(foods).length && !foods[name] && !DRINKS.includes(name)) return `${name} can't be eaten or drunk from your hand.`;
+    if (bot.food >= 20 && !editionOf(bot.registry).hadWhenFull().includes(name) && bot.game?.gameMode !== 'creative')
+        return `You are full: your hunger is at 20 of 20, so you can't have ${name} now.`;
+    return null;
+}
+
+/** What a meal did for the bot's hunger, which the server may tell a moment after the meal, and what it gives cooked. */
+async function mealInWords(bot, name, before) {
+    const foods = foodTable(bot);
+    if (!foods[name]) return '';
+    for (let waited = 0; waited < 500 && bot.food === before && !bot.interrupt_code; waited += 50) await new Promise(resolve => setTimeout(resolve, 50));
+    const cooked = foods[`cooked_${name}`] ?? foods[`baked_${name}`];
+    return ` Your hunger is at ${bot.food} of 20${bot.food === before ? '' : `, up from ${before}`}.`
+        + (cooked ? ` Cooked it gives ${cooked.foodPoints}, raw ${foods[name].foodPoints}.` : '');
 }
 
 export async function consume(bot, itemName="") {
@@ -3136,26 +3226,34 @@ export async function consume(bot, itemName="") {
             log(bot, `You ate ${name} by yourself a moment ago, and have none left. Your hunger is at ${bot.food} of 20.`);
             return true;
         }
-        log(bot, `You do not have any ${name} to eat.`);
+        log(bot, `You do not have any ${name} to eat.${name ? youRemember(bot, { item: name }) : ''}`);
         return false;
     }
-    const before = inventoryCount(bot, item.name);
+    const why = whyNotConsumed(bot, item.name);
+    if (why) {
+        log(bot, why);
+        return false;
+    }
+    const before = inventoryCount(bot, item.name), hunger = bot.food;
+    let failure = null;
     try {
         await bot.equip(item, 'hand');
         await bot.consume();
     } catch (error) {
         assertActionOwner(bot);
-        if (error?.message === 'Food is full') {
-            log(bot, `You are not hungry, so you can't eat ${item.name} now.`);
-            return false;
-        }
-        // The bot's own eating can take the food or the hand first, and the server's word that a meal is over can come
-        // late or not at all. The bag says whether it was eaten.
-        const eaten = () => inventoryCount(bot, item.name) < before;
-        for (let waited = 0; waited < 1000 && !eaten() && !bot.interrupt_code; waited += 100) await new Promise(resolve => setTimeout(resolve, 100));
-        if (!eaten()) throw error;
+        failure = error;
     }
-    log(bot, `Consumed ${item.name}.`);
+    // The bot's own eating can take the food or the hand first, the server's word that a meal is over can come late or not
+    // at all, and a meal put down half eaten ends like any other. The bag says whether it was eaten, and with more of the
+    // same picked up meanwhile, the hunger.
+    const eaten = () => inventoryCount(bot, item.name) < before || bot.food > hunger || (!failure && bot.game?.gameMode === 'creative');
+    for (let waited = 0; waited < 1000 && !eaten() && !bot.interrupt_code; waited += 100) await new Promise(resolve => setTimeout(resolve, 100));
+    if (!eaten()) {
+        if (failure) throw failure;
+        log(bot, `You put the ${item.name} down before it was eaten.`);
+        return false;
+    }
+    log(bot, `Consumed ${item.name}.${await mealInWords(bot, item.name, hunger)}`);
     return true;
 }
 
@@ -3171,16 +3269,37 @@ const GIVE_STAND_LEVEL = { min: 2.6, max: 3.6, approach: 3.2, backoff: 2.9 };
 // A player up on a block or a pillar needs the stack to drop onto what they stand on: from right
 // below them it sails over the top, and from 2.5 blocks off it comes down on it.
 const GIVE_STAND_ELEVATED = { min: 2.2, max: 3.5, approach: 2.5, backoff: 2.5 };
+// One down in a hole gets it from the rim: from three blocks off it comes down short of the hole, and is out of their reach.
+// From there it drops in when it is thrown at a point a little above the hole: `above` blocks up for each block it is off.
+// Lower it comes down on the near rim, higher it may fly over.
+const GIVE_STAND_LOWERED = { min: 1.3, max: 1.8, approach: 3.2, backoff: 1.5, above: 0.28 };
 const GIVE_COLLECT_TIMEOUT_MS = 10000;
 const GIVE_POLL_MS = 100;
 const GIVE_LOOKS = 5;     // looks at a player before a throw, walks between them included, before it is given up
 const GIVE_AIM_OFF = 1.2; // blocks the player may stand from where the bot turned to
+const GIVE_UP_AGAIN_MS = 500; // the longest the bot waits to stand up after a sneaking step
+const GIVE_HEARD_MS = 150; // what a server gets to come to the turn before the throw
 
-export function giveStandingPlan(distance, { elevated = false } = {}) {
-    const stand = elevated ? GIVE_STAND_ELEVATED : GIVE_STAND_LEVEL;
+export function giveStandingPlan(distance, { elevated = false, lowered = false } = {}) {
+    const stand = elevated ? GIVE_STAND_ELEVATED : lowered ? GIVE_STAND_LOWERED : GIVE_STAND_LEVEL;
     if (distance < stand.min) return { action: 'backoff', distance: stand.backoff };
     if (distance > stand.max) return { action: 'approach', distance: stand.approach };
     return { action: 'toss', distance };
+}
+
+// The last step or two into range. The pathfinder counts in whole blocks: a walk to 3.2 blocks can end at 3.9 or at 2.3, and
+// then it is there already when it is asked again. At its end the bot slides on a third of a block.
+async function stepIntoRange(bot, username, planFor) {
+    await comeToRest(bot, false);
+    const seen = () => world.getPlayerEntity(bot, username);
+    const due = () => { const player = seen(); return player ? planFor(player).action : 'toss'; };
+    const first = due();
+    if (first === 'toss') return;
+    await bot.lookAt(seen().position.offset(0, 1.62, 0));
+    const eyes = bot.entity.eyeHeight;
+    await sneakUntil(bot, first === 'approach' ? 'forward' : 'back', () => due() !== first, 1500);
+    // Its eyes are as low as a sneaking bot's until the server says that it stands, and a throw aimed from there flies too far.
+    for (let waited = 0; waited < GIVE_UP_AGAIN_MS && bot.entity.eyeHeight < eyes && !bot.interrupt_code; waited += 50) await new Promise(resolve => setTimeout(resolve, 50));
 }
 
 // A GoalFollow on the player measures 3D distance, so it is already "satisfied" when the player is
@@ -3232,7 +3351,7 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
     }
     const available = inventoryCount(bot, itemType);
     if (available === 0) {
-        log(bot, `You do not have any ${itemType} to give ${username}.`);
+        log(bot, `You do not have any ${itemType} to give ${username}.${youRemember(bot, { item: itemType })}`);
         return false;
     }
     const requested = num === -1 ? available : Math.min(num, available);
@@ -3240,14 +3359,26 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
         log(bot, `You only have ${available} ${itemType}; giving ${requested}.`);
     }
 
+    // Fork hook (docs/core-hooks.md, 281): another bot is told, and waits for it until this is over, however it ends.
+    const told = ask(bot, HAND_OVER)?.(player.username, itemType, requested) ?? null;
+    try { return await handOver(bot, player, itemType, username, requested, { timeoutMs, pollMs, told }); }
+    finally { told?.over(); }
+}
+
+/** The hand-over itself, to a player who was found: into range, the throw, and the wait for them to pick it up. */
+async function handOver(bot, player, itemType, username, requested, { timeoutMs, pollMs, told }) {
     // Measure the gap horizontally: a player two blocks up a pillar is only 1 block away in 3D when
     // the bot is at their feet, and a 1-block throw carries the stack right over the pillar.
     // Recheck once after moving: a 3D GoalFollow can stop short of the horizontal toss distance
     // when the player is above the bot.
-    const planFor = target => {
-        const { x, y, z } = bot.entity.position;
-        const horizontal = Math.hypot(x - target.position.x, z - target.position.z);
-        return giveStandingPlan(horizontal, { elevated: target.position.y > y + 1.2 });
+    const isLowered = spot => spot.y < bot.entity.position.y - 1.2;
+    // The middle of the hole, wherever in it they stand.
+    const middleOf = spot => new Vec3(Math.floor(spot.x) + 0.5, bot.entity.position.y, Math.floor(spot.z) + 0.5);
+    const gapTo = spot => Math.hypot(bot.entity.position.x - spot.x, bot.entity.position.z - spot.z);
+    const overHole = hole => hole.offset(0, GIVE_STAND_LOWERED.above * gapTo(hole), 0);
+    const planFor = ({ position }) => {
+        const lowered = isLowered(position);
+        return giveStandingPlan(gapTo(lowered ? middleOf(position) : position), { elevated: position.y > bot.entity.position.y + 1.2, lowered });
     };
     // Fork hook (docs/core-hooks.md, 50): who is asked for by name is another object from one moment to the next. Out of view
     // a player is a memory of where they stood, and turning to that spot brings them into view as they are. So after each
@@ -3256,6 +3387,7 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
     const eyesOf = target => target.position.offset(0, target.eyeHeight ?? Math.min(target.height ?? 1.62, 1.62), 0);
     let ready = false, last = player.position.clone(), moves = 0;
     for (let looks = 0; looks < GIVE_LOOKS && !ready && !bot.interrupt_code; looks++) {
+        await told?.near(bot.entity.position.distanceTo(last));
         let current = world.getPlayerEntity(bot, username);
         if (current) {
             const plan = planFor(current);
@@ -3266,16 +3398,20 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
                 else if (plan.action === 'approach') await goToPlayer(bot, username, plan.distance);
                 else await moveAwayFromEntity(bot, current, plan.distance);
                 assertActionOwner(bot);
+                await stepIntoRange(bot, username, planFor);
+                assertActionOwner(bot);
                 current = world.getPlayerEntity(bot, username);
             }
         }
         // Aim at the player's eyes rather than their feet, so the arc still reaches them when they
         // stand on a block or a pillar. One who dropped out of view on the way is looked for where they last were.
         const aimed = (current?.position ?? last).clone();
-        await bot.lookAt(current ? eyesOf(current) : aimed.offset(0, 1.62, 0));
-        // The server throws an item the way it last heard the bot face, and hears of a paced turn's last step with the
-        // next movement packet.
+        // Forced: mineflayer calls another look done while the head is still on its way up or down.
+        await bot.lookAt(isLowered(aimed) ? overHole(middleOf(aimed)) : current ? eyesOf(current) : aimed.offset(0, 1.62, 0), true);
+        // The server throws an item the way it last heard the bot face, and hears of a turn with the next movement packet. A
+        // Bedrock server works those off one a tick and can be a few behind, while the throw counts at once.
         await bot.waitForTicks?.(2);
+        await new Promise(resolve => setTimeout(resolve, GIVE_HEARD_MS));
         assertActionOwner(bot);
         player = world.getPlayerEntity(bot, username);
         if (player) last = player.position.clone();
@@ -3319,19 +3455,20 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
             pending.add(entity.id);
         }
     };
-    let received = 0;
+    let received = 0, back = 0; // back: what the bot picked up again itself
     const onCollect = (collector, collected) => {
-        if (collector?.username !== player.username) return; // count only the resolved recipient
+        const isBack = collector?.username === bot.username;
+        if (!isBack && collector?.username !== player.username) return; // count only the resolved recipient
         const id = collected?.id;
         if (id == null) return;
-        let count = dropped.get(id);
-        if (count == null && pending.has(id)) {
-            count = dropCount(collected);
-            if (count > 0) pending.delete(id);
-        }
+        if (!dropped.has(id) && !pending.has(id)) return;
+        // As many as lie in the stack now: items thrown one by one run together into one on the ground.
+        const count = dropCount(collected) || dropped.get(id);
         if (!count) return;
+        pending.delete(id);
         dropped.delete(id);
-        received += count;
+        if (isBack) back = Math.min(requested - received, back + count);
+        else received = Math.min(requested - back, received + count);
     };
 
     bot.on('entitySpawn', trackDrop);
@@ -3342,10 +3479,11 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
             log(bot, `You do not have any ${itemType} to give ${username}.`);
             return false;
         }
+        told?.thrown();
         // Stay put while the player collects: walking over our own stack would pick it back up.
         bot.pathfinder?.setGoal?.(null);
         const start = Date.now();
-        while (received < requested && !bot.interrupt_code) {
+        while (received + back < requested && !bot.interrupt_code) {
             const remaining = timeoutMs - (Date.now() - start);
             if (remaining <= 0) break;
             await new Promise(resolve => setTimeout(resolve, Math.min(pollMs, remaining)));
@@ -3361,7 +3499,8 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
         log(bot, `${username} received ${received} ${itemType}.`);
         return true;
     }
-    log(bot, `${username} received ${received} of ${requested} ${itemType}; ${requested - received} still on the ground near you.`);
+    const left = requested - received - back;
+    log(bot, `${username} received ${received} of ${requested} ${itemType}${back ? `; you picked ${back} up again` : ''}${left ? `; ${left} still on the ground near you` : ''}.`);
     return false;
 }
 
@@ -3659,12 +3798,33 @@ export async function swimToShore(bot) {
      **/
     const feet = bot.entity.position.floored();
     const isFree = (block) => block && block.boundingBox !== 'block' && !isWaterBlock(block) && block.name !== 'lava';
+    // what it climbs out on is a block over the top of the water at the most, however deep its feet are in it
+    let highest = 1;
+    while (isWaterBlock(queryBlock(bot, feet.offset(0, highest - 1, 0)))) highest++;
+    const isSolid = (x, y, z) => queryBlock(bot, new Vec3(x, y, z))?.boundingBox === 'block';
+    const isLidOver = (at, top) => {
+        for (let y = at.y + 2; y <= top; y++) if (isSolid(at.x, y, at.z)) return true;
+        return false;
+    };
+    // the way is straight, at its feet and at its head, and then up at the edge: what stands in it, a wall or the lid over a
+    // pool, holds the bot there, under water maybe
+    const isOpenWay = (spot) => {
+        const way = spot.minus(feet), steps = Math.max(1, Math.round(Math.hypot(way.x, way.z) * 4));
+        let edge = feet;
+        for (let i = 1; i < steps; i++) {
+            const at = new Vec3(feet.x + 0.5 + way.x * i / steps, feet.y, feet.z + 0.5 + way.z * i / steps).floored();
+            if (at.x === spot.x && at.z === spot.z) break;
+            if (isSolid(at.x, at.y, at.z) || isSolid(at.x, at.y + 1, at.z)) return false;
+            edge = at;
+        }
+        return !isLidOver(edge, spot.y + 1);
+    };
     const spots = [];
     for (let dx = -6; dx <= 6; dx++) {
         for (let dz = -6; dz <= 6; dz++) {
-            for (let dy = -1; dy <= 2; dy++) {
+            for (let dy = -1; dy <= highest; dy++) {
                 const spot = feet.offset(dx, dy, dz);
-                if (queryBlock(bot, spot.offset(0, -1, 0))?.boundingBox === 'block' && isFree(queryBlock(bot, spot)) && isFree(queryBlock(bot, spot.offset(0, 1, 0)))) {
+                if (queryBlock(bot, spot.offset(0, -1, 0))?.boundingBox === 'block' && isFree(queryBlock(bot, spot)) && isFree(queryBlock(bot, spot.offset(0, 1, 0))) && isOpenWay(spot)) {
                     spots.push(spot);
                 }
             }
@@ -3674,7 +3834,8 @@ export async function swimToShore(bot) {
     for (const spot of spots.slice(0, 2)) {
         const start = Date.now();
         let out = false;
-        while (!out && Date.now() - start < 5000 && !bot.interrupt_code) {
+        // A swimmer bobs, and at the bottom of that it may drift in under the edge it means to climb.
+        while (!out && Date.now() - start < 5000 && !bot.interrupt_code && !isLidOver(bot.entity.position.floored(), spot.y)) {
             await bot.lookAt(spot.offset(0.5, 1.6, 0.5), true);
             bot.setControlState('forward', true);
             bot.setControlState('jump', true);
@@ -3685,6 +3846,85 @@ export async function swimToShore(bot) {
         if (out) return true;
     }
     return false;
+}
+
+// How far off a shore is looked for, and how high over the bot's feet and how far under them it may lie.
+const SHORE_REACH = 48, SHORE_UP = 4, SHORE_DOWN = 1;
+const SHORE_LEVEL = 1; // the height over the feet of a swimmer that a beach has at most: a shore higher up is a climb
+const CLIMB_COST = 4; // how many blocks of swimming each block of that climb is worth
+const NO_SHORE = ['lily_pad', 'farmland']; // what gives way under a bot that climbs out on it
+
+// Is the bot in the water? Felt by its body, or known of the block its feet are in. A swimmer bobs: at the top of that the
+// water is right under them.
+export const isInWater = (bot) => Boolean(bot.entity.isInWater) || isWaterBlock(queryBlock(bot, bot.entity.position))
+    || (!bot.entity.onGround && isWaterBlock(queryBlock(bot, bot.entity.position.offset(0, -1, 0))));
+
+// The cell the bot has got to: the one over what it stands on, which can be lower than a block (a path, a slab), and for a
+// swimmer with its head out the top one of the water, wherever its feet are in the bob.
+function cellReached(bot) {
+    const feet = bot.entity.position.floored();
+    const at = cell => queryBlock(bot, cell);
+    if (at(feet)?.boundingBox === 'block') return feet.offset(0, 1, 0);
+    if (!isInWater(bot) || isWaterBlock(at(bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0)))) return feet;
+    return [1, 0, -1].map(up => feet.offset(0, up, 0)).find(cell => isWaterBlock(at(cell))) ?? feet;
+}
+
+// The nearest place in view to stand on out of the water, a low one before a high one. null when there is none.
+async function nearestShore(bot) {
+    const feet = bot.entity.position.floored();
+    const at = (dx, y, dz) => queryBlock(bot, new Vec3(feet.x + dx, y, feet.z + dz));
+    // Most of a lake is open water, and two blocks tell it. What hangs higher over it is out of a swimmer's reach.
+    const level = isWaterBlock(at(0, feet.y, 0)) ? feet.y : feet.y - 1;
+    const isOpenWater = (dx, dz) => isWaterBlock(at(dx, level, dz)) && at(dx, level + 1, dz)?.boundingBox !== 'block';
+    let best = null, least = Infinity;
+    const look = (dx, dz) => {
+        if (isOpenWater(dx, dz)) return;
+        const spot = columnTop(bot, feet.x + dx, feet.z + dz, feet.y + SHORE_UP, feet.y - SHORE_DOWN, true);
+        if (!spot || isWaterBlock(queryBlock(bot, spot)) || NO_SHORE.includes(queryBlock(bot, spot.offset(0, -1, 0)).name)) return;
+        const cost = Math.hypot(dx, dz) + CLIMB_COST * Math.max(0, spot.y - feet.y - SHORE_LEVEL);
+        if (cost < least) { best = spot; least = cost; }
+    };
+    // Square by square outward, until the next is farther off than what was found. They are thousands of blocks, so the game
+    // runs on between one and the next.
+    for (let r = 0; r <= SHORE_REACH && r < least && !bot.interrupt_code; r++) {
+        for (let side = -r; side <= r; side++) {
+            for (const [dx, dz] of [[side, -r], [side, r], [-r, side], [r, side]]) look(dx, dz);
+        }
+        await new Promise(resolve => setImmediate(resolve));
+    }
+    return best;
+}
+
+// Swims out of the water, onto the nearest ground in view. Answers where that leaves the bot, in words, or null when it was
+// stopped on the way.
+async function swimAshore(bot) {
+    // Fork hook (docs/core-hooks.md, 27): looks round for one it doesn't know of.
+    const shore = await nearestShore(bot) ?? (await lookBeforeSearch(bot, null) ? await nearestShore(bot) : null);
+    if (bot.interrupt_code) return null;
+    if (!shore) return 'afloat, no shore in view';
+    try {
+        await goToGoal(bot, new pf.goals.GoalBlock(shore.x, shore.y, shore.z));
+    } catch (err) {
+        // a shore too steep for a route is swum straight at
+    }
+    if (isInWater(bot) && !bot.interrupt_code) await swimToShore(bot);
+    if (bot.interrupt_code) return null;
+    return isInWater(bot) ? `afloat, could not get to the shore at ${shore}` : `out of the water, at ${bot.entity.position.floored()}`;
+}
+
+export async function goAshore(bot) {
+    assertActionOwner(bot);
+    /**
+     * Get out of the water, onto the nearest ground in view.
+     * @param {MinecraftBot} bot, reference to the minecraft bot.
+     * @returns {Promise<boolean>} true if the bot is out of the water.
+     * @example
+     * await skills.goAshore(bot);
+     **/
+    if (!isInWater(bot)) return true;
+    const end = await swimAshore(bot);
+    if (end) log(bot, `${end[0].toUpperCase()}${end.slice(1)}.`);
+    return !isInWater(bot);
 }
 
 async function getFree(bot) {
@@ -3840,11 +4080,11 @@ export async function goToGoal(bot, goal) {
     if (knownWay?.handBack) return false;
 
     // the blocks a search wanted to dig and could not, for want of a tool, and how often: said when no path is found
-    const no_tool = new Map();
+    const no_tool = new Map(); // block name -> { block, times }
     // each search, and the walk, moves one of the ROUTE_WAYS
     const movementsFor = (way, overrides) => {
         const movements = routeMovements(bot, way, overrides,
-            block => no_tool.set(block.name, (no_tool.get(block.name) ?? 0) + 1));
+            block => no_tool.set(block.name, { block, times: (no_tool.get(block.name)?.times ?? 0) + 1 }));
         keepToWay(knownWay, movements);
         // Fork hook (docs/core-hooks.md, 42): a trip told to only walk, or only dig, or only build, plans that way.
         shapeForTrip(bot, movements);
@@ -3884,15 +4124,15 @@ export async function goToGoal(bot, goal) {
             if (destructivePath?.status === 'success') {
                 log(bot, `Found destructive path.`);
             } else {
-                const blocked = [...no_tool].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name]) => name);
+                const blocks = [...no_tool.values()].filter(({ block }) => !digsByHand(bot, goal, block)).sort((a, b) => b.times - a.times).slice(0, 4).map(({ block }) => block), blocked = blocks.map(block => block.name);
                 log(bot, `Path not found, but attempting to navigate anyway using destructive movements.` +
-                    (blocked.length ? ` You have no tool that can mine ${blocked.join(', ')}, so no path digs through ${blocked.length > 1 ? 'them' : 'it'}.` : ''));
+                    (blocked.length ? ` You have no tool that can mine ${blocked.join(', ')}, so no path digs through ${blocked.length > 1 ? 'them' : 'it'}.${toolRemembered(bot, ...blocks)}` : '')); // Fork hook (docs/core-hooks.md, 271)
             }
         }
     }
 
     const doorCheckInterval = startDoorInterval(bot);
-    const unregister = onActionCleanup(bot, () => clearInterval(doorCheckInterval));
+    const unregister = onActionCleanup(bot, () => stopDoorInterval(bot, doorCheckInterval));
 
     // the pathfinder retries forever when the bot can't physically follow its path, so give up after a few tries in one spot
     const max_stuck_resets = 4;
@@ -3945,6 +4185,40 @@ export async function goToGoal(bot, goal) {
         }
     }, 1000);
 
+    // Snow drops nothing without a shovel, but it breaks by hand in a moment, and snowy ground is full of it: a
+    // walk that stopped for snow ended at the first snow layer in its way. So snow is dug whatever is in hand.
+    let wasted = null; // the block the walk took itself off, for no tool in hand can harvest it
+    const checkDigProgress = () => {
+        // only the pathfinder's own digging, for this walk. a bot digging itself out of a cobweb or of the gravel that
+        // buried it (getFree) has to get through whatever it is in, tool or no tool
+        if (bot.targetDigBlock && (bot.pathfinder.goal ?? goal) === goal && (typeof bot.pathfinder.isMining !== 'function' || bot.pathfinder.isMining())) {
+            const targetBlock = bot.targetDigBlock;
+            const itemId = bot.heldItem ? bot.heldItem.type : null;
+            // Another block is let be dug where an installed last resort prices it below "never" (last_resort.js).
+            if (!targetBlock.canHarvest(itemId) && !mc.isSnow(targetBlock.name) && wastedDigPrice(bot, targetBlock) >= 100) {
+                wasted = targetBlock.name;
+                bot.pathfinder.setGoal(null);
+                bot.stopDigging();
+            }
+        }
+    };
+    const progressInterval = setInterval(checkDigProgress, 1000);
+    // Whoever runs the trip may stop the walk (the bot is hurt, or this part of it has taken too long). That ends it: it
+    // is not tried again, and no other way is.
+    let told_to_stop = false;
+    const onPathStop = () => { told_to_stop = true; };
+    bot.on?.('path_stop', onPathStop);
+    const walkOnce = async () => {
+        wasted = null;
+        if (told_to_stop) throw walkError('PathStopped', 'The walk was told to stop');
+        try {
+            await bot.pathfinder.goto(goal);
+        } catch (err) {
+            if (told_to_stop) throw walkError('PathStopped', 'The walk was told to stop');
+            throw wasted ? walkError('CannotHarvest', `Cannot break ${wasted} with current tools`) : err;
+        }
+    };
+
     const prof_t1 = Date.now();
     // The way this walk moves ends with it: a walk that breaks nothing leaves the next one free to dig.
     const putBack = keepMovements(bot);
@@ -3957,12 +4231,12 @@ export async function goToGoal(bot, goal) {
         for (let attempt = 0; ; attempt++) {
             try {
                 // Fork hook (docs/core-hooks.md, 39): the walk is made through the last resorts, which try more when it fails.
-                await walkWith(bot, goal, log, () => bot.pathfinder.goto(goal));
-                clearInterval(doorCheckInterval);
+                await walkWith(bot, goal, log, walkOnce);
+                stopDoorInterval(bot, doorCheckInterval);
                 return true;
             } catch (err) {
                 bot.pathfinder.setGoal?.(null);
-                if (bot.interrupt_code || stuck_error) throw err;
+                if (stuck_error || walkIsOver(bot, err)) throw err;
                 if (bot.entity.isInWater && !swam_to_shore) {
                     swam_to_shore = true;
                     if (await swimToShore(bot)) continue;
@@ -3986,15 +4260,23 @@ export async function goToGoal(bot, goal) {
     } catch (err) {
         throw stuck_error ?? err;
     } finally {
-        clearInterval(doorCheckInterval);
+        stopDoorInterval(bot, doorCheckInterval);
         clearInterval(stallInterval);
+        clearInterval(progressInterval);
         bot.removeListener?.('diggingCompleted', onDigCompleted);
         bot.removeListener?.('path_reset', onPathReset);
+        bot.removeListener?.('path_stop', onPathStop);
         unregister();
         putBack();
         pfProfile(bot, 'goToGoal', prof_t0, prof_t1, prof_from, prof_before);
     }
 }
+
+/** An error a walk ends with, named as the pathfinder names its own. */
+const walkError = (name, message) => Object.assign(new Error(message), { name });
+
+/** Whether a walk that ended with this error was called off, so that nothing else is tried to get there. */
+const walkIsOver = (bot, err) => Boolean(bot.interrupt_code) || err.name === 'PathStopped';
 
 // (y1c) One line in the log for each walk when PF_PROF is set
 function pfSnapshot(bot) {
@@ -4091,14 +4373,14 @@ async function drainFallingColumn(bot) {
     return carried() > before;
 }
 
-let _doorInterval = null;
+const doorHelpers = new WeakMap(); // bot -> the helpers of its walks, the last one begun last
 export function startDoorInterval(bot) {
-    // Start helper interval that opens nearby doors if the bot is stuck. Returns the interval id.
-    // It is exported for tests only. Its comment is not a doc comment, so it stays out of the skill docs
-    // the model reads: a walk starts and stops it.
-    if (_doorInterval) {
-        clearInterval(_doorInterval);
-    }
+    // Start helper interval that opens nearby doors if the bot is stuck. Returns the interval id, for stopDoorInterval.
+    // They are exported for tests only. Their comments are not doc comments, so they stay out of the skill docs
+    // the model reads: a walk starts and stops its helper. A walk made in the middle of another (to a crafting table, say)
+    // has the door to itself, and the other's helper goes on once that walk is over.
+    const helpers = doorHelpers.get(bot) ?? [];
+    doorHelpers.set(bot, helpers);
     let prev_pos = bot.entity.position.clone();
     let prev_check = Date.now();
     let stuck_time = 0;
@@ -4107,6 +4389,7 @@ export function startDoorInterval(bot) {
     const doorCheckInterval = setInterval(() => {
         if (bot.interrupt_code) return;
         const now = Date.now();
+        if (helpers.at(-1) !== doorCheckInterval) { prev_check = now; stuck_time = 0; return; }
         // A walk that stands to dig, place or click a gate is at work, not stuck, however long it takes.
         const at_work = bot.pathfinder?.isBuilding?.() || bot.pathfinder?.isMining?.();
         if (at_work || bot.entity.position.distanceTo(prev_pos) >= 0.1) {
@@ -4158,8 +4441,13 @@ export function startDoorInterval(bot) {
         prev_pos = bot.entity.position.clone();
         prev_check = now;
     }, 200);
-    _doorInterval = doorCheckInterval;
+    helpers.push(doorCheckInterval);
     return doorCheckInterval;
+}
+export function stopDoorInterval(bot, id) {
+    clearInterval(id);
+    const helpers = doorHelpers.get(bot) ?? [], at = helpers.indexOf(id);
+    if (at >= 0) helpers.splice(at, 1);
 }
 
 // How long a /tp is given to move the bot.
@@ -4205,24 +4493,6 @@ export async function goToPosition(bot, x, y, z, min_distance=2) {
         return true;
     }
     
-    // Snow drops nothing without a shovel, but it breaks by hand in a moment, and snowy ground is full of it: a
-    // walk that stopped for snow ended at the first snow layer in its way. So snow is dug whatever is in hand.
-    const checkDigProgress = () => {
-        // only the pathfinder's own digging. a bot digging itself out of a cobweb or of the gravel that
-        // buried it (getFree) has to get through whatever it is in, tool or no tool
-        if (bot.targetDigBlock && (typeof bot.pathfinder.isMining !== 'function' || bot.pathfinder.isMining())) {
-            const targetBlock = bot.targetDigBlock;
-            const itemId = bot.heldItem ? bot.heldItem.type : null;
-            // Another block is let be dug where an installed last resort prices it below "never" (last_resort.js).
-            if (!targetBlock.canHarvest(itemId) && !mc.isSnow(targetBlock.name) && wastedDigPrice(bot, targetBlock) >= 100) {
-                log(bot, `Pathfinding stopped: Cannot break ${targetBlock.name} with current tools.`);
-                bot.pathfinder.stop();
-                bot.stopDigging();
-            }
-        }
-    };
-    
-    const progressInterval = setInterval(checkDigProgress, 1000);
     const target = new Vec3(x, y, z);
     const whereAmI = () => {
         const pos = bot.entity.position;
@@ -4293,7 +4563,7 @@ export async function goToPosition(bot, x, y, z, min_distance=2) {
                     try {
                         await goToGoal(bot, new pf.goals.GoalNear(spot.x, spot.y, spot.z, 0));
                     } catch (spot_err) {
-                        if (bot.interrupt_code) throw spot_err;
+                        if (walkIsOver(bot, spot_err)) throw spot_err;
                     }
                 }
             }
@@ -4302,7 +4572,7 @@ export async function goToPosition(bot, x, y, z, min_distance=2) {
             for (let round = 0; round < 10 && above() > 8 && !bot.interrupt_code; round++) {
                 const y_before = bot.entity.position.y;
                 const pos_before = bot.entity.position.clone();
-                // null: it uncovered lava it could not close off. no more digging down beside it
+                // null: it uncovered lava it could not close off, or has no pickaxe to spare. no more digging down here
                 if (await digDownToward(bot, x, y, z) === null) break;
                 if (above() <= 8 || bot.interrupt_code || inLiquid()) break;
                 const pos = bot.entity.position;
@@ -4332,7 +4602,7 @@ export async function goToPosition(bot, x, y, z, min_distance=2) {
                         try {
                             await goToGoal(bot, new pf.goals.GoalNear(c.tx, f.y, c.tz, 2));
                         } catch (shift_err) {
-                            if (bot.interrupt_code) throw shift_err;
+                            if (walkIsOver(bot, shift_err)) throw shift_err;
                         }
                         if (!inLiquid() && bot.entity.position.xzDistanceTo(beforeShift) >= 6) {
                             shifted = true;
@@ -4347,7 +4617,7 @@ export async function goToPosition(bot, x, y, z, min_distance=2) {
                 try {
                     await goToGoal(bot, new pf.goals.GoalNear(pos.x + (x - pos.x) * reach, pos.y - step_down, pos.z + (z - pos.z) * reach, 3));
                 } catch (step_err) {
-                    if (bot.interrupt_code) throw step_err;
+                    if (walkIsOver(bot, step_err)) throw step_err;
                 }
                 if (bot.entity.position.y > y_before - 3 && bot.entity.position.xzDistanceTo(pos_before) < 6) break;
             }
@@ -4374,13 +4644,13 @@ export async function goToPosition(bot, x, y, z, min_distance=2) {
             const far = horizontal() > 32;
             // a goal far below is the same: the search does not get through that much rock in its time
             const deep = above() > 8 && bot.game?.gameMode !== 'creative' && !descended;
-            if ((!far && !deep) || bot.interrupt_code) throw err;
+            if ((!far && !deep) || walkIsOver(bot, err)) throw err;
             if (far) {
                 log(bot, `No path all the way there yet (${err.message}), traveling closer in shorter hops.`);
                 try {
                     await travelInHops(bot, x, z, 16);
                 } catch (hop_err) {
-                    if (!deep || bot.interrupt_code) throw hop_err;
+                    if (!deep || walkIsOver(bot, hop_err)) throw hop_err;
                 }
             }
             if (deep && above() > 8) {
@@ -4401,8 +4671,6 @@ export async function goToPosition(bot, x, y, z, min_distance=2) {
     } catch (err) {
         log(bot, `Pathfinding stopped: ${err.message}. ${whereAmI()}.`);
         return false;
-    } finally {
-        clearInterval(progressInterval);
     }
 }
 
@@ -4423,10 +4691,11 @@ async function travelInHops(bot, x, z, stop_within) {
         for (const turn of [0, 45, -45, 90, -90]) {
             const angle = heading + turn * Math.PI / 180;
             const goal = new pf.goals.GoalNearXZ(start.x + Math.cos(angle) * length, start.z + Math.sin(angle) * length, 3);
+            goal.isHop = true; // Fork hook (docs/core-hooks.md, 39): an installed last resort tells it from a place to get to
             try {
                 await goToGoal(bot, goal);
             } catch (err) {
-                if (bot.interrupt_code) throw err;
+                if (walkIsOver(bot, err)) throw err;
             }
             // getting most of the way counts, the next hop starts from wherever this one ended
             if (bot.entity.position.xzDistanceTo(start) > length / 2) {
@@ -4537,7 +4806,7 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
      * the same level, preferring columns that can go down from there and never revisiting columns at that level.
      * Ends stop_above blocks over the place, or where it can get no further. Throws nothing but interrupts.
      * @returns {Promise<number|null>} how many blocks lower the bot is, or null when it stopped at lava it uncovered
-     * and had no block to close off.
+     * and had no block to close off, or has no pickaxe to spare for the rock here.
      **/
     const start_y = bot.entity.position.y;
     const held_types = () => bot.inventory.items().map(item => item.type);
@@ -4551,7 +4820,8 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
     const horizSides = [new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 0, 1), new Vec3(0, 0, -1)];
     const wetBeside = (position) => sides.some(side => isLiquid(queryBlock(bot, position.plus(side))));
     // may this cell be opened: seen, nothing liquid known against it, and a block the bot's tools can take in reasonable time
-    const no_tool = new Set(); // what this step could not open for want of a tool
+    const no_tool = new Map(); // what this step could not open for want of a tool: block name -> block
+    let tools_known = ''; // Fork hook (docs/core-hooks.md, 271): where the bot remembers one, if that is what it ended on
     const canOpen = (position) => {
         const block = queryBlock(bot, position);
         if (!block || isLiquid(block)) return false;
@@ -4560,7 +4830,7 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
         if (!block.diggable || block.hardness < 0 || block.hardness > 10) return false; // bedrock, obsidian in the way
         const types = held_types();
         if (!block.harvestTools || types.some(type => block.harvestTools[type])) return true;
-        no_tool.add(block.name);
+        no_tool.set(block.name, block);
         return false;
     };
     // what is under a cell: how far a bot standing in it would fall, -1 when that is not onto safe ground, and null
@@ -4608,27 +4878,41 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
         }
         return queryBlock(bot, position)?.boundingBox !== 'block';
     };
-    // walk to the middle of a cell beside or under the bot, by the controls: a path search for one step costs seconds
-    const moveInto = async (cell, max_ms = 2500) => {
+    // walk into a cell beside the bot, by the controls: a path search for one step costs seconds. to its middle, or
+    // where the way in drops over an edge, until the bot's feet are lower than `below`: then it is on its way down
+    const moveInto = async (cell, below = null, max_ms = 2500) => {
         const centre = cell.offset(0.5, 0, 0.5);
-        const begin = Date.now();
-        while (Date.now() - begin < max_ms && !bot.interrupt_code) {
-            const pos = bot.entity.position;
-            const off = Math.hypot(centre.x - pos.x, centre.z - pos.z);
-            if (off < 0.2) break;
-            await bot.lookAt(new Vec3(centre.x, pos.y + 1.62, centre.z), true);
-            bot.setControlState('forward', true);
-            bot.setControlState('sneak', off < 0.6); // slowly at the end, so it does not run past
-            await new Promise(resolve => setTimeout(resolve, 50));
+        const off = () => Math.hypot(centre.x - bot.entity.position.x, centre.z - bot.entity.position.z);
+        const there = () => (below === null ? off() < 0.2 : bot.entity.position.y < below);
+        // the keys for the next tick of the game, set on each one: a slow computer runs several in a row, and a bot
+        // that walks on through them runs past. slowly at the end, and slowly all the way to an edge, as what is under
+        // it may be one block wide. sneaking holds a player on an edge, so right at it the bot lets go
+        const steer = () => {
+            const going = !there();
+            bot.setControlState('forward', going && (off() >= 0.2 || bot.entity.onGround));
+            bot.setControlState('sneak', going && (below === null ? off() < 0.6 : off() > 0.3));
+        };
+        const face = () => bot.lookAt(new Vec3(centre.x, bot.entity.position.y + 1.62, centre.z), true);
+        await face(); // a turn may take a while, so the bot only sets off after it
+        bot.on('physicsTick', steer);
+        try {
+            for (const begin = Date.now(); !there() && Date.now() - begin < max_ms && !bot.interrupt_code; await face()) {
+                steer();
+                await new Promise(resolve => setTimeout(resolve, 50));
+            }
+        } finally {
+            bot.off('physicsTick', steer);
+            bot.setControlState('forward', false);
+            bot.setControlState('sneak', false);
         }
-        bot.setControlState('forward', false);
-        bot.setControlState('sneak', false);
         // let it land
         const land = Date.now();
         while (!bot.entity.onGround && Date.now() - land < 3000 && !bot.interrupt_code)
             await new Promise(resolve => setTimeout(resolve, 50));
         const feet = bot.entity.position.floored();
-        return feet.x === cell.x && feet.z === cell.z;
+        if (feet.x === cell.x && feet.z === cell.z) return true;
+        // a long drop can end on the rim of the cell, with the bot's middle past it: back in from there
+        return below !== null && bot.entity.position.y < below && !bot.interrupt_code ? await moveInto(cell) : false;
     };
     // escape a flooded 1-wide shaft by digging a dry 2-high alcove into a side wall 1 block above the water surface
     const digOutOfFloodedShaft = async () => {
@@ -4715,7 +4999,8 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
             if (!isEmpty(under)) break;
         }
         if (!inViewNow(under) || (dropUnder(last, max_drop) ?? -1) < 0) return false;
-        return await moveInto(feet.plus(dir)) && bot.entity.position.y < feet.y + (down ? -0.5 : 0.5);
+        const below = down || dropUnder(last, max_drop) > 0 ? feet.y - 0.5 : null;
+        return await moveInto(feet.plus(dir), below) && bot.entity.position.y < (below ?? feet.y + 0.5);
     };
 
     bot.pathfinder.stop();
@@ -4724,6 +5009,7 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
     let visited = new Set(); // columns already visited at this y level
     let visited_y = null;
     let off_ground_since = 0;
+    let no_pickaxe = false; // none to spare for the rock here
     let reason = 'reached the level of the goal';
     while (!bot.interrupt_code) {
         const feet = bot.entity.position.floored();
@@ -4782,6 +5068,17 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
         };
         let stepped = false;
         const downs = horizSides.filter(dir => mayStep(stepCells(feet, dir, true), 2)).sort((a, b) => scoreDown(a) - scoreDown(b));
+        // Fork hook (docs/core-hooks.md, 258): a pickaxe to spare for the step, or the stair ends here
+        const blocksOf = dir => stepCells(feet, dir, true).map(cell => queryBlock(bot, cell));
+        const ahead = downs.map(blocksOf).find(blocks => blocks.some(Boolean)) ?? horizSides.flatMap(blocksOf);
+        const ready = await readyToDig(bot, ahead);
+        if (ready.stop) {
+            reason = ready.stop;
+            tools_known = toolRemembered(bot, ...ahead);
+            no_pickaxe = true;
+            break;
+        }
+        if (ready.made) continue;
         for (const dir of downs) {
             if (await takeStep(feet, dir, true, 2)) {
                 stepped = true;
@@ -4802,7 +5099,8 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
         // not here: one block over, preferring a column that can go down from there, avoiding wet roofs and visited cells
         if (sidesteps >= 24) {
             reason = 'no safe way further down was found from here';
-            if (no_tool.size) reason += `, and you have no tool that can mine ${[...no_tool].join(', ')}`;
+            if (no_tool.size) reason += `, and you have no tool that can mine ${[...no_tool.keys()].join(', ')}`;
+            tools_known = toolRemembered(bot, ...no_tool.values());
             break;
         }
         const scoreLevel = (dir) => {
@@ -4826,16 +5124,17 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
             break;
         }
         if (!stepped) {
-            reason = no_tool.size ? `you have no tool that can mine ${[...no_tool].join(', ')}` : 'lava, water or a drop is on every side';
+            reason = no_tool.size ? `you have no tool that can mine ${[...no_tool.keys()].join(', ')}` : 'lava, water or a drop is on every side';
+            tools_known = toolRemembered(bot, ...no_tool.values());
             break;
         }
         sidesteps = bot.entity.position.y < feet.y ? 0 : sidesteps + 1;
     }
     if (bot.interrupt_code) reason = 'interrupted';
     const lower = Math.round(start_y - bot.entity.position.y);
-    log(bot, `Dug down ${lower} blocks to ${bot.entity.position.floored()} (${reason}).`);
+    log(bot, `Dug down ${lower} blocks to ${bot.entity.position.floored()} (${reason}).${bot.interrupt_code ? '' : tools_known}`);
     console.log(`${bot.username}: dug down ${lower} blocks to ${bot.entity.position.floored()} toward (${x}, ${y}, ${z}): ${reason}`);
-    return lava_left_open ? null : lower;
+    return lava_left_open || no_pickaxe ? null : lower;
 }
 
 export async function goToNearestBlock(bot, blockType,  min_distance=2, range=64) {
@@ -4850,11 +5149,13 @@ export async function goToNearestBlock(bot, blockType,  min_distance=2, range=64
      * @example
      * await skills.goToNearestBlock(bot, "oak_log", 64, 2);
      * **/
-    const MAX_RANGE = 512;
-    if (range > MAX_RANGE) {
-        log(bot, `Maximum search range capped at ${MAX_RANGE}. `);
-        range = MAX_RANGE;
+    if (range > world.MAX_BLOCK_SEARCH_DISTANCE) {
+        log(bot, `Maximum search range capped at ${world.MAX_BLOCK_SEARCH_DISTANCE}. `);
+        range = world.MAX_BLOCK_SEARCH_DISTANCE;
     }
+    const elsewhere = () => youRemember(bot, { block: blockType }, { range }); // Fork hook (docs/core-hooks.md, 271): where one is remembered
+    // Fork hook (docs/core-hooks.md, 27): look around first when none is near.
+    await lookBeforeSearch(bot, world.getNearestBlocksWhere(bot, block => block.name === blockType, range, 1)[0]?.position);
     let block;
     if (blockType === 'water' || blockType === 'lava') {
         // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
@@ -4874,12 +5175,12 @@ export async function goToNearestBlock(bot, blockType,  min_distance=2, range=64
             return true;
         }, range, 1)[0];
         if (!block && left > 0) {
-            log(bot, `The only ${blockType} in ${range} blocks is near where you died or twice ran out of air a short while ago, and was left alone.`);
+            log(bot, `The only ${blockType} in ${range} blocks is near where you died or twice ran out of air a short while ago, and was left alone.${elsewhere()}`);
             return false;
         }
     }
     if (!block) {
-        log(bot, `Could not find any ${blockType} in ${range} blocks.`);
+        log(bot, `Could not find any ${blockType} in ${range} blocks.${elsewhere()}`);
         return false;
     }
     headFor(bot, block.position);
@@ -4895,21 +5196,24 @@ export async function goToNearestEntity(bot, entityType, min_distance=2, range=6
     /**
      * Navigate to the nearest entity of the given type.
      * @param {MinecraftBot} bot, reference to the minecraft bot.
-     * @param {string} entityType, the type of entity to navigate to.
+     * @param {string} entityType, the type of entity to navigate to. A sheep's can name its color: "white sheep".
      * @param {number} min_distance, the distance to keep from the entity. Defaults to 2.
      * @param {number} range, the range to look for the entity. Defaults to 64.
      * @returns {Promise<boolean>} true if the entity was reached, false otherwise.
      **/
     // Fork hook (docs/core-hooks.md, 27): look around first when nothing is near.
-    await lookBeforeSearch(bot, world.getNearestEntityWhere(bot, entity => entity.name === entityType, range)?.position);
-    let entity = world.getNearestEntityWhere(bot, entity => entity.name === entityType, range);
+    const asked = mobAsked(entityType); // Fork hook (docs/core-hooks.md, 270): a sheep by its color too
+    const find = () => world.getNearestEntityWhere(bot, entity => isAsked(bot, asked, entity), range);
+    await lookBeforeSearch(bot, find()?.position);
+    let entity = find(), known = '';
+    // Fork hook (docs/core-hooks.md, 257): then turn to where one was last seen or heard, and say where that was.
+    if (!entity) ({ mob: entity, known } = await lookWhereLast(bot, { mob: entityType }, find));
     if (!entity) {
-        // Fork hook (docs/core-hooks.md, 257): with where it last saw some, up to twice as far off.
-        log(bot, `Could not find any ${entityType} in ${range} blocks.${lastSeenNear(bot, entityType, range)}`);
+        log(bot, `Could not find any ${entityType} in ${range} blocks.${known}`);
         return false;
     }
     let distance = bot.entity.position.distanceTo(entity.position);
-    log(bot, `Found ${entityType} ${distance} blocks away.`);
+    log(bot, `Found ${lookOf(bot, entity)} ${distance} blocks away.`);
     return await goToPosition(bot, entity.position.x, entity.position.y, entity.position.z, min_distance);
 }
 
@@ -5016,12 +5320,10 @@ export async function followPlayer(bot, username, distance=4, seconds=-1) {
     // up what lies near the bot while it is up with them.
     // Fork hook (docs/core-hooks.md, 198): one who got away is gone after, as far as the bot can tell where they are.
     const until = seconds === -1 ? Infinity : Date.now() + seconds * 1000;
-    const way = followWay(bot, username, { distance, until, route: async (to, ms) => {
+    const way = followWay(bot, username, { distance, until, known: ({ x, y, z }) => queryBlock(bot, new Vec3(x, y, z)), route: (to, ms) => {
         const move = new pf.Movements(bot);
         move.digCost = 10; // as following itself digs
-        const found = await searchPath(bot, move, new pf.goals.GoalNear(to.x, to.y, to.z, distance), ms);
-        const seen = found?.status !== 'success' || climbsKnown(found.path ?? [], ({ x, y, z }) => queryBlock(bot, new Vec3(x, y, z)));
-        return seen ? found : { ...found, status: 'unseen' };
+        return searchPath(bot, move, new pf.goals.GoalNear(to.x, to.y, to.z, distance), ms);
     } });
     try {
         for (let left = seconds; ;) {
@@ -5096,6 +5398,7 @@ export async function followEntity(bot, target, distance=4, seconds=-1, label=nu
             await new Promise(resolve => setTimeout(resolve, 500));
             // interrupted while waiting: no new goal is set, or the bot would go on following under whatever interrupted it
             if (bot.interrupt_code) break;
+            lookWhileWaiting(bot); // fork hook (docs/core-hooks.md, 291)
             // Fork hook (docs/core-hooks.md, 198): to a player there is no way to, a way is looked for (follow_way.js).
             if (await way?.stuck()) {
                 await way.search();
@@ -5103,7 +5406,7 @@ export async function followEntity(bot, target, distance=4, seconds=-1, label=nu
                 if (bot.interrupt_code) break;
                 // The search walks its own way: what following set is set again.
                 bot.pathfinder.setMovements(move);
-                clearInterval(doorCheckInterval);
+                stopDoorInterval(bot, doorCheckInterval);
                 doorCheckInterval = startDoorInterval(bot);
                 entity = find() ?? entity;
                 const to = find() ? null : way.where();
@@ -5180,7 +5483,7 @@ export async function followEntity(bot, target, distance=4, seconds=-1, label=nu
             if (bot.interrupt_code) break;
 
             if (distance_from_entity <= nearby_distance) {
-                clearInterval(doorCheckInterval);
+                stopDoorInterval(bot, doorCheckInterval);
                 doorCheckInterval = null;
                 pauseMode(bot, 'unstuck');
                 pauseMode(bot, 'elbow_room');
@@ -5194,7 +5497,7 @@ export async function followEntity(bot, target, distance=4, seconds=-1, label=nu
             }
         }
     } finally {
-        clearInterval(doorCheckInterval);
+        stopDoorInterval(bot, doorCheckInterval);
         // the goal follows for as long as it is set: taken away here, whatever ended the following
         bot.pathfinder.setGoal(null);
         putBack();
@@ -5522,6 +5825,7 @@ export async function stay(bot, seconds=30, strict=false) {
             floating = head_in_water;
             bot.setControlState('jump', floating);
         }
+        lookWhileWaiting(bot); // fork hook (docs/core-hooks.md, 291)
         await new Promise(resolve => setTimeout(resolve, floating ? 100 : 500));
     }
     if (floating) bot.setControlState('jump', false);
@@ -5548,7 +5852,8 @@ export async function useDoor(bot, door_pos=null) {
         door_pos = Vec3(door_pos.x, door_pos.y, door_pos.z);
     }
     if (!door_pos) {
-        log(bot, `Could not find a door to use.`);
+        // Fork hook (docs/core-hooks.md, 271): and say where the bot remembers one farther off.
+        log(bot, `Could not find a door to use.${youRemember(bot, { block: mc.getHandOpenedDoors() }, { range: 16 })}`);
         return false;
     }
 
@@ -5589,7 +5894,7 @@ export async function useDoor(bot, door_pos=null) {
 
 const latestSleeps = new WeakMap();
 
-export async function goToBed(bot) {
+export async function goToBed(bot, only = null) {
     assertActionOwner(bot);
     /**
      * Sleep in the nearest bed.
@@ -5609,10 +5914,11 @@ export async function goToBed(bot) {
         return !foot && state.occupied !== true && !state.occupied_bit;
     };
     // Fork hook (docs/core-hooks.md, 215): which bed to try first, and which after that. The nearest alone by itself.
-    const beds = bedsToTry(bot, count => world.getNearestBlocksWhere(bot, freeBed, 32, count));
-    if (!beds.length) {
-        log(bot, `Could not find a bed to sleep in.`);
-        return false;
+    // `only`: the cells of the one bed to sleep in, for a caller that has chosen.
+    const beds = bedsToTry(bot, count => world.getNearestBlocksWhere(bot, freeBed, 32, count), only);
+    if (!beds.length && only) log(bot, `The bed is no longer available.`);
+    else if (!beds.length) {
+        log(bot, `Could not find a bed to sleep in.${youRemember(bot, { thing: 'bed' }, { range: 32 })}`); // Fork hook (docs/core-hooks.md, 271)
     }
     let bed = null;
     for (const { position: loc } of beds) {
@@ -5641,7 +5947,8 @@ export async function goToBed(bot) {
     latestSleeps.set(bot, sleep);
     const unregister = onActionCleanup(bot, getUp);
     try {
-        await bot.sleep(bed);
+        // Hook 215: from where it sees the bed, and with the server's reason when it may not sleep.
+        if (!await lieDown(bot, bed, { goToGoal, log })) return false;
         if (!bot.interrupt_code) {
             log(bot, `You are in bed.`);
             pauseMode(bot, 'unstuck');
@@ -5773,7 +6080,7 @@ export async function activateNearestBlock(bot, type) {
      * **/
     let block = world.getNearestBlock(bot, type, 16);
     if (!block) {
-        log(bot, `Could not find any ${type} to activate.`);
+        log(bot, `Could not find any ${type} to activate.${youRemember(bot, { block: type }, { range: 16 })}`);
         return false;
     }
     if (bot.entity.position.distanceTo(block.position) > 4.5) {
@@ -5806,7 +6113,7 @@ async function findAndGoToVillager(bot, id) {
             villager_list += villager.baby ? `${entity.id}: baby villager\n` : `${entity.id}: ${world.getVillagerProfession(entity)}\n`;
         }
         if (villager_list === "Available villagers:\n") {
-            log(bot, "No villagers found nearby.");
+            log(bot, `No villagers found nearby.${youRemember(bot, { mob: 'villager' })}`);
             return null;
         }
         log(bot, villager_list);
@@ -6078,6 +6385,13 @@ export async function digDown(bot, distance = 10) {
             continue;
         }
 
+        // Fork hook (docs/core-hooks.md, 258): a pickaxe to spare for the block, or the shaft ends here
+        const { stop } = await readyToDig(bot, [targetBlock]);
+        if (stop) {
+            log(bot, `Dug down ${i-1} blocks, then stopped: ${stop}.`);
+            return false;
+        }
+
         let dug = await breakBlockAt(bot, targetBlock.position.x, targetBlock.position.y, targetBlock.position.z);
         if (!dug) {
             log(bot, 'Failed to dig block at position:' + targetBlock.position);
@@ -6125,8 +6439,8 @@ export async function goToSurface(bot) {
     assertActionOwner(bot);
     /**
      * Navigate to the surface, the nearest open ground under the sky around the bot's position, or the top of the
-     * water over it. Also gets the bot out of a shaft it dug. The Nether has no sky: there it goes to the open
-     * ground around it, under the bedrock roof.
+     * water over it, and from there to the shore in view. Also gets the bot out of a shaft it dug. The Nether has no
+     * sky: there it goes to the open ground around it, under the bedrock roof.
      * @param {MinecraftBot} bot, reference to the minecraft bot.
      * @returns {Promise<boolean>} true if the surface was reached, false otherwise.
      **/
@@ -6162,7 +6476,7 @@ export async function goToSurface(bot) {
             .filter(spot => Math.abs(spot.y - surface_y) <= 2)
             .sort((a, b) => a.distanceTo(pos) - b.distanceTo(pos))[0];
     };
-    const start_y = Math.floor(bot.entity.position.y);
+    const start_y = cellReached(bot).y;
     let last_spot = null;
     let stalled = 0;
     for (let round = 0; round < 64 && !bot.interrupt_code; round++) {
@@ -6171,7 +6485,7 @@ export async function goToSurface(bot) {
         await landed(bot);
         await lookUp(bot);
         await lookRoundOutside(bot);
-        const pos = bot.entity.position.floored();
+        const pos = cellReached(bot);
         let spot = surfaceNear(pos);
         if (!spot) {
             log(bot, 'Could not find the surface near here.');
@@ -6181,9 +6495,10 @@ export async function goToSurface(bot) {
         if (spot.distanceTo(pos) < 1) {
             // Fork hook (20): at the level around it, but walled in (a shaft or a pocket its climb dug, or a hole a
             // block deep) is not the surface yet: the way out is up to the lowest wall's top, or a step up beside.
-            const out = pitWayOut(bot);
+            const out = pitWayOut(bot, pos);
             if (!out) {
-                log(bot, round === 0 ? `Already on the surface at y=${pos.y}.` : `Reached the surface at y=${pos.y}.`);
+                const end = isInWater(bot) ? await swimAshore(bot) : null;
+                log(bot, `${round === 0 ? 'Already on' : 'Reached'} the surface at y=${pos.y}${end ? `: ${end}` : ''}.`);
                 return true;
             }
             spot = out;
@@ -6198,7 +6513,7 @@ export async function goToSurface(bot) {
         last_spot = spot;
         if (pit) log(bot, `Open sky above, but walls all round: climbing to y=${spot.y} to step out.`);
         await climbTo(bot, goToPosition, spot.x, spot.y, spot.z); // Fork hook (20): climbs again when it drops back short
-        stalled = bot.entity.position.y > pos.y + 0.5 ? 0 : stalled + 1;
+        stalled = cellReached(bot).y > pos.y ? 0 : stalled + 1;
     }
     log(bot, `Could not reach the surface, stopped at ${bot.entity.position.floored()}.`);
     return false;
@@ -6219,7 +6534,7 @@ export async function useToolOn(bot, toolName, targetName, found=null, outcome=n
      * Equip a tool and use it on the nearest target.
      * @param {MinecraftBot} bot
      * @param {string} toolName - item name of the tool to equip, or "hand" for no tool.
-     * @param {string} targetName - entity type, block type, or "nothing" for no target
+     * @param {string} targetName - entity type ("sheep", or "white sheep"), block type, or "nothing" for no target
      * @param {{block: Block} | {entity: Entity}} found - the one block or entity to use it on. Defaults to the nearest of targetName.
      * @param {{progressed?: boolean} | null} outcome - optional object marked when the action changed the world or inventory.
      * @returns {Promise<boolean>} true if action succeeded
@@ -6233,7 +6548,7 @@ export async function useToolOn(bot, toolName, targetName, found=null, outcome=n
     if (found?.entity) targetName = found.entity.name ?? found.entity.username ?? 'entity';
     if (toolName !== 'hand' && bot.game?.gameMode !== 'creative' &&
         !bot.inventory.slots.some(slot => slot?.name === toolName)) {
-        log(bot, `You do not have any ${toolName} to use.`);
+        log(bot, `You do not have any ${toolName} to use.${youRemember(bot, { item: toolName })}`);
         return false;
     }
 
@@ -6245,12 +6560,13 @@ export async function useToolOn(bot, toolName, targetName, found=null, outcome=n
         }
         await bot.activateItem();
         log(bot, `Used ${toolName}.`);
-    } else if (found?.entity || world.isEntityType(targetName)) {
+    } else if (found?.entity || world.isEntityType(mobAsked(targetName).kind)) {
+        const asked = mobAsked(targetName); // Fork hook (docs/core-hooks.md, 270): a sheep by its color too
         // (y1b) of a type, the nearest one the tool does something to
         // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
         const isShorn = (e) => editionOf(bot.registry).isShorn(bot.registry, e);
         const fits = (e) => {
-            if (e.name !== targetName) return false;
+            if (!isAsked(bot, asked, e)) return false;
             if (toolName === 'shears' && e.name === 'sheep') return !editionOf(bot.registry).isBaby(e, bot.registry) && !isShorn(e);
             if (toolName === 'bucket' && MILKED.includes(e.name)) return !editionOf(bot.registry).isBaby(e, bot.registry);
             return true;
@@ -6258,10 +6574,13 @@ export async function useToolOn(bot, toolName, targetName, found=null, outcome=n
         const given = !['shears', 'bucket', 'hand'].includes(toolName);
         const fed = bot._fed ?? (bot._fed = new Map());
         const justFed = (e) => Date.now() - (fed.get(e.id) ?? 0) < 45000;
-        const entity = found?.entity ?? (given ? world.getNearestEntityWhere(bot, e => fits(e) && !justFed(e), 64) : null) ?? world.getNearestEntityWhere(bot, fits, 64);
+        const find = () => (given ? world.getNearestEntityWhere(bot, e => fits(e) && !justFed(e), 64) : null) ?? world.getNearestEntityWhere(bot, fits, 64);
+        let entity = found?.entity ?? find(), known = '';
+        // Fork hook (docs/core-hooks.md, 257): turn to where one was last seen or heard, and say where that was.
+        if (!entity) ({ mob: entity, known } = await lookWhereLast(bot, { mob: targetName }, find, fits));
         if (!entity) {
-            const any = world.getNearestEntityWhere(bot, e => e.name === targetName, 64);
-            log(bot, any ? `Could not find any ${targetName} that ${toolName} can be used on: ${toolName === 'shears' ? 'every one near is shorn or a lamb' : 'every one near is too young'}.` : `Could not find any ${targetName}.`);
+            const any = world.getNearestEntityWhere(bot, e => isAsked(bot, asked, e), 64);
+            log(bot, (any ? `Could not find any ${targetName} that ${toolName} can be used on: ${toolName === 'shears' ? 'every one near is shorn or a lamb' : 'every one near is too young'}.` : `Could not find any ${targetName}.`) + known);
             return false;
         }
         const reach = () => bot.entity.position.distanceTo(entity.position);
@@ -6314,11 +6633,12 @@ export async function useToolOn(bot, toolName, targetName, found=null, outcome=n
         log(bot, `Used ${toolName} on ${targetName}.`);
     } else {
         let block;
+        const elsewhere = () => youRemember(bot, { block: targetName }, { range: 64 }); // Fork hook (docs/core-hooks.md, 271): where one is remembered
         if (targetName === 'water' || targetName === 'lava') {
             // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
             let blocks = world.getNearestBlocksWhere(bot, block => mc.javaNameOf(block.name) === targetName && editionOf(bot.registry).liquidLevel(block) === 0, 64, 1);
             if (blocks.length === 0) {
-                log(bot, `Could not find any source ${targetName}.`);
+                log(bot, `Could not find any source ${targetName}.${elsewhere()}`);
                 return false;
             }
             block = blocks[0];
@@ -6335,7 +6655,7 @@ export async function useToolOn(bot, toolName, targetName, found=null, outcome=n
             block = world.getNearestBlock(bot, targetName, 64);
         }
         if (!block) {
-            log(bot, `Could not find any ${targetName}.`);
+            log(bot, `Could not find any ${targetName}.${elsewhere()}`);
             return false;
         }
         return await useToolOnBlock(bot, toolName, block, outcome);
@@ -6455,7 +6775,7 @@ export async function useToolOnBlock(bot, toolName, block, outcome=null) {
     const filling = toolName === 'bucket' && (block.name === 'water' || block.name === 'lava');
     if (filling) {
         if (!bot.inventory.items().some(item => item.name === 'bucket')) {
-            log(bot, 'You do not have an empty bucket.');
+            log(bot, `You do not have an empty bucket.${youRemember(bot, { item: 'bucket' })}`);
             return false;
         }
         const filled = await fillBucketFrom(bot, block);

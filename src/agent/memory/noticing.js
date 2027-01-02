@@ -12,6 +12,8 @@
 // (`earlier`), whose first-seen cells still count, the cube being gone over and the feet the look began at.
 import { AIR, OWN_BLOCK_TAGS, cubeKey } from './cells.js';
 import { isCrop, wasBuilt } from './kinds.js';
+import { isOwn } from './home.js';
+import { isVillage } from './villages.js';
 
 const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
@@ -34,6 +36,16 @@ export function createNoticing({ cells, things, changes, places }, kindFor) {
     };
 
     /**
+     * Is this a place the bot knows its way about, so that a thing it never saw there is worth a note: one it named, or where
+     * something of its own stands? A site it only came across has more to it at every turn, and so has a village.
+     */
+    const isHome = id => {
+        const place = id === null ? null : places.get(id);
+        if (!place || !(place.name || things.within(place.min, place.max).some(thing => isOwn({ cells }, thing)))) return false;
+        return !isVillage({ cells, things }, place);
+    };
+
+    /**
      * A cell holds something other than memory had: updates whose block it is and tells the change notes.
      * @param {string|null} before - what memory had (null: never seen)
      * @param {string} after - what the bot sees now
@@ -42,6 +54,7 @@ export function createNoticing({ cells, things, changes, places }, kindFor) {
      * @param {boolean} lookedBefore - the bot had looked over this cube on an earlier visit
      * @param {object|null} pass - the look-around in progress
      * @param {boolean} placing - the bot is placing a block in this very cell
+     * @returns {string|null} what it was counted as (changes.js), or null when it is no change to tell of
      */
     function noteDifference(x, y, z, before, after, place, watched, lookedBefore, pass, placing) {
         // A double chest, a bed or a door is one thing in two cells. Once its first cell has been seen
@@ -58,8 +71,8 @@ export function createNoticing({ cells, things, changes, places }, kindFor) {
             cells.untag(x, y, z);
         }
         const mine = isMine(x, y, z, after);
-        const what = was === after ? null
-            : changes.see({ x, y, z, before: was, after, mine, watched, lookedBefore, place });
+        const isNewThing = before === null && lookedBefore && Boolean(kindFor(after)) && isHome(place);
+        const what = was === after ? null : changes.see({ x, y, z, before: was, after, mine, watched, lookedBefore: isNewThing, place });
         if (pass && (what === 'appeared' || what === 'replaced')) pass.appeared.push(x, y, z);
         // Someone else put this block here. Unlike a note, this is kept whether or not the bot watched it
         // happen, and for any block, dirt included: good-neighbor rules leave such blocks alone.
@@ -68,6 +81,7 @@ export function createNoticing({ cells, things, changes, places }, kindFor) {
             pass?.built.push(x, y, z);
         }
         if (before && isCrop(before) && pass?.cube) pass.cube.crops.add(before);
+        return what;
     }
 
     // The bot knows a block appeared only where it had seen empty space, which is the row of a new wall
@@ -129,24 +143,55 @@ export function createNoticing({ cells, things, changes, places }, kindFor) {
     return { isMine, noteDifference, spreadAppeared, noteFields };
 }
 
+/** The cube a position is in. */
+const cubeAt = p => ({ cx: Math.floor(p.x) >> 4, cy: Math.floor(p.y) >> 4, cz: Math.floor(p.z) >> 4 });
+
+const MOST_COUNTED = 1000; // animals followed from cube to cube: past that, the one seen longest ago is let go
+
+/**
+ * Keeps the herds of the cubes a look saw animals in, and each animal in one herd: seen in another cube, it is taken out of
+ * the herd it was counted in. The spot it left may be out of view, and then nothing else says that it is gone from there.
+ * @param {object} things - the store's things
+ * @returns {(animals: object[], how: {from: number|null, day: number|null}) => Map<string, object>} takes the animals in view,
+ *   as `herdsIn` does, each with its `id`, and answers as that does
+ */
+export function createHerdCount(things) {
+    const counted = new Map();   // an animal's id -> the cube it was last counted in, and as what; the one seen last at the end
+    return (animals, how) => {
+        const herds = herdsIn(animals);
+        // The herds of these cubes are counted afresh, so whoever was in them before is in no herd.
+        for (const [id, { key }] of counted) if (herds.has(key)) counted.delete(id);
+        for (const { id, name: kind, position, wool } of animals) {
+            const was = counted.get(id), { cx, cy, cz } = cubeAt(position);
+            if (was) things.takeFromHerd(was.cx, was.cy, was.cz, was);
+            counted.delete(id);
+            counted.set(id, { key: cubeKey(cx, cy, cz), cx, cy, cz, kind, wool });
+        }
+        while (counted.size > MOST_COUNTED) counted.delete(counted.keys().next().value);
+        for (const { cx, cy, cz, herds: seen } of herds.values()) things.setHerds(cx, cy, cz, seen, how);
+        return herds;
+    };
+}
+
 /**
  * Herd animals seen in a look, grouped per cube: for each cube, one herd per kind of animal, at the middle of them
  * (rounded down, so it stays inside their cube).
- * @param {Iterable<{name: string, position: {x, y, z}}>} animals - the herd animals in view
- * @returns {Map<string, {cx, cy, cz, herds: {kind, count, x, y, z}[]}>} by the cube's cubeKey, as the recorder looks them up
+ * @param {Iterable<{name: string, position: {x, y, z}, wool: ?string}>} animals - the herd animals in view, a sheep with what
+ *   its wool looks like (library/sheep.js `woolOf`)
+ * @returns {Map<string, {cx, cy, cz, herds: {kind, count, wool, x, y, z}[]}>} `wool` counts the sheep of each look; by the cube's cubeKey, as the recorder looks them up
  */
 export function herdsIn(animals) {
     const groups = new Map();
-    for (const { name, position: p } of animals) {
-        const cx = Math.floor(p.x) >> 4, cy = Math.floor(p.y) >> 4, cz = Math.floor(p.z) >> 4;
-        const key = cubeKey(cx, cy, cz);
+    for (const { name, position: p, wool } of animals) {
+        const { cx, cy, cz } = cubeAt(p), key = cubeKey(cx, cy, cz);
         const group = groups.get(key) ?? groups.set(key, { cx, cy, cz, kinds: new Map() }).get(key);
         const herd = group.kinds.get(name) ?? group.kinds.set(name, { kind: name, count: 0, x: 0, y: 0, z: 0 }).get(name);
         herd.count++; herd.x += p.x; herd.y += p.y; herd.z += p.z;
+        if (wool) (herd.wool ??= {})[wool] = (herd.wool[wool] ?? 0) + 1;
     }
     const herds = new Map();
     for (const [key, { cx, cy, cz, kinds }] of groups) {
-        herds.set(key, { cx, cy, cz, herds: [...kinds.values()].map(h => ({ kind: h.kind, count: h.count,
+        herds.set(key, { cx, cy, cz, herds: [...kinds.values()].map(h => ({ kind: h.kind, count: h.count, ...(h.wool && { wool: h.wool }),
             x: Math.floor(h.x / h.count), y: Math.floor(h.y / h.count), z: Math.floor(h.z / h.count) })) });
     }
     return herds;

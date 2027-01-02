@@ -20,7 +20,7 @@ const SHARED = [
     'tests/prompt_restoration.test.js', 'tests/screenshot_retention.test.js', 'tests/tool_docs_once.test.js',
     'tests/per_turn_state.test.js', 'tests/perception/perception_service.test.js', 'tests/patch_validation.test.js',
     'tests/history_background_compaction.test.js', 'tests/history_compaction_fixes.test.js',
-    'tests/history_memory_settings.test.js', 'tests/claude_code.test.js', 'tests/memory_summary_failure.test.js',
+    'tests/history_lost_memory.test.js', 'tests/history_memory_settings.test.js', 'tests/claude_code.test.js', 'tests/memory_summary_failure.test.js',
     'tests/prompter_coder_fixes.test.js', 'tests/agent_settings_fresh.test.js', 'tests/bot_history_memory.test.js',
     'tests/firehose_search_bounded.test.js', 'tests/history_timestamps.test.js', 'tests/mindserver_agent_control.test.js',
     'tests/mindserver_auth.test.js', 'tests/mindserver_hardening.test.js', 'tests/mindserver_review_fixes.test.js',

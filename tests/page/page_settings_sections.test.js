@@ -68,7 +68,7 @@ test('a bot as it ships has nothing to say of itself but what waits for the Brai
 test('a setting that does nothing says what it needs, while it is on', () => {
     const { settingIdle, section } = sections();
     const idle = (key, given, profile = {}, id = null) => settingIdle({ ...defaults(), ...given }, profile, key, id && section(id));
-    assert.equal(idle('store_and_fetch', { chest_sorting: false }), 'Does nothing while chest_sorting is off');
+    for (const key of ['store_and_fetch', 'share_chests']) assert.equal(idle(key, { chest_sorting: false, [key]: true }), 'Does nothing while chest_sorting is off');
     assert.equal(idle('store_and_fetch', { chest_sorting: false, store_and_fetch: false }), '');
     assert.equal(idle('fair_play_custom', { fair_play_custom: { ores_through_walls: true } }), 'Does nothing unless fair_play is custom');
     assert.equal(idle('fair_play_custom', { fair_play: 'custom', fair_play_custom: { ores_through_walls: true } }), '');
@@ -150,7 +150,7 @@ test('the switch turns a section off and on, and the form hears of it', () => {
     assert.equal(page.values.threat_reflexes, true, 'another section is left alone');
     assert.equal(page.heard.length, 1);
     page.press();
-    assert.deepEqual(page.on(), ['chest_sorting', 'store_and_fetch', 'stash_valuables', 'smelting', 'farming', 'build_plans']);
+    assert.deepEqual(page.on(), ['chest_sorting', 'store_and_fetch', 'stash_valuables', 'hand_overs', 'smelting', 'farming', 'build_plans']);
 });
 
 test('a mixed section goes on, off, and back to what the user had picked', () => {
@@ -193,11 +193,11 @@ test('what was not applied leaves the picks as they were', () => {
     page.flick('nights');
     page.discard();
     page.press();
-    assert.deepEqual(page.on(), ['threat_reflexes', 'safety_back', 'defend_friends', 'death_recovery']);
+    assert.deepEqual(page.on(), ['threat_reflexes', 'safety_back', 'defend_friends', 'sleep_by_itself', 'death_recovery']);
     page.flick('nights'); // and closed like that
     const again = form('alive', allOff(first, 'alive'), { stored });
     again.press();
-    assert.deepEqual(again.on(), ['threat_reflexes', 'safety_back', 'defend_friends', 'death_recovery']);
+    assert.deepEqual(again.on(), ['threat_reflexes', 'safety_back', 'defend_friends', 'sleep_by_itself', 'death_recovery']);
 });
 
 test('picks are forgotten once the section is applied with any of it on', () => {
@@ -208,12 +208,12 @@ test('picks are forgotten once the section is applied with any of it on', () => 
     const page = form('alive', {}, { stored });
     page.press();
     page.press();
-    assert.equal(page.on().length, 5);
+    assert.equal(page.on().length, 6);
     page.press();
     page.apply();
     const again = form('alive', allOff(first, 'alive'), { stored });
     again.press();
-    assert.equal(again.on().length, 5);
+    assert.equal(again.on().length, 6);
 });
 
 test('picks kept from before do not come back in a section that has been all on since', () => {
@@ -221,7 +221,7 @@ test('picks kept from before do not come back in a section that has been all on 
     const page = form('alive', {}, { stored });
     page.press();
     page.press();
-    assert.equal(page.on().length, 5);
+    assert.equal(page.on().length, 6);
 });
 
 test('a setting flicked by hand is a new pick, and the old ones are forgotten', () => {
@@ -231,7 +231,7 @@ test('a setting flicked by hand is a new pick, and the old ones are forgotten', 
     page.flick('nights');
     page.flick('nights');
     page.press();
-    assert.equal(page.on().length, 5);
+    assert.equal(page.on().length, 6);
 });
 
 test('without the browser\'s storage the picks last as long as the page', () => {
@@ -241,7 +241,7 @@ test('without the browser\'s storage the picks last as long as the page', () => 
     page.apply();
     page.openPicks('agent-', page.values); // the dialog, opened again
     page.press();
-    assert.deepEqual(page.on(), ['threat_reflexes', 'safety_back', 'defend_friends', 'death_recovery']);
+    assert.deepEqual(page.on(), ['threat_reflexes', 'safety_back', 'defend_friends', 'sleep_by_itself', 'death_recovery']);
 });
 
 test('the search finds a setting by any words of its name or what it is, however they are written', () => {

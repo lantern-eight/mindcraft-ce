@@ -3,7 +3,7 @@
 // "A Long Play").
 //   node tests/live/long_play.js --profile=<file.json>[,<file.json>] --minutes=240 [--edition=java|bedrock] [--usd=2]
 //        [--seed=2026] [--name=<bot>] [--label=<text>] [--goal=<text>] [--goals=<file.json>] [--nudge-after=60] [--save-every=30]
-//        [--page=<port>] [--settings=<file.json>] [--rules=<file.json>] [--out=<folder>]
+//        [--page=<port>] [--settings=<file.json>] [--rules=<file.json>] [--out=<folder>] [--one-sleeper]
 //   node tests/live/long_play.js --from=<a play's folder, or one of its saves/> --minutes=60 [the same options]
 // A hosted model is PAID FOR, and hours of it add up: ask before running it. --usd= ends the play once that much is spent.
 //
@@ -64,13 +64,14 @@ const seed = option('seed', from?.play.seed ?? '2026');
 // --goals=<file.json> has a goal for each bot by name, for bots that are not to do the same.
 const goals = option('goals') ? json(option('goals')) : {};
 const goalOf = name => goals[name] ?? option('goal') ?? (from ? null : alone ? GOAL : TOGETHER(names.filter(other => other !== name).join(' and ')));
+const oneSleeper = process.argv.includes('--one-sleeper');
 const page = option('page') ? number('page', 0, 1) : null;
 const given = option('settings') ? json(option('settings')) : {};
 const rules = option('rules') ? json(option('rules')) : [];
 
 const id = `${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}-${edition}-${randomBytes(2).toString('hex')}`;
 const folder = new PlayFolder(path.resolve(option('out', path.join('server_data', 'plays', id))), {
-    edition, seed, minutes: Number.isFinite(minutes) ? minutes : null, from: option('from'), limitUsd: Number.isFinite(usd) ? usd : null,
+    edition, seed, minutes: Number.isFinite(minutes) ? minutes : null, from: option('from'), limitUsd: Number.isFinite(usd) ? usd : null, ...(oneSleeper && { oneSleeper }),
 }, names.map((name, i) => ({ name, label: option('label', option('name') ? name : from?.players[i].label ?? name), goal: goalOf(name) })));
 const { play } = folder;
 
@@ -82,14 +83,14 @@ let world = null, agents = [], stopping = null;
 const spent = () => play.players.reduce((sum, { spentUsd }) => sum + spentUsd, 0);
 let why;
 try {
-    world = await openPlayWorld({ edition, seed, from: from?.world ?? null });
+    world = await openPlayWorld({ edition, seed, from: from?.world ?? null, oneSleeper });
     // The test servers' own answer to these is to end at once. Here the first one ends the play, and a second one that.
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
         process.removeAllListeners(signal);
         process.once(signal, () => { stopping = `it was stopped (${signal})`; });
     }
     folder.lend(Object.fromEntries((from?.players ?? []).map(({ bot }, i) => [names[i], bot])));
-    agents = await startAgents({ profiles, dir: folder.dir, spawnMs: 180_000, settings: { init_message: '', load_memory: true, ...given,
+    agents = await startAgents({ profiles, dir: folder.dir, spawnMs: 180_000, settings: { init_message: '', load_memory: true, share_chests: true, ...given,
         ...world.settings, mindserver_port: page ?? await freePort(),
         training: { ...rootSettings.training, maxRunMb: 2000, ...given.training, capture: true, rules: [...rules, ...(given.training?.rules ?? rootSettings.training?.rules ?? [])] } } });
     await delay(5000);

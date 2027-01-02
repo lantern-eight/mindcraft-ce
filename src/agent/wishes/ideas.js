@@ -8,12 +8,11 @@ import { whereFrom } from '../library/where.js';
 import { WORLD_MEMORY } from '../memory/points.js';
 import { PEOPLE } from '../people/points.js';
 import { DIARY } from '../diary/points.js';
-import { savedPlacesOf } from '../points.js';
+import { homeOf } from '../home.js';
 import { originOf } from '../turn/origin.js';
 import { kindOf } from '../../utils/likes.js';
 
 const NEAR = 24, TOLD_WITHIN = 1000;
-const HOMES = ['home', 'base'];
 
 /** The people the bot has near it, and the other bots. */
 export function company(agent) {
@@ -38,7 +37,7 @@ const LOOKS = [
         const told = here && ask(agent, WORLD_MEMORY)?.placesNear(here, { maxDistance: TOLD_WITHIN, limit: Infinity }).find(place => place.kind === 'told');
         return told ? `You were told of "${told.name}", ${whereFrom(here, told.min)}, and have never seen it.` : null;
     },
-    ({ agent }) => (HOMES.some(name => savedPlacesOf(agent)?.recallPlace(name)) ? null
+    ({ agent }) => (homeOf(agent) ? null
         : 'You have no home of your own yet: a spot with a bed and a chest, saved by the name "home".'),
     ({ bots }) => (bots.length ? `${bots[0]} is near: a job can start a conversation with them (startConversation).` : null),
 ];

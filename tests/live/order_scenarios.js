@@ -12,12 +12,11 @@
 //      and is asked about the job that was cut short.
 //   4. A reflex the helper's model switches off for a job is off while it is at it, and on again when it is done.
 //   5. The companion, left alone, is asked what it would like to do, and says so; the helper is not.
-import { rmSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
+import { rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
-import { joinWitness, startAgents } from '../helpers/whole_agent.js';
+import { joinWitness, recordedProfiles, startAgents } from '../helpers/whole_agent.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { createReport } from './bedrock_fixture.js';
 
@@ -64,13 +63,7 @@ try {
     await stage.noSpawning();
     await stage.clearEntities();
 
-    const profiles = Object.entries(RECORDED).map(([name, replies]) => {
-        const transcript = path.join(dir, `replies-${name}.json`);
-        writeFileSync(transcript, JSON.stringify(replies));
-        rmSync(`bots/${name}`, { recursive: true, force: true }); // this script's own bots: nothing kept from its last run
-        return { name, model: { api: 'replay', model: transcript }, embedding: false, cooldown: 0, tool_narration: 'none', use_function_calling: true, use_brain_agent: true,
-            use_rp_agent: false, modes: { torch_placing: false, item_collecting: false, hunting: false, elbow_room: false, idle_staring: false }, ...KIND[name] };
-    });
+    const profiles = recordedProfiles(RECORDED, dir, name => KIND[name]);
     agents = await startAgents({ profiles, dir, spawnMs: 180000, settings: {
         ...stage.settings, ...fairPlaySettings(), mindserver_port: Number(arg('mind-port') || 8087), init_message: '', chat_ingame: true,
         num_examples: 0, max_messages: 200, load_memory: false, allow_insecure_coding: false, addressing: true, quick_actions: true, wishes: true, people: true, diary: true,

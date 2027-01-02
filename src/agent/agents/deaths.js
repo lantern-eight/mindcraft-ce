@@ -64,7 +64,7 @@ export function deathNews({ times, cut }, advice = null) {
     return [
         `You died${times > 1 ? ` ${times} times in a row` : ''}, and are back.`,
         cut?.objective ? `The job it cut short: ${cut.objective}` : null,
-        cut?.cut ? `The job that waited for that one: ${cut.cut}` : null,
+        cut?.cut?.length ? `What waited for that one: ${cut.cut.map(({ objective }) => objective).join('; ')}` : null,
         advice || LOOK,
         'Decide what comes next.',
     ].filter(Boolean).join('\n');

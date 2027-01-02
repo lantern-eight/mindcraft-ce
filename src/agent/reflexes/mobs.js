@@ -22,11 +22,11 @@ import * as mc from '../../utils/mcdata.js';
 import { ask } from '../framework/index.js';
 import { sparedBy } from '../library/mob_rule.js';
 import { AFTER_WHOM } from '../tick/points.js';
-import settings from '../settings.js';
 import { editionOf } from '../edition/index.js';
 import { bestWeapon } from './decide.js';
 import { RETREAT_TO } from './mob_decide.js';
-import { lineBlocked } from './moves.js';
+import { lineBlocked } from '../perception/solid_line.js';
+import { hiddenFrom } from './moves.js';
 import { createCrossbowWatch } from './loaded_crossbow.js';
 import { offHandOf, shieldTuning } from './shield.js';
 import { canShoot, archersInSight, flyersInSight } from '../library/skills.js';
@@ -47,8 +47,10 @@ const provoked = (bot, edition, entity) => PROVOKABLE.has(entity.name) && entity
  * @param {Set<number>} [dying] - mobs seen dying, which can't fight any more
  * @param {object} [beat] - the beat of shots heard (shot_beat.js): an archer whose next shot is due counts as
  *     drawing, where the game shows no bow drawn
- * @returns {{id:number, name:string, position:object, distance:number, seenNow:boolean, aiming:boolean,
- *     drawing:boolean, aggressive:boolean, spared:boolean, after:{name:string, position:object}|null, height:number}[]} drawing: about to loose a
+ * @returns {{id:number, name:string, position:object, distance:number, seenNow:boolean, aiming:boolean, canHit:boolean,
+ *     drawing:boolean, aggressive:boolean, spared:boolean, after:{name:string, position:object}|null, height:number}[]} canHit:
+ *     whether a shot from one aiming would reach the bot, by the blocks it knows of: an archer seen through leaves or a
+ *     window aims all the same. drawing: about to loose a
  *     shot (a bow drawn, a crossbow loaded a while ago), the moment to raise a shield. spared: one the bot may not attack. after: the player in view it
  *     is after, when that isn't the bot
  */
@@ -63,15 +65,17 @@ export function mobsAround(bot, dying = new Set(), beat = null) {
         return wait ? crossbows.get(bot).due(entity.id, drawing, wait) : drawing;
     };
     const after = ask(bot, AFTER_WHOM) ?? { of: () => null, forBot: () => true };
+    const blockAt = pos => worldQueries(bot).believedAt(bot, pos);
     return world.getNearbyEntities(bot, LOOK_WITHIN)
         .filter(entity => (mc.isHostile(entity) || (provoked(bot, edition, entity) && after.forBot(entity))) && entity.name !== 'creeper' && !dying.has(entity.id))
         .map(entity => {
             const seenNow = entity.lastSeenAt === undefined;
+            const aiming = seenNow && edition.isAiming(bot.registry, entity, eye);
             return {
                 id: entity.id, name: entity.name, height: entity.height ?? 1.8,
                 position: { x: entity.position.x, y: entity.position.y, z: entity.position.z },
                 distance: entity.position.distanceTo(here), seenNow,
-                aiming: seenNow && edition.isAiming(bot.registry, entity, eye),
+                aiming, canHit: aiming && !hiddenFrom(blockAt, headOf(entity), here),
                 drawing: seenNow && (aboutToShoot(entity)
                     || (shieldTuning.beat && Boolean(beat?.due(entity.id, edition.shotBeatMs(entity.name, bot.game?.difficulty))))),
                 aggressive: seenNow && edition.isAggressive(bot.registry, entity),
@@ -80,6 +84,9 @@ export function mobsAround(bot, dying = new Set(), beat = null) {
             };
         });
 }
+
+/** Where a mob sees and shoots from. */
+export const headOf = mob => ({ x: mob.position.x, y: mob.position.y + (mob.height ?? 1.8) * 0.9, z: mob.position.z });
 
 /** The mob with this id as the bot sees it now, live and in view, or null. */
 export function mobInView(bot, id) {
@@ -97,24 +104,6 @@ const SPARED = Object.freeze({ stance: 'flee', distance: RETREAT_TO, spared: tru
  */
 export function ordersFor(orders, self) {
     return mob => (mob.spared ? SPARED : orders?.orderFor(mob.name, self) ?? null);
-}
-
-// What the reflexes say goes to chat at most once every 2 seconds, and the same line at most once every 30
-// seconds, the pace the modes' narration keeps: a fight decides again and again, and a server kicks a client
-// that talks faster than about one message a second. The behavior log keeps every line.
-const SAY_INTERVAL_MS = 2000;
-const SAY_REPEAT_MS = 30000;
-const lastSaid = new WeakMap(); // agent -> { at, message }: the line last said in chat
-
-/** Notes a line in the behavior log, and says it in chat when the bot narrates what it does, at a pace chat takes. */
-export function say(agent, message) {
-    agent.bot.modes.behavior_log += message + '\n';
-    if (agent.shut_up || !settings.narrate_behavior) return;
-    const now = Date.now();
-    const last = lastSaid.get(agent);
-    if (last && (now - last.at < SAY_INTERVAL_MS || (last.message === message && now - last.at < SAY_REPEAT_MS))) return;
-    lastSaid.set(agent, { at: now, message });
-    agent.openChat(message);
 }
 
 // Armor points of each piece, the same on both editions: what the armor bar shows a player.
@@ -170,8 +159,6 @@ export function inBowShot(bot) {
     const blockAt = pos => worldQueries(bot).believedAt(bot, pos);
     return mob => clear.has(mob.id) || !lineBlocked(blockAt, eye, headOf(mob));
 }
-
-const headOf = mob => ({ x: mob.position.x, y: mob.position.y + (mob.height ?? 1.8) * 0.9, z: mob.position.z });
 
 /**
  * Turns to a mob the bot is about to shoot, when it hasn't the whole line to it in view yet.

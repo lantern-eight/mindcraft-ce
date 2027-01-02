@@ -66,9 +66,50 @@ In [Brain mode](agent-system.md#brain-task-and-rp) the Brain plans and a Task mo
 It can come or go to a person or a known place, follow, stay, move away, go to bed, take shelter, eat, equip, drop, hand over or bring an item, and put its things away. Anything that takes looking, choosing or gathering still goes to the Task.
 
 - **A job under way** stops for it. When the order is done, the Brain is asked whether to take the job up again.
+- **A job given meanwhile** begins once the order is done, well or not, without asking again. Of two, the later one begins, and the Brain reads which that replaces. One given while the bot sleeps or sits in a shelter at a short order begins at once, and so does one given during a stay or a timed follow of more than half a minute.
+- **When the order ends early,** because the bot is stopped, dies or is restarted, the Brain reads both what the order had cut short and what was to come after it.
 - **When a step fails,** the rest is left and the Brain is told why. When all goes well nothing more is asked.
 - **A helper stops to listen.** When something said to it sounds like an order, it halts the job it is on at once, before the Brain has read a word. A fight, a flight from danger and a short order already under way go on. If the Brain leaves the job be, the job goes on from there, so a wrong guess costs a moment and not the job. A companion works on while the Brain thinks.
 - **Following** goes on until something else is asked. Handing you a thing on the way doesn't end it, also when both are asked for at once. An order that takes the bot elsewhere, such as going to bed, does.
+
+## A helper and its lead
+
+Two bots play together best when one of them leads. A helper's profile names that bot as its `lead`:
+
+```json title="tess.json"
+{
+  "name": "tess",
+  "model": "andy/auto/mindcraft",
+  "agent_mode": "helper",
+  "lead": "andy"
+}
+```
+
+Both need [Brain mode](agent-system.md#brain-task-and-rp). The lead needs no setting: once its helper is in the game, its Brain has the tool `tell`.
+
+- **What the lead tells its helper** wakes the helper's Brain, as a player's word does. It counts as asked for, and a player's word goes first.
+- **A line in open chat** that calls the helper by name, or everyone, reaches it as well ("Tess, come here").
+- **What the helper answers** is a note that the lead's Brain reads with the next thing it is told. It wakes nobody, so the two can't keep each other talking all night.
+
+**An order stays with the helper until it is done.** The lead's Brain says whether what it tells is something to do; of a line in chat it is told from the words. An order becomes a goal of the helper's, so its Brain reads it with every request and is asked about it while nothing is under way. A newer order leaves the older ones standing, and each job is for the order it was given for. An order the helper carries out at once in its answer ("come here") is done when all of that answer is, with no model asked again. When one is done or given up, the lead gets a note: "Done: get 3 wool", or "Not done, and given up: get 3 wool", with what stood in the way. A `stop` from the lead takes its orders back.
+
+**A follow goes on after it was lost.** A helper that follows its lead and loses sight of it goes on following once the lead is in view again. When the lead tells that it is within 128 blocks, the helper walks there first: after half a minute, and then ever more rarely, up to every ten minutes, if it doesn't get there. What its Brain does about it goes first. A stop ends this, and so does anything else the helper is set to at someone's word. Meanwhile both read of it: "Tess, your helper: lost sight of you 5 min ago, 92 blocks north."
+
+**When its lead goes to rest, so does the helper.** A bot doesn't leave what someone asked of it for the night, so a helper that followed its lead stood beside the bed until the morning, and no night is skipped with somebody up. Once its lead is in bed or shut in a shelter, the helper sees to [its own night](nights-and-deaths.md) as if nobody had asked anything of it: to bed by itself with `sleep_by_itself`, or else into a shelter. In the morning it goes on with what it was at. What a player asked for it still doesn't leave.
+
+**With nothing to do it says so.** After three minutes with no work under way and no goal to come, the helper tells its lead "I have nothing to do." When nothing comes of it, it says so again after six minutes, then twelve, and at last once an hour. It is a note like its answers, so no model is asked and nobody is woken. Work given to it starts that over.
+
+**Each knows how the other is.** The lead's Brain reads one line for each helper with every request, and the helper's one for its lead:
+
+> Tess, your helper: nothing to do for 58 min, 92 blocks north, no bed, no pickaxe, no weapon. Last order: "get 3 wool", done 58 min ago.
+
+It is what the other would say if asked: what it is at and since when, where it is, whether it is in bed or shut in a shelter, and of a helper whether it is badly hurt, whether it has no bed, pickaxe, weapon or food, and how its orders stand. Each bot tells this of itself. When the last word from it is more than a minute and a half old the line says how old, and after ten minutes there is no line.
+
+None of it goes through the game's chat. With `chat_bot_messages` (on by default) it is shown there, as `(To tess) get 3 wool`, but not by a bot that a player told to be quiet.
+
+A bot can have several helpers. It can't be the helper of its own helper: of two that name each other the second is refused, and its log says so.
+
+Tests: `tests/teamwork/*.test.js`, and `tests/live/team_scenarios.js`, where a whole bot leads another.
 
 ## Standing up for people
 

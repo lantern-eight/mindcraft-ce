@@ -1,9 +1,11 @@
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
+import { youRemember } from '../library/search_look.js';
 import settings from '../settings.js';
 import convoManager from '../conversation.js';
 import { selfPrompterOf } from '../self_prompting/points.js';
 import { savedPlacesOf } from '../points.js';
+import { placeOf } from '../home.js';
 import { serverProxy } from '../mindserver_proxy.js';
 import { toolResult } from '../tool_result.js';
 import { spokenToWhile } from '../agents/hearing.js'; // fork hook (docs/core-hooks.md, 240)
@@ -65,7 +67,7 @@ export const actionsList = [
         perform: async function (agent) {
             // Chat still waiting to be answered is left alone: a model that stops the bot has not read it yet. For a
             // player's own stop, runUserCommand has dropped it already.
-            await agent.actions.stop();
+            await agent.actions.stop('Stopped: a stop was asked for.');
             agent.clearBotLogs();
             agent.actions.cancelResume();
             agent.bot.emit('idle');
@@ -144,7 +146,7 @@ export const actionsList = [
         description: 'Find and go to the nearest block of a given type in a given range.',
         params: {
             'type': { type: 'BlockName', description: 'The block type to go to.' },
-            'search_range': { type: 'float', description: 'The range to search for the block. Minimum 32.', domain: [10, 512] }
+            'search_range': { type: 'float', description: 'The range to search for the block. Minimum 32, maximum 128.', domain: [10, 512] }
         },
         perform: runAsAction(async (agent, block_type, range) => {
             if (range < 32) {
@@ -158,7 +160,7 @@ export const actionsList = [
         name: '!searchForEntity',
         description: 'Find and go to the nearest entity of a given type in a given range.',
         params: {
-            'type': { type: 'string', description: 'The type of entity to go to.' },
+            'type': { type: 'string', description: 'The type of entity to go to. Sheep can be asked for by color: "white sheep".' },
             'search_range': { type: 'float', description: 'The range to search for the entity.', domain: [1, 512] }
         },
         perform: runAsAction(async (agent, entity_type, range) => {
@@ -190,12 +192,12 @@ export const actionsList = [
         description: 'Go to a saved location.',
         params: {'name': { type: 'string', description: 'The name of the location to go to.' }},
         perform: runAsAction(async (agent, name) => {
-            const pos = savedPlacesOf(agent).recallPlace(name);
-            if (!pos) {
-                skills.log(agent.bot, `No location named "${name}" saved.`);
+            const place = placeOf(agent, name); // Fork hook (docs/core-hooks.md, 272), and where the bot remembers others below
+            if (!place) {
+                skills.log(agent.bot, `No location named "${name}" saved.${youRemember(agent.bot, { place: name })}`);
                 return false;
             }
-            return await skills.goToPosition(agent.bot, pos[0], pos[1], pos[2], 1);
+            return await skills.goToPosition(agent.bot, place.x, place.y, place.z, 1);
         })
     },
     {
@@ -355,7 +357,7 @@ export const actionsList = [
         name: '!attack',
         description: 'Attack and kill the nearest entity of a given type, or several one after another.',
         params: {
-            'type': { type: 'string', description: 'The type of entity to attack.'},
+            'type': { type: 'string', description: 'The type of entity to attack. Sheep can be asked for by color: "white sheep".'},
             'num': { type: 'int', description: 'How many of that type to kill, one after another.', domain: [1, Number.MAX_SAFE_INTEGER], optional: true, default: 1 }
         },
         perform: runAsAction(async (agent, type, num) => {
@@ -481,7 +483,7 @@ export const actionsList = [
     },
     {
         name: '!goToSurface',
-        description: 'Goes up to the surface: the ground level it knows of around it (in a closed cave, the roof: it climbs there and looks again), the top of water over it, or in the Nether the open ground under the roof. Climbs out of a pit or shaft it stands in.',
+        description: 'Goes up to the surface: the ground level it knows of around it (in a closed cave, the roof: it climbs there and looks again), the top of water over it and from there the nearest shore in view, or in the Nether the open ground under the roof. Climbs out of a pit or shaft it stands in.',
         params: {},
         perform: runAsAction(async (agent) => {
             return await skills.goToSurface(agent.bot);

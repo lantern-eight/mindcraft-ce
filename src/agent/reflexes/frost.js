@@ -21,7 +21,7 @@
 // A freeze's damage is no hit. The game sends no hit with it (no `hurt_animation` on Java; on Bedrock a hurt
 // that pushes nowhere has no side), so the mob reflex's "unseen hits" never counts it.
 import { tellOfInterruption } from '../turn/interruption.js';
-import settings from '../settings.js';
+import { say } from '../modes.js';
 import { worldQueries } from '../library/world_queries.js';
 import { editionOf } from '../edition/index.js';
 
@@ -156,7 +156,7 @@ export function createFrost({ now = Date.now } = {}) {
                 if (!item) return;
                 await bot.equip(item, wear.slot);
                 done = wornOf(bot)[wear.slot] === wear.item; // what is on is what counts, not that the call came back
-            }, { timeout: 1 });
+            }, { timeout: 1, why: line });
         } catch (error) {
             say(agent, `Could not put on my ${spoken(wear.item)}: ${error.message}`);
         } finally {
@@ -177,9 +177,3 @@ export function createFrost({ now = Date.now } = {}) {
 }
 
 const spoken = name => name.replace(/_/g, ' ');
-
-function say(agent, message) {
-    agent.bot.modes.behavior_log += message + '\n';
-    if (agent.shut_up || !settings.narrate_behavior) return;
-    agent.openChat(message);
-}

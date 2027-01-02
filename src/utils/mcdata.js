@@ -9,7 +9,7 @@ import { pathfinder } from 'mineflayer-pathfinder';
 import { plugin as pvp } from 'mineflayer-pvp';
 import { plugin as collectblock } from 'mineflayer-collectblock';
 import { loader as autoEat } from 'mineflayer-auto-eat';
-import plugin from 'mineflayer-armor-manager';
+import { armorPlugin } from './armor_pickup.js';
 import { editionOf } from '../agent/edition/index.js';
 import { placeClear } from '../agent/library/place_clear.js';
 import { madeBySmelting, smeltsInto } from '../agent/library/furnace_recipes.js';
@@ -17,7 +17,6 @@ import { startBotWatches } from './bot_watches.js';
 // Which mobs are enemies depends on what they have done to the bot, which is kept in mobs.js. The names stay here
 // for the many callers of mc.isHostile.
 export { isHuntable, isHostile, isNeutral, isHarmless, isBabyPiglin, isLitCreeper, noteAggro, hasDied } from '../agent/library/mobs.js';
-const armorManager = plugin;
 let mc_version = settings.minecraft_version;
 let mcdata = null;
 let Item = null;
@@ -99,6 +98,20 @@ export function matchServerHitbox(bot) {
     if (!bot?.physics) return;
     bot.physics.playerHalfWidth = Math.fround(0.6) / 2;
     bot.physics.playerHeight = Math.fround(1.8);
+}
+
+/**
+ * After a death the bot turns to the first slot of its hotbar, as the game does. The server gives a player who comes back
+ * a new body with that slot in hand, and mineflayer goes on with the one it had: the next block placed, or the next
+ * hit, is then made with whatever lies in the first slot.
+ */
+export function firstSlotAfterDeath(bot) {
+    let died = false;
+    bot.on('death', () => { died = true; });
+    bot.on('respawn', () => {
+        if (died) bot.setQuickBarSlot(0);
+        died = false;
+    });
 }
 
 /**
@@ -211,7 +224,7 @@ export function initBot(username) {
     bot.loadPlugin(pvp);
     bot.loadPlugin(collectblock);
     bot.loadPlugin(autoEat);
-    bot.loadPlugin(armorManager); // auto equip armor
+    bot.loadPlugin(armorPlugin); // auto equip armor
     bot.loadPlugin(placeClear); // a block placed under itself in mid-jump waits until the bot is clear of it
     bot.once('spawn', () => guardBotActions(bot));
     bot.once('resourcePack', () => {
@@ -229,6 +242,7 @@ export function initBot(username) {
         Item = prismarine_items(mc_version);
     });
     bot.on('spawn', () => matchServerHitbox(bot));
+    firstSlotAfterDeath(bot);
 
     return bot;
 }
@@ -335,6 +349,21 @@ export function blockToPlace(registry, name) {
     if (standing !== item && !registry.itemsByName?.[item] && registry.itemsByName?.[standing]) return { block, item: standing };
     // An item of its own name (redstone, a repeater on Bedrock) is held under that; any other goes by its block's.
     return { block, item: registry.itemsByName?.[item] && !registry.blocksByName[item] ? item : block };
+}
+
+/**
+ * A block or an item named in a tool call, by the name the game in play has for it. A model often writes Java's name for
+ * a block where Bedrock has its own, a `white_bed` for the one `bed` there is. A name neither game has is left as it is.
+ * @param {string} name
+ * @param {'BlockName'|'ItemName'|'BlockOrItemName'} type - what the call takes there
+ * @param {object} [registry] - game data, the bot's own when left out
+ * @returns {string}
+ */
+export function nameInPlay(name, type, registry = mcdata) {
+    const isKnown = each => (type !== 'ItemName' && each in registry.blocksByName) || (type !== 'BlockName' && each in registry.itemsByName);
+    if (isKnown(name)) return name;
+    const own = editionOf(registry).blockNamed(registry, name);
+    return own && isKnown(own) ? own : name;
 }
 
 export function getItemId(itemName) {
@@ -883,7 +912,8 @@ export function initializeLoopingItems() {
 /**
  * Gets a detailed plan for crafting an item considering current inventory
  */
-export function getDetailedCraftingPlan(targetItem, count = 1, current_inventory = {}) {
+// Fork hook (docs/core-hooks.md, 271): `elsewhere(names)` says which chests hold some of what is missing, with a space before it.
+export function getDetailedCraftingPlan(targetItem, count = 1, current_inventory = {}, { elsewhere = () => '' } = {}) {
     initializeLoopingItems();
     const itemIsValid = getItemId(targetItem) != null;
     if (!targetItem || count <= 0 || !itemIsValid) {
@@ -895,14 +925,15 @@ export function getDetailedCraftingPlan(targetItem, count = 1, current_inventory
         const available = current_inventory[targetItem] || 0;
         if (available >= count) return "You have all required items already in your inventory!";
         const smelt = smeltedFrom(targetItem, current_inventory); // Fork hook (docs/core-hooks.md)
-        if (smelt) return `${targetItem} comes out of a furnace. For ${count - available} more, ${smelt}.`;
-        return `${targetItem} is a base item, you need to find ${count - available} more in the world`;
+        if (smelt) return `${targetItem} comes out of a furnace. For ${count - available} more, ${smelt}.${elsewhere([targetItem])}`;
+        const known = elsewhere([targetItem]);
+        return `${targetItem} is a base item, you need to find ${count - available} more in the world${known && `.${known}`}`;
     }
 
     const inventory = { ...current_inventory };
     const leftovers = {};
     const plan = craftItem(targetItem, count, inventory, leftovers);
-    return formatPlan(targetItem, plan, inventory);
+    return formatPlan(targetItem, plan, inventory, elsewhere);
 }
 
 // Fork hook (docs/core-hooks.md): how a base item is had from a furnace, as the end of a sentence, with what the bot has
@@ -985,7 +1016,7 @@ function craftItem(item, count, inventory, leftovers, crafted = { required: {}, 
     return crafted;
 }
 
-function formatPlan(targetItem, { required, steps, leftovers }, inventory = {}) {
+function formatPlan(targetItem, { required, steps, leftovers }, inventory = {}, elsewhere = () => '') {
     const lines = [];
 
     if (Object.keys(required).length > 0) {
@@ -994,6 +1025,8 @@ function formatPlan(targetItem, { required, steps, leftovers }, inventory = {}) 
             const smelt = smeltedFrom(item, inventory);
             lines.push(`- ${count} ${item}${smelt ? `: ${smelt}` : ''}`);
         });
+        const known = elsewhere([targetItem, ...Object.keys(required)]); // Fork hook (docs/core-hooks.md, 271)
+        if (known) lines.push(known.trim());
         lines.push('\nOnce you have these items, here\'s your crafting plan:');
     } else {
         lines.push('You have all items required to craft this item!');

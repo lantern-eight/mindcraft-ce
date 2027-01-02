@@ -8,18 +8,17 @@
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import * as world from '../library/world.js';
+import { goAshore, isInWater } from '../library/skills.js';
 import { lookBeforeSearch } from '../library/search_look.js';
+import { isAsked, lookOf, mobAsked } from '../library/sheep.js';
 import { keepMovements } from '../action_context.js';
 import { newGroundAlong } from './heading.js';
 import { LEG } from './explorer.js';
 import { fairLegsOf } from '../legs/points.js';
 
-const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-
 const STALL_MS = 8000;         // a leg that hasn't moved a block in this long is stuck: end it and try another way
 const SWIM_MS = 5000;          // swimming this long without a break is setting out to sea, not crossing a stream
 const SHORE_MS = 15000;        // how long the swim back to the shore may take before the next try starts anyway
-const BANK_REACH = 16;         // how far off a bank to climb out on is looked for, when the way back is lost
 const DETOUR = 2.5;            // a leg that has walked this many times its length (and a little) is going the long way round
 const WATCH_MS = 250;
 const SIGHT = 64;              // how far a thing looked for counts as found: as far as the searches look
@@ -29,7 +28,6 @@ const ROOF = 24;               // how far above the head a roof makes the bot un
 const CAVE_MIN = 3;            // underground, a spot nearer than this is no way on
 const BEEN = 4;                // underground, a spot this near one where the bot has stood or been sent is not gone to again
 const STEP_ON = 2;             // ...unless it is all there is that way: then a spot this far from them will do
-const TAKE_IN_MS = 5000;       // the longest a leg underground waits for memory to take in what is in view
 const LOOK_DEPTH = 16;         // how far down open air is known over ground the bot looked at (as route planning asks)
 
 // The kinds of ground worth naming when a walk comes across them: what a player exploring would mention.
@@ -52,13 +50,13 @@ export function exploreMovements(bot) {
     return moves;
 }
 
-/** Splits "sand, red_sand" into block names and mob names the game knows, and the words it doesn't. */
+/** Splits "sand, white sheep" into block names and mobs the game knows, and the words it doesn't. */
 export function targetsOf(registry, what) {
     const words = String(what ?? '').split(',').map(w => w.trim().toLowerCase().replace(/^minecraft:/, '').replace(/\s+/g, '_')).filter(Boolean);
     const blocks = [], mobs = [], unknown = [];
     for (const word of words) {
         if (registry.blocksByName?.[word]) blocks.push(word);
-        else if (registry.entitiesByName?.[word]) mobs.push(word);
+        else if (registry.entitiesByName?.[mobAsked(word).kind]) mobs.push(word);
         else unknown.push(word);
     }
     return { blocks, mobs, unknown, all: [...blocks, ...mobs] };
@@ -69,19 +67,17 @@ export function targetsOf(registry, what) {
  * @param {object} [options]
  * @param {{blocks: string[], mobs: string[]}|null} [options.targets] - what to look for
  * @param {object|null} [options.memory] - world memory's handle, with a world open, or null. Underground, a leg
- *   waits for it to take in the view (`viewTakenIn`), so that it is chosen from what the bot sees where it stands,
+ *   has it take in the view (`takeInView`), so that it is chosen from what the bot sees where it stands,
  *   not from what memory held before it got there
  * @param {number} [options.swimMs], [options.stallMs], [options.watchMs], [options.shoreMs] - the limits above, shorter in tests
  * @param {(bot: object) => object} [options.movements] - the pathfinder movements to walk with (tests hand in a stand-in)
+ * @param {(bot: object) => Promise<boolean>} [options.ashore] - the swim to the nearest shore (the same)
  */
 export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS, stallMs = STALL_MS, watchMs = WATCH_MS,
-    shoreMs = SHORE_MS, movements = exploreMovements, takeInMs = TAKE_IN_MS } = {}) {
+    shoreMs = SHORE_MS, movements = exploreMovements, ashore = goAshore } = {}) {
     const position = () => bot.entity.position;
     const here = () => ({ x: position().x, y: position().y, z: position().z });
 
-    // Felt, not seen: the game's own "in water" for the bot's body, or the block its feet are in (an offset of
-    // nothing from where it stands).
-    const inWaterNow = () => Boolean(bot.entity.isInWater) || /water/.test(world.getBlockAtPosition(bot, 0, 0, 0)?.name ?? '');
     // The last ground the bot stood on out of the water, kept from one leg to the next: after turning back
     // from a lake it heads there, not out into the lake again.
     let dry = null;
@@ -89,7 +85,7 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
     // the limit is on swimming without a break, however many legs it is spread over.
     let wetSince = null;
     const feel = now => {
-        if (inWaterNow()) wetSince ??= now;
+        if (isInWater(bot)) wetSince ??= now;
         else if (bot.entity.onGround) { wetSince = null; dry = position().clone(); }
     };
 
@@ -106,8 +102,7 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
             let spot = caveSpot(point);
             if (!spot && !wallSeen(point)) {
                 // Nothing seen that way to stand on, and no rock seen in front either. A person in a cave turns to
-                // the way they mean to go before giving it up: a look round holds each way only a moment, and
-                // memory may not have taken that one in. So the bot faces it, lets memory take in the view, and
+                // the way they mean to go before giving it up. So the bot faces it, has memory take in the view, and
                 // asks again.
                 await bot.lookAt?.(new Vec3(point.x, position().y, point.z));
                 if (bot.interrupt_code) return 'interrupted';
@@ -164,45 +159,21 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
 
     // Having turned back from open water, the bot swims back to where it last stood dry, as a person does,
     // rather than starting its next try out in the lake.
-    // If there is no way back there, it climbs out at the nearest bank it knows of instead.
+    // If there is no way back there, it goes ashore at the nearest place it knows of instead.
     async function backToShore() {
-        if (bot.interrupt_code) return;
-        const ways = [() => dry, nearestBank];
-        for (const way of ways) {
-            if (bot.interrupt_code || !inWaterNow()) return;
-            const spot = way();
-            if (!spot) continue;
-            const goal = new pf.goals.GoalNear(spot.x, spot.y, spot.z, 1);
+        if (bot.interrupt_code || !isInWater(bot)) return;
+        if (dry) {
             const timer = setTimeout(() => bot.pathfinder.setGoal(null), shoreMs);
-            try { await bot.pathfinder.goto(goal); return; }
-            catch { /* no way there: try the next */ }
+            try { await bot.pathfinder.goto(new pf.goals.GoalNear(dry.x, dry.y, dry.z, 1)); return; }
+            catch { /* no way there */ }
             finally { clearTimeout(timer); }
         }
+        if (!bot.interrupt_code) await ashore(bot);
     }
 
-    // The nearest solid ground in sight or remembered (through world.js, so only what the bot knows) with room
-    // above it to stand: where to climb out of the water. The spot to stand on, or null.
-    function nearestBank() {
-        const p = position();
-        const base = { x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) };
-        const ground = world.getNearestBlocksWhere(bot, block => block?.boundingBox === 'block' && !/water|leaves|ice/.test(block.name ?? ''), BANK_REACH, 64);
-        for (const block of ground) {
-            const at = block.position;
-            const room = [1, 2].every(dy => world.getBlockAtPosition(bot, at.x - base.x, at.y + dy - base.y, at.z - base.z)?.boundingBox === 'empty'
-                && !/water|lava/.test(world.getBlockAtPosition(bot, at.x - base.x, at.y + dy - base.y, at.z - base.z)?.name ?? ''));
-            if (room) return { x: at.x, y: at.y + 1, z: at.z };
-        }
-        return null;
-    }
-
-    // Memory takes in what is in view a slice at a time, on a timer, and a look begun before the bot got here
-    // covers where it was. Round a bend the passage on is only in memory once a look from here, facing the way
-    // the bot faces, is done, so this waits for that (for at most `takeInMs`: on a busy server the world near
-    // the bot may keep changing, and each change begins the look again).
-    async function takeIn() {
-        if (!memory) return;
-        for (let waited = 0; !memory.viewTakenIn && waited < takeInMs && !bot.interrupt_code; waited += 100) await delay(100);
-    }
+    // Round a bend the passage on is only in memory once a look from here, facing the way the bot faces, is done. One
+    // begun before the bot got here covers where it was.
+    const takeIn = () => memory?.takeInView({ stop: () => bot.interrupt_code });
 
     // Under a roof: something solid the bot knows of above its head, other than leaves (a forest is not a
     // cave). A spot it has never seen ends the look up: it can't tell, so it isn't underground.
@@ -305,6 +276,9 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
         return [...names];
     }
 
+    // The ways into a cave the bot knows of near it, from world memory.
+    const openings = () => (memory?.openingsNear(here(), { maxDistance: KINDS_REACH }) ?? []).map(({ x, y, z }) => `a cave opening at ${x}, ${y}, ${z}`);
+
     function find() {
         if (!targets) return null;
         const p = position();
@@ -314,8 +288,9 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
             if (block?.position) hits.push({ name: block.name, x: block.position.x, y: block.position.y, z: block.position.z });
         }
         if (targets.mobs.length) {
-            const mob = world.getNearestEntityWhere(bot, e => targets.mobs.includes(e.name), SIGHT);
-            if (mob?.position) hits.push({ name: mob.name, x: mob.position.x, y: mob.position.y, z: mob.position.z });
+            const asked = targets.mobs.map(mobAsked);
+            const mob = world.getNearestEntityWhere(bot, e => asked.some(one => isAsked(bot, one, e)), SIGHT);
+            if (mob?.position) hits.push({ name: lookOf(bot, mob), x: mob.position.x, y: mob.position.y, z: mob.position.z });
         }
         const far = hit => Math.hypot(hit.x - p.x, hit.y - p.y, hit.z - p.z);
         return hits.sort((a, b) => far(a) - far(b))[0] ?? null;
@@ -333,11 +308,12 @@ export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS,
         interrupted: () => Boolean(bot.interrupt_code),
         walk,
         lookAround: () => lookBeforeSearch(bot, null),
-        settle: async () => { if (inWaterNow()) await backToShore(); },
+        settle: backToShore,
         newGround: memory ? angle => newGroundAlong((cx, cy, cz) => memory.lookedAt(cx, cy, cz), here(), angle, LEG) : () => null,
         find,
         recall,
         knownHazard,
         kinds,
+        openings,
     };
 }

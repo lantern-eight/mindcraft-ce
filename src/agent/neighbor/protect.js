@@ -7,7 +7,8 @@
 //      build fixing a misplaced block, crafting taking back its table, a walk it set out of the hut it built
 //      round the bot; install.js says which action a walk is for). Otherwise, once a protected area and
 //      other modules' permits (`permit`) have had their say, it is someone's: the player it was built for, or
-//      the bot's own build, which it leaves standing like anyone's;
+//      the bot's own build, which it leaves standing like anyone's. An order that names the very block
+//      (`named`) takes down one of the bot's own build, and none built for a player;
 //   3. it is inside a protected area from the settings: someone's, whatever it is;
 //   4. world memory saw it turn up where there had been empty space, or in place of another block, with
 //      nobody but someone else to have put it there: someone's, even dirt (a tunnel walled off);
@@ -57,6 +58,8 @@ export function compileArea(area) {
  * @param {(x: number, y: number, z: number) => ({kind: 'kept'|'temporary', action?: *, owner?: string|null}|null)} [options.placedNow] -
  *   a block the bot placed this session that still stands: whether it was to keep, the action that placed it, and the
  *   player it was built for
+ * @param {(x: number, y: number, z: number) => ({x: number, y: number, z: number}|null)} [options.otherHalfAt] - where
+ *   the other half of a bed or a door is, which is placed in one go and known by one of its cells
  * @param {() => *} [options.currentAction] - the action running now, as placedNow names them, or null
  * @param {(stateId: number) => boolean} [options.leavesPersist] - were these leaves placed by hand (the edition seam)
  * @param {object[]|(() => object[])} [options.areas] - protected areas, from compileArea: a list, or what gives
@@ -67,12 +70,12 @@ export function compileArea(area) {
  *   grants of this cell (grants.js), one for each player. A granted cell may be broken, whatever else holds; a
  *   block built for a player only by their grant; and a grant of a big box (`ownOnly`) frees only what was built
  *   for its player
- * @returns {{refusal: (block: object) => ({why: string, text: string, hint?: string}|null), isTree: function,
+ * @returns {{refusal: (block: object, options?: {named?: boolean}) => ({why: string, text: string, hint?: string}|null), isTree: function,
  *   whose: (x: number, y: number, z: number) => {own: 'kept'|'temporary'|null, owner: string|null},
  *   permit: (fn: function) => () => void}} `whose` is what the bot itself placed at a cell and for whom. `permit` adds another module's say (see `refusal`), and returns its removal
  */
 export function createProtector({ read, javaName = name => name, tagOf = () => null, ownerOf = () => null,
-    placedNow = () => null, currentAction = () => null, leavesPersist = () => false, areas = [],
+    placedNow = () => null, otherHalfAt = () => null, currentAction = () => null, leavesPersist = () => false, areas = [],
     dimension = () => 'overworld', now = Date.now, grantsAt = () => [] }) {
     // How the bot's own block in a cell was placed: 'temporary', 'kept', or null when it isn't the bot's. What
     // it placed this session says first; world memory knows the rest, across restarts.
@@ -82,11 +85,15 @@ export function createProtector({ read, javaName = name => name, tagOf = () => n
         const tag = tagOf(x, y, z);
         return tag === 'placed' ? 'temporary' : tag === 'kept' ? 'kept' : null;
     };
-    // The same, with the player a block it built to stay was built for, or null when that was its own idea.
-    const whose = (x, y, z) => {
-        const own = ownKind(x, y, z);
-        return { own, owner: own === 'kept' ? ownerOf(x, y, z) ?? placedNow(x, y, z)?.owner ?? null : null };
+    // The same, with the player a block it built to stay was built for, or null when that was its own idea, and the
+    // action of this session that placed it. A bed and a door are one thing, whichever half of it is asked about.
+    const placing = (x, y, z) => {
+        const half = ownKind(x, y, z) ? null : otherHalfAt(x, y, z);
+        if (half) ({ x, y, z } = half);
+        const own = ownKind(x, y, z), now = placedNow(x, y, z);
+        return { own, owner: own === 'kept' ? ownerOf(x, y, z) ?? now?.owner ?? null : null, action: now?.action ?? null };
     };
+    const whose = (x, y, z) => { const { own, owner } = placing(x, y, z); return { own, owner }; };
     // The bot's own doing, whichever kind: its table beside a trunk doesn't make the tree a cabin.
     const trees = createTreeJudge({ read, own: (x, y, z) => ownKind(x, y, z) !== null, now });
     // Other modules' say over blocks they know more about (farming, over the crops of fields the bot may tend).
@@ -99,24 +106,24 @@ export function createProtector({ read, javaName = name => name, tagOf = () => n
     /**
      * Why the bot may not break this block, or null when it may.
      * @param {{name: string, position: {x,y,z}, stateId?: number, rememberedAt?: number}} block
+     * @param {object} [options]
+     * @param {boolean} [options.named] - whether the bot was ordered to break this very block
      */
-    function refusal(block) {
+    function refusal(block, { named = false } = {}) {
         if (!block?.name || !block.position) return null;
         const name = javaName(block.name);
         if (isEmpty(name) || FLUIDS.has(name)) return null;
         const x = Math.floor(block.position.x), y = Math.floor(block.position.y), z = Math.floor(block.position.z);
-        const { own, owner } = whose(x, y, z);
+        const { own, owner, action } = placing(x, y, z);
         // A player let the bot break this very block: that comes before every other rule, protected areas too.
         // A block built for a player is theirs to let go, and a big box lets go of nothing else.
         if (grantsAt(x, y, z).some(grant => (owner ? grant.by === owner : !grant.ownOnly))) return null;
         if (own === 'temporary') return null;
-        if (own === 'kept') {
-            const action = placedNow(x, y, z)?.action;
-            if (action != null && action === currentAction()) return null;
-        }
+        if (own === 'kept' && action !== null && action === currentAction()) return null;
         const here = String(dimension() ?? 'overworld').replace('minecraft:', '');
         const area = areasNow().find(a => (!a.dimension || a.dimension === here) && a.contains({ x, y, z }));
         if (area) return { why: 'area', text: `it is inside the protected area "${area.name}"` };
+        if (named && own === 'kept' && !owner) return null;
         let hint = null;
         for (const permit of permits) {
             const say = permit({ x, y, z, name, own, owner });

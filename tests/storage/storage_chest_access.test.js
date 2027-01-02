@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createChestBook } from '../../src/agent/storage/chest_book.js';
 import { putInChestAt, takeFromChestAt, viewChestAt } from '../../src/agent/storage/commands.js';
+import { LAST_SEEN } from '../../src/agent/library/points.js';
+import { answer } from '../helpers/slots.js';
 import { fakeChestBot } from '../helpers/fake_chest_bot.js';
 
 const row = (size, stacks = []) => Array.from({ length: size }, (_, i) => stacks[i] ?? null);
@@ -93,6 +95,9 @@ test('asking for more than there is takes all of it and says so; asking for what
     assert.equal(none.status, 'failed');
     assert.equal(none.text, 'There is no oak_log in the chest at 0, 64, 0, which is shared. It holds: bread 3.');
     assert.deepEqual(show(room.pockets), ['oak_log x12']);
+    answer(bot, LAST_SEEN, what => (what.item === 'oak_log' ? 'You remember 20 oak_log in the chest at 90, 64, 0.' : null));
+    const elsewhere = await takeFromChestAt(bot, AT, 'oak_log', 5, deps(room, { book: sharedAtOrigin() }));
+    assert.equal(elsewhere.text, `${none.text} You remember 20 oak_log in the chest at 90, 64, 0.`);
 });
 
 test('with no room left in its inventory the bot takes what fits, and says how much that was', async () => {

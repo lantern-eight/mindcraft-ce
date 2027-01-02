@@ -22,7 +22,8 @@ most twice in a row; after that the request fails. The line is sent after the co
 neither it nor the unusable reply is kept in the conversation. A refusal, a wrong key, a model that doesn't exist, a
 usage limit and a cancelled request are not asked again. A lone tab from the single agent is no empty reply: it is how its
 prompt has it say nothing. A bad argument in a call that can be read is no failed reply: the tool answers with what is
-wrong.
+wrong. Arguments written into the text of another, as tags (`Get wood.</objective>\n<parameter name="briefing">…`), are
+taken apart first (`src/models/argument_tags.js`), and the model sees its call as it was meant.
 
 **A conversation that is too long for the model** is asked about with its older half left out, again if need be, for that
 request alone. The conversation itself keeps all of it.
@@ -111,10 +112,30 @@ and no goal of its own: it is then asked, once, whether there is a job to give, 
 Directives carry IDs, objectives, briefings, constraints, source players, tool
 grants and model IDs. `requestTools` only expands grants within normal permissions.
 
+**When nothing is left to do, the Brain is told so.** With no goal open, the end of a job, the last goal's end and the word in
+the morning say that nothing will wake it until someone speaks, or what else there is that will: a night that ends (`nights`), time to
+itself (`wishes`), a part of a shared project offered to it (`shared_projects` in company). So does `wait`. A helper, which starts
+nothing by itself, is not told. They also bring up what a
+person last asked for, in their own words, with how long ago that was, and one time: the goals made of it may have been only the
+first part. What that person called off is not brought up, nor is what was done with no goal made of it, but for the word at the
+end of that job. This costs no request of its own.
+
+**The limits of a job are the bot's own, unless a player's name is on them.** The Brain gives a job limits ("within 60 blocks"), and the
+Task, which reads them as they stand, used to take them for somebody's orders: it gave the job back and asked for a permission
+nobody was there to give, and the memory kept them as rules. The Task is now told that the bot set them itself, or whom the job is for
+and what that player said, in their own words. A job is for whoever the Brain answers with it. What follows from that job is
+theirs too until it is done, and after that as long as a goal the Brain set for them is open. Anything else is the bot's own idea. A job that is given back for one reminds the Brain that it can change it. The
+conversation has each job and who it was for, without its limits, and the prompts for the memory (`saving_memory`) say that
+the limits of a job end with it, and that a player's rule lasts, under the player's name.
+
 A note (`injectNote`) is for the job it was given to. When that ends before reading it, the Brain gets the note back with the
 job's result, and the next job never sees it.
 
-Similar corrections become context for healthy work. Explicit replacement
+A job given while another is under way is taken for what it looks like. The same one in other words, or with more to it
+(half its words or more are the same), goes to the work under way as context, whole: objective, briefing and constraints. A
+different one takes its place, and the Brain is told which job it replaced. The Brain can say which it means:
+`replace: true` always starts anew, `replace: false` never does. During a [short order](companions.md#short-orders) the
+new job waits for its end, and of two given meanwhile the later one comes: the Brain is told which that replaces. Replacement
 cancels the old action/request before starting another. Plain `stop` (optionally
 addressed to the bot by name) cancels without inference. Stale model replies and
 cancelled action continuations cannot start work. Repeated unchanged tasks are
@@ -130,14 +151,22 @@ active, and while a goal is. `brain_check_in_seconds: 0` disables timed checks.
 - **A goal with no job.** After half a minute with nothing under way the Brain is asked for the next job toward it,
   then after 1, 2 and every 4 minutes, until a job starts or someone speaks. With no goal, an idle bot asks no model anything, but for
   a companion's [wishes](companions.md#what-it-does-with-free-time) and its [diary](companions.md#its-diary), once a day of
-  the game at most.
+  the game at most, and the word in the morning.
   What a player has the bot do by command (`!followPlayer`, `!stay`) counts as something under way until it ends, however
   long that is.
+- **A goal of its own that nothing comes of** for three days of the game: once, whether it still wants it
+  ([brain.md](brain.md#goals)).
 - **An event it could not be told.** When the request that told it failed, it is told again after 30 seconds, then after
   60, 120 and 240 more, until one goes through, a player says stop, or those are over.
 - **A usage limit that lifts.** When one cut a job short, or a message found no answer, the Brain is told once there is
   room below the limit again, with the job, whether there is a goal or not. A single agent is asked to go on.
-- **A short order that failed,** that cut a job short, or whose follow ended by itself. One that went well is not told.
+- **A word from its lead,** for a [helper](companions.md#a-helper-and-its-lead). What the helper says back wakes nobody.
+- **A short order that failed,** that cut a job short, or whose follow ended by itself. One that went well is not told, unless
+  it was the Brain's own idea and nothing is left to do after it.
+- **The last goal, when the bag fulfils it** outside a job, as when a player hands the bot what it was after. When the Brain is at something just then, it is told once that is over.
+- **The morning,** once a night, when nothing is under way and nothing was asked of the Brain since nightfall. A bot that never had a job or a
+  goal is left alone, so one that was only told "hi" costs nothing. A [helper](companions.md#who-the-bot-is) is told only when it was in a
+  shelter or in bed on an order.
 - **Nightfall,** once a night, when the bot is out in the open with a job or a goal
   ([nights-and-deaths.md](nights-and-deaths.md#at-nightfall)).
 
@@ -208,6 +237,11 @@ server/world/dimension scope. Restored objectives are reassessed against fresh
 state. Set `world_id` when a server hides its seed or you need explicit world
 identity. Generated augment registrations remain session-local.
 
+The bot's memory, a summary of what left its conversation, is in the same file. A new summary far shorter than the
+long memory it would replace has lost most of it, so it is not used, and the model is asked again with the next
+message. The last ten memories that were replaced are in `bots/<name>/earlier_memories.json`, the newest last. To give
+a bot one of them back, stop it and put the text in `memory.json` as `memory`.
+
 ## Bots talking to each other
 
 Bots of one MindServer talk in conversations of two. `startConversation` opens one, what each says is then sent to
@@ -237,6 +271,9 @@ text commands, or a Brain on either side.
   A bot that restarts with its memory takes the conversation up again, and the other joins in, also when it had
   given the first up.
 - **A player's stop ends work, not a conversation.** `!stfu` ends both.
+
+A helper and the bot that leads it have a shorter way, with no conversation to open or to end: [a helper and its
+lead](companions.md#a-helper-and-its-lead).
 
 ## Role models and task selection
 

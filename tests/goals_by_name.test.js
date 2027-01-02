@@ -35,3 +35,17 @@ test('with none open the name stands for the latest, and an id for its own goal'
     assert.equal(goals.getGoal(first.id), first);
     assert.equal(goals.getGoal('gold'), undefined);
 });
+
+test('a name that no goal has is answered with the goal it is a step of, or the goals there are', () => {
+    const goals = new Goals();
+    const ask = name => { try { goals.complete(name, bagOf()); } catch (error) { return error.message; } return null; };
+    assert.equal(ask('iron'), 'Unknown goal: iron. You have no open goal.');
+    goals.addGoal('settle in', 'a home before night', 1, [{ description: 'Get a bed: 3 wool and 3 planks', completed: false }, { description: 'Dig in', completed: false }]);
+    goals.addGoal('iron tools');
+    goals.addGoal('wood');
+    goals.complete('wood', bagOf());
+    for (const step of ['Get a bed', 'get a bed: 3 wool and 3 planks', 'Dig in for the night'])
+        assert.equal(ask(step), `Unknown goal: ${step}. It is a step of the goal "settle in".`);
+    assert.equal(ask('iron'), 'Unknown goal: iron. Your open goals: "settle in", "iron tools".');
+    assert.match(ask(''), /Your open goals/);
+});

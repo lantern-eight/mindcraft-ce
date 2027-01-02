@@ -36,12 +36,13 @@ import { log } from '../library/skills.js';
 import { editionOf } from '../edition/index.js';
 import { describeDirection } from '../perception/perception.js';
 import { looksOf } from '../perception/look_around.js';
-import { say } from './mobs.js';
+import { say } from '../modes.js';
 import { ask } from '../framework/index.js';
 import { PERCEPTION } from '../perception/points.js';
+import { SHUT_AGAIN } from '../nights/points.js';
 import { createThreatPicture } from './picture.js';
 import { bestWeapon, blockTheBlast, decideThreat, fitToHit, hitsNeeded } from './decide.js';
-import { backOffFrom, hitAndStepBack } from './moves.js';
+import { accountOf, backOffFrom, hitAndStepBack } from './moves.js';
 
 export const MODE_NAME = 'creeper_safety';
 const BALL_FLIES_MS = 3000; // from a ghast's shot to the end of its ball's flight, from as far off as it shoots
@@ -81,7 +82,7 @@ const ERRANDS = new Set(['hunting', 'item_collecting', 'torch_placing', 'elbow_r
  * @param {() => number} [options.now]
  * @param {object} [options.orders] - the standing orders (orders.js); none means the bot's own judgment
  * @param {object} [options.shield] - the bot's shield (shield.js); none: no shield
- * @returns {{mode: object, hear: Function, picture: object}}
+ * @returns {{mode: object, hear: Function, picture: object, around: Function}}
  */
 export function createCreeperReflex({ now = Date.now, orders = null, shield = null } = {}) {
     const picture = createThreatPicture({ now });
@@ -209,6 +210,12 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
         let result, ended = null;
         try {
             result = await agent.actions.runAction(`mode:${MODE_NAME}`, async () => {
+                // Still in the shelter it has opened, the bot is out of its sight, and of its blast, with the hole shut again.
+                if (await ask(agent, SHUT_AGAIN)()) {
+                    ended = 'shut in';
+                    log(bot, 'You shut your shelter again, out of the creeper\'s reach. You come out by yourself once it is clear.');
+                    return;
+                }
                 if (decision.stance === 'hit_and_step_back') {
                     const id = picture.creepers(selfOf(bot)).find(c => c.key === picture.resolve(decision.key))?.id;
                     const outcome = await hitAndStepBack(bot, {
@@ -217,7 +224,7 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
                         to: decision.distance, report,
                     });
                     ended = outcome.hit ? 'hit and stepped back' : outcome.ended;
-                    log(bot, outcome.hit ? 'Hit the creeper and stepped back.' : `Backed off from the creeper (${outcome.ended}).`);
+                    log(bot, outcome.hit ? 'Hit the creeper and stepped back.' : `Backed off from the creeper (${accountOf(outcome)}).`);
                     await faceIt(bot, decision.key, outcome.ended);
                     return;
                 }
@@ -233,9 +240,9 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
                     guard: blastGuard(bot, decision.key),
                 });
                 ended = outcome.ended;
-                log(bot, `${leaving ? 'Left the creeper behind' : 'Backed off from the creeper'} (${outcome.ended}).`);
+                log(bot, `${leaving ? 'Left the creeper behind' : 'Backed off from the creeper'} (${accountOf(outcome)}).`);
                 if (!leaving) await faceIt(bot, decision.key, outcome.ended);
-            }, { timeout: 1 });
+            }, { timeout: 1, why: line });
         } finally {
             mode.active = false;
             if (decision.key !== 'explosion') picture.noteBackOff(decision.key);
@@ -314,7 +321,12 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
         listen('entityGone', entity => dying.delete(entity.id));
     }
 
-    return { mode, hear, picture, round, watch };
+    /** The creepers the bot knows of near it, in view or just out of it, as `{id, distance}`. */
+    const around = bot => world.getNearbyEntities(bot, LOOK_WITHIN)
+        .filter(entity => entity.name === 'creeper' && !dying.has(entity.id))
+        .map(entity => ({ id: entity.id, distance: entity.position.distanceTo(bot.entity.position) }));
+
+    return { mode, hear, picture, round, watch, around };
 }
 
 // One fair line about what happened: where the creeper was as a direction and rough distance, the way a

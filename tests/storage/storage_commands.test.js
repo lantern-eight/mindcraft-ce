@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { getCommand, getCommands, isAction, parseCommandMessage } from '../../src/agent/commands/index.js';
+import { LAST_SEEN } from '../../src/agent/library/points.js';
 import { createChestBook, loadChestBook } from '../../src/agent/storage/chest_book.js';
 import { chestsFrom, isSortable } from '../../src/agent/storage/chests.js';
 import { chestFor, chestsText, leftText, markChest, markChests, readOwner, readSorting, sortChestAt, sortChestsHere, sortText } from '../../src/agent/storage/commands.js';
@@ -212,7 +213,14 @@ test('by default nothing is sorted: a room nobody has spoken about is left alone
 
     const nothing = await sortChestsHere(bot, 'approved', 8, { ...deps(room), nearestBlocks: () => [] });
     assert.equal(nothing.status, 'failed');
-    assert.match(nothing.text, /don't see or remember a chest or barrel within 8 blocks/);
+    assert.match(nothing.text, /don't see or remember a chest or barrel within 8 blocks of you\.$/);
+    const asked = [];
+    answer(bot, LAST_SEEN, (...question) => { asked.push(question); return 'You remember one at 90, 64, 0.'; });
+    for (const text of [(await sortChestsHere(bot, 'approved', 8, { ...deps(room), nearestBlocks: () => [] })).text, chestsText(bot, 8, { ...deps(room), nearestBlocks: () => [] })]) {
+        assert.match(text, /within 8 blocks of you\. You remember one at 90, 64, 0\.$/);
+    }
+    assert.deepEqual(asked, Array(2).fill([{ block: ['chest', 'trapped_chest', 'barrel'] }, { range: 8 }]));
+    answer(bot, LAST_SEEN, null);
     // Whose is never guessed, and chests nobody owns are not thrown together.
     assert.match((await sortChestsHere(bot, 'mine', 8, deps(room))).text, /^Whose chests\?/);
     assert.match((await sortChestsHere(bot, 'unknown', 8, deps(room))).text, /not sorted together/);

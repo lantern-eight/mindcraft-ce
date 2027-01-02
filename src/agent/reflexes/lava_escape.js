@@ -25,7 +25,7 @@
 // edge they think is there. The climb itself, a step of walking, reads the cells the body is in.
 import Vec3 from 'vec3';
 import { tellOfInterruption } from '../turn/interruption.js';
-import settings from '../settings.js';
+import { say } from '../modes.js';
 import { worldQueries } from '../library/world_queries.js';
 import { holdActions } from '../action_hold.js';
 
@@ -210,12 +210,13 @@ export function createLavaEscape({ now = Date.now, climb = climbOutOfLava } = {}
         // Nothing after this mode in the list starts anything until the bot is out.
         const hold = holdActions(agent, { lets: label => label === `mode:${MODE_NAME}`, reason: 'the bot is climbing out of lava' });
         const interrupted = agent.actions.currentActionLabel;
-        say(agent, 'I\'m in lava! Climbing out.');
+        const line = 'I\'m in lava! Climbing out.';
+        say(agent, line);
         let result, got = false;
         try {
             result = await agent.actions.runAction(`mode:${MODE_NAME}`, async () => {
                 got = await climb(bot, exit);
-            }, { timeout: 1 });
+            }, { timeout: 1, why: line });
         } finally {
             mode.active = false;
             hold.release(HOLD_AFTER_MS);
@@ -231,10 +232,4 @@ export function createLavaEscape({ now = Date.now, climb = climbOutOfLava } = {}
     }
 
     return { mode, round };
-}
-
-function say(agent, message) {
-    agent.bot.modes.behavior_log += message + '\n';
-    if (agent.shut_up || !settings.narrate_behavior) return;
-    agent.openChat(message);
 }

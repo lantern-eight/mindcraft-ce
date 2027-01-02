@@ -33,6 +33,36 @@ test('rule 3 also runs from a hit felt just now, with nothing in view', () => {
     assert.equal(decideMobThreat([], self({ health: 3 }), { hits: [{ at: 1000, direction: { x: 1, z: 0 } }], now: 9000 }).stance, 'ignore', 'an old hit');
 });
 
+test('rule 4: an archer aiming that no shot of could reach the bot is no reason to hide, until the bot is hit from its side', () => {
+    const behindLeaves = mob('pillager', 12, { aiming: true, canHit: false });
+    assert.equal(decideMobThreat([behindLeaves], self()).stance, 'ignore');
+    const inTheOpen = mob('pillager', 14, { aiming: true, canHit: true });
+    assert.deepEqual(decideMobThreat([behindLeaves, inTheOpen], self()).ids, [inTheOpen.id]);
+    // An arrow in an arc comes down behind a low wall: what hit the bot can hit it.
+    const hits = [{ at: 1000, direction: { x: 1, z: 0 }, explained: true }];
+    assert.equal(decideMobThreat([behindLeaves], self(), { hits, now: 1500 }).stance, 'take_cover');
+    assert.equal(decideMobThreat([behindLeaves], self(), { hits: [{ ...hits[0], direction: { x: -1, z: 0 } }], now: 1500 }).stance, 'ignore', 'a hit from behind is not its');
+});
+
+test('rule 4: cover that did nothing is not tried again: the bot backs out of range, or fights an archer right beside it', () => {
+    const noCover = () => true;
+    const pillager = mob('pillager', 10, { aiming: true });
+    const decision = decideMobThreat([pillager], self(), { noCover });
+    assert.equal(decision.stance, 'take_cover');
+    assert.equal(decision.cover, false, 'not behind a wall: out of its range');
+    assert.ok(decision.distance > 16, `out of its range: ${decision.distance}`);
+    assert.equal(chooseFight([pillager], self(), { noCover }), null, 'too far off to go for');
+
+    const beside = mob('pillager', 3, { aiming: true });
+    assert.equal(decideMobThreat([beside], self(), { noCover }).stance, 'ignore', 'left to the fight');
+    assert.equal(chooseFight([beside], self(), { noCover }), beside);
+    assert.equal(chooseFight([beside], self()), null, 'cover first');
+    // In no shape to fight, or the fight can't get at it: out of range after all.
+    for (const [me, extra] of [[self({ health: 8 }), {}], [self({ food: 4 }), {}], [self(), { gaveUp: () => true }]])
+        assert.equal(decideMobThreat([beside], me, { noCover, ...extra }).cover, false);
+    assert.equal(chooseFight([beside], self({ health: 8 }), { noCover }), null);
+});
+
 test('rule 4: take cover from a skeleton aiming within 16, not from one in view that isn\'t', () => {
     const skeleton = mob('skeleton', 12, { aiming: true });
     const decision = decideMobThreat([skeleton], self());

@@ -16,12 +16,16 @@ const ACTIONS = ['goToPlayer', 'followPlayer', 'goToPlace', 'goToRememberedPlace
 const USUAL = { goToPlayer: { closeness: 3 }, stay: { type: 300 }, moveAway: { distance: 8 }, putAway: { what: 'all', whose: 'any', distance: 32 } };
 // What the bot can do beside someone it follows, and go on following.
 const BESIDE = new Set(['consume', 'equip', 'discard', 'givePlayer', 'bringItem']);
+// What can go on for a night, or for longer than this at a stay or a timed follow: a job given meanwhile doesn't wait for its end.
+const LASTS = new Set(['goToBed', 'shelter']), TIME = { stay: 'type', followPlayer: 'seconds' }, SOON_S = 30;
+const lasts = (action, given) => LASTS.has(action) || given[TIME[action]] > SOON_S || (action === 'stay' && given.type < 0);
 const MOST_STEPS = 4;
 
 /** Simple things the Brain does itself, as a module of the agent (docs/framework.md). */
 export const quickActions = defineModule({
     name: 'quick_actions',
     about: 'Lets the Brain carry out simple orders itself, without the Task',
+    shares: ['orders.js'],
     enabled: config => config.quick_actions === true,
     settings: ['quick_actions', 'agent_mode'],
     setup,
@@ -47,10 +51,11 @@ function quickAction(agent) {
         description: `Do something simple yourself, at once, without the Task: one to ${count(MOST_STEPS)} steps, each an action and its args, done in order until one fails. `
             + 'Use it for a short order such as "come here"; use directTask for anything that takes looking, choosing or gathering. It takes the place of a job under way. '
             + 'To stop following or staying, call stopTask. '
-            + `You are told only if it fails or cut a job short. The actions:\n${words.join('\n')}`,
+            + `You are told if it fails or cut a job short, and when it was your own idea, once nothing is left to do. The actions:\n${words.join('\n')}`,
         properties: { steps: { type: 'array', items: { type: 'object', properties: { action: { type: 'string', enum: [...known.keys()] }, args: { type: 'object' } }, required: ['action'] } } },
         required: ['steps'],
         ends: true,
+        covers: name => known.has(name),
         async perform(_agent, { steps }, { source, interrupted }) {
             const checked = readSteps(steps, known);
             const { begun, cut } = await agent.agentSystem.startSteps(checked, source, { interrupted, staysWith: checked.every(({ beside }) => beside) });
@@ -90,6 +95,6 @@ function readSteps(steps, known) {
         try { validateArguments(tool, given); } catch (error) { throw new Error(`${action}: ${error.message}`, { cause: error }); }
         // In the command's own order, as it is read out: "givePlayer(Sam, bread, 2)".
         const inOrder = Object.keys(tool.function.parameters.properties).filter(key => key in given).map(key => [key, given[key]]);
-        return { action, args: Object.fromEntries(inOrder), beside: BESIDE.has(action) };
+        return { action, args: Object.fromEntries(inOrder), beside: BESIDE.has(action), lasts: lasts(action, given) };
     });
 }

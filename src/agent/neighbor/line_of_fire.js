@@ -9,6 +9,7 @@
 // The game's numbers: an arrow leaves at three blocks a tick at full draw (a draw of a second), less for a
 // shorter one; each tick it moves, then slows by 1% and falls by 0.05. It hits a mob whose box, grown by 0.3
 // on every side, its path for that tick crosses, and stops at the first solid block.
+import { segmentEntersBox } from '../perception/solid_line.js';
 
 const ARROW_SPEED = 3;
 const GRAVITY = 0.05;
@@ -52,7 +53,7 @@ export function firstHit({ from, yaw, pitch, speed, entities, solidAt }) {
         const end = blockedAt ?? 1;
         let best = null, bestAt = Infinity;
         for (const entity of entities) {
-            const at = segmentEntersBox(x, y, z, nx, ny, nz, boxOf(entity));
+            const at = segmentEntersBox({ x, y, z }, { x: nx, y: ny, z: nz }, boxOf(entity));
             if (at !== null && at <= end && at < bestAt) { best = entity; bestAt = at; }
         }
         if (best) return best;
@@ -68,28 +69,7 @@ export function firstHit({ from, yaw, pitch, speed, entities, solidAt }) {
 function boxOf(entity) {
     const half = (entity.width ?? 0.6) / 2 + REACH;
     const p = entity.position;
-    return { minX: p.x - half, maxX: p.x + half, minY: p.y - REACH, maxY: p.y + (entity.height ?? 1.8) + REACH, minZ: p.z - half, maxZ: p.z + half };
-}
-
-/**
- * Where along the segment (0 at its start, 1 at its end) it first enters the box, or null if it misses it.
- * The slab method: the part of the segment inside each pair of planes, overlapped.
- */
-function segmentEntersBox(x0, y0, z0, x1, y1, z1, box) {
-    let enter = 0, leave = 1;
-    for (const [a, b, min, max] of [[x0, x1, box.minX, box.maxX], [y0, y1, box.minY, box.maxY], [z0, z1, box.minZ, box.maxZ]]) {
-        const d = b - a;
-        if (Math.abs(d) < 1e-9) {
-            if (a < min || a > max) return null;
-            continue;
-        }
-        let t0 = (min - a) / d, t1 = (max - a) / d;
-        if (t0 > t1) [t0, t1] = [t1, t0];
-        enter = Math.max(enter, t0);
-        leave = Math.min(leave, t1);
-        if (enter > leave) return null;
-    }
-    return enter;
+    return [p.x - half, p.y - REACH, p.z - half, p.x + half, p.y + (entity.height ?? 1.8) + REACH, p.z + half];
 }
 
 /** Where along the segment it first reaches a solid cell, sampled every tenth of a block, or null. */

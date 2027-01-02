@@ -55,6 +55,16 @@ export async function lookInto(bot, cell, { x = 0.5, y = 0.5, z = 0.5 } = {}) {
     await wait(60);
 }
 
+/** A look all round, down at the ground about the bot or up at what is over it. */
+export async function lookAbout(bot, pitch) {
+    const yaw = bot.entity.yaw;
+    for (let quarter = 1; quarter <= 4; quarter++) {
+        assertActionOwner(bot);
+        await bot.look(yaw + quarter * Math.PI / 2, pitch, true);
+        await wait(60);
+    }
+}
+
 /** Digs the block in a cell with the best tool for it. Rejects when the dig is refused or cut short. */
 export async function digOut(bot, cell) {
     const block = known(bot, cell);

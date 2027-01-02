@@ -3,24 +3,28 @@
 //
 // It keeps what the bot itself saw: its bag as it was just before a death, where it stood, what the server said killed
 // it, and the bed it last slept in. Once the bot is back, whoever decides what comes next is told what happened (the
-// AFTER_DEATH slot, src/agent/agents/points.js), and this answers with what was lost, whether to go back for it
-// (decide.js) and why. It starts nothing itself: the words are for the Brain.
+// AFTER_DEATH slot, src/agent/agents/points.js), and this answers with what was lost, what fetching it takes and what
+// speaks against it (decide.js). Until it is there, or the things are gone, each request to a model says how far they
+// are and how long they lie there (trip.js). It starts nothing itself: the words are for the Brain.
 import path from 'node:path';
 import { defineModule, runAlone } from '../framework/index.js';
 import { ownDeath } from '../agents/deaths.js';
 import { AFTER_DEATH } from '../agents/points.js';
+import { shownHealth } from '../library/health.js';
+import { SITUATION } from '../../models/points.js';
 import { isNight, msToMorning } from '../library/night.js';
 import * as world from '../library/world.js';
 import { readJsonFile, scopeDir, writeJsonFile } from '../scope/files.js';
 import { scopeOf } from '../scope/scope.js';
-import { advice, decide, inWords, lostItems, REPEAT_MS } from './decide.js';
+import { advice, decide, inWords, lostItems, REPEAT_MS, worthTheWay } from './decide.js';
 import { mobIn } from './killer.js';
-import { RESPAWN_BED } from './points.js';
+import { LOST_THINGS, RECENT_DEATHS, RESPAWN_BED } from './points.js';
+import { TripBack } from './trip.js';
 
 /** Death recovery, as a module of the agent (docs/framework.md). */
 export const deathRecovery = defineModule({
     name: 'death_recovery',
-    about: 'What a death took, and whether to go back for it',
+    about: 'What a death took, and what fetching it takes',
     enabled: config => config.death_recovery === true,
     settings: ['death_recovery'],
     shares: ['decide.js'], // what a death took, worked out the same way for the run log
@@ -32,14 +36,13 @@ export const installDeathRecovery = (agent, options) => runAlone(deathRecovery, 
 
 const BAG_MS = 250;     // how often the bag is looked at while the bot lives
 const KEPT = 12;        // deaths remembered
-const AT_DROPS = 8;     // blocks from where it died: near enough to have picked the drops up, or seen them gone
-const ASIDE = 8;        // blocks farther from its drops than it was when it was told of them: still on its way
 const NEAR_BED = 6;     // blocks from its bed a player comes back at, at most
 const BED_REACH = 6;    // blocks from which a bed is slept in or clicked
+const MESSAGE_MS = 3000; // the server says what killed the bot this soon before or after it dies
 const LANDED_MS = 1000; // how long after a respawn the bot is where the server put it
 const FILE = 'respawn_bed.json';
-const dimensionOf = name => String(name ?? 'overworld').replace('minecraft:', '');
-const isBed = block => Boolean(block?.name) && (block.name === 'bed' || block.name.endsWith('_bed'));
+const isBed = thing => Boolean(thing?.name) && (thing.name === 'bed' || thing.name.endsWith('_bed'));
+const ROLES = new Set(['brain', 'task', 'conversation']); // who decides what the bot does, and who does it
 const WEAPON = /(sword|_axe|trident|mace|spear|bow)$/;
 // What the server says as it takes a bed for the player's respawn point, by key, on either edition.
 const BED_SET = new Set(['block.minecraft.set_spawn', 'tile.bed.respawnSet']);
@@ -47,6 +50,7 @@ const BED_SET = new Set(['block.minecraft.set_spawn', 'tile.bed.respawnSet']);
 function setup(ctx) {
     const { bot, agent, options } = ctx;
     const now = options.now ?? Date.now;
+    const dimension = () => String(bot.game?.dimension ?? 'overworld').replace('minecraft:', '');
     const baseDir = options.dir ?? `./bots/${agent.name}/death_recovery`;
 
     // Everything the bot carries, by name: the bag, what it wears and its other hand.
@@ -60,7 +64,7 @@ function setup(ctx) {
     const deaths = [];      // newest last
     let dying = null;       // the death whose bot is not back yet
     let open = [];          // the deaths nobody has been told of yet
-    let back = null;        // where the bot was told to go back to, until it got there: { spot, blocks, until }
+    let back = null;        // the way back to its things, when nothing speaks against it (trip.js), until that is over
     let diedGoingBack = false;
     let said = null;        // the last death message: { mob, at }
     let missed = null;      // the bed a respawn missed, until it is told
@@ -81,9 +85,8 @@ function setup(ctx) {
         settle();
         const bag = [carried(), ...bags].reduce((best, items) => (total(items) > total(best) ? items : best), {});
         bags = [];
-        dying = { at: now(), spot: { x: p.x, y: p.y, z: p.z }, dimension: dimensionOf(bot.game?.dimension), mob: null, bag, lost: null };
-        // One that went off somewhere else did not die on its way.
-        if (back && now() < back.until && Math.hypot(p.x - back.spot.x, p.y - back.spot.y, p.z - back.spot.z) <= back.blocks + ASIDE) diedGoingBack = true;
+        dying = { at: now(), spot: { x: p.x, y: p.y, z: p.z }, dimension: dimension(), mob: said && now() - said.at < MESSAGE_MS ? said.mob : null, bag, lost: null };
+        if (back?.diesOnTheWay(p, dying.dimension, now())) diedGoingBack = true;
         back = null;
         deaths.push(dying);
         if (deaths.length > KEPT) deaths.shift();
@@ -98,9 +101,13 @@ function setup(ctx) {
         const key = json?.translate ?? json?.json?.translate ?? '';
         if (BED_SET.has(key)) { rememberBed(); return; }
         // What killed the bot can be told before its health runs out here, or after.
-        if (ownDeath({ name: bot.username ?? agent.name, bot }, message, { translate: key })) said = { mob: mobIn(message, isMob), at: now() };
+        if (ownDeath({ name: bot.username ?? agent.name, bot }, message, { translate: key })) {
+            said = { mob: mobIn(message, isMob), at: now() };
+            const last = deaths.at(-1);
+            if (last && said.at - last.at < MESSAGE_MS) last.mob ??= said.mob;
+        }
     });
-    const mobOf = death => death.mob ?? (said && Math.abs(said.at - death.at) < 3000 ? said.mob : null);
+    ctx.provide(RECENT_DEATHS, () => deaths.map(({ at, spot, dimension, mob }) => ({ at, spot, dimension, mob })));
 
     // ---- The bed ----
 
@@ -133,11 +140,18 @@ function setup(ctx) {
             keep(null);
         });
     });
-    // Back at its drops, the bot is no longer on its way to them.
+    // ---- On the way back to its things ----
+
     ctx.every(1000, () => {
-        const p = bot.entity?.position;
-        if (!back || !p) return;
-        if (now() >= back.until || Math.hypot(p.x - back.spot.x, p.y - back.spot.y, p.z - back.spot.z) <= AT_DROPS) back = null;
+        if (!back || !bot.entity?.position) return;
+        back.look(bot.entity.position, dimension(), now());
+        if (back.over(now())) back = null;
+    });
+    ctx.provide(LOST_THINGS, () => back && now() < back.until ? { spot: back.spot, going: back.going(now()) } : null);
+    ctx.intercept(SITUATION, 'facts', (next, role) => {
+        const lines = next(role);
+        const line = ROLES.has(role) && bot.entity?.position && back?.line(bot.entity.position, dimension(), now());
+        return line ? [...lines, line] : lines;
     });
 
     /** How the bot stands, for whoever decides. */
@@ -145,7 +159,7 @@ function setup(ctx) {
         const items = carried();
         return [
             total(items) ? `You have ${total(items)} ${total(items) === 1 ? 'thing' : 'things'} on you.` : 'You have nothing on you.',
-            `Health ${Math.round(bot.health)}, food ${Math.round(bot.food)}.`,
+            `Health ${shownHealth(bot.health)}, food ${Math.round(bot.food)}.`,
             night ? `It is night for ${inWords(msToMorning(bot))} more.` : 'It is day.',
         ].join(' ');
     }
@@ -155,16 +169,17 @@ function setup(ctx) {
         const told = open;
         open = [];
         if (!told.length || !bot.entity?.position) return null;
-        for (const death of told) death.mob = mobOf(death);
         // Of a run of deaths, the one that took the most is the one worth going back for.
         const death = told.reduce((best, next) => (total(next.lost) > total(best.lost) ? next : best));
         const night = isNight(bot);
+        const here = bot.entity.position;
         const answer = decide({
-            death, others: deaths.filter(other => now() - other.at <= REPEAT_MS), diedGoingBack, now: now(), night,
-            here: bot.entity.position, dimension: dimensionOf(bot.game?.dimension),
+            death, others: deaths.filter(other => now() - other.at <= REPEAT_MS), diedGoingBack, now: now(), night, here, dimension: dimension(),
             emptyHanded: !Object.keys(carried()).some(name => WEAPON.test(name)),
         });
-        back = answer.go ? { spot: death.spot, blocks: answer.blocks, until: now() + answer.leftMs } : null;
+        back = answer.go && worthTheWay(death.lost)
+            ? new TripBack({ spot: death.spot, dimension: death.dimension, until: now() + answer.leftMs, bed: Object.keys(death.lost).some(name => isBed({ name })), here, now: now() })
+            : null;
         diedGoingBack = false;
         const text = advice(death, answer, { missedBed: missed, now: standing(night) });
         missed = null;

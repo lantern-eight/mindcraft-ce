@@ -7,14 +7,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
-import { fixtureWorld, NO_BUDGETS } from '../helpers/fixture_world.js';
+import { fixtureWorld } from '../helpers/fixture_world.js';
 import { diggingBot, loadGameData } from '../helpers/digging_bot.js';
+import { underFairPlay } from '../helpers/under_fair_play.js';
 import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
 import { SEARCH_LOOK } from '../../src/agent/library/points.js';
 import { answer } from '../helpers/slots.js';
-import { fairQueries, registerFairPlay, unregisterFairPlay } from '../../src/agent/fairplay/fair_queries.js';
-import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
-import { createPerception } from '../../src/agent/perception/perception.js';
 import { goToSurface } from '../../src/agent/library/skills.js';
 
 // A bot whose every walk ends where it was sent, or nowhere when `arrives` is false. A walk straight up its own
@@ -36,14 +34,6 @@ function walkingBot(world, position, { arrives = true, onArrive = null } = {}) {
         },
     });
     return { bot, goals };
-}
-
-function underFairPlay(t, bot, world) {
-    const policy = resolvePolicy({ fair_play: 'strict' });
-    const perception = createPerception({ bot, rules: policy, getStateId: (x, y, z) => world.getStateId(x, y, z), ...NO_BUDGETS });
-    registerFairPlay(bot, { perception, policy });
-    answer(bot, WORLD_QUERIES, fairQueries);
-    t.after(() => unregisterFairPlay(bot));
 }
 
 // Flat stone ground, its top at y 20.

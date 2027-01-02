@@ -10,11 +10,10 @@ import { MODE_SWITCH } from '../body/points.js';
 import { defineModule, runAlone } from '../framework/index.js';
 import { serverProxy } from '../mindserver_proxy.js';
 import { selfPrompterOf } from '../self_prompting/points.js';
-import { RESULT, TURN } from '../turn/points.js';
-import { withLines } from '../turn/result.js';
+import { NEWS, TURN } from '../turn/points.js';
 
 /** The modes that keep the bot alive. */
-export const SAFETY = new Set(['lava_safety', 'drowning_safety', 'freezing_safety', 'self_preservation', 'creeper_safety', 'mob_safety', 'self_defense', 'nights']);
+export const SAFETY = new Set(['lava_safety', 'drowning_safety', 'freezing_safety', 'out_of_water', 'self_preservation', 'creeper_safety', 'mob_safety', 'self_defense', 'nights']);
 export const LONGEST_MS = 5 * 60_000;
 const MINUTES = LONGEST_MS / 60_000;
 
@@ -35,7 +34,7 @@ function setup(ctx) {
     const { agent, bot } = ctx;
     // A mode's name -> { job, timer }. `job` is the directive the model was at, or null when it was answering a message.
     const off = new Map();
-    let news = [];  // what came back on with its job still going, until the model reads a result
+    let news = [];  // what came back on with its job still going, until it is told
     let turns = 0;  // messages being answered
 
     // The MindServer keeps how the modes stand, and a restarted bot starts from it: a mode that is to come back is on there.
@@ -89,13 +88,15 @@ function setup(ctx) {
     });
     ctx.listen(bot, 'death', () => jobOver(() => true));
 
-    ctx.intercept(RESULT, 'news', (next, text) => {
-        const words = next(text);
-        if (!news.length) return words;
-        const line = `[On again after ${MINUTES} minutes: ${news.join(', ')}]`;
+    ctx.register(NEWS, { name: 'safety_back', fresh() {
+        const back = news;
         news = [];
-        return withLines(words, [line]);
-    });
+        const line = () => {
+            const on = back.filter(name => bot.modes.exists(name) && bot.modes.isOn(name));
+            return on.length ? `[On again after ${MINUTES} minutes: ${on.join(', ')}]` : null;
+        };
+        return back.length ? [line] : [];
+    } });
 
     // The setting switched off with a mode still to come back. A change of settings puts the modes back as they were once
     // the modules have changed (live_settings.js), so this waits until that is done.

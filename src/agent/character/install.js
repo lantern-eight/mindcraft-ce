@@ -4,6 +4,7 @@
 // to the ones that only act, whose work it says nothing about.
 import { defineModule, runAlone } from '../framework/index.js';
 import { INSTRUCTIONS } from '../../models/points.js';
+import { ONLY_ASKED } from '../agents/points.js';
 import { chattinessOf, modeOf } from './mode.js';
 
 const SPEAKERS = new Set(['brain', 'rp', 'conversation']);
@@ -35,6 +36,7 @@ export const installCharacter = (agent, options) => runAlone(character, agent, o
 
 function setup(ctx) {
     const mode = modeOf(ctx.config, ctx.profile);
+    ctx.provide(ONLY_ASKED, () => mode === 'helper');
     const { personality = '', speech_examples: examples = [] } = ctx.profile;
     if (typeof personality !== 'string') throw new Error('The profile\'s personality is a text');
     if (!Array.isArray(examples) || examples.some(line => typeof line !== 'string')) throw new Error('The profile\'s speech_examples is a list of texts');

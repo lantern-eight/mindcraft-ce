@@ -114,9 +114,11 @@ test('a goal given from the page holds it up for an hour, since nobody sees whet
 });
 
 test('a goal the Brain sets while it answers a person is theirs, and one of its own is not', async t => {
-    const { system, goals } = setup(t);
-    await system.apply(call('addGoal', { name: 'house' }), 'Sam');
-    await system.apply(call('addGoal', { name: 'garden' }), 'system');
+    const { system, goals, replies } = setup(t);
+    replies.push(call('addGoal', { name: 'house' }));
+    await system.handleMessage('Sam', 'build me a house');
+    // The end of a job for Sam is told as his, and is no word of his.
+    await system.apply(call('addGoal', { name: 'garden' }), 'Sam');
     assert.deepEqual([goals.getGoal('house').asker, goals.getGoal('garden').asker], ['Sam', undefined]);
 });
 

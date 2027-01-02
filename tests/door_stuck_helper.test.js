@@ -5,21 +5,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
-import { startDoorInterval } from '../src/agent/library/skills.js';
+import { startDoorInterval, stopDoorInterval } from '../src/agent/library/skills.js';
 
-// Holds the helper's timer, so a test can step it with a clock of its own.
+// Holds the helpers' timers, so a test can step them with a clock of its own.
 function fakeClock() {
     const realSetInterval = global.setInterval;
     const realClearInterval = global.clearInterval;
     const realNow = Date.now;
     let now = 1000;
-    let callback = null;
-    global.setInterval = cb => { callback = cb; return 4242; };
-    global.clearInterval = () => {};
+    const timers = new Map();
+    global.setInterval = cb => { const id = 4242 + timers.size; timers.set(id, cb); return id; };
+    global.clearInterval = id => { timers.set(id, null); };
     Date.now = () => now;
     return {
         advance: ms => { now += ms; },
-        tick: () => callback(),
+        tick: () => timers.forEach(cb => cb?.()),
         restore: () => {
             global.setInterval = realSetInterval;
             global.clearInterval = realClearInterval;
@@ -73,7 +73,34 @@ test('the stuck helper leaves a door beside a walk that is digging or placing al
     assert.deepEqual(standStill({ open: false, half: 'lower' }, { isBuilding: () => false, isMining: () => false }), ['oak_door']);
 });
 
+test('of two walks, one made in the middle of the other, the later one works the door, and the other after it', () => {
+    const clock = fakeClock();
+    try {
+        const { bot, activated } = stuckDoorBot({ open: false, half: 'lower' });
+        const outer = startDoorInterval(bot);
+        clock.advance(1000);
+        clock.tick();
+        const inner = startDoorInterval(bot);
+        clock.advance(1300);
+        clock.tick();
+        assert.deepEqual(activated, ['oak_door'], 'one of them, not both');
+        stopDoorInterval(bot, inner);
+        clock.advance(600);
+        clock.tick();
+        assert.equal(activated.length, 1, 'the time the other walk stood still is not this one\'s');
+        clock.advance(700);
+        clock.tick();
+        assert.equal(activated.length, 2, 'the walk to the table is over, and the one it was made in has its helper still');
+        stopDoorInterval(bot, outer);
+        clock.advance(1300);
+        clock.tick();
+        assert.equal(activated.length, 2);
+    } finally {
+        clock.restore();
+    }
+});
+
 test('the stuck helper is not offered to the model as a skill', async () => {
     const { getSkillDocs } = await import('../src/agent/library/index.js');
-    assert.equal(getSkillDocs().some(doc => doc.startsWith('skills.startDoorInterval')), false);
+    assert.equal(getSkillDocs().some(doc => doc.startsWith('skills.startDoorInterval') || doc.startsWith('skills.stopDoorInterval')), false);
 });

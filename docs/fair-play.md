@@ -60,7 +60,8 @@ Details that matter:
   each game tick: looking round, turning to a block it is about to dig, the fight and the reflexes alike. So a
   look behind takes time, and what it passes over on the way is what it sees. While its head comes round it
   walks the way it means to go on the keys (a step back, aside, a diagonal), as a player does, rather than
-  the way it faces; and it looks down before it jumps to build a pillar under itself. A jump on a walk waits,
+  the way it faces, and holds another key for a moment where that would take its side into a cactus, a berry bush or a fire
+  beside the way; and it looks down before it jumps to build a pillar under itself. A jump on a walk waits,
   the bot standing, until it faces the way it jumps: a sprinting jump throws a player the way they face,
   whatever keys they hold. Hanging on a ladder or a vine with no key held, it holds sneak through a turn, as a
   player holds on, so it doesn't slide down while its head comes round to a trapdoor it is about to click.
@@ -71,9 +72,10 @@ Details that matter:
   a campfire, a spike, brittle ice (`src/agent/library/no_ground.js`, the list the staircase of `!digDown` goes by
   too). A step down a hillside is no edge. A click on a chest or a door waits for the slide to end, as sneaking
   would place what is in hand instead, and a block placed meanwhile is placed sneaking. On Bedrock Edition, where
-  the server moves the player, the slide goes on when the bot sets its own speed to nothing, and so does the hold.
-  With a key pressed, on a walk or in a fight, it holds sneak only where the next step has nothing under it but a fall that
-  would kill it or cost five health or more (not water, a vine or a ladder). Only a walk with no other way
+  the server moves the player, a slide gets slower and slower and goes on a little longer, and so does the hold.
+  With a key pressed, on a walk or in a fight, it holds sneak only where one of its next two steps has nothing under it but a
+  fall that would kill it or cost five health or more (not water, a vine or a ladder). Ground its side only touches, or that
+  holds no more than a hair of its body, is nothing under it. Only a walk with no other way
   out takes such a step ([stuck-recovery.md](stuck-recovery.md#a-longer-drop)), and there the hold lets go, so what it
   stops is a corner cut too close. It reckons with where a step down at a run would land it, past a narrow ledge or on it,
   and with the end of a vine it slides down. A jump is reckoned to its end before it is made:
@@ -144,11 +146,25 @@ play, and routes are planned over every loaded block, as stock Mindcraft does.
 - A creeper's hiss or an explosion close by also reaches the [creeper reflex](threat-reflexes.md) the
   moment it is heard, with the same direction and distance band and nothing more.
 - Through a player's screen, `!entities` says that only what is in front is listed, and `!lookAround`
-  turns the bot round to look every way, three or four looks, each held a moment so world memory sees it.
+  turns the bot round to look every way, three or four looks, each held until world memory has taken it in. It
+  answers with what came on screen:
+
+  > Looked around.<br>
+  > About: 3 sheep (the nearest 24 blocks north-east), 1 zombie 30 blocks west.<br>
+  > Land: north woods, 24 higher; east water; south open land, water 112 blocks off; west hidden by what stands close.<br>
+  > Standing there: a village at 52, 68, -31, 44 blocks north-east; 1 chest 12 blocks east, 1 bed 14 blocks east.<br>
+  > Cave openings: at -14, 70, 9, 19 blocks west, going down.
+
+  The land is [the far, rough half of sight](perception.md), out to 160 blocks. In a cave, with next to none in view,
+  nothing is said of it. What stands there and the ways into a cave come from [world memory](world-memory.md), when that is
+  on. Another module adds its line at the point `LOOK_ROUND` ([framework.md](framework.md)).
 - A skill that searches (`!collectBlocks`, `!searchForBlock`, `!searchForEntity`, `!attack`) looks round
   first when it found nothing, or only something more than a step or two away, unless the bot has looked
   every way from about there in the last fifteen seconds. What the bot saw before, memory already answers.
-  `!searchForEntity` that still finds none says where the bot last saw some ([world-memory.md](world-memory.md)).
+- `!searchForEntity`, `!attack` and `!useOn` that still find no such mob turn to where one was last seen (in the last minute) or heard (the
+  last half minute), up to three places, each held a moment. When none is there either, the answer says where that was: "The
+  last sheep heard was 4 seconds ago: east, close." And it says where the bot remembers some
+  ([world-memory.md](world-memory.md#what-a-search-adds)).
 - A long walk along a [corridor](corridors.md) looks round before it picks its way, and again where a leg of
   it failed, so the land far off is known on every side, not only the side the bot happened to face.
 - Gathering picks up only the drops the bot can see. When a block it broke gave nothing, the bot looks at
@@ -184,7 +200,8 @@ play, and routes are planned over every loaded block, as stock Mindcraft does.
   will stand on is in view before it steps onto it. It stops at lava or water it uncovers, a drop of more
   than two blocks, or a block it can't dig, and says which.
 - `!goToSurface` climbs to the highest ground the bot knows of above it, looks again from there, and stops
-  under open sky. It no longer names the height of a surface it hasn't seen.
+  under open sky. It no longer names the height of a surface it hasn't seen. Where that is the top of a lake, it looks
+  round for the shore and swims to it, or says that there is none in view.
 
 ## The Server's Part
 
@@ -291,13 +308,16 @@ corridors use it with fair play off too. Fair play is the rules on top of it, in
 | `reach_guard.js` | Reach and line of sight for clicking, digging, placing and hitting |
 | `dig_aim.js` | Where the crosshair goes to dig a block: the nearest part of it in view, as a player aims |
 | `turn_speed.js` | Every turn of the head at a player's speed, and the walk on the keys while it comes round |
+| `blocks_once.js` | The blocks round the bot for the two below, each asked of the world once a tick |
+| `steer_clear.js` | The keys of a walk that keep its side off what pricks or burns beside the way |
 | `holds.js` | The sneak that keeps a bot with no key held on a ladder or at an edge, and a walking one off a deadly drop: the one place that holds and lets go of it |
 | `hungry_legs.js` | No sprint for a bot too hungry to: the key held up, and routes that count on none |
 | `chat_guard.js` | What the bot may send in chat: no slash commands in any piece of a message, and nothing a player can't type |
 | `fair_bot.js`, `code_runner.js` | The stand-in bot and the compartment for model-written code |
 | `commands.js` | The "not found means not seen" sentence added to an empty-handed search. `!recall` comes with world memory |
 | `walking_gaze.js` | Where the bot looks while it walks, so that the ground ahead of its feet is on screen |
-| `idle_look.js` | Where the bot looks with nothing to do, in the place of Mindcraft's `idle_staring` |
+| `idle_look.js` | Where the bot looks with nothing to do, in the place of Mindcraft's `idle_staring`, and while it waits for something |
+| `round.js` | What `!lookAround` answers: who came on screen, and how the land lies on each side |
 | `missing_drop.js` | Looking round for a drop that didn't come into view |
 | `index.js`, `install.js` | The module ([framework.md](framework.md)): when it is on, and everything here put at its points for one agent |
 | `wiring_check.js` | The check at each spawn that a buried block is unknown to `world.js`, so a wiring mistake can't fail open |

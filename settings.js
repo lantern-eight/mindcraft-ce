@@ -199,6 +199,10 @@ const settings = {
     // chest_sorting on, which keeps whose each chest is; false leaves the commands out. See
     // docs/chest-sorting.md.
     "store_and_fetch": true,
+    // Shared chests: bots of this MindServer that play in one world take from and put into each other's chests. Each tells
+    // the others, through the MindServer, of the chests it put down itself; a chest of a player's, or put down for one, is
+    // never shared. Needs chest_sorting on, for each bot that is to share. See docs/chest-sorting.md.
+    "share_chests": false,
     // Storing valuables: between two jobs the bot puts diamonds and other valuables away by itself, in a chest at its home
     // or, far from it, in one camp chest it comes back to. Before a trip from home it leaves behind what it need not carry.
     // With a player it asks first. Needs store_and_fetch on. false leaves it to the model. See docs/storing-valuables.md.
@@ -224,6 +228,10 @@ const settings = {
     // following one and handing one something go by it. Works with fair play on or off; false leaves a player out of
     // view unknown. See docs/finding-players.md.
     "find_players": true,
+    // Hand-overs: a bot that another bot of this MindServer brings something stands still for it, for 15 seconds at the most and
+    // not in danger, and picks it up. Without it bots at work walk away from what they are handed. Nothing changes for people.
+    // Works with fair play on or off. See docs/shared-projects.md.
+    "hand_overs": true,
     // Where players look: when a player in view speaks to the bot, its models are told where they stand, which way they look,
     // and the block, mob or player they look at, so that "dig here" and "over there" mean something. A block is named only
     // when the bot has seen it. Works with fair play on or off. See docs/finding-players.md.
@@ -271,18 +279,26 @@ const settings = {
     // one the model has in front of it. It makes no model call. See docs/past-talk.md.
     "past_talk": true,
     // How things stand: with each request on native tools the model is told what is worth acting on, in a line each: a bag
-    // nearly full, little food, night about to fall, tools about to break, how far home is. Nothing when nothing is.
-    // false leaves it out. See docs/brain.md.
+    // nearly full, little food, no pickaxe or weapon, night about to fall, tools about to break, how far home is. Nothing when
+    // nothing is. false leaves it out. See docs/brain.md.
     "situation": true,
-    // What to do about a death. Once the bot is back, it works out what it lost and where, and tells the model whether to go
-    // back for it: not when the drops would be gone before it got there, when a mob killed it there and it is night, or when
-    // it died there twice. It also remembers the bed it comes back at. No model calls of its own. See docs/nights-and-deaths.md.
+    // What the bot noticed along the way, as with world_memory on: how many lines of it the Task and the Brain are each told at a
+    // time, once, the rarest and nearest first. What is over that is named, and !recall has it. 0 for none. See docs/brain.md.
+    "notes_per_call": 5,
+    // What a death took. Once the bot is back, the model is told what it lost and where, how long fetching it takes and how long
+    // it lies there, and what speaks against it: the drops would be gone first, a mob killed it there and it is night, or it
+    // died there twice. It also remembers the bed it comes back at. No model calls of its own. See docs/nights-and-deaths.md.
     "death_recovery": true,
     // Getting through the night. !shelter shuts the bot in until morning (a pocket in a hillside, a pit with a lid, or walls), and
-    // !goToBed also uses a bed it carries, and takes the bot's own bed along afterwards. A bot with goals of its own is told once
-    // a day that it has no bed. At nightfall in the open the model is told once, and when it decides nothing, or the
+    // !goToBed also uses a bed it carries, and takes the bot's own bed along afterwards. A bot with goals of its own is told by
+    // day that it has no bed. At nightfall in the open the model is told once, and when it decides nothing, or the
     // bot comes back from a death at night with nothing, the bot sleeps or shelters by itself. See docs/nights-and-deaths.md.
     "nights": true,
+    // To bed by itself. With a bed in its bag, or one it knows within 48 blocks, the bot is in it as the night falls, without asking a
+    // model: slept through, a night is over in seconds. Not in the middle of what a player asked for, nor with a hostile mob
+    // near. With others in the world it goes too, and after a night that wasn't skipped for it, it leaves three nights to them. Needs
+    // nights. false: it goes to bed when it is told to, or when nobody decides. See docs/nights-and-deaths.md.
+    "sleep_by_itself": true,
     // Safety the model switches off comes back on. When the model turns off a mode that keeps the bot alive (mobs, creepers, lava,
     // drowning, nights and the like), it is on again once that job is done, once the bot dies, or after 5 minutes. What a player
     // switches stays as they set it. false leaves a mode off until someone turns it on. See docs/threat-reflexes.md.

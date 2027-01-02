@@ -94,35 +94,29 @@ test('what to look for is split into the blocks and mobs the game knows', () => 
         { blocks: ['sand', 'red_sand'], mobs: ['cow'], unknown: ['beach'], all: ['sand', 'red_sand', 'cow'] });
 });
 
-test('with no way back to where it stood dry, the bot climbs out at the nearest bank it knows of', async () => {
+test('with no way back to where it stood dry, the bot goes ashore at the nearest place', async () => {
     const { bot, goals } = pretendBot();
-    const bank = new Vec3(6, 63, 3);
-    bot.blockAt = pos => (pos.floored().equals(bank) ? { name: 'grass_block', boundingBox: 'block', position: bank } : { name: 'air', boundingBox: 'empty', position: pos.floored() });
-    bot.findBlocks = () => [bank];
-    const legs = realLegs(bot, quick);
+    const swims = [];
+    const legs = realLegs(bot, { ...quick, ashore: swimming => { swims.push(swimming); return Promise.resolve(true); } });
     bot.pathfinder.walkMs = 20;
     await legs.walk({ x: 32, y: 64, z: 0 });                  // stood dry at the start: remembered
+    await legs.settle();
+    assert.equal(goals.length, 1, 'on dry ground it stays where it is');
     bot.entity.position = new Vec3(8.5, 63, 0.5); bot.entity.isInWater = true; bot.entity.onGround = false;
-    const goto = bot.pathfinder.goto;
     bot.pathfinder.goto = goal => {                             // no way back there
-        if (goal.x === 0) { goals.push(goal); return Promise.reject(Object.assign(new Error('No path'), { name: 'NoPath' })); }
-        return goto(goal);
+        goals.push(goal);
+        return Promise.reject(Object.assign(new Error('No path'), { name: 'NoPath' }));
     };
     await legs.settle();
-    const climbed = goals.at(-1);
-    assert.deepEqual([climbed.x, climbed.y, climbed.z], [6, 64, 3], 'to stand on the bank');
+    assert.equal(goals.at(-1).x, 0, 'it tried that first');
+    assert.deepEqual(swims, [bot]);
 });
 
 /**
- * A pretend world memory handle: `at(x, y, z)` names a remembered cell, or null for one never seen. `seeing`
- * says whether memory has taken in the view (`viewTakenIn`), and may change as the test runs.
+ * A pretend world memory handle: `at(x, y, z)` names a remembered cell, or null for one never seen. `takeInView` is
+ * what happens when it is to take in what is in view.
  */
-function pretendMemory(at, seeing = { viewTakenIn: true }) {
-    return {
-        blockAt: (x, y, z) => at(x, y, z), seenOpen: () => false, lookedAt: () => 0, nearestBlocks: () => [],
-        get viewTakenIn() { return seeing.viewTakenIn; },
-    };
-}
+const pretendMemory = (at, takeInView = async () => {}) => ({ blockAt: at, seenOpen: () => false, lookedAt: () => 0, nearestBlocks: () => [], takeInView });
 
 test('a leg ending on remembered water, lava or a drop is known before setting out', () => {
     const { bot } = pretendBot();
@@ -190,9 +184,9 @@ test('underground with nothing seen that way, the bot faces that way and waits f
     const looks = [];
     let facingEast = false, seenEast = false;
     bot.lookAt = async point => { looks.push(point); facingEast = point.x > bot.entity.position.x; };
-    const seeing = { get viewTakenIn() { if (facingEast && !seenEast) { seenEast = true; return false; } return true; } };
+    const takeInView = () => { seenEast ||= facingEast; };
     const tunnel = (x, y, z) => (seenEast && x >= 0 && x <= 20 && z === 0 ? (y === 63 ? 'stone' : y === 64 || y === 65 ? 'air' : null) : null);
-    const legs = realLegs(bot, { ...quick, memory: pretendMemory(tunnel, seeing), takeInMs: 1000 });
+    const legs = realLegs(bot, { ...quick, memory: pretendMemory(tunnel, takeInView) });
     bot.pathfinder.walkMs = 5;
     assert.equal(await legs.walk({ x: 32.5, y: 64, z: 0.5 }), 'arrived');
     assert.equal(looks.length, 1, 'it turned to look that way');
@@ -228,12 +222,11 @@ test('the kinds of ground worth naming are the ones in view, each once', () => {
 test('underground, a leg waits for memory to take in what is in view from here before choosing where to go', async () => {
     const { bot, goals } = pretendBot();
     bot.blockAt = pos => (pos.y >= 68 ? { name: 'stone', boundingBox: 'block', position: pos } : { name: 'air', boundingBox: 'empty', position: pos });
-    // The tunnel on is only in memory once the look from here, which is still going on, is done.
+    // The tunnel on is only in memory once the look from here is done, which takes a while.
     let seen = false;
-    const seeing = { viewTakenIn: false };
-    setTimeout(() => { seen = true; seeing.viewTakenIn = true; }, 120);
+    const takeInView = async () => { await delay(120); seen = true; };
     const tunnel = (x, y, z) => (seen && x >= 0 && x <= 20 && z === 0 ? (y === 63 ? 'stone' : y === 64 || y === 65 ? 'air' : null) : null);
-    const legs = realLegs(bot, { ...quick, memory: pretendMemory(tunnel, seeing), takeInMs: 1000 });
+    const legs = realLegs(bot, { ...quick, memory: pretendMemory(tunnel, takeInView) });
     bot.pathfinder.walkMs = 5;
     assert.equal(await legs.walk({ x: 32.5, y: 64, z: 0.5 }), 'arrived');
     assert.deepEqual([goals.at(-1).x, goals.at(-1).z], [20, 0]);

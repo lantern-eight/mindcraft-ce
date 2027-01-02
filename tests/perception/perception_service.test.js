@@ -487,6 +487,31 @@ test('hearing gives what and roughly where, never coordinates, and only within t
     assert.equal(perception.heard().length, 0, 'old sounds fade');
 });
 
+test('where mobs of a kind were last seen or heard: the freshest first, one for each place, none that is in view', () => {
+    const now = clock();
+    const mob = (id, name, x, z) => ({ id, name, type: 'animal', position: at(x, 1, z), height: 1.3, width: 0.9 });
+    const { bot, perception } = setup(() => {}, { now, rules: NARROW, entities: [mob(5, 'sheep', 0, -8), mob(6, 'sheep', 2, -9), mob(7, 'cow', 1, -6)] });
+    perception.entities(); // facing north, it sees all three
+    bot.entity.yaw = Math.PI; // and turns away
+    now.advance(10_000);
+    perception.hearSound('entity.sheep.ambient', at(9, 1, 0));
+    perception.hearSound('entity.cow.ambient', at(-9, 1, 0));
+    perception.hearSound('entity.sheep.ambient', at(-2, 1, -8)); // close to where the first was seen
+    now.advance(4000);
+    const places = perception.lastKnown('sheep');
+    assert.deepEqual(places.map(({ x, z }) => [x, z]), [[9, 0], [-2, -8], [2, -9]]);
+    assert.deepEqual(places[0].told, { heard: true, msAgo: 4000, text: 'east, close' }, 'a sound has a way and no place');
+    assert.deepEqual(perception.lastKnown('sheep', sheep => sheep.id === 6).at(-1).told, { heard: false, msAgo: 14_000, x: 2, y: 1, z: -9 });
+    assert.deepEqual(perception.lastKnown('pig'), []);
+    bot.entity.yaw = 0;
+    assert.deepEqual(perception.lastKnown('sheep').map(({ x }) => x), [9], 'the two in view now are not out of sight');
+    bot.entity.yaw = Math.PI;
+    now.advance(40_000);
+    assert.deepEqual(perception.lastKnown('sheep').map(({ told }) => told.heard), [false], 'a call that old is no news, a sighting still is');
+    now.advance(30_000);
+    assert.deepEqual(perception.lastKnown('sheep'), []);
+});
+
 test('a ghast and a blaze that shoot are heard from farther than anything else', () => {
     const { perception } = setup(() => {}, {});
     const heard = () => perception.heard().map(h => h.subject);

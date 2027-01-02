@@ -4,11 +4,12 @@
 import { likedBy } from '../../utils/likes.js';
 
 const PROJECTS_TOLD = 4, OPEN_TOLD = 6, CHANGES_TOLD = 4;
+const OFTEN = 2; // a part that came open again so many times says so: there may be something about it
 
 const plain = name => name.replace(/_/g, ' ');
 /** "#4 gather wool, 6 of 9 white wool, at the sheep pen" */
-export function partLine({ id, text, item, count, had, place, state, note }) {
-    return `#${id} ${text}${item ? `, ${Math.min(had, count)} of ${count} ${plain(item)}` : ''}${place ? `, at ${place}` : ''}${state === 'stuck' ? ` (was stuck: ${note})` : ''}`;
+export function partLine({ id, text, item, count, had, place, state, note, reopened = 0 }) {
+    return `#${id} ${text}${item ? `, ${Math.min(had, count)} of ${count} ${plain(item)}` : ''}${place ? `, at ${place}` : ''}${state === 'stuck' ? ` (was stuck: ${note})` : ''}${reopened >= OFTEN ? ` (came open again ${reopened} times)` : ''}`;
 }
 /** The open projects of a list. */
 export const openProjects = view => (view?.projects ?? []).filter(project => !project.closedAt);

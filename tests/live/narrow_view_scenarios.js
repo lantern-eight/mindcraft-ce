@@ -47,6 +47,7 @@ try {
     const world = await import('../../src/agent/library/world.js');
     const skills = await import('../../src/agent/library/skills.js');
     const { getCommand } = await import('../../src/agent/commands/index.js');
+    const { looksOf } = await import('../../src/agent/perception/look_around.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
@@ -203,6 +204,8 @@ try {
         await waitFor(() => rawName(8, 70, 1) === 'oak_log', 5000);
         await delay(1500);
         await bot.look(NORTH, 0, true);
+        // It may have come into the world right here facing south, and a way looked at just now is not looked at again.
+        await waitFor(() => looksOf(bot).unseen().length >= 5, 20000, () => `it has looked south from here: ${looksOf(bot).unseen()}`);
         assert.equal(sees(at(8, 70, 1)), null, 'behind the bot');
         const result = await act('test:collect', () => skills.collectBlock(bot, 'oak_log', 1));
         assert.equal(result.status, 'ok', result.text);
@@ -213,13 +216,56 @@ try {
     await step('!lookAround turns the bot round, and what was behind it is known after', async () => {
         await reset();
         await cmd('setblock 2 70 6 gold_block');
-        await waitFor(() => rawName(2, 70, 6) === 'gold_block', 5000);
-        await delay(1000);
+        await cmd('setblock -3 70 5 chest');
+        await cmd('setblock 1 70 -5 crafting_table'); // in front of it all along
+        await stage.summonStill('pig', 5.5, 70, 7.5);
+        await waitFor(() => rawName(2, 70, 6) === 'gold_block' && rawName(-3, 70, 5) === 'chest' && rawName(1, 70, -5) === 'crafting_table', 5000);
+        await delay(2000);
         assert.equal(sees(at(2, 70, 6)), null);
-        const said = await getCommand('!lookAround', agent).perform(agent);
-        assert.match(String(said), /Looked around \(\d looks\)/);
+        const said = String(await getCommand('!lookAround', agent).perform(agent));
+        assert.match(said, /Looked around\.\nAbout: .*1 pig [89] blocks south-east/);
+        assert.match(said, /Standing there: 1 crafting_table 5 blocks north, 1 chest 6 blocks south-west/);
         assert.equal(remembers(2, 70, 6), 'gold_block', 'world memory saw it as the bot turned');
-        return { said: String(said).trim() };
+        // Down on the world's own ground there is land to every side.
+        await cmd(`tp ${NAME} 40.5 ${GROUND_Y} 0.5 180 0`);
+        await delay(2500);
+        const below = String(await getCommand('!lookAround', agent).perform(agent));
+        assert.match(below, /\nLand: north open land.*; east open land.*; south open land.*; west open land/);
+        return { said, below };
+    });
+
+    // In the open a look is over in a moment. Among leaves, each of them seen through to the next, it takes far longer.
+    for (const where of ['in the open', 'in a clearing']) await step(`!lookAround ${where}, beside water that spreads and blocks that keep changing, takes about as long as a quiet one`, async () => {
+        await reset();
+        if (where === 'in a clearing') {
+            await cmd('fill -14 70 -14 14 76 14 oak_leaves');
+            await cmd('fill -5 70 -5 5 76 5 air');
+        }
+        await delay(3000);
+        let changes = 0;
+        const onChange = () => { changes++; };
+        const timed = async () => {
+            changes = 0;
+            bot.on('blockUpdate', onChange);
+            const began = Date.now();
+            try { assert.match(String(await getCommand('!lookAround', agent).perform(agent)), /^Looked around\./); } finally { bot.off('blockUpdate', onChange); }
+            return { ms: Date.now() - began, changes };
+        };
+        const quiet = await timed();
+        const source = stage.edition === 'bedrock' ? 'flowing_water' : 'water'; // what spreads from a console's hand
+        await cmd(`setblock 4 72 -4 ${source}`, 0); // comes down and spreads over the floor
+        const water = await timed();
+        await cmd('setblock 4 72 -4 air', 0); // and drains away
+        const drains = await timed();
+        let working = true;
+        const others = [-4, -3, -2, 2, 3].map(async x => { for (let n = 0; working; n++) await cmd(`setblock ${x} 70 -4 ${n % 2 ? 'air' : 'stone'}`); });
+        const busy = await timed();
+        working = false;
+        await Promise.all(others);
+        const told = JSON.stringify({ quiet, water, drains, busy });
+        assert.ok(water.changes > 5 && busy.changes > 5, `the scene: ${told}`);
+        for (const { ms } of [water, drains, busy]) assert.ok(ms < quiet.ms * 2 + 2000, told);
+        return { quiet, water, drains, busy };
     });
 
     await step('an enderman behind the bot: turning round toward its eyes never stares, and it never turns on the bot', async () => {

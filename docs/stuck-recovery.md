@@ -37,7 +37,8 @@ its legs go round for a few minutes.
   place, within six blocks of each other, and the walk is taken for stuck.
 
 A walk that fails for any other reason (a search that ran out of time, a goal that changed, an interruption)
-fails as it always did.
+fails as it always did. One that is told to stop is over, whatever it was at: whoever runs a trip stops its walk so when
+the bot is hurt, say.
 
 ## The Ladder
 
@@ -89,8 +90,23 @@ of a cave on foot takes no such drop at all.
 Plain rock is worth nothing, and a few blocks of it by hand is a minute's work, so a player shut in by stone
 punches out. The bot does that, and only that:
 
-- **Only as a last resort**, for the one walk the ladder allows it on. Every other walk digs only what the
+- **Only as a last resort**, for the one walk the ladder allows it on, or deep in rock. Every other walk digs only what the
   bot's tools can harvest.
+- **Deep in rock, from the start of a walk.** A bot with the land's rock round it and no daylight near, in a cave or in a
+  stair it dug, prices the rock on its way as soon as it has no pickaxe for it. A pickaxe breaks down there, with the stair
+  the bot came by behind it: that stair leads out to the whole world, so no search would ever end with no way out, which is
+  what the ladder waits for. The bot digs on by hand where that is shorter than walking round, a block at a time, until it
+  has neither rock nor soil over it. What counts as deep in rock is what the legs have as
+  [underground](route-planning.md#what-a-route-is-planned-over).
+- **Past ore, and searches out of time.** A walk, by hand or with its tools, is planned again when it has to take itself off a block
+  they would waste: ore it took for stone, or a cobweb. One that digs by hand is when a search runs out of time, too, as long as it
+  has dug a block since. Given up for that, the trip went on in hops at the height
+  the bot was at, and tunnelled along under the hill. Eight such ends in a row with the bot no nearer and no higher, and the
+  walk is given up after all. A hop itself, which only aims for an x and z, digs nothing by hand from its start.
+- **Never with its head under water.** Stone by hand takes longer there than a breath lasts, up to three minutes a block,
+  so a route has no such dig ([route-planning.md](route-planning.md)): a closed pocket of water in the rock is no way up.
+- **Not under the open face of a hill.** Under the open face of a hill it doesn't dig by hand: it takes the inside of a hill it hasn't seen for open ground,
+  and would dig on and on toward it, by hand.
 - **Only the rock the land is made of:** stone, deepslate, granite, diorite, andesite, tuff, calcite,
   dripstone, sandstone, red sandstone, terracotta, sulfur, potent sulfur, cinnabar, netherrack, basalt, smooth basalt, blackstone and end
   stone. Never ore, which would be wasted, and never cobblestone, bricks or anything else more likely to be
@@ -104,6 +120,13 @@ punches out. The bot does that, and only that:
 
 The good-neighbor rules still hold: a block they protect is never dug, by hand or with a tool, save the bot's own
 ([next](#taking-down-its-own-blocks)).
+
+**A pickaxe first, where the bot can make one.** Before the first rung that digs, a bot with no pickaxe to spare makes a stone
+one from what it carries, and tries the walk again with it: three stones, two sticks and a table take it half a minute, and a
+block of stone is then dug in a second. Deep in rock it makes one before it sets off, if it has none it may use on that rock,
+and again with the first block it digs by hand, which is where the last one broke. A walk to the table in the middle of
+another leaves that one what it may dig. In water it makes none: a table set down there is washed away. With `tool_care` off
+it makes none at all ([tool-care.md](tool-care.md#the-next-stone-pickaxe)).
 
 Routes dig up and along, never straight down, and never lower than where they lead: the floor of a pit is no way to the
 surface, so a bot in one digs its walls.
@@ -130,7 +153,7 @@ take its own blocks down again, on the walk the ladder digs on and no other:
 - **As few as get it out.** Each block costs the route the time it takes to dig, so the way out goes through one wall and
   not two. A block of its own that its tools can't harvest (cobblestone, with no pickaxe) goes by hand, at rock's price.
 
-Told by a dig that is refused, the model hears of it too: `Leave what you built standing: ... If it shuts you in, just
+Told by a dig that is refused, the model hears of it too: `You built it yourself: ... If it shuts you in, just
 walk out (!goToSurface, or !goToCoordinates to a place outside): a walk that finds no other way takes down what it must.`
 
 ## Held In by Others' Blocks
@@ -156,6 +179,8 @@ The walk's own messages, in the action's output:
 - `No way on from here but a longer drop: taking one of up to 6 blocks if it leads out.`
 - `No way out of here on foot: digging rock by hand, or taking down what I built, where nothing else leads out.` or
   `Still stuck: digging rock by hand where nothing else gets on.`
+- `No pickaxe: digging rock by hand where no other way is shorter.`, once for a walk, with the first block a bot deep in rock digs
+  so and no pickaxe made for it. `No pickaxe to spare: ...` where the bag holds one that is kept, or nearly worn out.
 - `Still shut in on every side: opening as little as gets me out of what others placed around me.`
 - When no rung is left, the walk fails with one of:
   - `shut in at x, y, z: nothing leads out, and digging rock by hand and taking down what I built found no way
@@ -173,7 +198,7 @@ The walk's own messages, in the action's output:
 ## Limits
 
 - Digging out by hand is slow: stone takes seven and a half seconds a block, deepslate twice that. A bot a
-  long way under the ground digs for a long time.
+  long way under the ground digs for a long time, if it has nothing to make a pickaxe from.
 - The route out is the pathfinder's: it digs toward the goal, not toward the nearest daylight.
 - With fair play and `corridors` both off, or with fair play's `route_planning: "all"`, nothing makes the next route
   go round the place the bot backed out of, so backing out helps only when the world has changed meanwhile.
@@ -187,12 +212,12 @@ The walk's own messages, in the action's output:
 
 | File | What it holds |
 |---|---|
-| `src/agent/recovery/install.js` | Turns it on for an agent, by its setting: the ladder as the walk's last resorts, its say over the bot's own blocks at the `PROTECTOR` slot, opening a lid over the bot's head, holding `handlesStuck` (`src/agent/action/stuck_hold.js`) while a rung runs |
+| `src/agent/recovery/install.js` | Turns it on for an agent, by its setting: the ladder as the walk's last resorts, its say over the bot's own blocks at the `PROTECTOR` slot, opening a lid over the bot's head, making a pickaxe, holding `handlesStuck` (`src/agent/action/stuck_hold.js`) while a rung runs |
 | `src/agent/recovery/ladder.js` | The ladder: watches a walk, tells stuck from shut in, takes the next rung, remembers the place |
 | `src/agent/recovery/hand_dig.js` | Which rock may be dug by hand, at what price, and for which walk, and whether that walk may take down the bot's own blocks |
 | `src/agent/recovery/drops.js` | How far a bot that is shut in may drop, by its health, and letting a walk's routes drop that far |
 | `src/agent/recovery/pocket.js` | Whether the bot is held in on every side, and by which blocks of others |
-| `src/agent/library/last_resort.js` | The seam beside `skills.js`: `walkWith`, which every walk is made through, and `wastedDigPrice`, the price of digging a block the tools can't harvest. With nothing installed both leave stock behavior as it is |
+| `src/agent/library/last_resort.js` | The seam beside `skills.js`: `walkWith`, which every walk is made through, `wastedDigPrice`, the price of digging a block the tools can't harvest, and `digsByHand`, whether a walk is to dig one by hand from its start. With nothing installed they leave stock behavior as it is |
 
 It is a module on the agent's list (`src/agent/modules.js`, [framework.md](framework.md)). The edits in
 `skills.js` are in [core-hooks.md](core-hooks.md), number 39.
@@ -203,10 +228,13 @@ It is a module on the agent's list (`src/agent/modules.js`, [framework.md](frame
 - `tests/action/action_stuck_hold.test.js`: the flag held while a rung runs and given back after.
 - `tests/recovery/recovery_drops.test.js`: how far by what health, and a real route off a log four, six and nine blocks up.
 - `tests/recovery/recovery_pocket.test.js`: what counts as held in, which blocks may be opened, and a walk that opens them last.
-- `tests/recovery/recovery_hand_dig.test.js`: which blocks, for which walk, and a walk through `goToPosition` that digs
-  out and one that doesn't.
+- `tests/recovery/recovery_hand_dig.test.js`: which blocks, for which walk, how far up under the soil, when a pickaxe is asked for,
+  and a walk through `goToPosition` that digs out and one that doesn't.
+- `tests/goto_dig_check.test.js` and `tests/goto_told_to_stop.test.js`: every walk takes itself off a block it would waste, and one
+  told to stop ends there.
 - Live, on both editions: `tests/live/travel_scenarios.js` (shut in by stone with and without stuck recovery,
   cobblestone left standing, and stuck against deep snow up to "says it is stuck") and
-  `tests/live/legs_scenarios.js`, scenes 10 (a stone pit with empty hands, fair play on), 10b and 10c (left on a log four and nine blocks up), and
+  `tests/live/legs_scenarios.js`, scenes 10 (a stone pit with empty hands, fair play on), 10b and 10c (left on a log four and nine blocks up) and
+  10d (the only pickaxe wears out on the way through the rock under a hill), and
   `tests/live/night_scenarios.js` (sealed in by dirt the bot placed itself, for a player and for another bot, and in a hut
   somebody closed).

@@ -11,8 +11,8 @@
 //   - a block where nothing was remembered, in a cube the bot had
 //     already looked over from the very spot it stands on now         yes, it appeared
 //   - the same, seen from somewhere new                               no: it is only newly seen
-//   - a thing (chest, door...) not seen before, in a known place the
-//     bot had looked over before                                      noted as "first seen"
+//   - a thing (chest, door...) not seen before, in a place of its own
+//     the bot had looked over before                                  noted as "first seen"
 // What is never reported, though memory is still updated:
 //   - what the bot dug or placed itself
 //   - anything that changed while the bot was watching (it saw that very cell under a minute ago)
@@ -23,7 +23,7 @@
 // smaller group is dropped as noise. A note is handed out once and kept in a short log. It states what
 // was seen and carries no instruction.
 import path from 'node:path';
-import { changesByItself as defaultChangesByItself, kindOf as defaultKindOf } from './kinds.js';
+import { changesByItself as defaultChangesByItself, kindOf as defaultKindOf, startsPlace } from './kinds.js';
 import { readJsonFile, writeJsonFile } from '../scope/files.js';
 
 const AIR = 'air';
@@ -55,7 +55,7 @@ export function createChanges({ now = Date.now, placeName = () => null, kindOf =
         if (before === null) {
             if (after === AIR) return null;
             // A thing the bot never recorded, in a place it had already looked over: new, or it was hidden.
-            if (kindOf(after) && place !== null && lookedBefore) return 'first seen';
+            if (startsPlace(kindOf(after)) && place !== null && lookedBefore) return 'first seen';
             return sameViewpoint ? 'appeared' : null;
         }
         if (before === AIR) return 'appeared';
@@ -112,7 +112,7 @@ export function createChanges({ now = Date.now, placeName = () => null, kindOf =
          * @param {boolean} [diff.sameViewpoint] - the cube had been looked over before from this crumb
          * @param {boolean} [diff.mine] - the bot itself dug or placed this cell
          * @param {boolean} [diff.watched] - the bot saw this very cell moments ago, so it watched it change
-         * @param {boolean} [diff.lookedBefore] - the bot had looked over this cube on an earlier visit
+         * @param {boolean} [diff.lookedBefore] - the bot had looked over this cube on an earlier visit, in a place it knows its way about
          * @param {number|null} [diff.place] - the place the cell is in, if any
          * @returns {'gone'|'appeared'|'replaced'|'first seen'|null} what it was counted as
          */

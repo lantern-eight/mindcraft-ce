@@ -24,8 +24,8 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { failedStep, repeated } from '../helpers/step_repeat.js';
-import { fairPlaySettings, faceToward } from '../helpers/live_view.js';
-import { readByModel } from '../../src/agent/turn/result.js';
+import { fairPlaySettings, faceToward, LIVE_VIEW } from '../helpers/live_view.js';
+import { asRead } from '../helpers/news.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55922);
@@ -71,6 +71,7 @@ try {
     const { getCommand } = await import('../../src/agent/commands/index.js');
     const skills = await import('../../src/agent/library/skills.js');
     const world = await import('../../src/agent/library/world.js');
+    const { lookAround } = await import('../../src/agent/perception/look_around.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
@@ -105,7 +106,7 @@ try {
     assert.ok(handle.legs, 'routes are planned over what the bot has seen');
     assert.match(handle.scope, /^world:-?[0-9a-f]+\//, `what the bot knows is kept by the world's name: ${handle.scope}`);
     // An action's result as the model reads it: with what the modules add in passing (src/agent/turn/result.js).
-    const act = async (label, fn) => readByModel(agent, await agent.actions.runAction(label, fn, { timeout: 1 }));
+    const act = async (label, fn) => asRead(agent, await agent.actions.runAction(label, fn, { timeout: 1 }));
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek at the truth; the bot may not
     const count = item => bot.inventory.items().filter(i => i.name === item).reduce((n, i) => n + i.count, 0);
     const said = stage.said(bot); // each chat line the bot sends, as it leaves the client
@@ -343,6 +344,25 @@ try {
         assert.ok(bot.entity.position.distanceTo(pig.position) < 3.5, 'it walked up to the pig');
         await stage.clearEntities();
         return { text: result.text.trim() };
+    });
+
+    await step('told to attack a pig it saw a few seconds ago, with its back to it now, the bot turns to where it was and kills it', async () => {
+        const known = () => world.getNearestEntityWhere(bot, e => e.name === 'pig', 16);
+        await tpTo(HOME, 90); // facing west
+        await stage.summonStill('pig', -6, 70, 0.5);
+        await delay(1200);
+        assert.ok(known(), 'the pig is in view');
+        // It has looked every way a moment ago, so there is nothing to look round for.
+        await lookAround(bot, { since: Date.now() });
+        await bot.look(-Math.PI / 2, 0);
+        if (LIVE_VIEW === 'narrow') await waitFor(() => !known(), 8000, () => 'the pig never went out of view'); // all around, it stays in view
+        const result = await act('test:attack', () => skills.attackNearest(bot, 'pig'));
+        assert.equal(result.status, 'ok', result.text);
+        await stage.clearEntities();
+        await tpTo(HOME, 90);
+        const none = await act('test:attack', () => skills.attackNearest(bot, 'sheep'));
+        assert.match(none.text, /Could not find any sheep to attack\./, none.text);
+        return { text: result.text.trim(), none: none.text.trim() };
     });
 
     await step('the combat plugin, swinging on its own timer, does not hit a zombie sealed behind a wall', async () => {

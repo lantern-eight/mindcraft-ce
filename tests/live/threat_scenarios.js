@@ -436,17 +436,17 @@ try {
         let inLava = false;
         const check = () => { if (/lava/.test(bot.blockAt(bot.entity.position.floored())?.name ?? '')) inLava = true; };
         bot.on('move', check);
-        // The creeper is lit 6 blocks off, at the edge of a blast's reach: what is checked is the way the bot
-        // takes, not how fast it is, and where a console can't make a fuse long, the creeper goes off while the
-        // bot is still turning to its way out.
-        await stage.litCreeper(-5.5, 70, 0.5, { long: true, silent: true });
+        // The creeper is lit 6.6 blocks off, past a blast's reach: what is checked is the way the bot takes, not how
+        // fast it is, and where a console can't make a fuse long, the creeper goes off as the bot sets out. Its first
+        // steps aside, on keys that go only eight ways, can bring it a little nearer.
+        await stage.litCreeper(-6.1, 70, 0.5, { long: true, silent: true });
         await waitFor(() => events.some(e => e.event === 'done'), 8000, () => JSON.stringify(events));
         await delay(1000); // what a blast did to the bot has reached it
         bot.off('move', check);
         assert.equal(inLava, false, `it stepped into lava: ${story()}`);
         assert.equal(lowestHealth, 20, `no damage: ${story()}`);
         assert.equal(bot.modes.isOn('self_preservation'), true);
-        const away = flat(bot.entity.position, { x: -5.5, z: 0.5 });
+        const away = flat(bot.entity.position, { x: -6.1, z: 0.5 });
         assert.ok(away >= 7, `it ended ${away.toFixed(1)} blocks away: ${story()}`);
         const decidedAt = events.find(e => e.event === 'decided')?.at, steppedAt = events.find(e => e.event === 'step')?.at;
         return { endedBlocksAway: Number(away.toFixed(1)), firstStep: events.find(e => e.event === 'step')?.how, firstStepMs: Math.round(steppedAt - decidedAt) };

@@ -89,6 +89,7 @@ try {
     const { editionOf } = await import('../../src/agent/edition/index.js');
     const skills = await import('../../src/agent/library/skills.js');
     const world = await import('../../src/agent/library/world.js');
+    const { looksOf } = await import('../../src/agent/perception/look_around.js');
     const { ask } = await import('../../src/agent/framework/index.js');
     const { IN_FLIGHT } = await import('../../src/agent/tick/points.js');
     const { worldQueries } = await import('../../src/agent/library/world_queries.js');
@@ -391,6 +392,61 @@ try {
             reflexMovesAfter: decided('mob_safety').length - 1 };
     });
 
+    // Blocks that hide a body only in part. Counted as whole ones, the bot took itself for covered where it stood, with the
+    // skeleton still aiming at it, and started and stopped there without a step for as long as that lasted.
+    for (const [what, z, build] of [
+        // The line from the bow to the bot goes through the post's own block, past the post.
+        ['a fence post beside its line to the bot', 0.95, () => cmd(`fill 2 70 0 2 71 0 ${stage.block('oak_fence')}`)],
+        // Block and a half high: it hides the chest, and the head looks over it.
+        ['a wall topped with slabs in front of the bot', 0.5, async () => { await cmd('fill 2 70 -2 2 70 2 cobblestone'); await cmd('fill 2 71 -2 2 71 2 cobblestone_slab'); }],
+    ]) {
+        await step(`a skeleton aiming, ${what}, a full wall nearby: the bot goes behind the wall, and isn't held where it stands`, async () => {
+            await reset({ z });
+            await build();
+            await cmd('fill 3 70 3 3 72 6 cobblestone');
+            await stage.giveEffect(NAME, 'resistance', 60, 2);
+            await faceToward(bot, { x: 3.5, y: 71, z: 4 }); // it looks at the wall, and world memory keeps it, as above
+            await delay(3000);
+            await faceToward(bot, { x: 12.5, y: 71.6, z });
+            await delay(500);
+            await stage.summonArcher(12.5, 70, z, { still: true });
+            const covers = () => decided('mob_safety').filter(e => e.stance === 'take_cover');
+            await waitFor(() => covers().length > 0, 15000, () => JSON.stringify(events));
+            await waitFor(() => bot.entity.position.x < 3 && bot.entity.position.z > 2.5, 8000,
+                () => `in the wall's shadow: at ${bot.entity.position}, ${covers().length} moves, damage ${damage.toFixed(1)}: ${JSON.stringify(events.slice(-6))}`);
+            await delay(3000);
+            const ends = events.filter(e => e.event === 'cover').map(e => e.ended);
+            assert.ok(ends.includes('covered') && ends.length <= 3, `covered, and not over and over: ${ends}`);
+            return { moves: covers().length, ends: ends.join(), at: bot.entity.position.floored().toString(), damage: Number(damage.toFixed(1)) };
+        });
+    }
+
+    await step('an archer with its weapon up behind leaves, which the bot sees through and no arrow passes: what the bot is doing goes on', async () => {
+        await reset();
+        await cmd(`fill 3 70 -6 3 73 6 ${stage.block('oak_leaves', { persistent: true })}`);
+        await delay(1000);
+        await lookAbout();
+        await faceToward(bot, { x: 8.5, y: 71.6, z: 0.5 });
+        const kind = await stage.summonAiming(8.5, 70, 0.5, 90);
+        await waitFor(() => raw(kind).length === 1, 5000);
+        let seen = 0, aiming = 0;
+        const faced = new Set(); // for a failure's message: which way the bot faced, and where the archer was
+        const watch = setInterval(() => {
+            const archer = raw(kind)[0];
+            faced.add(`${Math.round(bot.entity.yaw * 180 / Math.PI)}° ${archer?.position.floored() ?? 'no archer'}`);
+            if (!archer || !(fair?.perception.seesEntity(archer) ?? true)) return;
+            seen++;
+            if (edition.isAiming(bot.registry, archer, bot.entity.position.offset(0, 1.62, 0))) aiming++;
+        }, 100);
+        const turning = setInterval(() => stage.keepAiming(8.5, 70, 0.5, 90), 500);
+        let waited;
+        try { waited = await act('action:wait', () => skills.wait(bot, 5000)); } finally { clearInterval(watch); clearInterval(turning); }
+        assert.ok(aiming >= 10, `the bot sees it aim: seen ${seen} times, aiming ${aiming}, facing ${[...faced].join(', ')}`);
+        assert.equal(waited.interrupted, false, `the wait went on to its end: ${JSON.stringify(events.slice(-6))}`);
+        assert.equal(decided('mob_safety').length, 0, JSON.stringify(events));
+        return { seen, aiming, damage };
+    });
+
     // No cover near, and no getting out of range: a pen walled 8 blocks out on every side, as in the fight
     // arena, where backing away from skeletons came near death. Unarmed, so the fight doesn't rush it. With
     // a shield the bot stops behind it while the bow is drawn and until the arrow lands. (On open ground the
@@ -527,6 +583,58 @@ try {
         assert.ok(decided('mob_safety').every(e => e.key.startsWith('id:')), `only that zombie was backed away from: ${JSON.stringify(decided())}`);
         assert.ok(lowestHealth >= 6, `lowest health ${lowestHealth}`);
         return { damage, fights: decided('self_defense').length, backedAway: decided('mob_safety').length };
+    });
+
+    // A wall goes up between the two in the middle of the fight, and is gone again in under a second: a zombie knocked back
+    // round a corner. The bot keeps after it, and says it beat it only once it has.
+    await step('a zombie out of view for a moment in the middle of a fight: the bot keeps after it, and it is not called beaten while it lives', async () => {
+        await reset({ facing: 90 });
+        await cmd(`give ${NAME} stone_sword`);
+        await stage.summon('zombie', -7.5, 70, 0.5);
+        const ends = [], fallen = new Set();
+        const onFall = entity => fallen.add(entity.id);
+        const onDone = event => { if (event.event === 'done' && event.mode === 'self_defense') ends.push({ ended: event.ended, at: performance.now(), lives: raw('zombie').some(z => !fallen.has(z.id)) }); };
+        bot.on('threat_reflex', onDone); bot.on('entityDead', onFall);
+        try {
+            await waitFor(() => decided('self_defense').length > 0, 15000, () => JSON.stringify(events));
+            const between = Math.floor((bot.entity.position.x + raw('zombie')[0].position.x) / 2);
+            await cmd(`fill ${between} 70 -2 ${between} 72 3 stone`, 0);
+            await delay(500);
+            await cmd(`fill ${between} 70 -2 ${between} 72 3 air`, 0);
+            const gone = performance.now();
+            await waitFor(() => raw('zombie').length === 0, 30000, () => JSON.stringify(events));
+            await waitFor(() => ends.length > 0, 3000, () => JSON.stringify(events));
+            const outcome = { between, fights: ends.length, ends: ends.map(end => ({ ...end, at: Math.round(end.at - gone) })), damage };
+            assert.ok(ends.every(end => end.ended !== 'gone' || !end.lives), `called beaten alive: ${JSON.stringify(outcome)}`);
+            assert.ok(outcome.ends[0].at > 0, `the fight outlasts the wall: ${JSON.stringify(outcome)}`);
+            return outcome;
+        } finally { bot.off('threat_reflex', onDone); bot.off('entityDead', onFall); }
+    });
+
+    // ---- Waiting ----
+
+    // A bot that stands and waits has one side in view. It looks about, so that nothing comes up behind it unseen, but
+    // never away from a mob it has in view.
+    await step('told to stay, the bot looks every way in turn, and keeps its eyes on a zombie behind glass', async () => {
+        await reset({ facing: -90 });
+        const faced = () => Math.round(bot.entity.yaw * 180 / Math.PI), ways = new Set(), from = Date.now();
+        const watch = setInterval(() => ways.add(((Math.round(faced() / 45) % 8) + 8) % 8), 100);
+        await act('action:stay', () => skills.stay(bot, 14));
+        clearInterval(watch);
+        const left = looksOf(bot)?.unseen({ since: from }) ?? [];
+        assert.equal(left.length, 0, `it never looked ${left.join(', ')} (of eight, from north by west); it faced ${[...ways].join(', ')}`);
+        if (LIVE_VIEW !== 'all') assert.ok(ways.size >= 3, `it faced ${[...ways].join(', ')}`);
+        await cmd('fill 7 70 -1 9 72 1 glass');
+        await cmd('fill 8 70 0 8 71 0 air');
+        await faceExactly(bot, -Math.PI / 2, 0);
+        await stage.summon('zombie', 8.5, 70, 0.5);
+        await waitFor(() => world.getNearbyEntities(bot, 16).some(mob => mob.name === 'zombie' && mob.lastSeenAt === undefined), 5000, () => 'the zombie is not in view');
+        const off = [];
+        const looks = setInterval(() => { if (!world.getNearbyEntities(bot, 16).some(mob => mob.name === 'zombie' && mob.lastSeenAt === undefined)) off.push(faced()); }, 100);
+        await act('action:stay', () => skills.stay(bot, 8));
+        clearInterval(looks);
+        assert.deepEqual(off, [], 'it looked away from the zombie');
+        return { ways: [...ways] };
     });
 
     // ---- The frostbite and the Freezing effect ----
@@ -857,6 +965,63 @@ try {
             await agent.actions.stop();
             await order('zombies', 'default', 0, 0);
         }
+    });
+
+    // How a run away went, by where the bot was each tenth of a second from its first step to its end: a player
+    // sprints 5.6 blocks a second on the flat, and a zombie comes on at 2.3.
+    const runOver = async ground => {
+        await reset({ facing: 90 });
+        for (const line of ground) await cmd(line);
+        await lookAbout();
+        await faceExactly(bot, Math.PI / 2, 0); // west, where the zombie will be
+        assert.match(await order('zombies', 'flee', 0, 16), /back away from zombies to 16 blocks/);
+        const track = [];
+        let goals = 0;
+        const aimed = goal => { if (goal) goals++; };
+        const sampling = setInterval(() => track.push({ at: performance.now(), position: bot.entity.position.clone() }), 100);
+        bot.on('goal_updated', aimed);
+        try {
+            act('action:stay', () => skills.stay(bot, -1));
+            await delay(500);
+            await stage.summon('zombie', -5.5, 70, 0.5);
+            await waitFor(() => events.some(e => e.event === 'done' && e.mode === 'mob_safety'), 20000, () => JSON.stringify(events));
+            const from = events.find(e => e.event === 'step' && e.mode === 'mob_safety').at, done = events.find(e => e.event === 'done' && e.mode === 'mob_safety');
+            const run = track.filter(({ at }) => at >= from && at <= done.at);
+            const strides = run.slice(1).map((t, i) => flat(t.position, run[i].position)), seconds = (done.at - from) / 1000;
+            const zombie = raw('zombie')[0];
+            return { ended: done.ended, seconds: Number(seconds.toFixed(1)), speed: Number((strides.reduce((sum, d) => sum + d, 0) / seconds).toFixed(1)),
+                standing: Number((strides.filter(d => d < 0.1).length / strides.length).toFixed(2)), goals, damage,
+                off: zombie ? Number(flat(bot.entity.position, zombie.position).toFixed(1)) : null, climbed: Number((Math.max(...run.map(t => t.position.y)) - 70).toFixed(1)) };
+        } finally {
+            clearInterval(sampling);
+            bot.off('goal_updated', aimed);
+            await agent.actions.stop();
+            await order('zombies', 'default', 0, 0);
+        }
+    };
+
+    await step('running from a zombie over hills, steps up and down every few blocks, the bot gets clear of it', async () => {
+        // Patches of ground three blocks wide, each at most two higher or lower than the next, as a hillside is, all
+        // about but for a lane from where the bot stands to where the zombie comes.
+        const hill = (i, j) => Math.max(0, Math.min(4, Math.round(1.4 + 1.3 * Math.sin(i * 1.1 + 0.4 * j) + 1.1 * Math.cos(j * 1.3 - 0.5 * i))));
+        const patches = [];
+        for (let i = -5; i < 12; i++) for (let j = -8; j <= 8; j++) {
+            const [x, z, high] = [i * 3 - 1, j * 3 - 1, hill(i, j)];
+            if (high && !(j === 0 && i <= 0)) patches.push(`fill ${x} 70 ${z} ${x + 2} ${69 + high} ${z + 2} grass_block`);
+        }
+        const run = await runOver(patches);
+        // By where the two are, not by what the bot believes: out of its sight, the zombie is taken to come on behind it.
+        assert.ok(run.off >= 16, `it got ${run.off} blocks off: ${JSON.stringify(run)}`);
+        assert.ok(run.speed >= 3.5, `it ran ${run.speed} blocks a second: ${JSON.stringify(run)}`);
+        assert.ok(run.goals <= 5, `it stopped for ${run.goals} plans: ${JSON.stringify(run)}`);
+        return run;
+    });
+
+    await step('running from a zombie with walls and trees in the way, the bot goes round them and gets clear of it', async () => {
+        const run = await runOver(['fill 5 70 -2 5 71 2 stone', 'fill 10 70 1 10 74 1 oak_log', 'fill 12 70 -4 12 71 0 stone', 'fill 17 70 -1 18 71 4 stone', 'fill 22 70 -3 22 74 -3 oak_log', 'fill 23 70 0 23 71 1 stone']);
+        assert.equal(run.ended, 'far enough', JSON.stringify(run));
+        assert.ok(run.speed >= 3.5, `it ran ${run.speed} blocks a second: ${JSON.stringify(run)}`);
+        return run;
     });
 
     await step('told to ignore skeletons: one aiming at the bot sends it nowhere', async () => {

@@ -5,13 +5,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
-import { fixtureWorld, NO_BUDGETS } from './helpers/fixture_world.js';
+import { fixtureWorld } from './helpers/fixture_world.js';
 import { diggingBot, loadGameData } from './helpers/digging_bot.js';
-import { WORLD_QUERIES } from '../src/agent/library/world_queries.js';
-import { answer } from './helpers/slots.js';
-import { fairQueries, registerFairPlay, unregisterFairPlay } from '../src/agent/fairplay/fair_queries.js';
-import { resolvePolicy } from '../src/agent/fairplay/policy.js';
-import { createPerception } from '../src/agent/perception/perception.js';
+import { underFairPlay } from './helpers/under_fair_play.js';
 import { goToPosition } from '../src/agent/library/skills.js';
 
 // Solid stone up to y 20, open air over it, and the bot standing on top.
@@ -34,14 +30,6 @@ function minerAt(world, position = [0.5, 21, 0.5], items = ['diamond_pickaxe']) 
         if (!bot.visited.some(v => v.equals(feet))) bot.visited.push(feet);
     };
     return bot;
-}
-
-function underFairPlay(t, bot, world) {
-    const policy = resolvePolicy({ fair_play: 'strict' });
-    const perception = createPerception({ bot, rules: policy, getStateId: (x, y, z) => world.getStateId(x, y, z), ...NO_BUDGETS });
-    registerFairPlay(bot, { perception, policy });
-    answer(bot, WORLD_QUERIES, fairQueries);
-    t.after(() => { answer(bot, WORLD_QUERIES, null); unregisterFairPlay(bot); });
 }
 
 test('under fair play the bot digs down toward a goal far below', async t => {

@@ -49,6 +49,7 @@ try {
     const { initModes } = await import('../../src/agent/modes.js');
     const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
+    const { getCommand } = await import('../../src/agent/commands/index.js');
     const skills = await import('../../src/agent/library/skills.js');
     const { placeCostAt } = await import('../../src/agent/library/route_search.js');
     const world = await import('../../src/agent/library/world.js');
@@ -417,6 +418,29 @@ try {
         assert.equal(rawName(0, 71, 0), 'dirt', `the pillar stands: ${told.text}`);
         assert.match(told.text, /refused: I built it to keep/);
         return { tags, refused: told.text.trim() };
+    });
+
+    await step('told to break a block and a bed of its own by where they are, it does, and built for a player it does not', async () => {
+        await reset();
+        await cmd(`give ${NAME} oak_planks 8`);
+        await cmd(`give ${NAME} ${stage.edition === 'java' ? 'white_bed' : 'bed'} 1`);
+        await waitFor(() => holding('oak_planks') === 8, 5000, () => `it holds ${holding('oak_planks')} planks`);
+        const order = (x, y, z) => getCommand('!breakBlockAt', agent).perform.structured(agent, x, y, z);
+        const bed = bot.inventory.items().find(item => /bed$/.test(item.name)).name;
+        await act('test:build', async () => { await skills.placeBlock(bot, 'oak_planks', 2, 70, 3); await skills.placeBlock(bot, bed, -2, 70, 2); });
+        await buildFor('Steve', 'oak_planks', [[3, 70, 0]]);
+        const beds = () => { const at = []; for (let x = -4; x <= 0; x++) for (let z = 0; z <= 4; z++) if (/bed$/.test(rawName(x, 70, z) ?? '')) at.push([x, 70, z]); return at; };
+        assert.equal(beds().length, 2, `the bed stands: ${beds()}`);
+        const plank = await order(2, 70, 3);
+        assert.equal(rawName(2, 70, 3), 'air', plank.message);
+        // By the half the bot did not click to put it down.
+        const other = beds().find(([x, , z]) => x !== -2 || z !== 2);
+        const taken = await order(...other);
+        await waitFor(() => !beds().length, 5000, () => `the bed is still at ${JSON.stringify(beds())}: ${taken.message}`); // the other half goes a moment later
+        const steves = await order(3, 70, 0);
+        assert.equal(rawName(3, 70, 0), 'oak_planks', steves.message);
+        assert.match(steves.message, /refused: I built it for Steve/);
+        return { taken: taken.message.trim(), steves: steves.message.trim() };
     });
 
     await step('a way walked before, walled up with planks as the bot watches, is neither dug through nor round', async () => {

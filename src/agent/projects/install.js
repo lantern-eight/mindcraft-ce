@@ -4,7 +4,7 @@
 // (tools.js). A part it has is a goal of its own, so what keeps its goals going carries that part too: here the two are
 // kept the same. A bot that is alone in its world has none of this.
 import { defineModule, runAlone } from '../framework/index.js';
-import { BRAIN_TOOLS } from '../agents/points.js';
+import { BRAIN_TOOLS, WAKES } from '../agents/points.js';
 import { SITUATION } from '../../models/points.js';
 import { MESSAGE, TURN } from '../turn/points.js';
 import { TOOL_CALL } from '../commands/points.js';
@@ -20,11 +20,13 @@ import { sharedWords } from '../../utils/telling_words.js';
 import { readLikes } from '../../utils/likes.js';
 import convoManager from '../conversation.js';
 import { serverProxy } from '../mindserver_proxy.js';
+import { askServer, onChange } from '../server_talk.js';
 import { isMine, openProjects, partLine, partsOfPeople, projectLines } from './lines.js';
 import { withoutAsking } from './manners.js';
 import { projectTools } from './tools.js';
+import { placeKey, watchUsed, withBuckets } from './used.js';
 
-const LOOK_EVERY_MS = 5000, ANSWER_MS = 5000;
+const LOOK_EVERY_MS = 5000;
 const COMPANY_KEPT_MS = 10 * 60_000; // a bot that restarts is still company: the tools stay as they are, and with them what a provider keeps of the prompt
 const ASKED_LATELY_MS = 60_000;      // so long after a request that others heard too, the bot is told so
 const HEARD_WITHIN_MS = 10_000;       // one bot may hear a line, and write it down, so long before another
@@ -58,20 +60,16 @@ function setup(ctx) {
     const { goals } = system.brain, likes = readLikes(profile.likes);
 
     let view = null, world = null, lastCompany = -Infinity;
-    let lastTold = '', died = false;  // what the MindServer was told of the bot
+    let died = false;                 // since the MindServer was told of the bot
     let settling = false;             // the goals are being made the same as the list: their changes are not the bot's own
     let read = 0;                     // the latest change on the list the Brain has read
     let news = { lines: [], at: 0 };  // what it is told of now
     const planned = new Map();        // goal -> its steps and notes when last looked at
 
-    /** Asks the MindServer, and throws what it refuses. */
-    const send = (event, given) => new Promise((resolve, reject) => {
-        const waiting = setTimeout(() => reject(new Error('The project list did not answer')), ANSWER_MS);
-        waiting.unref?.();
-        socket.emit(event, given, answer => { clearTimeout(waiting); if (answer?.error) reject(new Error(answer.error)); else resolve(answer ?? {}); });
-    });
+    const send = (event, given) => askServer(socket, event, given, { what: 'The project list' });
     const quietly = (event, given) => { send(event, given).catch(error => console.warn(`[projects] ${error.message}`)); };
     const act = given => send('projects-do', given);
+    const tellOfSelf = onChange(tell => quietly('projects-told', tell));
     const withOthers = () => Boolean(view?.members.some(name => name !== agent.name));
     // What is left on the list goes on concerning a bot whose company is gone.
     const hasCompany = () => {
@@ -140,8 +138,10 @@ function setup(ctx) {
         for (const { part } of have) if (have.length === 1 || sharedWords(last.objective, `${part.text} ${(part.item ?? '').replace(/_/g, ' ')}`)) quietly('projects-do', { op: 'moved', part: part.key });
     });
     ctx.listen(bot, 'death', () => { died = true; });
+    const used = watchUsed(ctx, name => originOf(agent, name) === 'player');
 
     ctx.every(LOOK_EVERY_MS, () => {
+        const spent = used.take();
         settle();
         if (!hasCompany()) return;
         for (const goal of partGoals()) {
@@ -149,19 +149,17 @@ function setup(ctx) {
             if (planned.has(goal.id) && planned.get(goal.id) !== steps) quietly('projects-do', { op: 'moved', part: goal.part });
             planned.set(goal.id, steps);
         }
-        const counted = new Set(view.projects.flatMap(project => project.parts).filter(part => part.item && (part.state !== 'done' || part.kept)).map(part => part.item));
+        const counted = new Set(view.projects.flatMap(project => project.parts).filter(part => part.item && (part.state !== 'done' || part.kept || part.used)).map(part => part.item));
         const only = items => Object.fromEntries(Object.entries(items ?? {}).filter(([item]) => counted.has(item)));
-        const dimension = String(bot.game?.dimension ?? '');
-        const chests = counted.size ? (ctx.ask(OWN_CHESTS)?.list() ?? []).filter(chest => chest.items && Number.isFinite(chest.at)).map(({ x, y, z, at, items }) => ({ key: `${dimension}:${x},${y},${z}`, at, items: only(items) })) : [];
-        const own = goals.active().filter(goal => !goal.part).slice(0, 4).map(({ name, goal_description: about }) => (about ? `${name}: ${about}` : name).slice(0, 160));
-        const tell = { free: isFree(), goals: own, bag: only(everythingHad(bot)), chests, working: Boolean(system.currentDirective) && !died, died };
+        const chests = counted.size ? (ctx.ask(OWN_CHESTS)?.list() ?? []).filter(chest => chest.items && Number.isFinite(chest.at)).map(({ at, items, ...place }) => ({ key: placeKey(bot, place), at, items: only(withBuckets(items)) })) : [];
+        // A helper's order is split between it and its lead already.
+        const own = goals.active().filter(goal => !goal.part && !goal.order).slice(0, 4).map(({ name, goal_description: about }) => (about ? `${name}: ${about}` : name).slice(0, 160));
+        const tell = { free: isFree(), goals: own, bag: only(used.bag ?? withBuckets(everythingHad(bot) ?? {})), used: only(spent.used), down: only(spent.down), up: only(spent.up), chests, working: Boolean(system.currentDirective) && !died, died };
         died = false;
-        const written = JSON.stringify(tell);
-        if (written === lastTold) return;
-        lastTold = written;
-        quietly('projects-told', tell);
+        tellOfSelf(tell, { anew: ['used', 'down', 'up'].some(what => Object.keys(tell[what]).length > 0) });
     });
     const isFree = () => system.isFree() && !goals.active().length;
+    ctx.register(WAKES, { name: 'offer', when: () => (withOthers() ? 'a part of a shared project is offered to you' : null) });
 
     // ---- what the MindServer asks of it ----
 

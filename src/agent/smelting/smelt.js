@@ -12,7 +12,8 @@
 // kept in jobs.js, so a smelt that is stopped can be gone on with, and its own furnace isn't taken for
 // someone else's.
 import { Vec3 } from 'vec3';
-import { SPEED, cleanName, inputsFor, isBurningLog, kindName, kindsFor, productOf } from '../library/furnace_recipes.js';
+import { youRemember } from '../library/search_look.js';
+import { SPEED, cleanName, fuelsOf, inputsFor, isBurningLog, kindName, kindsFor, productOf } from '../library/furnace_recipes.js';
 import { LAVA, SMELT_MS, fuelPer, itemsFrom, nextFuel, planFuel } from './fuel.js';
 import { furnaceHands } from './furnace_hands.js';
 import { holdsOnly, leftToLoad, stillInFurnace } from './jobs.js';
@@ -51,6 +52,7 @@ const listOf = parts => parts.length <= 1 ? parts.join('') : `${parts.slice(0, -
  * @param {(bot: object, nearest: object|null) => Promise<boolean>} [deps.lookAround] - looks round before a
  *   search when it should (library/search_look.js): under a player's screen, a furnace behind the bot isn't
  *   known until it turns
+ * @param {(bot: object) => void} [deps.lookWhileWaiting] - looks about while it waits by its furnace, asked once a round
  * @param {object} [deps.timing] - `smeltMs` (one item), `slackMs` (added to a wait), `limitPerItemMs`,
  *   `limitExtraMs` (the whole smelt's time limit), `watchMs` (how often the bot glances while it waits),
  *   and `hands` (options for furnace_hands.js)
@@ -64,7 +66,7 @@ const listOf = parts => parts.length <= 1 ? parts.join('') : `${parts.slice(0, -
  * @param {() => number} [deps.now]
  * @param {(ms: number) => Promise<void>} [deps.sleep]
  */
-export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround = async () => false, timing = {}, jobs = () => null,
+export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround = async () => false, lookWhileWaiting = () => {}, timing = {}, jobs = () => null,
     saveJobs = () => {}, knownBuckets = () => [], fetchItem = async () => null, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
     const { smeltMs = SMELT_MS, slackMs = 2000, limitPerItemMs = 12000, limitExtraMs = 30000, watchMs = 1000,
         hands: handOptions = {} } = timing;
@@ -257,7 +259,7 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
             const got = await attempt(new Vec3(job.x, job.y, job.z));
             if (got) return got;
         }
-        if (have === 0) return failed(`I have no ${input} to smelt.`);
+        if (have === 0) return failed(`I have no ${input} to smelt.${youRemember(bot, { item: input })}`);
         const known = async range => {
             for (const block of fastestFirst(bot, knownFurnaces(bot, range, kinds)).filter(block => !tried.has(keyOf(block.position)))) {
                 if (bot.interrupt_code) return null;
@@ -270,7 +272,7 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
         await lookAround(bot, knownFurnaces(bot, NEAR_RANGE, kinds)[0]?.position ?? null);
         const near = await known(NEAR_RANGE);
         if (near) return near;
-        if (!hasFuel) return failed(noFuelFor(input));
+        if (!hasFuel) return failed(noFuelFor(bot, input));
         // Its own, the fastest kind it carries.
         const carried = kinds.find(kind => countOf(bot, kind) > 0);
         if (carried && !bot.interrupt_code) {
@@ -286,13 +288,14 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
         }
         const far = await known(FAR_RANGE);
         if (far) return far;
-        // Worded so fair play adds its note that "none known" isn't "none there".
-        return failed(notes.length > 0 ? null : `There is no furnace nearby that I know of within ${FAR_RANGE} blocks, and I carry none.`);
+        // Worded so fair play adds its note that "none known" isn't "none there", unless one farther off is remembered.
+        const none = notes.length > 0 ? '' : `There is no furnace nearby that I know of within ${FAR_RANGE} blocks, and I carry none.`;
+        return failed(`${none}${youRemember(bot, { block: kinds }, { range: FAR_RANGE })}`.trim());
     }
 
     /** Why nothing can be smelted without fuel, and for logs, how some of them can be it. */
-    const noFuelFor = input => `I have no fuel to smelt ${input}, and no free furnace near has any: coal, charcoal, planks and logs burn, and lava from a cauldron.`
-        + (isBurningLog(input) ? ' Smelt fewer than all my logs, and the rest can be the fuel.' : '');
+    const noFuelFor = (bot, input) => `I have no fuel to smelt ${input}, and no free furnace near has any: coal, charcoal, planks and logs burn, and lava from a cauldron.`
+        + (isBurningLog(input) ? ' Smelt fewer than all my logs, and the rest can be the fuel.' : '') + youRemember(bot, { item: fuelsOf(bot.registry) });
 
     /**
      * One visit to an open furnace: take out what is done, then add fuel and up to `more` of the input,
@@ -389,7 +392,7 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
         const believed = group.reduce((n, job) => n + stillInFurnace(job), 0);
         if (have + believed === 0) {
             const far = book?.list({ from: bot.entity.position, input }).find(job => stillInFurnace(job) > 0);
-            say(`I have no ${input} to smelt${far ? ` here. I left some in the ${kindName(far.kind)} at ${where(far)}, ${blocksTo(bot, far)} blocks away` : ''}.`);
+            say(`I have no ${input} to smelt${far ? ` here. I left some in the ${kindName(far.kind)} at ${where(far)}, ${blocksTo(bot, far)} blocks away.` : `.${youRemember(bot, { item: input })}`}`);
             return null;
         }
         // A lava farm near: a bucket of its lava is the first fuel.
@@ -467,7 +470,7 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
         }
         if (plan.covers < toFuel) {
             target = inside + spare + plan.covers;
-            if (target === 0) return giveUp(noFuelFor(input));
+            if (target === 0) return giveUp(noFuelFor(bot, input));
             notes.push(`I had fuel for only ${target}.`);
         }
 
@@ -600,11 +603,14 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
         const sawLit = new Set();
         while (now() < until) {
             if (bot.interrupt_code) return 'interrupted';
+            lookWhileWaiting(bot);
             await sleep(Math.max(1, Math.min(watchMs, until - now())));
             if (bot.interrupt_code) return 'interrupted';
             for (const site of sites) {
                 if (!site.at || site.fresh) continue;
-                const seen = edition.furnaceOf(blockAt(bot, site.at));
+                const block = blockAt(bot, site.at);
+                if (block?.rememberedAt !== undefined) continue; // out of view, and it glows or not as it did when last seen
+                const seen = edition.furnaceOf(block);
                 if (seen?.lit) sawLit.add(site);
                 else if (seen && sawLit.has(site)) return site;
             }
@@ -957,16 +963,17 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
     }
 
     /**
-     * A line for each job that should be done by now and that the bot hasn't been told about, once. Goes on
-     * the next result the model reads, so a bot busy with something else is reminded, as a player glances
-     * at the time.
+     * A line for each job that should be done by now and that hasn't been told of, once. It goes under what the models
+     * read next (NEWS, src/agent/turn/points.js), so a bot busy with something else is reminded. Each is a function, asked
+     * as it is read: null once the bot has been back at that furnace, or is in another dimension.
      */
     function readyNotes(bot) {
         const book = jobs(bot);
         const ready = (book?.list() ?? []).filter(job => job.readyAt !== null && job.readyAt <= now() && !job.toldReady);
         for (const job of ready) book.toldReady(job);
         if (ready.length) saveJobs(bot);
-        return ready.map(job => {
+        return ready.map(job => () => {
+            if (jobs(bot)?.at(job)?.readyAt !== job.readyAt) return null;
             const how = blocksTo(bot, job) > FAR_RANGE ? `it is ${blocksTo(bot, job)} blocks away; go near it, then !collectFurnace` : '!collectFurnace';
             return job.unfueled > 0
                 ? `The ${kindName(job.kind)} at ${where(job)} has smelted what its fuel covered; ${job.unfueled} ${job.input} wait for more fuel (${how}).`
@@ -984,7 +991,7 @@ export function smeltingSkills({ world, skills, blockAt, editionOf, lookAround =
         const kinds = editionOf(bot.registry).usableFurnaceKinds?.() ?? ['furnace'];
         await lookAround(bot, knownFurnaces(bot, CLEAR_RANGE, kinds)[0]?.position ?? null);
         const block = knownFurnaces(bot, CLEAR_RANGE, kinds)[0];
-        if (!block) { say('There is no furnace nearby to clear.'); return false; }
+        if (!block) { say(`There is no furnace nearby to clear.${youRemember(bot, { block: kinds }, { range: CLEAR_RANGE })}`); return false; }
         const hands = furnaceHands(bot, { wait: sleep, ...handOptions });
         const name = kindName(editionOf(bot.registry).furnaceOf(block)?.kind);
         const opened = await reach(bot, block.position, hands, block);

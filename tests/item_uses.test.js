@@ -76,6 +76,16 @@ test('a crafting plan goes on through the furnace', async () => {
     assert.match(getDetailedCraftingPlan('charcoal', 1, { birch_log: 2 }), /smelt any log, one for each \(you have 2 birch_log\)\.$/);
 });
 
+test('a crafting plan that lacks something says which chests hold some of it, or the thing itself', async () => {
+    await loadGameData();
+    const asked = [], elsewhere = names => { asked.push(names); return ' You remember some at 1, 2, 3.'; };
+    assert.match(getDetailedCraftingPlan('iron_pickaxe', 1, { stick: 2 }, { elsewhere }), /one for each\nYou remember some at 1, 2, 3\.\n\nOnce you have these items/);
+    assert.match(getDetailedCraftingPlan('iron_ingot', 1, {}, { elsewhere }), /one for each\. You remember some at 1, 2, 3\.$/);
+    assert.equal(getDetailedCraftingPlan('coal', 2, {}, { elsewhere }), 'coal is a base item, you need to find 2 more in the world. You remember some at 1, 2, 3.');
+    assert.deepEqual(asked, [['iron_pickaxe', 'iron_ingot'], ['iron_ingot'], ['coal']]);
+    assert.doesNotMatch(getDetailedCraftingPlan('iron_pickaxe', 1, { stick: 2, iron_ingot: 3 }, { elsewhere }), /You remember/, 'with all of it in the bag there is nothing to look for');
+});
+
 test('what is mined, and what no furnace makes, is a base item as before', async () => {
     await loadGameData();
     for (const item of ['coal', 'diamond', 'raw_iron', 'redstone', 'oak_log'])

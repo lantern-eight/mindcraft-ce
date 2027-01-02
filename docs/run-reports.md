@@ -148,8 +148,8 @@ each. `--usd=` is for all of them together, and the scorecard sets them side by 
 others play on, and the play ends when all of them have. A profile's
 [character](companions.md#who-the-bot-is) makes them different people.
 
-With [good-neighbor rules](good-neighbor.md) on, a bot leaves a chest shut on its own idea until someone says whose it is. For a
-crew that lives together, `protect_chests` can be turned off with `--settings=`.
+They [share the chests](chest-sorting.md#chests-of-bots-that-play-together) they put down (`share_chests`, which is off elsewhere).
+`{"share_chests": false}` in the file of `--settings=` leaves each of them its own.
 
 Give each bot models whose [training rules](training-traces.md) are alike: what one says is in the other's traces.
 
@@ -201,6 +201,7 @@ seconds later, so there a save can be up to a minute old.
 | `--nudge-after=60` | After how many seconds with no job it is told to go on. `0` never does |
 | `--page=8391` | The port of the [MindServer page](mindserver-page.md), to watch the play on. Any free one, when not given |
 | `--save-every=30` | Minutes between saves. `0` keeps only the end. A save is the whole world, some tens of megabytes |
+| `--one-sleeper` | One bot in bed is enough for the night to be skipped. Without it everybody in the world has to lie in one. The world keeps it, so a play that goes on from a save has it too |
 | `--settings=<file>` | A JSON object laid over `settings.js` for this play |
 | `--rules=<file>` | [Training rules](training-traces.md) for its traces, asked before the ones in the settings |
 | `--out=<folder>` | Another folder for the play |

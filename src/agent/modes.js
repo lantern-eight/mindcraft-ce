@@ -9,6 +9,8 @@ import { tellOfInterruption } from './turn/interruption.js'; // fork hook (docs/
 import { sparedBy } from './library/mob_rule.js'; // fork hook (docs/core-hooks.md)
 import { onBrittleIce, leaveBrittleIce } from './library/brittle_ice.js'; // fork hook (docs/core-hooks.md, 87)
 import { litIcicleOver } from './library/icicles.js'; // fork hook (docs/core-hooks.md, 88)
+import { ask } from './framework/index.js'; // fork hook (docs/core-hooks.md, 290)
+import { MEAL_TIME } from './tick/points.js'; // fork hook (docs/core-hooks.md, 290)
 import { actOnCombat, TRAVEL } from './combat.js';
 import { worldQueries } from './library/world_queries.js';
 import { selfPrompterOf } from './self_prompting/points.js';
@@ -42,13 +44,13 @@ export function modeSayingsOf(modes) {
 // The turn a mode is having: its `update`, and the action that starts in it, to its end.
 const turns = new AsyncLocalStorage();
 /** Runs `fn` as a turn of a mode's. */
-export const inTurnOf = (mode, fn) => turns.run({ mode, spoke: false }, fn);
-/** The mode's turn that the code running now is part of, as `{ mode, spoke }` (whether it said something in it), or null. */
+export const inTurnOf = (mode, fn) => turns.run({ mode, said: '' }, fn);
+/** The mode's turn that the code running now is part of, as `{ mode, said }` (the last line it said in it, if any), or null. */
 export const turnOfMode = () => turns.getStore() ?? null;
 
 export function say(agent, message) {
     const turn = turnOfMode();
-    if (turn) turn.spoke = true;
+    if (turn) turn.said = message;
     agent.bot.modes.behavior_log += message + '\n';
     modeSayingsOf(agent.bot.modes).tell('said', { message });
     agent.bot._last_say = message;
@@ -67,6 +69,42 @@ export function say(agent, message) {
     narration.lastSent = now;
     narration.sentAt.set(message, now);
     agent.openChat(message);
+}
+
+// An attack that has just won is left this long to end and pick up what was dropped, before a meal takes its place.
+const FINISH_ATTACK_MS = 3000;
+const VERY_LOW_HEALTH = 6;
+const attacking = agent => agent.actions.currentActionLabel === 'action:attack';
+
+/**
+ * Whether nothing about keeps the bot from a meal, which is 1.6 s standing still with no weapon in hand.
+ * @param {object} bot
+ * @param {boolean} in_attack - whether the meal is taken out of an attack
+ * @param {boolean} [eating] - whether it is under way
+ */
+function safeToEat(bot, in_attack, eating = false) {
+    // Fork hook (docs/core-hooks.md, 290): a module may know more of the fight.
+    const time = ask(bot, MEAL_TIME);
+    if (time) return time(eating);
+    if (world.getNearestEntityWhere(bot, entity => mc.isHostile(entity), 3.5)) return false;
+    // (y1a) not in an archer's sight: bots died at a meal three blocks from where they were going. (y2a) but in an attack
+    // under 6 health it eats all the same: a bot fought on at 2 health for ten seconds and died with bread in its pack
+    return !skills.archerInSight(bot, 24) || (in_attack && bot.health < VERY_LOW_HEALTH);
+}
+
+/**
+ * Whether to eat to heal now. In an attack the meal comes due the moment the enemy falls, or with the meat of the animal the
+ * bot was after, and stopping the attack there leaves the rest lying and the kill untold. So it waits a little, unless
+ * health is very low.
+ */
+function timeToEat(mode, agent) {
+    const bot = agent.bot;
+    if (!skills.shouldEatToHeal(bot) || Date.now() - (mode.ate_at ?? 0) <= 6000 || !safeToEat(bot, attacking(agent))) {
+        mode.meal_due_at = null;
+        return false;
+    }
+    mode.meal_due_at ??= Date.now();
+    return !attacking(agent) || bot.health < VERY_LOW_HEALTH || Date.now() - mode.meal_due_at >= FINISH_ATTACK_MS;
 }
 
 // a mode is a function that is called every tick to respond immediately to the world
@@ -215,14 +253,14 @@ const modes_list = [
                     await skills.moveAway(bot, 20, true);
                 });
             }
-            else if (skills.shouldEatToHeal(bot) && Date.now() - (this.ate_at ?? 0) > 6000 && !world.getNearestEntityWhere(bot, entity => mc.isHostile(entity), 3.5)
-                && !(skills.archerInSight(bot, 24) && !(agent.actions.currentActionLabel === 'action:attack' && bot.health < 6))) { // (y1a) not in an archer's sight: a meal is 1.6 s standing still, and bots died at it three blocks from where they were going. (y2a) but in an attack under 6 health it eats all the same: a bot fought on at 2 health for ten seconds and died with bread in its pack
+            else if (timeToEat(this, agent)) {
                 // hurt, and not full enough for health to come back: eat at once, whatever is wasted. The
                 // auto-eat waits for hunger to fall to where no food is lost, which is too late in a fight
                 this.ate_at = Date.now();
+                const in_attack = attacking(agent);
                 say(agent, 'Hurt. Eating to heal.');
                 void execute(this, agent, async () => {
-                    await skills.eatToHeal(bot);
+                    await skills.eatToHeal(bot, eating => safeToEat(bot, in_attack, eating));
                 });
             }
             else if (await actOnCombat(this, agent)) {
@@ -481,7 +519,7 @@ export async function execute(mode, agent, func, timeout=-1) {
     try {
         code_return = await agent.actions.runAction(`mode:${mode.name}`, async () => {
             await func();
-        }, { timeout, cutIn });
+        }, { timeout, cutIn, why: turnOfMode()?.said || mode.why }); // `why`: what a mode that says nothing in chat gives for it
     } finally {
         // A mode that throws must not stay marked active, or the controller never
         // runs it again and the bot sits idle while the mode believes it is busy.

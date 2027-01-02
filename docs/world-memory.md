@@ -52,9 +52,9 @@ forget.
 | **Cells** | Every block the bot has seen, exactly, in 16-block cubes | "sand, 30 blocks north" |
 | **Things** | Single objects a player uses, with their state and when they were last seen: containers, workstations, doors, beds, signs, portals, spawners, ores | "an oak door, open, seen an hour ago" |
 | **Contents** | What was in a container, taken when the bot opens it and again when it closes it. A shelf has no lid: what stands on it is taken whenever its front is in view, and a shelf seen only from behind, beside or above is one of unknown contents | "chest: iron_ingot 30, bread 6". With chest sorting on, `!recall` adds whose a chest is, from its chest book: a player's, the bot's own, shared, loot, or `unclaimed` |
-| **Fields and herds** | Per area: how many plants of a crop and how many were ripe; which animals and how many | "wheat x12, 5 ripe", "cow x4". With farming on, `!recall` adds whose a field is, from its field book |
+| **Fields and herds** | Per area: how many plants of a crop and how many were ripe; which animals and how many, sheep by color | "wheat x12, 5 ripe", "cow x4", "sheep x3 (2 white, 1 shorn)". With farming on, `!recall` adds whose a field is, from its field book |
 | **Trail** | Where the bot has walked, as spots joined by links it can route over and walk again | "about 40 seconds on foot by a way you know" |
-| **Places** | Sites it found (things a player uses, close together), spots it was told the name of, and places a player told it the position of | "the base: chest 4, furnace 2, red_bed 1" |
+| **Places** | Sites it found (things a player uses, close together), villages among them, spots it was told the name of, places a player told it the position of, and ways into a cave | "the base: chest 4, furnace 2, red_bed 1" |
 | **Changes** | Short notes for when a place is not as it remembers it | "Gone: chest 2. New: oak_planks 42" |
 
 How it behaves:
@@ -76,13 +76,13 @@ however much the bot remembers.
 
 | Command | What it does |
 |---|---|
-| `!recall(what)` | What the bot remembers, nearest first. `what` can be a block type (`sand`, `iron_ore`), a kind of thing (`chest`, `door`, `bed`, `containers`), an item (`iron`, answered from the containers it opened and the shelves whose fronts it saw), an animal (`cow`), a crop (`wheat`), a place name, or `changes` |
+| `!recall(what)` | What the bot remembers, nearest first. `what` can be a block type (`sand`, `iron_ore`), a kind of thing (`chest`, `door`, `bed`, `containers`), an item (`iron`, answered from the containers it opened and the shelves whose fronts it saw), an animal (`cow`), a crop (`wheat`), a place name, `village`, `cave`, or `changes` |
 | `!places` | The places it knows, nearest first, and what is at each |
 | `!namePlace(name)` | Names the place the bot is standing in. A place that already has a name keeps it, and the new name is a spot of its own beside it |
 | `!rememberHere(name)`, `!goToRememberedPlace(name)` | As before, now kept in world memory |
 | `!rememberToldPlace(name, where)` | Remembers a place a player gave the position of: `"300 64 -120"`, or `"300 -120"` when they gave no height |
-| `!goToPlace(name)` | Walks to any place it knows by name: found, named or told |
-| `!forgetPlace(name)` | Forgets a told place it hasn't seen, when a player takes it back |
+| `!goToPlace(name)` | Walks to any place it knows by name: found, named or told. A name it doesn't know is answered with the three nearest places it does, named or not, and what is at each |
+| `!forgetPlace(name)` | Forgets a told place it hasn't seen, when a player takes it back. A name it doesn't know is answered as `!goToPlace` does |
 
 An answer says where, how far and which way, how long ago, and, when the trail joins the bot to the spot,
 how long the walk is:
@@ -92,18 +92,55 @@ IN CONTAINERS YOU LOOKED INTO
 - chest at 4, 70, 0: iron_ingot 30 (looked 10 minutes ago), 18 blocks east, about 4 seconds on foot by a way you know
 ```
 
+Ore and plain blocks are told by the place: each line is a vein, a wood or a stretch of sand, with how many of its blocks the
+bot has seen and where the nearest of them is. So five lines are five places to go to:
+
+```
+REMEMBERED iron_ore (nearest first)
+- iron_ore x4 at 14, 44, -96: 222 blocks west, seen 2 hours ago
+- iron_ore x2 at -14, 102, 70: 331 blocks south-west, seen 40 minutes ago
+- and 11 more farther away
+```
+
+Two blocks belong to one vein when they are at most three blocks apart to any side, since rock hides the ones in between. An
+ore's deepslate form is the same ore.
+
 With fair play on, searches such as `!searchForBlock` use the same memory, for every kind of block.
 
-A mob is searched for among the ones about now, since animals wander. When `!searchForEntity` finds none, its answer says where
-the bot last saw some, up to three flocks and up to twice as far off as it searched:
+### Home
+
+"Home" and "base" are where the bot lives, whether or not anyone gave them a name. A place saved by either name is it, always.
+With none saved it is worked out from what the bot set up itself, and for itself: a chest, a furnace and a bed, two of them at
+least, within 24 blocks of each other. So `!goToPlace("home")`, `!goToRememberedPlace("base")` and `!recall("home")` have an
+answer, and every part of the bot that asks where home is has the same one: the [lines about how things
+stand](brain.md#how-things-stand), [the word at nightfall](nights-and-deaths.md#at-nightfall) and
+[storing valuables](storing-valuables.md).
+
+- **Of several such spots it is the one used last:** where the bot last set something of it up, opened it or slept in it. Seeing
+  it counts for nothing.
+- **An old camp is no home.** One the bot has not used for three days of the game, while it used things of its own elsewhere, and
+  one it has since moved its bed away from, is none. Then the bot has no home, and says so.
+- **What a player had it build is theirs,** and a chest it found is nobody's home.
+
+### What a Search Adds
+
+A search looks only so far, and animals wander, so a mob is searched for among the ones about now. When it finds none, even
+where one was [last seen or heard](fair-play.md#what-changes-for-the-model), its answer says where the bot remembers some, up to three places, at any distance:
 
 ```
-Could not find any sheep in 48 blocks. But you remember seeing sheep: 4 at 80, 64, 3 (80 blocks east), 10 minutes ago. They
-may have moved a little since. To check, go to the nearest with !goToCoordinates(80, 64, 3, 3) and search again there.
+Could not find any sheep in 48 blocks. You remember 4 at 80, 64, 3: 80 blocks east, seen 10 minutes ago.
 ```
 
-The bot doesn't walk there by itself: whether to go is the model's to decide. A flock within 12 blocks is left out, having just
-been looked for, and one whose spot the bot sees empty is forgotten.
+The bot doesn't walk there by itself: whether to go is the model's to decide. Of blocks and things the nearest come first. Of
+animals, the ones most worth the walk do: in plays an animal seen two minutes ago was still about six times in ten, and one seen
+an hour ago three times in ten, so a flock seen just now goes before a nearer one from this morning. A flock within 12 blocks
+is left out, having just been looked for, and one whose spot the bot sees empty is forgotten. Items are told with the chest or
+furnace the bot saw them in, and only of chests it may take from, under [good-neighbor rules](good-neighbor.md).
+`!searchForEntity`, `!searchForBlock`, `!attack`, `!collectBlocks` and `!useOn` say it. So do crafting and smelting without a table
+or a furnace near, a recipe that lacks something, the composter, trading, and the chest commands. What the bot lacks is answered the
+same way: the thing it was to place, wear, eat, hand over or use, the right tool for a block, what to smelt and the fuel for it, the
+seeds and the hoe for a field, what a building plan takes. Any skill or module can: see [For Developers](#for-developers).
+Of a block, only places past the range the search looked in are told, and of a chest, whose it is.
 
 ### Places a Player Told It Of
 
@@ -198,7 +235,8 @@ Nothing new to ask for. Every command and skill that walks does this by itself.
   a little further along, as a player digs round a plugged stair and joins it lower down.
 - **A path past a blockage is a short one.** It may be about half as long again as the stretch of the way it
   stands in for, and a few blocks more. A longer one (round the far end of a wall, under it) is not a way
-  back onto the old way, and the trip is left to ordinary travel from where the bot stands.
+  back onto the old way, and the trip is left to ordinary travel from where the bot stands. The search looks
+  no farther round than such a path can go, so a few blocks that are dear to dig are paid for in good time.
 - **A blocked stretch is avoided** for a day, or until the bot walks it again, when the bot remembers what
   blocks it; for ten minutes when it doesn't, since nothing known stands there.
 
@@ -222,7 +260,7 @@ gathered into one note per place:
 
 > Noticed at the base: Gone: chest 2. New: oak_planks 42, glass 6.
 
-A note is added once to the result of the action the bot was doing when it noticed, and kept in a short
+A note is told once [in passing](brain.md#in-passing), and kept in a short
 log that `!recall("changes")` shows. It states what was seen and carries no instruction.
 
 | What the bot sees | Reported? |
@@ -231,13 +269,46 @@ log that `!recall("changes")` shows. It states what was seen and carries no inst
 | A block where the bot had seen empty space | Yes: it appeared |
 | More of the same kind of block, first seen in the same look (or one that ended up to two seconds before it) and touching one that appeared | Yes, counted with it: it is the rest of the new wall |
 | Any other block the bot simply had not seen before | No. It is newly seen, not changed |
-| A chest, door or other thing it never recorded, in a place it had looked over on an earlier visit | Yes, as "first seen" |
+| A chest, door or other thing it never recorded, in a place it had looked over on an earlier visit and knows its way about: one with a name, or with something of its own in it | Yes, as "first seen". At a site it only came across, or in a village, there is more to see at every turn, and that is no change |
 | What the bot dug or placed itself | No |
 | A change that happened while the bot was watching that spot: it had that very cell in view under a minute ago, and standing still in front of it all along counts | No |
 | Crops, leaves, grass, snow, fire, water, lava and falling sand changing | No. They change by themselves |
 
 Small differences are dropped as noise: a note needs a thing (a chest, a door) or at least eight blocks.
 A double chest, a bed or a door counts once, though it fills two cells.
+
+### What Comes Into View
+
+A player remarks on what comes into view: ore in a cave wall, a village over the hill, lava. So does the bot, once,
+[in passing](brain.md#in-passing):
+
+> You came across 12 iron_ore at 31, 52, -7: 14 blocks north, below.
+>
+> You came across a village at 140, 68, 22: 31 blocks east.
+
+- **The kinds are one list,** in `sight_kinds.js`: ore; sites with chests, beds, doors or workplaces; villages; portals and
+  monster spawners; lava; obsidian, amethyst, sculk; rails and cobwebs; the blocks of the structures of the Nether, the End and
+  the sea; bee nests, pumpkins, melons and sugar cane; ways into a cave. A line says what belongs to it, how far apart parts
+  of one sight may lie, how rare it is, and its words. To have the bot tell of something else, add a line.
+- **What lies together is one sight:** a vein, a lava lake, a village. More of it coming into view later is no news, so a bot
+  digging along ore or walking through a cave hears of it once. Several sights of a kind share a line: "41 coal_ore in 3
+  places, the nearest at 20, 64, 0".
+- **It is told once, for as long as memory lasts.** What memory holds some of already, near by, is no news, after a restart either:
+  only a house the bot knew is told of once more, when it turns out to stand in a village. Nor is what an answer has just named: of a chest `!lookAround` tells of, the model that reads the answer hears no more, and the
+  other one is told in passing.
+- **The bot's own blocks are none,** nor is what someone put up where it had looked before: that is a change.
+- **It is told as it stands when it is read.** A vein dug out by then is left out.
+- **Only what was in view counts,** and only what it is, how many and where. The notes give no advice and wake nobody.
+
+A site is a village when houses stand there (three doors, beds or workplaces that aren't the bot's) and there is a bell or
+there are two villagers about. `!places` and `!recall("village")` say so too. It is told of at once. Any other site waits until no more
+of it has come into view for eight seconds, and no longer than forty: the first house seen of a village is not told of by itself.
+
+A way into a cave is found by looking in from outside: open cells the bot saw for the first time under natural ground, in
+which there is little daylight left, seven blocks or more from the open sky. So an overhang, a hollow or a house is none, and
+neither is a tunnel the bot dug. It is kept with the places, as a landmark: `!recall("cave")` lists those the bot has
+seen and whether they go down, `!explore` names the ones it came across, and [`!lookAround`](fair-play.md#what-changes-for-the-model)
+the nearest three in view.
 
 ### Who Changed a Cell
 
@@ -265,7 +336,9 @@ World memory holds only what a player in the bot's place could know:
   faced at the time: what is behind it is not recorded until it turns. A turn of more than a quarter of the
   screen starts a new look, as a step does. A look takes a few seconds, done a few milliseconds at a time;
   a turn while one is under way looks again first at the cubes already gone over that the new screen shows,
-  so a turn of a second to look at something records it.
+  so a turn of a second to look at something records it. While the bot stands and looks round it has nothing else to
+  do, so the look goes in bigger slices, and the bot turns on when it is done: a tenth of a second, or longer on a slow
+  computer.
 - **Blocks the body is in** are known by touch, eyes or not: each cell the bot's feet enter is recorded with
   the cells over and under it as it enters it, so a climb up vines or a ladder leaves the way back down
   known.
@@ -385,11 +458,20 @@ All of it lives in `src/agent/memory/`:
 | `places.js` | Sites found, named or told |
 | `told.js` | Places a player told the bot of: reading the position, and seeing the spot |
 | `changes.js` | Which differences are worth a note, and the notes |
+| `news.js` | What memory has to tell the models in passing ([brain.md](brain.md#in-passing)) |
+| `sight_kinds.js` | **The one list of what is worth a word when it comes into view,** a line for each kind |
+| `sights.js` | What came into view, what lies together as one, each told once |
+| `villages.js` | What makes a site a village |
+| `cave_openings.js` | Ways into a cave, found in the open cells seen from outside |
+| `look_round.js` | What memory adds to the answer of a look round: what stands about, and the ways into a cave |
+| `boxes.js` | What lies together: cells in groups, and the boxes round them |
 | `kinds.js` | **The one file that knows what a chest, a door or a crop is,** by name pattern |
 | `block_state.js` | Block states to named properties and back, through the [edition seam](edition-seam.md) (`src/agent/edition/`), since each edition of the game numbers states its own way |
 | `store.js` | Opens the five layers for one world and saves them together, timing each (`memory.timings`) |
 | `recorder.js` | **The only part that touches the game.** Writes what the bot sees and does into the store |
 | `noticing.js` | What a cell the recorder read means: a difference worth a note, whose work a block is, a new build spreading to the blocks touching it, fields and herds. Handed names and positions, never the game |
+| `leads.js` | The places where something is remembered, what lies together as one: for `!recall` and for what a search adds |
+| `home.js` | Where the bot lives, by the chest, the furnace and the bed it set up for itself, and which things are its own: plain code over the store |
 | `navigator.js` | **The only part that drives the pathfinder.** Chooses where a trip ends and each hop along the trail |
 | `commands.js` | What the model can ask, and how the answers read |
 | `index.js` | **What code outside the folder may use:** installing it, and the pieces a host can put together its own way |
@@ -434,7 +516,8 @@ bot knows a way, and the navigator is that guide: memory answers travel's `TRAVE
 `src/agent/scope/`) and the Mindcraft-CE files it plugs into (the settings, the command list, the skills,
 Cartography's commands), and nothing else of this fork. What it does for the rest of the agent it answers at slots
 of theirs: saved places (`SAVED_PLACES`), what a routed trip asks (`ROUTE_MEMORY`), the map's chunks (`MAP_SOURCE`),
-the way it knows (`TRAVEL_GUIDE`) and what the bot perceives (`PERCEPTION`). What it uses of this fork's other modules it
+the way it knows (`TRAVEL_GUIDE`), where it remembers what a search didn't find (`LAST_SEEN`) and what the bot perceives
+(`PERCEPTION`). What it uses of this fork's other modules it
 asks at **slots of its own** (`points.js`, [framework.md](framework.md)), which those modules answer. Each has a
 fallback, which is what memory does when nobody answers:
 
@@ -447,11 +530,38 @@ fallback, which is what memory does when nobody answers:
 | `FIELD_OWNERS` | Whose a remembered field is, for `!recall` | Farming, from its field book | `!recall` names no owners |
 | `CHEST_OWNERS` | Whose a remembered chest is, for `!recall` | Chest sorting, from its chest book | `!recall` names no owners |
 
-Two helpers that this fork's modules share it imports as they are: who is behind what the bot is doing
+Four helpers that this fork's modules share it imports as they are: who is behind what the bot is doing
 (`src/agent/turn/asker.js`), so only a player can tell it of a place, and a block built to keep is tagged with
-whoever plainly asked for the action; and how the trip in flight may go (`src/agent/library/trip_way.js`), which
-shapes a hop past a blockage on the trail. A waypoint shared in chat it takes in the `answer` band of the
+whoever plainly asked for the action; how the trip in flight may go (`src/agent/library/trip_way.js`), which
+shapes a hop past a blockage on the trail; whether the bot may take from a chest (`src/agent/library/chest_rule.js`),
+which decides the chests a search's answer names; and which blocks are ground the world made
+(`src/agent/library/natural_blocks.js`), as a cave lies under. A waypoint shared in chat it takes in the `answer` band of the
 `message` pipeline (`src/agent/turn/points.js`), as it comes in: it never goes into history or to the model.
+
+**Saying what it remembers.** A skill or a module that came up empty calls `youRemember(bot, what, options)`
+(`src/agent/library/search_look.js`) and puts what it gives right after its own sentence. It answers a whole sentence with a space
+before it, or an empty string when nothing is remembered or world memory is off:
+
+```js
+log(bot, `There is no crafting table within 16 blocks.${youRemember(bot, { block: 'crafting_table' }, { range: 16 })}`);
+// There is no crafting table within 16 blocks. You remember one at 31, 95, 10: 120 blocks north, seen 2 hours ago.
+```
+
+| `what`, one of | What it asks for |
+|---|---|
+| `{ mob: 'sheep' }`, `{ mob: 'white sheep' }` | Animals, villagers and pets (`isHerdAnimal` in `kinds.js`), and sheep of one color; monsters are not remembered |
+| `{ block: 'oak_log' }`, `{ block: ['chest', 'barrel'] }` | Blocks, by the names of the game in play |
+| `{ thing: 'bed' }` | Every block of a kind in `kinds.js`: `bed`, `container`, `workstation`, `portal` and the rest. And `field`: crops of any kind, ripe or not |
+| `{ item: 'iron_ingot' }`, `{ item: [...] }` | Items in the containers it looked into and may take from |
+| `{ crop: 'wheat' }`, `{ crop: [...] }` | Crops, by their plants' names: how many were ripe, in the fields it may pick (`BLOCK_OWNER`), a field at a time |
+| `{ place: 'base' }` | For a name the bot doesn't know: the nearest places it does know, named or not, and what is at each |
+
+| `options` | What it does |
+|---|---|
+| `range` | How far the search looked. A block, a thing or a field nearer than that is left out: the search passed it over |
+| `limit` | How many places at most: 3 when left out |
+| `first(spot)` | The places to name before the rest, the bot's own beds say. A spot has a `name`, `x`, `y`, `z` and `distance` |
+| `note(spot)` | A few words to say with a place: `"a villager's"` |
 
 Code outside the folder imports only `index.js`, and `kinds.js` and
 `block_state.js`, which only know about blocks and run nothing (the module's `shares`).
@@ -478,22 +588,26 @@ holds nothing else:
 | `lookedAt(cx, cy, cz)`, `hasCells(cx, cy, cz)`, `eachCell(cx, cy, cz, visit)` | When a 16-block cube was last looked over, whether any of it is remembered, and each cell remembered in it |
 | `contentsAt(x, y, z)` | What a container held when the bot last looked in |
 | `thingsWithin(min, max, {kinds, names})`, `findItem(query, from)`, `fieldsNear(from)`, `herdsNear(from, {kind, maxDistance})` | Things in a box, containers holding an item, fields of crops, and animals and villagers |
-| `placeNamed(name)` | A place the bot knows by name, with its bounds once it has seen it |
+| `placeNamed(name)` | A place the bot knows by name, with its bounds once it has seen it. "Home" or "base" with none saved is the one [worked out](#home) |
+| `home()` | Where the bot lives, by what it set up for itself: `{x, y, z, has}`, with what of it stands there. Ask `homeOf` of `src/agent/home.js`, which goes by a saved place first and works with world memory off |
+| `isOwn({x, y, z, also})` | Whether the bot set a thing up itself, and for itself |
+| `ownThings(from, {kinds, limit})` | The things of some kinds (`kinds.js`) that are its own, nearest first: `{kinds: ['bed']}` |
 | `placeAt(point)` | The place a point is in; never one the bot was only told of |
 | `placesNear(point, options)` | Places the bot knows of, nearest first; one it was only told of has the kind `told` |
-| `viewTakenIn` | Whether memory has taken in all that is in view where the bot stands |
+| `openingsNear(point, options)` | Ways into a cave it has seen, nearest first, each with whether it goes `down` |
+| `takeInView({atMostMs, stop, afresh})` | Has memory take in all that is in view where the bot stands, at once rather than bit by bit, for a bot that stands and looks. Beside something that keeps changing, one look begun since is enough |
 | `perception`, `navigator`, `scope` | Memory's perception, the navigator (null without the pathfinder), and the world and dimension |
 | `rules` | The rules of sight memory records under |
-| `withNotes(result)` | A result's words with any change the bot noticed along the way added, once each. Memory adds them to the result the model reads (the `result` pipeline, [framework.md](framework.md#pipelines)) |
 | `save({budgetMs})` | Saves what changed, the cells within `budgetMs`; memory saves on a timer and when the bot leaves, so this is for a host that needs it sooner |
 
 **Tests.** `tests/memory/*.test.js` cover each layer and the recorder on hand-built worlds.
-`tests/live/memory_scenarios.js` and `tests/live/navigator_scenarios.js` run the whole thing on a real
-server with no model calls:
+`tests/live/memory_scenarios.js`, `tests/live/sights_scenarios.js` and `tests/live/navigator_scenarios.js` run the whole
+thing on a real server with no model calls:
 
 ```bash
 export MC_TEST_JAVA=/path/to/java
 export MC_TEST_SERVER_JAR=/path/to/server.jar
 node tests/live/memory_scenarios.js
+node tests/live/sights_scenarios.js
 node tests/live/navigator_scenarios.js
 ```

@@ -2,7 +2,7 @@
 // The skyline: which pieces of far land a player standing where the bot stands would see.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { skylineFrom } from '../../src/agent/perception/skyline.js';
+import { skyline, skylineFrom } from '../../src/agent/perception/skyline.js';
 import { screenOf } from '../../src/agent/perception/sight.js';
 
 const eye = { x: 8, y: 66, z: 8 };
@@ -48,4 +48,23 @@ test('with a player\'s screen only the land the bot faces is seen', () => {
     assert.ok(has(seen, 5, 3), 'ahead and a little to the side');
     assert.equal(has(seen, -6, 0), null, 'behind');
     assert.equal(has(seen, 0, 6), null, 'to the side');
+});
+
+/** A bot over land that is `layers`: each the lowest y of a block, and its name, from the top down. */
+function botOver(layers) {
+    return {
+        entity: { position: { x: 8, y: -60, z: 8 }, eyeHeight: 1.62 },
+        registry: { blocksByName: { grass_block: { boundingBox: 'block' } } },
+        blockAt: ({ y }) => ({ name: y < -64 ? 'air' : layers.find(([from]) => y >= from)?.[1] ?? 'air' }),
+    };
+}
+
+test('the land of a flat world is seen, which lies a few blocks over the bottom of the world', () => {
+    const inView = skyline(botOver([[-60, 'air'], [-64, 'grass_block']]), { getPerception: () => null, range: 64 });
+    assert.equal(has(inView(), 3, 0)?.y, -60);
+});
+
+test('where there is nothing down to the bottom of the world there is no land', () => {
+    const inView = skyline(botOver([[-64, 'air']]), { getPerception: () => null, range: 64 });
+    assert.deepEqual(inView(), []);
 });

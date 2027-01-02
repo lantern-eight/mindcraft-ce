@@ -343,3 +343,37 @@ test('one meal at a time, and the use button let go of after each, so the server
     assert.equal(await failing.consume(), 'eaten');
     oneMealAtATime({}); // a stand-in with no such call
 });
+
+test('food let go of in the middle of a meal ends the meal there, and the next one starts at once', async () => {
+    const did = [];
+    const bot = new EventEmitter();
+    bot.consume = () => new Promise(resolve => { did.push('eat'); bot.once('usedItem', resolve); }); // as the adapter waits
+    bot.deactivateItem = () => did.push('let go');
+    oneMealAtATime(bot);
+    const first = bot.consume();
+    await new Promise(resolve => setImmediate(resolve));
+    bot.deactivateItem();
+    assert.equal(await first, null, 'nothing was eaten');
+    assert.deepEqual(did, ['eat', 'let go'], 'let go of once');
+    bot.deactivateItem(); // with no meal under way, only the button
+    const second = bot.consume();
+    await new Promise(resolve => setImmediate(resolve));
+    bot.emit('usedItem', { itemId: 5 });
+    assert.deepEqual(await second, { itemId: 5 });
+    assert.deepEqual(did, ['eat', 'let go', 'let go', 'eat', 'let go']);
+});
+
+test('food put down in the middle of a meal is not told as eaten', async () => {
+    const { bot, eater } = hungryBot({ holding: ['bread'] });
+    bot.consume = () => new Promise(resolve => bot.once('usedItem', resolve)); // as the adapter waits
+    oneMealAtATime(bot);
+    const begins = () => new Promise(resolve => setImmediate(resolve));
+    const putDown = eater.eat({ food: bot.inventory.items()[0] });
+    await begins();
+    eater.cancelEat();
+    assert.equal(await putDown, false);
+    const eaten = eater.eat({ food: bot.inventory.items()[0] });
+    await begins();
+    bot.emit('usedItem', { itemId: 1 });
+    assert.equal(await eaten, true);
+});

@@ -14,7 +14,8 @@
 //     layer is mostly the water a block stands in), each entry an object that holds the state number.
 //   - **Sounds.** A Bedrock client makes most mob noises itself. The server sends a sound for some things
 //     a mob does, and only an event when a mob is hurt or dies, from which the client plays the cry. It
-//     never sends a mob's everyday noises (a cow's moo): the client makes those up as it goes.
+//     never sends a mob's everyday noises (a cow's moo): the client makes those up as it goes, and so
+//     does the bot's (everyday_noises.js).
 //   - **Operator rights,** which a Bedrock server gives as a permission level, not an entity status.
 //   - **A block state's properties,** which Bedrock's game data lists for every state by name, with
 //     Bedrock's own names (`upper_block_bit` for the top half of a door).
@@ -31,6 +32,7 @@
 // Registered for the game data type "bedrock" when this file is first imported. connect.js imports it,
 // so it is in place before any bot starts.
 import { registerEdition } from '../edition/index.js';
+import { DYE_COLORS } from '../edition/dyes.js';
 import { javaEdition as java, composterLevel, isShelfBlock, shelfClickAt, shelfSlots } from '../edition/java.js';
 import { moveStack } from './window_moves.js';
 import { bedrockNamesFor } from './names.js';
@@ -39,6 +41,7 @@ import { drawnStatesFor } from './drawn_state.js';
 import { javaProp, javaProps } from './builder_props.js';
 import { foodValues } from './eating.js';
 import { isHeldName } from './item_names.js';
+import { everydayNoises } from './everyday_noises.js';
 
 // The food table for each game data, read once (see foodsOf).
 const FOODS = new WeakMap();
@@ -609,8 +612,9 @@ export const bedrockEdition = Object.freeze({
 
     /**
      * Sounds by their Java names ("entity.cow.hurt"), from the two things a Bedrock server sends about mob
-     * noises: a sound it plays for a mob, and the event the client plays a hurt or death cry for. The
-     * bot's own cries are left out. Doors, chests and the like, and explosions, come as sounds played at
+     * noises: a sound it plays for a mob, and the event the client plays a hurt or death cry for. What a
+     * mob says while nothing happens the client makes up by itself (everyday_noises.js). The bot's own
+     * cries are left out. Doors, chests and the like, and explosions, come as sounds played at
      * a spot, and are named too. A lightning bolt strikes with the sound of a blast, and the server says a
      * bolt made it: that one is named as Java names a bolt's strike, which is no explosion. Only listens.
      */
@@ -632,7 +636,9 @@ export const bedrockEdition = Object.freeze({
         };
         bot._client?.on?.('level_sound_event', played);
         bot._client?.on?.('entity_event', cried);
+        const hush = everydayNoises(bot, hear);
         return () => {
+            hush();
             bot._client?.off?.('level_sound_event', played);
             bot._client?.off?.('entity_event', cried);
         };
@@ -650,6 +656,27 @@ export const bedrockEdition = Object.freeze({
         };
         bot.on?.('abilities', listener);
         return () => bot.off?.('abilities', listener);
+    },
+
+    /** As on Java, from the chat line a Bedrock server sends: JSON in pieces, one of which names the sentence. */
+    onBedRefusal(bot, hear) {
+        const listener = ({ type, message }) => {
+            const key = type === 'json' ? message.match(/"(tile\.bed\.\w+)"/)?.[1] : null;
+            if (key && key !== 'tile.bed.respawnSet') hear(bot.registry?.language?.[key] ?? key);
+        };
+        bot._client?.on?.('text', listener);
+        return () => bot._client?.off?.('text', listener);
+    },
+
+    /** As on Java. A Bedrock server sends the two numbers, which the game shows to those in bed. */
+    onSleepers(bot, hear) {
+        const listener = ({ nbt }) => {
+            const value = name => nbt?.find?.(entry => entry.name === name)?.value;
+            const asleep = value('sleepingPlayerCount'), of = value('overworldPlayerCount');
+            if (asleep !== undefined && of !== undefined) hear({ asleep, of });
+        };
+        bot._client?.on?.('level_event_generic', listener);
+        return () => bot._client?.off?.('level_event_generic', listener);
     },
 
     /**
@@ -925,6 +952,12 @@ export const bedrockEdition = Object.freeze({
     /** Has this sheep been shorn? One of the entity flags on Bedrock (`flags.sheared`). */
     isShorn(registry, entity) {
         return entity?.name === 'sheep' && Boolean(entity.metadata?.flags?.sheared);
+    },
+
+    /** What a player sees of a sheep's wool: its color, in the mob's `color` entry, or that it was shorn. */
+    woolOf(registry, entity) {
+        if (entity?.name !== 'sheep') return null;
+        return entity.metadata?.flags?.sheared ? 'shorn' : DYE_COLORS[entity.metadata?.color] ?? null;
     },
 
     /**
@@ -1327,6 +1360,11 @@ export const bedrockEdition = Object.freeze({
         if (!registry) return {};
         if (!FOODS.has(registry)) FOODS.set(registry, foodValues(registry.itemsByName));
         return FOODS.get(registry);
+    },
+
+    /** What a bot with a full stomach can eat or drink all the same: all that the game lets a player have. */
+    hadWhenFull() {
+        return [...java.hadWhenFull(), 'honey_bottle', 'suspicious_stew', 'ominous_bottle', 'chorus_fruit'];
     },
 
     /** The name of every item somebody can have in their bag: Bedrock's data has more names than that (item_names.js). */

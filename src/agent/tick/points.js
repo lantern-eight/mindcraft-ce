@@ -54,6 +54,16 @@ export const COMBAT_TAKEN = defineSlot({ name: 'combat_taken', about: 'Which of 
 export const SHIELD_BEARER = defineSlot({ name: 'shield_bearer', about: 'Whether a module raises the bot\'s shield, so Mindcraft-CE\'s arrow watch stands aside' });
 
 /**
+ * Whether now is a time for a hurt bot to eat: `(eating) => boolean`. `eating`: it has the food at its mouth already, and is
+ * asked whether to go on.
+ *
+ * Mindcraft-CE's `self_preservation` eats to get health back, unless a hostile mob is within 3.5 blocks or an archer has a
+ * line to the bot. The threat reflexes know more of a fight (their own moves, what was heard, which mob never comes) and
+ * answer instead (reflexes/meal_time.js). With no answer Mindcraft-CE's rule holds.
+ */
+export const MEAL_TIME = defineSlot({ name: 'meal_time', about: 'Whether now is a time for a hurt bot to eat' });
+
+/**
  * Whether a module holds sneak itself where the bot stands at an edge: true when it does.
  *
  * Mindcraft-CE's edge guard presses sneak again when it is let go with the bot's middle over a drop. A module that

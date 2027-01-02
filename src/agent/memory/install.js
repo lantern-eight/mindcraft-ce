@@ -12,20 +12,21 @@
 // Each world and dimension gets its own memory: a spawn in a new dimension closes one and opens another.
 //
 // Memory imports only what it is built on (perception, the edition seam, the per-world scope), Mindcraft-CE's
-// files and two helpers this fork's modules share (who asked for what the bot is doing, how a trip in flight may
-// go), none of this fork's other features. What it can use of them (what a spot costs to walk, whose a block or a
-// field is, whether a block it placed is to stay) it asks at slots of its own (points.js), where each fallback is
-// what memory does when nobody answers.
+// files and three helpers this fork's modules share (who asked for what the bot is doing, how a trip in flight may
+// go, whether the bot may take from a chest), none of this fork's other features. What it can use of them (what a
+// spot costs to walk, whose a block or a field is, whether a block it placed is to stay) it asks at slots of its own
+// (points.js), where each fallback is what memory does when nobody answers.
 import { routeMemory } from './route_memory.js';
 import { MemoryColumns } from './map_feed.js';
 import { fromAbove } from './from_above.js';
 import { ask, defineModule, runAlone } from '../framework/index.js';
-import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
-import { BLOCK_OWNER, GIVEN_UP, PLACEMENT_KIND, WAY_PRICE, WORLD_MEMORY } from './points.js';
+import { LOOK_ROUND, PERCEPTION, SIGHT_RULES } from '../perception/points.js';
+import { BLOCK_OWNER, CHEST_OWNERS, FIELD_OWNERS, GIVEN_UP, PLACEMENT_KIND, WAY_PRICE, WORLD_MEMORY } from './points.js';
 import { askerOf } from '../turn/asker.js';
 import { shapeForTrip } from '../library/trip_way.js';
 import { OPEN_BLOCK } from '../body/points.js';
-import { RESULT } from '../turn/points.js';
+import { NEWS } from '../turn/points.js';
+import { chestRefusal } from '../library/chest_rule.js';
 import { LAST_SEEN, ROUTE_MEMORY, TRAVEL_GUIDE } from '../library/points.js';
 import { SAVED_PLACES } from '../points.js';
 import { MAP_SOURCE } from '../topography/points.js';
@@ -36,7 +37,9 @@ import { PAGE_REQUESTS } from '../page/points.js';
 import * as skills from '../library/skills.js';
 import pf from 'mineflayer-pathfinder';
 import { takeWaypoints } from './waypoints.js';
-import { goToPlace, lastSeenText, memoryList, tellWaypoint, withNotes } from './commands.js';
+import { goToPlace, lastSeenText, memoryList, tellWaypoint } from './commands.js';
+import { landmarksSeen, openingsSeen } from './look_round.js';
+import { newsOf } from './news.js';
 import { adoptFormerScope } from '../scope/files.js';
 import { moveKindOf } from './kinds.js';
 import { createNavigator, pathfinderLegs, targetOf } from './navigator.js';
@@ -184,8 +187,6 @@ function setup(ctx) {
     const handle = {
         [STORE]: null, [RECORDER]: null,
         perception: null, navigator: null, scope: null, rules,
-        /** The action result with any change the bot noticed along the way added, once each. */
-        withNotes: result => withNotes(result, handle[STORE]),
         /** Saves what the bot remembers. The timer's saves get a few milliseconds and carry on next time. */
         save({ budgetMs = 8 } = {}) {
             try {
@@ -238,8 +239,8 @@ function setup(ctx) {
         if (outcome === 'done') handle[RECORDER]?.opened(args[0], result);
     });
 
-    // Any change the bot noticed along the way is added to the next result the model reads, once.
-    ctx.intercept(RESULT, 'notes', (next, text) => handle.withNotes(next(text)));
+    // What the bot noticed along the way is told in passing, once.
+    ctx.register(NEWS, { name: 'world_memory', fresh: () => newsOf(handle[STORE], handle[RECORDER]) });
 
     // The model's ways to ask what the bot remembers (memory's !recall passes the questions put as a spot on to the
     // map's !mapRecall), and its places. A told place is one a player told the bot of: only a player can tell (the
@@ -259,11 +260,26 @@ function setup(ctx) {
     if (agent.memory_bank) ctx.provide(SAVED_PLACES, placeBank(() => handle[STORE], agent.memory_bank));
     // What a trip routed over Cartography's map asks of memory: places on the way, bridges, how it ended.
     ctx.provide(ROUTE_MEMORY, routeMemory(() => handle[STORE]));
-    // What a search for a mob says when none is about.
-    ctx.provide(LAST_SEEN, (kind, within) => {
+    // What a search that found none says of the ones the bot remembers. Of chests, only the ones it may take from, and of
+    // fields the ones it may pick.
+    const mayTake = chest => !chestRefusal(bot, chest, 'take');
+    const mayPick = plant => !ask(bot, BLOCK_OWNER)(plant);
+    const chestOwnerOf = chest => ask(bot, CHEST_OWNERS)(chest);
+    const fieldOwnerOf = field => ask(bot, FIELD_OWNERS)(field);
+    ctx.provide(LAST_SEEN, (what, options) => {
         const memory = handle[STORE], here = bot.entity?.position;
-        return memory && here ? lastSeenText(memory, here, kind, within) : null;
+        return memory && here ? lastSeenText(memory, here, what, { ...options, mayTake, mayPick, chestOwnerOf, fieldOwnerOf }) : null;
     });
+    // And a look round, of what it saw. What the answer tells of is no news any more to the one who reads it.
+    const seenBy = tell => (next, look) => {
+        const memory = handle[STORE], here = bot.entity?.position;
+        const seen = memory && here ? tell(memory, here, look.since) : null;
+        if (!seen) return next(look);
+        handle[RECORDER].sights.answered(seen.text, seen.spots);
+        return [seen.text, ...next(look)];
+    };
+    ctx.intercept(LOOK_ROUND, 'places', seenBy(landmarksSeen));
+    ctx.intercept(LOOK_ROUND, 'openings', seenBy(openingsSeen));
     // What Cartography's map is fed where the server's own chunks may not be sent: what the bot has seen.
     ctx.provide(MAP_SOURCE, new MemoryColumns({ getMemory: () => handle[STORE] }));
 
@@ -301,21 +317,17 @@ async function walkToSpot(bot, spot) {
     return Math.hypot(p.x - spot.x, p.z - spot.z) <= 3;
 }
 
-// !goToPlace: an action, as walking is. After arriving at a told spot it lets the look-around the arrival
-// started finish, so the place is checked against what the bot saw there.
+// !goToPlace: an action, as walking is. After arriving at a told spot it has memory take in what is
+// in view, so the place is checked against what the bot saw there.
 const goToPlaceCommandSpec = {
     name: '!goToPlace',
     description: 'Go to a place you know by name: one you found, named, or were told of (see !places). A told place is confirmed once you see it.',
     params: { 'name': { type: 'string', description: 'The name of the place.' } },
-    perform: asAction('goToPlace', async (agent, name) => skills.log(agent.bot, await goToPlace(agent, name, {
-        goTo: walkToSpot,
-        settle: async () => {
-            // The look-around starts on the recorder's next slice after the bot stops; give it that, then let it finish.
-            await new Promise(r => setTimeout(r, 400));
-            const recorder = recorderOf(agent);
-            for (let waited = 0; recorder?.busy && waited < 5000 && !agent.bot.interrupt_code; waited += 100) await new Promise(r => setTimeout(r, 100));
-        },
-    }))),
+    perform: asAction('goToPlace', async (agent, name) => {
+        const { arrived, text } = await goToPlace(agent, name, { goTo: walkToSpot, settle: () => recorderOf(agent)?.takeInView({ stop: () => agent.bot.interrupt_code }) });
+        skills.log(agent.bot, text);
+        return arrived;
+    }),
 };
 
 /**

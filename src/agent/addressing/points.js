@@ -10,3 +10,9 @@ export const NEARNESS = defineSlot({ name: 'nearness', about: 'How near this bot
 
 /** Asks it of an agent; null when there is none to ask, or it doesn't tell whom chat is for. */
 export const nearnessOf = (agent, name) => (agent && ask(agent, NEARNESS)?.(name)) ?? null;
+
+/**
+ * Whether the bot had a line of open chat in another way as well: `(speaker, text) => boolean`. A bot tells its helper what it
+ * calls to it in chat (src/agent/teamwork/), and then it is nothing the helper overheard.
+ */
+export const HAD_ALREADY = defineSlot({ name: 'had_already', about: 'Whether a line of open chat reached the bot in another way too' });

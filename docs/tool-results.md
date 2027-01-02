@@ -27,6 +27,27 @@ It is **on by default**. To leave the line out, in `settings.js`:
 
 It is the same for text commands and native tools, on both editions.
 
+## An Action That Was Cut Short
+
+A reflex, another order or a stop can end an action before it is done. Its result says which, and what it had got done until
+then, so that the model doesn't take a cow it killed for one that got away:
+
+```text
+[cancelled: interrupted] Stopped by self_preservation: Hurt. Eating to heal.
+Before that: Successfully killed cow.
+[Bag: +2 beef]
+```
+
+- **A reflex says why in its own words,** the line it says in chat: "Stopped by mob_safety: Two zombies are coming at me (west, very
+  close); backing away from them."
+- **Another order is named:** "Stopped to do goToPlayer instead." So is a death ("Stopped: you died.") and someone who spoke to a
+  helper at work.
+- **One that runs out of time** says what it had done as well.
+- What a stopped action still says late is in no result, not even the next one's.
+
+A mode or a reflex hands its words over as it starts: `runAction(label, fn, { why })` (`src/agent/action_runtime.js`). One that says
+nothing in chat can have them in its `why`, as the one that goes to bed by itself does.
+
 ## What an Item Is Good For
 
 `!getItemUses("coal")` answers from the game's own recipes, in a few lines:

@@ -535,6 +535,12 @@
         "default": true,
         "description": "Putting away and fetching: adds !putAway, which puts what the bot carries into the chests where those things belong (keeping its best tools, armour, food and torches), and !fetchItem, which takes an item out of the chests it remembers holding it. Uses only its own, shared and, when a player asks, players' chests. Needs chest_sorting on. See docs/chest-sorting.md."
     },
+    "share_chests": {
+        "type": "boolean",
+        "applies": "live",
+        "default": false,
+        "description": "Shared chests: bots of this MindServer that play in one world take from and put into each other's chests. Each tells the others, through the MindServer, of the chests it put down itself; a chest of a player's, or put down for one, is never shared. Needs chest_sorting on, for each bot that is to share. See docs/chest-sorting.md."
+    },
     "stash_valuables": {
         "type": "boolean",
         "applies": "live",
@@ -577,6 +583,12 @@
         "default": true,
         "description": "Finding players: the bot knows of players out of its view what a person does, by the locator bar and by name tags that show through walls: which way, roughly how far, above or below. Going to a player, following one and handing one something go by it. Works with fair play on or off. See docs/finding-players.md."
     },
+    "hand_overs": {
+        "type": "boolean",
+        "applies": "live",
+        "default": true,
+        "description": "Hand-overs: a bot that another bot of this MindServer brings something stands still for it, for 15 seconds at the most and not in danger, and picks it up. Without it bots at work walk away from what they are handed. Nothing changes for people. Works with fair play on or off. See docs/shared-projects.md."
+    },
     "player_looks": {
         "type": "boolean",
         "applies": "live",
@@ -617,13 +629,19 @@
         "type": "boolean",
         "applies": "live",
         "default": true,
-        "description": "After a death, tell the model what was lost and where, and whether to go back for it"
+        "description": "After a death, tell the model what was lost and where, how long fetching it takes, and what speaks against it"
     },
     "nights": {
         "type": "boolean",
         "applies": "live",
         "default": true,
         "description": "Shelter or sleep at night: the !shelter command, a word to the model at dusk, and doing it by itself when nobody decides"
+    },
+    "sleep_by_itself": {
+        "type": "boolean",
+        "applies": "live",
+        "default": true,
+        "description": "To bed by itself: with a bed in its bag or one it knows within 48 blocks, the bot is in it as the night falls, without asking a model. Not in the middle of what a player asked for, and after a night that others stayed up in, only once one of them lies down, for three nights. See docs/nights-and-deaths.md."
     },
     "safety_back": {
         "type": "boolean",
@@ -671,7 +689,7 @@
         "type": "boolean",
         "applies": "live",
         "default": true,
-        "description": "Goal keeping (Brain mode): the Brain can plan a goal in steps, note what it learned, and set a goal aside until something comes (a player, an item, day, night, some minutes). A goal whose items are in the bag is closed without asking a model. See docs/brain.md."
+        "description": "Goal keeping (Brain mode): the Brain can plan a goal in steps, note what it learned, and set a goal aside until something comes (a player, an item, day, night, some minutes). A goal whose items are in the bag is closed without asking a model, and the Brain is asked about one of its own that nothing comes of for an hour. See docs/brain.md."
     },
     "brain_lookups": {
         "type": "boolean",
@@ -689,7 +707,13 @@
         "type": "boolean",
         "applies": "live",
         "default": true,
-        "description": "How things stand: with each request on native tools the model is told what is worth acting on, in a line each: a bag nearly full, little food, night about to fall, tools about to break, how far home is. See docs/brain.md."
+        "description": "How things stand: with each request on native tools the model is told what is worth acting on, in a line each: a bag nearly full, little food, no pickaxe or weapon, night about to fall, tools about to break, how far home is. See docs/brain.md."
+    },
+    "notes_per_call": {
+        "type": "number",
+        "applies": "live",
+        "default": 5,
+        "description": "What the bot noticed along the way, as with world_memory on: how many lines of it the Task and the Brain are each told at a time, once, the rarest and nearest first. What is over that is named, and !recall has it. 0 for none. See docs/brain.md."
     },
     "agent_mode": {
         "type": "string",

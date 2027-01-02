@@ -24,7 +24,7 @@ import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { fairPlaySettings, lookRound } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
-import { readByModel } from '../../src/agent/turn/result.js';
+import { asRead } from '../helpers/news.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { handling } from '../helpers/turn.js';
 
@@ -73,6 +73,7 @@ try {
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const skills = await import('../../src/agent/library/skills.js');
     const { propsOfState } = await import('../../src/agent/memory/block_state.js');
+    const { youRemember } = await import('../../src/agent/library/search_look.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
@@ -133,7 +134,7 @@ try {
     assert.ok(storeOf(agent), 'world memory is on');
     const memory = () => storeOf(agent);
     // An action's result as the model reads it: with what the modules add in passing (src/agent/turn/result.js).
-    const act = async (label, fn) => readByModel(agent, await agent.actions.runAction(label, fn, { timeout: 1 }));
+    const act = async (label, fn) => asRead(agent, await agent.actions.runAction(label, fn, { timeout: 1 }));
     const recall = what => getCommand('!recall', agent).perform(agent, what);
     /** Lets the recorder finish the look-around it is in, and any it starts right after. */
     const settled = async () => { await delay(400); await waitFor(() => !recorderOf(agent).busy, 20000, () => 'the look-around never finished'); await delay(300); };
@@ -324,7 +325,7 @@ try {
         assert.equal(memory().places.at({ x: 1, y: 70, z: 52 }), null, 'nothing is filed under the told spot');
 
         // The command's answer as the model reads it: that the told place was seen is a note, added there.
-        const result = readByModel(agent, await getCommand('!goToPlace', agent).perform(agent, 'lookout'));
+        const result = asRead(agent, await getCommand('!goToPlace', agent).perform(agent, 'lookout'));
         const p = bot.entity.position;
         assert.ok(Math.hypot(p.x, p.z - 50) <= 3, `it walked there: ${p}`);
         assert.match(result, /Seen "lookout", which you were told of, at 0, 70, 50\. It is the site where you saw chest 1\./, result);
@@ -359,26 +360,50 @@ try {
         }
     });
 
-    await step('a search for sheep that finds none says where it last saw some and how far that is, walks nowhere, and forgets them once it saw them gone', async () => {
-        const FLOCK = [[-14, 14], [-15, 15]], FAR = 60;
+    await step('far from it all the bot is told where it remembers sheep, a villager, a furnace, a bed, iron in a chest and a vein of ore, and the places it knows; it walks nowhere, and forgets the sheep once it saw them gone', async () => {
+        const FLOCK = [[-14, 14], [-15, 15]], STORE = [3, 70, 3], FURNACE = [3, 70, -3], FAR = 60;
         await stage.keepLoaded(-16, -8, FAR + 8, 16);
         await fill([21, 69, -3], [FAR + 4, 69, 3], 'stone');
         await fill([21, 70, -3], [FAR + 4, 74, 3], 'air');
-        const search = range => act('action:searchForEntity', () => skills.goToNearestEntity(bot, 'sheep', 4, range)).then(({ text }) => text);
+        await fill([FAR - 8, 69, 1], [FAR - 6, 69, 2], 'iron_ore');
+        await set(STORE, 'chest');
+        await stage.putInSlot(...STORE, 0, 'iron_ingot', 30);
+        await set(FURNACE, 'furnace');
+        const told = (label, skill) => act(label, skill).then(({ text }) => text);
+        const search = range => told('action:searchForEntity', () => skills.goToNearestEntity(bot, 'sheep', 4, range));
         try {
             for (const [x, z] of FLOCK) await stage.summonStill('sheep', x, 70, z);
+            // In a pen, for the edition whose villagers can't be made to stand still.
+            await fill([6, 70, 14], [8, 70, 16], 'oak_fence');
+            await set([7, 70, 15], 'air');
+            await stage.summonVillager(7, 70, 15, { job: 'mason' });
             await toMiddle();
             await delay(1000);
             await lookRound(bot, settled);
+            const chest = await bot.openContainer(bot.blockAt(new Vec3(...STORE)));
+            await delay(400);
+            chest.close();
+            await delay(400);
             await cmd(`tp ${NAME} ${FAR}.5 70 0.5 -90 0`);
             await delay(2000);
             await settled();
             const stood = bot.entity.position.clone();
-            const near = await search(24);
-            assert.match(near, /Could not find any sheep in 24 blocks/);
-            assert.doesNotMatch(near, /you remember seeing/, `they are farther off than twice that: ${near}`);
-            const told = await search(45);
-            assert.match(told, /Could not find any sheep in 45 blocks\. But you remember seeing sheep: 2 at -1[4-6], 70, 1[4-6] \(7\d blocks west\), (just now|a minute ago)\./, told);
+            const sheep = await search(24);
+            assert.match(sheep, /Could not find any sheep in 24 blocks\. You remember 2 \([a-z_ ,0-9]+\) at -1[4-6], 70, 1[4-6]: 7\d blocks west, seen (just now|a minute ago)\./, sheep);
+            const furnace = await told('action:searchForBlock', () => skills.goToNearestBlock(bot, 'furnace', 2, 32));
+            assert.match(furnace, /Could not find any furnace in 32 blocks\. You remember one at 3, 70, -3: 5\d blocks west, seen [^;]*\./, furnace);
+            const villager = await told('action:showVillagerTrades', () => skills.showVillagerTrades(bot, -1));
+            assert.match(villager, /No villagers found nearby\. You remember one at 7, 70, 15: 5\d blocks west, seen [^;]*\./, villager);
+            const places = asRead(agent, await getCommand('!goToPlace', agent).perform(agent, 'base'));
+            assert.match(places, /You don't know a place called "base"\. The nearest places you know: [^\n]*\bfurnace\b/, places);
+            await settled();
+            const bed = youRemember(bot, { thing: 'bed' }, { range: 32 });
+            assert.match(bed, new RegExp(`^ You remember ${NAMES.bed} at -[345], 70, [234]: 6\\d blocks west, seen [^;]*\\.$`), bed);
+            const iron = await told('action:equip', () => skills.equip(bot, 'iron_ingot'));
+            assert.match(iron, /You do not have any iron_ingot to equip\. You remember 30 iron_ingot in the chest at 3, 70, 3: 5\d blocks west, looked into [^;.]*\.\n/, iron);
+            const plan = getCommand('!getCraftingPlan', agent).perform(agent, 'iron_pickaxe', 1);
+            assert.match(plan, /- 3 iron_ingot[^\n]*\n(- [^\n]*\n)*You remember 30 iron_ingot in the chest at 3, 70, 3: /, plan);
+            assert.match(recall('iron_ore'), /^REMEMBERED iron_ore \(nearest first\)\n- iron_ore x6 at 54, 69, [12]: \d blocks west, seen [^\n]*$/, recall('iron_ore'));
             assert.ok(bot.entity.position.distanceTo(stood) < 1, 'it stayed where it was');
 
             // The flock is gone when it comes to look, and so is what is left lying of it for a second.
@@ -387,8 +412,8 @@ try {
             await toMiddle();
             await lookRound(bot, settled);
             const after = await search(45);
-            assert.doesNotMatch(after, /you remember seeing/, after);
-            return { told };
+            assert.doesNotMatch(after, /You remember/, after);
+            return { sheep, furnace, villager, places, bed, iron, plan };
         } finally {
             await stage.clearEntities();
             await toMiddle();

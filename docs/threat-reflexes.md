@@ -11,7 +11,8 @@ doing, without waiting for the model. There are two reflexes for mobs, a fight, 
 - **The fight**, Mindcraft's own `self_defense` under the same name, fights a lone mob that comes at the bot
   when the bot is fit for it.
 - **The lava reflex**, `lava_safety`, climbs straight out of lava, and **the drowning reflex**,
-  `drowning_safety`, swims for air before it runs out ([Lava and Water](#lava-and-water)).
+  `drowning_safety`, swims for air before it runs out. **Out of the water**, `out_of_water`, takes an idle bot that
+  floats to the shore ([Lava and Water](#lava-and-water)).
 - **The freezing reflex**, `freezing_safety`, puts a piece of leather armor on when the bot starts to freeze,
   and tells the model when it has none ([Freezing](#freezing)).
 
@@ -29,6 +30,7 @@ spiders, ignore skeletons), which the reflexes follow at once from then on.
 - [Lava and Water](#lava-and-water)
 - [Freezing](#freezing)
 - [What It Keeps for an Emergency](#what-it-keeps-for-an-emergency)
+- [When It Eats](#when-it-eats)
 - [Standing Orders](#standing-orders)
 - [Never Looking an Enderman in the Eye](#never-looking-an-enderman-in-the-eye)
 - [The Glance](#the-glance)
@@ -51,7 +53,7 @@ In `settings.js`:
 
 Each reflex is a mode like Mindcraft's own, so it can also be switched for one bot: `!setMode("creeper_safety",
 false)`, `!setMode("mob_safety", false)`, `!setMode("self_defense", false)`, `!setMode("lava_safety", false)`,
-`!setMode("drowning_safety", false)`, `!setMode("freezing_safety", false)`, or the same names in a profile's `modes`. They work with fair play on or off. Danger zones come with them and have no switch of their own.
+`!setMode("drowning_safety", false)`, `!setMode("freezing_safety", false)`, `!setMode("out_of_water", false)`, or the same names in a profile's `modes`. They work with fair play on or off. Danger zones come with them and have no switch of their own.
 
 ### When the Model Turns One Off
 
@@ -66,7 +68,7 @@ after it, against 3 before. So a mode the model itself turns off is on again:
   result, and may turn it off again.
 
 The answer to `!setMode` tells it so. This covers `self_preservation`, `creeper_safety`, `mob_safety`, `self_defense`,
-`lava_safety`, `drowning_safety`, `freezing_safety` and `nights`. What a player turns off stays off, with `!setMode` typed in
+`lava_safety`, `drowning_safety`, `freezing_safety`, `out_of_water` and `nights`. What a player turns off stays off, with `!setMode` typed in
 chat, on the MindServer page or in a profile, and a restarted bot starts with the mode on.
 
 `"safety_back": false` in `settings.js` leaves a mode off until someone turns it on, as before
@@ -117,10 +119,14 @@ within 16 blocks and in its sight.
 | In creative or spectator mode | Nothing: the bot takes no damage |
 
 **The first step doesn't wait for a path search.** If the ground straight away from the creeper is open and
-safe, the bot sprints that way at once, and keeps going while it stays safe; where it isn't, the pathfinder
-takes over. Choosing the way is a decision, so it reads blocks through world.js, which under fair play means
-what the bot has seen. It never steps into lava or fire or off a drop of more than 2 blocks, and the
-pathfinder's part of the escape is held to the same drop. Nothing it does pauses `self_preservation`.
+safe, the bot sprints that way at once, and keeps going while it stays safe. It goes as a player runs: up a block with a
+jump, down one or two, over slabs, and past a tree or a wall's end on one side and then straight on again. Where it gets
+stuck the pathfinder takes over, until the bot is past that spot and can sprint on. Choosing the way is a decision, so it
+reads blocks through world.js, which under fair play means what the bot has seen: two blocks ahead. Of those only the last
+half may be unknown, as the ground past the edge of a step down is until the bot gets there, and what is above its head
+over a step, which it can't see while it looks at the ground. It never steps into lava, fire
+or water, or off a drop of more than 2 blocks, and the pathfinder's part of the escape is held to the same drop. Nothing it
+does pauses `self_preservation`.
 
 **Turning at a player's speed** (fair play's `turn_speed`), the turn to run takes up to a second, most of a
 fuse. A player doesn't stand still for it, and nor does the bot: it backs away on the keys while its head
@@ -144,7 +150,7 @@ once, and the first rule that matches wins:
 | # | What | What the bot does |
 |---|---|---|
 | 1 | Health under 6, with a hostile in view or a hit felt just now | **Runs**, 20 blocks from every hostile about, newcomers included |
-| 2 | A mob in view aiming at the bot within 16 blocks: a skeleton's bow raised or drawn, a pillager's crossbow held up or loading, a ghast or blaze winding up, a frostbite with ice balls in its hand. Not a skeleton the fight will rush (one when the bot is armed, two in full iron or better, below), nor a frostbite it will (the same, and a lone one bare-handed) | **Takes cover:** walks to the nearest spot behind a wall it has seen that hides its whole body from the mob's eyes, picking again if the mob moves; with no cover near, backs out of range, stopping behind its shield while the bow is drawn. Through a player's screen, with a shield, it backs out walking backwards, facing the archer, so it sees each draw (or hears each shot due, on Bedrock) |
+| 2 | A mob in view aiming at the bot within 16 blocks: a skeleton's bow raised or drawn, a pillager's crossbow held up or loading, a ghast or blaze winding up, a frostbite with ice balls in its hand. Not a skeleton the fight will rush (one when the bot is armed, two in full iron or better, below), nor a frostbite it will (the same, and a lone one bare-handed), nor one whose shots a block stops on the way | **Takes cover:** walks to the nearest spot behind a wall it has seen that hides its whole body from the mob's eyes, picking again if the mob moves; with no cover near, or where cover did nothing, backs out of range, stopping behind its shield while the bow is drawn. Through a player's screen, with a shield, it backs out walking backwards, facing the archer, so it sees each draw (or hears each shot due, on Bedrock) |
 | 3 | More melee mobs in view within 8 blocks that have come for the bot (or within 5, about to) than its gear takes on: two or more bare-handed, four or more with a sword or an axe. Or two or more with one too strong among them | **Backs away from all of them at once**, 16 blocks from each, rather than from the nearest into the next. A fight already started on one of them doesn't hold this back |
 | 4 | One melee mob coming at it that the bot shouldn't fight: the bot under half health, or too hungry to sprint (food 6 or less), or the mob too strong for a fight nobody asked for (a cave spider's poison, a warden, a ravager, a vindicator, a piglin brute, a hoglin or zoglin, a provoked enderman, a wither skeleton) | Backs away from it |
 | 5 | Hit twice within 4 s with nothing in view that could have done it: no mob within reach, none that has picked a target, none that shoots | **Gets away from the side the hits came from**, once: hits it has got away from don't send it off again, only new ones do |
@@ -154,8 +160,23 @@ Not every mob in view is a reason to move. A skeleton is taken cover from when i
 in view; a zombie counts when it has come for the bot. At night that is the difference between a bot that
 works and one that keeps running. Mobs that fly (a phantom, a vex) are no reason to run along the ground.
 
-Moving away goes through the same moves as the creeper reflex: a straight sprint first where the way is
-safe, then the pathfinder, toward wherever is farthest from all of them. Leaving ends when the bot is far
+Whether a mob aiming can hit the bot and whether the bot has got to cover are one question with one answer: do blocks the
+bot knows of stop a straight shot from the mob's head at the bot's chest and at its head (`hiddenFrom` in `moves.js`)? It goes by the
+boxes blocks really fill (`src/agent/perception/solid_line.js`). Leaves and glass are seen through and stop an arrow, so a
+pillager standing behind them with its crossbow loaded is left alone. An arrow goes past a fence post, over a slab and
+through an open gate, so none of those is cover. A hit from the mob's side says that it can hit the bot after all, as an arrow
+in an arc does from over a low wall.
+
+If cover still does nothing (the move ended within a second and the bot hadn't gone half a block, twice in a row for the same
+mob), the bot doesn't try it again for 30 s. It backs out of the mob's range instead, or fights it when it is within 4
+blocks and the bot has half its health and food to sprint on. And a move that took the bot nowhere holds nothing back after
+it: what the bot was doing goes on at once.
+
+Moving away goes through the same moves as the creeper reflex: a straight sprint away from all of them wherever the way is
+safe, and the pathfinder round what is in the way. A path is planned again when it is over, or when a mob has moved and has
+gained a block on the bot, not each time one has moved: every new goal stops the bot for a moment. How the run went is in the behavior log
+and the training trace's `mode` event: "Ran from the zombie (far enough: from 4 to 16 blocks off in 3.9 s, 19 run, 1 path)."
+Leaving ends when the bot is far
 enough, or, seeing all around, when all of them have been out of its view for 2 s (they have lost it too).
 Through a player's screen the bot backs away facing the way out, so their being out of view says nothing:
 it goes by distance, and looks back when it stops (the glance). A mob that chases (a zombie, a spider) is
@@ -165,6 +186,7 @@ were last seen, the bot stopped "far enough" with the zombies still coming, unde
 
 A bot that is shut in on every side, as in a [shelter for the night](nights-and-deaths.md#shelter), backs away from nothing
 until something hits it: with fair play off it knows of the mobs outside its walls, and there is nowhere to go.
+One that has just opened its shelter, and still stands in it, shuts it again in place of running.
 
 ## The Fight
 
@@ -207,8 +229,8 @@ ledge) is hidden from, as by an unarmed bot, and asked about again a few seconds
 
 - It doesn't start on a mob with another one close by that hasn't picked a target yet: it soon will.
 - It fights with the weapon carried that kills soonest on that edition (on Java a sword over an axe, which hits
-  harder but swings almost half as often), and stops when the mob is gone, when the bot's health falls under
-  6 (the mob reflex runs then), or after 30 s; a mob fought that long without finishing is left alone for a
+  harder but swings almost half as often), and stops when the mob has fallen or is lost (below), when the bot's health falls
+  under 6 (the mob reflex runs then), or after 30 s; a mob fought that long without finishing is left alone for a
   minute.
 - Whether the mob can be walked to is the kept path verdict (below), not a new search each round.
 - A creeper is never fought: the creeper reflex owns creepers.
@@ -227,6 +249,10 @@ ledge) is hidden from, as by an unarmed bot, and asked about again a few seconds
 - It sprints straight at a mob on its own level when the ground between is open, safe and seen, and lets
   the pathfinder find the way otherwise. It doesn't follow a
   mob more than 12 blocks from where the fight began, or 24 for one that shoots or throws, which backs away as it does.
+- **It sees the fight through.** A mob that slips out of view, knocked back or round a corner, is kept after for a second and a
+  half: the bot faces where it last saw it, or where a mob that chases has come to since, and walks up to there. In view
+  again, the fight goes on. If not, it says "Lost sight of the zombie; it may still be alive", and "Fought off the zombie"
+  only of one it saw fall.
 - It lets go of a mob it hasn't got closer to in 6 s, and of one its swings in reach don't make flinch (the
   red flash a player sees) for 4 s; either is left alone for a minute.
 - With a shield, it stops behind it while an archer draws and the mob it fights is out of reach, and goes on
@@ -309,7 +335,8 @@ longer holds, and the mob reflex deals with it as with any mob (cover from an ar
 
 **One owner per threat.** The mob reflex and the fight share claims: the one that takes a mob keeps it for
 5 s, so they don't take turns over it, each stopping the other. A fight doesn't hold back a crowd retreat or
-an urgent move (low health, a mob aiming); a retreat does hold back the fight from the mobs it ran from. Cover doesn't, once it is over: an archer the gear
+an urgent move (low health, a mob aiming); a retreat does hold back the fight from the mobs it ran from, unless its time ran out with
+them still near. Cover doesn't, once it is over: an archer the gear
 takes on is the fight's to have again, and only when the fight finds no way to it is it hidden from anew.
 
 **With a bow and arrows**, the fight shoots what a sword doesn't answer, from where the bot stands: an archer
@@ -401,7 +428,7 @@ and do what a player does:
 | Mode | When | What the bot does |
 |---|---|---|
 | `lava_safety` | Its feet or head in lava, and no water bucket in its bag | **Climbs out on the keys.** It picks the nearest cell beside the pool, up to three cells off, that it can stand in, with ground under it and no lava or fire, and climbs to it: jump held, and the walking keys that push toward that cell whichever way it faces, while it turns to look there, until its body is out of the lava and it stands in the middle of the cell, clear of the rim. At most 3 s; if it isn't out, `self_preservation` takes its own steps for a moment and the climb is tried again |
-| `drowning_safety` | Its air going down (not coming back: once it is breathing again, however few bubbles it has, it doesn't set off again), and either it is idle and 4 of its 20 bubbles are gone (the first one, when the water over its head ends in a roof it knows of), or an action is running that has stood still for 5 s without digging and half the air is gone | **Swims for air** to the nearest cell it knows of where its head would be in the air: the surface of the water under open air, or dry ground. To a surface with nothing it knows of in the way it swims straight there on the keys, pushing toward the middle of the column until its body is clear of the sides (one overhanging the edge of a hole rises into the roof beside it), and gives up when it stops getting closer and stops rising (a current can hold it against the side of the hole it is rising through); to dry ground, or with something in the way, it walks, and the pathfinder finds the way round. When all the air it knows of is over a roof right above it, in reach and quick to break (a lid of ice), it sinks to the bottom and breaks the roof from there, as a block dug while floating takes five times as long, then swims up the hole. Knowing of no air it looks round, well up, a quarter turn at a time; knowing only of dry ground, which may lie past a wall of the pool it hasn't seen, it looks round near the level of its eyes for a surface first. It lets go of jump while it looks round, as a swimmer jumping against a roof pushes their eyes up into it and eyes inside a block see nothing, and sinks them out of the roof first when they are already in it |
+| `drowning_safety` | Its air going down (not coming back: once it is breathing again, however few bubbles it has, it doesn't set off again, and after a swim that brought its head out it floats there a second and a half for the air to start coming back), and either it is idle and 4 of its 20 bubbles are gone (the first one, when the water over its head ends in a roof it knows of), or an action is running that has stood still for 5 s without digging and half the air is gone | **Swims for air** to the nearest cell it knows of where its head would be in the air: the surface of the water under open air, or dry ground. To a surface with nothing it knows of in the way it swims straight there on the keys, pushing toward the middle of the column until its body is clear of the sides (one overhanging the edge of a hole rises into the roof beside it), and gives up when it stops getting closer and stops rising (a current can hold it against the side of the hole it is rising through); to dry ground, or with something in the way, it walks, and the pathfinder finds the way round. When all the air it knows of is over a roof right above it, in reach and quick to break (a lid of ice), it sinks to the bottom and breaks the roof from there, as a block dug while floating takes five times as long, then swims up the hole. Knowing of no air it looks round, well up, a quarter turn at a time; knowing only of dry ground, which may lie past a wall of the pool it hasn't seen, it looks round near the level of its eyes for a surface first. It lets go of jump while it looks round, as a swimmer jumping against a roof pushes their eyes up into it and eyes inside a block see nothing, and sinks them out of the roof first when they are already in it |
 
 A water bucket still comes first: with one in the bag `lava_safety` leaves the lava to `self_preservation`, which
 puts it out where the bot stands. An action that is moving or digging under water is left alone: a walk through a
@@ -422,6 +449,18 @@ dig: a walk that digs its way, a box cleared with `!fillBlocks`, a block collect
 
 It goes with `lava_safety`, and is off when that is.
 
+**Afloat with nothing to do.** An action can end in the middle of a lake: a walk that was stopped, a retreat. After five
+seconds with nothing to do `out_of_water` swims to the nearest shore in view, up to 48 blocks off, and says so. A low
+beach goes before a bank it would have to climb. Knowing of no shore it looks round, and with none in view, or none it can
+get to, it says that it is still afloat and tries again a minute later, or sooner in other water.
+
+It never ends an action, so a follow across a lake or a fight with a fish goes on. And a bot that was sent into the water
+stays there for two minutes: where the last action walked to a spot in the water, after a fish, or to a player who is
+still in it. With a hostile mob within 16 blocks it waits, as the reflexes for those come first.
+
+`!goToSurface` ends ashore the same way, and so does exploring when it can't get back to where it last stood dry
+(`goAshore` in `src/agent/library/skills.js`).
+
 What decides reads the world the fair way, as every reflex does: the way out of lava and the cell with air are
 picked from what the bot touches, sees and remembers. Water and ice are see-through, so a bot under ice sees the
 air above it. A cell beside the pool it hasn't seen may still be its way out, at a price: a player in lava tries
@@ -437,7 +476,7 @@ Measured on both editions (`tests/live/survival_scenarios.js`), with no water ne
 | Dropped to the bottom of a lava pool two deep | out in 1.1 to 1.4 s, lives | out in 2.0 to 2.2 s, mostly burns to death after |
 | At the bottom of a pool under a stone lid with one hole | head out after 2.2 to 3.7 s, air never below 15 of 20 | head out after 2.3 to 3.8 s, air never below 15 of 20 |
 | At the bottom of a pool under a lid of ice | breaks through, head out after 6.3 to 7.1 s, air never below 11 | breaks through, head out after 7.4 to 9.1 s, air never below 8 |
-| At the bottom of an open pond | comes straight up and stays, air never below 19 | the same |
+| At the bottom of an open pond | comes straight up, air never below 19, and stands on the bank after 7.6 to 8.4 s, five of them waiting | the same, after 7.5 to 8.1 s |
 
 On Bedrock lava takes 4 health every half second, so a player starting in the middle of a pool, or at the bottom
 of a deep one, burns to death after climbing out however quick they are. Without these modes the bot burned to
@@ -479,8 +518,28 @@ piece of leather stops it (watched on a 1.26.71 server), and a freeze costs what
   down to 6 food, where it can't sprint and doesn't heal, with nothing else to eat. A pufferfish or a suspicious stew it
   never eats by itself.
 
-This is one choice for every meal the bot takes unasked, the eating plugin's and the ones it takes to heal. When it eats
-is as it was. What the model tells it to eat, it eats.
+This is one choice for every meal the bot takes unasked, the eating plugin's and the ones it takes to heal. What the model
+tells it to eat, it eats.
+
+## When It Eats
+
+A meal is 1.6 seconds of standing still with food in the hand instead of a weapon. In plays a bot at half its health started
+one with a zombie four blocks off, and was hit all through it. So no meal the bot takes unasked is started:
+
+- in a fight, or while a reflex is getting the bot away;
+- with a hostile mob within 8 blocks, seen, just out of view or heard close by. A zombie covers 8 blocks in about three seconds;
+- with an archer in line within 24 blocks, or a mob aiming that can hit the bot;
+- for two seconds after a hit.
+
+It is asked again before each bite, and all through it. With the food at its mouth the bot puts it down only for what gets
+to it before the meal is over: a hit, a mob within 3.5 blocks, a shot that can hit it. The weapon is back in hand at once.
+
+A mob that never comes is no reason to go hungry for ever. A zombie behind a wall stays near, seen through a window or heard,
+so each mob counts for eight seconds, and then no more until it comes to blows. A bot walled in on every side eats whatever is
+outside. A bot down to 6 food eats in any case, and a golden apple has its own moment (above).
+
+An attack the model ordered gets three seconds to end by itself before a meal takes its place, so that the kill is told and the
+loot picked up. Under 6 health the bot doesn't wait for that.
 
 ## Standing Orders
 
@@ -606,6 +665,13 @@ enderman's eyes, and seen by perception and world memory. The idle look-around g
   behind and was then turned on and killed leaves nothing unseen to back away from.
 - **Seeing all around,** there is nothing to turn for, and the glance does nothing.
 
+A glance answers something the bot heard or felt, and a creeper makes no sound as it comes. So a bot that stands somewhere looks
+about as well. Idle, it does so every second or two. Waiting for something (by its bed for the evening, in `!stay` or a wait, beside
+the player it follows, at its furnace) it turns every two to three seconds to the way it has looked at least lately, and has
+looked every way within about ten. It doesn't turn while it walks, while a glance has the head, or away from a hostile mob in
+view within 24 blocks. Before, a wait had it stare one way: in plays bots waiting by a bed for the night were hit
+from behind by what had walked up to them. This is fair play's ([`idle_look.js`](fair-play.md)).
+
 ## Danger Zones
 
 A player who saw pillagers by a tower walks round it the next time, and doesn't walk back into the spot a
@@ -619,6 +685,7 @@ into, and that it forgets after a while:
 | A mob in view aiming at the bot, within 16 blocks | Where the mob stood | 12 blocks | 5 minutes |
 | An explosion heard | Where hearing places it: its direction and the middle of its distance band | 8 blocks, and as much more as the sound may have been off | 5 minutes |
 | Hits from something it couldn't see (the mob reflex's rule 5) | Where the bot stood | 6 blocks | 5 minutes |
+| A fall of 7 blocks or more, its own or off the end of a jump | The last ground it stood on, not where it landed | 4 blocks | For good, also over a restart |
 
 The same danger again keeps its zone longer instead of adding a second one, so illagers that stay in view
 keep theirs as long as they do. Only what the bot saw, heard or felt makes a zone: a stand-in where a mob was
@@ -626,6 +693,10 @@ last seen is not a sighting. They are looked for once a second, apart from the r
 off with `!setMode` stops the bot reacting, not remembering. An archer's zone is also noted the moment the mob
 reflex takes cover from it, where it stood when the reflex saw it aim: the walk to cover can take it out of
 view before the next look. Another dimension forgets them all; a respawn doesn't.
+
+The edges the bot fell off are the exception: they don't move and they don't wear off, so they are kept for each world and
+dimension in `bots/<name>/threat_reflexes/`, the last 64 of them, and are there again when the bot comes back. A dive into
+water, a climb down a ladder and a teleport are no falls.
 
 **What a zone does to a walk.** Every route the bot plans, by any skill, command or piece of generated code,
 pays for each step that goes deeper into a zone: a zone of illagers costs as much as 64 blocks of walking at
@@ -701,6 +772,9 @@ sets a **hold** (`src/agent/action_hold.js`, core hook 23):
 The errands held near a creeper use a hold of their own kind, renewed each round while the creeper is close,
 that lets everything through but the errands, and never replaces a reflex's hold.
 
+A hold that is to last for minutes, as while the bot [lies in bed](nights-and-deaths.md#to-bed-by-itself), is set with `lasts`. A
+reflex's hold then goes over it for its moment, and the long one is in force again after that.
+
 ## Telling the Model
 
 When a move interrupts what the bot was doing, the model gets one line saying why, for example:
@@ -773,11 +847,12 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 
 | File | What it does |
 |---|---|
-| `install.js` | Registers the lava, drowning and freezing reflexes just before `self_preservation`, the creeper reflex right after it, the mob reflex right after it, and the fight in `self_defense`'s place (the `MODES` registry, `src/agent/tick/points.js`); connects fair play's hearing; keeps path verdicts; puts the gaze guard on the bot; sets up the standing orders and their commands |
+| `install.js` | Registers the lava, drowning and freezing reflexes just before `self_preservation`, the creeper reflex right after it, the mob reflex right after it, the fight in `self_defense`'s place, and `out_of_water` after the fights (the `MODES` registry, `src/agent/tick/points.js`); connects fair play's hearing; keeps path verdicts; puts the gaze guard on the bot; sets up the standing orders and their commands |
 | `lava_escape.js` | The lava mode: whether the bot is in lava, the way out (`lavaExit`, pure), and the climb on the keys |
 | `lava_shut.js` | Lava let in by a dig: the hole shut before the dig ends (`DIG`), a walk held meanwhile (`GOTO`), and the block put in kept (`ROUTE_DIG`) |
 | `breath.js` | The drowning mode: when to swim for air (`needsAir`, pure), the cells with air the bot knows of (`airCells`), and the swim |
 | `frost.js` | The freezing mode: which leather piece to put on (`leatherToWear`, pure), what to tell the model (`freezeWarning`, pure), and the swap and the swap back |
+| `shore.js` | The mode `out_of_water`: how long an idle bot has floated, and whether its last action sent it there (`isGoalInWater`) |
 | `creeper_reflex.js` | The creeper mode: each round it updates the picture, asks for a decision, and acts: hold, move, tell the model; and holds errands near a creeper |
 | `picture.js` | The threat picture: creepers seen and heard, their fuse estimates, hisses remembered and settled. Pure |
 | `decide.js` | `decideThreat`: what to do about the creepers in the picture. Pure, tested with plain objects |
@@ -789,13 +864,15 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 | `order_commands.js` | `!threatRules` and `!setThreatRule`, and the file the orders given by command are kept in |
 | `mobs.js` | The hostile mobs around, read the fair way, with the tells the seam reads |
 | `claims.js` | One owner per threat. Pure |
-| `moves.js` | `backOffFrom`, `retreatFrom`, `hitAndStepBack` and `takeCover`, the safe first step, the line of sight over cells the bot knows, and the guard that stops a move behind the shield |
+| `moves.js` | `backOffFrom`, `retreatFrom`, `hitAndStepBack` and `takeCover`, the safe first step, whether a shot from a mob would reach the bot over the cells it knows, and the guard that stops a move behind the shield |
 | `emergency.js` | The totem in the off-hand (`offHandWants`, pure), the golden apple, and what is eaten when (`chooseMeal`, pure) |
+| `meal_time.js` | Whether now is a time to eat, for the meal that heals and the eating plugin's (`createMealTime`, pure) |
 | `shield.js` | The shield: put in the off-hand, raised and lowered as one use of the bot's hand (`src/agent/hand.js`), which mob a shot is coming from, and the eating plugin's meals made to wait for the hand |
 | `loaded_crossbow.js` | When a loaded crossbow is about to shoot |
 | `shot_beat.js` | The beat of an archer's shots heard, for a game that shows no bow drawn: when the next is due |
 | `gaze.js` | The guard on every look, for endermen, and on each step of a paced turn |
 | `glance.js` | The glance: turning toward a hit, a sound or a shot from what the bot can't see, and the notes of what it looked at |
+| `fall_places.js` | The edges the bot fell off: when a fall is one, and the file they are kept in |
 | `danger_zones.js` | The zones: where, how wide, for how long, and what a cell costs to be in. Pure |
 | `danger_watch.js` | Notes zones from what the bot sees, hears and feels, once a second and as each sound arrives |
 

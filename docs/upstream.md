@@ -23,6 +23,30 @@ it holds the fix and nothing else.
 | [#343](https://github.com/mindcraft-ce/mindcraft-ce/pull/343) | `!fillBlocks` keeps the facing and the half asked for. Mindcraft-CE's `placeBlock` turns nothing else, so this fork's stays the wider one |
 | [#344](https://github.com/mindcraft-ce/mindcraft-ce/pull/344) | `attackEntity` gives up on a mob it can't get to, and says so |
 | [#345](https://github.com/mindcraft-ce/mindcraft-ce/pull/345) | The tokens of requests through the Claude Code CLI are counted |
+| [#347](https://github.com/mindcraft-ce/mindcraft-ce/pull/347) | Two tests, of a mode taking over and of the viewer's status, pass on a busy computer |
+| [#348](https://github.com/mindcraft-ce/mindcraft-ce/pull/348) | The watchdog's test agent stays stopped once its test is over |
+| [#349](https://github.com/mindcraft-ce/mindcraft-ce/pull/349) | Armor that can't be put on right after it is picked up no longer ends the bot's process |
+| [#350](https://github.com/mindcraft-ce/mindcraft-ce/pull/350) | After a death the bot has the first slot in hand, as the server has it |
+| [#351](https://github.com/mindcraft-ce/mindcraft-ce/pull/351) | Health is rounded up, so only a dead bot reads 0 |
+| [#352](https://github.com/mindcraft-ce/mindcraft-ce/pull/352) | "Nearby Bot Players" lists the bots that are near, and the rest of the game's on a line of their own |
+| [#353](https://github.com/mindcraft-ce/mindcraft-ce/pull/353) | A goal completed by a name it hasn't got is answered with the open goals |
+| [#354](https://github.com/mindcraft-ce/mindcraft-ce/pull/354) | A Brain that calls a tool only its jobs have is told how to have it done |
+| [#355](https://github.com/mindcraft-ce/mindcraft-ce/pull/355) | A job that may look for a mob may attack it, and `requestTools` takes a skill's name |
+| [#356](https://github.com/mindcraft-ce/mindcraft-ce/pull/356) | Arguments a model wrote into the text of another are taken apart |
+| [#357](https://github.com/mindcraft-ce/mindcraft-ce/pull/357) | Requests for a memory summary, and whether to answer a bot, have a message of their own instead of "_" |
+| [#358](https://github.com/mindcraft-ce/mindcraft-ce/pull/358) | A memory summary far too short is asked for again, and the last ten memories are kept |
+| [#359](https://github.com/mindcraft-ce/mindcraft-ce/pull/359) | A different job takes the place of the one under way, and the same one in other words reaches it whole |
+| [#360](https://github.com/mindcraft-ce/mindcraft-ce/pull/360) | What was handed over is counted as it is picked up |
+| [#361](https://github.com/mindcraft-ce/mindcraft-ce/pull/361) | A hand-over takes the last step into range, and reaches someone down in a hole |
+| [#362](https://github.com/mindcraft-ce/mindcraft-ce/pull/362) | `!consume` says what wasn't eaten and why, and what a meal gave. Buckets of fish are no food |
+| [#363](https://github.com/mindcraft-ce/mindcraft-ce/pull/363) | A hurt bot looks out for mobs while it eats, and lets an attack end before its meal |
+| [#364](https://github.com/mindcraft-ce/mindcraft-ce/pull/364) | A bed is turned the way there is room for its head |
+| [#365](https://github.com/mindcraft-ce/mindcraft-ce/pull/365) | Digging stairs down takes each step at the first try |
+| [#366](https://github.com/mindcraft-ce/mindcraft-ce/pull/366) | A swimming bot stays within reach of the block it digs. A change to mineflayer-pathfinder, which Mindcraft-CE carries as a patch |
+| [#367](https://github.com/mindcraft-ce/mindcraft-ce/pull/367) | `!goToSurface` ends on the shore, and knows the surface on a path, a slab or farmland |
+| [#368](https://github.com/mindcraft-ce/mindcraft-ce/pull/368) | A walk that is told to stop is over. This fork's goes on with every walk off a block its tools would waste, which Mindcraft-CE's routes never cross |
+| [#369](https://github.com/mindcraft-ce/mindcraft-ce/pull/369) | An action that is cut short says why, and what it had done |
+| [#370](https://github.com/mindcraft-ce/mindcraft-ce/pull/370) | `!searchForBlock` says how far it really looked |
 
 ## Libraries
 

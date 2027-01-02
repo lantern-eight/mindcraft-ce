@@ -15,7 +15,7 @@ import { ROOM_MAKER } from './points.js';
 const notes = new WeakMap();  // bot -> what making room did, for the job's result
 
 /** The items a block drops, by name, as the game data lists them. Empty when it doesn't say. */
-function dropsOf(bot, block) {
+export function dropsOf(bot, block) {
     const ids = bot.registry?.blocksByName?.[block?.name]?.drops ?? [];
     return ids.map(drop => bot.registry.items?.[typeof drop === 'object' ? drop.drop ?? drop.id : drop]?.name).filter(Boolean);
 }

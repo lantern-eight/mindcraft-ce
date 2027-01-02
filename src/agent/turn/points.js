@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // The turn: a message becomes a reply and actions (docs/framework.md). What the agent's modules can stand in of
 // it, each as a pipeline, and what is asked about it, each as a slot.
-import { definePipeline, defineSlot } from '../framework/index.js';
+import { definePipeline, defineRegistry, defineSlot } from '../framework/index.js';
+import { addTeller } from './news.js';
 
 /**
  * A message that has come in for the agent, offered to its modules once, where it comes in: a player's chat in
@@ -58,13 +59,30 @@ export const ASKER = defineSlot({ name: 'asker', about: 'Who is behind what the 
  * where a command's result goes into the conversation, and where a tool's result becomes the message the model
  * gets.
  *
- * What a module has to tell the model in passing is added here and nowhere else. An action's result is not
- * always read: a mode's or a reflex's is thrown away, and an action cut short hands the model nothing. A note
- * that is told once waits here until something is read.
- * - `news`: what has happened meanwhile that the model should hear of (a furnace left working is done).
- * - `notes`: what the bot noticed along the way.
- * - `hint`: what belongs to the result itself: what it means, in a sentence, where its own words would mislead (a
- *   search that found nothing, under fair play), and what the action changed in the bag. Innermost, so it comes
- *   right after the result's own words.
+ * It is for what belongs to the result itself. What a module has to tell in passing is NEWS. An action's result is not
+ * always read: a mode's or a reflex's is thrown away, and an action cut short hands the model nothing.
+ * - `hint`: what the result means, in a sentence, where its own words would mislead (a search that found nothing, under
+ *   fair play), and what the action changed in the bag.
  */
-export const RESULT = definePipeline({ name: 'result', about: 'The words of a result the model is about to read', bands: ['news', 'notes', 'hint'], sync: true });
+export const RESULT = definePipeline({ name: 'result', about: 'The words of a result the model is about to read', bands: ['hint'], sync: true });
+
+/**
+ * Who has something to tell the models in passing, each of them once: `ctx.register(NEWS, { name, fresh })`. `fresh()`
+ * answers the notes that have come up since it was last asked. They go under what each model reads next (`withNews`,
+ * result.js): the result of a tool or a command for the Task and for a bot with no Brain, the next message for the Brain.
+ * No note wakes anyone.
+ *
+ * A note is one of two things:
+ * - a string, or a function that answers one: something that has happened (a furnace left working is done). It is told whatever
+ *   else there is. A reader may come to it long after another did, so what can change by then (what the bag has, whether the
+ *   furnace was emptied) is worded in the function, which is asked for each reader and answers null when it no longer holds;
+ * - `{ what, line, rarity, name }`: something the bot came across, or a place that has changed. The rarest and nearest go first, no more at a time than the
+ *   setting `notes_per_call` says, and for the rest the model is told that `!recall` has them, under `name`. The notes of one
+ *   kind share their `line`, and make one line: `line(whats, here)` answers `{ text, distance }` from where the bot is as it
+ *   is told, or null when there is nothing of it to tell any more. With `said`, words of an answer that tell of it already, a
+ *   reader who is given the note right under those words is not told it.
+ */
+export const NEWS = defineRegistry({
+    name: 'news', about: 'Who has something to tell the models in passing, once each',
+    put: ({ kernel }, teller) => addTeller(kernel, teller),
+});

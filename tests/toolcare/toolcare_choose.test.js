@@ -7,7 +7,7 @@ import { EventEmitter } from 'node:events';
 import itemFactory from 'prismarine-item';
 import blockFactory from 'prismarine-block';
 import registryFactory from 'prismarine-registry';
-import { chooseDigTool, isWorn, usesLeft, WORN_USES } from '../../src/agent/toolcare/choose.js';
+import { chooseDigTool, chooseForDig, isWorn, usesLeft, WORN_USES } from '../../src/agent/toolcare/choose.js';
 import { installToolCare } from '../../src/agent/toolcare/install.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 
@@ -65,6 +65,22 @@ test('a cheap pickaxe digs what it can, and the dear one is kept for what needs 
     assert.equal(choose('obsidian', bag), 'diamond_pickaxe');
     assert.equal(choose('stone', [item('iron_pickaxe'), item('wooden_pickaxe')]), 'iron_pickaxe', 'wood takes three times as long');
     assert.equal(choose('stone', [item('iron_pickaxe'), item('stone_pickaxe', { used: 125 })]), 'iron_pickaxe', 'a worn one is no choice');
+});
+
+test('a dig made in any case uses up a worn cheap pickaxe, keeps the iron one, and always gets one that does', () => {
+    const pick = (name, items) => { const it = chooseForDig(block(name), items, digTimeOf); return it && `${it.name} ${usesLeft(it)}`; };
+    const worn = item('stone_pickaxe', { used: 125 }), iron = item('iron_pickaxe'), spentIron = item('iron_pickaxe', { used: 245 });
+    assert.equal(pick('stone', [iron, item('stone_pickaxe'), worn]), 'stone_pickaxe 6');
+    assert.equal(pick('stone', [iron, worn]), 'stone_pickaxe 6');
+    assert.equal(pick('stone', [iron, item('wooden_pickaxe')]), 'wooden_pickaxe 59', 'however slow');
+    assert.equal(pick('stone', [item('diamond_pickaxe'), item('wooden_pickaxe')]), 'diamond_pickaxe 1561', 'which has uses in plenty');
+    assert.equal(pick('diamond_ore', [worn, item('stone_pickaxe'), iron]), 'iron_pickaxe 250');
+    // A bot that is shut in with its last tools digs out with them, the dearest last.
+    assert.equal(pick('stone', [spentIron, worn]), 'stone_pickaxe 6');
+    assert.equal(pick('stone', [spentIron, item('dirt')]), 'iron_pickaxe 5');
+    assert.equal(pick('diamond_ore', [spentIron, item('stone_pickaxe')]), 'iron_pickaxe 5');
+    // What takes no tool is no reason to use up one.
+    assert.equal(pick('dirt', [worn, item('stone_shovel')]), 'stone_shovel 131');
 });
 
 test('a dig the bot is told to make takes the same tool in hand, but for ore with a Fortune pickaxe in the bag', async () => {

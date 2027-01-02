@@ -31,12 +31,15 @@ const NOTE_MOVED = 4;            // blocks: past this from where it looked, the 
 const WAIT_MS = 3000;            // a sound waits this long for a break in the work, then is let go
 const CLOSE = new Set(['very close', 'close']);
 const IN_VIEW_WITHIN = 16;       // blocks: a hostile mob in view this near keeps the bot's eyes
+const SHOWN_WITHIN = 64;         // blocks: as far as a mob is looked for in view, for the sound it was heard to make
 const BANDS = ['very close', 'close', 'near', 'far'];
 // The compass names hearing uses, as the yaw that faces them (mineflayer: 0 faces north, -z; west is +pi/2).
 const YAW_OF = {
     north: 0, 'north-west': Math.PI / 4, west: Math.PI / 2, 'south-west': 3 * Math.PI / 4,
     south: Math.PI, 'south-east': -3 * Math.PI / 4, east: -Math.PI / 2, 'north-east': -Math.PI / 4,
 };
+
+const kindOf = subject => subject.replace(/ \(.*$/, ''); // "skeleton (shooting)": the skeleton
 
 /**
  * @param {object} [options]
@@ -68,11 +71,21 @@ export function createGlance({ now = Date.now } = {}) {
         tick(agent);
     }
 
+    // What made a sound the bot has looked at is in view there: that look showed something, so the next such sound is
+    // worth one too, whether this mob makes it or another that comes after it.
+    function forgetWhatShowed(bot) {
+        if (!notes.length || !bot?.entity?.position) return;
+        const shown = new Set(world.getNearbyEntities(bot, SHOWN_WITHIN).filter(e => e.lastSeenAt === undefined)
+            .map(e => `${e.name} ${describeDirection(bot.entity.position, e.position).direction}`));
+        for (let i = notes.length - 1; i >= 0; i--) if (shown.has(`${kindOf(notes[i].kind)} ${notes[i].direction}`)) notes.splice(i, 1);
+    }
+
     /**
      * Does the waiting glance, when the work allows. Call it every round of the reflexes too: a dig ends, a
      * walk stops, and the glance can be made then.
      */
     function tick(agent) {
+        forgetWhatShowed(agent.bot);
         if (!pending) return false;
         const bot = agent.bot;
         if (!bot?.entity?.position || !narrow(agent)) { pending = null; return false; }
@@ -117,7 +130,7 @@ export function createGlance({ now = Date.now } = {}) {
         // would turn it round again.
         if (/ \(hissing\)$/.test(sound.subject)) return;
         const shot = / \(shooting\)$/.test(sound.subject);
-        const kind = sound.subject.replace(/ \(.*$/, '');
+        const kind = kindOf(sound.subject);
         const hostile = agent.bot?.registry?.entitiesByName?.[kind]?.type === 'hostile';
         if (!shot && !(hostile && CLOSE.has(sound.distance))) return;
         const here = agent.bot.entity?.position;

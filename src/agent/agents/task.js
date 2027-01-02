@@ -3,7 +3,7 @@ import { carryOut } from '../commands/tool_call.js';
 import { toolCallMessage, supportsToolImages } from '../../models/_tool_request.js';
 import settings from '../settings.js';
 import { asToolResult, toolResult, toolResultText } from '../tool_result.js';
-import { readByModel } from '../turn/result.js';
+import { readByModel, withNews } from '../turn/result.js';
 import { ToolNarrator } from '../narration.js';
 import { parseObject, chatText, functionTool, validateArguments } from './structured.js';
 import { OUT_OF_IDEAS, playerNarration, stallMessage } from '../user_messages.js';
@@ -16,6 +16,7 @@ import { ask } from '../framework/index.js';
 import { TOOL_OFFER } from '../commands/points.js';
 import { ToolStallGuard, WALKS } from './tool_stall_guard.js';
 import { GO_ON, SPOKEN_TO } from './hearing.js';
+import { whoseLimits } from './job_limits.js';
 
 const controls = [
     functionTool('taskDone','Declare the assigned objective complete, with factual evidence.',{summary:{type:'string'}},[]),
@@ -43,6 +44,12 @@ const ANYWHERE=new Set(['stop','stfu','restart','clearChat','setMode','setThreat
 // Whether a call is of use only where the walk before it was to end. Other walks are not, nor is one with coordinates of its own.
 const forThatPlace=call=>!ANYWHERE.has(call.name)&&!WALKS.test(call.name)&&(call.arguments?.x??call.arguments?.x1)===undefined;
 
+// A job that may look for a mob may hit it too: whoever lists the tools for a hunt often leaves that one out.
+const granted=tools=>new Set(tools.includes('searchForEntity')?[...tools,'attack']:tools);
+// The tools whose skill (library/skills.js) has another name, which is the one the skills' docs speak of.
+const TOOL_OF_SKILL={attackNearest:'attack',attackEntity:'attack',collectBlock:'collectBlocks',goToPosition:'goToCoordinates',placeBlock:'placeBlockAt'};
+const toolNamed=name=>{const bare=name.replace(/^(skills\.|!)/,'');return Object.hasOwn(TOOL_OF_SKILL,bare)?TOOL_OF_SKILL[bare]:bare;};
+
 export class TaskAgent {
     // events: where the Task tells how each tool call ended (`tool_end`), of a reply it did not use
     // (`reply_dropped`) and of work it ended for getting nowhere (`stalled`): the agent system's (system.js).
@@ -56,7 +63,7 @@ export class TaskAgent {
     async performTask(description, systemPrompt='', directive={}) {
         if(this.is_running) throw new Error('A task is already running');
         this.is_running=true;this.cancelJob=false;this.currentTaskDescription=description;this.currentStep=0;
-        this.allowedTools=Array.isArray(directive.tools)?new Set(directive.tools):null;
+        this.allowedTools=Array.isArray(directive.tools)?granted(directive.tools):null;
         this.directive=directive;
         try {
             this.model=this.agent.prompter.selectTaskModel?.(directive.model||this.agent.prompter.model_selection?.default_task_model)
@@ -64,7 +71,7 @@ export class TaskAgent {
             const template=this.agent.prompter.profile.task_agent||'';
             const {system:header,fresh}=template?await this.agent.prompter.layoutRequest(template,[],null,{role:'task'}):{system:'',fresh:[]};
             this.fresh=fresh;
-            const prompt=`${header}\n${systemPrompt}\nUse native tools. Call taskDone when the assigned objective is verified complete, or taskBlocked with a specific blocker.\nObjective: ${description}`;
+            const prompt=`${header}\n${systemPrompt}\n${whoseLimits(directive)}\nUse native tools. Call taskDone when the assigned objective is verified complete, or taskBlocked with a specific blocker.\nObjective: ${description}`;
             return await this.runLoop([{role:'user',content:description}],prompt,false);
         } finally {
             this.is_running=false;this.currentTaskDescription=null;this.currentStep=0;this.fresh=[];
@@ -198,9 +205,9 @@ export class TaskAgent {
                         } else if(!conversation&&call.name==='requestTools') {
                             if(!Array.isArray(call.arguments.names)||call.arguments.names.some(n=>typeof n!=='string')) throw new Error('requestTools needs a string array');
                             const allowed=new Set(available.map(t=>t.function.name));
-                            const requested=call.arguments.names.filter(n=>allowed.has(n));
+                            const names=call.arguments.names,requested=new Set(names.map(toolNamed).filter(n=>allowed.has(n)));
                             for(const name of requested) this.allowedTools?.add(name);
-                            result=toolResult('ok',`Available: ${requested.join(', ')}. Unavailable: ${call.arguments.names.filter(n=>!allowed.has(n)).join(', ')||'none'}.`);
+                            result=toolResult('ok',`Available: ${[...requested].join(', ')||'none'}. Unavailable: ${names.filter(n=>!allowed.has(toolNamed(n))).join(', ')||'none'}.`);
                         } else {
                             if(!offer&&!definitions.some(t=>t.function.name===call.name)) throw new Error(`Tool ${call.name} is not granted; use requestTools`);
                             result=asToolResult(await carryOut(this.agent,call,{by:this.requestRole,stopped:()=>Boolean(this.cancelJob||shouldInterrupt()),perform:async call=>{
@@ -242,11 +249,13 @@ export class TaskAgent {
                     const snapshot=visionSettings(this.agent.prompter.profile, settings).buildingTools && call.name === 'inspectBuilding' && result.status === 'ok' ? parseBuildingSnapshot(toolResultText(result), {summaries:true}) : null;
                     // A building inspection is a grid that is parsed again, here and at each later request (to
                     // shorten the older ones), so nothing is added under it: what the modules have to tell the
-                    // model waits for the next result (RESULT, src/agent/turn/points.js).
+                    // model waits for the next result (RESULT and NEWS, src/agent/turn/points.js).
                     // The stall guard goes by the tool's own words: a note added once would make a repeat look new.
                     const ownContent=snapshot ? buildingSnapshotSummary(snapshot) : toolResultText(result);
                     if(!snapshot) result=readByModel(this.agent,result);
-                    const content=toolResultText(result);
+                    // The news is in what this model reads alone (Fork hook, docs/core-hooks.md, 273): the Brain, which is
+                    // handed the last results, hears the same news itself.
+                    const content=snapshot ? toolResultText(result) : withNews(this.agent,this.requestRole,toolResultText(result));
                     const recordedContent=snapshot ? ownContent : content;
                     if(!control&&!held) {
                         const verdict=stallGuard.record(call,result,ownContent);

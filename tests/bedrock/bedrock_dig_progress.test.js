@@ -61,3 +61,14 @@ test('a dig off the ground the whole way still takes the off-ground time', { ski
     const took = await timed(() => bot.dig(ice, false));
     assert.ok(took >= 950, `the dig took ${took} ms`);
 });
+
+test('water slows a dig only with the eyes under it', { skip: needsBedrockLibraries }, () => {
+    const { bot } = diggingBot({ offGroundUntilMs: 0 });
+    const ice = { name: 'ice', position: new Vec3(0, 2, 0), digTime: (held, creative, inWater) => (inWater ? 1000 : 200) };
+    bot.entity.eyeHeight = 1.62;
+    const waterUpTo = top => { bot.blockAt = ({ y }) => ({ name: y < top ? 'water' : 'air' }); };
+    waterUpTo(1);
+    assert.equal(bot.digTime(ice), 200, 'afloat, with the head out');
+    waterUpTo(2);
+    assert.equal(bot.digTime(ice), 1000, 'under water');
+});

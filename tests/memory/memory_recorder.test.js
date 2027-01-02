@@ -30,7 +30,7 @@ function clock(start = 1_000_000) {
 }
 
 /** A flat stone floor at y 0, the bot standing on it at the origin, and whatever `build` adds. */
-function setup(build = () => {}, { baseDir = tempDir('memory-'), now = clock(), entities = [], prepare = () => {}, policy = ALL_AROUND, tickClock, placement } = {}) {
+function setup(build = () => {}, { baseDir = tempDir('memory-'), now = clock(), entities = [], prepare = () => {}, policy = ALL_AROUND, tickClock, placement, skyAt } = {}) {
     const world = fixtureWorld({ min: [-40, -4, -40], max: [40, 24, 40] });
     world.fill('stone', [-40, 0, -40], [40, 0, 40]);
     build(world);
@@ -39,7 +39,7 @@ function setup(build = () => {}, { baseDir = tempDir('memory-'), now = clock(), 
     prepare(bot);
     let recorder = null;
     const memory = openMemory({ baseDir, scope: SCOPE, now, canWalkStraight: (a, b) => recorder.canWalkStraight(a, b) });
-    recorder = createRecorder({ bot, memory, now, tickBudgetMs: Infinity, ...(tickClock ? { clock: tickClock } : {}), ...(placement ? { placement } : {}) });
+    recorder = createRecorder({ bot, memory, now, tickBudgetMs: Infinity, ...(tickClock ? { clock: tickClock } : {}), ...(placement ? { placement } : {}), ...(skyAt ? { skyAt } : {}) });
     // Perception is handed world memory as its memory, and leaves the looking around to the recorder.
     const perception = createPerception({ bot, rules: policy, memory: recorder.view, now, ...NO_BUDGETS });
     recorder.attach(perception);
@@ -296,6 +296,36 @@ test('a narrow view: only what is on screen is written, and turning round starts
     bot.entity.yaw = Math.PI; // and round to face south
     recorder.tick();
     assert.equal(memory.cells.read(0, 1, 8), 'gold_ore');
+});
+
+test('a bot that stands and looks has the view taken in at once, and what is in it counts as seen now', async () => {
+    // A slow computer: every cell looked at takes a millisecond, and a slice has ten of them.
+    let ms = 0;
+    const { recorder, memory, now, bot } = setup(w => w.set('chest', 0, 1, -8), { policy: NARROW, tickClock: () => ms++ });
+    bot.entity.pitch = -0.1;
+    assert.equal(await recorder.takeInView(), true);
+    const first = memory.things.get(0, 1, -8)?.lastSeen;
+    assert.ok(first, 'the chest in front');
+    now.advance(60_000);
+    await recorder.takeInView();
+    assert.equal(memory.things.get(0, 1, -8).lastSeen, first, 'taken in already, there is nothing to do');
+    await recorder.takeInView({ afresh: true });
+    assert.equal(memory.things.get(0, 1, -8).lastSeen, now());
+    bot.entity.yaw = Math.PI;
+    assert.equal(await recorder.takeInView({ stop: () => true }), false, 'stopped before it began');
+});
+
+test('beside something that keeps changing a view is taken in with one look begun since it was asked for', async t => {
+    let ms = 0; // a look takes several slices, and in each something changes
+    const { recorder, world, bot, memory } = setup(() => {}, { policy: NARROW, tickClock: () => { ms += 0.1; return ms; } });
+    bot.entity.pitch = -0.1;
+    const water = setInterval(() => bot.emit('blockUpdate', null, { position: new Vec3(3, 1, -3) }), 5);
+    t.after(() => clearInterval(water));
+    const taken = async () => { const began = performance.now(); return [await recorder.takeInView(), performance.now() - began < 2000]; };
+    assert.deepEqual(await taken(), [true, true]);
+    world.set('chest', 0, 1, -8);
+    assert.deepEqual(await taken(), [true, true]);
+    assert.ok(memory.things.get(0, 1, -8), 'what came before the look began is in it');
 });
 
 test('a view is taken in once a look from where the bot stands, facing that way, is done', () => {
@@ -559,6 +589,18 @@ test('fields and herds are kept per cube from what is in view', () => {
     assert.equal(memory.things.herdsNear({ x: 0, y: 1, z: 0 }).length, 0);
 });
 
+test('a cow that walks on is counted where it is now, also when the spot it left can\'t be seen', () => {
+    // Over the low wall the bot sees a cow's back, and not the ground the cow stands on.
+    const { memory, lookAround, bot } = setup(w => { w.fill('stone', [10, 1, -8], [10, 1, 8]); },
+        { entities: [{ id: 1, type: 'animal', name: 'cow', position: new Vec3(14.5, 1, -4.5), height: 1.4, width: 0.9 }] });
+    const cows = () => memory.things.herdsNear({ x: 0, y: 1, z: 0 }).map(herd => [herd.count, herd.x]);
+    lookAround();
+    assert.deepEqual(cows(), [[1, 14]]);
+    bot.entities[1].position = new Vec3(17.5, 1, -4.5); // into the next cube
+    lookAround();
+    assert.deepEqual(cows(), [[1, 17]]);
+});
+
 test('a Bedrock villager is remembered as a villager', () => {
     const { memory, lookAround } = setup(() => {},
         { entities: [{ id: 1, type: 'npc', name: 'villager_v2', position: new Vec3(5.5, 1, -4.5), height: 1.9, width: 0.6 }] });
@@ -767,4 +809,96 @@ test('a block the bot places is tagged as the placement is judged: kept for whoe
     assert.equal(memory.cells.ownerOf(-3, 1, 0), 'Steve');
     assert.equal(memory.cells.tagOf(0, 1, 3), 'placed');
     assert.equal(memory.cells.ownerOf(0, 1, 3), null);
+});
+
+test('what the bot sets up, opens and sleeps in is used then, and what it only sees is not', () => {
+    const { bot, world, memory, recorder, lookAround, now } = setup(w => {
+        w.set('chest', 3, 1, 3, { facing: 'north' });
+        w.set('red_bed', 1, 1, -2, { facing: 'east', part: 'foot' });
+        w.set('red_bed', 2, 1, -2, { facing: 'east', part: 'head' });
+    });
+    bot.time = { day: 4 };
+    lookAround();
+    const used = (x, z) => memory.things.get(x, 1, z).used;
+    assert.deepEqual([used(3, 3), used(1, -2)], [undefined, undefined]);
+    recorder.opened({ position: new Vec3(3, 1, 3) }, { containerItems: () => [], inventoryStart: 27 });
+    assert.deepEqual(used(3, 3), { at: now(), day: 4 });
+    now.advance(60_000);
+    bot.emit('sleep');
+    assert.deepEqual(used(1, -2), { at: now(), day: 4 });
+    world.set('furnace', -3, 1, 0, { facing: 'south' });
+    bot.emit('blockPlaced', null, { position: new Vec3(-3, 1, 0) });
+    assert.deepEqual(used(-3, 0), { at: now(), day: 4 });
+});
+
+/** The names of the sights that have come up (sights.js), once the time has passed for them to. */
+const sightsOf = ({ now, recorder }) => { now.advance(10_000); return recorder.sights.fresh().map(({ name }) => name); };
+
+test('what comes into view for the first time is a sight, and what someone has put up since is a change instead', () => {
+    const at = setup(w => w.fill('iron_ore', [5, 1, -6], [7, 2, -6]));
+    at.lookAround();
+    assert.deepEqual(sightsOf(at), ['iron_ore']);
+    at.now.advance(5 * 60_000);
+    at.world.set('diamond_ore', 3, 1, 3);
+    at.lookAround();
+    assert.match(at.notes()[0], /New: diamond_ore 1\./);
+    assert.deepEqual(sightsOf(at), []);
+});
+
+test('a chest the bot places is no sight', () => {
+    const at = setup();
+    at.lookAround();
+    at.world.set('chest', 3, 1, 3, { facing: 'north' });
+    at.bot.emit('blockPlaced', null, at.bot.blockAt(new Vec3(3, 1, 3)));
+    at.world.set('chest', 3, 2, 3, { facing: 'north' });
+    at.bot.emit('blockPlaced', null, at.bot.blockAt(new Vec3(3, 2, 3)));
+    at.lookAround();
+    assert.deepEqual(sightsOf(at), []);
+});
+
+test('one more thing in a place is worth a note where the bot knows its way about, and not at a site it came across', () => {
+    const build = w => { w.set('chest', 3, 1, 3, { facing: 'north' }); w.fill('stone', [5, 1, -8], [5, 9, 12]); w.set('barrel', 7, 1, 3); };
+    const comeBack = (makeItsOwn = () => {}) => {
+        const at = setup(build);
+        at.lookAround();
+        assert.deepEqual(sightsOf(at), ['chest']);
+        makeItsOwn(at);
+        at.now.advance(5 * 60_000);
+        at.bot.moveTo(12.5, 1, 3.5);
+        at.lookAround();
+        assert.ok(at.memory.things.get(7, 1, 3), 'the barrel behind the wall is in view now');
+        return [at.notes(), sightsOf(at)];
+    };
+    assert.deepEqual(comeBack(), [[], []]);
+    assert.deepEqual(comeBack(({ memory }) => memory.places.remember('base', { x: 3, y: 1, z: 3 })), [['Noticed at base: First seen: barrel 1.'], []]);
+    const furnished = comeBack(({ world, bot }) => {
+        world.set('furnace', 2, 1, 3, { facing: 'north' });
+        bot.emit('blockPlaced', null, bot.blockAt(new Vec3(2, 1, 3)));
+    });
+    assert.match(furnished[0].join(), /^Noticed .*First seen: barrel 1\.$/);
+    assert.deepEqual(furnished[1], []);
+});
+
+test('a cave seen from outside is an opening to remember, and a sight; from inside there is none', () => {
+    const cave = w => { w.fill('stone', [6, 1, -12], [34, 12, 12]); w.fill('air', [6, 1, -1], [26, 3, 1]); };
+    const skyAt = x => (x < 6 ? 15 : Math.max(0, 15 - (x - 5)));
+    const at = setup(cave, { skyAt });
+    at.lookAround();
+    assert.equal(at.recorder.busy, false);
+    const [opening, ...others] = at.memory.places.openingsNear({ x: 0, y: 1, z: 0 });
+    assert.equal(others.length, 0);
+    assert.ok(opening.x >= 6 && opening.x <= 8 && Math.abs(opening.z) <= 1, JSON.stringify(opening));
+    assert.deepEqual(sightsOf(at), ['cave']);
+    at.walkTo(3.5, 1, 0.5);
+    at.lookAround();
+    const then = at.now(), lastSeen = () => at.memory.places.openingsNear({ x: 0, y: 1, z: 0 })[0].lastSeen;
+    assert.equal(lastSeen(), then, 'seen again');
+    assert.deepEqual(sightsOf(at), [], 'nearer by it is the same one');
+    at.world.fill('stone', [5, 1, -12], [5, 12, 12]);
+    at.now.advance(5000);
+    at.lookAround();
+    assert.equal(lastSeen(), then, 'out of sight behind a wall');
+    const inside = setup(cave, { skyAt, prepare: bot => bot.moveTo(20.5, 1, 0.5) });
+    inside.lookAround();
+    assert.deepEqual(inside.memory.places.openingsNear({ x: 0, y: 1, z: 0 }), []);
 });

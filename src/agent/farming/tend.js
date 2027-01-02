@@ -17,7 +17,7 @@ import { actionContext, assertActionOwner, cancellable, keepMovements } from '..
 import { CONTROL } from '../body/points.js';
 import { editionOf } from '../edition/index.js';
 import { addPlaceCosts } from '../library/route_search.js';
-import { lookBeforeSearch } from '../library/search_look.js';
+import { lookBeforeSearch, youRemember } from '../library/search_look.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
 import { worldQueries } from '../library/world_queries.js';
@@ -319,6 +319,12 @@ function gainText(before, after) {
     return parts.join(', ');
 }
 
+/** What is said when the bot sees no field (`how`, from findStart), with where it remembers one farther off. */
+export function noFieldText(bot, how = 'none') {
+    return (how === 'gone' ? 'You walked to the field you remembered, but see no farmland there now.' : `You see no farmland within ${FIELD_RANGE} blocks.`)
+        + youRemember(bot, { thing: 'field' }, { range: FIELD_RANGE });
+}
+
 /** Whose a field is, in words. */
 export function ownerText(owner, botName) {
     if (!owner) return 'nobody has said whose it is';
@@ -351,12 +357,7 @@ export async function tendField(bot, { seed = null, book, behind = {}, name = ''
     }
     const read = blockReader(bot);
     const { start, how } = await findStart(bot, memory);
-    if (!start) {
-        const text = how === 'gone'
-            ? 'You walked to the field you remembered, but see no farmland there now. Look around, or ask where the field is.'
-            : `You see no farmland within ${FIELD_RANGE} blocks${memory ? ' and remember no field nearby' : ''}. Explore, or ask where the field is.`;
-        return toolResult('failed', text, 'no_field');
-    }
+    if (!start) return toolResult('failed', noFieldText(bot, how), 'no_field');
     let field = findField(read, start);
     const box = fieldBox(field.cells);
     const where = `${box.min.x}, ${box.min.y}, ${box.min.z} to ${box.max.x}, ${box.max.y}, ${box.max.z}`;

@@ -16,6 +16,7 @@
 //     reaches the bot;
 //   - the freezing reflex, `freezing_safety` (frost.js), with them: a carried piece of leather armor goes on when
 //     the bot starts to freeze, and the model is told when there is none;
+//   - out of the water, `out_of_water` (shore.js), after the fights: an idle bot that floats swims ashore;
 //   - the creeper reflex, `creeper_safety` (creeper_reflex.js), right after `self_preservation`;
 //   - the mob reflex, `mob_safety` (mob_reflex.js), right after it: low health, mobs aiming, crowds, hits
 //     from something unseen;
@@ -31,17 +32,21 @@
 // watch stands aside for this shield (SHIELD_BEARER).
 //
 // What the bot carries for an emergency is used there (emergency.js): a totem goes in the off-hand when it is hurt, a golden
-// apple is kept for that, and poor food is eaten only when it starves.
+// apple is kept for that, and poor food is eaten only when it starves. And no meal is eaten in a fight, or with one about
+// to start (meal_time.js).
 //
 // Beside the reflexes, danger zones: the danger watch (danger_watch.js) remembers where the bot met
 // danger for a while (danger_zones.js), and every route the bot plans pays to go deeper into one
-// (src/agent/library/route_search.js), so its walks bend round them.
+// (src/agent/library/route_search.js), so its walks bend round them. The edges it fell off (fall_places.js) are such
+// places too, and never forgotten.
 //
 // And standing orders (orders.js): what a player told the bot to do about a kind of mob, fight, flee or
 // ignore, which all three reflexes apply. They start from the profile's `threat_rules`, and the model adds
 // to them by command (order_commands.js), kept in the bot's own folder.
+import path from 'node:path';
 import { defineModule, runAlone } from '../framework/index.js';
 import { COMBAT_TAKEN, MODES, SHIELD_BEARER } from '../tick/points.js';
+import { ACTION } from '../action/points.js';
 import { COMMANDS } from '../commands/points.js';
 import { createStandingOrders } from './orders.js';
 import { loadSavedOrders, orderCommands, saveOrders } from './order_commands.js';
@@ -57,6 +62,7 @@ import { createLavaEscape } from './lava_escape.js';
 import { installLavaShut } from './lava_shut.js';
 import { createBreath } from './breath.js';
 import { createFrost } from './frost.js';
+import { createShore } from './shore.js';
 import { createClaims } from './claims.js';
 import { createShield, shareEating } from './shield.js';
 import { createShotBeat } from './shot_beat.js';
@@ -64,9 +70,12 @@ import { mobsAround } from './mobs.js';
 import { guardGaze } from './gaze.js';
 import { createGlance } from './glance.js';
 import { installEmergency } from './emergency.js';
+import { installMealTime } from './meal_time.js';
 import { createDangerZones } from './danger_zones.js';
 import { createDangerWatch } from './danger_watch.js';
+import { createFallPlaces } from './fall_places.js';
 import { addPlaceCosts } from '../library/route_search.js';
+import { scopeDir } from '../scope/files.js';
 
 /** Threat reflexes, as a module of the agent (docs/framework.md). */
 export const threatReflexes = defineModule({
@@ -90,18 +99,18 @@ export const installThreatReflexes = (agent, options) => runAlone(threatReflexes
 
 /**
  * @param {object} ctx - the module's context, once the agent's modes are set up. Its options: `ordersDir`, the
- *   folder the standing orders set by command are kept in
- * @returns {{lava: object, lavaShut: object, breath: object, frost: object, creeper: object, mob: object, fight: object, zones: object, orders: object}} what was
+ *   folder the standing orders set by command and the edges the bot fell off are kept in
+ * @returns {{lava: object, lavaShut: object, breath: object, frost: object, shore: object, creeper: object, mob: object, fight: object, zones: object, falls: object, orders: object}} what was
  *     set up
  */
 function setup(ctx) {
     const { agent } = ctx;
-    const { ordersDir = null } = ctx.options;
+    const dir = ctx.options.ordersDir ?? `./bots/${agent.name}`;
     // What the reflexes hear of the bot, for as long as they are on it. A stand-in bot may have no events.
     const listen = (event, fn) => { if (typeof agent.bot.on === 'function') ctx.listen(agent.bot, event, fn); };
     // The reflexes ask whether they can walk to a mob every round; an answer found a moment ago is kept.
     ctx.provide(PATH_VERDICTS, createPathVerdicts());
-    const orders = installOrders(ctx, ordersDir ?? `./bots/${agent.name}`);
+    const orders = installOrders(ctx, dir);
     // One use of the hand at a time: the eating plugin's meals wait while the shield is up.
     shareEating(ctx);
     const shield = createShield(agent.bot);
@@ -118,6 +127,11 @@ function setup(ctx) {
     const frost = createFrost();
     ctx.register(MODES, frost.mode, { before: 'self_preservation' });
     listen('respawn', () => frost.clear());
+    const shore = createShore();
+    ctx.register(MODES, shore.mode, { before: 'hunting' });
+    ctx.observe(ACTION, shore.actionOver);
+    listen('goal_updated', goal => shore.goalSet(agent, goal));
+    listen('respawn', () => shore.clear());
     const creeper = createCreeperReflex({ orders, shield });
     ctx.register(MODES, creeper.mode, { after: 'self_preservation' });
     // A new life, or a new world, starts with nothing known about creepers.
@@ -138,6 +152,7 @@ function setup(ctx) {
         creeper.hear(agent, sound);
         glance.hear(agent, sound);
         watch.hear(agent, sound);
+        mealTime.hear(sound, agent.bot.registry?.entitiesByName?.[sound.subject.replace(/ \(.*$/, '')]?.type === 'hostile');
         hearShot(sound);
     };
     // With fair play off nobody answers for hearing, and the bot knows of every mob around without it. But when an
@@ -159,18 +174,24 @@ function setup(ctx) {
     ctx.register(MODES, mob.mode, { after: creeper.mode.name });
     mob.watch(agent.bot, listen);
     // The fight keeps the stock switch's state: on unless the profile or a command said otherwise.
-    fight = createFightReflex({ claims, orders, shield });
+    fight = createFightReflex({ claims, orders, shield, noCover: mob.noCover });
     fight.mode.on = agent.bot.modes.exists('self_defense') ? agent.bot.modes.isOn('self_defense') : true;
     ctx.register(MODES, fight.mode, { after: 'cowardice', replace: true });
     // The fight is the mode named self_defense, and the mob and creeper reflexes get the bot away: Mindcraft-CE's
     // combat decision leaves those to them, and plans for aggression alone.
     ctx.provide(COMBAT_TAKEN, { defend: true, flee: true, creepers: true });
     fight.watch(agent.bot, listen);
-    listen('respawn', () => { mob.clear(); fight.clear(); claims.clear(); beat.clear(); glance.clear(); });
+    const mealTime = installMealTime(ctx, {
+        mobs: () => [...mob.around(agent.bot), ...creeper.around(agent.bot)],
+        busy: () => [creeper, mob, fight].some(reflex => reflex.mode.active),
+    });
+    listen('entityHurt', entity => mealTime.struck(entity.id));
+    listen('respawn', () => { mob.clear(); fight.clear(); claims.clear(); beat.clear(); glance.clear(); mealTime.clear(); });
     // A hit from the unseen, and the end of a back-off, reach the glance through the reflexes' own reports.
     let ranFromStart = null;
     listen('threat_reflex', event => {
         if (event.event === 'felt' && event.unseen) glance.felt(agent, event.direction);
+        if (event.event === 'felt' && event.direction) mealTime.felt(); // a mob's hit comes from a side, a fire's or hunger's from none
         // A hit from where a lit creeper was, its fuse run out: the blast. The creeper is gone.
         if (event.event === 'felt' && event.direction && agent.bot?.entity) creeper.picture.felt(event.direction, { position: agent.bot.entity.position });
         if (event.event === 'decided' && /flee|retreat|cover|back|leave/.test(String(event.stance))) ranFromStart = agent.bot.entity?.position?.clone?.() ?? null;
@@ -185,7 +206,13 @@ function setup(ctx) {
     watch.watch(agent, listen);
     ctx.own(() => watch.stop());
     addPlaceCosts(ctx, zones);
-    return { lava, lavaShut, breath, frost, creeper, mob, fight, claims, zones, watch, orders, shield, beat, glance };
+    // And round an edge it fell off, for good.
+    const falls = createFallPlaces();
+    listen('physicsTick', () => falls.tick(agent.bot));
+    listen('death', () => falls.died(agent.bot));
+    ctx.at('scope', (_life, scope) => falls.open(path.join(scopeDir(`${dir}/threat_reflexes`, scope), 'falls.json')));
+    addPlaceCosts(ctx, falls.zones);
+    return { lava, lavaShut, breath, frost, shore, creeper, mob, fight, claims, zones, falls, watch, orders, shield, beat, glance };
 }
 
 // The standing orders: the profile's `threat_rules` (the built-in ones when the profile has none), with

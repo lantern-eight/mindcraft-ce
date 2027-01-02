@@ -93,7 +93,7 @@ test('the bot picking its own stack back up is not counted as a gift', async () 
     bot.onToss = (bot, entity) => bot.emit('playerCollect', bot.entity, entity);
     const given = await giveToPlayer(bot, 'dirt', 'SmokeTester', 3, { collectTimeoutMs: 100, pollMs: 10 });
     assert.equal(given, false);
-    assert.match(bot.output, /SmokeTester received 0 of 3 dirt; 3 still on the ground near you\./);
+    assert.match(bot.output, /SmokeTester received 0 of 3 dirt; you picked 3 up again\./);
     assert.doesNotMatch(bot.output, /received 3 dirt/);
 });
 
@@ -115,6 +115,20 @@ test('a partial pickup reports how many arrived and how many are still on the gr
     assert.match(bot.output, /SmokeTester received 2 of 3 dirt; 1 still on the ground near you\./);
 });
 
+test('items that ran together into one stack on the ground are all counted', async () => {
+    const { bot, player } = makeBot({ stacks: [{ name: 'dirt', count: 2 }, { name: 'dirt', count: 1 }] });
+    bot.onToss = (bot, entity) => {
+        if (bot.tossed.length === 1) return;
+        // The second one joins the first, and only that one is left to be picked up.
+        const [first] = bot.tossed;
+        first.entity.getDroppedItem().count += entity.getDroppedItem().count;
+        bot.emit('playerCollect', player, first.entity);
+    };
+    const given = await giveToPlayer(bot, 'dirt', 'SmokeTester', 3, { collectTimeoutMs: 100, pollMs: 10 });
+    assert.equal(given, true, bot.output);
+    assert.match(bot.output, /SmokeTester received 3 dirt\./);
+});
+
 test('a timeout returns false and says the items are on the ground, never that they were never received', async () => {
     const { bot } = makeBot();
     const given = await giveToPlayer(bot, 'dirt', 'SmokeTester', 3, { collectTimeoutMs: 100, pollMs: 10 });
@@ -129,6 +143,44 @@ test('a player on a pillar is measured horizontally, so a 3-block gap is still a
     const given = await giveToPlayer(bot, 'dirt', 'SmokeTester', 3, { collectTimeoutMs: 500, pollMs: 10 });
     assert.equal(given, true, 'a 3-block horizontal gap is within toss range even 2 blocks up');
     assert.match(bot.output, /SmokeTester received 3 dirt\./);
+});
+
+test('someone down in a hole has it dropped in from near the rim', async () => {
+    assert.deepEqual(giveStandingPlan(1.8, { lowered: true }), { action: 'toss', distance: 1.8 });
+    for (const [distance, action] of [[1, 'backoff'], [1.9, 'approach']]) assert.equal(giveStandingPlan(distance, { lowered: true }).action, action);
+    // Two deep, and the player at the far side of it: the bot looks over the middle of the hole.
+    const { bot, player } = makeBot({ playerPos: new Vec3(1.7, 62, 0.2) });
+    const looks = [];
+    bot.lookAt = async at => { looks.push([at.x, at.y > 64.3 && at.y < 64.6, at.z]); };
+    bot.onToss = (bot, entity) => bot.emit('playerCollect', player, entity);
+    assert.equal(await giveToPlayer(bot, 'dirt', 'SmokeTester', 3, { collectTimeoutMs: 100, pollMs: 10 }), true, bot.output);
+    assert.deepEqual(looks, [[1.5, true, 0.5]], 'and a little above it');
+});
+
+test('it throws once its head is there, up and down too', async () => {
+    const { bot, player } = makeBot();
+    // As mineflayer turns: the server hears of a look a step each tick, unless it is forced, and the look is over once the
+    // left-right angle is there.
+    let asked = 0, sent = 1.5, thrownAt = null;
+    bot.lookAt = async (at, force) => { asked = Math.atan2(at.y - 65.62, 3); if (force) sent = asked; };
+    bot.waitForTicks = async ticks => { for (let n = 0; n < ticks; n++) sent += Math.max(-0.15, Math.min(0.15, asked - sent)); };
+    bot.onToss = (bot, entity) => { thrownAt = sent; bot.emit('playerCollect', player, entity); };
+    assert.equal(await giveToPlayer(bot, 'dirt', 'SmokeTester', 3, { collectTimeoutMs: 100, pollMs: 10 }), true, bot.output);
+    assert.ok(Math.abs(thrownAt - asked) < 0.01, `it threw at ${thrownAt.toFixed(2)}, meant ${asked.toFixed(2)}`);
+});
+
+test('it throws once the server has come to the turn, which takes the moves it was sent one by one', async () => {
+    const { bot, player } = makeBot();
+    // As a Bedrock server: a move each 50 ms, in order, while a throw counts at once. The bot's ticks can come several at a time.
+    let asked = 1.5, heard = 1.5, thrownAt = null;
+    const moves = [1.5];
+    bot.lookAt = async at => { asked = Math.atan2(at.y - 65.62, 3); };
+    bot.waitForTicks = async ticks => { for (let n = 0; n < ticks; n++) moves.push(asked); };
+    bot.onToss = (bot, entity) => { thrownAt = heard; bot.emit('playerCollect', player, entity); };
+    const server = setInterval(() => { heard = moves.shift() ?? heard; }, 50);
+    try { assert.equal(await giveToPlayer(bot, 'dirt', 'SmokeTester', 3, { collectTimeoutMs: 100, pollMs: 10 }), true, bot.output); }
+    finally { clearInterval(server); }
+    assert.ok(Math.abs(thrownAt - asked) < 0.01, `it threw at ${thrownAt.toFixed(2)}, meant ${asked.toFixed(2)}`);
 });
 
 test('too close in means stepping back to toss range, not backing off to five blocks', () => {
@@ -168,8 +220,12 @@ test('the bot tosses only from where every level toss lands within reach of a pl
     assert.deepEqual(giveStandingPlan(1.65), { action: 'backoff', distance: 2.9 });
 });
 
-test('a successful floored goal outside the actual toss window leaves inventory untouched', async () => {
-    const { bot } = makeBot({ playerPos: new Vec3(3.7, 64, 0) });
+/**
+ * A player 3.7 blocks off, and a pathfinder that is at its goal without a step: it counts in whole blocks.
+ * `walks`: how far a pressed key takes the bot each time.
+ */
+async function aStepShort({ walks }) {
+    const { bot, player } = makeBot({ playerPos: new Vec3(3.7, 64, 0) });
     const registryFactory = (await import('prismarine-registry')).default;
     const { setSettings } = await import('../src/agent/settings.js');
     const { initBot } = await import('../src/utils/mcdata.js');
@@ -182,10 +238,56 @@ test('a successful floored goal outside the actual toss window leaves inventory 
     bot.pathfinder = {
         getPathFromTo: function* () { yield { result: { status: 'success', path: [] } }; },
         setMovements() {},
+        setGoal() {},
         goto: async goal => assert.equal(goal.isEnd(bot.entity.position.floored()), true),
     };
+    const held = new Set();
+    bot.setControlState = (key, on) => {
+        if (on) held.add(key); else held.delete(key);
+        if (key === 'forward' && on) bot.entity.position.x += walks;
+    };
+    bot.onToss = (bot, entity) => bot.emit('playerCollect', player, entity);
+    return { bot, held };
+}
+
+test('the walk ends a step out of range, and the bot takes that step before it throws', async () => {
+    const { bot, held } = await aStepShort({ walks: 0.4 });
+    assert.equal(await giveToPlayer(bot, 'dirt', 'SmokeTester', 3, { collectTimeoutMs: 100, pollMs: 10 }), true, bot.output);
+    assert.equal(held.size, 0, 'no key is left pressed');
+});
+
+test('after that step it aims once it stands up again', async () => {
+    const { bot } = await aStepShort({ walks: 0.4 }), press = bot.setControlState, eyes = [];
+    // It sneaks on that step, and the server tells it a moment after it stopped that its eyes are up again.
+    bot.setControlState = (key, on) => {
+        press(key, on);
+        if (key !== 'sneak') return;
+        if (on) bot.entity.eyeHeight = 1.27; else setTimeout(() => { bot.entity.eyeHeight = 1.62; }, 120);
+    };
+    bot.lookAt = () => { eyes.push(bot.entity.eyeHeight); return Promise.resolve(); };
+    assert.equal(await giveToPlayer(bot, 'dirt', 'SmokeTester', 3, { collectTimeoutMs: 100, pollMs: 10 }), true, bot.output);
+    assert.equal(eyes.at(-1), 1.62);
+});
+
+test('a walk that slides on past where it ended is stepped back from, in the same try', async () => {
+    const { bot } = await aStepShort({ walks: 0 }), press = bot.setControlState, standsAt = [];
+    bot.entity.velocity = new Vec3(0, 0, 0);
+    // It walks to 2.7 blocks off, and its feet carry it on for a few ticks more.
+    bot.pathfinder.goto = async () => { bot.entity.position.x = 1; bot.entity.velocity.x = 0.2; };
+    const slides = setInterval(() => { bot.entity.position.x += bot.entity.velocity.x; bot.entity.velocity.x = bot.entity.velocity.x > 0.1 ? 0.05 : 0; }, 50);
+    bot.setControlState = (key, on) => { press(key, on); if (key === 'back' && on) bot.entity.position.x -= 0.5; };
+    bot.lookAt = async (at, force) => { if (force) standsAt.push(3.7 - bot.entity.position.x); };
+    try { assert.equal(await giveToPlayer(bot, 'dirt', 'SmokeTester', 3, { collectTimeoutMs: 100, pollMs: 10 }), true, bot.output); }
+    finally { clearInterval(slides); }
+    assert.equal(standsAt.length, 1, 'one look is enough');
+    assert.ok(standsAt[0] >= 2.6, `it aims from ${standsAt[0]}`);
+});
+
+test('where it can\'t get into range its inventory is left untouched', async () => {
+    const { bot, held } = await aStepShort({ walks: 0 });
     assert.equal(await giveToPlayer(bot, 'dirt', 'SmokeTester', 3), false);
     assert.equal(bot.tossed.length, 0);
+    assert.equal(held.size, 0);
 });
 
 test('a player who was out of view is thrown to once the turn has brought them into view, as another object', async () => {

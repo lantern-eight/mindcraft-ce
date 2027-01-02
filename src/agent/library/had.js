@@ -23,12 +23,28 @@ export function everythingHad(bot) {
 }
 
 /**
- * How many pieces of food the bot carries, of what it eats unless it starves: what its own meals leave alone (rotten
- * flesh) is not counted.
+ * The names of what the bot eats unless it starves: what its own meals leave alone (rotten flesh, raw chicken) is not
+ * among them.
  * @param {object} bot
  * @param {object} [foods] - the food table, from the edition when left out
+ * @returns {string[]}
  */
-export function foodCarried(bot, foods = editionOf(bot.registry).foodsOf(bot.registry)) {
+export function foodNames(bot, foods = editionOf(bot.registry).foodsOf(bot.registry)) {
     const leftAlone = bot.autoEat?.opts?.bannedFood ?? [];
-    return bot.inventory.items().filter(item => foods[item.name] && !leftAlone.includes(item.name)).reduce((total, item) => total + item.count, 0);
+    return Object.keys(foods).filter(name => !leftAlone.includes(name));
+}
+
+/** How many pieces of food the bot carries, of `foodNames`. */
+export function foodCarried(bot, foods) {
+    const eaten = new Set(foodNames(bot, foods));
+    return bot.inventory.items().filter(item => eaten.has(item.name)).reduce((total, item) => total + item.count, 0);
+}
+
+/**
+ * How much raw chicken the bot carries. It feeds like any food and can make who eats it ill, so the bot's own meals leave
+ * it for when it starves.
+ * @param {object} bot
+ */
+export function rawChickenCarried(bot) {
+    return bot.inventory.items().filter(item => item.name === 'chicken').reduce((total, item) => total + item.count, 0);
 }

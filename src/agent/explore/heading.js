@@ -19,6 +19,7 @@ const ANGLES = [0, EIGHTH, 2 * EIGHTH, 3 * EIGHTH, Math.PI, -3 * EIGHTH, -2 * EI
 // Told a direction, the bot never turns back past a quarter: that would be walking the other way.
 const FREE_TURNS = [0, 1, -1, 2, -2, 3, -3];
 const BEARING_TURNS = [0, 1, -1, 2, -2];
+const DIED_COST = 0.5;  // what a recent death that way weighs against new ground, which counts from 0 to 1
 
 /** The way to keep exploring, for "on" (and the words a model might use for it). */
 export const ON = 'on';
@@ -92,11 +93,12 @@ export function newGroundAlong(lookedAt, here, angle, leg) {
  * @param {number} options.leg - how long one leg is
  * @param {((angle: number) => number|null)} [options.newGround] - how new the ground along a heading is (see
  *   newGroundAlong), or null when the bot keeps no record
+ * @param {(angle: number) => boolean} [options.died] - whether the bot died that way lately (deaths.js)
  * @param {() => number} [options.random]
  * @returns {{heading: number, bearing: boolean, origin: {x:number,z:number}, resumed: boolean}} `bearing` is
  *   true when the heading was given and is to be kept; `origin` is where this stretch of exploring began
  */
-export function startHeading({ direction, here, last = null, leg, newGround = () => null, random = Math.random }) {
+export function startHeading({ direction, here, last = null, leg, newGround = () => null, died = () => false, random = Math.random }) {
     // A call that starts about where the last one ended carries on from it: short calls add up to one walk.
     const carriesOn = Boolean(last) && flat(last.end, here) <= 2 * leg;
     if (direction !== ON) {
@@ -106,18 +108,19 @@ export function startHeading({ direction, here, last = null, leg, newGround = ()
     if (carriesOn) return { heading: last.heading, bearing: false, origin: last.origin, resumed: true };
 
     // Starting afresh: towards the most land not yet seen, with a small cost for turning from the old heading
-    // so that two ways about as new as each other keep the walk going the way it went. With no record of what
-    // was seen, the old heading, or any.
+    // so that two ways about as new as each other keep the walk going the way it went, and a large one for a way
+    // it died on lately. With no record of what was seen, the old heading, or any it did not die on.
     const candidates = [...ANGLES];
     if (last) candidates.push(last.heading);
     let best = null;
     for (const angle of candidates) {
         const fresh = newGround(angle);
         if (fresh === null || fresh === undefined) continue;
-        const score = fresh - (last ? 0.15 * turnBetween(last.heading, angle) / Math.PI : 0);
+        const score = fresh - (died(angle) ? DIED_COST : 0) - (last ? 0.15 * turnBetween(last.heading, angle) / Math.PI : 0);
         if (!best || score > best.score + 1e-9) best = { angle, score };
     }
-    const heading = best?.angle ?? last?.heading ?? wrap(random() * 2 * Math.PI);
+    const any = wrap(random() * 2 * Math.PI), safer = died(any) ? ANGLES.filter(angle => !died(angle)) : [];
+    const heading = best?.angle ?? last?.heading ?? safer[Math.floor(random() * safer.length)] ?? any;
     return { heading, bearing: false, origin: { x: here.x, z: here.z }, resumed: false };
 }
 

@@ -103,7 +103,7 @@ function setup() {
     const goToPosition = async (b, x, y, z, within) => { ways.push(tripWayOf(b)); b.entity.position = new Vec3(x, y, z); b.output += `reached within ${within}\n`; return true; };
     const agent = {
         bot,
-        actions: { async runAction(label, fn) { bot.output = ''; await fn(); return { message: bot.output, interrupted: false, label }; } },
+        actions: { async runAction(label, fn) { bot.output = ''; const success = await fn(); return { success, message: bot.output, interrupted: false, label }; } },
     };
     const [toXZ, toXYZ] = tripCommands({ goToGoal, goToPosition });
     return { agent, bot, ways, toXZ, toXYZ };
@@ -123,6 +123,7 @@ test('a way that is not one is refused before the bot moves', async () => {
     const { agent, ways, toXZ, toXYZ } = setup();
     assert.match(await toXZ.perform(agent, 50, -20, 'swim'), /"swim" is not a way to go/);
     assert.match(await toXYZ.perform(agent, 1, 2, 3, ''), /is not a way to go/);
+    for (const perform of [toXZ.perform, toXYZ.perform]) assert.equal((await perform.structured(agent, 1, 2, 'swim', 'swim')).success, false, 'and has failed');
     assert.deepEqual(ways, []);
 });
 

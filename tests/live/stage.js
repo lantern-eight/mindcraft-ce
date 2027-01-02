@@ -34,8 +34,8 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  *   `cmd(line)`, which types a line into the server's console and gives the server a moment; `join(bot)`;
  *   `dropIn(bot, x, y, z)`;
  *   `block(name, states)`;
- *   `keepLoaded`, `letGo`, `netherRoom`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`, `noRandomTicks`,
- *   `summonStill`, `summonArcher`, `summonFrostbite`, `summonGhast`, `wear`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
+ *   `keepLoaded`, `letGo`, `keepLoadedIn`, `netherRoom`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `daysPass`, `noSpawning`, `noRandomTicks`,
+ *   `summonStill`, `summonArcher`, `summonAiming`, `keepAiming`, `summonFrostbite`, `summonGhast`, `wear`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
  *   `summonVillager`, `summonGrown`, `summonOwned`, `door`, `bed`, `sign`, `doubleChest`, `summon`, `summonTogether`, `litCreeper`,
  *   `hitBy`, `hurt`, `healing`, `onBlast`, `onShieldBlock`;
  *   `putInSlot`, `contents` and `writeSign`, for what a container holds and what a sign says;
@@ -70,13 +70,14 @@ async function dropIn(cmd, bot, x, y, z) {
  * Builds a room of stone in the Nether, 7 by 7 and 5 high, with its floor under the spot given, and keeps it loaded: a
  * player sent to the Nether as it lies may land in rock or in lava.
  */
-async function netherRoom(cmd, nether, keepLoaded, x, y, z) {
-    await cmd(`execute in ${nether} run ${keepLoaded}`);
-    await delay(6000); // the land is made first
+async function netherRoom(stage, x, y, z) {
+    const { nether, cmd } = stage;
+    await stage.keepLoadedIn(nether, x, y, z);
     await cmd(`execute in ${nether} run fill ${x - 6} ${y - 4} ${z - 6} ${x + 6} ${y + 6} ${z + 6} stone`);
     await cmd(`execute in ${nether} run fill ${x - 3} ${y} ${z - 3} ${x + 3} ${y + 4} ${z + 3} air`);
     await delay(500);
 }
+const LAND_MS = 6000; // what the server takes to make the land of a place in another dimension
 
 // A block with its states, as each edition's console reads it. Java writes `name[state=value,...]`. Bedrock names
 // some states its own way and counts some differently, so it has an entry here for each block the scenes set
@@ -178,6 +179,7 @@ async function javaStage(port) {
     return {
         edition: 'java',
         nether: 'minecraft:the_nether',
+        end: 'minecraft:the_end',
         settings: { host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline' },
         cmd,
         /** A block with states, written for this edition's console: `block('ladder', { facing: 'west' })`. */
@@ -205,12 +207,19 @@ async function javaStage(port) {
             await delay(2000);
         },
         async letGo() { await cmd('forceload remove all'); },
-        netherRoom: (x, y, z) => netherRoom(cmd, 'minecraft:the_nether', `forceload add ${x - 8} ${z - 8} ${x + 8} ${z + 8}`, x, y, z),
+        /** Keeps the land round a place in another dimension (`nether`, `end`) loaded for as long as the stage stands. */
+        async keepLoadedIn(dimension, x, y, z) {
+            await cmd(`execute in ${dimension} run forceload add ${x - 16} ${z - 16} ${x + 16} ${z + 16}`);
+            await delay(LAND_MS);
+        },
+        netherRoom(x, y, z) { return netherRoom(this, x, y, z); },
         /** Removes everything that isn't a player: dropped items, mobs. */
         async clearEntities() { await cmd('kill @e[type=!player]'); },
         async clearEffects(name) { await cmd(`effect clear ${name}`); },
         /** Holds the world at noon. */
         async freezeDay() { await cmd('gamerule advance_time false'); await cmd('time set noon'); },
+        /** Whether the clock goes on by itself. */
+        async daysPass(on) { await cmd(`gamerule advance_time ${on}`); },
         /** Stops the world making mobs of its own. */
         async noSpawning() { await cmd('gamerule spawn_mobs false'); },
         /** Stops plants growing and everything else the world does to a block now and then. */
@@ -310,11 +319,26 @@ async function javaStage(port) {
         async writeSign(bot, x, y, z, text) {
             await cmd(`setblock ${x} ${y} ${z} oak_sign[rotation=0]{front_text:{messages:["${text}","","",""]}}`);
         },
-        /** Summons a skeleton with a bow, which shoots as any skeleton does and doesn't burn in the sun. */
-        async summonArcher(x, y, z, { noticesFrom = null } = {}) {
-            const notices = noticesFrom ? `attributes:[{id:"minecraft:follow_range",base:${noticesFrom}d}],` : '';
+        /**
+         * Summons a skeleton with a bow, which shoots as any skeleton does and doesn't burn in the sun. With `still` it
+         * takes no step.
+         */
+        async summonArcher(x, y, z, { noticesFrom = null, still = false } = {}) {
+            const attributes = [...(noticesFrom ? [`{id:"minecraft:follow_range",base:${noticesFrom}d}`] : []), ...(still ? ['{id:"minecraft:movement_speed",base:0.0d}'] : [])];
+            const notices = attributes.length ? `attributes:[${attributes.join(',')}],` : '';
             await cmd(`summon skeleton ${x} ${y} ${z} {PersistenceRequired:1b,${notices}equipment:{head:{id:"minecraft:leather_helmet",count:1},mainhand:{id:"minecraft:bow",count:1}}}`);
         },
+        /**
+         * Summons an archer that stands where it is put with its weapon up at whoever is the way it faces (`yaw`, the
+         * game's: 90 is west), as the bot sees it: a pillager with its crossbow loaded, without its wits, so it never shoots.
+         * Where a console has no such mob, a skeleton turned that way. Answers with its name.
+         */
+        async summonAiming(x, y, z, yaw) {
+            await cmd(`summon pillager ${x} ${y} ${z} {NoAI:1b,PersistenceRequired:1b,Rotation:[${yaw}f,0f],equipment:{mainhand:{id:"minecraft:crossbow",count:1,components:{"minecraft:charged_projectiles":[{id:"minecraft:arrow",count:1}]}}}}`);
+            return 'pillager';
+        },
+        /** Keeps the one of summonAiming turned the way it was put: without its wits it stays so by itself. */
+        async keepAiming() {},
         /**
          * Summons a frostbite (Java Edition 26.4), in a leather helmet as the archer is: it burns in daylight as
          * a zombie does. With `iceBalls` it holds a stack of them and throws; without, it fights by hand, as a
@@ -428,6 +452,7 @@ async function bedrockStage() {
     return {
         edition: 'bedrock',
         nether: 'nether',
+        end: 'the_end',
         settings: bedrockTestSettings(server),
         cmd,
         block: bedrockBlock,
@@ -467,10 +492,15 @@ async function bedrockStage() {
             await delay(3000);
         },
         letGo,
-        netherRoom: (x, y, z) => netherRoom(cmd, 'nether', `tickingarea add circle ${x} ${y} ${z} 2 netherroom`, x, y, z),
+        async keepLoadedIn(dimension, x, y, z) {
+            await cmd(`execute in ${dimension} run tickingarea add circle ${x} ${y} ${z} 2 in_${dimension}_${x}_${z}`.replaceAll('_-', '_m'));
+            await delay(LAND_MS);
+        },
+        netherRoom(x, y, z) { return netherRoom(this, x, y, z); },
         async clearEntities() { await cmd('kill @e[type=!player]'); },
         async clearEffects(name) { await cmd(`effect ${name} clear`); },
         async freezeDay() { await cmd('gamerule dodaylightcycle false'); await cmd('time set noon'); },
+        async daysPass(on) { await cmd(`gamerule dodaylightcycle ${on}`); },
         async noSpawning() { await cmd('gamerule domobspawning false'); },
         async noRandomTicks() { await cmd('gamerule randomtickspeed 0'); },
         // A Bedrock console can't take a mob's wits or its speed. It can slow every mob of the kind until none
@@ -593,10 +623,20 @@ async function bedrockStage() {
                 await delay(800);
             });
         },
-        async summonArcher(x, y, z) {
+        async summonArcher(x, y, z, { still = false } = {}) {
             await cmd(`summon skeleton ${x} ${y} ${z}`);
             await cmd('effect @e[type=skeleton] fire_resistance 30000 0 true');
+            if (still) await cmd('effect @e[type=skeleton] slowness 30000 255 true');
         },
+        // A Bedrock skeleton turned toward someone is all a player sees of its aim (isAiming).
+        async summonAiming(x, y, z, yaw) {
+            await cmd(`summon skeleton ${x} ${y} ${z} ${yaw} 0`);
+            await cmd('effect @e[type=skeleton] fire_resistance 30000 0 true');
+            await cmd('effect @e[type=skeleton] slowness 30000 255 true');
+            return 'skeleton';
+        },
+        // One that has no target, as behind leaves it can't see through, looks about.
+        async keepAiming(x, y, z, yaw) { await cmd(`tp @e[type=skeleton] ${x} ${y} ${z} ${yaw} 0`, 0); },
         // A creeper's own blast, at its full strength: it hurts what is within a few blocks.
         async blast(x, y, z) {
             await cmd('gamerule mobgriefing false');

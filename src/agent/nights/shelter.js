@@ -11,17 +11,20 @@
 // whatever stops the bot part way, it is never locked in.
 //
 // It lets itself out only with nothing hostile about that it knows of (outside.js), and looks out through the first hole
-// it makes: with a mob there the hole is shut again. A walk somebody sends it on opens it all the same.
+// it makes: with a mob there the hole is shut again, and until it is, no reflex runs or fights from in there. One that gets
+// through all the same shuts the hole itself (`shutAgain`). A walk somebody sends it on opens the shelter whatever is about.
 import pf from 'mineflayer-pathfinder';
 import { assertActionOwner } from '../action_context.js';
 import { isAlive } from '../library/alive.js';
-import { EVENING, timeOfDay } from '../library/night.js';
+import { shownHealth } from '../library/health.js';
+import { CLEAR_MORNING, EVENING, timeOfDay } from '../library/night.js';
 import * as skills from '../library/skills.js';
 import { setTripWay, tripWayOf } from '../library/trip_way.js';
 import * as world from '../library/world.js';
 import { isHostile } from '../../utils/mcdata.js';
 import { cellReader, closerCount } from './cells.js';
-import { centre, digOut, kindAt, lookInto, setDown, stepTo } from './hands.js';
+import { centre, digOut, kindAt, lookAbout, lookInto, setDown, stepTo } from './hands.js';
+import { createMeals, HEALS_FROM } from './meal.js';
 import { choosePlan, DIG_LIMIT_MS, nook as fillIn, wallsRound } from './plan.js';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -40,10 +43,10 @@ const WALK_LIMIT_MS = 12000;   // a walk of a few blocks takes no longer
 const HIDE_MS = 60_000;        // how long the bot stays shut in from a mob by day
 const HEAL_MS = 180_000;       // and at the most when it is there to get its health back
 const WELL = 16;               // health it goes out with again
-const HEALS_FROM = 18;         // food from which health comes back by itself
 const WAIT_OUT_MS = 180_000;   // how long it waits for what is about outside to go, past the time it meant to come out
 const LOOK_OUT = 10;           // blocks: a hostile this near is not to be let in
 const HOLE_SETTLES_MS = 200;   // what lies behind a block dug out has run in, or is in view, by then
+const SHUT_AT_ONCE = 2;        // holes: with more to fill than this, a mob outside is in before they are
 
 /** What is thrown where a plan can't be gone on with, in words: another is tried. */
 class Unfit extends Error {}
@@ -58,20 +61,23 @@ export const nearestHostile = (bot, within) => world.getNearestEntityWhere(bot, 
  *   the bot's to take down again
  * @param {(text: string) => void} options.say - a line for the action's result
  * @param {{saw: Function, near: Function}} [options.outside] - what is known to be about outside (outside.js)
- * @param {() => () => void} [options.hold] - keeps lesser reflexes from cutting in until what it returns is called
+ * @param {(what?: {looking: boolean}) => () => void} [options.hold] - keeps lesser reflexes from cutting in until what it
+ *   returns is called; `looking` out of a hole it can shut, nearly all of them
  */
 export function createShelter(bot, { mark, say, outside = { saw() {}, near: () => null }, hold = () => () => {} }) {
     // The shelter the bot is in or is making: how, the cells it set blocks in, and the way out. Null when there is none.
     let state = null;
+    let opened = null;      // the last one it opened
     let working = false;    // the shelter's own walks and fights are under way
     let opening = null;
 
     const at = cellReader(bot);
-    const isDay = () => { const time = timeOfDay(bot); return time !== null && time < EVENING; };
+    const isDay = (from = 0) => { const time = timeOfDay(bot); return time !== null && time >= from && time < EVENING; };
     const place = async (cell, options = {}) => {
         const was = kindAt(bot, cell);
         const done = await setDown(bot, cell, { ...options, mark });
-        if (done && !wall(was)) state.placed.push(cell);
+        // One it had open before is the one it set down last, and still one cell.
+        if (done && !wall(was)) state.placed = [...state.placed.filter(other => words(other) !== words(cell)), cell];
         return done;
     };
     // On foot alone, unless told otherwise: a spot a few blocks off that takes digging to get to is not where it looked.
@@ -217,16 +223,21 @@ export function createShelter(bot, { mark, say, outside = { saw() {}, near: () =
         const cells = mine.placed.filter(cell => wall(kindAt(bot, cell)));
         const way = mine.kind === 'walls' ? oneSide(cells, mine.inside) : cells;
         const order = [...way.sort((a, b) => b.y - a.y), ...(all ? cells.filter(cell => !way.includes(cell)).sort((a, b) => b.y - a.y) : [])];
-        // Twice over: one that others hide comes into view once those are gone.
-        for (let round = 0; round < 2; round++) for (const cell of order) {
-            if (!wall(kindAt(bot, cell))) continue;
-            try {
-                await lookInto(bot, cell);
-                await digOut(bot, cell);
-                if (peek && await mobOutside(cell) && await place(cell)) return false;
-                peek = false;
-            } catch (error) { assertActionOwner(bot); if (round) console.warn(`[nights] ${words(cell)} would not open: ${error.message}`); }
-        }
+        opened = mine;
+        let release = peek ? hold({ looking: true }) : null;
+        const looked = () => { release?.(); release = null; };
+        try {
+            // Twice over: one that others hide comes into view once those are gone.
+            for (let round = 0; round < 2; round++) for (const cell of order) {
+                if (!wall(kindAt(bot, cell))) continue;
+                try {
+                    await lookInto(bot, cell);
+                    await digOut(bot, cell);
+                    if (release && await mobOutside(cell) && await place(cell)) return false;
+                    looked();
+                } catch (error) { assertActionOwner(bot); if (round) console.warn(`[nights] ${words(cell)} would not open: ${error.message}`); }
+            }
+        } finally { looked(); }
         if (state === mine) state = null;
         return true;
     }
@@ -255,11 +266,18 @@ export function createShelter(bot, { mark, say, outside = { saw() {}, near: () =
     }
 
     return {
-        /** What the bot is in, for the prompt and the walks: { kind, closed, inside } or null. `closed` while it is shut in there. */
-        get now() { return state && { kind: state.kind, closed: state.closed && skills.isSheltered(bot), inside: state.inside }; },
+        /**
+         * What the bot is in or at work on, for the prompt, the walks and its bed: { kind, closed, inside } or null, as with one
+         * it has left without opening it or was stopped at part way. `closed` while it is shut in there.
+         */
+        get now() {
+            const shut = Boolean(state) && skills.isSheltered(bot);
+            if (!shut && !working && !(state?.closed && words(state.inside) === words(cellOf(bot)))) return null;
+            return state && { kind: state.kind, closed: state.closed && shut, inside: state.inside };
+        },
         /** Whether the bot is shut in by what it placed, with nothing of the shelter's own under way. */
         get holds() { return Boolean(state) && !working && state.placed.length > 0 && skills.isSheltered(bot); },
-        forget() { state = null; working = false; },
+        forget() { state = null; opened = null; working = false; },
 
         /**
          * Makes the spot safe, or finds that it is. Tries another place when one turns out unfit. With `here`, only what
@@ -321,10 +339,11 @@ export function createShelter(bot, { mark, say, outside = { saw() {}, near: () =
          * outside it waits on for a few minutes, and is then still shut in.
          * @returns {Promise<boolean>} whether it stayed as long as it meant to
          */
-        async stay({ hiding = false } = {}) {
+        async stay({ hiding = false, called = () => false } = {}) {
             for (const mode of ['unstuck', 'hunting', 'torch_placing', 'item_collecting', 'elbow_room']) bot.modes?.pause?.(mode);
             const inside = state?.inside ?? cellOf(bot);
             const started = Date.now();
+            const meals = createMeals(bot, say);
             let health = bot.health, looked = started, why = null, night = !hiding, due = null, out = false;
             const heals = () => bot.health < WELL && bot.food >= HEALS_FROM && Date.now() - started < HEAL_MS;
             while (!why && !out) {
@@ -332,7 +351,7 @@ export function createShelter(bot, { mark, say, outside = { saw() {}, near: () =
                 await wait(300);
                 // Hiding by day into the evening, it stays for the night.
                 if (!isDay()) { night = true; due = null; }
-                else if (night || (Date.now() - started >= HIDE_MS && !heals())) {
+                else if (night ? isDay(CLEAR_MORNING) : Date.now() - started >= HIDE_MS && !heals()) {
                     due ??= Date.now();
                     if (!outside.near() && !guest()) {
                         working = true;
@@ -341,6 +360,11 @@ export function createShelter(bot, { mark, say, outside = { saw() {}, near: () =
                         health = bot.health;
                     }
                     if (Date.now() - due >= WAIT_OUT_MS) break;
+                }
+                if (!isDay() && called() && !outside.near() && !guest()) {
+                    working = true;
+                    try { if (await getOut()) { say('Somebody else lies in bed now, so you came out of your shelter to lie down as well.'); return true; } } finally { working = false; }
+                    health = bot.health;
                 }
                 // Hunger takes health as well, and nothing in here is to blame for it.
                 const hurt = bot.health < health && bot.food > 0;
@@ -354,6 +378,7 @@ export function createShelter(bot, { mark, say, outside = { saw() {}, near: () =
                     health = bot.health;
                     continue;
                 }
+                if (await meals.have()) continue;
                 if (Date.now() - looked < LOOK_AGAIN_MS) continue;
                 looked = Date.now();
                 if (skills.isSheltered(bot)) continue;
@@ -369,7 +394,7 @@ export function createShelter(bot, { mark, say, outside = { saw() {}, near: () =
             }
             const when = night ? 'It is morning' : `You hid for ${Math.max(1, Math.round((Date.now() - started) / 60_000))} min`;
             const about = outside.near();
-            if (out) say(`${when}, and you are out again. Health ${Math.round(bot.health)}.${night ? '' : ' Look what is about.'}`);
+            if (out) say(`${when}, and you are out again. Health ${shownHealth(bot.health)}.${night ? '' : ' Look what is about.'}`);
             else say(`${when}, but ${about ? `a ${about.name.replaceAll('_', ' ')} is close outside` : 'something hostile is close outside'}. You are still shut in and safe. You come out by yourself once it is gone, and any job that needs a walk opens the shelter at once.`);
             return true;
         },
@@ -378,6 +403,24 @@ export function createShelter(bot, { mark, say, outside = { saw() {}, near: () =
         async leave() {
             working = true;
             try { return await getOut(); } finally { working = false; }
+        },
+
+        /**
+         * Shuts the shelter it has opened, or is opening, while it stands in it and has little to fill. What closes it may
+         * be stopped part way like any shelter, and it comes out of it in the same way.
+         * @returns {Promise<boolean>} whether the bot is shut in
+         */
+        async shutAgain() {
+            const last = opened;
+            if (!last || words(last.inside) !== words(cellOf(bot)) || guest()) return false;
+            const holes = last.placed.filter(cell => !wall(kindAt(bot, cell)));
+            if (!holes.length || holes.length > SHUT_AT_ONCE) return false;
+            state = last;
+            working = true;
+            try { for (const cell of holes) if (!await place(cell)) break; } finally { working = false; }
+            if (skills.isSheltered(bot)) return true;
+            state = null;
+            return false;
         },
 
         /** Opens the way out, once however many ask, for something else the bot is to do. */
@@ -389,14 +432,4 @@ export function createShelter(bot, { mark, say, outside = { saw() {}, near: () =
             return opening;
         },
     };
-}
-
-/** A look all round, down at the ground about the bot or up at what is over it. */
-async function lookAbout(bot, pitch) {
-    const yaw = bot.entity.yaw;
-    for (let quarter = 1; quarter <= 4; quarter++) {
-        assertActionOwner(bot);
-        await bot.look(yaw + quarter * Math.PI / 2, pitch, true);
-        await wait(60);
-    }
 }

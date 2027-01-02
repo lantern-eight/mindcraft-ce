@@ -60,7 +60,7 @@ function adviceFor(reason, where) {
     if (reason.why === 'kept' && reason.owner)
         return `It is ${reason.owner}'s: leave it standing, or ask them (they can let you break it by typing !allowBreak ${where}), or go another way.`;
     if (reason.why === 'kept')
-        return `Leave what you built standing: a player can let you break it by typing !allowBreak ${where}, or go another way.`;
+        return 'You built it yourself: to take down that one block, use !breakBlockAt. Otherwise leave it standing, or go another way.';
     return `Leave other players' builds alone: ask them (a player can let you break it by typing !allowBreak ${where}), or go another way.`;
 }
 
@@ -131,12 +131,14 @@ export function shutBehind(bot, closer, blockOf) {
  * Puts a module's bot under the protection rule, for as long as the module is on: route planning and block
  * collecting leave protected blocks alone, and digging one is refused.
  * @param {object} ctx - the module's context
- * @param {{refusal: (block: object) => object|null}} protector - from protect.js
+ * @param {{refusal: (block: object, options?: {named: boolean}) => object|null}} protector - from protect.js
+ * @param {(block: object) => boolean} [isNamed] - whether the bot is under an order to break this very block
+ *   (named_block.js). No route is planned by it: that would take the bot through its own house
  */
-export function guardBot(ctx, protector) {
+export function guardBot(ctx, protector, isNamed = () => false) {
     ctx.intercept(ROUTE_DIG, 'protect', (mayDig, movements, block) => mayDig(movements, block) && !protector.refusal(block));
     ctx.intercept(DIG, 'protect', async (next, block, ...rest) => {
-        const reason = protector.refusal(block);
+        const reason = protector.refusal(block, { named: isNamed(block) });
         if (reason) throw refusalError(block, reason);
         return next(block, ...rest);
     });

@@ -62,7 +62,8 @@ export const TILLABLE = Object.freeze(['dirt', 'grass_block', 'dirt_path', 'coar
 const AIR = new Set(['air', 'cave_air', 'void_air']);
 export const isAir = name => AIR.has(clean(name));
 
-const HOES = ['netherite_hoe', 'diamond_hoe', 'iron_hoe', 'copper_hoe', 'stone_hoe', 'golden_hoe', 'wooden_hoe'];
+/** The hoes, best first. */
+export const HOES = ['netherite_hoe', 'diamond_hoe', 'iron_hoe', 'copper_hoe', 'stone_hoe', 'golden_hoe', 'wooden_hoe'];
 
 /**
  * The best hoe among items, by material, or null.

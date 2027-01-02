@@ -5,14 +5,13 @@
 // what is under the floor where a shaft would have gone.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fixtureWorld, NO_BUDGETS } from '../helpers/fixture_world.js';
+import { fixtureWorld } from '../helpers/fixture_world.js';
 import { diggingBot, loadGameData } from '../helpers/digging_bot.js';
+import { underFairPlay } from '../helpers/under_fair_play.js';
 import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
-import { DIG_DOWN_STAIRS } from '../../src/agent/library/points.js';
+import { DIG_DOWN_STAIRS, LAST_SEEN } from '../../src/agent/library/points.js';
 import { answer } from '../helpers/slots.js';
-import { fairQueries, registerFairPlay, unregisterFairPlay } from '../../src/agent/fairplay/fair_queries.js';
-import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
-import { createPerception } from '../../src/agent/perception/perception.js';
+import { fairQueries } from '../../src/agent/fairplay/fair_queries.js';
 import { ask } from '../../src/agent/framework/index.js';
 import { digDown } from '../../src/agent/library/skills.js';
 import Vec3 from 'vec3';
@@ -26,12 +25,9 @@ function minerOnRock(t, { yaw = 0, items = ['diamond_pickaxe'], fair = true } = 
     bot.entity.yaw = yaw;
     if (fair) {
         // As fair play answers for the bot: its world queries, and the staircase.
-        const policy = resolvePolicy({ fair_play: 'strict' });
-        const perception = createPerception({ bot, rules: policy, getStateId: (x, y, z) => world.getStateId(x, y, z), ...NO_BUDGETS });
-        registerFairPlay(bot, { perception, policy });
-        answer(bot, WORLD_QUERIES, fairQueries);
+        underFairPlay(t, bot, world);
         answer(bot, DIG_DOWN_STAIRS, true);
-        t.after(() => { answer(bot, WORLD_QUERIES, null); answer(bot, DIG_DOWN_STAIRS, null); unregisterFairPlay(bot); });
+        t.after(() => answer(bot, DIG_DOWN_STAIRS, null));
     }
     return { world, bot };
 }
@@ -60,10 +56,11 @@ test('lava sealed under where a shaft would have gone is never opened onto, nor 
     assert.doesNotMatch(bot.output, /lava/);
 });
 
-test('with no tool for the stone, it stops and says why', async t => {
+test('with no tool for the stone, it stops and says why, and where the bot remembers one', async t => {
     const { bot } = minerOnRock(t, { items: [] });
+    answer(bot, LAST_SEEN, ({ item }) => (item.includes('stone_pickaxe') ? 'You remember 1 stone_pickaxe in the chest at 9, 64, 9.' : null));
     assert.equal(await digDown(bot, 3), false);
-    assert.match(bot.output, /no tool that can mine stone/);
+    assert.match(bot.output, /no tool that can mine stone\)\. You remember 1 stone_pickaxe in the chest at 9, 64, 9\.\n/);
 });
 
 test('with no answer, digDown is the stock shaft straight down', async t => {

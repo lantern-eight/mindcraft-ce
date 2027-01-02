@@ -1,4 +1,5 @@
 import * as world from '../library/world.js';
+import { shownHealth } from '../library/health.js';
 import * as mc from '../../utils/mcdata.js';
 import { getCommandDocs } from './index.js';
 import convoManager from '../conversation.js';
@@ -10,6 +11,8 @@ import { savedPlacesOf } from '../points.js';
 import { Vec3 } from 'vec3';
 import { statesSeen, worldQueries } from '../library/world_queries.js';
 import { usesOf } from '../library/item_uses.js';
+import { youRemember } from '../library/search_look.js';
+import { woolAmong, woolCounts, woolOf } from '../library/sheep.js';
 import { lookUpOnWiki } from '../library/wiki.js';
 import { toolResult } from '../tool_result.js';
 
@@ -30,7 +33,7 @@ export const queryList = [
             res += `\n- Position: x: ${pos.x.toFixed(2)}, y: ${pos.y.toFixed(2)}, z: ${pos.z.toFixed(2)}`;
             // Gameplay
             res += `\n- Gamemode: ${bot.game.gameMode}`;
-            res += `\n- Health: ${Math.round(bot.health)} / 20`;
+            res += `\n- Health: ${shownHealth(bot.health)} / 20`;
             res += `\n- Hunger: ${Math.round(bot.food)} / 20`;
             res += `\n- Biome: ${world.getBiomeName(bot)}`;
             let weather = "Clear";
@@ -60,11 +63,13 @@ export const queryList = [
 
 
             let players = world.getNearbyPlayerNames(bot);
-            let bots = convoManager.getInGameAgents().filter(b => b !== agent.name);
-            players = players.filter(p => !bots.includes(p));
+            const others = convoManager.getInGameAgents().filter(b => b !== agent.name);
+            const bots = players.filter(p => others.includes(p)), away = others.filter(b => !bots.includes(b));
+            players = players.filter(p => !others.includes(p));
 
             res += '\n- Nearby Human Players: ' + (players.length > 0 ? players.join(', ') : 'None.');
             res += '\n- Nearby Bot Players: ' + (bots.length > 0 ? bots.join(', ') : 'None.');
+            if (away.length > 0) res += '\n- Other Bots in the Game, Not Nearby: ' + away.join(', ');
 
             res += '\n' + agent.bot.modes.getMiniDocs() + '\n';
             return pad(res);
@@ -248,9 +253,12 @@ export const queryList = [
                     if (villager) {
                         note = villager.baby ? ' (baby, cannot trade)' : ` (${world.getVillagerProfession(entity)})`;
                     }
+                    const wool = woolOf(bot, entity); // fork hook (docs/core-hooks.md, 270)
+                    if (wool) note = ` (${wool})`;
                     return `id ${entity.id}${note} at (${x}, ${y}, ${z}), ${Math.round(entity.position.distanceTo(bot.entity.position))} away`;
                 });
-                const more = entities.length > shown ? `, and ${entities.length - shown} more further away` : '';
+                const rest = woolAmong(bot, entities.slice(shown));
+                const more = entities.length > shown ? `, and ${entities.length - shown} more further away${rest ? ` (${woolCounts(rest)})` : ''}` : '';
                 res += `\n- entities: ${entities.length} ${entityType}(s): ${listed.join('; ')}${more}`;
             }
 
@@ -321,7 +329,7 @@ export const queryList = [
 
             // Generate crafting plan
             try {
-                let craftingPlan = mc.getDetailedCraftingPlan(target_item, quantity, curr_inventory);
+                let craftingPlan = mc.getDetailedCraftingPlan(target_item, quantity, curr_inventory, { elsewhere: names => youRemember(bot, { item: names }) }); // Fork hook (docs/core-hooks.md, 271)
                 craftingPlan = prefixMessage + craftingPlan;
                 return pad(craftingPlan);
             } catch (error) {

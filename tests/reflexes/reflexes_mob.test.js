@@ -16,6 +16,8 @@ import { followedTo, FOLLOW_PER_S } from '../../src/agent/reflexes/mob_reflex.js
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { watchLooks } from '../../src/agent/perception/look_around.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { answer } from '../helpers/slots.js';
+import { SHUT_AGAIN } from '../../src/agent/nights/points.js';
 
 const registry = minecraftData(GAME_VERSION);
 const MOB_FLAGS = registry.entitiesByName.zombie.metadataKeys.indexOf('mob_flags');
@@ -95,6 +97,12 @@ let nextId = 100;
 const zombie = (x, z = 0.5, aggressive = true) => ({
     id: nextId++, name: 'zombie', type: 'hostile', height: 1.95, position: new Vec3(x, 64, z), metadata: { [MOB_FLAGS]: aggressive ? 0x04 : 0 },
 });
+const skeleton = (x, z = 0.5) => ({ ...zombie(x, z), name: 'skeleton', height: 1.99 });
+// A wall two high across the bot's east side, of what `name` says, while `there()` says so.
+function wallAt(bot, x, name, there = () => true) {
+    const flat = bot.blockAt;
+    bot.blockAt = pos => (there() && Math.floor(pos.x) === x && [64, 65].includes(Math.floor(pos.y)) ? { name, boundingBox: 'block' } : flat(pos));
+}
 const put = (bot, ...mobs) => { for (const mob of mobs) bot.entities[mob.id] = mob; return mobs; };
 
 test('lava, water and frost come first, the mob reflex sits right after the creeper reflex; the fight keeps self_defense\'s place and switch', () => {
@@ -139,6 +147,44 @@ test('shut in on every side, mobs outside are nothing to back away from, until s
     installed.mob.hits.push({ at: Date.now(), direction: { x: -1, z: 0 }, explained: true });
     installed.mob.round(agent);
     assert.equal(installed.mob.mode.active, true);
+    bot.stopWalking();
+});
+
+test('an archer aiming through leaves, which stop its arrows, stops nothing the bot is doing', async () => {
+    const { agent, bot, installed } = makeAgent();
+    wallAt(bot, 2, 'oak_leaves');
+    put(bot, skeleton(8.5));
+    for (let i = 0; i < 3; i++) {
+        installed.mob.round(agent);
+        assert.equal(installed.mob.mode.active, false);
+    }
+    bot.entity.position = new Vec3(3.5, 64, 0.5); // out past the leaves
+    installed.mob.round(agent);
+    assert.equal(installed.mob.mode.active, true, 'in the open it gets out of the way');
+    await waitUntil(() => !agent.actions.executing && !installed.mob.mode.active, 9000);
+    bot.stopWalking();
+});
+
+test('cover that ends where the bot stands, twice over, is not tried again: it backs out of the archer\'s range', async () => {
+    const { agent, bot, installed } = makeAgent();
+    // The archer is in the open as the bot decides, and behind a wall by the time it gets to move.
+    let hidden = false;
+    wallAt(bot, 2, 'stone', () => hidden);
+    const [archer] = put(bot, skeleton(8.5));
+    const start = bot.entity.position.clone();
+    for (let i = 0; i < 2; i++) {
+        hidden = false;
+        installed.mob.round(agent);
+        assert.equal(installed.mob.mode.active, true, `cover, try ${i + 1}`);
+        hidden = true;
+        await waitUntil(() => !agent.actions.executing && !installed.mob.mode.active, 3000);
+        assert.ok(bot.entity.position.equals(start), 'it ended at once');
+        assert.equal(heldFrom(agent, 'action:attack'), null, 'and what the bot was doing waits for nothing');
+    }
+    hidden = false;
+    installed.mob.round(agent);
+    await waitUntil(() => !agent.actions.executing && !installed.mob.mode.active, 9000);
+    assert.ok(bot.entity.position.distanceTo(archer.position) >= 16, `out of its range: ${bot.entity.position}`);
     bot.stopWalking();
 });
 
@@ -190,6 +236,31 @@ test('hits from a zombie that then comes into view and is killed are its own: th
         await waitUntil(() => agent.actions.currentActionLabel === 'mode:mob_safety', 3000);
         assert.equal(agent.actions.currentActionLabel, 'mode:mob_safety', 'hits from the west, a zombie dead to the east');
         await waitUntil(() => !agent.actions.executing && !installed.mob.mode.active, 9000);
+    } finally {
+        bot.stopWalking();
+    }
+});
+
+test('in a shelter it has just opened, it shuts that again rather than run', async () => {
+    const { agent, bot, installed } = makeAgent();
+    try {
+        let shut = true;
+        const ended = [];
+        bot.on('threat_reflex', event => { if (event.event === 'done') ended.push(event.ended); });
+        answer(agent, SHUT_AGAIN, () => Promise.resolve(shut));
+        installed.mob.hits.push({ at: Date.now(), direction: { x: -1, z: 0 }, explained: true });
+        bot.health = 5;
+        put(bot, zombie(3));
+        installed.mob.round(agent);
+        await waitUntil(() => ended.length, 3000);
+        assert.deepEqual([bot.entity.position.x, bot.entity.position.z], [0.5, 0.5], 'it ran nowhere');
+        assert.deepEqual(ended, ['shut in']);
+        assert.equal(installed.mob.hits.length, 0, 'the hit it shut itself in from sends it nowhere any more');
+        shut = false;
+        installed.mob.round(agent);
+        await waitUntil(() => bot.entity.position.x < 0, 3000);
+        assert.ok(bot.entity.position.x < 0, 'with nothing to shut, it runs');
+        await waitUntil(() => !agent.actions.executing && !installed.mob.mode.active, 12000);
     } finally {
         bot.stopWalking();
     }
@@ -249,13 +320,14 @@ for (const view of ['all around', 'through a player\'s screen']) {
 
 test('the model is told once per threat, however often the crowd comes back', async () => {
     const { agent, bot, installed, messages } = makeAgent();
-    agent.actions.runAction('action:collectBlocks', () => new Promise(() => {}));
+    const work = agent.actions.runAction('action:collectBlocks', () => new Promise(() => {}));
     await delay(10);
     const crowd = put(bot, zombie(-3.5), zombie(-4.5, 2.5));
     installed.mob.round(agent);
     await waitUntil(() => messages.length > 0 && !agent.actions.executing, 9000);
     assert.equal(messages.length, 1);
     assert.match(messages[0], /interrupted by mob_safety: Two zombies are coming at me \(west, very close\); backing away from them\./);
+    assert.equal((await work).message, 'Stopped by mob_safety: Two zombies are coming at me (west, very close); backing away from them.');
     agent.actions.runAction('action:collectBlocks', () => new Promise(() => {}));
     await waitUntil(() => agent.actions.executing, 3000);
     await delay(1600); // the hold after the move
@@ -296,6 +368,24 @@ test('a zombie the bot can\'t walk to is not fought', async () => {
     bot.stopWalking();
 });
 
+test('the fight says it lost sight of a mob that left its view, and that it fought one off it saw fall', async () => {
+    for (const [falls, said] of [[false, /^Lost sight of the zombie; it may still be alive\.$/m], [true, /^Fought off the zombie\.$/m]]) {
+        const { agent, bot, installed } = makeAgent();
+        const results = [];
+        const run = agent.actions.runAction.bind(agent.actions);
+        agent.actions.runAction = async (...args) => { const result = await run(...args); results.push(result.message); return result; };
+        const [mob] = put(bot, zombie(5.5));
+        await installed.fight.round(agent);
+        await waitUntil(() => agent.actions.executing, 3000);
+        await delay(150);
+        if (falls) bot.emit('entityDead', mob);
+        delete bot.entities[mob.id];
+        await waitUntil(() => results.length > 0, 4000);
+        assert.match(results[0], said);
+        bot.stopWalking();
+    }
+});
+
 test('an archer the bot can\'t walk to, with the gear to take it on: once the bot has backed out of its aim, the fight may have it again', async () => {
     const { agent, bot, installed } = makeAgent();
     bot.pathfinder.answer = 'noPath';
@@ -318,6 +408,19 @@ test('an archer the bot can\'t walk to, with the gear to take it on: once the bo
     }
 });
 
+test('a zombie the bot could not get clear of in time is not kept from the fight', async () => {
+    const { agent, bot, installed } = makeAgent(null, { stride: 0.02 }); // hardly faster than standing, as in deep snow
+    const [one, other] = put(bot, zombie(4), zombie(4, 3));
+    const ends = [];
+    bot.on('threat_reflex', event => { if (event.event === 'done') ends.push(event.ended); });
+    await agent.bot.modes.update();
+    delete bot.entities[other.id];
+    for (let i = 0; i < 100 && !ends.length; i++) await delay(100);
+    assert.deepEqual(ends, ['out of time']);
+    assert.equal(installed.claims.ownerOf(`id:${one.id}`), null);
+    bot.stopWalking();
+});
+
 test('hurt and with a zombie coming, the bot backs away instead of fighting', async () => {
     const { agent, bot, installed } = makeAgent();
     bot.health = 8;
@@ -338,7 +441,7 @@ test('armed, the built-in order fights two zombies one after the other, without 
     const [near, far] = put(bot, zombie(-3.5), zombie(-5.5, 2.5));
     installed.mob.round(agent);
     assert.equal(agent.actions.executing, false, 'no crowd retreat');
-    agent.actions.runAction('action:collectBlocks', () => new Promise(() => {}));
+    const work = agent.actions.runAction('action:collectBlocks', () => new Promise(() => {}));
     await delay(10);
     await installed.fight.round(agent);
     await waitUntil(() => agent.actions.currentActionLabel === 'mode:self_defense', 3000);
@@ -352,6 +455,7 @@ test('armed, the built-in order fights two zombies one after the other, without 
     bot.health = 9; // under the order's minimum: the fight stops, and the crowd rules are back
     await waitUntil(() => !agent.actions.executing, 3000);
     assert.match(messages[0], /Fighting the zombie \(west, very close\), as I was told to\./, 'the model is told once, as it ends');
+    assert.equal((await work).message, 'Stopped by self_defense: Fighting the zombie (west, very close), as I was told to.');
     bot.stopWalking();
 });
 

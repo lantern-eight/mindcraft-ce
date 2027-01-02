@@ -126,7 +126,7 @@ stay.
 | Gap | What happens today |
 |---|---|
 | **Fair play** | Works, with the two limits in the next rows. Checked on a server by `fairplay_perception_smoke.js`: sight (the bot knows the blocks and mobs in view, and not ore inside rock, a chest in a sealed room, a mob behind a wall or the ground under its feet), and hearing a mob's cry, a door and a blast from behind a wall. And by `fairplay_scenarios.js`, as the agent runs it: what the model is told, skills that find and walk to only what the bot has seen, the reach guard, the reflex to flee a monster in view, the combat plugin's swings at a monster out of view, model-written code, refusing to act as an operator or in creative mode, and no slash command sent. The reach guard holds the bot to a Bedrock player's reach, 5 blocks to a block and 3 to a mob: a block 4.8 blocks away, past Java's reach, is dug, and one 5.3 away is refused |
-| **Mobs' everyday noises** | Not heard. A Bedrock client makes a mob's moos and groans up by itself, and the server never sends them, so the bot hears a mob only when it is hurt or dies, or does something the server plays a sound for |
+| **Mobs' everyday noises** | Made up by the bot itself, as a Bedrock player's game does, since the server never sends a mob's moos and groans: one from each mob it knows of every 8 to 24 seconds, the game's own pace, and as on Java the bot hears those within 16 blocks, with a direction and no position (`everyday_noises.js`). On Java the server sends them, every eight seconds or so |
 | **Frostbites, ice balls and Freezing** | Work as on Java. A frostbite that throws holds its ice balls up at its target all the while, which the server says with a flag, and turns to its hands at 3 blocks and back at 5, as on Java. One on a ledge, less than 3 blocks from the bot across the ground, doesn't throw down at it as Java's does. Checked on a server by `mob_scenarios.js` |
 | **Ice caves** | The same rules as on Java, measured on a 1.26.71 server. Brittle ice cracks a stage as a player comes to stand on it and one more every 24 ticks, and is gone with the fourth, 3.6 s in; the cracks don't mend, and the ice round the hole cracks as it goes. A hanging icicle breaks off once a light of 5 or more reaches it, after a minute and a half on average at the game's own pace. Which piece holds to the roof is written in the block (`attached_bit`): the root has it in an ice cave the world made and in one set by hand, and a root set by a command without it falls too. Checked by `legs_scenarios.js` (15 to 15c) and `survival_scenarios.js` |
 | **Creepers** | Works as on Java. A lit creeper is read from its `ignited` flag and heard by its hiss (`fuse`); the creeper reflex backs off from it, and an armed bot finishes a creeper that keeps following with a sprint-hit and a step back, going back in only once its fuse has run down. Checked on a server by `threat_scenarios.js`, where a stone sword killed a following creeper in four hits with no blast and no damage |
@@ -154,6 +154,12 @@ they are written down so nobody looks into them again.
 - **The game data calls three calm mobs hostile.** The kind of a Bedrock mob comes from its behavior files, where the
   sulfur cube, the camel husk and the zombie horse count among the monsters a world may spawn. None of them
   attacks, and `src/agent/library/mobs.js` keeps the bot from taking them for enemies.
+- **More hostile mobs are about than on Java, by day above all.** On the same seed, at the same four spots and the same hours,
+  the open within 48 blocks of a player held 8 of them at night where Java had 3 or 4, and 4 in the morning (from 1000 to 3000
+  ticks) where Java had none most of the time: creepers, drowned, skeletons and spiders that outlast the sunrise. Within 24 blocks
+  there were five times as many at night. Counted over caves and all, the two come out even, at 15 to 19: Java's are mostly
+  underground. It is how each game spawns them, so a bot on Bedrock meets about three times as many
+  (`tests/live/mob_count_probe.js`, 1.26.71).
 - **mineflayer warns that 1.26.70 is untested.** It works, and so does 1.26.71.
 
 ## Testing
@@ -199,7 +205,7 @@ to Bedrock in each:
   buried diamond, a sealed chest, a cow walled in and one behind glass, dirt under the floor) and checks that
   fair play's perception knows only what is in view, though the server sends the bot all of it. A door sealed
   in stone is opened and a creeper set off in a sealed cell, to hear both, and the hidden cow is walled in to
-  hear it cry out: a Bedrock server sends no sound for a cow that is only standing there.
+  hear it cry out.
 - **`memory_scenarios.js`** puts a door, a bed, a double chest, a crop and a
   sign on such a platform and installs world memory with fair play, the way the agent does. It checks what
   memory kept (each thing as one thing, under Bedrock's names, nothing buried, and the door as it was once
@@ -397,6 +403,7 @@ tests: run the script again.
 | `src/agent/bedrock/builder_props.js` | A Bedrock block state's properties under Java's names, for the building tools: what a stair's `weirdo_direction` or a slab's `minecraft:vertical_half` is called on Java |
 | `src/agent/bedrock/names.js` | Bedrock's names for blocks and states in Java's terms, so world memory knows a Bedrock bed or door for what it is. Memory itself keeps Bedrock's names |
 | `src/agent/bedrock/item_tags.js` | Which items a Bedrock recipe means by a tag ("any planks"), which the server doesn't say |
+| `src/agent/bedrock/everyday_noises.js` | The moos and groans of the mobs about, which a Bedrock client makes up by itself |
 | `src/agent/bedrock/window_moves.js` | Moving a stack in an open chest, one item stack request a move, for chest sorting |
 | `src/agent/library/place_clear.js` | Loaded by `initBedrockBot` too, with Bedrock's click lag: a block the bot places under itself in mid-jump (building a pillar) waits until the jump will have carried its feet clear of that cell by the time the click goes out, which on Bedrock is about three ticks after the placing is asked for (it looks at the point it clicks and pauses first). A server won't put a block inside a player, and the pathfinder places while the bot's body still fills the cell. A bot standing beside the cell with its side in it steps back out of it first |
 | `src/agent/bedrock/lockdown_ready.js` | Loads a library the connection uses before the connection does, so that the sandbox for model-written code can still be set up afterwards |

@@ -5,10 +5,11 @@
 // fair play off it walks and looks the way stock Mindcraft does. With fair play on, everything it sees comes
 // through perception and every leg is planned by fair legs, because it asks world.js and the pathfinder like
 // any other skill. With world memory on as well, it heads for land the bot hasn't looked over yet, and knows
-// what the bot remembers seeing farther off.
+// what the bot remembers seeing farther off. With death recovery on, it tells of the bot's recent deaths on its way.
 import { ask, defineModule, runAlone } from '../framework/index.js';
 import { WORLD_MEMORY } from '../memory/points.js';
 import { COMMANDS } from '../commands/points.js';
+import { RECENT_DEATHS } from '../death_recovery/points.js';
 import { createExploring } from './commands.js';
 
 /** Exploring, as a module of the agent (docs/framework.md). */
@@ -36,7 +37,8 @@ const openMemoryOf = agent => { const memory = ask(agent, WORLD_MEMORY); return 
  * @returns {{commands: string[]}} what was added
  */
 function setup(ctx) {
-    const { commands } = createExploring({ memoryOf: openMemoryOf, ...ctx.options.deps });
+    const { commands, died } = createExploring({ memoryOf: openMemoryOf, deathsOf: agent => ask(agent, RECENT_DEATHS)(), ...ctx.options.deps });
+    if (ctx.bot) ctx.listen(ctx.bot, 'death', () => died(ctx.agent));
     for (const command of commands) ctx.register(COMMANDS, command, { action: true });
     return { commands: commands.map(c => c.name) };
 }

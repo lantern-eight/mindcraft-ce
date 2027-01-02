@@ -12,11 +12,14 @@
 //   - at the bottom of a pool of water under a stone lid with one hole in a corner, idle: it must swim to the
 //     hole before its air runs out, and keep its head in the air;
 //   - the same under a lid of ice: it must break through;
-//   - at the bottom of an open pond: it must come up and stay there, not wander off;
+//   - at the bottom of an open pond: it must come up, and swim ashore;
+//   - afloat in a lake: goToSurface ends on its beach, and far out it says there is no shore in view. Sent out into the
+//     lake, the bot stays there, and comes ashore when a follow into the lake ends;
 //   - sent to fill a bucket at a pool it can only reach through a doorway: it must find the doorway, fill the
 //     bucket from there, and never set foot in the pool;
 //   - collecting iron ore with a pickaxe that breaks part way: it must stop with what it got and say why;
-//   - hurt and not full, with bread: it must eat until its health comes back (Mindcraft-CE's self_preservation);
+//   - hurt and not full, with bread: it must eat until its health comes back (Mindcraft-CE's self_preservation), but not
+//     with a zombie on its way, not never with one behind glass, and not out of the attack that gets it the meat;
 //   - idle with torches, and no torch near: it must set one down where it stands (the torch_placing mode).
 //   - idle with torches under an icicle its torch would bring down: it must set none down, set one down once the
 //     icicle can't fall, and say what the light does when it is told to place a torch by another.
@@ -28,7 +31,8 @@ import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
-import { fairPlaySettings, faceToward, LIVE_FAIR } from '../helpers/live_view.js';
+import { traceOf } from './trace.js';
+import { fairPlaySettings, faceToward, lookRound, LIVE_FAIR } from '../helpers/live_view.js';
 import { worldQueries } from '../../src/agent/library/world_queries.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { litIcicleOver } from '../../src/agent/library/icicles.js';
@@ -38,16 +42,18 @@ const port = Number(arg('port') || 55945);
 const NAME = 'Survivor';
 const ONLY = arg('only');
 const results = [];
+let trace = null; // what the bot did in a scene, for a failure's message
 // Every scene runs, and the failures are listed at the end: each one is its own question.
 const step = async (name, fn) => {
     if (ONLY && !new RegExp(ONLY).test(name)) return null;
     const started = Date.now();
     let result;
+    trace?.start();
     try {
         const details = await fn();
         result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     } catch (error) {
-        result = { name, status: 'failed', durationMs: Date.now() - started, error: error.message };
+        result = { name, status: 'failed', durationMs: Date.now() - started, error: `${error.message}${trace?.text() ?? ''}` };
     }
     results.push(result);
     console.log(JSON.stringify(result));
@@ -67,8 +73,13 @@ try {
     const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
     const skills = await import('../../src/agent/library/skills.js');
+    const world = await import('../../src/agent/library/world.js');
 
     bot = initBot(NAME);
+    trace = traceOf(bot);
+    bot.on('threat_reflex', ({ event, mode, stance, reason, ended, why, direction }) => {
+        if (event !== 'step') trace.note([event, mode, stance, reason, ended, why, direction && JSON.stringify(direction)].filter(Boolean).join(' '));
+    });
     bot.on('error', error => console.error('Bot error:', error.message));
     await stage.join(bot);
     const cmd = stage.cmd;
@@ -128,7 +139,8 @@ try {
      */
     async function build(x0, z0, x1, z1, lines) {
         await stage.keepLoaded(x0, z0, x1, z1);
-        await cmd(`fill ${x0} ${G} ${z0} ${x1} ${G + 16} ${z1} air`);
+        const layers = Math.floor(32768 / ((x1 - x0 + 1) * (z1 - z0 + 1))); // as many blocks as one fill takes
+        for (let y = G; y <= G + 16; y += layers) await cmd(`fill ${x0} ${y} ${z0} ${x1} ${Math.min(y + layers - 1, G + 16)} ${z1} air`);
         for (const line of lines) await cmd(line);
         stage.fillsFit();
         await stage.clearEntities();
@@ -256,6 +268,8 @@ try {
         return ['jump', 'sneak', 'forward', 'back', 'left', 'right'].filter(key => bot.controlState?.[key]).map(key => key[0]).join('') || '-';
     }
 
+    const isAshore = () => !bot.entity.isInWater && bot.entity.onGround;
+
     async function waterScene({ z0, lid, seconds = 40 }) {
         const x0 = 10;
         const lines = lid === 'open'
@@ -272,7 +286,7 @@ try {
         await stage.dropIn(bot, sx + 0.5, sy, sz + 0.5);
         // The first breath: the eyes in the air, once they have been under water. Until the drop lands the bot is
         // still in the air, and an eye pressed into the lid is not a breath.
-        let lowestAir = 20, headInAirAt = null, wentUnder = false;
+        let lowestAir = 20, headInAirAt = null, wentUnder = false, ashoreAt = null;
         const story = [];
         // The times the server set the bot's position (a correction of where it went), for the story.
         let teleports = 0;
@@ -291,6 +305,7 @@ try {
             if (Number.isFinite(air)) lowestAir = Math.min(lowestAir, air);
             if (isWater(cellOf(1.62))) wentUnder = true;
             else if (wentUnder && /^(cave_)?air$/.test(cellOf(1.62) ?? '')) headInAirAt ??= Date.now();
+            if (wentUnder && isAshore()) ashoreAt ??= Date.now();
             if (story.length < 120 && (Date.now() - dropped) % 1000 < 110) {
                 const p = bot.entity.position;
                 story.push(`${((Date.now() - dropped) / 1000).toFixed(1)} ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} ${cellOf(0.01)}/${cellOf(1.62)} air ${air} hp ${bot.health?.toFixed(1)} ground ${bot.entity.onGround} dig ${digging(bot)} keys ${held(bot)} vy ${bot.entity.velocity.y.toFixed(2)}${bot.pathfinder?.goal ? ' walking' : ''} tp ${teleports} ${agent.actions.currentActionLabel || 'idle'}`);
@@ -303,6 +318,7 @@ try {
         const outcome = {
             died: deaths > 0, lowestAir, endAir: bot.oxygenLevel, lost: round1(lost),
             firstBreathSeconds: headInAirAt === null ? null : round1((headInAirAt - dropped) / 1000),
+            ashoreSeconds: ashoreAt === null ? null : round1((ashoreAt - dropped) / 1000),
             endHead: cellOf(1.62), endFrom: round1(Math.hypot(end.x - (sx + 0.5), end.z - (sz + 0.5))), swims,
             // The air each second, and whether the head was out then (^) or under (_).
             air: story.map(line => line.match(/air (-?\d+)/)?.[1] + (/\/air /.test(line) ? '^' : '_')).join(' '),
@@ -315,7 +331,7 @@ try {
             const leastAir = { open: 12, hole: 10, ice: 4 }[lid];
             assert.ok(outcome.lowestAir >= leastAir, `its air fell to ${outcome.lowestAir}: ${JSON.stringify(outcome)}`);
             assert.ok(outcome.endAir >= 15, `it ended short of air: ${JSON.stringify(outcome)}`);
-            if (lid === 'open') assert.ok(outcome.endFrom <= 2.5, `it wandered ${outcome.endFrom} blocks off: ${JSON.stringify(outcome)}`);
+            if (lid === 'open') assert.ok(isAshore() && outcome.endFrom <= 5, `it isn't on the bank: ${JSON.stringify(outcome)}`);
         } catch (error) {
             console.log(`the scene, a second at a time:\n  ${story.join('\n  ')}`);
             throw error;
@@ -327,8 +343,121 @@ try {
         waterScene({ z0: 140, lid: 'hole' }));
     await step('water 2: idle at the bottom of a pool under a lid of ice, the bot breaks through for air', () =>
         waterScene({ z0: 180, lid: 'ice' }));
-    await step('water 3: idle at the bottom of an open pond, the bot comes up and stays there', () =>
+    await step('water 3: idle at the bottom of an open pond, the bot comes up and swims ashore', () =>
         waterScene({ z0: 220, lid: 'open' }));
+
+    // ---- Ashore ----
+    // A lake two deep, its shore level with the top of the water. The bot starts afloat in its middle.
+    const LAKE = { x: 30, z: 900, half: 15 };
+    async function lake({ x, z, half } = LAKE) {
+        const edge = half + 3;
+        await build(x - edge, z - edge, x + edge, z + edge, [
+            `fill ${x - edge} ${G - 1} ${z - edge} ${x + edge} ${G - 1} ${z + edge} stone`,
+            `fill ${x - half} ${G - 2} ${z - half} ${x + half} ${G - 1} ${z + half} water`]);
+        await ready(x - half - 2, z);
+    }
+    const float = ({ x, z } = LAKE) => stage.dropIn(bot, x + 0.5, G - 1, z + 0.5);
+    const told = () => `at ${bot.entity.position}, ${isAshore() ? 'ashore' : 'in the water'}: ${bot.modes.behavior_log.trim()} | ${bot.output.trim()}`;
+    /** Runs a skill the way a command does, and gives what it said. */
+    async function command(name, skill) {
+        bot.output = '';
+        const result = await agent.actions.runAction(`action:${name}`, skill, { timeout: 1 });
+        return result.message ?? '';
+    }
+    /** A step by the water. One that fails is told a second at a time: where the bot was, its keys, its routes and what was said. */
+    const byWater = (name, scene) => step(name, async () => {
+        const began = Date.now(), story = [], { runAction } = agent.actions;
+        const tell = text => story.push(`${((Date.now() - began) / 1000).toFixed(1)} ${text}`);
+        const cell = p => `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}`;
+        const events = {
+            goal_updated: goal => tell(goal ? `goal ${goal.constructor.name} ${goal.x},${goal.y},${goal.z}` : 'no goal'),
+            path_reset: why => tell(`gave the route up: ${why}`),
+            path_update: ({ status, path }) => { if (status !== 'partial') tell(`route ${status}: ${path.slice(0, 10).map(cell).join(' ')} of ${path.length}`); },
+        };
+        for (const [event, hear] of Object.entries(events)) bot.on(event, hear);
+        agent.actions.runAction = async function (label, ...rest) {
+            tell(`begins ${label}`);
+            const result = await runAction.call(this, label, ...rest);
+            tell(`ends ${label}: ${result?.message?.trim().replace(/\n/g, ' / ')}`);
+            return result;
+        };
+        const clock = setInterval(() => {
+            const { position: p, velocity: v } = bot.entity;
+            tell(`at ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} v ${v.x.toFixed(2)},${v.y.toFixed(2)},${v.z.toFixed(2)} in ${cellOf(0.01)}/${cellOf(1.62)} keys ${held(bot)} dig ${digging(bot)}`);
+        }, 1000);
+        try { return await scene(); } catch (error) {
+            console.log(`${name}, a second at a time:\n  ${story.join('\n  ')}`);
+            throw error;
+        } finally {
+            clearInterval(clock);
+            for (const [event, hear] of Object.entries(events)) bot.removeListener(event, hear);
+            agent.actions.runAction = runAction;
+        }
+    });
+
+    await byWater('shore 1: afloat in a lake, goToSurface ends on its shore', async () => {
+        await lake();
+        await float();
+        const said = await command('goToSurface', () => skills.goToSurface(bot));
+        await waitFor(isAshore, 3000, () => `${said} | ${told()}`);
+        assert.match(said, /the surface at y=-?\d+: out of the water, at \(/);
+        return { said: said.trim().slice(-200) };
+    });
+
+    await byWater('shore 2: afloat with nothing to do, the bot swims ashore by itself', async () => {
+        await lake();
+        await float();
+        const started = Date.now();
+        await waitFor(isAshore, 40000, told);
+        return { seconds: round1((Date.now() - started) / 1000), said: bot.modes.behavior_log.trim() };
+    });
+
+    await byWater('shore 3: sent out into the lake it stays there, and a walk over the lake that is stopped half way ends ashore', async () => {
+        await lake();
+        await command('goToCoordinates', () => skills.goToPosition(bot, LAKE.x, G - 1, LAKE.z, 1));
+        for (const until = Date.now() + 15000; Date.now() < until; await delay(250)) assert.ok(!isAshore(), told());
+        const walk = command('goToCoordinates', () => skills.goToPosition(bot, LAKE.x + LAKE.half + 2, G, LAKE.z, 1));
+        await delay(3000);
+        await agent.actions.stop();
+        await walk;
+        assert.ok(!isAshore(), `stopped on the way: ${told()}`);
+        await waitFor(isAshore, 40000, told);
+    });
+
+    await byWater('shore 4: far out on the water, goToSurface says that there is no shore in view', async () => {
+        const sea = { x: 30, z: 1100, half: 55 };
+        await lake(sea);
+        await float(sea);
+        const said = await command('goToSurface', () => skills.goToSurface(bot));
+        assert.match(said, /the surface at y=-?\d+: afloat, no shore in view\./, `${said} | ${told()}`);
+        await after();
+        return { said };
+    });
+
+    // ---- Digging from the water ----
+    // A pool seven by seven and ten deep in dirt that stands three blocks over the water. The bot starts afloat in its middle.
+    await byWater('deep: sent up a bank three high from deep water, the bot digs its way in afloat', async () => {
+        const x = 30, z = 1300, top = G + 10, bank = top + 3; // the first cells over the water and over the dirt
+        await build(x - 12, z - 12, x + 12, z + 12, [
+            `fill ${x - 7} ${G} ${z - 7} ${x + 7} ${bank - 1} ${z + 7} dirt`,
+            `fill ${x - 3} ${G} ${z - 3} ${x + 3} ${bank - 1} ${z + 3} air`,
+            `fill ${x - 3} ${G} ${z - 3} ${x + 3} ${top - 1} ${z + 3} water`]);
+        await ready(x - 10, z);
+        await stage.dropIn(bot, x + 0.5, top - 1, z + 0.5);
+        const started = Date.now();
+        let sank = 0, lowestAir = 20;
+        const seen = () => ({ seconds: round1((Date.now() - started) / 1000), sank: round1(sank), lowestAir });
+        const isOut = () => {
+            sank = Math.max(sank, top - 1 - bot.entity.position.y);
+            lowestAir = Math.min(lowestAir, bot.oxygenLevel ?? 20);
+            return isAshore() && bot.entity.position.y > top - 0.5;
+        };
+        const walk = command('goToCoordinates', () => skills.goToPosition(bot, x + 5, bank, z, 1));
+        await waitFor(isOut, 60000, () => `${JSON.stringify(seen())} ${told()}`).finally(() => agent.actions.stop());
+        await walk;
+        assert.ok(sank < 2 && lowestAir >= 15, `it sank as it dug: ${JSON.stringify(seen())}`);
+        return seen();
+    });
 
     // ---- A bucket through a doorway ----
     // A pool three by three, sunk one into the floor, under a roof and walled two high on every side with
@@ -533,6 +662,79 @@ try {
         const outcome = { low, foodBefore, ate: 8 - carried('bread'), health: round1(bot.health), food: bot.food };
         await after();
         return outcome;
+    });
+
+    // Hurt and hungry, with a sword, watching a mob of a kind at x; and every meal it starts noted with how far off the
+    // nearest of that kind is then (null with none left).
+    async function hurtFacing(kind, x, Z, { health = 11 } = {}) {
+        await ready(10, Z);
+        for (const mode of ['idle_staring', 'hunting']) bot.modes.setOn(mode, false); // it would look elsewhere, and see to the cow by itself
+        await lookRound(bot, () => delay(300)); // the ground about its feet, which it needs to have seen to walk on
+        await cmd('time set midnight'); // no zombie burns
+        await stage.giveEffect(NAME, 'hunger', 60, 100);
+        await waitFor(() => bot.food <= 13, 40000, () => `food still at ${bot.food}`);
+        await stage.clearEffects(NAME);
+        await cmd(`give ${NAME} iron_sword 1`);
+        await faceToward(bot, { x, y: G + 1, z: Z + 0.5 }); // before it is there: a bot that fights it turns its own head
+        if (kind === 'cow') await stage.summonGrown(kind, x, G, Z + 0.5); else await stage.summon(kind, x, G, Z + 0.5);
+        const meals = [], consume = bot.consume, fallen = new Set(), onFall = entity => fallen.add(entity.id);
+        bot.on('entityDead', onFall);
+        bot.consume = (...args) => {
+            trace.note(`a meal, with in view ${world.getNearbyEntities(bot, 24).map(entity => `${entity.name} ${round1(entity.position.distanceTo(bot.entity.position))}${entity.lastSeenAt ? ' (just was)' : ''}`).join(', ') || 'nothing'}`);
+            const near = Object.values(bot.entities).filter(entity => entity.name === kind && !fallen.has(entity.id))
+                .map(entity => entity.position.distanceTo(bot.entity.position)).sort((a, b) => a - b)[0];
+            meals.push(near === undefined ? null : round1(near));
+            return consume.call(bot, ...args);
+        };
+        await stage.hurt(NAME, 20 - health);
+        await waitFor(() => bot.health <= 12, 5000, () => `health ${bot.health}`);
+        return { meals, done: async () => { bot.consume = consume; bot.off('entityDead', onFall); for (const mode of ['idle_staring', 'hunting']) bot.modes.setOn(mode, true); await stage.clearEntities(); await cmd('time set noon'); await after(); } };
+    }
+    // With the food in its hand a bot can't swing. A zombie that is coming is fought first, and the meal comes after.
+    await step('eat to heal: a zombie on its way is dealt with first, and then the bot eats', async () => {
+        const Z = 500;
+        await build(-6, Z - 10, 26, Z + 10, [`fill -6 ${G - 1} ${Z - 10} 26 ${G - 1} ${Z + 10} stone`]);
+        const { meals, done } = await hurtFacing('zombie', 17.5, Z);
+        try {
+            await cmd(`give ${NAME} bread 8`);
+            await waitFor(() => bot.food >= 18, 60000, () => `food ${bot.food}, health ${bot.health}, meals ${JSON.stringify(meals)}: ${bot.modes.behavior_log.trim().split('\n').slice(-6).join(' | ')}`);
+            const outcome = { meals, health: round1(bot.health), deaths };
+            assert.equal(deaths, 0, JSON.stringify(outcome));
+            assert.ok(meals.every(near => near === null || near > 8), `no meal with the zombie near: ${JSON.stringify(outcome)}`);
+            return outcome;
+        } finally { await done(); }
+    });
+    // One that can't get at the bot is no reason to go hungry for ever: it is passed over after a while.
+    await step('eat to heal: a zombie behind glass holds the meal up for a few seconds, not for ever', async () => {
+        const Z = 530;
+        await build(4, Z - 6, 20, Z + 6, [`fill 4 ${G - 1} ${Z - 6} 20 ${G - 1} ${Z + 6} stone`,
+            `fill 14 ${G} ${Z - 1} 16 ${G + 2} ${Z + 1} glass`, `fill 15 ${G} ${Z} 15 ${G + 1} ${Z} air`]);
+        const { meals, done } = await hurtFacing('zombie', 15.5, Z);
+        try {
+            await cmd(`give ${NAME} bread 8`);
+            const began = Date.now();
+            await waitFor(() => meals.length > 0, 40000, () => `no meal at health ${bot.health}, food ${bot.food}: ${bot.modes.behavior_log.trim().split('\n').slice(-4).join(' | ')}`);
+            const waited = round1((Date.now() - began) / 1000);
+            await waitFor(() => bot.food >= 18, 20000, () => `food ${bot.food}, meals ${JSON.stringify(meals)}`);
+            return { waited, meals };
+        } finally { await done(); }
+    });
+    // A hurt bot that kills a cow has food from its first piece of beef on, and eats once the attack has told of the kill and
+    // picked up what the cow left.
+    await step('eat to heal: the attack that gets the meat ends with its kill told, and then the bot eats', async () => {
+        const Z = 560;
+        // In a lane, so that a cow that runs from the first blow stays in view.
+        await build(4, Z - 6, 20, Z + 6, [`fill 4 ${G - 1} ${Z - 6} 20 ${G - 1} ${Z + 6} stone`,
+            `fill 9 ${G} ${Z - 1} 16 ${G + 1} ${Z + 1} stone`, `fill 9 ${G} ${Z} 15 ${G + 1} ${Z} air`]);
+        const { meals, done } = await hurtFacing('cow', 14.5, Z, { health: 9 });
+        try {
+            const result = await agent.actions.runAction('action:attack', () => skills.attackNearest(bot, 'cow', true));
+            const outcome = { interrupted: Boolean(result.interrupted), said: result.message.trim().split('\n').slice(-3).join(' | '), meals };
+            assert.equal(outcome.interrupted, false, JSON.stringify(outcome));
+            assert.match(result.message, /Successfully killed cow/, JSON.stringify(outcome));
+            if (carried('beef')) await waitFor(() => meals.length > 0, 15000, () => `beef and no meal: ${JSON.stringify(outcome)}`);
+            return { ...outcome, beef: carried('beef') };
+        } finally { await done(); }
     });
 
     // ---- What it carries for when it goes badly ----

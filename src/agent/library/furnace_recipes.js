@@ -7,9 +7,8 @@
 // and `netherrack` didn't.
 //
 // Names are Java Edition's. What Bedrock calls something else is listed below (BEDROCK_INPUTS, BEDROCK_PRODUCTS).
+import { DYE_COLORS } from '../edition/dyes.js';
 
-const COLORS = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue',
-    'brown', 'green', 'red', 'black'];
 const LEAVES = ['oak', 'spruce', 'birch', 'jungle', 'acacia', 'dark_oak', 'pale_oak', 'mangrove', 'cherry', 'azalea', 'flowering_azalea',
     'red_poplar', 'orange_poplar', 'yellow_poplar'];
 
@@ -41,7 +40,7 @@ export const SMELTS = Object.freeze({
     netherrack: 'nether_brick',
     wet_sponge: 'sponge',
     resin_clump: 'resin_brick',
-    ...Object.fromEntries(COLORS.map(color => [`${color}_terracotta`, `${color}_glazed_terracotta`])),
+    ...Object.fromEntries(DYE_COLORS.map(color => [`${color}_terracotta`, `${color}_glazed_terracotta`])),
     // Dyes and plants
     cactus: 'green_dye', sea_pickle: 'lime_dye', chorus_fruit: 'popped_chorus_fruit',
     ...Object.fromEntries(LEAVES.map(tree => [`${tree}_leaves`, 'leaf_litter'])),
@@ -154,6 +153,9 @@ export function fuelPer(name) {
     if (Object.hasOwn(LAST_FUEL, n)) return LAST_FUEL[n];
     return 0;
 }
+
+/** The names of all that burns in a furnace, of the items of a game version. */
+export const fuelsOf = registry => Object.keys(registry.itemsByName).filter(name => fuelPer(name) > 0);
 
 /**
  * What a furnace makes of an item: `sand` gives `glass`, `oak_log` gives `charcoal`; null for an item a
