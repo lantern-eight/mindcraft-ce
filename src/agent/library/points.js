@@ -120,7 +120,7 @@ export const HAND_OVER = defineSlot({ name: 'hand_over', about: 'Has another bot
  * Other spots to try for a way to a player: `(username, { over }) => async () => boolean`. What it returns goes on to the
  * next spot and looks round there, and answers whether the walk to them is worth another try. It has `begun` set once it
  * has gone looking, and `where()`, the spot the player is known to be at, or null. A player who is not about over or
- * under the bot is not looked for. `over` is asked all along, and true from it ends the search at once. With `over` there
+ * under the bot, as `isAbout()` tells, is not looked for. `over` is asked all along, and true from it ends the search at once. With `over` there
  * is `along(path)` too, which walks a route of the pathfinder's.
  *
  * goToPlayer gives up where it finds no way. A person standing over a cave their friend is in walks about until they

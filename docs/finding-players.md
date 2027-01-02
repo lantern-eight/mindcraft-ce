@@ -58,7 +58,8 @@ set out with nothing to give, and `!followPlayer` goes after a player it lost.
 
 **Following someone up a ledge or down a hole** looks for a way in the same manner:
 
-- It begins when the bot has got no nearer for four seconds and there is no route to them from where it is.
+- It begins when the bot has got no nearer for four seconds and there is no route to them from where it is. A route up a stair
+  the bot has not seen, and only takes to be there, is none.
 - It ends the moment there is one, as when they come down again, and the bot goes on following.
 - When it finds none it says so once and stands by. It looks again only after they move 8 blocks, or the bot 16. Should
   they come to where there is a way, it follows at once.

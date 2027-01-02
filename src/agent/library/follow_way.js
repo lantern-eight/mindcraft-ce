@@ -4,6 +4,7 @@
 // uses (`WAYS_TO_PLAYER`, points.js) look for a way, for as long as it is needed and no longer. One is made for a whole
 // followPlayer, so what came to nothing is remembered while the player goes in and out of view.
 import { ask } from '../framework/index.js';
+import { isAir } from '../../utils/mcdata.js';
 import { WAYS_TO_PLAYER } from './points.js';
 
 const STUCK_MS = 4000;       // no nearer for this long, and the pathfinder is asked whether there is a way at all
@@ -19,14 +20,18 @@ const AGAIN_PLAYER = 8;      // blocks the player has to move after a search tha
 const AGAIN_BOT = 16;        // and the bot, which stands by meanwhile
 
 /**
- * Whether the bot knows the ground of every step up or down on a route. The planner may lead through what the bot has not
- * seen, which on the flat is a fair guess, and up to somebody on a ledge is a stair that nobody built.
- * @param {{x: number, y: number, z: number}[]} path
+ * Whether the bot knows the ground of every step up or down on a route, or puts it there itself. The planner may lead through
+ * what the bot has not seen, and from some way off through the open air, which on the flat is a fair guess, and up to
+ * somebody on a ledge is a stair that nobody built.
+ * @param {{x: number, y: number, z: number, toPlace?: object[]}[]} path
  * @param {(cell: {x: number, y: number, z: number}) => object|null} known - the block the bot knows of there
  */
 export function climbsKnown(path, known) {
-    return path.every((step, i) => i === 0 || Math.floor(step.y) === Math.floor(path[i - 1].y)
-        || Boolean(known({ x: Math.floor(step.x), y: Math.floor(step.y) - 1, z: Math.floor(step.z) })));
+    const bears = step => {
+        const under = known({ x: Math.floor(step.x), y: Math.floor(step.y) - 1, z: Math.floor(step.z) });
+        return Boolean(under) && !isAir(under.name);
+    };
+    return path.every((step, i) => i === 0 || Math.floor(step.y) === Math.floor(path[i - 1].y) || Boolean(step.toPlace?.length) || bears(step));
 }
 
 /**
@@ -37,16 +42,20 @@ export function climbsKnown(path, known) {
  * @param {number} follow.until - when the following ends, in ms
  * @param {(to: {x: number, y: number, z: number}, ms: number) => Promise<object|null>} follow.route - the
  *   pathfinder's last result for the way there from here, after so long at the most
+ * @param {(cell: {x: number, y: number, z: number}) => object|null} follow.known - the block the bot knows of there
  * @returns {{where: () => object|null, stuck: () => Promise<boolean>, looking: () => boolean, waiting: () => boolean, search: () => Promise<void>, stop: () => void}|null}
  *   null with nobody to search
  */
-export function followWay(bot, username, { distance, until, route }) {
+export function followWay(bot, username, { distance, until, route, known }) {
     const waysTo = ask(bot, WAYS_TO_PLAYER);
     if (!waysTo) return null;
-    const { where } = waysTo(username); // in view, by their tag or on the locator bar
-    let onWay = false; // the pathfinder's last answer was a whole route, which it is on while it moves. "partial" is a search still going on
+    const { where, isAbout } = waysTo(username); // in view, by their tag or on the locator bar
+    const isSeen = result => result?.status === 'success' && climbsKnown(result.path ?? [], known);
+    // The pathfinder's last answer was a whole route, which it is on while it moves, and whether the bot has seen what it
+    // climbs. "partial" is a search still going on.
+    let onWay = false, seen = false;
     let going = 0;     // when it last said that it is still looking for one, which it does every tick
-    const onPath = result => { onWay = result?.status === 'success'; going = result?.status === 'partial' ? Date.now() : 0; };
+    const onPath = result => { onWay = result?.status === 'success'; seen = isSeen(result); going = result?.status === 'partial' ? Date.now() : 0; };
     bot.on?.('path_update', onPath);
 
     let since = null;  // where the player was, how near the bot, and when, since it last got nearer
@@ -69,7 +78,10 @@ export function followWay(bot, username, { distance, until, route }) {
         if (!to || up(to)) { since = null; return false; }
         const off = apart(to, me);
         const atWork = bot.pathfinder.isMining?.() || bot.pathfinder.isBuilding?.();
-        if (!since || (onWay && bot.pathfinder.isMoving?.() !== false) || atWork || off < since.off - GAIN || apart(to, since.player) > STAYS) {
+        // Up to one right over the bot, a route by a stair it takes to be where it can't see is none: from there the stair is taken to
+        // be farther round, and the bot walked in wider and wider circles after it.
+        const gets = onWay && (seen || !isAbout());
+        if (!since || (gets && bot.pathfinder.isMoving?.() !== false) || atWork || off < since.off - GAIN || apart(to, since.player) > STAYS) {
             since = { off, at: now, player: spot(to) };
             return false;
         }
@@ -80,7 +92,7 @@ export function followWay(bot, username, { distance, until, route }) {
         since = null;
         const found = await route(to, ROUTE_MS);
         if (!found || bot.interrupt_code) return false;
-        way = found.status === 'success' ? { path: found.path ?? [], to: spot(to) } : null;
+        way = isSeen(found) ? { path: found.path ?? [], to: spot(to) } : null;
         return again || Boolean(way);
     }
 
@@ -102,7 +114,7 @@ export function followWay(bot, username, { distance, until, route }) {
             askedFrom = spot(bot.entity.position);
             try {
                 const found = await route(to, SEARCH_ROUTE_MS);
-                way = found?.status === 'success' ? { path: found.path ?? [], to: asked } : null;
+                way = isSeen(found) ? { path: found.path ?? [], to: asked } : null;
             } finally { asking = false; }
         };
         const near = () => { const to = where(); return Date.now() >= until || Boolean(to && up(to)); };

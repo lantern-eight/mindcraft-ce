@@ -349,6 +349,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bot looking for the way up to a player it follows goes to them once it is up there.** It asked for a route only at the end of each
   walk of its search. One of those can lead up the very stair it was looking for, and the bot went down again or stood at the top for over a
   minute ([docs/finding-players.md](docs/finding-players.md)).
+- **A bot below a player on a ledge doesn't walk in circles after a stair that isn't there.** Ground it hasn't seen counts as ground it can
+  walk on, so its route went up a stair in the open air out of its sight, and when it came there it was taken to be farther round. On a fast
+  computer, which plans such a route in time, the bot went round and round fifty blocks off, until it lost the player. It now takes that for
+  no way, and looks for one ([docs/finding-players.md](docs/finding-players.md)).
 - **`!goToSurface` ends on the shore.** The top of the water counts as the surface, so a bot afloat in a lake that asked for the way
   out was told it was there already. It goes on to the nearest shore in view now, and says so when there is none or it can't
   get there.

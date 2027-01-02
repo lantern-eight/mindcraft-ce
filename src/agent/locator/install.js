@@ -130,7 +130,7 @@ function setup(ctx) {
             try { return await each(); } finally { clearInterval(watch); }
         };
         const watched = async () => { const more = await watching(next); watched.begun = next.begun; return more; };
-        watched.where = target;
+        Object.assign(watched, { where: target, isAbout: next.isAbout });
         // Along a route that is known, a leg at a time.
         watched.along = path => watching(async () => {
             for (let i = Math.min(LEG, path.length) - 1; ; i = Math.min(i + LEG, path.length - 1)) {

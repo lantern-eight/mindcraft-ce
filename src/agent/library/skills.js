@@ -22,7 +22,7 @@ import { bestWays, isBedName, waysToLie } from './bed_room.js';
 import { lookFirst, inViewNow, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, climbedOut, lookRoundOutside, pitWayOut } from './look_first.js';
 import { clickGives, clickPoint, eyeOf, GoalPlacedAs, halfOf, isTurned, sidesFor, sidesInWords, statesIn, unsettable } from './turned_blocks.js';
 import { ask } from '../framework/index.js';
-import { climbsKnown, followWay } from './follow_way.js';
+import { followWay } from './follow_way.js';
 import { DIG_DOWN_STAIRS, HAND_OVER, MEAL_CHOICE, SMELT_WAY, WAYS_TO_PLAYER } from './points.js';
 import { standInViewOf } from './use_on_spot.js';
 import { editionOf } from '../edition/index.js';
@@ -5291,12 +5291,10 @@ export async function followPlayer(bot, username, distance=4, seconds=-1) {
     // up what lies near the bot while it is up with them.
     // Fork hook (docs/core-hooks.md, 198): one who got away is gone after, as far as the bot can tell where they are.
     const until = seconds === -1 ? Infinity : Date.now() + seconds * 1000;
-    const way = followWay(bot, username, { distance, until, route: async (to, ms) => {
+    const way = followWay(bot, username, { distance, until, known: ({ x, y, z }) => queryBlock(bot, new Vec3(x, y, z)), route: (to, ms) => {
         const move = new pf.Movements(bot);
         move.digCost = 10; // as following itself digs
-        const found = await searchPath(bot, move, new pf.goals.GoalNear(to.x, to.y, to.z, distance), ms);
-        const seen = found?.status !== 'success' || climbsKnown(found.path ?? [], ({ x, y, z }) => queryBlock(bot, new Vec3(x, y, z)));
-        return seen ? found : { ...found, status: 'unseen' };
+        return searchPath(bot, move, new pf.goals.GoalNear(to.x, to.y, to.z, distance), ms);
     } });
     try {
         for (let left = seconds; ;) {

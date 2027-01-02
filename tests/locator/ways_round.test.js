@@ -16,6 +16,16 @@ function above({ target = { x: 0, y: 64, z: 0 }, walks = true, stopped = () => f
     return { bot, next };
 }
 
+test('it says whether they are about over or under the bot, which is when it looks for a way at all', async () => {
+    for (const [target, about] of [
+        [{ x: 0, y: 64, z: 0 }, true], [{ x: 32, y: 64, z: 0 }, true], [{ x: 33, y: 64, z: 0 }, false], [{ x: 0, y: 81, z: 0 }, false], [null, false],
+    ]) {
+        const { next } = above({ target });
+        assert.equal(next.isAbout(), about, JSON.stringify(target));
+        assert.equal(await next(), about);
+    }
+});
+
 test('it goes round them, the near spots first, looks at each, and leaves off after the last', async () => {
     const { bot, next } = above();
     let tries = 0;
