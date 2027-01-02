@@ -2570,6 +2570,35 @@ test('water a hole let into the bot\'s own stair is taken to be gone once the ho
     legs.stop();
 });
 
+test('water from a hole that is still open is not taken to be gone with the one beside it that was shut', () => {
+    const { world, bot, legs, lookAround, standAt, now } = setup(w => {
+        w.fill('dirt', [-8, 1, -8], [12, 14, 8]);
+        w.fill('air', [0, 10, 0], [1, 11, 0]);
+        w.fill('air', [0, 10, 1], [0, 11, 6]);
+        w.fill('air', [-6, 10, 6], [0, 11, 6]);
+    }, { position: [0.5, 10, 0.5] });
+    lookAround();
+    bot.pathfinder.setGoal(near(6, 12, 0, 0));
+    const turns = (from, to, x, y, z) => {
+        const position = new Vec3(x, y, z), type = name => world.registry.blocksByName[name].id;
+        world.set(to, x, y, z);
+        bot.emit('blockUpdate', { type: type(from), name: from, position }, { type: type(to), name: to, position });
+    };
+    turns('dirt', 'air', 1, 12, 0);
+    turns('air', 'water', 1, 12, 0);
+    turns('water', 'dirt', 1, 12, 0);
+    turns('dirt', 'air', 0, 12, 0);
+    turns('air', 'water', 0, 12, 0);
+    assert.equal(legs.replanWhy.breach, 2, 'two holes, the first of them shut');
+    turns('air', 'water', 1, 10, 0);
+    lookAround();
+    assert.equal(legs.cellNote(1, 10, 0), 'water');
+    standAt(-5.5, 10, 6.5);
+    now.advance(7000);
+    assert.equal(legs.cellNote(1, 10, 0), 'water', 'it runs in by the other still');
+    legs.stop();
+});
+
 test('ice the bot breaks over water turning to water is not water breaking in', () => {
     // The bot swims under the ice of a pond and breaks the ice over its head to climb out. Broken ice over water
     // turns to water, and a server can say so in two steps: the cell goes to air, then to water. That is the

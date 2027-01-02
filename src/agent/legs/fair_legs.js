@@ -430,6 +430,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             dimension = bot.game?.dimension;
             openCubes.clear();
             shadowCubes.clear();
+            fallCubes.clear();
+            ranOff.clear();
             noteNews();
         }
     }
@@ -2549,22 +2551,26 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     const RAN_OFF_MOST = 2000;      // how many of those cells are kept
     function noteRunning(key, at) {
         const t = clock();
+        let from = null;
         for (const hole of breaches.values()) {
             const down = hole.y - at.y, off = Math.max(Math.abs(hole.x - at.x), Math.abs(hole.z - at.z));
             if (down < 0 || off > RUN_SPREAD + down || (hole.shut && t - hole.shutAt > BREACH_RUN_OFF_MS)) continue;
-            ranOff.delete(key);
-            if (ranOff.size >= RAN_OFF_MOST) ranOff.delete(ranOff.keys().next().value);
-            ranOff.set(key, hole);
-            return;
+            from = hole;
+            if (!hole.shut) break; // one still open lets it in, rather than one that was shut a moment ago
         }
+        if (!from) return;
+        ranOff.delete(key);
+        if (ranOff.size >= RAN_OFF_MOST) ranOff.delete(ranOff.keys().next().value);
+        ranOff.set(key, from);
     }
     const dryAgain = hole => hole?.shut === true && clock() - hole.shutAt >= BREACH_RUN_OFF_MS;
     function hasRunOff(x, y, z, block) {
         return isWater(block) && dryAgain(ranOff.get(`${x},${y},${z}`));
     }
     function seenAfterRunOff(x, y, z, block) {
+        if (!isWater(block)) return; // most cells by far, and a search asks for thousands
         const key = `${x},${y},${z}`;
-        if (isWater(block) && dryAgain(ranOff.get(key))) ranOff.delete(key);
+        if (dryAgain(ranOff.get(key))) ranOff.delete(key);
     }
     // Is the cell the bot's eyes are in water? Asked as a block it digs goes, before any water has run in by it.
     function headUnderWater() {
