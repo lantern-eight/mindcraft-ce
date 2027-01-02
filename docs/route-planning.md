@@ -266,8 +266,8 @@ assume I can walk there, and look when I get to it."
 - **Swimming under a roof costs more,** about eight blocks of walking a step: under ice, with water over its
   head and no air to come up for, a player swims a block or two, not across a frozen lake.
 - **A dig made from water costs what it takes there.** The pathfinder prices a dig by how long it takes on dry
-  ground. With the eye under water it takes five times as long, and floating, with nothing to stand on,
-  twenty-five times. A tunnel dug out of that water fills with it as it is dug, level and down, as far as water
+  ground. With the eye under water it takes five times as long, and floating with the head out, with nothing to stand on,
+  five times too; both at once, twenty-five times. A tunnel dug out of that water fills with it as it is dug, level and down, as far as water
   runs (seven blocks), so its next blocks are priced as dug under water too. A block up it fills too, while the
   pond's own water stands beside the cell: a stair dug up through a pond's wall stays under water as high as
   the pond does. And each flooded cell of the tunnel is water with rock over it, so it costs what a step

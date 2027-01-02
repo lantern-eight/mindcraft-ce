@@ -4605,6 +4605,32 @@ test('a block dug from under water costs what the dig takes there', () => {
     assert.ok(wet.cost > dry.cost + 10, `from the water the dig costs more: ${JSON.stringify({ dry, wet })}`);
 });
 
+test('a swimmer with its head out swims on to where it can climb out, sooner than dig through the bank', () => {
+    // A canal with a wall of dirt two blocks high on its bank, and five blocks along a gap in it to climb out by. Afloat, with
+    // nothing to stand on, a dig takes five times as long: the two blocks of dirt seven seconds, and the way by the gap four. In
+    // water it can stand in, the bot is through the wall in a second and a half.
+    const digs = depth => {
+        const { bot, lookAround, standAt, legs } = setup(w => {
+            w.fill('stone', [-8, -6, -16], [10, 0, 16]);
+            w.fill('dirt', [1, 1, -16], [1, 2, 16]);
+            w.fill('dirt', [2, 1, -16], [8, 1, 16]);
+            w.fill('air', [1, 1, 5], [1, 2, 5]);
+            w.fill('water', [-2, 1 - depth, -12], [0, 0, 12]);
+        }, { position: [5.5, 2, 0.5] });
+        lookAround();
+        standAt(0.5, 0, 0.5);
+        bot.entity.onGround = depth === 1;
+        lookAround();
+        legs.planning = true;
+        try {
+            const route = planRoute(bot, new pf.Movements(bot), near(4, 2, 0, 0), { timeoutMs: 5000 });
+            assert.equal(route.status, 'success', route.cells.join(' '));
+            return route.path.reduce((sum, step) => sum + step.toBreak.length, 0);
+        } finally { legs.planning = false; }
+    };
+    assert.deepEqual({ afloat: digs(3), standing: digs(1) }, { afloat: 0, standing: 2 });
+});
+
 test('from under a frozen pond the route breaks the ice overhead and climbs out over its edge', () => {
     // A pond four deep in a stone basin standing on the floor, frozen over, the bot in the water under the ice and
     // the goal on the floor beyond the basin. A player breaks the ice over their head and climbs out onto it. Routes

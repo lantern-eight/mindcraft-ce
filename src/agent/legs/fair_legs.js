@@ -1819,7 +1819,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // floating under it nearly five. Priced as dry, a channel dug along under the ice of a frozen lake looked as
     // cheap as breaking one block and coming up, and the bot ran out of air digging it. A player breaks the one
     // block over their head and comes up for air. The bot digs from the cell the step starts in: under water when
-    // its feet are in water and its head isn't in air, and floating when no solid block is under its feet.
+    // its feet are in water and its head isn't in air, and floating when no solid block is under its feet. Afloat with
+    // its head out, as it keeps it while it digs, it is five times as slow for want of a floor alone.
     //
     // A tunnel dug out of that water fills with it as it is dug: the pond runs in after the bot, level and down,
     // as far as water runs, and into a cell a block up too while the pond's own water stands beside that cell
@@ -1827,9 +1828,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // is planned: `flood` on a step is how much further the water it left still runs (floodAt). A flooded cell of
     // the tunnel is water with rock over it, and costs what a step swimming under a roof does.
     function wetDigPrice(movements, node, move, flood) {
-        if (!flood) return 0;
+        if (!move.toBreak.length) return 0;
         const afloat = isWater(movements.getBlock(node, 0, 0, 0)) && movements.getBlock(node, 0, -1, 0).boundingBox !== 'block';
-        const slower = afloat ? 25 : 5;
+        const slower = (flood ? 5 : 1) * (afloat ? 5 : 1);
+        if (slower === 1) return 0;
         let price = 0;
         for (const position of move.toBreak) {
             const block = movements.getBlock(position, 0, 0, 0);
